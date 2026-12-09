@@ -4,26 +4,27 @@ The ticket asked for a command that runs Aletha's own rules for languages other 
 (ast-grep, Python so far) over a repository and writes a SARIF log that `aletha ratchet --sarif`
 judges. `aletha rules --out <file>` now does that: it runs the pinned `@ast-grep/cli@0.51.3`
 through `npx` (or the executable `--ast-grep` names) and writes the log only once the ratchet's
-reader accepts it. Nothing in the scanned repository can swap the rules or the ast-grep program.
+reader accepts it. The scanned repository's files cannot pick the rules, the program, or what is
+scanned: no ignore file is read, and every `ast-grep-ignore` comment is counted as a finding.
 
 ## Changes
 
 - New command `aletha rules --out <file> [--root <dir>] [--ast-grep <path>]`: prints
   `rules: <n> finding(s) in <m> file(s): <file>` and exits 0; the log's paths are relative to the
   root.
-- Without `--ast-grep` it runs
-  `npx --yes --prefix <rules dir> --package=@ast-grep/cli@0.51.3 ast-grep scan -c <rules dir>/sgconfig.yml --format sarif .`;
-  a test holds `0.51.3` equal to the workspace's `@ast-grep/cli`.
+- Files a `.gitignore`, `.ignore` or `.git/info/exclude` line lists, and hidden folders, are
+  scanned; environments, caches and `node_modules` (any depth) and build output and `.aletha` (at
+  the root) are not, the folders the ruff preset skips (now exported from `@aletha/core`).
+- Each `ast-grep-ignore` comment is a finding `ast-grep/suppression`, so a finding hidden by one
+  still raises a count.
+- Without `--ast-grep` it runs the `npx` next to the running Node, not the one on `PATH`:
+  `npx --yes --prefix <rules dir> --package=@ast-grep/cli@0.51.3 ast-grep scan …`, without
+  `npm_config_*` variables; a test holds `0.51.3` equal to the workspace's `@ast-grep/cli`.
 - Exit 1 and no file when ast-grep exits non-zero (its stderr is shown), cannot start, or writes
   no SARIF the ratchet reads; when `--root` is no folder; and when the build carries no rules (the
   bundle in `tools/vendor/`).
-- The rules' config goes by its absolute path, so a `sgconfig.yml` in the scanned repository is
-  not read; `--ast-grep` is resolved against the working directory, not the root; nothing runs
-  through a shell.
-- New feature map `rules` with its driver: on the Python fixture, a second `time.sleep(1)` makes
-  `aletha ratchet check --sarif` fail naming `timers.py` and
-  `ast-grep/python/no-imperative-timers`.
-- `docs/architecture/stack-packs.md` describes the command, the pin and the `npx` line.
+- New feature map `rules` with its driver; `docs/architecture/stack-packs.md` describes the
+  command, the files scanned, the suppression count and the pin.
 
 ## After merge
 
@@ -31,14 +32,23 @@ none
 
 ## Risks and deviations
 
-- Criterion P4 and the Goal's "Pin" line changed openly: the `npx` line gains
-  `--prefix <rules dir>`. Without it, `npx --package=@ast-grep/cli@0.51.3` runs a matching
+- Criteria P1 and P4 and the Goal changed openly (issue edited): the `npx` line gains
+  `--prefix <rules dir>` and the ignore and glob options, `npx` is the one next to Node, and P1
+  also covers ignore files and suppressions. Without `--prefix`, `npx` runs a matching
   `@ast-grep/cli` from the scanned repository's `node_modules` (measured: a planted bin ran) and
-  reads the repository's `.npmrc`; with it neither happens (measured with `npm config get registry`).
-  A registry set only in a repository's `.npmrc` is therefore not used for the download; the
-  user's own `~/.npmrc` still is.
-- The default `npx` line is not run in tests or the driver (it needs the network); the test runs it
-  against a fake `npx` first on `PATH` and checks the exact arguments and working directory.
+  reads the repository's `.npmrc`.
+- Two scope lines added openly: `packages/cli/src/rules/suppressions.ts` (new) and
+  `packages/core/src/lint-preset-rows.ts` (exports the two folder lists the ruff preset already
+  used; its config text is unchanged).
+- What the download still depends on outside Aletha: the user's own npm config (`~/.npmrc`, the
+  global one), which picks registry and proxy. A registry or proxy set only through `npm_config_*`
+  environment variables, or only in the repository's `.npmrc`, is not used.
+- The suppression count reads text: a string holding `ast-grep-ignore` counts too.
+- A baseline taken with no suppression in the repository does not know `ast-grep/suppression`, so
+  the first one is also reported as a new rule; `ratchet check` fails either way.
+- The default `npx` line is not run in tests or the driver (it needs the network); a test runs the
+  CLI with a preloaded `process.execPath` that points at a fake `npx`, and checks its exact
+  arguments, working directory, `PATH` and environment, and that the `npx` on `PATH` did not run.
 - The command spawns `npx` without a shell, which works on macOS and Linux; Windows (`npx.cmd`) is
   not handled.
 
