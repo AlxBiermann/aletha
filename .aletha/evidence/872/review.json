@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 872,
+  "reviewer": "omp task Review867",
+  "changedHash": "126a0716803f485da9c8825804472aacbf36c6a51b64ca32ead4b08a20f55367",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "tools/hooks/command-guard-gh.mjs",
+      "line": 151,
+      "summary": "ghVerdict returns ghRule's value as-is, so a rule returning null (or any other value outside the key-or-undefined contract) now reads as allowed where the old checkGh denied anything !== undefined; map only undefined to null and turn any other non-string value into a deny key (e.g. a generic 'unknownRule' REASONS entry) so a future rule cannot open the guard.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/hooks/command-guard-gh.mjs",
+      "line": 187,
+      "summary": "checkHttp's `requestRule(...) ?? null` turns a null from requestRule into an allow for curl and wget, where the old code denied (shown by injecting a null: old denies `curl zzz`/`wget zzz`, new allows); normalise only undefined to null here as well, using the same fail-closed mapping as ghVerdict.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/872/summary.md",
+      "line": null,
+      "summary": "'Risks and deviations' does not say that the null-to-allow change exists or that it reaches curl/wget too; once the code is fixed, state that the fail-closed contract is kept (or explain any remaining difference).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/work-ticket/references/refactoring.md",
+      "line": 100,
+      "summary": "The recipe line is over the 100-column printWidth the rest of the file follows; rewrap the paragraph.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/hooks/command-guard-gh.mjs",
+      "line": 105,
+      "summary": "isExpanded (DYNAMIC_WORD plus REAL_BRACE) repeats command-guard-rules.mjs's EXPANDED/isExpanded (line 90-94) word for word; now that both live in sibling rule modules, export one and import it (optional, the duplication predates this change).",
+      "resolution": "wontfix: the duplication predates this change and command-guard-rules.mjs is outside this ticket's Scope; the reviewer marked it optional"
+    }
+  ]
+}
