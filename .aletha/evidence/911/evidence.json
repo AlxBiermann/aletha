@@ -10,8 +10,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed[\\s\\S]*20 of 20 runs green",
       "exitCode": 0,
       "transcript": ".aletha/evidence/911/P1.txt",
-      "sourceHash": "feefdbdbd787b6056b4760c39f0576f319a81315602c12ef9fe338617dcf4383",
-      "changeHash": "13b20b05503001474b24e46c88455825d0fd7c0d31f7f1e4012ad93a7ef84f3a"
+      "sourceHash": "5bc4ff9b14902f5fc8c238020ea74e99330bc4bfc035d453ac667b1ee9082c6e",
+      "changeHash": "cd71e85ea2c06ece682cce912ab71b17e88c6e9483fe70866ae5e675e561d5aa"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/911/P2.txt",
-      "sourceHash": "feefdbdbd787b6056b4760c39f0576f319a81315602c12ef9fe338617dcf4383",
-      "changeHash": "13b20b05503001474b24e46c88455825d0fd7c0d31f7f1e4012ad93a7ef84f3a"
+      "sourceHash": "5bc4ff9b14902f5fc8c238020ea74e99330bc4bfc035d453ac667b1ee9082c6e",
+      "changeHash": "cd71e85ea2c06ece682cce912ab71b17e88c6e9483fe70866ae5e675e561d5aa"
     }
   ]
 }
