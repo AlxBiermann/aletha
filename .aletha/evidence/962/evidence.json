@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "issue": 962,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "32 runs of the slow-to-start test (4 rounds of 8 at once, next to one yes > /dev/null per CPU) all exit 0",
+      "command": "d=$(mktemp -d)\nburners=()\nfor i in $(seq \"$(getconf _NPROCESSORS_ONLN)\"); do yes > /dev/null & burners+=($!); disown; done\ntrap 'kill \"${burners[@]}\"; rm -rf \"$d\"' EXIT\ngreen=0\nfor round in 1 2 3 4; do\n  runs=()\n  for copy in 1 2 3 4 5 6 7 8; do\n    pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify-skill/run.test.ts -t \"slow to start\" > \"$d/$round-$copy.log\" 2>&1 &\n    runs+=($!)\n  done\n  for run in \"${runs[@]}\"; do wait \"$run\" && green=$((green + 1)); done\ndone\ngrep -h 'Tests ' \"$d\"/*.log | sort | uniq -c\necho \"$green of 32 runs green\"\n[ \"$green\" -eq 32 ]",
+      "expectExit": 0,
+      "expectOutput": "Tests +1 passed[\\s\\S]*32 of 32 runs green",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/962/P1.txt",
+      "sourceHash": "7dd11a31f0368a819b3476434dc0ed0540beb6bca44600ffcd6d335f0c5784c4",
+      "changeHash": "8f2e78bbbee259aa47a3e82d0609aff8785e2883ff73c7086459c310f4ec8d89"
+    },
+    {
+      "id": "P2",
+      "claim": "the static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/962/P2.txt",
+      "sourceHash": "7dd11a31f0368a819b3476434dc0ed0540beb6bca44600ffcd6d335f0c5784c4",
+      "changeHash": "8f2e78bbbee259aa47a3e82d0609aff8785e2883ff73c7086459c310f4ec8d89"
+    }
+  ]
+}
