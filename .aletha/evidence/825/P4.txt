@@ -1,0 +1,9 @@
+
+/Users/alexanderbiermann/Develop/trellis-worktrees/825/fixtures/eslint-plugin/vue/watchers.js
+  12:3  error  `watch()` only writes derived state into `fullName`. Fix: derive it with `computed(() => …)`, or with a writable `computed({ get, set })`; keep watchers for work outside Vue's state (a request, storage, the DOM)            aletha/no-derived-watch
+  15:3  error  `watchEffect()` only writes derived state into `initials`. Fix: derive it with `computed(() => …)`, or with a writable `computed({ get, set })`; keep watchers for work outside Vue's state (a request, storage, the DOM)      aletha/no-derived-watch
+  16:3  error  `watchPostEffect()` only writes derived state into `greeting`. Fix: derive it with `computed(() => …)`, or with a writable `computed({ get, set })`; keep watchers for work outside Vue's state (a request, storage, the DOM)  aletha/no-derived-watch
+  23:3  error  `watchSyncEffect()` only writes derived state into `length`. Fix: derive it with `computed(() => …)`, or with a writable `computed({ get, set })`; keep watchers for work outside Vue's state (a request, storage, the DOM)    aletha/no-derived-watch
+
+✖ 4 problems (4 errors, 0 warnings)
+

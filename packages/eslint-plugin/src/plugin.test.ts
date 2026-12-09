@@ -83,6 +83,14 @@ describe("plugin", () => {
     expect(plugin.configs.angular.ignores).toBeUndefined();
   });
 
+  it("the vue preset registers the plugin as aletha and turns no-derived-watch on", () => {
+    expect(plugin.configs.vue.name).toBe("aletha/vue");
+    expect(plugin.configs.vue.plugins).toEqual({ aletha: plugin });
+    expect(plugin.configs.vue.rules).toEqual({ "aletha/no-derived-watch": "error" });
+    expect(plugin.configs.vue.files).toBeUndefined();
+    expect(plugin.configs.vue.ignores).toBeUndefined();
+  });
+
   it("the test preset registers the plugin as aletha and turns no-flake-workarounds and no-imperative-timers on", () => {
     expect(plugin.configs.test.name).toBe("aletha/test");
     expect(plugin.configs.test.plugins).toEqual({ aletha: plugin });
@@ -94,7 +102,7 @@ describe("plugin", () => {
     expect(plugin.configs.test.ignores).toBeUndefined();
   });
 
-  it("node, react, electron and test stack in one config: each preset's rule reports", () => {
+  it("node, react, electron, vue and test stack in one config: each preset's rule reports", () => {
     const code = [
       'import { BrowserWindow } from "electron";',
       'import { useEffect } from "react";',
@@ -102,14 +110,16 @@ describe("plugin", () => {
       "useEffect(run);",
       "new BrowserWindow({ webPreferences: { sandbox: false } });",
       'it.skip("starts", run);',
+      "watch(first, (a) => { fullName.value = a; });",
     ].join("\n");
-    const { node, react, electron, test } = plugin.configs;
-    const messages = new Linter().verify(code, [node, react, electron, test], "main.js");
+    const { node, react, electron, vue, test } = plugin.configs;
+    const messages = new Linter().verify(code, [node, react, electron, vue, test], "main.js");
     expect(messages.map(({ line, ruleId }) => `${String(line)} ${String(ruleId)}`)).toEqual([
       "3 aletha/no-imperative-timers",
       "4 aletha/no-use-effect",
       "5 aletha/no-unsafe-web-preferences",
       "6 aletha/no-flake-workarounds",
+      "7 aletha/no-derived-watch",
     ]);
   });
 
@@ -141,6 +151,7 @@ describe("plugin", () => {
         "./rules/no-unmanaged-subscribe.ts",
         "./rules/no-unsafe-web-preferences.ts",
         "./rules/no-use-effect.ts",
+        "./rules/no-derived-watch.ts",
       ]),
     );
     expect(valueImports).toEqual([]);
@@ -175,6 +186,13 @@ describe("message contract", () => {
   it("covers no-use-effect, which the react preset turns on as error", () => {
     expect(plugin.rules["no-use-effect"].meta?.messages).toHaveProperty("effect");
     expect(plugin.configs.react.rules?.["aletha/no-use-effect"]).toBe("error");
+  });
+
+  it("covers no-derived-watch, which the vue preset turns on as error", () => {
+    expect(plugin.rules["no-derived-watch"].meta?.messages).toEqual({
+      derived: expect.stringContaining(". Fix: derive it with `computed(") as string,
+    });
+    expect(plugin.configs.vue.rules?.["aletha/no-derived-watch"]).toBe("error");
   });
 
   it("covers no-flake-workarounds, which the test preset turns on as error", () => {

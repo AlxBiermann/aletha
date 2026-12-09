@@ -1,0 +1,19 @@
+## the preset reports every watcher in watchers.js that only writes refs, each with its fix
+$ eslint --config fixtures/eslint-plugin/vue-preset.config.mjs --format json fixtures/eslint-plugin/vue/watchers.js
+12:3 aletha/no-derived-watch watch() fullName
+15:3 aletha/no-derived-watch watchEffect() initials
+16:3 aletha/no-derived-watch watchPostEffect() greeting
+23:3 aletha/no-derived-watch watchSyncEffect() length
+exit 1
+
+## the preset reports Nuxt's auto-imported watch in nuxt.ts, not its DOM watcher
+$ eslint --config fixtures/eslint-plugin/vue-preset.config.mjs --format json fixtures/eslint-plugin/vue/nuxt.ts
+4:3 aletha/no-derived-watch watch() total
+exit 1
+
+## the preset passes clean.js (computed, a request, a storage write, fs.watch)
+$ eslint --config fixtures/eslint-plugin/vue-preset.config.mjs --format json fixtures/eslint-plugin/vue/clean.js
+
+exit 0
+
+drive eslint-vue-preset: ok
