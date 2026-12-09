@@ -1,0 +1,96 @@
+id: java/no-imperative-timers
+valid:
+  - |
+    import static org.awaitility.Awaitility.await;
+    import java.time.Duration;
+    class A {
+      void f() { await().atMost(Duration.ofSeconds(5)).until(() -> done); }
+    }
+  - |
+    import java.util.concurrent.TimeUnit;
+    class A {
+      String f(java.util.concurrent.CompletableFuture<String> future) throws Exception {
+        return future.get(5, TimeUnit.SECONDS);
+      }
+    }
+  - |
+    import java.util.concurrent.CountDownLatch;
+    import java.util.concurrent.TimeUnit;
+    class A {
+      boolean f(CountDownLatch latch) throws InterruptedException {
+        return latch.await(5, TimeUnit.SECONDS);
+      }
+    }
+  - |
+    class A {
+      void f() { sleep(1); }
+    }
+  - |
+    import static java.lang.Thread.sleep;
+    class A {
+      void sleep(int seconds) {}
+      void f() { sleep(1); }
+    }
+  - |
+    import static java.util.concurrent.TimeUnit.SECONDS;
+    class A {
+      long f() { return SECONDS.toMillis(1); }
+    }
+  - |
+    class A {
+      void f(Clock clock) { clock.sleep(1); }
+    }
+  - |
+    import static java.lang.Thread.currentThread;
+    class A {
+      void f() { currentThread().interrupt(); }
+    }
+invalid:
+  - |
+    class A {
+      void f() throws InterruptedException { Thread.sleep(100); }
+    }
+  - |
+    class A {
+      void f() throws InterruptedException { Thread.sleep(100, 5); }
+    }
+  - |
+    class A {
+      void f() throws InterruptedException { java.lang.Thread.sleep(100); }
+    }
+  - |
+    import java.time.Duration;
+    class A {
+      void f() throws InterruptedException { Thread.sleep(Duration.ofMillis(100)); }
+    }
+  - |
+    import java.util.concurrent.TimeUnit;
+    class A {
+      void f() throws InterruptedException { TimeUnit.SECONDS.sleep(1); }
+    }
+  - |
+    class A {
+      void f() throws InterruptedException { java.util.concurrent.TimeUnit.MILLISECONDS.sleep(1); }
+    }
+  - |
+    import static java.util.concurrent.TimeUnit.SECONDS;
+    class A {
+      void f() throws InterruptedException { SECONDS.sleep(1); }
+    }
+  - |
+    import static java.util.concurrent.TimeUnit.*;
+    class A {
+      void f() throws InterruptedException { MINUTES.sleep(1); }
+    }
+  - |
+    import static java.lang.Thread.sleep;
+    class A {
+      void f() throws InterruptedException { sleep(1); }
+    }
+  - |
+    import static java.lang.Thread.*;
+    class A {
+      Runnable r = () -> {
+        try { sleep(1); } catch (InterruptedException e) { throw new RuntimeException(e); }
+      };
+    }
