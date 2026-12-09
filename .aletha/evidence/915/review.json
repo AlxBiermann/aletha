@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 915,
+  "reviewer": "omp task Review915",
+  "changedHash": "70cb6a19e8dd454959e8309c4b645679715ac0da8c9ca6beb0fc7827a27a7d33",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/features/evidence.md",
+      "line": 218,
+      "summary": "The driving section still says the P5 symlink case writes `.aletha/evidence/media/home.png` and links `media/ev` to that folder, but the driver (and artifacts.test.ts) now use `.aletha/evidence/2/home.png` because the new root rule refuses `media/`; update the map to `.aletha/evidence/2` (another ticket's folder).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/features/evidence.md",
+      "line": 194,
+      "summary": "The 'Driving it with the CLI harness' section does not describe the new `driveEvidenceStrays` case, which runs after the stale case in the first copy (receipt pair accepted with `evidence ok: 3 run(s) of #1`, `.aletha/evidence/evil.mjs` and `.delos/receipts/evil.mjs` refused with exit 1 and their `rm` fixes, green again once removed); add it so every driven case is listed (checklist 10).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/evidence.md",
+      "line": 177,
+      "summary": "The artifact-rule paragraph still uses `media/ev` → `../.aletha/evidence/media` as its symlink example, a folder the new root rule refuses before the artifact rule is reached; change the example to another ticket's folder (`../.aletha/evidence/2`) as the tests and driver now do.",
+      "resolution": "fixed"
+    }
+  ]
+}
