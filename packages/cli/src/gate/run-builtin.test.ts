@@ -150,6 +150,41 @@ describe("built-in checks through aletha gate run", SPAWNS, () => {
     expect(changed).toEqual({ code: 0, out: "✔ map-drift\n\ngate: GREEN\n" });
   });
 
+  it("built-in map drift takes the policy base behind the check's base and --base", () => {
+    const dir = demoRepo("drift-policy-base", [
+      MAP_DRIFT,
+      { ...MAP_DRIFT, id: "own-drift", base: "main" },
+    ]);
+    const policy = JSON.parse(
+      readFileSync(join(REPO_ROOT, ".aletha/policy.json"), "utf8"),
+    ) as Record<string, unknown>;
+    mkdirSync(join(dir, ".aletha"), { recursive: true });
+    writeFileSync(
+      join(dir, ".aletha/policy.json"),
+      JSON.stringify({ ...policy, base: "refs/heads/main" }),
+    );
+    git(dir, "update-ref", "-d", "refs/remotes/origin/main");
+    appendFileSync(join(dir, COVERED), "// changed\n");
+    git(dir, "add", "-A");
+    git(dir, "commit", "-qm", "covered only");
+    const gate = aletha(dir, "gate", "run", "--config", "gate.json");
+    expect(gate.code).toBe(1);
+    expect(gate.out).toContain(`${MAP}: covered files changed since refs/heads/main`);
+    expect(gate.out).toContain(`${MAP}: covered files changed since main`);
+    git(dir, "branch", "later");
+    const changed = aletha(
+      dir,
+      "gate",
+      "run",
+      "--config",
+      "gate.json",
+      "--changed",
+      "--base",
+      "later",
+    );
+    expect(changed).toEqual({ code: 0, out: "✔ map-drift\n✔ own-drift\n\ngate: GREEN\n" });
+  });
+
   it("built-in checks run under --changed although no changed file matters to them", () => {
     const dir = demoRepo("changed");
     writeFileSync(join(dir, "notes.txt"), "untracked\n");

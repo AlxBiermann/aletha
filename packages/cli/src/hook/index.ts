@@ -55,7 +55,10 @@ export function hookCommand(): Command {
       "gate config, relative to the work tree's top level",
       GATE_CONFIG_PATH,
     )
-    .option("--base <ref>", `the ref gate run --changed measures from (default: ${DEFAULT_BASE})`)
+    .option(
+      "--base <ref>",
+      `the ref gate run --changed measures from (default: base of .aletha/policy.json, else ${DEFAULT_BASE})`,
+    )
     .action(async ({ harness, config, base }: StopFlags) => {
       const stdin = await readStdin();
       const options = { harness, stdin, config, ...(base === undefined ? {} : { base }) };

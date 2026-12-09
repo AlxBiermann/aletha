@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { lstatSync, readlinkSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
-import { branchPattern, isKeyed, issueFromBranch } from "@aletha/core";
+import { DEFAULT_BASE, branchPattern, isKeyed, issueFromBranch } from "@aletha/core";
 import { DEFAULT_POLICY_PATH, readPolicyFile } from "../policy/index.ts";
 
 /** A refusal with its reason and next step; the command prints it and exits 1. */
@@ -75,12 +75,15 @@ function currentBranch(cwd: string, env: NodeJS.ProcessEnv): string {
 }
 
 /**
- * `branchPrefix` of the policy in `dir`, the prefix of every ticket branch; a missing or invalid
- * policy is an `EvidenceFailure` with each problem, naming the file as `shown`.
+ * The policy in `dir`: `branchPrefix`, the prefix of every ticket branch, and the ref the change
+ * key is measured against (`base`, else `DEFAULT_BASE`); a missing or invalid policy is an
+ * `EvidenceFailure` with each problem, naming the file as `shown`.
  */
-function branchPrefix(dir: string, shown = DEFAULT_POLICY_PATH): string {
+function policyOf(dir: string, shown = DEFAULT_POLICY_PATH): { prefix: string; base: string } {
   const result = readPolicyFile(join(dir, DEFAULT_POLICY_PATH));
-  if ("policy" in result) return result.policy.branchPrefix;
+  if ("policy" in result) {
+    return { prefix: result.policy.branchPrefix, base: result.policy.base ?? DEFAULT_BASE };
+  }
   throw new EvidenceFailure(
     [
       `the ticket branch prefix (branchPrefix) comes from ${shown}, which cannot be used:`,
@@ -92,23 +95,25 @@ function branchPrefix(dir: string, shown = DEFAULT_POLICY_PATH): string {
 
 /**
  * The ticket branch of the checkout at `cwd`: the repo root, the branch, the issue of a
- * `<branchPrefix><N>-…` branch (null on any other branch) and that pattern for messages.
- * `branchPrefix` comes from the repo's `.aletha/policy.json`, or from the policy in `policyRoot`
- * when a judge other than the checkout decides what a ticket branch is (`evidence check` under
- * the gate): a branch must not turn its own check off by changing its prefix.
+ * `<branchPrefix><N>-…` branch (null on any other branch), that pattern for messages, and the ref
+ * its change key is measured against (`base`). Both come from the repo's `.aletha/policy.json`,
+ * or from the policy in `policyRoot` when a judge other than the checkout decides what a ticket
+ * branch is (`evidence check` under the gate): a branch must not turn its own check off by
+ * changing its prefix or its base.
  */
 export function ticketBranch(
   cwd: string,
   env: NodeJS.ProcessEnv,
   policyRoot?: string,
-): { root: string; branch: string; issue: number | null; pattern: string } {
+): { root: string; branch: string; issue: number | null; pattern: string; base: string } {
   const branch = currentBranch(cwd, env);
   const root = repoRoot(cwd);
-  const prefix =
+  const { prefix, base } =
     policyRoot === undefined
-      ? branchPrefix(root)
-      : branchPrefix(policyRoot, join(policyRoot, DEFAULT_POLICY_PATH));
-  return { root, branch, issue: issueFromBranch(branch, prefix), pattern: branchPattern(prefix) };
+      ? policyOf(root)
+      : policyOf(policyRoot, join(policyRoot, DEFAULT_POLICY_PATH));
+  const issue = issueFromBranch(branch, prefix);
+  return { root, branch, issue, pattern: branchPattern(prefix), base };
 }
 
 function entryKind(path: string): "file" | "symlink" | "other" {

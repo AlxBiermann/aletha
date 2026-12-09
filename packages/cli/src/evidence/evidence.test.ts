@@ -547,6 +547,108 @@ describe("aletha evidence summary", () => {
   });
 });
 
+/** This repo's policy with `branchPrefix` `agent/` and `base` set, or without `base` when null. */
+function policyWithBase(base: string | null): string {
+  const policy = JSON.parse(policyWith("agent/")) as Record<string, unknown>;
+  if (base === null) delete policy.base;
+  else policy.base = base;
+  return `${JSON.stringify(policy, null, 2)}\n`;
+}
+
+/**
+ * A throwaway repo without a remote: one committed source file and a policy whose `base` is
+ * `base` (none when null) on `trunk`, then `agent/1-probe` checked out with one more commit.
+ */
+function trunkRepo(base: string | null): string {
+  const dir = mkdtempSync(join(tmpdir(), "aletha-evidence-trunk-"));
+  repos.push(dir);
+  mkdirSync(join(dir, "src"));
+  writeFileSync(join(dir, "src/app.js"), "export const answer = 42;\n");
+  mkdirSync(join(dir, ".aletha"));
+  writeFileSync(join(dir, ".aletha/policy.json"), policyWithBase(base));
+  git(dir, "init", "-q", "-b", "trunk");
+  git(dir, "add", "-A");
+  git(dir, "commit", "-q", "-m", "base");
+  git(dir, "switch", "-q", "-c", "agent/1-probe");
+  writeFileSync(join(dir, "src/app.js"), "export const answer = 43;\n");
+  git(dir, "commit", "-qam", "branch");
+  return dir;
+}
+
+describe("policy base", () => {
+  it("records a proof against refs/heads/trunk without a remote and judges it current", () => {
+    const repo = trunkRepo("refs/heads/trunk");
+    const run = evidence(repo, ["run", "P1", "true succeeds", "--", "true"]);
+    expect(run).toEqual({ code: 0, out: "✔ P1 exit 0 → .aletha/evidence/1/P1.txt\n" });
+    expect(evidence(repo, ["check"])).toEqual({ code: 0, out: "evidence ok: 1 run(s) of #1\n" });
+    const rerun = evidence(repo, ["rerun", "--check"]);
+    expect(rerun).toEqual({
+      code: 0,
+      out: "✔ P1 exit 0 → .aletha/evidence/1/P1.txt\nevidence: 1 proofs pass, 0 fail\n",
+    });
+    // The branch moves on: the run recorded against trunk's merge base is stale now.
+    writeFileSync(join(repo, "src/app.js"), "export const answer = 44;\n");
+    const stale = evidence(repo, ["check"]);
+    expect(stale.code).toBe(1);
+    expect(stale.out).toContain("P1");
+  });
+
+  it("measures evidence check under the gate against the judge's base, not the tree's", () => {
+    const repo = trunkRepo("refs/heads/trunk");
+    expect(evidence(repo, ["run", "P1", "claim", "--", "true"]).code).toBe(0);
+    // trunk moves to `judged`: the tree's own base is gone, the judge names the new one.
+    git(repo, "branch", "-m", "trunk", "judged");
+    const judge = mkdtempSync(join(tmpdir(), "aletha-evidence-judge-"));
+    repos.push(judge);
+    mkdirSync(join(judge, ".aletha"));
+    writeFileSync(join(judge, ".aletha/policy.json"), policyWithBase("refs/heads/judged"));
+    const own = evidence(repo, ["check"]);
+    expect(own.code).toBe(1);
+    expect(own.out).toContain("merge base with refs/heads/trunk, which cannot be found");
+    expect(evidence(repo, ["check"], { ...ENV, ALETHA_GATE_JUDGE: judge })).toEqual({
+      code: 0,
+      out: "evidence ok: 1 run(s) of #1\n",
+    });
+  });
+});
+
+describe("base ref cannot be found", () => {
+  it("names refs/remotes/origin/main and its fetch without a base in the policy", () => {
+    const repo = trunkRepo("refs/heads/trunk");
+    expect(evidence(repo, ["run", "P1", "claim", "--", "true"]).code).toBe(0);
+    writeFileSync(join(repo, ".aletha/policy.json"), policyWithBase(null));
+    for (const args of [["run", "P2", "claim", "--", "true"], ["rerun", "--check"], ["check"]]) {
+      const { code, out } = evidence(repo, args);
+      expect(code, args.join(" ")).toBe(1);
+      expect(out, args.join(" ")).toMatch(
+        /^evidence (run|rerun|check): changeHash is keyed to the branch's change against its merge base with refs\/remotes\/origin\/main, which cannot be found: .*; fetch it: git fetch origin main\n$/,
+      );
+    }
+  });
+
+  it("names the policy's base and the policy when that ref does not exist", () => {
+    const repo = trunkRepo("refs/heads/release");
+    const before = readFileSync(join(repo, "src/app.js"), "utf8");
+    const { code, out } = evidence(repo, ["run", "P1", "claim", "--", "touch src/ran"]);
+    expect(code).toBe(1);
+    expect(out).toMatch(
+      /^evidence run: changeHash is keyed to the branch's change against its merge base with refs\/heads\/release, which cannot be found: .*; create it, or name another ref as base in \.aletha\/policy\.json\n$/,
+    );
+    expect(existsSync(join(repo, "src/ran"))).toBe(false);
+    expect(existsSync(join(repo, BUNDLE))).toBe(false);
+    expect(readFileSync(join(repo, "src/app.js"), "utf8")).toBe(before);
+  });
+
+  it("names git fetch with the remote and branch of another remote-tracking base", () => {
+    const repo = trunkRepo("refs/remotes/upstream/develop");
+    const { code, out } = evidence(repo, ["run", "P1", "claim", "--", "true"]);
+    expect(code).toBe(1);
+    expect(out).toMatch(
+      /merge base with refs\/remotes\/upstream\/develop, .*; fetch it: git fetch upstream develop\n$/,
+    );
+  });
+});
+
 /** The physical path of `dir`, as `pwd` prints it inside bash (macOS links /var to /private/var). */
 function readCwd(dir: string): string {
   return spawnSync("bash", ["-c", "pwd -P"], { cwd: dir, encoding: "utf8" }).stdout.trim();

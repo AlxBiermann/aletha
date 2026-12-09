@@ -69,7 +69,8 @@ status: verified
   check: own process group, the budget's kill (its fix line then reads
   `fix: raise "budgetSeconds" (or pass --budget <s>); a built-in check always runs in full`), the
   output cap, a crash is a red check. The drift
-  base is `--base` (with `--changed`), else the check's `base`, else `refs/remotes/origin/main`.
+  base is `--base` (with `--changed`), else the check's `base`, else `base` of the judge's
+  `.aletha/policy.json` (#923), else `refs/remotes/origin/main`.
   Its red report is the command's own output (stdout and stderr interleaved). Green only on exit 0
   with the command's result line (`^map lint ok: [1-9]\d* file\(s\)$`,
   `^map drift ok: [1-9]\d* map file\(s\), `); exit 0 without it is red with
@@ -158,7 +159,9 @@ status: verified
   config is read: `unknown phase "later"; valid: static, exec`. `--changed` then decides per
   selected check; the budget starts with the first selected check and covers only the selection;
   a built-in needs the CLI entry script only when the selection holds one.
-- `--changed [--base <ref>]` (base default `refs/remotes/origin/main`): the changed files are
+- `--changed [--base <ref>]` (base default: `base` of the judge's `.aletha/policy.json` when the
+  file is there and names one, else `refs/remotes/origin/main`; a policy file that is there and
+  cannot be read is refused before a check runs, #923): the changed files are
   those `git diff --name-only -z --no-renames --diff-filter=d <merge base of base and HEAD>`
   lists (committed and uncommitted, deletions left out, a rename under its new name) plus untracked
   files that are not ignored, sorted, relative to the work tree's top level. Per selected check: no

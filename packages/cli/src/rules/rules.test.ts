@@ -56,6 +56,15 @@ const FIXTURES: Record<string, Fixture> = {
     allowed: "allowed.py",
     comments: { file: "comments.py", lines: [1, 2, 3], kind: "comment" },
   },
+  rust: {
+    found: {
+      "comments.rs": reported("rust", "no-comments", 4),
+      "timers.rs": reported("rust", "no-imperative-timers", 5),
+      "ignored.rs": reported("rust", "no-flake-workarounds", 2),
+    },
+    allowed: "allowed.rs",
+    comments: { file: "comments.rs", lines: [1, 3, 5], kind: "line_comment" },
+  },
 };
 
 const temps: string[] = [];
@@ -125,6 +134,9 @@ const RULE_IDS = [
   "python/no-flake-workarounds/retried",
   "python/no-flake-workarounds/skipped",
   "python/no-imperative-timers",
+  "rust/no-comments",
+  "rust/no-flake-workarounds",
+  "rust/no-imperative-timers",
 ];
 
 describe("ast-grep rules", () => {

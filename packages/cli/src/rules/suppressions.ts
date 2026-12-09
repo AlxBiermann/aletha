@@ -10,6 +10,7 @@ export const LANGUAGE_EXTENSIONS: Readonly<Record<string, readonly string[]>> = 
   java: [".java"],
   php: [".php"],
   python: [".py", ".py3", ".pyi", ".bzl"],
+  rust: [".rs"],
 };
 
 /** The text that makes ast-grep drop a finding on its line or the next; no flag turns that off. */
