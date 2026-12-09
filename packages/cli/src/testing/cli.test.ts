@@ -3,6 +3,7 @@ import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { MessageChannel, Worker } from "node:worker_threads";
 import { afterAll, describe, expect, it } from "vitest";
 import { createCli, runCli } from "./index.ts";
 
@@ -94,5 +95,28 @@ describe("runCli", () => {
     const result = createCli(program("throws", 'throw new Error("no");'))([]);
     expect(result).toMatchObject({ status: 1, stdout: "" });
     expect(result.stderr).toMatch(/^Error: no\n/);
+  });
+
+  it("gives the command the request's directory, whatever the thread's own view of it is", async () => {
+    // The test process stays where it is: only the request names SCRATCH (#901).
+    expect(process.cwd()).not.toBe(SCRATCH);
+    const body =
+      'console.log(process.cwd()); console.log((await import("node:path")).resolve("."));';
+    const worker = new Worker(new URL("./cli-worker.ts", import.meta.url), {
+      execArgv: [],
+      workerData: program("cwd", body).href,
+    });
+    try {
+      const done = new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT));
+      const { port1, port2 } = new MessageChannel();
+      const answer = new Promise<{ stdout: string }>((resolve) => {
+        port1.once("message", resolve);
+      });
+      worker.postMessage({ args: [], cwd: SCRATCH, done, port: port2 }, [port2]);
+      expect((await answer).stdout).toBe(`${SCRATCH}\n${SCRATCH}\n`);
+      port1.close();
+    } finally {
+      await worker.terminate();
+    }
   });
 });
