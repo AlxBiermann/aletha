@@ -31,9 +31,12 @@ const MIXED = "init/detect/mixed";
 const TWO_PYTHON_LOCKS = "init/detect/two-python-locks";
 const NO_MANIFEST = "init/detect/no-manifest";
 const ANGULAR = "init/detect/angular";
+const NUXT = "init/detect/nuxt";
+const VUE = "init/detect/vue";
 /** What an install or a build leaves in a reference fixture; detection does not need it. */
 const UNTRACKED = ["node_modules", "dist", ".next"];
-const NODE = "stack: node (no dependency electron, next, @angular/core, or vite with react)";
+const NODE =
+  "stack: node (no dependency electron, next, @angular/core, nuxt, vue, or vite with react)";
 const BARE = ["typescript: no", "build tools: none", "harness: none", "ci: none"];
 const NO_JAVASCRIPT = [
   "stack: none (no package.json)",
@@ -67,6 +70,8 @@ export const fixtures = [
   `${TWO_PYTHON_LOCKS}/poetry.lock`,
   `${NO_MANIFEST}/README.md`,
   `${ANGULAR}/package.json`,
+  `${NUXT}/package.json`,
+  `${VUE}/package.json`,
 ];
 
 const text = (lines) => `${lines.join("\n")}\n`;
@@ -290,12 +295,12 @@ function driveRefusedRoots(noManifest) {
   });
 }
 
+/** The output of a fixture without lockfile, harness or CI whose stack line is `stack`. */
+const npmOnly = (stack) =>
+  text([stack, "package manager: npm (no packageManager field, no lockfile)", ...BARE]);
+
 function driveAngular(dir) {
-  const angular = text([
-    "stack: angular (dependency @angular/core)",
-    "package manager: npm (no packageManager field, no lockfile)",
-    ...BARE,
-  ]);
+  const angular = npmOnly("stack: angular (dependency @angular/core)");
   expectExact({
     label: "a dependency @angular/core is the stack angular",
     args: ["init", "detect"],
@@ -320,11 +325,47 @@ function driveAngular(dir) {
     args: ["init", "detect"],
     cwd: dir,
     exit: 0,
-    out: text([
-      "stack: electron (dependency electron)",
-      "package manager: npm (no packageManager field, no lockfile)",
-      ...BARE,
-    ]),
+    out: npmOnly("stack: electron (dependency electron)"),
+  });
+}
+
+function driveNuxt(dir) {
+  expectExact({
+    label: "a dependency nuxt, next to vue, is the stack nuxt",
+    args: ["init", "detect"],
+    cwd: dir,
+    exit: 0,
+    out: npmOnly("stack: nuxt (dependency nuxt)"),
+  });
+}
+
+function driveVue(dir) {
+  const vue = npmOnly("stack: vue (dependency vue)");
+  expectExact({
+    label: "a dependency vue without nuxt is the stack vue",
+    args: ["init", "detect"],
+    cwd: dir,
+    exit: 0,
+    out: vue,
+  });
+  const manifest = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
+  const web = { ...manifest.dependencies, vite: "8.3.8" };
+  writeFileSync(join(dir, "package.json"), JSON.stringify({ ...manifest, dependencies: web }));
+  expectExact({
+    label: "with vite added, a Vite app with Vue, the stack is still vue",
+    args: ["init", "detect"],
+    cwd: dir,
+    exit: 0,
+    out: vue,
+  });
+  const desktop = { ...web, electron: "45.4.1" };
+  writeFileSync(join(dir, "package.json"), JSON.stringify({ ...manifest, dependencies: desktop }));
+  expectExact({
+    label: "with electron added the row electron, checked before vue, wins",
+    args: ["init", "detect"],
+    cwd: dir,
+    exit: 0,
+    out: npmOnly("stack: electron (dependency electron)"),
   });
 }
 
@@ -350,6 +391,10 @@ export default function drive() {
     driveHarnesses(harnesses);
     driveTwoLockfiles(twoLockfiles);
     driveAngular(angular);
+  });
+  withFixtures([NUXT, VUE], (nuxt, vue) => {
+    driveNuxt(nuxt);
+    driveVue(vue);
   });
   withFixtures(
     [CARGO, MIXED, TWO_PYTHON_LOCKS, NO_MANIFEST],
