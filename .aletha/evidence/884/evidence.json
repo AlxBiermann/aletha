@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "issue": 884,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A new policy protects pinned Delos keys and leaves receipts and config to the agent",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-policy.test.ts -t Delos",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/884/P1.txt",
+      "sourceHash": "f7c33fafa24c0efdbdb4d9398482b1e277b9a26c9afaf7cae336f11f3ef1c71e",
+      "changeHash": "cd95279482367c8e5acd9551d0101d528df29b8d8cf156e493b588f8f18530a6"
+    }
+  ]
+}
