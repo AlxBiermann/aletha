@@ -1,0 +1,107 @@
+{
+  "schema": 1,
+  "issue": 932,
+  "reviewer": "omp -p --no-session (fresh session, 4 rounds)",
+  "changedHash": "c123b90de6d501de62efb1a19212a9879b8027f1650ab13e0dad2fdb4ea9602c",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/cli/src/task/commands.ts",
+      "line": 172,
+      "summary": "`task set --status Backlog|Ready` is accepted on a task that is In progress or Done (reproduced: a Done task with branch `agent/2-two` went back to Backlog and kept its branch), so a hand edit undoes what `aletha task start`/`done` own; withFields should refuse a status change on an In progress or Done task and name start/done in the refusal.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/task/store.ts",
+      "line": 88,
+      "summary": "readRecord and readTask (line 100) catch only TaskError/SyntaxError, so an unreadable `<N>.json` or `<N>.md` (EACCES, reproduced) crashes with a Node stack trace instead of the one-line refusal naming the file; catch the read errors and report them as `task: <path>: <message>`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/task.ts",
+      "line": 109,
+      "summary": "The port does not match tools/ticket/body.mjs: PROOF_LINE `\\*\\* \\S.*` rejects `- [ ] **P1**  x`, which the ticket lint accepts; withoutComments (line 87) lets an unclosed `<!--` hide the malformed proof lines after it, which the ticket lint flags; and no shared fixture (e.g. tools/fixtures/ticket-*.md) ties the two grammars. Use `.+` as the ticket lint does, keep an unclosed comment as content, and test both linters against shared fixtures.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/drivers/task.mjs",
+      "line": 101,
+      "summary": "The driver re-implements the local folder key from packages/cli/src/local/folder.ts (`app-` + sha256 of the realpath of .git) instead of reading it from `aletha local path` as task.test.ts does; take the folder from the CLI so the rule lives in one place.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/features/task.md",
+      "line": 47,
+      "summary": "Several claims of the feature map have no driver case: `list --status`, `(waits for you)`, the In progress refusal, an unreadable policy, a folder outside git, a stray entry, a record that does not parse and a record without its body; add cases to drivers/task.mjs or drop the claims from the map.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/932/summary.md",
+      "line": 12,
+      "summary": "The summary says two runs never share a number, but no proof or test runs two `task new` processes at once, while `Untested until merge` says none; move the concurrency claim to `Untested until merge` or add a test that runs them concurrently.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/task/store.ts",
+      "line": 59,
+      "summary": "The default tracker `github-labels` is hard-coded here although packages/core/src/policy.ts defines it (TRACKER_ADAPTERS[0], 'an absent tracker means the first one'); export a default from core and use it.",
+      "resolution": "wontfix: core's policy.ts, which defines the default tracker, is outside this ticket's Scope; noted in summary.md"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/task/store.ts",
+      "line": 76,
+      "summary": "Every hidden or editor file in the task folder (`.DS_Store`, vim's `.1.md.swp` while someone edits a body) refuses every task command; the ticket asks for this, but ignoring dot-files other than the CLI's own `.<N>.json.<pid>.tmp` would avoid the lockout.",
+      "resolution": "wontfix: the ticket asks every entry that is no task file to be refused; the refusal names the file; noted in summary.md"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/features/task.md",
+      "line": 27,
+      "summary": "The map says every lint refusal reads `task: <file> is not ready: line <n>: \u2026`, but the missing-section message has no line number (`section \"## Proof criteria\" is missing`); reword the map to match.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/features/task.md",
+      "line": 40,
+      "summary": "This round the map adds the claim that every command refuses a task file that cannot be read, but no case in drivers/task.mjs covers it: only the vitest test does, and the driver checks broken stores with `list` and `show` only, not every command. Add a driver case that chmods a task file to 000 and asserts the `task: <path>: cannot be read: EACCES\u2026` refusal, or narrow the claim to what the driver checks (checklist item 10).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/task/commands.ts",
+      "line": 179,
+      "summary": "For a Done task the refusal says `its status changes only by aletha task done`, but `task done` does not change a Done task's status either. Make the Done case say its status no longer changes by hand, for example `task: #N is Done; its status is not set by hand`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/drivers/task.mjs",
+      "line": 249,
+      "summary": "The new unreadable-file cases expect `cannot be read: EACCES` after chmodSync(1.md, 0o000), but root ignores file modes, so as root every command reads the file and `drive task` (proof P5) fails; skip these cases when process.getuid?.() === 0, as packages/cli/src/correct/correct.test.ts:945 does.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/task/task.test.ts",
+      "line": 312,
+      "summary": "The 'task file that cannot be read' test has the same root problem (chmod 000 does not stop root from reading), so it fails when run as root; guard it with it.skipIf(process.getuid?.() === 0) like the repo's other permission tests.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/features/task.md",
+      "line": 37,
+      "summary": "The map says any status change of a task that is In progress or Done is refused, and this round gave Done its own message (`its status is not set by hand`), but the driver only covers the In progress case; add a driver case that sets a Done record's status and asserts the new line, or narrow the claim (checklist item 10).",
+      "resolution": "fixed"
+    }
+  ]
+}
