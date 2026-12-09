@@ -43,8 +43,8 @@
       "expectOutput": "cargo-test=cargo test --locked, ratchet=rm -rf \\.aletha/\\.cache/ratchet-aletha-rules [^\\n]* rules --out \\.aletha/\\.cache/ratchet-aletha-rules/aletha-rules\\.sarif [^\\n]*--admit-new-rules-if-changed \\.aletha/ratchet \\.aletha/gate\\.json, skills[\\s\\S]*drive init: ok",
       "exitCode": 0,
       "transcript": ".aletha/evidence/821/P4.txt",
-      "sourceHash": "cdc4e0eab93892b33bd32fa98855b7b44a470f930a90842cb79c11f7821f83d8",
-      "changeHash": "cfa99e0fbc5368a739897d2b13b4f0cdab9bf802c1ad1ed78ac66bf940f6abb6"
+      "sourceHash": "31800d9f38bf68384f2d39569b5a5ad1a7f768adbabb44d0baec6a210e69bf34",
+      "changeHash": "c317ae32908b1eac4b872163965bc5924fe435a43e12869f59e2d3f10a992f93"
     }
   ]
 }
