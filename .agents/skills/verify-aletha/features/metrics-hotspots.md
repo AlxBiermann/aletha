@@ -4,7 +4,7 @@ covers:
   - "packages/cli/src/metrics/hotspots*"
   - "packages/cli/src/metrics/index.ts"
   - "packages/cli/src/metrics/git.ts"
-last_verified: 2026-12-06
+last_verified: 2026-12-09
 status: verified
 ---
 
@@ -90,6 +90,9 @@ changes (the `not measured: findings` line); and the refusals of `--window 0` an
 ## Gotchas
 
 - `--until` defaults to today in UTC, so the output changes with the clock: proofs pin it.
+- `packages/cli/src/metrics/index.ts` registers `hotspots` next to its siblings: a change there
+  for another command (`metrics summary --schema`, #883) leaves `hotspots` as it was; drive it
+  again to see.
 - `bytes` and `violations` are read at `--ref`, not at `--until`: a file changed after the window
   shows its size of today, and a file deleted since gives no row (the text counts it).
 - A schema-2 baseline needs measured values for every count, so a hand-written one with counts

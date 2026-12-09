@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 883,
+  "reviewer": "omp task Review883",
+  "changedHash": "0e4fb7e5f2c543430176c2fc7b8bd07334652f16fdc467edec6ac9aa562a86a8",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/883/summary.md",
+      "line": 46,
+      "summary": "The claim that pinning `--schema 1` gives 'the same shape and values it read before #645' is wrong: before #645 `tokens_per_change` was always null, and schema 1 rows now carry the filled value; say 'the same shape (columns)' and note that tokens_per_change may now be filled.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/883/summary.md",
+      "line": 34,
+      "summary": "The After-merge step for Delos leaves out that an Aletha checkout from before this merge rejects `--schema` as an unknown option (commander error), so Delos must fall back to the unpinned call that accepts schema 1 on older checkouts; add that fallback to the step.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/metrics.md",
+      "line": 100,
+      "summary": "The code span `--schema 3: supported 1, 2; omit --schema for the latest (2)` is broken across a line with no list indent; keep it on one line or indent the continuation like the rest of the bullet.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/metrics-summary.ts",
+      "line": 63,
+      "summary": "`schemaEntry` repeats `wholeNumber`'s parse expression (line 135) and accepts '01' as schema 1; put the whole-number parse in one shared helper.",
+      "resolution": "fixed"
+    }
+  ]
+}
