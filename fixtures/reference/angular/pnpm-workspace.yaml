@@ -1,0 +1,9 @@
+# Makes this folder its own pnpm workspace root, outside the repository's root workspace.
+
+# Install scripts stay off: each package ships its native part as a prebuilt optional platform
+# package, so the build works after `pnpm install --frozen-lockfile --ignore-scripts`.
+allowBuilds:
+  "@parcel/watcher": false
+  esbuild: false
+  lmdb: false
+  msgpackr-extract: false
