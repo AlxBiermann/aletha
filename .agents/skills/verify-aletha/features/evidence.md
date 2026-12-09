@@ -144,6 +144,21 @@ status: verified
   most 50 MiB (raw bytes before base64; the page is about a third larger). Each refusal is exit 1
   and one line `evidence page: <run> <kind> <path> <cause>; <fix>` (the total names the largest
   file); the first in run and stored order wins.
+- Local mode (#925, `docs/architecture/local-mode.md`): every command keeps its files under the
+  state root (`stateRoot`, read in `ticketBranch`): the work tree when it holds
+  `.aletha/policy.json` (then everything above holds byte for byte), else the repository's local
+  folder when that holds one. There lie the policy that names the branch prefix and `base`, the
+  bundle, its transcripts and `usage.jsonl`, the lock and the page, at the same relative paths;
+  `evidence.json` keeps its relative `transcript` values. The branch, the change key and a
+  proof's working directory stay the work tree's (`run` started in a subfolder runs the proof at
+  the work tree's top). A stored artifact path under `.aletha/` is looked up in the state root,
+  any other in the work tree. Messages name a file in the local folder by its absolute path: the
+  run lines (`→ <local folder>/.aletha/evidence/<N>/P1.txt`), the missing record, `check`'s
+  problem lines, a missing transcript, `page: <local folder>/.aletha/.cache/evidence/<N>/…`, the
+  lock, and an invalid bundle as `the evidence bundle in <local folder> is invalid:`. Under a
+  local gate (`ALETHA_GATE_JUDGE` the local folder, the check run in the work tree) `check`
+  judges the local folder's bundle; a relative `ALETHA_HOME` in a work tree without its own
+  policy is refused (`ALETHA_HOME must be an absolute path, got "<value>"`).
 - Refusals, each with exit 1: off a `<branchPrefix><N>-…` branch (with the hint
   `node tools/ticket.mjs start <N>`; `rerun --check` exits 0 there instead), a missing or invalid
   policy (each problem, with the hint `aletha policy check`; also for `rerun --check`), outside a
@@ -233,6 +248,17 @@ path, and the page holds one `<video`, one `<img`, one `download=`, both chapter
 the CSP tag, the claim only escaped, no `<script`, no `http:`/`https:` and only `data:` in
 `src`/`href`; a second build is byte-identical (`cmp`); with `home.png` deleted the build is
 refused naming P3 and the path, and the page is gone.
+Last (#925, local mode), a copy of `fixtures/evidence/repo` without its `.aletha/` becomes a git
+repository on `trunk` with no remote, and its local folder under a temp `ALETHA_HOME` gets the
+fixture's policy with `base: refs/heads/trunk`, by hand. On `<prefix>1-probe`: `evidence check`
+names the missing record by its path in the local folder; `run P1` (a `grep` in the work tree)
+and `run P2` (`cd "$(aletha local path)"` and the media fixture, as `aletha drive web` writes
+there) print their transcripts' absolute paths in the local folder; `check` is
+`evidence ok: 2 run(s) of #1`, `rerun --check` passes both, `summary` lists both,
+`artifacts P2` registers the three `.aletha/.cache/drive/demo/` files from the local folder, and
+`page` prints the page's absolute path there, with the same content checks as above. The work
+tree's `git status --porcelain` stays empty and it gets no `.aletha/`. The temp home is shown as
+`<home>` in the transcript.
 
 ## Gotchas
 

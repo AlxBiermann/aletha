@@ -10,7 +10,6 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import {
-  NO_PAGE,
   SIGNATURE_BYTES,
   checkedPage,
   evidencePagePath,
@@ -21,7 +20,7 @@ import {
 import type { CheckedMedia, EvidenceRun, PageMedia, PageProbe } from "@aletha/core";
 import { fileState, readText, rootOf } from "./artifacts.ts";
 import type { ArtifactRoots } from "./artifacts.ts";
-import { EvidenceFailure, shownPath } from "./repo.ts";
+import { EvidenceFailure } from "./repo.ts";
 
 // `aletha evidence page`: the file system half. The checks, refusal texts and the HTML are
 // `core/src/evidence-page.ts`; this reads the files through a probe, encodes them as base64 and
@@ -90,20 +89,18 @@ export function removePage(root: string, issue: number): void {
 }
 
 /**
- * Builds the page of `issue` from `runs` (the validated bundle) at `commit`, under the state root
- * of `roots`, and returns the line to print: `page: <path>` (`shownPath` with `shownIn`), or
- * `NO_PAGE` when no run registered artifacts (nothing written). Any refusal throws an
- * `EvidenceFailure` before the page is written.
+ * Builds the page of `issue` from `runs` (the validated bundle) at `commit` under the state root
+ * of `roots` and returns its state-root-relative path, or null when no run registered artifacts
+ * (nothing written). Any refusal throws an `EvidenceFailure` before the page is written.
  */
 export function writePage(
   roots: ArtifactRoots,
   issue: number,
   runs: readonly EvidenceRun[],
   commit: string,
-  shownIn: string | undefined,
-): string {
+): string | null {
   const plan = plannedPage(runs);
-  if (plan.media.length === 0) return NO_PAGE;
+  if (plan.media.length === 0) return null;
   const checked = checkedPage(plan.media, probeOf(roots));
   if ("refusal" in checked) throw new EvidenceFailure(checked.refusal);
   const pageRuns = [...embedded(roots, checked.media)].map(([run, media]) => ({ run, media }));
@@ -118,5 +115,5 @@ export function writePage(
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(`${file}.tmp`, html);
   renameSync(`${file}.tmp`, file);
-  return `page: ${shownPath(page, shownIn)}`;
+  return page;
 }

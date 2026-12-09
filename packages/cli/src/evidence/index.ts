@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import {
+  NO_PAGE,
   evidenceBundlePath,
   evidenceTranscriptPath,
   isProofId,
@@ -264,8 +265,8 @@ function buildEvidencePage(): number {
   const repo = ticketRepo();
   const { issue, root, state, shownIn } = repo;
   removePage(state, issue);
-  const roots = { tree: root, state };
-  console.log(writePage(roots, issue, loadRuns(repo), shortHead(root), shownIn));
+  const page = writePage({ tree: root, state }, issue, loadRuns(repo), shortHead(root));
+  console.log(page === null ? NO_PAGE : `page: ${shownPath(page, shownIn)}`);
   return 0;
 }
 

@@ -172,3 +172,4 @@ Each ticket of #918 adds its line here.
 - #928: `aletha drive web` writes its default output to `.aletha/.cache/drive/<session>/` under the state root and prints paths relative to it.
 - #923: the policy's `base` replaces the fixed `refs/remotes/origin/main` in `aletha evidence`, `aletha hook stop`, `gate run --changed` and `aletha/map-drift`.
 - #927: `aletha verify install|new|list|doctor|drive|cleanup` and `aletha skills lint` default to the state root's `.agents/skills` (`localSkillsRoot`, [verify-skill.md](verify-skill.md#local-mode-927)); the generator skill has a section on local mode.
+- #925: `aletha evidence run|check|rerun|summary|artifacts|page` keep bundle, transcripts, lock and page under the state root and measure the work tree; an artifact path under `.aletha/` is looked up in the state root, so the media `aletha drive web` writes there register; under a local gate `aletha/evidence` judges the local folder's bundle ([evidence.md](evidence.md)).
