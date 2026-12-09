@@ -44,11 +44,14 @@ function noBranch(pattern: string): string {
 /** Output lines of a failing run shown after its report line. */
 const TAIL_LINES = 40;
 
-/** The issue of the current branch and the repo root, or an `EvidenceFailure` off a ticket branch. */
-function ticketRepo(): { issue: number; root: string } {
-  const { issue, root, pattern } = ticketBranch(process.cwd(), process.env);
+/**
+ * The issue of the current branch, the repo root and the policy's base, or an `EvidenceFailure`
+ * off a ticket branch.
+ */
+function ticketRepo(): { issue: number; root: string; base: string } {
+  const { issue, root, pattern, base } = ticketBranch(process.cwd(), process.env);
   if (issue === null) throw new EvidenceFailure(noBranch(pattern));
-  return { issue, root };
+  return { issue, root, base };
 }
 
 /** The runs of the bundle of `issue`, read while the caller holds its lock; none is a refusal. */
@@ -87,9 +90,9 @@ function report(run: EvidenceRun, output: string, note = ""): boolean {
 
 function runEvidence(argv: readonly string[]): number {
   const { id, claim, command, expectExit, expectOutput } = parseRunArgs(argv);
-  const { issue, root } = ticketRepo();
+  const { issue, root, base } = ticketRepo();
   withEvidenceLock(root, issue, () => readBundle(root, issue)); // refuses an invalid bundle
-  mergeBase(root); // refuses without origin/main before the proof runs
+  mergeBase(root, base); // refuses without the base ref before the proof runs
   const { exitCode, output } = executeProof(root, command);
   const entry: EvidenceRun = {
     id,
@@ -100,7 +103,7 @@ function runEvidence(argv: readonly string[]): number {
     exitCode,
     transcript: evidenceTranscriptPath(issue, id),
     sourceHash: sourceHash(root),
-    changeHash: branchChangeKey(root),
+    changeHash: branchChangeKey(root, base),
   };
   commitRuns(root, issue, [{ run: entry, output }]);
   return report(entry, output) ? 0 : 1;
@@ -112,8 +115,8 @@ function runEvidence(argv: readonly string[]): number {
  * `evidence: <n> proofs pass, <m> fail` follows the runs, as Stage 0's last line (#61); the stale
  * summary comes after it, so a stale record never ends on the count CI accepts.
  */
-function checkEvidence(root: string, stored: readonly EvidenceRun[]): number {
-  const current = branchChangeKey(root);
+function checkEvidence(root: string, base: string, stored: readonly EvidenceRun[]): number {
+  const current = branchChangeKey(root, base);
   let stale = 0;
   for (const r of stored) {
     const reason = staleReason(r.changeHash, current);
@@ -146,11 +149,12 @@ function checkEvidence(root: string, stored: readonly EvidenceRun[]): number {
  */
 function rerunOne(
   root: string,
+  base: string,
   stored: EvidenceRun,
   refresh: boolean,
 ): { run: EvidenceRun; rewritten: boolean; passed: boolean; output: string } {
   const { exitCode, output } = executeProof(root, stored.command);
-  const current = branchChangeKey(root);
+  const current = branchChangeKey(root, base);
   const storedTranscript = readFileSync(join(root, stored.transcript), "utf8");
   const reason = rewriteReason({ stored, storedTranscript, exitCode, output, current, refresh });
   if (reason === null) {
@@ -184,19 +188,19 @@ function rerunEvidence(check: boolean, refresh: boolean): number {
   if (check && refresh) {
     throw new UsageError("--refresh rewrites transcripts and --check writes nothing; pass one");
   }
-  const { issue, root, pattern } = ticketBranch(process.cwd(), process.env);
+  const { issue, root, pattern, base } = ticketBranch(process.cwd(), process.env);
   if (issue === null) {
     if (!check) throw new EvidenceFailure(noBranch(pattern));
     console.log(`evidence: not on a ticket branch (${pattern}), nothing to re-run`);
     return 0;
   }
   const stored = loadRuns(root, issue);
-  mergeBase(root); // refuses without origin/main before any proof runs
-  if (check) return checkEvidence(root, stored);
+  mergeBase(root, base); // refuses without the base ref before any proof runs
+  if (check) return checkEvidence(root, base, stored);
   let failed = 0;
   const written: WrittenRun[] = [];
   stored.forEach((r) => {
-    const result = rerunOne(root, r, refresh);
+    const result = rerunOne(root, base, r, refresh);
     if (!result.passed) failed++;
     if (result.rewritten) written.push({ run: result.run, output: result.output, replaces: r });
   });

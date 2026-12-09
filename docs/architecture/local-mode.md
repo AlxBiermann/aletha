@@ -74,7 +74,11 @@ change key, a proof's working directory, the files a check judges) stays the wor
   (`parsePolicy` and Stage 0's `validatePolicy`) are pinned by `fixtures/policy/cases/`.
 - `base`: a full ref name (`refs/…`), default `refs/remotes/origin/main`. A task branch starts
   from it and the change key, the stop hook and `gate run --changed` measure against it. A
-  repository without a remote sets `refs/heads/<branch>`.
+  repository without a remote sets `refs/heads/<branch>`. Where it is read: `aletha evidence`
+  (`run`, `rerun`, `check`) takes it from the policy it reads for the branch prefix (under the
+  gate the judge's), `aletha hook stop` from the work tree's policy, `gate run --changed` and the
+  built-in `aletha/map-drift` from the judge's `.aletha/policy.json`
+  ([gate-runner.md](gate-runner.md)).
 - This repo's `tools/ticket.mjs` refuses the local tracker: it stays on GitHub.
 
 ## Gate
@@ -166,3 +170,4 @@ Each ticket of #918 adds its line here.
 
 - #922: `cli/src/local` (`localFolder`, `stateRoot`) and `aletha local path`; nothing reads the state root yet.
 - #928: `aletha drive web` writes its default output to `.aletha/.cache/drive/<session>/` under the state root and prints paths relative to it.
+- #923: the policy's `base` replaces the fixed `refs/remotes/origin/main` in `aletha evidence`, `aletha hook stop`, `gate run --changed` and `aletha/map-drift`.

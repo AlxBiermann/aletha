@@ -855,3 +855,50 @@ describe("hook stop: the command", () => {
     },
   );
 });
+
+describe("hook stop: policy base", () => {
+  /**
+   * A copy of `fixtures/hook/repo` without a remote whose policy names `base` (none when null),
+   * with `list.json` (one check that prints the changed Markdown files and fails), committed on
+   * `trunk`, then `bot/7-probe` with `notes.md` changed and committed.
+   */
+  function trunkRepo(base: string | null): string {
+    const dir = tempDir();
+    cpSync(FIXTURE, dir, { recursive: true });
+    const path = join(dir, ".aletha/policy.json");
+    const policy = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
+    writeFileSync(path, JSON.stringify(base === null ? policy : { ...policy, base }));
+    const print =
+      'node -e "for (const f of process.argv.slice(1)) console.log(f); process.exit(1)"';
+    const check = { id: "list", files: ["**/*.md"], run: "exit 1", changed: `${print} {files}` };
+    writeFileSync(join(dir, "list.json"), JSON.stringify({ schema: 1, checks: [check] }));
+    writeFileSync(join(dir, "notes.md"), "notes\n");
+    writeFileSync(join(dir, "other.md"), "other\n");
+    git(dir, "init", "-q", "-b", "trunk");
+    git(dir, "add", "-A");
+    git(dir, "commit", "-q", "-m", "base");
+    git(dir, "switch", "-q", "-c", "bot/7-probe");
+    writeFileSync(join(dir, "notes.md"), "notes, on the branch\n");
+    git(dir, "commit", "-q", "-am", "branch");
+    return dir;
+  }
+
+  it("hands the policy base to gate run --changed, and --base over it", async () => {
+    const bases: (string | undefined)[] = [];
+    const recording: GateRunner = (_config, options) => {
+      bases.push(options?.base);
+      return red(_config, options);
+    };
+    await stop(trunkRepo("refs/heads/trunk"), FRESH, recording);
+    await stop(trunkRepo("refs/heads/trunk"), FRESH, recording, { base: "HEAD" });
+    await stop(trunkRepo(null), FRESH, recording);
+    expect(bases).toEqual(["refs/heads/trunk", "HEAD", undefined]);
+  });
+
+  it("lists the files changed since the policy base without a remote", SLOW, async () => {
+    const { reason } = await stop(trunkRepo("refs/heads/trunk"), FRESH, undefined, {
+      config: "list.json",
+    });
+    expect(reason).toMatch(/^✖ list\n\n✖ list\nnotes\.md\n\ngate: RED \(list\)/);
+  });
+});

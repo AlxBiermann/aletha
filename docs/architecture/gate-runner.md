@@ -26,6 +26,12 @@
   (`node base/tools/gate/launch.mjs --phase static --root pr`): the launcher starts the bundle
   with its own checkout, `base/`, as working directory and passes `--root` on as an absolute path
   ([One command](one-command.md)).
+- **The base `--changed` measures from.** Without `--base`, `aletha gate run --changed` measures
+  from `base` of the judge's `.aletha/policy.json` when that file is there and names one, else
+  `refs/remotes/origin/main` (`DEFAULT_BASE`); the built-in `aletha/map-drift` takes the same
+  default behind the run's `--base` and its row's `base` (#923). A policy file that is there and
+  cannot be read is refused before a check runs, when its `base` is needed; a missing one is no
+  problem. `aletha hook stop` hands the policy's `base` to its run unless `--base` is given.
 - **Check times in the report.** `aletha gate run --durations` ends each check's line with its
   seconds as Stage 0's `pnpm gate --durations` does (`✔ test (149.2 s)`; a skipped check and one
   the budget left unrun show `(0.0 s)`), so `gate-exec`'s log keeps its per-check times when
@@ -128,7 +134,8 @@
     history accept since #448) is no evidence.
   - It works on the git repository around the tree it runs in, as every `evidence` command does:
     the branch is that checkout's (`GITHUB_HEAD_REF` inside GitHub Actions) and the change key is
-    measured against `refs/remotes/origin/main`, so a judged tree is a checkout, not a bare copy.
+    measured against the judge's policy `base`, else `refs/remotes/origin/main` (#923), so a
+    judged tree is a checkout, not a bare copy.
     It writes nothing to the working tree; computing the change key stores blobs in the object
     database, as Stage 0's does.
   - What a ticket branch is, the judge says: under the gate the branch prefix comes from the

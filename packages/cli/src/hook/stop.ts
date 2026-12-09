@@ -44,7 +44,7 @@ export interface StopHookOptions {
   readonly env?: NodeJS.ProcessEnv;
   /** Gate config, relative to the work tree's top level. Default: `.aletha/gate.json`. */
   readonly config?: string;
-  /** The ref `gate run --changed` measures from. Default: `runGate`'s. */
+  /** The ref `gate run --changed` measures from. Default: the policy's `base`, else `runGate`'s. */
   readonly base?: string;
 }
 
@@ -241,7 +241,10 @@ async function judge(
   if (untouched(root, session, env)) {
     return { outcome: { kind: "untouched", issue } as const, ticket: null };
   }
-  return { outcome: await gateOutcome(root, issue, options, runner), ticket };
+  // Without `--base` the run measures from the policy's `base`, read here with the branch prefix.
+  const base = options.base ?? policy.base;
+  const gated = base === undefined ? options : { ...options, base };
+  return { outcome: await gateOutcome(root, issue, gated, runner), ticket };
 }
 
 /** Any failure as a red outcome: an expected one with its message, anything else as internal. */
