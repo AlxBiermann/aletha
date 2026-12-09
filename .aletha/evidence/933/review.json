@@ -2,7 +2,7 @@
   "schema": 1,
   "issue": 933,
   "reviewer": "omp fresh session (omp -p --no-session)",
-  "changedHash": "fa16475e4def3ea6791fd9aed8ec8fd62d0e1d34d95f9e6469a0b348551f354b",
+  "changedHash": "2ac8a4a020201ab505454e1429a5a30c20ce36fcdaffcab6e9b73a16235f26c1",
   "verdict": "approve",
   "findings": [
     {
@@ -81,6 +81,13 @@
       "line": 57,
       "summary": "Plain `git status --porcelain` quotes paths that contain spaces or non-ASCII characters and prints renames as `old -> new`, so `line.slice(3)` puts quoted or arrowed names into the refusal message. Fix: use `--porcelain -z` (splitting on NUL) or `-c core.quotePath=false`.",
       "resolution": "wontfix: the refusal is read by a person, and a quoted or arrowed name still names the file"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/task/task.test.ts",
+      "line": 72,
+      "summary": "The same env filter (`GIT_*`, `GITHUB_ACTIONS`, `GITHUB_HEAD_REF`) is now written out in about seven test files, including `correct.test.ts`, `evidence.test.ts`, `artifacts.test.ts` and `page.test.ts`; moving it into one shared test helper would keep these copies from drifting, but this fix follows the existing pattern correctly. I checked the other two variables the sibling tests drop: `ALETHA_EVIDENCE_RUN` and `ALETHA_GATE_JUDGE` are read only by `evidence check` and `receipt check`, and this test calls only `evidence run`, so they don't need filtering. Running `GITHUB_ACTIONS=true GITHUB_HEAD_REF=agent/933-leak pnpm exec vitest run packages/cli/src/task/task.test.ts` passed 16 of 16 tests.",
+      "resolution": "wontfix: a shared test env helper touches test files outside this ticket's Scope"
     }
   ]
 }
