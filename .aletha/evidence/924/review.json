@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "issue": 924,
-  "reviewer": "omp fresh session (omp -p --no-session), seven rounds",
-  "changedHash": "43be78769f61b9fde6c5a9b2815dc0636baf5e2959fe651c754cae376c2528e6",
+  "reviewer": "omp fresh session (omp -p --no-session), eight rounds",
+  "changedHash": "78978f926eda7d40b38b2b58994b9accdb1de8bc626491803fa62814e82439c3",
   "verdict": "approve",
   "findings": [
     {
