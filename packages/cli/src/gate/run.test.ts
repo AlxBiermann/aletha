@@ -568,6 +568,102 @@ describe("--changed", () => {
   });
 });
 
+/** This repo's policy with `base` set, or without it when null. */
+function policyText(base: string | null): string {
+  const policy = JSON.parse(readFileSync(join(REPO_ROOT, ".aletha/policy.json"), "utf8")) as Record<
+    string,
+    unknown
+  >;
+  if (base === null) delete policy.base;
+  else policy.base = base;
+  return `${JSON.stringify(policy, null, 2)}\n`;
+}
+
+describe("policy base", () => {
+  // No remote: `trunk` with the policy, then `feature` with one committed change.
+  const repo = join(SCRATCH, "policy-base");
+  mkdirSync(repo);
+  git(repo, "init", "-q", "-b", "trunk");
+  writeFiles(repo, {
+    ".aletha/policy.json": policyText("refs/heads/trunk"),
+    "a.md": "a\n",
+    "b.md": "b\n",
+  });
+  git(repo, "add", "-A");
+  git(repo, "commit", "-q", "-m", "base");
+  git(repo, "switch", "-q", "-c", "feature");
+  writeFiles(repo, { "a.md": "a, on the branch\n" });
+  git(repo, "commit", "-q", "-am", "feature work");
+  const list = config("policy-base", [
+    { id: "list", files: ["**/*.md"], run: "exit 1", changed: PRINT_ARGS },
+  ]);
+  const listed = "✖ list\n\n✖ list\na.md\n\ngate: RED (list)\n";
+
+  it("--changed without --base lists the files changed since the policy base", () => {
+    expect(gateRun(["--changed", "--config", list], repo)).toEqual({
+      code: 1,
+      stdout: listed,
+      stderr: "",
+    });
+  });
+
+  it("--base still overrides the policy base", () => {
+    expect(gateRun(["--changed", "--base", "HEAD", "--config", list], repo).stdout).toBe(
+      "– list (no changed files)\n\ngate: GREEN\n",
+    );
+  });
+
+  it("--changed reads the base from the judge's policy, not the judged tree's", () => {
+    const judge = join(SCRATCH, "policy-base-judge");
+    writeFiles(judge, { ".aletha/policy.json": policyText("refs/heads/trunk") });
+    const tree = join(SCRATCH, "policy-base-tree");
+    cpSync(repo, tree, { recursive: true });
+    writeFiles(tree, { ".aletha/policy.json": policyText("refs/heads/nope") });
+    git(tree, "commit", "-q", "-am", "the tree names another base");
+    // The tree's own base (refs/heads/nope) would be refused; the judge's lists its change.
+    expect(gateRun(["--changed", "--root", tree, "--config", list], judge)).toEqual({
+      code: 1,
+      stdout: listed,
+      stderr: "",
+    });
+  });
+
+  it("without a base in the policy and without origin/main the refusal names refs/remotes/origin/main", () => {
+    const plain = join(SCRATCH, "policy-base-none");
+    cpSync(repo, plain, { recursive: true });
+    writeFiles(plain, { ".aletha/policy.json": policyText(null) });
+    expect(gateRun(["--changed", "--config", list], plain)).toEqual({
+      code: 1,
+      stdout: "",
+      stderr:
+        "gate: base refs/remotes/origin/main does not resolve to a commit; run git fetch or pass --base <ref>\n",
+    });
+  });
+
+  it("an unreadable policy stops --changed before a check runs; --base or no file does not", async () => {
+    const broken = join(SCRATCH, "policy-base-broken");
+    cpSync(repo, broken, { recursive: true });
+    writeFiles(broken, { ".aletha/policy.json": "{ not json\n" });
+    const marker = join(SCRATCH, "policy-base-ran");
+    const touch = config("policy-base-touch", [{ id: "touch", run: `touch '${marker}'` }]);
+    const refused = await refusalOf(touch, { cwd: broken, env: ENV, changed: true });
+    expect(refused).toMatch(
+      /^gate: the default base comes from \.aletha\/policy\.json, which cannot be used:\n {2}.+\nfix the policy \(aletha policy check\) or pass --base <ref>$/,
+    );
+    expect(existsSync(marker)).toBe(false);
+    const given = await runGate(touch, { cwd: broken, env: ENV, changed: true, base: "HEAD~1" });
+    expect(given.green).toBe(true);
+    expect(existsSync(marker)).toBe(true);
+    rmSync(marker);
+    rmSync(join(broken, ".aletha/policy.json"));
+    // No policy file at all: the default ref, as before; this repo has no origin/main.
+    expect(await refusalOf(touch, { cwd: broken, env: ENV, changed: true })).toBe(
+      "gate: base refs/remotes/origin/main does not resolve to a commit; run git fetch or pass --base <ref>",
+    );
+    expect(existsSync(marker)).toBe(false);
+  });
+});
+
 describe("--edited", () => {
   const tree = join(SCRATCH, "edited-tree");
   writeFiles(tree, { "a.md": "a\n", "src/b.ts": "export {};\n", "src/c.md": "c\n" });

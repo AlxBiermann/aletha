@@ -18,7 +18,7 @@ export function rulesCommand(rulesDir: string = RULES_DIR): Command {
     )
     .option(
       "--ast-grep <path>",
-      `the ast-grep executable to run (default: @ast-grep/cli@${AST_GREP_VERSION} through npx)`,
+      `the ast-grep executable to run (default: @ast-grep/cli@${AST_GREP_VERSION} through the npx next to the running Node)`,
     )
     .action((options: RulesOptions) => {
       process.exitCode = runRules(options, rulesDir);

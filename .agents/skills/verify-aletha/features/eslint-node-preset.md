@@ -113,8 +113,8 @@ and exits 1; on `fixtures/eslint-plugin/node/catches.ts` it prints three errors 
 nothing and exits 0. A layer that may use timers, comments or a swallowing `catch` is a config
 entry after the preset (`ignores`, or the rule `off` for its `files`). In this repo the gate check
 `ratchet` runs the preset from the promoted bundle (`eslint.config.ratchet.js`, #171), with
-`aletha/no-comments` off until the owner decides on #16 and `aletha/no-swallowed-catch` off
-until ticket #769 turns it on and admits its counts; the regular `lint` (`eslint.config.js`) does
+`aletha/no-swallowed-catch` on (its existing violations admitted by #769) and `aletha/no-comments`
+off until the owner decides on #16; the regular `lint` (`eslint.config.js`) does
 not load the plugin.
 
 ## Driving it with the CLI harness

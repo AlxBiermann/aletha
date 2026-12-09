@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 816,
+  "reviewer": "omp task Review816",
+  "changedHash": "aa14dd6b1fdedd2582e0db185b1e02cab460a6b9c6550b46c3bb7fea9861aceb",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/cli/src/rules/ast-grep/rules/php/no-comments.yml",
+      "line": 20,
+      "summary": "The type-tag-docblock regex accepts any text after an allowed tag on the same line (`(?:[ \\t][^\\n]*)?`); probes show `/** @var int this counter is incremented whenever the user clicks… */`, `@param int $x The number of retries, because the upstream API is flaky on Mondays.`, `/** @var int @deprecated */`, `/** @var int $x @phpstan-ignore-next-line */` and `/** @return int @psalm-suppress MixedAssignment */` all pass. That lets free prose and suppressions past a no-comments rule, against the ticket's 'a docblock with prose … and `@phpstan-ignore…` and `@psalm-suppress` are reported'. Fix: limit the text after a tag to a type and an optional `&`/`...` `$name`, then the line end; reject any `@` and any word after `$name`, and allow a space inside a type only after `,` `:` `|` `&` `<` `{` `(` `=`, before `|` `&` `>` `}` `)`, or around `of`/`as`/`is`/`super`. Add these strings as invalid rule-test cases.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/stack-packs.md",
+      "line": 129,
+      "summary": "The 'Out of reach' cell says ast-grep's regex 'cannot tell a type from a description' and leaves out that `@phpstan-ignore…`, `@psalm-suppress` and `@deprecated` after a type tag on the same line also pass (the Reported cell says they are reported). Fix the rule as above and remove the claim; if the rule keeps the hole, state the suppression bypass outright.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/rules/ast-grep/rules/php/no-flake-workarounds.yml",
+      "line": 16,
+      "summary": "Only the literal `true` counts as no condition, so `if (1)`, `if (!false)`, `if ((true))`, `if (\\true)`, `if (true || $a)` and `elseif (true)` all exempt an unconditional skip (probed; `elseif (true)` passes because only the outer `if`'s condition is checked). Fix: also treat a condition with no variable, call or constant fetch as no condition (or at least integer literals, `!false` and parenthesised or `\\`-qualified `true`), check the condition of an enclosing `else_if_clause` too, and add invalid cases.",
+      "resolution": "wontfix: the literal-condition cases and elseif are fixed; `if (true || $a)` stays exempt because the condition reads a variable (catching it needs boolean evaluation), documented as a known miss"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/rules/ast-grep/rules/php/no-imperative-timers.yml",
+      "line": 22,
+      "summary": "The alias lookup is case-sensitive where PHP is not, and it is file-wide instead of per namespace. `USE FUNCTION sleep AS nap; nap(1);` and `use function usleep as rest; REST(1);` are missed. `namespace A { use function sleep as zz; } namespace B { function zz() {} zz(); }` is falsely reported. Fix: add `(?i)` to the `use function` regex, compare the alias case-insensitively, and stop the `inside` search at the enclosing `namespace_definition` body.",
+      "resolution": "wontfix: `(?i)` on `use function` and the per-namespace lookup are fixed; an alias called in another letter case (`REST(1)`) stays out of reach because ast-grep compares metavariables exactly, documented"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/rules/ast-grep/rules/php/no-comments.yml",
+      "line": 20,
+      "summary": "A tag with no type passes (`/** @var */`), although it carries nothing PHPStan reads. Fix: require at least one type token after the tag (the grammar in the major finding does this) and add `/** @var */` as an invalid case.",
+      "resolution": "fixed"
+    }
+  ]
+}

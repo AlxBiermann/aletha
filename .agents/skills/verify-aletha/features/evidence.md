@@ -24,7 +24,8 @@ status: verified
   `changeHash` (64 lowercase hex characters) is the **change key** of the branch, byte for byte
   the one Stage 0's
   `changeKey` (`tools/lib/change-key.mjs`, #263) computes on the same checkout (#192): every file
-  the branch changes against its merge base with `refs/remotes/origin/main` (committed or not,
+  the branch changes against its merge base with the policy's `base` (#923; under the gate the
+  judge's policy's), else `refs/remotes/origin/main` (committed or not,
   untracked included, `.aletha/evidence/` and `.delos/receipts/` excluded, `isKeyed`, #869; Stage 0
   excludes `.delos/receipts/` only from #871 on, and the rest of `.delos/` counts), a text file by
   its hunks with 3 lines of
@@ -152,9 +153,12 @@ status: verified
   ticket folder `<N>/`, and under `.delos/receipts/` any entry but a regular file `<N>.json` or
   `<N>.bundle.json`, each as
   `<path>: unexpected file|directory|entry; <root> holds only …. Fix: remove it: rm [-r] <path>`,
-  also before the first run), and no `refs/remotes/origin/main` for `run`, `rerun` and
-  `rerun --check` (the change key needs the merge base; git's message and
-  `fetch it: git fetch origin main`; refused before any proof runs, nothing written).
+  also before the first run), and a base ref that cannot be found for `run`, `rerun`,
+  `rerun --check` and `check` (the change key needs the merge base; git's message and, for
+  `refs/remotes/origin/main` without a `base` in the policy, `fetch it: git fetch origin main`, for
+  another ref under `refs/remotes/<remote>/<branch>` `git fetch <remote> <branch>`, for any other
+  ref `create it, or name another ref as base in .aletha/policy.json`; `run` and `rerun` refuse
+  before any proof runs, nothing written).
 
 ## How to get to it (user POV)
 

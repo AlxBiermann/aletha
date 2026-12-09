@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "issue": 769,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A new swallowed catch turns the ratchet red with the rule's fix",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'printf \"export function probe(text) {\\n  try {\\n    return JSON.parse(text);\\n  } catch {\\n    return null;\\n  }\\n}\\n\" > packages/core/src/probe.ts && pnpm gate --only ratchet'",
+      "expectExit": 1,
+      "expectOutput": "^packages/core/src/probe\\.ts: aletha/no-swallowed-catch 1 > 0 allowed$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/769/P1.txt",
+      "sourceHash": "565f1d25d4c4bbe7714307a2fddb4e8433b202242272d14a8417bf0df76e93b3",
+      "changeHash": "f1f9424fdf388bdabdbe379e3b80f6ce97c51df215fb2e90d775013daea35161"
+    },
+    {
+      "id": "P2",
+      "claim": "A catch that rethrows what it does not expect passes the ratchet",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'printf \"export function probe(text) {\\n  try {\\n    return JSON.parse(text);\\n  } catch (error) {\\n    if (!(error instanceof SyntaxError)) throw error;\\n    return null;\\n  }\\n}\\n\" > packages/core/src/probe.ts && pnpm gate --only ratchet'",
+      "expectExit": 0,
+      "expectOutput": "^✔ ratchet$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/769/P2.txt",
+      "sourceHash": "565f1d25d4c4bbe7714307a2fddb4e8433b202242272d14a8417bf0df76e93b3",
+      "changeHash": "f1f9424fdf388bdabdbe379e3b80f6ce97c51df215fb2e90d775013daea35161"
+    },
+    {
+      "id": "P3",
+      "claim": "The baseline holds the admitted counts in source files only",
+      "command": "jq -e '[.counts | to_entries[] | select(.value[\"aletha/no-swallowed-catch\"]) | .key] | length > 0 and all(test(\"\\\\.test\\\\.(ts|mjs)$\") | not)' .aletha/baseline.json",
+      "expectExit": 0,
+      "expectOutput": "^true$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/769/P3.txt",
+      "sourceHash": "565f1d25d4c4bbe7714307a2fddb4e8433b202242272d14a8417bf0df76e93b3",
+      "changeHash": "f1f9424fdf388bdabdbe379e3b80f6ce97c51df215fb2e90d775013daea35161"
+    },
+    {
+      "id": "P4",
+      "claim": "The config no longer holds the rule off",
+      "command": "grep -c -F 'no-swallowed-catch' eslint.config.ratchet.js",
+      "expectExit": 1,
+      "expectOutput": "^0$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/769/P4.txt",
+      "sourceHash": "565f1d25d4c4bbe7714307a2fddb4e8433b202242272d14a8417bf0df76e93b3",
+      "changeHash": "f1f9424fdf388bdabdbe379e3b80f6ce97c51df215fb2e90d775013daea35161"
+    },
+    {
+      "id": "P5",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/769/P5.txt",
+      "sourceHash": "565f1d25d4c4bbe7714307a2fddb4e8433b202242272d14a8417bf0df76e93b3",
+      "changeHash": "f1f9424fdf388bdabdbe379e3b80f6ce97c51df215fb2e90d775013daea35161"
+    }
+  ]
+}

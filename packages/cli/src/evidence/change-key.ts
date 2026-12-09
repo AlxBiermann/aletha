@@ -5,6 +5,7 @@ import type { Stats } from "node:fs";
 import { join } from "node:path";
 import { CONTEXT_LINES, DEFAULT_BASE, changeKey, fileHunks, isKeyed } from "@aletha/core";
 import type { ChangeSide, ChangedFile } from "@aletha/core";
+import { DEFAULT_POLICY_PATH } from "../policy/index.ts";
 import { EvidenceFailure } from "./repo.ts";
 
 // The git side of the change key (`changeKey` in `@aletha/core`): which files the branch changes,
@@ -84,18 +85,31 @@ function sha256(text: string): string {
 }
 
 /**
- * The merge base of HEAD with origin/main (`DEFAULT_BASE`), the change key's base; a missing ref
- * is an `EvidenceFailure` naming the fetch that brings it. `run` and `rerun` call it before any
- * proof runs, so they refuse first.
+ * The refusal when `ref`, the change key's base, cannot be found: a remote-tracking ref names the
+ * fetch that brings it, any other ref that it must exist or the policy's `base` name another.
  */
-export function mergeBase(root: string): string {
+function missingBase(ref: string, message: string): EvidenceFailure {
+  const remote = /^refs\/remotes\/([^/]+)\/(.+)$/.exec(ref);
+  const next =
+    remote === null
+      ? `create it, or name another ref as base in ${DEFAULT_POLICY_PATH}`
+      : `fetch it: git fetch ${remote[1] ?? ""} ${remote[2] ?? ""}`;
+  return new EvidenceFailure(
+    `changeHash is keyed to the branch's change against its merge base with ${ref}, which cannot be found: ${message}; ${next}`,
+  );
+}
+
+/**
+ * The merge base of HEAD with `ref` (the policy's `base`, else `DEFAULT_BASE`), the change key's
+ * base; a missing ref is an `EvidenceFailure` naming it and how to get it (`missingBase`). `run`
+ * and `rerun` call it before any proof runs, so they refuse first.
+ */
+export function mergeBase(root: string, ref: string): string {
   try {
-    return git(root, ["merge-base", DEFAULT_BASE, "HEAD"], { pinned: false }).trim();
+    return git(root, ["merge-base", ref, "HEAD"], { pinned: false }).trim();
   } catch (error) {
     if (!(error instanceof EvidenceFailure)) throw error;
-    throw new EvidenceFailure(
-      `changeHash is keyed to the branch's change against its merge base with ${DEFAULT_BASE}, which cannot be found: ${error.message}; fetch it: git fetch origin main`,
-    );
+    throw missingBase(ref, error.message);
   }
 }
 
@@ -236,12 +250,12 @@ function worktreeSides(root: string, paths: readonly string[]): Map<string, Chan
 
 /**
  * The change key of the branch checked out at `root`: each file it changes against its merge base
- * with origin/main, as the working tree holds it (untracked files included, whatever the index
- * says), hashed by `changeKey` of `@aletha/core`. Equal to `changeKey(root)` of Stage 0's
- * `tools/lib/change-key.mjs`.
+ * with `ref` (default `DEFAULT_BASE`, origin/main), as the working tree holds it (untracked files
+ * included, whatever the index says), hashed by `changeKey` of `@aletha/core`. Equal to
+ * `changeKey(root)` of Stage 0's `tools/lib/change-key.mjs`.
  */
-export function branchChangeKey(root: string): string {
-  const base = mergeBase(root);
+export function branchChangeKey(root: string, ref: string = DEFAULT_BASE): string {
+  const base = mergeBase(root, ref);
   const paths = branchFiles(root, base);
   const before = treeSides(root, base, paths);
   const after = worktreeSides(root, paths);

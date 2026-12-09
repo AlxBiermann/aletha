@@ -29,6 +29,7 @@ const ROOT = resolve(import.meta.dirname, "../../../..");
 const SUPPRESSION_ID = "ast-grep/suppression";
 
 const AST_GREP = join(ROOT, "node_modules/.bin/ast-grep");
+const BIN = join(ROOT, "packages/cli/src/bin.ts");
 const FIXTURE = join(ROOT, "fixtures/rules/python");
 const CONFIG = join(RULES_DIR, "sgconfig.yml");
 const EMPTY_LOG =
@@ -76,6 +77,25 @@ function script(dir: string, name: string, body: string): string {
 function aletha(cwd: string, args: string[], env?: NodeJS.ProcessEnv) {
   const result = runCli(args, env === undefined ? { cwd } : { cwd, env });
   return { code: result.status, stdout: result.stdout, out: result.output };
+}
+
+/**
+ * `aletha rules --out rules.sarif` in `root`, in a process of its own whose `process.execPath` a
+ * preload points into `nodeFolder`, as if that folder held the running Node.
+ */
+function rulesWithNodeIn(nodeFolder: string, root: string, env: NodeJS.ProcessEnv) {
+  const preload = join(tempDir(), "exec-path.mjs");
+  writeFileSync(preload, `process.execPath = ${JSON.stringify(join(nodeFolder, "node"))};\n`);
+  const args = ["--import", preload, BIN, "rules", "--out", "rules.sarif"];
+  const run = spawnSync(process.execPath, args, { cwd: root, encoding: "utf8", env });
+  return { code: run.status, out: run.stdout + run.stderr };
+}
+
+/** A folder holding an `npx` that records that it ran; `ran` says whether it did. */
+function plantedNpx() {
+  const dir = tempDir();
+  script(dir, "npx", `touch '${join(dir, "ran")}'\necho '${EMPTY_LOG}'`);
+  return { dir, ran: () => existsSync(join(dir, "ran")) };
 }
 
 describe("aletha rules", () => {
@@ -256,35 +276,39 @@ describe("aletha rules", () => {
     expect(readdirSync(cwd)).toEqual([]);
   });
 
-  it("pins the workspace's ast-grep and runs it through npx in the root, without npm_config_ variables", () => {
+  it("pins the workspace's ast-grep and runs it through the npx next to the running Node in the root, without npm_config_ variables", () => {
     const manifest = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as {
       devDependencies: Record<string, string>;
     };
     expect(AST_GREP_VERSION).toBe(manifest.devDependencies["@ast-grep/cli"]);
     const root = repo();
-    const bin = tempDir();
-    const record = (name: string) => `'${join(bin, name)}'`;
+    const node = tempDir();
+    const record = (name: string) => `'${join(node, name)}'`;
     script(
-      bin,
+      node,
       "npx",
       [
         `printf '%s\\n' "$PWD" > ${record("cwd")}`,
+        `printf '%s\\n' "$PATH" > ${record("path")}`,
         `env | grep -i '^npm_config_' > ${record("env")}`,
         `printf '%s\\n' "$@" > ${record("args")}`,
         `echo '${EMPTY_LOG}'`,
       ].join("\n"),
     );
+    const planted = plantedNpx();
     const env = {
       ...process.env,
-      PATH: `${bin}${delimiter}${process.env.PATH ?? ""}`,
+      PATH: `${planted.dir}${delimiter}${process.env.PATH ?? ""}`,
       npm_config_registry: "http://127.0.0.1:9/",
       NPM_CONFIG_USERCONFIG: join(root, ".npmrc"),
     };
-    const run = aletha(root, ["rules", "--out", "rules.sarif"], env);
+    const run = rulesWithNodeIn(node, root, env);
     expect(run.out).toBe("rules: 0 finding(s) in 0 file(s): rules.sarif\n");
     expect(run.code).toBe(0);
-    const recorded = (name: string) => readFileSync(join(bin, name), "utf8");
+    expect(planted.ran()).toBe(false);
+    const recorded = (name: string) => readFileSync(join(node, name), "utf8");
     expect(realpathSync(recorded("cwd").trimEnd())).toBe(realpathSync(root));
+    expect(recorded("path").trimEnd()).toBe(`${node}${delimiter}${env.PATH}`);
     expect(recorded("env")).toBe("");
     const globs = [
       ...ANY_DEPTH_FOLDERS.map((folder) => `!${folder}`),
@@ -311,6 +335,30 @@ describe("aletha rules", () => {
       ...globs.flatMap((glob) => ["--globs", glob]),
       ".",
     ]);
+  });
+
+  it("refuses with a fix when no npx is next to the running Node, and never runs the one on PATH", () => {
+    const root = repo();
+    const node = tempDir();
+    const planted = plantedNpx();
+    const env = { ...process.env, PATH: `${planted.dir}${delimiter}${process.env.PATH ?? ""}` };
+    const run = rulesWithNodeIn(node, root, env);
+    const npx = join(node, "npx");
+    expect(run.out).toBe(
+      `rules: cannot run ${npx}: spawnSync ${npx} ENOENT. Fix: install npm next to the Node in ${node}, or pass --ast-grep <path> to an ast-grep executable\n`,
+    );
+    expect(run.code).toBe(1);
+    expect(planted.ran()).toBe(false);
+    expect(existsSync(join(root, "rules.sarif"))).toBe(false);
+  });
+
+  it("gives the child a PATH of the running Node's folder alone when its own PATH is empty", () => {
+    const root = repo();
+    const node = tempDir();
+    script(node, "npx", `printf '%s\\n' "$PATH" > '${join(node, "path")}'\necho '${EMPTY_LOG}'`);
+    const run = rulesWithNodeIn(node, root, { ...process.env, PATH: "" });
+    expect(run.out).toBe("rules: 0 finding(s) in 0 file(s): rules.sarif\n");
+    expect(readFileSync(join(node, "path"), "utf8")).toBe(`${node}\n`);
   });
 
   it("knows the file extensions of every language it has rules for", () => {

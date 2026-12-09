@@ -29,12 +29,12 @@ function transcriptOf(root: string, run: EvidenceRun): string {
  * its transcript or is stale (`evidenceRunProblems`); an invalid record is an `EvidenceFailure`
  * naming each entry. Passes with the reason inside a proof run and off a ticket branch; every
  * passing end prints a line that starts with `evidence ok: `, which the gate's built-in
- * `aletha/evidence` requires. Under the gate (`ALETHA_GATE_JUDGE`) the branch prefix is the
- * judge's, so the judged tree cannot rename its branch out of the check.
+ * `aletha/evidence` requires. Under the gate (`ALETHA_GATE_JUDGE`) the branch prefix and the base
+ * are the judge's, so the judged tree cannot rename its branch out of the check.
  */
 export function checkBundle(cwd: string, env: NodeJS.ProcessEnv): number {
   if (env[EVIDENCE_RUN_ENV]) return verdict(0, ["evidence ok: inside an evidence run"]);
-  const { root, branch, issue, pattern } = ticketBranch(cwd, env, judgeRoot(env));
+  const { root, branch, issue, pattern, base } = ticketBranch(cwd, env, judgeRoot(env));
   if (issue === null) return verdict(0, [`evidence ok: branch "${branch}" is not ${pattern}`]);
   const bundle = readBundle(root, issue);
   if (bundle === null) {
@@ -46,7 +46,7 @@ export function checkBundle(cwd: string, env: NodeJS.ProcessEnv): number {
     {
       issue,
       runs: bundle.runs,
-      current: branchChangeKey(root),
+      current: branchChangeKey(root, base),
       transcriptOf: (run) => transcriptOf(root, run),
     },
     stripVTControlCharacters,

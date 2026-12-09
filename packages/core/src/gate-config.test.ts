@@ -538,6 +538,19 @@ describe("planCheck: built-in checks", () => {
     expect(DEFAULT_BASE).toBe("refs/remotes/origin/main");
   });
 
+  it("takes the policy base (defaultBase) only behind --base and the check's base", () => {
+    const defaultBase = "refs/heads/trunk";
+    expect(planCheck(mapDrift, { cli, defaultBase })).toMatchObject({
+      command: `${prefix} 'map' 'drift' '--base' 'refs/heads/trunk'`,
+    });
+    expect(planCheck(driftFrom, { cli, defaultBase })).toMatchObject({
+      command: `${prefix} 'map' 'drift' '--base' 'refs/remotes/origin/develop'`,
+    });
+    expect(planCheck(mapDrift, { cli, base: "v1", defaultBase })).toMatchObject({
+      command: `${prefix} 'map' 'drift' '--base' 'v1'`,
+    });
+  });
+
   it("runs a built-in in full under --changed, even when nothing changed", () => {
     expect(planCheck(mapLint, { cli, changedFiles: [] })).toEqual(planCheck(mapLint, { cli }));
     expect(planCheck(mapDrift, { cli, changedFiles: ["a.md"] })).toEqual(

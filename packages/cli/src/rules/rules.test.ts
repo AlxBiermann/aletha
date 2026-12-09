@@ -49,6 +49,15 @@ const FIXTURES: Record<string, Fixture> = {
     allowed: "Allowed.java",
     comments: { file: "Comments.java", lines: [5, 8], kind: "line_comment" },
   },
+  php: {
+    found: {
+      "comments.php": reported("php", "no-comments", 4),
+      "timers.php": reported("php", "no-imperative-timers", 5),
+      "SkippedTest.php": reported("php", "no-flake-workarounds", 3),
+    },
+    allowed: "allowed.php",
+    comments: { file: "comments.php", lines: [3, 4, 6, 13], kind: "comment" },
+  },
   python: {
     found: {
       "comments.py": reported("python", "no-comments", 3),
@@ -58,6 +67,15 @@ const FIXTURES: Record<string, Fixture> = {
     },
     allowed: "allowed.py",
     comments: { file: "comments.py", lines: [1, 2, 3], kind: "comment" },
+  },
+  rust: {
+    found: {
+      "comments.rs": reported("rust", "no-comments", 4),
+      "timers.rs": reported("rust", "no-imperative-timers", 5),
+      "ignored.rs": reported("rust", "no-flake-workarounds", 2),
+    },
+    allowed: "allowed.rs",
+    comments: { file: "comments.rs", lines: [1, 3, 5], kind: "line_comment" },
   },
 };
 
@@ -124,10 +142,16 @@ const RULE_IDS = [
   "java/no-flake-workarounds/retried",
   "java/no-flake-workarounds/skipped",
   "java/no-imperative-timers",
+  "php/no-comments",
+  "php/no-flake-workarounds",
+  "php/no-imperative-timers",
   "python/no-comments",
   "python/no-flake-workarounds/retried",
   "python/no-flake-workarounds/skipped",
   "python/no-imperative-timers",
+  "rust/no-comments",
+  "rust/no-flake-workarounds",
+  "rust/no-imperative-timers",
 ];
 
 describe("ast-grep rules", () => {

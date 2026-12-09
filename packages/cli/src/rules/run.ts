@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { delimiter, dirname, join, resolve } from "node:path";
 import { RatchetInputError, parseSarifResults, type SarifFileResult } from "@aletha/core";
 import { excludedGlobs, suppressionRun } from "./suppressions.ts";
 
@@ -44,11 +44,19 @@ const NO_IGNORE = ["vcs", "dot", "exclude", "global", "parent", "hidden"].flatMa
 ]);
 
 /**
+ * The `npx` installed with the running Node, next to it. Under `npm run` (or any `PATH` with
+ * `<repo>/node_modules/.bin` first) a lookup on `PATH` would run a repository's `npx` or `node`.
+ * One line naming the program, so `pnpm promote`'s bundle guard admits this one use of `execPath`
+ * (`ADMITTED_CODE` in `tools/promote-code.mjs`).
+ */
+const NPX = join(dirname(process.execPath), "npx");
+
+/**
  * How ast-grep is run over the working directory with the rules in `rulesDir`. The config is
  * passed by its absolute path, so a `sgconfig.yml` of the scanned repository is never read. An
  * `astGrep` path is made absolute against the working directory, so `--root` cannot turn it into a
- * file of the scanned repository. Without one `npx` (looked up on `PATH`) runs the pinned release
- * with `--prefix` at the rules folder: npx then neither runs an `@ast-grep/cli` from the
+ * file of the scanned repository. Without one the `npx` next to the running Node runs the pinned
+ * release with `--prefix` at the rules folder: npx then neither runs an `@ast-grep/cli` from the
  * repository's `node_modules` nor reads its `.npmrc`.
  */
 export function astGrepInvocation(rulesDir: string, astGrep: string | undefined): Invocation {
@@ -56,17 +64,22 @@ export function astGrepInvocation(rulesDir: string, astGrep: string | undefined)
   const scan = ["scan", "-c", config, "--format", "sarif", ...NO_IGNORE, ...excludedGlobs(), "."];
   if (astGrep !== undefined) return { file: resolve(astGrep), args: scan };
   const pinned = `--package=@ast-grep/cli@${AST_GREP_VERSION}`;
-  return { file: "npx", args: ["--yes", "--prefix", rulesDir, pinned, "ast-grep", ...scan] };
+  return { file: NPX, args: ["--yes", "--prefix", rulesDir, pinned, "ast-grep", ...scan] };
 }
 
 /**
  * The child's environment: this one without npm's `npm_config_*` settings, in any case (npm and
- * pnpm pass the repository's to a script they run).
+ * pnpm pass the repository's to a script they run), and with the running Node's folder first on
+ * `PATH`, so the `#!/usr/bin/env node` of `npx` and of ast-grep's launcher finds that Node. No
+ * empty `PATH` entry is added: one would stand for the working directory, the scanned root.
  */
 function childEnv(): NodeJS.ProcessEnv {
-  return Object.fromEntries(
+  const env = Object.fromEntries(
     Object.entries(process.env).filter(([name]) => !/^npm_config_/i.test(name)),
   );
+  const path = env.PATH ?? "";
+  const folder = dirname(NPX);
+  return { ...env, PATH: path === "" ? folder : `${folder}${delimiter}${path}` };
 }
 
 /** The outcome of a step: its value, or the lines to print and exit 1 with. */
@@ -87,7 +100,11 @@ function scan(invocation: Invocation, root: string): Step<string> {
     stdio: ["ignore", "pipe", "pipe"],
   });
   if (run.error !== undefined) {
-    return { ok: false, lines: [`rules: cannot run ${invocation.file}: ${run.error.message}`] };
+    const line = `rules: cannot run ${invocation.file}: ${run.error.message}`;
+    const missing = "code" in run.error && run.error.code === "ENOENT";
+    if (invocation.file !== NPX || !missing) return { ok: false, lines: [line] };
+    const fix = `Fix: install npm next to the Node in ${dirname(NPX)}, or pass --ast-grep <path> to an ast-grep executable`;
+    return { ok: false, lines: [`${line}. ${fix}`] };
   }
   if (run.status !== 0) {
     const code = run.status === null ? String(run.signal) : String(run.status);
