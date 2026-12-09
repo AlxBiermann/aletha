@@ -20,6 +20,7 @@ import {
   expectRun,
   git,
   initGitRepo,
+  initRepo,
   aletha,
   withFixtures,
 } from "../scripts/drive.mjs";
@@ -46,6 +47,7 @@ export const fixtures = [
   "gate/edited/src/clean.txt",
   "gate/edited/src/todo.txt",
   "gate/edited/src/-dash todo.txt",
+  "gate/record/.aletha/policy.json",
   "feature-map/repo/.agents/skills/verify-demo/features/greet.md",
   "feature-map/repo/src/greet/index.js",
 ];
@@ -994,6 +996,85 @@ function driveResults() {
   });
 }
 
+/** The rounds file of issue 7 in the bundle of the judged tree `record/` (#866). */
+const ROUNDS = "record/.aletha/evidence/7/rounds.jsonl";
+
+/** Prints the rounds file and asserts its lines, each as `<source> [<red ids>]`. */
+function expectRounds(label, dir, expected) {
+  const text = readFileSync(join(dir, ROUNDS), "utf8");
+  console.log(`## ${label}\n$ cat ${ROUNDS}\n${text}`);
+  const lines = text
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => {
+      const { source, red } = JSON.parse(line);
+      return `${source} [${red.join(",")}]`;
+    });
+  if (JSON.stringify(lines) !== JSON.stringify(expected)) {
+    throw new DriveFailure(`${ROUNDS}: expected ${expected.join("; ")}`);
+  }
+  console.log("ok\n");
+}
+
+/**
+ * `--record pre-push` (#866), in a copy of `fixtures/gate/` whose `record/` (policy prefix
+ * `bot/`) is a git repo on ticket branch `bot/7-probe`: a red run under `--root record` prints
+ * the red report as ever and appends its line; a green run appends none; `--record later` and
+ * `--record` with `--fix` are refused; without a policy the run says so in one line, its report
+ * and exit code unchanged.
+ */
+function driveRecord() {
+  withFixtures(["gate"], (dir) => {
+    const tree = join(dir, "record");
+    initRepo(tree, []);
+    git(["add", "-A"], tree);
+    git(["commit", "-q", "-m", "base"], tree);
+    git(["switch", "-q", "-c", "bot/7-probe"], tree);
+    const record = ["--root", "record", "--record", "pre-push"];
+    expectExact({
+      label: "--record pre-push on a red run in a ticket branch: the report as ever",
+      args: ["gate", "run", "--config", "red.json", ...record],
+      cwd: dir,
+      exit: 1,
+      out: RED_REPORT,
+    });
+    expectExact({
+      label: "--record pre-push on a green run",
+      args: ["gate", "run", "--config", "green.json", ...record],
+      cwd: dir,
+      exit: 0,
+      out: "✔ always-green\n\ngate: GREEN\n",
+    });
+    expectRounds(
+      "the red run is a line of the judged tree's rounds.jsonl; the green one is none",
+      dir,
+      ["pre-push [always-red]"],
+    );
+    expectExact({
+      label: "--record takes only pre-push",
+      args: ["gate", "run", "--config", "red.json", "--record", "later"],
+      cwd: dir,
+      exit: 1,
+      out: 'gate: unknown --record "later"; valid: pre-push\n',
+    });
+    expectExact({
+      label: "--record with --fix is refused: a fix run is no push",
+      args: ["gate", "run", "--config", "../red.json", "--record", "pre-push", "--fix"],
+      cwd: tree,
+      exit: 1,
+      out: "gate: --record and --fix exclude each other; such a run is no push\n",
+    });
+    expectExact({
+      label: "without a policy nothing is recorded; the report and exit code stay",
+      args: ["gate", "run", "--config", "red.json", "--record", "pre-push"],
+      cwd: dir,
+      exit: 1,
+      out: `${RED_REPORT}gate: rounds not recorded: .aletha/policy.json is missing\n`,
+    });
+    expectRounds("the refused and unrecorded runs added nothing", dir, ["pre-push [always-red]"]);
+  });
+}
+
 export default function drive() {
   withFixtures(["gate"], (dir) => {
     expectExact({
@@ -1102,4 +1183,5 @@ export default function drive() {
   driveSelfHostBuiltins();
   driveFix();
   driveResults();
+  driveRecord();
 }
