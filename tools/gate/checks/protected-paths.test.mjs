@@ -319,6 +319,8 @@ describe("the protected-paths job in .github/workflows/protected-paths.yml", () 
     'case "$*" in',
     '  "api repos/o/r/pulls/7") cat "$PR_JSON" ;;',
     '  "api repos/o/r/pulls/7 --jq .head.sha") echo "$HEAD_AFTER" ;;',
+    // GitHub links no ticket to these PRs (the Approve step's tools/ci/ticket-author.mjs, #789).
+    '  "api graphql "*) echo \'{"data":{"repository":{"pullRequest":{"closingIssuesReferences":{"pageInfo":{"hasNextPage":false},"nodes":[]}}}}}\' ;;',
     '  "api --paginate repos/o/r/pulls/7/files") [ -z "$GH_FAIL" ] || exit 1; cat "$PAGES" ;;',
     '  "api repos/o/r/issues/7/labels --jq .[].name") printf "%s\\n" $LABELS ;;',
     '  "api -X DELETE repos/o/r/issues/7/labels/protected-paths") ;;',

@@ -45,19 +45,24 @@
     pending when a newer one queues, so an older run never approves after a newer one judged.
     `ship` skips cancelled `protected-paths` runs and takes the latest other one.
   - **Ticket author in CI (#789).** Paths are not the only reason a PR needs the code owner:
-    like `ship` since #742, the Approve step withholds the bot's approval from a PR whose ticket
-    neither `codeOwner` nor the App wrote. It runs `node tools/ci/ticket-author.mjs` from the
-    base branch on the PR it read (never the PR's code), which takes the tickets the PR closes (a
-    closing keyword in its body, `#N`, `<this repo>#N` or the issue's URL, and the head branch
-    `<branchPrefix><N>-…`), reads each one's REST author and approves only when every one is the
-    code owner (case ignored) or the App's bot `aletha-ai-workflow-agent[bot]` with type `Bot`
-    (`APP_BOT` there: CI holds no App token to ask for the slug, so a renamed App waits for the
-    owner until that line changes). Anything else, an unreadable ticket, more than 20 named, or
-    output other than one `approve: ` line, withholds: the step dismisses every `APPROVED` review
-    of `github-actions[bot]` at any head (an `edited` body that newly names a stranger's ticket
-    loses the approval of the same head), writes a notice and an "Approval withheld" summary and
-    stays green, so the ruleset's one required approval must come from the code owner. A PR that
-    names no ticket is approved as before.
+    like `ship` since #742, the Approve step withholds the bot's approval from a PR that names a
+    ticket neither `codeOwner` nor the App wrote. It runs `node tools/ci/ticket-author.mjs` from
+    the base branch on the PR it read (never the PR's code), which takes the tickets the PR names:
+    a closing keyword in its body (`#N`, `<this repo>#N` or the issue's URL, read more widely
+    than GitHub does), the head branch `<branchPrefix><N>-…` (`issueFromBranch`, as `ship` reads
+    it) and GitHub's own `closingIssuesReferences` (sidebar links included). It reads each one's
+    REST author and approves only when every one is the code owner (case ignored) or the App's
+    bot `aletha-ai-workflow-agent[bot]` with type `Bot` (`APP_BOT` there: CI holds no App token
+    to ask for the slug, so a renamed App waits for the owner until that line changes). Anything
+    else withholds: an unreadable ticket or link list, a full page of links, more than 20
+    tickets, or output other than one `approve: ` line. The step then dismisses every `APPROVED`
+    review of `github-actions[bot]` at any head (an `edited` body that newly names a stranger's
+    ticket loses the approval of the same head), writes a notice and an "Approval withheld"
+    summary and stays green, so the ruleset's one required approval must come from someone with
+    write access, the code owner for this repository. A withdrawal that fails labels the PR
+    `protected-paths` and fails the check, so a surviving bot approval does not go unseen. The
+    rule holds only for a PR that names its ticket: one that names none is approved as before.
+    `ship` always names it (`Closes #N` and the ticket branch).
   - **Withdrawal.** On a human verdict the job dismisses every `APPROVED` review by
     `github-actions[bot]` (never another reviewer's) before it labels the PR and fails; a failed
     list or dismissal is an `::error::`, the label is still set, the check is red either way. A

@@ -11,7 +11,8 @@ name: protected-paths
 on:
   # zizmor: ignore[dangerous-triggers] -- needed to label and approve the PR; checks out only the base branch, never PR code
   pull_request_target:
-    # `edited` covers a retargeted base branch.
+    # `edited` covers a retargeted base branch and a body edit that adds or removes a closing
+    # keyword (the ticket the Approve step judges the author of).
     types: [opened, synchronize, reopened, edited]
 
 permissions:
@@ -162,20 +163,25 @@ jobs:
           # The ticket's author, as `ship` judges it (#789): a ticket neither the code owner nor
           # the App wrote waits for the code owner, whatever paths the PR touches. Only exit 0 with
           # one `approve: ` line lets the approval through; anything else withholds it and
-          # withdraws every approval github-actions[bot] gave this PR, at any head.
+          # withdraws every approval github-actions[bot] gave this PR, at any head. A withdrawal
+          # that cannot be done labels the PR and fails the check: a bot approval of this head
+          # given before an `edited` body named the ticket would otherwise stand unseen.
           code=0
           ticket=$(node tools/ci/ticket-author.mjs < "$RUNNER_TEMP/pr.json") || code=$?
           if [ "$code" -ne 0 ] || [[ "$ticket" != "approve: "* ]] || [[ "$ticket" == *$'\n'* ]]; then
             printf '%s\n' "$ticket"
+            failed=""
             if ! ids=$(gh api --paginate "repos/$REPO/pulls/$PR/reviews" \
               | jq -r '.[] | select(.user.login == "github-actions[bot]" and .state == "APPROVED") | .id'); then
               echo "::error::could not list the reviews of PR #$PR to withdraw approvals of github-actions[bot]"
               ids=""
+              failed=1
             fi
             for id in $ids; do
               if ! gh api -X PUT "repos/$REPO/pulls/$PR/reviews/$id/dismissals" \
                 -f event=DISMISS -f message="protected-paths: the ticket's author is not confirmed as the code owner or the App; this PR waits for the code owner" > /dev/null; then
                 echo "::error::could not dismiss approval $id of github-actions[bot]"
+                failed=1
               fi
             done
             echo "::notice::not approved at $short: the ticket's author is not confirmed as the code owner or the App; this PR waits for the code owner"
@@ -190,6 +196,10 @@ jobs:
               printf '%s\n' "$ticket"
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
+            if [ -n "$failed" ]; then
+              gh api -X POST "repos/$REPO/issues/$PR/labels" -f 'labels[]=protected-paths' > /dev/null
+              exit 1
+            fi
             exit 0
           fi
           not_approved() {
