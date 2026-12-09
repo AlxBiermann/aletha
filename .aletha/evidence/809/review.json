@@ -2,7 +2,7 @@
   "schema": 1,
   "issue": 809,
   "reviewer": "omp task Review809",
-  "changedHash": "9fdc476d9edc3770cf4200970e82dca039a28f0aa2104b91897ff028adc46f9f",
+  "changedHash": "aaeb6fac553e64583fbb3bef1521af2f8eea930d41f69606a5a114b6feb98b0e",
   "verdict": "approve",
   "findings": [
     {
@@ -66,6 +66,13 @@
       "file": "docs/architecture/stack-packs.md",
       "line": 87,
       "summary": "The suppression paragraph names only the comment's own line and the next, but a bare `# ast-grep-ignore` at the top of a file followed by a blank line hides every finding in the file (tested: two timers hidden, one suppression counted); say so, and that the single count still fails the check.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/809/criteria.json",
+      "line": 11,
+      "summary": "The recorded change's hash and reason ('P4: the npx next to process.execPath …') belong to the previous issue text, and the issue has changed again (P4 now says plain `npx`); run the next ship with `--criteria-changed` and a reason saying npx comes from PATH again, rather than editing the file by hand.",
       "resolution": "fixed"
     }
   ]
