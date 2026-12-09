@@ -12,7 +12,6 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { localFolder } from "../local/folder.ts";
 import { runCli } from "../testing/index.ts";
 
 /** Tests here run git as a child process. */
@@ -66,7 +65,8 @@ function git(cwd: string, env: NodeJS.ProcessEnv, ...args: string[]): string {
 
 /**
  * A repository without Aletha files (one commit on `main`, with a revert `collect` would find)
- * and its local folder under a temp `ALETHA_HOME`, holding a local policy, built by hand.
+ * and its local folder under a temp `ALETHA_HOME`, holding a local policy, built by hand where
+ * `aletha local path` names it.
  */
 function localRepo() {
   const env = envWith(join(temp(), "home"));
@@ -77,7 +77,9 @@ function localRepo() {
   git(tree, env, "add", "-A");
   git(tree, env, "commit", "-q", "-m", "base");
   git(tree, env, "commit", "-q", "--allow-empty", "-m", 'Revert "x"');
-  const folder = localFolder(tree, { env });
+  const named = runCli(["local", "path"], { cwd: tree, env }).stderr;
+  const folder = /no local folder \((.+)\);/.exec(named)?.[1];
+  if (folder === undefined) throw new Error(`aletha local path named no folder: ${named}`);
   mkdirSync(join(folder, ".aletha"), { recursive: true });
   writeFileSync(join(folder, ".aletha/policy.json"), POLICY);
   return { tree, folder, env, queue: join(folder, QUEUE) };
