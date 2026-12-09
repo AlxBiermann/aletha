@@ -17,9 +17,15 @@ import {
   ratchetEslintConfig,
   renderGateWorkflow,
 } from "@aletha/core";
-import type { InitialGateInput, LintPreset, StopHookHarness, StopHookPlan } from "@aletha/core";
+import type {
+  InitialGateInput,
+  LintPreset,
+  SarifStep,
+  StopHookHarness,
+  StopHookPlan,
+} from "@aletha/core";
 import { DEFAULT_POLICY_PATH } from "../../policy/index.ts";
-import { agentsMd, agentsTextInput } from "./agents-text.ts";
+import { OWN_RULES_ID, agentsMd, agentsTextInput } from "./agents-text.ts";
 import type { InitInputs } from "./inputs.ts";
 
 export const POLICY_PATH = DEFAULT_POLICY_PATH;
@@ -71,10 +77,36 @@ export function lintPresets({ detection }: InitInputs): LintPreset[] {
 }
 
 /**
- * What `initialGateConfig` is given: each detected build tool's row and its preset's SARIF step,
- * then the rows of the tools the root configures (`configRowChecks`), and on a root with
- * `package.json` the script rows and ESLint. A tool whose lockfile has a rival gets none of them:
- * which one stays is a next step (`rivalsStep`).
+ * Aletha's own rules (`aletha rules`) as a SARIF step of the CLI `cli`: `static`, as ast-grep
+ * parses the files and runs no code of the repository; admitted on `.aletha/gate.json`, which
+ * holds the CLI line and so the pinned version that brings new rules (on a root with
+ * `package.json` the ESLint row's admission adds the manifest and lockfiles that pin it there).
+ */
+function ownRulesStep(cli: string): SarifStep {
+  return {
+    id: OWN_RULES_ID,
+    run: `${cli} rules --out {reports}${OWN_RULES_ID}.sarif`,
+    phase: "static",
+    admission: [GATE_CONFIG_PATH],
+  };
+}
+
+/**
+ * The ratchet's SARIF steps: each lint preset's (`lintPresets`), then on a root with a build tool
+ * other than JavaScript's one step of Aletha's own rules, which cover every language at once. A
+ * JavaScript-only root gets them from the ESLint plugin's presets instead.
+ */
+export function ratchetSteps(inputs: InitInputs): SarifStep[] {
+  const presets = lintPresets(inputs).map(({ step }) => step);
+  if (inputs.detection.buildTools.length === 0) return presets;
+  return [...presets, ownRulesStep(inputs.cli)];
+}
+
+/**
+ * What `initialGateConfig` is given: each detected build tool's row, then the rows of the tools
+ * the root configures (`configRowChecks`), the ratchet's SARIF steps (`ratchetSteps`), and on a
+ * root with `package.json` the script rows and ESLint. A tool whose lockfile has a rival gets no
+ * row nor preset: which one stays is a next step (`rivalsStep`).
  */
 function gateInput(inputs: InitInputs): InitialGateInput {
   const { cli, javascript, detection, rootEntries } = inputs;
@@ -82,7 +114,7 @@ function gateInput(inputs: InitInputs): InitialGateInput {
     ...detection.buildTools.flatMap(({ check, rival }) => (rival ? [] : [check])),
     ...configRowChecks(detection.buildTools, rootEntries),
   ];
-  const sarifSteps = lintPresets(inputs).map(({ step }) => step);
+  const sarifSteps = ratchetSteps(inputs);
   if (javascript === null) return { cli, typescript: false, buildChecks, sarifSteps };
   const { scripts, eslint, typescript } = javascript;
   return { cli, scripts, eslint, typescript, buildChecks, sarifSteps };
@@ -130,7 +162,7 @@ export function workflowRendering(inputs: InitInputs): Rendering[] {
 }
 
 export function agentsRendering(inputs: InitInputs): Rendering {
-  const text = { ...inputs, presets: lintPresets(inputs) };
+  const text = { ...inputs, presets: lintPresets(inputs), steps: ratchetSteps(inputs) };
   return { path: AGENTS_PATH, render: () => agentsMd(agentsTextInput(text)) };
 }
 
