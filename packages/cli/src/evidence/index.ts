@@ -23,6 +23,11 @@ import { branchChangeKey, mergeBase } from "./change-key.ts";
 import { rewriteReason } from "./rewrite.ts";
 import { EvidenceFailure, shortHead, sourceHash, ticketBranch } from "./repo.ts";
 
+// What `receipt check` shares with `evidence check`: the branch and judge rule, the change key.
+export { EVIDENCE_RUN_ENV } from "./proof.ts";
+export { branchChangeKey } from "./change-key.ts";
+export { EvidenceFailure, judgeRoot, ticketBranch } from "./repo.ts";
+
 const USAGE = `usage:
   aletha evidence run <P-id> "<claim>" [--expect-exit <n>] [--expect-output <regex>] -- <command…>
   aletha evidence rerun [--check | --refresh]

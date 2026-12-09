@@ -1,12 +1,32 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { lstatSync, readlinkSync } from "node:fs";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { branchPattern, isKeyed, issueFromBranch } from "@aletha/core";
 import { DEFAULT_POLICY_PATH, readPolicyFile } from "../policy/index.ts";
 
 /** A refusal with its reason and next step; the command prints it and exits 1. */
 export class EvidenceFailure extends Error {}
+
+/**
+ * The directory `aletha gate run` judges from, set by the runner for every check over any
+ * inherited value (the working directory without `--root`). Under the gate its policy says what
+ * a ticket branch is, as the judging tools' policy does for Stage 0's check.
+ */
+const GATE_JUDGE_ENV = "ALETHA_GATE_JUDGE";
+
+/**
+ * The judge's directory from `env`, or undefined outside the gate; a relative path is refused.
+ * `evidence check` and `receipt check` pass it to `ticketBranch`.
+ */
+export function judgeRoot(env: NodeJS.ProcessEnv): string | undefined {
+  const judge = env[GATE_JUDGE_ENV];
+  if (judge === undefined || judge === "") return undefined;
+  if (isAbsolute(judge)) return judge;
+  throw new EvidenceFailure(
+    `${GATE_JUDGE_ENV} must be an absolute path, got "${judge}"; aletha gate run sets it, outside the gate unset it`,
+  );
+}
 
 /** Runs git in `cwd`; returns stdout or throws an `EvidenceFailure` with git's message. */
 function git(args: readonly string[], cwd: string, input?: string): string {
