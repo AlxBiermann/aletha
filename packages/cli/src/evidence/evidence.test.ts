@@ -353,6 +353,41 @@ describe("aletha evidence run", () => {
     expect(error).toContain("  .aletha/evidence/1/usage.jsonl: unexpected entry; ");
     expect(error).not.toContain("EISDIR");
   });
+
+  it("refuses a stray entry at the evidence root in run, rerun --check and check", () => {
+    const repo = tempRepo();
+    evidence(repo, ["run", "P1", "claim", "--", "true"]);
+    writeFileSync(join(repo, ".aletha/evidence/evil.mjs"), "export default 1;\n");
+    writeFileSync(join(repo, ".aletha/evidence/.DS_Store"), "");
+    mkdirSync(join(repo, ".aletha/evidence/media"));
+    for (const args of [["run", "P2", "claim", "--", "true"], ["rerun", "--check"], ["check"]]) {
+      const { code, out } = evidence(repo, args);
+      expect(code, args.join(" ")).toBe(1);
+      expect(out).toContain(
+        [
+          `evidence ${args[0] ?? ""}: the evidence bundle is invalid:`,
+          "  .aletha/evidence/.DS_Store: unexpected file; .aletha/evidence/ holds only the ticket folders <N>/, each a directory. Fix: remove it: rm .aletha/evidence/.DS_Store",
+          "  .aletha/evidence/evil.mjs: unexpected file; .aletha/evidence/ holds only the ticket folders <N>/, each a directory. Fix: remove it: rm .aletha/evidence/evil.mjs",
+          "  .aletha/evidence/media: unexpected directory; .aletha/evidence/ holds only the ticket folders <N>/, each a directory. Fix: remove it: rm -r .aletha/evidence/media",
+        ].join("\n"),
+      );
+    }
+    rmSync(join(repo, ".aletha/evidence/evil.mjs"));
+    rmSync(join(repo, ".aletha/evidence/.DS_Store"));
+    rmSync(join(repo, ".aletha/evidence/media"), { recursive: true });
+    expect(runs(repo).map((r) => r.id)).toEqual(["P1"]);
+    expect(evidence(repo, ["check"]).code).toBe(0);
+  });
+
+  it("refuses a stray entry at the evidence root even before the first run", () => {
+    const repo = tempRepo();
+    mkdirSync(join(repo, ".aletha/evidence"));
+    writeFileSync(join(repo, ".aletha/evidence/evil.mjs"), "export default 1;\n");
+    const { code, out } = evidence(repo, ["run", "P1", "claim", "--", "true"]);
+    expect(code).toBe(1);
+    expect(out).toContain("  .aletha/evidence/evil.mjs: unexpected file; ");
+    expect(existsSync(join(repo, BUNDLE))).toBe(false);
+  });
 });
 
 describe("aletha evidence rerun", () => {

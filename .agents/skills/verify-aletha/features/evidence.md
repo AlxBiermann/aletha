@@ -148,7 +148,11 @@ status: verified
   policy (each problem, with the hint `aletha policy check`; also for `rerun --check`), outside a
   git repository (git's message, also for `rerun --check`), malformed arguments (with the usage),
   an invalid bundle (every problem at once: key path, duplicate id, transcript path, stray file in
-  the bundle folder, missing transcript), and no `refs/remotes/origin/main` for `run`, `rerun` and
+  the bundle folder, missing transcript; #915: any entry directly under `.aletha/evidence/` but a
+  ticket folder `<N>/`, and under `.delos/receipts/` any entry but a regular file `<N>.json` or
+  `<N>.bundle.json`, each as
+  `<path>: unexpected file|directory|entry; <root> holds only …. Fix: remove it: rm [-r] <path>`,
+  also before the first run), and no `refs/remotes/origin/main` for `run`, `rerun` and
   `rerun --check` (the change key needs the merge base; git's message and
   `fetch it: git fetch origin main`; refused before any proof runs, nothing written).
 

@@ -74,6 +74,14 @@
   own source state over the same two prefixes (AlxBiermann/delos#114); the rest of `.delos/`, its
   keys among it, still counts. Stage 0 leaves out `.delos/receipts/` only from #871 on; until
   then the two keys differ on a branch that touches it, and none in this repository does.
+  Because no key covers them, both roots hold only what their writers put there (#915): directly
+  under `.aletha/evidence/` only ticket folders `<N>/` (real directories), under
+  `.delos/receipts/` only regular files `<N>.json` and `<N>.bundle.json`. Every product reader of
+  a bundle (`readBundle`, so `evidence run`, `rerun`, `check`, `summary`) refuses any other entry,
+  a dotfile such as `.DS_Store`, a symlink or a directory with a receipt name included, one line
+  each ending in `. Fix: remove it: rm <path>` (`unkeyedRootIssues` in
+  `packages/core/src/evidence.ts`): a file there could otherwise change after review and proofs
+  without staling them. Stage 0 (`tools/lib/evidence-bundle.mjs`) follows in #955.
   **The product's key (#192):** `aletha evidence run` and `rerun` write the
   change key as `changeHash`, byte for byte the string Stage 0's `changeKey` computes on the same
   checkout (outside `.delos/receipts/`): the hashing is pure in `packages/core/src/change-key.ts`
