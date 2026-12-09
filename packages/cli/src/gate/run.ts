@@ -1,4 +1,4 @@
-import { existsSync, statSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import {
   DEFAULT_BASE,
@@ -16,23 +16,26 @@ import { DEFAULT_POLICY_PATH, readPolicyFile } from "../policy/index.ts";
 import { ProcessGroups, forwardSignals } from "../process/index.ts";
 import { listChangedFiles } from "./run-changed.ts";
 import { GateRefusal, readGateConfigFile } from "./run-config.ts";
-import { editChecks, editedFiles, refuseEdited } from "./run-edited.ts";
+import { editChecks, editedFiles } from "./run-edited.ts";
 import { executeCheck, fixTimedOut, notRun } from "./run-exec.ts";
+import { openRunResults, runSides } from "./run-judge.ts";
 import { recordedRun } from "./run-record.ts";
 import { renderReport } from "./run-report.ts";
 import type { TimedResult } from "./run-report.ts";
-import { judgedHead, openResults, writeResults } from "./run-result.ts";
+import { judgedHead, writeResults } from "./run-result.ts";
 
 export interface GateRunOptions {
   /**
    * The caller's working directory, the judge: the config path resolves against it, and without
-   * `root` every check runs in it. Default: the process's working directory.
+   * `root` every check runs in it. In local mode (no config path, no `root`, and the state root of
+   * the work tree around it is its local folder) the local folder judges and the work tree's top
+   * level is judged instead. Default: the process's working directory.
    */
   readonly cwd?: string;
   /**
    * The tree the gate judges (`--root`): every check's working directory, the repository of
    * `changed`, and so what the built-ins read. Relative to `cwd`; never the source of the config.
-   * Default: `cwd`.
+   * Default: `cwd`, in local mode the work tree's top level.
    */
   readonly root?: string;
   /** Ids of the checks to run, in any order; they still run in file order. Default: all. */
@@ -94,27 +97,6 @@ export interface GateRunOptions {
    * globs match (`planCheck`). Refused with `changed`, `fix` and `phase`. Default: no edit run.
    */
   readonly edited?: readonly string[];
-}
-
-/** True when `path` is a directory; false when it is missing, something else, or unreadable. */
-function isDirectory(path: string): boolean {
-  try {
-    return statSync(path).isDirectory();
-  } catch {
-    return false;
-  }
-}
-
-/**
- * The absolute path of the judged tree: `root` resolved against `judge`, else `judge`. Refuses an
- * empty `root` and one that is no directory, quoting it as given.
- */
-function judgedTree(root: string | undefined, judge: string): string {
-  if (root === undefined) return judge;
-  if (root === "") throw new GateRefusal("gate: --root needs a directory");
-  const tree = resolve(judge, root);
-  if (!isDirectory(tree)) throw new GateRefusal(`gate: --root ${root} is not a directory`);
-  return tree;
 }
 
 /** The checks `only` names, in file order; refuses an empty list or an unknown id. */
@@ -242,12 +224,6 @@ interface RunContext {
   readonly deadline: number;
   readonly clock: () => number;
   readonly groups: ProcessGroups;
-}
-
-/** Refuses `--fix` together with `--root`: a judge never writes the tree it judges. */
-function refuseFixWithRoot(options: GateRunOptions): void {
-  if (options.fix !== true || options.root === undefined) return;
-  throw new GateRefusal("gate: --fix writes the tree it judges; run it without --root");
 }
 
 /** What `runFixes` did: how many fixes it started, and the check whose fix timed out, if one did. */
@@ -378,12 +354,17 @@ async function runForwarded(
 /**
  * Runs the checks of the gate config at `configPath` and returns the report and the verdict. The
  * config is read from the caller's directory (`cwd`); the checks run in the judged tree (`root`,
- * default `cwd`) with `ALETHA_GATE_ROOT` and `ALETHA_GATE_JUDGE` naming the two. With `fix`,
+ * default `cwd`) with `ALETHA_GATE_ROOT` and `ALETHA_GATE_JUDGE` naming the two. Without
+ * `configPath` and `root`, in a work tree whose state root is its local folder (local mode), the
+ * local folder judges: its `.aletha/gate.json` and policy are read, the work tree's top level is
+ * judged, and the built-ins read the local folder's files (`PlanContext.stateRoot`); otherwise
+ * `configPath` defaults to `.aletha/gate.json`. With `fix`,
  * the selected checks' `autofix` commands run first (`runFixes`), within the same budget; with
  * `edited`, only the selected checks with an `edit` command run, over the edited files. Rejects
  * with a `GateRefusal`, before running anything, when `fix` comes with `root`, `edited` is empty,
  * comes with `changed`, `fix` or `phase`, or selects no check with an `edit` command, `root` is not a
- * directory, the config is missing or invalid, `options.only` names no known check,
+ * directory, `ALETHA_HOME` is relative when the local folder is looked for, the config is missing
+ * or invalid, `options.only` names no known check,
  * `options.phase` selects no check, the budget is not a positive whole number, `base` comes
  * without `changed`, the judge's policy is there but cannot be read when its `base` is needed
  * (`needsPolicyBase`), the changed files of a `changed` run cannot be listed, or a selected
@@ -391,26 +372,21 @@ async function runForwarded(
  * replaced or its directory is missing, and after the checks when it cannot be written.
  */
 export async function runGate(
-  configPath: string = GATE_CONFIG_PATH,
+  configPath?: string,
   options: GateRunOptions = {},
 ): Promise<GateRunResult> {
-  const judge = resolve(options.cwd ?? process.cwd());
-  // First of all: whatever refuses the run below, no results file of an earlier run stays.
-  const sink = openResults(options.results, judge, configPath);
-  refuseFixWithRoot(options);
-  refuseEdited(options);
-  const tree = judgedTree(options.root, judge);
   const env = options.env ?? process.env;
-  const { config, sha256 } = readGateConfigFile(configPath, judge);
+  const { caller, judge, tree, configFile, stateRoot, sink } = runSides(configPath, options, env);
+  const { config, sha256 } = readGateConfigFile(configFile, judge);
   const selected = selectChecks(config.checks, options.only, options.phase);
   const checks = options.edited === undefined ? selected : editChecks(selected);
   const budgetSeconds = budgetOf(config, options.budgetSeconds);
   const defaultBase = needsPolicyBase(options, checks) ? policyBase(judge) : undefined;
   const changedFiles = changedFilesOf(options, tree, env, defaultBase);
   const edited =
-    options.edited === undefined ? {} : { editedFiles: editedFiles(options.edited, judge, tree) };
+    options.edited === undefined ? {} : { editedFiles: editedFiles(options.edited, caller, tree) };
   const cli = cliOf(checks, options.cliEntry ?? process.argv[1]);
-  const plan = { changedFiles, ...edited, cli, base: options.base, defaultBase };
+  const plan = { changedFiles, ...edited, cli, base: options.base, defaultBase, stateRoot };
   // Set over any inherited value: a check must not trust an ALETHA_GATE_* the caller passed on.
   const checkEnv = { ...env, ALETHA_GATE_ROOT: tree, ALETHA_GATE_JUDGE: judge };
   const clock = options.clock ?? (() => performance.now());
@@ -420,13 +396,13 @@ export async function runGate(
   const deadline = performance.now() + budgetSeconds * 1000;
   const context = { cwd: tree, env: checkEnv, budgetSeconds, deadline, clock };
   const { fixes, results } = await runForwarded(checks, plan, context, options.fix === true);
-  const judged = { head, config: { path: configPath, sha256 }, checks: config.checks };
+  const judged = { head, config: { path: configFile, sha256 }, checks: config.checks };
   writeResults(sink, judged, results);
   return resultOf(results, options.durations === true, fixes);
 }
 
 interface RunFlags {
-  readonly config: string;
+  readonly config?: string | undefined;
   readonly root?: string | undefined;
   readonly only?: string | undefined;
   readonly phase?: string | undefined;
@@ -489,7 +465,7 @@ const NO_FIXES = "gate: --fix: no selected check has an autofix command; nothing
 async function runCommand(flags: RunFlags): Promise<number> {
   try {
     // Before the flags are read: a run refused for a bad --phase or --budget leaves no file either.
-    openResults(flags.results, process.cwd(), flags.config);
+    openRunResults(flags.config, flags, process.env);
     const { report, green, fixes, note } = await recordedRun(flags, () =>
       runGate(flags.config, optionsOf(flags)),
     );
@@ -513,7 +489,10 @@ export function addRunCommand(gate: Command): void {
   gate
     .command("run")
     .description("run the checks of the gate config in file order; exit 1 when one is red")
-    .option("--config <path>", "gate config, read from the working directory", GATE_CONFIG_PATH)
+    .option(
+      "--config <path>",
+      `gate config, read from the working directory (default: ${GATE_CONFIG_PATH}; in local mode the local folder's)`,
+    )
     .option(
       "--root <dir>",
       "judge the tree at <dir>: checks, --changed and built-ins run there; the config never comes from it",

@@ -653,6 +653,54 @@ describe("planCheck: built-ins corrections, skills and codeowners", () => {
   });
 });
 
+describe("planCheck: built-ins under a state root apart from the judged tree", () => {
+  const checks = parseGateConfig({
+    schema: 1,
+    checks: [
+      { id: "feature-map", use: "aletha/map-lint" },
+      { id: "docs-map", use: "aletha/map-lint", dir: "docs/features" },
+      { id: "corrections", use: "aletha/corrections" },
+      { id: "skills", use: "aletha/skills" },
+      { id: "map-drift", use: "aletha/map-drift" },
+      { id: "codeowners", use: "aletha/codeowners" },
+      { id: "evidence", use: "aletha/evidence" },
+    ],
+  }).checks;
+  const cli = ["/usr/bin/node", "/cli.ts"];
+  const prefix = "'/usr/bin/node' '/cli.ts'";
+  const commands = (stateRoot?: string) =>
+    checks.map((check) => {
+      const plan = planCheck(check, { cli, stateRoot });
+      if (!("command" in plan)) throw new Error("no command");
+      return plan.command;
+    });
+
+  it("state root: map lint, corrections and skills read the local folder; the others do not", () => {
+    const folder = "/home/u/.aletha/app-1a2b3c4d";
+    expect(commands(folder)).toEqual([
+      `${prefix} 'map' 'lint' '--root' '${folder}'`,
+      `${prefix} 'map' 'lint' '--root' '${folder}' 'docs/features'`,
+      `${prefix} 'correct' 'check' '--file' '${folder}/.aletha/corrections.jsonl'`,
+      `${prefix} 'skills' 'lint'`,
+      `${prefix} 'map' 'drift' '--base' 'refs/remotes/origin/main'`,
+      `${prefix} 'gate' 'codeowners' '--check' '.github/CODEOWNERS'`,
+      `${prefix} 'evidence' 'check'`,
+    ]);
+  });
+
+  it("state root absent: every built-in's command line is the tracked setup's, unchanged", () => {
+    expect(commands()).toEqual([
+      `${prefix} 'map' 'lint'`,
+      `${prefix} 'map' 'lint' 'docs/features'`,
+      `${prefix} 'correct' 'check' '--file' '.aletha/corrections.jsonl'`,
+      `${prefix} 'skills' 'lint' '--root' '.'`,
+      `${prefix} 'map' 'drift' '--base' 'refs/remotes/origin/main'`,
+      `${prefix} 'gate' 'codeowners' '--check' '.github/CODEOWNERS'`,
+      `${prefix} 'evidence' 'check'`,
+    ]);
+  });
+});
+
 describe("planCheck: built-in aletha/evidence", () => {
   const [check, owned] = parseGateConfig({
     schema: 1,

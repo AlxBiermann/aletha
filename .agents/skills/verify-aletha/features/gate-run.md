@@ -126,6 +126,23 @@ status: verified
   `gate: --root needs a directory`. The `--changed` refusals about the work tree name
   `--root <dir>` instead of `the working directory`, and those about the base (no commit, no merge
   base) add `in --root <dir>`, so a judging job sees which checkout needs the fetch.
+- Local mode (#924, `docs/architecture/local-mode.md`): without `--root` and without `--config`,
+  started anywhere in a git work tree whose state root (`stateRoot` of `packages/cli/src/local`)
+  is its local folder, the run is that split: the local folder is the judge (its
+  `.aletha/gate.json`, named by absolute path in a refusal, and its policy's `base` for
+  `--changed` and `aletha/map-drift`), the work tree's top level is the judged tree (every check's
+  working directory, the repository `--changed` lists), `ALETHA_GATE_JUDGE` is the local folder
+  and `ALETHA_GATE_ROOT` the work tree. `--edited` paths and `--results` still resolve against the
+  working directory. `--fix` is allowed there (its refusal stays for an explicit `--root`). The
+  built-ins read the local folder (core `PlanContext.stateRoot`): `aletha/corrections` runs
+  `correct check --file <local folder>/.aletha/corrections.jsonl`, `aletha/skills` runs
+  `skills lint` without `--root` (its local-mode default, absolute paths), `aletha/map-lint` runs
+  `map lint --root <local folder> [<dir>]`; `aletha/map-drift` is red with `map drift`'s local-mode
+  refusal; `aletha/codeowners` and `aletha/evidence` keep their command lines. With `--root` or
+  `--config`, in a work tree that holds `.aletha/policy.json`, and outside git, the run and every
+  built-in's command line are as before. A relative `ALETHA_HOME` is refused before anything runs:
+  `gate: ALETHA_HOME must be an absolute path, got "<value>"`. Tests:
+  `packages/cli/src/gate/run-local.test.ts`.
 - Every check gets `ALETHA_GATE_ROOT`, the absolute path of the judged tree, and
   `ALETHA_GATE_JUDGE`, the absolute path of the caller's working directory; without `--root` both
   are that directory. They are set over any value of the same name the gate inherited, so a check
@@ -439,6 +456,17 @@ and `gate: rounds not recorded: .aletha/policy.json is missing`, and, with `reco
 copied in, ``gate: rounds not recorded: `git symbolic-ref HEAD` failed: …``, each exit 1.
 `run-record.test.ts` also runs it with `GIT_DIR` and `GIT_WORK_TREE` naming another repository
 on another ticket branch, as inside a git hook: only the judged tree's ticket gets the line.
+
+Then local mode: a temp git repository `app` holding only the sources of
+`fixtures/feature-map/repo` (no Aletha file), and its local folder under a temp `ALETHA_HOME`,
+made by hand (no `init --local` yet) with `fixtures/policy/valid/.aletha/policy.json`, an empty
+queue, the skill `verify-demo` (a `SKILL.md` and the fixture's feature map) and a gate config the
+driver rewrites. From `src/greet`, a row printing `$PWD`, `$ALETHA_GATE_JUDGE` and
+`$ALETHA_GATE_ROOT` shows exactly the work tree's top level, the local folder and the top level
+again. With the rows `corrections`, `skills` and `feature-map`, `gate run` from `src` is exactly
+green; after a line `not json` in the local folder's queue it is red on `corrections` only, its
+block exactly what `correct check --file <local folder>/.aletha/corrections.jsonl` prints (naming
+that file) plus the fix. The work tree's `git status --porcelain` is empty at the end.
 
 ## Gotchas
 

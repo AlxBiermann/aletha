@@ -9,7 +9,7 @@ import { failLines } from "./run-report.ts";
 import type { TimedResult } from "./run-report.ts";
 
 /** Where `--results` writes: the file as given, for messages, and its absolute path. */
-interface ResultsSink {
+export interface ResultsSink {
   readonly file: string;
   readonly path: string;
 }

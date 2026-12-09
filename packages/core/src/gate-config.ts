@@ -101,8 +101,15 @@ export function hasEdit(check: GateCheck): boolean {
 
 /** What the runner needs to judge a built-in: the CLI arguments, its result line, its fix. */
 interface Builtin {
-  /** The arguments after the CLI entry; `base` is the drift base the run resolved. */
-  readonly args: (check: BuiltinCheck, base: string) => readonly string[];
+  /**
+   * The arguments after the CLI entry; `base` is the drift base the run resolved, `stateRoot` the
+   * folder holding the Aletha files when it is not the judged tree (local mode), else undefined.
+   */
+  readonly args: (
+    check: BuiltinCheck,
+    base: string,
+    stateRoot: string | undefined,
+  ) => readonly string[];
   /** Printed on success; exit 0 without it is red (fail closed, as the former `bundleCheck`). */
   readonly resultLine: RegExp;
   /** The fix of Stage 0's former check for the same command, used when the check has none. */
@@ -123,11 +130,18 @@ interface Builtin {
  * rather than the one at the git root around it, `skills lint` gets that tree as `--root`, so a
  * judged plain folder inside another repository has its own skills linted (#559), and
  * `gate codeowners` reads that tree's `CODEOWNERS` and `.aletha/policy.json`, as Stage 0's former
- * `codeowners` check did.
+ * `codeowners` check did. In local mode (a `stateRoot` apart from the judged tree) `map lint`,
+ * `correct check` and `skills lint` read the state root's maps, queue and skills instead; their
+ * command lines without one are unchanged.
  */
 const BUILTINS = {
   "aletha/map-lint": {
-    args: (check) => ["map", "lint", ...(check.dir === undefined ? [] : [check.dir])],
+    args: (check, _base, stateRoot) => [
+      "map",
+      "lint",
+      ...(stateRoot === undefined ? [] : ["--root", stateRoot]),
+      ...(check.dir === undefined ? [] : [check.dir]),
+    ],
     resultLine: /^map lint ok: [1-9]\d* file\(s\)$/m,
     fix: "repair what each finding names in the map file: frontmatter (covers, last_verified, status), the four H2 sections in order, no placeholders; format: .agents/skills/verify-aletha/features/README.md",
   },
@@ -137,12 +151,20 @@ const BUILTINS = {
     fix: "update each named map file, drive the feature again (verify-aletha skill), set last_verified; commit the map with the change",
   },
   "aletha/corrections": {
-    args: () => ["correct", "check", "--file", CORRECTIONS_PATH],
+    args: (_check, _base, stateRoot) => [
+      "correct",
+      "check",
+      "--file",
+      stateRoot === undefined ? CORRECTIONS_PATH : `${stateRoot}/${CORRECTIONS_PATH}`,
+    ],
     resultLine: /^corrections ok: [0-9]+ line\(s\)$/m,
     fix: "line format: see the `correct` skill",
   },
   "aletha/skills": {
-    args: () => ["skills", "lint", "--root", "."],
+    // In local mode without `--root`: `skills lint` then lints the state root's skills and shows
+    // their absolute paths (#927); `--root .` would lint the judged tree's.
+    args: (_check, _base, stateRoot) =>
+      stateRoot === undefined ? ["skills", "lint", "--root", "."] : ["skills", "lint"],
     resultLine: /^skills ok: /m,
     fix: "correct the SKILL.md frontmatter",
     omit: /^skills lint: [0-9]+ finding\(s\) in [0-9]+ skill\(s\)$/,
@@ -405,6 +427,12 @@ export interface PlanContext {
    * absent: `DEFAULT_BASE`.
    */
   readonly defaultBase?: string | undefined;
+  /**
+   * The absolute path of the folder holding the Aletha files when it is not the judged tree: the
+   * local folder of a local-mode run. The built-ins `map-lint`, `corrections` and `skills` read
+   * it; absent: they read the judged tree, as their command lines always did.
+   */
+  readonly stateRoot?: string | undefined;
 }
 
 /** A word as one `/bin/sh` word: single-quoted, a `'` inside written `'\''`. */
@@ -420,14 +448,16 @@ function shellQuoteFile(file: string): string {
 /**
  * The plan of a built-in: the running CLI (`cli`) with the built-in's arguments, shell-quoted; it
  * runs in full whatever changed. The drift base is `base` (`--base`), else the check's, else
- * `defaultBase` (the judge's policy), else `DEFAULT_BASE`.
+ * `defaultBase` (the judge's policy), else `DEFAULT_BASE`; `stateRoot` (local mode) is where the
+ * built-ins that read Aletha files read them.
  */
-function planBuiltin(check: BuiltinCheck, { cli, base, defaultBase }: PlanContext): CheckPlan {
+function planBuiltin(check: BuiltinCheck, context: PlanContext): CheckPlan {
+  const { cli, base, defaultBase, stateRoot } = context;
   if (cli === undefined || cli.length === 0) {
     throw new TypeError(`planCheck: built-in check ${check.id} needs context.cli`);
   }
   const builtin: Builtin = BUILTINS[check.use];
-  const args = builtin.args(check, base ?? check.base ?? defaultBase ?? DEFAULT_BASE);
+  const args = builtin.args(check, base ?? check.base ?? defaultBase ?? DEFAULT_BASE, stateRoot);
   const name = `aletha ${args.slice(0, 2).join(" ")}`;
   const missing = `${name} exited 0 without its result line (${builtin.resultLine.source})`;
   return {
