@@ -1,20 +1,53 @@
 import { existsSync, readdirSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { LocalError, stateRoot, workTreeTop } from "../local/index.ts";
+import type { LocalOptions } from "../local/index.ts";
+import { DEFAULT_POLICY_PATH } from "../policy/index.ts";
+import { DriveWebError } from "./failure.ts";
 
 /** The output directory of a session below the base directory. */
 const DRIVE_CACHE = ".aletha/.cache/drive";
 
-/** The git top level of `cwd` (the nearest ancestor holding `.git`), else `cwd` itself. */
-export function baseDir(cwd: string): string {
+/** The nearest ancestor of `cwd` holding `.git`, if any. */
+function gitTop(cwd: string): string | undefined {
   for (let dir = cwd; ; dir = dirname(dir)) {
     if (existsSync(join(dir, ".git"))) return dir;
-    if (dirname(dir) === dir) return cwd;
+    if (dirname(dir) === dir) return undefined;
+  }
+}
+
+/**
+ * Where the output and the printed paths are rooted: the state root of the git top level of `cwd`
+ * (the nearest ancestor holding `.git`), so the repository's local folder in local mode; the top
+ * level itself when it holds the policy or git takes it for no work tree; else `cwd`. Refused,
+ * as a `DriveWebError`, when `ALETHA_HOME` cannot name a local folder.
+ */
+export function baseDir(cwd: string, options: LocalOptions = {}): string {
+  const top = gitTop(cwd);
+  if (top === undefined) return cwd;
+  if (existsSync(join(top, DEFAULT_POLICY_PATH))) return top;
+  try {
+    workTreeTop(top, options);
+  } catch (error) {
+    if (error instanceof LocalError) return top;
+    throw error;
+  }
+  try {
+    return stateRoot(top, options);
+  } catch (error) {
+    if (error instanceof LocalError) throw new DriveWebError(error.message);
+    throw error;
   }
 }
 
 /** The output directory: `--out` resolved against `cwd`, else `<base>/.aletha/.cache/drive/<session>`. */
-export function outDir(cwd: string, session: string, out: string | undefined): string {
-  return out === undefined ? join(baseDir(cwd), DRIVE_CACHE, session) : resolve(cwd, out);
+export function outDir(
+  base: string,
+  cwd: string,
+  session: string,
+  out: string | undefined,
+): string {
+  return out === undefined ? join(base, DRIVE_CACHE, session) : resolve(cwd, out);
 }
 
 /** `file` relative to `base` in POSIX form, or absolute when it lies outside `base`. */

@@ -233,10 +233,10 @@ export async function runWebAction(
     const timeout = timeoutSeconds(options.timeout);
     const cwd = process.cwd();
     const exe = findPlaywright(cwd, process.env, cliDir);
-    const out = outDir(cwd, options.session, options.out);
+    const base = baseDir(cwd);
+    const out = outDir(base, cwd, options.session, options.out);
     const session = { exe, name: options.session, env: childEnv(process.env, out) };
     const outOption = options.out === undefined ? undefined : out;
-    const base = baseDir(cwd);
     const { name, max = [] } = options;
     await HANDLERS[action]({ session, args, out, outOption, base, origins, timeout, name, max });
     return 0;

@@ -3,7 +3,7 @@ covers:
   - "packages/cli/src/verify/**"
   - "packages/core/src/video-chapters*"
   - "fixtures/drive/web/**"
-last_verified: 2026-12-08
+last_verified: 2026-12-09
 status: verified
 ---
 
@@ -90,11 +90,17 @@ status: verified
   property may hold one) is printed as a space.
 - `screenshot [--name <n>]` writes `<out>/<n>.png` (default `screenshot-<k>.png`, one above the
   highest existing) through an absolute `--filename`, and prints `artifact: screenshot <path>`,
-  relative to the git top level in POSIX form (absolute when `--out` lies outside it), only once
+  relative to the base directory (below) in POSIX form (absolute when `--out` lies outside it), only once
   the file exists; a refused or file-less screenshot removes the directories it created.
 - Options follow the action: `--session <name>` (default `aletha`) and `--name` match
   `^[a-z0-9][a-z0-9-]{0,62}$`; `--out <dir>` defaults to `.aletha/.cache/drive/<session>/` under
-  the git top level (the nearest ancestor with `.git`), else under the working directory; an
+  the base directory: the state root (`stateRoot`) of the git top level (the nearest ancestor with
+  `.git`), which is the top level itself when it holds `.aletha/policy.json`, when the repository
+  has no local folder with a policy, or when git takes that `.git` for no work tree, and the
+  repository's local folder (`<ALETHA_HOME or ~/.aletha>/<name>-<8 hex>`) in local mode, so no
+  `.aletha/` folder appears in the work tree; outside git the working directory. A relative
+  `ALETHA_HOME` in a repository without its own policy exits 1 with
+  `drive web: ALETHA_HOME must be an absolute path, got "<value>"` before Playwright runs; an
   `--out` with a control character (a line break among them) is refused with
   `drive web: --out takes a path without control characters, got "<value>"`, since the paths below
   it are printed one per line (#766). An unknown action, a missing argument or a bad option value
@@ -279,12 +285,19 @@ the nothing-answers line with the port as `<port>`. In the attached session, bef
 `style body background-color` prints `rgba(0, 0, 0, 0)`, `reload` prints `ok: reload` and
 `perf start --name attached` prints `attached.json`; after the click `perf stop` prints the
 artifact line, the file holds the click's `EventDispatch`, and `metrics --max Nodes=1` exits 1
-with the over-budget line that names the count of its `Nodes` line. No
+with the over-budget line that names the count of its `Nodes` line. Local mode, last: in a temp
+git repository without Aletha files (one commit, no remote) whose local folder under a temp
+`ALETHA_HOME` holds the policy of `fixtures/policy/valid`, `open` and `screenshot` run from the
+repository with `ALETHA_HOME` set; the screenshot prints
+`.aletha/.cache/drive/<session>/screenshot-1.png`, the PNG lies under the local folder at that
+path, the repository has no `.aletha/` folder and its `git status --porcelain` is empty; the
+session is closed from the repository. No
 durations, byte sizes or counter values are printed or asserted. A `finally` closes the session and the browser,
 stops the server and removes the session's output directory; the runner removes the temp profile.
 Unit tests
 (`packages/cli/src/verify/drive-web.test.ts`, `drive-web-media.test.ts`, `attach.test.ts`,
 `page.test.ts` for `reload` and `style`, `perf.test.ts` for `perf start|stop` and `metrics`,
+`paths.test.ts` for the base directory in temp git repositories with a temp `ALETHA_HOME`,
 harness
 `drive-web-harness.ts`) use a fake Playwright executable through `ALETHA_PLAYWRIGHT` and, for
 `attach`, a fake DevTools endpoint (`node:http`, the WebSocket upgrade done by hand), and never
