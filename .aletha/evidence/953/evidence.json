@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "issue": 953,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The default invocation runs the npx next to process.execPath, not the one on PATH",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/rules/run.test.ts -t 'pins the workspace'\\''s ast-grep'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/953/P1.txt",
+      "sourceHash": "d0fc78d0defe0fea473bf516db0fa1156ed1ec4ac9b66b6fe0762b2b4028f5fd",
+      "changeHash": "9cc4cb8d0b52b6a3a91f7bdfee4907031726f98728dc4f519e8337a45383290f"
+    },
+    {
+      "id": "P2",
+      "claim": "The bundle guard admits exactly those lines",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/package.test.mjs -t 'holds exactly the bundle'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/953/P2.txt",
+      "sourceHash": "d0fc78d0defe0fea473bf516db0fa1156ed1ec4ac9b66b6fe0762b2b4028f5fd",
+      "changeHash": "9cc4cb8d0b52b6a3a91f7bdfee4907031726f98728dc4f519e8337a45383290f"
+    }
+  ]
+}
