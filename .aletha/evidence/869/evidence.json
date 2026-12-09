@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "issue": 869,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The change key and sourceHash stay the same when receipts are written or committed, and change for a path that only shares the prefix",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence/unkeyed-roots.test.ts -t 'leaves out .delos/receipts/'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/869/P1.txt",
+      "sourceHash": "a6b670ae45744d065ed327774ec199e9174a0624307b0f3ff1cef95c8c60fdc1",
+      "changeHash": "faa4745a9faaf0e3a43013e8a236fc0de1e21f607950b7cbeb19501bed25242a"
+    },
+    {
+      "id": "P2",
+      "claim": "A proof stays current after a receipt is committed",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'node packages/cli/src/bin.ts evidence run P1 \"true\" -- true && mkdir -p .delos/receipts && printf \"{}\\n\" > .delos/receipts/999.json && git add -A && git commit -qm receipt && node packages/cli/src/bin.ts evidence check'",
+      "expectExit": 0,
+      "expectOutput": "^evidence ok: 1 run\\(s\\) of #999$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/869/P2.txt",
+      "sourceHash": "a6b670ae45744d065ed327774ec199e9174a0624307b0f3ff1cef95c8c60fdc1",
+      "changeHash": "faa4745a9faaf0e3a43013e8a236fc0de1e21f607950b7cbeb19501bed25242a"
+    },
+    {
+      "id": "P3",
+      "claim": "Any other file under .delos/ still stales it",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'node packages/cli/src/bin.ts evidence run P1 \"true\" -- true && mkdir -p .delos/keys/local && printf \"k\\n\" > .delos/keys/local/a.pub && node packages/cli/src/bin.ts evidence check'",
+      "expectExit": 1,
+      "expectOutput": "stale|changeHash differs",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/869/P3.txt",
+      "sourceHash": "a6b670ae45744d065ed327774ec199e9174a0624307b0f3ff1cef95c8c60fdc1",
+      "changeHash": "faa4745a9faaf0e3a43013e8a236fc0de1e21f607950b7cbeb19501bed25242a"
+    },
+    {
+      "id": "P4",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/869/P4.txt",
+      "sourceHash": "a6b670ae45744d065ed327774ec199e9174a0624307b0f3ff1cef95c8c60fdc1",
+      "changeHash": "faa4745a9faaf0e3a43013e8a236fc0de1e21f607950b7cbeb19501bed25242a"
+    }
+  ]
+}
