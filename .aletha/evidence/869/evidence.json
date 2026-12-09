@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "issue": 869,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The change key and sourceHash stay the same when receipts are written or committed, and change for a path that only shares the prefix",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence/unkeyed-roots.test.ts -t 'leaves out .delos/receipts/'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/869/P1.txt",
+      "sourceHash": "bf01839c70b8601d4de4201e2742cc0d7935d6ac866881cc82573525539ebf6a",
+      "changeHash": "cccb7951baa3546343c0716f6fb33be93d79d6258f142b0cc800dcb862aff118"
+    },
+    {
+      "id": "P2",
+      "claim": "A proof stays current after a receipt is committed",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'node packages/cli/src/bin.ts evidence run P1 \"true\" -- true && mkdir -p .delos/receipts && printf \"{}\\n\" > .delos/receipts/999.json && git add -A && git commit -qm receipt && node packages/cli/src/bin.ts evidence check'",
+      "expectExit": 0,
+      "expectOutput": "^evidence ok: 1 run\\(s\\) of #999$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/869/P2.txt",
+      "sourceHash": "bf01839c70b8601d4de4201e2742cc0d7935d6ac866881cc82573525539ebf6a",
+      "changeHash": "cccb7951baa3546343c0716f6fb33be93d79d6258f142b0cc800dcb862aff118"
+    },
+    {
+      "id": "P3",
+      "claim": "Any other file under .delos/ still stales it",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'node packages/cli/src/bin.ts evidence run P1 \"true\" -- true && mkdir -p .delos/keys/local && printf \"k\\n\" > .delos/keys/local/a.pub && node packages/cli/src/bin.ts evidence check'",
+      "expectExit": 1,
+      "expectOutput": "stale|changeHash differs",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/869/P3.txt",
+      "sourceHash": "bf01839c70b8601d4de4201e2742cc0d7935d6ac866881cc82573525539ebf6a",
+      "changeHash": "cccb7951baa3546343c0716f6fb33be93d79d6258f142b0cc800dcb862aff118"
+    }
+  ]
+}
