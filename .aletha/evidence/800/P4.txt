@@ -1,0 +1,9 @@
+
+/Users/alexanderbiermann/Develop/trellis-worktrees/800/fixtures/eslint-plugin/angular/subscriptions.ts
+  11:28  error  `interval(…).subscribe()` keeps running after the component is destroyed. Fix: bind the observable in the template with the `async` pipe, turn it into a signal with `toSignal()`, or end it with `.pipe(takeUntilDestroyed(this.destroyRef))` right before `subscribe`  aletha/no-unmanaged-subscribe
+  16:5   error  `params.subscribe()` keeps running after the component is destroyed. Fix: bind the observable in the template with the `async` pipe, turn it into a signal with `toSignal()`, or end it with `.pipe(takeUntilDestroyed(this.destroyRef))` right before `subscribe`       aletha/no-unmanaged-subscribe
+  20:5   error  `get(…).subscribe()` keeps running after the component is destroyed. Fix: bind the observable in the template with the `async` pipe, turn it into a signal with `toSignal()`, or end it with `.pipe(takeUntilDestroyed(this.destroyRef))` right before `subscribe`       aletha/no-unmanaged-subscribe
+  38:26  error  `pipe(…).subscribe()` keeps running after the component is destroyed. Fix: bind the observable in the template with the `async` pipe, turn it into a signal with `toSignal()`, or end it with `.pipe(takeUntilDestroyed(this.destroyRef))` right before `subscribe`      aletha/no-unmanaged-subscribe
+
+✖ 4 problems (4 errors, 0 warnings)
+
