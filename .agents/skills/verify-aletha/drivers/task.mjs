@@ -199,6 +199,16 @@ export default function drive() {
   });
   writeFileSync(
     join(tasks, "2.json"),
+    JSON.stringify({ ...record2, status: "Done", branch: "work/2-export" }),
+  );
+  run({
+    label: "a Done task's status is not set by hand",
+    args: ["set", "2", "--status", "Ready"],
+    exit: 1,
+    out: "task: #2 is Done; its status is not set by hand\n",
+  });
+  writeFileSync(
+    join(tasks, "2.json"),
     JSON.stringify({ ...record2, status: "Backlog", needsHuman: true, question: "CSV or TSV?" }),
   );
   run({
