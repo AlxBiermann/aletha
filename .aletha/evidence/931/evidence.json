@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "issue": 931,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Each harness's user-level file gets the --local entries, an existing file keeps its other hooks, and a second run changes nothing",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-hooks.test.ts -t user-level",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/931/P1.txt",
+      "sourceHash": "0003e3428225586f0824eff73461fa95cd9bf3aa7fe2fb406e8e0bc80cd9a62b",
+      "changeHash": "43689a5e8389e41fb4c4220855bb13f3d16e021acfa0ab73d64944f9b8ea8f33"
+    },
+    {
+      "id": "P2",
+      "claim": "The written command blocks a red task branch of a repository with a local folder and is silent in one without",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/local -t 'user-level hook'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/931/P2.txt",
+      "sourceHash": "0003e3428225586f0824eff73461fa95cd9bf3aa7fe2fb406e8e0bc80cd9a62b",
+      "changeHash": "43689a5e8389e41fb4c4220855bb13f3d16e021acfa0ab73d64944f9b8ea8f33"
+    },
+    {
+      "id": "P3",
+      "claim": "A user-level hooks file that is no JSON object stops the run with nothing written, the local folder included",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/local -t 'nothing is written'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/931/P3.txt",
+      "sourceHash": "0003e3428225586f0824eff73461fa95cd9bf3aa7fe2fb406e8e0bc80cd9a62b",
+      "changeHash": "43689a5e8389e41fb4c4220855bb13f3d16e021acfa0ab73d64944f9b8ea8f33"
+    },
+    {
+      "id": "P4",
+      "claim": "The pointer skill passes the skills lint",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/local -t aletha-local",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/931/P4.txt",
+      "sourceHash": "0003e3428225586f0824eff73461fa95cd9bf3aa7fe2fb406e8e0bc80cd9a62b",
+      "changeHash": "43689a5e8389e41fb4c4220855bb13f3d16e021acfa0ab73d64944f9b8ea8f33"
+    },
+    {
+      "id": "P5",
+      "claim": "The journey is driven with all four harnesses under a temp home, and the features whose maps cover init/index.ts again",
+      "command": "for f in init-local init init-detect; do node .agents/skills/verify-aletha/scripts/drive.mjs $f || exit 1; done",
+      "expectExit": 0,
+      "expectOutput": "^drive init-detect: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/931/P5.txt",
+      "sourceHash": "0003e3428225586f0824eff73461fa95cd9bf3aa7fe2fb406e8e0bc80cd9a62b",
+      "changeHash": "43689a5e8389e41fb4c4220855bb13f3d16e021acfa0ab73d64944f9b8ea8f33"
+    },
+    {
+      "id": "P6",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/931/P6.txt",
+      "sourceHash": "0003e3428225586f0824eff73461fa95cd9bf3aa7fe2fb406e8e0bc80cd9a62b",
+      "changeHash": "43689a5e8389e41fb4c4220855bb13f3d16e021acfa0ab73d64944f9b8ea8f33"
+    }
+  ]
+}
