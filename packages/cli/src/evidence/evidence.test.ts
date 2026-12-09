@@ -19,11 +19,16 @@ const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
 const BUNDLE = ".aletha/evidence/1/evidence.json";
 
 // Inherited GIT_* variables (a calling hook's GIT_DIR) would point git at this repo, and inside
-// GitHub Actions GITHUB_HEAD_REF names this ticket's branch, not the temp repo's.
+// GitHub Actions GITHUB_HEAD_REF names this ticket's branch, not the temp repo's. An inherited
+// ALETHA_* variable (a proof run's marker, the gate's judge) would make `check` pass unread.
 const ENV = {
   ...Object.fromEntries(
     Object.entries(process.env).filter(
-      ([key]) => !key.startsWith("GIT_") && key !== "GITHUB_HEAD_REF" && key !== "GITHUB_ACTIONS",
+      ([key]) =>
+        !key.startsWith("GIT_") &&
+        !key.startsWith("ALETHA_") &&
+        key !== "GITHUB_HEAD_REF" &&
+        key !== "GITHUB_ACTIONS",
     ),
   ),
   GIT_AUTHOR_NAME: "aletha-test",

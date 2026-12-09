@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "issue": 915,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A stray file at the evidence root is refused",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence/evidence.test.ts -t 'stray entry'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/915/P1.txt",
+      "sourceHash": "7df1cf7abda1166fd008b675134f83e084d3196dde42d1bbf99f1d9abb6dd4e3",
+      "changeHash": "638e8d31e3d8a0c951cc1b4ff50e298afbfcd58412185f48d111e4c0b8d86302"
+    }
+  ]
+}
