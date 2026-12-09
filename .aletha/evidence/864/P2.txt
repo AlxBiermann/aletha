@@ -136,4 +136,25 @@ fix: write it again with `aletha metrics fetch --since <YYYY-MM-DD> --out invali
 exit 1
 ok
 
+## rounds: green stops only count 0, not empty; a second commit to bundle 1 counts its whole rounds file again
+$ aletha metrics changes --format csv   (cwd: temp copy)
+merged_at,commit,pr,kind,evidence,evidence_issues,media_evidence,reverted_by,started_at,opened_at,lead_time_hours,ci_runs,ci_flaky_runs,ci_minutes,tokens,tokens_by_model,cost_usd,stop_red_rounds,test_red_runs,handoff
+2026-11-02T09:00:00Z,23b427fba5cc5b89f3c81c349ba2b8f79e1791b3,4,change,yes,4,yes,,,,,,,,,,,0,0,0
+2026-11-03T09:00:00Z,a1fbf8ea533ac821d8256854815e64bfef9d21b6,1,change,yes,1,no,,,,,,,,,,,2,2,1
+2026-11-04T09:00:00Z,4fcdf4fc379cde7720c5c04a49c9a69f4740113f,5,change,yes,1,no,,,,,,,,,,,3,3,1
+exit 0
+ok
+
+## rounds text: red_rounds=0 test_red=0 for green stops only, and the sums of all three
+$ aletha metrics changes   (cwd: temp copy)
+2026-11-02T09:00:00Z 23b427f #4 change evidence=yes media=yes reverted_by=- red_rounds=0 test_red=0
+2026-11-03T09:00:00Z a1fbf8e #1 change evidence=yes media=no reverted_by=- red_rounds=2 test_red=2
+2026-11-04T09:00:00Z 4fcdf4f #5 change evidence=yes media=no reverted_by=- red_rounds=3 test_red=3
+3 changes, 3 with evidence, 1 with media evidence, 0 reverted, 0 unresolved reverts
+tokens: 0 of 3 changes (none has a valid usage file in a passing bundle)
+rounds: 3 of 3 changes, 5 red stop rounds, 5 red test runs, 2 hand-overs
+not measured: started_at, opened_at, lead_time_hours, ci_runs, ci_flaky_runs, ci_minutes (need the GitHub API)
+exit 0
+ok
+
 drive metrics-changes: ok

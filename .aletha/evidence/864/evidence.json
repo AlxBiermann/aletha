@@ -10,8 +10,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/864/P1.txt",
-      "sourceHash": "292929e7ad38af0eba815d8738a0070f14cccdcd95477909ce95359d95e0fe18",
-      "changeHash": "04ab774f636f441d1b0a1026e51b2246e9a293e723ab37aa47598e83dfee0909"
+      "sourceHash": "c32fefe509b2d30aaac5d9d119819afb18f56bf42c66bdf6be056d840ce4d5c6",
+      "changeHash": "6d9397f6b91b18e36399ec7c603bc7bba6dfb6a0e04513f0f4c7985f164497d1"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "stop_red_rounds[\\s\\S]*drive metrics-changes: ok",
       "exitCode": 0,
       "transcript": ".aletha/evidence/864/P2.txt",
-      "sourceHash": "292929e7ad38af0eba815d8738a0070f14cccdcd95477909ce95359d95e0fe18",
-      "changeHash": "04ab774f636f441d1b0a1026e51b2246e9a293e723ab37aa47598e83dfee0909"
+      "sourceHash": "c32fefe509b2d30aaac5d9d119819afb18f56bf42c66bdf6be056d840ce4d5c6",
+      "changeHash": "6d9397f6b91b18e36399ec7c603bc7bba6dfb6a0e04513f0f4c7985f164497d1"
     }
   ]
 }
