@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "issue": 872,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Every forbidden command is still denied and every allowed one still passes",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/hooks/command-guard.test.mjs -t checkCommand",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/872/P1.txt",
+      "sourceHash": "f659bb271d5db6bb59d616d0a833213bd8142a8fa54c594ca3b32f580c6c8c5c",
+      "changeHash": "6342d3eb182f42fa87ad74f02923744eeea7d99f17ff5615501eb74776a6843a"
+    },
+    {
+      "id": "P2",
+      "claim": "Comment reads through gh, curl and wget are still denied, comment-free calls still pass",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/hooks/command-guard.test.mjs -t comment",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/872/P2.txt",
+      "sourceHash": "f659bb271d5db6bb59d616d0a833213bd8142a8fa54c594ca3b32f580c6c8c5c",
+      "changeHash": "6342d3eb182f42fa87ad74f02923744eeea7d99f17ff5615501eb74776a6843a"
+    },
+    {
+      "id": "P3",
+      "claim": "The hook still denies handing out the token through the CLI",
+      "command": "sh -c 'echo \"{\\\"tool_input\\\":{\\\"command\\\":\\\"gh auth status --show-token\\\"}}\" | node tools/hooks/command-guard.mjs'",
+      "expectExit": 0,
+      "expectOutput": "\"permissionDecision\": ?\"deny\"[\\s\\S]*gh auth token",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/872/P3.txt",
+      "sourceHash": "f659bb271d5db6bb59d616d0a833213bd8142a8fa54c594ca3b32f580c6c8c5c",
+      "changeHash": "6342d3eb182f42fa87ad74f02923744eeea7d99f17ff5615501eb74776a6843a"
+    },
+    {
+      "id": "P4",
+      "claim": "The hook still denies an API merge through curl",
+      "command": "sh -c 'echo \"{\\\"tool_input\\\":{\\\"command\\\":\\\"curl -X PUT https://api.github.com/repos/o/r/pulls/1/merge\\\"}}\" | node tools/hooks/command-guard.mjs'",
+      "expectExit": 0,
+      "expectOutput": "\"permissionDecision\": ?\"deny\"",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/872/P4.txt",
+      "sourceHash": "f659bb271d5db6bb59d616d0a833213bd8142a8fa54c594ca3b32f580c6c8c5c",
+      "changeHash": "6342d3eb182f42fa87ad74f02923744eeea7d99f17ff5615501eb74776a6843a"
+    },
+    {
+      "id": "P5",
+      "claim": "The test file is unchanged",
+      "command": "git diff --exit-code origin/main -- tools/hooks/command-guard.test.mjs",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/872/P5.txt",
+      "sourceHash": "f659bb271d5db6bb59d616d0a833213bd8142a8fa54c594ca3b32f580c6c8c5c",
+      "changeHash": "6342d3eb182f42fa87ad74f02923744eeea7d99f17ff5615501eb74776a6843a"
+    },
+    {
+      "id": "P6",
+      "claim": "The omp extension still blocks a force-push from its copied checkout",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/hooks/omp-extension.test.mjs -t 'still blocks a force-push'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/872/P6.txt",
+      "sourceHash": "f659bb271d5db6bb59d616d0a833213bd8142a8fa54c594ca3b32f580c6c8c5c",
+      "changeHash": "6342d3eb182f42fa87ad74f02923744eeea7d99f17ff5615501eb74776a6843a"
+    },
+    {
+      "id": "P7",
+      "claim": "No guard module is in the baseline",
+      "command": "jq -e '[.counts, .values] | map(keys[] | select(startswith(\"tools/hooks/command-guard\"))) | length == 0' .aletha/baseline.json",
+      "expectExit": 0,
+      "expectOutput": "^true$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/872/P7.txt",
+      "sourceHash": "f659bb271d5db6bb59d616d0a833213bd8142a8fa54c594ca3b32f580c6c8c5c",
+      "changeHash": "6342d3eb182f42fa87ad74f02923744eeea7d99f17ff5615501eb74776a6843a"
+    },
+    {
+      "id": "P8",
+      "claim": "The recipe this change used is recorded next to the module it names",
+      "command": "grep -A4 'command-guard-gh\\.mjs' .agents/skills/work-ticket/references/refactoring.md",
+      "expectExit": 0,
+      "expectOutput": "\\*\\*Shown in:\\*\\* #[0-9]+",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/872/P8.txt",
+      "sourceHash": "f659bb271d5db6bb59d616d0a833213bd8142a8fa54c594ca3b32f580c6c8c5c",
+      "changeHash": "6342d3eb182f42fa87ad74f02923744eeea7d99f17ff5615501eb74776a6843a"
+    }
+  ]
+}
