@@ -9,6 +9,11 @@
       "at": "2026-12-09",
       "hash": "40f4aa3f945a193de70ba96bd2218ab3f1fcbd0e92a7b63362f8d230f1558931",
       "reason": "P1 also covers ignore files and suppressions; P4: the npx next to process.execPath with --prefix <rules dir>, no npm_config_* in the child env"
+    },
+    {
+      "at": "2026-12-09",
+      "hash": "88d1a003b76398a9825ec9b2a873ac4098d17697e0a0db0bfa5c640a1061be07",
+      "reason": "P1 also covers ignore files and suppressions; P4: npx from PATH again with --prefix <rules dir> and no npm_config_* in the child env (the npx next to process.execPath is #953)"
     }
   ]
 }
