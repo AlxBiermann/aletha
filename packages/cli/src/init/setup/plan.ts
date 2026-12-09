@@ -66,7 +66,7 @@ export interface InitPlan {
   readonly notes: readonly Note[];
 }
 
-type Planned =
+export type Planned =
   { readonly action: Action; readonly note?: Note } | { readonly problems: readonly string[] };
 
 const kept = (path: string): Planned => ({ action: { path, change: "kept" } });
@@ -100,7 +100,7 @@ interface FileRule extends Rendering {
   readonly refusals?: (text: string) => readonly string[];
 }
 
-function planFile(root: string, rule: FileRule): Planned {
+export function planFile(root: string, rule: FileRule): Planned {
   const { path } = rule;
   const entry = inspect(root, path);
   if (entry.kind === "file") {
@@ -119,7 +119,11 @@ function planFile(root: string, rule: FileRule): Planned {
  * The refusals of an existing JSON file by the product's own reader `parse`, each with `fix`: a
  * repository whose policy or gate config the product refuses is not set up, so the run stops.
  */
-function readerRefusals(text: string, parse: (value: unknown) => unknown, fix: string): string[] {
+export function readerRefusals(
+  text: string,
+  parse: (value: unknown) => unknown,
+  fix: string,
+): string[] {
   let value: unknown;
   try {
     value = JSON.parse(text);
@@ -189,7 +193,7 @@ function planHook(root: string, wiring: HookWiring): Planned {
   }
 }
 
-function planGenerator(root: string): Planned {
+export function planGenerator(root: string): Planned {
   const entry = inspect(root, GENERATOR_PATH);
   if (entry.kind === "absent") {
     return { action: { path: GENERATOR_PATH, change: "created", write: { kind: "generator" } } };

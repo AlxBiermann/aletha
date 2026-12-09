@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 931,
+  "hash": "fcbc8079574c00a3864e7522e20f390fb7dddd46a6a4759aba420aa7fe02bea5",
+  "criteria": "- [ ] **P1** Each harness's user-level file gets the `--local` entries, an existing file keeps its other hooks, and a second run changes nothing: `pnpm exec vitest run --config vitest.config.ts packages/core/src/init-hooks.test.ts -t \"user-level\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** The written command blocks a red task branch of a repository with a local folder and is silent in one without: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/local -t \"user-level hook\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** A user-level hooks file that is no JSON object stops the run with nothing written, the local folder included: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/local -t \"nothing is written\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** The pointer skill passes the skills lint: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/local -t \"aletha-local\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P5** The journey is driven with all four harnesses under a temp home, and the features whose maps cover `init/index.ts` again: `for f in init-local init init-detect; do node .agents/skills/verify-aletha/scripts/drive.mjs $f || exit 1; done` exits 0 and its output matches `^drive init-detect: ok$`.\n- [ ] **P6** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-09",
+  "changes": []
+}

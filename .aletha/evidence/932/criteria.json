@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 932,
+  "hash": "9ee54317d234fc8cc39f838a14e30730d68298ea493cb86e3c3bcbc117ba6eb9",
+  "criteria": "- [ ] **P1** The body grammar accepts a complete task and names each broken rule: `pnpm exec vitest run --config vitest.config.ts packages/core/src/task.test.ts` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** `new` numbers tasks from 1, writes both files into the local folder and leaves the work tree clean; `list`, `show` and `set` read them: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/task -t \"store\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** A Ready task whose body lacks proof criteria is refused and no file is written: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/task -t \"not ready\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** In a repository whose tracker is not local the command says so: `node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'node packages/cli/src/bin.ts task list'` exits 1 and its output matches `^task: this repository's tracker is github-labels`.\n- [ ] **P5** The commands are driven: `node .agents/skills/verify-aletha/scripts/drive.mjs task` exits 0 and its output matches `^drive task: ok$`.\n- [ ] **P6** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-09",
+  "changes": []
+}

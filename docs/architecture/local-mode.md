@@ -104,10 +104,18 @@ every session on the machine:
   tree, in a work tree that holds `.aletha/policy.json` (its own project-level hook gates it), and
   in a repository without a local folder.
 - Otherwise it judges as `hook stop` does, every file it reads or writes under the local folder:
-  policy, gate config, `.aletha/.cache/stop-state.json`, the marker `.aletha/.cache/blocked-<N>`,
-  the usage file. Since work trees share the folder, a session in a second work tree counts as a
-  new session, as a saved state with another session id does.
+  policy, gate config, `.aletha/.cache/stop-state.json`, the marker `.aletha/.cache/blocked-<N>`
+  (the default next step names its absolute path there), the usage and rounds files. The gate runs
+  as `gate run` without `--config` does in local mode: the local folder judges the work tree
+  (`--changed` against the local policy's `base`). Since work trees share the folder, a session in
+  a second work tree counts as a new session, as a saved state with another session id does.
+  `aletha hook start` has no `--local`, so a session that changed nothing is gated like any other.
+- A relative `ALETHA_HOME` leaves open whether there is a local folder: the stop goes through with
+  one stderr line naming it, and the edit hook names it on stderr. `--local` excludes `--config`.
 - Without `--local` both commands behave as before.
+- `aletha usage record` reads the state root's policy and appends to the usage file under it.
+- No repository hook means no pre-push: `gate run --record pre-push` records rounds only in a
+  tracked setup; the stop hook's rounds land in the local folder.
 
 ## Skills
 
@@ -119,15 +127,102 @@ every session on the machine:
   `<path>/.agents/skills/<name>/SKILL.md`.
 - Nothing is committed; a feature map's `covers` globs are paths of the work tree as always.
 
+## User-level files (#931)
+
+`aletha init --local [--harness <names>]` writes each wired harness's user-level hooks file and the
+pointer skill `aletha-local` (`packages/cli/src/init/local/user.ts`; the hooks file's text is
+core's `planUserHook`, its commands `userHookCommands`). `--harness` takes names of
+`STOP_HOOK_HARNESSES`; without it, the harnesses whose user-level folder exists (the first column's
+folder). Each fact was read on the harness's documentation on 2026-12-09:
+
+| Harness  | User-level folder                          | Hooks file and entries                                                                                                                                                                                                                                                    | Skills folder       | Read on                                                                                                                                                                                                                                                                                                                                                                                   |
+| -------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `claude` | `CLAUDE_CONFIG_DIR`, else `~/.claude`      | `<folder>/settings.json`: a `Stop` group `<cli> hook stop --harness claude --local` (180 s) and a `PostToolUse` group (matcher `Write\|Edit\|MultiEdit\|NotebookEdit`) `<cli> hook edit --harness claude --local` (30 s); handlers run in the session's current directory | `<folder>/skills/`  | https://code.claude.com/docs/en/hooks, "Hook locations" (`~/.claude/settings.json`: all your projects), "Hook handler fields" (handlers run in the current directory); https://code.claude.com/docs/en/skills, "Where skills live" (personal: `~/.claude/skills/<skill-name>/SKILL.md`); https://code.claude.com/docs/en/env-vars, `CLAUDE_CONFIG_DIR` (all settings are stored under it) |
+| `cursor` | `~/.cursor`                                | `~/.cursor/hooks.json`: `"version": 1` and a `stop` handler `cd "$CURSOR_PROJECT_DIR" && <cli> hook stop --harness cursor --local` (180 s)                                                                                                                                | `~/.cursor/skills/` | https://docs.grok.com/build/agents-window/hooks (where https://cursor.com/docs/hooks now leads), "Quickstart" (user hooks in `~/.cursor/hooks.json`), "Configuration" (user hooks run from `~/.cursor/`), "Environment variables" (`CURSOR_PROJECT_DIR`: the workspace root, always present); https://cursor.com/docs/skills, "Skill directories" (`~/.cursor/skills/`)                   |
+| `codex`  | `CODEX_HOME`, else `~/.codex`              | `<folder>/hooks.json`: a `Stop` group `<cli> hook stop --harness codex --local` (180 s); commands run with the session's `cwd`                                                                                                                                            | `~/.agents/skills/` | https://learn.chatgpt.com/docs/hooks, "Where Codex looks for hooks" (user: `$CODEX_HOME/hooks.json`, else `~/.codex/hooks.json`; user hooks load in untrusted projects too), "Config shape", "Review and trust hooks"; https://learn.chatgpt.com/docs/build-skills, "Where Codex loads local skills" (`USER`: `$HOME/.agents/skills`)                                                     |
+| `omp`    | `PI_CODING_AGENT_DIR`, else `~/.omp/agent` | `<folder>/hooks/pre/aletha-local.ts`: the module of the project file with `<cli> hook stop --harness omp --local` and `<cli> hook edit --harness omp --local` and without start handlers; written whole                                                                   | `<folder>/skills/`  | omp 19.4.9: `omp://hooks.md`, "Native discovery location" (user: `<agentDir>/hooks/pre/*.ts`); `omp://skills.md`, "Built-in skill providers" (native user skills); `omp://config-usage.md`, "Canonical roots" and "Profiles"                                                                                                                                                              |
+
+- **The Cursor command changes directory first.** A user-level Cursor hook runs from `~/.cursor/`,
+  where `hook stop --local` would find no git work tree and stay silent; `CURSOR_PROJECT_DIR`
+  names the workspace root. The entry still ends with ` hook stop --harness cursor --local`, so a
+  later run recognises it.
+- **No start hook at user level.** `aletha hook start` records into the work tree's
+  `.aletha/.cache/`, which local mode leaves as it is; so the stop hook gates a session that
+  changed nothing like any other (see Hooks above).
+- **Merge rules** are those of the project files ([init-hooks.md](init-hooks.md)): every other key
+  and hook stays, an entry of an earlier run is recognised by its ending with ` --local`, so a
+  project-level entry without `--local` in the same file is never rewritten, and a second run
+  changes nothing. The hook entry serves every repository on the machine: a second repository's
+  `init --local` reports the files as `kept`. The pointer skill's `SKILL.md` is kept when it is
+  the text this run writes and replaced (`updated`) when it differs, as after a run with another
+  `--cli`; a folder without it gets it (`created`).
+- **All or nothing.** The user-level paths are planned with the local folder's before the first
+  write. A hooks file that is no JSON object (or that `planUserHook` refuses otherwise), a symlink
+  on the way below the home folder or the variable's folder, a file where the skill's folder is
+  needed, and a relative `CLAUDE_CONFIG_DIR`, `CODEX_HOME` or `PI_CODING_AGENT_DIR` of a harness
+  being wired each print `init: <absolute path or variable>: <problem and fix>`, and nothing is
+  written, the local folder included. The variable of a harness that is not wired is not judged;
+  without `--harness` a relative one counts its harness as detected, so it is refused whatever the
+  working directory.
+- **Every harness documents both files**, so the fallback for a harness without a documented
+  user-level hooks file or skills folder (print the command to add by hand) has no case today.
+  A harness that was not wired keeps the next step with its commands to add by hand.
+- **Sandboxes.** A next step names, per wired harness whose documentation describes a sandbox that
+  confines writes to the work tree, how to let it write `ALETHA_HOME` or `~/.aletha`: Claude Code
+  `sandbox.filesystem.allowWrite` in its user settings (https://code.claude.com/docs/en/sandboxing,
+  "Configure sandboxing"), Cursor `additionalReadwritePaths` in `~/.cursor/sandbox.json`
+  (https://docs.grok.com/build/agents-window/reference/sandbox, "File locations", "Top-level
+  fields"), Codex `sandbox_workspace_write.writable_roots` in `config.toml`
+  (https://learn.chatgpt.com/docs/sandboxing, "Configure defaults"). omp's documentation describes
+  no such sandbox. Codex runs a new or changed hook only after the user trusted it in `/hooks`:
+  another next step says so.
+- **Not followed:** a named omp profile (`~/.omp/profiles/<name>/agent`) and `PI_CONFIG_DIR`; Claude
+  Code's managed settings. The home folder is a parameter of the wiring (default `os.homedir()`),
+  and the variables come from the passed environment, so no test reads or writes the real home.
+- **Untested until a live session:** that each harness loads the file at that path, accepts its
+  schema and runs the command in the session's directory rests on the pages above;
+  `packages/cli/src/init/local/user.test.ts` runs each written stop command through the shell
+  (Cursor's from a stand-in `~/.cursor` with `CURSOR_PROJECT_DIR` set).
+
 ## Tasks
 
 A task is two files under `.aletha/tasks/`:
 
-- `<N>.md`: a first line `# <title>`, then the sections `## Goal`, `## Proof criteria`, `## Scope`,
-  `## Blocked by`, `## Playbook`, with the grammar of this repo's ticket lint (no `## PRD`, no
-  `## Related`). The user's and the agent's to edit.
-- `<N>.json`: `schema`, `id`, `status` (`Backlog`, `Ready`, `In progress`, `Done`), `priority`,
-  `size`, `parent`, `needsHuman`, `question`, `branch`, `createdAt`. Written only by the CLI.
+- `<N>.md`: the first non-blank line `# <title>`, then the sections `## Goal`,
+  `## Proof criteria`, `## Scope`, `## Blocked by`, `## Playbook`. The user's and the agent's to
+  edit. A `Ready` task passes `lintTaskBody` (`packages/core/src/task.ts`), the grammar of this
+  repo's ticket lint without `## PRD` and `## Related`:
+  - each of the five sections once and not empty; fenced code and HTML comments are no content;
+  - `## Proof criteria`: every top-level bullet is `- [ ] **P<n>** <behavior>` (a ticked box
+    counts), ids unique, at least one;
+  - `## Scope`: every non-blank line is ``- `<glob>` [note]``; the glob uses only `*` and `?`
+    within a segment and `**` as a whole segment, holds no whitespace, does not start with `/`
+    and has no empty, `.` or `..` segment; a bare `none` is refused;
+  - `## Blocked by`: `none` or one line `#1, #2`;
+  - `## Playbook`: `feature`, `bugfix` or `chore`.
+
+  Each problem is one message naming its line in the file.
+
+- `<N>.json`: written only by the CLI, through a temp file and a rename (`parseTaskRecord`,
+  strict):
+
+| Key          | Value                                                |
+| ------------ | ---------------------------------------------------- |
+| `schema`     | `1`                                                  |
+| `id`         | `<N>`, the number of the file                        |
+| `status`     | `Backlog`, `Ready`, `In progress` or `Done`          |
+| `priority`   | `P0`, `P1`, `P2` or `null`                           |
+| `size`       | `XS`, `S`, `M`, `L`, `XL` or `null`                  |
+| `parent`     | the number of the task it was sliced from, or `null` |
+| `needsHuman` | `true` while the task waits for the human's answer   |
+| `question`   | that question, or `null`                             |
+| `branch`     | the task branch once started, or `null`              |
+| `createdAt`  | ISO 8601 time of `task new`                          |
+
+`task new` takes the highest number plus 1 (from 1) by linking the complete record into place, so
+a number is never given twice, then writes the body. Every command reads the whole folder and
+refuses, naming the file, an entry that is no task file, a record that does not parse, and a body
+or a record without its other half, so a half-written task is never counted wrong.
 
 A `Backlog` task is a requirement to groom. `<N>` is the number of the branch
 `<branchPrefix><N>-<slug>`, so evidence, stop gate and usage work unchanged. Commands:
@@ -172,5 +267,11 @@ Each ticket of #918 adds its line here.
 - #928: `aletha drive web` writes its default output to `.aletha/.cache/drive/<session>/` under the state root and prints paths relative to it.
 - #923: the policy's `base` replaces the fixed `refs/remotes/origin/main` in `aletha evidence`, `aletha hook stop`, `gate run --changed` and `aletha/map-drift`.
 - #927: `aletha verify install|new|list|doctor|drive|cleanup` and `aletha skills lint` default to the state root's `.agents/skills` (`localSkillsRoot`, [verify-skill.md](verify-skill.md#local-mode-927)); the generator skill has a section on local mode.
+- #924: `aletha gate run` without `--root` and `--config` in a work tree whose state root is its local folder judges the work tree with the local folder's gate config (`ALETHA_GATE_JUDGE` the local folder, `ALETHA_GATE_ROOT` the work tree, `--fix` allowed); `aletha/corrections`, `aletha/skills` and `aletha/map-lint` (`aletha map lint --root`) read the local folder's files; `aletha map drift` is refused in local mode ([gate-runner.md](gate-runner.md)).
 - #925: `aletha evidence run|check|rerun|summary|artifacts|page` keep bundle, transcripts, lock and page under the state root and measure the work tree; an artifact path under `.aletha/` is looked up in the state root, so the media `aletha drive web` writes there register; under a local gate `aletha/evidence` judges the local folder's bundle ([evidence.md](evidence.md)).
 - #929: `aletha correct add|check|report` default to `.aletha/corrections.jsonl` under the state root; `correct collect` and `correct propose` without `--file` are refused in local mode, naming `--file` ([correction-loop.md](correction-loop.md)).
+- #930: `aletha init --local [--root] [--base] [--cli]` writes the generator skill, the policy (`localPolicy`: tracker `local`, no `board`, `base` from `--base`, `origin/HEAD` or the current branch), the gate config (`localGateConfig`: script rows, `skills`, `corrections`, `feature-map`, `evidence`) and an empty correction queue into the local folder, and leaves the work tree and `.git/config` unchanged; it prints the user-level hook commands to add by hand ([init.md](init.md#init---local)).
+- #926: `aletha hook stop --local` and `aletha hook edit --local` gate only a repository whose state root is its local folder, with policy, gate config, stop state, blocked marker, usage and rounds there, and are silent in every other session; `aletha usage record` reads and writes under the state root ([self-hosting.md](self-hosting.md)).
+- #932: the task store `.aletha/tasks/` under the state root and `aletha task new|list|show|set` (`cli/src/task`); the body grammar and the record schema are pure in `packages/core/src/task.ts`; every `task` command is refused unless the state root's policy says `tracker.adapter: "local"`.
+- #931: `aletha init --local [--harness <names>]` writes each wired harness's user-level hooks file (`planUserHook`: the `--local` stop entry, and the edit entry for Claude Code and omp) and the pointer skill `aletha-local` into its user-level skills folder, all or nothing with the local folder; the next steps keep the commands by hand only for a harness not wired and name each wired harness's sandbox setting ([User-level files](#user-level-files-931)).
+- #933: `aletha task next` (continue, start, groom or `nothing to do`, then a `waiting:` line per task that waits for the human; the rule `nextTask` is pure in core) and `aletha task start <N>`: refused with nothing changed for a status other than Ready or In progress, a body the lint refuses, a blocker that is not Done, the WIP limit, a dirty work tree, a missing `base` or an existing branch; otherwise the branch `<branchPrefix><N>-<slug>` from `base` (`--no-track`, nothing fetched), the criteria frozen into `.aletha/evidence/<N>/criteria.json` under the state root with Stage 0's record and normalisation (`normaliseTaskCriteria`, `parseFrozenCriteria`), and the record `In progress`; an In progress task is resumed on its branch, its frozen criteria left as they are.

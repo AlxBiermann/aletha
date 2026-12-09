@@ -343,15 +343,20 @@ export function planStopHook(request: StopHookRequest): StopHookPlan {
  * command is set to `command` when the CLI line differs; its matcher, timeout and other keys stay.
  * With every such handler on `command` the file comes back unchanged.
  */
-function planEditJson(command: string, suffix: string, existing: string | null): string {
+function planEditJson(
+  layout: JsonLayout,
+  command: string,
+  suffix: string,
+  existing: string | null,
+): string {
   const group = {
     matcher: EDIT_MATCHER,
-    hooks: [{ type: "command", command, timeout: claudeEdit.timeout }],
+    hooks: [{ type: "command", command, timeout: layout.timeout }],
   };
-  if (existing === null) return serialize({ hooks: { [claudeEdit.event]: [group] } });
-  const root = parseRoot(claudeEdit.path, existing);
-  const list = hookList(claudeEdit, root);
-  const ours = handlers(claudeEdit, list).filter(
+  if (existing === null) return serialize({ hooks: { [layout.event]: [group] } });
+  const root = parseRoot(layout.path, existing);
+  const list = hookList(layout, root);
+  const ours = handlers(layout, list).filter(
     (handler) => typeof handler.command === "string" && handler.command.endsWith(suffix),
   );
   const stale = ours.filter((handler) => handler.command !== command);
@@ -384,7 +389,76 @@ export function planEditHook(request: EditHookRequest): StopHookPlan {
   const cli = oneLineCli(path, request);
   if (harness === "omp") return { path, content: ompModule(cli, true, OMP_TIMEOUTS) };
   const suffix = " hook edit --harness claude";
-  return { path, content: planEditJson(`${cli}${suffix}`, suffix, existing) };
+  return { path, content: planEditJson(claudeEdit, `${cli}${suffix}`, suffix, existing) };
+}
+
+/** What a user-level hook's command line ends with: it gates only a repository with a local folder. */
+const LOCAL_FLAG = " --local";
+
+/**
+ * Cursor runs a user-level hook from `~/.cursor/`, not from the project
+ * (https://docs.grok.com/build/agents-window/hooks, "Configuration": the working directory by hook
+ * source, read on 2026-12-09), and gives every hook the workspace root as `CURSOR_PROJECT_DIR`
+ * ("Environment variables"): the stop command changes there first.
+ */
+const CURSOR_USER_PREFIX = 'cd "$CURSOR_PROJECT_DIR" && ';
+
+export interface UserHookRequest {
+  readonly harness: StopHookHarness;
+  /** The command line that runs the CLI, such as `aletha`: one line. */
+  readonly cli: string;
+  /** The user-level file's path as a refusal names it, such as `/home/me/.claude/settings.json`. */
+  readonly path: string;
+  /** The file's present text, or null when there is none. */
+  readonly existing: string | null;
+}
+
+/** The stop and, for Claude Code and omp, the edit command of a user-level hooks file. */
+function userCommands(harness: StopHookHarness, cli: string) {
+  const line = cli.trim();
+  const stop = `${line} hook stop --harness ${harness}${LOCAL_FLAG}`;
+  return {
+    stop: harness === "cursor" ? `${CURSOR_USER_PREFIX}${stop}` : stop,
+    edit: hasEditHook(harness) ? `${line} hook edit --harness ${harness}${LOCAL_FLAG}` : null,
+  };
+}
+
+/**
+ * The command lines the user-level hooks of `harness` run for the CLI line `cli`: the stop hook
+ * `<cli> hook stop --harness <harness> --local`, for Cursor behind a change into the workspace
+ * root, then for Claude Code and omp the edit hook `<cli> hook edit --harness <harness> --local`.
+ * `cli` is used without the blanks around it.
+ */
+export function userHookCommands(harness: StopHookHarness, cli: string): string[] {
+  const { stop, edit } = userCommands(harness, cli);
+  return edit === null ? [stop] : [stop, edit];
+}
+
+/**
+ * Plans the text of the user-level hooks file of `harness` (`aletha init --local`): pure, with the
+ * merge rules and refusals of `planStopHook` and `planEditHook`, `request.path` naming the file in
+ * every refusal. The entries are `userHookCommands`: Claude Code's file gets the `Stop` and the
+ * `PostToolUse` entry, Cursor's and Codex's the stop entry, with the project files' timeouts; no
+ * start entry, since `aletha hook start` records into the work tree. An entry of an earlier run is
+ * recognised by its ending, ` --local` included, so an entry without `--local` (a project-level
+ * one copied there by hand) is never rewritten. omp's file is the module of `planStopHook` with
+ * both commands ending with `--local` and without start handlers; `existing` is not read.
+ */
+export function planUserHook(request: UserHookRequest): string {
+  const { harness, path, existing } = request;
+  if (!STOP_HOOK_HARNESSES.includes(harness)) {
+    throw new InitHookError([
+      `harness: ${JSON.stringify(harness)} is not a harness a stop hook is planned for; pass one of ${STOP_HOOK_HARNESSES.join(", ")}`,
+    ]);
+  }
+  const cli = oneLineCli(path, request);
+  if (harness === "omp") return ompModule(cli, true, OMP_TIMEOUTS, true);
+  const { stop, edit } = userCommands(harness, cli);
+  const stopSuffix = ` hook stop --harness ${harness}${LOCAL_FLAG}`;
+  const content = planJson({ ...JSON_LAYOUTS[harness], path }, stop, stopSuffix, existing);
+  if (edit === null) return content;
+  const editSuffix = ` hook edit --harness ${harness}${LOCAL_FLAG}`;
+  return planEditJson({ ...claudeEdit, path }, edit, editSuffix, content);
 }
 
 /** The hook file `planStopHook` writes for `harness`, relative to the repo root. */

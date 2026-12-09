@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import { findFeatureMapDrift, readFeatureMapCovers } from "@aletha/core";
 import type { FeatureMapCoverage } from "@aletha/core";
+import { LocalError, stateRoot } from "../local/index.ts";
 import { defaultFeatureFiles } from "./files.ts";
 
 const FIX = "fix: update the map, drive the feature again, set `last_verified`";
@@ -32,12 +33,31 @@ function readCoverage(root: string): FeatureMapCoverage[] {
 }
 
 /**
+ * Refuses a repository in local mode, whose state root is its local folder: the maps are not in
+ * git, so a diff cannot tell whether they changed with the code they cover (local-mode.md).
+ */
+function refuseLocalMode(top: string): void {
+  let root: string;
+  try {
+    root = stateRoot(top);
+  } catch (error) {
+    if (!(error instanceof LocalError)) throw error;
+    throw new DriftError(error.message);
+  }
+  if (root === top) return;
+  throw new DriftError(
+    `not part of local mode: the feature maps are in the local folder (${root}), not in git, so a diff cannot show whether they changed with the code; local mode has no drift check`,
+  );
+}
+
+/**
  * Reports feature-map files whose covered paths changed since `base` (`git diff base...HEAD`)
- * while the map file itself did not; returns the exit code.
+ * while the map file itself did not; returns the exit code. Refused in local mode.
  */
 export function driftMaps(base: string): number {
   try {
     const root = git(["rev-parse", "--show-toplevel"]).trim();
+    refuseLocalMode(root);
     const changed = git(["diff", "--name-only", "--no-renames", "-z", `${base}...HEAD`, "--"], root)
       .split("\0")
       .filter((path) => path !== "");

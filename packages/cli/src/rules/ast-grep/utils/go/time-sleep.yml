@@ -1,0 +1,44 @@
+id: go/time-sleep
+language: go
+rule:
+  any:
+    - kind: selector_expression
+      all:
+        - has: { field: field, regex: "^Sleep$" }
+        - has:
+            field: operand
+            kind: identifier
+            any:
+              - all:
+                  - regex: "^time$"
+                  - inside:
+                      kind: source_file
+                      stopBy: end
+                      has:
+                        stopBy: end
+                        kind: import_spec
+                        all:
+                          - has: { field: path, regex: '^"time"$' }
+                          - not: { has: { field: name, regex: "." } }
+              - all:
+                  - pattern: $TIME_SLEEP_PACKAGE
+                  - inside:
+                      kind: source_file
+                      stopBy: end
+                      has:
+                        stopBy: end
+                        kind: import_spec
+                        all:
+                          - has: { field: path, regex: '^"time"$' }
+                          - has: { field: name, pattern: $TIME_SLEEP_PACKAGE }
+    - kind: identifier
+      regex: "^Sleep$"
+      inside:
+        kind: source_file
+        stopBy: end
+        has:
+          stopBy: end
+          kind: import_spec
+          all:
+            - has: { field: path, regex: '^"time"$' }
+            - has: { field: name, kind: dot }

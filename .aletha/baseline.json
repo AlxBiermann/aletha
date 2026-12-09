@@ -37,9 +37,6 @@
     "packages/cli/src/gate/run-result.ts": {
       "aletha/no-swallowed-catch": 1
     },
-    "packages/cli/src/gate/run.ts": {
-      "aletha/no-swallowed-catch": 1
-    },
     "packages/cli/src/github/client.ts": {
       "aletha/no-swallowed-catch": 2
     },

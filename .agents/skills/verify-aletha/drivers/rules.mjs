@@ -3,14 +3,15 @@ import { appendFileSync, chmodSync, existsSync, readFileSync, writeFileSync } fr
 import { join } from "node:path";
 import { DriveFailure, ROOT, expectRun, makeTempDir, withFixtures } from "../scripts/drive.mjs";
 
-export const fixtures = ["rules/python", "rules/java", "rules/rust", "rules/php"];
+export const fixtures = ["rules/python", "rules/java", "rules/rust", "rules/php", "rules/go"];
 
 /** The workspace's pinned ast-grep: nothing is downloaded. */
 const AST_GREP = join(ROOT, "node_modules/.bin/ast-grep");
 
 /**
- * Per language: its fixture, the findings and files of its log, the file with the timers, the code
- * appended there to add one timer, and the same code hidden by `ast-grep-ignore`.
+ * Per language: its fixture, the findings and files of its log, the file with the timers and how
+ * many it has, the code appended there to add one timer, and the same code hidden by
+ * `ast-grep-ignore`.
  */
 const LANGUAGES = [
   {
@@ -18,6 +19,7 @@ const LANGUAGES = [
     fixture: "rules/python",
     findings: 18,
     files: 4,
+    timers: 5,
     file: "timers.py",
     rule: "ast-grep/python/no-imperative-timers",
     timer: "time.sleep(1)\n",
@@ -28,6 +30,7 @@ const LANGUAGES = [
     fixture: "rules/java",
     findings: 14,
     files: 4,
+    timers: 5,
     file: "Timers.java",
     rule: "ast-grep/java/no-imperative-timers",
     timer:
@@ -40,6 +43,7 @@ const LANGUAGES = [
     fixture: "rules/rust",
     findings: 11,
     files: 3,
+    timers: 5,
     file: "timers.rs",
     rule: "ast-grep/rust/no-imperative-timers",
     timer: "fn more() {\n    thread::sleep(Duration::from_millis(10));\n}\n",
@@ -50,10 +54,22 @@ const LANGUAGES = [
     fixture: "rules/php",
     findings: 12,
     files: 3,
+    timers: 5,
     file: "timers.php",
     rule: "ast-grep/php/no-imperative-timers",
     timer: "sleep(1);\n",
     hidden: "sleep(1); // ast-grep-ignore\n",
+  },
+  {
+    name: "Go",
+    fixture: "rules/go",
+    findings: 12,
+    files: 3,
+    timers: 3,
+    file: "timers.go",
+    rule: "ast-grep/go/no-imperative-timers",
+    timer: "\nfunc waitMore() { time.Sleep(time.Second) }\n",
+    hidden: "\nfunc waitHidden() { time.Sleep(1) } // ast-grep-ignore\n",
   },
 ];
 
@@ -100,7 +116,7 @@ function driveRatchet(dir, language) {
     cwd: dir,
     exit: 1,
     includes: [
-      `${language.file}: ${language.rule} 6 > 5 allowed`,
+      `${language.file}: ${language.rule} ${String(language.timers + 1)} > ${String(language.timers)} allowed`,
       "ratchet check failed: 1 count(s)",
     ],
   });

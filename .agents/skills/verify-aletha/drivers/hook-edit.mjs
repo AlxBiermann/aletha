@@ -1,14 +1,27 @@
 // Driver of features/hook-edit.md: `aletha hook edit`. Contract: ../SKILL.md.
 import { spawnSync } from "node:child_process";
-import { rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { BIN, DriveFailure, ENV, withFixtures } from "../scripts/drive.mjs";
+import {
+  BIN,
+  DriveFailure,
+  ENV,
+  FIXTURES,
+  OWNER_MARKER,
+  git,
+  initRepo,
+  makeTempDir,
+  withFixtures,
+} from "../scripts/drive.mjs";
 
 export const fixtures = [
   "hook/edit/.aletha/gate.json",
   "hook/edit/src/clean.txt",
   "hook/edit/src/todo.txt",
+  "policy/cases/valid/tracker-local-without-board.json",
 ];
+
+const LOCAL_POLICY = "policy/cases/valid/tracker-local-without-board.json";
 
 const HEADER = "aletha: format and lint on the files you just edited";
 const RED = [
@@ -24,14 +37,15 @@ const RED = [
 
 /**
  * Runs `aletha hook edit <args>` from sources in `dir` with `stdin`, prints the transcript, and
- * fails the drive unless it exits 0 with stdout `out` and stderr `err` (default empty).
+ * fails the drive unless it exits 0 with stdout `out` and stderr `err` (default empty). `env`:
+ * the hook's environment (default `ENV`).
  */
-function expectEdit({ label, args, dir, stdin, out, err = "" }) {
+function expectEdit({ label, args, dir, stdin, out, err = "", env = ENV }) {
   const result = spawnSync(process.execPath, [BIN, "hook", "edit", ...args], {
     cwd: dir,
     input: stdin,
     encoding: "utf8",
-    env: ENV,
+    env,
   });
   if (result.error) throw result.error;
   console.log(
@@ -141,4 +155,128 @@ export default function drive() {
       err: "aletha hook edit: gate: no config at .aletha/gate.json; create it or pass --config\n",
     });
   });
+  withFixtures(["hook/edit"], driveLocal);
+  withFixtures(["hook/edit"], driveLocalTracked);
+}
+
+/** `git status --porcelain` of `dir` is empty: the hook wrote nothing into the work tree. */
+function expectClean(dir, label) {
+  const status = spawnSync("git", ["status", "--porcelain", "--untracked-files=all"], {
+    cwd: dir,
+    encoding: "utf8",
+    env: ENV,
+  });
+  if (status.status !== 0 || status.stdout !== "") {
+    throw new DriveFailure(`${label}: the work tree changed: ${status.stdout}${status.stderr}`);
+  }
+  console.log("git status --porcelain: empty\nok\n");
+}
+
+/**
+ * `--local` (local mode): the fixture as a work tree without Aletha files, its gate config and a
+ * local policy in the local folder that `aletha local path` names under a temp `ALETHA_HOME`. The
+ * local folder's `edit` row reports the work tree's file with a finding and says nothing for a
+ * clean one; `--config` with `--local` is a usage error. Silent, even on stderr: outside git and in
+ * a repository without a local folder. The work tree stays clean.
+ */
+function driveLocal(dir) {
+  const env = { ...ENV, ALETHA_HOME: join(makeTempDir(), "home") };
+  const away = join(makeTempDir(), "aletha");
+  cpSync(join(dir, ".aletha"), away, { recursive: true });
+  rmSync(join(dir, ".aletha"), { recursive: true });
+  initRepo(dir, [OWNER_MARKER]);
+  git(["add", "-A"], dir);
+  git(["commit", "-q", "-m", "base"], dir);
+  const named = spawnSync(process.execPath, [BIN, "local", "path"], {
+    cwd: dir,
+    encoding: "utf8",
+    env,
+  });
+  const folder = named.stderr.match(/no local folder \((.+)\);/)?.[1];
+  if (folder === undefined) throw new DriveFailure(`aletha local path: ${named.stderr}`);
+  cpSync(away, join(folder, ".aletha"), { recursive: true });
+  copyFileSync(join(FIXTURES, LOCAL_POLICY), join(folder, ".aletha/policy.json"));
+  console.log(`local folder: ${folder}\n`);
+
+  expectEdit({
+    label: "--local, omp: the local folder's edit row reports the work tree's file",
+    args: ["--harness", "omp", "--local"],
+    dir,
+    env,
+    stdin: omp("edit", { path: "src/todo.txt" }),
+    out: `${JSON.stringify({ additionalContext: RED })}\n`,
+  });
+  expectEdit({
+    label: "--local, claude: an edit of a clean file says nothing",
+    args: ["--harness", "claude", "--local"],
+    dir,
+    env,
+    stdin: claude("Write", { file_path: "src/clean.txt" }),
+    out: "",
+  });
+  expectClean(dir, "--local in the repository with a local folder");
+  const clash = spawnSync(
+    process.execPath,
+    [BIN, "hook", "edit", "--harness", "omp", "--local", "--config", "x.json"],
+    { cwd: dir, input: "{}", encoding: "utf8", env },
+  );
+  console.log(`## --local with --config\n${clash.stderr}exit ${String(clash.status)}`);
+  if (clash.status !== 1 || !clash.stderr.includes("option '--local' cannot be used with")) {
+    throw new DriveFailure("--local with --config: expected a usage error");
+  }
+  console.log("ok\n");
+
+  const outside = makeTempDir();
+  expectEdit({
+    label: "--local outside a git work tree: silent, even for stdin that is no JSON",
+    args: ["--harness", "omp", "--local"],
+    dir: outside,
+    env,
+    stdin: "nope",
+    out: "{}\n",
+  });
+  if (readdirSync(outside).join(",") !== OWNER_MARKER) {
+    throw new DriveFailure("--local wrote outside git");
+  }
+  const bare = makeTempDir();
+  writeFileSync(join(bare, "todo.txt"), "a TODO\n");
+  initRepo(bare, [OWNER_MARKER]);
+  git(["add", "-A"], bare);
+  git(["commit", "-q", "-m", "base"], bare);
+  expectEdit({
+    label: "--local in a repository without a local folder: silent",
+    args: ["--harness", "omp", "--local"],
+    dir: bare,
+    env,
+    stdin: omp("edit", { path: "todo.txt" }),
+    out: "{}\n",
+  });
+  expectClean(bare, "--local without a local folder");
+}
+
+/** `--local` in a work tree with tracked Aletha files: silent, where the hook without it reports. */
+function driveLocalTracked(dir) {
+  const env = { ...ENV, ALETHA_HOME: join(makeTempDir(), "home") };
+  copyFileSync(join(FIXTURES, LOCAL_POLICY), join(dir, ".aletha/policy.json"));
+  initRepo(dir, [OWNER_MARKER]);
+  git(["add", "-A"], dir);
+  git(["commit", "-q", "-m", "base"], dir);
+  const stdin = omp("edit", { path: "src/todo.txt" });
+  expectEdit({
+    label: "tracked Aletha files, without --local: the edit row reports",
+    args: ["--harness", "omp"],
+    dir,
+    env,
+    stdin,
+    out: `${JSON.stringify({ additionalContext: RED })}\n`,
+  });
+  expectEdit({
+    label: "tracked Aletha files, with --local: silent, the project-level hook reports",
+    args: ["--harness", "omp", "--local"],
+    dir,
+    env,
+    stdin,
+    out: "{}\n",
+  });
+  expectClean(dir, "--local in a work tree with tracked Aletha files");
 }

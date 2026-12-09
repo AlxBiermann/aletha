@@ -1,0 +1,14 @@
+id: go/no-imperative-timers
+language: go
+severity: warning
+message: >-
+  `$CALLEE` waits for a guessed duration. Fix: wait on the channel, `sync.WaitGroup` or condition
+  that signals completion; for a deadline, `select` on the result and `time.After(d)` or
+  `ctx.Done()` of `context.WithTimeout`.
+ignores: ["**/vendor/**"]
+rule:
+  kind: call_expression
+  has:
+    field: function
+    pattern: $CALLEE
+    matches: go/time-sleep

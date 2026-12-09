@@ -1,0 +1,23 @@
+id: go/no-comments
+language: go
+severity: warning
+message: >-
+  Comments drift from the code they describe. Fix: say it in code (a clearer name, an extracted
+  function, a type, or a test that pins the behaviour); put a tool setting in the tool's config
+  (`.golangci.yml`, `go.mod`); record the reason for a decision in the commit message or the
+  architecture doc.
+ignores: ["**/vendor/**"]
+rule:
+  kind: comment
+  not:
+    any:
+      - regex: "^//go:(build|embed|generate|debug|fix|linkname|noinline|nointerface|nosplit|noescape|norace|nocheckptr|uintptrescapes|uintptrkeepalive|wasmimport|wasmexport|systemstack|nowritebarrier|nowritebarrierrec|yeswritebarrierrec|registerparams|cgo_[a-z_]+)(\\s|$)"
+      - regex: "^//line .*:[0-9]+(:[0-9]+)?$"
+      - regex: "^//export [A-Za-z_][A-Za-z0-9_]*$"
+      - all:
+          - regex: "^// Code generated .* DO NOT EDIT\\.$"
+          - inside: { kind: source_file }
+          - not:
+              follows:
+                stopBy: end
+                not: { kind: comment }

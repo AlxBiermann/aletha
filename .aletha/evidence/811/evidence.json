@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "issue": 811,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Every Go pattern passes its valid and rejects its invalid case (ast-grep test over all rule tests)",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/rules/rules.test.ts -t \"passes and rejects each pattern\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/811/P1.txt",
+      "sourceHash": "abfbdf35dbf42450b31f12d906f3c9b40b1c2df24faa86f95d35feae44de79ca",
+      "changeHash": "57be828f1b659d4975f66592cd23ecc88291ccd98c2783531f7165377f342e99"
+    },
+    {
+      "id": "P2",
+      "claim": "The Go fixture's SARIF log passes parseSarifResults with exactly the three Go ids, none from vendor/ folders",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/rules/rules.test.ts -t \"writes SARIF the ratchet reads\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/811/P2.txt",
+      "sourceHash": "abfbdf35dbf42450b31f12d906f3c9b40b1c2df24faa86f95d35feae44de79ca",
+      "changeHash": "57be828f1b659d4975f66592cd23ecc88291ccd98c2783531f7165377f342e99"
+    },
+    {
+      "id": "P3",
+      "claim": "Every Go message names its fix",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/rules/rules.test.ts -t \"every rule message names its fix\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/811/P3.txt",
+      "sourceHash": "abfbdf35dbf42450b31f12d906f3c9b40b1c2df24faa86f95d35feae44de79ca",
+      "changeHash": "57be828f1b659d4975f66592cd23ecc88291ccd98c2783531f7165377f342e99"
+    },
+    {
+      "id": "P4",
+      "claim": "aletha rules on the Go fixture is judged by the ratchet",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs rules",
+      "expectExit": 0,
+      "expectOutput": "timers\\.go: ast-grep/go/no-imperative-timers 4 > 3 allowed[\\s\\S]*drive rules: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/811/P4.txt",
+      "sourceHash": "abfbdf35dbf42450b31f12d906f3c9b40b1c2df24faa86f95d35feae44de79ca",
+      "changeHash": "57be828f1b659d4975f66592cd23ecc88291ccd98c2783531f7165377f342e99"
+    },
+    {
+      "id": "P5",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/811/P5.txt",
+      "sourceHash": "abfbdf35dbf42450b31f12d906f3c9b40b1c2df24faa86f95d35feae44de79ca",
+      "changeHash": "57be828f1b659d4975f66592cd23ecc88291ccd98c2783531f7165377f342e99"
+    }
+  ]
+}
