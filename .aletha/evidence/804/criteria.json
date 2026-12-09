@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 804,
+  "hash": "872307feb26ec5193612c0a2db0fa22f939fc61cbbb43547b507f498a05b1642",
+  "criteria": "- [ ] **P1** A uv, Poetry and pip root with `mypy.ini` gets a `mypy` row with its build tool's command, phase `exec`, after the `pytest` row: `pnpm exec vitest run --config vitest.config.ts packages/core/src/config-rows.test.ts -t \"adds mypy when the root has a mypy config\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** A Python root without `mypy.ini` or `.mypy.ini`, and a non-Python root with one, get no `mypy` row: `pnpm exec vitest run --config vitest.config.ts packages/core/src/config-rows.test.ts -t \"adds no mypy row without a mypy config or a python build tool\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** `init` on a uv root with `.mypy.ini` writes the row into `.aletha/gate.json`, which the gate's parser accepts: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/run.test.ts -t \"writes the mypy row on a python root with a mypy config\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** `node .agents/skills/verify-aletha/scripts/drive.mjs init` exits 0.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-09",
+  "changes": []
+}
