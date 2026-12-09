@@ -295,12 +295,12 @@ function driveRefusedRoots(noManifest) {
   });
 }
 
+/** The output of a fixture without lockfile, harness or CI whose stack line is `stack`. */
+const npmOnly = (stack) =>
+  text([stack, "package manager: npm (no packageManager field, no lockfile)", ...BARE]);
+
 function driveAngular(dir) {
-  const angular = text([
-    "stack: angular (dependency @angular/core)",
-    "package manager: npm (no packageManager field, no lockfile)",
-    ...BARE,
-  ]);
+  const angular = npmOnly("stack: angular (dependency @angular/core)");
   expectExact({
     label: "a dependency @angular/core is the stack angular",
     args: ["init", "detect"],
@@ -325,17 +325,9 @@ function driveAngular(dir) {
     args: ["init", "detect"],
     cwd: dir,
     exit: 0,
-    out: text([
-      "stack: electron (dependency electron)",
-      "package manager: npm (no packageManager field, no lockfile)",
-      ...BARE,
-    ]),
+    out: npmOnly("stack: electron (dependency electron)"),
   });
 }
-
-/** The output of a fixture without lockfile, harness or CI whose stack line is `stack`. */
-const npmOnly = (stack) =>
-  text([stack, "package manager: npm (no packageManager field, no lockfile)", ...BARE]);
 
 function driveNuxt(dir) {
   expectExact({
