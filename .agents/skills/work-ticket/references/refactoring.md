@@ -73,3 +73,17 @@ more section below, with `- **Shown in:** #<ticket>`.
   `{ error }`, and keep what all token kinds share (text after the token) in one function. Message
   texts move into constants so each arm stays one line.
 - **Shown in:** #874 (`tools/gate/checks/actions-pinned.mjs`)
+
+## Classify each argument word instead of nesting `if`s in the scan loop
+
+- **Smell:** `complexity` 20 and `max-depth` 5 in an argument scan: one `for` loop over the words
+  with an `if` per option, and inside it a second loop over a short-option cluster (`-fo`, `-anm`)
+  whose `break` and `i++` decide what the outer loop skips.
+- **Recipe:** write one classifier per kind of word (a long option, a short-option cluster, a
+  positional) that returns a small frozen record: the denial (`{ reason }`), how many following
+  words it takes as its value (`{ skip: 1 }`), or `POSITIONAL`; the loop only applies the record.
+  Checks on what the scan collected (the refspecs of a push) and a separate pre-scan (git's global
+  options) become functions of their own, and a `switch` on the subcommand becomes a `Map` of
+  verdict functions. Move the lot into `tools/hooks/command-guard-git.mjs`, returning a reason key
+  that the old file turns into its message.
+- **Shown in:** #867
