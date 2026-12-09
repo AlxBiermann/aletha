@@ -10,8 +10,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/865/P1.txt",
-      "sourceHash": "3c174795a88e6c7eae173feab503cdf72cdbefe0a456e719baf43bbf6ecdc3f5",
-      "changeHash": "b27072f79bf229095f907a221911112e9aaaa75370a91c5467903e4753c97d02"
+      "sourceHash": "2c257168e037d8a08b499235e3541928d64ec4d8e551165f09f8f680c3d23fe4",
+      "changeHash": "ba530b9644a0b19aa4dcd9a4641aa7f71d5b17aec6f9e1c5c98ac3aab095f641"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/865/P2.txt",
-      "sourceHash": "3c174795a88e6c7eae173feab503cdf72cdbefe0a456e719baf43bbf6ecdc3f5",
-      "changeHash": "b27072f79bf229095f907a221911112e9aaaa75370a91c5467903e4753c97d02"
+      "sourceHash": "2c257168e037d8a08b499235e3541928d64ec4d8e551165f09f8f680c3d23fe4",
+      "changeHash": "ba530b9644a0b19aa4dcd9a4641aa7f71d5b17aec6f9e1c5c98ac3aab095f641"
     },
     {
       "id": "P3",
@@ -32,8 +32,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/865/P3.txt",
-      "sourceHash": "3c174795a88e6c7eae173feab503cdf72cdbefe0a456e719baf43bbf6ecdc3f5",
-      "changeHash": "b27072f79bf229095f907a221911112e9aaaa75370a91c5467903e4753c97d02"
+      "sourceHash": "2c257168e037d8a08b499235e3541928d64ec4d8e551165f09f8f680c3d23fe4",
+      "changeHash": "ba530b9644a0b19aa4dcd9a4641aa7f71d5b17aec6f9e1c5c98ac3aab095f641"
     },
     {
       "id": "P4",
@@ -43,8 +43,8 @@
       "expectOutput": "rounds\\.jsonl[\\s\\S]*drive hook-stop: ok",
       "exitCode": 0,
       "transcript": ".aletha/evidence/865/P4.txt",
-      "sourceHash": "3c174795a88e6c7eae173feab503cdf72cdbefe0a456e719baf43bbf6ecdc3f5",
-      "changeHash": "b27072f79bf229095f907a221911112e9aaaa75370a91c5467903e4753c97d02"
+      "sourceHash": "2c257168e037d8a08b499235e3541928d64ec4d8e551165f09f8f680c3d23fe4",
+      "changeHash": "ba530b9644a0b19aa4dcd9a4641aa7f71d5b17aec6f9e1c5c98ac3aab095f641"
     }
   ]
 }
