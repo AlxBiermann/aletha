@@ -100,6 +100,14 @@ describe("aletha skills lint in the local folder", () => {
     expect(out).toContain(`${skills}/outside: symlink to ${join(tree, "src")} points out of`);
   });
 
+  it("refuses a relative ALETHA_HOME in a repository without Aletha files", SLOW, () => {
+    const { tree, env } = localRepo();
+    expect(lint(tree, { ...env, ALETHA_HOME: "relative/home" })).toEqual({
+      code: 1,
+      out: 'skills lint: ALETHA_HOME must be an absolute path, got "relative/home"\n',
+    });
+  });
+
   it(
     "keeps the work tree's skills when it holds the policy, and a directory argument",
     SLOW,

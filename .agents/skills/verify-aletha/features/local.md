@@ -24,6 +24,8 @@ status: verified
   and not an absolute path.
 - Writes nothing and creates no folder. The module's `stateRoot` (the work tree with a policy, else
   the local folder with one, else the work tree) is what later commands of local mode read.
+  `cli/src/local/index.ts` exports `stateRoot`, `workTreeTop` and `LocalError` for them (#927:
+  `aletha verify` and `aletha skills lint`); those exports change nothing `local path` does.
 
 ## How to get to it (user POV)
 

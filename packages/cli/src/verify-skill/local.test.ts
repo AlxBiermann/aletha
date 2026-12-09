@@ -140,12 +140,20 @@ describe("aletha verify in the local folder", () => {
 
   it("refuses a relative ALETHA_HOME in a repository without Aletha files", SLOW, () => {
     const { tree, env } = localRepo();
-    expect(aletha(tree, { ...env, ALETHA_HOME: "relative/home" }, "verify", "new", "demo")).toEqual(
-      {
-        code: 1,
-        out: 'verify new: ALETHA_HOME must be an absolute path, got "relative/home"\n',
-      },
-    );
+    const relative = { ...env, ALETHA_HOME: "relative/home" };
+    const refusal = 'ALETHA_HOME must be an absolute path, got "relative/home"\n';
+    expect(aletha(tree, relative, "verify", "new", "demo")).toEqual({
+      code: 1,
+      out: `verify new: ${refusal}`,
+    });
+    expect(aletha(tree, relative, "verify", "install")).toEqual({
+      code: 1,
+      out: `verify install: ${refusal}`,
+    });
+    expect(aletha(tree, relative, "verify", "list")).toEqual({
+      code: 1,
+      out: `verify list: ${refusal}`,
+    });
     expect(git(tree, "status", "--porcelain")).toBe("");
   });
 

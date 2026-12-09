@@ -64,9 +64,11 @@ function alethaWithHome(args, cwd, home) {
 function step({ label, args, cwd = ROOT, home, exit, includes = [], last }) {
   const { code, out } = home === undefined ? aletha(args, cwd) : alethaWithHome(args, cwd, home);
   console.log(`## ${label}`);
-  const prefix = home === undefined ? "" : `ALETHA_HOME=${home} `;
+  const prefix = home === undefined ? "" : "ALETHA_HOME=<home> ";
   console.log(`$ ${prefix}aletha ${args.join(" ")}${cwd === ROOT ? "" : "   (cwd: temp copy)"}`);
-  process.stdout.write(out.endsWith("\n") || out === "" ? out : `${out}\n`);
+  // A temp home is shown as <home>, so the transcript holds no absolute temp path.
+  const shown = home === undefined ? out : out.replaceAll(home, "<home>");
+  process.stdout.write(shown.endsWith("\n") || shown === "" ? shown : `${shown}\n`);
   console.log(`exit ${code}`);
   const problems = [];
   if (code !== exit) problems.push(`expected exit ${exit}, got ${code}`);
@@ -722,7 +724,9 @@ function driveLocalFolder() {
   if (existsSync(join(tree, ".agents"))) {
     throw new DriveFailure("local mode: the work tree got an .agents folder");
   }
-  console.log(`local mode: the record lies in ${skill}/features, the work tree has no .agents\n`);
+  console.log(
+    "local mode: the record lies in the local folder's skill, the work tree has no .agents\n",
+  );
 }
 
 export default async function drive() {

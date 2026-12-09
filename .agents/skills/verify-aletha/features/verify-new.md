@@ -63,7 +63,10 @@ it scaffolds a second skill through `--root`. In local mode it makes a temp git 
 fixture app and its local folder by hand (a policy under a temp `ALETHA_HOME`), and asserts the
 exact `created:` line with the absolute path, the skeleton's entries there, an empty
 `git status --porcelain`, the refusal of a second scaffold naming that path, and that
-`verify list` finds the skeleton there and refuses its eight findings.
+`verify list` finds the skeleton there and refuses its eight findings; then `verify install` puts
+the generator next to it (`installed:` with the absolute path, the repository still clean), and a
+relative `ALETHA_HOME` is refused with its line. The temp home shows as `<home>` in the
+transcript.
 
 ## Gotchas
 
