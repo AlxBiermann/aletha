@@ -5,6 +5,7 @@ import { loadPolicy } from "../lib/policy.mjs";
 import { ROOT, sleep } from "../lib/sh.mjs";
 import { identityOf } from "./actor.mjs";
 import { Refusal, ghOk, gitOk, withTempFile } from "./github.mjs";
+import { refuseLocalTracker } from "./tracker/index.mjs";
 import { GIT_DIRS, linkedWorktree, parseWorktrees } from "./worktree.mjs";
 
 /** A wrong command line: the CLI prints the message and the usage. */
@@ -33,6 +34,7 @@ export function commandContext(name) {
       if (policy === undefined) {
         const loaded = readPolicy();
         if (loaded.error) throw new Refusal(loaded.error.message, "fix .aletha/policy.json");
+        refuseLocalTracker(loaded.policy);
         policy = loaded.policy;
       }
       return policy;
