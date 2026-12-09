@@ -1,3 +1,4 @@
+import { once } from "node:events";
 import {
   cpSync,
   existsSync,
@@ -6,12 +7,13 @@ import {
   readFileSync,
   rmSync,
   symlinkSync,
-  watch,
   writeFileSync,
 } from "node:fs";
-import type { FSWatcher } from "node:fs";
+import { createServer } from "node:net";
+import type { AddressInfo, Server, Socket } from "node:net";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
+import { text } from "node:stream/consumers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { runCli } from "../testing/index.ts";
 import type { Clock } from "./process.ts";
@@ -23,11 +25,11 @@ const BIN = join(REPO_ROOT, "packages/cli/src/bin.ts");
 const FIXTURES = join(REPO_ROOT, "fixtures/verify-skill");
 
 const temps: string[] = [];
-const watchers: FSWatcher[] = [];
+const servers: Server[] = [];
 
 afterEach(() => {
   vi.restoreAllMocks();
-  for (const watcher of watchers.splice(0)) watcher.close();
+  for (const server of servers.splice(0)) server.close();
   for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
@@ -91,19 +93,23 @@ class TestClock implements Clock {
   }
 }
 
+/** A port on 127.0.0.1 that a process of the run connects to; `connected` is its first connection. */
+interface Listener {
+  port: number;
+  connected: Promise<Socket>;
+}
+
 /**
- * Resolves with the text of `file` once it holds text `ready` accepts, woken by `fs.watch` on its
- * folder: an event, no timer.
+ * Listens on a free port of 127.0.0.1. A connection waits in the kernel's backlog until it is
+ * accepted, so the test cannot miss it the way `fs.watch` misses a file written before its
+ * watcher is live (FSEvents on macOS starts the watcher on another thread).
  */
-function appears(file: string, ready: (text: string) => boolean = () => true): Promise<string> {
-  return new Promise((resolve) => {
-    const check = (): void => {
-      const text = existsSync(file) ? readFileSync(file, "utf8") : null;
-      if (text !== null && ready(text)) resolve(text);
-    };
-    watchers.push(watch(dirname(file), check));
-    check();
-  });
+async function listen(): Promise<Listener> {
+  const server = createServer();
+  servers.push(server);
+  const connected = new Promise<Socket>((accept) => server.once("connection", accept));
+  await once(server.listen(0, "127.0.0.1"), "listening");
+  return { port: (server.address() as AddressInfo).port, connected };
 }
 
 /** A run's exit code and the output the CLI would print. */
@@ -133,24 +139,24 @@ function driveInProcess(run: Run, clock: Clock, timeoutSeconds: number): Promise
   });
 }
 
-/** A driver that notes its `ctx.tempDir()` in the app's `temp-dir.txt`, then never settles. */
-const TEMP_DIR_DRIVER = driver(
-  [
-    "  const dir = await ctx.tempDir();",
-    "  (await import('node:fs')).writeFileSync(ctx.root + '/temp-dir.txt', dir);",
-    "  await new Promise(() => {});",
-  ].join("\n"),
-);
+/** A driver that sends its `ctx.tempDir()` to `noted`'s port, then never settles. */
+const tempDirDriver = (noted: Listener): string =>
+  driver(
+    [
+      "  const dir = await ctx.tempDir();",
+      `  (await import('node:net')).connect(${String(noted.port)}, '127.0.0.1').end(dir);`,
+      "  await new Promise(() => {});",
+    ].join("\n"),
+  );
 
 /**
- * Ends the budget of a run of `TEMP_DIR_DRIVER` once the driver wrote `temp-dir.txt` (or the run
+ * Ends the budget of a run of `tempDirDriver(noted)` once the driver sent its temp dir (or the run
  * ended without it), then asserts the timeout's verdict, the one budget of 5000 ms the run asked
- * the clock for, and that the noted temp dir is gone.
+ * the clock for, and that the sent temp dir is gone.
  */
-async function expectBudgetEnds(run: Run, clock: TestClock, running: Promise<Outcome>) {
-  const noted = join(run.root, "temp-dir.txt");
-  const written = appears(noted, (text) => text.includes("aletha-verify-"));
-  const first = await Promise.race([written, running.then(() => "the run ended first")]);
+async function expectBudgetEnds(noted: Listener, clock: TestClock, running: Promise<Outcome>) {
+  const sent = noted.connected.then((socket) => text(socket));
+  const first = await Promise.race([sent, running.then(() => "the run ended first")]);
   expect(first).toContain("aletha-verify-");
   const [budget] = clock.waits;
   expect(budget?.ms).toBe(5000);
@@ -339,36 +345,31 @@ describe("aletha verify drive: the run's process", () => {
   });
 
   it("fails a run past its budget, stops it, and removes its temp dirs", async () => {
-    const run = setup({ "drivers/counter.mjs": TEMP_DIR_DRIVER });
+    const noted = await listen();
+    const run = setup({ "drivers/counter.mjs": tempDirDriver(noted) });
     const clock = new TestClock();
     const running = driveInProcess(run, clock, 5);
-    await expectBudgetEnds(run, clock, running);
+    await expectBudgetEnds(noted, clock, running);
   });
 
   it("fails a run past its budget when its app is slow to start", async () => {
+    const [launching, noted] = await Promise.all([listen(), listen()]);
     const app = readFileSync(join(FIXTURES, "verify-ok/app.mjs"), "utf8").replace(
       "export async function launch(ctx) {",
       [
         "export async function launch(ctx) {",
-        "  const { existsSync, watch, writeFileSync } = await import('node:fs');",
-        "  const release = ctx.root + '/release';",
-        "  await new Promise((go) => {",
-        "    const watcher = watch(ctx.root, () => { if (existsSync(release)) { watcher.close(); go(); } });",
-        "    writeFileSync(ctx.root + '/launching', '');",
-        "  });",
+        `  const held = (await import('node:net')).connect(${String(launching.port)}, '127.0.0.1');`,
+        "  await new Promise((go) => held.resume().once('end', go));",
       ].join("\n"),
     );
-    const run = setup({ "drivers/counter.mjs": TEMP_DIR_DRIVER, "app.mjs": app });
+    const run = setup({ "drivers/counter.mjs": tempDirDriver(noted), "app.mjs": app });
     const clock = new TestClock();
     const running = driveInProcess(run, clock, 5);
-    const held = await Promise.race([
-      appears(join(run.root, "launching")).then(() => true),
-      running.then(() => false),
-    ]);
-    expect(held).toBe(true);
+    const held = await Promise.race([launching.connected, running.then(() => null)]);
+    expect(held).not.toBeNull();
     expect(clock.waits.map(({ ms }) => ms)).toEqual([5000]);
-    writeFileSync(join(run.root, "release"), "");
-    await expectBudgetEnds(run, clock, running);
+    held?.end();
+    await expectBudgetEnds(noted, clock, running);
   });
 
   it("checks launch's result and still stops what it started", () => {

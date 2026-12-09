@@ -43,7 +43,7 @@ export interface RecordUsageOptions {
   readonly stdin: string;
   /** Where the harness ran the hook: a relative session-file path is resolved against it. */
   readonly cwd: string;
-  /** The git work tree's top level. */
+  /** The folder the ticket's usage file is under: the state root (with `--local` the local folder). */
   readonly root: string;
   readonly ticket: UsageTicket;
   /** The time of the line. Default: now. */

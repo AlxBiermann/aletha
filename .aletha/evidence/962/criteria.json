@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 962,
+  "hash": "d08ce4cb047d09a47b1a2fe3e05c518e74e2110db1b6b4f4fcdac2edc15bde64",
+  "criteria": "- [ ] **P1** The test passes repeatedly under load: a loop of `pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify-skill/run.test.ts -t \"slow to start\"` (count and load set while working, recorded in the claim) exits 0 every time.\n- [ ] **P2** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-09",
+  "changes": []
+}
