@@ -12,4 +12,10 @@ rule:
     - pattern: "#[ignore]"
     - has:
         kind: attribute
-        regex: "^cfg_attr\\s*\\(\\s*(test|all\\s*\\(\\s*\\)|(any|all)\\s*\\(\\s*test\\s*\\))\\s*,.*\\bignore\\b"
+        all:
+          - has: { nthChild: 1, kind: identifier, regex: "^cfg_attr$" }
+          - has:
+              field: arguments
+              kind: token_tree
+              regex: "^\\(\\s*(test|all\\s*\\(\\s*\\)|(any|all)\\s*\\(\\s*test\\s*\\))\\s*,"
+              has: { kind: identifier, regex: "^ignore$" }

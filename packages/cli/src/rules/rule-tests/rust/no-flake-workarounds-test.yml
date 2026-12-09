@@ -17,6 +17,13 @@ valid:
     fn allows_a_lint() {}
   - |
     #[test]
+    #[cfg_attr(test, doc = "we ignore nothing")]
+    fn documented() {}
+  - |
+    #[cfg_attr(test, path = "ignore.rs")]
+    mod helpers;
+  - |
+    #[test]
     #[cfg(unix)]
     fn unix_only() {}
   - |
