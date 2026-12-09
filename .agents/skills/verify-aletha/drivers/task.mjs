@@ -1,11 +1,11 @@
 // Driver of features/task.md: `aletha task new|list|show|set`. Contract: ../SKILL.md.
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import {
   copyFileSync,
   existsSync,
   mkdirSync,
   readdirSync,
+  readFileSync,
   realpathSync,
   rmSync,
   writeFileSync,
@@ -98,10 +98,14 @@ export default function drive() {
   git(["add", "-A"], tree);
   git(["commit", "-q", "-m", "base"], tree);
   const home = join(makeTempDir(), "home");
-  const key = createHash("sha256")
-    .update(realpathSync(join(tree, ".git")))
-    .digest("hex");
-  const folder = join(home, `app-${key.slice(0, 8)}`);
+  // The folder as `aletha local path` names it, so its rule lives in one place (features/local.md).
+  const named = spawnSync(process.execPath, [BIN, "local", "path"], {
+    cwd: tree,
+    encoding: "utf8",
+    env: { ...ENV, ALETHA_HOME: home },
+  }).stderr;
+  const folder = /no local folder \((.+)\);/.exec(named)?.[1];
+  if (folder === undefined) throw new DriveFailure(`aletha local path named no folder: ${named}`);
   const tasks = join(folder, ".aletha/tasks");
   mkdirSync(join(folder, ".aletha"), { recursive: true });
   copyFileSync(join(FIXTURES, LOCAL_POLICY), join(folder, ".aletha/policy.json"));
@@ -175,17 +179,87 @@ export default function drive() {
     exit: 1,
     out: "task: Done is never set by hand; aletha task done sets it\n",
   });
+  run({
+    label: "In progress is never set by hand",
+    args: ["set", "2", "--status", "In progress"],
+    exit: 1,
+    out: "task: In progress is never set by hand; aletha task start <N> sets it\n",
+  });
+  const record2 = JSON.parse(readFileSync(join(tasks, "2.json"), "utf8"));
+  writeFileSync(
+    join(tasks, "2.json"),
+    JSON.stringify({ ...record2, status: "In progress", branch: "work/2-export" }),
+  );
+  run({
+    label: "a started task's status is not set by hand",
+    args: ["set", "2", "--status", "Backlog"],
+    exit: 1,
+    out: "task: #2 is In progress; its status changes only by aletha task start and done\n",
+  });
+  writeFileSync(
+    join(tasks, "2.json"),
+    JSON.stringify({ ...record2, status: "Backlog", needsHuman: true, question: "CSV or TSV?" }),
+  );
+  run({
+    label: "list --status shows a task waiting for the human",
+    args: ["list", "--status", "Backlog"],
+    exit: 0,
+    out: "#1  Backlog  P0  M  Reports can be exported\n#2  Backlog  P1  S  Export the report as CSV  (waits for you)\n",
+  });
+  run({
+    label: "set --status Ready answers the question",
+    args: ["set", "2", "--status", "Ready"],
+    exit: 0,
+    out: "#2  Ready  P1  S  Export the report as CSV\n",
+  });
   expectFiles(tasks, ["1.json", "1.md", "2.json", "2.md"]);
   expectClean(tree);
+  driveRefusals({ run, tree, tasks, folder, home });
+}
 
-  writeFileSync(join(tasks, "3.md"), "# Half written\n");
+/** Every command refuses a half-written or foreign store, another tracker, and a folder outside git. */
+function driveRefusals({ run, tree, tasks, folder, home }) {
+  const broken = [
+    ["3.md", "# Half written\n", "a body without its record", "has no record 3.json"],
+    ["3.json", "{}", "a record without its body", "has no body 3.md"],
+    [
+      "notes.txt",
+      "",
+      "a folder entry that is no task file",
+      "not a task file (<N>.md or <N>.json)",
+    ],
+  ];
+  for (const [name, text, what, problem] of broken) {
+    writeFileSync(join(tasks, name), text);
+    for (const args of [["list"], ["show", "1"]]) {
+      run({
+        label: `${what} is refused (${args[0]})`,
+        args,
+        exit: 1,
+        out: `task: ${join(tasks, name)}: ${problem}\n`,
+      });
+    }
+    rmSync(join(tasks, name));
+  }
+  const record1 = readFileSync(join(tasks, "1.json"), "utf8");
+  writeFileSync(join(tasks, "1.json"), record1.replace('"Backlog"', '"Blocked"'));
   run({
-    label: "a body without its record is refused by every command",
+    label: "a record that does not parse is refused",
     args: ["list"],
     exit: 1,
-    out: `task: ${join(tasks, "3.md")}: has no record 3.json\n`,
+    out: `task: ${join(tasks, "1.json")}: status: must be one of Backlog, Ready, In progress, Done\n`,
   });
-  rmSync(join(tasks, "3.md"));
+  writeFileSync(join(tasks, "1.json"), record1);
+
+  const policy = readFileSync(join(folder, ".aletha/policy.json"), "utf8");
+  writeFileSync(join(folder, ".aletha/policy.json"), "{");
+  run({
+    label: "a policy that cannot be read is refused",
+    args: ["list"],
+    exit: 1,
+    includes: [`task: cannot read the policy ${join(folder, ".aletha/policy.json")}: `],
+  });
+  writeFileSync(join(folder, ".aletha/policy.json"), policy);
 
   mkdirSync(join(tree, ".aletha"));
   copyFileSync(join(FIXTURES, TRACKED_POLICY), join(tree, ".aletha/policy.json"));
@@ -197,4 +271,15 @@ export default function drive() {
   });
   rmSync(join(tree, ".aletha"), { recursive: true });
   expectClean(tree);
+
+  // The CLI names its working directory as the process sees it: the real path.
+  const outside = realpathSync(makeTempDir());
+  expectTask({
+    label: "a folder outside git is refused",
+    cwd: outside,
+    home,
+    args: ["list"],
+    exit: 1,
+    out: `task: not in a git work tree: ${outside}\n`,
+  });
 }

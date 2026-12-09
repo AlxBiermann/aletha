@@ -21,10 +21,11 @@ status: verified
   outside a git work tree.
 - `aletha task new <file.md>` with the options `--status Backlog|Ready`, `--priority P0|P1|P2`,
   `--size XS..XL` and `--parent <N>`: prints `#<N>`, numbered from 1 as the highest number plus
-  1; the record is taken by an exclusive link, so two runs never get one number. `Backlog`
-  (default) needs only the title line; `Ready` must pass the body lint (`lintTaskBody` in core: the
-  five sections Goal, Proof criteria, Scope, Blocked by, Playbook, each once and not empty, with
-  this repo's ticket grammar), one `task: <file> is not ready: line <n>: …` line per problem.
+  1; the record is taken by an exclusive link, so a run that read the folder before another filed
+  its task takes the next free number. `Backlog` (default) needs only the title line; `Ready` must
+  pass the body lint (`lintTaskBody` in core: the five sections Goal, Proof criteria, Scope,
+  Blocked by, Playbook, each once and not empty, with this repo's ticket grammar), one
+  `task: <file> is not ready: <problem>` line per problem, naming its line where it has one.
   Refused, nothing written: no title line, an open task with the same title, an unknown parent,
   priority or size.
 - `aletha task list [--status <s>]`: `#<N>  <status>  <priority or ->  <size or ->  <title>` by
@@ -33,9 +34,11 @@ status: verified
   blank line, the body.
 - `aletha task set <N> [--status Backlog|Ready] [--priority] [--size]`: prints the list line.
   `Ready` is linted and clears `needsHuman` and `question`; `In progress` and `Done` are refused,
-  naming `aletha task start` and `aletha task done`.
-- A folder entry that is no task file, a record that does not parse, a body without its record
-  and a record without its body are each named with the file; every command refuses them.
+  naming `aletha task start` and `aletha task done`, and so is any status change of a task that
+  is `In progress` or `Done`.
+- A folder entry that is no task file, a record that does not parse, a body without its record,
+  a record without its body and a file that cannot be read are each named with the file; every
+  command refuses them.
 
 ## How to get to it (user POV)
 
@@ -48,13 +51,17 @@ command is `node packages/cli/src/bin.ts task …`.
 
 Run `node .agents/skills/verify-aletha/scripts/drive.mjs task`. It makes a temp git repository
 `app` without Aletha files (one commit, no remote) and a temp `ALETHA_HOME`, copies
-`fixtures/policy/cases/valid/tracker-local-without-board.json` into the local folder the rule names,
-and from the repository's `src/` asserts: a requirement filed as `#1`; a Ready task without proof
-criteria refused and no file written; a complete Ready task filed as `#2` with priority, size and
-parent; the same title refused; `list`, `show` (the file in the local folder) and `set` of priority
-and size; `set --status Ready` of the unsliced requirement refused by the lint; `Done` refused; a
-body without its record refused; and, with `fixtures/policy/valid/.aletha/policy.json` in the work
-tree, the "tracker is github-labels" line. `git status --porcelain` of the repository stays empty.
+`fixtures/policy/cases/valid/tracker-local-without-board.json` into the local folder
+`aletha local path` names, and from the repository's `src/` asserts: a requirement filed as `#1`;
+a Ready task without proof criteria refused and no file written; a complete Ready task filed as
+`#2` with priority, size and parent; the same title refused; `list`, `show` (the file in the local
+folder) and `set` of priority and size; `set --status Ready` of the unsliced requirement refused
+by the lint; `Done` and `In progress` refused; a status change of a started task refused;
+`list --status Backlog` showing `(waits for you)` and `set --status Ready` answering it; a body
+without its record, a record without its body and a stray file refused by `list` and `show`; a
+record that does not parse; an unreadable policy; with
+`fixtures/policy/valid/.aletha/policy.json` in the work tree, the "tracker is github-labels"
+line; a folder outside git. `git status --porcelain` of the repository stays empty.
 
 ## Gotchas
 

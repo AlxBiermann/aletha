@@ -168,17 +168,27 @@ export function runShow(n: string): number {
   });
 }
 
-/** The record of `task` with the fields `options` set; `Ready` is linted and clears a question. */
-function withFields(task: Task, options: FieldOptions): TaskRecord {
-  const record = { ...task.record };
-  if (options.status !== undefined) {
-    record.status = settableStatus(options.status);
-    if (record.status === "Ready") {
-      requireReady(`#${String(record.id)}`, task.body, task.bodyStart);
-      record.needsHuman = false;
-      record.question = null;
-    }
+/**
+ * The record of `task` with status `value`: never for a task that is In progress or Done, whose
+ * status `aletha task start` and `aletha task done` own; `Ready` is linted and clears a question.
+ */
+function withStatus(task: Task, value: string): TaskRecord {
+  const { record } = task;
+  const id = `#${String(record.id)}`;
+  if (record.status === "In progress" || record.status === "Done") {
+    const by = record.status === "Done" ? "aletha task done" : "aletha task start and done";
+    throw new TaskFailure([`task: ${id} is ${record.status}; its status changes only by ${by}`]);
   }
+  const status = settableStatus(value);
+  if (status !== "Ready") return { ...record, status };
+  requireReady(id, task.body, task.bodyStart);
+  return { ...record, status, needsHuman: false, question: null };
+}
+
+/** The record of `task` with the fields `options` set. */
+function withFields(task: Task, options: FieldOptions): TaskRecord {
+  const record =
+    options.status === undefined ? { ...task.record } : withStatus(task, options.status);
   if (options.priority !== undefined)
     record.priority = oneOf("priority", options.priority, TASK_PRIORITIES);
   if (options.size !== undefined) record.size = oneOf("size", options.size, TASK_SIZES);

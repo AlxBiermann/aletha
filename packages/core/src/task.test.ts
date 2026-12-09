@@ -57,6 +57,7 @@ describe("lintTaskBody", () => {
     expect(lintTaskBody(BODY)).toEqual([]);
     expect(lintTaskBody(withSection("Blocked by", "#1, #12"))).toEqual([]);
     expect(lintTaskBody(withSection("Playbook", "bugfix"))).toEqual([]);
+    expect(lintTaskBody(withSection("Proof criteria", "- [ ] **P1**  two spaces"))).toEqual([]);
   });
 
   it("names a missing, an empty and a repeated section with its line", () => {
@@ -98,6 +99,10 @@ describe("lintTaskBody", () => {
     ]);
     expect(lintTaskBody(withSection("Proof criteria", "Prose only."))).toEqual([
       'line 5: "## Proof criteria" needs at least one line like "- [ ] **P<n>** <behavior>"',
+    ]);
+    const unclosed = withSection("Proof criteria", "- [ ] **P1** one\n<!-- open\n- [ ] P2 two");
+    expect(lintTaskBody(unclosed)).toEqual([
+      'line 9: "## Proof criteria" line "- [ ] P2 two" does not match "- [ ] **P<n>** <behavior>"',
     ]);
   });
 

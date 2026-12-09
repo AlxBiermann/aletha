@@ -82,10 +82,21 @@ function listFolder(dir: string): { md: Set<number>; json: Set<number>; problems
   return found;
 }
 
+/** The text of `path`, or the problem naming it when it cannot be read. */
+function readText(path: string): string | string[] {
+  try {
+    return readFileSync(path, "utf8");
+  } catch (error) {
+    return [`${path}: cannot be read: ${(error as Error).message}`];
+  }
+}
+
 /** The record in `path` of task `id`, or the problems naming the file. */
 function readRecord(path: string, id: number): TaskRecord | string[] {
+  const text = readText(path);
+  if (Array.isArray(text)) return text;
   try {
-    return parseTaskRecord(JSON.parse(readFileSync(path, "utf8")), id);
+    return parseTaskRecord(JSON.parse(text), id);
   } catch (error) {
     if (error instanceof TaskError) return error.issues.map((issue) => `${path}: ${issue}`);
     if (error instanceof SyntaxError) return [`${path}: ${error.message}`];
@@ -97,9 +108,11 @@ function readRecord(path: string, id: number): TaskRecord | string[] {
 function readTask(dir: string, id: number): Task | string[] {
   const file = join(dir, `${String(id)}.md`);
   const record = readRecord(join(dir, `${String(id)}.json`), id);
-  const parsed = parseTaskFile(readFileSync(file, "utf8"));
+  const text = readText(file);
+  const parsed = Array.isArray(text) ? null : parseTaskFile(text);
   const problems = Array.isArray(record) ? record : [];
-  if (parsed === null) problems.push(`${file}: the first line is not "# <title>"`);
+  if (Array.isArray(text)) problems.push(...text);
+  else if (parsed === null) problems.push(`${file}: the first line is not "# <title>"`);
   if (Array.isArray(record) || parsed === null) return problems;
   return { record, ...parsed, file };
 }

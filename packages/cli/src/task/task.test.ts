@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -13,6 +14,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { runCli } from "../testing/index.ts";
+import { createTask, readTasks } from "./store.ts";
 
 /** Tests here run git as a child process. */
 const SLOW = { timeout: 30_000 };
@@ -260,6 +262,61 @@ describe("aletha task store", () => {
     expect(task(repo, "new", inboxFile(repo, "x.md", "# X\n"), "--status", "Done").status).toBe(1);
     expect(task(repo, "set", "2").stderr).toBe("task: set needs --status, --priority or --size\n");
     expect(record(repo, 2)).toMatchObject({ status: "Ready" });
+  });
+
+  it("store: the status of a task that is In progress or Done is not set by hand", SLOW, () => {
+    const repo = localRepo();
+    fileTwo(repo);
+    for (const [status, by] of [
+      ["In progress", "aletha task start and done"],
+      ["Done", "aletha task done"],
+    ] as const) {
+      const started = { ...record(repo, 2), status, branch: "work/2-export" };
+      writeFileSync(join(repo.tasks, "2.json"), JSON.stringify(started));
+      for (const target of ["Backlog", "Ready"]) {
+        expect(task(repo, "set", "2", "--status", target)).toMatchObject({
+          status: 1,
+          stderr: `task: #2 is ${status}; its status changes only by ${by}\n`,
+        });
+      }
+      expect(record(repo, 2)).toEqual(started);
+    }
+    expect(task(repo, "set", "2", "--priority", "P0").status).toBe(0);
+    expect(record(repo, 2)).toMatchObject({ status: "Done", priority: "P0" });
+  });
+
+  it(
+    "store: a run that read the folder before another filed its task takes the next number",
+    SLOW,
+    () => {
+      const repo = localRepo();
+      const stale = readTasks(repo.tasks);
+      fileTwo(repo);
+      const late = {
+        schema: 1 as const,
+        status: "Backlog" as const,
+        priority: null,
+        size: null,
+        parent: null,
+        needsHuman: false,
+        question: null,
+        branch: null,
+        createdAt: new Date().toISOString(),
+      };
+      const filed = { title: "Late", body: "", record: late };
+      expect(createTask(repo.tasks, stale, filed)).toBe(3);
+      expect(task(repo, "show", "3").stdout).toMatch(/^#3 Late\n/);
+    },
+  );
+
+  it("store: a task file that cannot be read is named, not a crash", SLOW, () => {
+    const repo = localRepo();
+    fileTwo(repo);
+    chmodSync(join(repo.tasks, "1.md"), 0o000);
+    const result = task(repo, "list");
+    chmodSync(join(repo.tasks, "1.md"), 0o644);
+    expect(result).toMatchObject({ status: 1, stdout: "" });
+    expect(result.stderr).toMatch(/^task: .*\/1\.md: cannot be read: EACCES/);
   });
 
   it(

@@ -83,30 +83,22 @@ function scanSections(body: string, firstLine: number): Section[] {
   return sections.map((section) => ({ ...section, lines: withoutComments(section.lines) }));
 }
 
-/** `lines` with every HTML comment removed, also one that spans lines. */
+/**
+ * `lines` with every closed HTML comment removed, also one that spans lines; each line keeps its
+ * number. An unclosed `<!--` stays content, as the ticket lint reads it.
+ */
 function withoutComments(lines: readonly Line[]): Line[] {
-  let open = false;
-  return lines.map(({ n, text }) => {
-    let kept = "";
-    let rest = text;
-    while (rest !== "") {
-      const at = rest.indexOf(open ? "-->" : "<!--");
-      if (at === -1) {
-        if (!open) kept += rest;
-        break;
-      }
-      if (!open) kept += rest.slice(0, at);
-      rest = rest.slice(at + (open ? 3 : 4));
-      open = !open;
-    }
-    return { n, text: kept.trimEnd() };
-  });
+  const text = lines
+    .map((line) => line.text)
+    .join("\n")
+    .replace(/<!--[\s\S]*?-->/g, (comment) => "\n".repeat(comment.split("\n").length - 1));
+  return text.split("\n").map((kept, i) => ({ n: lines[i]?.n ?? 0, text: kept.trimEnd() }));
 }
 
 const at = (n: number, message: string): string => `line ${String(n)}: ${message}`;
 
 // A ticked box counts, as it does for the frozen criteria.
-const PROOF_LINE = /^- \[[ xX]\] \*\*(P\d+)\*\* \S.*$/;
+const PROOF_LINE = /^- \[[ xX]\] \*\*(P\d+)\*\* .+/;
 const PROOF_FORMAT = '"- [ ] **P<n>** <behavior>"';
 
 function proofProblems(section: Section, content: readonly Line[]): string[] {
