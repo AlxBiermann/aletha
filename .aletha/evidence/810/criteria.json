@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 810,
+  "hash": "eb5850cc911c0b0d97e7b8ef80a800b47b6845c3f2475ffe0e0b32eeed67aac0",
+  "criteria": "- [ ] **P1** The built package holds `ast-grep/sgconfig.yml` and every rule file, and `files` names `ast-grep`: `pnpm exec vitest run --config vitest.config.ts tools/package.test.mjs -t \"holds exactly the bundle\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** The installed tarball's `aletha rules` writes the same SARIF log as the sources: `pnpm exec vitest run --config vitest.config.ts tools/package.test.mjs -t \"runs the rules from the installed package\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-09",
+  "changes": []
+}
