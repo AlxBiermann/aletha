@@ -11,9 +11,14 @@
 // the one at `refs/remotes/origin/main`. A branch can neither add a violation to a file, grow an
 // existing one (schema 2), nor raise its own baseline, and a count or value below the baseline is
 // red until the baseline is lowered. Only a branch whose threshold config differs from its merge
-// base with `refs/remotes/origin/main` (a protected change, merged by a human) gets
-// `--admit-new-rules`: there the counts of a rule the baselines have never seen may enter. Phase
-// `static`: the only code of the judged tree it loads is the protected config; the baseline is data.
+// base with `refs/remotes/origin/main` (a protected change, merged by a human) gets an admission
+// (#782): ESLint lints the same tree a second time with the merge base's config, written to a
+// scratch file under `.aletha/.cache/` (inside the tree, so its imports resolve and the working
+// directory stays ESLint's base path) and removed afterwards, and the bundle gets that report as
+// `--admit-from`. So what the config change adds may enter, a changed threshold's counts and every
+// count of a new rule, and nothing the code adds. A config absent at the merge base gets no second
+// run and admits nothing. Phase `static`: the only code of the judged tree it loads is the
+// protected config, its own and the merge base's; the baseline is data.
 //
 // `node tools/gate/checks/ratchet.mjs check --root <dir>` is the `ratchet` row of
 // `.aletha/gate.json` (#395, before Stage 0's `run.mjs --row ratchet`): `check(<dir>)` with the
@@ -28,10 +33,19 @@
 // `node tools/gate/checks/ratchet.mjs update [--init]` runs the same ESLint call and the bundle's
 // `ratchet update`: it lowers the baseline's counts and, in schema 2, its measured values after
 // violations were fixed (`--init` creates it with both); on a branch whose config differs from the
-// merge base it admits the new rules' counts instead, and refuses when no rule is new.
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
+// merge base it also admits what the config change adds, through the same second ESLint run.
+import { randomUUID } from "node:crypto";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative, sep } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import { checkRow, main as rowMain } from "./tool.mjs";
 import { BASE_REF, runBundle } from "../../lib/bundle.mjs";
 import { ROOT, run } from "../../lib/sh.mjs";
@@ -43,39 +57,49 @@ export const RATCHET_CONFIG = "eslint.config.ratchet.js";
 export const BASELINE = ".aletha/baseline.json";
 /** The variable naming the plugin bundle `eslint.config.ratchet.js` imports. */
 const PLUGIN_ENV = "ALETHA_ESLINT_PLUGIN";
-const ADMIT = "--admit-new-rules";
+/**
+ * Where the merge base's config is written for the second ESLint run, relative to the judged
+ * tree: inside it, so the config's imports resolve from the tree's `node_modules` and ESLint keeps
+ * the working directory as base path; gitignored.
+ */
+const CACHE = ".aletha/.cache";
 const LINTED = ["packages", "tools"];
 /** A source file the threshold config lints: a JS or TS extension, outside `tools/vendor/`. */
 const SOURCE = /\.(?:[cm]?[jt]s|[jt]sx)$/;
 const FILES_OK = /^ratchet check ok: /m;
 const OK =
-  /^ratchet ok: .*\n(?:ratchet base: new rule .* admitted: .*\n)*(?:ratchet base ok: |ratchet base: no baseline at )/m;
+  /^ratchet ok: .*\n(?:ratchet base: admitted by the config change: .*\n)*(?:ratchet base ok: |ratchet base: no baseline at )/m;
 const SLACK = /^ratchet ok: .*; \d+ count\(s\) below it/m;
 const USAGE = "usage: node tools/gate/checks/ratchet.mjs update [--init]";
 
 /**
- * Whether git sees the judged tree's threshold config (working tree included) differ from the one
- * at its merge base with `BASE_REF` (`git diff --quiet`, exit 1); a tracked config absent there
- * counts as changed. Anything else, a missing merge base or a git error, is `false`: nothing is
- * admitted, and `ratchet check --base` reports a missing ref itself.
+ * The merge base of the judged tree's `HEAD` with `BASE_REF`, or `null` without one (or on a git
+ * error): nothing is admitted then, and `ratchet check --base` reports a missing ref itself.
  */
-export function configChanged(root) {
+function mergeBase(root) {
   const base = run("git", ["merge-base", "HEAD", BASE_REF], { cwd: root });
-  if (base.code !== 0) return false;
-  const args = ["diff", "--quiet", "--no-ext-diff", base.stdout.trim(), "--", RATCHET_CONFIG];
+  return base.code === 0 ? base.stdout.trim() : null;
+}
+
+/**
+ * Whether git sees the judged tree's threshold config (working tree included) differ from the one
+ * at `base` (`git diff --quiet`, exit 1).
+ */
+function differsFrom(base, root) {
+  const args = ["diff", "--quiet", "--no-ext-diff", base, "--", RATCHET_CONFIG];
   return run("git", args, { cwd: root }).code === 1;
 }
 
 /**
- * Lints `root` with the threshold config into `out` (`eslint -f json`), the plugin taken from the
- * checkout at `toolsRoot`. Returns `null` when ESLint judged (exit 0, or 1 for violations),
- * otherwise a failed check result naming the cause.
+ * Lints `root` with `config` (relative to `root`, the threshold config by default) into `out`
+ * (`eslint -f json`), the plugin taken from the checkout at `toolsRoot`. Returns `null` when
+ * ESLint judged (exit 0, or 1 for violations), otherwise a failed check result naming the cause.
  */
 function lintInto(
   out,
   root,
   toolsRoot,
-  targets = LINTED.filter((dir) => existsSync(join(root, dir))),
+  { config = RATCHET_CONFIG, targets = LINTED.filter((dir) => existsSync(join(root, dir))) } = {},
 ) {
   const eslint = join(root, "node_modules", ".bin", "eslint");
   if (!existsSync(eslint)) {
@@ -85,27 +109,57 @@ function lintInto(
   if (!existsSync(plugin)) {
     return { status: "fail", output: `${plugin} not found; run \`pnpm promote\` in ${toolsRoot}` };
   }
-  const args = ["--config", RATCHET_CONFIG, "--format", "json", "--output-file", out, ...targets];
+  const args = ["--config", config, "--format", "json", "--output-file", out, ...targets];
   const env = { NO_COLOR: "1", FORCE_COLOR: "0", [PLUGIN_ENV]: plugin };
   const result = run(eslint, args, { cwd: root, env });
   if ((result.code === 0 || result.code === 1) && existsSync(out)) return null;
-  const output = `eslint --config ${RATCHET_CONFIG} exited ${result.code}:\n${result.out}`;
+  const output = `eslint --config ${config} exited ${result.code}:\n${result.out}`;
   return { status: "fail", output };
 }
 
 /**
  * Calls `use(<path of the ESLint JSON>)` in a scratch directory, or returns ESLint's failure. The
- * output names the scratch file `<eslint json>`: it is gone once this returns.
+ * output names the scratch files `<eslint json>` and `<base eslint json>` (`admission`): they are
+ * gone once this returns.
  */
 function withEslintJson(root, toolsRoot, use, targets = undefined) {
   const scratch = mkdtempSync(join(tmpdir(), "aletha-ratchet-"));
   try {
     const out = join(scratch, "eslint.json");
-    const result = lintInto(out, root, toolsRoot, targets) ?? use(out);
-    const output = result.output?.replaceAll(out, "<eslint json>");
+    const result = lintInto(out, root, toolsRoot, { targets }) ?? use(out);
+    const output = result.output
+      ?.replaceAll(out, "<eslint json>")
+      .replaceAll(baseJson(out), "<base eslint json>");
     return output === undefined ? result : { ...result, output };
   } finally {
     rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
+/** Where `admission` writes the second ESLint run's report: next to the first one, at `json`. */
+const baseJson = (json) => join(dirname(json), "base.json");
+
+/**
+ * The admission flags for the bundle's `ratchet check --base` and `update` on the tree linted into
+ * `json`: on a config that differs from the merge base's, `--admit-from` with the same tree linted
+ * a second time (same targets and plugin) with the merge base's config, written under `CACHE` and
+ * removed in a `finally`. None without a config change, or for a config absent at the merge base.
+ * `{ fail }` holds ESLint's failure when it cannot judge with the merge base's config.
+ */
+function admission(json, root, toolsRoot) {
+  const base = mergeBase(root);
+  if (base === null || !differsFrom(base, root)) return { flags: [] };
+  const shown = run("git", ["show", `${base}:${RATCHET_CONFIG}`], { cwd: root });
+  if (shown.code !== 0) return { flags: [] };
+  mkdirSync(join(root, CACHE), { recursive: true });
+  const config = `${CACHE}/ratchet-base-${randomUUID()}.js`;
+  const out = baseJson(json);
+  try {
+    writeFileSync(join(root, config), shown.stdout);
+    const fail = lintInto(out, root, toolsRoot, { config });
+    return fail === null ? { flags: ["--admit-from", out] } : { fail };
+  } finally {
+    rmSync(join(root, config), { force: true });
   }
 }
 
@@ -120,13 +174,13 @@ function missingBaseline(root) {
 }
 
 /**
- * The bundle's verdict on the ESLint JSON at `json`. Green only on exit 0 with the `ratchet ok:`
- * line followed by a base line (after the lines of admitted rules), and without counts below the
- * baseline: a fix whose baseline was not lowered would leave room for the next violation.
+ * The bundle's verdict on the ESLint JSON at `json`, with `admit`'s flags (`admission`). Green only
+ * on exit 0 with the `ratchet ok:` line followed by a base line (after the lines of what the config
+ * change admitted), and without counts below the baseline: a fix whose baseline was not lowered
+ * would leave room for the next violation.
  */
-function judge(json, root, toolsRoot) {
+function judge(json, admit, root, toolsRoot) {
   const args = ["ratchet", "check", "--eslint-json", json, "--baseline", BASELINE];
-  const admit = configChanged(root) ? [ADMIT] : [];
   const ran = runBundle([...args, "--base", BASE_REF, ...admit], root, toolsRoot);
   if (ran.missing) return { status: "fail", output: ran.missing };
   if (ran.code !== 0) return { status: "fail", output: ran.out };
@@ -144,7 +198,10 @@ function judge(json, root, toolsRoot) {
 /** The gate check: the tree at `root` judged by the bundles of the checkout at `toolsRoot`. */
 export function check(root = ROOT, toolsRoot = ROOT) {
   if (!existsSync(join(root, BASELINE))) return missingBaseline(root);
-  return withEslintJson(root, toolsRoot, (json) => judge(json, root, toolsRoot));
+  return withEslintJson(root, toolsRoot, (json) => {
+    const admit = admission(json, root, toolsRoot);
+    return admit.fail ?? judge(json, admit.flags, root, toolsRoot);
+  });
 }
 
 /**
@@ -215,10 +272,12 @@ export function main(argv, root = ROOT) {
     console.error(USAGE);
     return 1;
   }
-  const admit = flags.length === 0 && configChanged(root) ? [ADMIT] : [];
   const result = withEslintJson(root, ROOT, (json) => {
+    const admit = flags.length === 0 ? admission(json, root, ROOT) : { flags: [] };
+    if (admit.fail) return admit.fail;
+    const options = [...flags, ...admit.flags];
     const ran = runBundle(
-      ["ratchet", "update", "--eslint-json", json, "--baseline", BASELINE, ...flags, ...admit],
+      ["ratchet", "update", "--eslint-json", json, "--baseline", BASELINE, ...options],
       root,
     );
     return ran.missing

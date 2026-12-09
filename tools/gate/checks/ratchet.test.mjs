@@ -1,10 +1,11 @@
 import { execFileSync } from "node:child_process";
 import {
-  appendFileSync,
   copyFileSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -15,7 +16,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { BASE_REF } from "../../lib/bundle.mjs";
 import { ROOT } from "../../lib/sh.mjs";
 import { BUNDLE, PLUGIN_BUNDLE } from "../../promote.mjs";
-import { BASELINE, RATCHET_CONFIG, check, checkFiles, configChanged, main } from "./ratchet.mjs";
+import { BASELINE, RATCHET_CONFIG, check, checkFiles, main } from "./ratchet.mjs";
 
 const EMPTY = '{ "schema": 1, "counts": {} }\n';
 const SIMPLE = "export function f(a) {\n  return a;\n}\n";
@@ -285,7 +286,16 @@ describe("ratchet: the node preset from the judge's plugin bundle", () => {
   const TIMER = "export const later = () => setTimeout(() => undefined, 10);\n";
   const THROWS = 'throw new Error("judged plugin executed");\n';
   const timerBaseline = baselineWith({ "tools/a.mjs": { "aletha/no-imperative-timers": 1 } });
-  const changeConfig = (root) => appendFileSync(join(root, RATCHET_CONFIG), "// changed\n");
+  const CACHE = ".aletha/.cache";
+  const MAX_PARAMS = '"max-params": ["error", 4]';
+  const NO_COMMENTS = '"aletha/no-comments": "off",';
+  const FOUR = "export function f(a, b, c, d) {\n  return [a, b, c, d];\n}\n";
+  const FIVE = "export function g(a, b, c, d, e) {\n  return [a, b, c, d, e];\n}\n";
+  const editConfig = (root, from, to) => {
+    const text = readFileSync(join(root, RATCHET_CONFIG), "utf8");
+    expect(text).toContain(from);
+    writeFileSync(join(root, RATCHET_CONFIG), text.replace(from, to));
+  };
 
   it("plugin bundle: a new timer is red with the rule's message and fix", () => {
     const root = judged();
@@ -337,53 +347,99 @@ describe("ratchet: the node preset from the judge's plugin bundle", () => {
     expect(result.output).toContain("is admitted only with `--admit-new-rules`");
   });
 
-  it("admit: a config change in the working tree admits a new rule's counts once, then the check is green", () => {
-    const root = judged();
-    write(root, "tools/a.mjs", TIMER);
-    changeConfig(root);
+  it("admit: a changed threshold of a known rule enters through update, linted again with the merge base's config, leaving no scratch file", () => {
+    const root = judged({ files: { "tools/a.mjs": FOUR } });
+    editConfig(root, MAX_PARAMS, '"max-params": ["error", 3]');
+    // Committed: HEAD's config is the changed one, so only the merge base's admits anything.
+    git(root, "commit", "-q", "-am", "tighten max-params");
     const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
     expect(main(["update"], root)).toBe(0);
     expect(log.mock.calls.join("\n")).toContain(
-      "admitted: aletha/no-imperative-timers 1 count(s) in 1 file(s)",
+      "admitted by the config change: tools/a.mjs: max-params 0 → 1",
+    );
+    expect(JSON.parse(readFileSync(join(root, BASELINE), "utf8")).counts).toEqual({
+      "tools/a.mjs": { "max-params": 1 },
+    });
+    expect(check(root)).toEqual({ status: "pass" });
+    expect(readdirSync(join(root, CACHE))).toEqual([]);
+  });
+
+  it("admit: the config change admits nothing the code adds", () => {
+    const root = judged({ files: { "tools/a.mjs": FOUR } });
+    editConfig(root, MAX_PARAMS, '"max-params": ["error", 3]');
+    write(root, "tools/b.mjs", FIVE);
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    expect(main(["update"], root)).toBe(1);
+    expect(log.mock.calls.join("\n")).toMatch(/^tools\/b\.mjs: max-params 1 > 0 allowed$/m);
+    expect(readFileSync(join(root, BASELINE), "utf8")).toBe(EMPTY);
+  });
+
+  it("admit: a rule the merge base's config leaves off enters with all its counts", () => {
+    const root = judged({ files: { "tools/a.mjs": TIMER } });
+    editConfig(root, NO_COMMENTS, `${NO_COMMENTS}\n      "aletha/no-imperative-timers": "off",`);
+    git(root, "commit", "-q", "-am", "timers off");
+    git(root, "update-ref", BASE_REF, "HEAD");
+    copyFileSync(join(ROOT, RATCHET_CONFIG), join(root, RATCHET_CONFIG));
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    expect(main(["update"], root)).toBe(0);
+    expect(log.mock.calls.join("\n")).toContain(
+      "admitted by the config change: tools/a.mjs: aletha/no-imperative-timers 0 → 1",
     );
     expect(JSON.parse(readFileSync(join(root, BASELINE), "utf8"))).toEqual(
       JSON.parse(timerBaseline),
     );
     expect(check(root)).toEqual({ status: "pass" });
-    log.mockClear();
-    expect(main(["update"], root)).toBe(1);
-    expect(log.mock.calls.join("\n")).toContain(
-      "no new rule: every rule in <eslint json> is known to .aletha/baseline.json",
-    );
   });
 
-  it("admit: decided by the config at the merge base with origin/main, committed changes included", () => {
+  it("admit: a merge-base config ESLint cannot load is red with ESLint's output", () => {
     const root = judged();
-    expect(configChanged(root)).toBe(false);
-    changeConfig(root);
-    git(root, "commit", "-q", "-am", "change the config");
-    expect(configChanged(root)).toBe(true);
+    write(root, RATCHET_CONFIG, 'throw new Error("base config exploded");\n');
+    git(root, "commit", "-q", "-am", "break the config");
     git(root, "update-ref", BASE_REF, "HEAD");
-    expect(configChanged(root)).toBe(false);
-    git(root, "update-ref", "-d", BASE_REF);
-    expect(configChanged(root)).toBe(false);
+    copyFileSync(join(ROOT, RATCHET_CONFIG), join(root, RATCHET_CONFIG));
+    const result = check(root);
+    expect(result.status).toBe("fail");
+    expect(result.output).toMatch(
+      /^eslint --config \.aletha\/\.cache\/ratchet-base-[0-9a-f-]+\.js exited 2:\n/,
+    );
+    expect(result.output).toContain("base config exploded");
+    expect(readdirSync(join(root, CACHE))).toEqual([]);
   });
 
-  it("admit: a config absent at the merge base and added on the branch counts as changed", () => {
-    const root = judged();
+  it("admit: nothing without a merge base whose config differs: origin/main at the change, or no origin/main", () => {
+    const root = judged({ files: { "tools/a.mjs": FOUR } });
+    editConfig(root, MAX_PARAMS, '"max-params": ["error", 3]');
+    git(root, "commit", "-q", "-am", "tighten max-params");
+    git(root, "update-ref", BASE_REF, "HEAD");
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    expect(main(["update"], root)).toBe(1);
+    git(root, "update-ref", "-d", BASE_REF);
+    expect(main(["update"], root)).toBe(1);
+    expect(log.mock.calls.join("\n")).toMatch(
+      /^tools\/a\.mjs: max-params 1 > 0 allowed\n[\s\S]*^tools\/a\.mjs: max-params 1 > 0 allowed$/m,
+    );
+    expect(existsSync(join(root, CACHE))).toBe(false);
+  });
+
+  it("admit: a config absent at the merge base and added on the branch gets no second run and admits nothing", () => {
+    const root = judged({ files: { "tools/a.mjs": FIVE } });
     git(root, "rm", "-q", RATCHET_CONFIG);
     git(root, "commit", "-q", "-m", "drop the config");
     git(root, "update-ref", BASE_REF, "HEAD");
     copyFileSync(join(ROOT, RATCHET_CONFIG), join(root, RATCHET_CONFIG));
-    expect(configChanged(root)).toBe(false);
     git(root, "add", RATCHET_CONFIG);
-    expect(configChanged(root)).toBe(true);
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    expect(main(["update"], root)).toBe(1);
+    expect(log.mock.calls.join("\n")).toMatch(/^tools\/a\.mjs: max-params 1 > 0 allowed$/m);
+    expect(existsSync(join(root, CACHE))).toBe(false);
   });
 
-  it("admit: lines of admitted rules pass only when the base line follows them", () => {
+  it("admit: lines of what the config change admitted pass only when the base line follows them", () => {
     const ok = "ratchet ok: 1 file(s) linted, 1 violation(s) within the baseline b";
-    const admitted =
+    const admitted = "ratchet base: admitted by the config change: tools/a.mjs: r 0 → 1";
+    const newRule =
       "ratchet base: new rule r admitted: 1 count(s) in 1 file(s), not in m's baseline";
+    const baseOk = "ratchet base ok: b is within m";
     const judgedBy = (lines) => {
       const tools = tempDir();
       write(tools, BUNDLE, `console.log(${JSON.stringify(lines.join("\n"))});\n`);
@@ -393,9 +449,8 @@ describe("ratchet: the node preset from the judge's plugin bundle", () => {
     const red = judgedBy([ok, admitted]);
     expect(red.status).toBe("fail");
     expect(red.output).toContain("exited 0 without its result lines");
-    expect(judgedBy([ok, admitted, admitted, "ratchet base ok: b is within m"])).toEqual({
-      status: "pass",
-    });
+    expect(judgedBy([ok, newRule, baseOk]).status).toBe("fail");
+    expect(judgedBy([ok, admitted, admitted, baseOk])).toEqual({ status: "pass" });
   });
 });
 
