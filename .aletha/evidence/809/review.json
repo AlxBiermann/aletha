@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "issue": 809,
+  "reviewer": "omp task Review809",
+  "changedHash": "9fdc476d9edc3770cf4200970e82dca039a28f0aa2104b91897ff028adc46f9f",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/cli/src/rules/run.ts",
+      "line": 516,
+      "summary": "The scan follows the scanned repo's `.gitignore`/`.ignore`/`.git/info/exclude` (none of them protected; tested: each one hid a tracked `.py` from the log, so `ratchet update` lowers counts) and skips hidden folders. Fix as #802 did for ruff: pass `--no-ignore vcs --no-ignore dot --no-ignore exclude --no-ignore global --no-ignore parent --no-ignore hidden`, exclude environments, caches and build output with `--globs '!…'` the way RUFF_EXCLUDE does, update the test pinning the argv, and add a test where a `.gitignore` line must not hide a finding.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "docs/architecture/stack-packs.md",
+      "line": 167,
+      "summary": "The docs (and the ticket's Goal) state that ast-grep honours the root's `.gitignore` as intended, contradicting the reason `respect-gitignore = false` exists in init-gate.md and lint-preset-rows.ts. Change it to say ignore files are not read, and why, in line with the run.ts fix.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/rules/run.ts",
+      "line": 531,
+      "summary": "A bare `# ast-grep-ignore` at the end of a line suppresses that line's finding and also the no-comments finding for the comment itself (tested), so findings can be hidden with no count rising anywhere. `ast-grep scan` has no flag to turn suppressions off. Fix: count `ast-grep-ignore` comments with a second pass that ignores suppressions (`ast-grep run` does) and report them as findings of their own, or refuse such a log; or split this out into a tracked follow-up ticket.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/rules/run.ts",
+      "line": 532,
+      "summary": "The child inherits the full environment. Under `npm run`, npm exports the repo's `.npmrc` as `npm_config_*` (tested: `npm_config_registry` reached the `--prefix` npx, which hung on the dead registry), and `npx` is looked up on PATH, where npm puts `<repo>/node_modules/.bin` first. So the claim 'npx never reads the repo's .npmrc' fails when run that way. Fix: drop `npm_config_*`/`NPM_CONFIG_*` from the child env (and run the `npx` that sits next to `process.execPath`), or state that the user's `~/.npmrc` and the caller's env are read.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/809/summary.md",
+      "line": null,
+      "summary": "'Nothing in the scanned repository can swap the rules or the ast-grep program' claims more than holds: ignore files and inline suppressions change the log, and `npm run` passes the repo's `.npmrc` through env. Narrow the claim and list the env and `~/.npmrc` dependency in the map and docs, not only the summary.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/809/criteria.json",
+      "line": null,
+      "summary": "The frozen P4 text still has the npx line without `--prefix`, while the ticket and the test now include it. Ship with `ship --criteria-changed` so the criteria record matches the edited P4; don't hand-edit the file.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/features/rules.md",
+      "line": 124,
+      "summary": "The map claims `rules: 18 finding(s) in 4 file(s)` on the fixture, but the driver asserts only `in 4 file(s)`. Assert the 18 in the first `rules` case or drop the number from the map.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/features/rules.md",
+      "line": 19,
+      "summary": "The map still says rule ids read `ast-grep/<language>/<rule>`, but the log now also carries `ast-grep/suppression`; add it to that line.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/stack-packs.md",
+      "line": 87,
+      "summary": "The suppression paragraph names only the comment's own line and the next, but a bare `# ast-grep-ignore` at the top of a file followed by a blank line hides every finding in the file (tested: two timers hidden, one suppression counted); say so, and that the single count still fails the check.",
+      "resolution": "fixed"
+    }
+  ]
+}
