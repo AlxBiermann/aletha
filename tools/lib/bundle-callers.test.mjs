@@ -20,7 +20,8 @@ import { ROOT } from "./sh.mjs";
  * holds and write the record, but judge no tree; and `hook edit` (#624), which runs the `edit`
  * commands of the gate config as `gate run --edited` does; and `usage record` (#656), which
  * `ticket.mjs ship` runs before the evidence commit and which reads the policy JSON and the
- * harnesses' session files, no code. Never `verify`.
+ * harnesses' session files, no code; and `hook start` (#734), which runs git and hashes the work
+ * tree's files as bytes, loading none of them. Never `verify`.
  */
 const ALLOWED = [
   "correct check",
@@ -32,6 +33,7 @@ const ALLOWED = [
   "gate publish",
   "gate run",
   "hook edit",
+  "hook start",
   "hook stop",
   "map drift",
   "map lint",
@@ -393,6 +395,7 @@ describe("callers of the vendored CLI", () => {
       "tools/gate/checks/ratchet.mjs: ratchet update",
       "tools/gate/launch.mjs: gate run",
       "tools/hooks/edit.mjs: hook edit",
+      "tools/hooks/start.mjs: hook start",
       "tools/hooks/stop.mjs: hook stop",
       "tools/ticket/commands/ship-evidence.mjs: usage record",
       ".github/workflows/gate.yml: gate publish",
@@ -411,6 +414,7 @@ describe("callers of the vendored CLI", () => {
       "tools/gate/checks/ratchet.mjs",
       "tools/gate/launch.mjs",
       "tools/hooks/edit.mjs",
+      "tools/hooks/start.mjs",
       "tools/hooks/stop.mjs",
       "tools/lib/bundle.mjs",
       "tools/lib/evidence-handover.mjs",
