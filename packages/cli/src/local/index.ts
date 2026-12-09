@@ -1,7 +1,8 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { Command } from "commander";
-import { LocalError, POLICY_FILE, localFolder, stateRoot, workTreeTop } from "./folder.ts";
+import { DEFAULT_POLICY_PATH } from "../policy/index.ts";
+import { LocalError, localFolder, stateRoot, workTreeTop } from "./folder.ts";
 
 /**
  * What `aletha local path` prints for the work tree around `dir`: the local folder (exit 0), or
@@ -13,9 +14,9 @@ function localPath(dir: string): { line: string; exitCode: number } {
     // Named before the state root, so a relative ALETHA_HOME is refused in every repository.
     const folder = localFolder(top);
     if (stateRoot(top) === folder) return { line: folder, exitCode: 0 };
-    if (existsSync(join(top, POLICY_FILE))) {
+    if (existsSync(join(top, DEFAULT_POLICY_PATH))) {
       return {
-        line: `local: this repository keeps its Aletha files in its work tree (${POLICY_FILE})`,
+        line: `local: this repository keeps its Aletha files in its work tree (${DEFAULT_POLICY_PATH})`,
         exitCode: 1,
       };
     }

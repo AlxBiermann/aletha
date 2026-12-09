@@ -34,13 +34,15 @@ sees one `local:` line saying why there is none.
 ## Driving it with the CLI harness
 
 Run `node .agents/skills/verify-aletha/scripts/drive.mjs local`. It makes a temp git repository
-`app` without Aletha files (one commit, no remote) and a temp `ALETHA_HOME`, then asserts: without
-a local folder exit 1 with the "no local folder" line naming a folder `app-<hex>` under that home,
-and the home not created; after copying `fixtures/policy/valid/.aletha/policy.json` into that
-folder, the same path with exit 0 from the main work tree's `src/` and from a linked work tree
-(`git worktree add`); a relative `ALETHA_HOME` refused naming it; with the policy also in the work
-tree, the "keeps its Aletha files in its work tree" line. `git status --porcelain` of the
-repository stays empty throughout. Every transcript is printed.
+`app` without Aletha files (one commit, no remote) and a temp `ALETHA_HOME`, computes the folder
+the rule names (`app-` and the first 8 hex digits of the sha256 of the real path of `app/.git`)
+and asserts: without a local folder exit 1 with the "no local folder" line naming exactly that
+folder, and the home not created; after copying `fixtures/policy/valid/.aletha/policy.json` into
+that folder, its path with exit 0 from the main work tree's `src/` and from a linked work tree
+(`git worktree add`); a relative `ALETHA_HOME` refused naming it; `--root` on a temp folder
+outside git refused with "not in a git work tree"; with the policy also in the work tree, the
+"keeps its Aletha files in its work tree" line. `git status --porcelain` of the repository stays
+empty throughout. Every transcript is printed.
 
 ## Gotchas
 

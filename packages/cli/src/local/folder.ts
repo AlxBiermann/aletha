@@ -4,9 +4,7 @@ import { createHash } from "node:crypto";
 import { existsSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join } from "node:path";
-
-/** The policy file whose presence makes a folder hold a repository's Aletha files. */
-export const POLICY_FILE = ".aletha/policy.json";
+import { DEFAULT_POLICY_PATH } from "../policy/index.ts";
 
 /** A refusal: the work tree or the environment cannot name a local folder. One line. */
 export class LocalError extends Error {}
@@ -84,7 +82,7 @@ export function localFolder(tree: string, options: LocalOptions = {}): string {
  * one, else `tree`. Only the file's presence counts.
  */
 export function stateRoot(tree: string, options: LocalOptions = {}): string {
-  if (existsSync(join(tree, POLICY_FILE))) return tree;
+  if (existsSync(join(tree, DEFAULT_POLICY_PATH))) return tree;
   const folder = localFolder(tree, options);
-  return existsSync(join(folder, POLICY_FILE)) ? folder : tree;
+  return existsSync(join(folder, DEFAULT_POLICY_PATH)) ? folder : tree;
 }

@@ -92,6 +92,17 @@ describe("localFolder", () => {
     },
   );
 
+  it("names a work tree of a bare repository after the common dir without .git", SLOW, () => {
+    const bare = join(temp(), "foo.git");
+    git(repo(), "clone", "-q", "--bare", ".", bare);
+    const linked = join(temp(), "checkout");
+    git(bare, "worktree", "add", "-q", linked, "main");
+    const home = temp();
+    expect(localFolder(linked, { env: { ...ENV, ALETHA_HOME: home } })).toBe(
+      join(home, `foo-${hex(bare)}`),
+    );
+  });
+
   it("ignores the caller's GIT_DIR", SLOW, () => {
     const tree = repo();
     const other = repo("other");

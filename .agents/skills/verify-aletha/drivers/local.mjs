@@ -1,6 +1,7 @@
 // Driver of features/local.md: `aletha local path`. Contract: ../SKILL.md.
 import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { copyFileSync, existsSync, mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { BIN, DriveFailure, ENV, FIXTURES, git, initRepo, makeTempDir } from "../scripts/drive.mjs";
 
@@ -8,9 +9,9 @@ const POLICY = "policy/valid/.aletha/policy.json";
 
 export const fixtures = [POLICY];
 
-/** Runs `aletha local path` in `cwd` with `ALETHA_HOME=home`, prints it, asserts exit and output. */
-function expectPath({ label, cwd, home, exit, out: expected }) {
-  const result = spawnSync(process.execPath, [BIN, "local", "path"], {
+/** Runs `aletha local path <args>` in `cwd` with `ALETHA_HOME=home`, prints it, asserts it. */
+function expectPath({ label, cwd, home, args = [], exit, out: expected }) {
+  const result = spawnSync(process.execPath, [BIN, "local", "path", ...args], {
     cwd,
     encoding: "utf8",
     env: { ...ENV, ALETHA_HOME: home },
@@ -19,7 +20,7 @@ function expectPath({ label, cwd, home, exit, out: expected }) {
   const code = result.status ?? 1;
   const out = result.stdout + result.stderr;
   console.log(`## ${label}`);
-  console.log(`$ ALETHA_HOME=${home} aletha local path   (cwd: ${cwd})`);
+  console.log(`$ ALETHA_HOME=${home} aletha local path ${args.join(" ")}  (cwd: ${cwd})`);
   process.stdout.write(out);
   console.log(`exit ${code}`);
   if (code !== exit || out !== expected) {
@@ -51,16 +52,11 @@ export default function drive() {
   git(["commit", "-q", "-m", "base"], tree);
   const home = join(makeTempDir(), "home");
 
-  // Without a local folder: the line names the folder the rule picks, so the policy goes there.
-  const missing = spawnSync(process.execPath, [BIN, "local", "path"], {
-    cwd: tree,
-    encoding: "utf8",
-    env: { ...ENV, ALETHA_HOME: home },
-  });
-  const folder = /\(([^)]+)\); create it/.exec(missing.stderr)?.[1];
-  if (folder === undefined || !folder.startsWith(`${home}/app-`)) {
-    throw new DriveFailure(`no local folder under ${home} named: ${missing.stderr}`);
-  }
+  // The rule: `<ALETHA_HOME>/<folder name>-<first 8 hex of sha256(real path of the common dir)>`.
+  const key = createHash("sha256")
+    .update(realpathSync(join(tree, ".git")))
+    .digest("hex");
+  const folder = join(home, `app-${key.slice(0, 8)}`);
   expectPath({
     label: "a repository without a local folder is told how to create one",
     cwd: tree,
@@ -95,6 +91,15 @@ export default function drive() {
     home: "relative/home",
     exit: 1,
     out: 'local: ALETHA_HOME must be an absolute path, got "relative/home"\n',
+  });
+  const outside = makeTempDir();
+  expectPath({
+    label: "a folder outside git is refused",
+    cwd: tree,
+    home,
+    args: ["--root", outside],
+    exit: 1,
+    out: `local: not in a git work tree: ${outside}\n`,
   });
   expectClean(tree);
 
