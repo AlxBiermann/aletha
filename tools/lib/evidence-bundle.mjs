@@ -21,7 +21,7 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 export const EVIDENCE_ROOT = ".aletha/evidence/";
 
 /** Repo-relative POSIX path of the folder Delos writes its receipts to, with a trailing slash. */
-const DELOS_RECEIPTS_ROOT = ".delos/receipts/";
+export const DELOS_RECEIPTS_ROOT = ".delos/receipts/";
 
 /**
  * The one shape every entry directly under a root no key covers has, and how to say it: the rules

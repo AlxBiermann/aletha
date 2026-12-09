@@ -499,4 +499,20 @@ describe("changeHash equals Stage 0's change key", () => {
     write("a.txt/inner.txt", "inner\n");
     expect(bothKeys()).not.toBe(before);
   });
+
+  it("leaves out .delos/receipts/, written or committed, and keys the rest of .delos/ in both", () => {
+    repo({ "a.txt": "a\n" });
+    commit("branch", () => {
+      write("a.txt", "b\n");
+    });
+    const before = bothKeys();
+    mkdirSync(join(root, ".delos/receipts"), { recursive: true });
+    write(".delos/receipts/1.json", "{}\n");
+    expect(bothKeys()).toBe(before);
+    commit("receipt");
+    expect(bothKeys()).toBe(before);
+    mkdirSync(join(root, ".delos/keys/local"), { recursive: true });
+    write(".delos/keys/local/a.pub", "key\n");
+    expect(bothKeys()).not.toBe(before);
+  });
 });

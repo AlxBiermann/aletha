@@ -9,8 +9,8 @@ import { branchChangeKey } from "./change-key.ts";
 import { sourceHash } from "./repo.ts";
 
 // The product's change key and `sourceHash` leave out `.delos/receipts/` as they leave out
-// `.aletha/evidence/` (#869): a Delos receipt is committed after the run it records. Only the
-// product: Stage 0 follows in #871, so these cases stay out of the parity test `change-key.test.ts`.
+// `.aletha/evidence/` (#869): a Delos receipt is committed after the run it records. Stage 0's
+// change key leaves them out too (#871), pinned by the parity test `change-key.test.ts`.
 
 let root = "";
 
