@@ -321,10 +321,13 @@ export { hotspots, hotspotsCsv, hotspotsText } from "./metrics-hotspots.ts";
 export {
   SUMMARY_COLUMNS,
   SUMMARY_DECIMALS,
+  SUMMARY_SCHEMAS,
+  SUMMARY_SCHEMA_LATEST,
   summaryCsv,
   summaryJson,
   summaryRate,
   summaryRows,
+  summarySchema,
   summarySpec,
   summaryText,
 } from "./metrics-summary.ts";

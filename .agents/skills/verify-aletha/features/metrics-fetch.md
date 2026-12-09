@@ -7,7 +7,7 @@ covers:
   - "packages/cli/src/metrics/git.ts"
   - "packages/cli/src/metrics/jobs.ts"
   - "fixtures/metrics/api/**"
-last_verified: 2026-12-05
+last_verified: 2026-12-09
 status: verified
 ---
 
@@ -157,7 +157,9 @@ and a 403 that is no rate limit on the same call in a fresh directory (exit 1, t
   commit's tree in `git.ts`, `readTreeFiles` and `readTreeTexts`, and their bounds
   `TREE_TEXT_BOUNDS` (shared with `metrics hotspots` since #611); `metrics fetch` uses none of
   them. Another reader is exported there when a module imports it; `gate:dead-code` rejects an
-  unread re-export (#114).
+  unread re-export (#114). It also registers the options of the sibling commands, such as
+  `metrics summary --schema` (#883, feature `metrics-summary`); `metrics fetch` is unchanged by
+  them.
 - Proofs never see a token and have no network: the driver uses the local stub, the unit tests
   (`packages/cli/src/metrics/fetch.test.ts`, and `packages/cli/src/github/client.test.ts` for the
   client alone) a stub `fetch`. They cover the per-day split with `Link` pages, a day above 1000

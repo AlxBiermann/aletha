@@ -319,6 +319,47 @@ describe("aletha metrics summary", () => {
   });
 });
 
+describe("aletha metrics summary --schema", () => {
+  it("--schema 1 writes schema 1 rows: the columns up to tokens_per_change, the latest values", () => {
+    const dir = history();
+    const json = (args: readonly string[]) => {
+      const result = summary(dir, [...RANGE, "--format", "json", ...args]);
+      expect([result.code, result.stderr]).toEqual([0, ""]);
+      return JSON.parse(result.stdout) as { schema: number; rows: Record<string, unknown>[] };
+    };
+    const pinned = json(["--schema", "1"]);
+    const latest = json([]);
+    const schema1 = HEADER.split(",").slice(0, 19);
+    expect([pinned.schema, latest.schema]).toEqual([1, 2]);
+    expect(schema1.at(-1)).toBe("tokens_per_change");
+    expect(pinned.rows.map((row) => Object.keys(row))).toEqual(latest.rows.map(() => schema1));
+    expect(pinned.rows).toEqual(
+      latest.rows.map((row) => Object.fromEntries(schema1.map((column) => [column, row[column]]))),
+    );
+    expect(json(["--schema", "2"])).toEqual(latest);
+  });
+
+  it.each([
+    [
+      ["--schema", "3", "--format", "json"],
+      "--schema 3: supported 1, 2; omit --schema for the latest (2)",
+    ],
+    [
+      ["--schema", "x", "--format", "json"],
+      "--schema x: supported 1, 2; omit --schema for the latest (2)",
+    ],
+    [
+      ["--schema", "01", "--format", "json"],
+      "--schema 01: supported 1, 2; omit --schema for the latest (2)",
+    ],
+    [["--schema", "1", "--format", "csv"], "--schema applies to --format json only"],
+    [["--schema", "1"], "--schema applies to --format json only"],
+  ])("refuses schema %j before reading git with one line naming the fix", (args, message) => {
+    const { code, stdout, stderr } = summary(tempDir(), args);
+    expect([code, stdout, stderr]).toEqual([1, "", `metrics summary: ${message}\n`]);
+  });
+});
+
 /** A run on `agent/1-a` created at `createdAt` with `conclusions` as its attempts. */
 const snapshotRun = (id: number, createdAt: string, conclusions: string[], headSha = "1") => ({
   id,

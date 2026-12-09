@@ -1,0 +1,86 @@
+{
+  "schema": 1,
+  "issue": 789,
+  "reviewer": "omp task Review789",
+  "changedHash": "eccb2539405ec6315905ef8281f0daa6bdccac94f40000ffdd33787dafe6527b",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".github/workflows/protected-paths.yml",
+      "line": 170,
+      "summary": "In the withhold path, a failed review listing or dismissal only logs `::error::`, the step still exits 0 and no label is set. `protected-paths` is not a required status check in .github/ruleset-main.json, and `dismiss_stale_reviews_on_push` does not cover a body edit. So if the API fails, a same-head bot approval given before an `edited` body that names a stranger's ticket survives and the PR stays mergeable, and nothing flags it. Fix: exit 1 on a list or dismissal failure and set the `protected-paths` label, as the human-verdict branch does, so the leftover approval shows.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ci/ticket-author.mjs",
+      "line": 33,
+      "summary": "`branchTicket` is a second branch parser next to `issueFromBranch` (tools/lib/git.mjs:62), and the two disagree. On `agent/0789-x`, `ship`/`ticketBranch` find #789, but CI finds no ticket and approves (fail open); on a bare `agent/789` CI finds #789 and `ship` finds none. Fix: use `issueFromBranch(pr.head.ref, policy.branchPrefix)` so CI and `ship` read the same ticket.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/protected-paths.md",
+      "line": 90,
+      "summary": "'Both `ship` and CI enforce the rule … the code owner's review is needed even when … anything else enables auto-merge' says too much, and code-owner-enforcement.md:59-60 ('must come from the code owner') has the same problem. CI only sees a ticket the PR names (closing keyword or `<branchPrefix><N>-` branch): a stranger's-ticket PR without `Closes #N` on another branch is still approved, as the ticket allows. And any write-access approval fills the count, not only the owner's. Fix: say CI enforces the rule only for a PR that names its ticket, and that `ship` always names it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ci/ticket-author.test.mjs",
+      "line": 443,
+      "summary": "The Approve-step tests never cover the fail-closed parts of the step: exit 0 with output that is not `approve: ` or has several lines, an empty CLI output, and a failed reviews list or dismissal. A regression in the `[[ … ]]` guard on workflow line 168 would go unnoticed. Fix: add step cases that use a stub `node`/`gh` to produce these outputs and assert no approve POST is made.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ci/ticket-author.mjs",
+      "line": 29,
+      "summary": "`CLOSING` misses forms GitHub may also link (`**Closes** #N`, `Closes` then a newline then `#N`, a non-breaking space; probed: all give []), and it never sees issues linked by hand in the Development sidebar. Each miss falls into the no-ticket approve path. Fix: also read GraphQL `closingIssuesReferences` for the PR (GitHub's own list of what the merge closes) and union it with the body and branch numbers.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ci/ticket-author.mjs",
+      "line": 59,
+      "summary": "`trustedTicket` re-implements `trustedAuthor` (tools/ticket/github.mjs:344) as a second convention for the trusted-author set. Fix: call `trustedAuthor(issue, [codeOwner, APP_BOT])` and keep only the extra `type === \"Bot\"` check, or say in a comment why tools/ci cannot import it.",
+      "resolution": "wontfix: kept local with a comment; importing tools/ticket/github.mjs pulls in most of tools/ticket/, and one package import there would break this install-free CI check"
+    },
+    {
+      "severity": "nit",
+      "file": ".github/workflows/protected-paths.yml",
+      "line": 14,
+      "summary": "The trigger comment still says '`edited` covers a retargeted base branch'. The event now also re-judges a body edit that adds or removes a closing keyword, which the doc relies on. Fix: name both reasons in the comment.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".github/workflows/protected-paths.yml",
+      "line": 17,
+      "summary": "The judge now reads issues (REST `repos/$REPO/issues/N` and the GraphQL `closingIssuesReferences` Issue nodes), but the workflow `permissions` grant only `contents: read` and `pull-requests: write`, so `issues` is `none`. It works today only because the repo is public, and installation tokens can read public data [INFERENCE]. If the repo were private, every ticket PR, including every `ship` PR, would be withheld. Fix: add `issues: read` (gate.yml already declares it) and say in the comment that it is for ticket-author.mjs.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ci/ticket-author.mjs",
+      "line": 40,
+      "summary": "The widened `CLOSING` has two adjacent overlapping `[*_]*` around `:?`, so backtracking is quadratic: `closes` followed by a run of `*` took 1.1 s for 16k characters, which is about 18 s at the 65,536-character body limit. That cannot open a bypass, because removing the keyword does the same thing, but it slows the judge. Fix: collapse it to a single `[*_:]*` (or `[*_]*(?::[*_]*)?`) before `\\s+`. GraphQL `closingIssuesReferences` now covers GitHub's own reading, so the wider regex only needs to over-match.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/checks/protected-paths.test.mjs",
+      "line": 455,
+      "summary": "The permissions assertion is now two separate `toContain` checks, so an extra grant inserted between `contents: read` and the comment (e.g. `actions: write`) would still pass. Fix: assert the whole block, comment lines included, from `permissions:` to the blank line.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ci/ticket-author.mjs",
+      "line": 34,
+      "summary": "The doc comment says `CLOSING` reads Markdown emphasis, but underscore emphasis never matches: `__Fixes__: #6` → [] because `\\b` sits between `_` and a letter, which are both word characters. GraphQL `closingIssuesReferences` covers whatever GitHub itself links, so nothing fails open. Fix: say asterisk emphasis only, or drop the `\\b` anchors in favour of `(?<![A-Za-z0-9])…(?![A-Za-z0-9])`.",
+      "resolution": "fixed"
+    }
+  ]
+}
