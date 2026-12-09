@@ -67,6 +67,17 @@ module.exports = {
       to: { path: "(^|/)node_modules/eslint/", dependencyTypesNot: ["type-only"] },
     },
     {
+      name: "verifier-pure",
+      severity: "error",
+      comment:
+        "A verifier package (packages/verify-<stack>, #273) is bundled into the CLI and holds knowledge only: it imports only its own non-test src files and the @aletha/core entry; no Node builtin, no npm package, no other file (tests excepted).",
+      from: { path: "^packages/verify-([^/]+)/src", pathNot: "\\.test\\.ts$" },
+      to: {
+        pathNot:
+          "^packages/verify-$1/src/(?!.*\\.test\\.ts$)|^packages/core/src/index\\.ts$|^@aletha/core$",
+      },
+    },
+    {
       name: "package-entry-only",
       severity: "error",
       comment: "Packages reach each other only through src/index.ts.",

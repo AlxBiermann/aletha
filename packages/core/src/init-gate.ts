@@ -105,10 +105,14 @@ export interface RatchetCommandLines {
   readonly sarifSteps?: readonly SarifStep[];
 }
 
-/** A build tool's row of the planned gate, run in phase `exec`: each value one line, not blank. */
+/**
+ * A build tool's row of the planned gate, run in phase `exec`: each value one line, not blank. A
+ * configured tool's row (`config-rows.ts`) has a `fix` too.
+ */
 export interface InitialBuildCheck {
   readonly id: string;
   readonly run: string;
+  readonly fix?: string;
 }
 
 export interface InitialGateInput {
@@ -449,21 +453,23 @@ function idIssues(key: string, id: string, ids: ReadonlySet<string>): string[] {
 }
 
 /**
- * One issue per build row whose `id` or `run` is blank or more than one line, whose `id` is not
- * kebab-case, or whose `id` repeats one of `taken` (the other rows' ids) or an earlier build row's.
+ * One issue per build row whose `id`, `run` or `fix` is blank or more than one line, whose `id` is
+ * not kebab-case, or whose `id` repeats one of `taken` (the other rows' ids) or an earlier build
+ * row's.
  */
 function buildCheckIssues(
   buildChecks: readonly InitialBuildCheck[],
   taken: readonly string[],
 ): string[] {
   const ids = new Set(taken);
-  return buildChecks.flatMap(({ id, run }, index) => {
+  return buildChecks.flatMap(({ id, run, fix }, index) => {
     const key = `buildChecks.${String(index)}`;
     const trimmed = id.trim();
     const idLine = lineIssues({ [`${key}.id`]: id });
     const issues = idLine.length > 0 ? idLine : idIssues(key, trimmed, ids);
     ids.add(trimmed);
-    return [...issues, ...lineIssues({ [`${key}.run`]: run })];
+    const lines = { [`${key}.run`]: run, ...(fix === undefined ? {} : { [`${key}.fix`]: fix }) };
+    return [...issues, ...lineIssues(lines)];
   });
 }
 
@@ -475,8 +481,9 @@ function buildCheckIssues(
  * `map-drift`. Only the `ratchet` row with ESLint has an `edit` command: a package script and a
  * build tool take no file list, and a built-in has none. No `budgetSeconds` and no `stop`: the
  * product's defaults apply. Throws an `InitGateError` for a blank or multi-line `scripts.run`,
- * `cli` or `eslint`, for a SARIF step `ratchetCommands` refuses, and for a build row whose `id` or
- * `run` is blank or more than one line, or whose `id` is not kebab-case or repeats another row's.
+ * `cli` or `eslint`, for a SARIF step `ratchetCommands` refuses, and for a build row whose `id`,
+ * `run` or `fix` is blank or more than one line, or whose `id` is not kebab-case or repeats
+ * another row's.
  */
 export function initialGateConfig(input: InitialGateInput): InitialGateConfig {
   const { scripts, cli, eslint, buildChecks = [] } = input;
@@ -501,7 +508,11 @@ export function initialGateConfig(input: InitialGateInput): InitialGateConfig {
       [...scriptChecks, ...tail].map(({ id }) => id),
     ),
   );
-  const buildRows = buildChecks.map((check) => ({ id: check.id.trim(), run: check.run.trim() }));
+  const buildRows = buildChecks.map(({ id, run, fix }) => ({
+    id: id.trim(),
+    run: run.trim(),
+    ...(fix === undefined ? {} : { fix: fix.trim() }),
+  }));
   return { schema: 1, checks: [...scriptChecks, ...buildRows, ...tail] };
 }
 

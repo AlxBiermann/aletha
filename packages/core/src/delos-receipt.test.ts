@@ -330,6 +330,12 @@ describe("checkReceipt", () => {
     );
     expect(check({ input: { bundle: "missing" } }).rule).toBe("bundle-missing");
     expect(check({ input: { bundle: "oversize" } }).rule).toBe("bundle-invalid");
+    expect(check({ input: { receipt: "irregular" } }).result).toEqual({
+      ok: false,
+      rule: "receipt-invalid",
+      detail: ".delos/receipts/27.json is not a regular file",
+    });
+    expect(check({ input: { bundle: "irregular" } }).rule).toBe("bundle-invalid");
     expect(check({ bundle: { ...BUNDLE, note: 1 } as DelosBundle }).rule).toBe("bundle-invalid");
   });
 
@@ -350,6 +356,7 @@ describe("checkReceipt", () => {
     expect(check().calls.keys).toEqual(["local:receipt-fixture"]);
     expect(check({ input: { key: () => "missing" } }).rule).toBe("key-missing");
     expect(check({ input: { key: () => "oversize" } }).rule).toBe("key-invalid");
+    expect(check({ input: { key: () => "irregular" } }).rule).toBe("key-invalid");
     expect(check({ input: { key: () => ({ text: "ecdsa-p256-sha256 key" }) } }).rule).toBe(
       "key-invalid",
     );

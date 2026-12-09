@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 880,
+  "hash": "d1efeda81f7d0930e39933b0b0a6405d9945bc50b653dca59f6b79a6747d74b9",
+  "criteria": "- [ ] **P1** The installed generator still holds the Next.js reference: `d=$(mktemp -d) && node packages/cli/src/bin.ts verify install --root \"$d\" >/dev/null && head -1 \"$d/.agents/skills/create-verification-skill/references/next.md\"` exits 0 and its output matches `^# Next\\.js$`.\n- [ ] **P2** The template no longer carries it: `test ! -e packages/cli/src/verify-skill/template/create-verification-skill/references/next.md` exits 0.\n- [ ] **P3** The package fulfils the contract: `pnpm exec vitest run --config vitest.config.ts packages/verify-next/src/index.test.ts -t \"the Next.js reference passes the verifier contract\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** A verifier package that imports a Node builtin is refused: `node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'printf \"import \\\"node:fs\\\";\\n\" >> packages/verify-next/src/index.ts && node_modules/.bin/depcruise --config .dependency-cruiser.cjs packages tools'` exits 1 and its output matches `verifier-pure`.\n- [ ] **P5** The install drive passes with the package: `node .agents/skills/verify-aletha/scripts/drive.mjs verify-install` exits 0.\n- [ ] **P6** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-09",
+  "changes": []
+}

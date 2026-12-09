@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 879,
+  "hash": "f2df82a132289a5e4cc34234fa598c43775cdac6e7cbf4ae62d8c6eac948dcb3",
+  "criteria": "- [ ] **P1** A verifier's reference is installed as `references/<id>.md`, byte for byte, and counted: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify-skill/install.test.ts -t \"installs the reference of each verifier\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** `generatorTemplate` lists verifier references among the template's files, sorted, so that `init` and `update` see them: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify-skill/install.test.ts -t \"lists the verifier references among the generator's files\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** A verifier whose reference is also a template file is refused and nothing is written: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify-skill/install.test.ts -t \"refuses a verifier whose reference is a template file\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** The CLI's own verifiers and template do not collide: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify-skill/install.test.ts -t \"the bundled verifiers fit the template\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P5** The drive still installs exactly what the template and the verifiers hold: `node .agents/skills/verify-aletha/scripts/drive.mjs verify-install` exits 0.\n- [ ] **P6** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-09",
+  "changes": []
+}

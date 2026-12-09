@@ -12,9 +12,11 @@ import {
 } from "node:fs";
 import { tmpdir, userInfo } from "node:os";
 import { join, resolve } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Verifier } from "@aletha/core";
 import { runCli } from "../testing/index.ts";
-import { installGenerator } from "./install.ts";
+import { generatorTemplate, installGenerator } from "./install.ts";
+import { VERIFIERS } from "./verifiers.ts";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
 const TEMPLATE = join(import.meta.dirname, "template/create-verification-skill");
@@ -59,19 +61,18 @@ afterEach(() => {
 });
 
 describe("aletha verify install", () => {
-  it("copies the template into the root and reports the files it wrote", () => {
+  it("copies the template and the bundled verifiers' references into the root and reports the files", () => {
     const root = tempDir();
-    const files = filesOf(TEMPLATE);
+    const generator = generatorTemplate();
+    const files = generator.map(({ path }) => path);
     expect(files).toEqual(expect.arrayContaining(CORE_FILES));
     expect(aletha(REPO_ROOT, "verify", "install", "--root", root)).toEqual({
       code: 0,
       out: `installed: ${TARGET} (${String(files.length)} files)\n`,
     });
     expect(filesOf(join(root, TARGET))).toEqual(files);
-    for (const file of files) {
-      expect(readFileSync(join(root, TARGET, file), "utf8")).toBe(
-        readFileSync(join(TEMPLATE, file), "utf8"),
-      );
+    for (const { path, bytes } of generator) {
+      expect(readFileSync(join(root, TARGET, path))).toEqual(bytes);
     }
   });
 
@@ -81,7 +82,7 @@ describe("aletha verify install", () => {
     writeFileSync(join(root, ".agents/skills/other/SKILL.md"), "kept\n");
     expect(aletha(root, "verify", "install").code).toBe(0);
     expect(filesOf(join(root, ".agents/skills"))).toEqual([
-      ...filesOf(TEMPLATE).map((file) => `create-verification-skill/${file}`),
+      ...generatorTemplate().map(({ path }) => `create-verification-skill/${path}`),
       "other/SKILL.md",
     ]);
   });
@@ -164,7 +165,7 @@ describe("installGenerator", () => {
       "references/.hidden/note.md": "hidden\n",
     });
     symlinkSync("SKILL.md", join(source, "LINK.md"));
-    expect(installGenerator(root, source)).toEqual({
+    expect(installGenerator(root, source, [])).toEqual({
       ok: true,
       files: ["SKILL.md", "references/deep/next.md"],
     });
@@ -185,4 +186,90 @@ describe("installGenerator", () => {
       expect(installGenerator(root, source).ok).toBe(true);
     },
   );
+});
+
+/** A verifier whose reference is a title and one line, `é` included to check the UTF-8 bytes. */
+function verifier(id: Verifier["id"]): Verifier {
+  return { id, reference: `# ${id}\n\nWhat differs for ${id}: é.\n` };
+}
+
+describe("verifier references", () => {
+  it("installs the reference of each verifier as references/<id>.md, byte for byte", () => {
+    const root = tempDir();
+    const source = template({ "SKILL.md": "skill\n", "references/web.md": "web\n" });
+    const verifiers = [verifier("vue"), verifier("angular")];
+    const files = ["SKILL.md", "references/angular.md", "references/vue.md", "references/web.md"];
+    expect(installGenerator(root, source, verifiers)).toEqual({ ok: true, files });
+    expect(filesOf(join(root, TARGET))).toEqual(files);
+    for (const { id, reference } of verifiers) {
+      expect(readFileSync(join(root, TARGET, `references/${id}.md`))).toEqual(
+        Buffer.from(reference, "utf8"),
+      );
+    }
+  });
+
+  it("lists the verifier references among the generator's files, sorted, with their bytes", () => {
+    const listed = generatorTemplate([verifier("solid")]);
+    expect(listed.map(({ path }) => path)).toEqual(
+      [...filesOf(TEMPLATE), "references/solid.md"].sort(),
+    );
+    expect(listed.find(({ path }) => path === "references/solid.md")?.bytes).toEqual(
+      Buffer.from(verifier("solid").reference, "utf8"),
+    );
+    expect(listed.find(({ path }) => path === "SKILL.md")?.bytes).toEqual(
+      readFileSync(join(TEMPLATE, "SKILL.md")),
+    );
+  });
+
+  it("refuses a verifier whose reference is a template file, one line per problem, and writes nothing", () => {
+    const root = tempDir();
+    const source = template({ "SKILL.md": "skill\n", "references/vue.md": "vue\n" });
+    const verifiers = [verifier("vue"), verifier("nuxt"), verifier("nuxt")];
+    expect(installGenerator(root, source, verifiers)).toEqual({
+      ok: false,
+      refusal: [
+        "verifier vue: references/vue.md is also a file of the generator template; nothing written",
+        "verifier nuxt is listed twice; nothing written",
+      ].join("\n"),
+    });
+    expect(readdirSync(root)).toEqual([]);
+    expect(() => generatorTemplate([verifier("vue"), verifier("vue")])).toThrow(
+      "verifier vue is listed twice",
+    );
+  });
+
+  it("the bundled verifiers fit the template: init, update and install list the same files", () => {
+    expect(generatorTemplate().map(({ path }) => path)).toEqual(
+      [...filesOf(TEMPLATE), ...VERIFIERS.map(({ id }) => `references/${id}.md`)].sort(),
+    );
+  });
+});
+
+describe("aletha verify install with bundled verifiers it refuses", () => {
+  afterEach(() => {
+    vi.doUnmock("./verifiers.ts");
+    vi.resetModules();
+    vi.restoreAllMocks();
+    process.exitCode = undefined;
+  });
+
+  it("prints one prefixed line per problem, before the root is checked, and writes nothing", async () => {
+    const invalid: Verifier = { id: "vue", reference: "no title\n" };
+    vi.doMock("./verifiers.ts", () => ({
+      VERIFIERS: [invalid, verifier("solid"), verifier("solid")],
+    }));
+    // A fresh install.ts, loaded after the mock: the static import above holds the real list.
+    vi.resetModules();
+    const { installCommand } = await import("./install.ts");
+    const errors: string[] = [];
+    vi.spyOn(console, "error").mockImplementation((line: string) => errors.push(line));
+    const parent = tempDir();
+    await installCommand().parseAsync(["--root", join(parent, "nope")], { from: "user" });
+    expect(process.exitCode).toBe(1);
+    expect(errors).toEqual([
+      "verify install: verifier vue: reference: the first line is not a title `# <title>`; nothing written",
+      "verify install: verifier solid is listed twice; nothing written",
+    ]);
+    expect(readdirSync(parent)).toEqual([]);
+  });
 });

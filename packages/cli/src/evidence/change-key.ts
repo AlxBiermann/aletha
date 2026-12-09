@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { lstatSync, readlinkSync } from "node:fs";
 import type { Stats } from "node:fs";
 import { join } from "node:path";
-import { CONTEXT_LINES, DEFAULT_BASE, EVIDENCE_ROOT, changeKey, fileHunks } from "@aletha/core";
+import { CONTEXT_LINES, DEFAULT_BASE, changeKey, fileHunks, isKeyed } from "@aletha/core";
 import type { ChangeSide, ChangedFile } from "@aletha/core";
 import { EvidenceFailure } from "./repo.ts";
 
@@ -101,7 +101,8 @@ export function mergeBase(root: string): string {
 
 /**
  * The files the branch changes: every file changed since `base` (committed, uncommitted, deleted)
- * and every untracked file, without `.aletha/evidence/`; renames count as delete and add. Sorted.
+ * and every untracked file, without the paths no key covers (`isKeyed`: `.aletha/evidence/` and
+ * `.delos/receipts/`); renames count as delete and add. Sorted.
  */
 function branchFiles(root: string, base: string): string[] {
   const plain = { pinned: false };
@@ -109,7 +110,7 @@ function branchFiles(root: string, base: string): string[] {
     ...splitZ(git(root, ["diff", "--name-only", "--no-renames", "-z", base], plain)),
     ...splitZ(git(root, ["ls-files", "--others", "--exclude-standard", "-z"], plain)),
   ]);
-  return [...files].filter((path) => !path.startsWith(EVIDENCE_ROOT)).sort();
+  return [...files].filter((path) => isKeyed(path)).sort();
 }
 
 /** `{ mode, oid }` of each of `paths` that `treeish` holds as a blob, symlink or submodule. */

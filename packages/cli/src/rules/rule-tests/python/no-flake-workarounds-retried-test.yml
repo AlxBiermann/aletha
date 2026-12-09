@@ -1,0 +1,41 @@
+id: python/no-flake-workarounds/retried
+valid:
+  - |
+    import pytest
+    @pytest.mark.timeout(5)
+    def test_a(): pass
+  - |
+    def flaky(): pass
+    @flaky
+    def test_a(): pass
+  - |
+    import flaky as f
+    def test_a(): f.other()
+invalid:
+  - |
+    from flaky import flaky
+    @flaky
+    def test_a(): pass
+  - |
+    from flaky import flaky
+    @flaky(max_runs=3)
+    def test_a(): pass
+  - |
+    from flaky import flaky as retry
+    @retry
+    def test_a(): pass
+  - |
+    import flaky
+    @flaky.flaky
+    def test_a(): pass
+  - |
+    import pytest
+    @pytest.mark.flaky(reruns=3)
+    def test_a(): pass
+  - |
+    import pytest as pt
+    @pt.mark.flaky
+    def test_a(): pass
+  - |
+    import pytest
+    pytestmark = pytest.mark.flaky(reruns=2)

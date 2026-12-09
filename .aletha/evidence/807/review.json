@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 807,
+  "reviewer": "omp task Review807",
+  "changedHash": "3e7a5edd79092db4425e2a1960fa6b31d88cb9c1f4b742b7c36361d2d36fe980",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "docs/architecture/init-gate.md",
+      "line": 180,
+      "summary": "In a src-layout project, an unprotected root folder named after root_package (e.g. `p/__init__.py`) replaces the installed `src/p`, because import-linter puts the root first on sys.path; checked with 2.17, the row goes green (`Analyzed 3 files, 0 dependencies`, 1 kept) while `src/p` still breaks the contract, so 'It fails closed … A run that checks nothing is red' and the summary's 'The row fails closed' claim too much; list this as a limit of the row in init-gate.md and in summary.md's Risks.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/init-gate.md",
+      "line": 180,
+      "summary": "'A run that checks nothing is red' is wrong for contracts that match nothing on purpose: a wildcard such as `source_modules = p.zzz.*` and optional layers `(p.zzz)` exit 0 as KEPT (import-linter 2.17); name these exceptions next to `ignore_imports` in the protected-file bullet.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/config-rows.ts",
+      "line": 76,
+      "summary": "The pip row runs the first `lint-imports` on PATH (a pipx or global install at an unpinned version can win over the `python` that installed requirements.txt), unlike the pytest and mypy rows, which run through `python`; use `python -I -c \"import sys; from importlinter.cli import lint_imports_command; sys.exit(lint_imports_command())\" --config .importlinter --no-cache` (checked: it reports the broken contract, exit 1), or document the PATH lookup as a limit.",
+      "resolution": "fixed"
+    }
+  ]
+}

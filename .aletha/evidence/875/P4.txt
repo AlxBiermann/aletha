@@ -1,0 +1,1 @@
+receipt receipt-missing: .delos/receipts/999.json is missing; fix: run `delos run` or MCP `verify_run` again

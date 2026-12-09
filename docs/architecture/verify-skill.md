@@ -384,7 +384,11 @@ folder is claimed with one `mkdir`, so an existing folder, file or link of that 
 (`… already exists; nothing written (…)`, exit 1) and left as it is, and a copy that fails removes
 the folder again. The template is read next to the module's source (`import.meta.dirname`); a
 build without it, such as the bundle under `tools/vendor/`, refuses naming the missing folder
-(#30 ships templates in a build). `installGenerator(root)` is the function `aletha init` (#24)
+(#30 ships templates in a build). The files it writes are the template's and, as
+`references/<id>.md`, the reference of each verifier package the CLI bundles
+(`cli/src/verify-skill/verifiers.ts`, #879), refused all or nothing when `verifierReferences`
+reports a problem; `generatorTemplate()` lists the same files for `aletha init` and
+`aletha update`. `installGenerator(root)` is the function `aletha init` (#24)
 calls. The installed skill is an ordinary skill of the user's repository: `aletha skills lint`
 checks it, and `aletha verify lint` does not, since it is no `verify-<app>` skill.
 
@@ -408,11 +412,12 @@ it cannot drive (the skill is written, `launch` or each driver fails with the re
 stays a draft),
 and `references/<framework>.md` when the folder holds one for the framework the interview found.
 How a session is attached to a desktop app is in that framework's reference; while the folder
-holds none for it, the app is a surface without a driver. Until #879 and #880 land, a framework
-reference is a template file (#373 `references/next.md`, #374 `references/electron.md`), added
-without editing `SKILL.md`, and `verify install` copies whatever the template folder holds: its
-tests and the `verify-install` drive take the file count from the folder. After them, the
-framework references come from the verifier packages (see below).
+holds none for it, the app is a surface without a driver. A framework reference comes from a
+verifier package (see below): #373's `references/next.md` from `@aletha/verify-next` (#880).
+Until #882 lands, `references/electron.md` (#374) is still a template file, added without
+editing `SKILL.md`; `verify install` copies whatever the template folder holds and adds each
+verifier's reference: its tests and the `verify-install` drive take the file count from the
+folder and `VERIFIERS`.
 
 ## Verifier packages (#273)
 

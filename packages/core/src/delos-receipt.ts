@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DELOS_RECEIPTS_ROOT } from "./evidence.ts";
 import { DEFAULT_BASE } from "./gate-config.ts";
 
 // The Delos receipt check (#585), its pure part: the receipt and bundle schemas, their canonical
@@ -8,7 +9,7 @@ import { DEFAULT_BASE } from "./gate-config.ts";
 // Reading the files and keys from git and sha256 and signature checks are handed in by the caller.
 
 /** Isolation levels of a run, weakest first: `minIsolation` admits its own level and those after. */
-const ISOLATIONS = ["none", "process", "container", "gvisor", "microvm"] as const;
+export const ISOLATIONS = ["none", "process", "container", "gvisor", "microvm"] as const;
 export type Isolation = (typeof ISOLATIONS)[number];
 
 /** Signature algorithms: a key file (`ed25519`) or an instance's KMS key (`ecdsa-p256-sha256`). */
@@ -172,8 +173,11 @@ export function canonicalJson(value: unknown): string {
   return `{${entries.map(([key, item]) => `${JSON.stringify(key)}:${canonicalJson(item)}`).join(",")}}`;
 }
 
-/** A file as read: absent, larger than its cap (`DELOS_FILE_CAPS`), or its UTF-8 text. */
-export type DelosFile = "missing" | "oversize" | { readonly text: string };
+/**
+ * A file as read: absent, larger than its cap (`DELOS_FILE_CAPS`), no regular file (a directory,
+ * a symlink, a tree), or its UTF-8 text. Only `missing` counts as absent; the others are invalid.
+ */
+export type DelosFile = "missing" | "oversize" | "irregular" | { readonly text: string };
 
 /** What core cannot do itself: sha256 and the key and signature checks of `node:crypto`. */
 export interface ReceiptCrypto {
@@ -246,6 +250,12 @@ function broken(rule: ReceiptRule, detail: string): ReceiptBroken {
 
 type Parsed<T> = { readonly ok: true; readonly value: T } | ReceiptBroken;
 
+/** Why the file `path` was not read: no regular file, or larger than `cap`. */
+function unread(file: "oversize" | "irregular", path: string, cap: number): string {
+  if (file === "irregular") return `${path} is not a regular file`;
+  return `${path} is larger than ${String(cap)} bytes`;
+}
+
 /** `file` (named `path`) parsed with `schema`, or the rule `<name>-missing` or `<name>-invalid`. */
 function parseFile<T>(
   file: DelosFile,
@@ -254,11 +264,8 @@ function parseFile<T>(
   path: string,
 ): Parsed<T> {
   if (file === "missing") return broken(`${name}-missing`, `${path} is missing`);
-  if (file === "oversize")
-    return broken(
-      `${name}-invalid`,
-      `${path} is larger than ${String(DELOS_FILE_CAPS[name])} bytes`,
-    );
+  if (typeof file === "string")
+    return broken(`${name}-invalid`, unread(file, path, DELOS_FILE_CAPS[name]));
   let json: unknown;
   try {
     json = JSON.parse(file.text);
@@ -302,8 +309,7 @@ function checkSignature(
   const path = `.delos/keys/${origin}/${name}.pub`;
   const key = input.key(keyId);
   if (key === "missing") return broken("key-missing", `${DEFAULT_BASE} has no ${path}`);
-  if (key === "oversize")
-    return broken("key-invalid", `${path} is larger than ${String(DELOS_FILE_CAPS.key)} bytes`);
+  if (typeof key === "string") return broken("key-invalid", unread(key, path, DELOS_FILE_CAPS.key));
   if (!crypto.keyFits(alg, key.text))
     return broken("key-invalid", `${path} is no SPKI PEM key for ${alg}`);
   // Signed: the canonical bundle with `signature` as `{ alg, keyId }`, so both are signed too.
@@ -349,7 +355,7 @@ export function checkReceipt(input: ReceiptInput, crypto: ReceiptCrypto): Receip
   const { repo, issue } = input;
   if (repo === null)
     return broken("base-missing", `${DEFAULT_BASE} or its .aletha/policy.json is missing`);
-  const base = `.delos/receipts/${String(issue)}`;
+  const base = `${DELOS_RECEIPTS_ROOT}${String(issue)}`;
   const receipt = parseFile(input.receipt, delosReceiptSchema, "receipt", `${base}.json`);
   if (!receipt.ok) return receipt;
   const bundle = parseFile(input.bundle, delosBundleSchema, "bundle", `${base}.bundle.json`);
@@ -389,10 +395,16 @@ function reportLine(result: ReceiptResult): string {
 const UNPRINTABLE = new RegExp(`${INVISIBLE}|\\p{Cf}`, "gu");
 
 /**
- * The gate's line for `result`. A detail can quote a key name from the receipt, so every
- * character of `UNPRINTABLE` is written as `\u{…}`: the line stays one line and shows what it says.
+ * `text` with every character of `UNPRINTABLE` written as `\u{…}`, for text a line quotes that
+ * someone else wrote (a key name from the receipt, a branch name): the line stays one line and
+ * shows what it says.
  */
-export function receiptReport(result: ReceiptResult): string {
+export function printable(text: string): string {
   const escape = (char: string) => `\\u{${(char.codePointAt(0) ?? 0).toString(16)}}`;
-  return reportLine(result).replace(UNPRINTABLE, escape);
+  return text.replace(UNPRINTABLE, escape);
+}
+
+/** The gate's line for `result`, `printable`: a detail can quote a key name from the receipt. */
+export function receiptReport(result: ReceiptResult): string {
+  return printable(reportLine(result));
 }

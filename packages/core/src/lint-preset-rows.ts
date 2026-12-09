@@ -25,18 +25,66 @@ export interface LintPreset {
   readonly config: LintConfigFile;
 }
 
-/** The folders ruff skips on top of its default `exclude`: those the ESLint ratchet ignores. */
-const RUFF_EXCLUDED = [...RATCHET_IGNORED_FOLDERS, ".aletha"]
-  .map((folder) => JSON.stringify(folder))
-  .join(", ");
+/** A TOML array of strings. */
+function tomlList(values: readonly string[]): string {
+  return `[${values.map((value) => JSON.stringify(value)).join(", ")}]`;
+}
+
+/**
+ * Ruff 0.17.6's default `exclude` (`--show-settings`) without `dist`: environments, caches and
+ * dependency folders, `node_modules` among them, skipped at any depth.
+ */
+const RUFF_EXCLUDE = tomlList([
+  ".bzr",
+  ".direnv",
+  ".eggs",
+  ".git",
+  ".git-rewrite",
+  ".hg",
+  ".ipynb_checkpoints",
+  ".mypy_cache",
+  ".nox",
+  ".pants.d",
+  ".pyenv",
+  ".pytest_cache",
+  ".pytype",
+  ".ruff_cache",
+  ".svn",
+  ".tox",
+  ".venv",
+  ".vscode",
+  "__pypackages__",
+  "_build",
+  "buck-out",
+  "node_modules",
+  "site-packages",
+  "venv",
+]);
+
+/**
+ * The folders the presets skip at the root only: those the ESLint ratchet skips but
+ * `node_modules`, which they skip at any depth, and `.aletha`. A tracked package may well be named
+ * `build` or `out` (`src/build`, `internal/build`), while build output sits at the root.
+ */
+const ROOT_ONLY_FOLDERS = [
+  ...RATCHET_IGNORED_FOLDERS.filter((folder) => folder !== "node_modules"),
+  ".aletha",
+];
+
+/**
+ * `ROOT_ONLY_FOLDERS` for ruff, which reads a pattern with a slash as a path below the working
+ * directory (the root, as `--config` resolves it) and a bare name at any depth; a Python build
+ * output folder such as the `build/lib` an in-tree `pip install .` leaves sits at the root.
+ */
+const RUFF_EXTEND_EXCLUDE = tomlList(ROOT_ONLY_FOLDERS.map((folder) => `./${folder}`));
 
 /**
  * Ruff's config: only the threshold rules, each with the ratchet's limit. `PLR1702` is a preview
  * rule; `explicit-preview-rules` keeps `preview` from enabling any rule not selected by its code.
  * `respect-gitignore = false`: a `.gitignore` or `.ignore` line, which no policy protects, cannot
- * hide a tracked file; ruff's default `exclude` (virtualenvs, caches, `dist`, …) still applies,
- * and `extend-exclude` skips the folders the ESLint ratchet skips, such as the `build/lib` an
- * in-tree `pip install .` leaves, so a local baseline holds no count CI never sees.
+ * hide a tracked file. `exclude` replaces ruff's default, which skips `dist` at any depth, and
+ * `extend-exclude` skips the build output folders at the root, so a local baseline holds no count
+ * CI never sees.
  */
 const RUFF_CONFIG: LintConfigFile = {
   path: ".aletha/ratchet/ruff.toml",
@@ -44,7 +92,8 @@ const RUFF_CONFIG: LintConfigFile = {
     "# Written by aletha init: the ratchet's thresholds for ruff. max-statements stands for 60 lines",
     "# per function (ruff counts statements); ruff has no rule for the 400 lines per file.",
     "respect-gitignore = false",
-    `extend-exclude = [${RUFF_EXCLUDED}]`,
+    `exclude = ${RUFF_EXCLUDE}`,
+    `extend-exclude = ${RUFF_EXTEND_EXCLUDE}`,
     "",
     "[lint]",
     'select = ["C901", "PLR0913", "PLR0915", "PLR1702"]',
@@ -85,17 +134,13 @@ function ruff(command: string, admission: string, install: string): LintPreset {
 
 /**
  * The folders golangci-lint's findings are dropped in, as regular expressions on the path below
- * the root: `node_modules` at any depth, and the other folders the ESLint ratchet skips and
- * `.aletha` at the root only, since a Go package may well be named `build` or `out`
- * (`internal/build`), while Go writes no `.go` file into a build output folder. A pattern with a
- * backslash is single-quoted, where YAML reads it as written; the other double-quoted, as
- * Prettier writes it.
+ * the root: `node_modules` at any depth and `ROOT_ONLY_FOLDERS` at the root, since Go writes no
+ * `.go` file into a build output folder. A pattern with a backslash is single-quoted, where YAML
+ * reads it as written; the other double-quoted, as Prettier writes it.
  */
 const GOLANGCI_EXCLUDED = [
   "(^|/)node_modules/",
-  `^(${[...RATCHET_IGNORED_FOLDERS.filter((folder) => folder !== "node_modules"), ".aletha"]
-    .map((folder) => folder.replaceAll(".", "\\."))
-    .join("|")})/`,
+  `^(${ROOT_ONLY_FOLDERS.map((folder) => folder.replaceAll(".", "\\.")).join("|")})/`,
 ].map((pattern) => `      - ${pattern.includes("\\") ? `'${pattern}'` : `"${pattern}"`}`);
 
 /**
