@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 919,
+  "hash": "152a0beb0aeeab912e76925124788bfe7ee9660fb684dfbb5bec019d5aa90ac9",
+  "criteria": "- [ ] **P1** The section exists, is indexed and names the state root: `grep -q \"architecture/local-mode.md\" docs/architecture.md && grep -c \"state root\" docs/architecture/local-mode.md` exits 0 and its output matches `^[1-9][0-9]*$`.\n- [ ] **P2** Every command of the flow is named: `for c in \"init --local\" \"local path\" \"task new\" \"task next\" \"task start\" \"task done\" \"task block\" \"task pr\" \"review check\"; do grep -q \"aletha $c\" docs/architecture/local-mode.md || { echo \"missing: $c\"; exit 1; }; done; echo \"all named\"` exits 0 and its output matches `^all named$`.\n- [ ] **P3** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-09",
+  "changes": []
+}
