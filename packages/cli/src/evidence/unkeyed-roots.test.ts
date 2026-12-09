@@ -1,7 +1,8 @@
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readBundle } from "./bundle.ts";
 import { branchChangeKey } from "./change-key.ts";
@@ -122,5 +123,53 @@ describe("stray entries under .delos/receipts/", () => {
     expect(refusal()).toContain(
       `  .delos/receipts: no directory; ${HOLDS}. Fix: remove it: rm .delos/receipts\n`,
     );
+  });
+});
+
+// Stage 0's reader (`tools/lib/evidence-bundle.mjs`, #955) must name the same strays with the same
+// lines. Imported by URL, as in `change-key.test.ts`: tools/ is untyped Stage 0 ESM outside the
+// package graph (and never imports packages/), so a static import would not type-check.
+const stage0 = (await import(
+  pathToFileURL(resolve(import.meta.dirname, "../../../../tools/lib/evidence-bundle.mjs")).href
+)) as { readBundle: (root: string, issue: number) => { errors: string[] } };
+
+describe("Stage 0 parity at the unkeyed roots", () => {
+  /** The lines the product refuses the tree with, each without its indent. */
+  function productLines(): string[] {
+    try {
+      readBundle(root, 1);
+      return [];
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      return message
+        .split("\n")
+        .filter((line) => line.startsWith("  "))
+        .map((line) => line.slice(2));
+    }
+  }
+
+  it("stray: both readers name every stray at either root with the same lines", () => {
+    write(".aletha/evidence/.DS_Store", "");
+    write(".aletha/evidence/media/a.png", "png");
+    write(".aletha/evidence/it's here.md", "x");
+    mkdirSync(join(root, ".aletha/evidence/2"));
+    symlinkSync("2", join(root, ".aletha/evidence/08"));
+    write(".delos/receipts/1.json", "{}\n");
+    write(".delos/receipts/2.json/x", "{}\n");
+    write(".delos/receipts/evil.mjs", "export default 1;\n");
+    symlinkSync("1.json", join(root, ".delos/receipts/3.bundle.json"));
+    const lines = productLines();
+    expect(lines).toHaveLength(7);
+    expect(stage0.readBundle(root, 1).errors).toEqual(lines);
+  });
+
+  it("stray: both readers refuse a root that is a file or a symlink with the same lines", () => {
+    write(".aletha/evidence", "not a folder\n");
+    write("elsewhere/1.json", "{}\n");
+    mkdirSync(join(root, ".delos"));
+    symlinkSync("../elsewhere", join(root, ".delos/receipts"));
+    const lines = productLines();
+    expect(lines).toHaveLength(2);
+    expect(stage0.readBundle(root, 1).errors).toEqual(lines);
   });
 });

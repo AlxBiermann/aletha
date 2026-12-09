@@ -84,7 +84,10 @@
   a dotfile such as `.DS_Store`, a symlink or a directory with a receipt name included, one line
   each ending in `. Fix: remove it: rm <path>` (`unkeyedRootIssues` in
   `packages/core/src/evidence.ts`): a file there could otherwise change after review and proofs
-  without staling them. Stage 0 (`tools/lib/evidence-bundle.mjs`) follows in #955.
+  without staling them. Stage 0's `readBundle` (`tools/lib/evidence-bundle.mjs`, so
+  `tools/evidence.mjs` and the gate's `evidence` check) refuses the same entries with the same
+  lines, also when `evidence.json` is missing (#955); `tools/` cannot import `packages/`, so
+  `packages/cli/src/evidence/unkeyed-roots.test.ts` pins both readers' lines to each other.
   **The product's key (#192):** `aletha evidence run` and `rerun` write the
   change key as `changeHash`, byte for byte the string Stage 0's `changeKey` computes on the same
   checkout (outside `.delos/receipts/`): the hashing is pure in `packages/core/src/change-key.ts`
