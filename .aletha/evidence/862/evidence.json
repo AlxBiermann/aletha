@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "issue": 862,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The reference holds at least three seeded recipes, each citing a commit",
+      "command": "grep -cE '^- \\*\\*Shown in:\\*\\* [0-9a-f]{8,} \\(#[0-9]+\\)$' .agents/skills/work-ticket/references/refactoring.md",
+      "expectExit": 0,
+      "expectOutput": "^([3-9]|[1-9][0-9]+)$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/862/P1.txt",
+      "sourceHash": "92774342020fb0a6d10258c2133b18dc0e70759acba573a4ba570380a4980f10",
+      "changeHash": "c698d07306aa16d2ac067b33ff118e57e668157dadc815c033c5d24a0b113e7e"
+    },
+    {
+      "id": "P2",
+      "claim": "Every recipe has a smell and a recipe line",
+      "command": "sh -c 'f=.agents/skills/work-ticket/references/refactoring.md; s=$(grep -c \"^## \" $f); test \"$(grep -c \"^- \\*\\*Smell:\\*\\* \" $f)\" = \"$s\" && test \"$(grep -c \"^- \\*\\*Recipe:\\*\\* \" $f)\" = \"$s\" && echo \"recipes $s\"'",
+      "expectExit": 0,
+      "expectOutput": "^recipes ([3-9]|[1-9][0-9]+)$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/862/P2.txt",
+      "sourceHash": "92774342020fb0a6d10258c2133b18dc0e70759acba573a4ba570380a4980f10",
+      "changeHash": "c698d07306aa16d2ac067b33ff118e57e668157dadc815c033c5d24a0b113e7e"
+    },
+    {
+      "id": "P3",
+      "claim": "Every cited commit is on main",
+      "command": "sh -c 'grep -oE \"^- \\*\\*Shown in:\\*\\* [0-9a-f]{8,}\" .agents/skills/work-ticket/references/refactoring.md | grep -oE \"[0-9a-f]{8,}$\" | while read c; do git merge-base --is-ancestor \"$c\" origin/main || exit 1; done && echo cited-on-main'",
+      "expectExit": 0,
+      "expectOutput": "^cited-on-main$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/862/P3.txt",
+      "sourceHash": "92774342020fb0a6d10258c2133b18dc0e70759acba573a4ba570380a4980f10",
+      "changeHash": "c698d07306aa16d2ac067b33ff118e57e668157dadc815c033c5d24a0b113e7e"
+    },
+    {
+      "id": "P4",
+      "claim": "The chore playbook links the refactoring reference",
+      "command": "grep -n 'refactoring\\.md' .agents/skills/work-ticket/references/chore.md",
+      "expectExit": 0,
+      "expectOutput": "refactoring\\.md",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/862/P4.txt",
+      "sourceHash": "92774342020fb0a6d10258c2133b18dc0e70759acba573a4ba570380a4980f10",
+      "changeHash": "c698d07306aa16d2ac067b33ff118e57e668157dadc815c033c5d24a0b113e7e"
+    },
+    {
+      "id": "P5",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/862/P5.txt",
+      "sourceHash": "92774342020fb0a6d10258c2133b18dc0e70759acba573a4ba570380a4980f10",
+      "changeHash": "c698d07306aa16d2ac067b33ff118e57e668157dadc815c033c5d24a0b113e7e"
+    }
+  ]
+}
