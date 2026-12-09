@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 953,
+  "reviewer": "omp task Review953",
+  "changedHash": "3c436e3f978ebc27fb1e7b7f7edafdd146b95d663978093434fee948451b1829",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/cli/src/rules/run.test.ts",
+      "line": 296,
+      "summary": "The preload test does not show that the planted PATH npx is never run: when I changed `astGrepInvocation` back to `file: \"npx\"` in a with-copy, all 10 rules tests still passed, because spawnSync looks `npx` up on the child env's PATH, which `childEnv` now starts with NODE_FOLDER. Fix: add a case where the preloaded execPath folder holds no npx but a planted npx is first on PATH, and assert exit 1, `rules: cannot run <folder>/npx: …` and that `planted/ran` is absent.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/rules/run.ts",
+      "line": 103,
+      "summary": "A Node without npx beside it now exits 1 with only `rules: cannot run <folder>/npx: … ENOENT`, which gives no next step. This hits Debian/Fedora/Arch `nodejs` without npm, and Bun, where I ran it: execPath is ~/.bun/bin/bun, that folder holds only bun and bunx, and the error names /Users/…/.bun/bin/npx. Fix: when the default npx is missing, add a line naming `--ast-grep <path>` or installing npm next to that Node.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/promote-code.mjs",
+      "line": 47,
+      "summary": "The admitted line is a module-level constant (`const NODE_FOLDER = dirname(process.execPath);`), so any later use in run.ts, such as spawning `join(NODE_FOLDER, \"node\")` with a script, gets past the guard, which only sees the admitted text. Fix: admit a line that names the program itself (e.g. `const NPX = join(dirname(process.execPath), \"npx\");`) and take the child's PATH entry from `dirname(NPX)`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/rules/index.ts",
+      "line": 21,
+      "summary": "The `--ast-grep` help text still says the default runs `@ast-grep/cli@… through npx`; say 'through the npx next to the running Node' so users know a PATH npx is not used.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/rules/run.ts",
+      "line": 103,
+      "summary": "The 'install npm next to the Node' fix is added for any spawn error of NPX (EACCES, ENOTDIR as well as ENOENT), which misleads when npx is there but not executable; add it only when `run.error.code === 'ENOENT'`.",
+      "resolution": "fixed"
+    }
+  ]
+}
