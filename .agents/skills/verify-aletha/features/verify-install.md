@@ -2,7 +2,7 @@
 covers:
   - "packages/cli/src/verify-skill/install*"
   - "packages/cli/src/verify-skill/template/create-verification-skill/**"
-last_verified: 2026-12-08
+last_verified: 2026-12-09
 status: verified
 ---
 
@@ -24,6 +24,14 @@ status: verified
   `references/electron.md` (#374: what differs for Electron, which `launch`
   starts with a debugging port and every driver attaches to) and every reference file a later
   ticket adds there. Dotfiles and links in the template are not copied.
+- The references come from two places (#879): the template folder, and the verifier packages
+  the CLI bundles (`VERIFIERS` in `packages/cli/src/verify-skill/verifiers.ts`, empty until
+  #880), each verifier's `reference` written as `references/<id>.md` in UTF-8 and counted in the
+  `installed:` line. A verifier `verifierReferences` refuses (its reference also a template file,
+  listed twice, or failing the schema) is refused with one
+  `verify install: <problem>; nothing written` line per problem, exit 1, after the missing
+  template and before the root is checked. `aletha init` and `aletha update` read the same list
+  through `generatorTemplate()`.
 - All or nothing: a folder, file or link of that name (also a link that does not resolve) is
   refused with
   `verify install: .agents/skills/create-verification-skill already exists; nothing written (remove it to install the generator again)`,
@@ -93,8 +101,10 @@ the new folder, or one `verify install:` line naming why nothing was written.
 
 Run `node .agents/skills/verify-aletha/scripts/drive.mjs verify-install`. It installs into a temp
 copy of `fixtures/verify-skill/app/` from inside it and asserts the exact `installed:` line with
-the count of the template's files, that the installed files are exactly the template's, byte for
-byte, and that every `references/` file `SKILL.md` names by its file name is among them. It
+the count of the template's files and the bundled verifiers' references (`VERIFIERS`, imported
+from `packages/cli/src/verify-skill/verifiers.ts`), that the installed files are exactly those,
+byte for byte (a reference equal to its `reference` text in UTF-8), and that every `references/`
+file `SKILL.md` names by its file name is among them. It
 installs again with `--root app` from the parent folder and checks the files landed under the
 root. In the first copy it replaces the installed `SKILL.md`, installs again and asserts the
 exact refusal, the replaced file untouched and no file added; a root `nope` and a root that is a
@@ -105,8 +115,9 @@ the lint reads the installed skill.
 ## Gotchas
 
 - The file count in the `installed:` line grows with every reference file a ticket adds to the
-  template; the drive and the tests take the count from the template folder, so they need no edit
-  then. This map covers the template, so such a change means driving this feature again.
+  template or a verifier added to `VERIFIERS`; the drive and the tests take the count from the
+  template folder and `VERIFIERS`, so they need no edit then. This map covers the template, so
+  such a change means driving this feature again.
 - The template is Markdown under `packages/`, not a skill of this repo: `gate:skills` and
   `aletha skills lint` do not see it until it is installed, so the drive and the ticket's proofs
   lint an installed copy. Prettier formats it like every other Markdown file, code blocks

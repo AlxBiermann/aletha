@@ -63,6 +63,8 @@
   `--edited` is refused without a path, with `--changed`, `--fix` or `--phase`, and when no
   selected row has `edit`: a run over the edited files that checks nothing is no green, as a
   `--phase` that selects nothing is refused.
+- **A red run before a push leaves a trace (#866).** `--record pre-push` appends a red run to the
+  ticket's `rounds.jsonl`, never changing the verdict ([break rate](break-rate.md)).
 - **Built-ins for the Stage 0-only checks (#390).** Three more `use` names reach product
   commands the way `aletha/map-lint` does (#174): `aletha/corrections` runs
   `correct check --file .aletha/corrections.jsonl`, `aletha/skills` runs `skills lint --root .`, and
