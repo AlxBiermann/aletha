@@ -7,7 +7,13 @@ import {
   receiptReport,
 } from "@aletha/core";
 import type { DelosFile, Isolation, ReceiptInput } from "@aletha/core";
-import { EVIDENCE_RUN_ENV, branchChangeKey, judgeRoot, ticketBranch } from "../evidence/index.ts";
+import {
+  EVIDENCE_RUN_ENV,
+  EvidenceFailure,
+  branchChangeKey,
+  judgeRoot,
+  ticketBranch,
+} from "../evidence/index.ts";
 import { nodeReceiptCrypto } from "./crypto.ts";
 import { readBase, workTreeFile } from "./read.ts";
 import type { Base } from "./read.ts";
@@ -53,7 +59,8 @@ function inputOf(
  * (`checkReceipt`) and prints its line (`receiptReport`): exit 0 when it is current, 1 when a rule
  * is broken. The receipt and bundle come from the working tree, `board.repo`, `protectedPaths` and
  * the pinned keys from `DEFAULT_BASE`, never from the branch: a base whose policy leaves
- * `.delos/keys/**` unprotected is refused (`keysUnprotected`) before any receipt is read. Passes
+ * `.delos/keys/**` unprotected is refused (`keysUnprotected`, an `EvidenceFailure`) before any
+ * receipt is read. Passes
  * with the reason inside a proof run and off a ticket branch, as `evidence check` does; under the
  * gate (`ALETHA_GATE_JUDGE`) the branch prefix is the judge's.
  */
@@ -68,7 +75,7 @@ export function checkReceiptOf(
     return verdict(0, printable(`receipt ok: branch "${branch}" is not ${pattern}`));
   const base = readBase(root, env);
   const unprotected = base === null ? null : keysUnprotected(base.protectedPaths);
-  if (unprotected !== null) return verdict(1, unprotected);
+  if (unprotected !== null) throw new EvidenceFailure(unprotected);
   const input = { ...inputOf(root, env, base, issue), minIsolation };
   const result = checkReceipt(input, nodeReceiptCrypto);
   return verdict(result.ok ? 0 : 1, receiptReport(result));

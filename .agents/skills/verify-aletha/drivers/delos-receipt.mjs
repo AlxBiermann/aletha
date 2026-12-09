@@ -373,7 +373,7 @@ function driveUnprotectedKeys(repo, branch) {
     repo,
     "a base policy that leaves the keys unprotected is refused, whatever the branch's says",
     1,
-    'receipt check: .delos/keys/** is not a protected path in .aletha/policy.json. Fix: add ".delos/keys/**" to protectedPaths',
+    'receipt check: .delos/keys/** is not a protected path in .aletha/policy.json on refs/remotes/origin/main. Fix: add ".delos/keys/**" to protectedPaths and merge it',
   );
   git(["update-ref", "refs/remotes/origin/main", "main"], repo);
   expectCheck(repo, "with the base protecting the keys again the receipt is green", 0, GREEN);

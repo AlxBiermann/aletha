@@ -4,7 +4,7 @@ Merge this PR yourself: it adds `.delos/keys/**` to this repo's protected paths,
 
 ## Changes
 
-- `aletha receipt check` refuses with `receipt check: .delos/keys/** is not a protected path in .aletha/policy.json. Fix: add ".delos/keys/**" to protectedPaths` (exit 1) when the base ref's policy has no `protectedPaths` pattern covering `.delos/keys/<origin>/<name>.pub`. Matching is the policy's own (`protectedFiles`, case ignored), so `.delos/keys/*/*.pub`, `.delos/**` or `**` also pass; a pattern naming one key file does not.
+- `aletha receipt check` refuses on stderr with `receipt check: .delos/keys/** is not a protected path in .aletha/policy.json on refs/remotes/origin/main. Fix: add ".delos/keys/**" to protectedPaths and merge it` (exit 1) when the base ref's policy has no `protectedPaths` pattern covering `.delos/keys/<origin>/<name>.pub`. Matching is the policy's own (`protectedFiles`, case ignored), so `.delos/keys/*/*.pub`, `.delos/**` or `**` also pass; a pattern naming one key file does not, and `agentPaths` leaving the keys out does not count (fail-safe).
 - The branch's own policy is not read for this: a branch that drops the pattern from its policy still passes only if `main` protects the keys, and a branch that adds it does not pass while `main` lacks it.
 - The pure part is the new core function `keysUnprotected(protectedPaths)`, for the built-in gate check of #881 to reuse.
 - `.aletha/policy.json` protects `.delos/keys/**`; `.github/CODEOWNERS` is regenerated from it (`node tools/gate/checks/codeowners.mjs --write`), one line.

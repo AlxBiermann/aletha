@@ -64,10 +64,14 @@ with the same diff on the same base has the same change key.
 Pinning a key must need a human merge, so the base ref's policy must protect the keys: when no
 `protectedPaths` pattern of that policy covers `.delos/keys/<origin>/<name>.pub` (matched as
 `protectedFiles` matches, case ignored, with both names as placeholders only a wildcard covers),
-the check is refused before any receipt is read, with
-`receipt check: .delos/keys/** is not a protected path in .aletha/policy.json. Fix: add ".delos/keys/**" to protectedPaths`,
-exit 1. The branch's own policy is not read, so a branch cannot drop the pattern and pass. The
-pure part is `keysUnprotected` in `packages/core/src/delos-receipt.ts`.
+the check is refused on stderr before any receipt is read, with
+`receipt check: .delos/keys/** is not a protected path in .aletha/policy.json on refs/remotes/origin/main. Fix: add ".delos/keys/**" to protectedPaths and merge it`,
+exit 1. The branch's own policy is not read, so a branch cannot drop the pattern and pass, and
+adding it on the branch helps only once it is merged. An explicit `protectedPaths` pattern is
+required even when `agentPaths` already leaves the keys out: that allowlist is matched
+case-sensitively and changes for other reasons, so the check fails safe and never consults it (a
+probe of placeholder names could not be judged against it anyway). The pure part is
+`keysUnprotected` in `packages/core/src/delos-receipt.ts`.
 
 ## Honest limits
 

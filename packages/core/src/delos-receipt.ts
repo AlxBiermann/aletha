@@ -417,11 +417,14 @@ const KEYS_PATTERN = ".delos/keys/**";
 const KEY_PROBE = ".delos/keys/<origin>/<name>.pub";
 
 /**
- * The refusal line when no pattern of `protectedPaths` (the base ref's policy) covers every
- * `.delos/keys/<origin>/<name>.pub`, matched as `protectedFiles` matches; null when one does.
- * Without it an agent could pin its own trust anchor without a human merge.
+ * The reason to refuse when no pattern of `protectedPaths` (the policy on `DEFAULT_BASE`) covers
+ * every `.delos/keys/<origin>/<name>.pub`, matched as `protectedFiles` matches; null when one
+ * does. Without it an agent could pin its own trust anchor without a human merge. An explicit
+ * `protectedPaths` pattern is required even when `agentPaths` already leaves the keys out: that
+ * allowlist is matched case-sensitively and can change on its own, so the check fails safe and
+ * never consults it (the placeholder probe could not be judged against it anyway).
  */
 export function keysUnprotected(protectedPaths: readonly string[]): string | null {
   if (protectedFiles([KEY_PROBE], protectedPaths).length > 0) return null;
-  return `receipt check: ${KEYS_PATTERN} is not a protected path in .aletha/policy.json. Fix: add "${KEYS_PATTERN}" to protectedPaths`;
+  return `${KEYS_PATTERN} is not a protected path in .aletha/policy.json on ${DEFAULT_BASE}. Fix: add "${KEYS_PATTERN}" to protectedPaths and merge it`;
 }

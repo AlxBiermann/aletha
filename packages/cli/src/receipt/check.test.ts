@@ -273,16 +273,26 @@ describe("receipt check", () => {
 
   describe("when the keys are not protected", () => {
     const refusal =
-      'receipt check: .delos/keys/** is not a protected path in .aletha/policy.json. Fix: add ".delos/keys/**" to protectedPaths\n';
+      'receipt check: .delos/keys/** is not a protected path in .aletha/policy.json on refs/remotes/origin/main. Fix: add ".delos/keys/**" to protectedPaths and merge it\n';
+
+    /** Exit 1 with `refusal` alone, on stderr as every `receipt check:` refusal. */
+    function expectRefused(root: string): void {
+      const result = runCli(["receipt", "check"], { cwd: root, env: ENV });
+      expect({ status: result.status, stdout: result.stdout, stderr: result.stderr }).toEqual({
+        status: 1,
+        stdout: "",
+        stderr: refusal,
+      });
+    }
 
     it("keys are not protected on the base ref: refused with the fix, even when the branch adds the pattern", () => {
       const probe = probeRepo();
       writeReceipt(probe);
       commitBasePolicy(probe.root, policy(REPO, ["tools/**", ".delos/keys/local/probe.pub"]));
-      expect(check(probe.root)).toEqual({ code: 1, out: refusal });
+      expectRefused(probe.root);
       // The branch's own policy is not read: it cannot add the pattern and pass.
       write(probe.root, ".aletha/policy.json", policy(REPO, ["tools/**", ".delos/keys/**"]));
-      expect(check(probe.root)).toEqual({ code: 1, out: refusal });
+      expectRefused(probe.root);
     });
 
     it("keys are not protected unless a pattern covers every key, matched ignoring case", () => {
@@ -293,7 +303,7 @@ describe("receipt check", () => {
         expect(check(probe.root).code).toBe(0);
       }
       commitBasePolicy(probe.root, policy(REPO, [".delos/receipts/**"]));
-      expect(check(probe.root)).toEqual({ code: 1, out: refusal });
+      expectRefused(probe.root);
     });
   });
 });

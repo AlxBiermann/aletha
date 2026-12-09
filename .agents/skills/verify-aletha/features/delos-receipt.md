@@ -31,8 +31,9 @@ status: verified
   `key-missing`. Signatures are checked with `node:crypto` alone over the canonical bundle (keys
   sorted at every depth) whose `signature` is `{ alg, keyId }`.
 - **Unprotected keys** (#983): when no `protectedPaths` pattern of the base ref's policy covers
-  `.delos/keys/<origin>/<name>.pub` (the policy's own matcher, `protectedFiles`, case ignored),
-  the check prints `receipt check: .delos/keys/** is not a protected path in .aletha/policy.json. Fix: add ".delos/keys/**" to protectedPaths`,
+  `.delos/keys/<origin>/<name>.pub` (the policy's own matcher, `protectedFiles`, case ignored;
+  `agentPaths` leaving the keys out does not count), the check is refused on stderr with
+  `receipt check: .delos/keys/** is not a protected path in .aletha/policy.json on refs/remotes/origin/main. Fix: add ".delos/keys/**" to protectedPaths and merge it`,
   exit 1, before any receipt is read; the branch's own policy is not read (`keysUnprotected` in
   core).
 - **Rule order**: the first broken rule is the verdict: `base-missing`, `receipt-missing`,
