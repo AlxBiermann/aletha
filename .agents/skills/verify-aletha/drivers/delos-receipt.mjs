@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -8,16 +9,17 @@ import {
   expectExact,
   expectRun,
   git,
-  gitAt,
   initGitRepo,
+  makeTempDir,
   withFixtures,
 } from "../scripts/drive.mjs";
 
 export const fixtures = ["delos-receipt/repo/.aletha/policy.json", "delos-receipt/repo/src/app.js"];
 
 // `aletha receipt check` in a temp repo: `main`, also `refs/remotes/origin/main`, pins the public
-// half of an Ed25519 key pair made for this drive; the ticket branch holds a receipt signed with
-// its private half over the change key an `aletha evidence run` recorded. No key is stored.
+// halves of an Ed25519 and a P-256 key pair made for this drive; the ticket branch holds a receipt
+// signed with a private half over the change key an `aletha evidence run` recorded. No key is
+// stored in a file of this repo.
 
 const POLICY_FILE = ".aletha/policy.json";
 const ISSUE = 1;
@@ -26,6 +28,9 @@ const BUNDLE = `.delos/receipts/${ISSUE}.bundle.json`;
 const ID = "bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J";
 const REPORT = `https://delos.example/bundles/${ID}`;
 const RERUN = "fix: run `delos run` or MCP `verify_run` again";
+const PIN = "fix: pin the key on main under .delos/keys/<origin>/<name>.pub";
+/** The order n of P-256; Delos signs with a low `s` (at most n/2), and the check refuses a high one. */
+const P256_ORDER = 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551n;
 
 /**
  * `branchPrefix` of the policy in `dir`, the prefix of its ticket branches; a non-empty string.
@@ -62,12 +67,35 @@ function write(repo, path, content) {
   writeFileSync(join(repo, path), content);
 }
 
-/** Makes an Ed25519 key pair, writes its public half to `.delos/keys/local/<name>.pub` in `repo`. */
-function newKey(repo, name) {
-  const { publicKey, privateKey } = generateKeyPairSync("ed25519");
+/**
+ * Makes a key pair (`ed25519`, or `p256` for ECDSA on P-256) and writes its public half to
+ * `.delos/keys/local/<name>.pub` in `repo`; returns `{ alg, privateKey }`.
+ */
+function newKey(repo, name, type = "ed25519") {
+  const { publicKey, privateKey } =
+    type === "p256"
+      ? generateKeyPairSync("ec", { namedCurve: "prime256v1" })
+      : generateKeyPairSync("ed25519");
   write(repo, `.delos/keys/local/${name}.pub`, publicKey.export({ type: "spki", format: "pem" }));
-  console.log(`## a fresh Ed25519 key pair; its public half at .delos/keys/local/${name}.pub\n`);
-  return privateKey;
+  console.log(`## a fresh ${type} key pair; its public half at .delos/keys/local/${name}.pub\n`);
+  return { alg: type === "p256" ? "ecdsa-p256-sha256" : "ed25519", privateKey };
+}
+
+/** A key pair whose public half is written nowhere: it signs, but nothing pins it. */
+function unpinnedKey() {
+  return { alg: "ed25519", privateKey: generateKeyPairSync("ed25519").privateKey };
+}
+
+/** `text` signed with `privateKey` under `alg`, base64; ECDSA as IEEE P1363 `r‖s` with a low `s`. */
+function signText(alg, privateKey, text) {
+  const data = Buffer.from(text, "utf8");
+  if (alg === "ed25519") return sign(null, data, privateKey).toString("base64");
+  const signature = sign("sha256", data, { key: privateKey, dsaEncoding: "ieee-p1363" });
+  const s = BigInt(`0x${signature.subarray(32).toString("hex")}`);
+  if (s > P256_ORDER >> 1n) {
+    Buffer.from((P256_ORDER - s).toString(16).padStart(64, "0"), "hex").copy(signature, 32);
+  }
+  return signature.toString("base64");
 }
 
 /** Captures a proof of issue 1 with `aletha evidence run` and returns its recorded `changeHash`. */
@@ -88,13 +116,20 @@ function recordedChangeKey(repo) {
   return changeHash;
 }
 
+/** The commit `HEAD` of `repo`. */
+function head(repo) {
+  const result = spawnSync("git", ["rev-parse", "HEAD"], { cwd: repo, encoding: "utf8", env: ENV });
+  if (result.status !== 0) throw new DriveFailure(`git rev-parse HEAD: ${result.stderr.trim()}`);
+  return result.stdout.trim();
+}
+
 /** A bundle of a passing container run of issue 1 in `example/app` over `changeHash`, unsigned. */
 function unsignedBundle(repo, changeHash) {
   return {
     schema: 1,
     id: ID,
     repo: "example/app",
-    commit: gitAt(["rev-parse", "HEAD"], repo, "2026-12-01T21:14:03Z"),
+    commit: head(repo),
     changeHash,
     issue: ISSUE,
     pr: null,
@@ -113,23 +148,28 @@ function unsignedBundle(repo, changeHash) {
 }
 
 /**
- * Signs the bundle over `changeHash` with `privateKey` as `keyId` and writes it and its receipt to
+ * Signs the bundle over `changeHash` (changed by `edit` before signing) with `key` as `keyId`,
+ * writes it and its receipt (changed by `editReceipt` after hashing the bundle) to
  * `.delos/receipts/`; returns both texts as written.
  */
-function writeReceipt(repo, { privateKey, keyId, changeHash }) {
-  const unsigned = unsignedBundle(repo, changeHash);
-  const alg = "ed25519";
-  const signed = canonicalJson({ ...unsigned, signature: { alg, keyId } });
-  const value = sign(null, Buffer.from(signed, "utf8"), privateKey).toString("base64");
+function writeReceipt(repo, { key, keyId, changeHash, edit = {}, editReceipt = {} }) {
+  const unsigned = { ...unsignedBundle(repo, changeHash), ...edit };
+  const { alg, privateKey } = key;
+  const value = signText(
+    alg,
+    privateKey,
+    canonicalJson({ ...unsigned, signature: { alg, keyId } }),
+  );
   const bundle = { ...unsigned, signature: { alg, keyId, value } };
   const receipt = {
     schema: 1,
     bundleId: ID,
     bundleSha256: createHash("sha256").update(canonicalJson(bundle), "utf8").digest("hex"),
     signature: bundle.signature,
-    changeHash,
+    changeHash: bundle.changeHash,
     isolation: bundle.run.isolation,
     reportUrl: REPORT,
+    ...editReceipt,
   };
   const texts = {
     bundle: `${JSON.stringify(bundle, null, 2)}\n`,
@@ -137,22 +177,32 @@ function writeReceipt(repo, { privateKey, keyId, changeHash }) {
   };
   write(repo, BUNDLE, texts.bundle);
   write(repo, RECEIPT, texts.receipt);
-  console.log(`## signed ${BUNDLE} as ${keyId}; ${RECEIPT} names it\n`);
+  const changes = [...Object.keys(edit), ...Object.keys(editReceipt).map((k) => `receipt ${k}`)];
+  const note = changes.length === 0 ? "" : ` (changed before signing: ${changes.join(", ")})`;
+  console.log(`## signed ${BUNDLE} with ${alg} as ${keyId}${note}; ${RECEIPT} names it\n`);
   return texts;
 }
 
 /** `receipt check [args]` in `repo` prints exactly `line` and exits `exit`. */
 function expectCheck(repo, label, exit, line, args = []) {
-  expectExact({
-    label,
-    args: ["receipt", "check", ...args],
-    cwd: repo,
-    exit,
-    out: `${line}\n`,
-  });
+  expectExact({ label, args: ["receipt", "check", ...args], cwd: repo, exit, out: `${line}\n` });
 }
 
-const GREEN = `receipt ok: ${ID} for #${ISSUE}, locally signed (local:drive), isolation container; unsigned link ${REPORT}`;
+/** Runs `callback` with `ENV[name]` set to `value`, then restores `ENV` as it was. */
+function withEnv(name, value, callback) {
+  const before = ENV[name];
+  ENV[name] = value;
+  try {
+    callback();
+  } finally {
+    if (before === undefined) delete ENV[name];
+    else ENV[name] = before;
+  }
+}
+
+const green = (keyId) =>
+  `receipt ok: ${ID} for #${ISSUE}, locally signed (${keyId}), isolation container; unsigned link ${REPORT}`;
+const GREEN = green("local:drive");
 
 /** On the current receipt: green, also at its own isolation; red above it. */
 function driveCurrent(repo) {
@@ -168,10 +218,58 @@ function driveCurrent(repo) {
     `receipt isolation: the run's isolation container is below microvm; ${RERUN}`,
     ["--min-isolation", "microvm"],
   );
+  withEnv("ALETHA_EVIDENCE_RUN", "1", () =>
+    expectCheck(
+      repo,
+      "inside a proof run the check passes unread",
+      0,
+      "receipt ok: inside an evidence run",
+    ),
+  );
 }
 
-/** A bundle edited after signing, and a receipt that is a symlink: red, then restored. */
-function driveTampered(repo, texts) {
+/** Each file: missing, not JSON, a directory, over its cap, a symlink; restored after each. */
+function driveFiles(repo, texts) {
+  const cases = [
+    [
+      "bundle",
+      "missing",
+      () => rmSync(join(repo, BUNDLE)),
+      `receipt bundle-missing: ${BUNDLE} is missing; ${RERUN}`,
+    ],
+    [
+      "bundle",
+      "not JSON",
+      () => write(repo, BUNDLE, "{"),
+      `receipt bundle-invalid: ${BUNDLE} is not JSON; ${RERUN}`,
+    ],
+    [
+      "bundle",
+      "a directory",
+      () => (rmSync(join(repo, BUNDLE)), mkdirSync(join(repo, BUNDLE))),
+      `receipt bundle-invalid: ${BUNDLE} is not a regular file; ${RERUN}`,
+    ],
+    [
+      "receipt",
+      "over 16384 bytes",
+      () => write(repo, RECEIPT, texts.receipt + " ".repeat(16_384)),
+      `receipt receipt-invalid: ${RECEIPT} is larger than 16384 bytes; ${RERUN}`,
+    ],
+    [
+      "receipt",
+      "a symlink to the bundle",
+      () => (rmSync(join(repo, RECEIPT)), symlinkSync(`${ISSUE}.bundle.json`, join(repo, RECEIPT))),
+      `receipt receipt-invalid: ${RECEIPT} is not a regular file; ${RERUN}`,
+    ],
+  ];
+  for (const [file, what, change, line] of cases) {
+    change();
+    expectCheck(repo, `a ${file} that is ${what} is never judged as current`, 1, line);
+    for (const path of [BUNDLE, RECEIPT])
+      rmSync(join(repo, path), { recursive: true, force: true });
+    write(repo, BUNDLE, texts.bundle);
+    write(repo, RECEIPT, texts.receipt);
+  }
   write(repo, BUNDLE, texts.bundle.replace('"proofs": "pass"', '"proofs": "fail"'));
   console.log(`## ${BUNDLE} edited after signing: proofs pass → fail\n`);
   expectCheck(
@@ -181,18 +279,55 @@ function driveTampered(repo, texts) {
     `receipt bundle-hash: the bundle's canonical sha256 is not the receipt's bundleSha256; ${RERUN}`,
   );
   write(repo, BUNDLE, texts.bundle);
-  rmSync(join(repo, RECEIPT));
-  symlinkSync(`${ISSUE}.bundle.json`, join(repo, RECEIPT));
-  console.log(`## ${RECEIPT} replaced by a symlink to ${ISSUE}.bundle.json\n`);
-  expectCheck(
-    repo,
-    "a symlinked receipt is never read",
-    1,
-    `receipt receipt-invalid: ${RECEIPT} is not a regular file; ${RERUN}`,
-  );
-  rmSync(join(repo, RECEIPT));
-  write(repo, RECEIPT, texts.receipt);
   expectCheck(repo, "the restored files are green again", 0, GREEN);
+}
+
+/**
+ * Receipts the CLI's signer accepts the bundle of but whose content breaks a rule; each red with
+ * its exact line. `key` is the pinned `local:drive` key, `p256` the pinned `local:p256` key.
+ */
+function driveSignedFaults(repo, { key, p256, changeHash }) {
+  const keyId = "local:drive";
+  const cases = [
+    [
+      "a receipt claiming another isolation than its bundle is receipt-mismatch",
+      { key, keyId, editReceipt: { isolation: "microvm" } },
+      `receipt receipt-mismatch: the bundle has another isolation; ${RERUN}`,
+    ],
+    [
+      "a P-256 key pinned for an ed25519 signature is key-invalid",
+      { key, keyId: "local:p256" },
+      `receipt key-invalid: .delos/keys/local/p256.pub is no SPKI PEM key for ed25519; fix: pin an SPKI PEM key of the signature's alg on main under .delos/keys/<origin>/<name>.pub`,
+    ],
+    [
+      "a bundle signed by another key under local:drive is signature",
+      { key: unpinnedKey(), keyId },
+      `receipt signature: the bundle's signature does not verify against .delos/keys/local/drive.pub; ${RERUN}`,
+    ],
+    [
+      "a signed bundle of another repository is repo",
+      { key, keyId, edit: { repo: "example/other" } },
+      `receipt repo: the bundle is for example/other, not example/app; ${RERUN}`,
+    ],
+    [
+      "a signed bundle of another issue is issue",
+      { key, keyId, edit: { issue: 2 } },
+      `receipt issue: the bundle is for #2, not #${ISSUE}; ${RERUN}`,
+    ],
+    [
+      "a signed bundle of a run whose proofs failed is verdict",
+      { key, keyId, edit: { verdict: { reviewer: "approve", proofs: "fail", gate: "green" } } },
+      `receipt verdict: the run did not pass: proofs fail; ${RERUN}`,
+    ],
+  ];
+  for (const [label, signing, line] of cases) {
+    writeReceipt(repo, { changeHash, ...signing });
+    expectCheck(repo, label, 1, line);
+  }
+  writeReceipt(repo, { key: p256, keyId: "local:p256", changeHash });
+  expectCheck(repo, "a receipt signed with the pinned P-256 key is green", 0, green("local:p256"));
+  writeReceipt(repo, { key, keyId, changeHash });
+  expectCheck(repo, "the receipt signed with local:drive again is green", 0, GREEN);
 }
 
 /** Without `refs/remotes/origin/main`: base-missing; then an edit after the run: stale. */
@@ -216,20 +351,78 @@ function driveBaseAndStale(repo) {
     `receipt stale: the branch changed since the run: its change key differs; ${RERUN}`,
   );
   writeFileSync(join(repo, "src/app.js"), app);
+  expectCheck(repo, "with the edit undone the receipt is current again", 0, GREEN);
+}
+
+/**
+ * Under the gate the judge's policy names the ticket branch (this repo's prefix), not the judged
+ * tree's; a work-tree policy without `branchPrefix` is refused.
+ */
+function driveBranchRule(repo, branch, ownPrefix) {
+  withEnv("ALETHA_GATE_JUDGE", ROOT, () =>
+    expectCheck(
+      repo,
+      "under the gate the judge's policy names the ticket branch",
+      0,
+      `receipt ok: branch "${branch}" is not ${ownPrefix}<N>-…`,
+    ),
+  );
+  const policy = readFileSync(join(repo, POLICY_FILE), "utf8");
+  const parsed = JSON.parse(policy);
+  delete parsed.branchPrefix;
+  writeFileSync(join(repo, POLICY_FILE), `${JSON.stringify(parsed, null, 2)}\n`);
+  expectExact({
+    label: "a policy without branchPrefix is refused",
+    args: ["receipt", "check"],
+    cwd: repo,
+    exit: 1,
+    out: [
+      `receipt check: the ticket branch prefix (branchPrefix) comes from ${POLICY_FILE}, which cannot be used:`,
+      "  branchPrefix: Invalid input: expected string, received undefined",
+      "fix the policy, then check it from the repo root: aletha policy check",
+      "",
+    ].join("\n"),
+  });
+  writeFileSync(join(repo, POLICY_FILE), policy);
 }
 
 /** A key pair the branch pins for itself signs a receipt over the current change key. */
 function driveBranchKey(repo) {
-  const privateKey = newKey(repo, "branch");
+  const key = newKey(repo, "branch");
   git(["add", "-A", ".delos/keys"], repo);
   git(["commit", "-q", "-m", "the branch pins its own key"], repo);
-  writeReceipt(repo, { privateKey, keyId: "local:branch", changeHash: recordedChangeKey(repo) });
+  writeReceipt(repo, { key, keyId: "local:branch", changeHash: recordedChangeKey(repo) });
   expectCheck(
     repo,
     "a key pinned only on the branch is key-missing",
     1,
-    "receipt key-missing: refs/remotes/origin/main has no .delos/keys/local/branch.pub; fix: pin the key on main under .delos/keys/<origin>/<name>.pub",
+    `receipt key-missing: refs/remotes/origin/main has no .delos/keys/local/branch.pub; ${PIN}`,
   );
+}
+
+/** Off a ticket branch, also one whose name holds a bidi character, written as `\u{…}`. */
+function driveOffBranch(repo, prefix) {
+  const offBranch = (name) => `receipt ok: branch "${name}" is not ${prefix}<N>-…`;
+  expectCheck(repo, "off a ticket branch the check passes", 0, offBranch("feature"));
+  git(["switch", "-q", "-c", "feature\u202e"], repo);
+  expectCheck(
+    repo,
+    "a bidi character in the branch name is written as \\u{202e}",
+    0,
+    offBranch("feature\\u{202e}"),
+  );
+  git(["switch", "-q", "feature"], repo);
+}
+
+/** Outside a git repository the check is refused, naming git's reason. */
+function driveNoRepo() {
+  expectRun({
+    label: "outside a git repository the check is refused",
+    args: ["receipt", "check"],
+    cwd: makeTempDir(),
+    exit: 1,
+    includes: ["receipt check: `git symbolic-ref HEAD` failed: fatal: not a git repository"],
+  });
 }
 
 function driveRepo(repo) {
@@ -241,20 +434,18 @@ function driveRepo(repo) {
         `(${JSON.stringify(ownPrefix)}), or the drive cannot tell that the CLI reads it`,
     );
   }
-  const privateKey = newKey(repo, "drive");
+  const key = newKey(repo, "drive");
+  const p256 = newKey(repo, "p256", "p256");
   initGitRepo(repo);
   git(["update-ref", "refs/remotes/origin/main", "main"], repo);
-  console.log("## main pins the key and is refs/remotes/origin/main; on branch feature\n");
-  expectCheck(
-    repo,
-    "off a ticket branch the check passes",
-    0,
-    `receipt ok: branch "feature" is not ${prefix}<N>-…`,
-  );
-  git(["switch", "-q", "-c", `${prefix}${ISSUE}-probe`], repo);
+  console.log("## main pins both keys and is refs/remotes/origin/main; on branch feature\n");
+  driveNoRepo();
+  driveOffBranch(repo, prefix);
+  const branch = `${prefix}${ISSUE}-probe`;
+  git(["switch", "-q", "-c", branch], repo);
   writeFileSync(join(repo, "src/app.js"), "export const greet = (name) => `hi ${name}`;\n");
   git(["commit", "-qam", "change"], repo);
-  console.log(`## on ${prefix}${ISSUE}-probe, src/app.js changed and committed\n`);
+  console.log(`## on ${branch}, src/app.js changed and committed\n`);
   expectCheck(
     repo,
     "a ticket branch without a receipt is receipt-missing",
@@ -262,11 +453,12 @@ function driveRepo(repo) {
     `receipt receipt-missing: ${RECEIPT} is missing; ${RERUN}`,
   );
   const changeHash = recordedChangeKey(repo);
-  const texts = writeReceipt(repo, { privateKey, keyId: "local:drive", changeHash });
+  const texts = writeReceipt(repo, { key, keyId: "local:drive", changeHash });
   driveCurrent(repo);
-  driveTampered(repo, texts);
+  driveFiles(repo, texts);
+  driveSignedFaults(repo, { key, p256, changeHash });
   driveBaseAndStale(repo);
-  expectCheck(repo, "with the edit undone the receipt is current again", 0, GREEN);
+  driveBranchRule(repo, branch, ownPrefix);
   driveBranchKey(repo);
 }
 

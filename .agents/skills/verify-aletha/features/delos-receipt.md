@@ -48,9 +48,18 @@ status: verified
   quotes are written as `\u{…}`.
 - **CI repo binding**: with `GITHUB_ACTIONS=true` the bundle's `repo` must also be
   `GITHUB_REPOSITORY`, compared ASCII case-insensitively like `board.repo` (rule `repo`).
-- Delos's own cases under `fixtures/delos-receipt/` (copied from the commit `source.json` names)
-  are judged by `packages/cli/src/receipt/cases.test.ts`; the drive's repo lives under
-  `fixtures/delos-receipt/repo/`.
+- Delos's own cases under `fixtures/delos-receipt/` (copied from the commit `source.json` names,
+  all but `repo/`) are judged by `packages/cli/src/receipt/cases.test.ts`; the drive's repo lives
+  under `fixtures/delos-receipt/repo/`.
+- Not driven, each covered by a test instead: the CI repo binding and an inherited `GIT_DIR`
+  naming another repository (`packages/cli/src/receipt/check.test.ts`); an unknown
+  `--min-isolation` level (same file); the bundle cap of 33 554 432 bytes and the key cap
+  (`packages/core/src/delos-receipt.test.ts`, by its `oversize` input); a key of another origin,
+  shown as `signed by <keyId>`, and the report link as the URL parser normalizes it (same file);
+  ECDSA with a high `s` and an ECDSA signature naming an Ed25519 key, `gate` red and
+  `changes-requested` verdicts, and a receipt naming another bundle, key or change key
+  (`cases.test.ts`, Delos's cases). Not tested at all: a file swapped between its `lstat` and its
+  `open` (a race; the `fstat` after opening judges it again).
 
 ## How to get to it (user POV)
 
@@ -64,26 +73,41 @@ On a ticket branch with a Delos receipt in `.delos/receipts/`, run `aletha recei
 
 Run `node .agents/skills/verify-aletha/scripts/drive.mjs delos-receipt`. It copies
 `fixtures/delos-receipt/repo/` (a policy with `branchPrefix: "bot/"` and `board.repo`
-`example/app`, and `src/app.js`), makes a fresh Ed25519 key pair with `node:crypto`, writes its
-public half to `.delos/keys/local/drive.pub`, commits everything on `main` and sets
-`refs/remotes/origin/main` there. Every check is asserted by its exact output and exit code:
+`example/app`, and `src/app.js`), makes a fresh Ed25519 and a fresh P-256 key pair with
+`node:crypto`, writes their public halves to `.delos/keys/local/drive.pub` and
+`.delos/keys/local/p256.pub`, commits everything on `main` and sets `refs/remotes/origin/main`
+there. Every check is asserted by its exact output and exit code, but the refusal outside a git
+repository, whose end is git's own message:
 
-- on `feature`: `receipt ok: branch "feature" is not bot/<N>-…`, exit 0;
+- in an empty temp dir: ``receipt check: `git symbolic-ref HEAD` failed: fatal: not a git repository…``,
+  exit 1;
+- on `feature`: `receipt ok: branch "feature" is not bot/<N>-…`, exit 0; on a branch named
+  `feature` plus U+202E the line writes it as `feature\u{202e}`;
 - on `bot/1-probe` after a committed edit of `src/app.js`, before any receipt: `receipt-missing`;
 - then `aletha evidence run P1 … -- true` records the change key, and the driver signs a bundle of
   a passing container run of #1 over that `changeHash` (its own canonical form, written from the
   spec) and writes the receipt: green, naming `locally signed (local:drive)` and
   `isolation container`; green with `--min-isolation container`, `isolation` with
-  `--min-isolation microvm`;
-- the bundle edited after signing (`proofs` to `fail`): `bundle-hash`; the receipt replaced by a
-  symlink to the bundle: `receipt-invalid` naming `is not a regular file`; restored: green;
+  `--min-isolation microvm`; with `ALETHA_EVIDENCE_RUN=1`: `receipt ok: inside an evidence run`;
+- each file broken, then restored: the bundle missing (`bundle-missing`), not JSON or a directory
+  (`bundle-invalid`), the receipt over 16 384 bytes or a symlink to the bundle
+  (`receipt-invalid`); the bundle edited after signing (`proofs` to `fail`): `bundle-hash`;
+  restored: green;
+- signed again, each with one fault: the receipt claims isolation `microvm`
+  (`receipt-mismatch`), the bundle names `local:p256` with alg `ed25519` (`key-invalid`), a key
+  pinned nowhere signs as `local:drive` (`signature`), the bundle is for `example/other`
+  (`repo`), for #2 (`issue`), or of a run whose proofs failed (`verdict`); then signed with the
+  P-256 key as `local:p256` (low `s`): green; signed as `local:drive` again: green;
 - `refs/remotes/origin/main` deleted: `base-missing` with `` `git fetch origin main` ``; restored,
   then an uncommitted edit of `src/app.js`: `stale`; undone: green again;
-- a second key pair the branch commits as `.delos/keys/local/branch.pub` signs a receipt over a
-  newly recorded change key: `key-missing` naming that path on `refs/remotes/origin/main`.
+- with `ALETHA_GATE_JUDGE` set to this repo, its policy's prefix decides:
+  `receipt ok: branch "bot/1-probe" is not agent/<N>-…`; with `branchPrefix` removed from the
+  work tree's policy the check is refused, naming the policy and `aletha policy check`;
+- a second Ed25519 key pair the branch commits as `.delos/keys/local/branch.pub` signs a receipt
+  over a newly recorded change key: `key-missing` naming that path on `refs/remotes/origin/main`.
 
 The driver takes `ALETHA_EVIDENCE_RUN` and `ALETHA_GATE_JUDGE` out of the CLI's environment, since
-the proof that drives it is itself a proof run.
+the proof that drives it is itself a proof run, and sets each only for its own case.
 
 ## Gotchas
 
