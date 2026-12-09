@@ -1,15 +1,23 @@
 import { readFileSync } from "node:fs";
+import { isAbsolute, join } from "node:path";
 import { lintFeatureMap } from "@aletha/core";
 import { Command } from "commander";
 import { driftMaps } from "./drift.ts";
 import { DEFAULT_LOCATION, defaultFeatureFiles, featureFiles } from "./files.ts";
 
-/** Lints the feature-map files in `dir` (default: every verify skill); returns the exit code. */
-function lintMaps(dir: string | undefined): number {
-  const location = dir ?? DEFAULT_LOCATION;
+/**
+ * Lints the feature-map files in `dir` (default: every verify skill) under `root` (default: the
+ * working directory); returns the exit code. With `root` every relative path is shown joined to
+ * it; an absolute `dir` stays as it is.
+ */
+function lintMaps(dir: string | undefined, root: string | undefined): number {
+  const shown = (path: string) =>
+    root === undefined || isAbsolute(path) ? path : join(root, path);
+  const location = shown(dir ?? DEFAULT_LOCATION);
   let files: string[];
   try {
-    files = dir === undefined ? defaultFeatureFiles() : featureFiles(dir);
+    const base = root ?? ".";
+    files = (dir === undefined ? defaultFeatureFiles(base) : featureFiles(dir, base)).map(shown);
   } catch (error) {
     console.error(`map lint: cannot read ${location}`);
     console.error(`  ${error instanceof Error ? error.message : String(error)}`);
@@ -34,7 +42,7 @@ function lintMaps(dir: string | undefined): number {
   return 0;
 }
 
-/** `aletha map lint [dir]` and `aletha map drift --base <ref>`. */
+/** `aletha map lint [dir] [--root <dir>]` and `aletha map drift --base <ref>`. */
 export function mapCommand(): Command {
   const map = new Command("map").description("inspect the feature map of the verify skills");
   map
@@ -43,8 +51,12 @@ export function mapCommand(): Command {
       `validate feature-map files (default: ${DEFAULT_LOCATION}/*.md, without README.md)`,
     )
     .argument("[dir]", "directory whose *.md files (without README.md) are feature maps")
-    .action((dir: string | undefined) => {
-      process.exitCode = lintMaps(dir);
+    .option(
+      "--root <dir>",
+      "the folder whose .agents/skills/verify-*/features are linted, and that [dir] is relative to (default: the working directory)",
+    )
+    .action((dir: string | undefined, { root }: { root?: string }) => {
+      process.exitCode = lintMaps(dir, root);
     });
   map
     .command("drift")

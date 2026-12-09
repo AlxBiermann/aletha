@@ -1,11 +1,13 @@
 // Driver of features/gate-run.md: `aletha gate run`. Contract: ../SKILL.md.
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   appendFileSync,
   cpSync,
   existsSync,
   mkdirSync,
   readFileSync,
+  realpathSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
@@ -22,6 +24,7 @@ import {
   initGitRepo,
   initRepo,
   aletha,
+  makeTempDir,
   withFixtures,
 } from "../scripts/drive.mjs";
 
@@ -50,6 +53,7 @@ export const fixtures = [
   "gate/record/.aletha/policy.json",
   "feature-map/repo/.agents/skills/verify-demo/features/greet.md",
   "feature-map/repo/src/greet/index.js",
+  "policy/valid/.aletha/policy.json",
 ];
 
 const FIX_REFUSAL = "gate: --fix writes the tree it judges; run it without --root\n";
@@ -1156,6 +1160,131 @@ function driveRecord() {
   });
 }
 
+/** The local mode built-ins: they read the local folder's queue, skills and feature maps. */
+const LOCAL_BUILTINS = [
+  { id: "corrections", use: "aletha/corrections" },
+  { id: "skills", use: "aletha/skills" },
+  { id: "feature-map", use: "aletha/map-lint" },
+];
+
+/** A check that shows where it ran and what the gate told it, then fails so the report shows it. */
+const LOCAL_WHERE = {
+  id: "where",
+  run: 'printf "cwd=%s judge=%s root=%s\\n" "$PWD" "$ALETHA_GATE_JUDGE" "$ALETHA_GATE_ROOT"; exit 1',
+};
+
+/** Runs `aletha <args>` in `cwd` with `ALETHA_HOME=home`, prints it, asserts exit and output. */
+function expectLocal({ label, args, cwd, home, exit, out: expected }) {
+  const result = spawnSync(process.execPath, [BIN, ...args], {
+    cwd,
+    encoding: "utf8",
+    env: { ...ENV, ALETHA_HOME: home },
+  });
+  if (result.error) throw result.error;
+  const code = result.status ?? 1;
+  const out = result.stdout + result.stderr;
+  console.log(`## ${label}`);
+  console.log(`$ ALETHA_HOME=${home} aletha ${args.join(" ")}  (cwd: ${cwd})`);
+  process.stdout.write(out);
+  console.log(`exit ${code}`);
+  if (code !== exit || out !== expected) {
+    throw new DriveFailure(
+      `${label}: expected exit ${exit} and ${JSON.stringify(expected)}, got exit ${code} and ${JSON.stringify(out)}`,
+    );
+  }
+  console.log("ok\n");
+  return out;
+}
+
+/** The repository's `git status --porcelain`; a non-empty one fails the drive. */
+function expectCleanTree(tree) {
+  const result = spawnSync("git", ["status", "--porcelain"], {
+    cwd: tree,
+    encoding: "utf8",
+    env: ENV,
+  });
+  if (result.status !== 0 || result.stdout !== "") {
+    throw new DriveFailure(
+      `git status --porcelain is not empty in the work tree: ${result.stdout}`,
+    );
+  }
+  console.log("git status --porcelain of the work tree: empty: ok\n");
+}
+
+/**
+ * Local mode on a temp repository without Aletha files (the sources of `feature-map/repo`) and
+ * its local folder under a temp `ALETHA_HOME`, made by hand (no `init --local` yet): `gate run`
+ * from a subfolder runs the local folder's config in the work tree's top level with both gate
+ * variables; the three built-ins are green on the local folder's files and red on a refused queue
+ * line there, the report naming that file; the work tree stays clean.
+ */
+function driveLocal() {
+  const tree = join(makeTempDir(), "app");
+  cpSync(join(FIXTURES, "feature-map/repo/src"), join(tree, "src"), { recursive: true });
+  initRepo(tree, []);
+  git(["add", "-A"], tree);
+  git(["commit", "-q", "-m", "base"], tree);
+  const home = join(makeTempDir(), "home");
+  const key = createHash("sha256")
+    .update(realpathSync(join(tree, ".git")))
+    .digest("hex");
+  const folder = join(home, `app-${key.slice(0, 8)}`);
+  const maps = ".agents/skills/verify-demo/features";
+  mkdirSync(join(folder, ".aletha"), { recursive: true });
+  cpSync(join(FIXTURES, "policy/valid/.aletha/policy.json"), join(folder, ".aletha/policy.json"));
+  writeFileSync(join(folder, ".aletha/corrections.jsonl"), "");
+  cpSync(join(FIXTURES, "feature-map/repo", maps), join(folder, maps), { recursive: true });
+  writeFileSync(
+    join(folder, ".agents/skills/verify-demo/SKILL.md"),
+    "---\nname: verify-demo\ndescription: Drives the demo. Use when verifying it.\n---\n\n# Demo\n",
+  );
+  const top = realpathSync(tree);
+  const config = (checks) =>
+    writeFileSync(join(folder, ".aletha/gate.json"), JSON.stringify({ schema: 1, checks }));
+
+  config([LOCAL_WHERE]);
+  expectLocal({
+    label: "local mode: from a subfolder the local folder's row runs in the work tree's top level",
+    args: ["gate", "run"],
+    cwd: join(tree, "src/greet"),
+    home,
+    exit: 1,
+    out: `✖ where\n\n✖ where\ncwd=${top} judge=${folder} root=${top}\n\ngate: RED (where)\n`,
+  });
+  config(LOCAL_BUILTINS);
+  expectLocal({
+    label: "local mode: corrections, skills and feature-map are green on the local folder's files",
+    args: ["gate", "run"],
+    cwd: join(tree, "src"),
+    home,
+    exit: 0,
+    out: "✔ corrections\n✔ skills\n✔ feature-map\n\ngate: GREEN\n",
+  });
+  appendFileSync(join(folder, ".aletha/corrections.jsonl"), "not json\n");
+  const queue = join(folder, ".aletha/corrections.jsonl");
+  const refused = spawnSync(process.execPath, [BIN, "correct", "check", "--file", queue], {
+    cwd: tree,
+    encoding: "utf8",
+    env: ENV,
+  });
+  if (refused.status !== 1 || !refused.stderr.startsWith(`${queue}:1: `)) {
+    throw new DriveFailure(`correct check --file ${queue}: expected exit 1 naming the file`);
+  }
+  expectLocal({
+    label: "local mode: a refused line in the local folder's queue turns corrections red",
+    args: ["gate", "run"],
+    cwd: tree,
+    home,
+    exit: 1,
+    out: [
+      "✖ corrections\n✔ skills\n✔ feature-map\n",
+      `✖ corrections\n${refused.stderr.trim()}\nfix: line format: see the \`correct\` skill\n`,
+      "gate: RED (corrections)\n",
+    ].join("\n"),
+  });
+  expectCleanTree(tree);
+}
+
 export default function drive() {
   withFixtures(["gate"], (dir) => {
     expectExact({
@@ -1265,4 +1394,5 @@ export default function drive() {
   driveFix();
   driveResults();
   driveRecord();
+  driveLocal();
 }

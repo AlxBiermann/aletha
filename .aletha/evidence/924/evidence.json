@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "issue": 924,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "From a subfolder of a work tree without Aletha files, the local folder's rows run in the work tree's top level with both variables set",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/gate -t \"local folder\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/924/P1.txt",
+      "sourceHash": "9f016b81bab170c187a2a82af0983dae3fb55d82f6862aee10882173c162d340",
+      "changeHash": "78978f926eda7d40b38b2b58994b9accdb1de8bc626491803fa62814e82439c3"
+    },
+    {
+      "id": "P2",
+      "claim": "A bad line in the local folder's queue turns corrections red, and the tracked setup's built-in command lines are unchanged",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/gate-config.test.ts packages/cli/src/gate -t \"state root\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/924/P2.txt",
+      "sourceHash": "9f016b81bab170c187a2a82af0983dae3fb55d82f6862aee10882173c162d340",
+      "changeHash": "78978f926eda7d40b38b2b58994b9accdb1de8bc626491803fa62814e82439c3"
+    },
+    {
+      "id": "P3",
+      "claim": "map drift is refused in local mode with its reason",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/map -t \"local mode\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/924/P3.txt",
+      "sourceHash": "9f016b81bab170c187a2a82af0983dae3fb55d82f6862aee10882173c162d340",
+      "changeHash": "78978f926eda7d40b38b2b58994b9accdb1de8bc626491803fa62814e82439c3"
+    },
+    {
+      "id": "P4",
+      "claim": "The features whose maps cover the changed files are driven",
+      "command": "for f in gate-run map-lint map-drift; do node .agents/skills/verify-aletha/scripts/drive.mjs $f || exit 1; done",
+      "expectExit": 0,
+      "expectOutput": "^drive map-drift: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/924/P4.txt",
+      "sourceHash": "9f016b81bab170c187a2a82af0983dae3fb55d82f6862aee10882173c162d340",
+      "changeHash": "78978f926eda7d40b38b2b58994b9accdb1de8bc626491803fa62814e82439c3"
+    },
+    {
+      "id": "P5",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/924/P5.txt",
+      "sourceHash": "9f016b81bab170c187a2a82af0983dae3fb55d82f6862aee10882173c162d340",
+      "changeHash": "78978f926eda7d40b38b2b58994b9accdb1de8bc626491803fa62814e82439c3"
+    }
+  ]
+}

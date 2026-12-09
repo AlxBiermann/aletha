@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 924,
+  "hash": "2f050037268bc40cbb48d6aa88b79897d6a8ba34433f423d4ab782e12258d81e",
+  "criteria": "- [ ] **P1** From a subfolder of a work tree without Aletha files, the local folder's rows run in the work tree's top level with both variables set: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/gate -t \"local folder\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** A bad line in the local folder's queue turns `corrections` red, and the tracked setup's built-in command lines are unchanged: `pnpm exec vitest run --config vitest.config.ts packages/core/src/gate-config.test.ts packages/cli/src/gate -t \"state root\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** `map drift` is refused in local mode with its reason: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/map -t \"local mode\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** The features whose maps cover the changed files are driven: `for f in gate-run map-lint map-drift; do node .agents/skills/verify-aletha/scripts/drive.mjs $f || exit 1; done` exits 0 and its output matches `^drive map-drift: ok$`.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-09",
+  "changes": []
+}

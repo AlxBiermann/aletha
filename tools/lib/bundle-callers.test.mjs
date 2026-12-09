@@ -101,18 +101,16 @@ const PINNED = [
   },
 ];
 
-/** Each built-in's `args` line in `BUILTINS`, verbatim, with the subcommand it starts with. */
+/**
+ * Each built-in's first `args` line in `BUILTINS`, verbatim, with the subcommand it starts with.
+ * An `args` that spans lines (local mode adds the state root, #924) is pinned by its first line
+ * here and by `BUILTINS_HASH` as a whole.
+ */
 const BUILTIN_ARGS = {
-  "aletha/map-lint": [
-    'args: (check) => ["map", "lint", ...(check.dir === undefined ? [] : [check.dir])],',
-    "map lint",
-  ],
+  "aletha/map-lint": ["args: (check, _base, stateRoot) => [", "map lint"],
   "aletha/map-drift": ['args: (_check, base) => ["map", "drift", "--base", base],', "map drift"],
-  "aletha/corrections": [
-    'args: () => ["correct", "check", "--file", CORRECTIONS_PATH],',
-    "correct check",
-  ],
-  "aletha/skills": ['args: () => ["skills", "lint", "--root", "."],', "skills lint"],
+  "aletha/corrections": ["args: (_check, _base, stateRoot) => [", "correct check"],
+  "aletha/skills": ["args: (_check, _base, stateRoot) =>", "skills lint"],
   "aletha/codeowners": [
     'args: () => ["gate", "codeowners", "--check", ".github/CODEOWNERS"],',
     "gate codeowners",
@@ -122,7 +120,7 @@ const BUILTIN_ARGS = {
 /** How often `BUILTINS` occurs in its module: a new use of the table fails here first. */
 const BUILTINS_WORDS = 6;
 /** The sha256 of the table, from `const BUILTINS = {` through its `} satisfies …;` line. */
-const BUILTINS_HASH = "4273e73a453e598c1f7f13fbd265db2e2a8d268377b20914c61dd6f862b321fc";
+const BUILTINS_HASH = "cbfe3630cfee99b451e54998eecd6398aeb8af6833ab39f507c47f94beffbcc4";
 
 const lineAt = (text, index) => text.slice(0, index).split("\n").length;
 const wordCount = (text, word) =>
@@ -572,11 +570,11 @@ describe("problems", () => {
       expect.stringMatching(table),
     ]);
     const changedArgs = source.replace(
-      'args: () => ["skills", "lint", "--root", "."],',
+      'args: () => ["gate", "codeowners", "--check", ".github/CODEOWNERS"],',
       'args: () => ["verify", "drive"],',
     );
     expect(builtins(changedArgs).problems).toEqual([
-      `${BUILTINS_SOURCE}: built-in aletha/skills is new or its args changed; check that it never runs verify, ${UPDATE}`,
+      `${BUILTINS_SOURCE}: built-in aletha/codeowners is new or its args changed; check that it never runs verify, ${UPDATE}`,
       expect.stringMatching(table),
     ]);
     const used = `${source}\nObject.assign(BUILTINS, {});\n`;
