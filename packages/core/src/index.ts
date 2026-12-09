@@ -30,6 +30,7 @@ export type { MeasuredValues, UnreadableValue, ValueChange } from "./baseline-va
 export { admitAddedCounts, admitAddedValues, configAdded } from "./baseline-admit.ts";
 export type { AdmittedValues, LintReport } from "./baseline-admit.ts";
 export * from "./sarif.ts";
+export * from "./message-contract.ts";
 export { CONTEXT_LINES, changeKey, fileHunks, staleReason } from "./change-key.ts";
 export type { ChangeSide, ChangedFile } from "./change-key.ts";
 export { CodeownersError, codeownersDifference, renderCodeowners } from "./codeowners.ts";

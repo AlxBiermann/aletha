@@ -2,7 +2,7 @@ import { Linter } from "eslint";
 import { describe, expect, it } from "vitest";
 import packageJson from "../package.json" with { type: "json" };
 import plugin from "./index.ts";
-import { messageContract, type ContractPlugin } from "./message-contract.ts";
+import { messageContract, type ContractPlugin } from "@aletha/core";
 
 // Vite's `import.meta.glob`, which vitest provides: the plugin's sources as text, without the Node
 // types the package leaves out.

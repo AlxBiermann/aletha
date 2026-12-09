@@ -1,7 +1,7 @@
 ---
 covers:
   - "packages/eslint-plugin/src/index.ts"
-  - "packages/eslint-plugin/src/message-contract.ts"
+  - "packages/core/src/message-contract.ts"
   - "packages/eslint-plugin/src/plugin.test.ts"
   - "packages/eslint-plugin/src/rules/no-comments*"
   - "packages/eslint-plugin/src/rules/no-imperative-timers*"
@@ -76,7 +76,9 @@ status: verified
 - Message: "Comments drift from the code they describe. Fix: say it in code (a clearer name, an
   extracted function, a type, or a test that pins the behaviour); put a tool setting in the tool's
   config; record the reason for a decision in the commit message or the architecture doc."
-- `messageContract(plugin)` (`src/message-contract.ts`) lists every rule message without
+- `messageContract(plugin)` (`packages/core/src/message-contract.ts`, exported from
+  `@aletha/core`, which also exports its per-rule check `messageFindings(id, messages)` that the
+  ast-grep rules' test holds their SARIF messages to) lists every rule message without
   `. Fix: ` and text after it, every rule without `meta.messages`, and for every preset in
   `configs` (`node`, `react`, `electron`, `angular`, `vue`, `test`) each rule id that is not one of the plugin's rules under
   the prefix the preset registers it as, and a preset that does not register the plugin, each
