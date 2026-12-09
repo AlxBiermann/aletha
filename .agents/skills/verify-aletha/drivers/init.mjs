@@ -933,32 +933,67 @@ function driveMixedPython() {
   console.log("ok: one ratchet row runs ESLint, then ruff; its edit stays ESLint's\n");
 }
 
+const LINT_IMPORTS = "lint-imports --config .importlinter --no-cache";
+
 /**
- * The `mypy` row of a root that configures mypy by a file of its own: after the build tool's row,
- * run from the install's environment without mypy's cache, its fix naming the pinned install; a
- * `[tool.mypy]` table in `pyproject.toml` is not seen by names and gets no row.
+ * Roots that configure tools by a file of their own (`mypy`, `import-linter`), the rows their gate
+ * config starts with, and per configured row what its fix names; a `[tool.mypy]` or
+ * `[tool.importlinter]` table in `pyproject.toml` is not seen by names and gets no row.
  */
-function driveMypy() {
-  const roots = [
-    {
-      label: "a uv root with .mypy.ini",
-      files: { "pyproject.toml": '[project]\nname = "app"\n', "uv.lock": "", ".mypy.ini": "" },
-      rows: ["pytest=uv run pytest", "mypy=uv run --no-sync mypy --no-incremental ."],
-      install: "install mypy with `uv add --dev mypy` (pinned in `uv.lock`), then `uv sync`",
+const CONFIGURED_ROOTS = [
+  {
+    label: "a uv root with .mypy.ini",
+    files: { "pyproject.toml": '[project]\nname = "app"\n', "uv.lock": "", ".mypy.ini": "" },
+    rows: ["pytest=uv run pytest", "mypy=uv run --no-sync mypy --no-incremental ."],
+    installs: {
+      mypy: "install mypy with `uv add --dev mypy` (pinned in `uv.lock`), then `uv sync`",
     },
-    {
-      label: "a pip root with mypy.ini",
-      files: { "requirements.txt": "", "mypy.ini": "[mypy]\n" },
-      rows: ["pytest=python -m pytest", "mypy=python -I -m mypy --no-incremental ."],
-      install: "install mypy with a line `mypy==<version>` in `requirements.txt`",
+  },
+  {
+    label: "a pip root with mypy.ini and .importlinter",
+    files: { "requirements.txt": "", "mypy.ini": "[mypy]\n", ".importlinter": "" },
+    rows: [
+      "pytest=python -m pytest",
+      "mypy=python -I -m mypy --no-incremental .",
+      `import-linter=${LINT_IMPORTS}`,
+    ],
+    installs: {
+      mypy: "install mypy with a line `mypy==<version>` in `requirements.txt`",
+      "import-linter":
+        "install import-linter with a line `import-linter==<version>` in `requirements.txt`",
     },
-    {
-      label: "a uv root with [tool.mypy] in pyproject.toml",
-      files: { "pyproject.toml": "[tool.mypy]\nstrict = true\n", "uv.lock": "" },
-      rows: ["pytest=uv run pytest"],
+  },
+  {
+    label: "a poetry root with .importlinter",
+    files: {
+      "pyproject.toml": '[project]\nname = "app"\n',
+      "poetry.lock": "",
+      ".importlinter": "[importlinter]\nroot_package = app\n",
     },
-  ];
-  for (const { label, files, rows, install } of roots) {
+    rows: ["pytest=poetry run pytest", `import-linter=poetry run ${LINT_IMPORTS}`],
+    installs: {
+      "import-linter":
+        "install import-linter with `poetry add --group dev import-linter` (pinned in `poetry.lock`)",
+    },
+  },
+  {
+    label: "a uv root with [tool.mypy] and [tool.importlinter] in pyproject.toml",
+    files: {
+      "pyproject.toml": '[tool.mypy]\nstrict = true\n[tool.importlinter]\nroot_package = "app"\n',
+      "uv.lock": "",
+    },
+    rows: ["pytest=uv run pytest"],
+    installs: {},
+  },
+];
+
+/**
+ * Each of `CONFIGURED_ROOTS` set up: the configured tools' rows after the build tool's row, run
+ * from the install's environment without the tool's cache, phase `exec`, each fix naming the
+ * pinned install.
+ */
+function driveConfiguredTools() {
+  for (const { label, files, rows, installs } of CONFIGURED_ROOTS) {
     const dir = makeTempDir();
     for (const [path, text] of Object.entries(files)) writeFileSync(join(dir, path), text);
     const args = ["init", "--repo", "acme/app", "--harness", "codex", "--cli", CLI];
@@ -967,17 +1002,21 @@ function driveMypy() {
       includes: ["created: .aletha/gate.json\n"],
     });
     expectGateRows(label, dir, [...rows, "ratchet (static)"]);
-    if (install === undefined) continue;
     const { checks } = JSON.parse(readFileSync(join(dir, ".aletha/gate.json"), "utf8"));
-    const row = checks.find((check) => check.id === "mypy");
-    console.log(`## ${label}: the mypy row's fix\n${row.fix}`);
-    if ("phase" in row || !row.fix.includes(install)) {
-      throw new DriveFailure(
-        `${label}: the mypy row is not phase exec or its fix lacks the install`,
-      );
-    }
-    console.log("ok: phase exec, the fix names the install\n");
+    for (const [id, install] of Object.entries(installs)) expectFix(label, checks, id, install);
   }
+}
+
+/** The `id` row among `checks` runs in phase `exec` and its fix names `install`. */
+function expectFix(label, checks, id, install) {
+  const row = checks.find((check) => check.id === id);
+  console.log(`## ${label}: the ${id} row's fix\n${row.fix}`);
+  if ("phase" in row || !row.fix.includes(install)) {
+    throw new DriveFailure(
+      `${label}: the ${id} row is not phase exec or its fix lacks the install`,
+    );
+  }
+  console.log("ok: phase exec, the fix names the install\n");
 }
 
 const GOLANGCI_CONFIG = ".aletha/ratchet/.golangci.yml";
@@ -1055,7 +1094,7 @@ export default function drive() {
   driveCargoWithoutCi();
   drivePythonRoot();
   driveMixedPython();
-  driveMypy();
+  driveConfiguredTools();
   driveGoRoot("go.mod", "module example.com/app\n\ngo 1.26.0\n");
   driveGoRoot("go.work", "go 1.26.0\n\nuse ./app\n");
 }

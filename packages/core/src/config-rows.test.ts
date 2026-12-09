@@ -29,8 +29,18 @@ function plannedRows(entries: readonly string[], packageJson = false) {
   );
 }
 
+const plannedRow = (id: string, entries: readonly string[], packageJson = false) =>
+  plannedRows(entries, packageJson).find((row) => row.id === id);
+
 const mypyRow = (entries: readonly string[], packageJson = false) =>
-  plannedRows(entries, packageJson).find(({ id }) => id === "mypy");
+  plannedRow("mypy", entries, packageJson);
+
+const importLinterRow = (entries: readonly string[], packageJson = false) =>
+  plannedRow("import-linter", entries, packageJson);
+
+/** The `fix` of the `import-linter` row for a build tool's `install`. */
+const importLinterFix = (install: string) =>
+  `import-linter did not run or found a broken contract: install import-linter with ${install}; then fix each import it names that crosses a contract at the import; changing a contract is a change to \`.importlinter\`, a protected file, and waits for a human`;
 
 describe("configRowChecks", () => {
   it("adds mypy when the root has a mypy config", () => {
@@ -82,5 +92,54 @@ describe("configRowChecks", () => {
     expect(mypyRow(["go.mod", "mypy.ini"])).toBeUndefined();
     expect(mypyRow([".mypy.ini"], true)).toBeUndefined();
     expect(mypyRow(["pyproject.toml", "uv.lock", "poetry.lock", "mypy.ini"], true)).toBeUndefined();
+  });
+
+  it("adds import-linter when the root has contracts", () => {
+    const rows = {
+      uv: importLinterRow(["pyproject.toml", "uv.lock", ".importlinter"]),
+      poetry: importLinterRow(["pyproject.toml", "poetry.lock", ".importlinter"]),
+      pip: importLinterRow(["requirements.txt", ".importlinter"]),
+    };
+    expect(rows).toEqual({
+      uv: {
+        id: "import-linter",
+        run: "uv run --no-sync lint-imports --config .importlinter --no-cache",
+        phase: "exec",
+        fix: importLinterFix("`uv add --dev import-linter` (pinned in `uv.lock`), then `uv sync`"),
+      },
+      poetry: {
+        id: "import-linter",
+        run: "poetry run lint-imports --config .importlinter --no-cache",
+        phase: "exec",
+        fix: importLinterFix("`poetry add --group dev import-linter` (pinned in `poetry.lock`)"),
+      },
+      pip: {
+        id: "import-linter",
+        run: "lint-imports --config .importlinter --no-cache",
+        phase: "exec",
+        fix: importLinterFix(
+          "a line `import-linter==<version>` in `requirements.txt`, then `python -I -m pip install -r requirements.txt`",
+        ),
+      },
+    });
+    // after the build tool's row and the mypy row, next to package.json too
+    const ids = plannedRows(["pyproject.toml", "uv.lock", "mypy.ini", ".importlinter"], true).map(
+      ({ id }) => id,
+    );
+    expect(ids.slice(0, 3)).toEqual(["pytest", "mypy", "import-linter"]);
+  });
+
+  it("adds no import-linter row without contracts", () => {
+    // contracts in pyproject.toml or setup.cfg are not seen by names alone
+    expect(importLinterRow(["pyproject.toml", "uv.lock", "setup.cfg"])).toBeUndefined();
+    expect(
+      importLinterRow(["requirements.txt", "importlinter", ".importlinter.bak"]),
+    ).toBeUndefined();
+    // no python build tool, or only rival lockfiles that leave the tool undecided
+    expect(importLinterRow(["go.mod", ".importlinter"])).toBeUndefined();
+    expect(importLinterRow([".importlinter"], true)).toBeUndefined();
+    expect(
+      importLinterRow(["pyproject.toml", "uv.lock", "poetry.lock", ".importlinter"], true),
+    ).toBeUndefined();
   });
 });

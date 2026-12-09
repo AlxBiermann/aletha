@@ -31,6 +31,13 @@ interface ConfigRow {
  */
 const MYPY = "mypy --no-incremental .";
 
+/**
+ * import-linter over the contracts of `.importlinter`, the file that adds the row (else a
+ * `setup.cfg` with an `[importlinter]` section would win), without its cache: a committed
+ * `.import_linter_cache` whose entry matches a file's size and time hides that file's imports.
+ */
+const LINT_IMPORTS = "lint-imports --config .importlinter --no-cache";
+
 const CONFIG_ROWS: readonly ConfigRow[] = [
   {
     id: "mypy",
@@ -52,6 +59,27 @@ const CONFIG_ROWS: readonly ConfigRow[] = [
     },
     fix: (install) =>
       `mypy did not run or found type errors: install mypy with ${install}; then repair each error it names at its cause`,
+  },
+  {
+    id: "import-linter",
+    entries: [".importlinter"],
+    commands: {
+      uv: {
+        run: `uv run --no-sync ${LINT_IMPORTS}`,
+        install: "`uv add --dev import-linter` (pinned in `uv.lock`), then `uv sync`",
+      },
+      poetry: {
+        run: `poetry run ${LINT_IMPORTS}`,
+        install: "`poetry add --group dev import-linter` (pinned in `poetry.lock`)",
+      },
+      pip: {
+        run: LINT_IMPORTS,
+        install:
+          "a line `import-linter==<version>` in `requirements.txt`, then `python -I -m pip install -r requirements.txt`",
+      },
+    },
+    fix: (install) =>
+      `import-linter did not run or found a broken contract: install import-linter with ${install}; then fix each import it names that crosses a contract at the import; changing a contract is a change to \`.importlinter\`, a protected file, and waits for a human`,
   },
 ];
 
