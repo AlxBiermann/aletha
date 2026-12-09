@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 922,
+  "reviewer": "omp print session (fresh, round 2)",
+  "changedHash": "386e322bb0c70ecb269693020c48c4c70c9f566b5f6e27130ae7afd9e0b5ae2d",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/local/folder.ts",
+      "line": 9,
+      "summary": "`POLICY_FILE` repeats the `.aletha/policy.json` value that `DEFAULT_POLICY_PATH` in `packages/cli/src/policy/index.ts` already exports, so import that constant from the policy module's entry instead of adding a second one.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/drivers/local.mjs",
+      "line": 58,
+      "summary": "The driver takes the expected path from the CLI's own output and only checks the `${home}/app-` prefix, so it never checks the 8-hex key the feature map claims, and it has no case for the 'not in a git work tree' refusal the map also lists; match `app-[0-9a-f]{8}$` against the sha256 of the real common dir, and add a `--root <non-git temp dir>` case with exit 1 and its `local:` line.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/local/local.test.ts",
+      "line": 86,
+      "summary": "No test covers the second naming rule, a common dir not named `.git` (a bare `foo.git` with a linked work tree should give `foo-<hex>`), so a broken `.git`-suffix strip would pass; add that case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/local/index.ts",
+      "line": 12,
+      "summary": "`localPath` runs git three times (`workTreeTop`, `localFolder`, then `localFolder` again inside `stateRoot`) and checks the work tree's policy twice; reuse the git result from the first call and test the two policy files directly.",
+      "resolution": "wontfix: the dead-code gate refuses exports only tests use, so the command goes through localFolder and stateRoot; the third git run happens only in the local case"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/local/folder.ts",
+      "line": 88,
+      "summary": "`existsSync` also accepts a directory named `policy.json`, so 'only the file's presence counts' is looser than stated; use `statSync(...).isFile()` with `throwIfNoEntry: false` if only a file should count.",
+      "resolution": "wontfix: the ticket says only the presence counts, not what is there"
+    }
+  ]
+}

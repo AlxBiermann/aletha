@@ -1,29 +1,35 @@
 ## a repository without a local folder is told how to create one
-$ ALETHA_HOME=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-9p5yUQ/home aletha local path   (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-tKqrYS/app)
-local: this repository has no local folder (/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-9p5yUQ/home/app-ff0882fb); create it with aletha init --local
+$ ALETHA_HOME=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-w5c6Ud/home aletha local path   (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-7t8PIH/app)
+local: this repository has no local folder (/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-w5c6Ud/home/app-52189e71); create it with aletha init --local
 exit 1
 ok
 
 ## the main work tree prints its local folder
-$ ALETHA_HOME=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-9p5yUQ/home aletha local path   (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-tKqrYS/app/src)
-/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-9p5yUQ/home/app-ff0882fb
+$ ALETHA_HOME=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-w5c6Ud/home aletha local path   (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-7t8PIH/app/src)
+/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-w5c6Ud/home/app-52189e71
 exit 0
 ok
 
 ## a linked work tree prints the same folder
-$ ALETHA_HOME=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-9p5yUQ/home aletha local path   (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-cQNYhl/linked)
-/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-9p5yUQ/home/app-ff0882fb
+$ ALETHA_HOME=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-w5c6Ud/home aletha local path   (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-wwOTH6/linked)
+/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-w5c6Ud/home/app-52189e71
 exit 0
 ok
 
 ## a relative ALETHA_HOME is refused
-$ ALETHA_HOME=relative/home aletha local path   (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-tKqrYS/app)
+$ ALETHA_HOME=relative/home aletha local path   (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-7t8PIH/app)
 local: ALETHA_HOME must be an absolute path, got "relative/home"
 exit 1
 ok
 
+## a folder outside git is refused
+$ ALETHA_HOME=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-w5c6Ud/home aletha local path --root /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-Jkw10S  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-7t8PIH/app)
+local: not in a git work tree: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-Jkw10S
+exit 1
+ok
+
 ## a work tree with its own policy keeps its files there
-$ ALETHA_HOME=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-9p5yUQ/home aletha local path   (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-tKqrYS/app)
+$ ALETHA_HOME=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-w5c6Ud/home aletha local path   (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-7t8PIH/app)
 local: this repository keeps its Aletha files in its work tree (.aletha/policy.json)
 exit 1
 ok

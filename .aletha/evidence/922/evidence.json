@@ -10,8 +10,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/922/P1.txt",
-      "sourceHash": "46fe2c24ef513ab854693a4f4d21eff9276263b6c7d1151769798b99e30adad9",
-      "changeHash": "c2449b173743ca12753f2ee054d449715eb666e34bca8735d7e7befc53b2b318"
+      "sourceHash": "9323acfc05e5ffd61fcb54c334684581a0d8b574f796c9cfac085d809fa088be",
+      "changeHash": "386e322bb0c70ecb269693020c48c4c70c9f566b5f6e27130ae7afd9e0b5ae2d"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "^local: this repository keeps its Aletha files in its work tree",
       "exitCode": 1,
       "transcript": ".aletha/evidence/922/P2.txt",
-      "sourceHash": "46fe2c24ef513ab854693a4f4d21eff9276263b6c7d1151769798b99e30adad9",
-      "changeHash": "c2449b173743ca12753f2ee054d449715eb666e34bca8735d7e7befc53b2b318"
+      "sourceHash": "9323acfc05e5ffd61fcb54c334684581a0d8b574f796c9cfac085d809fa088be",
+      "changeHash": "386e322bb0c70ecb269693020c48c4c70c9f566b5f6e27130ae7afd9e0b5ae2d"
     },
     {
       "id": "P3",
@@ -32,8 +32,8 @@
       "expectOutput": "^local: .*ALETHA_HOME",
       "exitCode": 1,
       "transcript": ".aletha/evidence/922/P3.txt",
-      "sourceHash": "46fe2c24ef513ab854693a4f4d21eff9276263b6c7d1151769798b99e30adad9",
-      "changeHash": "c2449b173743ca12753f2ee054d449715eb666e34bca8735d7e7befc53b2b318"
+      "sourceHash": "9323acfc05e5ffd61fcb54c334684581a0d8b574f796c9cfac085d809fa088be",
+      "changeHash": "386e322bb0c70ecb269693020c48c4c70c9f566b5f6e27130ae7afd9e0b5ae2d"
     },
     {
       "id": "P4",
@@ -43,8 +43,8 @@
       "expectOutput": "^drive local: ok$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/922/P4.txt",
-      "sourceHash": "46fe2c24ef513ab854693a4f4d21eff9276263b6c7d1151769798b99e30adad9",
-      "changeHash": "c2449b173743ca12753f2ee054d449715eb666e34bca8735d7e7befc53b2b318"
+      "sourceHash": "9323acfc05e5ffd61fcb54c334684581a0d8b574f796c9cfac085d809fa088be",
+      "changeHash": "386e322bb0c70ecb269693020c48c4c70c9f566b5f6e27130ae7afd9e0b5ae2d"
     }
   ]
 }
