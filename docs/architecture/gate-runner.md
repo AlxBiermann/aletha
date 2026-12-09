@@ -179,6 +179,16 @@
     (#465, `check-runs.md`): `{ "id": "evidence", "use": "aletha/evidence", "group": "evidence" }`.
     The `use` name selects the command; the `group` key alone decides which published result
     (`aletha/evidence`) the row counts for.
+- **The built-in for the Delos receipt (#881).** `aletha/delos-receipt` runs
+  `receipt check --min-isolation <minIsolation>` (`delos-receipt.md`), one more `BUILTINS` entry
+  started the same way (static, in full under `--changed`, fail closed on the result line
+  `^receipt ok: `, default fix `run delos run or MCP verify_run again, then commit .delos/receipts/<N>.*`).
+  Its option `minIsolation` (`none`, `process`, `container`, `gvisor` or `microvm`; default
+  `none`) is taken only on this `use`, like `dir` and `base` on theirs (`OPTION_OF`). The row
+  lives in the protected `.aletha/gate.json`, so an agent cannot lower the level. `receipt check`
+  is on the allow-list of `tools/lib/bundle-callers.test.mjs`: it reads files and asks git, and
+  loads no code of the tree it judges. This repository adds no such row: it runs no Delos and
+  pins no key (#585).
 - **One process-group runner (#217, #332).** `gate run`, `correct propose` and `verify` start
   their child processes through one module, `packages/cli/src/process` (reached only through its
   `index.ts`, as `cli-module-entry` in `.dependency-cruiser.cjs` requires): `superviseGroup`

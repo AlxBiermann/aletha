@@ -21,6 +21,22 @@ from the judge's policy, so the judged tree cannot rename its branch out of the 
 every green line, 1 on a red one; a refusal (no git repository, an unusable policy) is
 `receipt check: <reason>` with exit 1.
 
+## Enabling it in a repository
+
+A repository opts in with one row in its protected `.aletha/gate.json`:
+
+```json
+{ "id": "delos", "use": "aletha/delos-receipt", "minIsolation": "container" }
+```
+
+`minIsolation` is one of `none`, `process`, `container`, `gvisor` or `microvm` (default `none`)
+and is refused on any other row. Like every built-in the row is `static` and runs in full under
+`--changed`, so the same check runs in `gate run`, `pre-push`, CI's static job and the stop hook.
+A repository that wants it only at push time puts its id in `stop.skip`. Since the row lives in
+the protected config, an agent cannot lower `minIsolation`. Red, the gate shows the receipt line
+and the fix `run delos run or MCP verify_run again, then commit .delos/receipts/<N>.*`. This
+repository adds no such row: it runs no Delos and pins no key (#585).
+
 ## What it reads, and from where
 
 | Input                       | From                                                  | Read how                                                                                                                                 |

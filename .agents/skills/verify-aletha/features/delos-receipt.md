@@ -36,7 +36,8 @@ status: verified
   `signature`, `repo`, `issue`, `stale` (the bundle's `changeHash` is not the branch's change key
   now, the key `aletha evidence run` records), `verdict`, `isolation` (below
   `--min-isolation <level>`, default `none`; levels `none`, `process`, `container`, `gvisor`,
-  `microvm`). A missing base ref is never reported as `key-missing`. Pure rules in
+  `microvm`; `ISOLATIONS` in `packages/core/src/gate-config.ts`, which the gate row's
+  `minIsolation` shares, #881). A missing base ref is never reported as `key-missing`. Pure rules in
   `packages/core/src/delos-receipt.ts` (`checkReceipt`); files, git and crypto in
   `packages/cli/src/receipt/`.
 - **Report lines**: one line, exit 0 on green, 1 on red. Green:

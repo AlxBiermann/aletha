@@ -570,3 +570,56 @@ describe("built-ins corrections, skills and codeowners through runGate", SPAWNS,
     );
   });
 });
+
+describe("built-in aletha/delos-receipt through aletha gate run", SPAWNS, () => {
+  const DELOS_FIX = "fix: run delos run or MCP verify_run again, then commit .delos/receipts/<N>.*";
+  const run = ["gate", "run", "--config", "gate.json"];
+
+  /**
+   * The demo repo with one `aletha/delos-receipt` row (`minIsolation` from `options`) and this
+   * repo's policy on `refs/remotes/origin/main`, checked out on `main`.
+   */
+  function delosRepo(name: string, options: object = {}): string {
+    const dir = demoRepo(name, [{ id: "delos", use: "aletha/delos-receipt", ...options }]);
+    git(dir, "switch", "-q", "main");
+    mkdirSync(join(dir, ".aletha"), { recursive: true });
+    cpSync(join(REPO_ROOT, ".aletha/policy.json"), join(dir, ".aletha/policy.json"));
+    git(dir, "add", "-A");
+    git(dir, "commit", "-q", "-m", "policy");
+    git(dir, "update-ref", "refs/remotes/origin/main", "HEAD");
+    return dir;
+  }
+
+  it("aletha/delos-receipt is green off a ticket branch and red on one without a receipt", () => {
+    const dir = delosRepo("delos", { minIsolation: "container" });
+    expect(aletha(dir, ...run)).toEqual({ code: 0, out: "✔ delos\n\ngate: GREEN\n" });
+    git(dir, "switch", "-q", "-c", "agent/7-probe");
+    const standalone = aletha(dir, "receipt", "check", "--min-isolation", "container");
+    expect(standalone.code).toBe(1);
+    expect(standalone.out).toMatch(
+      /^receipt receipt-missing: \.delos\/receipts\/7\.json is missing; /,
+    );
+    expect(aletha(dir, ...run)).toEqual({
+      code: 1,
+      out: `✖ delos\n\n✖ delos\n${standalone.out.trim()}\n${DELOS_FIX}\n\ngate: RED (delos)\n`,
+    });
+  });
+
+  it("aletha/delos-receipt passes --min-isolation to receipt check, none without minIsolation", async () => {
+    const cliEntry = fakeCli(
+      "delos-args",
+      "console.log(JSON.stringify(process.argv.slice(2)));\nprocess.exitCode = 1;\n",
+    );
+    const argsOf = async (dir: string) => {
+      const result = await runGate("gate.json", { cwd: dir, env: ENV, cliEntry });
+      expect(result.green).toBe(false);
+      return result.report.split("\n").find((line) => line.startsWith("["));
+    };
+    expect(await argsOf(delosRepo("delos-gvisor", { minIsolation: "gvisor" }))).toBe(
+      '["receipt","check","--min-isolation","gvisor"]',
+    );
+    expect(await argsOf(delosRepo("delos-default"))).toBe(
+      '["receipt","check","--min-isolation","none"]',
+    );
+  });
+});
