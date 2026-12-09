@@ -236,10 +236,11 @@ refused naming P3 and the path, and the page is gone.
 - A temp repo for the CLI needs a valid `.aletha/policy.json`; without it every subcommand is
   refused, `rerun --check` included. Valid includes the code-owner keys: `codeOwner` without
   `agentPaths` (or the reverse) is refused, by Stage 0's validator too since #128, and so is an
-  `identity.agent` other than `shared` or `app` (#125) or a `tracker.adapter` other than
-  `github-labels` or `github-project` (#127), with the policy's key path in the message. A
-  fixture policy may drop `board.owner` and `board.number` unless it names `github-project`, and
-  `autoMerge.override` while its `autoMerge.enabled` is `false` (#463).
+  `identity.agent` other than `shared` or `app` (#125), a `tracker.adapter` other than
+  `github-labels`, `github-project` or `local` (#127, #921), or a `base` that is no full ref
+  name (#921), with the policy's key path in the message. A fixture policy may drop `board.owner`
+  and `board.number` unless it names `github-project`, `board` itself with `tracker.adapter`
+  `local` (#921), and `autoMerge.override` while its `autoMerge.enabled` is `false` (#463).
 - `rerun --check` also fails on stale runs, unlike `node tools/evidence.mjs rerun --check`, which
   leaves staleness to the gate row `evidence`.
 - `evidence check` has the rules of Stage 0's former gate check `evidence` that any repository

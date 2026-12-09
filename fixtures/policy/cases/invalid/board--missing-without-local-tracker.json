@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "branchPrefix": "agent/",
+  "wip": {
+    "maxInProgress": 1
+  },
+  "protectedPaths": ["tools/**", ".github/**"],
+  "tracker": {
+    "adapter": "github-labels"
+  },
+  "autoMerge": {
+    "enabled": false,
+    "mode": "native",
+    "method": "squash"
+  }
+}

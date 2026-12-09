@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "issue": 878,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The driver drives every listed path of aletha receipt check green",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs delos-receipt",
+      "expectExit": 0,
+      "expectOutput": "receipt ok: bel_\\S+ for #1, locally signed \\(local:drive\\), isolation container[\\s\\S]*receipt bundle-hash: [\\s\\S]*receipt signature: [\\s\\S]*receipt key-missing: [\\s\\S]*^drive delos-receipt: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/878/P1.txt",
+      "sourceHash": "2803463b1761b834f644826b11a0be1f7307f1d2b68f27adcd85ce9aa52b8aff",
+      "changeHash": "aac60b372a4751dd7ddca19963f79c76e159e9684670b705235dcc5a6848f560"
+    },
+    {
+      "id": "P2",
+      "claim": "The driver fails when the command's green line is wrong",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'sed -i.bak \"s/receipt ok: /receipt fine: /\" packages/core/src/delos-receipt.ts && node .agents/skills/verify-aletha/scripts/drive.mjs delos-receipt'",
+      "expectExit": 1,
+      "expectOutput": "^✖ a current receipt is green, naming key and isolation: expected exit 0 and output \"receipt ok: [\\s\\S]*got exit 0 and \"receipt fine: ",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/878/P2.txt",
+      "sourceHash": "2803463b1761b834f644826b11a0be1f7307f1d2b68f27adcd85ce9aa52b8aff",
+      "changeHash": "aac60b372a4751dd7ddca19963f79c76e159e9684670b705235dcc5a6848f560"
+    },
+    {
+      "id": "P3",
+      "claim": "The doctor finds the delos-receipt map and its driver paired",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs doctor",
+      "expectExit": 0,
+      "expectOutput": "^doctor: ready$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/878/P3.txt",
+      "sourceHash": "2803463b1761b834f644826b11a0be1f7307f1d2b68f27adcd85ce9aa52b8aff",
+      "changeHash": "aac60b372a4751dd7ddca19963f79c76e159e9684670b705235dcc5a6848f560"
+    },
+    {
+      "id": "P4",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/878/P4.txt",
+      "sourceHash": "2803463b1761b834f644826b11a0be1f7307f1d2b68f27adcd85ce9aa52b8aff",
+      "changeHash": "aac60b372a4751dd7ddca19963f79c76e159e9684670b705235dcc5a6848f560"
+    },
+    {
+      "id": "P5",
+      "claim": "The driver fails when the signature, repo, issue or verdict rule is switched off",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'F=packages/core/src/delos-receipt.ts; cp $F $F.orig; for m in \"s/if (!crypto.verify(alg, key.text, signed, value))/if (false)/\" \"s/if (other !== undefined)/if (false)/\" \"s/if (bundle.issue !== input.issue)/if (false)/\" \"s/if (failed.length > 0)/if (false)/\"; do cp $F.orig $F; sed -i.bak \"$m\" $F; node .agents/skills/verify-aletha/scripts/drive.mjs delos-receipt 2>&1 | grep \"^✖\"; done'",
+      "expectExit": 0,
+      "expectOutput": "^✖ a bundle signed by another key under local:drive is signature: [^\\n]*\\n✖ a signed bundle of another repository is repo: [^\\n]*\\n✖ a signed bundle of another issue is issue: [^\\n]*\\n✖ a signed bundle of a run whose proofs failed is verdict: ",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/878/P5.txt",
+      "sourceHash": "2803463b1761b834f644826b11a0be1f7307f1d2b68f27adcd85ce9aa52b8aff",
+      "changeHash": "aac60b372a4751dd7ddca19963f79c76e159e9684670b705235dcc5a6848f560"
+    }
+  ]
+}
