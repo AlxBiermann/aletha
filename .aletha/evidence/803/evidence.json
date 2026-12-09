@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "issue": 803,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A uv root's gate step carries UV_PROJECT_ENVIRONMENT with the value its install uses",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/gate-workflow.test.ts -t \"gate step: points uv at the environment its install made\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/803/P1.txt",
+      "sourceHash": "4f38ea09d70f5e234ccd31ec27b141a856b2afb780b7a7fd9ca237b22f9258fc",
+      "changeHash": "0708ddeb3c82a4a48ad7c839276176a8544b7ef018e7eb09d8f83f5fae70d28c"
+    },
+    {
+      "id": "P2",
+      "claim": "A Poetry root's gate step carries the three POETRY_VIRTUALENVS_* values its install uses",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/gate-workflow.test.ts -t \"gate step: points poetry at the environment its install made\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/803/P2.txt",
+      "sourceHash": "4f38ea09d70f5e234ccd31ec27b141a856b2afb780b7a7fd9ca237b22f9258fc",
+      "changeHash": "0708ddeb3c82a4a48ad7c839276176a8544b7ef018e7eb09d8f83f5fae70d28c"
+    },
+    {
+      "id": "P3",
+      "claim": "A root without uv or Poetry renders the gate step without env:, and no gate step holds a token",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/gate-workflow.test.ts -t \"gate step: no env without uv or poetry, and never a token\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/803/P3.txt",
+      "sourceHash": "4f38ea09d70f5e234ccd31ec27b141a856b2afb780b7a7fd9ca237b22f9258fc",
+      "changeHash": "0708ddeb3c82a4a48ad7c839276176a8544b7ef018e7eb09d8f83f5fae70d28c"
+    },
+    {
+      "id": "P4",
+      "claim": "The gate-workflow feature drives a uv root",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs gate-workflow",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/803/P4.txt",
+      "sourceHash": "4f38ea09d70f5e234ccd31ec27b141a856b2afb780b7a7fd9ca237b22f9258fc",
+      "changeHash": "0708ddeb3c82a4a48ad7c839276176a8544b7ef018e7eb09d8f83f5fae70d28c"
+    },
+    {
+      "id": "P5",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/803/P5.txt",
+      "sourceHash": "4f38ea09d70f5e234ccd31ec27b141a856b2afb780b7a7fd9ca237b22f9258fc",
+      "changeHash": "0708ddeb3c82a4a48ad7c839276176a8544b7ef018e7eb09d8f83f5fae70d28c"
+    }
+  ]
+}
