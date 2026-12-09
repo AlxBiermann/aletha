@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "issue": 921,
+  "reviewer": "omp -p fresh session (reviewer), 2 rounds",
+  "changedHash": "0aa96c0b2fd9a5b68238719f1220eb3d32ed4f66bec46ce77861057f92a976e3",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "tools/ticket/tracker/index.mjs",
+      "line": 46,
+      "summary": "The refusal message and its next step point the user to `aletha task`, but no `task` command exists in packages/cli/src/program.ts yet (it is only planned in docs/architecture/local-mode.md); drop `or use aletha task` and `(aletha task)` until that command ships, or name it as future work.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "fixtures/policy/cases/invalid/base--not-a-full-ref.json",
+      "line": null,
+      "summary": "Only the `refs/` prefix and the empty string are pinned for both readers; the rules on whitespace, `..`, `~`, `^`, `:`, `?`, `*`, `[` and backslash are tested only against core in packages/core/src/policy.test.ts, so Stage 0's copied regex in tools/lib/policy.mjs can drift; add shared invalid cases such as `base--dot-dot.json` and `base--revision-syntax.json`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "fixtures/policy/cases/valid/tracker-local-with-board.json",
+      "line": null,
+      "summary": "No shared invalid case covers 'a local policy that names a board still has it checked' (only core's policy.test.ts asserts it), so Stage 0 is not pinned on it; add `invalid/board.repo--no-slash-with-local-tracker.json`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket/cli.mjs",
+      "line": 37,
+      "summary": "The `refuseLocalTracker` call in `commandContext` (the guard that keeps every ticket command from reading a missing `board`) has no test; add a test that `commandContext(...).policy` throws the local-tracker Refusal for a local policy.",
+      "resolution": "wontfix: the guard is one call of the tested refuseLocalTracker; commandContext reads the policy at the fixed ROOT of this checkout, so a test needs a full copy of the repo"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/identity/agent-session.mjs",
+      "line": 423,
+      "summary": "Stage 0's `validatePolicy` now accepts a policy without `board`, but `agent-session.mjs` (also line 316), `app-token.mjs:346` and `setup/github.mjs:482` still read `loadPolicy(...).board.repo` directly, so a local policy crashes them with a TypeError instead of a named refusal; refuse the local tracker there too, or read `board?.repo` and refuse when it is missing.",
+      "resolution": "wontfix: those tools read this repository's own policy, which always has a GitHub tracker and a board; written under Risks and deviations in summary.md"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/921/summary.md",
+      "line": 22,
+      "summary": "The summary says the maps `init.md` and `update.md` 'were driven again', but P7 drives only evidence, gate-codeowners, gate-protected-paths, policy-check and correct, and the new init.md claim (a local policy without `board` is kept) has no driver or test case; add `init` and `update` to P7 or remove the claim.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/921/summary.md",
+      "line": 12,
+      "summary": "The summary names the command `aletha init update`, but it is `aletha update` (packages/cli/src/init/index.ts updateCommand).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/policy.ts",
+      "line": 127,
+      "summary": "The missing-`board` check runs in `superRefine`, so `parsePolicy` reports it only after every other key parses (the test for `{}` was changed to stop expecting `board:`), while Stage 0 reports it alongside the others; the author disclosed this, and a pre-parse check would restore one-pass reporting.",
+      "resolution": "wontfix: disclosed in summary.md; the rule depends on tracker, which must parse first"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/policy.ts",
+      "line": 22,
+      "summary": "The `base` regex follows the ticket's list exactly but accepts refs git refuses (`refs/heads/`, `refs//x`, `refs/heads/x.lock`, `@{`, control characters); consider tightening it when the later #918 ticket starts reading `base`.",
+      "resolution": "wontfix: follows the ticket's list exactly; the ticket of #918 that reads base can tighten it"
+    }
+  ]
+}
