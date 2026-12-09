@@ -68,7 +68,7 @@ more section below, with `- **Shown in:** #<ticket>`.
   positional) that returns a small frozen record: the denial (`{ reason }`), how many following
   words it takes as its value (`{ skip: 1 }`), or `POSITIONAL`; the loop only applies the record.
   Checks on what the scan collected (the refspecs of a push) and a separate pre-scan (git's global
-  options) become functions of their own, and a `switch` on the subcommand a `Map` of verdict
-  functions. Move the lot into `tools/hooks/command-guard-git.mjs`, returning a reason key that
-  the old file turns into its message.
+  options) become functions of their own, and a `switch` on the subcommand becomes a `Map` of
+  verdict functions. Move the lot into `tools/hooks/command-guard-git.mjs`, returning a reason key
+  that the old file turns into its message.
 - **Shown in:** #867

@@ -75,8 +75,8 @@
       "expectOutput": "\\*\\*Shown in:\\*\\* #[0-9]+",
       "exitCode": 0,
       "transcript": ".aletha/evidence/867/P7.txt",
-      "sourceHash": "c54fdda1380593a66530279b318b8b785272b782595704be396c0e3a6096b246",
-      "changeHash": "a051264b4af1b19be535aa621506f42a2ad6609ea4b435bdd20490363f7d9b86"
+      "sourceHash": "091a68429b4e1860fea349810476d6e3d204bd7397f3ccd731c2e629d0c92166",
+      "changeHash": "68a805a57b0326a3b4b0aa940aeeb6e88e95b438a819724ebd0f3653a185d3b5"
     }
   ]
 }
