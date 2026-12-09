@@ -112,16 +112,28 @@ export interface UserSide {
   readonly home: string;
 }
 
+/** The folder variable of `harness` when it is set and not absolute; else null. */
+function relativeVariable(harness: StopHookHarness, env: NodeJS.ProcessEnv): string | null {
+  const name = FOLDER_VARIABLE[harness];
+  const value = name === undefined ? undefined : env[name];
+  if (name === undefined || value === undefined || value === "" || isAbsolute(value)) return null;
+  return `${name} must be an absolute path, got ${JSON.stringify(value)}`;
+}
+
 /**
  * The harnesses `init --local` wires: those `--harness` named (`named`), else those whose
- * user-level folder exists.
+ * user-level folder exists, and those whose folder variable is relative, so `planUser` refuses it
+ * whatever the working directory.
  */
 export function userHarnesses(
   named: readonly StopHookHarness[] | null,
   { env, home }: UserSide,
 ): StopHookHarness[] {
   if (named !== null) return [...named];
-  return STOP_HOOK_HARNESSES.filter((harness) => existsSync(userFiles(harness, env, home).config));
+  return STOP_HOOK_HARNESSES.filter(
+    (harness) =>
+      relativeVariable(harness, env) !== null || existsSync(userFiles(harness, env, home).config),
+  );
 }
 
 /** A user-level path of the plan: the action, relative to `root`, shown by its absolute path. */
@@ -193,7 +205,8 @@ function planHooksFile(harness: StopHookHarness, spot: Spot, cli: string): Plann
 
 /**
  * The pointer skill's folder with its `SKILL.md`: created, `kept` when the file says what this run
- * writes, `updated` when it is Aletha's file from another CLI line; reported by the folder's path.
+ * writes, else replaced (`updated`), a hand-edited one too, as after a run with another CLI line;
+ * reported by the folder's path.
  */
 function planSkill(spot: Spot, cli: string): Planned {
   const shown = absolute(spot);
@@ -226,12 +239,7 @@ export function planUser(
   cli: string,
   { env, home }: UserSide,
 ): UserPlan {
-  const relative = harnesses.flatMap((harness) => {
-    const name = FOLDER_VARIABLE[harness];
-    const value = name === undefined ? undefined : env[name];
-    if (name === undefined || value === undefined || value === "" || isAbsolute(value)) return [];
-    return [`${name} must be an absolute path, got ${JSON.stringify(value)}`];
-  });
+  const relative = harnesses.flatMap((harness) => relativeVariable(harness, env) ?? []);
   if (relative.length > 0) return { items: [], problems: relative, lines: [] };
   const planned = harnesses.flatMap((harness) => {
     const files = userFiles(harness, env, home);

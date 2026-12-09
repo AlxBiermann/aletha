@@ -313,16 +313,22 @@ describe("aletha init --local: the user-level hooks and the pointer skill", SPAW
     expect(readFileSync(join(skill, "SKILL.md"), "utf8")).toContain("Run `aletha local path`");
   });
 
-  it("user-level hooks: a relative folder variable stops the run only for a harness being wired", () => {
+  it("user-level hooks: a relative folder variable stops the run only for a harness being wired, the default included", () => {
     const at = machine("relative");
     const app = repo(at, "app");
     const env = { ...app.env, CODEX_HOME: "rel/codex" };
-    const run = (harness: string) =>
-      runInitLocal({ root: app.tree, cli: CLI, harness }, { env, home: at.user });
-    expect(run("claude,codex").err).toEqual([
+    const run = (harness?: string) =>
+      runInitLocal(
+        { root: app.tree, cli: CLI, ...(harness === undefined ? {} : { harness }) },
+        { env, home: at.user },
+      );
+    const refusal = [
       'init: CODEX_HOME must be an absolute path, got "rel/codex"',
       "init: nothing was written",
-    ]);
+    ];
+    expect(run("claude,codex").err).toEqual(refusal);
+    // Without --harness the relative variable counts as a detected harness, whatever the cwd.
+    expect(run().err).toEqual(refusal);
     expect(existsSync(at.aletha)).toBe(false);
     expect(run("claude").code).toBe(0);
   });

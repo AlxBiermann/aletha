@@ -161,7 +161,9 @@ folder). Each fact was read on the harness's documentation on 2026-12-09:
   on the way below the home folder or the variable's folder, a file where the skill's folder is
   needed, and a relative `CLAUDE_CONFIG_DIR`, `CODEX_HOME` or `PI_CODING_AGENT_DIR` of a harness
   being wired each print `init: <absolute path or variable>: <problem and fix>`, and nothing is
-  written, the local folder included. The variable of a harness that is not wired is not judged.
+  written, the local folder included. The variable of a harness that is not wired is not judged;
+  without `--harness` a relative one counts its harness as detected, so it is refused whatever the
+  working directory.
 - **Every harness documents both files**, so the fallback for a harness without a documented
   user-level hooks file or skills folder (print the command to add by hand) has no case today.
   A harness that was not wired keeps the next step with its commands to add by hand.
