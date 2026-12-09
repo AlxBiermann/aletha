@@ -23,6 +23,17 @@
       "transcript": ".aletha/evidence/953/P2.txt",
       "sourceHash": "0157012c40b196f96a9a06fb15bcbe2333c6b91214b2d446ad268a3ec720dc97",
       "changeHash": "10aa481cf97056df5b7525b8dab47bb7c9c7bcff1c20aab6b61db0307051e998"
+    },
+    {
+      "id": "P4",
+      "claim": "The npx next to process.execPath is the only one run; with none there the command refuses with the fix and the PATH npx never runs",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/rules/run.test.ts -t 'never runs the one on PATH'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/953/P4.txt",
+      "sourceHash": "0157012c40b196f96a9a06fb15bcbe2333c6b91214b2d446ad268a3ec720dc97",
+      "changeHash": "10aa481cf97056df5b7525b8dab47bb7c9c7bcff1c20aab6b61db0307051e998"
     }
   ]
 }
