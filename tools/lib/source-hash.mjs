@@ -11,7 +11,7 @@ import { ROOT, run } from "./sh.mjs";
  * (#585, #871), committed after the run they record and bound to the change key. Mirrors the
  * product's `UNKEYED_ROOTS` in `packages/core/src/evidence.ts`; the rest of `.delos/` counts.
  */
-const UNKEYED_ROOTS = [EVIDENCE_ROOT, DELOS_RECEIPTS_ROOT];
+export const UNKEYED_ROOTS = [EVIDENCE_ROOT, DELOS_RECEIPTS_ROOT];
 
 const OID = /^([0-9a-f]{40}|[0-9a-f]{64})$/;
 /** Paths per `git hash-object` call, well below any argument-length limit. */
