@@ -65,7 +65,8 @@ work tree whose state root is its local folder, each is refused with one line
 (`correct collect: not part of local mode: it reads committed history, and this repository keeps its Aletha files in <folder>; pass --file <path> for a queue of your choice`)
 before the queue or the history is read, and nothing is written. `correct fetch` touches no queue
 and is unchanged. A relative `ALETHA_HOME` is refused as
-`correct: ALETHA_HOME must be an absolute path, got "<value>"`.
+`correct: ALETHA_HOME must be an absolute path, got "<value>"` (`correct collect: …` and
+`correct propose: …` for those two).
 
 Two classes are reserved (`UNCLASSIFIED` and `DISMISSED` in `core/src/correction.ts`):
 `unclassified` (waiting for triage) and `dismissed` (judged not a correction). `report` never

@@ -110,8 +110,8 @@ describe("aletha correct in a local folder", () => {
           "Shipped without a proof run.",
         );
         expect(added.code, added.stderr).toBe(0);
-        expect(added.stdout).toMatch(
-          new RegExp(`^correct add: appended missing-evidence \\(.*\\) to ${queue}\\n$`),
+        expect(added.stdout.replace(/\(\d{4}-\d{2}-\d{2}\)/, "(<date>)")).toBe(
+          `correct add: appended missing-evidence (<date>) to ${queue}\n`,
         );
       }
       expect(readFileSync(queue, "utf8").split("\n")).toHaveLength(3);
@@ -140,9 +140,9 @@ describe("aletha correct in a local folder", () => {
     writeFileSync(queue, "not json\n");
     const added = aletha(tree, env, "add", "--class", "a", "--source", "s", "--note", "n");
     expect(added.code).toBe(1);
-    expect(added.stderr).toMatch(
-      new RegExp(`^correct: ${queue} is invalid; nothing written\\n  ${queue}:1: `),
-    );
+    const [head, first] = added.stderr.split("\n");
+    expect(head).toBe(`correct: ${queue} is invalid; nothing written`);
+    expect(first).toContain(`  ${queue}:1: `);
     expect(readFileSync(queue, "utf8")).toBe("not json\n");
     expect(status(tree, env)).toBe("");
   });

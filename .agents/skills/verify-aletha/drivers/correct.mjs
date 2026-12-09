@@ -1,6 +1,13 @@
 // Driver of features/correct.md: `aletha correct add|check|collect|report`. Contract: ../SKILL.md.
 import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import {
   BIN,
@@ -237,11 +244,11 @@ function driveLocalFolder() {
   git(["add", "-A"], tree);
   git(["commit", "-q", "-m", "base"], tree);
   const env = { ...ENV, ALETHA_HOME: join(makeTempDir(), "home") };
-  const run = (args) => {
+  const run = (args, home = env.ALETHA_HOME) => {
     const result = spawnSync(process.execPath, [BIN, ...args], {
       cwd: tree,
       encoding: "utf8",
-      env,
+      env: { ...env, ALETHA_HOME: home },
     });
     if (result.error) throw result.error;
     return { code: result.status ?? 1, out: result.stdout + result.stderr };
@@ -251,10 +258,10 @@ function driveLocalFolder() {
   mkdirSync(join(folder, ".aletha"), { recursive: true });
   copyFileSync(join(FIXTURES, LOCAL_POLICY), join(folder, ".aletha/policy.json"));
   const queue = join(folder, ".aletha/corrections.jsonl");
-  const expectLocal = (label, args, exit, expected) => {
-    const { code, out } = run(["correct", ...args]);
+  const expectLocal = (label, args, exit, expected, home = env.ALETHA_HOME) => {
+    const { code, out } = run(["correct", ...args], home);
     console.log(`## local folder: ${label}`);
-    console.log(`$ ALETHA_HOME=<temp> aletha correct ${args.join(" ")}   (cwd: temp repo)`);
+    console.log(`$ ALETHA_HOME=${home} aletha correct ${args.join(" ")}   (cwd: temp repo)`);
     process.stdout.write(out);
     console.log(`exit ${code}`);
     if (code !== exit || !expected.test(out)) {
@@ -279,9 +286,15 @@ function driveLocalFolder() {
       new RegExp(`^correct add: appended missing-evidence \\(.+\\) to ${literal(queue)}\\n$`),
     );
   }
-  const lines = readFileSync(queue, "utf8").trimEnd().split("\n");
-  if (lines.length !== 2)
-    throw new DriveFailure(`local folder: ${queue} holds ${lines.length} lines`);
+  /** Asserts the local folder's queue holds `count` lines and nothing else was written beside it. */
+  const expectQueueLines = (count) => {
+    const lines = readFileSync(queue, "utf8").trimEnd().split("\n");
+    const files = readdirSync(join(folder, ".aletha")).sort().join(",");
+    if (lines.length !== count || files !== "corrections.jsonl,policy.json") {
+      throw new DriveFailure(`local folder: ${lines.length} queue lines, .aletha holds ${files}`);
+    }
+  };
+  expectQueueLines(2);
   expectLocal(
     "check reads the local folder's queue",
     ["check"],
@@ -296,6 +309,36 @@ function driveLocalFolder() {
     new RegExp(
       `^correct collect: not part of local mode: it reads committed history, and this repository keeps its Aletha files in ${literal(folder)}; pass --file <path> for a queue of your choice\\n$`,
     ),
+  );
+  expectQueueLines(2);
+  const proposal = join(makeTempDir(), "proposal.json");
+  writeFileSync(
+    proposal,
+    JSON.stringify({
+      schema: 1,
+      class: "missing-evidence",
+      level: "test",
+      sources: ["https://github.com/acme/widgets/pull/3", "https://github.com/acme/widgets/pull/6"],
+      failsAt: { commit: "a".repeat(40), source: "https://github.com/acme/widgets/pull/3" },
+      check: { command: "node check.mjs", files: ["check.mjs"], setup: null },
+      rule: "gate:evidence",
+    }),
+  );
+  expectLocal(
+    "propose without --file is not part of local mode",
+    ["propose", proposal, "--no-run"],
+    1,
+    new RegExp(
+      `^correct propose: not part of local mode: it reads a cited commit, and this repository keeps its Aletha files in ${literal(folder)}; pass --file <path> for a queue of your choice\\n$`,
+    ),
+  );
+  expectQueueLines(2);
+  expectLocal(
+    "a relative ALETHA_HOME is refused by name",
+    ["report"],
+    1,
+    /^correct: ALETHA_HOME must be an absolute path, got "relative\/home"\n$/,
+    "relative/home",
   );
 }
 
