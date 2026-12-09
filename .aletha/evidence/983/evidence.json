@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "issue": 983,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A base policy without a pattern covering .delos/keys/<origin>/<name>.pub is refused with its fix, even when the branch adds it; one with it passes",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/receipt/check.test.ts -t 'keys are not protected'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/983/P1.txt",
+      "sourceHash": "8daa8526e0bbb71c1d84d7f959a23b35d1a32c93b02755f31474ca9eb4b9788b",
+      "changeHash": "df204f33ca580f75dcbd7b1218931a12819e1dbd1ac5cb626d613c06b3fd8078"
+    },
+    {
+      "id": "P2",
+      "claim": "This repo's policy protects .delos/keys/**",
+      "command": "node -e 'const p=require(\"./.aletha/policy.json\"); process.exit(p.protectedPaths.includes(\".delos/keys/**\")?0:1)'",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/983/P2.txt",
+      "sourceHash": "8daa8526e0bbb71c1d84d7f959a23b35d1a32c93b02755f31474ca9eb4b9788b",
+      "changeHash": "df204f33ca580f75dcbd7b1218931a12819e1dbd1ac5cb626d613c06b3fd8078"
+    }
+  ]
+}
