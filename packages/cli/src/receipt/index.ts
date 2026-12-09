@@ -1,11 +1,21 @@
-import { ISOLATIONS } from "@aletha/core";
+import { ISOLATIONS, gitEnv } from "@aletha/core";
 import type { Isolation } from "@aletha/core";
 import { Command, Option } from "commander";
 import { EvidenceFailure } from "../evidence/index.ts";
 import { checkReceiptOf } from "./check.ts";
 
-/** Runs `receipt check`; a refusal (git, policy, judge) is printed and exits 1. */
+/**
+ * Runs `receipt check`; a refusal (git, policy, judge) is printed and exits 1. The command judges
+ * the tree at its working directory only: the variables that would point git at another
+ * repository, index or work tree (`gitEnv`, inherited from a hook or a harness) leave this
+ * process's environment first, so every git call (the branch, the change key, the base ref) sees
+ * that tree.
+ */
 function exitCodeOf(minIsolation: Isolation): number {
+  const kept = gitEnv(process.env);
+  for (const name of Object.keys(process.env)) {
+    if (!(name in kept)) Reflect.deleteProperty(process.env, name);
+  }
   try {
     return checkReceiptOf(process.cwd(), process.env, minIsolation);
   } catch (error) {

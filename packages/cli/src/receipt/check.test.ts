@@ -249,4 +249,17 @@ describe("receipt check", () => {
       out: 'receipt ok: branch "main" is not agent/<N>-…\n',
     });
   });
+
+  it("judges the tree it runs in, also under an inherited GIT_DIR naming another repository", () => {
+    const probe = probeRepo();
+    const other = probeRepo();
+    git(other.root, "switch", "-q", "main");
+    const hook = { ...ENV, GIT_DIR: join(other.root, ".git"), GIT_WORK_TREE: other.root };
+    expectRed(
+      check(probe.root, [], hook),
+      /^receipt receipt-missing: \.delos\/receipts\/7\.json is missing;/,
+    );
+    writeReceipt(probe);
+    expect(check(probe.root, [], hook).code).toBe(0);
+  });
 });

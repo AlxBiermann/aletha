@@ -15,7 +15,10 @@ why, the same as `aletha evidence check`.
 - Files are size-checked before they are read: the receipt (16 384 bytes) and bundle (32 MiB) with
   `lstat` and then an open that does not follow symlinks, the policy and keys on the base ref with
   `git cat-file --batch-check`. A symlinked or oversize receipt is `receipt-invalid` and is never
-  read. All git calls use `gitEnv`, and the command never fetches.
+  read. The command never fetches.
+- The command first drops inherited git variables such as `GIT_DIR` and `GIT_WORK_TREE` from its
+  environment (`gitEnv`). That way every git call, the branch and the change key included, judges
+  the tree it runs in, even inside a git hook.
 - Signatures are checked with `node:crypto` only, with no new dependency. Ed25519 and ECDSA P-256
   are supported; an ECDSA signature with a high `s` is refused.
 - In GitHub Actions, a `GITHUB_REPOSITORY` that differs from the bundle's `repo` is red (`repo`).

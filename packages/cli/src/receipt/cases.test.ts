@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { canonicalJson, checkReceipt } from "@aletha/core";
+import { canonicalJson, checkReceipt, delosReceiptSchema } from "@aletha/core";
 import type { DelosBundle, DelosFile, Isolation } from "@aletha/core";
 import { describe, expect, it } from "vitest";
 import { nodeReceiptCrypto } from "./crypto.ts";
@@ -69,4 +69,28 @@ describe("Delos receipt cases", () => {
       readFileSync(join(vectors, "local-run.signed-payload.txt"), "utf8"),
     );
   });
+});
+
+interface SchemaCase {
+  readonly name: string;
+  readonly path?: readonly (string | number)[];
+  readonly value: unknown;
+}
+
+function schemaCases(file: string): SchemaCase[] {
+  return JSON.parse(readFileSync(join(CASES_DIR, file), "utf8")) as SchemaCase[];
+}
+
+describe("Delos receipt schema cases", () => {
+  it.each(schemaCases("schema.valid.json"))("accepts the receipt $name", ({ value }) => {
+    expect(delosReceiptSchema.safeParse(value).error).toBeUndefined();
+  });
+
+  it.each(schemaCases("schema.invalid.json"))(
+    "rejects the receipt $name at the path it names",
+    ({ value, path }) => {
+      const issues = delosReceiptSchema.safeParse(value).error?.issues ?? [];
+      expect(issues.map((issue) => issue.path)).toContainEqual(path);
+    },
+  );
 });

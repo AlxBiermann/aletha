@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { DEFAULT_BASE, DELOS_FILE_CAPS, PolicyError, gitEnv, parsePolicy } from "@aletha/core";
 import type { DelosFile } from "@aletha/core";
 import { EvidenceFailure } from "../evidence/index.ts";
+import { DEFAULT_POLICY_PATH } from "../policy/index.ts";
 
 // The receipt check's reads: the receipt and bundle from the working tree, the policy and the
 // pinned keys from the base ref. Every file is sized before it is read and never read past its cap;
@@ -12,7 +13,6 @@ import { EvidenceFailure } from "../evidence/index.ts";
 
 /** The policy on the base ref is read up to this many bytes; a larger one is no usable policy. */
 const POLICY_CAP = 1_048_576;
-const POLICY_PATH = ".aletha/policy.json";
 
 /** The base ref's side of the check: `board.repo` of its policy and its pinned keys. */
 export interface Base {
@@ -20,19 +20,26 @@ export interface Base {
   readonly key: (keyId: string) => DelosFile;
 }
 
-/** Reads at most `cap + 1` bytes of the open file `fd`: oversize when there are more. */
+/**
+ * Reads the open file `fd` up to `cap` bytes: oversize when it holds more, also when it grew past
+ * the size its `fstat` gave. The buffer starts at that size and grows only while the file does.
+ */
 function readCapped(fd: number, cap: number): DelosFile {
   const stat = fstatSync(fd);
   if (!stat.isFile()) return "irregular";
   if (stat.size > cap) return "oversize";
-  const buffer = Buffer.alloc(cap + 1);
+  let buffer = Buffer.alloc(stat.size + 1);
   let length = 0;
-  while (length <= cap) {
+  for (;;) {
+    if (length === buffer.length) {
+      if (length > cap) return "oversize";
+      buffer = Buffer.concat([buffer], cap + 1);
+    }
     const read = readSync(fd, buffer, length, buffer.length - length, null);
     if (read === 0) break;
     length += read;
   }
-  return length > cap ? "oversize" : { text: buffer.toString("utf8", 0, length) };
+  return { text: buffer.toString("utf8", 0, length) };
 }
 
 /** `lstat` of `path`, or null when it or a parent is absent. */
@@ -148,7 +155,7 @@ function repoOf(policy: DelosFile): string | null {
 export function readBase(root: string, env: NodeJS.ProcessEnv): Base | null {
   const commit = baseCommit(root, env);
   if (commit === null) return null;
-  const repo = repoOf(blobAt(root, env, { commit, path: POLICY_PATH }, POLICY_CAP));
+  const repo = repoOf(blobAt(root, env, { commit, path: DEFAULT_POLICY_PATH }, POLICY_CAP));
   if (repo === null) return null;
   const key = (keyId: string): DelosFile => {
     const [origin = "", name = ""] = keyId.split(":");

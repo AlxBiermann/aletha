@@ -33,8 +33,10 @@ every green line, 1 on a red one; a refusal (no git repository, an unusable poli
 | CI's repository             | `GITHUB_REPOSITORY`, only with `GITHUB_ACTIONS=true`  | compared with the bundle's `repo` like `board.repo`                                                                                      |
 
 The working-tree files are opened without following a link and judged again by `fstat`, so a file
-swapped in after the `lstat` is never read past its cap. Every git call runs with `gitEnv`: an
-inherited `GIT_DIR` or `GIT_WORK_TREE` cannot point it at another repository. The check never
+swapped in after the `lstat` is never read past its cap. The command first drops the variables
+`gitEnv` names (`GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`, …) from its own environment, so every
+git call, the branch and the change key included, judges the tree it runs in and never the
+repository an inherited hook variable names. The check never
 fetches. Signatures are checked with `node:crypto` alone: the key must be one SPKI PEM block of the
 algorithm's type (`ed25519`, or `ec` on `prime256v1` for `ecdsa-p256-sha256`); ECDSA signatures
 are IEEE P1363 `r‖s`, and one with a high `s` (above n/2) is refused.
@@ -67,6 +69,10 @@ with the same diff on the same base has the same change key.
   move (`git update-ref`) to a commit with its own key or policy. Locally the check guards against
   mistakes, not against a deceiving agent; the pin holds only where the base is fetched fresh and
   out of the agent's reach, in CI.
+- The parent folders `.delos/` and `.delos/receipts/` are checked with `lstat` before the file is
+  opened; one swapped for a symlink in between is followed. Only the file itself is opened without
+  following a link. Whoever can swap folders in the working tree while the check runs can also
+  write the receipt, so this gives no more than writing it does; the file's cap still holds.
 - A repository that wants evidence an agent cannot produce pins only instance keys and sets
   `minIsolation`.
 - `.delos/keys/**` must be a protected path, so adding a trust anchor needs a human merge. A
