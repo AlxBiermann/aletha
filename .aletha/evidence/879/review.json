@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 879,
+  "reviewer": "omp task Review879",
+  "changedHash": "9428477abd720007a81398e6b3110ff3f41ff764eb5cff16e40d1a397bebb3f8",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify-skill/install.ts",
+      "line": 166,
+      "summary": "No test runs the CLI with a refused verifier, so two claims of the verify-install map (features/verify-install.md:30) go unasserted: each problem gets its own `verify install: …; nothing written` line, and the verifier refusal comes before the `--root` check. The drive cannot pass verifiers in; add a `runCli` test that mocks `./verifiers.ts` (vi.mock) with a duplicate verifier and `--root nope`, and assert exit 1, the prefixed lines in that order, and no files written.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/init/update/write.ts",
+      "line": 98,
+      "summary": "`installGenerator`'s refusal can now span several lines, but `init` (setup/apply.ts:16) and `update` here put it inside one `<path>: could not be written (…)` line, so any later lines would lose that prefix. It cannot happen today: `generatorTemplate` throws first, and P4 keeps the bundled verifiers valid. Join the lines with '; ' there, or note why it cannot happen.",
+      "resolution": "wontfix: cannot happen — generatorTemplate throws before installGenerator on a bad bundled list, and P4 keeps the bundled verifiers valid"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/init.md",
+      "line": 103,
+      "summary": "This still describes the generator's files as 'the template `installGenerator` copies'. It now also writes the bundled verifiers' `references/<id>.md`; reword it to 'the files `installGenerator` writes' (outside the ticket's scope, so this can wait for #880).",
+      "resolution": "ticket:#880"
+    }
+  ]
+}
