@@ -1,0 +1,57 @@
+import {
+  CORRECTIONS_PATH,
+  GATE_CONFIG_PATH,
+  localGateConfig,
+  localPolicy,
+  parseGateConfig,
+  parsePolicy,
+} from "@aletha/core";
+import type { InitInputs } from "../setup/inputs.ts";
+import { planFile, planGenerator, readerRefusals } from "../setup/plan.ts";
+import type { Action, Planned } from "../setup/plan.ts";
+import { POLICY_PATH } from "../setup/render.ts";
+
+/** The local folder's plan: nothing is written while `problems` holds a line. */
+export interface LocalPlan {
+  readonly actions: readonly Action[];
+  /** One `<path>: <problem and fix>` line each, the path relative to the local folder. */
+  readonly problems: readonly string[];
+}
+
+const json = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
+
+/** What the local gate config is given: the CLI and, on a root with `package.json`, its scripts. */
+function gateInput({ cli, javascript }: InitInputs) {
+  return javascript === null ? { cli } : { cli, scripts: javascript.scripts };
+}
+
+/**
+ * Plans every path `init --local` writes below the local folder `folder`, in the order of the
+ * report, with `init`'s rules: the generator skill, the policy for `base`, the gate config and the
+ * empty correction queue. A policy and a gate config the product's reader accepts are kept as they
+ * are; one it refuses stops the run. Reads only the planned entries and writes nothing.
+ */
+export function planLocal(folder: string, inputs: InitInputs, base: string): LocalPlan {
+  const { cli } = inputs;
+  const fix = (what: string) =>
+    `correct the file in the local folder (${what}) or move it away, then run again`;
+  const planned: Planned[] = [
+    planGenerator(folder),
+    planFile(folder, {
+      path: POLICY_PATH,
+      render: () => json(localPolicy({ base })),
+      refusals: (text) =>
+        readerRefusals(text, parsePolicy, fix(`\`${cli} policy check\` names each key`)),
+    }),
+    planFile(folder, {
+      path: GATE_CONFIG_PATH,
+      render: () => json(localGateConfig(gateInput(inputs))),
+      refusals: (text) => readerRefusals(text, parseGateConfig, fix("each key named above")),
+    }),
+    planFile(folder, { path: CORRECTIONS_PATH, render: () => "" }),
+  ];
+  return {
+    actions: planned.flatMap((item) => ("action" in item ? [item.action] : [])),
+    problems: planned.flatMap((item) => ("problems" in item ? item.problems : [])),
+  };
+}

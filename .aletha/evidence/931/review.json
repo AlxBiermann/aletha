@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "issue": 931,
+  "reviewer": "omp fresh session (omp -p --no-session), five rounds",
+  "changedHash": "43689a5e8389e41fb4c4220855bb13f3d16e021acfa0ab73d64944f9b8ea8f33",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/cli/src/init/local/local.test.ts",
+      "line": 43,
+      "summary": "This test passes the inherited CLAUDE_CONFIG_DIR, CODEX_HOME and PI_CODING_AGENT_DIR on to runInitLocal, and `init()` runs it without --harness. On a machine where one of these names an existing folder, the default detection wires that harness and the test writes the developer's real settings.json/hooks.json and skills folder; the next-step assertions then fail. This breaks the ticket's rule that no test reads or writes the real home. Fix: add the three variables to DROPPED, as user.test.ts and the driver already do.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/init/local/user.ts",
+      "line": 192,
+      "summary": "planSkill reports any existing `aletha-local` folder as kept without looking inside. A rerun with another --cli rewrites the hook entries but leaves the pointer skill on the old `<cli> local path`, and an empty folder with no SKILL.md is also reported as kept. Fix: compare the folder's SKILL.md with pointerSkill(cli) and plan created/updated, or refuse when they differ.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/init/local/user.ts",
+      "line": 215,
+      "summary": "A relative CLAUDE_CONFIG_DIR, CODEX_HOME or PI_CODING_AGENT_DIR is refused even when its harness is not wired, including when no harness is wired at all, so a stale variable for an unused harness blocks the whole `init --local`. Fix: check only the variables of the harnesses being wired, and say so in local-mode.md.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/init/local/user.ts",
+      "line": 124,
+      "summary": "Without `--harness`, `userHarnesses` calls `existsSync` on a relative `CLAUDE_CONFIG_DIR`/`CODEX_HOME`/`PI_CODING_AGENT_DIR` and so resolves it against the process cwd: the harness is then refused if that path exists and silently skipped if it does not, where the previous round always refused it. Treat a harness whose variable is set but relative as detected, so `planUser` refuses it whatever the cwd, and add a test for the default detection.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/init/local/user.ts",
+      "line": 196,
+      "summary": "The `planSkill` doc comment says `updated` happens when the existing file 'is Aletha's file from another CLI line', but the code replaces any `aletha-local/SKILL.md` that differs, including one the user edited. Make the comment say that any differing `SKILL.md` is replaced, or compare the file against the pointer text before replacing it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/931/summary.md",
+      "line": null,
+      "summary": "Changes says a relative folder variable prints `init: <absolute path>: <problem and fix>` for any harness, but the refusal names the variable (`init: CODEX_HOME must be an absolute path, \u2026`) and applies only to a harness being wired. Match the summary to `local-mode.md`'s 'absolute path or variable' wording and its 'of a harness being wired' limit.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/931/summary.md",
+      "line": null,
+      "summary": "The Scope allows only a `last_verified` change in the init.md and init-detect.md feature maps, but this round changes their text, which the map-drift gate requires. Add these two maps to the 'Outside the Scope' deviation bullet so the owner sees why they changed.",
+      "resolution": "fixed"
+    }
+  ]
+}

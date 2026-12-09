@@ -12,12 +12,14 @@ status: verified
 ## Sub-features
 
 - `aletha init [--root DIR] [--harness NAMES] [--repo OWNER/REPO] [--cli COMMAND-LINE]` sets a
-  repository up (PRD J1). It prints the six detection lines of `init detect`, then one line per
+  repository up (PRD J1). With `--local` it sets the repository up in its local folder instead and
+  changes nothing in the repository (map `init-local`); `--base` is refused without `--local`. It prints the six detection lines of `init detect`, then one line per
   planned path (`created:`, `updated:` or `kept:` and the path), one `hooks:` line per wired
   harness, then `init: A created, B updated, C kept` with the counts, `next:` and the numbered next
   steps. Exit 0.
 - Inputs: the harnesses are `--harness` (names of claude, omp, cursor, codex, separated by commas),
-  else the detected ones, and none is allowed. The CLI's command line, written into every file
+  else the detected ones, and none is allowed; with `--local` the same flag picks the harnesses
+  whose user-level files `init --local` wires (feature map `init-local`). The CLI's command line, written into every file
   that calls it, is `--cli`, else the package manager's (`pnpm exec aletha`, `npx aletha`); on a
   root without `package.json` it is this aletha's npm release, `npx --yes aletha@<version>` with
   the `version` of `packages/cli/package.json` (`0.1.0` in a checkout); `aletha update` moves a

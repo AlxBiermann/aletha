@@ -13,6 +13,7 @@ import { BASE_REF } from "../lib/bundle.mjs";
 import { changeKey, mergeKeepsKey } from "../lib/change-key.mjs";
 import { run } from "../lib/sh.mjs";
 import { branchFiles } from "../lib/source-hash.mjs";
+import { recordedKeys } from "../review.mjs";
 import { shipWait, syncBranch } from "./catch-up.mjs";
 import { disarmAutoMerge } from "./disarm.mjs";
 import { ArmedRefusal, Refusal, gh } from "./github.mjs";
@@ -363,6 +364,24 @@ describe("shipWait: catch-up on the auto-merge path", () => {
       "ship: the trial merge of origin/main failed (git merge-tree failed (exit 129): usage: git merge-tree); treating the merge as one that changes this branch's hunks",
     );
     expect(w.updateCalls()).toEqual([]);
+    expect(record).toMatchObject({ disarm: 1, rerun: 1 });
+  });
+
+  it("clean merge in a shared file, but the bundle has a stray: the stray and its rm are said", () => {
+    w.moveMain("a.txt", `${LINES.slice(0, -1).join("\n")}\nEIGHT\n`);
+    const { ops, record } = opsFor(w);
+    const strays = mkdtempSync(join(tmpdir(), "aletha-catch-up-stray-"));
+    try {
+      mkdirSync(join(strays, ".aletha/evidence"), { recursive: true });
+      writeFileSync(join(strays, ".aletha/evidence/.DS_Store"), "");
+      ops.mergeKeepsKey = () => recordedKeys(strays, 12);
+      thrown(() => shipWait(waitOf(w), ops));
+    } finally {
+      rmSync(strays, { recursive: true, force: true });
+    }
+    expect(record.said).toContain(
+      "ship: the trial merge of origin/main failed (the evidence bundle of #12 is invalid: .aletha/evidence/.DS_Store: unexpected file; .aletha/evidence/ holds only the ticket folders <N>/, each a directory. Fix: remove it: rm .aletha/evidence/.DS_Store); treating the merge as one that changes this branch's hunks",
+    );
     expect(record).toMatchObject({ disarm: 1, rerun: 1 });
   });
 

@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   cpSync,
   existsSync,
@@ -6,13 +7,14 @@ import {
   mkdtempSync,
   readFileSync,
   realpathSync,
+  renameSync,
   rmSync,
   symlinkSync,
   utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { parseUsageFile, sessionUsage } from "@aletha/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { recordSessions } from "./record.ts";
@@ -36,7 +38,7 @@ const SLOW = { timeout: 30_000 };
 const ENV = {
   ...Object.fromEntries(
     Object.entries(process.env).filter(
-      ([key]) => !key.startsWith("GIT_") && key !== "CLAUDE_CONFIG_DIR",
+      ([key]) => !key.startsWith("GIT_") && key !== "CLAUDE_CONFIG_DIR" && key !== "ALETHA_HOME",
     ),
   ),
   GIT_AUTHOR_NAME: "aletha-test",
@@ -224,6 +226,28 @@ describe("aletha usage record", () => {
     expect(sessionsOf(join(root, ".aletha/.cache/usage/7.jsonl"))).toEqual(["claude:s-claude"]);
     expect(existsSync(join(root, BUNDLE_USAGE))).toBe(false);
   });
+
+  it(
+    "local folder: reads the policy there and writes the usage file there, the work tree clean",
+    SLOW,
+    () => {
+      const root = repo();
+      const home = temp("aletha-home-");
+      const hash = createHash("sha256").update(join(root, ".git")).digest("hex").slice(0, 8);
+      const folder = join(home, ".aletha", `${basename(root)}-${hash}`);
+      mkdirSync(folder, { recursive: true });
+      renameSync(join(root, ".aletha"), join(folder, ".aletha"));
+      git(root, "add", "-A");
+      git(root, "commit", "-q", "-m", "no Aletha files");
+      claudeSession(home, "s-claude", { cwd: root });
+
+      const output = record(root, home, { since: LONG_AGO });
+      expect(output).toMatchObject({ exitCode: 0, stderr: "" });
+      expect(output.stdout).toContain(` read into ${join(folder, BUNDLE_USAGE)}\n`);
+      expect(sessionsOf(join(folder, BUNDLE_USAGE))).toEqual(["claude:s-claude"]);
+      expect(git(root, "status", "--porcelain")).toBe("");
+    },
+  );
 
   it("warns and exits 1 when it finds no session, 0 with --allow-none", SLOW, () => {
     const root = repo();

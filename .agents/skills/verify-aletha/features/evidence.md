@@ -171,7 +171,8 @@ status: verified
   ticket folder `<N>/`, and under `.delos/receipts/` any entry but a regular file `<N>.json` or
   `<N>.bundle.json`, each as
   `<path>: unexpected file|directory|entry; <root> holds only …. Fix: remove it: rm [-r] <path>`,
-  also before the first run), and a base ref that cannot be found for `run`, `rerun`,
+  also before the first run; Stage 0's reader refuses the same entries with the same lines, #955,
+  pinned by `unkeyed-roots.test.ts`), and a base ref that cannot be found for `run`, `rerun`,
   `rerun --check` and `check` (the change key needs the merge base; git's message and, for
   `refs/remotes/origin/main` without a `base` in the policy, `fetch it: git fetch origin main`, for
   another ref under `refs/remotes/<remote>/<branch>` `git fetch <remote> <branch>`, for any other

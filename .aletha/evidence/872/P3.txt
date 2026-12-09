@@ -1,0 +1,1 @@
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Aletha command guard: `gh auth token` and `gh auth status --show-token` hand out the credential that can merge outside the ship path. `gh auth status` shows the login without it; use `gh` commands directly and finish with `node tools/ticket.mjs ship`."}}

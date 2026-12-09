@@ -3,7 +3,9 @@
 // (validated by `tools/review.mjs`), `criteria.json`, the proof criteria `ticket.mjs start`
 // froze, and `summary.md`, the agent's summary for the owner (linted by `tools/ticket/summary.mjs`).
 // Everything that reads a bundle goes through `readBundle`, the criteria through `readCriteria`,
-// the summary through `readSummary`.
+// the summary through `readSummary`. `readBundle` also checks the two roots no key covers, as the
+// product's does (#915, #955): `.aletha/evidence/` holds only ticket folders, `.delos/receipts/`
+// only Delos receipts.
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -17,6 +19,29 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Repo-relative POSIX path of the folder that holds every issue's bundle, with a trailing slash. */
 export const EVIDENCE_ROOT = ".aletha/evidence/";
+
+/** Repo-relative POSIX path of the folder Delos writes its receipts to, with a trailing slash. */
+const DELOS_RECEIPTS_ROOT = ".delos/receipts/";
+
+/**
+ * The one shape every entry directly under a root no key covers has, and how to say it: the rules
+ * of the product's `unkeyedRootIssues` (`packages/core/src/evidence.ts`), whose lines Stage 0's
+ * must equal byte for byte (pinned by `packages/cli/src/evidence/unkeyed-roots.test.ts`).
+ */
+const UNKEYED_ROOT_RULES = [
+  {
+    root: EVIDENCE_ROOT,
+    kind: "directory",
+    name: /^[1-9]\d*$/,
+    holds: `${EVIDENCE_ROOT} holds only the ticket folders <N>/, each a directory`,
+  },
+  {
+    root: DELOS_RECEIPTS_ROOT,
+    kind: "file",
+    name: /^[1-9]\d*(\.bundle)?\.json$/,
+    holds: `${DELOS_RECEIPTS_ROOT} holds only the Delos receipts <N>.json and <N>.bundle.json, each a regular file`,
+  },
+];
 
 /** File name of the review record inside a bundle folder. */
 const REVIEW_FILE = "review.json";
@@ -322,23 +347,76 @@ export function readSummary(root, issue) {
   return { text: readFileSync(file, "utf8"), errors: [] };
 }
 
+const byName = (a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+
+/** `path` as one shell word: as it is when it needs no quoting, else in single quotes. */
+function shellWord(path) {
+  return /^[\w./-]+$/.test(path) ? path : `'${path.replaceAll("'", `'\\''`)}'`;
+}
+
+/** The line refusing `path`, a `kind` entry that breaks `rule`, with the command that removes it. */
+function strayLine(rule, path, kind) {
+  const what = kind === "root" ? "no directory" : `unexpected ${kind === "other" ? "entry" : kind}`;
+  const rm = kind === "directory" ? "rm -r" : "rm";
+  return `${path}: ${what}; ${rule.holds}. Fix: remove it: ${rm} ${shellWord(path)}`;
+}
+
 /**
- * Reads and validates the bundle of `issue` under `root`.
+ * The entries (`{ name, kind }`) of the repo-relative folder `dir` (trailing slash) under `root`,
+ * by name, each as `lstat` sees it: empty when `dir` is absent, null when it is there but no
+ * directory (a symbolic link to one included). A symbolic link is `other`, never followed.
+ */
+function listing(root, dir) {
+  const path = join(root, dir.slice(0, -1));
+  const stat = lstatSync(path, { throwIfNoEntry: false });
+  if (stat === undefined) return [];
+  if (!stat.isDirectory()) return null;
+  return readdirSync(path, { withFileTypes: true })
+    .map((e) => ({
+      name: e.name,
+      kind: e.isFile() ? "file" : e.isDirectory() ? "directory" : "other",
+    }))
+    .sort(byName);
+}
+
+/**
+ * One error per entry under `root`'s unkeyed roots that breaks its rule, and one for a root that
+ * is no directory: anything else there could change after review and proofs without staling them.
+ */
+function unkeyedRootErrors(root) {
+  return UNKEYED_ROOT_RULES.flatMap((rule) => {
+    const entries = listing(root, rule.root);
+    if (entries === null) return [strayLine(rule, rule.root.slice(0, -1), "root")];
+    return entries
+      .filter((entry) => entry.kind !== rule.kind || !rule.name.test(entry.name))
+      .map((entry) => strayLine(rule, `${rule.root}${entry.name}`, entry.kind));
+  });
+}
+
+/**
+ * Reads and validates the bundle of `issue` under `root`, after the roots no key covers
+ * (`unkeyedRootErrors`): a stray entry there refuses every bundle, also a missing one.
  * Returns `{ bundle, errors }`: `bundle` is null when the file is missing or anything is wrong;
- * `errors` lists every problem with the file, its runs, and its folder.
+ * `errors` lists every problem with the roots, the file, its runs, and its folder.
  */
 export function readBundle(root, issue) {
+  const strays = unkeyedRootErrors(root);
   const file = join(root, bundlePath(issue));
-  if (!existsSync(file)) return { bundle: null, errors: [] };
+  if (!existsSync(file)) return { bundle: null, errors: strays };
   let bundle;
   try {
     bundle = JSON.parse(readFileSync(file, "utf8"));
   } catch (error) {
-    return { bundle: null, errors: [`${bundlePath(issue)}: invalid JSON (${error.message})`] };
+    const errors = [...strays, `${bundlePath(issue)}: invalid JSON (${error.message})`];
+    return { bundle: null, errors };
   }
   const entries = readdirSync(join(root, bundleDir(issue)), { withFileTypes: true })
     .map((e) => ({ name: e.name, isFile: e.isFile() }))
-    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
-  const errors = [...validateBundle(bundle, issue), ...validateFolder(entries, bundle, issue)];
+    .sort(byName);
+  const errors = [
+    ...strays,
+    ...validateBundle(bundle, issue),
+    ...validateFolder(entries, bundle, issue),
+  ];
   return errors.length === 0 ? { bundle, errors } : { bundle: null, errors };
 }

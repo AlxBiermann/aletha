@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "issue": 926,
+  "reviewer": "omp fresh session (omp -p --no-session), two rounds",
+  "changedHash": "7fd9cb171a16f20bfb05c668cfad30a03a25b207224a84aeb0d53356821ce11d",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/hook/stop.ts",
+      "line": 244,
+      "summary": "With `--local`, `untouched` reads the session-start record from the local folder. `aletha hook start` has no `--local` and always writes the record into the work tree (start.ts:155), so the untouched exemption never applies in local mode, yet features/hook-stop.md:119 lists the session-start record among the local folder's files. Either say in the feature map and in local-mode.md that the untouched exemption does not apply in local mode, or file a follow-up that gives `hook start` a `--local`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/hook/local.ts",
+      "line": 30,
+      "summary": "The skip that turns the hook silent keys on `.aletha/policy.json` merely existing in the work tree (checklist item 6). In a local-mode repository, which has no project-level hook, an agent that writes an untracked policy file there makes both user-level hooks go silent and ends its session ungated. P2 itself speaks of 'tracked Aletha files'. Fix: go silent only when that policy is tracked (`git ls-files --error-unmatch`), or file a ticket for this gap.",
+      "resolution": "wontfix: the ticket and decision 2 of #918 make presence of .aletha/policy.json the rule (stateRoot); in local mode the gated agent can already rewrite its gate in the local folder (local-mode.md, What local mode does not enforce), so requiring a tracked file closes no gap"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/hook/edit.ts",
+      "line": 178,
+      "summary": "With `--local` and no `gate.json` in the local folder, the edit hook reads the config by its relative path. Its stderr line then says `no config at .aletha/gate.json; create it or pass --config`, which names neither the local folder nor a usable fix, because `--config` is refused with `--local`. Pass `join(folder, GATE_CONFIG_PATH)` so the message names the absolute path, as `runGate` does in local mode.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/hook/stop.ts",
+      "line": 391,
+      "summary": "A relative `ALETHA_HOME` lets the stop through ungated with only a stderr note: it fails open in every untracked git repository on the machine. The summary and local-mode.md disclose this, but the ticket does not cover it, so the owner should confirm it rather than leave it as a silent deviation.",
+      "resolution": "wontfix: disclosed to the owner under Risks and deviations in summary.md; blocking every session on the machine for a misconfigured variable is worse, and an agent able to set it can already edit the local folder"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/hook/stop.ts",
+      "line": 258,
+      "summary": "The docstring still says 'the usage and rounds files are in the work tree'; with `--local` they are in the local folder, so say 'under the state root'.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/drivers/hook-stop.mjs",
+      "line": null,
+      "summary": "The '--local, base branch: the session may stop' case, and the matching base-branch step in local.test.ts, run on `main`, which is no ticket branch, so the allow holds whatever `base` is (checklist item 10). The green-row case on `bot/7-probe` is what actually proves the local policy's `base` is read; the label should say so.",
+      "resolution": "fixed"
+    }
+  ]
+}

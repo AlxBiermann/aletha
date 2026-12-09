@@ -4,6 +4,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { evidenceUsagePath, issueFromBranch } from "@aletha/core";
 import { localUsagePath, recordUsage } from "../hook/index.ts";
+import { LocalError, stateRoot } from "../local/index.ts";
 import { DEFAULT_POLICY_PATH, readPolicyFile } from "../policy/index.ts";
 import { findSessions } from "./sessions.ts";
 import type { FoundSessions, SessionFile, SessionQuery } from "./sessions.ts";
@@ -75,13 +76,18 @@ function findAll(query: SessionQuery): FoundSessions {
   return { sessions: [...top.sessions, ...sub.sessions], notes: [...top.notes, ...sub.notes] };
 }
 
-/** The checked-out ticket of the work tree at `root` and whether its usage stays local. */
-function ticketOf(root: string, env: NodeJS.ProcessEnv) {
-  const path = join(root, DEFAULT_POLICY_PATH);
-  if (!existsSync(path)) throw new RecordRefusal(`${DEFAULT_POLICY_PATH} is missing`);
+/**
+ * The checked-out ticket of the work tree at `root` and whether its usage stays local, by the
+ * policy under `state`, the state root (`stateRoot`); a policy in the local folder is named by its
+ * path there.
+ */
+function ticketOf(root: string, state: string, env: NodeJS.ProcessEnv) {
+  const path = join(state, DEFAULT_POLICY_PATH);
+  const name = state === root ? DEFAULT_POLICY_PATH : path;
+  if (!existsSync(path)) throw new RecordRefusal(`${name} is missing`);
   const read = readPolicyFile(path);
   if (!("policy" in read)) {
-    throw new RecordRefusal(`${DEFAULT_POLICY_PATH} cannot be used: ${read.problems.join("; ")}`);
+    throw new RecordRefusal(`${name} cannot be used: ${read.problems.join("; ")}`);
   }
   const branch = git(["symbolic-ref", "--quiet", "--short", "HEAD"], root, env);
   const issue = issueFromBranch(branch, read.policy.branchPrefix);
@@ -91,17 +97,32 @@ function ticketOf(root: string, env: NodeJS.ProcessEnv) {
   return { issue, local: read.policy.usage === "local", branch };
 }
 
-/** Records each session as a stop of it would; one stderr line per session it could not record. */
+/** The state root of the work tree at `root`; a relative `ALETHA_HOME` is a refusal. */
+function stateOf(root: string, env: NodeJS.ProcessEnv, home: string): string {
+  try {
+    return stateRoot(root, { env, home });
+  } catch (error) {
+    if (error instanceof LocalError) throw new RecordRefusal(error.message);
+    throw error;
+  }
+}
+
+/**
+ * Records each session as a stop of it would, into the usage file under `where.state` (the
+ * session files resolve against `where.root`, the work tree); one stderr line per session it could
+ * not record.
+ */
 function recordEach(
   sessions: readonly SessionFile[],
-  root: string,
+  where: { readonly root: string; readonly state: string },
   ticket: { issue: number; local: boolean },
   now: Date,
 ): string[] {
   return sessions.flatMap(({ id, file, format }) => {
     const key = format === "claude" ? "transcript_path" : "session_file";
     const stdin = JSON.stringify({ session_id: id, [key]: file });
-    const note = recordUsage({ harness: format, stdin, cwd: root, root, ticket, now });
+    const root = where.state;
+    const note = recordUsage({ harness: format, stdin, cwd: where.root, root, ticket, now });
     return note === "" ? [] : [note.replace(/^hook stop: /, `usage record: ${file}: `)];
   });
 }
@@ -126,20 +147,25 @@ function outcome(
  * Appends the token usage of every Claude Code and omp session that ran in the work tree's top
  * level, and of every omp subagent session of it (`findSubagentSessions`), that began at or after
  * `since` to the ticket's usage file, as the stop hook would at a stop of each (`recordUsage`): a
- * session whose totals equal its last line gets no new one. Files the file system refuses are
- * skipped with a stderr line. Exit 1 when it refuses (no ticket branch, no usable policy, no
- * reflog), finds no session (unless `allowNone`), or a session could not be recorded; the other
- * sessions are recorded all the same.
+ * session whose totals equal its last line gets no new one. The policy and the usage file are the
+ * state root's (`stateRoot`): in local mode the local folder's, named by their paths there. Files
+ * the file system refuses are skipped with a stderr line. Exit 1 when it refuses (no ticket
+ * branch, no usable policy, no reflog, a relative `ALETHA_HOME`), finds no session (unless
+ * `allowNone`), or a session could not be recorded; the other sessions are recorded all the same.
  */
 export function recordSessions(options: RecordSessionsOptions): RecordSessionsOutput {
   const env = options.env ?? process.env;
+  const home = options.home ?? homedir();
   try {
     const root = git(["rev-parse", "--show-toplevel"], options.cwd, env);
-    const { issue, local, branch } = ticketOf(root, env);
+    const state = stateOf(root, env, home);
+    const { issue, local, branch } = ticketOf(root, state, env);
     const since = options.since ?? branchCreated(root, branch, env);
-    const found = findAll({ home: options.home ?? homedir(), root, since, env });
-    const failed = recordEach(found.sessions, root, { issue, local }, options.now ?? new Date());
-    const path = local ? localUsagePath(issue) : evidenceUsagePath(issue);
+    const found = findAll({ home, root, since, env });
+    const ticket = { issue, local };
+    const failed = recordEach(found.sessions, { root, state }, ticket, options.now ?? new Date());
+    const file = local ? localUsagePath(issue) : evidenceUsagePath(issue);
+    const path = state === root ? file : join(state, file);
     return outcome(found, failed, { root, since, path, allowNone: options.allowNone === true });
   } catch (error) {
     if (!(error instanceof RecordRefusal)) throw error;

@@ -1,0 +1,375 @@
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, join, resolve } from "node:path";
+import { parseGateConfig, parsePolicy } from "@aletha/core";
+import { afterAll, describe, expect, it } from "vitest";
+import { runGate } from "../../gate/index.ts";
+import { runCli } from "../../testing/index.ts";
+import { runInitLocal } from "./run.ts";
+import type { LocalInitOptions } from "./run.ts";
+
+const REPO_ROOT = resolve(import.meta.dirname, "../../../../..");
+const BIN = resolve(import.meta.dirname, "../../bin.ts");
+const REFERENCE = join(REPO_ROOT, "fixtures/reference/vite-react");
+/** What an install or a build leaves in a reference fixture; `init --local` needs none of it. */
+const UNTRACKED = ["node_modules", "dist", ".next"];
+const CREATED = [
+  ".agents/skills/create-verification-skill",
+  ".aletha/policy.json",
+  ".aletha/gate.json",
+  ".aletha/corrections.jsonl",
+];
+
+const SCRATCH = realpathSync(mkdtempSync(join(tmpdir(), "aletha-init-local-")));
+afterAll(() => {
+  rmSync(SCRATCH, { recursive: true, force: true });
+});
+
+/** Every test here runs git, some the CLI and the gate, as child processes. */
+const SPAWNS = { timeout: 60_000 };
+
+/** Besides Aletha's own: the variables that move a harness's user-level folder out of the temp home. */
+const DROPPED = [
+  "ALETHA_HOME",
+  "ALETHA_GATE_JUDGE",
+  "ALETHA_GATE_ROOT",
+  "ALETHA_EVIDENCE_RUN",
+  "CLAUDE_CONFIG_DIR",
+  "CODEX_HOME",
+  "PI_CODING_AGENT_DIR",
+];
+const ENV: NodeJS.ProcessEnv = {
+  ...Object.fromEntries(
+    Object.entries(process.env).filter(
+      ([key]) => !key.startsWith("GIT_") && !DROPPED.includes(key),
+    ),
+  ),
+  GIT_CONFIG_GLOBAL: "/dev/null",
+  GIT_CONFIG_NOSYSTEM: "1",
+  GIT_AUTHOR_NAME: "probe",
+  GIT_AUTHOR_EMAIL: "probe@example.invalid",
+  GIT_COMMITTER_NAME: "probe",
+  GIT_COMMITTER_EMAIL: "probe@example.invalid",
+  NO_COLOR: "1",
+  FORCE_COLOR: "0",
+};
+
+function git(dir: string, ...args: string[]): string {
+  const result = spawnSync("git", ["-c", "commit.gpgsign=false", ...args], {
+    cwd: dir,
+    env: ENV,
+    encoding: "utf8",
+  });
+  if (result.status !== 0) throw new Error(`git ${args.join(" ")}: ${result.stderr}`);
+  return result.stdout;
+}
+
+interface Repo {
+  readonly tree: string;
+  readonly home: string;
+  /** The local folder the rule names: `<home>/app-<8 hex of the common dir>`. */
+  readonly folder: string;
+  readonly env: NodeJS.ProcessEnv;
+  /** The user's home folder: empty, so no harness is wired by default. */
+  readonly user: string;
+}
+
+/**
+ * A git work tree `app` in a folder of its own: the vite-react reference fixture without its
+ * install, one commit on `main`, no remote; `ALETHA_HOME` a folder that does not exist yet, and an
+ * empty user home folder.
+ */
+function repo(name: string): Repo {
+  const tree = join(SCRATCH, name, "app");
+  cpSync(REFERENCE, tree, {
+    recursive: true,
+    filter: (source) => !UNTRACKED.includes(basename(source)),
+  });
+  git(tree, "init", "-q", "-b", "main");
+  git(tree, "add", "-A");
+  git(tree, "commit", "-q", "-m", "base");
+  const home = join(SCRATCH, name, "home");
+  const hash = createHash("sha256").update(join(tree, ".git")).digest("hex").slice(0, 8);
+  const user = join(SCRATCH, name, "user");
+  mkdirSync(user);
+  const env = { ...ENV, ALETHA_HOME: home };
+  return { tree, home, folder: join(home, `app-${hash}`), env, user };
+}
+
+/** Every path of the work tree with its text, `.git/config` included, other `.git` entries not. */
+function snapshot(tree: string): string {
+  const paths = (readdirSync(tree, { recursive: true }) as string[])
+    .filter((path) => path !== ".git" && !path.startsWith(`.git/`))
+    .sort();
+  return JSON.stringify([
+    ...paths.map((path) => [path, readdirOrText(join(tree, path))]),
+    [".git/config", readFileSync(join(tree, ".git/config"), "utf8")],
+  ]);
+}
+
+function readdirOrText(path: string): string | null {
+  try {
+    return readFileSync(path, "utf8");
+  } catch {
+    return null;
+  }
+}
+
+/** Every file below `folder` with its text: what a second run must not change. */
+function contents(folder: string): string {
+  const paths = (readdirSync(folder, { recursive: true }) as string[]).sort();
+  return JSON.stringify(paths.map((path) => [path, readdirOrText(join(folder, path))]));
+}
+
+function init({ tree, env, user }: Repo, options: LocalInitOptions = {}) {
+  return runInitLocal({ root: tree, cli: "aletha", ...options }, { env, home: user });
+}
+
+describe("aletha init --local on a reference fixture", SPAWNS, () => {
+  it("sets the local folder up and changes nothing in the repository", async () => {
+    const at = repo("fresh");
+    const before = snapshot(at.tree);
+    const first = init(at);
+    expect(first.err).toEqual([]);
+    expect(first.code).toBe(0);
+    expect(first.out.slice(0, 1)).toEqual(["stack: vite-react (dependencies vite and react)"]);
+    const report = first.out.slice(6, first.out.indexOf("next:"));
+    expect(report).toEqual([
+      `local folder: ${at.folder}`,
+      ...CREATED.map((path) => `created: ${path}`),
+      "init: 4 created, 0 updated, 0 kept",
+    ]);
+    expect(snapshot(at.tree)).toBe(before);
+    expect(git(at.tree, "status", "--porcelain")).toBe("");
+
+    const policy = parsePolicy(
+      JSON.parse(readFileSync(join(at.folder, ".aletha/policy.json"), "utf8")),
+    );
+    expect(policy).toMatchObject({ tracker: { adapter: "local" }, base: "refs/heads/main" });
+    expect(policy.board).toBeUndefined();
+    const gate = parseGateConfig(
+      JSON.parse(readFileSync(join(at.folder, ".aletha/gate.json"), "utf8")),
+    );
+    // The fixture has no lint, typecheck or test script, so only the built-ins.
+    expect(gate.checks.map(({ id }) => id)).toEqual([
+      "skills",
+      "corrections",
+      "feature-map",
+      "evidence",
+    ]);
+    expect(readFileSync(join(at.folder, ".aletha/corrections.jsonl"), "utf8")).toBe("");
+    expect(existsSync(join(at.folder, ".agents/skills/create-verification-skill/SKILL.md"))).toBe(
+      true,
+    );
+
+    const check = runCli(["policy", "check", join(at.folder, ".aletha/policy.json")], {
+      cwd: at.tree,
+      env: at.env,
+    });
+    expect(check.status).toBe(0);
+    const run = await runGate(undefined, {
+      cwd: at.tree,
+      env: at.env,
+      cliEntry: BIN,
+      only: ["skills", "corrections"],
+    });
+    expect(run.red).toEqual([]);
+    expect(run.green).toBe(true);
+    expect(git(at.tree, "status", "--porcelain")).toBe("");
+
+    const written = contents(at.folder);
+    const second = init(at);
+    expect(second.code).toBe(0);
+    expect(second.out).toContain("init: 0 created, 0 updated, 4 kept");
+    expect(second.out.filter((line) => line.startsWith("kept: "))).toEqual(
+      CREATED.map((path) => `kept: ${path}`),
+    );
+    expect(contents(at.folder)).toBe(written);
+    expect(snapshot(at.tree)).toBe(before);
+  });
+
+  it("prints the user-level hook commands, the verify skill in the local folder and the gate", () => {
+    const at = repo("steps");
+    const { out } = init(at, { cli: "node /opt/aletha.ts" });
+    const next = out.slice(out.indexOf("next:") + 1);
+    expect(next).toContain("   claude: node /opt/aletha.ts hook stop --harness claude --local");
+    expect(next).toContain("   claude: node /opt/aletha.ts hook edit --harness claude --local");
+    expect(next).toContain(
+      '   cursor: cd "$CURSOR_PROJECT_DIR" && node /opt/aletha.ts hook stop --harness cursor --local',
+    );
+    expect(next.some((line) => line.includes("hook edit --harness cursor"))).toBe(false);
+    expect(next).toContain(
+      `   node /opt/aletha.ts verify lint ${at.folder}/.agents/skills/verify-<app> --require-verified`,
+    );
+    expect(next.at(-1)).toBe("   node /opt/aletha.ts gate run");
+  });
+});
+
+describe("aletha init --local refuses, and nothing is written", SPAWNS, () => {
+  /** Runs `init --local` and asserts the refusal `pattern` and that no home folder appeared. */
+  function refused(at: Repo, options: LocalInitOptions, pattern: RegExp): void {
+    const before = snapshot(at.tree);
+    const result = init(at, options);
+    expect(result.code).toBe(1);
+    expect(result.err.at(-1)).toBe("init: nothing was written");
+    expect(result.err.join("\n")).toMatch(pattern);
+    expect(existsSync(at.home)).toBe(false);
+    expect(snapshot(at.tree)).toBe(before);
+  }
+
+  it("a work tree that holds .aletha/policy.json", () => {
+    const at = repo("tracked");
+    mkdirSync(join(at.tree, ".aletha"));
+    writeFileSync(join(at.tree, ".aletha/policy.json"), "{}\n");
+    git(at.tree, "add", "-A");
+    git(at.tree, "commit", "-q", "-m", "tracked");
+    refused(at, {}, /^init: this repository keeps its Aletha files in its work tree/m);
+  });
+
+  it("--repo", () => {
+    refused(repo("options"), { repo: "acme/app" }, /^init: --repo: /m);
+  });
+
+  it("a --harness name that is no harness", () => {
+    refused(repo("harness"), { harness: "claude,vim" }, /^init: --harness: "vim" is no harness/m);
+  });
+
+  it("a --cli of two lines", () => {
+    refused(repo("cli"), { cli: "a\nb" }, /^init: --cli: /m);
+  });
+
+  it("a relative ALETHA_HOME", () => {
+    const at = repo("relative");
+    const result = runInitLocal({ root: at.tree }, { env: { ...ENV, ALETHA_HOME: "rel/home" } });
+    expect(result.code).toBe(1);
+    expect(result.err).toEqual([
+      'init: ALETHA_HOME must be an absolute path, got "rel/home"',
+      "init: nothing was written",
+    ]);
+  });
+
+  it("an ALETHA_HOME inside the work tree", () => {
+    const at = repo("inside");
+    const home = join(at.tree, ".home");
+    const result = runInitLocal({ root: at.tree }, { env: { ...ENV, ALETHA_HOME: home } });
+    expect(result.code).toBe(1);
+    expect(result.err[0]).toMatch(/^init: the local folder .* lies inside the work tree/);
+    expect(existsSync(home)).toBe(false);
+    expect(git(at.tree, "status", "--porcelain")).toBe("");
+  });
+
+  // Only a case-insensitive file system (macOS, Windows) names the work tree in another case.
+  const probe = join(SCRATCH, "case-probe");
+  mkdirSync(probe);
+  it.runIf(existsSync(join(SCRATCH, "CASE-PROBE")))(
+    "an ALETHA_HOME inside the work tree, written in another letter case",
+    () => {
+      const at = repo("cased");
+      const home = join(SCRATCH, "CASED", "APP", ".home");
+      const result = runInitLocal({ root: at.tree }, { env: { ...ENV, ALETHA_HOME: home } });
+      expect(result.code).toBe(1);
+      expect(result.err[0]).toMatch(/^init: the local folder .* lies inside the work tree/);
+      expect(git(at.tree, "status", "--porcelain")).toBe("");
+    },
+  );
+
+  it("a --root outside any git work tree", () => {
+    const outside = join(SCRATCH, "outside");
+    mkdirSync(outside);
+    writeFileSync(join(outside, "package.json"), "{}\n");
+    const home = join(SCRATCH, "outside-home");
+    const result = runInitLocal({ root: outside }, { env: { ...ENV, ALETHA_HOME: home } });
+    expect(result.code).toBe(1);
+    expect(result.err).toEqual([
+      `init: not in a git work tree: ${outside}`,
+      "init: nothing was written",
+    ]);
+    expect(existsSync(home)).toBe(false);
+  });
+
+  it("--base without --local", () => {
+    const at = repo("base-alone");
+    const result = runCli(["init", "--base", "refs/heads/main"], { cwd: at.tree, env: at.env });
+    expect(result.status).toBe(1);
+    expect(result.output).toBe(
+      "init: --base: only with --local, which writes a policy with a base\n",
+    );
+    expect(git(at.tree, "status", "--porcelain")).toBe("");
+    expect(existsSync(at.home)).toBe(false);
+  });
+
+  it("a --root that is a subfolder of the work tree", () => {
+    const at = repo("subfolder");
+    writeFileSync(join(at.tree, "src/package.json"), "{}\n");
+    const result = runInitLocal({ root: join(at.tree, "src") }, { env: at.env });
+    expect(result.code).toBe(1);
+    expect(result.err.join("\n")).toMatch(/is not the top folder of its git work tree/);
+    expect(existsSync(at.home)).toBe(false);
+  });
+
+  it("a policy in the local folder the reader refuses, the other paths not written", () => {
+    const at = repo("invalid");
+    mkdirSync(join(at.folder, ".aletha"), { recursive: true });
+    writeFileSync(join(at.folder, ".aletha/policy.json"), '{"schema":2}\n');
+    const result = init(at);
+    expect(result.code).toBe(1);
+    expect(result.err[0]).toMatch(new RegExp(`^init: ${at.folder}/\\.aletha/policy\\.json: `));
+    expect(result.err.at(-1)).toBe("init: nothing was written");
+    expect(readdirSync(join(at.folder, ".aletha"))).toEqual(["policy.json"]);
+    expect(existsSync(join(at.folder, ".agents"))).toBe(false);
+  });
+});
+
+describe("aletha init --local: the base of the local policy", SPAWNS, () => {
+  const baseOf = (at: Repo): string | undefined =>
+    parsePolicy(JSON.parse(readFileSync(join(at.folder, ".aletha/policy.json"), "utf8"))).base;
+
+  it("base: the ref origin/HEAD points to, read locally", () => {
+    const at = repo("origin-head");
+    git(at.tree, "update-ref", "refs/remotes/origin/trunk", "HEAD");
+    git(at.tree, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk");
+    git(at.tree, "switch", "-q", "-c", "work");
+    expect(init(at).code).toBe(0);
+    expect(baseOf(at)).toBe("refs/remotes/origin/trunk");
+  });
+
+  it("base: without a remote, the current branch; an origin/HEAD that does not resolve is passed over", () => {
+    const at = repo("no-remote");
+    git(at.tree, "switch", "-q", "-c", "work");
+    git(at.tree, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/gone");
+    expect(init(at).code).toBe(0);
+    expect(baseOf(at)).toBe("refs/heads/work");
+  });
+
+  it("base: on a detached HEAD without origin/HEAD it is refused naming --base", () => {
+    const at = repo("detached");
+    git(at.tree, "switch", "-q", "--detach");
+    const result = init(at);
+    expect(result.code).toBe(1);
+    expect(result.err[0]).toMatch(/^init: --base: HEAD is detached .* pass --base /);
+    expect(existsSync(at.home)).toBe(false);
+  });
+
+  it("base: --base is taken as given, and one that is no full ref is refused", () => {
+    const at = repo("option");
+    git(at.tree, "switch", "-q", "--detach");
+    const bad = init(at, { base: "main" });
+    expect(bad.code).toBe(1);
+    expect(bad.err[0]).toMatch(/^init: --base "main": expected a full ref name/);
+    expect(existsSync(at.home)).toBe(false);
+    expect(init(at, { base: "refs/heads/main" }).code).toBe(0);
+    expect(baseOf(at)).toBe("refs/heads/main");
+  });
+});

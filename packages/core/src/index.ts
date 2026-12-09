@@ -101,6 +101,7 @@ export type {
 } from "./correction-proposal.ts";
 export { INITIAL_PROTECTED_PATHS, initialPolicy } from "./init-policy.ts";
 export type { InitialPolicyAnswers } from "./init-policy.ts";
+export { localGateConfig, localPolicy } from "./init-local.ts";
 export {
   INSTALLED_PATH,
   InstalledError,
@@ -219,16 +220,9 @@ export type { CheckedMedia, PageMedia, PageProbe } from "./evidence-page.ts";
 export { checkRunRequests } from "./check-run.ts";
 export type { CheckRunRequest } from "./check-run.ts";
 export { renderEvidenceSummary } from "./evidence-summary.ts";
-export {
-  EDIT_HOOK_HARNESSES,
-  InitHookError,
-  STOP_HOOK_HARNESSES,
-  hasEditHook,
-  planEditHook,
-  planStopHook,
-  stopHookPath,
-  stopHookWired,
-} from "./init-hooks.ts";
+export { EDIT_HOOK_HARNESSES, InitHookError, STOP_HOOK_HARNESSES } from "./init-hooks.ts";
+export { hasEditHook, planEditHook, planStopHook, planUserHook } from "./init-hooks.ts";
+export { stopHookPath, stopHookWired, userHookCommands } from "./init-hooks.ts";
 export type { StopHookHarness, StopHookPlan, StopHookRequest } from "./init-hooks.ts";
 export {
   USAGE_HARNESSES,
@@ -386,6 +380,7 @@ export {
   stopRounds,
 } from "./stop-guard.ts";
 export type { StopDecision, StopGate, StopInput, StopState } from "./stop-guard.ts";
+export * from "./task.ts";
 export * from "./verify-skill.ts";
 export * from "./verifier.ts";
 export {

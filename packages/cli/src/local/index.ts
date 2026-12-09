@@ -4,7 +4,7 @@ import { Command } from "commander";
 import { DEFAULT_POLICY_PATH } from "../policy/index.ts";
 import { LocalError, localFolder, stateRoot, workTreeTop } from "./folder.ts";
 
-export { LocalError, stateRoot, workTreeTop } from "./folder.ts";
+export { LocalError, localFolder, stateRoot, workTreeTop } from "./folder.ts";
 export type { LocalOptions } from "./folder.ts";
 
 /**
