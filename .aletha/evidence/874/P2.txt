@@ -1,0 +1,1 @@
+.github/workflows/probe.yml:6: actions/checkout@v4 is not pinned to a commit SHA; pin <owner>/<repo>@<40-hex commit sha> # <tag>
