@@ -42,7 +42,8 @@ none
   this repo's `tools/ticket` slug does. The ticket says only "runs of other characters as one `-`".
 - A repository that keeps its Aletha files in its work tree and still sets
   `tracker.adapter: "local"` gets `.aletha/tasks/` and `.aletha/evidence/<N>/criteria.json` in its
-  work tree, uncommitted. `start` does not count those two folders as uncommitted changes.
+  work tree, uncommitted. `start` does not count those two folders as uncommitted changes, so a
+  hand edit of a committed file in them does not stop `start` either.
 - If writing the task record fails after the branch was switched (a disk error), the task stays
   Ready on its new branch, and the next `start` is refused because the branch exists. Nothing
   undoes that.

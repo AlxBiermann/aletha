@@ -1,0 +1,86 @@
+{
+  "schema": 1,
+  "issue": 933,
+  "reviewer": "omp fresh session (omp -p --no-session)",
+  "changedHash": "fa16475e4def3ea6791fd9aed8ec8fd62d0e1d34d95f9e6469a0b348551f354b",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/cli/src/task/start.ts",
+      "line": 31,
+      "summary": "`git()` merges stderr into stdout and `.trim()`s the result, which strips the leading space of the first `git status --porcelain` line. As a result `requireClean` (line 53, `line.slice(3)`) cuts the path short for the most common dirty case, a modified tracked file. Reproduced: ` M f.txt` is reported as `.txt`. Any git warning on stderr is also counted as a changed file. Fix: read stdout only, without trimming leading whitespace (or use `--porcelain -z`), and add a refusal test with a modified tracked file next to the untracked `notes.txt` case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/task/start.ts",
+      "line": 146,
+      "summary": "Nothing is undone after a partial failure. If `freeze` or `writeRecord` throws after `checkOut` has created and switched to the branch, the task stays Ready on a new branch, and a rerun is refused with 'branch exists already'. Fix: freeze and validate before `git switch -c`, and on a later failure switch back and delete the new branch.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/task/start.ts",
+      "line": 147,
+      "summary": "For a Ready task, an existing valid `criteria.json` is reused silently ('criteria frozen <date>') instead of being frozen anew, so it can be a leftover from an earlier failed or reverted start with different criteria. The ticket leaves frozen criteria as they are only on resume. Fix: for a Ready task, refuse a stale `criteria.json` (naming it) or overwrite it, and test that case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/task/task.test.ts",
+      "line": null,
+      "summary": "Two refusals the map lists have no CLI test or driver case: an invalid or edited `criteria.json` (the `TaskError` and `SyntaxError` mapping in `readFrozen`), and a tracked file that is modified but uncommitted. Fix: add a refusal test for each that also asserts nothing changed.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/drivers/task.mjs",
+      "line": 330,
+      "summary": "`features/task.md` claims `groom:`, `nothing to do` and the `waiting: #<N> <title>: <question>` lines of `next`, plus the refusals for an unknown task, the lint, a missing base, an existing branch and an invalid `criteria.json`, but the driver drives only `start:` and `continue:`. Fix: add driver cases for at least groom, waiting and nothing to do.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/task/start.ts",
+      "line": 148,
+      "summary": "When the state root is the work tree (an in-repo policy with `tracker.adapter: local`), `start` writes `criteria.json` and the record into the work tree, so the tree is dirty right after start and every resume is refused by `requireClean`. The summary's claim that nothing is written into the work tree also does not hold in that mode. Fix: leave the state-root files out of the dirty check when `root === top`, or refuse that configuration, and file a follow-up ticket if it is out of scope.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/task.ts",
+      "line": 287,
+      "summary": "`taskBlockers` is exported, but its only importer is the test; `nextTask` and `startRefusals` already exercise it. Fix: make it module-private and test it through those.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/task.ts",
+      "line": 333,
+      "summary": "Below the WIP limit, with no Ready or Backlog task, `next` prints `nothing to do` even though tasks are In progress (the ticket's literal order). Fix: consider `continue:` as the fallback before `nothing to do`, or note it in the map's Gotchas.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/task.ts",
+      "line": 384,
+      "summary": "`taskBranch` transliterates through NFKD (`Ünïcode` becomes `unicode`), while the ticket says 'runs of other characters as one -'. The result is harmless, but the summary should name this as a deviation.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/task/start.ts",
+      "line": 56,
+      "summary": "When the state root is the work tree, the dirty check skips everything under `.aletha/evidence/` and `.aletha/tasks`, so tracked files there that are modified (for example another task's committed `P1.txt` or `criteria.json` edited by hand) count as a clean tree, which is more than the 'files start writes' the comment describes. Fix: skip only untracked (`??`) entries under those folders, or only `.aletha/evidence/<N>/criteria.json` plus the task store, and add a test with a modified tracked evidence file.",
+      "resolution": "wontfix: a repository that keeps its Aletha files in its work tree is not local mode; the case is named under Risks and deviations in summary.md"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/task/start.ts",
+      "line": 57,
+      "summary": "Plain `git status --porcelain` quotes paths that contain spaces or non-ASCII characters and prints renames as `old -> new`, so `line.slice(3)` puts quoted or arrowed names into the refusal message. Fix: use `--porcelain -z` (splitting on NUL) or `-c core.quotePath=false`.",
+      "resolution": "wontfix: the refusal is read by a person, and a quoted or arrowed name still names the file"
+    }
+  ]
+}
