@@ -12,7 +12,7 @@ covers:
   - "fixtures/metrics/github/**"
   - "fixtures/metrics/usage/**"
   - "packages/core/src/metrics-tokens*"
-last_verified: 2026-12-06
+last_verified: 2026-12-09
 status: verified
 ---
 
@@ -20,7 +20,7 @@ status: verified
 
 ## Sub-features
 
-- `aletha metrics summary [--ref <ref>] [--until <YYYY-MM-DD>] [--window <days>] [--days <n>] [--min-sample <n>] [--github <file>] [--format text|csv|json]`
+- `aletha metrics summary [--ref <ref>] [--until <YYYY-MM-DD>] [--window <days>] [--days <n>] [--min-sample <n>] [--github <file>] [--format text|csv|json] [--schema <n>]`
   aggregates the per-change rows of `aletha metrics changes` (same `--ref`, default `main`) into
   one row per UTC day, oldest first, ending with `--until` (default today in UTC). Defaults:
   window 30, days 1, min-sample 1, format text. Offline: git, plus the `--github` file.
@@ -79,9 +79,16 @@ status: verified
   `per change -` with why, or `not measured: CI minutes (<why>)` (`the snapshot starts <since>`,
   `the snapshot ends <day>`, `1 run without job data started in the window or the day before`, or
   the snapshot holds no job data).
-- `json` prints `{"schema": 1, "ref": "<full sha>", "min_sample": <n>, "rows": [...]}` with two-space
-  indent; each row has the CSV columns as keys in CSV order, numbers as numbers, `null` for an
-  empty cell.
+- `json` prints `{"schema": <n>, "ref": "<full sha>", "min_sample": <n>, "rows": [...]}` with
+  two-space indent; each row has the columns of its schema as keys in CSV order, numbers as
+  numbers, `null` for an empty cell.
+- JSON schemas (`SUMMARY_SCHEMAS` in `packages/core/src/metrics-summary.ts`, #883): schema 1 rows
+  hold `date` through `tokens_per_change` (19 columns, the shape before #645), schema 2 rows all
+  21, adding `token_changes` and `cost_per_change_usd`. Without `--schema` the JSON is the latest
+  (2); `--format json --schema <n>` writes `"schema": <n>` and only that schema's columns, with
+  the same values. Each column appended to the CSV contract gets a new schema number: a test in
+  `metrics-summary.test.ts` fails, naming `SUMMARY_SCHEMAS`, until it has one. The CSV header has
+  no schema. The daily metrics run (`.github/workflows/metrics.yml`) pins `--schema 2`.
 - `text` prints a block per day: `<date>: <w> days, <first> to <date>`, the changes, each rate
   with its fraction (`revert rate 0.0000 (0 of 71)`; an empty rate as `-` with the reason: no
   changes in the window, or below the minimum sample), the unresolved reverts, and one
@@ -97,7 +104,9 @@ status: verified
 - Refusals, exit 1 with nothing on stdout, options checked before git is read: `--until` not a
   real date from 1970-01-01 on, `--window` or `--days` not a whole number from 1 to 3660,
   `--min-sample` not a whole number from 1 to 9007199254740991 (each message names the option and the value),
-  an unknown `--format`; then the `--github` file: missing, not JSON, breaking the snapshot
+  an unknown `--format`, a `--schema` not in `SUMMARY_SCHEMAS`
+  (`--schema 3: supported 1, 2; omit --schema for the latest (2)`) or with a format other than
+  `json` (`--schema applies to --format json only`); then the `--github` file: missing, not JSON, breaking the snapshot
   schema (one line per problem, key path first, `nothing computed`), or of another repository
   than the `origin` remote on GitHub (naming both); then the refusals of `metrics changes` with
   the prefix `metrics summary:` (outside a git repository, shallow or partial clone, unknown ref).
@@ -131,7 +140,9 @@ without a bundle; a `git revert` of it at 11-05 00:00:00Z; an unresolved `Revert
 11-06; and the revert of the revert (re-land of c) on 11-07. It asserts the whole CSV of
 `--until 2026-11-08 --window 5 --days 5` (c reverted on 11-05 and 11-06 only; the unresolved
 revert from 11-06; empty rates on 11-08), the text of two days with `--min-sample 3` met, the
-text of a one-day window below `--min-sample 3`, the whole JSON of 11-03, and the refusals of
+text of a one-day window below `--min-sample 3`, the whole JSON of 11-03 (schema 2), the same
+day with `--schema 1` (the 19 columns up to `tokens_per_change`), the refusals of `--schema 3` and
+of `--schema 1 --format csv`, and the refusals of
 `--days 0` and `--until 2026-02-30`. Then, with `--window 2` and a copy of
 `fixtures/metrics/github/snapshot.json` (since 11-01, fetched 11-05): the whole CSV of 11-01 to
 11-06 (empty on 11-01, before `since`; 7 attempts, 2 flaky on 11-02; 6, 1 on 11-03; 2, 0 on

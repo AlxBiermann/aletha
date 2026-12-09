@@ -45,6 +45,47 @@ export type SummaryRow = { readonly date: string } & Readonly<
   Record<Exclude<SummaryColumn, "date">, number | null>
 >;
 
+/**
+ * The JSON schemas of `aletha metrics summary --format json`: each schema number with the number
+ * of leading `SUMMARY_COLUMNS` its rows hold, oldest first. Each appended column gets a new schema
+ * number, so a strict reader that pins one (`--schema <n>`) keeps the shape it knows.
+ */
+export const SUMMARY_SCHEMAS: readonly { readonly schema: number; readonly columns: number }[] = [
+  { schema: 1, columns: 19 },
+  { schema: 2, columns: 21 },
+];
+
+/** The latest JSON schema: what `summaryJson` writes without `--schema`. */
+export const SUMMARY_SCHEMA_LATEST = SUMMARY_SCHEMAS.at(-1)?.schema ?? 1;
+
+/** Option text of a whole number; `NO_LEADING_ZERO` also refuses `01`. */
+const DIGITS = /^\d+$/;
+const NO_LEADING_ZERO = /^[1-9]\d*$/;
+
+/** `value` as a number: itself, or its text when it matches `digits`; else NaN. */
+function optionNumber(value: number | string, digits: RegExp = DIGITS): number {
+  return typeof value === "number" ? value : digits.test(value) ? Number(value) : NaN;
+}
+
+/** The entry of `SUMMARY_SCHEMAS` that `--schema <value>` names (no leading zero), if any. */
+function schemaEntry(value: number | string) {
+  const number = optionNumber(value, NO_LEADING_ZERO);
+  return SUMMARY_SCHEMAS.find(({ schema }) => schema === number);
+}
+
+/**
+ * The schema `--schema <value>` names; a `MetricsError` naming the supported ones for a value that
+ * is no whole number or no schema of `SUMMARY_SCHEMAS`.
+ */
+export function summarySchema(value: number | string): number {
+  const entry = schemaEntry(value);
+  if (entry !== undefined) return entry.schema;
+  const supported = SUMMARY_SCHEMAS.map(({ schema }) => String(schema)).join(", ");
+  throw new MetricsError(
+    `--schema ${String(value)}: supported ${supported}; omit --schema for the latest (${String(SUMMARY_SCHEMA_LATEST)})`,
+  );
+}
+
 /** Decimals of the columns printed with a fixed number of them; the others are whole numbers. */
 export const SUMMARY_DECIMALS: Partial<Record<SummaryColumn, number>> = {
   revert_rate: 4,
@@ -100,7 +141,7 @@ function isSummaryDate(text: string): boolean {
 
 /** A whole number from 1 to `max` from `value`, else a `MetricsError` naming `option`. */
 function wholeNumber(option: string, value: number | string, max: number): number {
-  const number = typeof value === "number" ? value : /^\d+$/.test(value) ? Number(value) : NaN;
+  const number = optionNumber(value);
   if (Number.isSafeInteger(number) && number >= 1 && number <= max) return number;
   throw new MetricsError(
     `${option} must be a whole number from 1 to ${String(max)}, got ${JSON.stringify(value)}`,
@@ -313,13 +354,20 @@ export function summaryCsv(rows: readonly SummaryRow[]): string {
 
 /**
  * `aletha metrics summary --format json`: `{schema, ref, min_sample, rows}`, two-space indent,
- * each row's keys in CSV column order.
+ * each row's keys the columns of `schema` (default the latest; checked by `summarySchema`) in CSV
+ * column order.
  */
-export function summaryJson(ref: string, spec: SummarySpec, rows: readonly SummaryRow[]): string {
+export function summaryJson(
+  ref: string,
+  spec: SummarySpec,
+  rows: readonly SummaryRow[],
+  schema: number = SUMMARY_SCHEMA_LATEST,
+): string {
+  const columns = SUMMARY_COLUMNS.slice(0, schemaEntry(summarySchema(schema))?.columns);
   const ordered = rows.map((row) =>
-    Object.fromEntries(SUMMARY_COLUMNS.map((column) => [column, row[column]])),
+    Object.fromEntries(columns.map((column) => [column, row[column]])),
   );
-  const document = { schema: 1, ref, min_sample: spec.minSample, rows: ordered };
+  const document = { schema, ref, min_sample: spec.minSample, rows: ordered };
   return `${JSON.stringify(document, null, 2)}\n`;
 }
 
