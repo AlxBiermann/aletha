@@ -1,0 +1,57 @@
+id: rust/no-imperative-timers
+language: rust
+severity: warning
+message: >-
+  `$CALLEE` waits for a guessed duration. Fix: wait on the event, channel or condition that
+  signals completion (`Condvar::wait`, `mpsc::Receiver::recv`, `JoinHandle::join`, `.await` the
+  task or a `tokio::sync::Notify`); for a deadline, pass a timeout to the call that waits
+  (`recv_timeout`, `Condvar::wait_timeout`, `tokio::time::timeout`).
+utils:
+  sleep-path:
+    kind: scoped_identifier
+    regex: "^(::)?(std::thread|tokio::time)::sleep$"
+  sleep-module:
+    kind: scoped_identifier
+    regex: "^(::)?(std::thread|tokio::time)$"
+  sleep-list:
+    kind: use_list
+    inside:
+      kind: scoped_use_list
+      has: { field: path, matches: sleep-module }
+  imports-sleep:
+    any:
+      - kind: use_declaration
+        has: { field: argument, matches: sleep-path }
+      - kind: use_wildcard
+        has: { matches: sleep-module }
+      - kind: identifier
+        regex: "^sleep$"
+        inside: { matches: sleep-list }
+  imports-sleep-as:
+    kind: use_as_clause
+    all:
+      - any:
+          - has: { field: path, matches: sleep-path }
+          - all:
+              - has: { field: path, regex: "^sleep$" }
+              - inside: { matches: sleep-list }
+      - has: { field: alias, pattern: $CALLEE }
+rule:
+  kind: call_expression
+  has:
+    field: function
+    pattern: $CALLEE
+    any:
+      - kind: scoped_identifier
+        regex: "^(::)?((std::thread|thread|tokio::time)::sleep|(std::thread|thread)::sleep_ms)$"
+      - kind: identifier
+        regex: "^sleep$"
+        inside:
+          kind: source_file
+          stopBy: end
+          has: { stopBy: end, matches: imports-sleep }
+      - kind: identifier
+        inside:
+          kind: source_file
+          stopBy: end
+          has: { stopBy: end, matches: imports-sleep-as }

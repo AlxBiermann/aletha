@@ -57,18 +57,18 @@
     emits one canonical text (each `values` list on one line, `cleared` one rule per line), so
     `.prettierignore` lists it and Prettier neither formats nor judges it (#543).
   - **The `node` preset (#171).** The config spreads `configs.node` of the plugin into the same
-    files as the thresholds, with `aletha/no-imperative-timers` on and
-    `"aletha/no-comments": "off"` on its own line, the default until the owner decides (#16)
-    whether to require comment-free code here (on #171's tree it would admit 2,086 counts in 126
-    files), a one-line change when it comes. The plugin comes from `ALETHA_ESLINT_PLUGIN`, which
-    `ratchet.mjs` sets to the judging checkout's `tools/vendor/eslint-plugin.mjs` (in CI `base/`,
-    the default branch's tip; a missing one is red naming `pnpm promote`); a plain
+    files as the thresholds, with `aletha/no-imperative-timers` and `aletha/no-swallowed-catch`
+    on and `"aletha/no-comments": "off"` on its own line, the default until the owner decides
+    (#16) whether to require comment-free code here (on #171's tree it would admit 2,086 counts
+    in 126 files), a one-line change when it comes. The plugin comes from `ALETHA_ESLINT_PLUGIN`,
+    which `ratchet.mjs` sets to the judging checkout's `tools/vendor/eslint-plugin.mjs` (in CI
+    `base/`, the default branch's tip; a missing one is red naming `pnpm promote`); a plain
     `pnpm exec eslint --config eslint.config.ratchet.js` by hand falls back to the config's own
     checkout's bundle. Never `packages/eslint-plugin/src`: a rule changed there reaches this
-    repo's ratchet only through a promote PR. A new timer is red with the rule's message and
-    its fix text under the count. `"aletha/no-swallowed-catch": "off"` sits on its own line
-    too (#767): a promote PR does not change this config, so the rule would arrive with its
-    existing violations and turn `main` red; #769 turns it on and admits its counts.
+    repo's ratchet only through a promote PR. A new timer or swallowed `catch` is red with the
+    rule's message and its fix text under the count. `aletha/no-swallowed-catch` reached the
+    bundle in a promote PR (#734) and was turned on in this config by #769, which admitted its
+    existing violations: 91 counts in 67 source files, none in test files.
   - **The `test` preset (#380).** Vitest's test files (`packages/*/src/**/*.test.ts` and
     `tools/**/*.test.mjs`, the globs of `vitest.config.ts`) have their own entry with only
     `configs.test`'s rules from the same bundle: `aletha/no-flake-workarounds` (no `skip`,

@@ -1,0 +1,61 @@
+id: rust/no-flake-workarounds
+valid:
+  - |
+    #[test]
+    fn passes() {}
+  - |
+    #[test]
+    #[cfg_attr(windows, ignore)]
+    fn posix_only() {}
+  - |
+    #[test]
+    #[cfg_attr(not(test), ignore)]
+    fn runs_under_test() {}
+  - |
+    #[test]
+    #[cfg_attr(test, allow(clippy::ignored_unit_patterns))]
+    fn allows_a_lint() {}
+  - |
+    #[test]
+    #[cfg_attr(test, doc = "we ignore nothing")]
+    fn documented() {}
+  - |
+    #[cfg_attr(test, path = "ignore.rs")]
+    mod helpers;
+  - |
+    #[test]
+    #[cfg(unix)]
+    fn unix_only() {}
+  - |
+    #[test]
+    #[should_panic]
+    fn panics() {}
+invalid:
+  - |
+    #[test]
+    #[ignore]
+    fn later() {}
+  - |
+    #[test]
+    #[ignore = "flaky on CI"]
+    fn later() {}
+  - |
+    #[ignore]
+    #[tokio::test]
+    async fn later() {}
+  - |
+    #[test]
+    #[cfg_attr(test, ignore)]
+    fn later() {}
+  - |
+    #[test]
+    #[cfg_attr(all(), ignore = "always")]
+    fn later() {}
+  - |
+    #[test]
+    #[cfg_attr(any(test), ignore)]
+    fn later() {}
+  - |
+    #[test]
+    #[cfg_attr( all( test ) , ignore)]
+    fn later() {}
