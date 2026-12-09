@@ -399,17 +399,43 @@ skill; hand over what is verified and what stays a draft. A new map is written w
 `status: draft`; the text never tells the agent to write `status: verified` or to change `status`
 afterwards: the command does.
 
-**References by rule.** Knowledge about a stack or a surface lives only in `references/`, where
-the verifier packages of #273 can take it over, and `SKILL.md` names no fixed list of them:
-`references/web.md` for everything `aletha drive web` drives (a web UI, and a Chromium-based
-desktop app once a session is attached), `references/no-driver.md` for a surface it cannot drive
-(the skill is written, `launch` or each driver fails with the reason, the skill stays a draft),
+**References by rule.** Knowledge about a stack or a surface lives only in `references/`, and
+`SKILL.md` names no fixed list of them. Framework references move into the verifier packages
+(#273, [Verifier packages](#verifier-packages-273)), while `web.md` and `no-driver.md` stay in the
+template: `references/web.md` for everything `aletha drive web` drives (a web UI, and a
+Chromium-based desktop app once a session is attached), `references/no-driver.md` for a surface
+it cannot drive (the skill is written, `launch` or each driver fails with the reason, the skill
+stays a draft),
 and `references/<framework>.md` when the folder holds one for the framework the interview found.
 How a session is attached to a desktop app is in that framework's reference; while the folder
 holds none for it, the app is a surface without a driver. So a ticket adds a framework reference
 as a new file without editing `SKILL.md` (#373 `references/next.md`, #374
 `references/electron.md`), and `verify install` copies whatever the folder holds: its tests and
 the `verify-install` drive take the file count from the folder.
+
+## Verifier packages (#273)
+
+A verifier package is `packages/verify-<stack>/`, named `@aletha/verify-<stack>` and
+`private: true`, where `<stack>` is a stack `aletha init detect` prints other than `node` (`next`,
+`electron`, `angular`, …). Its entry exports `verifier: Verifier` (`core/src/verifier.ts`): `id`
+is the stack, and `reference` holds the framework's reference as a TypeScript string, the text the
+generator gets as `references/<id>.md`. A string, not a Markdown file, because the bundle under
+`tools/vendor/` and the published `aletha` inline TypeScript but carry no file next to it, and
+Node imports no Markdown. `verifierSchema` holds the shape: a kebab-case `id`, and a `reference`
+whose first line is its title (`# …`) and which ends in exactly one newline.
+`verifierReferences(verifiers, taken)` turns the bundled verifiers into the files to write,
+sorted by path, or refuses with one line per problem: a verifier the schema refuses, one listed
+twice, or one whose `references/<id>.md` the template (`taken`) already holds.
+
+Only knowledge one framework needs and no other shares goes into a package. Drivers, the runner,
+the map schema and evidence stay in `cli` and `core`, and detection stays in `init-detect` (#675):
+the verifier's id is the detected stack. Every bundled verifier's reference reaches the generator
+through `aletha verify install` (#879), next to the template's own references, and the interview
+picks the one for the stack it found (principle 1: judgment in the skill). So there is no policy
+key, and no npm package of its own: every verifier ships inside `aletha`. The contract is
+internal; third-party verifiers would need a published contract package and loading from the
+user's dependencies, and publishing is the owner's call. Vite/React has no package, since
+`references/web.md` covers it. The first packages are Next.js (#880) and Electron (#882).
 
 ## What the later tickets build on
 
