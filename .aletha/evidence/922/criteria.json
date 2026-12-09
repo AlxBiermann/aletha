@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 922,
+  "hash": "da519289e2db12415bc3f0ddf40bcd3d8fc4967bf5ee5a986342769177af5154",
+  "criteria": "- [ ] **P1** The key is stable across work trees and the state root follows the rule: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/local` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** A repository with tracked Aletha files is told so: `node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'ALETHA_HOME=\"$PWD/.home\" node packages/cli/src/bin.ts local path'` exits 1 and its output matches `^local: this repository keeps its Aletha files in its work tree`.\n- [ ] **P3** A relative `ALETHA_HOME` is refused: `node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'ALETHA_HOME=relative/home node packages/cli/src/bin.ts local path'` exits 1 and its output matches `^local: .*ALETHA_HOME`.\n- [ ] **P4** The command is driven on a repository without Aletha files: `node .agents/skills/verify-aletha/scripts/drive.mjs local` exits 0 and its output matches `^drive local: ok$`.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-09",
+  "changes": []
+}
