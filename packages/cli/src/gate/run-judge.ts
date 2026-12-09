@@ -105,25 +105,48 @@ function defaultConfig(local: LocalJudge | undefined): string {
   return local === undefined ? GATE_CONFIG_PATH : join(local.folder, GATE_CONFIG_PATH);
 }
 
+/** What `openRunResults` found: the caller, the local judge or its refusal, the config, the sink. */
+interface OpenedRun {
+  readonly caller: string;
+  readonly found: LocalJudge | { refusal: string } | undefined;
+  readonly local: LocalJudge | undefined;
+  readonly configFile: string;
+  readonly sink: ResultsSink | undefined;
+}
+
+/**
+ * Finds the gate config a run reads (the local folder's in local mode) and opens the results file
+ * against it: an earlier results file is removed, and one that is the config is refused, never
+ * removed. The CLI calls it before it parses the other flags, so a run refused for a bad flag
+ * leaves no results file either; a relative `ALETHA_HOME` is not refused here.
+ */
+export function openRunResults(
+  configPath: string | undefined,
+  flags: Pick<SideFlags, "cwd" | "root" | "results">,
+  env: NodeJS.ProcessEnv,
+): OpenedRun {
+  const caller = resolve(flags.cwd ?? process.cwd());
+  const found = localOf(configPath, flags.root, caller, env);
+  const local = found !== undefined && "folder" in found ? found : undefined;
+  const configFile = configPath ?? defaultConfig(local);
+  const sink = openResults(flags.results, caller, configFile);
+  return { caller, found, local, configFile, sink };
+}
+
 /**
  * Who judges what. With `configPath` or `root`, or no local folder in use, the caller judges
  * (`root` its judged tree, default itself) as before local mode. Without both, in a work tree whose
  * state root is its local folder, the local folder judges with its `.aletha/gate.json` and the work
- * tree's top level is judged. Opens the results file first, so a refused run leaves none; then
- * refuses a relative `ALETHA_HOME`, `fix` with `root`, a bad `edited` and a bad `root`, in that
- * order.
+ * tree's top level is judged. Opens the results file first (`openRunResults`), so a refused run
+ * leaves none; then refuses a relative `ALETHA_HOME`, `fix` with `root`, a bad `edited` and a bad
+ * `root`, in that order.
  */
 export function runSides(
   configPath: string | undefined,
   flags: SideFlags,
   env: NodeJS.ProcessEnv,
 ): RunSides {
-  const caller = resolve(flags.cwd ?? process.cwd());
-  const found = localOf(configPath, flags.root, caller, env);
-  const local = found !== undefined && "folder" in found ? found : undefined;
-  const configFile = configPath ?? defaultConfig(local);
-  // First of all: whatever refuses the run below, no results file of an earlier run stays.
-  const sink = openResults(flags.results, caller, configFile);
+  const { caller, found, local, configFile, sink } = openRunResults(configPath, flags, env);
   if (found !== undefined && "refusal" in found) throw new GateRefusal(found.refusal);
   refuseFixWithRoot(flags);
   refuseEdited(flags);

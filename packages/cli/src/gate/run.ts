@@ -18,11 +18,11 @@ import { listChangedFiles } from "./run-changed.ts";
 import { GateRefusal, readGateConfigFile } from "./run-config.ts";
 import { editChecks, editedFiles } from "./run-edited.ts";
 import { executeCheck, fixTimedOut, notRun } from "./run-exec.ts";
-import { runSides } from "./run-judge.ts";
+import { openRunResults, runSides } from "./run-judge.ts";
 import { recordedRun } from "./run-record.ts";
 import { renderReport } from "./run-report.ts";
 import type { TimedResult } from "./run-report.ts";
-import { judgedHead, openResults, writeResults } from "./run-result.ts";
+import { judgedHead, writeResults } from "./run-result.ts";
 
 export interface GateRunOptions {
   /**
@@ -465,7 +465,7 @@ const NO_FIXES = "gate: --fix: no selected check has an autofix command; nothing
 async function runCommand(flags: RunFlags): Promise<number> {
   try {
     // Before the flags are read: a run refused for a bad --phase or --budget leaves no file either.
-    openResults(flags.results, process.cwd(), flags.config ?? GATE_CONFIG_PATH);
+    openRunResults(flags.config, flags, process.env);
     const { report, green, fixes, note } = await recordedRun(flags, () =>
       runGate(flags.config, optionsOf(flags)),
     );

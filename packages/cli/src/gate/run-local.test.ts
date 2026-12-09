@@ -181,6 +181,18 @@ describe("gate run with the gate config of the local folder", SPAWNS, () => {
     );
   });
 
+  it("local folder: --results naming its gate config is refused and the config kept, also with a bad flag", () => {
+    const { tree, folder, env } = localRepo("results", [WHERE]);
+    const config = join(folder, ".aletha/gate.json");
+    for (const extra of [[], ["--phase", "nope"]]) {
+      expect(aletha(tree, env, "gate", "run", "--results", config, ...extra)).toEqual({
+        code: 1,
+        out: `gate: --results ${config}: is the gate config; name another file\n`,
+      });
+      expect(existsSync(config)).toBe(true);
+    }
+  });
+
   it("local folder: a relative ALETHA_HOME is refused", async () => {
     const { tree, env } = localRepo("relative", [WHERE]);
     expect(await refusalOf(gate(tree, { ...env, ALETHA_HOME: "relative/home" }))).toBe(
