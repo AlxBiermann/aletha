@@ -6,7 +6,7 @@ covers:
   - "packages/core/src/policy.*"
   - "packages/cli/src/policy/**"
   - "fixtures/evidence/**"
-last_verified: 2026-12-08
+last_verified: 2026-12-09
 status: verified
 ---
 
@@ -274,9 +274,13 @@ refused naming P3 and the path, and the page is gone.
   `ticket.mjs ship` puts at the top of the PR body; Stage 0 validates both, the CLI only allows
   them), `usage.jsonl` (the token usage the stop hook appends, #635; the CLI refuses a file whose
   lines `parseUsageFile` refuses, each named `.aletha/evidence/<N>/usage.jsonl: line <n>: …`;
-  Stage 0 admits it only with #637) and the run transcripts, also for Stage 0; artifact files
+  Stage 0 admits it only with #637), `rounds.jsonl` (gated stops and red pre-push runs, #863,
+  `docs/architecture/break-rate.md`; the CLI refuses a file whose lines `parseRoundsFile`
+  refuses, each named `.aletha/evidence/<N>/rounds.jsonl: line <n>: …`; Stage 0 does not admit
+  it yet) and the run transcripts, also for Stage 0; artifact files
   therefore live outside `.aletha/evidence/<N>/`. The policy key `usage` (`"commit"`, the default,
-  or `"local"`) decides whether the stop hook writes there or under `.aletha/.cache/usage/`.
+  or `"local"`) decides whether the stop hook writes there or under `.aletha/.cache/usage/`; it
+  never moves `rounds.jsonl`.
 - An unknown key in `evidence.json` is an error here; Stage 0 ignores it (so also anything wrong
   inside `artifacts`). A misspelt `expectOutput` would otherwise drop its assertion silently.
 - The verdicts of both readers on a bundle are pinned by the shared cases in
