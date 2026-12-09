@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "issue": 821,
+  "reviewer": "omp task Review809",
+  "changedHash": "c317ae32908b1eac4b872163965bc5924fe435a43e12869f59e2d3f10a992f93",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/821/summary.md",
+      "line": null,
+      "summary": "'After merge' presents publishing a rules-carrying release as a step specific to this change, but a released init always pins its own version, which carries `rules`. The red row only happens when init runs from sources and pins the published 0.1.0, which also lacks `ratchet --sarif` and `--admit-new-rules-if-changed` and so already turns the existing ruff and golangci-lint rows red. Restate it that way: not a gate on this merge; the next release (which has to bump past 0.1.0) carries it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/821/summary.md",
+      "line": null,
+      "summary": "Risks says the Goal's `{reports}/aletha-rules.sarif` is written `{reports}aletha-rules.sarif`, but the issue's Goal already reads `{reports}aletha-rules.sarif`; say the Goal was edited openly to drop the slash, since `{reports}` ends in one.",
+      "resolution": "fixed"
+    }
+  ]
+}

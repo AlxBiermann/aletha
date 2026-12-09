@@ -5,7 +5,7 @@ import { inspect, subfolders } from "./files.ts";
 import type { InitInputs } from "./inputs.ts";
 import { CLAUDE_SKILLS_PATH, GENERATOR_PATH, wiresEditHook } from "./plan.ts";
 import type { Action, Note } from "./plan.ts";
-import { AGENTS_PATH, PLUGIN, lintPresets } from "./render.ts";
+import { AGENTS_PATH, PLUGIN, lintPresets, ratchetSteps } from "./render.ts";
 
 export const SKILLS = ".agents/skills";
 const BASELINE = ".aletha/baseline.json";
@@ -39,19 +39,23 @@ function linterInstalls({ javascript }: InitInputs, presets: readonly LintPreset
 
 /**
  * Baseline mode needs the ratchet's linters, which `init` does not install (`linterInstalls`),
- * and the first baseline. A root without `package.json` and without a lint preset has no
- * ratchet, so no such step.
+ * and the first baseline, over every step of the ratchet (`ratchetSteps`). A root without
+ * `package.json` and without a build tool has no ratchet, so no such step.
  */
 function baselineStep({ root, inputs }: StepsInput): Step[] {
   const { cli, javascript } = inputs;
-  const presets = lintPresets(inputs);
-  const none = javascript === null && presets.length === 0;
+  const sarifSteps = ratchetSteps(inputs);
+  const none = javascript === null && sarifSteps.length === 0;
   if (none || inspect(root, BASELINE).kind !== "absent") return [];
   const eslint = javascript === null ? {} : { eslint: javascript.eslint };
-  const sarifSteps = presets.map(({ step }) => step);
+  const installs = linterInstalls(inputs, lintPresets(inputs));
+  const create =
+    installs.length === 0
+      ? "Create"
+      : `Install ${installs.join(" and ")} (init changes no manifest), then create`;
   return [
     [
-      `Install ${linterInstalls(inputs, presets).join(" and ")} (init changes no manifest), then create the baseline and commit ${BASELINE}:`,
+      `${create} the baseline and commit ${BASELINE}:`,
       ratchetCommands({ cli, ...eslint, sarifSteps }).init,
     ],
   ];
@@ -122,7 +126,9 @@ function noteSteps({ inputs, notes }: StepsInput): Step[] {
     steps.push([
       `${AGENTS_PATH} is yours and was not touched. Add this to it:`,
       "",
-      ...agentsSection(agentsTextInput({ ...inputs, presets: lintPresets(inputs) })),
+      ...agentsSection(
+        agentsTextInput({ ...inputs, presets: lintPresets(inputs), steps: ratchetSteps(inputs) }),
+      ),
       "",
     ]);
   }
@@ -147,10 +153,10 @@ function commitStep({ actions }: StepsInput): Step[] {
   ];
 }
 
-/** The gate step; `ratchet` is red too where init planned it: with `package.json` or a lint preset. */
+/** The gate step; `ratchet` is red too where init planned it: with `package.json` or a build tool. */
 function gateStep({ inputs }: StepsInput): Step {
   const red =
-    inputs.javascript === null && lintPresets(inputs).length === 0
+    inputs.javascript === null && ratchetSteps(inputs).length === 0
       ? "Until the verify skill exists, feature-map and map-drift are red"
       : "Until the baseline and the verify skill exist, ratchet, feature-map and map-drift are red";
   return [`Run the gate. ${red}, each with its fix:`, `${inputs.cli} gate run`];

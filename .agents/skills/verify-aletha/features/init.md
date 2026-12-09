@@ -38,7 +38,9 @@ status: verified
   gate accepts admitted counts only in a change to the ratchet config, the root `package.json` or
   its pnpm, npm, Yarn or Bun lockfile, #795, and with a lint preset to a file under
   `.aletha/ratchet/` or the preset's admission paths, `pyproject.toml` and the lockfile for ruff,
-  `go.mod` and `go.sum` for golangci-lint);
+  `go.mod` and `go.sum` for golangci-lint; with a build tool they name `aletha` among what is
+  upgraded and `.aletha/gate.json` among those paths, #821, and without ESLint and a lint preset
+  no config a rule is turned on in);
   `.gitignore` with the line `.aletha/.cache/`; last `.aletha/installed.json`.
 - `.aletha/installed.json` records what the run wrote from a template (#743): its `inputs` are
   `--cli`, the harnesses of an existing manifest together with this run's, and the repository
@@ -110,12 +112,21 @@ status: verified
   is refused before, without detection lines.
 - A root without `package.json` that `init detect` knows by a build tool (`Cargo.toml`, `pom.xml`
   and the rest of `BUILD_TOOLS`) is set up as a root with one, except: its
-  `.aletha/gate.json` holds the build tools' rows and the built-ins (no script rows, and a
-  `ratchet` row only with a lint preset), no `eslint.config.ratchet.mjs` is written, the workflow
+  `.aletha/gate.json` holds the build tools' rows, the `ratchet` row (below) and the built-ins
+  (no script rows), no `eslint.config.ratchet.mjs` is written, the workflow
   has no npm install step (its build tools' toolchain steps only), and neither the next
   steps nor the `AGENTS.md` text name ESLint or the plugin (`gate workflow` without `--install`);
-  without a lint preset they name no ratchet baseline and the gate step names only `feature-map`
-  and `map-drift` as red.
+  without a lint preset the baseline next step names no install
+  (`Create the baseline and commit .aletha/baseline.json:`).
+- A root with a build tool (with or without `package.json`) gets Aletha's own rules (#821) as one
+  SARIF step `aletha-rules` of the `ratchet` row (phase `static`), after the lint presets' steps,
+  one per root whatever the number of build tools:
+  `rm -rf .aletha/.cache/ratchet-aletha-rules && mkdir -p .aletha/.cache/ratchet-aletha-rules && ( <cli> rules --out .aletha/.cache/ratchet-aletha-rules/aletha-rules.sarif )`,
+  then `--sarif .aletha/.cache/ratchet-aletha-rules/*.sarif`, admitting new rules on a change to
+  `.aletha/gate.json` (which holds the pinned CLI line; with `package.json` the npm paths too).
+  The baseline next step, the gate step and the `AGENTS.md` text read the same steps, so the
+  first baseline holds the rules' findings. A root with `package.json` alone gets no such step:
+  its gate config is byte for byte the one without it.
 - A Python root (uv, Poetry, pip; rivals excepted) gets ruff's lint preset (#802):
   `.aletha/ratchet/ruff.toml` sets `respect-gitignore = false` (no unprotected `.gitignore` or
   `.ignore` line hides a tracked file), `exclude` with ruff's default list without `dist`
@@ -126,9 +137,10 @@ status: verified
   `max-nested-blocks = 3` (`preview` with `explicit-preview-rules`), and the `ratchet` row (phase
   `static`, no `edit` without ESLint) runs, after ESLint when there is a `package.json`,
   `rm -rf .aletha/.cache/ratchet-ruff && mkdir -p .aletha/.cache/ratchet-ruff && ( uv run --no-sync ruff check --config .aletha/ratchet/ruff.toml --ignore-noqa --output-format sarif --output-file .aletha/.cache/ratchet-ruff/ruff.sarif --exit-zero . )`
-  (`poetry run ruff`, `python -I -m ruff` for the others), then `ratchet check` with
-  `--sarif .aletha/.cache/ratchet-ruff/*.sarif`, admitting new rules on a change to
-  `.aletha/ratchet`, `pyproject.toml` and the lockfile (`requirements.txt` for pip), after the
+  (`poetry run ruff`, `python -I -m ruff` for the others), then the `aletha-rules` step (see the
+  bullet on Aletha's own rules), then `ratchet check` with
+  `--sarif .aletha/.cache/ratchet-ruff/*.sarif .aletha/.cache/ratchet-aletha-rules/*.sarif`, admitting new rules on a change to
+  `.aletha/ratchet`, `pyproject.toml`, the lockfile (`requirements.txt` for pip) and `.aletha/gate.json`, after the
   npm paths only with `package.json`. The baseline next step starts
   ``Install ruff with `uv add --dev ruff` `` (Poetry: `poetry add --group dev ruff`; pip: a
   pinned line `ruff==<version>` in requirements.txt, then
@@ -145,15 +157,17 @@ status: verified
   and `uniq-by-line: false`), and the `ratchet` row (phase `static`, no `edit` without ESLint),
   over the folders of the module's packages that `go list -deps ./...` reaches, runs
   `rm -rf .aletha/.cache/ratchet-golangci-lint && mkdir -p .aletha/.cache/ratchet-golangci-lint && ( packages=$(go list -mod=readonly -deps -f '{{if .Module}}{{if .Module.Main}}{{.Dir}}{{end}}{{end}}' ./...) && go run -mod=readonly github.com/golangci/golangci-lint/v2/cmd/golangci-lint run --config .aletha/ratchet/.golangci.yml --output.text.path stderr --output.sarif.path .aletha/.cache/ratchet-golangci-lint/golangci-lint.sarif --issues-exit-code 0 $packages )`,
-  then `ratchet check` with `--sarif .aletha/.cache/ratchet-golangci-lint/*.sarif`, admitting
-  new rules on a change to `.aletha/ratchet`, `go.mod` and `go.sum`. The baseline next step and
+  then the `aletha-rules` step, then `ratchet check` with
+  `--sarif .aletha/.cache/ratchet-golangci-lint/*.sarif .aletha/.cache/ratchet-aletha-rules/*.sarif`, admitting
+  new rules on a change to `.aletha/ratchet`, `go.mod`, `go.sum` and `.aletha/gate.json`. The baseline next step and
   the row's `fix` name the install
   ``golangci-lint with `go get -tool github.com/golangci/golangci-lint/v2/cmd/golangci-lint@<version>` ``.
 - A root with `package.json` and a build manifest is set up as one without the manifest, rival Python
   lockfiles included (their tools get no row and no toolchain step), and its `.aletha/gate.json` gets each build tool's row (`maven-verify`
   running `./mvnw -B verify` with `mvnw` at the root, else `mvn -B verify`; `gradle-check`,
   `cargo-test`, `pytest`, `phpunit`, `go-test`), phase `exec`, after the script rows and before
-  `ratchet`; no build tool gets a ratchet row of its own (a lint preset's step joins `ratchet`).
+  `ratchet`; no build tool gets a ratchet row of its own (a lint preset's step and Aletha's own
+  rules join `ratchet`).
   Rival Python lockfiles (`uv.lock` and `poetry.lock` next to `pyproject.toml`) get no row and
   no ruff step or config; a next step names both files with their tools (delete the
   stale one, then add the remaining tool's row) and both candidate rows,
@@ -253,14 +267,17 @@ without a remote, and the same run after `git remote add origin`. Then, in a cop
 as it was; without `--cli` and with the harnesses claude, codex and omp the twelve `created:`
 lines, the counts and the `hooks: claude: stop hook …; no edit hook` and
 `hooks: omp: stop hook …; no edit hook` lines, the gate rows `cargo-test=cargo test --locked`,
-`skills`, `corrections`, `feature-map`, `map-drift`, no ratchet config, a workflow with the
+`ratchet=` with the `aletha-rules` step run by `npx --yes aletha@<version>` and admission on
+`.aletha/ratchet .aletha/gate.json`, `skills`, `corrections`, `feature-map`, `map-drift`, no ESLint config, a workflow with the
 `actions-rust-lang/setup-rust-toolchain` step and the step `Install pr/ (cargo)` running
 `cargo fetch --locked`, no npm install and no `corepack`, equal to the output of
 `gate workflow --cli … --root .` in that folder, `npx --yes aletha@<version> hook stop --harness claude`
 in `.claude/settings.json` (`<version>` from `packages/cli/package.json`) and no `hook edit`,
 no `EDIT_COMMAND`, `hook edit` or `tool_result` in `.omp/hooks/pre/aletha.ts`, the same start
-hook with that pinned line in both files, the manifest's `inputs.cli` that line, no `eslint`,
-`ratchet`, `baseline` or `admit` in the next steps and the `AGENTS.md`, `gate run --only skills,corrections`
+hook with that pinned line in both files, the manifest's `inputs.cli` that line, no `eslint` in
+the next steps and the `AGENTS.md`, the first next step `1. Create the baseline and commit .aletha/baseline.json:`
+with the `aletha-rules` step and `ratchet update --init --sarif .aletha/.cache/ratchet-aletha-rules/*.sarif`, `- After upgrading aletha,`
+and `` `.aletha/gate.json`; `` in the text, `gate run --only skills,corrections`
 green, the manifest with the workflow's entry and no ratchet config's, and a second run with `12 kept`. Last, in
 copies of `fixtures/init/detect/mixed/`
 (`package.json`, `package-lock.json`, `pom.xml`): the rows of the written `.aletha/gate.json` up to
@@ -277,11 +294,12 @@ copy of the Cargo fixture with `Cargo.lock` and no GitHub Actions: no workflow, 
 between the corrections file and `AGENTS.md`, nine `created:` lines, the config holding
 `respect-gitignore = false`, the `exclude` and `extend-exclude` lines, the select line and the four limits, the
 rows `pytest=uv run pytest` and `ratchet (static)`, the `ratchet` row starting with the ruff step
-above, judging `.aletha/.cache/ratchet-ruff/*.sarif`, admitting only on
-`.aletha/ratchet pyproject.toml uv.lock`, its fix naming ruff's install with `uv add --dev ruff`,
+above, then the `aletha-rules` step, judging `.aletha/.cache/ratchet-ruff/*.sarif` and
+`.aletha/.cache/ratchet-aletha-rules/*.sarif`, admitting only on
+`.aletha/ratchet pyproject.toml uv.lock .aletha/gate.json`, its fix naming ruff's install with `uv add --dev ruff`,
 without `edit`, the manifest with the config's entry, the next step installing ruff with
-`uv add --dev ruff` before the baseline command, the gate step naming `ratchet` red, an
-`AGENTS.md` naming `.aletha/ratchet/`, `pyproject.toml` and `uv.lock` and no ESLint, and a
+`uv add --dev ruff` before the baseline command over both steps, the gate step naming `ratchet` red, an
+`AGENTS.md` naming `.aletha/ratchet/`, `pyproject.toml`, `uv.lock` and `.aletha/gate.json` and no ESLint, and a
 second run with `9 kept`. Last, the mixed fixture with `pyproject.toml` and `uv.lock`: both
 configs created, the next step installing ESLint's packages and ruff, the rows
 `maven-verify`, `pytest`, `ratchet (static)`, one `ratchet` row running ESLint, then ruff, with
@@ -292,9 +310,10 @@ logs ruff wrote (`fixtures/sarif/ruff/`). Then a Go root, once with `go.mod` alo
 config holding `version: "2"`, the thresholds, `godox`'s keywords, `require-specific: true`,
 `generated: disable`, both exclusion paths and the lifted caps, the rows `go-test=go test ./...`
 and `ratchet (static)`, the `ratchet` row
-starting with the golangci-lint step above, judging `.aletha/.cache/ratchet-golangci-lint/*.sarif`,
-admitting only on `.aletha/ratchet go.mod go.sum`, without `edit`, and its fix and the baseline
-next step naming the `go get -tool` install. The drive installs no Go;
+starting with the golangci-lint step above, then the `aletha-rules` step, judging
+`.aletha/.cache/ratchet-golangci-lint/*.sarif` and `.aletha/.cache/ratchet-aletha-rules/*.sarif`,
+admitting only on `.aletha/ratchet go.mod go.sum .aletha/gate.json`, without `edit`, and its fix and the baseline
+next step (over both steps) naming the `go get -tool` install. The drive installs no Go;
 `packages/cli/src/init/lint-presets.test.ts` judges logs golangci-lint wrote
 (`fixtures/sarif/golangci-lint/`). Between the mixed Python root and the Go roots, six roots
 with the harness codex: a uv root with `.mypy.ini` (rows `pytest=uv run pytest`,

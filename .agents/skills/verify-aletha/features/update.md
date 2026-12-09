@@ -48,7 +48,10 @@ status: verified
   command that creates the baseline. Likewise a root with `mypy.ini` or `.mypy.ini` (#804), or
   with `.importlinter` (#807), and a Python build tool renders `.aletha/gate.json` with the `mypy`
   or `import-linter` row after the build tool's row, so on a root `init` set up before it the gate
-  config is behind.
+  config is behind. And on a root with any build tool the rendered `.aletha/gate.json` holds the
+  `aletha-rules` step of Aletha's own rules in its `ratchet` row and `AGENTS.md` names `aletha`
+  and `.aletha/gate.json` (#821), so on a root `init` set up before it both are behind; after the
+  update the row is red until the baseline holds the rules' counts, which its `fix` names.
   One line each: `current`, `will be replaced`, `changed locally`, `deleted locally` or
   `will be created`, a colon and the path. A templated file's state is core's `fileState` with the
   SHA-256 of the file and of the rendering; a hook file is `current` when `init`'s merge leaves it,

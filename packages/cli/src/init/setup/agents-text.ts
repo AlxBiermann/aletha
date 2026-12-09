@@ -1,5 +1,8 @@
 import { RATCHET_ESLINT_CONFIG_PATH, ratchetCommands } from "@aletha/core";
-import type { LintPreset } from "@aletha/core";
+import type { LintPreset, SarifStep } from "@aletha/core";
+
+/** The id of the ratchet step that runs Aletha's own rules (`aletha rules`); the text names its tool `aletha`. */
+export const OWN_RULES_ID = "aletha-rules";
 
 /** The ratchet's command lines the text names (`ratchetCommands(…)`), and what admits a rule. */
 interface RatchetText {
@@ -7,9 +10,9 @@ interface RatchetText {
   readonly update: string;
   /** The command that admits a new rule's existing counts (`admit`). */
   readonly admit: string;
-  /** What is upgraded to bring a new rule: the plugin, the presets' linters. */
+  /** What is upgraded to bring a new rule: the plugin, the steps' linters, aletha for its own rules. */
   readonly upgraded: string;
-  /** The configs a rule is turned on in. */
+  /** The configs a rule is turned on in; "" when no config of the ratchet holds one. */
   readonly configs: string;
   /** The lines naming the paths whose change lets the gate accept admitted counts. */
   readonly accepted: readonly string[];
@@ -33,9 +36,13 @@ function orList(items: readonly string[]): string {
     : `${items.slice(0, -1).join(", ")} or ${items.at(-1) ?? ""}`;
 }
 
-/** What admits a new rule: ESLint's paths (with `eslint`), then each preset's linter, config and paths. */
-function admissionText(eslint: boolean, presets: readonly LintPreset[]) {
-  if (presets.length === 0) {
+/** What admits a new rule: ESLint's paths (with `eslint`), then each step's linter and paths, each preset's config. */
+function admissionText(
+  eslint: boolean,
+  presets: readonly LintPreset[],
+  steps: readonly SarifStep[],
+) {
+  if (steps.length === 0) {
     return {
       upgraded: "eslint-plugin-aletha",
       configs: ESLINT_CONFIG,
@@ -50,12 +57,10 @@ function admissionText(eslint: boolean, presets: readonly LintPreset[]) {
   const npm = eslint
     ? [ESLINT_CONFIG, "the root `package.json` or its pnpm, npm, Yarn or Bun lockfile"]
     : [];
-  const paths = quoted(presets.flatMap(({ step }) => step.admission));
+  const paths = quoted(steps.flatMap(({ admission }) => admission));
+  const tools = steps.map(({ id }) => (id === OWN_RULES_ID ? "aletha" : id));
   return {
-    upgraded: orList([
-      ...(eslint ? ["eslint-plugin-aletha"] : []),
-      ...once(presets.map(({ step }) => step.id)),
-    ]),
+    upgraded: orList([...(eslint ? ["eslint-plugin-aletha"] : []), ...once(tools)]),
     configs: orList([
       ...(eslint ? [ESLINT_CONFIG] : []),
       ...quoted(presets.map(({ config }) => config.path)),
@@ -69,19 +74,22 @@ function admissionText(eslint: boolean, presets: readonly LintPreset[]) {
 
 /**
  * The text's command lines for the CLI and the ratchet: ESLint on a root with `package.json`, and
- * the lint presets of its build tools.
+ * the ratchet's SARIF steps `steps` (`ratchetSteps`), whose configs are those of `presets`.
  */
 export function agentsTextInput(input: {
   readonly cli: string;
   readonly javascript: { readonly eslint: string } | null;
   readonly presets: readonly LintPreset[];
+  readonly steps: readonly SarifStep[];
 }): AgentsTextInput {
-  const { cli, javascript, presets } = input;
-  if (javascript === null && presets.length === 0) return { cli, ratchet: null };
+  const { cli, javascript, presets, steps } = input;
+  if (javascript === null && steps.length === 0) return { cli, ratchet: null };
   const eslint = javascript === null ? {} : { eslint: javascript.eslint };
-  const sarifSteps = presets.map(({ step }) => step);
-  const { update, admit } = ratchetCommands({ cli, ...eslint, sarifSteps });
-  return { cli, ratchet: { update, admit, ...admissionText(javascript !== null, presets) } };
+  const { update, admit } = ratchetCommands({ cli, ...eslint, sarifSteps: steps });
+  return {
+    cli,
+    ratchet: { update, admit, ...admissionText(javascript !== null, presets, steps) },
+  };
 }
 
 /**
@@ -93,7 +101,7 @@ function baselineRule(ratchet: RatchetText | null): string[] {
   return [
     "- The baseline `.aletha/baseline.json` only shrinks. After a violation was removed, lower it:",
     `  \`${ratchet.update}\``,
-    `- After upgrading ${ratchet.upgraded} or turning a rule on in ${ratchet.configs},`,
+    `- After upgrading ${ratchet.upgraded}${ratchet.configs === "" ? "" : ` or turning a rule on in ${ratchet.configs}`},`,
     "  admit the new rule's existing violations and commit the baseline in the same change:",
     `  \`${ratchet.admit}\``,
     ...ratchet.accepted,
