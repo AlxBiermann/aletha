@@ -197,4 +197,6 @@
     existing violation of a SARIF rule may grow until the tool reports it as a second one.
     `check --files` refuses `--sarif`, because a log lists only the files with results and an
     unanalysed file would pass as clean; a per-edit row for SARIF tools comes with the stack
-    packs. `aletha init` does not write a SARIF row yet (#678).
+    packs. `aletha init`'s planner runs SARIF steps in its `ratchet` and `ratchet-exec` rows
+    (#799, [init-gate.md](init-gate.md#sarif-steps)); the CLI passes none until the first stack's
+    lint preset (#683).

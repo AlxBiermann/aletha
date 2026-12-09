@@ -6,6 +6,13 @@
  */
 import { CORRECTIONS_PATH } from "./correction.ts";
 import { CHECK_ID, CHECK_ID_MESSAGE, DEFAULT_BASE } from "./gate-config.ts";
+import {
+  REPORTS,
+  phaseAndAdmissionIssues,
+  reportsFolder,
+  stepIntoReports,
+} from "./init-sarif-step.ts";
+import type { SarifStep } from "./init-sarif-step.ts";
 
 /** The ESLint config the `ratchet` row passes with `--config`; ESLint never discovers this name. */
 export const RATCHET_ESLINT_CONFIG_PATH = "eslint.config.ratchet.mjs";
@@ -33,6 +40,12 @@ const ADMISSION_PATHS = [
   "bun.lock",
   "bun.lockb",
 ];
+
+/**
+ * The folder every stack's linter config for the ratchet lives in: an admission path whenever a
+ * SARIF step is given, protected by the policy `init` writes (`INITIAL_PROTECTED_PATHS`).
+ */
+const RATCHET_CONFIG_FOLDER = ".aletha/ratchet";
 
 const JS_EXTENSIONS = ["js", "mjs", "cjs", "jsx"];
 const TS_EXTENSIONS = ["ts", "mts", "cts", "tsx"];
@@ -71,8 +84,10 @@ export interface InitialGateConfig {
 export interface RatchetCommandLines {
   /** The Aletha CLI, for example `pnpm exec aletha`. */
   readonly cli: string;
-  /** The repository's ESLint, for example `pnpm exec eslint`. */
-  readonly eslint: string;
+  /** The repository's ESLint, for example `pnpm exec eslint`; optional with a SARIF step. */
+  readonly eslint?: string;
+  /** The linters that write SARIF, in this order after ESLint; none when absent. */
+  readonly sarifSteps?: readonly SarifStep[];
 }
 
 /** A build tool's row of the planned gate, run in phase `exec`: each value one line, not blank. */
@@ -95,6 +110,8 @@ export interface InitialGateInput {
   readonly typescript: boolean;
   /** The build tools' rows, in this order after the script rows; none when absent. */
   readonly buildChecks?: readonly InitialBuildCheck[];
+  /** The ratchet's SARIF linters (`RatchetCommandLines.sarifSteps`); none when absent. */
+  readonly sarifSteps?: readonly SarifStep[];
 }
 
 export interface RatchetEslintInput {
@@ -108,8 +125,10 @@ export interface RatchetEslintInput {
 
 /** The shell commands of baseline mode in the target repository, each one line. */
 export interface RatchetCommands {
-  /** The `ratchet` row: lint into a fresh report, then `ratchet check` against the baseline. */
-  readonly check: string;
+  /** The `ratchet` row: ESLint and the `static` steps, then `ratchet check`; absent without both. */
+  readonly check?: string;
+  /** The `ratchet-exec` row: the `exec` steps, then `ratchet check`; absent without one. */
+  readonly checkExec?: string;
   /** Creates the first `.aletha/baseline.json` from the violations the repository has now. */
   readonly init: string;
   /** Lowers the baseline after a violation was removed. */
@@ -179,24 +198,105 @@ function lintIntoReport(eslint: string): string {
   return `mkdir -p .aletha/.cache && rm -f ${ESLINT_REPORT} && ${eslintInto(eslint, ESLINT_REPORT, ".")}`;
 }
 
+/** What one `ratchet` call reads: the commands that write its input, and the options naming it. */
+interface RatchetInput {
+  readonly run: string;
+  readonly reports: string;
+}
+
 /**
- * The commands of baseline mode for a repository whose CLI and ESLint run as `cli` and `eslint`:
- * the `ratchet` row of the gate, the command that creates the first baseline (what `init` prints
- * as the next step), the one that lowers it, and the one that admits a new rule's counts. Each
- * runs in the repository root under `sh`. The row admits a rule its base does not know only on a
- * branch that changes one of `ADMISSION_PATHS`.
- * Throws an `InitGateError` for a blank or multi-line `cli` or `eslint`.
+ * ESLint (when given) and `steps`, then their reports: `--eslint-json` and one `--sarif` glob per
+ * step. A step that wrote no log leaves its glob as it is, which the ratchet refuses as a missing
+ * file: a step cannot fail open.
  */
-export function ratchetCommands({ cli, eslint }: RatchetCommandLines): RatchetCommands {
-  refuse(lineIssues({ cli, eslint }));
-  const lint = lintIntoReport(eslint.trim());
-  const ratchet = `${cli.trim()} ratchet`;
-  const admission = `--admit-new-rules-if-changed ${ADMISSION_PATHS.join(" ")}`;
+function ratchetInput(eslint: string | undefined, steps: readonly SarifStep[]): RatchetInput {
+  const lint = eslint === undefined ? [] : [lintIntoReport(eslint)];
+  const json = eslint === undefined ? [] : [`--eslint-json ${ESLINT_REPORT}`];
+  const sarif = steps.map(({ id }) => `${reportsFolder(id)}/*.sarif`);
   return {
-    check: `${lint} && ${ratchet} check --eslint-json ${ESLINT_REPORT} --base ${DEFAULT_BASE} ${admission}`,
-    init: `${lint} && ${ratchet} update --init --eslint-json ${ESLINT_REPORT}`,
-    update: `${lint} && ${ratchet} update --eslint-json ${ESLINT_REPORT}`,
-    admit: `${lint} && ${ratchet} update --eslint-json ${ESLINT_REPORT} --admit-new-rules`,
+    run: [...lint, ...steps.map(stepIntoReports)].join(" && "),
+    reports: [...json, ...(sarif.length === 0 ? [] : [`--sarif ${sarif.join(" ")}`])].join(" "),
+  };
+}
+
+/** `ADMISSION_PATHS`, then with any step `.aletha/ratchet` and each step's paths: each once. */
+function admissionPaths(steps: readonly SarifStep[]): readonly string[] {
+  if (steps.length === 0) return ADMISSION_PATHS;
+  const paths = steps.flatMap(({ admission }) => admission);
+  return [...new Set([...ADMISSION_PATHS, RATCHET_CONFIG_FOLDER, ...paths])];
+}
+
+/** The issue of a step's `id` at `key`: blank, multi-line, not kebab-case, or one of `ids`. */
+function stepIdIssues(key: string, id: string, ids: ReadonlySet<string>): string[] {
+  const line = lineIssues({ [key]: id });
+  if (line.length > 0) return line;
+  if (!CHECK_ID.test(id)) return [`${key}: ${CHECK_ID_MESSAGE}`];
+  return ids.has(id) ? [`${key}: ${JSON.stringify(id)} repeats the id of another step`] : [];
+}
+
+/** The issue of a step's `run` at `key`: blank, multi-line, or without `{reports}`. */
+function stepRunIssues(key: string, run: string): string[] {
+  const line = lineIssues({ [key]: run });
+  if (line.length > 0) return line;
+  return run.includes(REPORTS) ? [] : [`${key}: must write its SARIF logs into ${REPORTS}`];
+}
+
+/** The issues of the step at `key`, whose `id` must not be among `ids`. */
+function stepIssues(step: SarifStep, key: string, ids: ReadonlySet<string>): string[] {
+  return [
+    ...stepIdIssues(`${key}.id`, step.id, ids),
+    ...stepRunIssues(`${key}.run`, step.run),
+    ...phaseAndAdmissionIssues(step, key),
+  ];
+}
+
+/** `sarifSteps` once each line of `lines` and every step is one the planner can run; refuses others. */
+function checkedSteps({ cli, eslint, sarifSteps = [] }: RatchetCommandLines): readonly SarifStep[] {
+  refuse(lineIssues({ cli, ...(eslint === undefined ? {} : { eslint }) }));
+  const ids = new Set<string>();
+  const issues = sarifSteps.flatMap((step, index) => {
+    const found = stepIssues(step, `sarifSteps.${String(index)}`, ids);
+    ids.add(step.id);
+    return found;
+  });
+  const none = eslint === undefined && sarifSteps.length === 0;
+  refuse(none ? ["sarifSteps: without eslint, give at least one step"] : issues);
+  return sarifSteps;
+}
+
+/**
+ * The commands of baseline mode for a repository whose CLI runs as `cli`, with ESLint as `eslint`
+ * and the linters `sarifSteps`: the `ratchet` row (ESLint and the `static` steps) and the
+ * `ratchet-exec` row (the `exec` steps) of the gate, each absent without its input, and the
+ * commands that create the first baseline (what `init` prints as the next step), lower it, and
+ * admit a new rule's counts, which run every tool of both rows, so one baseline holds them all.
+ * Each runs in the repository root under `sh`. A row admits a rule its base does not know only on
+ * a branch that changes one of `admissionPaths`.
+ * Throws an `InitGateError` for a blank or multi-line `cli` or `eslint`, neither `eslint` nor a
+ * step, and a step `checkedSteps` refuses, one issue per key.
+ */
+export function ratchetCommands(
+  lines: RatchetCommandLines & { readonly eslint: string },
+): RatchetCommands & { readonly check: string };
+export function ratchetCommands(lines: RatchetCommandLines): RatchetCommands;
+export function ratchetCommands(lines: RatchetCommandLines): RatchetCommands {
+  const steps = checkedSteps(lines);
+  const eslint = lines.eslint?.trim();
+  const ratchet = `${lines.cli.trim()} ratchet`;
+  const admission = `--admit-new-rules-if-changed ${admissionPaths(steps).join(" ")}`;
+  const check = ({ run, reports }: RatchetInput) =>
+    `${run} && ${ratchet} check ${reports} --base ${DEFAULT_BASE} ${admission}`;
+  const statics = steps.filter(({ phase }) => phase === "static");
+  const execs = steps.filter(({ phase }) => phase === "exec");
+  const all = ratchetInput(eslint, steps);
+  return {
+    ...(eslint === undefined && statics.length === 0
+      ? {}
+      : { check: check(ratchetInput(eslint, statics)) }),
+    ...(execs.length === 0 ? {} : { checkExec: check(ratchetInput(undefined, execs)) }),
+    init: `${all.run} && ${ratchet} update --init ${all.reports}`,
+    update: `${all.run} && ${ratchet} update ${all.reports}`,
+    admit: `${all.run} && ${ratchet} update ${all.reports} --admit-new-rules`,
   };
 }
 
@@ -211,7 +311,7 @@ export function ratchetCommands({ cli, eslint }: RatchetCommandLines): RatchetCo
  * refuses. The filter matters: `ratchet check --files` refuses a listed file ESLint did not
  * report, so a file the config does not judge would turn the row red.
  */
-function ratchetEdit({ cli, eslint }: RatchetCommandLines, typescript: boolean): string {
+function ratchetEdit(cli: string, eslint: string, typescript: boolean): string {
   const ignored = [...IGNORED.flatMap((dir) => [`${dir}/*`, `*/${dir}/*`]), ".aletha/*"];
   const sources = sourceExtensions(typescript).map((extension) => `*.${extension}`);
   const select = `set -- && for f in {files}; do [ -f "$f" ] || continue; case "$f" in ${ignored.join("|")}) ;; ${sources.join("|")}) set -- "$@" "$f" ;; esac; done`;
@@ -246,16 +346,69 @@ function builtinChecks(cli: string): InitialGateCheck[] {
   ];
 }
 
-/** The `ratchet` row (`static`), the only row with an `edit` command (`ratchetEdit`). */
-function ratchetCheck(lines: RatchetCommandLines, typescript: boolean): InitialGateCheck {
-  const commands = ratchetCommands(lines);
-  return {
-    id: "ratchet",
-    run: commands.check,
-    edit: ratchetEdit(lines, typescript),
-    phase: "static",
-    fix: `ESLint did not run or left no report: install eslint and every package ${RATCHET_ESLINT_CONFIG_PATH} imports; no baseline yet: create it with \`${commands.init}\` and commit .aletha/baseline.json; a count above the baseline: each finding's message names its fix, apply it at the cause; after a violation was removed, lower the baseline with \`${commands.update}\`; after upgrading eslint-plugin-aletha or turning a rule on in ${RATCHET_ESLINT_CONFIG_PATH}, admit the new rule's existing violations with \`${commands.admit}\` and commit .aletha/baseline.json in the same change`,
-  };
+/**
+ * The `fix` of a ratchet row over ESLint (when `eslint`) and `steps`: what to repair when a tool
+ * did not run, and the three baseline commands of `commands`.
+ */
+function ratchetFix(
+  eslint: boolean,
+  steps: readonly SarifStep[],
+  commands: RatchetCommands,
+): string {
+  const ids = steps.map(({ id }) => id).join(", ");
+  const failed = [
+    ...(eslint
+      ? [
+          `ESLint did not run or left no report: install eslint and every package ${RATCHET_ESLINT_CONFIG_PATH} imports`,
+        ]
+      : []),
+    ...(steps.length === 0
+      ? []
+      : [
+          `a SARIF step (${ids}) failed or wrote no log into its .aletha/.cache/ratchet-<id>/, which the ratchet names as a missing file: run it alone, install its tool and repair its config`,
+        ]),
+  ];
+  const upgraded = [
+    ...(eslint
+      ? [`upgrading eslint-plugin-aletha or turning a rule on in ${RATCHET_ESLINT_CONFIG_PATH}`]
+      : []),
+    ...(steps.length === 0
+      ? []
+      : [`upgrading the tool of a SARIF step (${ids}) or turning a rule on in its config`]),
+  ];
+  return [
+    ...failed,
+    `no baseline yet: create it with \`${commands.init}\` and commit .aletha/baseline.json`,
+    "a count above the baseline: each finding's message names its fix, apply it at the cause",
+    `after a violation was removed, lower the baseline with \`${commands.update}\``,
+    `after ${upgraded.join(" or ")}, admit the new rule's existing violations with \`${commands.admit}\` and commit .aletha/baseline.json in the same change`,
+  ].join("; ");
+}
+
+/**
+ * The ratchet's rows, each left out without its input: `ratchet-exec` (phase `exec`) over the
+ * `exec` steps, then `ratchet` (`static`) over ESLint and the `static` steps. Only `ratchet` with
+ * ESLint has an `edit` command (`ratchetEdit`, ESLint's alone): `ratchet check --files` refuses
+ * `--sarif`.
+ */
+function ratchetRows(input: InitialGateInput): InitialGateCheck[] {
+  const { cli, eslint, typescript, sarifSteps = [] } = input;
+  if (eslint === undefined && sarifSteps.length === 0) return [];
+  const commands = ratchetCommands(input);
+  const { check, checkExec } = commands;
+  const ofPhase = (phase: SarifStep["phase"]) => sarifSteps.filter((step) => step.phase === phase);
+  const edit = eslint === undefined ? {} : { edit: ratchetEdit(cli, eslint, typescript) };
+  const fix = ratchetFix(eslint !== undefined, ofPhase("static"), commands);
+  return [
+    ...(checkExec === undefined
+      ? []
+      : [
+          { id: "ratchet-exec", run: checkExec, fix: ratchetFix(false, ofPhase("exec"), commands) },
+        ]),
+    ...(check === undefined
+      ? []
+      : [{ id: "ratchet", run: check, ...edit, phase: "static" as const, fix }]),
+  ];
 }
 
 /** The issue of a one-line build row `id`: not kebab-case as the gate requires, or in `ids`. */
@@ -286,15 +439,16 @@ function buildCheckIssues(
 /**
  * The first `.aletha/gate.json` of a repository: one row per script among `lint`, `typecheck` and
  * `test` it has (`scripts`), then the build tools' rows as given (both phase `exec`: they run its
- * code), the `ratchet` row (`static`) when `eslint` is given, then the built-ins `skills`,
- * `corrections`, `feature-map` and `map-drift`. Only the `ratchet` row has an `edit` command: a
- * package script and a build tool take no file list, and a built-in has none. No `budgetSeconds`
- * and no `stop`: the product's defaults apply. Throws an `InitGateError` for a blank or multi-line
- * `scripts.run`, `cli` or `eslint`, and for a build row whose `id` or `run` is blank or more than
- * one line, or whose `id` is not kebab-case or repeats another row's.
+ * code), the ratchet's rows (`ratchetRows`: `ratchet-exec` with an `exec` step, `ratchet` with
+ * `eslint` or a `static` step), then the built-ins `skills`, `corrections`, `feature-map` and
+ * `map-drift`. Only the `ratchet` row with ESLint has an `edit` command: a package script and a
+ * build tool take no file list, and a built-in has none. No `budgetSeconds` and no `stop`: the
+ * product's defaults apply. Throws an `InitGateError` for a blank or multi-line `scripts.run`,
+ * `cli` or `eslint`, for a SARIF step `ratchetCommands` refuses, and for a build row whose `id` or
+ * `run` is blank or more than one line, or whose `id` is not kebab-case or repeats another row's.
  */
 export function initialGateConfig(input: InitialGateInput): InitialGateConfig {
-  const { scripts, cli, eslint, typescript, buildChecks = [] } = input;
+  const { scripts, cli, eslint, buildChecks = [] } = input;
   refuse(
     lineIssues({
       ...(scripts === undefined ? {} : { "scripts.run": scripts.run }),
@@ -309,10 +463,7 @@ export function initialGateConfig(input: InitialGateInput): InitialGateConfig {
           id: script,
           run: `${scripts.run.trim()} ${script}`,
         }));
-  const tail = [
-    ...(eslint === undefined ? [] : [ratchetCheck({ cli, eslint }, typescript)]),
-    ...builtinChecks(cli.trim()),
-  ];
+  const tail = [...ratchetRows(input), ...builtinChecks(cli.trim())];
   refuse(
     buildCheckIssues(
       buildChecks,
