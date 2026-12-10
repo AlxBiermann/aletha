@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "issue": 884,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A new policy protects pinned Delos keys and leaves receipts and config to the agent",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-policy.test.ts -t Delos",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/884/P1.txt",
+      "sourceHash": "b1bfe24a9e38fa07845d709a6e32c8c8258a2d4f3e77bd438653aac73198d0ca",
+      "changeHash": "dba39e312f6fab0431c39d3aa9aff76cbb03e42e37d840a7bf93728d4ea9efbd"
+    },
+    {
+      "id": "P2",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/884/P2.txt",
+      "sourceHash": "b1bfe24a9e38fa07845d709a6e32c8c8258a2d4f3e77bd438653aac73198d0ca",
+      "changeHash": "dba39e312f6fab0431c39d3aa9aff76cbb03e42e37d840a7bf93728d4ea9efbd"
+    }
+  ]
+}
