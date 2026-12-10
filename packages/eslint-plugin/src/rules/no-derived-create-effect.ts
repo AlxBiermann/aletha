@@ -106,6 +106,13 @@ function solidName(callee: Node, sourceCode: SourceCode): string | undefined {
   return staticName(inner.property, inner.computed);
 }
 
+/** Whether `init` calls Solid's `createSignal` or `createStore`, behind TypeScript's wrappers. */
+function createsState(init: Node | null | undefined, sourceCode: SourceCode): boolean {
+  const inner = init === null || init === undefined ? undefined : unwrapped(init);
+  if (inner?.type !== "CallExpression") return false;
+  return STATE.has(solidName(inner.callee as Node, sourceCode) ?? "");
+}
+
 /**
  * The array pattern `[getter, setter]` that declares `callee` as its second element, initialised
  * with Solid's `createSignal(…)` or `createStore(…)`; none for any other variable.
@@ -115,9 +122,8 @@ function setterPattern(callee: Node, sourceCode: SourceCode) {
   if (def?.type !== "Variable") return undefined;
   const pattern = (def.name as Node).parent;
   if (pattern?.type !== "ArrayPattern" || pattern.elements[1] !== def.name) return undefined;
-  const init = def.node.init === null ? undefined : unwrapped(def.node.init as Node);
-  if (def.node.id !== pattern || init?.type !== "CallExpression") return undefined;
-  return STATE.has(solidName(init.callee as Node, sourceCode) ?? "") ? pattern : undefined;
+  if (def.node.id !== pattern) return undefined;
+  return createsState(def.node.init as Node | null, sourceCode) ? pattern : undefined;
 }
 
 /** `{ <name>: true }` among an options object's properties. */
