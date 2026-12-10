@@ -1,10 +1,10 @@
 ## Summary
 
 `ticket.mjs lint`, `start` and `new --status Ready` now refuse a `## Scope` bullet whose note names
-a second repo path, with `"## Scope" line "<line>" names a second path in its note. Fix: one path
-per bullet`. Before, such a path sat in the note unseen: `ship` reported it as outside Scope (#868)
-and the overlap check never saw it. Notes with rule ids, package names, flags or paths relative to
-something else stay valid.
+a second repo path: the error quotes the line and says `names a second path in its note. Fix: one
+path per bullet`. Before, such a path sat in the note unseen: `ship` reported it as outside Scope
+(#868) and the overlap check never saw it. Notes with rule ids, package names, flags or paths
+relative to something else stay valid.
 
 ## Changes
 
