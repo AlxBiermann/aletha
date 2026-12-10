@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 838,
+  "hash": "6305d53a1af7abde78af97e26acff9ec2ebf26d459c2736880bf113bdbe2b645",
+  "criteria": "- [ ] **P1** The table gives a Composer root the PHPMD step with its command, phase and admission paths: `pnpm exec vitest run --config vitest.config.ts packages/core/src/lint-preset-rows.test.ts -t \"gives composer the phpmd step\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** The ruleset maps the four thresholds PHPMD has: `pnpm exec vitest run --config vitest.config.ts packages/core/src/lint-preset-rows.test.ts -t \"writes a phpmd ruleset with the thresholds\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** The committed log is read per rule, and one more finding in a second log is red against a baseline of the first: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/lint-presets.test.ts -t \"judges the log phpmd writes for the preset\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** `init` on a Composer root writes the ruleset and the row with the step: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/run.test.ts -t \"writes the phpmd preset on a composer root\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P5** `node .agents/skills/verify-aletha/scripts/drive.mjs init` exits 0.\n- [ ] **P6** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-10",
+  "changes": []
+}
