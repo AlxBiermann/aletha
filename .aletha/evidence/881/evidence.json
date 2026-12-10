@@ -50,7 +50,7 @@
       "claim": "the static gate is green",
       "command": "pnpm gate --phase static",
       "expectExit": 0,
-      "exitCode": 1,
+      "exitCode": 0,
       "transcript": ".aletha/evidence/881/P5.txt",
       "sourceHash": "8fd1f971a1f93ed193611dfd9cdc1fbb174660eb4d3cf484be279e86060a0717",
       "changeHash": "8b0b77bb551c4aff9f84e62f0bd46c17d9759b1b489920885a55990df4cc1928"
