@@ -1,0 +1,14 @@
+## the preset reports every effect in effects.jsx that only sets signals, each with its fix
+$ eslint --config fixtures/eslint-plugin/solid-preset.config.mjs --format json fixtures/eslint-plugin/solid/effects.jsx
+13:3 aletha/no-derived-create-effect createEffect() setFullName
+14:3 aletha/no-derived-create-effect createRenderEffect() setInitials
+17:3 aletha/no-derived-create-effect createEffect() setState
+24:3 aletha/no-derived-create-effect createEffect() setShout
+exit 1
+
+## the preset passes clean.jsx (createMemo, a storage write, a request, a clamp, untrack, a deferred on)
+$ eslint --config fixtures/eslint-plugin/solid-preset.config.mjs --format json fixtures/eslint-plugin/solid/clean.jsx
+
+exit 0
+
+drive eslint-solid-preset: ok
