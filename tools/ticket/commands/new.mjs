@@ -6,6 +6,7 @@ import { lintTicketBody, parseTicketFile } from "../body.mjs";
 import { UsageError, parseArgs, say } from "../cli.mjs";
 import { Refusal, ghJson, ghOk, tail, withTempFile } from "../github.mjs";
 import { trackerFor } from "../tracker/index.mjs";
+import { repoTopLevel } from "./lint.mjs";
 
 /** Statuses `new` files tickets with; an existing issue in another status is in work. */
 const NEW_STATUSES = ["Backlog", "Ready"];
@@ -67,7 +68,8 @@ function readTicketFile(path, status) {
       "put the issue title on the first line as a level-1 heading",
     );
   }
-  const errors = status === "Ready" ? lintTicketBody(ticket.body) : [];
+  const errors =
+    status === "Ready" ? lintTicketBody(ticket.body, { topLevel: repoTopLevel() }) : [];
   if (errors.length) {
     throw new Refusal(
       `${path} is not agent-ready:\n${errors.map((e) => `  - ${e}`).join("\n")}`,

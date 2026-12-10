@@ -146,6 +146,39 @@ describe("Scope lint", () => {
   });
 });
 
+describe("a second path in a Scope note (#991)", () => {
+  const topLevel = new Set(["packages", "tools", "fixtures", ".agents", "package.json"]);
+  const lint = (scope) => lintTicketBody(ticket(scope), { topLevel });
+  const second = (line) =>
+    `"## Scope" line "${line}" names a second path in its note. Fix: one path per bullet`;
+
+  it("refuses a second path in a note that no bullet covers, a file or a glob", () => {
+    const file = "- `packages/core/src/a.test.ts` shared: also `packages/core/src/b.test.ts`";
+    const glob = "- `.agents/skills/x/features/m.md` covers `fixtures/metrics/rounds/**`";
+    expect(lint(`${file}\n- \`tools/a.mjs\`\n${glob}`)).toEqual([second(file), second(glob)]);
+  });
+
+  it("passes other code spans and paths another bullet covers", () => {
+    const scope = [
+      "- `packages/core/src/gate-config.ts` shared: the `aletha/no-swallowed-catch` entry of `BUILTINS`",
+      "- `packages/cli/src/x.ts` imports `@aletha/core`; `--schema 3` and `COPIED`",
+      "- `.agents/skills/x/features/i.md` shared: names `references/solid.md` and `gate-config.ts`",
+      "- `fixtures/reference/solid/**` new; its `package.json` is protected",
+      "- `.agents/skills/x/features/level.md` covers `packages/core/src/gate-config*`",
+    ].join("\n");
+    expect(lint(scope)).toEqual([]);
+  });
+
+  it("is not a second path to ship and the overlap check, which read without the root names", () => {
+    const line = "- `tools/a.mjs` and `tools/b.mjs`";
+    expect(parseScope(line)).toEqual({
+      entries: [{ glob: "tools/a.mjs", shared: false, note: "and `tools/b.mjs`" }],
+      errors: [],
+    });
+    expect(parseScope(line, { topLevel }).errors).toEqual([second(line)]);
+  });
+});
+
 describe("Scope transition", () => {
   const since = "2026-11-23T10:00:00Z";
 

@@ -17,6 +17,7 @@ export const SCOPE_GRAMMAR_FILE = "tools/ticket/scope.mjs";
 // `- ` at the start of the line, a code span (the glob), then optionally whitespace and a note.
 const BULLET = /^- `([^`]+)`(?:\s+(.*?))?\s*$/;
 const SHARED = /^shared:\s*/;
+const CODE_SPAN = /`([^`]+)`/g;
 
 /** Why `glob` is not a repo-relative pattern of the supported subset, or null. */
 function globProblem(glob) {
@@ -44,23 +45,60 @@ function parseLine(line) {
 }
 
 /**
+ * Whether code span `span` of a note reads as a repo path: a glob of the supported subset with a
+ * `/` whose first segment is one of `topLevel`, the names at the repo root. A rule id
+ * (`aletha/no-swallowed-catch`), a package (`@aletha/core`), a path relative to something else
+ * (`references/x.md`) or a file name without a directory (`package.json`) is no repo path.
+ */
+function readsAsRepoPath(span, topLevel) {
+  return span.includes("/") && globProblem(span) === null && topLevel.has(span.split("/")[0]);
+}
+
+/** Whether `note` names a repo path (`readsAsRepoPath`) that none of `globs` overlaps. */
+function namesUncoveredPath(note, globs, topLevel) {
+  return [...note.matchAll(CODE_SPAN)].some(
+    ([, span]) =>
+      readsAsRepoPath(span, topLevel) && !globs.some((glob) => globsOverlap(glob, span)),
+  );
+}
+
+/**
+ * The errors of the `bullets` (`{ line, entry }`) of one Scope whose note names a second path
+ * (#991): a repo path no glob of that Scope covers, so `ship` and the overlap check never see it.
+ */
+function secondPathErrors(bullets, topLevel) {
+  const globs = bullets.map(({ entry }) => entry.glob);
+  return bullets
+    .filter(({ entry }) => namesUncoveredPath(entry.note, globs, topLevel))
+    .map(
+      ({ line }) =>
+        `"## Scope" line "${line}" names a second path in its note. Fix: one path per bullet`,
+    );
+}
+
+/**
  * The entries of a `## Scope` section's text: `{ entries: [{ glob, shared, note }], errors }`.
  * Every non-blank line must be a bullet `- \`<glob>\` [note]`; a note starting with `shared:`
  * marks an append-only seam. At least one bullet is required; a bare `none` is refused.
+ * `topLevel` (a Set of the names at the repo root; the lint passes it) also refuses a note naming
+ * a second path (`secondPathErrors`); without it, as `ship` and the overlap check read a Scope, a
+ * ticket already in flight keeps the entries it started with.
  */
-export function parseScope(text) {
+export function parseScope(text, { topLevel = null } = {}) {
   if (text.trim() === "none") {
     const error = `"## Scope" is "none"; list the paths the PR changes as ${SCOPE_FORMAT} lines`;
     return { entries: [], errors: [error] };
   }
-  const entries = [];
+  const bullets = [];
   const errors = [];
   for (const line of text.split("\n")) {
     if (line.trim() === "") continue;
     const { entry, error } = parseLine(line);
-    if (entry) entries.push(entry);
+    if (entry) bullets.push({ line, entry });
     else errors.push(error);
   }
+  const entries = bullets.map(({ entry }) => entry);
+  if (topLevel !== null) errors.push(...secondPathErrors(bullets, topLevel));
   if (entries.length === 0 && errors.length === 0) {
     errors.push(`"## Scope" needs at least one line like ${SCOPE_FORMAT}`);
   }
