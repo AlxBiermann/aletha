@@ -27,7 +27,7 @@ status: verified
   the branch changes against its merge base with the policy's `base` (#923; under the gate the
   judge's policy's), else `refs/remotes/origin/main` (committed or not,
   untracked included, `.aletha/evidence/` and `.delos/receipts/` excluded, `isKeyed`, #869; Stage 0
-  excludes `.delos/receipts/` only from #871 on, and the rest of `.delos/` counts), a text file by
+  `keyedFiles` excludes the same two, #871, and the rest of `.delos/` counts), a text file by
   its hunks with 3 lines of
   context and the place each sits at, an added, deleted, binary or symlinked file by its whole
   sides, a submodule by `160000` and its commit (in the working tree the checked-out one, else the

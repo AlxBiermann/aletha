@@ -16,10 +16,13 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { checkRow, main as rowMain } from "./gate/checks/tool.mjs";
 import { CONTEXT_LINES, changeKey } from "./lib/change-key.mjs";
-import { EVIDENCE_ROOT, readBundle, reviewPath } from "./lib/evidence-bundle.mjs";
+import { readBundle, reviewPath } from "./lib/evidence-bundle.mjs";
 import { branchPattern, ticketBranch } from "./lib/git.mjs";
 import { ROOT } from "./lib/sh.mjs";
-import { branchFiles } from "./lib/source-hash.mjs";
+import { UNKEYED_ROOTS, branchFiles, keyedFiles } from "./lib/source-hash.mjs";
+
+/** The roots no key and no review covers, as messages name them. */
+const UNKEYED = `the unkeyed roots (${UNKEYED_ROOTS.join(", ")})`;
 
 /** Finding severities, most severe first. */
 export const SEVERITIES = ["blocker", "major", "minor", "nit"];
@@ -36,9 +39,12 @@ export const REVIEW_HINT = "follow the review-pr skill (.agents/skills/review-pr
 /** Next step after a git failure (no origin/main, not a repository). */
 const GIT_NEXT = "run git fetch origin in the repo root, then retry";
 
-/** Changed files that a review covers: everything outside `.aletha/evidence/`. Pure. */
+/**
+ * Changed files that a review covers: everything outside the unkeyed roots (`.aletha/evidence/`,
+ * `.delos/receipts/`), the files the review's key covers. Pure.
+ */
 export function reviewedFiles(files) {
-  return files.filter((file) => !file.startsWith(EVIDENCE_ROOT));
+  return keyedFiles(files);
 }
 
 /** A review is required when a reviewed file does not end in `.md`. Pure. */
@@ -195,7 +201,7 @@ export function reviewCheck(env = process.env, root = ROOT, policyRoot = ROOT) {
 function branchReview(root, issue) {
   const files = branchFiles(root);
   if (!reviewRequired(files)) {
-    return { status: "skip", reason: `no changed file outside ${EVIDENCE_ROOT} except *.md` };
+    return { status: "skip", reason: `no changed file outside ${UNKEYED} except *.md` };
   }
   const { review, errors } = readReview(root, issue);
   if (errors.length) return { status: "fail", output: errors.join("\n") };
@@ -263,7 +269,7 @@ function main(argv) {
     const files = branchFiles();
     if (files.length === 0) {
       console.error(
-        `review: no changed file outside ${EVIDENCE_ROOT} against origin/main; nothing to review`,
+        `review: no changed file outside ${UNKEYED} against origin/main; nothing to review`,
       );
       return 1;
     }

@@ -168,8 +168,8 @@ function entryKind(path: string): "file" | "symlink" | "other" {
  * sha256 over `path\0oid\n` for every tracked or untracked-but-not-ignored file that exists in the
  * repo at `root`, excluding every path no key covers (`isKeyed`: `.aletha/evidence/**` and
  * `.delos/receipts/**`), sorted by path. `oid` is the git blob id of the file as git would store
- * it (filters applied); for a symlink, the blob id of its target. Equal to `sourceHash()` of
- * `tools/lib/source-hash.mjs` on a tree without `.delos/receipts/` (Stage 0 follows in #871).
+ * it (filters applied); for a symlink, the blob id of its target. Stage 0 computes no
+ * `sourceHash` since #402; its change key leaves out the same paths (`keyedFiles`, #871).
  */
 export function sourceHash(root: string): string {
   const listed = git(["ls-files", "-co", "--exclude-standard", "-z"], root)
