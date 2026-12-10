@@ -3,7 +3,7 @@ import { closeSync, constants, fstatSync, lstatSync, openSync, readSync } from "
 import type { Stats } from "node:fs";
 import { join } from "node:path";
 import { DEFAULT_BASE, DELOS_FILE_CAPS, PolicyError, gitEnv, parsePolicy } from "@aletha/core";
-import type { DelosFile } from "@aletha/core";
+import type { DelosFile, Policy } from "@aletha/core";
 import { EvidenceFailure } from "../evidence/index.ts";
 import { DEFAULT_POLICY_PATH } from "../policy/index.ts";
 
@@ -14,9 +14,10 @@ import { DEFAULT_POLICY_PATH } from "../policy/index.ts";
 /** The policy on the base ref is read up to this many bytes; a larger one is no usable policy. */
 const POLICY_CAP = 1_048_576;
 
-/** The base ref's side of the check: `board.repo` of its policy and its pinned keys. */
+/** The base ref's side of the check: `board.repo` and `protectedPaths` of its policy, its pinned keys. */
 export interface Base {
   readonly repo: string;
+  readonly protectedPaths: readonly string[];
   readonly key: (keyId: string) => DelosFile;
 }
 
@@ -136,14 +137,11 @@ function blobAt(
   return { text: blob.stdout };
 }
 
-/**
- * `board.repo` of the policy file `policy`, or null when it is no valid policy or names no
- * repository (a local-tracker policy without `board`).
- */
-function repoOf(policy: DelosFile): string | null {
+/** The policy file `policy` parsed, or null when it is no valid policy. */
+function policyOf(policy: DelosFile): Policy | null {
   if (typeof policy === "string") return null;
   try {
-    return parsePolicy(JSON.parse(policy.text)).board?.repo ?? null;
+    return parsePolicy(JSON.parse(policy.text));
   } catch (error) {
     if (error instanceof SyntaxError || error instanceof PolicyError) return null;
     throw error;
@@ -152,18 +150,20 @@ function repoOf(policy: DelosFile): string | null {
 
 /**
  * The base ref's side, read from the commit `DEFAULT_BASE` points at now, never from the branch:
- * null when that ref is missing or its `.aletha/policy.json` does not pass `parsePolicy`. The key
- * of `keyId` `<origin>:<name>` is `.delos/keys/<origin>/<name>.pub` in that same commit.
+ * null when that ref is missing or its `.aletha/policy.json` does not pass `parsePolicy` or names
+ * no repository (a local-tracker policy without `board`). The key of `keyId` `<origin>:<name>` is
+ * `.delos/keys/<origin>/<name>.pub` in that same commit.
  */
 export function readBase(root: string, env: NodeJS.ProcessEnv): Base | null {
   const commit = baseCommit(root, env);
   if (commit === null) return null;
-  const repo = repoOf(blobAt(root, env, { commit, path: DEFAULT_POLICY_PATH }, POLICY_CAP));
-  if (repo === null) return null;
+  const policy = policyOf(blobAt(root, env, { commit, path: DEFAULT_POLICY_PATH }, POLICY_CAP));
+  const repo = policy?.board?.repo;
+  if (policy === null || repo === undefined) return null;
   const key = (keyId: string): DelosFile => {
     const [origin = "", name = ""] = keyId.split(":");
     const path = `.delos/keys/${origin}/${name}.pub`;
     return blobAt(root, env, { commit, path }, DELOS_FILE_CAPS.key);
   };
-  return { repo, key };
+  return { repo, protectedPaths: policy.protectedPaths, key };
 }

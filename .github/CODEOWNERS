@@ -18,6 +18,7 @@
 /.omp/** @AlxBiermann
 /.aletha/policy.json @AlxBiermann
 /.aletha/gate.json @AlxBiermann
+/.delos/keys/** @AlxBiermann
 /tools/** @AlxBiermann
 **/eslint.config.* @AlxBiermann
 /.prettierrc* @AlxBiermann
