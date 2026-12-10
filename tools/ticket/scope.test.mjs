@@ -149,13 +149,16 @@ describe("Scope lint", () => {
 describe("a second path in a Scope note (#991)", () => {
   const topLevel = new Set(["packages", "tools", "fixtures", ".agents", "package.json"]);
   const lint = (scope) => lintTicketBody(ticket(scope), { topLevel });
-  const second = (line) =>
-    `"## Scope" line "${line}" names a second path in its note. Fix: one path per bullet`;
+  const second = (line, span) =>
+    `"## Scope" line "${line}" names a second path "${span}" in its note. Fix: one path per bullet`;
 
-  it("refuses a second path in a note that no bullet covers, a file or a glob", () => {
+  it("refuses a second path in a note that no bullet overlaps, a file or a glob, naming it", () => {
     const file = "- `packages/core/src/a.test.ts` shared: also `packages/core/src/b.test.ts`";
     const glob = "- `.agents/skills/x/features/m.md` covers `fixtures/metrics/rounds/**`";
-    expect(lint(`${file}\n- \`tools/a.mjs\`\n${glob}`)).toEqual([second(file), second(glob)]);
+    expect(lint(`${file}\n- \`tools/a.mjs\`\n${glob}`)).toEqual([
+      second(file, "packages/core/src/b.test.ts"),
+      second(glob, "fixtures/metrics/rounds/**"),
+    ]);
   });
 
   it("passes other code spans and paths another bullet covers", () => {
@@ -175,7 +178,7 @@ describe("a second path in a Scope note (#991)", () => {
       entries: [{ glob: "tools/a.mjs", shared: false, note: "and `tools/b.mjs`" }],
       errors: [],
     });
-    expect(parseScope(line, { topLevel }).errors).toEqual([second(line)]);
+    expect(parseScope(line, { topLevel }).errors).toEqual([second(line, "tools/b.mjs")]);
   });
 });
 

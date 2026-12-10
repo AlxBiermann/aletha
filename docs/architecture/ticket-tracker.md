@@ -84,10 +84,12 @@ and the context of every ticket command refuse it before anything reads `board`,
   lint the body. CI's `main-red` issue (`.github/workflows/gate.yml`) lists `` - `**` ``, so it
   stays startable.
   - **One path per bullet** (#991). The lint refuses a bullet whose note names a second path:
-    `"## Scope" line "<line>" names a second path in its note. Fix: one path per bullet`. A note's
-    code span reads as a repo path when it is a glob of the subset above with a `/` whose first
-    segment is a name at the repo root (`readdirSync` of the checkout); it counts only when no
-    glob of the same Scope overlaps it. Rule ids (`aletha/no-swallowed-catch`), packages
+    `"## Scope" line "<line>" names a second path "<span>" in its note. Fix: one path per bullet`.
+    A note's code span reads as a repo path when it is a glob of the subset above with a `/` whose
+    first segment is a name at the root of `HEAD`'s tree (`topLevelNames` in `tools/lib/git.mjs`:
+    `git ls-tree`, so `node_modules` and untracked folders never count); it counts only when no
+    glob of the same Scope overlaps it, so a feature map's `covers` glob in a note next to a bullet
+    for a file it matches stays valid. Rule ids (`aletha/no-swallowed-catch`), packages
     (`@aletha/core`), flags (`--schema 3`), paths relative to something else (`references/x.md`)
     and bare file names (`package.json`) stay valid notes, so a second file at the repo root is not
     caught. `ship` and the overlap check of `next` and `start` read Scope without this check, so a

@@ -1,12 +1,12 @@
 // `ticket.mjs new <file.md>`: files a ticket file as an issue on the tracker.
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { topLevelNames } from "../../lib/git.mjs";
 import { sleep } from "../../lib/sh.mjs";
 import { lintTicketBody, parseTicketFile } from "../body.mjs";
 import { UsageError, parseArgs, say } from "../cli.mjs";
 import { Refusal, ghJson, ghOk, tail, withTempFile } from "../github.mjs";
 import { trackerFor } from "../tracker/index.mjs";
-import { repoTopLevel } from "./lint.mjs";
 
 /** Statuses `new` files tickets with; an existing issue in another status is in work. */
 const NEW_STATUSES = ["Backlog", "Ready"];
@@ -69,7 +69,7 @@ function readTicketFile(path, status) {
     );
   }
   const errors =
-    status === "Ready" ? lintTicketBody(ticket.body, { topLevel: repoTopLevel() }) : [];
+    status === "Ready" ? lintTicketBody(ticket.body, { topLevel: topLevelNames() }) : [];
   if (errors.length) {
     throw new Refusal(
       `${path} is not agent-ready:\n${errors.map((e) => `  - ${e}`).join("\n")}`,

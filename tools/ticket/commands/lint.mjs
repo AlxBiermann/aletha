@@ -1,17 +1,10 @@
 // `ticket.mjs lint <N>`: the ticket lint of issue N, as `start` applies it.
-import { readdirSync } from "node:fs";
 import { BASE_REF } from "../../lib/bundle.mjs";
-import { addedAt } from "../../lib/git.mjs";
-import { ROOT } from "../../lib/sh.mjs";
+import { addedAt, topLevelNames } from "../../lib/git.mjs";
 import { lintTicketBody, parseSections } from "../body.mjs";
 import { UsageError, issueNumber, parseArgs, say } from "../cli.mjs";
 import { Refusal, fetchIssue } from "../github.mjs";
 import { SCOPE_GRAMMAR_FILE, legacyScopeNotice, predatesScopeGrammar } from "../scope.mjs";
-
-/** The names at the repo root: a Scope note's code span starting with one reads as a repo path. */
-export function repoTopLevel() {
-  return new Set(readdirSync(ROOT));
-}
 
 /**
  * Ticket lint of the fetched `issue` of `repo`. An issue created before the Scope grammar reached
@@ -25,7 +18,7 @@ export function lintIssue(repo, issue) {
     const notice = legacyScopeNotice(issue.number, scope, repo);
     if (notice !== null) say(notice);
   }
-  return lintTicketBody(body, { legacyScope, topLevel: repoTopLevel() });
+  return lintTicketBody(body, { legacyScope, topLevel: topLevelNames() });
 }
 
 export function cmdLint(args, ctx) {

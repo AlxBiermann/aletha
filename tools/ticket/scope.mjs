@@ -54,26 +54,32 @@ function readsAsRepoPath(span, topLevel) {
   return span.includes("/") && globProblem(span) === null && topLevel.has(span.split("/")[0]);
 }
 
-/** Whether `note` names a repo path (`readsAsRepoPath`) that none of `globs` overlaps. */
-function namesUncoveredPath(note, globs, topLevel) {
-  return [...note.matchAll(CODE_SPAN)].some(
-    ([, span]) =>
-      readsAsRepoPath(span, topLevel) && !globs.some((glob) => globsOverlap(glob, span)),
-  );
+/**
+ * The first repo path (`readsAsRepoPath`) `note` names that none of `globs` overlaps, or undefined.
+ * Overlap, not containment, excuses a span: a note naming a glob such as a feature map's `covers`
+ * (`packages/core/src/level*`) next to a bullet for one file it matches adds nothing unseen.
+ */
+function uncoveredPath(note, globs, topLevel) {
+  return [...note.matchAll(CODE_SPAN)]
+    .map(([, span]) => span)
+    .find(
+      (span) => readsAsRepoPath(span, topLevel) && !globs.some((glob) => globsOverlap(glob, span)),
+    );
 }
 
 /**
  * The errors of the `bullets` (`{ line, entry }`) of one Scope whose note names a second path
- * (#991): a repo path no glob of that Scope covers, so `ship` and the overlap check never see it.
+ * (#991): a repo path no glob of that Scope overlaps, so `ship` and the overlap check never see it.
  */
 function secondPathErrors(bullets, topLevel) {
   const globs = bullets.map(({ entry }) => entry.glob);
-  return bullets
-    .filter(({ entry }) => namesUncoveredPath(entry.note, globs, topLevel))
-    .map(
-      ({ line }) =>
-        `"## Scope" line "${line}" names a second path in its note. Fix: one path per bullet`,
-    );
+  return bullets.flatMap(({ line, entry }) => {
+    const span = uncoveredPath(entry.note, globs, topLevel);
+    if (span === undefined) return [];
+    return [
+      `"## Scope" line "${line}" names a second path "${span}" in its note. Fix: one path per bullet`,
+    ];
+  });
 }
 
 /**
