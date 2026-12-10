@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 864,
+  "hash": "663d215e705034c742a6d69db5fca8cbe4b45424c2b9b9d8dba7fd1ea767980c",
+  "criteria": "- [ ] **P1** Red stop rounds, red test runs and hand-overs are counted per change from the rounds files at its commit, summed over its bundles; a change without one, or with an invalid one, stays empty: `pnpm exec vitest run --config vitest.config.ts packages/core/src/metrics-rounds.test.ts packages/cli/src/metrics/changes.test.ts -t \"round\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** The verify driver shows a change with rounds: `node .agents/skills/verify-aletha/scripts/drive.mjs metrics-changes` exits 0 and its output matches `stop_red_rounds[\\s\\S]*drive metrics-changes: ok`.\n- [ ] **P3** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-09",
+  "changes": []
+}

@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "issue": 871,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Stage 0 leaves receipts out and still counts the rest of .delos/",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/lib/source-hash.test.mjs -t 'excludes .delos/receipts/'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/871/P1.txt",
+      "sourceHash": "e3ea397f94a8d80cbcb14f7f10c0111f18e7b5a23100cc34ec3b730d573a724b",
+      "changeHash": "fc57c79c1dc9f6935e21ac8df318be0c85a383be4684b590067ebcfefed30516"
+    },
+    {
+      "id": "P2",
+      "claim": "Product and Stage 0 agree on a branch with a receipt",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence/change-key.test.ts -t 'leaves out .delos/receipts/'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/871/P2.txt",
+      "sourceHash": "e3ea397f94a8d80cbcb14f7f10c0111f18e7b5a23100cc34ec3b730d573a724b",
+      "changeHash": "fc57c79c1dc9f6935e21ac8df318be0c85a383be4684b590067ebcfefed30516"
+    },
+    {
+      "id": "P3",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/871/P3.txt",
+      "sourceHash": "e3ea397f94a8d80cbcb14f7f10c0111f18e7b5a23100cc34ec3b730d573a724b",
+      "changeHash": "fc57c79c1dc9f6935e21ac8df318be0c85a383be4684b590067ebcfefed30516"
+    }
+  ]
+}

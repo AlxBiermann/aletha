@@ -48,6 +48,9 @@ status: verified
   prints `tokens per change 201, cost per change 0.4000 USD (2 of 3 changes)` (no cost part
   without one), `tokens per change -` with why, or
   `not measured: tokens (no change in the window has a valid usage file in a passing bundle)`.
+- The rows come from the change table of `metrics changes`, which since #864 also reads the
+  rounds file (`rounds.jsonl`) of each passing bundle (one more `cat-file blob` each); no summary
+  column uses it yet (#868), so the summary's output is as before.
 - `--github <file>`, a snapshot of `aletha metrics fetch` checked before git, fills `ci_runs`
   (counted CI attempts whose day is in the window), `ci_flaky_runs` and `flake_rate`
   (`ci_flaky_runs / ci_runs`, four decimals, empty below `--min-sample` attempts and for none);
