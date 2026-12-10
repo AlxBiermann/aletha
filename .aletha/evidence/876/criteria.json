@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 876,
+  "hash": "fd5d9c6723eec1b61d07c301bc9f97fc4e89e7f63febdd8c5203f87ef49381fb",
+  "criteria": "- [ ] **P1** The row exists once: `grep -c '^| V-8 | Framework-spezifische Verifier sind Plugins' docs/prd.md` exits 0 and its output matches `^1$`.\n- [ ] **P2** The Verify row names the packages: `grep '^| Verify |' docs/prd.md` exits 0 and its output matches `Verifier-Paket pro Framework`.\n- [ ] **P3** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-09",
+  "changes": []
+}
