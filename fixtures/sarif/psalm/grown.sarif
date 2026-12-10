@@ -1,0 +1,114 @@
+{
+  "version": "2.1.0",
+  "$schema": "https:\/\/json.schemastore.org\/sarif-2.1.0.json",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "Psalm",
+          "informationUri": "https:\/\/psalm.dev",
+          "version": "7.34.0@d96d9a49619af79b29167a245b81f4387821dea7",
+          "rules": [
+            {
+              "id": "InvalidArgument",
+              "name": "InvalidArgument",
+              "shortDescription": { "text": "InvalidArgument" },
+              "properties": { "tags": ["maintainability"] },
+              "helpUri": "https:\/\/psalm.dev\/004",
+              "help": {
+                "markdown": "# InvalidArgument\n\nEmitted when a supplied function\/method argument is incompatible with the method signature or docblock one.\n\n```php\n<?php\n\nclass A {}\n\nfunction foo(A $a) : void {}\n\n\/**\n * @param string $s\n *\/\nfunction callFoo($s) : void {\n    foo($s);\n}\n```\n\n## Why it\u2019s bad\n\nCalling functions with incorrect values will cause a fatal error at runtime.\n\n## How to fix\n\nSometimes this message can just be the result of an incorrect docblock.\n\nYou can fix by correcting the docblock, or converting to a function signature:\n\n```php\n<?php\n\nclass A {}\n\nfunction foo(A $a) : void {}\n\nfunction callFoo(A $a) : void {\n    foo($a);\n}\n```\n",
+                "text": "# InvalidArgument\n\nEmitted when a supplied function\/method argument is incompatible with the method signature or docblock one.\n\n```php\n<?php\n\nclass A {}\n\nfunction foo(A $a) : void {}\n\n\/**\n * @param string $s\n *\/\nfunction callFoo($s) : void {\n    foo($s);\n}\n```\n\n## Why it\u2019s bad\n\nCalling functions with incorrect values will cause a fatal error at runtime.\n\n## How to fix\n\nSometimes this message can just be the result of an incorrect docblock.\n\nYou can fix by correcting the docblock, or converting to a function signature:\n\n```php\n<?php\n\nclass A {}\n\nfunction foo(A $a) : void {}\n\nfunction callFoo(A $a) : void {\n    foo($a);\n}\n```\n"
+              }
+            },
+            {
+              "id": "UndefinedFunction",
+              "name": "UndefinedFunction",
+              "shortDescription": { "text": "UndefinedFunction" },
+              "properties": { "tags": ["maintainability"] },
+              "helpUri": "https:\/\/psalm.dev\/021",
+              "help": {
+                "markdown": "# UndefinedFunction\n\nEmitted when referencing a function that doesn't exist\n\n```php\n<?php\n\nfoo();\n```\n\nThe use of an extension `composer.json` doesn't declare is reported as [MissingExtensionRequirement](MissingExtensionRequirement.md).  ",
+                "text": "# UndefinedFunction\n\nEmitted when referencing a function that doesn't exist\n\n```php\n<?php\n\nfoo();\n```\n\nThe use of an extension `composer.json` doesn't declare is reported as [MissingExtensionRequirement](MissingExtensionRequirement.md).  "
+              }
+            },
+            {
+              "id": "InvalidReturnType",
+              "name": "InvalidReturnType",
+              "shortDescription": { "text": "InvalidReturnType" },
+              "properties": { "tags": ["maintainability"] },
+              "helpUri": "https:\/\/psalm.dev\/011",
+              "help": {
+                "markdown": "# InvalidReturnType\n\nEmitted when a function\u2019s signature return type is incorrect (often emitted with `InvalidReturnStatement`)\n\n```php\n<?php\n\nfunction foo() : int {\n    if (rand(0, 1)) {\n        return \"hello\";\n    }\n\n    return 5;\n}\n```\n",
+                "text": "# InvalidReturnType\n\nEmitted when a function\u2019s signature return type is incorrect (often emitted with `InvalidReturnStatement`)\n\n```php\n<?php\n\nfunction foo() : int {\n    if (rand(0, 1)) {\n        return \"hello\";\n    }\n\n    return 5;\n}\n```\n"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "InvalidArgument",
+          "message": { "text": "Argument 1 of length expects string, but 42 provided" },
+          "level": "error",
+          "rank": 92,
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": { "uri": "probe.php" },
+                "region": { "startLine": 12, "endLine": 12, "startColumn": 19, "endColumn": 21 }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "UndefinedFunction",
+          "message": {
+            "text": "Function undefinedFunction does not exist, consider enabling the allFunctionsGlobal config option if scanning legacy codebases"
+          },
+          "level": "error",
+          "rank": 99,
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": { "uri": "probe.php" },
+                "region": { "startLine": 17, "endLine": 17, "startColumn": 12, "endColumn": 31 }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "InvalidReturnType",
+          "message": {
+            "text": "The declared return type 'int' for suppressed is incorrect, got ''text''"
+          },
+          "level": "error",
+          "rank": 92,
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": { "uri": "probe.php" },
+                "region": { "startLine": 21, "endLine": 21, "startColumn": 24, "endColumn": 27 }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "InvalidArgument",
+          "message": {
+            "text": "Argument 1 of length cannot be false, false value provided to parameter with type string"
+          },
+          "level": "error",
+          "rank": 92,
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": { "uri": "probe.php" },
+                "region": { "startLine": 33, "endLine": 33, "startColumn": 19, "endColumn": 24 }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

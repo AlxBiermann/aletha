@@ -1,6 +1,6 @@
 /**
  * The lint preset of each build tool of `BUILD_TOOLS` (`init-detect.ts`) that has one: the SARIF
- * step `aletha init` adds to the ratchet (`init-sarif-step.ts`) and the linter config it writes
+ * steps `aletha init` adds to the ratchet (`init-sarif-step.ts`) and the linter config it writes
  * under `.aletha/ratchet/`, holding the ratchet's thresholds (docs/architecture/ratchet.md). A tool
  * without a row gets no step. See docs/architecture/init-gate.md, "Lint presets of the build tools".
  */
@@ -16,21 +16,28 @@ export interface LintConfigFile {
 }
 
 /**
- * A build tool's lint preset: its step, whose `install` says how the repository adds the linter at
- * a pinned version (the baseline next step and the ratchet row's `fix` name it; `init` installs
- * nothing), and its config.
+ * A preset's SARIF step, whose `install` says how the repository adds the linter at a pinned
+ * version (the baseline next step and the ratchet row's `fix` name it; `init` installs nothing).
  */
+export type LintStep = SarifStep & { readonly install: string };
+
+/** A build tool's lint preset at a root: its steps and the config `init` writes for them. */
 export interface LintPreset {
-  readonly step: SarifStep & { readonly install: string };
+  readonly steps: readonly LintStep[];
   readonly config: LintConfigFile;
 }
 
 /**
- * A row of `LINT_PRESET_ROWS`: a preset, and the step's `run` when the root has `entry` instead,
- * as `BUILD_TOOL_ROWS` chooses a build tool's row (`Cargo.lock`: `--locked`).
+ * A row of `LINT_PRESET_ROWS`: a step and its config; the step's `run` when the root has `entry`
+ * instead, as `BUILD_TOOL_ROWS` chooses a build tool's row (`Cargo.lock`: `--locked`); and `also`,
+ * a further step the root gets when it has one of `entries`: the config of a linter the repository
+ * configures itself, which `init` cannot write.
  */
-export interface LintPresetRow extends LintPreset {
+export interface LintPresetRow {
+  readonly step: LintStep;
+  readonly config: LintConfigFile;
   readonly instead?: readonly [entry: string, run: string];
+  readonly also?: { readonly entries: readonly string[]; readonly step: LintStep };
 }
 
 /** A TOML array of strings. */
@@ -130,7 +137,7 @@ const RUFF_CONFIG: LintConfigFile = {
  * config ruff cannot read still exits non-zero. The version `install` pins shows in
  * `pyproject.toml` or in the tool's file of `admission`, so an upgrade changes an admission path.
  */
-function ruff(command: string, admission: string, install: string): LintPreset {
+function ruff(command: string, admission: string, install: string): LintPresetRow {
   const options = `--config ${RUFF_CONFIG.path} --ignore-noqa --output-format sarif`;
   return {
     step: {
@@ -244,7 +251,7 @@ export const GOLANGCI_LINT_INSTALL =
  * discover, so no config of the repository loads a plugin, and the phase is `static`;
  * `--issues-exit-code 0` passes findings on with exit 0.
  */
-const GOLANGCI_LINT: LintPreset = {
+const GOLANGCI_LINT: LintPresetRow = {
   step: {
     id: "golangci-lint",
     run: golangciLintRun(
@@ -406,15 +413,44 @@ function phpmdRun(): string {
  * PHPMD 3 at the version `composer.lock` pins, run from `vendor/bin/`. Phase `exec`: PHPMD loads
  * the project's Composer autoloader, which runs each `autoload.files` entry of `composer.json`.
  */
-const PHPMD: LintPreset = {
-  step: {
-    id: "phpmd",
-    run: phpmdRun(),
-    phase: "exec",
-    admission: ["composer.json", "composer.lock"],
-    install: "`composer require --dev phpmd/phpmd:^3` (pinned in `composer.lock`)",
-  },
+const PHPMD_STEP: LintStep = {
+  id: "phpmd",
+  run: phpmdRun(),
+  phase: "exec",
+  admission: ["composer.json", "composer.lock"],
+  install: "`composer require --dev phpmd/phpmd:^3` (pinned in `composer.lock`)",
+};
+
+/** The configs Psalm reads from the root, the first it finds: the repository's own, protected. */
+const PSALM_CONFIGS = ["psalm.xml", "psalm.xml.dist"];
+
+/**
+ * Psalm at the version `composer.lock` pins, run from `vendor/bin/` at the root with the
+ * repository's config (`PSALM_CONFIGS`: project files, error level, issue handlers, plugins, stubs).
+ * `--ignore-baseline` reports what a baseline file (`errorBaseline`, at any path) would hide,
+ * `--no-cache` reads no cache, which a diff run would trust for unchanged files, and
+ * `--report-show-info=false` keeps the issues the config makes infos out of the log, so the log
+ * holds the errors Psalm would fail on. `--output-format=count` prints one line per issue type,
+ * also on GitHub Actions, where Psalm would add an annotation per error. Psalm exits 2 when it found
+ * errors, which passes on, and 1 on a config it cannot read; a missing Psalm exits 127. Phase
+ * `exec`: Psalm loads the project's Composer autoloader and the config's plugins.
+ */
+const PSALM_STEP: LintStep = {
+  id: "psalm",
+  run: [
+    "{ vendor/bin/psalm --no-progress --no-cache --ignore-baseline --report-show-info=false",
+    `--output-format=count --report=${REPORTS}psalm.sarif || [ "$?" -eq 2 ]; }`,
+  ].join(" "),
+  phase: "exec",
+  admission: ["composer.json", "composer.lock", ...PSALM_CONFIGS],
+  install: "`composer require --dev vimeo/psalm` (pinned in `composer.lock`)",
+};
+
+/** PHPMD with its ruleset, and Psalm on a root that configures it. */
+const PHPMD: LintPresetRow = {
+  step: PHPMD_STEP,
   config: PHPMD_CONFIG,
+  also: { entries: PSALM_CONFIGS, step: PSALM_STEP },
 };
 
 export const LINT_PRESET_ROWS: Readonly<Partial<Record<BuildToolName, LintPresetRow>>> = {
@@ -430,11 +466,16 @@ export const LINT_PRESET_ROWS: Readonly<Partial<Record<BuildToolName, LintPreset
   composer: PHPMD,
 };
 
-/** `row` at a root whose entries are `entries`: its `instead` run when the root has its entry. */
+/**
+ * `row` at a root whose entries are `entries`: its step, with its `instead` run when the root has
+ * that entry, then its `also` step when the root has one of that step's entries.
+ */
 export function lintPresetAt(row: LintPresetRow, entries: readonly string[]): LintPreset {
-  const { step, config, instead } = row;
-  if (instead === undefined || !entries.includes(instead[0])) return { step, config };
-  return { step: { ...step, run: instead[1] }, config };
+  const { step, config, instead, also } = row;
+  const chosen =
+    instead === undefined || !entries.includes(instead[0]) ? step : { ...step, run: instead[1] };
+  const configured = also?.entries.some((entry) => entries.includes(entry)) === true;
+  return { steps: also && configured ? [chosen, also.step] : [chosen], config };
 }
 
 /** The config path of every preset, each once: the files `init` records as rendered. */

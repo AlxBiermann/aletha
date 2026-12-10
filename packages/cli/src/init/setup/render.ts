@@ -99,7 +99,7 @@ function ownRulesStep(cli: string): SarifStep {
  * JavaScript-only root gets them from the ESLint plugin's presets instead.
  */
 export function ratchetSteps(inputs: InitInputs): SarifStep[] {
-  const presets = lintPresets(inputs).map(({ step }) => step);
+  const presets = lintPresets(inputs).flatMap(({ steps }) => steps);
   if (inputs.detection.buildTools.length === 0) return presets;
   return [...presets, ownRulesStep(inputs.cli)];
 }

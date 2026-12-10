@@ -353,3 +353,84 @@ describe("the phpmd preset in the ratchet", () => {
     expect(existsSync(join(skipped, ".aletha/.cache/ratchet-phpmd/phpmd.sarif"))).toBe(false);
   });
 });
+
+/**
+ * The logs Psalm 7.34.0 (PHP 8.5.13, Docker image `composer:2`, `GITHUB_ACTIONS=true`) wrote for
+ * `probe.php` (`base.sarif`) and for `probe-grown.php` in its place (`grown.sarif`), as the step
+ * runs it (`LINT_PRESET_ROWS.composer.also.step.run`, the log in place of `{reports}`), in a
+ * Composer root with Psalm in `vendor/`, the fixture's `psalm.xml` and its `psalm-baseline.xml`,
+ * which Psalm's `--set-baseline` wrote for `probe.php`; then laid out by Prettier (the JSON is
+ * unchanged). Psalm writes URIs relative to the root.
+ */
+const PSALM = resolve(import.meta.dirname, "../../../../fixtures/sarif/psalm");
+
+describe("the psalm step in the ratchet", () => {
+  it("judges the log psalm writes: one count per issue type despite the baseline file, one more type error red", () => {
+    const baselined = readFileSync(join(PSALM, "psalm-baseline.xml"), "utf8");
+    for (const issue of ["InvalidArgument", "InvalidReturnType", "UndefinedFunction"]) {
+      expect(baselined).toContain(`<${issue}>`);
+    }
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), "aletha-psalm-step-")));
+    temps.push(dir);
+    for (const file of ["probe.php", "base.sarif", "grown.sarif"]) {
+      copyFileSync(join(PSALM, file), join(dir, file));
+    }
+    expect(ratchet(dir, "update", "--init", "--sarif", "base.sarif").code).toBe(0);
+    // --ignore-baseline: the errors psalm-baseline.xml lists are counted; the MissingReturnType
+    // the config makes an info is not (--report-show-info=false), nor the InvalidReturnStatement
+    // under @psalm-suppress, which Aletha's own rules count as a comment (php/no-comments)
+    expect(JSON.parse(readFileSync(join(dir, BASELINE), "utf8"))).toHaveProperty("counts", {
+      "probe.php": {
+        "Psalm/InvalidArgument": 1,
+        "Psalm/InvalidReturnType": 1,
+        "Psalm/UndefinedFunction": 1,
+      },
+    });
+    expect(ratchet(dir, "check", "--sarif", "base.sarif").code).toBe(0);
+    // probe-grown.php adds a function that passes false for a string
+    const grown = ratchet(dir, "check", "--sarif", "grown.sarif");
+    expect(grown.code).toBe(1);
+    expect(grown.out).toContain("probe.php: Psalm/InvalidArgument 2 > 1 allowed\n");
+    expect(grown.out).toContain(
+      "  probe.php:33:19 Argument 1 of length cannot be false, false value provided to parameter with type string\n",
+    );
+  });
+
+  it("passes psalm's exit 2 on to the ratchet, and keeps any other exit red", () => {
+    const step = LINT_PRESET_ROWS.composer?.also?.step;
+    if (step === undefined) throw new Error("composer has no psalm step");
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), "aletha-psalm-exit-")));
+    temps.push(dir);
+    mkdirSync(join(dir, "vendor/bin"), { recursive: true });
+    // a psalm that writes an empty log where --report names and exits with `$PSALM_EXIT`
+    const fake = [
+      "#!/bin/sh",
+      'for arg in "$@"; do case "$arg" in --report=*) report=${arg#--report=};; esac; done',
+      `printf '{"version":"2.1.0","runs":[]}' > "$report"`,
+      'exit "$PSALM_EXIT"',
+    ].join("\n");
+    writeFileSync(join(dir, "vendor/bin/psalm"), `${fake}\n`, { mode: 0o755 });
+    // `echo` for the CLI: the row's `ratchet check` prints the globs it got
+    const { checkExec } = ratchetCommands({ cli: "echo", sarifSteps: [step] });
+    const row = (exit: number) =>
+      spawnSync("sh", ["-c", checkExec ?? ""], {
+        cwd: dir,
+        encoding: "utf8",
+        env: { ...process.env, PSALM_EXIT: String(exit) },
+      });
+    // 0: no error; 2: errors found, which the ratchet judges
+    for (const exit of [0, 2]) {
+      const passed = row(exit);
+      expect(passed.status).toBe(0);
+      expect(passed.stdout).toContain(
+        "ratchet check --sarif .aletha/.cache/ratchet-psalm/psalm.sarif",
+      );
+    }
+    // 1: a config Psalm cannot read, 255: a PHP fatal error
+    for (const exit of [1, 255]) {
+      const failed = row(exit);
+      expect(failed.status).toBe(1);
+      expect(failed.stdout).not.toContain("ratchet check");
+    }
+  });
+});

@@ -51,7 +51,11 @@ status: verified
   config is behind. And on a root with any build tool the rendered `.aletha/gate.json` holds the
   `aletha-rules` step of Aletha's own rules in its `ratchet` row and `AGENTS.md` names `aletha`
   and `.aletha/gate.json` (#821), so on a root `init` set up before it both are behind; after the
-  update the row is red until the baseline holds the rules' counts, which its `fix` names.
+  update the row is red until the baseline holds the rules' counts, which its `fix` names. And a
+  Composer root with `psalm.xml` or `psalm.xml.dist` renders `.aletha/gate.json` with the `psalm`
+  step after PHPMD's in its `ratchet-exec` row (#839), so on a root `init` set up before it the
+  gate config is behind; `update` renders it as `init` does (`render.ts`, `ratchetSteps`), and the
+  `init` drive covers that rendering.
   One line each: `current`, `will be replaced`, `changed locally`, `deleted locally` or
   `will be created`, a colon and the path. A templated file's state is core's `fileState` with the
   SHA-256 of the file and of the rendering; a hook file is `current` when `init`'s merge leaves it,
