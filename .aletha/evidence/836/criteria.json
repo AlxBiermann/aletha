@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 836,
+  "hash": "916eb82e78ffb74f6da2e6e92f6a70a282fc32bc8e107ebac9557cf5af6c6798",
+  "criteria": "- [ ] **P1** A Cargo root with `deny.toml` gets the `cargo-deny` row, phase `exec`: `pnpm exec vitest run --config vitest.config.ts packages/core/src/config-rows.test.ts -t \"adds cargo-deny when the root has a deny.toml\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** A Cargo root without `deny.toml` gets none: `pnpm exec vitest run --config vitest.config.ts packages/core/src/config-rows.test.ts -t \"adds no cargo-deny row without a deny.toml\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** `init` on a Cargo root with `deny.toml` writes the row, which the gate's parser accepts: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/run.test.ts -t \"writes the cargo-deny row on a cargo root with a deny.toml\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** `node .agents/skills/verify-aletha/scripts/drive.mjs init` exits 0.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-10",
+  "changes": []
+}
