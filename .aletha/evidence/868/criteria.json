@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 868,
+  "hash": "3e5307ddac50d92462ae5fe151f48cd43b4d4ab09d145c0e8336ce1112199915",
+  "criteria": "- [ ] **P1** The summary divides by the changes with rounds data, and a window without any leaves the three columns empty: `pnpm exec vitest run --config vitest.config.ts packages/core/src/metrics-summary.test.ts packages/cli/src/metrics/summary.test.ts -t \"break rate\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** The verify driver shows a day with a break rate: `node .agents/skills/verify-aletha/scripts/drive.mjs metrics-summary` exits 0 and its output matches `break_rate[\\s\\S]*drive metrics-summary: ok`.\n- [ ] **P3** The daily workflow pins the new schema and checks its header and number: `pnpm exec vitest run --config vitest.config.ts tools/ci/metrics-workflow.test.mjs` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-10",
+  "changes": []
+}
