@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "issue": 836,
+  "reviewer": "omp task Review824",
+  "changedHash": "12b237cf6d63054ad8a6c1115ee35c4ef507071e367c9ba320ba3a19b68be228",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "docs/architecture/init-gate.md",
+      "line": 239,
+      "summary": "In a root whose protected `.cargo/config.toml` points crates-io at a `vendor/` folder (`cargo vendor`), cargo-deny takes each crate's licence from the vendored `Cargo.toml`, and `vendor/` is not protected, so a PR can relabel a refused crate as an allowed licence and the row goes green. Add this to the 'Limits of the `cargo-deny` row' list, or protect `vendor/` when Cargo's config replaces sources.",
+      "resolution": "fixed"
+    }
+  ]
+}

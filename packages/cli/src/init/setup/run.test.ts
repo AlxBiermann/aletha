@@ -1068,4 +1068,27 @@ describe("aletha init on a root that configures a tool", () => {
     const configs = [".golangci.yml", ".golangci.yaml", ".golangci.toml", ".golangci.json"];
     expect(protectedFiles(configs, policy.protectedPaths)).toHaveLength(4);
   });
+
+  it("writes the cargo-deny row on a cargo root with a deny.toml", () => {
+    const policyText = '[licenses]\nallow = ["MIT", "Apache-2.0"]\n';
+    const dir = cargoRepo({ "Cargo.lock": "version = 4\n", "deny.toml": policyText });
+    const result = runInit({ root: dir, cli: CLI, repo: "o/r", harness: "codex" });
+    expect(result.err).toEqual([]);
+    expect(result.code).toBe(0);
+    const gate = parseGateConfig(JSON.parse(read(dir, ".aletha/gate.json")));
+    const ids = gate.checks.map((check) => check.id).slice(0, 3);
+    expect(ids).toEqual(["cargo-test", "cargo-deny", "ratchet"]);
+    const row = gate.checks[1];
+    if (row === undefined || !("run" in row)) throw new Error("no run row after cargo-test");
+    expect(row.run).toBe("cargo deny --locked --config deny.toml check");
+    expect(row.fix).toContain(
+      "install cargo-deny with `cargo install --locked cargo-deny@<version>`",
+    );
+    expect(checkPhase(row)).toBe("exec");
+    // init leaves the config as it was; it, the manifest, lockfile and Cargo's config are protected
+    expect(read(dir, "deny.toml")).toBe(policyText);
+    const policy = parsePolicy(JSON.parse(read(dir, ".aletha/policy.json")));
+    const files = ["deny.toml", "Cargo.toml", "Cargo.lock", ".cargo/config.toml"];
+    expect(protectedFiles(files, policy.protectedPaths)).toHaveLength(4);
+  });
 });
