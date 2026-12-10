@@ -364,7 +364,7 @@ describe("CSV", () => {
 
   it("pins the header and leaves the unmeasured columns empty", () => {
     const header =
-      "merged_at,commit,pr,kind,evidence,evidence_issues,media_evidence,reverted_by,started_at,opened_at,lead_time_hours,ci_runs,ci_flaky_runs,ci_minutes,tokens,tokens_by_model,cost_usd";
+      "merged_at,commit,pr,kind,evidence,evidence_issues,media_evidence,reverted_by,started_at,opened_at,lead_time_hours,ci_runs,ci_flaky_runs,ci_minutes,tokens,tokens_by_model,cost_usd,stop_red_rounds,test_red_runs,handoff";
     expect(CHANGES_COLUMNS.join(",")).toBe(header);
     const rows = changeRows(
       [
@@ -375,7 +375,41 @@ describe("CSV", () => {
       () => bundle(4),
     );
     expect(changesCsv(rows)).toBe(
-      `${header}\n${at(1)},${sha(1)},1,change,yes,4,no,,,,,,,,,,\n${at(2)},${sha(2)},,change,no,,no,,,,,,,,,,\n`,
+      `${header}\n${at(1)},${sha(1)},1,change,yes,4,no,,,,,,,,,,,,,\n${at(2)},${sha(2)},,change,no,,no,,,,,,,,,,,,,\n`,
+    );
+  });
+
+  it("sums the rounds files of the passing bundles only, and prints their cells and line", () => {
+    const evidence = (n: number) => `.aletha/evidence/${String(n)}/evidence.json`;
+    const red = (check: string) =>
+      `${JSON.stringify({ schema: 1, at: "2026-11-01T10:00:00Z", source: "pre-push", red: [check] })}\n`;
+    const failing = vi.fn(() => red("test"));
+    const files: Record<string, BundleFiles> = {
+      ".aletha/evidence/1/": { ...bundle(1), rounds: () => red("test") + red("lint") },
+      ".aletha/evidence/2/": { ...bundle(2), rounds: () => red("test") },
+      ".aletha/evidence/3/": { ...bundle(3, [{ exitCode: 1 }]), rounds: failing },
+    };
+    const rows = changeRows(
+      [
+        commit(0, "root"),
+        commit(1, "feat: a (#1)", "", [evidence(1), evidence(2)]),
+        commit(2, "feat: b (#3)", "", [evidence(3)]),
+      ],
+      (_sha, dir) => files[dir] ?? null,
+    );
+    expect(failing).not.toHaveBeenCalled();
+    expect(rows.map(({ rounds }) => rounds)).toEqual([
+      { stopRed: 0, testRed: 2, handoff: 0 },
+      null,
+    ]);
+    const csv = changesCsv(rows).split("\n");
+    expect(csv[1]).toMatch(/,,0,2,0$/);
+    expect(csv[2]).toMatch(/,,,,,,$/);
+    const text = changesText(rows).split("\n");
+    expect(text[0]).toMatch(/ reverted_by=- red_rounds=0 test_red=2$/);
+    expect(text[1]).toMatch(/ reverted_by=-$/);
+    expect(text[4]).toBe(
+      "rounds: 1 of 2 changes, 0 red stop rounds, 2 red test runs, 0 hand-overs",
     );
   });
 
@@ -386,6 +420,7 @@ describe("CSV", () => {
         `${at(1)} 0000000 #1 change evidence=no media=no reverted_by=-`,
         "1 changes, 0 with evidence, 0 with media evidence, 0 reverted, 0 unresolved reverts",
         "tokens: 0 of 1 changes (none has a valid usage file in a passing bundle)",
+        "not measured: rounds (no change has a valid rounds file in a passing bundle)",
         CHANGES_NOT_MEASURED,
         "",
       ].join("\n"),

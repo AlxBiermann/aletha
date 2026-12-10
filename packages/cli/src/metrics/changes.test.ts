@@ -14,9 +14,10 @@ import { EVIDENCE_ROOT } from "@aletha/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runCli } from "../testing/index.ts";
 import { readChanges } from "./changes.ts";
+import { readBundleAt } from "./git.ts";
 
 const HEADER =
-  "merged_at,commit,pr,kind,evidence,evidence_issues,media_evidence,reverted_by,started_at,opened_at,lead_time_hours,ci_runs,ci_flaky_runs,ci_minutes,tokens,tokens_by_model,cost_usd";
+  "merged_at,commit,pr,kind,evidence,evidence_issues,media_evidence,reverted_by,started_at,opened_at,lead_time_hours,ci_runs,ci_flaky_runs,ci_minutes,tokens,tokens_by_model,cost_usd,stop_red_rounds,test_red_runs,handoff";
 
 const temps: string[] = [];
 afterEach(() => {
@@ -132,6 +133,16 @@ function usage(session: string, input: number, cost: number | null, model = "opu
   })}\n`;
 }
 
+/** One rounds file line: a stop with `verdict`, or with `verdict` null a red run before a push. */
+function round(verdict: "green" | "red" | "handoff" | null, red: string[] = []) {
+  const at = "2026-11-01T08:00:00Z";
+  const line =
+    verdict === null
+      ? { schema: 1, at, source: "pre-push", red }
+      : { schema: 1, at, source: "stop", session: "s1", verdict, red };
+  return `${JSON.stringify(line)}\n`;
+}
+
 describe("aletha metrics changes", () => {
   it("prints a squash history as CSV, re-landing a reverted revert", () => {
     const dir = tempRepo();
@@ -142,10 +153,10 @@ describe("aletha metrics changes", () => {
     expect(stdout).toBe(
       [
         HEADER,
-        `2026-11-01T08:00:00Z,${a},1,change,yes,1,no,,,,,,,,,,`,
-        `2026-11-02T09:00:00Z,${b},2,change,invalid,,no,,,,,,,,,,`,
-        `2026-11-03T09:00:00Z,${revert},,revert,no,,no,${reland},,,,,,,,,`,
-        `2026-11-04T09:00:00Z,${reland},,revert,invalid,,no,,,,,,,,,,`,
+        `2026-11-01T08:00:00Z,${a},1,change,yes,1,no,,,,,,,,,,,,,`,
+        `2026-11-02T09:00:00Z,${b},2,change,invalid,,no,,,,,,,,,,,,,`,
+        `2026-11-03T09:00:00Z,${revert},,revert,no,,no,${reland},,,,,,,,,,,,`,
+        `2026-11-04T09:00:00Z,${reland},,revert,invalid,,no,,,,,,,,,,,,,`,
         "",
       ].join("\n"),
     );
@@ -166,9 +177,9 @@ describe("aletha metrics changes", () => {
     const c = commit(dir, "feat: c (#3)", "2026-11-03T09:00:00Z", bundle(3));
     const csv = metrics(dir, ["--format", "csv"]).stdout.split("\n");
     expect(csv.slice(1, 4)).toEqual([
-      `2026-11-01T09:00:00Z,${a},1,change,yes,1,no,,,,,,,,225,opus=225,1.0000`,
-      `2026-11-02T09:00:00Z,${b},2,change,invalid,,no,,,,,,,,,,`,
-      `2026-11-03T09:00:00Z,${c},3,change,yes,3,no,,,,,,,,,,`,
+      `2026-11-01T09:00:00Z,${a},1,change,yes,1,no,,,,,,,,225,opus=225,1.0000,,,`,
+      `2026-11-02T09:00:00Z,${b},2,change,invalid,,no,,,,,,,,,,,,,`,
+      `2026-11-03T09:00:00Z,${c},3,change,yes,3,no,,,,,,,,,,,,,`,
     ]);
     const text = metrics(dir).stdout.split("\n");
     expect(text[0]).toMatch(/ reverted_by=- tokens=225$/);
@@ -194,13 +205,91 @@ describe("aletha metrics changes", () => {
       ".aletha/evidence/4/usage.jsonl": "not json\n",
     });
     expect(metrics(dir, ["--format", "csv"]).stdout.split("\n").slice(1, 4)).toEqual([
-      `2026-11-01T09:00:00Z,${a},1,change,yes,1 2,no,,,,,,,,223,opus=111;sonnet=112,0.3000`,
-      `2026-11-02T09:00:00Z,${b},3,change,yes,3,no,,,,,,,,113,opus=113,`,
-      `2026-11-03T09:00:00Z,${c},4,change,yes,4,no,,,,,,,,,,`,
+      `2026-11-01T09:00:00Z,${a},1,change,yes,1 2,no,,,,,,,,223,opus=111;sonnet=112,0.3000,,,`,
+      `2026-11-02T09:00:00Z,${b},3,change,yes,3,no,,,,,,,,113,opus=113,,,,`,
+      `2026-11-03T09:00:00Z,${c},4,change,yes,4,no,,,,,,,,,,,,,`,
     ]);
     expect(metrics(dir).stdout.split("\n")[4]).toBe(
       "tokens: 2 of 3 changes, 336 tokens, cost not measured (a session without one)",
     );
+  });
+
+  it("fills stop_red_rounds, test_red_runs and handoff from the rounds files of passing bundles", () => {
+    const dir = tempRepo();
+    const rounds = (n: number) => `.aletha/evidence/${String(n)}/rounds.jsonl`;
+    commit(dir, "root", "2026-10-31T23:00:00Z");
+    const a = commit(dir, "feat: a (#1)", "2026-11-01T09:00:00Z", {
+      ...bundle(1),
+      [rounds(1)]: round("red", ["lint", "test"]) + round("handoff", ["lint"]) + round("green"),
+      ...bundle(2),
+      [rounds(2)]: round(null, ["test"]) + round("red", ["typecheck"]),
+    });
+    const b = commit(dir, "feat: b (#3)", "2026-11-02T09:00:00Z", {
+      ...bundle(3, { exitCode: 1 }),
+      [rounds(3)]: round("red", ["test"]),
+    });
+    const c = commit(dir, "feat: c (#4)", "2026-11-03T09:00:00Z", {
+      ...bundle(4),
+      [rounds(4)]: `${round("red", ["test"])}not json\n`,
+    });
+    const d = commit(dir, "feat: d (#5)", "2026-11-04T09:00:00Z", {
+      ...bundle(5),
+      [rounds(5)]: round("green"),
+    });
+    const csv = metrics(dir, ["--format", "csv"]).stdout.split("\n");
+    expect(csv.slice(1, 5)).toEqual([
+      `2026-11-01T09:00:00Z,${a},1,change,yes,1 2,no,,,,,,,,,,,3,2,1`,
+      `2026-11-02T09:00:00Z,${b},3,change,invalid,,no,,,,,,,,,,,,,`,
+      `2026-11-03T09:00:00Z,${c},4,change,yes,4,no,,,,,,,,,,,,,`,
+      `2026-11-04T09:00:00Z,${d},5,change,yes,5,no,,,,,,,,,,,0,0,0`,
+    ]);
+    const text = metrics(dir).stdout.split("\n");
+    expect(text[0]).toMatch(/ reverted_by=- red_rounds=3 test_red=2$/);
+    expect(text[1]).toMatch(/ reverted_by=-$/);
+    expect(text[2]).toMatch(/ reverted_by=-$/);
+    expect(text[3]).toMatch(/ reverted_by=- red_rounds=0 test_red=0$/);
+    expect(text[6]).toBe(
+      "rounds: 2 of 4 changes, 3 red stop rounds, 2 red test runs, 1 hand-overs",
+    );
+  });
+
+  it("counts every round again when a later commit modifies the same bundle", () => {
+    const dir = tempRepo();
+    const file = ".aletha/evidence/1/rounds.jsonl";
+    commit(dir, "root", "2026-10-31T23:00:00Z");
+    commit(dir, "feat: a (#1)", "2026-11-01T09:00:00Z", {
+      ...bundle(1),
+      [file]: round("red", ["test"]),
+    });
+    commit(dir, "fix: a again (#2)", "2026-11-02T09:00:00Z", {
+      ...bundle(1, { sourceHash: "c".repeat(64) }),
+      [file]: round("red", ["test"]) + round("handoff", ["lint"]),
+    });
+    const csv = metrics(dir, ["--format", "csv"]).stdout.split("\n");
+    expect(csv.slice(1, 3).map((line) => line.split(",").slice(-3).join(","))).toEqual([
+      "1,1,0",
+      "2,1,1",
+    ]);
+  });
+
+  it("reads no usage or rounds file above 16 MiB, and one of exactly 16 MiB", () => {
+    const dir = tempRepo();
+    const limit = 16 * 1024 * 1024;
+    commit(dir, "root", "2026-10-31T23:00:00Z");
+    const over = commit(dir, "feat: a (#1)", "2026-11-01T09:00:00Z", {
+      ...bundle(1),
+      ".aletha/evidence/1/usage.jsonl": "u".repeat(limit + 1),
+      ".aletha/evidence/1/rounds.jsonl": "r".repeat(limit + 1),
+    });
+    const exact = commit(dir, "feat: b (#2)", "2026-11-02T09:00:00Z", {
+      ...bundle(2),
+      ".aletha/evidence/2/usage.jsonl": "u".repeat(limit),
+      ".aletha/evidence/2/rounds.jsonl": "r".repeat(limit),
+    });
+    const tooLarge = readBundleAt(over, ".aletha/evidence/1/", dir);
+    expect([tooLarge?.usage?.(), tooLarge?.rounds?.()]).toEqual([null, null]);
+    const atLimit = readBundleAt(exact, ".aletha/evidence/2/", dir);
+    expect([atLimit?.usage?.()?.length, atLimit?.rounds?.()?.length]).toEqual([limit, limit]);
   });
 
   it("reads a merge-commit history along the first parent, with the PR's whole diff", () => {
@@ -413,10 +502,10 @@ describe("aletha metrics changes --github", () => {
     expect(csv.stdout).toBe(
       [
         HEADER,
-        `2026-11-01T08:00:00Z,${a},1,change,yes,1,no,,2026-11-01T06:30:00Z,2026-11-01T07:00:00Z,1.5,2,1,,,,`,
-        `2026-11-02T09:00:00Z,${b},2,change,invalid,,no,,,2026-11-01T12:00:00Z,,1,0,,,,`,
-        `2026-11-03T09:00:00Z,${revert},,revert,no,,no,${reland},,,,,,,,,`,
-        `2026-11-04T09:00:00Z,${reland},,revert,invalid,,no,,,,,,,,,,`,
+        `2026-11-01T08:00:00Z,${a},1,change,yes,1,no,,2026-11-01T06:30:00Z,2026-11-01T07:00:00Z,1.5,2,1,,,,,,,`,
+        `2026-11-02T09:00:00Z,${b},2,change,invalid,,no,,,2026-11-01T12:00:00Z,,1,0,,,,,,,`,
+        `2026-11-03T09:00:00Z,${revert},,revert,no,,no,${reland},,,,,,,,,,,,`,
+        `2026-11-04T09:00:00Z,${reland},,revert,invalid,,no,,,,,,,,,,,,,`,
         "",
       ].join("\n"),
     );
@@ -429,8 +518,9 @@ describe("aletha metrics changes --github", () => {
       "ci_runs=1 ci_flaky_runs=0 lead_time_hours=- ci_minutes=-",
       "ci_runs=- ci_flaky_runs=- lead_time_hours=- ci_minutes=-",
     ]);
-    expect(text.slice(-4)).toEqual([
+    expect(text.slice(-5)).toEqual([
       "tokens: 0 of 2 changes (none has a valid usage file in a passing bundle)",
+      "not measured: rounds (no change has a valid rounds file in a passing bundle)",
       "lead time: 1 of 2 changes; 0 without a snapshot PR, 1 without a first commit, 0 skipped (started after the merge)",
       "not measured: ci_minutes (the snapshot holds no job data; write it again with `aletha metrics fetch`)",
       "",
@@ -443,8 +533,8 @@ describe("aletha metrics changes --github", () => {
     const file = writeSnapshot(a, 90);
     const csv = metrics(dir, ["--format", "csv", "--github", file]).stdout.split("\n");
     expect(csv.slice(1, 3)).toEqual([
-      `2026-11-01T08:00:00Z,${a},1,change,yes,1,no,,2026-11-01T06:30:00Z,2026-11-01T07:00:00Z,1.5,2,1,3.0,,,`,
-      `2026-11-02T09:00:00Z,${b},2,change,invalid,,no,,,2026-11-01T12:00:00Z,,1,0,1.5,,,`,
+      `2026-11-01T08:00:00Z,${a},1,change,yes,1,no,,2026-11-01T06:30:00Z,2026-11-01T07:00:00Z,1.5,2,1,3.0,,,,,,`,
+      `2026-11-02T09:00:00Z,${b},2,change,invalid,,no,,,2026-11-01T12:00:00Z,,1,0,1.5,,,,,,`,
     ]);
     const text = metrics(dir, ["--github", file]).stdout.split("\n");
     expect(text[1]).toMatch(/ ci_minutes=3\.0$/);
@@ -454,7 +544,7 @@ describe("aletha metrics changes --github", () => {
     ]);
   });
 
-  it("prints the tokens line and no tokens in the not-measured line when --github is absent", () => {
+  it("prints the tokens and rounds lines and the not-measured line when --github is absent", () => {
     const dir = tempRepo();
     const { a } = squashHistory(dir);
     const { stdout } = metrics(dir, ["--ref", a]);
@@ -463,6 +553,7 @@ describe("aletha metrics changes --github", () => {
         `2026-11-01T08:00:00Z ${a.slice(0, 7)} #1 change evidence=yes media=no reverted_by=-`,
         "1 changes, 1 with evidence, 0 with media evidence, 0 reverted, 0 unresolved reverts",
         "tokens: 0 of 1 changes (none has a valid usage file in a passing bundle)",
+        "not measured: rounds (no change has a valid rounds file in a passing bundle)",
         "not measured: started_at, opened_at, lead_time_hours, ci_runs, ci_flaky_runs, ci_minutes (need the GitHub API)",
         "",
       ].join("\n"),

@@ -1,5 +1,11 @@
 import { spawnSync } from "node:child_process";
-import { CHANGE_LOG_FORMAT, MetricsError, USAGE_FILE, parseChangeLog } from "@aletha/core";
+import {
+  CHANGE_LOG_FORMAT,
+  MetricsError,
+  ROUNDS_FILE,
+  USAGE_FILE,
+  parseChangeLog,
+} from "@aletha/core";
 import type { BundleEntry, BundleFiles, LoggedCommit } from "@aletha/core";
 
 /** A refusal of a `metrics` command: its lines go to stderr and the command exits 1. */
@@ -138,15 +144,18 @@ function treeEntry(line: string, dir: string): SizedEntry | null {
   return { name: path.slice(dir.length), isFile, oid, size: size === "-" ? 0 : Number(size) };
 }
 
-/** The largest usage file read (#636): a line per session is far below it; a larger one is skipped. */
-const USAGE_MAX_BYTES = 16 * 1024 * 1024;
+/**
+ * The largest usage or rounds file read (#636, #864): a line per session or round is far below
+ * it; a larger one is skipped.
+ */
+const SIDE_FILE_MAX_BYTES = 16 * 1024 * 1024;
 
 /**
  * The bundle in folder `dir` (`<root><N>/`) at commit `sha`: the entries of the folder
- * (`git ls-tree`), the text of its `evidence.json`, and a reader of its usage file (#636) that
- * reads the blob only when called, and only up to `USAGE_MAX_BYTES` (null without one or above);
- * both with `git cat-file blob`, which never runs a textconv or filter. Null without
- * `evidence.json`.
+ * (`git ls-tree`), the text of its `evidence.json`, and readers of its usage file (#636) and its
+ * rounds file (#864) that read the blob only when called, and only up to `SIDE_FILE_MAX_BYTES`
+ * (null without one or above); all with `git cat-file blob`, which never runs a textconv or
+ * filter. Null without `evidence.json`.
  */
 export function readBundleAt(sha: string, dir: string, cwd: string): BundleFiles | null {
   const listing = git(["ls-tree", "-z", "-l", "--full-tree", sha, "--", dir], cwd) ?? "";
@@ -154,14 +163,17 @@ export function readBundleAt(sha: string, dir: string, cwd: string): BundleFiles
   const file = (name: string) => found.find((entry) => entry.name === name && entry.isFile);
   const bundle = file("evidence.json");
   if (bundle === undefined) return null;
-  const usage = file(USAGE_FILE);
+  const reader = (name: string) => () => {
+    const entry = file(name);
+    return entry === undefined || entry.size > SIDE_FILE_MAX_BYTES
+      ? null
+      : git(["cat-file", "blob", entry.oid], cwd);
+  };
   return {
     text: git(["cat-file", "blob", bundle.oid], cwd) ?? "",
     entries: found.map(({ name, isFile }) => ({ name, isFile })),
-    usage: () =>
-      usage === undefined || usage.size > USAGE_MAX_BYTES
-        ? null
-        : git(["cat-file", "blob", usage.oid], cwd),
+    usage: reader(USAGE_FILE),
+    rounds: reader(ROUNDS_FILE),
   };
 }
 

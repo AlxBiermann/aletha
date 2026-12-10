@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 871,
+  "reviewer": "omp task Review915",
+  "changedHash": "fc57c79c1dc9f6935e21ac8df318be0c85a383be4684b590067ebcfefed30516",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/evidence/change-key.test.ts",
+      "line": 502,
+      "summary": "The parity case covers only a written and a committed receipt plus a key file; add the cases where a prefix match and a path-segment match could differ: a receipt deleted on the branch (in the working tree and committed), `.delos/receiptsX/a`, `.delos/receipts` as a file, and as a symlink. Both readers agree on all four today (I ran them through bothKeys in a with-copy), so the cases pass as written and pin the shared rule against a one-sided change.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/review.mjs",
+      "line": 39,
+      "summary": "reviewedFiles and the 'no changed file outside .aletha/evidence/' messages (lines 198, 266) name only the evidence folder, although their input comes from branchFiles, which now leaves out `.delos/receipts/` too; say 'outside the unkeyed roots' or name both.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/summary.mjs",
+      "line": 304,
+      "summary": "summaryDecision's comment still says the summary is required when the diff changes more than Markdown 'outside the evidence folder', but reviewRequired now leaves out both unkeyed roots; say 'outside the unkeyed roots (.aletha/evidence/, .delos/receipts/)'. It is outside the Scope, so fix it here or in the next ticket that touches the file.",
+      "resolution": "fixed"
+    }
+  ]
+}

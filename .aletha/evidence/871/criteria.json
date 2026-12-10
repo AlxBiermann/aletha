@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 871,
+  "hash": "d7cd29bd7b5796739ec0a06a0ec83518ed592cd7180b1100b9d4f61b5767baaf",
+  "criteria": "- [ ] **P1** Stage 0 leaves receipts out and still counts the rest of `.delos/`: `pnpm exec vitest run --config vitest.config.ts tools/lib/source-hash.test.mjs -t \"excludes .delos/receipts/\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`. The key stays unchanged after `.delos/receipts/1.json` is written and committed, and changes after `.delos/keys/local/a.pub` is written (rejecting case).\n- [ ] **P2** Product and Stage 0 agree on a branch with a receipt: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence/change-key.test.ts -t \"leaves out .delos/receipts/\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-09",
+  "changes": []
+}

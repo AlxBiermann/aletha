@@ -2,6 +2,7 @@ import { z } from "zod";
 import { DELOS_RECEIPTS_ROOT } from "./evidence.ts";
 import { DEFAULT_BASE, ISOLATIONS } from "./gate-config.ts";
 import type { Isolation } from "./gate-config.ts";
+import { protectedFiles } from "./policy-paths.ts";
 
 // The Delos receipt check (#585), its pure part: the receipt and bundle schemas, their canonical
 // form, the verdict in rule order and its report line. Written from the Delos spec alone
@@ -404,4 +405,23 @@ export function printable(text: string): string {
 /** The gate's line for `result`, `printable`: a detail can quote a key name from the receipt. */
 export function receiptReport(result: ReceiptResult): string {
   return printable(reportLine(result));
+}
+
+/** The pattern that makes pinning a trust anchor need a human merge (`INITIAL_PROTECTED_PATHS`). */
+const KEYS_PATTERN = ".delos/keys/**";
+
+/** A pinned key's path with placeholders for its names: only a wildcard there covers every key. */
+const KEY_PROBE = ".delos/keys/<origin>/<name>.pub";
+
+/**
+ * The reason to refuse when no pattern of `protectedPaths` (the policy on `DEFAULT_BASE`) covers
+ * every `.delos/keys/<origin>/<name>.pub`, matched as `protectedFiles` matches; null when one
+ * does. Without it an agent could pin its own trust anchor without a human merge. An explicit
+ * `protectedPaths` pattern is required even when `agentPaths` already leaves the keys out: that
+ * allowlist is matched case-sensitively and can change on its own, so the check fails safe and
+ * never consults it (the placeholder probe could not be judged against it anyway).
+ */
+export function keysUnprotected(protectedPaths: readonly string[]): string | null {
+  if (protectedFiles([KEY_PROBE], protectedPaths).length > 0) return null;
+  return `${KEYS_PATTERN} is not a protected path in .aletha/policy.json on ${DEFAULT_BASE}. Fix: add "${KEYS_PATTERN}" to protectedPaths and merge it`;
 }

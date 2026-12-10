@@ -75,8 +75,8 @@
   `packages/core/src/evidence.ts`): a Delos receipt (#585) is committed after the run it records
   and is bound to the change key, so counting it would make every receipt stale. Delos keys its
   own source state over the same two prefixes (AlxBiermann/delos#114); the rest of `.delos/`, its
-  keys among it, still counts. Stage 0 leaves out `.delos/receipts/` only from #871 on; until
-  then the two keys differ on a branch that touches it, and none in this repository does.
+  keys among it, still counts. Stage 0's change key (`keyedFiles` in `tools/lib/source-hash.mjs`)
+  leaves out the same two prefixes (#871), pinned by the parity test `change-key.test.ts`.
   Because no key covers them, both roots hold only what their writers put there (#915): directly
   under `.aletha/evidence/` only ticket folders `<N>/` (real directories), under
   `.delos/receipts/` only regular files `<N>.json` and `<N>.bundle.json`. Every product reader of

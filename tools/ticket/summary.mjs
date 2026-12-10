@@ -301,7 +301,8 @@ function refuse(cause, next = SUMMARY_HINT) {
  * What `ship` does with the summary of `issue`: `{ summary, fallback }` (`summary` from
  * `parseSummary`, or null and `fallback` naming why there is none) or `{ refuse, cause, next }`.
  * `text`/`errors` from `readSummary`; `changed` the branch's changed files. The file is required
- * when the diff changes more than Markdown outside the evidence folder (the `review` condition).
+ * when the diff changes more than Markdown outside the unkeyed roots (`.aletha/evidence/`,
+ * `.delos/receipts/`; the `review` condition).
  */
 export function summaryDecision({ issue, read, changed }) {
   const file = summaryPath(issue);

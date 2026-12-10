@@ -99,7 +99,9 @@ status: verified
   `aletha receipt check exited 0 without its result line (^receipt ok: )`. Default fix:
   `follow the fix in the receipt line above; for a new receipt run delos run or MCP verify_run, then commit .delos/receipts/<N>.*`. Green off a ticket
   branch and inside a proof run; red on a ticket branch without a current receipt, its line naming
-  the broken rule (`receipt receipt-missing: …`; the rules in `docs/architecture/delos-receipt.md`).
+  the broken rule (`receipt receipt-missing: …`; the rules in `docs/architecture/delos-receipt.md`),
+  and red with the command's refusal when the base's policy leaves `.delos/keys/**` unprotected
+  (#983: `receipt check: .delos/keys/** is not a protected path in .aletha/policy.json on refs/remotes/origin/main. Fix: …`).
   Pinned in `packages/cli/src/gate/run-builtin.test.ts` and
   `packages/core/src/gate-config.test.ts`; the driver of this feature does not run it.
 - `aletha/corrections` runs `correct check --file .aletha/corrections.jsonl`, `aletha/skills`

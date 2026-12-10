@@ -499,4 +499,69 @@ describe("changeHash equals Stage 0's change key", () => {
     write("a.txt/inner.txt", "inner\n");
     expect(bothKeys()).not.toBe(before);
   });
+
+  it("leaves out .delos/receipts/, written or committed, and keys the rest of .delos/ in both", () => {
+    repo({ "a.txt": "a\n" });
+    commit("branch", () => {
+      write("a.txt", "b\n");
+    });
+    const before = bothKeys();
+    mkdirSync(join(root, ".delos/receipts"), { recursive: true });
+    write(".delos/receipts/1.json", "{}\n");
+    expect(bothKeys()).toBe(before);
+    commit("receipt");
+    expect(bothKeys()).toBe(before);
+    mkdirSync(join(root, ".delos/keys/local"), { recursive: true });
+    write(".delos/keys/local/a.pub", "key\n");
+    expect(bothKeys()).not.toBe(before);
+  });
+
+  it("leaves out .delos/receipts/ when the branch deletes a receipt, removed or committed", () => {
+    repo({ "a.txt": "a\n" });
+    gitOk("switch", "-q", "main");
+    commit("main: a receipt", () => {
+      mkdirSync(join(root, ".delos/receipts"), { recursive: true });
+      write(".delos/receipts/1.json", "{}\n");
+    });
+    gitOk("update-ref", ORIGIN_MAIN, "main");
+    gitOk("switch", "-q", "agent/1-probe");
+    gitOk("merge", "-q", "--ff-only", ORIGIN_MAIN);
+    commit("branch", () => {
+      write("a.txt", "b\n");
+    });
+    const before = bothKeys();
+    rmSync(join(root, ".delos/receipts/1.json"));
+    expect(bothKeys()).toBe(before);
+    commit("delete the receipt");
+    expect(bothKeys()).toBe(before);
+  });
+
+  it.each([
+    [
+      "a file under .delos/receiptsX/",
+      () => {
+        mkdirSync(join(root, ".delos/receiptsX"), { recursive: true });
+        write(".delos/receiptsX/a", "x\n");
+      },
+    ],
+    [
+      "a file .delos/receipts",
+      () => {
+        mkdirSync(join(root, ".delos"));
+        write(".delos/receipts", "x\n");
+      },
+    ],
+    [
+      "a symlink .delos/receipts",
+      () => {
+        mkdirSync(join(root, ".delos"));
+        symlinkSync("../a.txt", join(root, ".delos/receipts"));
+      },
+    ],
+  ])("keys %s in both, as it lies under no unkeyed root", (_name, edit) => {
+    repo({ "a.txt": "a\n" });
+    const before = bothKeys();
+    edit();
+    expect(bothKeys()).not.toBe(before);
+  });
 });

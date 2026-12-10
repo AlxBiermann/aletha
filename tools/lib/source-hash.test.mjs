@@ -89,6 +89,20 @@ describe("branchFiles and the change key over them", () => {
     expect(changeKey(root)).toBe(before);
   });
 
+  it("excludes .delos/receipts/, written or committed, and counts the rest of .delos/", () => {
+    branchRepo();
+    const before = changeKey(root);
+    mkdirSync(join(root, ".delos/receipts"), { recursive: true });
+    write(".delos/receipts/1.json", "{}\n");
+    expect(changeKey(root)).toBe(before);
+    git("add", "-A");
+    git("commit", "-q", "-m", "receipt");
+    expect(changeKey(root)).toBe(before);
+    mkdirSync(join(root, ".delos/keys/local"), { recursive: true });
+    write(".delos/keys/local/a.pub", "key\n");
+    expect(changeKey(root)).not.toBe(before);
+  });
+
   it("lists paths literally: a quoted name, a symlink and a removed path", () => {
     branchRepo();
     write('"q"', "quoted\n");

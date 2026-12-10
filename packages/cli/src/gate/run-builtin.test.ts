@@ -576,15 +576,25 @@ describe("built-in aletha/delos-receipt through aletha gate run", SPAWNS, () => 
     "fix: follow the fix in the receipt line above; for a new receipt run delos run or MCP verify_run, then commit .delos/receipts/<N>.*";
   const run = ["gate", "run", "--config", "gate.json"];
 
+  /** This repo's policy, without `.delos/keys/**` among its protected paths when `unprotected`. */
+  function policyText(unprotected: boolean): string {
+    const text = readFileSync(join(REPO_ROOT, ".aletha/policy.json"), "utf8");
+    if (!unprotected) return text;
+    const policy = JSON.parse(text) as { protectedPaths: string[] };
+    const protectedPaths = policy.protectedPaths.filter((path) => !path.startsWith(".delos/"));
+    return JSON.stringify({ ...policy, protectedPaths });
+  }
+
   /**
    * The demo repo with one `aletha/delos-receipt` row (`minIsolation` from `options`) and this
-   * repo's policy on `refs/remotes/origin/main`, checked out on `main`.
+   * repo's policy (`unprotected`: without `.delos/keys/**` protected) on
+   * `refs/remotes/origin/main`, checked out on `main`.
    */
-  function delosRepo(name: string, options: object = {}): string {
+  function delosRepo(name: string, options: object = {}, unprotected = false): string {
     const dir = demoRepo(name, [{ id: "delos", use: "aletha/delos-receipt", ...options }]);
     git(dir, "switch", "-q", "main");
     mkdirSync(join(dir, ".aletha"), { recursive: true });
-    cpSync(join(REPO_ROOT, ".aletha/policy.json"), join(dir, ".aletha/policy.json"));
+    writeFileSync(join(dir, ".aletha/policy.json"), policyText(unprotected));
     git(dir, "add", "-A");
     git(dir, "commit", "-q", "-m", "policy");
     git(dir, "update-ref", "refs/remotes/origin/main", "HEAD");
@@ -603,6 +613,17 @@ describe("built-in aletha/delos-receipt through aletha gate run", SPAWNS, () => 
     expect(aletha(dir, ...run)).toEqual({
       code: 1,
       out: `✖ delos\n\n✖ delos\n${standalone.out.trim()}\n${DELOS_FIX}\n\ngate: RED (delos)\n`,
+    });
+  });
+
+  it("aletha/delos-receipt shows receipt check's refusal of unprotected keys under the red row", () => {
+    const dir = delosRepo("delos-unprotected", {}, true);
+    git(dir, "switch", "-q", "-c", "agent/7-probe");
+    const refusal =
+      'receipt check: .delos/keys/** is not a protected path in .aletha/policy.json on refs/remotes/origin/main. Fix: add ".delos/keys/**" to protectedPaths and merge it';
+    expect(aletha(dir, ...run)).toEqual({
+      code: 1,
+      out: `✖ delos\n\n✖ delos\n${refusal}\n${DELOS_FIX}\n\ngate: RED (delos)\n`,
     });
   });
 
