@@ -134,3 +134,28 @@ export function windowTokens(
     cost_per_change_usd: enough && costUnits !== null ? halfUp(costUnits, n) / COST_SCALE : null,
   };
 }
+
+/**
+ * The tokens line of a `metrics summary` text block for `tokens` of a window with `changes`: tokens
+ * and cost per change over the changes with tokens, `-` and why, or that no change in the window
+ * has any.
+ */
+export function windowTokensLine(
+  tokens: Readonly<Record<keyof WindowTokens, number | null>>,
+  changes: number,
+  minSample: number,
+): string {
+  const n = tokens.token_changes ?? 0;
+  if (n === 0) {
+    return "  not measured: tokens (no change in the window has a valid usage file in a passing bundle)";
+  }
+  const fraction = `${String(n)} of ${String(changes)} changes`;
+  if (tokens.tokens_per_change === null) {
+    return `  tokens per change - (${fraction}: below the minimum sample of ${String(minSample)} changes)`;
+  }
+  const cost =
+    tokens.cost_per_change_usd === null
+      ? ", cost not measured (a change without one)"
+      : `, cost per change ${tokens.cost_per_change_usd.toFixed(COST_DECIMALS)} USD`;
+  return `  tokens per change ${String(tokens.tokens_per_change)}${cost} (${fraction})`;
+}

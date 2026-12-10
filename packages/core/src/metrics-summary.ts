@@ -1,7 +1,8 @@
 import { ciCounts, ciGap, ciMinutes, ciMinutesGap, windowSeconds } from "./metrics-ci.ts";
 import type { CiData } from "./metrics-ci.ts";
 import { changesLeadTime, nearestRank } from "./metrics-lead-time.ts";
-import { COST_DECIMALS, windowTokens } from "./metrics-tokens.ts";
+import { ROUNDS_DECIMALS, windowRounds, windowRoundsLine } from "./metrics-rounds.ts";
+import { COST_DECIMALS, windowTokens, windowTokensLine } from "./metrics-tokens.ts";
 import { MetricsError, formatCsv } from "./metrics.ts";
 import type { ChangeLeadTime, ChangeRow, ChangesLeadTime } from "./metrics.ts";
 
@@ -36,6 +37,9 @@ export const SUMMARY_COLUMNS = [
   "tokens_per_change",
   "token_changes",
   "cost_per_change_usd",
+  "rounds_changes",
+  "break_rate",
+  "red_rounds_per_change",
 ] as const;
 
 export type SummaryColumn = (typeof SUMMARY_COLUMNS)[number];
@@ -53,6 +57,7 @@ export type SummaryRow = { readonly date: string } & Readonly<
 export const SUMMARY_SCHEMAS: readonly { readonly schema: number; readonly columns: number }[] = [
   { schema: 1, columns: 19 },
   { schema: 2, columns: 21 },
+  { schema: 3, columns: 24 },
 ];
 
 /** The latest JSON schema: what `summaryJson` writes without `--schema`. */
@@ -97,6 +102,7 @@ export const SUMMARY_DECIMALS: Partial<Record<SummaryColumn, number>> = {
   ci_minutes: 1,
   ci_minutes_per_change: 1,
   cost_per_change_usd: COST_DECIMALS,
+  ...ROUNDS_DECIMALS,
 };
 
 /** The largest `--window` and `--days`: ten years of days. */
@@ -238,15 +244,24 @@ const UNMEASURED = {
   ci_minutes_per_change: null,
 } as const;
 
-/** The token columns of the window `[first, day]` from its changes' usage files (#636). */
-function tokenColumns(history: History, first: string, day: string, minSample: number) {
+/**
+ * The columns of the window `[first, day]` from its changes' bundle files: tokens from the usage
+ * files (#636), the break rate from the rounds files (#868).
+ */
+function bundleFileColumns(history: History, first: string, day: string, minSample: number) {
   const changes = history.rows.filter(
     (row) => row.kind === "change" && first <= dayOf(row) && dayOf(row) <= day,
   );
-  return windowTokens(
-    changes.map(({ tokens }) => tokens ?? null),
-    minSample,
-  );
+  return {
+    ...windowTokens(
+      changes.map(({ tokens }) => tokens ?? null),
+      minSample,
+    ),
+    ...windowRounds(
+      changes.map(({ rounds }) => rounds ?? null),
+      minSample,
+    ),
+  };
 }
 
 /**
@@ -327,7 +342,7 @@ export function summaryRows(
       window_days: spec.window,
       ...measured,
       ...UNMEASURED,
-      ...tokenColumns(history, first, date, spec.minSample),
+      ...bundleFileColumns(history, first, date, spec.minSample),
       ...flakeColumns(ci, first, date, spec.minSample),
       ...leadTimeColumns(history, ci, { first, day: date }, spec.minSample),
       ...minutesColumns(ci, { first, day: date }, measured.changes, spec.minSample),
@@ -396,27 +411,6 @@ const SUMMARY_UNMEASURED_GROUPS: readonly {
     why: "needs a GitHub snapshot",
   },
 ];
-
-/** Why a window has no token columns. */
-const NO_TOKENS = "no change in the window has a valid usage file in a passing bundle";
-
-/**
- * The tokens line of `row`: tokens and cost per change over the changes with tokens, `-` and why,
- * or that no change in the window has any.
- */
-function tokensLine(row: SummaryRow, spec: SummarySpec): string {
-  const n = row.token_changes ?? 0;
-  if (n === 0) return `  not measured: tokens (${NO_TOKENS})`;
-  const fraction = `${String(n)} of ${String(row.changes)} changes`;
-  if (row.tokens_per_change === null) {
-    return `  tokens per change - (${fraction}: below the minimum sample of ${String(spec.minSample)} changes)`;
-  }
-  const cost =
-    row.cost_per_change_usd === null
-      ? ", cost not measured (a change without one)"
-      : `, cost per change ${cell(row, "cost_per_change_usd")} USD`;
-  return `  tokens per change ${cell(row, "tokens_per_change")}${cost} (${fraction})`;
-}
 
 /** What a snapshot covers (its first and last UTC day) and its runs. */
 type Coverage = Pick<CiData, "since" | "until" | "runs" | "jobData">;
@@ -493,9 +487,9 @@ const SNAPSHOT_LINES: Readonly<
   Record<string, (row: SummaryRow, spec: SummarySpec, ci: Coverage) => string>
 > = { "flake rate": flakeLine, "lead time": leadTimeLine, "CI minutes": minutesLine };
 
-/** The lines of the column groups git cannot fill: `not measured:` and why, or their values. */
-function groupLines(row: SummaryRow, spec: SummarySpec, ci: Coverage | null): string[] {
-  return SUMMARY_UNMEASURED_GROUPS.flatMap((group) => {
+/** The lines of each column group git cannot fill: `not measured:` and why, or their values. */
+function groupLines(row: SummaryRow, spec: SummarySpec, ci: Coverage | null): string[][] {
+  return SUMMARY_UNMEASURED_GROUPS.map((group) => {
     const line = ci === null ? undefined : SNAPSHOT_LINES[group.name];
     if (ci !== null && line !== undefined) return [line(row, spec, ci)];
     if (group.columns.every((column) => row[column] === null)) {
@@ -518,6 +512,7 @@ function rowLines(row: SummaryRow, spec: SummarySpec, ci: Coverage | null): stri
       ? `  ${label} - (${fraction}: ${why})`
       : `  ${label} ${rate.toFixed(4)} (${fraction})`;
   };
+  const [flake = [], ...others] = groupLines(row, spec, ci);
   return [
     `${row.date}: ${String(days)} ${days === 1 ? "day" : "days"}, ${addDays(row.date, 1 - days)} to ${row.date}`,
     `  changes ${String(row.changes)}`,
@@ -525,8 +520,10 @@ function rowLines(row: SummaryRow, spec: SummarySpec, ci: Coverage | null): stri
     `  unresolved reverts ${String(row.reverts_unresolved)}`,
     rateLine("evidence share", row.evidence_share, row.evidence_changes),
     rateLine("media evidence share", row.media_evidence_share, row.media_evidence_changes),
-    ...groupLines(row, spec, ci),
-    tokensLine(row, spec),
+    ...flake,
+    windowRoundsLine(row, row.changes ?? 0, spec.minSample),
+    ...others.flat(),
+    windowTokensLine(row, row.changes ?? 0, spec.minSample),
   ];
 }
 

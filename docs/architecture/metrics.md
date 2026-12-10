@@ -112,7 +112,7 @@ min-sample 1, format text.
   from 1970-01-01 on; `--window` and `--days` whole numbers from 1 to 3660; `--min-sample` a whole
   number from 1 to 9007199254740991 (`Number.MAX_SAFE_INTEGER`); `--format` one of the three;
   `--schema` a schema below, written without a leading zero, with `--format json` only:
-  `--schema 3: supported 1, 2; omit --schema for the latest (2)` and
+  `--schema 4: supported 1, 2, 3; omit --schema for the latest (3)` and
   `--schema applies to --format json only`. Then the refusals of `metrics changes`.
 - **Formats**, all rendered from the same computed rows: `csv` under the contract header below
   (rules as above; rates with exactly four decimals); `json`
@@ -123,15 +123,17 @@ min-sample 1, format text.
 - **JSON schemas** (`SUMMARY_SCHEMAS`): each schema's rows hold the leading CSV columns up to the
   one named here, with the same values in every schema. Schema 1: `date` through
   `tokens_per_change` (19 columns). Schema 2: through `cost_per_change_usd`, adding
-  `token_changes` and `cost_per_change_usd` (all 21, #645). Without `--schema` the JSON is the
-  latest schema; a strict reader (Delos, #650) pins the one it knows with `--schema <n>`, as the
-  daily run pins `--schema 2`. Each column appended to the CSV contract gets a new schema number
+  `token_changes` and `cost_per_change_usd` (21, #645). Schema 3: through
+  `red_rounds_per_change`, adding `rounds_changes`, `break_rate` and `red_rounds_per_change` (all
+  24, #868). Without `--schema` the JSON is the latest schema; a strict reader (Delos, #650) pins
+  the one it knows with `--schema <n>`, as the daily run pins `--schema 3`. Each column appended
+  to the CSV contract gets a new schema number
   in `SUMMARY_SCHEMAS`; a test in `metrics-summary.test.ts` fails until it has one. The CSV header
   has no schema.
 
 CSV contract of the summary; columns are never renamed, reordered or removed, only appended:
 
-    date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change,token_changes,cost_per_change_usd
+    date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change,token_changes,cost_per_change_usd,rounds_changes,break_rate,red_rounds_per_change
 
 The groups from `ci_runs` to `ci_minutes_per_change` are empty until a GitHub snapshot fills
 them: flake rate (`ci_runs`, `ci_flaky_runs`, `flake_rate`; [Flake rate](metrics-flake-rate.md)),
@@ -143,6 +145,21 @@ sum over their number, rounded to a whole number; `cost_per_change_usd`, their c
 number with four decimals, empty when one of them has no cost. Both per-change columns are empty
 below `--min-sample` changes with tokens; the text reads
 `tokens per change <n>, cost per change <c> USD (<k> of <n> changes)`, the reason when empty, or
-`not measured: tokens (no change in the window has a valid usage file in a passing bundle)`. A ticket that fills a group
+`not measured: tokens (no change in the window has a valid usage file in a passing bundle)`.
+The break-rate columns come from git too ([Break rate](break-rate.md), #868), from the rounds
+of the window's changes (`kind` `change`, "Rounds" above): `rounds_changes`, the changes whose
+`stop_red_rounds` cell is filled, empty (never `0`) when none is; `break_rate`, those of them with
+`test_red_runs` ≥ 1 over `rounds_changes`, four decimals half up from the exact fraction;
+`red_rounds_per_change`, their `stop_red_rounds` sum over `rounds_changes`, two decimals half up,
+also computed in whole numbers. Both rates are empty below `--min-sample` changes with rounds
+data. A red `test` run can be a flake, so `break_rate` is read next to `flake_rate`, never alone:
+the text prints it right after the flake-rate line, as
+`break rate <r> (<k> of <n> changes with a red test run), red stop rounds per change <x>` (from
+10 000 changes with rounds data on, whose four-decimal rate no longer names one count, the
+parenthesis reads `<n> of <changes> changes with rounds data`), the reason when empty
+(`break rate -, red stop rounds per change - (<n> of <changes> changes with rounds data: below
+the minimum sample of <m> changes)`), or
+`not measured: break rate (no change in the window has a valid rounds file in a passing bundle)`.
+A ticket that fills a group
 sets its columns in `summaryRows`, its decimals in `SUMMARY_DECIMALS`, and its text line in place
 of the `not measured:` line (`SNAPSHOT_LINES` for a group a snapshot fills).

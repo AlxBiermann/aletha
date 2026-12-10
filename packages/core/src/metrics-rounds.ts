@@ -70,3 +70,68 @@ export function changesRoundsLine(rounds: readonly (ChangeRounds | null)[]): str
   const sum = (key: keyof ChangeRounds) => measured.reduce((total, r) => total + r[key], 0);
   return `rounds: ${String(measured.length)} of ${String(rounds.length)} changes, ${String(sum("stopRed"))} red stop rounds, ${String(sum("testRed"))} red test runs, ${String(sum("handoff"))} hand-overs`;
 }
+
+/** The decimals of the break-rate columns of `metrics summary`, rounded half up (#868). */
+export const ROUNDS_DECIMALS = { break_rate: 4, red_rounds_per_change: 2 } as const;
+
+/** The break-rate columns of a summary window (`metrics summary`, #868). */
+export interface WindowRounds {
+  /** The window's changes with rounds; null for none: not measured, never zero. */
+  readonly rounds_changes: number | null;
+  /** Those of them with a red test run over their number; null below `--min-sample` of them. */
+  readonly break_rate: number | null;
+  /** Their red stop rounds over their number; null below `--min-sample` of them. */
+  readonly red_rounds_per_change: number | null;
+}
+
+/** `a / b` rounded half up to `decimals`, for whole `a ≥ 0` and `b > 0`, in whole numbers. */
+function halfUp(a: number, b: number, decimals: number): number {
+  const scale = 10 ** decimals;
+  return Math.floor((2 * a * scale + b) / (2 * b)) / scale;
+}
+
+/** The break-rate columns over the `rounds` of a window's changes (`kind` `change`). */
+export function windowRounds(
+  rounds: readonly (ChangeRounds | null)[],
+  minSample: number,
+): WindowRounds {
+  const measured = rounds.filter((entry): entry is ChangeRounds => entry !== null);
+  const n = measured.length;
+  if (n < Math.max(1, minSample)) {
+    return { rounds_changes: n === 0 ? null : n, break_rate: null, red_rounds_per_change: null };
+  }
+  const broken = measured.filter(({ testRed }) => testRed > 0).length;
+  const stopRed = measured.reduce((sum, { stopRed: red }) => sum + red, 0);
+  return {
+    rounds_changes: n,
+    break_rate: halfUp(broken, n, ROUNDS_DECIMALS.break_rate),
+    red_rounds_per_change: halfUp(stopRed, n, ROUNDS_DECIMALS.red_rounds_per_change),
+  };
+}
+
+/**
+ * Below this many changes with rounds, the four-decimal `break_rate` names exactly one count of
+ * changes with a red test run (`|rate·n − k| ≤ 0.00005·n < 0.5`); from it on the line omits it.
+ */
+const EXACT_COUNT_BELOW = 10_000;
+
+/**
+ * The break-rate line of a `metrics summary` text block for `rounds` of a window with `changes`:
+ * the rate with the changes with a red test run out of those with rounds and the red stop rounds
+ * per change, `-` and why, or that no change in the window has rounds.
+ */
+export function windowRoundsLine(rounds: WindowRounds, changes: number, minSample: number) {
+  const { rounds_changes: n, break_rate: rate, red_rounds_per_change: perChange } = rounds;
+  if (n === null) {
+    return "  not measured: break rate (no change in the window has a valid rounds file in a passing bundle)";
+  }
+  const measured = `${String(n)} of ${String(changes)} changes with rounds data`;
+  if (rate === null || perChange === null) {
+    return `  break rate -, red stop rounds per change - (${measured}: below the minimum sample of ${String(minSample)} changes)`;
+  }
+  const fraction =
+    n < EXACT_COUNT_BELOW
+      ? `${String(Math.round(rate * n))} of ${String(n)} changes with a red test run`
+      : measured;
+  return `  break rate ${rate.toFixed(ROUNDS_DECIMALS.break_rate)} (${fraction}), red stop rounds per change ${perChange.toFixed(ROUNDS_DECIMALS.red_rounds_per_change)}`;
+}

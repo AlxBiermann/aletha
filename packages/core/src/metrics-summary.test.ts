@@ -232,10 +232,10 @@ describe("rendering", () => {
   it("csv: the contract header, rates with four decimals, empty cells for null", () => {
     expect(summaryCsv(rows)).toBe(
       [
-        "date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change,token_changes,cost_per_change_usd",
-        "2026-11-09,1,0,0,0,,0,,0,,,,,,,,,,,0,",
-        "2026-11-10,1,1,0,0,0.0000,1,1.0000,0,0.0000,,,,,,,,,,0,",
-        "2026-11-11,1,1,0,0,0.0000,0,0.0000,0,0.0000,,,,,,,,,,0,",
+        "date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change,token_changes,cost_per_change_usd,rounds_changes,break_rate,red_rounds_per_change",
+        "2026-11-09,1,0,0,0,,0,,0,,,,,,,,,,,0,,,,",
+        "2026-11-10,1,1,0,0,0.0000,1,1.0000,0,0.0000,,,,,,,,,,0,,,,",
+        "2026-11-11,1,1,0,0,0.0000,0,0.0000,0,0.0000,,,,,,,,,,0,,,,",
         "",
       ].join("\n"),
     );
@@ -248,7 +248,7 @@ describe("rendering", () => {
       min_sample: number;
       rows: Record<string, unknown>[];
     };
-    expect([parsed.schema, parsed.ref, parsed.min_sample]).toEqual([2, sha(9), 2]);
+    expect([parsed.schema, parsed.ref, parsed.min_sample]).toEqual([3, sha(9), 2]);
     expect(parsed.rows.map((row) => Object.keys(row))).toEqual(
       rows.map(() => [...SUMMARY_COLUMNS]),
     );
@@ -257,7 +257,7 @@ describe("rendering", () => {
       revert_rate: null,
       flake_rate: null,
     });
-    expect(summaryJson(sha(9), spec("2026-11-11", 1), rows)).toMatch(/^\{\n  "schema": 2,\n/);
+    expect(summaryJson(sha(9), spec("2026-11-11", 1), rows)).toMatch(/^\{\n  "schema": 3,\n/);
   });
 
   it("text: a block per day, rates with their fraction, why a rate or a group is empty", () => {
@@ -270,6 +270,7 @@ describe("rendering", () => {
         "  evidence share - (0 of 0: no changes in the window)",
         "  media evidence share - (0 of 0: no changes in the window)",
         "  not measured: flake rate (needs a GitHub snapshot)",
+        "  not measured: break rate (no change in the window has a valid rounds file in a passing bundle)",
         "  not measured: lead time (needs a GitHub snapshot)",
         "  not measured: CI minutes (needs a GitHub snapshot)",
         "  not measured: tokens (no change in the window has a valid usage file in a passing bundle)",
@@ -281,6 +282,7 @@ describe("rendering", () => {
         "  evidence share 1.0000 (1 of 1)",
         "  media evidence share 0.0000 (0 of 1)",
         "  not measured: flake rate (needs a GitHub snapshot)",
+        "  not measured: break rate (no change in the window has a valid rounds file in a passing bundle)",
         "  not measured: lead time (needs a GitHub snapshot)",
         "  not measured: CI minutes (needs a GitHub snapshot)",
         "  not measured: tokens (no change in the window has a valid usage file in a passing bundle)",
@@ -321,15 +323,29 @@ describe("summary JSON schemas", () => {
     }
   });
 
-  it("the default schema is 2 with all 21 columns, token_changes and cost_per_change_usd last", () => {
+  it("schema 2 rows hold the 21 columns up to cost_per_change_usd, with the latest values", () => {
+    const pinned = parse(2);
     const latest = parse();
-    expect([latest.schema, SUMMARY_SCHEMA_LATEST]).toEqual([2, 2]);
-    expect(Object.keys(latest.rows[0] ?? {})).toEqual([...SUMMARY_COLUMNS]);
-    expect(Object.keys(latest.rows[0] ?? {}).slice(-2)).toEqual([
-      "token_changes",
-      "cost_per_change_usd",
+    expect(pinned.schema).toBe(2);
+    expect(Object.keys(pinned.rows[0] ?? {})).toEqual([
+      ...SUMMARY_COLUMNS.slice(0, SUMMARY_COLUMNS.indexOf("cost_per_change_usd") + 1),
     ]);
-    expect(parse(2)).toEqual(latest);
+    expect(Object.keys(pinned.rows[0] ?? {})).toHaveLength(21);
+    for (const [column, value] of Object.entries(pinned.rows[0] ?? {})) {
+      expect(latest.rows[0]?.[column]).toBe(value);
+    }
+  });
+
+  it("the default schema is 3 with all 24 columns, the break-rate columns last", () => {
+    const latest = parse();
+    expect([latest.schema, SUMMARY_SCHEMA_LATEST]).toEqual([3, 3]);
+    expect(Object.keys(latest.rows[0] ?? {})).toEqual([...SUMMARY_COLUMNS]);
+    expect(Object.keys(latest.rows[0] ?? {}).slice(-3)).toEqual([
+      "rounds_changes",
+      "break_rate",
+      "red_rounds_per_change",
+    ]);
+    expect(parse(3)).toEqual(latest);
   });
 
   it("guard: every column of SUMMARY_COLUMNS is in the latest schema, each schema adds columns", () => {
@@ -345,13 +361,86 @@ describe("summary JSON schemas", () => {
   });
 
   it("summarySchema accepts a supported schema and refuses others naming the supported ones", () => {
-    expect([summarySchema("1"), summarySchema(2)]).toEqual([1, 2]);
-    for (const value of ["3", "0", "01", "x", "1.0", "", 3]) {
+    expect([summarySchema("1"), summarySchema(2), summarySchema("3")]).toEqual([1, 2, 3]);
+    for (const value of ["4", "0", "01", "x", "1.0", "", 4]) {
       expect(() => summarySchema(value)).toThrow(MetricsError);
     }
-    expect(() => summarySchema("3")).toThrow(
-      "--schema 3: supported 1, 2; omit --schema for the latest (2)",
+    expect(() => summarySchema("4")).toThrow(
+      "--schema 4: supported 1, 2, 3; omit --schema for the latest (3)",
     );
-    expect(() => summaryJson(sha(9), spec("2026-11-10", 1), rows, 3)).toThrow("--schema 3");
+    expect(() => summaryJson(sha(9), spec("2026-11-10", 1), rows, 4)).toThrow("--schema 4");
+  });
+});
+
+/** Rounds of a change: `stopRed` red stop rounds and `testRed` red test runs. */
+const rounds = (stopRed: number, testRed: number) => ({ rounds: { stopRed, testRed, handoff: 0 } });
+
+describe("break rate", () => {
+  const day = "2026-11-10T01:00:00Z";
+  const measured = [
+    change(1, day, rounds(2, 1)),
+    change(2, day, rounds(0, 0)),
+    change(3, day, rounds(1, 0)),
+    change(4, day, { rounds: null }),
+    change(5, day),
+    { ...revert(6, day, 1), ...rounds(5, 5) },
+  ];
+
+  it("divides by the changes with rounds data, not by all changes, reverts left out", () => {
+    const [row] = summaryRows(measured, spec("2026-11-10", 1));
+    expect(row).toMatchObject({
+      changes: 5,
+      rounds_changes: 3,
+      break_rate: 0.3333,
+      red_rounds_per_change: 1,
+    });
+    expect(
+      summaryCsv(row ? [row] : [])
+        .split("\n")[1]
+        ?.split(",")
+        .slice(-3),
+    ).toEqual(["3", "0.3333", "1.00"]);
+    const text = summaryText(row ? [row] : [], spec("2026-11-10", 1));
+    expect(text).toContain(
+      "  not measured: flake rate (needs a GitHub snapshot)\n" +
+        "  break rate 0.3333 (1 of 3 changes with a red test run), red stop rounds per change 1.00\n",
+    );
+  });
+
+  it("rounds both half up from the exact fraction: 29 of 200 is 0.1450 and 0.15", () => {
+    const rows = Array.from({ length: 200 }, (_, i) =>
+      change(i + 1, day, rounds(i < 29 ? 1 : 0, i < 29 ? 3 : 0)),
+    );
+    const [row] = summaryRows(rows, spec("2026-11-10", 1));
+    expect([row?.break_rate, row?.red_rounds_per_change]).toEqual([0.145, 0.15]);
+    expect(summaryText(row ? [row] : [], spec("2026-11-10", 1))).toContain(
+      "  break rate 0.1450 (29 of 200 changes with a red test run), red stop rounds per change 0.15\n",
+    );
+    const [third] = summaryRows(rows.slice(0, 3), spec("2026-11-10", 1));
+    expect([third?.break_rate, third?.red_rounds_per_change]).toEqual([1, 1]);
+    const twoThirds = [change(1, day, rounds(2, 0)), ...rows.slice(198)];
+    expect(summaryRows(twoThirds, spec("2026-11-10", 1))[0]?.red_rounds_per_change).toBe(0.67);
+  });
+
+  it("leaves both rates empty below --min-sample changes with rounds data, the count stays", () => {
+    const [row] = summaryRows(measured, spec("2026-11-10", 1, 1, 4));
+    expect(row).toMatchObject({ rounds_changes: 3, break_rate: null, red_rounds_per_change: null });
+    expect(summaryText(row ? [row] : [], spec("2026-11-10", 1, 1, 4))).toContain(
+      "  break rate -, red stop rounds per change - (3 of 5 changes with rounds data: below the minimum sample of 4 changes)\n",
+    );
+  });
+
+  it("leaves the three columns empty, never zero, for a window without rounds data", () => {
+    const rows = summaryRows(measured.slice(3), spec("2026-11-11", 2, 2));
+    expect(
+      rows.map((r) => [r.date, r.changes, r.rounds_changes, r.break_rate, r.red_rounds_per_change]),
+    ).toEqual([
+      ["2026-11-10", 2, null, null, null],
+      ["2026-11-11", 2, null, null, null],
+    ]);
+    expect(summaryCsv(rows).split("\n")[1]?.endsWith(",0,,,,")).toBe(true);
+    expect(JSON.parse(summaryJson(sha(9), spec("2026-11-11", 2, 2), rows))).toMatchObject({
+      rows: [{ rounds_changes: null, break_rate: null, red_rounds_per_change: null }, {}],
+    });
   });
 });

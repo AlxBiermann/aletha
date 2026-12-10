@@ -12,7 +12,9 @@ covers:
   - "fixtures/metrics/github/**"
   - "fixtures/metrics/usage/**"
   - "packages/core/src/metrics-tokens*"
-last_verified: 2026-12-09
+  - "packages/core/src/metrics-rounds*"
+  - "fixtures/metrics/rounds/**"
+last_verified: 2026-12-10
 status: verified
 ---
 
@@ -36,7 +38,7 @@ status: verified
   rounded half up to four decimals from the exact fraction; empty when `changes` is below
   `--min-sample` (always for no changes), never `0`.
 - `csv` prints the contract header
-  `date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change,token_changes,cost_per_change_usd`
+  `date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change,token_changes,cost_per_change_usd,rounds_changes,break_rate,red_rounds_per_change`
   and one RFC 4180 row per day (LF line ends); the columns from `ci_runs` to
   `ci_minutes_per_change` stay empty: not measured, except the flake-rate, lead-time and
   CI-minutes groups with `--github`.
@@ -48,9 +50,16 @@ status: verified
   prints `tokens per change 201, cost per change 0.4000 USD (2 of 3 changes)` (no cost part
   without one), `tokens per change -` with why, or
   `not measured: tokens (no change in the window has a valid usage file in a passing bundle)`.
-- The rows come from the change table of `metrics changes`, which since #864 also reads the
-  rounds file (`rounds.jsonl`) of each passing bundle (one more `cat-file blob` each); no summary
-  column uses it yet (#868), so the summary's output is as before.
+- The break-rate columns come from git too (#868), from the rounds that `metrics changes` gives
+  each change (#864: the rounds files, `rounds.jsonl`, of its passing bundles; no second read):
+  `rounds_changes`, the window's changes with rounds, empty (never `0`) when none has;
+  `break_rate`, those of them with a red test run (`test_red_runs` ≥ 1) over `rounds_changes`,
+  four decimals half up; `red_rounds_per_change`, their red stop rounds over `rounds_changes`, two
+  decimals half up. Both rates are empty below `--min-sample` changes with rounds data. Text
+  prints, right after the flake-rate line (a red test run can be a flake),
+  `break rate 0.5000 (1 of 2 changes with a red test run), red stop rounds per change 1.00`,
+  `break rate -, red stop rounds per change - (2 of 3 changes with rounds data: below the minimum sample of 3 changes)`,
+  or `not measured: break rate (no change in the window has a valid rounds file in a passing bundle)`.
 - `--github <file>`, a snapshot of `aletha metrics fetch` checked before git, fills `ci_runs`
   (counted CI attempts whose day is in the window), `ci_flaky_runs` and `flake_rate`
   (`ci_flaky_runs / ci_runs`, four decimals, empty below `--min-sample` attempts and for none);
@@ -86,17 +95,19 @@ status: verified
   two-space indent; each row has the columns of its schema as keys in CSV order, numbers as
   numbers, `null` for an empty cell.
 - JSON schemas (`SUMMARY_SCHEMAS` in `packages/core/src/metrics-summary.ts`, #883): schema 1 rows
-  hold `date` through `tokens_per_change` (19 columns, the shape before #645), schema 2 rows all
-  21, adding `token_changes` and `cost_per_change_usd`. Without `--schema` the JSON is the latest
-  (2); `--format json --schema <n>` writes `"schema": <n>` and only that schema's columns, with
-  the same values. Each column appended to the CSV contract gets a new schema number: a test in
-  `metrics-summary.test.ts` fails, naming `SUMMARY_SCHEMAS`, until it has one. The CSV header has
-  no schema. The daily metrics run (`.github/workflows/metrics.yml`) pins `--schema 2`.
+  hold `date` through `tokens_per_change` (19 columns, the shape before #645), schema 2 rows 21,
+  adding `token_changes` and `cost_per_change_usd`, schema 3 rows all 24, adding
+  `rounds_changes`, `break_rate` and `red_rounds_per_change` (#868). Without `--schema` the JSON
+  is the latest (3); `--format json --schema <n>` writes `"schema": <n>` and only that schema's
+  columns, with the same values. Each column appended to the CSV contract gets a new schema
+  number: a test in `metrics-summary.test.ts` fails, naming `SUMMARY_SCHEMAS`, until it has one.
+  The CSV header has no schema. The daily metrics run (`.github/workflows/metrics.yml`) pins
+  `--schema 3`.
 - `text` prints a block per day: `<date>: <w> days, <first> to <date>`, the changes, each rate
   with its fraction (`revert rate 0.0000 (0 of 71)`; an empty rate as `-` with the reason: no
   changes in the window, or below the minimum sample), the unresolved reverts, and one
   `not measured:` line per empty group (flake rate, lead time, CI minutes: needs a GitHub
-  snapshot), then the tokens line.
+  snapshot), the break-rate line right after the flake-rate one, then the tokens line.
 - Text, CSV and JSON render the same computed rows. `readSummary` in
   `packages/cli/src/metrics/summary.ts` returns those rows; the module entry exports it, with
   `MetricsFailure`, the two readers of a commit's tree in `git.ts` (`readTreeFiles`,
@@ -108,7 +119,7 @@ status: verified
   real date from 1970-01-01 on, `--window` or `--days` not a whole number from 1 to 3660,
   `--min-sample` not a whole number from 1 to 9007199254740991 (each message names the option and the value),
   an unknown `--format`, a `--schema` not in `SUMMARY_SCHEMAS`
-  (`--schema 3: supported 1, 2; omit --schema for the latest (2)`) or with a format other than
+  (`--schema 4: supported 1, 2, 3; omit --schema for the latest (3)`) or with a format other than
   `json` (`--schema applies to --format json only`); then the `--github` file: missing, not JSON, breaking the snapshot
   schema (one line per problem, key path first, `nothing computed`), or of another repository
   than the `origin` remote on GitHub (naming both); then the refusals of `metrics changes` with
@@ -133,9 +144,16 @@ lead time and CI minutes.
 
 Run `node .agents/skills/verify-aletha/scripts/drive.mjs metrics-summary`. It first drives tokens
 in a temp repo of its own: two changes on 11-02 whose passing bundles (`fixtures/metrics/history/1/`
-and `/4/`) each hold a copy of `fixtures/metrics/usage/usage.jsonl`. It asserts the CSV row ending
-`9565,2,0.2110` and, with `--min-sample 3`, the line
-`tokens per change - (2 of 2 changes: below the minimum sample of 3 changes)`. Then it makes an empty temp
+and `/4/`) each hold a copy of `fixtures/metrics/usage/usage.jsonl`. It asserts the CSV row with
+`9565,2,0.2110` before the three empty break-rate cells and, with `--min-sample 3`, the line
+`tokens per change - (2 of 2 changes: below the minimum sample of 3 changes)`. Then, in another
+temp repo, the break rate: on 11-02 `feat: 1 (#1)` whose passing bundle holds
+`fixtures/metrics/rounds/rounds.jsonl` (2 red stop rounds, 2 red test runs), `feat: 4 (#4)` with
+`green.jsonl` (0 and 0) and `feat: c (#3)` without a bundle; on 11-03 `feat: d (#1)` puts
+`invalid.jsonl` into bundle 1, which voids the bundle. It asserts the CSV of 11-02 ending
+`,2,0.5000,1.00` (divided by the 2 changes with rounds data, not by 3) and of 11-03 ending `,,,`,
+and the text of 11-02 with the break-rate line after the flake-rate one, at `--min-sample 1` and,
+as `-` with `2 of 3 changes with rounds data`, at 3. Then it makes an empty temp
 repo and commits, with fixed dates and identity, a root; `feat: a (#1)` on 11-02 with the passing
 bundle `fixtures/metrics/history/1/`; `feat: b (#4)` on 11-03 with
 `fixtures/metrics/history/4/` (a `screenshot` artifact); `feat: c (#3)` at 11-03 23:59:59Z
@@ -143,8 +161,8 @@ without a bundle; a `git revert` of it at 11-05 00:00:00Z; an unresolved `Revert
 11-06; and the revert of the revert (re-land of c) on 11-07. It asserts the whole CSV of
 `--until 2026-11-08 --window 5 --days 5` (c reverted on 11-05 and 11-06 only; the unresolved
 revert from 11-06; empty rates on 11-08), the text of two days with `--min-sample 3` met, the
-text of a one-day window below `--min-sample 3`, the whole JSON of 11-03 (schema 2), the same
-day with `--schema 1` (the 19 columns up to `tokens_per_change`), the refusals of `--schema 3` and
+text of a one-day window below `--min-sample 3`, the whole JSON of 11-03 (schema 3), the same
+day with `--schema 1` (the 19 columns up to `tokens_per_change`), the refusals of `--schema 4` and
 of `--schema 1 --format csv`, and the refusals of
 `--days 0` and `--until 2026-02-30`. Then, with `--window 2` and a copy of
 `fixtures/metrics/github/snapshot.json` (since 11-01, fetched 11-05): the whole CSV of 11-01 to

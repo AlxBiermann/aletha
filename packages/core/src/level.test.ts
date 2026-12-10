@@ -33,6 +33,9 @@ function row(extra: Partial<SummaryRow> = {}): SummaryRow {
     tokens_per_change: null,
     token_changes: 0,
     cost_per_change_usd: null,
+    rounds_changes: null,
+    break_rate: null,
+    red_rounds_per_change: null,
     ...extra,
   };
 }

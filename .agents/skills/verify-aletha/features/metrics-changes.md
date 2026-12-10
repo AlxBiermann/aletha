@@ -15,7 +15,7 @@ covers:
   - "fixtures/metrics/github/**"
   - "fixtures/metrics/usage/**"
   - "fixtures/metrics/rounds/**"
-last_verified: 2026-12-09
+last_verified: 2026-12-10
 status: verified
 ---
 
@@ -175,6 +175,9 @@ earlier lines count again) and the whole text
   usage files committed in the bundles, so a session's usage after the ticket's last commit is
   missing (`docs/architecture/usage.md`, "What reaches the merged bundle"; #640). Rounds come
   from rounds files committed the same way: a round after the ticket's last commit is missing.
+  `metrics-tokens.ts` and `metrics-rounds.ts` also hold what `metrics summary` computes from these
+  cells per window (`windowTokens`, `windowRounds` and their text lines, #868); `metrics changes`
+  is unchanged by them.
 - `ci_minutes` is runner time, not billed minutes: GitHub bills private repositories per job
   rounded up to the whole minute and weighted by the runner's OS; the jobs listing carries no
   billed figure, so billed minutes are not available from this data. The jobs of a run can run in
