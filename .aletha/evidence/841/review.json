@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "issue": 841,
+  "reviewer": "omp task Review841",
+  "changedHash": "5ac0955c750b2faa407ae0599cc4c31339c6aa96a1a6200cb90b19093f4779c1",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/841/summary.md",
+      "line": null,
+      "summary": "Ticket item 5 requires the green `fixtures (solid)` and `audit (solid)` run URLs and durations in summary.md before ship, but no PR exists yet, so the summary cannot have them. After the first ship opens the PR, check `gh pr checks` and add the run URLs, durations and install/smoke times, as #812's summary does.",
+      "resolution": "fixed"
+    }
+  ]
+}
