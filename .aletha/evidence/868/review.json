@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 868,
+  "reviewer": "omp task Review864",
+  "changedHash": "b0b45026fa55f087bfce18a9161cc414729e1e5196fd3a9545759f5b8d5ca006",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "blocker",
+      "file": "packages/core/src/metrics-ci.test.ts",
+      "line": 508,
+      "summary": "The suite is red: this test and packages/core/src/metrics-lead-time.test.ts:247 pin the old summary row endings, which now end in three more empty cells; append ',,,' to both regexes and add both files to Scope (`pnpm exec vitest run --config vitest.config.ts packages/core/src/metrics packages/cli/src/metrics` shows 2 failed).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/metrics-rounds.ts",
+      "line": 134,
+      "summary": "The text works k back from the 4-decimal rate (and drops it from 10 000 changes on); it is correct, but every other summary rate has its numerator column, so carry the count of changes with a red test run as its own value (a numerator column such as `break_changes` before schema 3 freezes, which needs the ticket's column list amended) and delete EXACT_COUNT_BELOW and the reconstruction.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/drivers/metrics-summary.mjs",
+      "line": 131,
+      "summary": "'feat: d (#1)' changes only rounds.jsonl, and changedBundles keys on `<N>/evidence.json`, so 11-03 has no bundle at all and its empty cells do not come from invalid.jsonl as the comment and features/metrics-summary.md:153 claim; also modify bundle 1's evidence.json in that commit (as the #864 driver does) and fix both texts.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/metrics-rounds.ts",
+      "line": 88,
+      "summary": "halfUp is a third half-up helper next to summaryRate (metrics-summary.ts:176) and halfUp in metrics-tokens.ts; share one helper with a decimals parameter (in metrics-rounds or a leaf module, to avoid an import cycle).",
+      "resolution": "fixed"
+    }
+  ]
+}
