@@ -1,0 +1,104 @@
+{
+  "schema": 1,
+  "issue": 841,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The fixture's lockfile matches its manifest offline, without the fixture's packages",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'pnpm --dir fixtures/reference/solid install --frozen-lockfile --lockfile-only --offline --config.trust-lockfile=true'",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/841/P1.txt",
+      "sourceHash": "c3ceca90f9387ecbcd3997fc51dcffeca925cb065e77ac12debbe6c93cde204b",
+      "changeHash": "5ac0955c750b2faa407ae0599cc4c31339c6aa96a1a6200cb90b19093f4779c1"
+    },
+    {
+      "id": "P2",
+      "claim": "A manifest drifted from the lockfile is rejected",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'sed -i.bak \"s/\\\"solid-js\\\": \\\"1\\.9\\.[0-9]*\\\"/\\\"solid-js\\\": \\\"1.9.0\\\"/\" fixtures/reference/solid/package.json && pnpm --dir fixtures/reference/solid install --frozen-lockfile --lockfile-only --offline --config.trust-lockfile=true'",
+      "expectExit": 1,
+      "expectOutput": "specifiers in the lockfile don't match",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/841/P2.txt",
+      "sourceHash": "c3ceca90f9387ecbcd3997fc51dcffeca925cb065e77ac12debbe6c93cde204b",
+      "changeHash": "5ac0955c750b2faa407ae0599cc4c31339c6aa96a1a6200cb90b19093f4779c1"
+    },
+    {
+      "id": "P3",
+      "claim": "The root workspace does not contain the fixture",
+      "command": "pnpm ls -r --depth -1 --json | node -e 'const p = JSON.parse(require(\"node:fs\").readFileSync(0, \"utf8\")); const f = p.filter((x) => x.path.includes(\"/fixtures/\")).length; console.log(\"projects: \" + p.length + \", under fixtures/: \" + f); process.exit(f === 0 && p.length > 1 ? 0 : 1)'",
+      "expectExit": 0,
+      "expectOutput": "under fixtures/: 0$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/841/P3.txt",
+      "sourceHash": "c3ceca90f9387ecbcd3997fc51dcffeca925cb065e77ac12debbe6c93cde204b",
+      "changeHash": "5ac0955c750b2faa407ae0599cc4c31339c6aa96a1a6200cb90b19093f4779c1"
+    },
+    {
+      "id": "P4",
+      "claim": "The fixture's manifest, workspace file and lockfile need the owner",
+      "command": "node tools/gate/checks/protected-paths.mjs --files-from <(git ls-files -co --exclude-standard fixtures/reference/solid)",
+      "expectExit": 1,
+      "expectOutput": "^fixtures/reference/solid/package\\.json ← fixtures/reference/\\*/package\\.json\\nfixtures/reference/solid/pnpm-lock\\.yaml ← \\*\\*/pnpm-lock\\.yaml\\nfixtures/reference/solid/pnpm-workspace\\.yaml ← \\*\\*/pnpm-workspace\\.yaml$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/841/P4.txt",
+      "sourceHash": "c3ceca90f9387ecbcd3997fc51dcffeca925cb065e77ac12debbe6c93cde204b",
+      "changeHash": "5ac0955c750b2faa407ae0599cc4c31339c6aa96a1a6200cb90b19093f4779c1"
+    },
+    {
+      "id": "P5",
+      "claim": "No other file of the fixture is protected",
+      "command": "node tools/gate/checks/protected-paths.mjs --files-from <(git ls-files -co --exclude-standard fixtures/reference/solid | grep -vxE 'fixtures/reference/solid/(package\\.json|pnpm-lock\\.yaml|pnpm-workspace\\.yaml)')",
+      "expectExit": 0,
+      "expectOutput": "no protected paths touched \\([1-9][0-9]* files checked\\)",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/841/P5.txt",
+      "sourceHash": "c3ceca90f9387ecbcd3997fc51dcffeca925cb065e77ac12debbe6c93cde204b",
+      "changeHash": "5ac0955c750b2faa407ae0599cc4c31339c6aa96a1a6200cb90b19093f4779c1"
+    },
+    {
+      "id": "P6",
+      "claim": "The fixture is JavaScript and carries no agent hints",
+      "command": "git ls-files fixtures/reference/solid | node -e 'const f = require(\"node:fs\").readFileSync(0, \"utf8\").split(\"\\n\").filter(Boolean); const bad = f.filter((p) => /\\.(ts|tsx|mts|cts)$|\\/(tsconfig[^/]*|jsconfig)\\.json$|\\/(AGENTS|CLAUDE)\\.md$|\\/\\.agents\\//.test(p)); console.log(\"files: \" + f.length + \", TypeScript, jsconfig or agent files: \" + bad.length); process.exit(f.length > 0 && bad.length === 0 ? 0 : 1)'",
+      "expectExit": 0,
+      "expectOutput": "TypeScript, jsconfig or agent files: 0$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/841/P6.txt",
+      "sourceHash": "c3ceca90f9387ecbcd3997fc51dcffeca925cb065e77ac12debbe6c93cde204b",
+      "changeHash": "5ac0955c750b2faa407ae0599cc4c31339c6aa96a1a6200cb90b19093f4779c1"
+    },
+    {
+      "id": "P7",
+      "claim": "Root ESLint lints exactly the fixture's Node files, cleanly, and no .jsx",
+      "command": "pnpm exec eslint --max-warnings 0 --format json fixtures/reference/solid | node -e 'const r = JSON.parse(require(\"node:fs\").readFileSync(0, \"utf8\")); const f = r.map((x) => require(\"node:path\").relative(process.cwd(), x.filePath)).sort(); console.log(\"linted: \" + f.join(\" \")); process.exit(r.some((x) => x.errorCount + x.warningCount > 0) ? 1 : 0)'",
+      "expectExit": 0,
+      "expectOutput": "^linted: fixtures/reference/solid/smoke\\.mjs fixtures/reference/solid/vite\\.config\\.js$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/841/P7.txt",
+      "sourceHash": "c3ceca90f9387ecbcd3997fc51dcffeca925cb065e77ac12debbe6c93cde204b",
+      "changeHash": "5ac0955c750b2faa407ae0599cc4c31339c6aa96a1a6200cb90b19093f4779c1"
+    },
+    {
+      "id": "P8",
+      "claim": "The verify-aletha drivers, reference-solid among them, pass doctor",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs doctor",
+      "expectExit": 0,
+      "expectOutput": "^doctor: ready$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/841/P8.txt",
+      "sourceHash": "c3ceca90f9387ecbcd3997fc51dcffeca925cb065e77ac12debbe6c93cde204b",
+      "changeHash": "5ac0955c750b2faa407ae0599cc4c31339c6aa96a1a6200cb90b19093f4779c1"
+    },
+    {
+      "id": "P9",
+      "claim": "Without the fixture's install the smoke fails closed and names the install",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'node fixtures/reference/solid/smoke.mjs'",
+      "expectExit": 1,
+      "expectOutput": "^smoke failed: solid: .*pnpm --dir fixtures/reference/solid install",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/841/P9.txt",
+      "sourceHash": "c3ceca90f9387ecbcd3997fc51dcffeca925cb065e77ac12debbe6c93cde204b",
+      "changeHash": "5ac0955c750b2faa407ae0599cc4c31339c6aa96a1a6200cb90b19093f4779c1"
+    }
+  ]
+}
