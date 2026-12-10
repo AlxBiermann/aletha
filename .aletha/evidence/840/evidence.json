@@ -10,8 +10,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/840/P1.txt",
-      "sourceHash": "f425b79b2c4ce3048ebf81503521767e03c518cd81cdee55dd1221b6b83d63fc",
-      "changeHash": "4c99ac0e8e21d4cc7bb31faba85362b9d896ae859003ba3132162d7ad5806bc6"
+      "sourceHash": "6261118fa319f911e19b26ed892cf0453d4e5720b24c318d404227330edc5e55",
+      "changeHash": "7b707e482d4d43e8c2c957bc082cda2d14fa763104fa3fc16f497b4840f968ea"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/840/P2.txt",
-      "sourceHash": "f425b79b2c4ce3048ebf81503521767e03c518cd81cdee55dd1221b6b83d63fc",
-      "changeHash": "4c99ac0e8e21d4cc7bb31faba85362b9d896ae859003ba3132162d7ad5806bc6"
+      "sourceHash": "6261118fa319f911e19b26ed892cf0453d4e5720b24c318d404227330edc5e55",
+      "changeHash": "7b707e482d4d43e8c2c957bc082cda2d14fa763104fa3fc16f497b4840f968ea"
     },
     {
       "id": "P3",
@@ -32,8 +32,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/840/P3.txt",
-      "sourceHash": "f425b79b2c4ce3048ebf81503521767e03c518cd81cdee55dd1221b6b83d63fc",
-      "changeHash": "4c99ac0e8e21d4cc7bb31faba85362b9d896ae859003ba3132162d7ad5806bc6"
+      "sourceHash": "6261118fa319f911e19b26ed892cf0453d4e5720b24c318d404227330edc5e55",
+      "changeHash": "7b707e482d4d43e8c2c957bc082cda2d14fa763104fa3fc16f497b4840f968ea"
     },
     {
       "id": "P4",
@@ -43,8 +43,8 @@
       "expectOutput": "deptrac=vendor/bin/deptrac analyse --config-file=deptrac.yaml --no-cache --no-progress\\nratchet \\(static\\)\\nok[\\s\\S]*drive init: ok",
       "exitCode": 0,
       "transcript": ".aletha/evidence/840/P4.txt",
-      "sourceHash": "f425b79b2c4ce3048ebf81503521767e03c518cd81cdee55dd1221b6b83d63fc",
-      "changeHash": "4c99ac0e8e21d4cc7bb31faba85362b9d896ae859003ba3132162d7ad5806bc6"
+      "sourceHash": "6261118fa319f911e19b26ed892cf0453d4e5720b24c318d404227330edc5e55",
+      "changeHash": "7b707e482d4d43e8c2c957bc082cda2d14fa763104fa3fc16f497b4840f968ea"
     }
   ]
 }
