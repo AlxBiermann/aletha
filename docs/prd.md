@@ -84,7 +84,7 @@ Der Agent liest Skills und Regeln aus dem Repo, und die Gates prüfen jeden PR. 
 
 | Modul | Lieferform | Inhalt |
 | --- | --- | --- |
-| Verify | Open Source: CLI und Skills | Ein Repo-Interview erzeugt den Verifikations-Skill. Treiber sind Playwright CLI sowie Chrome DevTools und CDP. Dazu kommen Feature Map mit Schema und Beleg-Bundle |
+| Verify | Open Source: CLI und Skills | Ein Repo-Interview erzeugt den Verifikations-Skill. Framework-Wissen liegt in je einem Verifier-Paket pro Framework. Treiber sind Playwright CLI sowie Chrome DevTools und CDP. Dazu kommen Feature Map mit Schema und Beleg-Bundle |
 | Guardrails | Open Source: Lint-Pakete und Konfigurationen | Presets für React, Electron und Node mit Ursachen-Meldungen, ab Beta für Angular, Vue/Nuxt und SolidJS, ab GA Stack-Packs für Python, Go, Java/Spring, Rust und PHP. Dazu Baseline-Ratchet über ESLint und SARIF und dependency-cruiser-Regeln |
 | Loop | Open Source und Cockpit | Korrektur-Queue, `aletha correct`, Durchsetzungstabelle in AGENTS.md, Reflexion am Ende langer Sessions |
 | Gates | Open-Source-Hooks und GitHub App | Stop-Gate je Harness, Required Checks, geschützte Pfade, PR-Vorlage mit Belegpflicht |
@@ -155,6 +155,7 @@ Das MVP braucht 15 P0-Anforderungen. Sie decken Verify, Guardrails, den Basis-Ko
 | V-5 | Ein Beleg-Bundle aus Video mit Kapiteln, Screenshots und `evidence.json` hängt am PR | P0 · MVP | Der Beleg ist im PR mit höchstens zwei Klicks abspielbar |
 | V-6 | Tägliche Map-Pflege als geplanter Lauf | P1 · Beta | Der Lauf öffnet einen PR, sobald sich die UI geändert hat |
 | V-7 | Weitere Treiber: HTTP mit DB-Zustand, PTY für CLI und TUI, Mobile-Simulator | P2 · GA | Je ein Referenz-Repo läuft grün |
+| V-8 | Framework-spezifische Verifier sind Plugins: je Framework ein Paket `@aletha/verify-<framework>` mit dem Wissen, das der Verifikations-Generator für diesen Stack braucht, im Paket `aletha` gebündelt; zuerst Next.js und Electron, danach Angular und Spring | P1 · Beta | Je Framework-Paket läuft sein Referenz-Repo grün; ein weiteres Framework kommt ohne Änderung am Generator-Skill dazu |
 | G-1 | Presets für React, Electron und Node: kein `useEffect` außerhalb der Framework-Schicht, keine imperativen Timer, keine Kommentare, Prozessgrenzen | P0 · MVP | Jede Regel liefert eine Meldung mit der Ursachen-Lösung |
 | G-2 | Baseline-Ratchet: Der Altbestand bleibt erlaubt, darf aber nur schrumpfen | P0 · MVP | CI wird rot bei einem neuen Verstoß oder einer wachsenden Baseline |
 | G-3 | Bereinigungsaufträge: Der Altbestand geht in Paketen an Agenten | P1 · Beta | Die Baseline sinkt jede Woche messbar |

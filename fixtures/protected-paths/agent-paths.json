@@ -142,6 +142,11 @@
       "why": "the gate config, protected by name although it is outside agentPaths anyway"
     },
     {
+      "file": ".delos/keys/local/drive.pub",
+      "needs": ".delos/keys/**",
+      "why": "a trust anchor of `aletha receipt check`: pinning a key needs a human merge"
+    },
+    {
       "file": ".aletha/corrections.jsonl",
       "needs": null,
       "why": "the correction queue"

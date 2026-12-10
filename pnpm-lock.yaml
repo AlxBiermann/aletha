@@ -50,6 +50,9 @@ importers:
       '@aletha/core':
         specifier: workspace:*
         version: link:../core
+      '@aletha/verify-electron':
+        specifier: workspace:*
+        version: link:../verify-electron
       '@aletha/verify-next':
         specifier: workspace:*
         version: link:../verify-next
@@ -74,6 +77,12 @@ importers:
       typescript-eslint:
         specifier: ^8.73
         version: 8.73.0(eslint@10.15.0(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
+
+  packages/verify-electron:
+    dependencies:
+      '@aletha/core':
+        specifier: workspace:*
+        version: link:../core
 
   packages/verify-next:
     dependencies:

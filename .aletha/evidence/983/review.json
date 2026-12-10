@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "issue": 983,
+  "reviewer": "omp task Review875",
+  "changedHash": "5c60c82def94dbf913d500b0e17dbbb80d92a0c09abe4c939205d04164c5a1c6",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": "packages/core/src/delos-receipt.ts",
+      "line": 422,
+      "summary": "`keysUnprotected` looks only at `protectedPaths`, so a policy whose `agentPaths` allowlist leaves out `.delos/keys/` is refused even though key changes there already need a human merge (this repo was such a policy before this PR). That errs on the safe side, and the probe can't simply switch to `humanMergeFiles`: an allowlist like `.delos/keys/local/*.pub` doesn't match `<origin>` and would wrongly count as protected. Fix: say in `delos-receipt.md` that an explicit `protectedPaths` pattern is required even when `agentPaths` already covers the keys.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/receipt/check.ts",
+      "line": 70,
+      "summary": "The unprotected-keys refusal is printed on stdout through `verdict`, while every other `receipt check: …` refusal goes to stderr through `EvidenceFailure`. Its text names `.aletha/policy.json` but not the base ref, so an adopter who adds the pattern on the branch stays refused without seeing why. Fix: throw `EvidenceFailure` with the same text, and say \"on refs/remotes/origin/main\".",
+      "resolution": "fixed"
+    }
+  ]
+}

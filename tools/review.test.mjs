@@ -171,9 +171,10 @@ describe("review validation", () => {
 });
 
 describe("review requirement", () => {
-  it("skips a Markdown-only diff and the evidence folder", () => {
+  it("skips a Markdown-only diff and the unkeyed roots", () => {
     expect(reviewRequired(["docs/a.md", "README.md", ".aletha/evidence/7/P1.txt"])).toBe(false);
     expect(reviewRequired([".aletha/evidence/7/evidence.json"])).toBe(false);
+    expect(reviewRequired([".delos/receipts/7.json", ".delos/receipts/7.bundle.json"])).toBe(false);
     expect(reviewRequired([])).toBe(false);
   });
 
@@ -181,6 +182,7 @@ describe("review requirement", () => {
     expect(reviewRequired(["docs/a.md", "tools/x.mjs"])).toBe(true);
     expect(reviewRequired(["docs/A.MD"])).toBe(true);
     expect(reviewRequired([".aletha/policy.json"])).toBe(true);
+    expect(reviewRequired([".delos/keys/local/a.pub"])).toBe(true);
   });
 });
 

@@ -41,6 +41,7 @@ export {
   checkReceipt,
   delosBundleSchema,
   delosReceiptSchema,
+  keysUnprotected,
   printable,
   receiptReport,
 } from "./delos-receipt.ts";

@@ -413,11 +413,10 @@ stays a draft),
 and `references/<framework>.md` when the folder holds one for the framework the interview found.
 How a session is attached to a desktop app is in that framework's reference; while the folder
 holds none for it, the app is a surface without a driver. A framework reference comes from a
-verifier package (see below): #373's `references/next.md` from `@aletha/verify-next` (#880).
-Until #882 lands, `references/electron.md` (#374) is still a template file, added without
-editing `SKILL.md`; `verify install` copies whatever the template folder holds and adds each
-verifier's reference: its tests and the `verify-install` drive take the file count from the
-folder and `VERIFIERS`.
+verifier package (see below): #373's `references/next.md` from `@aletha/verify-next` (#880) and
+#374's `references/electron.md` from `@aletha/verify-electron` (#882). `verify install` copies
+whatever the template folder holds and adds each verifier's reference: its tests and the
+`verify-install` drive take the file count from the folder and `VERIFIERS`.
 
 ## Local mode (#927)
 
