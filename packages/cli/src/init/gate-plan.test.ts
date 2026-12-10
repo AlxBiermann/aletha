@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import {
   appendFileSync,
+  chmodSync,
   cpSync,
   mkdirSync,
   mkdtempSync,
@@ -16,13 +17,17 @@ import {
   GATE_CONFIG_PATH,
   RATCHET_ESLINT_CONFIG_PATH,
   initialGateConfig,
+  parseGateConfig,
   presetsForStack,
   ratchetCommands,
   ratchetEslintConfig,
 } from "@aletha/core";
 import type { SarifStep } from "@aletha/core";
 import { afterAll, describe, expect, it } from "vitest";
+import workspace from "../../../../package.json" with { type: "json" };
+import packageJson from "../../package.json" with { type: "json" };
 import { runGate } from "../gate/index.ts";
+import { runInit } from "./setup/run.ts";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
 const BIN = resolve(import.meta.dirname, "../bin.ts");
@@ -417,5 +422,108 @@ describe("the planned gate and ratchet config, run by the real tools", SPAWNS, (
     expect(none.green).toBe(false);
     expect(none.report).toContain("sarif invalid: .aletha/.cache/ratchet-probe/*.sarif");
     expect(none.report).toContain(`fix: ${plannedFix("ratchet-exec", [PROBE])}`);
+  });
+});
+
+const CARGO_TOML = '[package]\nname = "app"\n';
+const OWN_RULES = ".aletha/.cache/ratchet-aletha-rules";
+
+/**
+ * A fresh root `name` holding `files` (path to text), set up by the real `init` with the CLI line
+ * `cli` (default: the line it resolves itself); its output lines.
+ */
+function initRoot(name: string, files: Readonly<Record<string, string>>, cli?: string) {
+  const dir = join(SCRATCH, name);
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(join(dir, path, ".."), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  }
+  const options = {
+    root: dir,
+    repo: "o/r",
+    harness: "codex",
+    ...(cli === undefined ? {} : { cli }),
+  };
+  const result = runInit(options);
+  expect(result).toMatchObject({ code: 0, err: [] });
+  return { dir, out: result.out };
+}
+
+/** The `run` of the `ratchet` row `init` wrote into `dir`; "" without one. */
+function plannedRatchet(dir: string): string {
+  const config = parseGateConfig(JSON.parse(readFileSync(join(dir, GATE_CONFIG_PATH), "utf8")));
+  const row = config.checks.find((check) => check.id === "ratchet");
+  return row !== undefined && "run" in row ? row.run : "";
+}
+
+/**
+ * This checkout's CLI with `process.execPath` in a folder whose `npx` checks that it was asked for
+ * the pinned `@ast-grep/cli` (the workspace pins the release `aletha rules` pins) and runs the
+ * workspace's install of it instead of fetching it: `aletha rules` runs the `npx` next to the
+ * running Node. The planned row is left as it is.
+ */
+function offlineCli(): string {
+  const folder = join(SCRATCH, "offline-node");
+  mkdirSync(folder, { recursive: true });
+  const npx = join(folder, "npx");
+  const astGrep = quote(join(REPO_ROOT, "node_modules/.bin/ast-grep"));
+  writeFileSync(
+    npx,
+    `#!/bin/sh\ncase " $* " in *" --package=@ast-grep/cli@${workspace.devDependencies["@ast-grep/cli"]} "*) ;; *) echo "npx: not the pinned ast-grep: $*" >&2; exit 9 ;; esac\nwhile [ "$1" != ast-grep ]; do shift; done\nshift\nexec ${astGrep} "$@"\n`,
+  );
+  chmodSync(npx, 0o755);
+  const preload = join(folder, "exec-path.mjs");
+  writeFileSync(preload, `process.execPath = ${JSON.stringify(join(folder, "node"))};\n`);
+  return `${NODE} --import ${quote(preload)} ${quote(BIN)}`;
+}
+
+describe("Aletha's own rules in the ratchet init plans", SPAWNS, () => {
+  it("adds Aletha's own rules on a build-tool root", () => {
+    const pinned = `npx --yes aletha@${packageJson.version}`;
+    const cargo = plannedRatchet(initRoot("own-cargo", { "Cargo.toml": CARGO_TOML }).dir);
+    expect(cargo).toContain(
+      `rm -rf ${OWN_RULES} && mkdir -p ${OWN_RULES} && ( ${pinned} rules --out ${OWN_RULES}/aletha-rules.sarif )`,
+    );
+    expect(cargo).toContain(`--sarif ${OWN_RULES}/*.sarif`);
+    expect(cargo).toContain("--admit-new-rules-if-changed .aletha/ratchet .aletha/gate.json");
+
+    const files = { "Cargo.toml": CARGO_TOML, "go.mod": "module example.com/app\n" };
+    const mixed = plannedRatchet(initRoot("own-mixed", files).dir);
+    expect(mixed.split(" rules --out ")).toHaveLength(2);
+    expect(mixed.indexOf("ratchet-golangci-lint")).toBeGreaterThan(-1);
+    expect(mixed.indexOf("ratchet-golangci-lint")).toBeLessThan(mixed.indexOf(OWN_RULES));
+  });
+
+  it("adds no own-rules step on a JavaScript root", () => {
+    const manifest = JSON.stringify({ name: "app", scripts: { test: "node --test" } });
+    const { dir } = initRoot("own-javascript", { "package.json": manifest });
+    const written = readFileSync(join(dir, GATE_CONFIG_PATH), "utf8");
+    const lines = { cli: "npx aletha", eslint: "npx eslint", typescript: false };
+    const before = initialGateConfig({ ...lines, scripts: { names: ["test"], run: "npm run" } });
+    expect(written).toBe(`${JSON.stringify(before, null, 2)}\n`);
+    expect(written).not.toContain("rules --out");
+  });
+
+  it("judges Aletha's own rules in the ratchet row, green at init's baseline and red after a time.sleep(1) is added", async () => {
+    const timer = "import time\n\n\ndef wait():\n    time.sleep(1)\n";
+    const files = { "Cargo.toml": CARGO_TOML, "scripts/wait.py": timer };
+    const { dir, out } = initRoot("own-python", files, offlineCli());
+    const step = out.findIndex((line) =>
+      line.endsWith("Create the baseline and commit .aletha/baseline.json:"),
+    );
+    const baseline = out[step + 1]?.trim() ?? "";
+    expect(baseline).toContain(" ratchet update --init ");
+    expect(sh(dir, baseline)).toMatchObject({ code: 0 });
+    const allowed = JSON.stringify(JSON.parse(readFileSync(join(dir, BASELINE), "utf8")));
+    expect(allowed).toContain('"scripts/wait.py":{"ast-grep/python/no-imperative-timers":1}');
+    commitAsMain(dir);
+    expect(await gate(dir, ["ratchet"])).toEqual(GREEN_RATCHET);
+
+    appendFileSync(join(dir, "scripts/wait.py"), "\n\ndef again():\n    time.sleep(1)\n");
+    const grown = await gate(dir, ["ratchet"]);
+    expect(grown.green).toBe(false);
+    expect(grown.report).toContain(
+      "scripts/wait.py: ast-grep/python/no-imperative-timers 2 > 1 allowed",
+    );
   });
 });

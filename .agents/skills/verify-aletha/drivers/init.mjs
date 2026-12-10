@@ -596,22 +596,50 @@ const CARGO_CREATED = [
   MANIFEST,
 ];
 
-/** Fails the drive unless `dir` holds no ratchet config, `text` names no ESLint, baseline or admission. */
-function expectNoRatchet(label, dir, text) {
-  const named = text.match(/eslint|ratchet|baseline|admit/i);
-  if (existsSync(join(dir, "eslint.config.ratchet.mjs")) || named !== null) {
-    throw new DriveFailure(`${label}: expected no ratchet, found ${named?.[0] ?? "its config"}`);
-  }
-}
-
 /** What `init` writes as the CLI on a root without package.json: this checkout's npm release. */
 const PINNED = `npx --yes aletha@${JSON.parse(readFileSync(join(ROOT, "packages/cli/package.json"), "utf8")).version}`;
+
+/** Where the `aletha-rules` step of a root with a build tool writes its log. */
+const OWN_RULES = ".aletha/.cache/ratchet-aletha-rules";
+
+/**
+ * Fails the drive unless the Cargo root `dir` has the rows of a build tool without a lint preset:
+ * the cargo row, then a `ratchet` row that runs only Aletha's own rules (`aletha-rules`, #821)
+ * with the pinned CLI, admitting new rules on `.aletha/gate.json`, then the built-ins.
+ */
+function expectCargoRows(dir) {
+  const { checks } = JSON.parse(readFileSync(join(dir, ".aletha/gate.json"), "utf8"));
+  const rows = checks.map(({ id, run }) => (run === undefined ? id : `${id}=${run}`)).join(", ");
+  console.log(`## Cargo root: rows of .aletha/gate.json\n${rows}`);
+  const ratchet = `rm -rf ${OWN_RULES} && mkdir -p ${OWN_RULES} && ( ${PINNED} rules --out ${OWN_RULES}/aletha-rules.sarif ) && ${PINNED} ratchet check --sarif ${OWN_RULES}/*.sarif --base refs/remotes/origin/main --admit-new-rules-if-changed .aletha/ratchet .aletha/gate.json`;
+  const expected = `cargo-test=cargo test --locked, ratchet=${ratchet}, skills, corrections, feature-map, map-drift`;
+  if (rows !== expected) throw new DriveFailure(`Cargo root: unexpected rows ${rows}`);
+}
+
+/**
+ * Fails the drive unless `dir` holds no ESLint ratchet config and `text` (the next steps and
+ * `AGENTS.md`) names no ESLint, but the baseline of Aletha's own rules with no install before it
+ * and `aletha` with `.aletha/gate.json` as what admits a new rule.
+ */
+function expectOwnRulesText(label, dir, text) {
+  const named = text.match(/eslint/i);
+  if (existsSync(join(dir, "eslint.config.ratchet.mjs")) || named !== null) {
+    throw new DriveFailure(`${label}: expected no ESLint, found ${named?.[0] ?? "its config"}`);
+  }
+  const baseline = [
+    `1. Create the baseline and commit .aletha/baseline.json:\n   rm -rf ${OWN_RULES} && `,
+    `( ${PINNED} rules --out ${OWN_RULES}/aletha-rules.sarif ) && ${PINNED} ratchet update --init --sarif ${OWN_RULES}/*.sarif\n`,
+  ];
+  for (const line of [...baseline, "- After upgrading aletha,\n", "`.aletha/gate.json`;\n"]) {
+    if (!text.includes(line)) throw new DriveFailure(`${label}: the text does not name ${line}`);
+  }
+}
 
 /**
  * A Cargo root (with `Cargo.lock`) without package.json: a bad `--repo` is refused after its six
  * detection lines, nothing written. Without `--cli` it is set up with this aletha's npm release
- * pinned as the CLI: the cargo row and the built-ins, no ratchet, a workflow with the Rust
- * toolchain and no npm install; a second run keeps every path.
+ * pinned as the CLI: the cargo row, the ratchet over Aletha's own rules and the built-ins, a
+ * workflow with the Rust toolchain and no npm install; a second run keeps every path.
  */
 function driveCargoRoot() {
   const dir = makeTempDir();
@@ -644,12 +672,7 @@ function driveCargoRoot() {
       "hooks: omp: stop hook in .omp/hooks/pre/aletha.ts; no edit hook: no row of the gate takes edited files\n",
     ],
   });
-  const { checks } = JSON.parse(readFileSync(join(dir, ".aletha/gate.json"), "utf8"));
-  const rows = checks.map(({ id, run }) => (run === undefined ? id : `${id}=${run}`)).join(", ");
-  console.log(`## Cargo root: rows of .aletha/gate.json\n${rows}`);
-  if (rows !== "cargo-test=cargo test --locked, skills, corrections, feature-map, map-drift") {
-    throw new DriveFailure(`Cargo root: unexpected rows ${rows}`);
-  }
+  expectCargoRows(dir);
   expectCargoWorkflow(dir, PINNED);
   const settings = readFileSync(join(dir, SETTINGS), "utf8");
   if (!settings.includes(`${PINNED} hook stop --harness claude`)) {
@@ -667,12 +690,14 @@ function driveCargoRoot() {
     inputs: { cli: PINNED, harnesses: ["claude", "omp", "codex"], repo: "acme/crate" },
     templated: [POLICY, ".aletha/gate.json", WORKFLOW, "AGENTS.md"],
   });
-  expectNoRatchet(
+  expectOwnRulesText(
     "Cargo root",
     dir,
     `${out.slice(out.indexOf("next:"))}${readFileSync(join(dir, "AGENTS.md"), "utf8")}`,
   );
-  console.log("ok: no ratchet config, no edit hook, no eslint or baseline named\n");
+  console.log(
+    "ok: no ESLint config, no edit hook; the baseline of aletha-rules and its admission on .aletha/gate.json named\n",
+  );
   expect(
     "the gate accepts the config; skills and corrections are green",
     ["gate", "run", "--only", "skills,corrections"],
@@ -847,11 +872,17 @@ function ratchetRow(dir) {
   return checks.find((check) => check.id === "ratchet");
 }
 
+/** The `aletha-rules` step as a `ratchet` row runs it with the CLI `cli`, after the presets' steps. */
+function ownRulesStep(cli) {
+  return `rm -rf ${OWN_RULES} && mkdir -p ${OWN_RULES} && ( ${cli} rules --out ${OWN_RULES}/aletha-rules.sarif )`;
+}
+
 /**
  * A uv root without package.json: the ruff config with the four thresholds, the `pytest` row and
- * a `ratchet` row (no `edit`) that runs ruff into SARIF, admits only on ruff's paths and names
- * ruff's install in its fix, the config in the installed manifest, the ruff install before the
- * baseline command, and `AGENTS.md` naming the admission paths; a second run keeps every path.
+ * a `ratchet` row (no `edit`) that runs ruff, then Aletha's own rules, into SARIF, admits only on
+ * ruff's paths and `.aletha/gate.json` and names ruff's install in its fix, the config in the
+ * installed manifest, the ruff install before the baseline command over both steps, and
+ * `AGENTS.md` naming the admission paths; a second run keeps every path.
  */
 function drivePythonRoot() {
   const dir = makeTempDir();
@@ -865,7 +896,7 @@ function drivePythonRoot() {
       `created: .aletha/corrections.jsonl\ncreated: ${RUFF_CONFIG}\ncreated: AGENTS.md\n`,
       "init: 9 created, 0 updated, 0 kept\n",
       "1. Install ruff with `uv add --dev ruff` (init changes no manifest), then create the baseline and commit .aletha/baseline.json:\n",
-      `   ${RUFF_STEP} && ${CLI} ratchet update --init --sarif .aletha/.cache/ratchet-ruff/*.sarif\n`,
+      `   ${RUFF_STEP} && ${ownRulesStep(CLI)} && ${CLI} ratchet update --init --sarif .aletha/.cache/ratchet-ruff/*.sarif ${OWN_RULES}/*.sarif\n`,
       "Until the baseline and the verify skill exist, ratchet, feature-map and map-drift are red",
     ],
   });
@@ -876,29 +907,36 @@ function drivePythonRoot() {
   expectGateRows("uv root", dir, ["pytest=uv run pytest", "ratchet (static)"]);
   const row = ratchetRow(dir);
   console.log(`## uv root: the ratchet row\n${masked(row.run)}`);
-  if (!row.run.startsWith(`${RUFF_STEP} && `) || "edit" in row) {
+  if (!row.run.startsWith(`${RUFF_STEP} && ${ownRulesStep(CLI)} && `) || "edit" in row) {
     throw new DriveFailure(
-      "the uv root's ratchet row does not start with the ruff step or has an edit",
+      "the uv root's ratchet row does not run the ruff step, then aletha-rules, or has an edit",
     );
   }
-  if (!row.run.includes("--sarif .aletha/.cache/ratchet-ruff/*.sarif --base")) {
-    throw new DriveFailure("the uv root's ratchet row does not judge ruff's log");
+  if (
+    !row.run.includes(`--sarif .aletha/.cache/ratchet-ruff/*.sarif ${OWN_RULES}/*.sarif --base`)
+  ) {
+    throw new DriveFailure(
+      "the uv root's ratchet row does not judge the logs of ruff and aletha-rules",
+    );
   }
-  if (!row.run.endsWith(" --admit-new-rules-if-changed .aletha/ratchet pyproject.toml uv.lock")) {
-    throw new DriveFailure("the uv root's ratchet row admits on other paths than ruff's");
+  const paths =
+    " --admit-new-rules-if-changed .aletha/ratchet pyproject.toml uv.lock .aletha/gate.json";
+  if (!row.run.endsWith(paths)) {
+    throw new DriveFailure("the uv root's ratchet row admits on other paths than its steps'");
   }
   if (!row.fix.includes("install its tool (ruff with `uv add --dev ruff`)")) {
     throw new DriveFailure("the uv root's ratchet row's fix does not name ruff's install");
   }
   console.log(
-    "ok: the row runs ruff into its folder, judges its log, admits on ruff's paths, names its install, no edit\n",
+    "ok: the row runs ruff and aletha-rules into their folders, judges their logs, admits on their paths, names ruff's install, no edit\n",
   );
   expectManifest("uv root", dir, {
     inputs: { cli: CLI, harnesses: ["codex"], repo: "acme/app" },
     templated: [POLICY, ".aletha/gate.json", RUFF_CONFIG, "AGENTS.md"],
   });
   const agents = readFileSync(join(dir, "AGENTS.md"), "utf8");
-  const admission = "a change to a file under `.aletha/ratchet/`, `pyproject.toml` or `uv.lock`;";
+  const admission =
+    "a change to a file under `.aletha/ratchet/`, `pyproject.toml`, `uv.lock` or `.aletha/gate.json`;";
   if (!agents.includes(admission) || /eslint/i.test(`${out}${agents}`)) {
     throw new DriveFailure("the uv root's AGENTS.md does not name ruff's admission paths alone");
   }
@@ -1084,7 +1122,7 @@ function driveGoRoot(manifest, text) {
       `build tools: go (${manifest})\n`,
       `created: .aletha/corrections.jsonl\ncreated: ${GOLANGCI_CONFIG}\ncreated: AGENTS.md\n`,
       `1. Install ${GOLANGCI_INSTALL} (init changes no manifest), then create the baseline and commit .aletha/baseline.json:\n`,
-      `   ${GOLANGCI_STEP} && ${CLI} ratchet update --init --sarif .aletha/.cache/ratchet-golangci-lint/*.sarif\n`,
+      `   ${GOLANGCI_STEP} && ${ownRulesStep(CLI)} && ${CLI} ratchet update --init --sarif .aletha/.cache/ratchet-golangci-lint/*.sarif ${OWN_RULES}/*.sarif\n`,
     ],
   });
   const config = readFileSync(join(dir, GOLANGCI_CONFIG), "utf8");
@@ -1094,19 +1132,30 @@ function driveGoRoot(manifest, text) {
   expectGateRows("Go root", dir, ["go-test=go test ./...", "ratchet (static)"]);
   const row = ratchetRow(dir);
   console.log(`## Go root: the ratchet row\n${masked(row.run)}`);
-  const judged = row.run.includes("--sarif .aletha/.cache/ratchet-golangci-lint/*.sarif --base");
-  if (!row.run.startsWith(`${GOLANGCI_STEP} && `) || !judged || "edit" in row) {
-    throw new DriveFailure("the Go root's ratchet row does not run and judge golangci-lint alone");
-  }
-  if (!row.run.endsWith(" --admit-new-rules-if-changed .aletha/ratchet go.mod go.sum")) {
+  const judged = row.run.includes(
+    `--sarif .aletha/.cache/ratchet-golangci-lint/*.sarif ${OWN_RULES}/*.sarif --base`,
+  );
+  const steps = `${GOLANGCI_STEP} && ${ownRulesStep(CLI)} && `;
+  if (!row.run.startsWith(steps) || !judged || "edit" in row) {
     throw new DriveFailure(
-      "the Go root's ratchet row admits on other paths than go.mod and go.sum",
+      "the Go root's ratchet row does not run and judge golangci-lint, then aletha-rules",
+    );
+  }
+  if (
+    !row.run.endsWith(
+      " --admit-new-rules-if-changed .aletha/ratchet go.mod go.sum .aletha/gate.json",
+    )
+  ) {
+    throw new DriveFailure(
+      "the Go root's ratchet row admits on other paths than go.mod, go.sum and .aletha/gate.json",
     );
   }
   if (!row.fix.includes(`install its tool (${GOLANGCI_INSTALL})`)) {
     throw new DriveFailure("the Go root's ratchet row's fix does not name the tool directive");
   }
-  console.log("ok: the row runs golangci-lint, judges its log, admits on go.mod and go.sum\n");
+  console.log(
+    "ok: the row runs golangci-lint and aletha-rules, judges their logs, admits on go.mod, go.sum and .aletha/gate.json\n",
+  );
 }
 
 export default function drive() {

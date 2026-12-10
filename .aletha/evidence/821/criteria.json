@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 821,
+  "hash": "c29bb6df49963356dd9bddbab283044c8161531ca0d8b011234e8b1e0d29a497",
+  "criteria": "- [ ] **P1** On a Cargo root `init` plans the `aletha-rules` step into the `ratchet` row with the resolved CLI and admission on `.aletha/gate.json`: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/gate-plan.test.ts -t \"adds Aletha's own rules on a build-tool root\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** A root with only `package.json` gets no `aletha-rules` step: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/gate-plan.test.ts -t \"adds no own-rules step on a JavaScript root\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** With the real CLI, the planned row is green over a Python tree's baseline and red after a `time.sleep(1)` is added: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/gate-plan.test.ts -t \"judges Aletha's own rules in the ratchet row\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** The `init` driver finds the step on the Cargo copy: `node .agents/skills/verify-aletha/scripts/drive.mjs init` exits 0.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-09",
+  "changes": []
+}

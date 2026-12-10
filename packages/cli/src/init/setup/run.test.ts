@@ -28,6 +28,7 @@ import {
   readInstalled,
   renderGateWorkflow,
 } from "@aletha/core";
+import type { SarifStep } from "@aletha/core";
 import { afterAll, describe, expect, it } from "vitest";
 import packageJson from "../../../package.json" with { type: "json" };
 import { runInit } from "./run.ts";
@@ -65,6 +66,17 @@ const GENERATOR_FILES = [
   "references/no-driver.md",
   "references/web.md",
 ].map((file) => `.agents/skills/create-verification-skill/${file}`);
+
+/** The step of Aletha's own rules that `init` plans on a root with a build tool, for the CLI `cli`. */
+function ownRules(cli: string): SarifStep {
+  return {
+    id: "aletha-rules",
+    run: `${cli} rules --out {reports}aletha-rules.sarif`,
+    phase: "static",
+    admission: [".aletha/gate.json"],
+  };
+}
+const NPX_RULES = ownRules("npx aletha");
 
 /** A fresh folder with `files` (path to text); a `package.json` unless `files` brings one. */
 function repo(files: Readonly<Record<string, string>> = {}): string {
@@ -475,7 +487,7 @@ describe("aletha init: the inputs", () => {
     ).toEqual([
       "test=npm run test",
       "maven-verify=./mvnw -B verify",
-      `ratchet=${ratchetCommands({ cli: "npx aletha", eslint: "npx eslint" }).check}`,
+      `ratchet=${ratchetCommands({ cli: "npx aletha", eslint: "npx eslint", sarifSteps: [NPX_RULES] }).check}`,
     ]);
   });
 
@@ -701,8 +713,9 @@ describe("aletha init on a root without package.json", () => {
   const HARNESSES = "claude,codex,omp";
   const first = runInit({ root: dir, cli: CLI, repo: "o/r", harness: HARNESSES });
   const steps = (out: readonly string[]): string => out.slice(out.indexOf("next:") + 1).join("\n");
+  const commands = ratchetCommands({ cli: CLI, sarifSteps: [ownRules(CLI)] });
 
-  it("writes the skill, hooks, policy, a gate config without ratchet, a workflow without npm install, and no ratchet config", () => {
+  it("writes the skill, hooks, policy, a gate config whose ratchet runs Aletha's own rules, a workflow without npm install, and no ratchet config", () => {
     expect(first.err).toEqual([]);
     expect(first.code).toBe(0);
     expect(first.out.slice(0, 4)).toEqual([
@@ -729,11 +742,16 @@ describe("aletha init on a root without package.json", () => {
     const gate = parseGateConfig(JSON.parse(read(dir, ".aletha/gate.json")));
     expect(gate.checks.map((check) => check.id)).toEqual([
       "cargo-test",
+      "ratchet",
       "skills",
       "corrections",
       "feature-map",
       "map-drift",
     ]);
+    expect(gate.checks.find((check) => check.id === "ratchet")).toMatchObject({
+      run: commands.check,
+      phase: "static",
+    });
     expect(parsePolicy(JSON.parse(read(dir, ".aletha/policy.json"))).board?.repo).toBe("o/r");
     expect(read(dir, ".claude/settings.json")).toContain(`${CLI} hook stop --harness claude`);
     expect(read(dir, ".claude/settings.json")).not.toContain("hook edit");
@@ -760,16 +778,23 @@ describe("aletha init on a root without package.json", () => {
     ]);
   });
 
-  it("writes an AGENTS.md without the admit command", () => {
-    expect(read(dir, "AGENTS.md")).not.toMatch(/admit/i);
+  it("writes an AGENTS.md whose ratchet rules name aletha and .aletha/gate.json", () => {
+    const agents = read(dir, "AGENTS.md");
+    expect(agents).toContain(`- After upgrading aletha,\n`);
+    expect(agents).toContain(`  \`${commands.admit}\``);
+    expect(agents).toContain(
+      "  The gate accepts them only in a change to a file under `.aletha/ratchet/` or `.aletha/gate.json`;",
+    );
   });
 
-  it("names in the next steps without eslint no ratchet baseline, and keeps every path on a second run", () => {
+  it("names in the next steps without eslint the baseline of Aletha's own rules, and keeps every path on a second run", () => {
     const text = `${steps(first.out)}\n${read(dir, "AGENTS.md")}`;
-    expect(text).not.toMatch(/eslint|ratchet|baseline/i);
-    expect(steps(first.out)).toMatch(/^1\. Run the `create-verification-skill` skill/);
+    expect(text).not.toMatch(/eslint/i);
     expect(steps(first.out)).toContain(
-      `Run the gate. Until the verify skill exists, feature-map and map-drift are red, each with its fix:\n   ${CLI} gate run`,
+      `1. Create the baseline and commit .aletha/baseline.json:\n   ${commands.init}\n2. Run the \`create-verification-skill\` skill`,
+    );
+    expect(steps(first.out)).toContain(
+      `Run the gate. Until the baseline and the verify skill exist, ratchet, feature-map and map-drift are red, each with its fix:\n   ${CLI} gate run`,
     );
     const before = tree(dir);
     const second = runInit({ root: dir, cli: CLI, harness: HARNESSES });
@@ -809,7 +834,8 @@ describe("aletha init on a root without package.json", () => {
     expect(text).toContain("AGENTS.md is yours and was not touched. Add this to it:");
     expect(text).toContain(`\`${CLI} correct add --class <class>`);
     expect(text).toContain(`   ${CLI} gate workflow --cli 'npx --yes aletha@0.0.0' --root .\n`);
-    expect(text).not.toMatch(/eslint|ratchet|baseline|--install/i);
+    expect(text).toContain(`  \`${commands.admit}\``);
+    expect(text).not.toMatch(/eslint|--install/i);
   });
 
   it("pins the running aletha without --cli in the hooks, gate config, workflow, next steps and installed manifest", () => {
@@ -848,7 +874,7 @@ describe("aletha init on a root with a lint preset", () => {
     expect(result.code).toBe(0);
     expect(result.out).toContain("created: .aletha/ratchet/ruff.toml");
     expect(read(dir, ".aletha/ratchet/ruff.toml")).toBe(RUFF.config.text);
-    const commands = ratchetCommands({ cli: CLI, sarifSteps: [RUFF.step] });
+    const commands = ratchetCommands({ cli: CLI, sarifSteps: [RUFF.step, ownRules(CLI)] });
     const gate = parseGateConfig(JSON.parse(read(dir, ".aletha/gate.json")));
     expect(gate.checks.map((check) => check.id)).toEqual([
       "pytest",
@@ -879,10 +905,10 @@ describe("aletha init on a root with a lint preset", () => {
     const agents = read(dir, "AGENTS.md");
     expect(agents).toContain(`  \`${commands.admit}\``);
     expect(agents).toContain(
-      "- After upgrading ruff or turning a rule on in `.aletha/ratchet/ruff.toml`,",
+      "- After upgrading ruff or aletha or turning a rule on in `.aletha/ratchet/ruff.toml`,",
     );
     expect(agents).toContain(
-      "  The gate accepts them only in a change to a file under `.aletha/ratchet/`, `pyproject.toml` or `uv.lock`;",
+      "  The gate accepts them only in a change to a file under `.aletha/ratchet/`, `pyproject.toml`, `uv.lock` or `.aletha/gate.json`;",
     );
   });
 
@@ -900,13 +926,13 @@ describe("aletha init on a root with a lint preset", () => {
     const commands = ratchetCommands({
       cli: "npx aletha",
       eslint: "npx eslint",
-      sarifSteps: [RUFF.step],
+      sarifSteps: [RUFF.step, NPX_RULES],
     });
     const ratchets = runRows(dir).filter(({ id }) => id.startsWith("ratchet"));
     expect(ratchets).toHaveLength(1);
     expect(ratchets[0]).toMatchObject({ id: "ratchet", run: commands.check, phase: "static" });
     expect(ratchets[0]?.run).toMatch(
-      /eslint[^]* && rm -rf \.aletha\/\.cache\/ratchet-ruff [^]*--eslint-json \.aletha\/\.cache\/ratchet-eslint\.json --sarif \.aletha\/\.cache\/ratchet-ruff\/\*\.sarif /,
+      /eslint[^]* && rm -rf \.aletha\/\.cache\/ratchet-ruff [^]* && rm -rf \.aletha\/\.cache\/ratchet-aletha-rules [^]*--eslint-json \.aletha\/\.cache\/ratchet-eslint\.json --sarif \.aletha\/\.cache\/ratchet-ruff\/\*\.sarif \.aletha\/\.cache\/ratchet-aletha-rules\/\*\.sarif /,
     );
     expect(ratchets[0]?.edit).toContain("ratchet check --files");
     expect(steps(result.out)).toContain(
@@ -925,7 +951,7 @@ describe("aletha init on a root with a lint preset", () => {
     expect(result.code).toBe(0);
     expect(result.out).toContain("created: .aletha/ratchet/.golangci.yml");
     expect(read(dir, ".aletha/ratchet/.golangci.yml")).toBe(GOLANGCI.config.text);
-    const commands = ratchetCommands({ cli: CLI, sarifSteps: [GOLANGCI.step] });
+    const commands = ratchetCommands({ cli: CLI, sarifSteps: [GOLANGCI.step, ownRules(CLI)] });
     const gate = parseGateConfig(JSON.parse(read(dir, ".aletha/gate.json")));
     expect(gate.checks.map((check) => check.id)).toEqual([
       "go-test",
@@ -943,7 +969,9 @@ describe("aletha init on a root with a lint preset", () => {
     expect(row?.run).toContain(
       "( packages=$(go list -mod=readonly -deps -f '{{if .Module}}{{if .Module.Main}}{{.Dir}}{{end}}{{end}}' ./...) && go run -mod=readonly github.com/golangci/golangci-lint/v2/cmd/golangci-lint run --config .aletha/ratchet/.golangci.yml --output.text.path stderr --output.sarif.path .aletha/.cache/ratchet-golangci-lint/golangci-lint.sarif --issues-exit-code 0 $packages )",
     );
-    expect(row?.run).toContain("--admit-new-rules-if-changed .aletha/ratchet go.mod go.sum");
+    expect(row?.run).toContain(
+      "--admit-new-rules-if-changed .aletha/ratchet go.mod go.sum .aletha/gate.json",
+    );
     expect(Object.keys(readInstalled(read(dir, ".aletha/installed.json")).files)).toContain(
       ".aletha/ratchet/.golangci.yml",
     );

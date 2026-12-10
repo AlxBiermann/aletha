@@ -21,6 +21,14 @@
     `template/verify-app`, the generator install of `aletha init` reads
     `template/create-verification-skill`. Next to the bundle they resolve to this folder; the
     vendored bundle under `tools/vendor/` has none, which is why it cannot run `init` elsewhere.
+  - `ast-grep/`, a copy of `packages/cli/src/rules/ast-grep/` (`sgconfig.yml`, `rules/<language>/`,
+    `utils/`) without dotfiles; `packages/cli/src/rules/rule-tests/` stays out. `aletha rules`
+    reads its rules from `join(import.meta.dirname, "ast-grep")` (`RULES_DIR` of
+    `packages/cli/src/rules/run.ts`), next to the bundle; a build without the folder, as the
+    vendored bundle, refuses with `rules: no rules at <dir>`. Without `--ast-grep` it runs the
+    pinned `@ast-grep/cli` through `npx --prefix <that folder>`: npx only looks there for an
+    installed bin and installs the release into its own cache (`_npx/` below the npm cache), so a
+    read-only global install works.
   - `README.md`, `LICENSE` and `NOTICE` of the repo root, copied when the package is built, so the
     package's README is the root README of that commit: its Install section names
     `npx aletha init`, and Local usage the checkout before `v0.1.0` is on npm. Then a
@@ -43,7 +51,9 @@
   tarball with `npm install --offline` into an empty temp project (an npm cache of its own, no
   network: the tarball has no dependency to fetch), and runs the installed `aletha`:
   `--version` prints the version, and `verify new` followed by `init` in a fresh git repository
-  writes the same files, folders and links as the same commands run from the sources. A second
+  writes the same files, folders and links as the same commands run from the sources, and
+  `aletha rules --ast-grep <the workspace's ast-grep>` in a copy of `fixtures/rules/python/`
+  writes the same SARIF log as the sources' bin. A second
   test lists the tarball's files with `npm pack --dry-run` and holds them to the entries above.
   The plugin's tarball is installed the same way with `--legacy-peer-deps`, next to this repo's
   own `eslint` and `typescript-eslint` linked into the temp project (no download); ESLint there
