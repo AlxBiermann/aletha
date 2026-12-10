@@ -70,13 +70,14 @@ export const RATCHET_IGNORED_FOLDERS: readonly string[] = [
 const SCRIPT_CHECKS = ["lint", "typecheck", "test"] as const;
 
 /** The presets a stack adds to `node`, which every repository gets. */
-const STACK_PRESETS = ["react", "electron"] as const;
+const STACK_PRESETS = ["react", "electron", "solid"] as const;
 export type InitPreset = (typeof STACK_PRESETS)[number];
 
 const PRESETS_OF_STACK: Readonly<Record<string, readonly InitPreset[]>> = {
   "vite-react": ["react"],
   next: ["react"],
   electron: ["electron"],
+  solid: ["solid"],
 };
 
 /** One row of the planned gate config, in the form `.aletha/gate.json` holds it. */
@@ -184,7 +185,7 @@ function refuse(issues: readonly string[]): void {
 
 /**
  * The presets the ratchet config adds to `node` for a detected stack: `react` for `vite-react` and
- * `next`, `electron` for `electron`, none for `node` or a stack no preset covers.
+ * `next`, `electron` for `electron`, `solid` for `solid`, none for `node` or a stack no preset covers.
  */
 export function presetsForStack(stack: string): readonly InitPreset[] {
   return Object.hasOwn(PRESETS_OF_STACK, stack) ? (PRESETS_OF_STACK[stack] ?? []) : [];
@@ -548,7 +549,7 @@ function arrayLines(indent: string, key: string, entries: readonly string[]): st
  * the parser of `typescript-eslint`. `noInlineConfig`: an `eslint-disable` comment cannot hide a
  * violation. The text holds no comment, since the config lints itself, and is laid out as Prettier
  * with its defaults leaves it. Throws an `InitGateError` for a blank or multi-line `plugin` and
- * for a preset other than `react` and `electron`.
+ * for a preset other than `react`, `electron` and `solid`.
  */
 export function ratchetEslintConfig({ presets, typescript, plugin }: RatchetEslintInput): string {
   refuse(lineIssues({ plugin }));

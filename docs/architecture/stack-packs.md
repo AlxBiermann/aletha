@@ -168,7 +168,11 @@ A framework preset has these parts:
 - its generated folders in `IGNORED` (`packages/core/src/init-gate.ts`; Angular's `.angular`,
   #798) and the build config its CLI reads in `INITIAL_PROTECTED_PATHS`
   (`packages/core/src/init-policy.ts`; Angular's `angular.json`, #798);
-- a preset whose rule names the fix for derived state held in an effect or watcher;
+- a preset whose rule names the fix for derived state held in an effect or watcher, and its
+  entry in `STACK_PRESETS` and `PRESETS_OF_STACK` (`packages/core/src/init-gate.ts`), so
+  `aletha init` spreads it in `eslint.config.ratchet.mjs` for the detected stack; SolidJS's
+  `solid` preset (#834) is applied to the stack `solid` this way (#837), and since its components
+  are `.jsx` and `.tsx` files it adds no file type, parser or dev dependency;
 - a reference fixture in the shape of [reference-fixtures.md](reference-fixtures.md).
 
 Order: Angular first (#689; #274 already decided its verifier), then Vue/Nuxt (#688) and SolidJS
