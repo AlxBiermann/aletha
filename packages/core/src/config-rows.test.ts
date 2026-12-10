@@ -170,4 +170,30 @@ describe("configRowChecks", () => {
     expect(depguardRow([".golangci.yml"], true)).toBeUndefined();
     expect(depguardRow(["pyproject.toml", "uv.lock", ".golangci.yaml"])).toBeUndefined();
   });
+
+  it("adds cargo-deny when the root has a deny.toml", () => {
+    for (const entries of [
+      ["Cargo.toml", "Cargo.lock", "deny.toml"],
+      ["Cargo.toml", "deny.toml"],
+    ]) {
+      const planned = plannedRows(entries);
+      // right after the build tool's row, with or without a Cargo.lock
+      expect(planned.map(({ id }) => id).slice(0, 2)).toEqual(["cargo-test", "cargo-deny"]);
+      expect(planned[1]).toEqual({
+        id: "cargo-deny",
+        run: "cargo deny --locked --config deny.toml check",
+        phase: "exec",
+        fix: "cargo-deny did not run or found an advisory, licence, banned crate or source that `deny.toml` refuses: install cargo-deny with `cargo install --locked cargo-deny@<version>` on every machine and runner that runs the gate (no file of the repository pins it); it fetches the advisory database and the crates, so it needs the network, and `--locked` needs a committed `Cargo.lock` that matches `Cargo.toml` (`cargo generate-lockfile`). Then fix each finding in `Cargo.toml` and `Cargo.lock`, or admit it in `deny.toml`, a protected file, a change that waits for a human",
+      });
+    }
+  });
+
+  it("adds no cargo-deny row without a deny.toml", () => {
+    const cargoDenyRow = (entries: readonly string[]) => plannedRow("cargo-deny", entries);
+    expect(cargoDenyRow(["Cargo.toml", "Cargo.lock"])).toBeUndefined();
+    // names cargo-deny reads only when deny.toml is missing, which the row's --config does not
+    expect(cargoDenyRow(["Cargo.toml", "Cargo.lock", ".deny.toml", ".cargo"])).toBeUndefined();
+    // no cargo build tool
+    expect(cargoDenyRow(["go.mod", "deny.toml"])).toBeUndefined();
+  });
 });
