@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 884,
+  "reviewer": "omp task Review875",
+  "changedHash": "dba39e312f6fab0431c39d3aa9aff76cbb03e42e37d840a7bf93728d4ea9efbd",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "docs/architecture/init-policy.md",
+      "line": 44,
+      "summary": "A policy changed after init never gets `.delos/keys/**` from `aletha update`. The gap is documented here and in delos-receipt.md:79, but nothing catches it, so an adopter who turns on `aletha/delos-receipt` pins keys with no human merge, and #881's scope has no guard for this. Fix: open a follow-up, or extend #881, so `receipt check`, the built-in or `policy check` reports when `.delos/keys/**` is not covered by `protectedPaths`.",
+      "resolution": "ticket:#983"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/policy.json",
+      "line": null,
+      "summary": "This repo's own `protectedPaths` lack `.delos/keys/**`. There is no `.delos/` and no receipt check in `gate.json` today, but once #881 lets this repo turn the check on, a key an agent adds is unprotected. Fix: add the pattern in its own human-merged change, or make it part of #881's adoption here.",
+      "resolution": "ticket:#983"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/init-policy.test.ts",
+      "line": 222,
+      "summary": "Optional: add `.DELOS/Keys/local/x.pub` (protected) and `.delos/keysx/a.pub` (not protected) to pin case-insensitive matching and the folder boundary.",
+      "resolution": "fixed"
+    }
+  ]
+}

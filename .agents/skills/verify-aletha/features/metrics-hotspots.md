@@ -15,7 +15,8 @@ status: verified
 - `aletha metrics hotspots [--ref <ref>] [--until <YYYY-MM-DD>] [--window <days>] [--format text|csv]`
   (defaults: `main`, today in UTC, 30, `text`) reads git alone, offline, with the safety rules of
   `metrics changes` (`packages/cli/src/metrics/git.ts`): which files the merged changes of a window
-  keep landing in.
+  keep landing in. Hotspots reads no bundle, so the bundle reader of `git.ts` (with its usage
+  and rounds files, #636 and #864) does not run for it.
 - The changes of the window are the first-parent commits of `--ref` but the root, reverts
   included, whose committer day in UTC lies from `until − window + 1` to `until`, both included:
   the window of `metrics summary`, with its day arithmetic (`addDays` in

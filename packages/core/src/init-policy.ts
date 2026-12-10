@@ -20,6 +20,9 @@ export const INITIAL_PROTECTED_PATHS: readonly string[] = [
   ".aletha/policy.json",
   ".aletha/gate.json",
   ".aletha/ratchet/**",
+  // The public keys `aletha receipt check` trusts on the base ref (#585): pinning one needs a human.
+  // The receipts under `.delos/receipts/` stay with the agent, which commits them with its change.
+  ".delos/keys/**",
   // Lint and compiler config, and the manifests that name the scripts the gate runs.
   "**/eslint.config.*",
   "**/tsconfig*.json",

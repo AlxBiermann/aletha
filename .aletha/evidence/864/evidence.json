@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "issue": 864,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Red stop rounds, red test runs and hand-overs are counted per change from the rounds files at its commit, summed over its bundles; a change without one, or with an invalid one, stays empty",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/metrics-rounds.test.ts packages/cli/src/metrics/changes.test.ts -t round",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/864/P1.txt",
+      "sourceHash": "9b3c92905db43419baef07de0f426cd517da7ceaa7f8c4b545e20c3068125eb4",
+      "changeHash": "d6d192501824c6b7e9faac1873817c9a107e585fca42b0c94548193175845b51"
+    },
+    {
+      "id": "P2",
+      "claim": "The verify driver shows a change with rounds",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs metrics-changes",
+      "expectExit": 0,
+      "expectOutput": "stop_red_rounds[\\s\\S]*drive metrics-changes: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/864/P2.txt",
+      "sourceHash": "9b3c92905db43419baef07de0f426cd517da7ceaa7f8c4b545e20c3068125eb4",
+      "changeHash": "d6d192501824c6b7e9faac1873817c9a107e585fca42b0c94548193175845b51"
+    },
+    {
+      "id": "P3",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/864/P3.txt",
+      "sourceHash": "9b3c92905db43419baef07de0f426cd517da7ceaa7f8c4b545e20c3068125eb4",
+      "changeHash": "d6d192501824c6b7e9faac1873817c9a107e585fca42b0c94548193175845b51"
+    }
+  ]
+}
