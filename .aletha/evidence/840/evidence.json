@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "issue": 840,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A Composer root with deptrac.yaml gets the deptrac row",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/config-rows.test.ts -t 'adds deptrac when the composer root has layers'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/840/P1.txt",
+      "sourceHash": "f425b79b2c4ce3048ebf81503521767e03c518cd81cdee55dd1221b6b83d63fc",
+      "changeHash": "4c99ac0e8e21d4cc7bb31faba85362b9d896ae859003ba3132162d7ad5806bc6"
+    },
+    {
+      "id": "P2",
+      "claim": "A Composer root without deptrac.yaml gets none",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/config-rows.test.ts -t 'adds no deptrac row without layers'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/840/P2.txt",
+      "sourceHash": "f425b79b2c4ce3048ebf81503521767e03c518cd81cdee55dd1221b6b83d63fc",
+      "changeHash": "4c99ac0e8e21d4cc7bb31faba85362b9d896ae859003ba3132162d7ad5806bc6"
+    },
+    {
+      "id": "P3",
+      "claim": "init on a Composer root with deptrac.yaml writes the row, which the gate's parser accepts",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/run.test.ts -t 'writes the deptrac row on a composer root with layers'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/840/P3.txt",
+      "sourceHash": "f425b79b2c4ce3048ebf81503521767e03c518cd81cdee55dd1221b6b83d63fc",
+      "changeHash": "4c99ac0e8e21d4cc7bb31faba85362b9d896ae859003ba3132162d7ad5806bc6"
+    },
+    {
+      "id": "P4",
+      "claim": "drive init passes, the deptrac roots included",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs init",
+      "expectExit": 0,
+      "expectOutput": "deptrac=vendor/bin/deptrac analyse --config-file=deptrac.yaml --no-cache --no-progress\\nratchet \\(static\\)\\nok[\\s\\S]*drive init: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/840/P4.txt",
+      "sourceHash": "f425b79b2c4ce3048ebf81503521767e03c518cd81cdee55dd1221b6b83d63fc",
+      "changeHash": "4c99ac0e8e21d4cc7bb31faba85362b9d896ae859003ba3132162d7ad5806bc6"
+    }
+  ]
+}
