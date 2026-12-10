@@ -1,0 +1,80 @@
+{
+  "schema": 1,
+  "issue": 834,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The rule reports effects that only set signals, in both API forms",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/eslint-plugin/src/rules/no-derived-create-effect.test.ts -t 'no-derived-create-effect invalid'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/834/P1.txt",
+      "sourceHash": "196de771ce643d30aa5865f271825c93bc8d2faf8530d60511e8de483384f71c",
+      "changeHash": "af0bce76c2382dcd68f08f8f444628683b5f2a9c054b8aead4330674b1c6df22"
+    },
+    {
+      "id": "P2",
+      "claim": "The rule leaves effects with outside work and look-alikes alone",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/eslint-plugin/src/rules/no-derived-create-effect.test.ts -t 'no-derived-create-effect valid'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/834/P2.txt",
+      "sourceHash": "196de771ce643d30aa5865f271825c93bc8d2faf8530d60511e8de483384f71c",
+      "changeHash": "af0bce76c2382dcd68f08f8f444628683b5f2a9c054b8aead4330674b1c6df22"
+    },
+    {
+      "id": "P3",
+      "claim": "The preset registers the plugin and its rule keeps the message contract",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/eslint-plugin/src/plugin.test.ts -t 'solid preset'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/834/P3.txt",
+      "sourceHash": "196de771ce643d30aa5865f271825c93bc8d2faf8530d60511e8de483384f71c",
+      "changeHash": "af0bce76c2382dcd68f08f8f444628683b5f2a9c054b8aead4330674b1c6df22"
+    },
+    {
+      "id": "P4",
+      "claim": "A consumer config with the preset rejects the fixture and names createMemo",
+      "command": "pnpm exec eslint --config fixtures/eslint-plugin/solid-preset.config.mjs fixtures/eslint-plugin/solid/effects.jsx",
+      "expectExit": 1,
+      "expectOutput": "\\. Fix: derive the value with .createMemo\\(\\(\\) => …\\).*aletha/no-derived-create-effect",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/834/P4.txt",
+      "sourceHash": "196de771ce643d30aa5865f271825c93bc8d2faf8530d60511e8de483384f71c",
+      "changeHash": "af0bce76c2382dcd68f08f8f444628683b5f2a9c054b8aead4330674b1c6df22"
+    },
+    {
+      "id": "P5",
+      "claim": "The clean fixture passes",
+      "command": "pnpm exec eslint --config fixtures/eslint-plugin/solid-preset.config.mjs fixtures/eslint-plugin/solid/clean.jsx",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/834/P5.txt",
+      "sourceHash": "196de771ce643d30aa5865f271825c93bc8d2faf8530d60511e8de483384f71c",
+      "changeHash": "af0bce76c2382dcd68f08f8f444628683b5f2a9c054b8aead4330674b1c6df22"
+    },
+    {
+      "id": "P6",
+      "claim": "The eslint-solid-preset feature drives green",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs eslint-solid-preset",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/834/P6.txt",
+      "sourceHash": "196de771ce643d30aa5865f271825c93bc8d2faf8530d60511e8de483384f71c",
+      "changeHash": "af0bce76c2382dcd68f08f8f444628683b5f2a9c054b8aead4330674b1c6df22"
+    },
+    {
+      "id": "P7",
+      "claim": "The eslint-node-preset feature drives green",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs eslint-node-preset",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/834/P7.txt",
+      "sourceHash": "196de771ce643d30aa5865f271825c93bc8d2faf8530d60511e8de483384f71c",
+      "changeHash": "af0bce76c2382dcd68f08f8f444628683b5f2a9c054b8aead4330674b1c6df22"
+    }
+  ]
+}
