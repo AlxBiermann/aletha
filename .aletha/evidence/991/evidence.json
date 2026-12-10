@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "issue": 991,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A second path in a note is refused, other code spans in notes pass",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/scope.test.mjs -t 'second path'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/991/P1.txt",
+      "sourceHash": "adda5ac92a7f27f8f7ef81446e0fb67652afab0254b37c374dfd1e4a19f2e3fa",
+      "changeHash": "fb9cf0b6f4880bc0583b35b62a39ad23860a2f05d85fb3390a866cdc16df37a3"
+    }
+  ]
+}
