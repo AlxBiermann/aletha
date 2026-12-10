@@ -1,0 +1,4 @@
+{"schema":1,"at":"2026-11-02T07:40:00Z","source":"stop","session":"s1","verdict":"red","red":["lint","test"]}
+{"schema":1,"at":"2026-11-02T07:50:00Z","source":"pre-push","red":["test"]}
+{"schema":1,"at":"2026-11-02T08:00:00Z","source":"stop","session":"s1","verdict":"handoff","red":["typecheck"]}
+{"schema":1,"at":"2026-11-02T08:20:00Z","source":"stop","session":"s2","verdict":"green","red":[]}

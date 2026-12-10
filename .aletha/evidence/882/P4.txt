@@ -1,0 +1,5 @@
+
+  error verifier-pure: packages/verify-electron/src/index.ts → fs
+
+x 1 dependency violations (1 errors, 0 warnings). 632 modules, 3231 dependencies cruised.
+

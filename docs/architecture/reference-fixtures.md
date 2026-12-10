@@ -76,13 +76,13 @@ followed.
   `NEXT_TELEMETRY_DISABLED=1 pnpm run build`. Four features are mapped, all four verified with a
   recorded run: `counter`, `todos`, `dark-mode` (the colours read with `style`, and the setting,
   on and off, kept over a `reload`) and the route handler `health` (`/api/health`, driven with
-  `fetch`, no browser). What the generator needed for this stack is the template's
-  `references/next.md`: build before start and the build check in `doctor` (`next start` prints
-  its ready line also without a build, then exits 1), the telemetry variable for every process,
-  the address and the ready line on two lines, what server rendering means for a snapshot (a
-  state equal to the server's default is asserted only after an action the browser's code
-  answers, #507), and route handlers as features without a page. The skill has the same name as
-  the Vite/React one, but each run's session and
+  `fetch`, no browser). What the generator needed for this stack is `references/next.md`, from
+  `@aletha/verify-next` (#880): build before start and the build check in `doctor` (`next start`
+  prints its ready line also without a build, then exits 1), the telemetry variable for every
+  process, the address and the ready line on two lines, what server rendering means for a
+  snapshot (a state equal to the server's default is asserted only after an action the browser's
+  code answers, #507), and route handlers as features without a page. The skill has the same name
+  as the Vite/React one, but each run's session and
   its screenshot folder `.aletha/.cache/drive/verify-reference-app-<feature>-<8 hex>/` carry a
   hash of the skill folder and root (#514), so the two skills' drives no longer share a browser
   session or a folder. To drive it here:
@@ -215,9 +215,9 @@ followed.
   own: the page shows what the main process answers to `window.app.version()` over IPC, compared
   with the version of the installed `electron` package). The setting kept across a new start of
   the app stays out of reach: a driver cannot start the app a second time, and the map says so.
-  What the generator needed for this stack is the template's
-  `references/electron.md`: the two switches and the ready line, `attach` in place of `open`,
-  that closing a session leaves the app running and the runner's stop ends it (a passing
+  What the generator needed for this stack is `references/electron.md`, from
+  `@aletha/verify-electron` (#882): the two switches and the ready line, `attach` in place of
+  `open`, that closing a session leaves the app running and the runner's stop ends it (a passing
   transcript ends with `exited with signal SIGTERM` and `exit 1` in the stop block), the hidden
   window, the binary check in `doctor` (started without it, Electron's launcher downloads it),
   what `reload` and `style` do on an attached app (#504), the virtual display on Linux, and what

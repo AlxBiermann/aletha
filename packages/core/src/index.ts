@@ -303,7 +303,6 @@ export {
   changeRows,
   changedBundles,
   changesCsv,
-  changesText,
   changesTotals,
   checkBundle,
   formatCsv,
@@ -319,6 +318,7 @@ export type {
   ChangesGithub,
   LoggedCommit,
 } from "./metrics.ts";
+export { changesText } from "./metrics-changes-text.ts";
 export {
   changesCi,
   ciAttempts,

@@ -1,0 +1,2 @@
+{"schema":1,"at":"2026-11-05T07:00:00Z","source":"stop","session":"s3","verdict":"red","red":["test"]}
+{"schema":1,"at":"2026-11-05T07:10:00Z","source":"pre-push","red":[]}

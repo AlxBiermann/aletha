@@ -2,9 +2,16 @@ import { createHash } from "node:crypto";
 import { lstatSync, readlinkSync } from "node:fs";
 import { join } from "node:path";
 import { BASE_REF } from "./bundle.mjs";
-import { EVIDENCE_ROOT } from "./evidence-bundle.mjs";
+import { DELOS_RECEIPTS_ROOT, EVIDENCE_ROOT } from "./evidence-bundle.mjs";
 import { changedFiles } from "./git.mjs";
 import { ROOT, run } from "./sh.mjs";
+
+/**
+ * Every repo-relative POSIX prefix no key covers: the evidence folder, and the Delos receipts
+ * (#585, #871), committed after the run they record and bound to the change key. Mirrors the
+ * product's `UNKEYED_ROOTS` in `packages/core/src/evidence.ts`; the rest of `.delos/` counts.
+ */
+export const UNKEYED_ROOTS = [EVIDENCE_ROOT, DELOS_RECEIPTS_ROOT];
 
 const OID = /^([0-9a-f]{40}|[0-9a-f]{64})$/;
 /** Paths per `git hash-object` call, well below any argument-length limit. */
@@ -142,14 +149,15 @@ export function worktreeObjects(paths, root = ROOT, how = { options: [], write: 
   return objects;
 }
 
-/** `paths` without `EVIDENCE_ROOT`, which no key covers. Pure. */
+/** `paths` without those under `UNKEYED_ROOTS`, which no key covers. Pure. */
 export function keyedFiles(paths) {
-  return paths.filter((path) => !path.startsWith(EVIDENCE_ROOT));
+  return paths.filter((path) => !UNKEYED_ROOTS.some((root) => path.startsWith(root)));
 }
 
 /**
  * The files the branch at `root` changes: every file changed since the merge base with origin/main
- * (`changedFiles`: committed, uncommitted and untracked), minus `.aletha/evidence/`.
+ * (`changedFiles`: committed, uncommitted and untracked), minus `.aletha/evidence/` and
+ * `.delos/receipts/`.
  */
 export function branchFiles(root = ROOT) {
   return keyedFiles(changedFiles(BASE_REF, root));
