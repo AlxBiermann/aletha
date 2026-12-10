@@ -269,7 +269,14 @@ function derives(call: Node & { type: "CallExpression" }, effect: Effect, source
   );
 }
 
-/** Whether the variable at `index` of an array pattern has a read whose identifier passes `test`. */
+/** Whether `identifier` sits in a type query, `typeof setX` in a type: no value is read there. */
+function inTypeQuery(identifier: Node): boolean {
+  let node: Node | null = identifier.parent;
+  while (node !== null && (node.type as string) !== "TSTypeQuery") node = node.parent;
+  return node !== null;
+}
+
+/** Whether the variable at `index` of an array pattern has a value read passing `test`. */
 function elementRead(
   pattern: Node,
   index: number,
@@ -278,7 +285,12 @@ function elementRead(
 ): boolean {
   const element = pattern.type === "ArrayPattern" ? (pattern.elements[index] as Node | null) : null;
   const variable = element === null ? undefined : variableOf(element, sourceCode);
-  return variable?.references.some((ref) => ref.isRead() && test(ref.identifier as Node)) === true;
+  return (
+    variable?.references.some((ref) => {
+      const identifier = ref.identifier as Node;
+      return ref.isRead() && !inTypeQuery(identifier) && test(identifier);
+    }) === true
+  );
 }
 
 /**

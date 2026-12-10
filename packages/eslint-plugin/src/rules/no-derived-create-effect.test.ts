@@ -202,6 +202,12 @@ new RuleTester({ languageOptions: typescript }).run(
         `${SETUP} createEffect((): string => first(), (value: string): void => setFull(value));`,
         "createEffect((): string",
       ),
+      invalid(
+        "a setter named outside the effect only in a type",
+        EFFECT,
+        `${SETUP} type Setter = typeof setFull; function View(): JSX.Element { createEffect(() => setFull(first())); return <p>{full()}</p>; }`,
+        "createEffect(() =>",
+      ),
     ],
   },
 );

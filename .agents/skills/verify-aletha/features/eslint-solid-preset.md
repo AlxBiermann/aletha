@@ -70,7 +70,10 @@ status: verified
   rule cannot follow (`const s = createSignal(); s[1](…)`); an effect taken through such a value
   (`const { createEffect } = Solid`); a conditional derivation (`setB(a() ? x() : y())` is
   reported, `if (a()) setB(x())` is not); and an effect that derives through a local variable
-  first.
+  first. Two effects that each only set the same setter (`createEffect(() => setX(a()))` and
+  `createEffect(() => setX(b()))`) exempt each other, on purpose: a signal with two writers is
+  writable state, not one derivation. A reference to a setter only in a type (`typeof setX`)
+  does not count as a use outside the effect.
 - Message, with the Solid name of the effect and the first setter's local name: "`createEffect()`
   only sets `setFullName`. Fix: derive the value with `createMemo(() => …)` or a plain function
   `() => …` (in Solid 2 a writable derived signal `createSignal(() => …)`); keep effects for work
