@@ -244,7 +244,7 @@ describe("the lead-time columns of metrics summary", () => {
 
   it("prints one decimal in CSV and numbers in JSON", () => {
     const summary = summaryRows(rows, spec("2026-11-02", 1), data);
-    expect(summaryCsv(summary).split("\n")[1]).toMatch(/,2,2\.0,21\.5,0\.0,0\.0,,0,$/);
+    expect(summaryCsv(summary).split("\n")[1]).toMatch(/,2,2\.0,21\.5,0\.0,0\.0,,0,,,,,$/);
     expect(summaryJson(sha("1"), spec("2026-11-02", 1), summary)).toContain(
       '"lead_time_n": 2,\n      "lead_time_p50_hours": 2,\n      "lead_time_p90_hours": 21.5,',
     );
