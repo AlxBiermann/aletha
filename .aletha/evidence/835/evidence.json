@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "issue": 835,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The table gives a Cargo root the clippy step, --locked only with Cargo.lock, phase exec",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/lint-preset-rows.test.ts -t \"gives cargo the clippy step\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/835/P1.txt",
+      "sourceHash": "870fbd694364feb0ffd7e34563b800f65674b6d4a260ed68338fd54365ea4d00",
+      "changeHash": "cb5c80032ff7aeb376c564e66b0e3fc70f03c79b785f42b471d0b55c634de565"
+    },
+    {
+      "id": "P2",
+      "claim": "The config sets the four thresholds clippy has",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/lint-preset-rows.test.ts -t \"writes a clippy config with the thresholds\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/835/P2.txt",
+      "sourceHash": "870fbd694364feb0ffd7e34563b800f65674b6d4a260ed68338fd54365ea4d00",
+      "changeHash": "cb5c80032ff7aeb376c564e66b0e3fc70f03c79b785f42b471d0b55c634de565"
+    },
+    {
+      "id": "P3",
+      "claim": "The committed log is read per lint, and one more finding in a second log is red against a baseline of the first",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/lint-presets.test.ts -t \"judges the log clippy-sarif writes for the preset\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/835/P3.txt",
+      "sourceHash": "870fbd694364feb0ffd7e34563b800f65674b6d4a260ed68338fd54365ea4d00",
+      "changeHash": "cb5c80032ff7aeb376c564e66b0e3fc70f03c79b785f42b471d0b55c634de565"
+    },
+    {
+      "id": "P4",
+      "claim": "A compile error ends the step red",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/lint-presets.test.ts -t \"keeps cargo's exit when clippy fails to compile\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/835/P4.txt",
+      "sourceHash": "870fbd694364feb0ffd7e34563b800f65674b6d4a260ed68338fd54365ea4d00",
+      "changeHash": "cb5c80032ff7aeb376c564e66b0e3fc70f03c79b785f42b471d0b55c634de565"
+    },
+    {
+      "id": "P5",
+      "claim": "init on a Cargo root writes the config and the ratchet-exec row",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/run.test.ts -t \"writes the clippy preset on a cargo root\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/835/P5.txt",
+      "sourceHash": "870fbd694364feb0ffd7e34563b800f65674b6d4a260ed68338fd54365ea4d00",
+      "changeHash": "cb5c80032ff7aeb376c564e66b0e3fc70f03c79b785f42b471d0b55c634de565"
+    },
+    {
+      "id": "P6",
+      "claim": "The init drive exits 0",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs init",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/835/P6.txt",
+      "sourceHash": "870fbd694364feb0ffd7e34563b800f65674b6d4a260ed68338fd54365ea4d00",
+      "changeHash": "cb5c80032ff7aeb376c564e66b0e3fc70f03c79b785f42b471d0b55c634de565"
+    }
+  ]
+}
