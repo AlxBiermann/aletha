@@ -15,10 +15,10 @@ Asked: a PHP repository that configures Psalm should get Psalm's type errors in 
 ## After merge
 
 none
-- Scope grew, in the open: `packages/cli/src/init/setup/render.ts` and `packages/cli/src/init/setup/steps.ts`. A preset can now have two steps, and these two files take every step. The `update` feature map covers `render.ts`, so it names the new step too and was driven again.
+
 ## Risks and deviations
 
-- Scope grew, in the open: `packages/cli/src/init/setup/render.ts` and `packages/cli/src/init/setup/steps.ts`. A preset can now have two steps, and these two files take every step.
+- Scope grew, in the open: `packages/cli/src/init/setup/render.ts` and `packages/cli/src/init/setup/steps.ts`. A preset can now have two steps, and these two files take every step. The `update` feature map covers `render.ts`, so it names the new step too and was driven again.
 - A `@psalm-suppress` docblock hides the type error it names, and Psalm has no option to report it anyway. Aletha's own rules already count each `@psalm-suppress` docblock as a `php/no-comments` finding (checked with the probe), so a new one is red in the static `ratchet` row. If someone adds the tag to a docblock that already counts as a comment (one with prose), it hides an error and the count stays the same. The change shows in the diff.
 - Stub files and plugin classes that the config names can sit at paths no policy protects. Changing one changes what Psalm reports, and the change shows in the diff. `vendor/` is not protected, as for PHPMD.
 - If the config sets `minTypeCoverage` and the coverage is too low, Psalm also exits 2. That passes, because the ratchet judges findings, not coverage.
