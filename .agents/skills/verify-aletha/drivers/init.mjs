@@ -980,10 +980,10 @@ const PIP_LINT_IMPORTS = `python -I -c "import sys; from importlinter.cli import
 const DEPGUARD = `packages=$(go list -mod=readonly -deps -f '{{if .Module}}{{if .Module.Main}}{{.Dir}}{{end}}{{end}}' ./...) && go run -mod=readonly github.com/golangci/golangci-lint/v2/cmd/golangci-lint run --enable-only depguard --issues-exit-code 1 $packages`;
 
 /**
- * Roots that configure tools by a file of their own (`mypy`, `import-linter`, `depguard`), the
- * rows their gate config starts with, and per configured row what its fix names; a `[tool.mypy]`
- * or `[tool.importlinter]` table in `pyproject.toml` is not seen by names and gets no row, nor does
- * a golangci-lint config without Go.
+ * Roots that configure tools by a file of their own (`mypy`, `import-linter`, `depguard`,
+ * `cargo-deny`), the rows their gate config starts with, and per configured row what its fix
+ * names; a `[tool.mypy]` or `[tool.importlinter]` table in `pyproject.toml` is not seen by names
+ * and gets no row, nor does a golangci-lint config without Go, nor a `.deny.toml`.
  */
 const CONFIGURED_ROOTS = [
   {
@@ -1046,6 +1046,24 @@ const CONFIGURED_ROOTS = [
     label: "a uv root with .golangci.yml",
     files: { "pyproject.toml": '[project]\nname = "app"\n', "uv.lock": "", ".golangci.yml": "" },
     rows: ["pytest=uv run pytest"],
+    installs: {},
+  },
+  {
+    label: "a Cargo root with deny.toml",
+    files: { "Cargo.toml": '[package]\nname = "app"\n', "Cargo.lock": "", "deny.toml": "" },
+    rows: [
+      "cargo-test=cargo test --locked",
+      "cargo-deny=cargo deny --locked --config deny.toml check",
+    ],
+    installs: {
+      "cargo-deny":
+        "install cargo-deny with `cargo install --locked cargo-deny@<version>` on every machine and runner that runs the gate (no file of the repository pins it)",
+    },
+  },
+  {
+    label: "a Cargo root with .deny.toml",
+    files: { "Cargo.toml": '[package]\nname = "app"\n', ".deny.toml": "" },
+    rows: ["cargo-test=cargo test"],
     installs: {},
   },
 ];

@@ -3,7 +3,7 @@ covers:
   - "packages/cli/src/init/index.ts"
   - "packages/cli/src/init/setup/**"
   - "fixtures/init/hooks/**"
-last_verified: 2026-12-09
+last_verified: 2026-12-10
 status: verified
 ---
 
@@ -201,6 +201,14 @@ status: verified
   depguard's default rule `Main` (the standard library alone) until the boundaries are declared
   under `linters.settings.depguard.rules`, and that a changed rule is a change to the protected
   config. A golangci-lint config without Go gets no row. `init` leaves the config as it was.
+- A Cargo root with `deny.toml` at the root gets a `cargo-deny` row (#836), phase `exec`
+  (`cargo metadata` runs the `rustc` wrapper Cargo's config names), right after `cargo-test`:
+  `cargo deny --locked --config deny.toml check`, every check with the repository's own config.
+  Its `fix` names the install
+  (``install cargo-deny with `cargo install --locked cargo-deny@<version>` on every machine and runner that runs the gate (no file of the repository pins it)``),
+  that it needs the network and a committed `Cargo.lock` that matches `Cargo.toml`, and that a
+  finding is fixed in `Cargo.toml` and `Cargo.lock` or admitted in the protected `deny.toml`. A
+  `.deny.toml` gets no row. `init` leaves `deny.toml` as it was.
 - A folder with no manifest at all is refused with the detection's line, which names every
   manifest init sets up:
   `init: no manifest init knows at the root: init reads package.json, pom.xml, …; run it in the folder that holds one`.
@@ -315,7 +323,7 @@ starting with the golangci-lint step above, then the `aletha-rules` step, judgin
 admitting only on `.aletha/ratchet go.mod go.sum .aletha/gate.json`, without `edit`, and its fix and the baseline
 next step (over both steps) naming the `go get -tool` install. The drive installs no Go;
 `packages/cli/src/init/lint-presets.test.ts` judges logs golangci-lint wrote
-(`fixtures/sarif/golangci-lint/`). Between the mixed Python root and the Go roots, six roots
+(`fixtures/sarif/golangci-lint/`). Between the mixed Python root and the Go roots, eight roots
 with the harness codex: a uv root with `.mypy.ini` (rows `pytest=uv run pytest`,
 `mypy=uv run --no-sync mypy --no-incremental .`, `ratchet (static)`), a pip root with
 `requirements.txt`, `mypy.ini` and `.importlinter` (`pytest=python -m pytest`,
@@ -330,8 +338,12 @@ whose `pyproject.toml` holds only `[tool.mypy]` and `[tool.importlinter]` (`pyte
 (`go-test=go test ./...`,
 `depguard=packages=$(go list -mod=readonly -deps -f '{{if .Module}}{{if .Module.Main}}{{.Dir}}{{end}}{{end}}' ./...) && go run -mod=readonly github.com/golangci/golangci-lint/v2/cmd/golangci-lint run --enable-only depguard --issues-exit-code 1 $packages`,
 `ratchet (static)`), its `depguard` row without `phase` and its fix naming the `go get -tool`
-install, and a uv root with `.golangci.yml` (`pytest=uv run pytest`, `ratchet (static)`, no
-`depguard`). The drive installs neither mypy, import-linter nor Go.
+install, a uv root with `.golangci.yml` (`pytest=uv run pytest`, `ratchet (static)`, no
+`depguard`), a Cargo root with `Cargo.lock` and `deny.toml` (`cargo-test=cargo test --locked`,
+`cargo-deny=cargo deny --locked --config deny.toml check`, `ratchet (static)`), its `cargo-deny`
+row without `phase` and its fix naming the `cargo install` install, and a Cargo root with
+`.deny.toml` (`cargo-test=cargo test`, `ratchet (static)`, no `cargo-deny`). The drive installs
+neither mypy, import-linter, Go nor cargo-deny.
 
 ## Gotchas
 
