@@ -1314,6 +1314,52 @@ function driveComposerRoot() {
   );
 }
 
+const PSALM_REPORTS = ".aletha/.cache/ratchet-psalm";
+/** The Psalm step after PHPMD's on a Composer root with a Psalm config. */
+const PSALM_STEP = `rm -rf ${PSALM_REPORTS} && mkdir -p ${PSALM_REPORTS} && ( { vendor/bin/psalm --no-progress --no-cache --ignore-baseline --report-show-info=false --output-format=count --report=${PSALM_REPORTS}/psalm.sarif || [ "$?" -eq 2 ]; } )`;
+const PSALM_ADMISSION =
+  "--admit-new-rules-if-changed .aletha/ratchet composer.json composer.lock psalm.xml psalm.xml.dist .aletha/gate.json";
+const PSALM_INSTALL = "psalm with `composer require --dev vimeo/psalm` (pinned in `composer.lock`)";
+
+/**
+ * A Composer root with `composer.lock` and the repository's own `psalm.xml.dist`: the
+ * `ratchet-exec` row runs PHPMD, then Psalm with that config into SARIF, and judges both logs,
+ * admitting also on the two Psalm configs; its fix and the baseline step name both installs; init
+ * writes no Psalm config and leaves the repository's as it was.
+ */
+function driveComposerPsalmRoot() {
+  const dir = makeTempDir();
+  writeFileSync(join(dir, "composer.json"), '{ "name": "acme/app" }\n');
+  writeFileSync(join(dir, "composer.lock"), "{}\n");
+  const psalm = '<?xml version="1.0"?>\n<psalm errorLevel="3" />\n';
+  writeFileSync(join(dir, "psalm.xml.dist"), psalm);
+  const args = ["init", "--repo", "acme/app", "--harness", "codex", "--cli", CLI];
+  expect("a Composer root with psalm.xml.dist gets the Psalm step", args, dir, {
+    exit: 0,
+    includes: [
+      `created: .aletha/corrections.jsonl\ncreated: ${PHPMD_CONFIG}\ncreated: AGENTS.md\n`,
+      `1. Install ${PHPMD_INSTALL} and ${PSALM_INSTALL} (init changes no manifest), then create the baseline and commit .aletha/baseline.json:\n`,
+      `   ${PHPMD_STEP} && ${PSALM_STEP} && ${ownRulesStep(CLI)} && ${CLI} ratchet update --init --sarif ${PHPMD_REPORTS}/*.sarif ${PSALM_REPORTS}/*.sarif ${OWN_RULES}/*.sarif\n`,
+    ],
+  });
+  if (readFileSync(join(dir, "psalm.xml.dist"), "utf8") !== psalm) {
+    throw new DriveFailure("init changed the repository's psalm.xml.dist");
+  }
+  expectGateRows("Composer root with psalm.xml.dist", dir, [
+    "phpunit=vendor/bin/phpunit",
+    `ratchet-exec=${PHPMD_STEP} && ${PSALM_STEP} && ${CLI} ratchet check --sarif ${PHPMD_REPORTS}/*.sarif ${PSALM_REPORTS}/*.sarif --base refs/remotes/origin/main ${PSALM_ADMISSION}`,
+    "ratchet (static)",
+  ]);
+  const { checks } = JSON.parse(readFileSync(join(dir, ".aletha/gate.json"), "utf8"));
+  const installs = `install its tool (${PHPMD_INSTALL}; ${PSALM_INSTALL})`;
+  expectFix("Composer root with psalm.xml.dist", checks, "ratchet-exec", installs);
+  const ratchet = ratchetRow(dir);
+  if (ratchet.run.includes("vendor/bin/psalm") || !ratchet.run.endsWith(` ${PSALM_ADMISSION}`)) {
+    throw new DriveFailure("the static ratchet row runs Psalm or admits on other paths");
+  }
+  console.log("ok: the static ratchet row runs Aletha's own rules alone\n");
+}
+
 export default function drive() {
   for (const [name, stack] of Object.entries(REFERENCE)) driveReference(name, stack);
   driveExisting();
@@ -1326,6 +1372,7 @@ export default function drive() {
   driveMixedPython();
   driveConfiguredTools();
   driveComposerRoot();
+  driveComposerPsalmRoot();
   driveGoRoot("go.mod", "module example.com/app\n\ngo 1.26.0\n");
   driveGoRoot("go.work", "go 1.26.0\n\nuse ./app\n");
 }

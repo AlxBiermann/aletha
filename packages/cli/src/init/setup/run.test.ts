@@ -1010,7 +1010,8 @@ describe("aletha init on a root with a lint preset", () => {
     expect(result.code).toBe(0);
     expect(result.out).toContain("created: .aletha/ratchet/clippy.toml");
     expect(read(dir, ".aletha/ratchet/clippy.toml")).toBe(CLIPPY.config.text);
-    const step = lintPresetAt(CLIPPY, ["Cargo.lock"]).step;
+    const [step] = lintPresetAt(CLIPPY, ["Cargo.lock"]).steps;
+    if (step === undefined) throw new Error("clippy has no step");
     const commands = ratchetCommands({ cli: CLI, sarifSteps: [step, ownRules(CLI)] });
     const gate = parseGateConfig(JSON.parse(read(dir, ".aletha/gate.json")));
     expect(gate.checks.map((check) => check.id)).toEqual([
@@ -1102,6 +1103,47 @@ describe("aletha init on a root with a lint preset", () => {
     expect(protectedFiles(admitted, policy.protectedPaths)).toHaveLength(3);
     expect(steps(result.out)).toContain(
       `1. Install ${install} (init changes no manifest), then create the baseline and commit .aletha/baseline.json:\n   ${commands.init}\n`,
+    );
+    expect(read(dir, "AGENTS.md")).toContain(`  \`${commands.admit}\``);
+  });
+
+  it("adds the psalm step to the ratchet-exec row on a composer root with a psalm config", () => {
+    const COMPOSER = LINT_PRESET_ROWS.composer;
+    const psalm = COMPOSER?.also?.step;
+    if (COMPOSER === undefined || psalm === undefined)
+      throw new Error("composer has no psalm step");
+    const dir = composerRepo({ "composer.lock": "{}\n", "psalm.xml.dist": "<psalm/>\n" });
+    const result = runInit({ root: dir, cli: CLI, repo: "o/r", harness: "codex" });
+    expect(result.err).toEqual([]);
+    expect(result.code).toBe(0);
+    // the repository's own config stays as it is; init writes the PHPMD ruleset alone
+    expect(read(dir, "psalm.xml.dist")).toBe("<psalm/>\n");
+    expect(readdirSync(join(dir, ".aletha/ratchet"))).toEqual(["phpmd.yml"]);
+    const sarifSteps = [COMPOSER.step, psalm, ownRules(CLI)];
+    const commands = ratchetCommands({ cli: CLI, sarifSteps });
+    const exec = runRows(dir).find((check) => check.id === "ratchet-exec");
+    if (exec === undefined) throw new Error("no ratchet-exec row");
+    expect(exec.run).toBe(commands.checkExec);
+    expect(checkPhase(exec)).toBe("exec");
+    expect(exec.run).toContain(
+      '"$status"; }; } ) && rm -rf .aletha/.cache/ratchet-psalm && mkdir -p .aletha/.cache/ratchet-psalm && ( { vendor/bin/psalm --no-progress --no-cache --ignore-baseline --report-show-info=false --output-format=count --report=.aletha/.cache/ratchet-psalm/psalm.sarif || [ "$?" -eq 2 ]; } ) && ',
+    );
+    expect(exec.run).toContain(
+      "--sarif .aletha/.cache/ratchet-phpmd/*.sarif .aletha/.cache/ratchet-psalm/*.sarif --base refs/remotes/origin/main --admit-new-rules-if-changed .aletha/ratchet composer.json composer.lock psalm.xml psalm.xml.dist .aletha/gate.json",
+    );
+    const installs = [
+      "phpmd with `composer require --dev phpmd/phpmd:^3` (pinned in `composer.lock`)",
+      "psalm with `composer require --dev vimeo/psalm` (pinned in `composer.lock`)",
+    ];
+    expect(exec.fix).toContain(`install its tool (${installs.join("; ")}) and repair`);
+    // the static row runs Aletha's own rules alone
+    const ratchet = runRows(dir).find((check) => check.id === "ratchet");
+    expect(ratchet).toMatchObject({ run: commands.check, phase: "static" });
+    expect(ratchet?.run).not.toContain("vendor/bin/psalm");
+    const policy = parsePolicy(JSON.parse(read(dir, ".aletha/policy.json")));
+    expect(protectedFiles(psalm.admission, policy.protectedPaths)).toHaveLength(4);
+    expect(steps(result.out)).toContain(
+      `1. Install ${installs.join(" and ")} (init changes no manifest), then create the baseline and commit .aletha/baseline.json:\n   ${commands.init}\n`,
     );
     expect(read(dir, "AGENTS.md")).toContain(`  \`${commands.admit}\``);
   });

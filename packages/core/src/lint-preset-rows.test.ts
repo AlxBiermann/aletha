@@ -176,9 +176,9 @@ describe("LINT_PRESET_ROWS", () => {
       install:
         'a `rust-toolchain.toml` that pins the toolchain with clippy (`channel = "<version>"`, `components = ["clippy"]`) and `cargo install --locked clippy-sarif@<version>` on every machine and runner that runs the gate (no file of the repository pins clippy-sarif)',
     };
-    expect(lintPresetAt(row, ["Cargo.toml", "src"])).toEqual({ step, config: row.config });
+    expect(lintPresetAt(row, ["Cargo.toml", "src"])).toEqual({ steps: [step], config: row.config });
     expect(lintPresetAt(row, ["Cargo.lock", "Cargo.toml"])).toEqual({
-      step: { ...step, run: run("cargo clippy --locked") },
+      steps: [{ ...step, run: run("cargo clippy --locked") }],
       config: row.config,
     });
     // an exec step: the ratchet-exec row runs it, the static ratchet row does not exist
@@ -189,7 +189,10 @@ describe("LINT_PRESET_ROWS", () => {
     );
     // a row without `instead` is the same at every root
     const uv = LINT_PRESET_ROWS.uv;
-    expect(uv && lintPresetAt(uv, ["Cargo.lock"])).toEqual({ step: uv?.step, config: uv?.config });
+    expect(uv && lintPresetAt(uv, ["Cargo.lock"])).toEqual({
+      steps: [uv?.step],
+      config: uv?.config,
+    });
   });
 
   it("writes a clippy config with the thresholds clippy has, and no other setting", () => {
@@ -238,6 +241,7 @@ describe("LINT_PRESET_ROWS", () => {
         install: "`composer require --dev phpmd/phpmd:^3` (pinned in `composer.lock`)",
       },
       config: row?.config,
+      also: row?.also,
     });
     const { check, checkExec } = ratchetCommands({
       cli: "npx aletha",
@@ -247,6 +251,50 @@ describe("LINT_PRESET_ROWS", () => {
     expect(checkExec?.split(" --admit-new-rules-if-changed ")[1]).toBe(
       ".aletha/ratchet composer.json composer.lock",
     );
+  });
+
+  it("gives composer the psalm step when the root has a psalm config: after phpmd, phase exec", () => {
+    const row = LINT_PRESET_ROWS.composer;
+    if (row === undefined) throw new Error("composer has no lint preset");
+    const psalm = {
+      id: "psalm",
+      run: [
+        // the repository's own config; no baseline file, no cache; infos stay out of the log
+        "{ vendor/bin/psalm --no-progress --no-cache --ignore-baseline --report-show-info=false",
+        // one line per issue type, also on GitHub Actions; exit 2 (errors found) passes on
+        '--output-format=count --report={reports}psalm.sarif || [ "$?" -eq 2 ]; }',
+      ].join(" "),
+      phase: "exec",
+      admission: ["composer.json", "composer.lock", "psalm.xml", "psalm.xml.dist"],
+      install: "`composer require --dev vimeo/psalm` (pinned in `composer.lock`)",
+    };
+    for (const config of ["psalm.xml", "psalm.xml.dist"]) {
+      expect(lintPresetAt(row, ["composer.json", "composer.lock", config, "src"])).toEqual({
+        steps: [row.step, psalm],
+        config: row.config,
+      });
+    }
+    // both run in the ratchet-exec row, phpmd first; a new psalm.xml admits new rules
+    const { steps } = lintPresetAt(row, ["composer.json", "psalm.xml.dist"]);
+    const { check, checkExec } = ratchetCommands({ cli: "npx aletha", sarifSteps: steps });
+    expect(check).toBeUndefined();
+    expect(checkExec).toContain(
+      ' && rm -rf .aletha/.cache/ratchet-psalm && mkdir -p .aletha/.cache/ratchet-psalm && ( { vendor/bin/psalm --no-progress --no-cache --ignore-baseline --report-show-info=false --output-format=count --report=.aletha/.cache/ratchet-psalm/psalm.sarif || [ "$?" -eq 2 ]; } ) && npx aletha ratchet check --sarif .aletha/.cache/ratchet-phpmd/*.sarif .aletha/.cache/ratchet-psalm/*.sarif ',
+    );
+    expect(checkExec?.split(" --admit-new-rules-if-changed ")[1]).toBe(
+      ".aletha/ratchet composer.json composer.lock psalm.xml psalm.xml.dist",
+    );
+  });
+
+  it("gives composer no psalm step without a psalm config", () => {
+    const row = LINT_PRESET_ROWS.composer;
+    if (row === undefined) throw new Error("composer has no lint preset");
+    // a Psalm baseline or PHPStan's config is not Psalm's config
+    const entries = ["composer.json", "composer.lock", "psalm-baseline.xml", "phpstan.neon", "src"];
+    expect(lintPresetAt(row, entries)).toEqual({ steps: [row.step], config: row.config });
+    // no other row has a further step
+    const others = Object.entries(LINT_PRESET_ROWS).filter(([tool]) => tool !== "composer");
+    expect(others.map(([, other]) => other.also)).toEqual(others.map(() => undefined));
   });
 
   it("writes a phpmd ruleset with the thresholds PHPMD has, each the largest value that passes", () => {

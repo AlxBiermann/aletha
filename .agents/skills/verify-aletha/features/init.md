@@ -41,7 +41,7 @@ status: verified
   `.aletha/ratchet/` or the preset's admission paths, `pyproject.toml` and the lockfile for ruff,
   `go.mod` and `go.sum` for golangci-lint, `Cargo.toml`, `.cargo/config.toml`,
   `rust-toolchain.toml` and `rust-toolchain` for clippy, `composer.json` and `composer.lock` for
-  PHPMD; with a build tool they name `aletha` among what is
+  PHPMD, with `psalm.xml` and `psalm.xml.dist` for Psalm; with a build tool they name `aletha` among what is
   upgraded and `.aletha/gate.json` among those paths, #821, and without ESLint and a lint preset
   no config a rule is turned on in);
   `.gitignore` with the line `.aletha/.cache/`; last `.aletha/installed.json`.
@@ -192,6 +192,15 @@ status: verified
   change to `.aletha/ratchet`, `composer.json`, `composer.lock` and `.aletha/gate.json`; the
   `ratchet` row runs only the `aletha-rules` step. The baseline next step and the row's `fix`
   name the install ``phpmd with `composer require --dev phpmd/phpmd:^3` (pinned in `composer.lock`)``.
+- A Composer root with `psalm.xml` or `psalm.xml.dist` gets a `psalm` step after PHPMD's in the
+  same `ratchet-exec` row (#839), run with the repository's own config, which `init` leaves as it
+  is and writes none for: `{ vendor/bin/psalm --no-progress --no-cache --ignore-baseline --report-show-info=false --output-format=count --report=.aletha/.cache/ratchet-psalm/psalm.sarif || [ "$?" -eq 2 ]; }`
+  (exit 2, errors found, passes on), then `ratchet check` reads both logs
+  (`--sarif .aletha/.cache/ratchet-phpmd/*.sarif .aletha/.cache/ratchet-psalm/*.sarif`), admitting
+  new rules also on `psalm.xml` and `psalm.xml.dist`. The baseline next step names both installs
+  (``… and psalm with `composer require --dev vimeo/psalm` (pinned in `composer.lock`)``), the
+  row's `fix` both, separated by a semicolon. A Composer root without a Psalm config gets PHPMD
+  alone.
 - A root with `package.json` and a build manifest is set up as one without the manifest, rival Python
   lockfiles included (their tools get no row and no toolchain step), and its `.aletha/gate.json` gets each build tool's row (`maven-verify`
   running `./mvnw -B verify` with `mvnw` at the root, else `mvn -B verify`; `gradle-check`,
