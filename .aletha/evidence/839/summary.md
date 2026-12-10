@@ -15,7 +15,7 @@ Asked: a PHP repository that configures Psalm should get Psalm's type errors in 
 ## After merge
 
 none
-
+- Scope grew, in the open: `packages/cli/src/init/setup/render.ts` and `packages/cli/src/init/setup/steps.ts`. A preset can now have two steps, and these two files take every step. The `update` feature map covers `render.ts`, so it names the new step too and was driven again.
 ## Risks and deviations
 
 - Scope grew, in the open: `packages/cli/src/init/setup/render.ts` and `packages/cli/src/init/setup/steps.ts`. A preset can now have two steps, and these two files take every step.
