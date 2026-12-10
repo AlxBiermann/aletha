@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ratchetCommands } from "./init-gate.ts";
-import { LINT_CONFIG_PATHS, LINT_PRESET_ROWS } from "./lint-preset-rows.ts";
+import { LINT_CONFIG_PATHS, LINT_PRESET_ROWS, lintPresetAt } from "./lint-preset-rows.ts";
 
 const RUFF_ARGS =
   "check --config .aletha/ratchet/ruff.toml --ignore-noqa --output-format sarif --output-file {reports}ruff.sarif --exit-zero .";
@@ -49,8 +49,8 @@ describe("LINT_PRESET_ROWS", () => {
       ".aletha/ratchet pyproject.toml requirements.txt",
     ]);
     expect(
-      (["cargo", "maven", "gradle", "composer"] as const).map((tool) => LINT_PRESET_ROWS[tool]),
-    ).toEqual([undefined, undefined, undefined, undefined]);
+      (["maven", "gradle", "composer"] as const).map((tool) => LINT_PRESET_ROWS[tool]),
+    ).toEqual([undefined, undefined, undefined]);
   });
 
   it("writes a ruff config with the thresholds ruff has, one shared by the python build tools", () => {
@@ -60,6 +60,7 @@ describe("LINT_PRESET_ROWS", () => {
     expect(LINT_CONFIG_PATHS).toEqual([
       ".aletha/ratchet/ruff.toml",
       ".aletha/ratchet/.golangci.yml",
+      ".aletha/ratchet/clippy.toml",
     ]);
     const settings = (config?.text ?? "").split("\n").filter((line) => !line.startsWith("#"));
     expect(settings).toEqual([
@@ -151,6 +152,54 @@ describe("LINT_PRESET_ROWS", () => {
       "  max-issues-per-linter: 0",
       "  max-same-issues: 0",
       "  uniq-by-line: false",
+      "",
+    ]);
+  });
+
+  it("gives cargo the clippy step: every target of the workspace, --locked only with Cargo.lock, phase exec", () => {
+    const row = LINT_PRESET_ROWS.cargo;
+    if (row === undefined) throw new Error("cargo has no lint preset");
+    // the threshold lints forced to warnings, so no #[allow] or [lints] table hides them, and
+    // every denied lint capped at a warning, so it is counted, not a failed build
+    const lints =
+      "--cap-lints warn --force-warn clippy::cognitive_complexity --force-warn clippy::too_many_arguments --force-warn clippy::too_many_lines --force-warn clippy::excessive_nesting";
+    // the messages into a file first, then the converter: no pipe hides cargo's exit
+    const run = (cargo: string) =>
+      `CLIPPY_CONF_DIR=.aletha/ratchet ${cargo} --workspace --all-targets --message-format=json -- ${lints} > {reports}clippy.json && clippy-sarif --input {reports}clippy.json --output {reports}clippy.sarif`;
+    const step = {
+      id: "clippy",
+      run: run("cargo clippy"),
+      phase: "exec",
+      admission: ["Cargo.toml", ".cargo/config.toml", "rust-toolchain.toml", "rust-toolchain"],
+      install:
+        'a `rust-toolchain.toml` that pins the toolchain with clippy (`channel = "<version>"`, `components = ["clippy"]`) and `cargo install --locked clippy-sarif@<version>` on every machine and runner that runs the gate (no file of the repository pins clippy-sarif)',
+    };
+    expect(lintPresetAt(row, ["Cargo.toml", "src"])).toEqual({ step, config: row.config });
+    expect(lintPresetAt(row, ["Cargo.lock", "Cargo.toml"])).toEqual({
+      step: { ...step, run: run("cargo clippy --locked") },
+      config: row.config,
+    });
+    // an exec step: the ratchet-exec row runs it, the static ratchet row does not exist
+    const { check, checkExec } = ratchetCommands({ cli: "npx aletha", sarifSteps: [row.step] });
+    expect(check).toBeUndefined();
+    expect(checkExec?.split(" --admit-new-rules-if-changed ")[1]).toBe(
+      ".aletha/ratchet Cargo.toml .cargo/config.toml rust-toolchain.toml rust-toolchain",
+    );
+    // a row without `instead` is the same at every root
+    const uv = LINT_PRESET_ROWS.uv;
+    expect(uv && lintPresetAt(uv, ["Cargo.lock"])).toEqual({ step: uv?.step, config: uv?.config });
+  });
+
+  it("writes a clippy config with the thresholds clippy has, and no other setting", () => {
+    const config = LINT_PRESET_ROWS.cargo?.config;
+    expect(config?.path).toBe(".aletha/ratchet/clippy.toml");
+    const settings = (config?.text ?? "").split("\n").filter((line) => !line.startsWith("#"));
+    expect(settings).toEqual([
+      "cognitive-complexity-threshold = 10",
+      "too-many-arguments-threshold = 4",
+      "too-many-lines-threshold = 60",
+      // clippy counts the function's body: 4 lets a free function nest three blocks, as max-depth 3
+      "excessive-nesting-threshold = 4",
       "",
     ]);
   });

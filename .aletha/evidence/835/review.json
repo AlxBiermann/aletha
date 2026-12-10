@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "issue": 835,
+  "reviewer": "omp task Review824",
+  "changedHash": "93e5f93312958781177a47f10c149a79736e8d65e5a0c8b8f5075efcaf27132f",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/core/src/lint-preset-rows.ts",
+      "line": 321,
+      "summary": "Admission lists `Cargo.toml` as a git pathspec, which matches only the root manifest (checked: `git diff --quiet HEAD -- Cargo.toml` exits 0 after a change to `crates/a/Cargo.toml`). So a human-approved change to a workspace member's protected `[lints]` table that turns lints on leaves the ratchet-exec row red with no way to admit the new rules. Admit member manifests too (for example a `:(glob)**/Cargo.toml` pathspec, or the members' paths), or list the gap under 'Limits of the Rust row'.",
+      "resolution": "ticket:#997"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/init-gate.md",
+      "line": 172,
+      "summary": "`--force-warn` and `--cap-lints warn` don't survive `rustflags = [\"--cap-lints\", \"allow\"]` in Cargo's config or `RUSTFLAGS`: with clippy 0.1.96 that hid every finding, the four threshold lints included, while `-A clippy::too_many_arguments` alone did not. The file is protected, but the counts silently drop to zero, so name this beside the other deliberate loosenings.",
+      "resolution": "fixed"
+    }
+  ]
+}

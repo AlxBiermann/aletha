@@ -25,6 +25,14 @@ export interface LintPreset {
   readonly config: LintConfigFile;
 }
 
+/**
+ * A row of `LINT_PRESET_ROWS`: a preset, and the step's `run` when the root has `entry` instead,
+ * as `BUILD_TOOL_ROWS` chooses a build tool's row (`Cargo.lock`: `--locked`).
+ */
+export interface LintPresetRow extends LintPreset {
+  readonly instead?: readonly [entry: string, run: string];
+}
+
 /** A TOML array of strings. */
 function tomlList(values: readonly string[]): string {
   return `[${values.map((value) => JSON.stringify(value)).join(", ")}]`;
@@ -252,7 +260,73 @@ const GOLANGCI_LINT: LintPreset = {
   config: GOLANGCI_CONFIG,
 };
 
-export const LINT_PRESET_ROWS: Readonly<Partial<Record<BuildToolName, LintPreset>>> = {
+/**
+ * clippy's config: the four thresholds clippy has. `excessive-nesting-threshold` counts every
+ * block, a function's body and each `impl` and `mod` block around it among them, and reports the
+ * block one deeper than the threshold: at 4 a free function nests three blocks, as `max-depth` 3
+ * allows, a method in an `impl` two.
+ */
+const CLIPPY_CONFIG: LintConfigFile = {
+  path: ".aletha/ratchet/clippy.toml",
+  text: [
+    "# Written by aletha init: the ratchet's thresholds for clippy. cognitive-complexity stands for",
+    "# complexity 10; excessive-nesting counts the function's body and each impl and mod block, so 4",
+    "# lets a free function nest three blocks. clippy has no lint for the 400 lines per file.",
+    "cognitive-complexity-threshold = 10",
+    "too-many-arguments-threshold = 4",
+    "too-many-lines-threshold = 60",
+    "excessive-nesting-threshold = 4",
+    "",
+  ].join("\n"),
+};
+
+/** The lints that hold the thresholds of `CLIPPY_CONFIG`. */
+const CLIPPY_LINTS = [
+  "cognitive_complexity",
+  "too_many_arguments",
+  "too_many_lines",
+  "excessive_nesting",
+];
+
+/**
+ * `cargo clippy` over every target of every workspace member, with `CLIPPY_CONF_DIR` at the
+ * config's folder, which clippy reads before any `clippy.toml` or `.clippy.toml` of a crate. Each
+ * threshold lint is forced to a warning (`--force-warn`), which no `#[allow]`, `#[expect]` or
+ * `[lints]` table lowers, and `--cap-lints warn` makes every denied lint (clippy's `correctness`
+ * group, a `#![deny(warnings)]`) a warning the ratchet counts, not a failed build. The JSON
+ * messages go into a file, then `&&` clippy-sarif converts them: a crate that does not compile
+ * exits 101 and ends the step before a log exists (a pipe would pass on clippy-sarif's exit
+ * instead). Phase `exec`: build scripts and proc macros run.
+ */
+function clippyRun(cargo: string): string {
+  const folder = CLIPPY_CONFIG.path.slice(0, CLIPPY_CONFIG.path.lastIndexOf("/"));
+  const lints = CLIPPY_LINTS.map((lint) => `--force-warn clippy::${lint}`).join(" ");
+  return [
+    `CLIPPY_CONF_DIR=${folder} ${cargo} --workspace --all-targets --message-format=json`,
+    `-- --cap-lints warn ${lints} > ${REPORTS}clippy.json`,
+    `&& clippy-sarif --input ${REPORTS}clippy.json --output ${REPORTS}clippy.sarif`,
+  ].join(" ");
+}
+
+/**
+ * clippy at the version the toolchain file pins, and clippy-sarif, which no file of the
+ * repository pins. Admission: the toolchain files, `Cargo.toml` (its `[lints]` table turns lints
+ * on) and Cargo's config (its `rustflags`).
+ */
+const CLIPPY: LintPresetRow = {
+  step: {
+    id: "clippy",
+    run: clippyRun("cargo clippy"),
+    phase: "exec",
+    admission: ["Cargo.toml", ".cargo/config.toml", "rust-toolchain.toml", "rust-toolchain"],
+    install:
+      'a `rust-toolchain.toml` that pins the toolchain with clippy (`channel = "<version>"`, `components = ["clippy"]`) and `cargo install --locked clippy-sarif@<version>` on every machine and runner that runs the gate (no file of the repository pins clippy-sarif)',
+  },
+  config: CLIPPY_CONFIG,
+  instead: ["Cargo.lock", clippyRun("cargo clippy --locked")],
+};
+
+export const LINT_PRESET_ROWS: Readonly<Partial<Record<BuildToolName, LintPresetRow>>> = {
   uv: ruff("uv run --no-sync ruff", "uv.lock", "`uv add --dev ruff`"),
   poetry: ruff("poetry run ruff", "poetry.lock", "`poetry add --group dev ruff`"),
   pip: ruff(
@@ -261,7 +335,15 @@ export const LINT_PRESET_ROWS: Readonly<Partial<Record<BuildToolName, LintPreset
     "a pinned line `ruff==<version>` in requirements.txt, then `python -I -m pip install -r requirements.txt`",
   ),
   go: GOLANGCI_LINT,
+  cargo: CLIPPY,
 };
+
+/** `row` at a root whose entries are `entries`: its `instead` run when the root has its entry. */
+export function lintPresetAt(row: LintPresetRow, entries: readonly string[]): LintPreset {
+  const { step, config, instead } = row;
+  if (instead === undefined || !entries.includes(instead[0])) return { step, config };
+  return { step: { ...step, run: instead[1] }, config };
+}
 
 /** The config path of every preset, each once: the files `init` records as rendered. */
 export const LINT_CONFIG_PATHS: readonly string[] = [
