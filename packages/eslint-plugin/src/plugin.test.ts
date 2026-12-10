@@ -91,6 +91,14 @@ describe("plugin", () => {
     expect(plugin.configs.vue.ignores).toBeUndefined();
   });
 
+  it("the solid preset registers the plugin as aletha and turns no-derived-create-effect on", () => {
+    expect(plugin.configs.solid.name).toBe("aletha/solid");
+    expect(plugin.configs.solid.plugins).toEqual({ aletha: plugin });
+    expect(plugin.configs.solid.rules).toEqual({ "aletha/no-derived-create-effect": "error" });
+    expect(plugin.configs.solid.files).toBeUndefined();
+    expect(plugin.configs.solid.ignores).toBeUndefined();
+  });
+
   it("the test preset registers the plugin as aletha and turns no-flake-workarounds and no-imperative-timers on", () => {
     expect(plugin.configs.test.name).toBe("aletha/test");
     expect(plugin.configs.test.plugins).toEqual({ aletha: plugin });
@@ -102,24 +110,29 @@ describe("plugin", () => {
     expect(plugin.configs.test.ignores).toBeUndefined();
   });
 
-  it("node, react, electron, vue and test stack in one config: each preset's rule reports", () => {
+  it("node, react, electron, vue, solid and test stack in one config: each preset's rule reports", () => {
     const code = [
       'import { BrowserWindow } from "electron";',
       'import { useEffect } from "react";',
+      'import { createEffect, createSignal } from "solid-js";',
       "setTimeout(run);",
       "useEffect(run);",
       "new BrowserWindow({ webPreferences: { sandbox: false } });",
       'it.skip("starts", run);',
       "watch(first, (a) => { fullName.value = a; });",
+      'const [, setFull] = createSignal("");',
+      "createEffect(() => setFull(first()));",
     ].join("\n");
-    const { node, react, electron, vue, test } = plugin.configs;
-    const messages = new Linter().verify(code, [node, react, electron, vue, test], "main.js");
+    const { node, react, electron, vue, solid, test } = plugin.configs;
+    const configs = [node, react, electron, vue, solid, test];
+    const messages = new Linter().verify(code, configs, "main.js");
     expect(messages.map(({ line, ruleId }) => `${String(line)} ${String(ruleId)}`)).toEqual([
-      "3 aletha/no-imperative-timers",
-      "4 aletha/no-use-effect",
-      "5 aletha/no-unsafe-web-preferences",
-      "6 aletha/no-flake-workarounds",
-      "7 aletha/no-derived-watch",
+      "4 aletha/no-imperative-timers",
+      "5 aletha/no-use-effect",
+      "6 aletha/no-unsafe-web-preferences",
+      "7 aletha/no-flake-workarounds",
+      "8 aletha/no-derived-watch",
+      "10 aletha/no-derived-create-effect",
     ]);
   });
 
@@ -152,6 +165,7 @@ describe("plugin", () => {
         "./rules/no-unsafe-web-preferences.ts",
         "./rules/no-use-effect.ts",
         "./rules/no-derived-watch.ts",
+        "./rules/no-derived-create-effect.ts",
       ]),
     );
     expect(valueImports).toEqual([]);
@@ -193,6 +207,13 @@ describe("message contract", () => {
       derived: expect.stringContaining(". Fix: derive it with `computed(") as string,
     });
     expect(plugin.configs.vue.rules?.["aletha/no-derived-watch"]).toBe("error");
+  });
+
+  it("covers no-derived-create-effect, which the solid preset turns on as error", () => {
+    expect(plugin.rules["no-derived-create-effect"].meta?.messages).toEqual({
+      derived: expect.stringContaining(". Fix: derive the value with `createMemo(") as string,
+    });
+    expect(plugin.configs.solid.rules?.["aletha/no-derived-create-effect"]).toBe("error");
   });
 
   it("covers no-flake-workarounds, which the test preset turns on as error", () => {

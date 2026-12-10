@@ -8,7 +8,7 @@ covers:
   - "packages/eslint-plugin/src/rules/no-swallowed-catch*"
   - "fixtures/eslint-plugin/node/**"
   - "fixtures/eslint-plugin/node-preset.config.mjs"
-last_verified: 2026-12-09
+last_verified: 2026-12-10
 status: verified
 ---
 
@@ -21,10 +21,11 @@ status: verified
   npm name, and `version` from its `package.json`), `rules`, `configs.node`,
   `configs.react` (feature `eslint-react-preset`), `configs.electron` (feature
   `eslint-electron-preset`), `configs.angular` (feature `eslint-angular-preset`), `configs.vue`
-  (feature `eslint-vue-preset`) and `configs.test` (feature `eslint-test-preset`). `configs.node` is
+  (feature `eslint-vue-preset`), `configs.solid` (feature `eslint-solid-preset`) and
+  `configs.test` (feature `eslint-test-preset`). `configs.node` is
   a flat config named `aletha/node` that registers the plugin as `aletha` and sets
   `aletha/no-comments`, `aletha/no-imperative-timers` and `aletha/no-swallowed-catch` to `error`. The preset has no `files`
-  and no `ignores`: it applies to every file the consumer's config lints, tests included. All six
+  and no `ignores`: it applies to every file the consumer's config lints, tests included. All seven
   presets register the same plugin object, so they stack in one config.
 - `aletha/no-imperative-timers` (no options, no autofix) reports a read of the global
   `setTimeout`, `setInterval` or `setImmediate`, bare or as a member of `globalThis`, `global` or
@@ -80,10 +81,10 @@ status: verified
   `@aletha/core`, which also exports its per-rule check `messageFindings(id, messages)` that the
   ast-grep rules' test holds their SARIF messages to) lists every rule message without
   `. Fix: ` and text after it, every rule without `meta.messages`, and for every preset in
-  `configs` (`node`, `react`, `electron`, `angular`, `vue`, `test`) each rule id that is not one of the plugin's rules under
+  `configs` (`node`, `react`, `electron`, `angular`, `vue`, `solid`, `test`) each rule id that is not one of the plugin's rules under
   the prefix the preset registers it as, and a preset that does not register the plugin, each
   finding starting with `configs.<name>:`; `src/plugin.test.ts` holds it at zero findings, pins
-  the six presets, lints one file with `node`, `react`, `electron`, `vue` and `test` stacked (one
+  the seven presets, lints one file with `node`, `react`, `electron`, `vue`, `solid` and `test` stacked (one
   report of each preset's rule; `angular` needs `typescript-eslint`'s parser for decorators and
   is linted in its own feature),
   shows that a second, different plugin object under `aletha` fails ESLint's config validation,
