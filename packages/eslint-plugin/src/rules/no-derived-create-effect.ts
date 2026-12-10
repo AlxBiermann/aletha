@@ -148,46 +148,64 @@ function asFunction(node: Node | undefined): Effect["fn"] | undefined {
   return inner.async || inner.generator ? undefined : inner;
 }
 
-/** The `effect` of Solid 2's `EffectBundle` `{ effect, error }`. */
-function bundledEffect(node: Node | undefined): Node | undefined {
+/** The value of the property `name` of an object literal, behind TypeScript's wrappers. */
+function propertyOf(node: Node | undefined, name: string): Node | undefined {
   const inner = node === undefined ? undefined : unwrapped(node);
   if (inner?.type !== "ObjectExpression") return undefined;
   const property = inner.properties.find(
     (candidate) =>
-      candidate.type === "Property" && staticName(candidate.key, candidate.computed) === "effect",
+      candidate.type === "Property" && staticName(candidate.key, candidate.computed) === name,
   );
   return property?.type === "Property" ? (property.value as Node) : undefined;
 }
 
-/**
- * The function Solid runs as the effect: Solid 2's second argument (a function or an
- * `EffectBundle`), which gets the computed value untracked; Solid 1's `on(deps, fn)` (untracked,
- * not with `{ defer: true }`); or the only function argument, which Solid tracks.
- */
-function effectOf(call: Node & { type: "CallExpression" }, sourceCode: SourceCode) {
-  const [first, second] = call.arguments as Node[];
-  const phased = asFunction(second) ?? asFunction(bundledEffect(second));
-  if (phased !== undefined) return { fn: phased, tracked: false };
-  const inner = first === undefined ? undefined : unwrapped(first);
-  if (inner?.type !== "CallExpression" || solidName(inner.callee as Node, sourceCode) !== "on") {
-    const fn = asFunction(first);
-    return fn === undefined ? undefined : { fn, tracked: true };
-  }
-  const handler = asFunction(inner.arguments[1] as Node | undefined);
-  if (handler === undefined || flagged(inner.arguments[2] as Node | undefined, "defer")) {
+/** The handler of Solid 1's `on(deps, fn)`, untracked; none with `{ defer: true }`. */
+function onHandler(on: Node & { type: "CallExpression" }): Effect | undefined {
+  const handler = asFunction(on.arguments[1] as Node | undefined);
+  if (handler === undefined || flagged(on.arguments[2] as Node | undefined, "defer")) {
     return undefined;
   }
   return { fn: handler, tracked: false };
 }
 
+/**
+ * The function Solid runs as the effect: Solid 2's second argument (a function, or the `effect` of
+ * an `EffectBundle` without an `error` handler, which may do outside work), which gets the
+ * computed value untracked; Solid 1's `on(deps, fn)`; or the only function argument, tracked.
+ */
+function effectOf(call: Node & { type: "CallExpression" }, sourceCode: SourceCode) {
+  const [first, second] = call.arguments as Node[];
+  const bundled = propertyOf(second, "effect");
+  const handlesErrors = propertyOf(second, "error") !== undefined;
+  const phased = bundled === undefined ? asFunction(second) : asFunction(bundled);
+  if (bundled !== undefined && (handlesErrors || phased === undefined)) return undefined;
+  if (phased !== undefined) return { fn: phased, tracked: false };
+  const inner = first === undefined ? undefined : unwrapped(first);
+  if (inner?.type === "CallExpression" && solidName(inner.callee as Node, sourceCode) === "on") {
+    return onHandler(inner);
+  }
+  const fn = asFunction(first);
+  return fn === undefined ? undefined : { fn, tracked: true };
+}
+
+/** The expressions `node` evaluates in turn: `(a(), b())` and `void a()` are `a()` and `b()`. */
+function parts(node: Node): Node[] {
+  if (node.type === "SequenceExpression") return node.expressions.flatMap((e) => parts(e as Node));
+  if (node.type === "UnaryExpression" && node.operator === "void") {
+    return parts(node.argument as Node);
+  }
+  return [node];
+}
+
 /** The setter calls a body consists of; none when it holds anything else or nothing. */
 function setterCalls(body: Node): (Node & { type: "CallExpression" })[] | undefined {
-  const expressions =
+  const expressions = (
     body.type === "BlockStatement"
       ? body.body.map((statement) =>
           statement.type === "ExpressionStatement" ? (statement.expression as Node) : statement,
         )
-      : [body];
+      : [body]
+  ).flatMap(parts);
   const calls = expressions.flatMap((expression) =>
     expression.type === "CallExpression" ? [expression] : [],
   );
@@ -240,10 +258,23 @@ function derives(call: Node & { type: "CallExpression" }, effect: Effect, source
   );
 }
 
+/** Whether the variable at `index` of an array pattern has a read whose identifier passes `test`. */
+function elementRead(
+  pattern: Node,
+  index: number,
+  test: (identifier: Node) => boolean,
+  sourceCode: SourceCode,
+): boolean {
+  const element = pattern.type === "ArrayPattern" ? (pattern.elements[index] as Node | null) : null;
+  const variable = element === null ? undefined : variableOf(element, sourceCode);
+  return variable?.references.some((ref) => ref.isRead() && test(ref.identifier as Node)) === true;
+}
+
 /**
  * Whether the effect does something `createMemo` cannot: reads a later parameter (the previous
- * value), calls Solid's `untrack` (a snapshot), or reads the state it writes anywhere in the call
- * (`setCount(Math.min(count(), 10))` clamps its own source).
+ * value), calls Solid's `untrack` (a snapshot), reads the state it writes anywhere in the call
+ * (`setCount(Math.min(count(), 10))` clamps its own source), or calls a setter that code outside
+ * the call also uses (a draft of a prop that an input edits is writable state, not derived).
  */
 function exempt(
   call: Node & { type: "CallExpression" },
@@ -256,12 +287,11 @@ function exempt(
   );
   const untracks = (node: Node) =>
     node.type === "CallExpression" && solidName(node.callee as Node, sourceCode) === "untrack";
-  const feedsBack = patterns.some((pattern) => {
-    const getter = pattern.type === "ArrayPattern" ? (pattern.elements[0] as Node | null) : null;
-    const variable = getter === null ? undefined : variableOf(getter, sourceCode);
-    return variable?.references.some((ref) => within(ref.identifier, call)) === true;
-  });
-  return readsPrevious || feedsBack || contains(effect.fn, sourceCode, untracks);
+  const inside = (identifier: Node) => within(identifier, call);
+  const outside = (identifier: Node) => !within(identifier, call);
+  const feedsBack = patterns.some((pattern) => elementRead(pattern, 0, inside, sourceCode));
+  const shared = patterns.some((pattern) => elementRead(pattern, 1, outside, sourceCode));
+  return readsPrevious || feedsBack || shared || contains(effect.fn, sourceCode, untracks);
 }
 
 /** The first setter an effect call only sets derived values with; none otherwise. */

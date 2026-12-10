@@ -27,11 +27,12 @@ status: verified
   (`import { createEffect as ce }`), by a string name, or a member of a namespace import
   (`Solid.createEffect`); TypeScript's `as`, `!` and `satisfies` around the callee, the effect
   function, a setter or a `createSignal(…)` change nothing. The effect function is, in this order:
-  Solid 2's second argument when it is a function or an `EffectBundle` `{ effect, error }` (it
-  gets the computed value untracked); the function inside Solid 1's `on(deps, fn)` from Solid
-  (untracked too); or the first argument, which Solid tracks. Reported only when that function,
-  synchronous and not a generator, does nothing but call setters: its expression body, or every
-  statement of its non-empty block body, is a call `setX(…)` of a variable that scope analysis
+  Solid 2's second argument when it is a function or the `effect` of an `EffectBundle` without an
+  `error` handler (it gets the computed value untracked); the function inside Solid 1's
+  `on(deps, fn)` from Solid (untracked too); or the first argument, which Solid tracks. Reported
+  only when that function, synchronous and not a generator, does nothing but call setters: its
+  expression body, or every statement of its non-empty block body, with comma sequences and
+  `void` unwrapped, is a call `setX(…)` of a variable that scope analysis
   finds declared as the second element of an array pattern initialised with Solid's
   `createSignal(…)` or `createStore(…)`; every such call has arguments, none of them a function;
   in a tracked function the arguments read state (they hold a call or a member access:
@@ -49,16 +50,19 @@ status: verified
   value), an effect that calls Solid's `untrack` (a snapshot), `on(…, { defer: true })` (the
   setter's own initial value stands until the first change), an effect that reads anywhere in its
   call the getter or store paired with a setter it calls (`setCount(Math.min(count(), 10))`
-  clamps its own source, a loop Solid's docs warn about), a setter from a prop, a parameter, an
+  clamps its own source, a loop Solid's docs warn about), an effect whose setter code outside the
+  call also uses (called, passed or exported: a draft of a prop that an `onInput` edits, the
+  Solid 1 idiom `createComputed(() => setDraft(props.value))`, is writable state, and Solid 1 has
+  no writable derived signal), a Solid 2 `EffectBundle` with an `error` handler (it may do
+  outside work), a setter from a prop, a parameter, an
   object pattern or another module's `createSignal`, a getter called like a setter, a local
   `createEffect` or one imported from another module (`./effects.js`, `solid-js/web`), type-only
   imports (`import type`, `import { type createEffect }`, `import { type createSignal }`),
   `createMemo` itself, `onMount` and `onSettled`.
 - Known false positives, reported on purpose since the rule has no type information: a tracked
   effect whose arguments call or read something Solid does not track (`setStamp(Date.now())`,
-  `setEl(document.querySelector(…))`), which `createMemo` would not refresh, and a local draft of
-  a prop (`createEffect(() => setDraft(props.value))`), for which Solid 2's writable derived
-  signal `createSignal(() => props.value)` is the fix the message offers.
+  `setEl(document.querySelector(…))`), which `createMemo` would not refresh. A draft of a prop
+  that only the effect sets is reported: nothing else writes it, so `createMemo` fits.
 - Out of reach: Solid 2's draft-style store setter (`setStore((s) => { s.full = … })`) and every
   updater function, which may accumulate; a store write whose value reads the same store
   (`setState("total", state.a + state.b)`, exempt like a clamp); setters of

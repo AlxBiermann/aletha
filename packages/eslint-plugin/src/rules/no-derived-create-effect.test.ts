@@ -85,10 +85,22 @@ ruleTester.run("no-derived-create-effect invalid", noDerivedCreateEffect, {
       "createEffect(() =>",
     ),
     invalid(
-      "Solid 2: an EffectBundle",
+      "Solid 2: an EffectBundle without an error handler",
       EFFECT,
-      `${SETUP} createEffect(() => first(), { effect: (v) => setFull(v), error: report });`,
+      `${SETUP} createEffect(() => first(), { effect: (v) => setFull(v) });`,
       "createEffect(() =>",
+    ),
+    invalid(
+      "a comma sequence of setters",
+      ["createEffect", "setFull"],
+      `${SETUP} const [, setLast] = createSignal(""); createEffect(() => (setFull(first()), setLast(last())));`,
+      "createEffect(() =>",
+    ),
+    invalid(
+      "a void setter call",
+      EFFECT,
+      `${SETUP} createEffect(() => void setFull(first()));`,
+      "createEffect(",
     ),
     invalid(
       "createRenderEffect",
@@ -304,6 +316,30 @@ ruleTester.run("no-derived-create-effect valid", noDerivedCreateEffect, {
       `${IMPORT} const [first] = createSignal("a"); const full = createMemo(() => first() + "!");`,
     ),
     valid("createMemo with a setter", `${SETUP} createMemo(${SET});`),
+    valid(
+      "onMount",
+      `import { onMount, createSignal } from "solid-js"; ${SIGNALS} onMount(${SET});`,
+    ),
+    valid(
+      "onSettled",
+      `import { onSettled, createSignal } from "solid-js"; ${SIGNALS} onSettled(${SET});`,
+    ),
+    valid(
+      "Solid 2: an EffectBundle with an error handler",
+      `${SETUP} createEffect(() => first(), { effect: (v) => setFull(v), error: (e) => console.error(e) });`,
+    ),
+    valid(
+      "a draft of a prop that an input also sets, in createEffect",
+      `${IMPORT} function Field(props) { const [draft, setDraft] = createSignal(""); createEffect(() => setDraft(props.value)); return <input value={draft()} onInput={(e) => setDraft(e.currentTarget.value)} />; }`,
+    ),
+    valid(
+      "a draft of a prop that an input also sets, in createComputed",
+      `import { createComputed, createSignal } from "solid-js"; function Field(props) { const [draft, setDraft] = createSignal(""); createComputed(() => setDraft(props.value)); return <input value={draft()} onInput={(e) => setDraft(e.currentTarget.value)} />; }`,
+    ),
+    valid(
+      "a setter handed on outside the effect",
+      `${SETUP} createEffect(() => setFull(first())); export const api = { setFull };`,
+    ),
     valid("an effect passed by name", `${SETUP} createEffect(update);`),
     valid("no effect function", `${SETUP} createEffect();`),
   ],
