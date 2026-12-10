@@ -423,6 +423,41 @@ describe("the planned gate and ratchet config, run by the real tools", SPAWNS, (
     expect(none.report).toContain("sarif invalid: .aletha/.cache/ratchet-probe/*.sarif");
     expect(none.report).toContain(`fix: ${plannedFix("ratchet-exec", [PROBE])}`);
   });
+
+  it("counts a Solid app's derived createEffect in the baseline and is red on a new one", async () => {
+    const dir = join(SCRATCH, "solid");
+    mkdirSync(join(dir, "src"), { recursive: true });
+    writePlan(dir, "solid", []);
+    const app = join(dir, "src/App.jsx");
+    writeFileSync(
+      app,
+      [
+        'import { createEffect, createSignal } from "solid-js";',
+        "",
+        "export function App(props) {",
+        '  const [label, setLabel] = createSignal("");',
+        "  createEffect(() => setLabel(props.name.toUpperCase()));",
+        "  return <h1>{label()}</h1>;",
+        "}",
+        "",
+      ].join("\n"),
+    );
+    commitAsMain(dir);
+
+    expect(sh(dir, COMMANDS.init)).toMatchObject({ code: 0 });
+    const allowed = JSON.stringify(JSON.parse(readFileSync(join(dir, BASELINE), "utf8")));
+    expect(allowed).toContain('"src/App.jsx":{"aletha/no-derived-create-effect":1}');
+    expect(await gate(dir, ["ratchet"])).toEqual(GREEN_RATCHET);
+
+    const text = readFileSync(app, "utf8");
+    const effect = "  createEffect(() => setLabel(props.name.toUpperCase()));\n";
+    const second =
+      "  const [size, setSize] = createSignal(0);\n  createEffect(() => setSize(props.name.length));\n";
+    writeFileSync(app, text.replace(effect, `${effect}${second}`));
+    const grown = await gate(dir, ["ratchet"]);
+    expect(grown.green).toBe(false);
+    expect(grown.report).toContain("src/App.jsx: aletha/no-derived-create-effect 2 > 1 allowed");
+  });
 });
 
 /** A manifest of a build tool without a lint preset (`LINT_PRESET_ROWS`), Composer's. */

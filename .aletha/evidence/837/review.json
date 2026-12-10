@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "issue": 837,
+  "reviewer": "omp task Review834",
+  "changedHash": "fa455b89b79eb0b8d3d32cfd17df29e3bba32fa5bd7d8ab1151e7058966548f1",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/core/src/init-detect.ts",
+      "line": 149,
+      "summary": "First-match stack detection (from #833) makes a vite+react repository that also lists solid-js the `solid` stack, so with #837 it gets the solid preset but loses `react`'s no-use-effect; file a ticket to apply every matching stack's presets (or rank the stacks by how many files use each), not a fix in #837.",
+      "resolution": "ticket:#1000"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/init/setup/agents-text.ts",
+      "line": 47,
+      "summary": "init's next steps install `eslint-plugin-aletha` without pinning the CLI's version (true for react and electron too), so a repository with an older plugin locked gets a ratchet config referencing configs.solid that ESLint cannot load; file a ticket to print `eslint-plugin-aletha@<cli version>` in the install step.",
+      "resolution": "ticket:#1001"
+    }
+  ]
+}

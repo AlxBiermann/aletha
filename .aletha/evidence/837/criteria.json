@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 837,
+  "hash": "7841605711e1505b128ca064a7115f6ba153249ced5857eadd348b0f4556ea31",
+  "criteria": "- [ ] **P1** The stack `solid` gets the `solid` preset and the config spreads it: `pnpm exec vitest run --config vitest.config.ts packages/core/src/init-gate.test.ts -t \"solid\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** The planned gate counts a derived effect in a Solid repository and turns red on a new one: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/gate-plan.test.ts -t \"derived createEffect\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-10",
+  "changes": []
+}

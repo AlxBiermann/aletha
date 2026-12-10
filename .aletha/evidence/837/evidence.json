@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "issue": 837,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The stack solid gets the solid preset and the config spreads it",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-gate.test.ts -t solid",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/837/P1.txt",
+      "sourceHash": "5c941798de176899e3fdc6214da8c2faf92ef3397ac3734e7d644a13fd949c7c",
+      "changeHash": "fa455b89b79eb0b8d3d32cfd17df29e3bba32fa5bd7d8ab1151e7058966548f1"
+    },
+    {
+      "id": "P2",
+      "claim": "The planned gate counts a derived effect in a Solid repository and turns red on a new one",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/gate-plan.test.ts -t 'derived createEffect'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/837/P2.txt",
+      "sourceHash": "5c941798de176899e3fdc6214da8c2faf92ef3397ac3734e7d644a13fd949c7c",
+      "changeHash": "fa455b89b79eb0b8d3d32cfd17df29e3bba32fa5bd7d8ab1151e7058966548f1"
+    },
+    {
+      "id": "P3",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/837/P3.txt",
+      "sourceHash": "5c941798de176899e3fdc6214da8c2faf92ef3397ac3734e7d644a13fd949c7c",
+      "changeHash": "fa455b89b79eb0b8d3d32cfd17df29e3bba32fa5bd7d8ab1151e7058966548f1"
+    }
+  ]
+}
