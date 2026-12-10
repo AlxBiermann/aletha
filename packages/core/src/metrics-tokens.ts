@@ -1,3 +1,4 @@
+import { halfUp } from "./half-up.ts";
 import { UsageFileError, parseUsageFile } from "./session-usage.ts";
 import type { UsageLine } from "./session-usage.ts";
 
@@ -29,11 +30,6 @@ export const COST_DECIMALS = 4;
 const COST_SCALE = 10 ** COST_DECIMALS;
 /** A reported cost is read in whole 1e-10 USD, which drops the float noise of its decimal text. */
 const REPORTED_SCALE = 10 ** 10;
-
-/** `a / b` rounded half up, for whole `a ≥ 0` and `b > 0`, in whole numbers. */
-function halfUp(a: number, b: number): number {
-  return Math.floor((2 * a + b) / (2 * b));
-}
 
 /** The sessions of a usage file's `text` (each its last line); none for a file that is invalid. */
 function sessions(text: string): UsageLine[] {

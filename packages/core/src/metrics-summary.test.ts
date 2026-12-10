@@ -232,10 +232,10 @@ describe("rendering", () => {
   it("csv: the contract header, rates with four decimals, empty cells for null", () => {
     expect(summaryCsv(rows)).toBe(
       [
-        "date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change,token_changes,cost_per_change_usd,rounds_changes,break_rate,red_rounds_per_change",
-        "2026-11-09,1,0,0,0,,0,,0,,,,,,,,,,,0,,,,",
-        "2026-11-10,1,1,0,0,0.0000,1,1.0000,0,0.0000,,,,,,,,,,0,,,,",
-        "2026-11-11,1,1,0,0,0.0000,0,0.0000,0,0.0000,,,,,,,,,,0,,,,",
+        "date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change,token_changes,cost_per_change_usd,rounds_changes,break_changes,break_rate,red_rounds_per_change",
+        "2026-11-09,1,0,0,0,,0,,0,,,,,,,,,,,0,,,,,",
+        "2026-11-10,1,1,0,0,0.0000,1,1.0000,0,0.0000,,,,,,,,,,0,,,,,",
+        "2026-11-11,1,1,0,0,0.0000,0,0.0000,0,0.0000,,,,,,,,,,0,,,,,",
         "",
       ].join("\n"),
     );
@@ -336,12 +336,13 @@ describe("summary JSON schemas", () => {
     }
   });
 
-  it("the default schema is 3 with all 24 columns, the break-rate columns last", () => {
+  it("the default schema is 3 with all 25 columns, the break-rate columns last", () => {
     const latest = parse();
     expect([latest.schema, SUMMARY_SCHEMA_LATEST]).toEqual([3, 3]);
     expect(Object.keys(latest.rows[0] ?? {})).toEqual([...SUMMARY_COLUMNS]);
-    expect(Object.keys(latest.rows[0] ?? {}).slice(-3)).toEqual([
+    expect(Object.keys(latest.rows[0] ?? {}).slice(-4)).toEqual([
       "rounds_changes",
+      "break_changes",
       "break_rate",
       "red_rounds_per_change",
     ]);
@@ -391,6 +392,7 @@ describe("break rate", () => {
     expect(row).toMatchObject({
       changes: 5,
       rounds_changes: 3,
+      break_changes: 1,
       break_rate: 0.3333,
       red_rounds_per_change: 1,
     });
@@ -398,8 +400,8 @@ describe("break rate", () => {
       summaryCsv(row ? [row] : [])
         .split("\n")[1]
         ?.split(",")
-        .slice(-3),
-    ).toEqual(["3", "0.3333", "1.00"]);
+        .slice(-4),
+    ).toEqual(["3", "1", "0.3333", "1.00"]);
     const text = summaryText(row ? [row] : [], spec("2026-11-10", 1));
     expect(text).toContain(
       "  not measured: flake rate (needs a GitHub snapshot)\n" +
@@ -412,7 +414,9 @@ describe("break rate", () => {
       change(i + 1, day, rounds(i < 29 ? 1 : 0, i < 29 ? 3 : 0)),
     );
     const [row] = summaryRows(rows, spec("2026-11-10", 1));
-    expect([row?.break_rate, row?.red_rounds_per_change]).toEqual([0.145, 0.15]);
+    expect([row?.break_changes, row?.break_rate, row?.red_rounds_per_change]).toEqual([
+      29, 0.145, 0.15,
+    ]);
     expect(summaryText(row ? [row] : [], spec("2026-11-10", 1))).toContain(
       "  break rate 0.1450 (29 of 200 changes with a red test run), red stop rounds per change 0.15\n",
     );
@@ -422,25 +426,45 @@ describe("break rate", () => {
     expect(summaryRows(twoThirds, spec("2026-11-10", 1))[0]?.red_rounds_per_change).toBe(0.67);
   });
 
-  it("leaves both rates empty below --min-sample changes with rounds data, the count stays", () => {
+  it("leaves both rates empty below --min-sample changes with rounds data, the counts stay", () => {
     const [row] = summaryRows(measured, spec("2026-11-10", 1, 1, 4));
-    expect(row).toMatchObject({ rounds_changes: 3, break_rate: null, red_rounds_per_change: null });
+    expect(row).toMatchObject({
+      rounds_changes: 3,
+      break_changes: 1,
+      break_rate: null,
+      red_rounds_per_change: null,
+    });
     expect(summaryText(row ? [row] : [], spec("2026-11-10", 1, 1, 4))).toContain(
       "  break rate -, red stop rounds per change - (3 of 5 changes with rounds data: below the minimum sample of 4 changes)\n",
     );
   });
 
-  it("leaves the three columns empty, never zero, for a window without rounds data", () => {
+  it("leaves the four columns empty, never zero, for a window without rounds data", () => {
     const rows = summaryRows(measured.slice(3), spec("2026-11-11", 2, 2));
     expect(
-      rows.map((r) => [r.date, r.changes, r.rounds_changes, r.break_rate, r.red_rounds_per_change]),
+      rows.map((r) => [
+        r.date,
+        r.changes,
+        r.rounds_changes,
+        r.break_changes,
+        r.break_rate,
+        r.red_rounds_per_change,
+      ]),
     ).toEqual([
-      ["2026-11-10", 2, null, null, null],
-      ["2026-11-11", 2, null, null, null],
+      ["2026-11-10", 2, null, null, null, null],
+      ["2026-11-11", 2, null, null, null, null],
     ]);
-    expect(summaryCsv(rows).split("\n")[1]?.endsWith(",0,,,,")).toBe(true);
+    expect(summaryCsv(rows).split("\n")[1]?.endsWith(",0,,,,,")).toBe(true);
     expect(JSON.parse(summaryJson(sha(9), spec("2026-11-11", 2, 2), rows))).toMatchObject({
-      rows: [{ rounds_changes: null, break_rate: null, red_rounds_per_change: null }, {}],
+      rows: [
+        {
+          rounds_changes: null,
+          break_changes: null,
+          break_rate: null,
+          red_rounds_per_change: null,
+        },
+        {},
+      ],
     });
   });
 });

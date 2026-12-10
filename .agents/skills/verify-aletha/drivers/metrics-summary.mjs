@@ -25,7 +25,7 @@ export const fixtures = [
 ];
 
 const HEADER =
-  "date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change,token_changes,cost_per_change_usd,rounds_changes,break_rate,red_rounds_per_change";
+  "date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change,token_changes,cost_per_change_usd,rounds_changes,break_changes,break_rate,red_rounds_per_change";
 const NO_ROUNDS =
   "  not measured: break rate (no change in the window has a valid rounds file in a passing bundle)";
 const NOT_MEASURED = [
@@ -42,11 +42,11 @@ const TOKENS = NOT_MEASURED[4];
 /**
  * A CSV row: the ten git columns, the three flake-rate, three lead-time and two CI-minutes
  * columns, then the token columns of a window without usage files (`tokens_per_change` empty,
- * `token_changes` 0, `cost_per_change_usd` empty) and the three break-rate columns of a window
+ * `token_changes` 0, `cost_per_change_usd` empty) and the four break-rate columns of a window
  * without rounds files, all empty.
  */
 const csvRow = (git, ci, lead, minutes) =>
-  [...git, ...ci, ...lead, ...minutes, "", "0", "", "", "", ""].join(",");
+  [...git, ...ci, ...lead, ...minutes, "", "0", "", "", "", "", ""].join(",");
 
 /** Copies the fixture bundle of `issue` into `.aletha/evidence/<issue>/` of `repo`. */
 function addBundle(repo, issue) {
@@ -104,7 +104,7 @@ function driveTokens() {
     args: [...day, "--format", "csv"],
     cwd: repo,
     exit: 0,
-    out: `${HEADER}\n2026-11-02,1,2,0,0,0.0000,2,1.0000,1,0.5000,,,,,,,,,9565,2,0.2110,,,\n`,
+    out: `${HEADER}\n2026-11-02,1,2,0,0,0.0000,2,1.0000,1,0.5000,,,,,,,,,9565,2,0.2110,,,,\n`,
   });
   expectExact({
     label: "text: the tokens line, then '-' below --min-sample changes with tokens",
@@ -128,9 +128,9 @@ function driveTokens() {
 /**
  * Three changes on 2026-11-02: `feat: a (#1)` whose bundle holds fixtures/metrics/rounds/rounds.jsonl
  * (2 red stop rounds, 2 red test runs), `feat: b (#4)` whose bundle holds green.jsonl (0 and 0),
- * `feat: c (#3)` without a bundle; on 11-03 `feat: d (#1)` modifies bundle 1 to hold invalid.jsonl,
- * which makes the bundle invalid: no evidence and no rounds. The break rate divides by the 2
- * changes with rounds data.
+ * `feat: c (#3)` without a bundle; on 11-03 `feat: d (#1)` modifies bundle 1 (its record, and its
+ * rounds file now fixtures/metrics/rounds/invalid.jsonl): the change has evidence, but its invalid
+ * rounds file counts as none. The break rate divides by the 2 changes with rounds data.
  */
 function driveRounds() {
   const repo = makeTempDir();
@@ -150,6 +150,8 @@ function driveRounds() {
     });
   }
   commitAt(repo, "feat: c (#3)", "2026-11-02T11:00:00Z", { "c.txt": "c\n" });
+  const record = join(repo, ".aletha/evidence/1/evidence.json");
+  writeFileSync(record, readFileSync(record, "utf8").replaceAll("1".repeat(64), "2".repeat(64)));
   cpSync(
     join(FIXTURES, "metrics/rounds/invalid.jsonl"),
     join(repo, ".aletha/evidence/1/rounds.jsonl"),
@@ -158,14 +160,14 @@ function driveRounds() {
   const days = ["metrics", "summary", "--until", "2026-11-03", "--window", "1", "--days", "2"];
   expectExact({
     label:
-      "csv: rounds_changes, break_rate and red_rounds_per_change over the changes with rounds data; all three empty for a day without any",
+      "csv: rounds_changes, break_changes, break_rate and red_rounds_per_change over the changes with rounds data; all four empty for a day whose only change has an invalid rounds file",
     args: [...days, "--format", "csv"],
     cwd: repo,
     exit: 0,
     out: [
       HEADER,
-      "2026-11-02,1,3,0,0,0.0000,2,0.6667,1,0.3333,,,,,,,,,,0,,2,0.5000,1.00",
-      "2026-11-03,1,1,0,0,0.0000,0,0.0000,0,0.0000,,,,,,,,,,0,,,,",
+      "2026-11-02,1,3,0,0,0.0000,2,0.6667,1,0.3333,,,,,,,,,,0,,2,1,0.5000,1.00",
+      "2026-11-03,1,1,0,0,0.0000,1,1.0000,0,0.0000,,,,,,,,,,0,,,,,",
       "",
     ].join("\n"),
   });
@@ -237,11 +239,11 @@ export default function drive() {
     exit: 0,
     out: [
       HEADER,
-      "2026-11-04,5,3,0,0,0.0000,2,0.6667,1,0.3333,,,,,,,,,,0,,,,",
-      "2026-11-05,5,3,1,0,0.3333,2,0.6667,1,0.3333,,,,,,,,,,0,,,,",
-      "2026-11-06,5,3,1,1,0.3333,2,0.6667,1,0.3333,,,,,,,,,,0,,,,",
-      "2026-11-07,5,2,0,1,0.0000,1,0.5000,1,0.5000,,,,,,,,,,0,,,,",
-      "2026-11-08,5,0,0,1,,0,,0,,,,,,,,,,,0,,,,",
+      "2026-11-04,5,3,0,0,0.0000,2,0.6667,1,0.3333,,,,,,,,,,0,,,,,",
+      "2026-11-05,5,3,1,0,0.3333,2,0.6667,1,0.3333,,,,,,,,,,0,,,,,",
+      "2026-11-06,5,3,1,1,0.3333,2,0.6667,1,0.3333,,,,,,,,,,0,,,,,",
+      "2026-11-07,5,2,0,1,0.0000,1,0.5000,1,0.5000,,,,,,,,,,0,,,,,",
+      "2026-11-08,5,0,0,1,,0,,0,,,,,,,,,,,0,,,,,",
       "",
     ].join("\n"),
   });
@@ -330,6 +332,7 @@ export default function drive() {
             token_changes: 0,
             cost_per_change_usd: null,
             rounds_changes: null,
+            break_changes: null,
             break_rate: null,
             red_rounds_per_change: null,
           },
@@ -537,6 +540,7 @@ function driveGithub(repo, head) {
             token_changes: 0,
             cost_per_change_usd: null,
             rounds_changes: null,
+            break_changes: null,
             break_rate: null,
             red_rounds_per_change: null,
           },

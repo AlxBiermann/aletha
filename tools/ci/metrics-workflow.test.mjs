@@ -209,8 +209,8 @@ describe(PATH, () => {
     expect(script(stepNamed("Compute the CSVs"))).toContain(
       '"${metrics[@]}" summary --ref HEAD --until "$UNTIL" --window 30 --days 30 "${github[@]}" --format json --schema 3 > "$out/summary.json"',
     );
-    // Schema 3 rows hold the first 24 columns of the CSV contract (docs/architecture/metrics.md).
-    const schema3 = contract("date").split(",").slice(0, 24);
+    // Schema 3 rows hold the first 25 columns of the CSV contract (docs/architecture/metrics.md).
+    const schema3 = contract("date").split(",").slice(0, 25);
     expect(schema3.at(-1)).toBe("red_rounds_per_change");
     const row = (columns) => Object.fromEntries(columns.map((column) => [column, null]));
     const rows = (n, schema = 3, columns = schema3) =>

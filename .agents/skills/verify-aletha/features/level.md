@@ -161,7 +161,7 @@ of:
 - No criterion and no demotion trigger reads the token columns of `metrics summary`
   (`tokens_per_change`, `token_changes`, `cost_per_change_usd`, #636): the level table's schema
   refuses each with `no level criterion reads token cost (#256)`.
-- The break-rate columns (`rounds_changes`, `break_rate`, `red_rounds_per_change`, #868) are
+- The break-rate columns (`rounds_changes`, `break_changes`, `break_rate`, `red_rounds_per_change`, #868) are
   columns a criterion could read, but no criterion of the confirmed table does: the row
   `readSummary` returns holds them and `aletha level` prints the same as before.
 - `--window` changes the period every value is counted in, not the criterion's text: with

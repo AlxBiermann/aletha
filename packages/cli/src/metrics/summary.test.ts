@@ -19,7 +19,7 @@ import { runCli } from "../testing/index.ts";
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
 const READER = pathToFileURL(join(REPO_ROOT, "packages/cli/src/metrics/summary.ts")).href;
 const HEADER =
-  "date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change,token_changes,cost_per_change_usd,rounds_changes,break_rate,red_rounds_per_change";
+  "date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change,token_changes,cost_per_change_usd,rounds_changes,break_changes,break_rate,red_rounds_per_change";
 
 const temps: string[] = [];
 afterEach(() => {
@@ -164,11 +164,11 @@ describe("aletha metrics summary", () => {
     expect(stdout).toBe(
       [
         HEADER,
-        "2026-11-04,5,2,0,0,0.0000,1,0.5000,0,0.0000,,,,,,,,,,0,,,,",
-        "2026-11-05,5,2,1,0,0.5000,1,0.5000,0,0.0000,,,,,,,,,,0,,,,",
-        "2026-11-06,5,2,1,1,0.5000,1,0.5000,0,0.0000,,,,,,,,,,0,,,,",
-        "2026-11-07,5,1,0,1,0.0000,0,0.0000,0,0.0000,,,,,,,,,,0,,,,",
-        "2026-11-08,5,0,0,1,,0,,0,,,,,,,,,,,0,,,,",
+        "2026-11-04,5,2,0,0,0.0000,1,0.5000,0,0.0000,,,,,,,,,,0,,,,,",
+        "2026-11-05,5,2,1,0,0.5000,1,0.5000,0,0.0000,,,,,,,,,,0,,,,,",
+        "2026-11-06,5,2,1,1,0.5000,1,0.5000,0,0.0000,,,,,,,,,,0,,,,,",
+        "2026-11-07,5,1,0,1,0.0000,0,0.0000,0,0.0000,,,,,,,,,,0,,,,,",
+        "2026-11-08,5,0,0,1,,0,,0,,,,,,,,,,,0,,,,,",
         "",
       ].join("\n"),
     );
@@ -239,10 +239,10 @@ describe("aletha metrics summary", () => {
     git(dir, ["tag", "early", "HEAD~3"]);
     const args = ["--until", "2026-11-08", "--window", "10", "--format", "csv"];
     expect(summary(dir, [...args, "--min-sample", "3"]).stdout.split("\n")[1]).toBe(
-      "2026-11-08,10,2,0,1,,1,,0,,,,,,,,,,,0,,,,",
+      "2026-11-08,10,2,0,1,,1,,0,,,,,,,,,,,0,,,,,",
     );
     expect(summary(dir, [...args, "--ref", "early"]).stdout.split("\n")[1]).toBe(
-      "2026-11-08,10,2,0,0,0.0000,1,0.5000,0,0.0000,,,,,,,,,,0,,,,",
+      "2026-11-08,10,2,0,0,0.0000,1,0.5000,0,0.0000,,,,,,,,,,0,,,,,",
     );
   });
 
@@ -276,7 +276,7 @@ describe("aletha metrics summary", () => {
     commit(dir, "feat: e (#5)", "2026-11-08T11:00:00Z", bundle(5));
     const day = ["--until", "2026-11-08", "--window", "1", "--days", "1"];
     const csv = summary(dir, [...day, "--format", "csv", "--min-sample", "2"]).stdout;
-    expect(csv.split("\n")[1]?.split(",").slice(-6, -3)).toEqual(["201", "2", "0.1500"]);
+    expect(csv.split("\n")[1]?.split(",").slice(-7, -4)).toEqual(["201", "2", "0.1500"]);
     const json = JSON.parse(summary(dir, [...day, "--format", "json"]).stdout) as {
       rows: Record<string, unknown>[];
     };
@@ -314,7 +314,7 @@ describe("aletha metrics summary", () => {
     commit(dir, "feat: f (#6)", "2026-11-08T12:00:00Z", bundle(6));
     const day = ["--until", "2026-11-08", "--window", "1", "--days", "1"];
     const csv = summary(dir, [...day, "--format", "csv"]).stdout.split("\n");
-    expect(csv[1]?.split(",").slice(-3)).toEqual(["3", "0.3333", "0.67"]);
+    expect(csv[1]?.split(",").slice(-4)).toEqual(["3", "1", "0.3333", "0.67"]);
     const json = (args: readonly string[]) =>
       JSON.parse(summary(dir, [...day, "--format", "json", ...args]).stdout) as {
         rows: Record<string, unknown>[];
@@ -322,10 +322,13 @@ describe("aletha metrics summary", () => {
     expect(json([]).rows[0]).toMatchObject({
       changes: 4,
       rounds_changes: 3,
+      break_changes: 1,
       break_rate: 0.3333,
       red_rounds_per_change: 0.67,
     });
-    expect(Object.keys(json(["--schema", "2"]).rows[0] ?? {})).not.toContain("break_rate");
+    for (const column of ["rounds_changes", "break_changes", "break_rate"]) {
+      expect(Object.keys(json(["--schema", "2"]).rows[0] ?? {})).not.toContain(column);
+    }
     const text = (args: readonly string[]) =>
       summary(dir, [...day, ...args])
         .stdout.split("\n")
@@ -340,7 +343,7 @@ describe("aletha metrics summary", () => {
       "  not measured: break rate (no change in the window has a valid rounds file in a passing bundle)",
     ]);
     expect(summary(dir, [...day, "--format", "csv", "--until", "2026-11-07"]).stdout).toMatch(
-      /,0,,,,\n$/,
+      /,0,,,,,\n$/,
     );
   });
 
@@ -584,7 +587,7 @@ describe("aletha metrics summary --github", () => {
       expect(stdout).not.toMatch(/flake rate \d|"ci_runs": \d/);
     }
     expect(summary(dir, [...range, "--format", "csv"]).stdout.split("\n")[2]).toBe(
-      "2026-11-03,2,2,0,0,0.0000,1,0.5000,0,0.0000,,,,,,,,,,0,,,,",
+      "2026-11-03,2,2,0,0,0.0000,1,0.5000,0,0.0000,,,,,,,,,,0,,,,,",
     );
     expect(summary(dir, ["--until", "2026-11-03", "--window", "2"]).stdout).toBe(
       [

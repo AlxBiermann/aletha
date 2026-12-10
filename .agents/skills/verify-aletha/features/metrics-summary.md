@@ -38,7 +38,7 @@ status: verified
   rounded half up to four decimals from the exact fraction; empty when `changes` is below
   `--min-sample` (always for no changes), never `0`.
 - `csv` prints the contract header
-  `date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change,token_changes,cost_per_change_usd,rounds_changes,break_rate,red_rounds_per_change`
+  `date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change,token_changes,cost_per_change_usd,rounds_changes,break_changes,break_rate,red_rounds_per_change`
   and one RFC 4180 row per day (LF line ends); the columns from `ci_runs` to
   `ci_minutes_per_change` stay empty: not measured, except the flake-rate, lead-time and
   CI-minutes groups with `--github`.
@@ -52,10 +52,11 @@ status: verified
   `not measured: tokens (no change in the window has a valid usage file in a passing bundle)`.
 - The break-rate columns come from git too (#868), from the rounds that `metrics changes` gives
   each change (#864: the rounds files, `rounds.jsonl`, of its passing bundles; no second read):
-  `rounds_changes`, the window's changes with rounds, empty (never `0`) when none has;
-  `break_rate`, those of them with a red test run (`test_red_runs` ≥ 1) over `rounds_changes`,
-  four decimals half up; `red_rounds_per_change`, their red stop rounds over `rounds_changes`, two
-  decimals half up. Both rates are empty below `--min-sample` changes with rounds data. Text
+  `rounds_changes`, the window's changes with rounds; `break_changes`, those of them with a red
+  test run (`test_red_runs` ≥ 1); `break_rate`, `break_changes` over `rounds_changes`, four
+  decimals half up; `red_rounds_per_change`, their red stop rounds over `rounds_changes`, two
+  decimals half up. All four are empty (never `0`) when no change has rounds data, and both rates
+  below `--min-sample` changes with it. Text
   prints, right after the flake-rate line (a red test run can be a flake),
   `break rate 0.5000 (1 of 2 changes with a red test run), red stop rounds per change 1.00`,
   `break rate -, red stop rounds per change - (2 of 3 changes with rounds data: below the minimum sample of 3 changes)`,
@@ -96,8 +97,9 @@ status: verified
   numbers, `null` for an empty cell.
 - JSON schemas (`SUMMARY_SCHEMAS` in `packages/core/src/metrics-summary.ts`, #883): schema 1 rows
   hold `date` through `tokens_per_change` (19 columns, the shape before #645), schema 2 rows 21,
-  adding `token_changes` and `cost_per_change_usd`, schema 3 rows all 24, adding
-  `rounds_changes`, `break_rate` and `red_rounds_per_change` (#868). Without `--schema` the JSON
+  adding `token_changes` and `cost_per_change_usd`, schema 3 rows all 25, adding
+  `rounds_changes`, `break_changes`, `break_rate` and `red_rounds_per_change` (#868). Without
+  `--schema` the JSON
   is the latest (3); `--format json --schema <n>` writes `"schema": <n>` and only that schema's
   columns, with the same values. Each column appended to the CSV contract gets a new schema
   number: a test in `metrics-summary.test.ts` fails, naming `SUMMARY_SCHEMAS`, until it has one.
@@ -145,13 +147,14 @@ lead time and CI minutes.
 Run `node .agents/skills/verify-aletha/scripts/drive.mjs metrics-summary`. It first drives tokens
 in a temp repo of its own: two changes on 11-02 whose passing bundles (`fixtures/metrics/history/1/`
 and `/4/`) each hold a copy of `fixtures/metrics/usage/usage.jsonl`. It asserts the CSV row with
-`9565,2,0.2110` before the three empty break-rate cells and, with `--min-sample 3`, the line
+`9565,2,0.2110` before the four empty break-rate cells and, with `--min-sample 3`, the line
 `tokens per change - (2 of 2 changes: below the minimum sample of 3 changes)`. Then, in another
 temp repo, the break rate: on 11-02 `feat: 1 (#1)` whose passing bundle holds
 `fixtures/metrics/rounds/rounds.jsonl` (2 red stop rounds, 2 red test runs), `feat: 4 (#4)` with
-`green.jsonl` (0 and 0) and `feat: c (#3)` without a bundle; on 11-03 `feat: d (#1)` puts
-`invalid.jsonl` into bundle 1, which voids the bundle. It asserts the CSV of 11-02 ending
-`,2,0.5000,1.00` (divided by the 2 changes with rounds data, not by 3) and of 11-03 ending `,,,`,
+`green.jsonl` (0 and 0) and `feat: c (#3)` without a bundle; on 11-03 `feat: d (#1)` modifies
+bundle 1, its record and its rounds file, now `invalid.jsonl`: the change keeps its evidence, but
+the invalid file counts as no rounds. It asserts the CSV of 11-02 ending `,2,1,0.5000,1.00`
+(divided by the 2 changes with rounds data, not by 3) and of 11-03 ending `,,,,` with evidence 1,
 and the text of 11-02 with the break-rate line after the flake-rate one, at `--min-sample 1` and,
 as `-` with `2 of 3 changes with rounds data`, at 3. Then it makes an empty temp
 repo and commits, with fixed dates and identity, a root; `feat: a (#1)` on 11-02 with the passing

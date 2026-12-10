@@ -1,3 +1,4 @@
+import { halfUp } from "./half-up.ts";
 import { ciCounts, ciGap, ciMinutes, ciMinutesGap, windowSeconds } from "./metrics-ci.ts";
 import type { CiData } from "./metrics-ci.ts";
 import { changesLeadTime, nearestRank } from "./metrics-lead-time.ts";
@@ -38,6 +39,7 @@ export const SUMMARY_COLUMNS = [
   "token_changes",
   "cost_per_change_usd",
   "rounds_changes",
+  "break_changes",
   "break_rate",
   "red_rounds_per_change",
 ] as const;
@@ -57,7 +59,7 @@ export type SummaryRow = { readonly date: string } & Readonly<
 export const SUMMARY_SCHEMAS: readonly { readonly schema: number; readonly columns: number }[] = [
   { schema: 1, columns: 19 },
   { schema: 2, columns: 21 },
-  { schema: 3, columns: 24 },
+  { schema: 3, columns: 25 },
 ];
 
 /** The latest JSON schema: what `summaryJson` writes without `--schema`. */
@@ -175,7 +177,7 @@ export function summarySpec(input: SummaryInput): SummarySpec {
  */
 export function summaryRate(numerator: number, denominator: number, minSample: number) {
   if (denominator < Math.max(1, minSample)) return null;
-  return Math.floor((numerator * 20_000 + denominator) / (2 * denominator)) / 10_000;
+  return halfUp(numerator, denominator, 4);
 }
 
 /** The UTC day of a change row. */

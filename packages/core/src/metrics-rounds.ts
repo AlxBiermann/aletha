@@ -1,4 +1,5 @@
 import { RoundsFileError, parseRoundsFile } from "./evidence-rounds.ts";
+import { halfUp } from "./half-up.ts";
 import type { RoundsLine } from "./evidence-rounds.ts";
 
 // K-2 break rate per change (#612, #864): red stop rounds, red test runs and hand-overs from the
@@ -78,16 +79,12 @@ export const ROUNDS_DECIMALS = { break_rate: 4, red_rounds_per_change: 2 } as co
 export interface WindowRounds {
   /** The window's changes with rounds; null for none: not measured, never zero. */
   readonly rounds_changes: number | null;
-  /** Those of them with a red test run over their number; null below `--min-sample` of them. */
+  /** Those of them with a red test run; null with `rounds_changes`. */
+  readonly break_changes: number | null;
+  /** `break_changes` over `rounds_changes`; null below `--min-sample` changes with rounds. */
   readonly break_rate: number | null;
   /** Their red stop rounds over their number; null below `--min-sample` of them. */
   readonly red_rounds_per_change: number | null;
-}
-
-/** `a / b` rounded half up to `decimals`, for whole `a ≥ 0` and `b > 0`, in whole numbers. */
-function halfUp(a: number, b: number, decimals: number): number {
-  const scale = 10 ** decimals;
-  return Math.floor((2 * a * scale + b) / (2 * b)) / scale;
 }
 
 /** The break-rate columns over the `rounds` of a window's changes (`kind` `change`). */
@@ -97,23 +94,26 @@ export function windowRounds(
 ): WindowRounds {
   const measured = rounds.filter((entry): entry is ChangeRounds => entry !== null);
   const n = measured.length;
-  if (n < Math.max(1, minSample)) {
-    return { rounds_changes: n === 0 ? null : n, break_rate: null, red_rounds_per_change: null };
+  if (n === 0) {
+    return {
+      rounds_changes: null,
+      break_changes: null,
+      break_rate: null,
+      red_rounds_per_change: null,
+    };
   }
   const broken = measured.filter(({ testRed }) => testRed > 0).length;
   const stopRed = measured.reduce((sum, { stopRed: red }) => sum + red, 0);
+  const enough = n >= minSample;
   return {
     rounds_changes: n,
-    break_rate: halfUp(broken, n, ROUNDS_DECIMALS.break_rate),
-    red_rounds_per_change: halfUp(stopRed, n, ROUNDS_DECIMALS.red_rounds_per_change),
+    break_changes: broken,
+    break_rate: enough ? halfUp(broken, n, ROUNDS_DECIMALS.break_rate) : null,
+    red_rounds_per_change: enough
+      ? halfUp(stopRed, n, ROUNDS_DECIMALS.red_rounds_per_change)
+      : null,
   };
 }
-
-/**
- * Below this many changes with rounds, the four-decimal `break_rate` names exactly one count of
- * changes with a red test run (`|rate·n − k| ≤ 0.00005·n < 0.5`); from it on the line omits it.
- */
-const EXACT_COUNT_BELOW = 10_000;
 
 /**
  * The break-rate line of a `metrics summary` text block for `rounds` of a window with `changes`:
@@ -121,17 +121,14 @@ const EXACT_COUNT_BELOW = 10_000;
  * per change, `-` and why, or that no change in the window has rounds.
  */
 export function windowRoundsLine(rounds: WindowRounds, changes: number, minSample: number) {
-  const { rounds_changes: n, break_rate: rate, red_rounds_per_change: perChange } = rounds;
-  if (n === null) {
+  const { rounds_changes: n, break_changes: broken, break_rate: rate } = rounds;
+  const perChange = rounds.red_rounds_per_change;
+  if (n === null || broken === null) {
     return "  not measured: break rate (no change in the window has a valid rounds file in a passing bundle)";
   }
-  const measured = `${String(n)} of ${String(changes)} changes with rounds data`;
   if (rate === null || perChange === null) {
-    return `  break rate -, red stop rounds per change - (${measured}: below the minimum sample of ${String(minSample)} changes)`;
+    return `  break rate -, red stop rounds per change - (${String(n)} of ${String(changes)} changes with rounds data: below the minimum sample of ${String(minSample)} changes)`;
   }
-  const fraction =
-    n < EXACT_COUNT_BELOW
-      ? `${String(Math.round(rate * n))} of ${String(n)} changes with a red test run`
-      : measured;
+  const fraction = `${String(broken)} of ${String(n)} changes with a red test run`;
   return `  break rate ${rate.toFixed(ROUNDS_DECIMALS.break_rate)} (${fraction}), red stop rounds per change ${perChange.toFixed(ROUNDS_DECIMALS.red_rounds_per_change)}`;
 }
