@@ -23,14 +23,14 @@ every green line, 1 on a red one; a refusal (no git repository, an unusable poli
 
 ## What it reads, and from where
 
-| Input                       | From                                                  | Read how                                                                                                                                 |
-| --------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| receipt                     | `.delos/receipts/<N>.json` in the working tree        | every path part `lstat`ed first; absent is missing; no regular file (a symlink, a directory) or over 16 384 bytes is invalid, never read |
-| bundle                      | `.delos/receipts/<N>.bundle.json` in the working tree | the same, cap 33 554 432 bytes                                                                                                           |
-| `board.repo`                | `.aletha/policy.json` at `refs/remotes/origin/main`   | sized with `git cat-file --batch-check`, at most 1 MiB, must pass `parsePolicy`                                                          |
-| key of `keyId` `<o>:<name>` | `.delos/keys/<o>/<name>.pub` at the same commit       | sized first; absent is missing, no blob or over 16 384 bytes invalid                                                                     |
-| current change key          | `branchChangeKey` of the checkout                     | computed only when the rule `stale` is reached                                                                                           |
-| CI's repository             | `GITHUB_REPOSITORY`, only with `GITHUB_ACTIONS=true`  | compared with the bundle's `repo` like `board.repo`                                                                                      |
+| Input                          | From                                                  | Read how                                                                                                                                 |
+| ------------------------------ | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| receipt                        | `.delos/receipts/<N>.json` in the working tree        | every path part `lstat`ed first; absent is missing; no regular file (a symlink, a directory) or over 16 384 bytes is invalid, never read |
+| bundle                         | `.delos/receipts/<N>.bundle.json` in the working tree | the same, cap 33 554 432 bytes                                                                                                           |
+| `board.repo`, `protectedPaths` | `.aletha/policy.json` at `refs/remotes/origin/main`   | sized with `git cat-file --batch-check`, at most 1 MiB, must pass `parsePolicy`                                                          |
+| key of `keyId` `<o>:<name>`    | `.delos/keys/<o>/<name>.pub` at the same commit       | sized first; absent is missing, no blob or over 16 384 bytes invalid                                                                     |
+| current change key             | `branchChangeKey` of the checkout                     | computed only when the rule `stale` is reached                                                                                           |
+| CI's repository                | `GITHUB_REPOSITORY`, only with `GITHUB_ACTIONS=true`  | compared with the bundle's `repo` like `board.repo`                                                                                      |
 
 The working-tree files are opened without following a link and judged again by `fstat`, so a file
 swapped in after the `lstat` is never read past its cap. The command first drops the variables
@@ -61,6 +61,18 @@ forges an existing `keyId` fails `signature`; a branch on an old `main` does not
 `repo` and `issue` count together: a key is not bound to a repository, and a second repository
 with the same diff on the same base has the same change key.
 
+Pinning a key must need a human merge, so the base ref's policy must protect the keys: when no
+`protectedPaths` pattern of that policy covers `.delos/keys/<origin>/<name>.pub` (matched as
+`protectedFiles` matches, case ignored, with both names as placeholders only a wildcard covers),
+the check is refused on stderr before any receipt is read, with
+`receipt check: .delos/keys/** is not a protected path in .aletha/policy.json on refs/remotes/origin/main. Fix: add ".delos/keys/**" to protectedPaths and merge it`,
+exit 1. The branch's own policy is not read, so a branch cannot drop the pattern and pass, and
+adding it on the branch helps only once it is merged. An explicit `protectedPaths` pattern is
+required even when `agentPaths` already leaves the keys out: that allowlist is matched
+case-sensitively and changes for other reasons, so the check fails safe and never consults it (a
+probe of placeholder names could not be judged against it anyway). The pure part is
+`keysUnprotected` in `packages/core/src/delos-receipt.ts`.
+
 ## Honest limits
 
 - A `local:` key proves only that someone with access to its key file signed; an agent on the same
@@ -75,6 +87,6 @@ with the same diff on the same base has the same change key.
   write the receipt, so this gives no more than writing it does; the file's cap still holds.
 - A repository that wants evidence an agent cannot produce pins only instance keys and sets
   `minIsolation`.
-- `.delos/keys/**` must be a protected path, so adding a trust anchor needs a human merge. A
-  repository initialized before `aletha init` protected it (#884) adds it to `protectedPaths` in
-  `.aletha/policy.json` itself.
+- A policy changed after `aletha init` keeps its own list under `aletha update`, so a repository
+  initialized before `aletha init` protected `.delos/keys/**` (#884) adds it to `protectedPaths` in
+  `.aletha/policy.json` itself; until then the check refuses, naming that fix.
