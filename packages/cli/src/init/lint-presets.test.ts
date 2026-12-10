@@ -1,5 +1,7 @@
+import { spawnSync } from "node:child_process";
 import {
   copyFileSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -8,9 +10,9 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { delimiter, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { LINT_PRESET_ROWS } from "@aletha/core";
+import { LINT_PRESET_ROWS, ratchetCommands } from "@aletha/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { runCli } from "../testing/index.ts";
 
@@ -150,5 +152,91 @@ describe("the golangci-lint preset in the ratchet", () => {
     expect(grown.out).toContain(
       '  probe.go:612:2 Line contains nolint//nolint/revive:disable/Code generated/// Code generated: "nolint:revive"\n',
     );
+  });
+});
+
+/**
+ * The logs clippy-sarif 0.8.0 wrote of clippy 0.1.96 (Rust 1.96.1) with the preset's config for
+ * `probe.rs` (`base.sarif`) and for `probe-grown.rs` in its place (`grown.sarif`), each as
+ * `src/lib.rs` of a crate `probe` (edition 2024) without dependencies, as the step runs it
+ * (`LINT_PRESET_ROWS.cargo.step.run`, the logs in place of `{reports}`), then laid out by Prettier
+ * (the JSON is unchanged). `--all-targets` checks the library twice, as itself and as its test
+ * harness, so each finding is in the log twice.
+ */
+const CLIPPY = resolve(import.meta.dirname, "../../../../fixtures/sarif/clippy");
+
+describe("the clippy preset in the ratchet", () => {
+  it("judges the log clippy-sarif writes for the preset: one count per lint, an #[allow]ed one red", () => {
+    expect(readFileSync(join(CLIPPY, "clippy.toml"), "utf8")).toBe(
+      LINT_PRESET_ROWS.cargo?.config.text,
+    );
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), "aletha-clippy-preset-")));
+    temps.push(dir);
+    mkdirSync(join(dir, "src"));
+    copyFileSync(join(CLIPPY, "probe.rs"), join(dir, "src/lib.rs"));
+    for (const file of ["base.sarif", "grown.sarif"]) {
+      copyFileSync(join(CLIPPY, file), join(dir, file));
+    }
+    expect(ratchet(dir, "update", "--init", "--sarif", "base.sarif").code).toBe(0);
+    expect(JSON.parse(readFileSync(join(dir, BASELINE), "utf8"))).toHaveProperty("counts", {
+      "src/lib.rs": {
+        // the four thresholds; too_many_lines under #[allow(clippy::too_many_lines)]
+        "clippy/clippy::cognitive_complexity": 2,
+        "clippy/clippy::excessive_nesting": 2,
+        "clippy/clippy::too_many_arguments": 2,
+        "clippy/clippy::too_many_lines": 2,
+        // a lint clippy denies by default, capped at a warning
+        "clippy/clippy::while_immutable_condition": 2,
+        // rustc's own warning
+        "clippy/unused_variables": 2,
+      },
+    });
+    expect(ratchet(dir, "check", "--sarif", "base.sarif").code).toBe(0);
+    // probe-grown.rs adds a function with five parameters under
+    // #[allow(clippy::too_many_arguments)], which --force-warn overrides.
+    const grown = ratchet(dir, "check", "--sarif", "grown.sarif");
+    expect(grown.code).toBe(1);
+    expect(grown.out).toContain("src/lib.rs: clippy/clippy::too_many_arguments 4 > 2 allowed\n");
+    expect(grown.out).toContain("  src/lib.rs:128:1 this function has too many arguments (5/4)\n");
+  });
+
+  it("keeps cargo's exit when clippy fails to compile: the ratchet-exec row ends red before any log", () => {
+    const step = LINT_PRESET_ROWS.cargo?.step;
+    if (step === undefined) throw new Error("cargo has no lint preset");
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), "aletha-clippy-exit-")));
+    temps.push(dir);
+    mkdirSync(join(dir, "bin"));
+    // a cargo that prints its messages and exits with `$CARGO_EXIT`; a clippy-sarif that
+    // converts whatever it gets into a valid empty log
+    const fake = {
+      cargo: 'echo "{\\"reason\\":\\"build-finished\\",\\"success\\":false}"; exit "$CARGO_EXIT"',
+      "clippy-sarif": `touch converted; printf '{"version":"2.1.0","runs":[]}' > "$4"`,
+    };
+    for (const [name, body] of Object.entries(fake)) {
+      writeFileSync(join(dir, "bin", name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+    }
+    // `echo` for the CLI: the row's `ratchet check` prints the globs it got
+    const { checkExec } = ratchetCommands({ cli: "echo", sarifSteps: [step] });
+    const row = (exit: number) =>
+      spawnSync("sh", ["-c", checkExec ?? ""], {
+        cwd: dir,
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          CARGO_EXIT: String(exit),
+          PATH: `${join(dir, "bin")}${delimiter}${process.env.PATH ?? ""}`,
+        },
+      });
+    const failed = row(101);
+    expect(failed.status).toBe(101);
+    expect(failed.stdout).not.toContain("ratchet check");
+    expect(existsSync(join(dir, "converted"))).toBe(false);
+    expect(existsSync(join(dir, ".aletha/.cache/ratchet-clippy/clippy.sarif"))).toBe(false);
+    const compiled = row(0);
+    expect(compiled.status).toBe(0);
+    expect(compiled.stdout).toContain(
+      "ratchet check --sarif .aletha/.cache/ratchet-clippy/clippy.sarif",
+    );
+    expect(existsSync(join(dir, "converted"))).toBe(true);
   });
 });

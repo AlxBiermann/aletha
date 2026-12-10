@@ -21,6 +21,7 @@ import {
   STOP_HOOK_HARNESSES,
   checkPhase,
   detectRepo,
+  lintPresetAt,
   parseGateConfig,
   parsePolicy,
   protectedFiles,
@@ -694,22 +695,32 @@ describe("aletha init: the edit command of the gate it writes", () => {
   }, 60_000);
 });
 
-/** A fresh folder with a Cargo manifest and `files` (path to text), and no `package.json`. */
-function cargoRepo(files: Readonly<Record<string, string>> = {}): string {
-  const dir = mkdtempSync(join(SCRATCH, "cargo-"));
-  for (const [path, text] of Object.entries({
-    "Cargo.toml": '[package]\nname = "app"\n',
-    ...files,
-  })) {
+/** A fresh folder with the manifest `manifest` (name to text), `files` and no `package.json`. */
+function manifestRepo(
+  manifest: Readonly<Record<string, string>>,
+  files: Readonly<Record<string, string>>,
+): string {
+  const dir = mkdtempSync(join(SCRATCH, "manifest-"));
+  for (const [path, text] of Object.entries({ ...manifest, ...files })) {
     mkdirSync(join(dir, path, ".."), { recursive: true });
     writeFileSync(join(dir, path), text);
   }
   return dir;
 }
 
+/** A fresh folder with a Cargo manifest and `files` (path to text), and no `package.json`. */
+function cargoRepo(files: Readonly<Record<string, string>> = {}): string {
+  return manifestRepo({ "Cargo.toml": '[package]\nname = "app"\n' }, files);
+}
+
+/** The same with Composer's manifest: a build tool without a lint preset (`LINT_PRESET_ROWS`). */
+function composerRepo(files: Readonly<Record<string, string>> = {}): string {
+  return manifestRepo({ "composer.json": '{ "name": "acme/app" }\n' }, files);
+}
+
 describe("aletha init on a root without package.json", () => {
   const CLI = "npx --yes aletha@0.0.0";
-  const dir = cargoRepo({ ".github/workflows/ci.yml": "" });
+  const dir = composerRepo({ ".github/workflows/ci.yml": "" });
   const HARNESSES = "claude,codex,omp";
   const first = runInit({ root: dir, cli: CLI, repo: "o/r", harness: HARNESSES });
   const steps = (out: readonly string[]): string => out.slice(out.indexOf("next:") + 1).join("\n");
@@ -722,7 +733,7 @@ describe("aletha init on a root without package.json", () => {
       "stack: none (no package.json)",
       "package manager: none (no package.json)",
       "typescript: no",
-      "build tools: cargo (Cargo.toml)",
+      "build tools: composer (composer.json)",
     ]);
     expect(report(first.out)).toEqual([
       "created: .agents/skills/create-verification-skill",
@@ -741,7 +752,7 @@ describe("aletha init on a root without package.json", () => {
     ]);
     const gate = parseGateConfig(JSON.parse(read(dir, ".aletha/gate.json")));
     expect(gate.checks.map((check) => check.id)).toEqual([
-      "cargo-test",
+      "phpunit",
       "ratchet",
       "skills",
       "corrections",
@@ -766,7 +777,7 @@ describe("aletha init on a root without package.json", () => {
       "hooks: omp: stop hook in .omp/hooks/pre/aletha.ts; no edit hook: no row of the gate takes edited files",
     ]);
     expect(read(dir, ".github/workflows/aletha.yml")).toBe(
-      renderGateWorkflow({ cli: CLI, buildTools: ["cargo"], rootEntries: readdirSync(dir) }),
+      renderGateWorkflow({ cli: CLI, buildTools: ["composer"], rootEntries: readdirSync(dir) }),
     );
     expect(readdirSync(dir)).not.toContain(RATCHET_ESLINT_CONFIG_PATH);
     expect(Object.keys(readInstalled(read(dir, ".aletha/installed.json")).files)).toEqual([
@@ -827,7 +838,7 @@ describe("aletha init on a root without package.json", () => {
   });
 
   it("prints the AGENTS.md text and the gate workflow command for such a root without eslint and without --install", () => {
-    const own = cargoRepo({ "AGENTS.md": "# Ours\n" });
+    const own = composerRepo({ "AGENTS.md": "# Ours\n" });
     const result = runInit({ root: own, cli: CLI, repo: "o/r", harness: "codex" });
     expect(result.code).toBe(0);
     const text = steps(result.out);
@@ -984,6 +995,59 @@ describe("aletha init on a root with a lint preset", () => {
     );
     expect(read(dir, "AGENTS.md")).toContain(`  \`${commands.admit}\``);
   });
+
+  it("writes the clippy preset on a cargo root: the config and a ratchet-exec row, --locked with Cargo.lock", () => {
+    const CLIPPY = LINT_PRESET_ROWS.cargo;
+    if (CLIPPY === undefined) throw new Error("cargo has no lint preset");
+    const dir = cargoRepo({ "Cargo.lock": "version = 4\n" });
+    const result = runInit({ root: dir, cli: CLI, repo: "o/r", harness: "codex" });
+    expect(result.err).toEqual([]);
+    expect(result.code).toBe(0);
+    expect(result.out).toContain("created: .aletha/ratchet/clippy.toml");
+    expect(read(dir, ".aletha/ratchet/clippy.toml")).toBe(CLIPPY.config.text);
+    const step = lintPresetAt(CLIPPY, ["Cargo.lock"]).step;
+    const commands = ratchetCommands({ cli: CLI, sarifSteps: [step, ownRules(CLI)] });
+    const gate = parseGateConfig(JSON.parse(read(dir, ".aletha/gate.json")));
+    expect(gate.checks.map((check) => check.id)).toEqual([
+      "cargo-test",
+      "ratchet-exec",
+      "ratchet",
+      "skills",
+      "corrections",
+      "feature-map",
+      "map-drift",
+    ]);
+    const exec = runRows(dir).find((check) => check.id === "ratchet-exec");
+    if (exec === undefined) throw new Error("no ratchet-exec row");
+    expect(exec.run).toBe(commands.checkExec);
+    expect(checkPhase(exec)).toBe("exec");
+    expect(exec.run).toContain(
+      "( CLIPPY_CONF_DIR=.aletha/ratchet cargo clippy --locked --workspace --all-targets --message-format=json -- --cap-lints warn --force-warn clippy::cognitive_complexity --force-warn clippy::too_many_arguments --force-warn clippy::too_many_lines --force-warn clippy::excessive_nesting > .aletha/.cache/ratchet-clippy/clippy.json && clippy-sarif --input .aletha/.cache/ratchet-clippy/clippy.json --output .aletha/.cache/ratchet-clippy/clippy.sarif )",
+    );
+    expect(exec.run).toContain(
+      "--sarif .aletha/.cache/ratchet-clippy/*.sarif --base refs/remotes/origin/main --admit-new-rules-if-changed .aletha/ratchet Cargo.toml .cargo/config.toml rust-toolchain.toml rust-toolchain .aletha/gate.json",
+    );
+    expect(exec.fix).toContain(`install its tool (clippy with ${step.install}) and repair`);
+    // the static row runs Aletha's own rules alone
+    const ratchet = runRows(dir).find((check) => check.id === "ratchet");
+    expect(ratchet).toMatchObject({ run: commands.check, phase: "static" });
+    expect(ratchet?.run).not.toContain("clippy");
+    expect(Object.keys(readInstalled(read(dir, ".aletha/installed.json")).files)).toContain(
+      ".aletha/ratchet/clippy.toml",
+    );
+    const policy = parsePolicy(JSON.parse(read(dir, ".aletha/policy.json")));
+    const admitted = [".aletha/ratchet/clippy.toml", ...step.admission];
+    expect(protectedFiles(admitted, policy.protectedPaths)).toHaveLength(5);
+    expect(steps(result.out)).toContain(
+      `1. Install clippy with ${step.install} (init changes no manifest), then create the baseline and commit .aletha/baseline.json:\n   ${commands.init}\n`,
+    );
+    expect(read(dir, "AGENTS.md")).toContain(`  \`${commands.admit}\``);
+    // without Cargo.lock the step resolves the crates as Cargo does
+    const unlocked = cargoRepo();
+    expect(runInit({ root: unlocked, cli: CLI, repo: "o/r", harness: "codex" }).code).toBe(0);
+    const row = runRows(unlocked).find((check) => check.id === "ratchet-exec");
+    expect(row?.run).toContain("( CLIPPY_CONF_DIR=.aletha/ratchet cargo clippy --workspace ");
+  });
 });
 
 describe("aletha init on a root that configures a tool", () => {
@@ -1077,7 +1141,7 @@ describe("aletha init on a root that configures a tool", () => {
     expect(result.code).toBe(0);
     const gate = parseGateConfig(JSON.parse(read(dir, ".aletha/gate.json")));
     const ids = gate.checks.map((check) => check.id).slice(0, 3);
-    expect(ids).toEqual(["cargo-test", "cargo-deny", "ratchet"]);
+    expect(ids).toEqual(["cargo-test", "cargo-deny", "ratchet-exec"]);
     const row = gate.checks[1];
     if (row === undefined || !("run" in row)) throw new Error("no run row after cargo-test");
     expect(row.run).toBe("cargo deny --locked --config deny.toml check");

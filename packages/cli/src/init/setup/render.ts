@@ -10,6 +10,7 @@ import {
   hasEditHook,
   initialGateConfig,
   initialPolicy,
+  lintPresetAt,
   onOneLine,
   planEditHook,
   planStopHook,
@@ -67,12 +68,13 @@ export function policyRendering({ repo }: InitInputs): Rendering {
 
 /**
  * The lint presets (`LINT_PRESET_ROWS`) of the detected build tools whose lockfile has no rival,
- * in the detection's order: a tool that gets no gate row gets no linter either.
+ * in the detection's order, each chosen from the root's entries (`lintPresetAt`): a tool that gets
+ * no gate row gets no linter either.
  */
-export function lintPresets({ detection }: InitInputs): LintPreset[] {
+export function lintPresets({ detection, rootEntries }: InitInputs): LintPreset[] {
   return detection.buildTools.flatMap(({ value, rival }) => {
-    const preset = rival ? undefined : LINT_PRESET_ROWS[value];
-    return preset === undefined ? [] : [preset];
+    const row = rival ? undefined : LINT_PRESET_ROWS[value];
+    return row === undefined ? [] : [lintPresetAt(row, rootEntries)];
   });
 }
 

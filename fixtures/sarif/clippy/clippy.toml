@@ -1,0 +1,7 @@
+# Written by aletha init: the ratchet's thresholds for clippy. cognitive-complexity stands for
+# complexity 10; excessive-nesting counts the function's body and each impl and mod block, so 4
+# lets a free function nest three blocks. clippy has no lint for the 400 lines per file.
+cognitive-complexity-threshold = 10
+too-many-arguments-threshold = 4
+too-many-lines-threshold = 60
+excessive-nesting-threshold = 4

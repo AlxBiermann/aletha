@@ -134,7 +134,7 @@ describe("aletha update --check", () => {
     expect(result.out).toContain(`will be replaced: ${SETTINGS}`);
     expect(result.out).toContain(`will be replaced: ${WORKFLOW}`);
     expect(result.out.slice(-2)).toEqual([
-      "update: 8 current, 2 will be replaced, 0 changed locally, 0 deleted locally, 0 will be created",
+      "update: 9 current, 2 will be replaced, 0 changed locally, 0 deleted locally, 0 will be created",
       `update: behind: ${SETTINGS}, ${WORKFLOW}`,
     ]);
     expect(result.code).toBe(1);
@@ -321,7 +321,7 @@ describe("aletha update --check", () => {
     it("names the files that hold an older release behind", () => {
       const result = check(pinned("npx --yes aletha@0.0.1"));
       expect(result.out.slice(-2)).toEqual([
-        "update: 6 current, 4 will be replaced, 0 changed locally, 0 deleted locally, 0 will be created",
+        "update: 7 current, 4 will be replaced, 0 changed locally, 0 deleted locally, 0 will be created",
         `update: behind: ${SETTINGS}, .aletha/gate.json, ${WORKFLOW}, AGENTS.md`,
       ]);
       expect(result.code).toBe(1);
