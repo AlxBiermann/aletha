@@ -45,6 +45,12 @@ none
 - Build plus smoke took about 1.4 s locally (Node.js 24.14.1, macOS), far within the 60 s
   timeout; the browser drive ran locally on 2026-12-10 and is recorded by the feature map's
   `last_verified`.
+- `fixtures (solid)` was green on this PR in 14 s on Node.js 24.22.3 (install 1.1 s, 74
+  packages on Linux; smoke about 1.1 s with an 82 ms build, ending `smoke ok: solid`):
+  https://github.com/AlxBiermann/aletha/actions/runs/48508699815/job/149021232964.
+  `audit (solid)` was green in 12 s:
+  https://github.com/AlxBiermann/aletha/actions/runs/48508699815/job/149021232945. Neither is a
+  required check.
 
 ## Untested until merge
 
