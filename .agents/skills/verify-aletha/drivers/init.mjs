@@ -624,6 +624,39 @@ const CLIPPY_SETTINGS = [
   "too-many-lines-threshold = 60",
   "excessive-nesting-threshold = 4",
 ];
+const PHPMD_CONFIG = ".aletha/ratchet/phpmd.yml";
+const PHPMD_REPORTS = ".aletha/.cache/ratchet-phpmd";
+/** The folders the PHPMD step skips: node_modules anywhere, vendor/ and build output at the root. */
+const PHPMD_EXCLUDES = [
+  "node_modules/*",
+  ...["vendor", "dist", "build", "out", ".next", ".angular", ".nuxt", ".output", ".vinxi"],
+  ...["coverage", ".aletha"],
+]
+  .map((folder, index) => (index === 0 ? folder : `$root/${folder}/*`))
+  .map((pattern) => `--exclude "${pattern}"`)
+  .join(" ");
+/** The PHPMD step as the `ratchet-exec` row of a Composer root runs it. */
+const PHPMD_STEP = `rm -rf ${PHPMD_REPORTS} && mkdir -p ${PHPMD_REPORTS} && ( root=$(pwd -P) && if printf '%s' "$root" | grep -Eiq '/(\\.git|\\.svn|cvs|\\.bzr|\\.hg|sccs)'; then echo "phpmd would skip every file: a folder of $root starts with .git, .svn, CVS, .bzr, .hg or SCCS" >&2; exit 1; fi && cd .aletha/ratchet && { GITHUB_ACTIONS=false "$root/vendor/bin/phpmd" analyze --ruleset phpmd.yml --strict --quiet --ignore-violations-on-exit ${PHPMD_EXCLUDES} --reportfile-sarif "$root/${PHPMD_REPORTS}/phpmd.sarif" --reportfile-text "$root/${PHPMD_REPORTS}/phpmd.txt" "$root" || { status=$?; awk 'index($0, "\\t-\\t")' "$root/${PHPMD_REPORTS}/phpmd.txt" >&2; exit "$status"; }; } )`;
+/** What both ratchet rows of a Composer root admit new rules on. */
+const COMPOSER_ADMISSION =
+  "--admit-new-rules-if-changed .aletha/ratchet composer.json composer.lock .aletha/gate.json";
+/** The `ratchet-exec` row of a Composer root with the CLI `cli`: PHPMD, then its judgement. */
+function phpmdExecRow(cli) {
+  return `ratchet-exec=${PHPMD_STEP} && ${cli} ratchet check --sarif ${PHPMD_REPORTS}/*.sarif --base refs/remotes/origin/main ${COMPOSER_ADMISSION}`;
+}
+const PHPMD_INSTALL =
+  "phpmd with `composer require --dev phpmd/phpmd:^3` (pinned in `composer.lock`)";
+const PHPMD_SETTINGS = [
+  "  - ref: rulesets/codesize.xml/CyclomaticComplexity",
+  "      maximum: 10",
+  "  - ref: rulesets/codesize.xml/ExcessiveParameterList",
+  "      maximum: 4",
+  "  - ref: rulesets/codesize.xml/ExcessiveMethodLength",
+  "      maximum: 60",
+  "  - ref: rulesets/codesize.xml/ExcessiveClassLength",
+  "      maximum: 400",
+  "      ignore-whitespace: true",
+];
 
 /**
  * Fails the drive unless the Cargo root `dir` has the rows of the clippy preset: the cargo row, a
@@ -1117,6 +1150,7 @@ const CONFIGURED_ROOTS = [
     rows: [
       "phpunit=vendor/bin/phpunit",
       "deptrac=vendor/bin/deptrac analyse --config-file=deptrac.yaml --no-cache --no-progress",
+      phpmdExecRow(CLI),
     ],
     installs: {
       deptrac:
@@ -1126,7 +1160,7 @@ const CONFIGURED_ROOTS = [
   {
     label: "a Composer root with deptrac.yml and deptrac.php",
     files: { "composer.json": '{ "name": "acme/app" }\n', "deptrac.yml": "", "deptrac.php": "" },
-    rows: ["phpunit=vendor/bin/phpunit"],
+    rows: ["phpunit=vendor/bin/phpunit", phpmdExecRow(CLI)],
     installs: {},
   },
 ];
@@ -1239,6 +1273,47 @@ function driveGoRoot(manifest, text) {
   );
 }
 
+/**
+ * A Composer root with `composer.lock`: the PHPMD ruleset with the four thresholds PHPMD has, the
+ * `phpunit` row, a `ratchet-exec` row (phase `exec`) that runs PHPMD from `.aletha/ratchet` into
+ * SARIF and judges it, admitting on `composer.json`, `composer.lock` and `.aletha/gate.json`, its
+ * fix and the baseline step naming the Composer install, and the static `ratchet` row with
+ * Aletha's own rules alone.
+ */
+function driveComposerRoot() {
+  const dir = makeTempDir();
+  writeFileSync(join(dir, "composer.json"), '{ "name": "acme/app" }\n');
+  writeFileSync(join(dir, "composer.lock"), "{}\n");
+  const args = ["init", "--repo", "acme/app", "--harness", "codex", "--cli", CLI];
+  expect("a Composer root gets the PHPMD preset", args, dir, {
+    exit: 0,
+    includes: [
+      "build tools: composer (composer.json)\n",
+      `created: .aletha/corrections.jsonl\ncreated: ${PHPMD_CONFIG}\ncreated: AGENTS.md\n`,
+      `1. Install ${PHPMD_INSTALL} (init changes no manifest), then create the baseline and commit .aletha/baseline.json:\n`,
+      `   ${PHPMD_STEP} && ${ownRulesStep(CLI)} && ${CLI} ratchet update --init --sarif ${PHPMD_REPORTS}/*.sarif ${OWN_RULES}/*.sarif\n`,
+    ],
+  });
+  const config = readFileSync(join(dir, PHPMD_CONFIG), "utf8");
+  console.log(`## ${PHPMD_CONFIG}\n${config}`);
+  const missing = PHPMD_SETTINGS.filter((line) => !config.split("\n").includes(line));
+  if (missing.length > 0) throw new DriveFailure(`${PHPMD_CONFIG} lacks ${missing.join(", ")}`);
+  expectGateRows("Composer root", dir, [
+    "phpunit=vendor/bin/phpunit",
+    phpmdExecRow(CLI),
+    "ratchet (static)",
+  ]);
+  const { checks } = JSON.parse(readFileSync(join(dir, ".aletha/gate.json"), "utf8"));
+  expectFix("Composer root", checks, "ratchet-exec", `install its tool (${PHPMD_INSTALL})`);
+  const ratchet = ratchetRow(dir);
+  if (ratchet.run.includes("phpmd") || !ratchet.run.endsWith(` ${COMPOSER_ADMISSION}`)) {
+    throw new DriveFailure("the Composer root's ratchet row runs PHPMD or admits on other paths");
+  }
+  console.log(
+    "ok: the static ratchet row runs Aletha's own rules alone, admitting on the same paths\n",
+  );
+}
+
 export default function drive() {
   for (const [name, stack] of Object.entries(REFERENCE)) driveReference(name, stack);
   driveExisting();
@@ -1250,6 +1325,7 @@ export default function drive() {
   drivePythonRoot();
   driveMixedPython();
   driveConfiguredTools();
+  driveComposerRoot();
   driveGoRoot("go.mod", "module example.com/app\n\ngo 1.26.0\n");
   driveGoRoot("go.work", "go 1.26.0\n\nuse ./app\n");
 }

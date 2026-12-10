@@ -326,6 +326,97 @@ const CLIPPY: LintPresetRow = {
   instead: ["Cargo.lock", clippyRun("cargo clippy --locked")],
 };
 
+/**
+ * PHPMD 3's ruleset: the four thresholds PHPMD has, each a `maximum` it reports above. With
+ * `ignore-whitespace` both length rules count PDepend's executable lines, without blank and
+ * comment lines: a method's from its opening brace to its closing one, a class's as the sum of its
+ * methods' (properties, constants and signatures do not count). PHPMD has no rule for nesting
+ * depth and none for a file's length.
+ */
+const PHPMD_CONFIG: LintConfigFile = {
+  path: ".aletha/ratchet/phpmd.yml",
+  text: [
+    "# Written by aletha init: the ratchet's thresholds for PHPMD 3, each the largest value that",
+    "# passes. The length rules count lines without blank and comment lines, a class the lines of",
+    "# its methods. PHPMD has no rule for nesting depth and none for the 400 lines per file.",
+    "rules:",
+    "  - ref: rulesets/codesize.xml/CyclomaticComplexity",
+    "    properties:",
+    "      maximum: 10",
+    "  - ref: rulesets/codesize.xml/ExcessiveParameterList",
+    "    properties:",
+    "      maximum: 4",
+    "  - ref: rulesets/codesize.xml/ExcessiveMethodLength",
+    "    properties:",
+    "      maximum: 60",
+    "      ignore-whitespace: true",
+    "  - ref: rulesets/codesize.xml/ExcessiveClassLength",
+    "    properties:",
+    "      maximum: 400",
+    "      ignore-whitespace: true",
+    "",
+  ].join("\n"),
+};
+
+/**
+ * The path segments below which PDepend, which parses the files for PHPMD, skips every file: its
+ * built-in exclude patterns match the start of any segment of a file's absolute path, in any case.
+ */
+const PDEPEND_SKIPPED = String.raw`/(\.git|\.svn|cvs|\.bzr|\.hg|sccs)`;
+
+/**
+ * The folders PHPMD skips: `node_modules` at any depth, Composer's `vendor/` and
+ * `ROOT_ONLY_FOLDERS` at the root only. PHPMD matches a pattern against the start of each segment
+ * of a file's path and against its absolute path, so a pattern below `$root` names one folder.
+ */
+const PHPMD_EXCLUDES = [
+  "node_modules/*",
+  ...["vendor", ...ROOT_ONLY_FOLDERS].map((f) => `$root/${f}/*`),
+]
+  .map((pattern) => `--exclude "${pattern}"`)
+  .join(" ");
+
+/**
+ * `vendor/bin/phpmd` over the whole root, run from the ruleset's folder: PDepend reads a
+ * `pdepend.yml` or `pdepend.yml.dist` of the working directory (its cache, code it imports), and
+ * no policy protects one at the root, while `.aletha/ratchet/` is protected. `--ruleset` replaces
+ * the `phpmd.yml`, `phpmd.xml.dist` and the like PHPMD would read, `--strict` reports what a
+ * `@SuppressWarnings` annotation or `#[SuppressWarnings]` attribute hides, and
+ * `--ignore-violations-on-exit` passes findings on with exit 0, while a file PDepend cannot parse
+ * exits 3, its error printed from the text report, and a missing PHPMD, PHPMD 2 (no `analyze`
+ * command) or a ruleset it cannot read exit non-zero too. A root below a folder PDepend skips
+ * (`PDEPEND_SKIPPED`) would be analysed as empty, so it ends the step. `GITHUB_ACTIONS=false`:
+ * on Actions PHPMD would add an annotation per finding, the baseline's among them.
+ */
+function phpmdRun(): string {
+  const folder = PHPMD_CONFIG.path.slice(0, PHPMD_CONFIG.path.lastIndexOf("/"));
+  const ruleset = PHPMD_CONFIG.path.slice(folder.length + 1);
+  const report = `"$root/${REPORTS}phpmd`;
+  return [
+    `root=$(pwd -P) && if printf '%s' "$root" | grep -Eiq '${PDEPEND_SKIPPED}'; then`,
+    `echo "phpmd would skip every file: a folder of $root starts with .git, .svn, CVS, .bzr, .hg or SCCS" >&2;`,
+    `exit 1; fi && cd ${folder} && { GITHUB_ACTIONS=false "$root/vendor/bin/phpmd" analyze`,
+    `--ruleset ${ruleset} --strict --quiet --ignore-violations-on-exit ${PHPMD_EXCLUDES}`,
+    `--reportfile-sarif ${report}.sarif" --reportfile-text ${report}.txt" "$root"`,
+    `|| { status=$?; awk 'index($0, "\\t-\\t")' ${report}.txt" >&2; exit "$status"; }; }`,
+  ].join(" ");
+}
+
+/**
+ * PHPMD 3 at the version `composer.lock` pins, run from `vendor/bin/`. Phase `exec`: PHPMD loads
+ * the project's Composer autoloader, which runs each `autoload.files` entry of `composer.json`.
+ */
+const PHPMD: LintPreset = {
+  step: {
+    id: "phpmd",
+    run: phpmdRun(),
+    phase: "exec",
+    admission: ["composer.json", "composer.lock"],
+    install: "`composer require --dev phpmd/phpmd:^3` (pinned in `composer.lock`)",
+  },
+  config: PHPMD_CONFIG,
+};
+
 export const LINT_PRESET_ROWS: Readonly<Partial<Record<BuildToolName, LintPresetRow>>> = {
   uv: ruff("uv run --no-sync ruff", "uv.lock", "`uv add --dev ruff`"),
   poetry: ruff("poetry run ruff", "poetry.lock", "`poetry add --group dev ruff`"),
@@ -336,6 +427,7 @@ export const LINT_PRESET_ROWS: Readonly<Partial<Record<BuildToolName, LintPreset
   ),
   go: GOLANGCI_LINT,
   cargo: CLIPPY,
+  composer: PHPMD,
 };
 
 /** `row` at a root whose entries are `entries`: its `instead` run when the root has its entry. */

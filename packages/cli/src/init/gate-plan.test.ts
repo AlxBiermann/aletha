@@ -460,8 +460,8 @@ describe("the planned gate and ratchet config, run by the real tools", SPAWNS, (
   });
 });
 
-/** A manifest of a build tool without a lint preset (`LINT_PRESET_ROWS`), Composer's. */
-const COMPOSER_JSON = '{ "name": "acme/app" }\n';
+/** A manifest of a build tool without a lint preset (`LINT_PRESET_ROWS`), Maven's. */
+const POM_XML = "<project/>\n";
 const OWN_RULES = ".aletha/.cache/ratchet-aletha-rules";
 
 /**
@@ -516,16 +516,14 @@ function offlineCli(): string {
 describe("Aletha's own rules in the ratchet init plans", SPAWNS, () => {
   it("adds Aletha's own rules on a build-tool root", () => {
     const pinned = `npx --yes aletha@${packageJson.version}`;
-    const composer = plannedRatchet(
-      initRoot("own-composer", { "composer.json": COMPOSER_JSON }).dir,
-    );
-    expect(composer).toContain(
+    const maven = plannedRatchet(initRoot("own-maven", { "pom.xml": POM_XML }).dir);
+    expect(maven).toContain(
       `rm -rf ${OWN_RULES} && mkdir -p ${OWN_RULES} && ( ${pinned} rules --out ${OWN_RULES}/aletha-rules.sarif )`,
     );
-    expect(composer).toContain(`--sarif ${OWN_RULES}/*.sarif`);
-    expect(composer).toContain("--admit-new-rules-if-changed .aletha/ratchet .aletha/gate.json");
+    expect(maven).toContain(`--sarif ${OWN_RULES}/*.sarif`);
+    expect(maven).toContain("--admit-new-rules-if-changed .aletha/ratchet .aletha/gate.json");
 
-    const files = { "composer.json": COMPOSER_JSON, "go.mod": "module example.com/app\n" };
+    const files = { "pom.xml": POM_XML, "go.mod": "module example.com/app\n" };
     const mixed = plannedRatchet(initRoot("own-mixed", files).dir);
     expect(mixed.split(" rules --out ")).toHaveLength(2);
     expect(mixed.indexOf("ratchet-golangci-lint")).toBeGreaterThan(-1);
@@ -544,7 +542,7 @@ describe("Aletha's own rules in the ratchet init plans", SPAWNS, () => {
 
   it("judges Aletha's own rules in the ratchet row, green at init's baseline and red after a time.sleep(1) is added", async () => {
     const timer = "import time\n\n\ndef wait():\n    time.sleep(1)\n";
-    const files = { "composer.json": COMPOSER_JSON, "scripts/wait.py": timer };
+    const files = { "pom.xml": POM_XML, "scripts/wait.py": timer };
     const { dir, out } = initRoot("own-python", files, offlineCli());
     const step = out.findIndex((line) =>
       line.endsWith("Create the baseline and commit .aletha/baseline.json:"),
