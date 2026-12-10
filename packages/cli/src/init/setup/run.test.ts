@@ -1155,4 +1155,30 @@ describe("aletha init on a root that configures a tool", () => {
     const files = ["deny.toml", "Cargo.toml", "Cargo.lock", ".cargo/config.toml"];
     expect(protectedFiles(files, policy.protectedPaths)).toHaveLength(4);
   });
+
+  it("writes the deptrac row on a composer root with layers", () => {
+    const layers =
+      'deptrac:\n  paths: ["./src"]\n  layers:\n    - name: Domain\n      collectors: [{ type: directory, value: src/Domain/.* }]\n  ruleset:\n    Domain: []\n';
+    const dir = composerRepo({ "composer.lock": "{}\n", "deptrac.yaml": layers });
+    const result = runInit({ root: dir, cli: CLI, repo: "o/r", harness: "codex" });
+    expect(result.err).toEqual([]);
+    expect(result.code).toBe(0);
+    const gate = parseGateConfig(JSON.parse(read(dir, ".aletha/gate.json")));
+    const ids = gate.checks.map((check) => check.id).slice(0, 2);
+    expect(ids).toEqual(["phpunit", "deptrac"]);
+    const row = gate.checks[1];
+    if (row === undefined || !("run" in row)) throw new Error("no run row after phpunit");
+    expect(row.run).toBe(
+      "vendor/bin/deptrac analyse --config-file=deptrac.yaml --no-cache --no-progress",
+    );
+    expect(row.fix).toContain(
+      "install deptrac with `composer require --dev deptrac/deptrac` (pinned in `composer.lock`)",
+    );
+    expect(checkPhase(row)).toBe("exec");
+    // init leaves the layers as they were; they, a baseline beside them and Composer's files are protected
+    expect(read(dir, "deptrac.yaml")).toBe(layers);
+    const policy = parsePolicy(JSON.parse(read(dir, ".aletha/policy.json")));
+    const files = ["deptrac.yaml", "deptrac.baseline.yaml", "composer.json", "composer.lock"];
+    expect(protectedFiles(files, policy.protectedPaths)).toHaveLength(4);
+  });
 });

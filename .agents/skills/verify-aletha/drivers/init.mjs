@@ -1020,9 +1020,10 @@ const DEPGUARD = `packages=$(go list -mod=readonly -deps -f '{{if .Module}}{{if 
 
 /**
  * Roots that configure tools by a file of their own (`mypy`, `import-linter`, `depguard`,
- * `cargo-deny`), the rows their gate config starts with, and per configured row what its fix
- * names; a `[tool.mypy]` or `[tool.importlinter]` table in `pyproject.toml` is not seen by names
- * and gets no row, nor does a golangci-lint config without Go, nor a `.deny.toml`.
+ * `cargo-deny`, `deptrac`), the rows their gate config starts with, and per configured row what
+ * its fix names; a `[tool.mypy]` or `[tool.importlinter]` table in `pyproject.toml` is not seen by
+ * names and gets no row, nor does a golangci-lint config without Go, nor a `.deny.toml`, nor a
+ * `deptrac.yml` or `deptrac.php`.
  */
 const CONFIGURED_ROOTS = [
   {
@@ -1104,6 +1105,28 @@ const CONFIGURED_ROOTS = [
     label: "a Cargo root with .deny.toml",
     files: { "Cargo.toml": '[package]\nname = "app"\n', ".deny.toml": "" },
     rows: ["cargo-test=cargo test", clippyExecRow(CLI, false)],
+    installs: {},
+  },
+  {
+    label: "a Composer root with deptrac.yaml",
+    files: {
+      "composer.json": '{ "name": "acme/app" }\n',
+      "composer.lock": "{}\n",
+      "deptrac.yaml": "",
+    },
+    rows: [
+      "phpunit=vendor/bin/phpunit",
+      "deptrac=vendor/bin/deptrac analyse --config-file=deptrac.yaml --no-cache --no-progress",
+    ],
+    installs: {
+      deptrac:
+        "install deptrac with `composer require --dev deptrac/deptrac` (pinned in `composer.lock`)",
+    },
+  },
+  {
+    label: "a Composer root with deptrac.yml and deptrac.php",
+    files: { "composer.json": '{ "name": "acme/app" }\n', "deptrac.yml": "", "deptrac.php": "" },
+    rows: ["phpunit=vendor/bin/phpunit"],
     installs: {},
   },
 ];
