@@ -250,7 +250,8 @@ What the step relies on, checked with Psalm 7.34.0 on PHP 8.5.13 (Docker image `
 Limits of the Psalm step:
 
 - A `@psalm-suppress` docblock hides the error it names, and no option turns that off (checked: the probe's `InvalidReturnStatement`). Aletha's own rules count each `@psalm-suppress` docblock as a `php/no-comments` finding (checked with the probe), so a new one is red in the `ratchet` row; the tag added to a docblock that already counts (one with prose) hides an error with that count unchanged. Either stands in the diff.
-- Stub files and plugin classes the config names may sit at paths no policy protects; a change to one changes what Psalm reports, and stands in the diff.
+- Stub files and plugin classes the config names, and the PHP file its `autoloader` attribute names, which runs on every analysis, may sit at paths no policy protects; a change to one changes what Psalm reports (the autoloader runs any code), and stands in the diff.
+- A run that analyses no file is green: `<projectFiles>` with no PHP file exits 0 with an empty log (checked). So code a change moves out of the `<projectFiles>` folders or into an `<ignoreFiles>` path is no longer counted; the move stands in the diff, and the config is protected.
 - A `minTypeCoverage` the config sets also exits 2 when the coverage is lower; that passes on, as the ratchet judges findings, not coverage.
 - `vendor/bin/psalm` comes from `vendor/`, as for PHPMD.
 

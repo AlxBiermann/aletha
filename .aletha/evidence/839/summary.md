@@ -20,7 +20,8 @@ none
 
 - Scope grew, in the open: `packages/cli/src/init/setup/render.ts` and `packages/cli/src/init/setup/steps.ts`. A preset can now have two steps, and these two files take every step. The `update` feature map covers `render.ts`, so it names the new step too and was driven again.
 - A `@psalm-suppress` docblock hides the type error it names, and Psalm has no option to report it anyway. Aletha's own rules already count each `@psalm-suppress` docblock as a `php/no-comments` finding (checked with the probe), so a new one is red in the static `ratchet` row. If someone adds the tag to a docblock that already counts as a comment (one with prose), it hides an error and the count stays the same. The change shows in the diff.
-- Stub files and plugin classes that the config names can sit at paths no policy protects. Changing one changes what Psalm reports, and the change shows in the diff. `vendor/` is not protected, as for PHPMD.
+- Stub files and plugin classes that the config names, and the PHP file its `autoloader` attribute names, can sit at paths no policy protects. The autoloader file runs on every analysis. Changing one of these changes what Psalm reports, and the change shows in the diff. `vendor/` is not protected, as for PHPMD.
+- A Psalm run that analyses no file passes: `<projectFiles>` with no PHP file exits 0 with an empty log (checked with Psalm 7.34.0). So code that a change moves out of the `<projectFiles>` folders, or into an `<ignoreFiles>` path, is no longer counted. The move shows in the diff, and the config is protected.
 - If the config sets `minTypeCoverage` and the coverage is too low, Psalm also exits 2. That passes, because the ratchet judges findings, not coverage.
 - Phase `exec`: Psalm loads the project's Composer autoloader, which runs `autoload.files` (checked), and the config's plugins. The PR workflow's judge runs only the static phase. The stop hook and the pre-push gate run the step.
 
