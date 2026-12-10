@@ -15,6 +15,8 @@ none
 ## Risks and deviations
 
 - The published `eslint-plugin-aletha` 0.1.0 has no `configs.solid`. A repository that runs an `init` with this change and installs plugin 0.1.0 gets a ratchet config ESLint cannot load, so its `ratchet` row is red until the plugin release that ships with this change is installed. The published `aletha` 0.1.0 does not contain this change, so an adopter on the current release gets no `solid` preset at all: their Solid repository gets `node` alone, as before.
+- Stack detection takes the first matching stack (#833), so a Vite+React repository that also lists `solid-js` is detected as `solid` and gets the `solid` preset instead of `react`; #1000 applies every matching stack's presets.
+- `init`'s next steps install `eslint-plugin-aletha` without pinning the CLI's version (as for React and Electron), so a repository with an older plugin locked cannot load the config; #1001 pins the plugin to the CLI's version.
 - The SolidJS reference fixture (#841) is not on `main` yet, so the real run uses a temp repository instead of a copy of the fixture; #842 adds the fixture's gate.
 
 ## Untested until merge
