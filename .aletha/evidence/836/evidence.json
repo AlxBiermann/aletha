@@ -10,8 +10,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/836/P1.txt",
-      "sourceHash": "2f3b17c111feea54e9af27e574b4a2b4aebeb042d0aec5f2297d83126c1b7c70",
-      "changeHash": "640235d0fd68dbc4c442cae71c95743ff140481b66dbe6b39c57b8b5633805bd"
+      "sourceHash": "f81546e0536edc8a58a3cfeb607bf230eb043807783b87615d361642314deb45",
+      "changeHash": "12b237cf6d63054ad8a6c1115ee35c4ef507071e367c9ba320ba3a19b68be228"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/836/P2.txt",
-      "sourceHash": "2f3b17c111feea54e9af27e574b4a2b4aebeb042d0aec5f2297d83126c1b7c70",
-      "changeHash": "640235d0fd68dbc4c442cae71c95743ff140481b66dbe6b39c57b8b5633805bd"
+      "sourceHash": "f81546e0536edc8a58a3cfeb607bf230eb043807783b87615d361642314deb45",
+      "changeHash": "12b237cf6d63054ad8a6c1115ee35c4ef507071e367c9ba320ba3a19b68be228"
     },
     {
       "id": "P3",
@@ -32,8 +32,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/836/P3.txt",
-      "sourceHash": "2f3b17c111feea54e9af27e574b4a2b4aebeb042d0aec5f2297d83126c1b7c70",
-      "changeHash": "640235d0fd68dbc4c442cae71c95743ff140481b66dbe6b39c57b8b5633805bd"
+      "sourceHash": "f81546e0536edc8a58a3cfeb607bf230eb043807783b87615d361642314deb45",
+      "changeHash": "12b237cf6d63054ad8a6c1115ee35c4ef507071e367c9ba320ba3a19b68be228"
     },
     {
       "id": "P4",
@@ -43,8 +43,8 @@
       "expectOutput": "a Cargo root with deny.toml: the cargo-deny row[\\s\\S]*drive init: ok",
       "exitCode": 0,
       "transcript": ".aletha/evidence/836/P4.txt",
-      "sourceHash": "2f3b17c111feea54e9af27e574b4a2b4aebeb042d0aec5f2297d83126c1b7c70",
-      "changeHash": "640235d0fd68dbc4c442cae71c95743ff140481b66dbe6b39c57b8b5633805bd"
+      "sourceHash": "f81546e0536edc8a58a3cfeb607bf230eb043807783b87615d361642314deb45",
+      "changeHash": "12b237cf6d63054ad8a6c1115ee35c4ef507071e367c9ba320ba3a19b68be228"
     }
   ]
 }
