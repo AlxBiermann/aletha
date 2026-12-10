@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "issue": 839,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A Composer root with psalm.xml or psalm.xml.dist gets the psalm step after phpmd, phase exec, admitting on the Psalm configs",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/lint-preset-rows.test.ts -t 'gives composer the psalm step when the root has a psalm config'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/839/P1.txt",
+      "sourceHash": "fbbadaf6a1ef7564da6eeeb60ff8fd7e9cf2b52f4ae2c418a911c5e8ad7f8a09",
+      "changeHash": "8a4fe0af600dd5116f4d897861b55be649ff042563e18129e28464252e3a5fca"
+    },
+    {
+      "id": "P2",
+      "claim": "A Composer root without a Psalm config gets only the phpmd step",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/lint-preset-rows.test.ts -t 'gives composer no psalm step without a psalm config'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/839/P2.txt",
+      "sourceHash": "fbbadaf6a1ef7564da6eeeb60ff8fd7e9cf2b52f4ae2c418a911c5e8ad7f8a09",
+      "changeHash": "8a4fe0af600dd5116f4d897861b55be649ff042563e18129e28464252e3a5fca"
+    },
+    {
+      "id": "P3",
+      "claim": "The committed Psalm 7.34.0 log is read per issue type despite the baseline file, and one more InvalidArgument in a second log is red against a baseline of the first",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/lint-presets.test.ts -t 'judges the log psalm writes'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/839/P3.txt",
+      "sourceHash": "fbbadaf6a1ef7564da6eeeb60ff8fd7e9cf2b52f4ae2c418a911c5e8ad7f8a09",
+      "changeHash": "8a4fe0af600dd5116f4d897861b55be649ff042563e18129e28464252e3a5fca"
+    },
+    {
+      "id": "P4",
+      "claim": "The init drive exits 0, a Composer root with psalm.xml.dist getting the Psalm step among its cases",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs init",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/839/P4.txt",
+      "sourceHash": "fbbadaf6a1ef7564da6eeeb60ff8fd7e9cf2b52f4ae2c418a911c5e8ad7f8a09",
+      "changeHash": "8a4fe0af600dd5116f4d897861b55be649ff042563e18129e28464252e3a5fca"
+    }
+  ]
+}
