@@ -223,6 +223,14 @@ status: verified
   that it needs the network and a committed `Cargo.lock` that matches `Cargo.toml`, and that a
   finding is fixed in `Cargo.toml` and `Cargo.lock` or admitted in the protected `deny.toml`. A
   `.deny.toml` gets no row. `init` leaves `deny.toml` as it was.
+- A Composer root with `deptrac.yaml` at the root gets a `deptrac` row (#840), phase `exec`
+  (`vendor/bin/deptrac` loads the project's Composer autoloader), right after `phpunit`:
+  `vendor/bin/deptrac analyse --config-file=deptrac.yaml --no-cache --no-progress`, the
+  repository's own layers without deptrac's cache. Its `fix` names the install
+  (``install deptrac with `composer require --dev deptrac/deptrac` (pinned in `composer.lock`)``),
+  that a dependency across a layer is fixed at the class that depends, and that a changed layer,
+  ruleset or skipped violation is a change to the protected `deptrac.yaml`. A `deptrac.yml` or
+  `deptrac.php` gets no row. `init` leaves `deptrac.yaml` as it was.
 - A folder with no manifest at all is refused with the detection's line, which names every
   manifest init sets up:
   `init: no manifest init knows at the root: init reads package.json, pom.xml, …; run it in the folder that holds one`.
@@ -362,10 +370,15 @@ install, a uv root with `.golangci.yml` (`pytest=uv run pytest`, `ratchet (stati
 `depguard`), a Cargo root with `Cargo.lock` and `deny.toml` (`cargo-test=cargo test --locked`,
 `cargo-deny=cargo deny --locked --config deny.toml check`, `ratchet-exec=` with the `--locked`
 clippy step, `ratchet (static)`), its `cargo-deny`
-row without `phase` and its fix naming the `cargo install` install, and a Cargo root with
+row without `phase` and its fix naming the `cargo install` install, a Cargo root with
 `.deny.toml` (`cargo-test=cargo test`, `ratchet-exec=` with the clippy step without `--locked`,
-`ratchet (static)`, no `cargo-deny`). The drive installs neither mypy, import-linter, Go,
-cargo-deny, clippy nor clippy-sarif; `packages/cli/src/init/lint-presets.test.ts` judges logs
+`ratchet (static)`, no `cargo-deny`), a Composer root with `composer.lock` and `deptrac.yaml`
+(`phpunit=vendor/bin/phpunit`,
+`deptrac=vendor/bin/deptrac analyse --config-file=deptrac.yaml --no-cache --no-progress`,
+`ratchet (static)`), its `deptrac` row without `phase` and its fix naming the `composer require`
+install, and a Composer root with `deptrac.yml` and `deptrac.php` (`phpunit=vendor/bin/phpunit`,
+`ratchet (static)`, no `deptrac`). The drive installs neither mypy, import-linter, Go,
+cargo-deny, deptrac, clippy nor clippy-sarif; `packages/cli/src/init/lint-presets.test.ts` judges logs
 clippy-sarif wrote (`fixtures/sarif/clippy/`) and runs the planned `ratchet-exec` row with a
 `cargo` that fails to compile.
 
