@@ -237,6 +237,7 @@ Limits of the `cargo-deny` row:
 - An exception on purpose is green: `[advisories] ignore = ["RUSTSEC-…"]` (checked: a vulnerable `smallvec` 1.6.0 went from `advisories FAILED` to green), `[bans] skip` and `skip-tree`, `[licenses] exceptions`, `clarify` and `private = { ignore = true }`, `[sources] allow-git`, and the graph limits (`[graph] targets`, `exclude`, `exclude-dev`). Each lives in the protected `deny.toml` and waits for a human.
 - Names decide: a `.deny.toml` or a `.cargo/deny.toml` adds no row; the adopter adds one by hand to the checks of `.aletha/gate.json`, after `cargo-test`, with `--config` naming that file.
 - A nested crate's own `deny.toml` is not read: the row runs at the root, over the root manifest's graph (a virtual manifest's workspace members are all roots).
+- Vendored crates are read from the repository: when the protected Cargo config replaces crates-io with a `vendor/` folder (`cargo vendor`, `[source.crates-io] replace-with`), cargo-deny takes each crate's licence from the vendored `Cargo.toml`, and `vendor/` is not protected, so a change that relabels a refused crate's licence there turns the row green. The adopter whose Cargo config replaces sources adds `vendor/**` (the folder it names) to `protectedPaths` in `.aletha/policy.json`.
 
 ## Red rows right after `init`
 
