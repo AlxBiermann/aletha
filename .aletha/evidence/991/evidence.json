@@ -12,6 +12,17 @@
       "transcript": ".aletha/evidence/991/P1.txt",
       "sourceHash": "6455608ed0b332b13b9ed3dec38b08d328e908139fb9f7cc77186cbd8fe42fd3",
       "changeHash": "3fca8ed526d5c19f9a2a0d05f60f848427f03bc91c03f11de1bd4ebe10e57b06"
+    },
+    {
+      "id": "P2",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/991/P2.txt",
+      "sourceHash": "6455608ed0b332b13b9ed3dec38b08d328e908139fb9f7cc77186cbd8fe42fd3",
+      "changeHash": "3fca8ed526d5c19f9a2a0d05f60f848427f03bc91c03f11de1bd4ebe10e57b06"
     }
   ]
 }
