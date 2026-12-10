@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@aletha/core": "workspace:*",
+    "@aletha/verify-electron": "workspace:*",
     "@aletha/verify-next": "workspace:*",
     "commander": "^15.1.0"
   }
