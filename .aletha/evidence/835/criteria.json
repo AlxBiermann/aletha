@@ -4,5 +4,11 @@
   "hash": "c70a9dd03dd860ed5650b167dbc310ea31c726f68913a462cbd569fedad4a63a",
   "criteria": "- [ ] **P1** The table gives a Cargo root the clippy step, `--locked` only with `Cargo.lock`, phase `exec`: `pnpm exec vitest run --config vitest.config.ts packages/core/src/lint-preset-rows.test.ts -t \"gives cargo the clippy step\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** The config sets the four thresholds clippy has: `pnpm exec vitest run --config vitest.config.ts packages/core/src/lint-preset-rows.test.ts -t \"writes a clippy config with the thresholds\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** The committed log is read per lint, and one more finding in a second log is red against a baseline of the first: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/lint-presets.test.ts -t \"judges the log clippy-sarif writes for the preset\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** A compile error ends the step red: `pnpm exec vitest run --config vitest.config.ts packages/core/src/lint-preset-rows.test.ts -t \"keeps cargo's exit when clippy fails to compile\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P5** `init` on a Cargo root writes the config and the `ratchet-exec` row: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/run.test.ts -t \"writes the clippy preset on a cargo root\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P6** `node .agents/skills/verify-aletha/scripts/drive.mjs init` exits 0.\n- [ ] **P7** `pnpm gate --phase static` exits 0.",
   "frozenAt": "2026-12-10",
-  "changes": []
+  "changes": [
+    {
+      "at": "2026-12-10",
+      "hash": "e65b4e844aa002f48bd2aa1434b14376275e7422ca86b260ecd3741ba3e01d1a",
+      "reason": "P4 moved to packages/cli/src/init/lint-presets.test.ts: core tests may not spawn a shell; the test now runs the planned ratchet-exec row under sh with a failing cargo"
+    }
+  ]
 }
