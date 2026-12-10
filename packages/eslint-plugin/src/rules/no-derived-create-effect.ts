@@ -169,17 +169,28 @@ function onHandler(on: Node & { type: "CallExpression" }): Effect | undefined {
 }
 
 /**
- * The function Solid runs as the effect: Solid 2's second argument (a function, or the `effect` of
- * an `EffectBundle` without an `error` handler, which may do outside work), which gets the
- * computed value untracked; Solid 1's `on(deps, fn)`; or the only function argument, tracked.
+ * Solid 2's effect phase, untracked: the second argument as a function, or the `effect` of an
+ * `EffectBundle`; `false` for a bundle with an `error` handler (it may do outside work) or without
+ * an effect function; none when the second argument is neither (Solid 1).
+ */
+function phasedEffect(second: Node | undefined): Effect | false | undefined {
+  const bundled = propertyOf(second, "effect");
+  if (bundled === undefined) {
+    const fn = asFunction(second);
+    return fn === undefined ? undefined : { fn, tracked: false };
+  }
+  const fn = propertyOf(second, "error") === undefined ? asFunction(bundled) : undefined;
+  return fn === undefined ? false : { fn, tracked: false };
+}
+
+/**
+ * The function Solid runs as the effect: Solid 2's effect phase, Solid 1's `on(deps, fn)`, or the
+ * only function argument, which Solid tracks.
  */
 function effectOf(call: Node & { type: "CallExpression" }, sourceCode: SourceCode) {
   const [first, second] = call.arguments as Node[];
-  const bundled = propertyOf(second, "effect");
-  const handlesErrors = propertyOf(second, "error") !== undefined;
-  const phased = bundled === undefined ? asFunction(second) : asFunction(bundled);
-  if (bundled !== undefined && (handlesErrors || phased === undefined)) return undefined;
-  if (phased !== undefined) return { fn: phased, tracked: false };
+  const phased = phasedEffect(second);
+  if (phased !== undefined) return phased === false ? undefined : phased;
   const inner = first === undefined ? undefined : unwrapped(first);
   if (inner?.type === "CallExpression" && solidName(inner.callee as Node, sourceCode) === "on") {
     return onHandler(inner);
@@ -205,7 +216,7 @@ function setterCalls(body: Node): (Node & { type: "CallExpression" })[] | undefi
           statement.type === "ExpressionStatement" ? (statement.expression as Node) : statement,
         )
       : [body]
-  ).flatMap(parts);
+  ).flatMap((expression) => parts(expression as Node));
   const calls = expressions.flatMap((expression) =>
     expression.type === "CallExpression" ? [expression] : [],
   );
