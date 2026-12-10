@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 882,
+  "hash": "2bd12c63ef474825079763cbe7328e821f7d9745364b235790ae53a1e2b0394d",
+  "criteria": "- [ ] **P1** The installed generator still holds the Electron reference: `d=$(mktemp -d) && node packages/cli/src/bin.ts verify install --root \"$d\" >/dev/null && head -1 \"$d/.agents/skills/create-verification-skill/references/electron.md\"` exits 0 and its output matches `^# Electron$`.\n- [ ] **P2** The template no longer carries it: `test ! -e packages/cli/src/verify-skill/template/create-verification-skill/references/electron.md` exits 0.\n- [ ] **P3** The package fulfils the contract: `pnpm exec vitest run --config vitest.config.ts packages/verify-electron/src/index.test.ts -t \"the Electron reference passes the verifier contract\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** The rule covers the new package: `node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'printf \"import \\\"node:fs\\\";\\n\" >> packages/verify-electron/src/index.ts && node_modules/.bin/depcruise --config .dependency-cruiser.cjs packages tools'` exits 1 and its output matches `verifier-pure`.\n- [ ] **P5** The install drive passes with both packages: `node .agents/skills/verify-aletha/scripts/drive.mjs verify-install` exits 0.\n- [ ] **P6** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-09",
+  "changes": []
+}

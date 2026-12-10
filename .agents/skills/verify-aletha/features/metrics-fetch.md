@@ -206,4 +206,5 @@ and a 403 that is no rate limit on the same call in a fresh directory (exit 1, t
 - `packages/cli/src/metrics/git.ts` reads the environment on each git call (with
   `GIT_NO_LAZY_FETCH=1`), so an in-process test that clears inherited `GIT_*` variables steers it;
   its bundle reader takes the bundle folder (`<root><N>/`), since history keeps the evidence root
-  of its time (#448).
+  of its time (#448), and reads a bundle's usage and rounds files (#636, #864) only when asked;
+  `metrics fetch` reads no bundle.

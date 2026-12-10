@@ -1,0 +1,69 @@
+{
+  "schema": 1,
+  "issue": 882,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The installed generator still holds the Electron reference",
+      "command": "d=$(mktemp -d) && node packages/cli/src/bin.ts verify install --root \"$d\" >/dev/null && head -1 \"$d/.agents/skills/create-verification-skill/references/electron.md\"",
+      "expectExit": 0,
+      "expectOutput": "^# Electron$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/882/P1.txt",
+      "sourceHash": "945006790b72e924e36cb11b464707e3832428487076f878daa49ab3efcb10db",
+      "changeHash": "3f4dfbb7543f4dcc22c82a422e95ecca36f3fefc68ec3e0887680e90e6f3faab"
+    },
+    {
+      "id": "P2",
+      "claim": "The template no longer carries it",
+      "command": "test ! -e packages/cli/src/verify-skill/template/create-verification-skill/references/electron.md",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/882/P2.txt",
+      "sourceHash": "945006790b72e924e36cb11b464707e3832428487076f878daa49ab3efcb10db",
+      "changeHash": "3f4dfbb7543f4dcc22c82a422e95ecca36f3fefc68ec3e0887680e90e6f3faab"
+    },
+    {
+      "id": "P3",
+      "claim": "The package fulfils the contract",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/verify-electron/src/index.test.ts -t \"the Electron reference passes the verifier contract\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/882/P3.txt",
+      "sourceHash": "945006790b72e924e36cb11b464707e3832428487076f878daa49ab3efcb10db",
+      "changeHash": "3f4dfbb7543f4dcc22c82a422e95ecca36f3fefc68ec3e0887680e90e6f3faab"
+    },
+    {
+      "id": "P4",
+      "claim": "The rule covers the new package",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'printf \"import \\\"node:fs\\\";\\n\" >> packages/verify-electron/src/index.ts && node_modules/.bin/depcruise --config .dependency-cruiser.cjs packages tools'",
+      "expectExit": 1,
+      "expectOutput": "verifier-pure",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/882/P4.txt",
+      "sourceHash": "945006790b72e924e36cb11b464707e3832428487076f878daa49ab3efcb10db",
+      "changeHash": "3f4dfbb7543f4dcc22c82a422e95ecca36f3fefc68ec3e0887680e90e6f3faab"
+    },
+    {
+      "id": "P5",
+      "claim": "The install drive passes with both packages",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs verify-install",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/882/P5.txt",
+      "sourceHash": "945006790b72e924e36cb11b464707e3832428487076f878daa49ab3efcb10db",
+      "changeHash": "3f4dfbb7543f4dcc22c82a422e95ecca36f3fefc68ec3e0887680e90e6f3faab"
+    },
+    {
+      "id": "P6",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/882/P6.txt",
+      "sourceHash": "945006790b72e924e36cb11b464707e3832428487076f878daa49ab3efcb10db",
+      "changeHash": "3f4dfbb7543f4dcc22c82a422e95ecca36f3fefc68ec3e0887680e90e6f3faab"
+    }
+  ]
+}

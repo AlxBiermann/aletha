@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 884,
+  "hash": "78a28b14b8d3accb04e55b02672f211eda699c1710872aa3c8093a46acb93937",
+  "criteria": "- [ ] **P1** A new policy protects pinned keys and leaves receipts to the agent: `pnpm exec vitest run --config vitest.config.ts packages/core/src/init-policy.test.ts -t \"Delos\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`. `protectedFiles` of the planned policy holds `.delos/keys/local/alex.pub` and `.delos/keys/delos-eu/bundles.pub`, and does not hold `.delos/receipts/12.json`, `.delos/receipts/12.bundle.json` or `.delos/config.json` (rejecting cases).\n- [ ] **P2** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-09",
+  "changes": []
+}
