@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 991,
+  "reviewer": "omp task Review991",
+  "changedHash": "3fca8ed526d5c19f9a2a0d05f60f848427f03bc91c03f11de1bd4ebe10e57b06",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "tools/ticket/commands/lint.mjs",
+      "line": 13,
+      "summary": "`repoTopLevel` reads `readdirSync(ROOT)`, which is the working tree. That includes `node_modules`, `.git` and any untracked local folders, so a note such as `node_modules/x/y` is refused, and the result depends on what the checkout happens to contain. Fix: read the root names from `git ls-tree --name-only HEAD`, which is deterministic, or drop `.git`/`node_modules` and other gitignored names.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket/scope.mjs",
+      "line": 61,
+      "summary": "A note path is excused when it merely overlaps a Scope glob, not when a glob covers it. The issue's Goal says \"covers\", the doc says \"overlaps\". A wider note glob (`tools/**` next to a bullet `tools/a.mjs`) therefore passes while `ship` still reports its files as outside. Fix: either change the Goal's \"covers\" to \"overlaps\" with the reason, so the `gate-config*` case stays valid, or test for containment.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/scope.mjs",
+      "line": 75,
+      "summary": "The error quotes the whole line but not which code span caused it. #868's line has two spans and only `fixtures/metrics/rounds/**` is uncovered. Fix: add the offending span to the message, e.g. `names a second path \"<span>\" in its note`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/991/summary.md",
+      "line": null,
+      "summary": "#868 (PR #990 still open) now fails lint. `start-decision.mjs` checks `lintErrors` before the status rule, so `start 868` (a resume after changes are requested) is refused until its Scope bullet is split. Its `ship`/re-ship is unaffected. Fix: optionally list the one-line `gh issue edit 868` Scope fix under After merge, so the owner fixes it before a resume needs it.",
+      "resolution": "fixed"
+    }
+  ]
+}
