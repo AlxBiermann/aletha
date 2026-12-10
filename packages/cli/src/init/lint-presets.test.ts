@@ -240,3 +240,116 @@ describe("the clippy preset in the ratchet", () => {
     expect(existsSync(join(dir, "converted"))).toBe(true);
   });
 });
+
+/**
+ * The logs PHPMD 3.0.0 (PHP 8.5.13, Docker image `composer:2`) wrote with the preset's ruleset for
+ * `probe.php` (`base.sarif`) and for `probe-grown.php` in its place (`grown.sarif`), as the step
+ * runs them (`LINT_PRESET_ROWS.composer.step.run`, the reports in place of `{reports}`), in
+ * `PHPMD_PROBE`, a Composer root with PHPMD in `vendor/`, a `phpmd.xml.dist` that raised
+ * `ExcessiveParameterList` to 10 and `package.php` in each folder of `PHPMD_NESTED` and of
+ * `build`, `dist`, `out`, `.aletha`, `node_modules/pkg` and `src/node_modules/pkg`; then laid out
+ * by Prettier (the JSON is unchanged). PHPMD writes absolute `file:` URIs, each slash escaped as
+ * `\/`, which the test moves.
+ */
+const PHPMD = resolve(import.meta.dirname, "../../../../fixtures/sarif/phpmd");
+const PHPMD_PROBE = String.raw`file:\/\/\/tmp\/aletha-phpmd-probe\/`;
+/** Folders named like build output or Composer's `vendor/` below the root, which PHPMD lints. */
+const PHPMD_NESTED = ["src/build", "src/dist", "src/out", "src/vendor"];
+
+describe("the phpmd preset in the ratchet", () => {
+  it("judges the log phpmd writes for the preset: one count per rule, a suppressed finding red", () => {
+    expect(readFileSync(join(PHPMD, "phpmd.yml"), "utf8")).toBe(
+      LINT_PRESET_ROWS.composer?.config.text,
+    );
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), "aletha-phpmd-preset-")));
+    temps.push(dir);
+    copyFileSync(join(PHPMD, "probe.php"), join(dir, "probe.php"));
+    for (const folder of PHPMD_NESTED) {
+      mkdirSync(join(dir, folder), { recursive: true });
+      copyFileSync(join(PHPMD, "package.php"), join(dir, folder, "package.php"));
+    }
+    for (const log of ["base.sarif", "grown.sarif"]) {
+      const text = readFileSync(join(PHPMD, log), "utf8");
+      expect(text).toContain(PHPMD_PROBE);
+      writeFileSync(join(dir, log), text.replaceAll(PHPMD_PROBE, `${pathToFileURL(dir).href}/`));
+    }
+    expect(ratchet(dir, "update", "--init", "--sarif", "base.sarif").code).toBe(0);
+    const parameters = { "PHPMD/CodeSizeRules/ExcessiveParameterList": 1 };
+    expect(JSON.parse(readFileSync(join(dir, BASELINE), "utf8"))).toHaveProperty("counts", {
+      // the four thresholds, each one over: ExcessiveParameterList under #[SuppressWarnings] and
+      // ExcessiveMethodLength under @SuppressWarnings(PHPMD), which --strict reports
+      "probe.php": {
+        "PHPMD/CodeSizeRules/CyclomaticComplexity": 1,
+        "PHPMD/CodeSizeRules/ExcessiveClassLength": 1,
+        "PHPMD/CodeSizeRules/ExcessiveMethodLength": 1,
+        ...parameters,
+      },
+      // build output and vendor/ are skipped at the root only
+      ...Object.fromEntries(PHPMD_NESTED.map((folder) => [`${folder}/package.php`, parameters])),
+    });
+    expect(ratchet(dir, "check", "--sarif", "base.sarif").code).toBe(0);
+    // probe-grown.php adds a function with five parameters under
+    // #[SuppressWarnings(ExcessiveParameterList::class)], which --strict reports.
+    const grown = ratchet(dir, "check", "--sarif", "grown.sarif");
+    expect(grown.code).toBe(1);
+    expect(grown.out).toContain(
+      "probe.php: PHPMD/CodeSizeRules/ExcessiveParameterList 2 > 1 allowed\n",
+    );
+    expect(grown.out).toContain(
+      "  probe.php:641 The function grown has 5 parameters. Consider reducing the number of parameters to 4 or less.\n",
+    );
+  });
+
+  it("keeps phpmd's exit when a file does not parse, with its error, and refuses a root PDepend skips", () => {
+    const step = LINT_PRESET_ROWS.composer?.step;
+    if (step === undefined) throw new Error("composer has no lint preset");
+    const base = realpathSync(mkdtempSync(join(tmpdir(), "aletha-phpmd-exit-")));
+    temps.push(base);
+    // a phpmd that writes a text report with a violation, a parse error and its trace, and an
+    // empty log, notes its working directory and exits with `$PHPMD_EXIT`
+    const fake = [
+      "#!/bin/sh",
+      'while [ "$#" -gt 0 ]; do case "$1" in --reportfile-text) text=$2;; --reportfile-sarif) sarif=$2;; esac; shift; done',
+      `printf '/r/a.php:3\\tExcessiveParameterList\\tThe function a has 5 parameters.\\n\\t-\\tUnexpected token: {, line: 2, col: 12, file: /r/bad.php.\\n#0 /r/vendor/trace.php(1)\\n' > "$text"`,
+      `printf '{"version":"2.1.0","runs":[]}' > "$sarif"`,
+      'pwd > "$sarif.cwd"',
+      'exit "$PHPMD_EXIT"',
+    ].join("\n");
+    const root = (folder: string) => {
+      const dir = join(base, folder);
+      mkdirSync(join(dir, "vendor/bin"), { recursive: true });
+      mkdirSync(join(dir, ".aletha/ratchet"), { recursive: true });
+      writeFileSync(join(dir, "vendor/bin/phpmd"), `${fake}\n`, { mode: 0o755 });
+      return dir;
+    };
+    // `echo` for the CLI: the row's `ratchet check` prints the globs it got
+    const { checkExec } = ratchetCommands({ cli: "echo", sarifSteps: [step] });
+    const row = (cwd: string, exit: number) =>
+      spawnSync("sh", ["-c", checkExec ?? ""], {
+        cwd,
+        encoding: "utf8",
+        env: { ...process.env, PHPMD_EXIT: String(exit) },
+      });
+    const dir = root("app");
+    const log = join(dir, ".aletha/.cache/ratchet-phpmd/phpmd.sarif");
+    const failed = row(dir, 3);
+    expect(failed.status).toBe(3);
+    expect(failed.stderr).toBe("\t-\tUnexpected token: {, line: 2, col: 12, file: /r/bad.php.\n");
+    expect(failed.stdout).not.toContain("ratchet check");
+    const passed = row(dir, 0);
+    expect(passed.status).toBe(0);
+    expect(passed.stdout).toContain(
+      "ratchet check --sarif .aletha/.cache/ratchet-phpmd/phpmd.sarif",
+    );
+    // run from the ruleset's folder, where no pdepend.yml of the root is read
+    expect(readFileSync(`${log}.cwd`, "utf8")).toBe(`${join(dir, ".aletha/ratchet")}\n`);
+    // below a folder whose name starts with CVS, PDepend would analyse no file
+    const skipped = root("CvsHome/app");
+    const refused = row(skipped, 0);
+    expect(refused.status).toBe(1);
+    expect(refused.stderr).toBe(
+      `phpmd would skip every file: a folder of ${skipped} starts with .git, .svn, CVS, .bzr, .hg or SCCS\n`,
+    );
+    expect(existsSync(join(skipped, ".aletha/.cache/ratchet-phpmd/phpmd.sarif"))).toBe(false);
+  });
+});

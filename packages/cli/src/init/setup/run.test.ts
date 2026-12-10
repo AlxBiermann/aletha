@@ -713,14 +713,19 @@ function cargoRepo(files: Readonly<Record<string, string>> = {}): string {
   return manifestRepo({ "Cargo.toml": '[package]\nname = "app"\n' }, files);
 }
 
-/** The same with Composer's manifest: a build tool without a lint preset (`LINT_PRESET_ROWS`). */
+/** The same with Composer's manifest. */
 function composerRepo(files: Readonly<Record<string, string>> = {}): string {
   return manifestRepo({ "composer.json": '{ "name": "acme/app" }\n' }, files);
 }
 
+/** The same with Maven's manifest: a build tool without a lint preset (`LINT_PRESET_ROWS`). */
+function mavenRepo(files: Readonly<Record<string, string>> = {}): string {
+  return manifestRepo({ "pom.xml": "<project/>\n" }, files);
+}
+
 describe("aletha init on a root without package.json", () => {
   const CLI = "npx --yes aletha@0.0.0";
-  const dir = composerRepo({ ".github/workflows/ci.yml": "" });
+  const dir = mavenRepo({ ".github/workflows/ci.yml": "" });
   const HARNESSES = "claude,codex,omp";
   const first = runInit({ root: dir, cli: CLI, repo: "o/r", harness: HARNESSES });
   const steps = (out: readonly string[]): string => out.slice(out.indexOf("next:") + 1).join("\n");
@@ -733,7 +738,7 @@ describe("aletha init on a root without package.json", () => {
       "stack: none (no package.json)",
       "package manager: none (no package.json)",
       "typescript: no",
-      "build tools: composer (composer.json)",
+      "build tools: maven (pom.xml)",
     ]);
     expect(report(first.out)).toEqual([
       "created: .agents/skills/create-verification-skill",
@@ -752,7 +757,7 @@ describe("aletha init on a root without package.json", () => {
     ]);
     const gate = parseGateConfig(JSON.parse(read(dir, ".aletha/gate.json")));
     expect(gate.checks.map((check) => check.id)).toEqual([
-      "phpunit",
+      "maven-verify",
       "ratchet",
       "skills",
       "corrections",
@@ -777,7 +782,7 @@ describe("aletha init on a root without package.json", () => {
       "hooks: omp: stop hook in .omp/hooks/pre/aletha.ts; no edit hook: no row of the gate takes edited files",
     ]);
     expect(read(dir, ".github/workflows/aletha.yml")).toBe(
-      renderGateWorkflow({ cli: CLI, buildTools: ["composer"], rootEntries: readdirSync(dir) }),
+      renderGateWorkflow({ cli: CLI, buildTools: ["maven"], rootEntries: readdirSync(dir) }),
     );
     expect(readdirSync(dir)).not.toContain(RATCHET_ESLINT_CONFIG_PATH);
     expect(Object.keys(readInstalled(read(dir, ".aletha/installed.json")).files)).toEqual([
@@ -838,7 +843,7 @@ describe("aletha init on a root without package.json", () => {
   });
 
   it("prints the AGENTS.md text and the gate workflow command for such a root without eslint and without --install", () => {
-    const own = composerRepo({ "AGENTS.md": "# Ours\n" });
+    const own = mavenRepo({ "AGENTS.md": "# Ours\n" });
     const result = runInit({ root: own, cli: CLI, repo: "o/r", harness: "codex" });
     expect(result.code).toBe(0);
     const text = steps(result.out);
@@ -1047,6 +1052,58 @@ describe("aletha init on a root with a lint preset", () => {
     expect(runInit({ root: unlocked, cli: CLI, repo: "o/r", harness: "codex" }).code).toBe(0);
     const row = runRows(unlocked).find((check) => check.id === "ratchet-exec");
     expect(row?.run).toContain("( CLIPPY_CONF_DIR=.aletha/ratchet cargo clippy --workspace ");
+  });
+
+  it("writes the phpmd preset on a composer root: the ruleset and a ratchet-exec row", () => {
+    const PHPMD = LINT_PRESET_ROWS.composer;
+    if (PHPMD === undefined) throw new Error("composer has no lint preset");
+    const dir = composerRepo({ "composer.lock": "{}\n" });
+    const result = runInit({ root: dir, cli: CLI, repo: "o/r", harness: "codex" });
+    expect(result.err).toEqual([]);
+    expect(result.code).toBe(0);
+    expect(result.out).toContain("created: .aletha/ratchet/phpmd.yml");
+    expect(read(dir, ".aletha/ratchet/phpmd.yml")).toBe(PHPMD.config.text);
+    const commands = ratchetCommands({ cli: CLI, sarifSteps: [PHPMD.step, ownRules(CLI)] });
+    const gate = parseGateConfig(JSON.parse(read(dir, ".aletha/gate.json")));
+    expect(gate.checks.map((check) => check.id)).toEqual([
+      "phpunit",
+      "ratchet-exec",
+      "ratchet",
+      "skills",
+      "corrections",
+      "feature-map",
+      "map-drift",
+    ]);
+    const exec = runRows(dir).find((check) => check.id === "ratchet-exec");
+    if (exec === undefined) throw new Error("no ratchet-exec row");
+    expect(exec.run).toBe(commands.checkExec);
+    expect(checkPhase(exec)).toBe("exec");
+    expect(exec.run).toContain(
+      '&& cd .aletha/ratchet && { GITHUB_ACTIONS=false "$root/vendor/bin/phpmd" analyze --ruleset phpmd.yml --strict --quiet --ignore-violations-on-exit --exclude "node_modules/*" --exclude "$root/vendor/*" ',
+    );
+    expect(exec.run).toContain(
+      '--reportfile-sarif "$root/.aletha/.cache/ratchet-phpmd/phpmd.sarif" --reportfile-text "$root/.aletha/.cache/ratchet-phpmd/phpmd.txt" "$root"',
+    );
+    expect(exec.run).toContain(
+      "--sarif .aletha/.cache/ratchet-phpmd/*.sarif --base refs/remotes/origin/main --admit-new-rules-if-changed .aletha/ratchet composer.json composer.lock .aletha/gate.json",
+    );
+    const install =
+      "phpmd with `composer require --dev phpmd/phpmd:^3` (pinned in `composer.lock`)";
+    expect(exec.fix).toContain(`install its tool (${install}) and repair`);
+    // the static row runs Aletha's own rules alone
+    const ratchet = runRows(dir).find((check) => check.id === "ratchet");
+    expect(ratchet).toMatchObject({ run: commands.check, phase: "static" });
+    expect(ratchet?.run).not.toContain("phpmd");
+    expect(Object.keys(readInstalled(read(dir, ".aletha/installed.json")).files)).toContain(
+      ".aletha/ratchet/phpmd.yml",
+    );
+    const policy = parsePolicy(JSON.parse(read(dir, ".aletha/policy.json")));
+    const admitted = [".aletha/ratchet/phpmd.yml", ...PHPMD.step.admission];
+    expect(protectedFiles(admitted, policy.protectedPaths)).toHaveLength(3);
+    expect(steps(result.out)).toContain(
+      `1. Install ${install} (init changes no manifest), then create the baseline and commit .aletha/baseline.json:\n   ${commands.init}\n`,
+    );
+    expect(read(dir, "AGENTS.md")).toContain(`  \`${commands.admit}\``);
   });
 });
 

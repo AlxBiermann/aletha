@@ -48,9 +48,10 @@ describe("LINT_PRESET_ROWS", () => {
       ".aletha/ratchet pyproject.toml poetry.lock",
       ".aletha/ratchet pyproject.toml requirements.txt",
     ]);
-    expect(
-      (["maven", "gradle", "composer"] as const).map((tool) => LINT_PRESET_ROWS[tool]),
-    ).toEqual([undefined, undefined, undefined]);
+    expect((["maven", "gradle"] as const).map((tool) => LINT_PRESET_ROWS[tool])).toEqual([
+      undefined,
+      undefined,
+    ]);
   });
 
   it("writes a ruff config with the thresholds ruff has, one shared by the python build tools", () => {
@@ -61,6 +62,7 @@ describe("LINT_PRESET_ROWS", () => {
       ".aletha/ratchet/ruff.toml",
       ".aletha/ratchet/.golangci.yml",
       ".aletha/ratchet/clippy.toml",
+      ".aletha/ratchet/phpmd.yml",
     ]);
     const settings = (config?.text ?? "").split("\n").filter((line) => !line.startsWith("#"));
     expect(settings).toEqual([
@@ -200,6 +202,75 @@ describe("LINT_PRESET_ROWS", () => {
       "too-many-lines-threshold = 60",
       // clippy counts the function's body: 4 lets a free function nest three blocks, as max-depth 3
       "excessive-nesting-threshold = 4",
+      "",
+    ]);
+  });
+
+  it("gives composer the phpmd step: the whole root from the ruleset's folder, suppressions reported, phase exec", () => {
+    const excludes = [
+      // dependencies at any depth; Composer's vendor/ and the build output at the root only
+      "node_modules/*",
+      ...["vendor", "dist", "build", "out", ".next", ".angular", ".nuxt", ".output", ".vinxi"].map(
+        (folder) => `$root/${folder}/*`,
+      ),
+      "$root/coverage/*",
+      "$root/.aletha/*",
+    ].map((pattern) => `--exclude "${pattern}"`);
+    const run = [
+      // PDepend skips every file below a folder named like a VCS folder: refuse such a root
+      `root=$(pwd -P) && if printf '%s' "$root" | grep -Eiq '/(\\.git|\\.svn|cvs|\\.bzr|\\.hg|sccs)'; then`,
+      'echo "phpmd would skip every file: a folder of $root starts with .git, .svn, CVS, .bzr, .hg or SCCS" >&2;',
+      // the protected folder as working directory: no pdepend.yml of the root is read
+      'exit 1; fi && cd .aletha/ratchet && { GITHUB_ACTIONS=false "$root/vendor/bin/phpmd" analyze',
+      "--ruleset phpmd.yml --strict --quiet --ignore-violations-on-exit",
+      ...excludes,
+      '--reportfile-sarif "$root/{reports}phpmd.sarif" --reportfile-text "$root/{reports}phpmd.txt" "$root"',
+      // a parse error exits 3: its line of the text report goes to stderr, the exit stays
+      `|| { status=$?; awk 'index($0, "\\t-\\t")' "$root/{reports}phpmd.txt" >&2; exit "$status"; }; }`,
+    ].join(" ");
+    const row = LINT_PRESET_ROWS.composer;
+    expect(row).toEqual({
+      step: {
+        id: "phpmd",
+        run,
+        phase: "exec",
+        admission: ["composer.json", "composer.lock"],
+        install: "`composer require --dev phpmd/phpmd:^3` (pinned in `composer.lock`)",
+      },
+      config: row?.config,
+    });
+    const { check, checkExec } = ratchetCommands({
+      cli: "npx aletha",
+      sarifSteps: row ? [row.step] : [],
+    });
+    expect(check).toBeUndefined();
+    expect(checkExec?.split(" --admit-new-rules-if-changed ")[1]).toBe(
+      ".aletha/ratchet composer.json composer.lock",
+    );
+  });
+
+  it("writes a phpmd ruleset with the thresholds PHPMD has, each the largest value that passes", () => {
+    const config = LINT_PRESET_ROWS.composer?.config;
+    expect(config?.path).toBe(".aletha/ratchet/phpmd.yml");
+    const settings = (config?.text ?? "").split("\n").filter((line) => !line.startsWith("#"));
+    expect(settings).toEqual([
+      "rules:",
+      // PHPMD 3 reports a value above maximum
+      "  - ref: rulesets/codesize.xml/CyclomaticComplexity",
+      "    properties:",
+      "      maximum: 10",
+      "  - ref: rulesets/codesize.xml/ExcessiveParameterList",
+      "    properties:",
+      "      maximum: 4",
+      // blank and comment lines not counted, as the ESLint ratchet counts them
+      "  - ref: rulesets/codesize.xml/ExcessiveMethodLength",
+      "    properties:",
+      "      maximum: 60",
+      "      ignore-whitespace: true",
+      "  - ref: rulesets/codesize.xml/ExcessiveClassLength",
+      "    properties:",
+      "      maximum: 400",
+      "      ignore-whitespace: true",
       "",
     ]);
   });
