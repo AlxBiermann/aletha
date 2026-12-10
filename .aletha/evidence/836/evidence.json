@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "issue": 836,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A Cargo root with deny.toml gets the cargo-deny row, phase exec",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/config-rows.test.ts -t 'adds cargo-deny when the root has a deny.toml'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/836/P1.txt",
+      "sourceHash": "2f3b17c111feea54e9af27e574b4a2b4aebeb042d0aec5f2297d83126c1b7c70",
+      "changeHash": "640235d0fd68dbc4c442cae71c95743ff140481b66dbe6b39c57b8b5633805bd"
+    },
+    {
+      "id": "P2",
+      "claim": "A Cargo root without deny.toml gets no cargo-deny row",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/config-rows.test.ts -t 'adds no cargo-deny row without a deny.toml'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/836/P2.txt",
+      "sourceHash": "2f3b17c111feea54e9af27e574b4a2b4aebeb042d0aec5f2297d83126c1b7c70",
+      "changeHash": "640235d0fd68dbc4c442cae71c95743ff140481b66dbe6b39c57b8b5633805bd"
+    },
+    {
+      "id": "P3",
+      "claim": "init on a Cargo root with deny.toml writes the row, which the gate's parser accepts",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/run.test.ts -t 'writes the cargo-deny row on a cargo root with a deny.toml'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/836/P3.txt",
+      "sourceHash": "2f3b17c111feea54e9af27e574b4a2b4aebeb042d0aec5f2297d83126c1b7c70",
+      "changeHash": "640235d0fd68dbc4c442cae71c95743ff140481b66dbe6b39c57b8b5633805bd"
+    },
+    {
+      "id": "P4",
+      "claim": "the init feature drives green, the cargo-deny roots included",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs init",
+      "expectExit": 0,
+      "expectOutput": "a Cargo root with deny.toml: the cargo-deny row[\\s\\S]*drive init: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/836/P4.txt",
+      "sourceHash": "2f3b17c111feea54e9af27e574b4a2b4aebeb042d0aec5f2297d83126c1b7c70",
+      "changeHash": "640235d0fd68dbc4c442cae71c95743ff140481b66dbe6b39c57b8b5633805bd"
+    }
+  ]
+}
