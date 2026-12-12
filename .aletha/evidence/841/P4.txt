@@ -1,0 +1,4 @@
+protected paths touched; this change needs a human merge:
+fixtures/reference/solid/package.json ← fixtures/reference/*/package.json
+fixtures/reference/solid/pnpm-lock.yaml ← **/pnpm-lock.yaml
+fixtures/reference/solid/pnpm-workspace.yaml ← **/pnpm-workspace.yaml

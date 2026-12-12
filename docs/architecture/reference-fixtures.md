@@ -260,3 +260,22 @@ followed.
   its smoke builds with `ng build` and serves `dist/browser/` from a `node:http` server on
   `127.0.0.1` at a free port; the build and smoke took about 1.3 s on macOS, well within the
   60 s timeout.
+- **Solid** (#841). `fixtures/reference/solid/` is the app built with Solid 1.9 (`solid-js`
+  1.9.20) and Vite (`vite` 8.4.2, `vite-plugin-solid` 2.11.17), no SolidStart. Solid 1, not 2:
+  the stable `vite-plugin-solid` peers on `solid-js` `^1.7.2` (its Solid 2 line is `3.0.0-next`).
+  Its shape is the Vite/React fixture's: `index.html`, `vite.config.js`, browser code and JSX in
+  `src/App.jsx` and `src/index.jsx`, the same `smoke.mjs` (`vite build`, then
+  `vite preview --strictPort`; about 1.4 s on macOS), so `lint` sees only `smoke.mjs` and
+  `vite.config.js`, and only the manifest, workspace file and lockfile need the owner. Its
+  stack-only part is fine-grained reactivity: the counter's label is a `createMemo`, the todo
+  list renders with `<For>` and the alert with `<Show>`, and the dark-mode setting is written to
+  `localStorage` and the page's `dark` class in a `createEffect` that does only work outside
+  Solid's state, so the app passes the `solid` preset (`aletha/no-derived-create-effect`). Its
+  lockfile holds 101 packages over all platforms (75 install on macOS), none with a
+  `preinstall`, `install` or `postinstall` script or a `binding.gyp` at its root:
+  `vite-plugin-solid` brings Babel (`@babel/core`, `babel-preset-solid`) as plain JavaScript,
+  and the native parts (rolldown, lightningcss, fsevents on macOS) are optional platform
+  packages. So its workspace file sets no `allowBuilds`, and
+  `install --frozen-lockfile --ignore-scripts` leaves nothing unbuilt. The `reference-solid`
+  driver drives the build like `reference-vite-react` and, like `reference-angular`, the dark
+  mode over a `reload`.

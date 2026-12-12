@@ -1,0 +1,1 @@
+linted: fixtures/reference/solid/smoke.mjs fixtures/reference/solid/vite.config.js
