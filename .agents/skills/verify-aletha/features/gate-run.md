@@ -6,7 +6,7 @@ covers:
   - "packages/core/src/stop-guard*"
   - "packages/cli/src/gate/run*"
   - "packages/cli/src/process/**"
-last_verified: 2026-12-09
+last_verified: 2026-12-10
 status: verified
 ---
 
@@ -17,9 +17,9 @@ status: verified
 - Reads the gate config `.aletha/gate.json` in the working directory, or the file given with
   `--config <path>` (relative to the working directory, also with `--root`; one reader,
   `readGateConfig` in `packages/cli/src/gate/run-config.ts`, shared with `aletha hook stop`):
-  `{ "schema": 1, "budgetSeconds": <n>, "checks": [{ "id": "<kebab-case>", "run": "<shell command>", "phase": "static", "fix": "<text>", "autofix": "<shell command>", "files": ["<glob>"], "changed": "<shell command with {files}>", "edit": "<shell command with {files}>" }, { "id": "<kebab-case>", "use": "aletha/map-lint", "dir": "<dir>", "fix": "<text>" }, { "id": "<kebab-case>", "use": "aletha/map-drift", "base": "<ref>" }, { "id": "<kebab-case>", "use": "aletha/corrections" }, { "id": "<kebab-case>", "use": "aletha/skills" }, { "id": "<kebab-case>", "use": "aletha/codeowners" }], "stop": { "next": "<one line with {issue}>", "rounds": <1 to 8>, "handoff": "<one line with {issue} and {rounds}>", "skip": ["<check id>"] } }`;
+  `{ "schema": 1, "budgetSeconds": <n>, "checks": [{ "id": "<kebab-case>", "run": "<shell command>", "phase": "static", "fix": "<text>", "autofix": "<shell command>", "files": ["<glob>"], "changed": "<shell command with {files}>", "edit": "<shell command with {files}>" }, { "id": "<kebab-case>", "use": "aletha/map-lint", "dir": "<dir>", "fix": "<text>" }, { "id": "<kebab-case>", "use": "aletha/map-drift", "base": "<ref>" }, { "id": "<kebab-case>", "use": "aletha/corrections" }, { "id": "<kebab-case>", "use": "aletha/skills" }, { "id": "<kebab-case>", "use": "aletha/codeowners" }, { "id": "<kebab-case>", "use": "aletha/delos-receipt", "minIsolation": "<level>" }], "stop": { "next": "<one line with {issue}>", "rounds": <1 to 8>, "handoff": "<one line with {issue} and {rounds}>", "skip": ["<check id>"] } }`;
   each check has `run` or `use` (below); `budgetSeconds`, `phase`, `fix`, `autofix`, `files`,
-  `changed`, `edit`, `dir`, `base` and `stop` optional. At least one check, unique ids, no
+  `changed`, `edit`, `dir`, `base`, `minIsolation` and `stop` optional. At least one check, unique ids, no
   unknown keys, `run`, `fix`, `autofix`, `changed` and `edit` not blank and without a NUL byte
   (`checks.<i>.autofix: must not be blank`, `checks.<i>.autofix: must not contain a NUL byte`);
   `files` at least one
@@ -56,8 +56,8 @@ status: verified
 - Built-in checks: a check has exactly one of `run` and `use`; neither is refused at
   `checks.<i>.run` (`required unless use names a built-in check`), both at `checks.<i>.use`.
   `use` is `aletha/map-lint`, `aletha/map-drift`, `aletha/corrections`, `aletha/skills`,
-  `aletha/codeowners` or `aletha/evidence`; any other value is refused at `checks.<i>.use`
-  (`unknown built-in check "<name>"; known: aletha/codeowners, aletha/corrections, aletha/evidence, aletha/map-drift, aletha/map-lint, aletha/skills`).
+  `aletha/codeowners`, `aletha/evidence` or `aletha/delos-receipt`; any other value is refused at `checks.<i>.use`
+  (`unknown built-in check "<name>"; known: aletha/codeowners, aletha/corrections, aletha/delos-receipt, aletha/evidence, aletha/map-drift, aletha/map-lint, aletha/skills`).
   Options: `dir` (only with `aletha/map-lint`, the `[dir]` of `aletha map lint`; default: every
   `.agents/skills/verify-*/features/*.md`) and `base` (only with `aletha/map-drift`, the `--base`
   of `aletha map drift`), each refused elsewhere (`only with use <name>`), not blank and not
@@ -88,6 +88,20 @@ status: verified
   ticket branch comes from the judge's `.aletha/policy.json` (`ALETHA_GATE_JUDGE`), so under
   `--root` a judged tree cannot change it. The `use` name only selects the command: the row
   counts for the published result `aletha/evidence` when it also carries `"group": "evidence"`.
+  Pinned in `packages/cli/src/gate/run-builtin.test.ts` and
+  `packages/core/src/gate-config.test.ts`; the driver of this feature does not run it.
+- `aletha/delos-receipt` (#881) runs `receipt check --min-isolation <minIsolation>` the same way
+  (running CLI, own process group, budget, fail closed; static, in full under `--changed`).
+  `minIsolation` is one of `none`, `process`, `container`, `gvisor`, `microvm` (default `none`);
+  another value is refused (`checks.<i>.minIsolation: must be one of none, process, container, gvisor, microvm`),
+  and so is the key on any other row (`checks.<i>.minIsolation: only with use aletha/delos-receipt`).
+  Result line `^receipt ok: `; exit 0 without it is red with
+  `aletha receipt check exited 0 without its result line (^receipt ok: )`. Default fix:
+  `follow the fix in the receipt line above; for a new receipt run delos run or MCP verify_run, then commit .delos/receipts/<N>.*`. Green off a ticket
+  branch and inside a proof run; red on a ticket branch without a current receipt, its line naming
+  the broken rule (`receipt receipt-missing: …`; the rules in `docs/architecture/delos-receipt.md`),
+  and red with the command's refusal when the base's policy leaves `.delos/keys/**` unprotected
+  (#983: `receipt check: .delos/keys/** is not a protected path in .aletha/policy.json on refs/remotes/origin/main. Fix: …`).
   Pinned in `packages/cli/src/gate/run-builtin.test.ts` and
   `packages/core/src/gate-config.test.ts`; the driver of this feature does not run it.
 - `aletha/corrections` runs `correct check --file .aletha/corrections.jsonl`, `aletha/skills`

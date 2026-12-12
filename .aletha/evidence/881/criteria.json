@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 881,
+  "hash": "a862a78a48ffa598692ad72bff6f80d42c2f457a4589208e24e1d0e6ee6ec6a7",
+  "criteria": "- [ ] **P1** The config takes `minIsolation` only with this built-in and only at the five levels: `pnpm exec vitest run --config vitest.config.ts packages/core/src/gate-config.test.ts -t \"delos-receipt\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`. It refuses `minIsolation: \"vm\"` (`checks.0.minIsolation`), and `minIsolation` on a row with `use: \"aletha/evidence\"` (`only with use aletha/delos-receipt`) (rejecting cases).\n- [ ] **P2** `gate run` runs it with its result line: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/gate/run-builtin.test.ts -t \"aletha/delos-receipt\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`. The row is red on a ticket branch without a receipt (the report names `receipt-missing`), green off a ticket branch, and passes `--min-isolation` through.\n- [ ] **P3** The new entry is pinned and its subcommand is allowed: `pnpm exec vitest run --config vitest.config.ts tools/lib/bundle-callers.test.mjs -t \"built-in\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** `node .agents/skills/verify-aletha/scripts/drive.mjs gate-run` exits 0.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-09",
+  "changes": []
+}

@@ -21,7 +21,9 @@ import { ROOT } from "./sh.mjs";
  * commands of the gate config as `gate run --edited` does; and `usage record` (#656), which
  * `ticket.mjs ship` runs before the evidence commit and which reads the policy JSON and the
  * harnesses' session files, no code; and `hook start` (#734), which runs git and hashes the work
- * tree's files as bytes, loading none of them. Never `verify`.
+ * tree's files as bytes, loading none of them; and `receipt check` (#881), the built-in
+ * `aletha/delos-receipt`, which reads the receipt and bundle files and asks git for the base's
+ * policy and keys, loading no code of the tree it judges. Never `verify`.
  */
 const ALLOWED = [
   "correct check",
@@ -39,6 +41,7 @@ const ALLOWED = [
   "map lint",
   "ratchet check",
   "ratchet update",
+  "receipt check",
   "skills lint",
   "usage record",
 ];
@@ -116,11 +119,15 @@ const BUILTIN_ARGS = {
     "gate codeowners",
   ],
   "aletha/evidence": ['args: () => ["evidence", "check"],', "evidence check"],
+  "aletha/delos-receipt": [
+    'args: (check) => ["receipt", "check", "--min-isolation", check.minIsolation ?? "none"],',
+    "receipt check",
+  ],
 };
 /** How often `BUILTINS` occurs in its module: a new use of the table fails here first. */
 const BUILTINS_WORDS = 6;
 /** The sha256 of the table, from `const BUILTINS = {` through its `} satisfies …;` line. */
-const BUILTINS_HASH = "cbfe3630cfee99b451e54998eecd6398aeb8af6833ab39f507c47f94beffbcc4";
+const BUILTINS_HASH = "bc35474623a38ad9257331b103d7901b1924fb47cf9ee0103d1b9707ec8b0e1f";
 
 const lineAt = (text, index) => text.slice(0, index).split("\n").length;
 const wordCount = (text, word) =>

@@ -54,6 +54,14 @@ export function isGatePhase(value: string): value is GatePhase {
   return (GATE_PHASES as readonly string[]).includes(value);
 }
 
+/**
+ * Isolation levels of a Delos run, weakest first: `minIsolation` (the option of the built-in
+ * `aletha/delos-receipt`, the `--min-isolation` of `aletha receipt check`) admits its own level
+ * and those after. Here rather than in `delos-receipt.ts`, which imports this module.
+ */
+export const ISOLATIONS = ["none", "process", "container", "gvisor", "microvm"] as const;
+export type Isolation = (typeof ISOLATIONS)[number];
+
 /** A check that runs a shell command. */
 export interface RunCheck {
   readonly id: string;
@@ -78,6 +86,8 @@ export interface BuiltinCheck {
   readonly fix?: string | undefined;
   readonly dir?: string | undefined;
   readonly base?: string | undefined;
+  /** `aletha/delos-receipt`: the weakest isolation of the run its receipt check admits. */
+  readonly minIsolation?: Isolation | undefined;
   /** The published result the check counts for. */
   readonly group?: GateGroup | undefined;
 }
@@ -182,6 +192,13 @@ const BUILTINS = {
     resultLine: /^evidence ok: /m,
     fix: 'aletha evidence run <P-id> "<claim>" -- <command>, or aletha evidence rerun',
   },
+  // Judges the Delos receipt of the ticket branch checked out around the tree it runs in (#585),
+  // as data: it reads the receipt and bundle files and asks git for the base's policy and keys.
+  "aletha/delos-receipt": {
+    args: (check) => ["receipt", "check", "--min-isolation", check.minIsolation ?? "none"],
+    resultLine: /^receipt ok: /m,
+    fix: "follow the fix in the receipt line above; for a new receipt run delos run or MCP verify_run, then commit .delos/receipts/<N>.*",
+  },
 } satisfies Record<string, Builtin>;
 
 export type BuiltinName = keyof typeof BUILTINS;
@@ -205,19 +222,21 @@ interface ParsedCheck {
   edit?: string | undefined;
   dir?: string | undefined;
   base?: string | undefined;
+  minIsolation?: Isolation | undefined;
   phase?: GatePhase | undefined;
   group?: GateGroup | undefined;
 }
 
 /** The option keys a built-in takes, each allowed with that `use` only. */
-const OPTION_OF: Record<"dir" | "base", BuiltinName> = {
+const OPTION_OF = {
   dir: "aletha/map-lint",
   base: "aletha/map-drift",
-};
+  minIsolation: "aletha/delos-receipt",
+} as const satisfies Record<string, BuiltinName>;
 
 /** `[key, message]` for each option key `check` carries without the built-in that takes it. */
 function optionIssues(check: ParsedCheck): [string, string][] {
-  return (["dir", "base"] as const)
+  return (Object.keys(OPTION_OF) as (keyof typeof OPTION_OF)[])
     .filter((key) => check[key] !== undefined && check.use !== OPTION_OF[key])
     .map((key) => [key, `only with use ${OPTION_OF[key]}`]);
 }
@@ -268,8 +287,9 @@ function checkIssues(check: ParsedCheck): [string, string][] {
 
 /** A valid parsed check as a `RunCheck` or a `BuiltinCheck`. */
 function toCheck(parsed: ParsedCheck): GateCheck {
-  const { run, use, autofix, files, changed, edit, dir, base, phase, ...common } = parsed;
-  if (use !== undefined && isBuiltin(use)) return { ...common, use, dir, base };
+  const { run, use, autofix, files, changed, edit, dir, base, minIsolation, phase, ...common } =
+    parsed;
+  if (use !== undefined && isBuiltin(use)) return { ...common, use, dir, base, minIsolation };
   // `run` is set here: checkIssues refused a check with neither, and zod skips this on issues.
   return { ...common, run: run ?? "", autofix, files, changed, edit, phase };
 }
@@ -300,6 +320,10 @@ const checkSchema = z
     dir: option.optional(),
     // `aletha/map-drift`: the `--base` of `aletha map drift`.
     base: option.optional(),
+    // `aletha/delos-receipt`: the `--min-isolation` of `aletha receipt check`.
+    minIsolation: z
+      .enum(ISOLATIONS, { error: `must be one of ${ISOLATIONS.join(", ")}` })
+      .optional(),
     // Whether a `run` check only reads the tree (`static`) or runs its code (`exec`, the default).
     phase: z.enum(GATE_PHASES, { error: `must be one of ${GATE_PHASES.join(", ")}` }).optional(),
     // The published result (`aletha/<group>`) the check counts for; only on a static check.

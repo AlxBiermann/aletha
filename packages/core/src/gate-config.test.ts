@@ -466,7 +466,7 @@ describe("parseGateConfig: built-in checks (use)", () => {
 
   it("refuses an unknown use, listing the known built-ins", () => {
     expect(issuesOf(config({ id: "x", use: "aletha/nope" }))).toEqual([
-      'checks.0.use: unknown built-in check "aletha/nope"; known: aletha/codeowners, aletha/corrections, aletha/evidence, aletha/map-drift, aletha/map-lint, aletha/skills',
+      'checks.0.use: unknown built-in check "aletha/nope"; known: aletha/codeowners, aletha/corrections, aletha/delos-receipt, aletha/evidence, aletha/map-drift, aletha/map-lint, aletha/skills',
     ]);
     expect(issuesOf(config({ id: "x", use: "toString" }))[0]).toMatch(/^checks\.0\.use: unknown/);
   });
@@ -749,5 +749,67 @@ describe("planCheck: built-in aletha/evidence", () => {
       checks: [{ id: "evidence", use: "aletha/evidence", group: "evidence" }],
     }).checks;
     expect(grouped).toMatchObject({ use: "aletha/evidence", group: "evidence" });
+  });
+});
+
+describe("aletha/delos-receipt", () => {
+  const delos = { id: "delos", use: "aletha/delos-receipt" };
+  const config = (...checks: object[]) => ({ schema: 1, checks });
+  const cli = ["/usr/bin/node", "/judge/tools/vendor/aletha.mjs"];
+
+  /** The plan of the one check of `config(check)`, with its result line. */
+  function planOf(check: object) {
+    const [parsed] = parseGateConfig(config(check)).checks;
+    if (!parsed) throw new Error("fixture check missing");
+    const plan = planCheck(parsed, { cli, changedFiles: [] });
+    if (!("expect" in plan)) throw new Error("no result line");
+    const result = plan.expect;
+    return { parsed, plan, result };
+  }
+
+  it("aletha/delos-receipt takes minIsolation at each of the five levels and passes it on", () => {
+    for (const level of ["none", "process", "container", "gvisor", "microvm"]) {
+      const { parsed, plan } = planOf({ ...delos, minIsolation: level });
+      expect(parsed).toEqual({ ...delos, minIsolation: level });
+      expect(plan.command).toBe(
+        `'/usr/bin/node' '/judge/tools/vendor/aletha.mjs' 'receipt' 'check' '--min-isolation' '${level}'`,
+      );
+    }
+  });
+
+  it("aletha/delos-receipt without minIsolation admits every level, in the static phase", () => {
+    const { parsed, plan, result } = planOf(delos);
+    expect(checkPhase(parsed)).toBe("static");
+    expect(plan.command).toMatch(/ 'receipt' 'check' '--min-isolation' 'none'$/);
+    expect(plan.fix).toBe(
+      "follow the fix in the receipt line above; for a new receipt run delos run or MCP verify_run, then commit .delos/receipts/<N>.*",
+    );
+    expect(result.missing).toBe(
+      "aletha receipt check exited 0 without its result line (^receipt ok: )",
+    );
+  });
+
+  it("aletha/delos-receipt is green only with a line that starts with receipt ok", () => {
+    const { line } = planOf(delos).result;
+    expect(line.test('receipt ok: branch "main" is not agent/<N>-…')).toBe(true);
+    expect(line.test("note\nreceipt ok: inside an evidence run")).toBe(true);
+    expect(line.test("receipt receipt-missing: .delos/receipts/7.json is missing")).toBe(false);
+    expect(line.test("the receipt ok: x")).toBe(false);
+  });
+
+  it("aletha/delos-receipt refuses a level outside the five", () => {
+    expect(issuesOf(config({ ...delos, minIsolation: "vm" }))).toEqual([
+      "checks.0.minIsolation: must be one of none, process, container, gvisor, microvm",
+    ]);
+  });
+
+  it("aletha/delos-receipt alone takes minIsolation: refused on another built-in and a run check", () => {
+    const message = "only with use aletha/delos-receipt";
+    expect(
+      issuesOf(config({ id: "evidence", use: "aletha/evidence", minIsolation: "container" })),
+    ).toEqual([`checks.0.minIsolation: ${message}`]);
+    expect(issuesOf(config({ ...lint, minIsolation: "none" }))).toEqual([
+      `checks.0.minIsolation: ${message}`,
+    ]);
   });
 });
