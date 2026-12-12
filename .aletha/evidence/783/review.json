@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "issue": 783,
+  "reviewer": "omp task Review769",
+  "changedHash": "e69cc98f8d8fec3e10befd2b1b356e1d93a531c9ec973f5fbd217d01845aeb75",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": "tools/gate/checks/ratchet.test.mjs",
+      "line": 137,
+      "summary": "The \"no other threshold\" case only fails if `complexity` applies to test files (COMPLEX is 15 lines and the 586/601 lines are top-level), so a `max-lines-per-function` added to the test-file entry would go unnoticed, although the ticket gives a long `describe` callback as the reason; wrap the test file's lines in a function of more than 60 lines and keep the `not.toContain` checks for its rule names.",
+      "resolution": "fixed"
+    }
+  ]
+}

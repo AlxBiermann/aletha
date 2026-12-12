@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "issue": 783,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A new test file over 600 lines turns the ratchet red",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'for i in $(seq 601); do echo \"export const v$i = $i;\"; done > packages/core/src/probe.test.ts && pnpm gate --only ratchet'",
+      "expectExit": 1,
+      "expectOutput": "^packages/core/src/probe\\.test\\.ts: max-lines 1 > 0 allowed$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/783/P1.txt",
+      "sourceHash": "31dd56080897a3ef9bedc1a1be346e59911a8c9f50c7f7325c6ee2393c92709e",
+      "changeHash": "e69cc98f8d8fec3e10befd2b1b356e1d93a531c9ec973f5fbd217d01845aeb75"
+    },
+    {
+      "id": "P2",
+      "claim": "A new test file of 600 lines passes",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'for i in $(seq 600); do echo \"export const v$i = $i;\"; done > packages/core/src/probe.test.ts && pnpm gate --only ratchet'",
+      "expectExit": 0,
+      "expectOutput": "^✔ ratchet$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/783/P2.txt",
+      "sourceHash": "31dd56080897a3ef9bedc1a1be346e59911a8c9f50c7f7325c6ee2393c92709e",
+      "changeHash": "e69cc98f8d8fec3e10befd2b1b356e1d93a531c9ec973f5fbd217d01845aeb75"
+    },
+    {
+      "id": "P3",
+      "claim": "An admitted test file may not grow",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'echo \"export const grown = 1;\" >> packages/cli/src/gate/run.test.ts && pnpm gate --only ratchet'",
+      "expectExit": 1,
+      "expectOutput": "^packages/cli/src/gate/run\\.test\\.ts: max-lines value [0-9]+ > [0-9]+ allowed$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/783/P3.txt",
+      "sourceHash": "31dd56080897a3ef9bedc1a1be346e59911a8c9f50c7f7325c6ee2393c92709e",
+      "changeHash": "e69cc98f8d8fec3e10befd2b1b356e1d93a531c9ec973f5fbd217d01845aeb75"
+    },
+    {
+      "id": "P4",
+      "claim": "The baseline holds measured max-lines values for test files",
+      "command": "jq -e '[.values | to_entries[] | select(.key | test(\"\\\\.test\\\\.(ts|mjs)$\")) | select(.value[\"max-lines\"])] | length > 0' .aletha/baseline.json",
+      "expectExit": 0,
+      "expectOutput": "^true$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/783/P4.txt",
+      "sourceHash": "31dd56080897a3ef9bedc1a1be346e59911a8c9f50c7f7325c6ee2393c92709e",
+      "changeHash": "e69cc98f8d8fec3e10befd2b1b356e1d93a531c9ec973f5fbd217d01845aeb75"
+    },
+    {
+      "id": "P5",
+      "claim": "The gate's own test pins the threshold on test files",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/gate/checks/ratchet.test.mjs -t \"gives vitest's test files max-lines 600\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/783/P5.txt",
+      "sourceHash": "31dd56080897a3ef9bedc1a1be346e59911a8c9f50c7f7325c6ee2393c92709e",
+      "changeHash": "e69cc98f8d8fec3e10befd2b1b356e1d93a531c9ec973f5fbd217d01845aeb75"
+    },
+    {
+      "id": "P6",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/783/P6.txt",
+      "sourceHash": "31dd56080897a3ef9bedc1a1be346e59911a8c9f50c7f7325c6ee2393c92709e",
+      "changeHash": "e69cc98f8d8fec3e10befd2b1b356e1d93a531c9ec973f5fbd217d01845aeb75"
+    }
+  ]
+}

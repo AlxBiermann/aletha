@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 783,
+  "hash": "ce4e2af7b56057acfaff20bd856adb660d50c137a66d8987acab7e4812343d8b",
+  "criteria": "- [ ] **P1** A new test file over 600 lines turns the ratchet red: `node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'for i in $(seq 601); do echo \"export const v$i = $i;\"; done > packages/core/src/probe.test.ts && pnpm gate --only ratchet'` exits 1 (`--expect-exit 1`) and its output matches `^packages/core/src/probe\\.test\\.ts: max-lines 1 > 0 allowed$`.\n- [ ] **P2** A new test file of 600 lines passes: `node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'for i in $(seq 600); do echo \"export const v$i = $i;\"; done > packages/core/src/probe.test.ts && pnpm gate --only ratchet'` exits 0 and its output matches `^✔ ratchet$`.\n- [ ] **P3** An admitted test file may not grow: `node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'echo \"export const grown = 1;\" >> packages/cli/src/gate/run.test.ts && pnpm gate --only ratchet'` exits 1 (`--expect-exit 1`) and its output matches `^packages/cli/src/gate/run\\.test\\.ts: max-lines value [0-9]+ > [0-9]+ allowed$`.\n- [ ] **P4** The baseline holds measured `max-lines` values for test files: `jq -e '[.values | to_entries[] | select(.key | test(\"\\\\.test\\\\.(ts|mjs)$\")) | select(.value[\"max-lines\"])] | length > 0' .aletha/baseline.json` exits 0 and its output matches `^true$`.\n- [ ] **P5** The gate's own test pins the threshold on test files: `pnpm exec vitest run --config vitest.config.ts tools/gate/checks/ratchet.test.mjs -t \"gives vitest's test files max-lines 600\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P6** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-09",
+  "changes": []
+}

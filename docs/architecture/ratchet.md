@@ -2,13 +2,15 @@
 
 - `ratchet` (`tools/gate/checks/ratchet.mjs`, PRD G-2) holds size and complexity thresholds and
   the `node` preset of `@aletha/eslint-plugin` (G-1; see "The `node` preset" below), and for
-  test files only the plugin's `test` preset (G-5; see "The `test` preset" below).
+  test files the plugin's `test` preset and `max-lines` 600 (G-5; see "The `test` preset"
+  below).
   The judged tree's ESLint (from its `node_modules`, like `lint`) runs with the protected
   threshold config `eslint.config.ratchet.js` over every JS and TS extension under `packages/`
   and `tools/` (`tools/vendor/` excluded; `complexity` 10, `max-depth` 3, `max-params` 4,
-  `max-lines-per-function` 60 and `max-lines` 400, blank lines and comments not counted, none of
-  them on vitest's test files; `noInlineConfig`, so an `eslint-disable` comment becomes a message
-  without a rule id, which the ratchet refuses). The judge's bundle then runs
+  `max-lines-per-function` 60 and `max-lines` 400, blank lines and comments not counted; on
+  vitest's test files only `max-lines`, at 600; `noInlineConfig`, so an `eslint-disable`
+  comment becomes a message without a rule id, which the ratchet refuses). The judge's bundle
+  then runs
   `aletha ratchet check --eslint-json <temp file> --base refs/remotes/origin/main` in the
   judged tree: each count of violations per file and rule may not exceed
   `.aletha/baseline.json`, and that baseline may not exceed the one at
@@ -70,11 +72,19 @@
     bundle in a promote PR (#734) and was turned on in this config by #769, which admitted its
     existing violations: 91 counts in 67 source files, none in test files.
   - **The `test` preset (#380).** Vitest's test files (`packages/*/src/**/*.test.ts` and
-    `tools/**/*.test.mjs`, the globs of `vitest.config.ts`) have their own entry with only
+    `tools/**/*.test.mjs`, the globs of `vitest.config.ts`) have their own entry with
     `configs.test`'s rules from the same bundle: `aletha/no-flake-workarounds` (no `skip`,
     `todo`, `fixme`, `x…`, retries or runner sleeps; a `skipIf` with a computed condition is not
-    reported) and `aletha/no-imperative-timers`. No thresholds and no `no-comments` there, and
-    the `node` entry ignores them. Measured when it came in, on 113 test files: no
+    reported) and `aletha/no-imperative-timers`; and one threshold, `max-lines` 600 with blank
+    lines and comments not counted (#783; the p90 of the distribution measured in #613). No
+    other threshold (a `describe` callback is a function, so per-function limits would judge
+    whole suites) and no `no-comments` there, and the `node` entry ignores them. #783 admitted
+    the test files already above 600 with their measured line counts: 20 of 250 test files, the
+    largest `packages/cli/src/gate/run.test.ts` (1,420), `packages/cli/src/ratchet/ratchet.test.ts`
+    (1,245) and `packages/cli/src/correct/correct.test.ts` (1,106); they may only shrink. A new
+    test file above 600 is red as `<file>: max-lines 1 > 0 allowed`, an admitted one that grows
+    as `<file>: max-lines value <n> > <m> allowed`. Consumers' `eslint.config.ratchet.mjs`
+    (`aletha init`) has no test-file limit. Measured when the preset came in, on 113 test files: no
     `no-flake-workarounds` report (the five `skipIf` calls have computed conditions) and five
     timers in three files, admitted into the baseline (`packages/cli/src/correct/propose.test.ts`
     2, `packages/cli/src/gate/run.test.ts` 2, `tools/identity/token-file.test.mjs` 1); #407

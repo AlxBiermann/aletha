@@ -1,5 +1,5 @@
 // Size and complexity thresholds and the `node` preset of `@aletha/eslint-plugin` for source
-// files, and only its `test` preset for test files, for the gate check `ratchet`
+// files, and for test files the `test` preset and `max-lines` 600, for the gate check `ratchet`
 // (tools/gate/checks/ratchet.mjs). ESLint never discovers this file; only the gate passes it with
 // `--config`, so the regular `lint` check stays unaffected. Existing violations are allowed by
 // `.aletha/baseline.json`, counted per file and rule; the counts may only shrink. The threshold
@@ -48,11 +48,15 @@ export default [
     },
   },
   {
-    // Test files get only the `test` preset (#380): no skipped or retried tests, no sleeps. No
-    // size or complexity thresholds, no `no-comments`.
+    // Test files get the `test` preset (#380): no skipped or retried tests, no sleeps; and one
+    // size threshold, `max-lines` 600 (#783, the p90 measured in #613). No other size or
+    // complexity threshold (a `describe` callback is a function), no `no-comments`.
     files: TEST_FILES,
     languageOptions: { parser: tseslint.parser },
     plugins: { aletha },
-    rules: { ...aletha.configs.test.rules },
+    rules: {
+      ...aletha.configs.test.rules,
+      "max-lines": ["error", { max: 600, skipBlankLines: true, skipComments: true }],
+    },
   },
 ];
