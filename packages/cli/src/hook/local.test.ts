@@ -16,6 +16,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { STOP_STATE_PATH, blockedMarkerPath, evidenceRoundsPath } from "@aletha/core";
 import { afterAll, describe, expect, it } from "vitest";
+import { initScratchGit } from "../testing/index.ts";
 import { CODECS, HARNESSES } from "./codecs.ts";
 import type { Harness } from "./codecs.ts";
 import { stopHook } from "./stop.ts";
@@ -87,7 +88,7 @@ function localRepo(name: string, config: string, branch = "bot/7-probe"): LocalR
   const policy = JSON.parse(readFileSync(policyPath, "utf8")) as object;
   writeFileSync(policyPath, JSON.stringify({ ...policy, base: "refs/heads/main" }));
   cpSync(join(tree, config), join(folder, ".aletha/gate.json"));
-  git(tree, "init", "-q", "-b", "main");
+  initScratchGit({ cwd: tree, env: ENV, quiet: true, branch: "main" });
   git(tree, "add", "-A");
   git(tree, "commit", "-q", "-m", "base");
   if (branch !== "main") git(tree, "switch", "-q", "-c", branch);
@@ -169,7 +170,7 @@ describe("hook stop --local: every other session", SPAWNS, () => {
       const tracked = join(SCRATCH, `silent-${harness}`, "tracked");
       cpSync(FIXTURE, tracked, { recursive: true });
       cpSync(join(tracked, "red.json"), join(tracked, ".aletha/gate.json"));
-      git(tracked, "init", "-q", "-b", "main");
+      initScratchGit({ cwd: tracked, env: ENV, quiet: true, branch: "main" });
       git(tracked, "add", "-A");
       git(tracked, "commit", "-q", "-m", "base");
       git(tracked, "switch", "-q", "-c", "bot/7-probe");
@@ -180,7 +181,7 @@ describe("hook stop --local: every other session", SPAWNS, () => {
       const bare = join(SCRATCH, `silent-${harness}`, "bare");
       mkdirSync(bare, { recursive: true });
       writeFileSync(join(bare, "README.md"), "app\n");
-      git(bare, "init", "-q", "-b", "main");
+      initScratchGit({ cwd: bare, env: ENV, quiet: true, branch: "main" });
       git(bare, "add", "-A");
       git(bare, "commit", "-q", "-m", "base");
       git(bare, "switch", "-q", "-c", "bot/7-probe");

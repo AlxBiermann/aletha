@@ -15,6 +15,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { STOP_STATE_PATH, normalizeReport } from "@aletha/core";
 import { afterEach, describe, expect, it } from "vitest";
+import { initScratchGit } from "../testing/index.ts";
 import { CODECS, HARNESSES } from "./codecs.ts";
 import type { Harness } from "./codecs.ts";
 import {
@@ -71,7 +72,7 @@ function repo(branch = "bot/7-probe"): string {
   const dir = tempDir();
   cpSync(FIXTURE, dir, { recursive: true });
   cpSync(join(REPO_ROOT, "fixtures/gate/slow.json"), join(dir, "slow.json"));
-  git(dir, "init", "-q", "-b", "main");
+  initScratchGit({ cwd: dir, env: ENV, quiet: true, branch: "main" });
   git(dir, "add", "-A");
   git(dir, "commit", "-q", "-m", "base");
   git(dir, "update-ref", "refs/remotes/origin/main", "HEAD");
@@ -875,7 +876,7 @@ describe("hook stop: policy base", () => {
     writeFileSync(join(dir, "list.json"), JSON.stringify({ schema: 1, checks: [check] }));
     writeFileSync(join(dir, "notes.md"), "notes\n");
     writeFileSync(join(dir, "other.md"), "other\n");
-    git(dir, "init", "-q", "-b", "trunk");
+    initScratchGit({ cwd: dir, env: ENV, quiet: true, branch: "trunk" });
     git(dir, "add", "-A");
     git(dir, "commit", "-q", "-m", "base");
     git(dir, "switch", "-q", "-c", "bot/7-probe");

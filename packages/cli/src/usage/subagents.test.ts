@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { parseUsageFile, sessionUsage } from "@aletha/core";
 import { afterEach, describe, expect, it } from "vitest";
+import { initScratchGit } from "../testing/index.ts";
 import { recordSessions } from "./record.ts";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
@@ -69,7 +70,7 @@ function layout(): Layout {
   const base = temp("aletha-subagents-");
   const main = join(base, "aletha");
   cpSync(FIXTURE, main, { recursive: true });
-  git(main, "init", "-q", "-b", "main");
+  initScratchGit({ cwd: main, env: ENV, quiet: true, branch: "main" });
   git(main, "add", "-A");
   git(main, "commit", "-q", "-m", "base");
   const root = join(base, "aletha-worktrees/7");
