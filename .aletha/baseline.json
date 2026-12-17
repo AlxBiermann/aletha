@@ -4,18 +4,6 @@
     "packages/cli/src/correct/correct.test.ts": {
       "max-lines": 1
     },
-    "packages/cli/src/correct/correct.ts": {
-      "aletha/no-swallowed-catch": 2
-    },
-    "packages/cli/src/correct/propose-copy.ts": {
-      "aletha/no-swallowed-catch": 1
-    },
-    "packages/cli/src/correct/propose-paths.ts": {
-      "aletha/no-swallowed-catch": 1
-    },
-    "packages/cli/src/correct/propose-run.ts": {
-      "aletha/no-swallowed-catch": 1
-    },
     "packages/cli/src/correct/propose.test.ts": {
       "max-lines": 1
     },
@@ -133,11 +121,6 @@
     },
     "packages/core/src/baseline.ts": {
       "complexity": 1
-    },
-    "packages/core/src/correction-collect.ts": {
-      "aletha/no-swallowed-catch": 1,
-      "complexity": 1,
-      "max-depth": 1
     },
     "packages/core/src/delos-receipt.ts": {
       "aletha/no-swallowed-catch": 1
@@ -318,10 +301,6 @@
     },
     "packages/core/src/baseline.ts": {
       "complexity": [13]
-    },
-    "packages/core/src/correction-collect.ts": {
-      "complexity": [19],
-      "max-depth": [4]
     },
     "packages/core/src/feature-map.ts": {
       "complexity": [15]

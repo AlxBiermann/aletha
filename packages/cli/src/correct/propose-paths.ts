@@ -1,5 +1,18 @@
 import { lstatSync, realpathSync, statSync } from "node:fs";
+import type { Stats } from "node:fs";
 import { isAbsolute, join, posix, relative, sep } from "node:path";
+
+/** A failed filesystem lookup gives no path or metadata. Callers decide whether to refuse it. */
+export function lookupPath<T>(path: string, lookup: (path: string) => T): T | null {
+  try {
+    return lookup(path);
+  } catch (error) {
+    if (!(error instanceof Error)) throw error;
+    if ("syscall" in error && typeof error.syscall === "string") return null;
+    if ("code" in error && error.code === "ERR_ACCESS_DENIED") return null;
+    throw error;
+  }
+}
 
 /** Why the path text `path` cannot name a file of the working tree, before looking at the disk. */
 function pathShapeProblem(path: string): string | null {
@@ -24,13 +37,10 @@ const NOT_A_FILE = "is not a regular file in the working tree";
  */
 function fileProblem(root: string, path: string): string | null {
   const full = join(root, path);
-  let real: string;
-  try {
-    if (!lstatSync(full).isFile()) return NOT_A_FILE;
-    real = realpathSync.native(full);
-  } catch {
-    return NOT_A_FILE;
-  }
+  if (full.includes("\0")) return NOT_A_FILE;
+  if (lookupPath<Stats>(full, lstatSync)?.isFile() !== true) return NOT_A_FILE;
+  const real = lookupPath<string>(full, realpathSync.native);
+  if (real === null) return NOT_A_FILE;
   const realRoot = realpathSync.native(root);
   const rel = relative(realRoot, real);
   if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return "leaves the repository";

@@ -190,6 +190,8 @@ exactly `missing-evidence 2` and the triage line.
   lines are for the owner, who runs them before merging the proposal.
 - The proposal's `rule` may already sit on entries of the class: a proposal stays valid after its
   correction shipped and the entries got that rule.
+- A missing tracked file is left out of the working copy. A missing `check.files` entry instead
+  refuses the proposal before setup or the check runs. A symlink cannot stand in for that file.
 - The copy of the cited commit is what `git archive` gives: `export-ignore` and `export-subst`
   attributes of that commit apply, submodules are empty directories. A check needing a file the
   commit lacks names it in `check.files`; nothing else of the working tree reaches that copy.
