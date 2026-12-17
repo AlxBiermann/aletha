@@ -27,6 +27,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import workspace from "../../../../package.json" with { type: "json" };
 import packageJson from "../../package.json" with { type: "json" };
 import { runGate } from "../gate/index.ts";
+import { initScratchGit } from "../testing/index.ts";
 import { runInit } from "./setup/run.ts";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
@@ -116,7 +117,7 @@ function writePlan(
 
 /** Commits everything in `dir` but the `node_modules` link on `main`, `refs/remotes/origin/main` at it. */
 function commitAsMain(dir: string): void {
-  git(dir, "init", "-q", "-b", "main");
+  initScratchGit({ cwd: dir, env: ENV, quiet: true, branch: "main" });
   git(dir, "add", "-A", "--", ".", ":!node_modules");
   git(dir, "commit", "-q", "-m", "init");
   git(dir, "update-ref", "refs/remotes/origin/main", "HEAD");
@@ -423,9 +424,45 @@ describe("the planned gate and ratchet config, run by the real tools", SPAWNS, (
     expect(none.report).toContain("sarif invalid: .aletha/.cache/ratchet-probe/*.sarif");
     expect(none.report).toContain(`fix: ${plannedFix("ratchet-exec", [PROBE])}`);
   });
+
+  it("counts a Solid app's derived createEffect in the baseline and is red on a new one", async () => {
+    const dir = join(SCRATCH, "solid");
+    mkdirSync(join(dir, "src"), { recursive: true });
+    writePlan(dir, "solid", []);
+    const app = join(dir, "src/App.jsx");
+    writeFileSync(
+      app,
+      [
+        'import { createEffect, createSignal } from "solid-js";',
+        "",
+        "export function App(props) {",
+        '  const [label, setLabel] = createSignal("");',
+        "  createEffect(() => setLabel(props.name.toUpperCase()));",
+        "  return <h1>{label()}</h1>;",
+        "}",
+        "",
+      ].join("\n"),
+    );
+    commitAsMain(dir);
+
+    expect(sh(dir, COMMANDS.init)).toMatchObject({ code: 0 });
+    const allowed = JSON.stringify(JSON.parse(readFileSync(join(dir, BASELINE), "utf8")));
+    expect(allowed).toContain('"src/App.jsx":{"aletha/no-derived-create-effect":1}');
+    expect(await gate(dir, ["ratchet"])).toEqual(GREEN_RATCHET);
+
+    const text = readFileSync(app, "utf8");
+    const effect = "  createEffect(() => setLabel(props.name.toUpperCase()));\n";
+    const second =
+      "  const [size, setSize] = createSignal(0);\n  createEffect(() => setSize(props.name.length));\n";
+    writeFileSync(app, text.replace(effect, `${effect}${second}`));
+    const grown = await gate(dir, ["ratchet"]);
+    expect(grown.green).toBe(false);
+    expect(grown.report).toContain("src/App.jsx: aletha/no-derived-create-effect 2 > 1 allowed");
+  });
 });
 
-const CARGO_TOML = '[package]\nname = "app"\n';
+/** A manifest of a build tool without a lint preset (`LINT_PRESET_ROWS`), Maven's. */
+const POM_XML = "<project/>\n";
 const OWN_RULES = ".aletha/.cache/ratchet-aletha-rules";
 
 /**
@@ -480,14 +517,14 @@ function offlineCli(): string {
 describe("Aletha's own rules in the ratchet init plans", SPAWNS, () => {
   it("adds Aletha's own rules on a build-tool root", () => {
     const pinned = `npx --yes aletha@${packageJson.version}`;
-    const cargo = plannedRatchet(initRoot("own-cargo", { "Cargo.toml": CARGO_TOML }).dir);
-    expect(cargo).toContain(
+    const maven = plannedRatchet(initRoot("own-maven", { "pom.xml": POM_XML }).dir);
+    expect(maven).toContain(
       `rm -rf ${OWN_RULES} && mkdir -p ${OWN_RULES} && ( ${pinned} rules --out ${OWN_RULES}/aletha-rules.sarif )`,
     );
-    expect(cargo).toContain(`--sarif ${OWN_RULES}/*.sarif`);
-    expect(cargo).toContain("--admit-new-rules-if-changed .aletha/ratchet .aletha/gate.json");
+    expect(maven).toContain(`--sarif ${OWN_RULES}/*.sarif`);
+    expect(maven).toContain("--admit-new-rules-if-changed .aletha/ratchet .aletha/gate.json");
 
-    const files = { "Cargo.toml": CARGO_TOML, "go.mod": "module example.com/app\n" };
+    const files = { "pom.xml": POM_XML, "go.mod": "module example.com/app\n" };
     const mixed = plannedRatchet(initRoot("own-mixed", files).dir);
     expect(mixed.split(" rules --out ")).toHaveLength(2);
     expect(mixed.indexOf("ratchet-golangci-lint")).toBeGreaterThan(-1);
@@ -506,7 +543,7 @@ describe("Aletha's own rules in the ratchet init plans", SPAWNS, () => {
 
   it("judges Aletha's own rules in the ratchet row, green at init's baseline and red after a time.sleep(1) is added", async () => {
     const timer = "import time\n\n\ndef wait():\n    time.sleep(1)\n";
-    const files = { "Cargo.toml": CARGO_TOML, "scripts/wait.py": timer };
+    const files = { "pom.xml": POM_XML, "scripts/wait.py": timer };
     const { dir, out } = initRoot("own-python", files, offlineCli());
     const step = out.findIndex((line) =>
       line.endsWith("Create the baseline and commit .aletha/baseline.json:"),

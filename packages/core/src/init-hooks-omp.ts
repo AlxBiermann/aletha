@@ -180,9 +180,15 @@ const OMP_EDIT_HANDLER = `
  */
 const OMP_START_HANDLERS = `
   // When a session starts or omp switches to another (new, resume, fork): record the work tree it
-  // starts on, so the stop hook can tell whether the session changed anything. The result is
-  // ignored: a start hook never blocks a session.
-  const recordStart = (ctx: { cwd: string; sessionManager: { getSessionId(): string } }): void => {
+  // starts on. Stay synchronous so the record exists before the first tool runs; ignore failures.
+  type StartContext = {
+    cwd: string;
+    agent: { kind: string };
+    sessionManager: { getSessionId(): string };
+  };
+  const recordStart = (ctx: StartContext): void => {
+    // omp never emits session_stop for a subagent, so no one would read its record.
+    if (ctx.agent.kind === "sub") return;
     spawnSync(START_COMMAND, {
       shell: true,
       cwd: ctx.cwd,
@@ -204,7 +210,8 @@ const OMP_START_HANDLERS = `
  * its command guard, the command lines run through the shell instead of launchers under `tools/`.
  * `session_stop` runs `<cli> hook stop --harness omp`; with `edit`, `tool_result` of `edit` and
  * `write` runs `<cli> hook edit --harness omp`; `session_start` and `session_switch` run `<cli>
- * hook start --harness omp`. A stop or edit run without an answer is reported with `runCause`.
+ * hook start --harness omp` for the main session only. A stop or edit run without an answer is
+ * reported with `runCause`.
  * Every handler is synchronous on purpose: omp abandons an async handler after its 30 s budget.
  *
  * `local`: the user-level module of `aletha init --local`. Both command lines end with `--local`,

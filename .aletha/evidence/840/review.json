@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "issue": 840,
+  "reviewer": "omp task Review824",
+  "changedHash": "7b707e482d4d43e8c2c957bc082cda2d14fa763104fa3fc16f497b4840f968ea",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "docs/architecture/init-gate.md",
+      "line": 291,
+      "summary": "A `services:` entry in the protected `deptrac.yaml` (an event subscriber, or a custom collector) loads a class from unprotected `src/`, and a change to that class can drop every violation. Checked with deptrac 4.7.3 on PHP 8.5: a subscriber on `ProcessEvent` that calls `stopPropagation()` turned `Violations 1` (exit 1) into `Violations 0`, exit 0. List this among the limits next to the `imports` one, as #824 did for goplugin: the config is protected, the code it names is not.",
+      "resolution": "fixed"
+    }
+  ]
+}

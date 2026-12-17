@@ -43,8 +43,9 @@ function nestedFiles(dir: string, since: Date, notes: string[]): string[] {
 function parse(line: string): unknown {
   try {
     return JSON.parse(line);
-  } catch {
-    return null;
+  } catch (error) {
+    if (error instanceof SyntaxError) return null;
+    throw error;
   }
 }
 

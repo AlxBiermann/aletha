@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { EvidenceRun } from "@aletha/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { runCli } from "../testing/index.ts";
+import { initScratchGit, runCli } from "../testing/index.ts";
 import { printVerdict, runVerify } from "./run.ts";
 import { resolveTarget } from "./target.ts";
 
@@ -259,7 +259,7 @@ function tempRepo(body: readonly string[]): string {
     join(repo, ".aletha/policy.json"),
     JSON.stringify({ ...policy, branchPrefix: "agent/" }),
   );
-  git(repo, "init", "-q", "-b", "main");
+  initScratchGit({ cwd: repo, env: ENV, quiet: true, branch: "main" });
   git(repo, "add", "-A");
   git(repo, "commit", "-q", "-m", "base");
   git(repo, "update-ref", "refs/remotes/origin/main", "main");

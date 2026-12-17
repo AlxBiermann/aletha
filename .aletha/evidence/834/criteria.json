@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 834,
+  "hash": "3f1df2173becb0473264b5c5d0c7ee7c4e023447ae748c85f86983eaf12dadfe",
+  "criteria": "- [ ] **P1** The rule reports effects that only set signals, in both API forms: `pnpm exec vitest run --config vitest.config.ts packages/eslint-plugin/src/rules/no-derived-create-effect.test.ts -t \"no-derived-create-effect invalid\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** The rule leaves effects with outside work and look-alikes alone: `pnpm exec vitest run --config vitest.config.ts packages/eslint-plugin/src/rules/no-derived-create-effect.test.ts -t \"no-derived-create-effect valid\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** The preset registers the plugin and its rule keeps the message contract: `pnpm exec vitest run --config vitest.config.ts packages/eslint-plugin/src/plugin.test.ts -t \"solid preset\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** A consumer config with the preset rejects the fixture and names `createMemo`: `pnpm exec eslint --config fixtures/eslint-plugin/solid-preset.config.mjs fixtures/eslint-plugin/solid/effects.jsx` exits 1 and its output matches `\\. Fix: derive the value with .createMemo\\(\\(\\) => …\\).*aletha/no-derived-create-effect`.\n- [ ] **P5** The clean fixture passes: `pnpm exec eslint --config fixtures/eslint-plugin/solid-preset.config.mjs fixtures/eslint-plugin/solid/clean.jsx` exits 0.\n- [ ] **P6** `node .agents/skills/verify-aletha/scripts/drive.mjs eslint-solid-preset` exits 0.\n- [ ] **P7** `node .agents/skills/verify-aletha/scripts/drive.mjs eslint-node-preset` exits 0.\n- [ ] **P8** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-10",
+  "changes": []
+}

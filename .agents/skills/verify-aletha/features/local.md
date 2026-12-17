@@ -1,7 +1,7 @@
 ---
 covers:
   - "packages/cli/src/local/**"
-last_verified: 2026-12-09
+last_verified: 2026-12-17
 status: verified
 ---
 

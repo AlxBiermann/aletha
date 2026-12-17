@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 839,
+  "hash": "92e8473c65fd584ed87f0c9ab8c928cdd70b7f2ccbbf20acaa0d36706b74d593",
+  "criteria": "- [ ] **P1** A Composer root with `psalm.xml` or `psalm.xml.dist` gets the `psalm` step after `phpmd`: `pnpm exec vitest run --config vitest.config.ts packages/core/src/lint-preset-rows.test.ts -t \"gives composer the psalm step when the root has a psalm config\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** A Composer root without a Psalm config gets only `phpmd`: `pnpm exec vitest run --config vitest.config.ts packages/core/src/lint-preset-rows.test.ts -t \"gives composer no psalm step without a psalm config\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** The committed Psalm log is read per issue type, and one more finding in a second log is red against a baseline of the first: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/lint-presets.test.ts -t \"judges the log psalm writes\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** `node .agents/skills/verify-aletha/scripts/drive.mjs init` exits 0.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-10",
+  "changes": []
+}

@@ -16,7 +16,7 @@ import { basename, join, resolve } from "node:path";
 import { parseGateConfig, parsePolicy } from "@aletha/core";
 import { afterAll, describe, expect, it } from "vitest";
 import { runGate } from "../../gate/index.ts";
-import { runCli } from "../../testing/index.ts";
+import { initScratchGit, runCli } from "../../testing/index.ts";
 import { runInitLocal } from "./run.ts";
 import type { LocalInitOptions } from "./run.ts";
 
@@ -97,7 +97,7 @@ function repo(name: string): Repo {
     recursive: true,
     filter: (source) => !UNTRACKED.includes(basename(source)),
   });
-  git(tree, "init", "-q", "-b", "main");
+  initScratchGit({ cwd: tree, env: ENV, quiet: true, branch: "main" });
   git(tree, "add", "-A");
   git(tree, "commit", "-q", "-m", "base");
   const home = join(SCRATCH, name, "home");

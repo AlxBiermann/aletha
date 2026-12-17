@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<files psalm-version="7.34.0@d96d9a49619af79b29167a245b81f4387821dea7">
+  <file src="probe.php">
+    <InvalidArgument>
+      <code><![CDATA[42]]></code>
+    </InvalidArgument>
+    <InvalidReturnType>
+      <code><![CDATA[int]]></code>
+    </InvalidReturnType>
+    <UndefinedFunction>
+      <code><![CDATA[undefinedFunction()]]></code>
+    </UndefinedFunction>
+  </file>
+</files>

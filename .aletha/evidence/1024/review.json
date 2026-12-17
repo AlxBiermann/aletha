@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "issue": 1024,
+  "reviewer": "omp task UsageReview",
+  "changedHash": "bdcbcf5ee9fe3a5be7328f4da9bd8b5b740c998025c141e6a90d7ea844452cb0",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/1024/summary.md",
+      "line": null,
+      "summary": "The \"Changes\" bullet \"Skip invalid JSON while reading session headers, subagent tool calls and transcript usage\" reads as new behaviour, though it was kept unchanged. Fix: say the readers now catch only `SyntaxError` and rethrow other failures, and that the skipping stays as before.",
+      "resolution": "fixed"
+    }
+  ]
+}

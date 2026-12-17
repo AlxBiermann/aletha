@@ -13,6 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { initScratchGit } from "../testing/index.ts";
 import { EDIT_CODECS, EDIT_HEADER, editHook } from "./edit.ts";
 import type { EditHarness } from "./edit.ts";
 
@@ -305,7 +306,7 @@ describe("hook edit --local", () => {
     } else {
       rmSync(join(tree, ".aletha"), { recursive: true });
     }
-    git(tree, "init", "-q", "-b", "main");
+    initScratchGit({ cwd: tree, env, quiet: true, branch: "main" });
     git(tree, "add", "-A");
     git(tree, "commit", "-q", "-m", "base");
     return { tree, folder, home, env: { ...env, ALETHA_HOME: home } };
@@ -350,7 +351,7 @@ describe("hook edit --local", () => {
     expect(existsSync(none.home)).toBe(false);
     // Tracked: the fixture's own gate config and a policy in the work tree; its project hook runs.
     const tracked = repo();
-    git(tracked, "init", "-q", "-b", "main");
+    initScratchGit({ cwd: tracked, env, quiet: true, branch: "main" });
     cpSync(LOCAL_POLICY, join(tracked, ".aletha/policy.json"));
     expect(
       await local(

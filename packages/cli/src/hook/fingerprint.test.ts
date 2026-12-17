@@ -11,6 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { initScratchGit } from "../testing/index.ts";
 import { workTreeFingerprint } from "./fingerprint.ts";
 
 /** Tests here run git as a child process. */
@@ -49,7 +50,7 @@ function sh(cwd: string, command: string): void {
 function repo(): string {
   const dir = mkdtempSync(join(tmpdir(), "aletha-fingerprint-"));
   dirs.push(dir);
-  git(dir, "init", "-q", "-b", "main");
+  initScratchGit({ cwd: dir, env: ENV, quiet: true, branch: "main" });
   writeFileSync(join(dir, "a.txt"), "one\n");
   writeFileSync(join(dir, ".gitignore"), "*.log\ndeps/\n");
   git(dir, "add", "-A");
@@ -213,7 +214,7 @@ describe("fingerprint: edge cases", () => {
   it("works on an unborn branch, before the first commit", SLOW, () => {
     const dir = mkdtempSync(join(tmpdir(), "aletha-fingerprint-"));
     dirs.push(dir);
-    git(dir, "init", "-q", "-b", "main");
+    initScratchGit({ cwd: dir, env: ENV, quiet: true, branch: "main" });
     const [empty, untracked] = across(dir, () => {
       writeFileSync(join(dir, "new.txt"), "x\n");
     });

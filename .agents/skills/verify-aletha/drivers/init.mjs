@@ -590,6 +590,7 @@ const CARGO_CREATED = [
   POLICY,
   ".aletha/gate.json",
   ".aletha/corrections.jsonl",
+  ".aletha/ratchet/clippy.toml",
   WORKFLOW,
   "AGENTS.md",
   ".gitignore",
@@ -602,35 +603,105 @@ const PINNED = `npx --yes aletha@${JSON.parse(readFileSync(join(ROOT, "packages/
 /** Where the `aletha-rules` step of a root with a build tool writes its log. */
 const OWN_RULES = ".aletha/.cache/ratchet-aletha-rules";
 
+const CLIPPY_CONFIG = ".aletha/ratchet/clippy.toml";
+const CLIPPY_REPORTS = ".aletha/.cache/ratchet-clippy";
+/** The clippy step as the `ratchet-exec` row runs it, with `--locked` when the root has Cargo.lock. */
+function clippyStep(locked) {
+  return `rm -rf ${CLIPPY_REPORTS} && mkdir -p ${CLIPPY_REPORTS} && ( CLIPPY_CONF_DIR=.aletha/ratchet cargo clippy${locked ? " --locked" : ""} --workspace --all-targets --message-format=json -- --cap-lints warn --force-warn clippy::cognitive_complexity --force-warn clippy::too_many_arguments --force-warn clippy::too_many_lines --force-warn clippy::excessive_nesting > ${CLIPPY_REPORTS}/clippy.json && clippy-sarif --input ${CLIPPY_REPORTS}/clippy.json --output ${CLIPPY_REPORTS}/clippy.sarif )`;
+}
+/** What both ratchet rows of a Cargo root admit new rules on. */
+const CARGO_ADMISSION =
+  "--admit-new-rules-if-changed .aletha/ratchet Cargo.toml .cargo/config.toml rust-toolchain.toml rust-toolchain .aletha/gate.json";
+/** The `ratchet-exec` row of a Cargo root with the CLI `cli`: clippy, then its judgement. */
+function clippyExecRow(cli, locked) {
+  return `ratchet-exec=${clippyStep(locked)} && ${cli} ratchet check --sarif ${CLIPPY_REPORTS}/*.sarif --base refs/remotes/origin/main ${CARGO_ADMISSION}`;
+}
+const CLIPPY_INSTALL =
+  'clippy with a `rust-toolchain.toml` that pins the toolchain with clippy (`channel = "<version>"`, `components = ["clippy"]`) and `cargo install --locked clippy-sarif@<version>` on every machine and runner that runs the gate (no file of the repository pins clippy-sarif)';
+const CLIPPY_SETTINGS = [
+  "cognitive-complexity-threshold = 10",
+  "too-many-arguments-threshold = 4",
+  "too-many-lines-threshold = 60",
+  "excessive-nesting-threshold = 4",
+];
+const PHPMD_CONFIG = ".aletha/ratchet/phpmd.yml";
+const PHPMD_REPORTS = ".aletha/.cache/ratchet-phpmd";
+/** The folders the PHPMD step skips: node_modules anywhere, vendor/ and build output at the root. */
+const PHPMD_EXCLUDES = [
+  "node_modules/*",
+  ...["vendor", "dist", "build", "out", ".next", ".angular", ".nuxt", ".output", ".vinxi"],
+  ...["coverage", ".aletha"],
+]
+  .map((folder, index) => (index === 0 ? folder : `$root/${folder}/*`))
+  .map((pattern) => `--exclude "${pattern}"`)
+  .join(" ");
+/** The PHPMD step as the `ratchet-exec` row of a Composer root runs it. */
+const PHPMD_STEP = `rm -rf ${PHPMD_REPORTS} && mkdir -p ${PHPMD_REPORTS} && ( root=$(pwd -P) && if printf '%s' "$root" | grep -Eiq '/(\\.git|\\.svn|cvs|\\.bzr|\\.hg|sccs)'; then echo "phpmd would skip every file: a folder of $root starts with .git, .svn, CVS, .bzr, .hg or SCCS" >&2; exit 1; fi && cd .aletha/ratchet && { GITHUB_ACTIONS=false "$root/vendor/bin/phpmd" analyze --ruleset phpmd.yml --strict --quiet --ignore-violations-on-exit ${PHPMD_EXCLUDES} --reportfile-sarif "$root/${PHPMD_REPORTS}/phpmd.sarif" --reportfile-text "$root/${PHPMD_REPORTS}/phpmd.txt" "$root" || { status=$?; awk 'index($0, "\\t-\\t")' "$root/${PHPMD_REPORTS}/phpmd.txt" >&2; exit "$status"; }; } )`;
+/** What both ratchet rows of a Composer root admit new rules on. */
+const COMPOSER_ADMISSION =
+  "--admit-new-rules-if-changed .aletha/ratchet composer.json composer.lock .aletha/gate.json";
+/** The `ratchet-exec` row of a Composer root with the CLI `cli`: PHPMD, then its judgement. */
+function phpmdExecRow(cli) {
+  return `ratchet-exec=${PHPMD_STEP} && ${cli} ratchet check --sarif ${PHPMD_REPORTS}/*.sarif --base refs/remotes/origin/main ${COMPOSER_ADMISSION}`;
+}
+const PHPMD_INSTALL =
+  "phpmd with `composer require --dev phpmd/phpmd:^3` (pinned in `composer.lock`)";
+const PHPMD_SETTINGS = [
+  "  - ref: rulesets/codesize.xml/CyclomaticComplexity",
+  "      maximum: 10",
+  "  - ref: rulesets/codesize.xml/ExcessiveParameterList",
+  "      maximum: 4",
+  "  - ref: rulesets/codesize.xml/ExcessiveMethodLength",
+  "      maximum: 60",
+  "  - ref: rulesets/codesize.xml/ExcessiveClassLength",
+  "      maximum: 400",
+  "      ignore-whitespace: true",
+];
+
 /**
- * Fails the drive unless the Cargo root `dir` has the rows of a build tool without a lint preset:
- * the cargo row, then a `ratchet` row that runs only Aletha's own rules (`aletha-rules`, #821)
- * with the pinned CLI, admitting new rules on `.aletha/gate.json`, then the built-ins.
+ * Fails the drive unless the Cargo root `dir` has the rows of the clippy preset: the cargo row, a
+ * `ratchet-exec` row that runs clippy into SARIF and judges it, a `ratchet` row that runs only
+ * Aletha's own rules (`aletha-rules`, #821), both with the pinned CLI and admitting new rules on
+ * clippy's paths and `.aletha/gate.json`, then the built-ins; and the clippy config with the
+ * four thresholds.
  */
 function expectCargoRows(dir) {
   const { checks } = JSON.parse(readFileSync(join(dir, ".aletha/gate.json"), "utf8"));
   const rows = checks.map(({ id, run }) => (run === undefined ? id : `${id}=${run}`)).join(", ");
   console.log(`## Cargo root: rows of .aletha/gate.json\n${rows}`);
-  const ratchet = `rm -rf ${OWN_RULES} && mkdir -p ${OWN_RULES} && ( ${PINNED} rules --out ${OWN_RULES}/aletha-rules.sarif ) && ${PINNED} ratchet check --sarif ${OWN_RULES}/*.sarif --base refs/remotes/origin/main --admit-new-rules-if-changed .aletha/ratchet .aletha/gate.json`;
-  const expected = `cargo-test=cargo test --locked, ratchet=${ratchet}, skills, corrections, feature-map, map-drift`;
+  const ratchet = `${ownRulesStep(PINNED)} && ${PINNED} ratchet check --sarif ${OWN_RULES}/*.sarif --base refs/remotes/origin/main ${CARGO_ADMISSION}`;
+  const expected = `cargo-test=cargo test --locked, ${clippyExecRow(PINNED, true)}, ratchet=${ratchet}, skills, corrections, feature-map, map-drift`;
   if (rows !== expected) throw new DriveFailure(`Cargo root: unexpected rows ${rows}`);
+  const exec = checks.find((check) => check.id === "ratchet-exec");
+  if ("phase" in exec || !exec.fix.includes(`install its tool (${CLIPPY_INSTALL})`)) {
+    throw new DriveFailure(
+      "the Cargo root's ratchet-exec row is not phase exec or lacks the install",
+    );
+  }
+  const config = readFileSync(join(dir, CLIPPY_CONFIG), "utf8");
+  console.log(`## ${CLIPPY_CONFIG}\n${config}`);
+  const missing = CLIPPY_SETTINGS.filter((line) => !config.split("\n").includes(line));
+  if (missing.length > 0) throw new DriveFailure(`${CLIPPY_CONFIG} lacks ${missing.join(", ")}`);
 }
 
 /**
  * Fails the drive unless `dir` holds no ESLint ratchet config and `text` (the next steps and
- * `AGENTS.md`) names no ESLint, but the baseline of Aletha's own rules with no install before it
- * and `aletha` with `.aletha/gate.json` as what admits a new rule.
+ * `AGENTS.md`) names no ESLint, but the clippy install before the baseline of clippy and Aletha's
+ * own rules, and clippy and `aletha` with clippy's paths and `.aletha/gate.json` as what admits a
+ * new rule.
  */
-function expectOwnRulesText(label, dir, text) {
+function expectClippyText(label, dir, text) {
   const named = text.match(/eslint/i);
   if (existsSync(join(dir, "eslint.config.ratchet.mjs")) || named !== null) {
     throw new DriveFailure(`${label}: expected no ESLint, found ${named?.[0] ?? "its config"}`);
   }
-  const baseline = [
-    `1. Create the baseline and commit .aletha/baseline.json:\n   rm -rf ${OWN_RULES} && `,
-    `( ${PINNED} rules --out ${OWN_RULES}/aletha-rules.sarif ) && ${PINNED} ratchet update --init --sarif ${OWN_RULES}/*.sarif\n`,
+  const lines = [
+    `1. Install ${CLIPPY_INSTALL} (init changes no manifest), then create the baseline and commit .aletha/baseline.json:\n`,
+    `   ${clippyStep(true)} && ${ownRulesStep(PINNED)} && ${PINNED} ratchet update --init --sarif ${CLIPPY_REPORTS}/*.sarif ${OWN_RULES}/*.sarif\n`,
+    `- After upgrading clippy or aletha or turning a rule on in \`${CLIPPY_CONFIG}\`,\n`,
+    "`.cargo/config.toml`, `rust-toolchain.toml`, `rust-toolchain` or `.aletha/gate.json`;\n",
   ];
-  for (const line of [...baseline, "- After upgrading aletha,\n", "`.aletha/gate.json`;\n"]) {
+  for (const line of lines) {
     if (!text.includes(line)) throw new DriveFailure(`${label}: the text does not name ${line}`);
   }
 }
@@ -638,8 +709,9 @@ function expectOwnRulesText(label, dir, text) {
 /**
  * A Cargo root (with `Cargo.lock`) without package.json: a bad `--repo` is refused after its six
  * detection lines, nothing written. Without `--cli` it is set up with this aletha's npm release
- * pinned as the CLI: the cargo row, the ratchet over Aletha's own rules and the built-ins, a
- * workflow with the Rust toolchain and no npm install; a second run keeps every path.
+ * pinned as the CLI: the cargo row, the clippy preset's config and `ratchet-exec` row, the ratchet
+ * over Aletha's own rules and the built-ins, a workflow with the Rust toolchain and no npm
+ * install; a second run keeps every path.
  */
 function driveCargoRoot() {
   const dir = makeTempDir();
@@ -667,7 +739,7 @@ function driveCargoRoot() {
     includes: [
       CARGO_DETECTION,
       `${CARGO_CREATED.map((path) => `created: ${path}`).join("\n")}\n`,
-      "init: 12 created, 0 updated, 0 kept\n",
+      "init: 13 created, 0 updated, 0 kept\n",
       "hooks: claude: stop hook in .claude/settings.json; no edit hook: no row of the gate takes edited files\n",
       "hooks: omp: stop hook in .omp/hooks/pre/aletha.ts; no edit hook: no row of the gate takes edited files\n",
     ],
@@ -688,15 +760,15 @@ function driveCargoRoot() {
   expectStartHooks("Cargo root", dir, PINNED);
   expectManifest("Cargo root", dir, {
     inputs: { cli: PINNED, harnesses: ["claude", "omp", "codex"], repo: "acme/crate" },
-    templated: [POLICY, ".aletha/gate.json", WORKFLOW, "AGENTS.md"],
+    templated: [POLICY, ".aletha/gate.json", CLIPPY_CONFIG, WORKFLOW, "AGENTS.md"],
   });
-  expectOwnRulesText(
+  expectClippyText(
     "Cargo root",
     dir,
     `${out.slice(out.indexOf("next:"))}${readFileSync(join(dir, "AGENTS.md"), "utf8")}`,
   );
   console.log(
-    "ok: no ESLint config, no edit hook; the baseline of aletha-rules and its admission on .aletha/gate.json named\n",
+    "ok: no ESLint config, no edit hook; the clippy install, the baseline of clippy and aletha-rules and their admission paths named\n",
   );
   expect(
     "the gate accepts the config; skills and corrections are green",
@@ -709,7 +781,7 @@ function driveCargoRoot() {
   );
   expect("a second run keeps every path", args, dir, {
     exit: 0,
-    includes: ["init: 0 created, 0 updated, 12 kept\n"],
+    includes: ["init: 0 created, 0 updated, 13 kept\n"],
   });
 }
 
@@ -980,10 +1052,11 @@ const PIP_LINT_IMPORTS = `python -I -c "import sys; from importlinter.cli import
 const DEPGUARD = `packages=$(go list -mod=readonly -deps -f '{{if .Module}}{{if .Module.Main}}{{.Dir}}{{end}}{{end}}' ./...) && go run -mod=readonly github.com/golangci/golangci-lint/v2/cmd/golangci-lint run --enable-only depguard --issues-exit-code 1 $packages`;
 
 /**
- * Roots that configure tools by a file of their own (`mypy`, `import-linter`, `depguard`), the
- * rows their gate config starts with, and per configured row what its fix names; a `[tool.mypy]`
- * or `[tool.importlinter]` table in `pyproject.toml` is not seen by names and gets no row, nor does
- * a golangci-lint config without Go.
+ * Roots that configure tools by a file of their own (`mypy`, `import-linter`, `depguard`,
+ * `cargo-deny`, `deptrac`), the rows their gate config starts with, and per configured row what
+ * its fix names; a `[tool.mypy]` or `[tool.importlinter]` table in `pyproject.toml` is not seen by
+ * names and gets no row, nor does a golangci-lint config without Go, nor a `.deny.toml`, nor a
+ * `deptrac.yml` or `deptrac.php`.
  */
 const CONFIGURED_ROOTS = [
   {
@@ -1046,6 +1119,48 @@ const CONFIGURED_ROOTS = [
     label: "a uv root with .golangci.yml",
     files: { "pyproject.toml": '[project]\nname = "app"\n', "uv.lock": "", ".golangci.yml": "" },
     rows: ["pytest=uv run pytest"],
+    installs: {},
+  },
+  {
+    label: "a Cargo root with deny.toml",
+    files: { "Cargo.toml": '[package]\nname = "app"\n', "Cargo.lock": "", "deny.toml": "" },
+    rows: [
+      "cargo-test=cargo test --locked",
+      "cargo-deny=cargo deny --locked --config deny.toml check",
+      clippyExecRow(CLI, true),
+    ],
+    installs: {
+      "cargo-deny":
+        "install cargo-deny with `cargo install --locked cargo-deny@<version>` on every machine and runner that runs the gate (no file of the repository pins it)",
+    },
+  },
+  {
+    label: "a Cargo root with .deny.toml",
+    files: { "Cargo.toml": '[package]\nname = "app"\n', ".deny.toml": "" },
+    rows: ["cargo-test=cargo test", clippyExecRow(CLI, false)],
+    installs: {},
+  },
+  {
+    label: "a Composer root with deptrac.yaml",
+    files: {
+      "composer.json": '{ "name": "acme/app" }\n',
+      "composer.lock": "{}\n",
+      "deptrac.yaml": "",
+    },
+    rows: [
+      "phpunit=vendor/bin/phpunit",
+      "deptrac=vendor/bin/deptrac analyse --config-file=deptrac.yaml --no-cache --no-progress",
+      phpmdExecRow(CLI),
+    ],
+    installs: {
+      deptrac:
+        "install deptrac with `composer require --dev deptrac/deptrac` (pinned in `composer.lock`)",
+    },
+  },
+  {
+    label: "a Composer root with deptrac.yml and deptrac.php",
+    files: { "composer.json": '{ "name": "acme/app" }\n', "deptrac.yml": "", "deptrac.php": "" },
+    rows: ["phpunit=vendor/bin/phpunit", phpmdExecRow(CLI)],
     installs: {},
   },
 ];
@@ -1158,6 +1273,93 @@ function driveGoRoot(manifest, text) {
   );
 }
 
+/**
+ * A Composer root with `composer.lock`: the PHPMD ruleset with the four thresholds PHPMD has, the
+ * `phpunit` row, a `ratchet-exec` row (phase `exec`) that runs PHPMD from `.aletha/ratchet` into
+ * SARIF and judges it, admitting on `composer.json`, `composer.lock` and `.aletha/gate.json`, its
+ * fix and the baseline step naming the Composer install, and the static `ratchet` row with
+ * Aletha's own rules alone.
+ */
+function driveComposerRoot() {
+  const dir = makeTempDir();
+  writeFileSync(join(dir, "composer.json"), '{ "name": "acme/app" }\n');
+  writeFileSync(join(dir, "composer.lock"), "{}\n");
+  const args = ["init", "--repo", "acme/app", "--harness", "codex", "--cli", CLI];
+  expect("a Composer root gets the PHPMD preset", args, dir, {
+    exit: 0,
+    includes: [
+      "build tools: composer (composer.json)\n",
+      `created: .aletha/corrections.jsonl\ncreated: ${PHPMD_CONFIG}\ncreated: AGENTS.md\n`,
+      `1. Install ${PHPMD_INSTALL} (init changes no manifest), then create the baseline and commit .aletha/baseline.json:\n`,
+      `   ${PHPMD_STEP} && ${ownRulesStep(CLI)} && ${CLI} ratchet update --init --sarif ${PHPMD_REPORTS}/*.sarif ${OWN_RULES}/*.sarif\n`,
+    ],
+  });
+  const config = readFileSync(join(dir, PHPMD_CONFIG), "utf8");
+  console.log(`## ${PHPMD_CONFIG}\n${config}`);
+  const missing = PHPMD_SETTINGS.filter((line) => !config.split("\n").includes(line));
+  if (missing.length > 0) throw new DriveFailure(`${PHPMD_CONFIG} lacks ${missing.join(", ")}`);
+  expectGateRows("Composer root", dir, [
+    "phpunit=vendor/bin/phpunit",
+    phpmdExecRow(CLI),
+    "ratchet (static)",
+  ]);
+  const { checks } = JSON.parse(readFileSync(join(dir, ".aletha/gate.json"), "utf8"));
+  expectFix("Composer root", checks, "ratchet-exec", `install its tool (${PHPMD_INSTALL})`);
+  const ratchet = ratchetRow(dir);
+  if (ratchet.run.includes("phpmd") || !ratchet.run.endsWith(` ${COMPOSER_ADMISSION}`)) {
+    throw new DriveFailure("the Composer root's ratchet row runs PHPMD or admits on other paths");
+  }
+  console.log(
+    "ok: the static ratchet row runs Aletha's own rules alone, admitting on the same paths\n",
+  );
+}
+
+const PSALM_REPORTS = ".aletha/.cache/ratchet-psalm";
+/** The Psalm step after PHPMD's on a Composer root with a Psalm config. */
+const PSALM_STEP = `rm -rf ${PSALM_REPORTS} && mkdir -p ${PSALM_REPORTS} && ( { vendor/bin/psalm --no-progress --no-cache --ignore-baseline --report-show-info=false --output-format=count --report=${PSALM_REPORTS}/psalm.sarif || [ "$?" -eq 2 ]; } )`;
+const PSALM_ADMISSION =
+  "--admit-new-rules-if-changed .aletha/ratchet composer.json composer.lock psalm.xml psalm.xml.dist .aletha/gate.json";
+const PSALM_INSTALL = "psalm with `composer require --dev vimeo/psalm` (pinned in `composer.lock`)";
+
+/**
+ * A Composer root with `composer.lock` and the repository's own `psalm.xml.dist`: the
+ * `ratchet-exec` row runs PHPMD, then Psalm with that config into SARIF, and judges both logs,
+ * admitting also on the two Psalm configs; its fix and the baseline step name both installs; init
+ * writes no Psalm config and leaves the repository's as it was.
+ */
+function driveComposerPsalmRoot() {
+  const dir = makeTempDir();
+  writeFileSync(join(dir, "composer.json"), '{ "name": "acme/app" }\n');
+  writeFileSync(join(dir, "composer.lock"), "{}\n");
+  const psalm = '<?xml version="1.0"?>\n<psalm errorLevel="3" />\n';
+  writeFileSync(join(dir, "psalm.xml.dist"), psalm);
+  const args = ["init", "--repo", "acme/app", "--harness", "codex", "--cli", CLI];
+  expect("a Composer root with psalm.xml.dist gets the Psalm step", args, dir, {
+    exit: 0,
+    includes: [
+      `created: .aletha/corrections.jsonl\ncreated: ${PHPMD_CONFIG}\ncreated: AGENTS.md\n`,
+      `1. Install ${PHPMD_INSTALL} and ${PSALM_INSTALL} (init changes no manifest), then create the baseline and commit .aletha/baseline.json:\n`,
+      `   ${PHPMD_STEP} && ${PSALM_STEP} && ${ownRulesStep(CLI)} && ${CLI} ratchet update --init --sarif ${PHPMD_REPORTS}/*.sarif ${PSALM_REPORTS}/*.sarif ${OWN_RULES}/*.sarif\n`,
+    ],
+  });
+  if (readFileSync(join(dir, "psalm.xml.dist"), "utf8") !== psalm) {
+    throw new DriveFailure("init changed the repository's psalm.xml.dist");
+  }
+  expectGateRows("Composer root with psalm.xml.dist", dir, [
+    "phpunit=vendor/bin/phpunit",
+    `ratchet-exec=${PHPMD_STEP} && ${PSALM_STEP} && ${CLI} ratchet check --sarif ${PHPMD_REPORTS}/*.sarif ${PSALM_REPORTS}/*.sarif --base refs/remotes/origin/main ${PSALM_ADMISSION}`,
+    "ratchet (static)",
+  ]);
+  const { checks } = JSON.parse(readFileSync(join(dir, ".aletha/gate.json"), "utf8"));
+  const installs = `install its tool (${PHPMD_INSTALL}; ${PSALM_INSTALL})`;
+  expectFix("Composer root with psalm.xml.dist", checks, "ratchet-exec", installs);
+  const ratchet = ratchetRow(dir);
+  if (ratchet.run.includes("vendor/bin/psalm") || !ratchet.run.endsWith(` ${PSALM_ADMISSION}`)) {
+    throw new DriveFailure("the static ratchet row runs Psalm or admits on other paths");
+  }
+  console.log("ok: the static ratchet row runs Aletha's own rules alone\n");
+}
+
 export default function drive() {
   for (const [name, stack] of Object.entries(REFERENCE)) driveReference(name, stack);
   driveExisting();
@@ -1169,6 +1371,8 @@ export default function drive() {
   drivePythonRoot();
   driveMixedPython();
   driveConfiguredTools();
+  driveComposerRoot();
+  driveComposerPsalmRoot();
   driveGoRoot("go.mod", "module example.com/app\n\ngo 1.26.0\n");
   driveGoRoot("go.work", "go 1.26.0\n\nuse ./app\n");
 }
