@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "issue": 935,
+  "reviewer": "omp task Review935",
+  "changedHash": "717e4fad2a7a23a237f779c6a615f8135582815dc0f0091799bb9ef1a590dea2",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/task/start.ts",
+      "line": 158,
+      "summary": "On Ready, `saveDecision` writes the record first and then removes the marker. A marker that survives, from a crash between those two writes or a hand-made file, stays through `start`. After that, every red `hook stop --local` on the resumed branch lets the session end. Fix: have `start` remove `blocked-<N>` under the state root, or refuse while it exists. Another way is for the Ready path to remove the marker before writing the record and put it back if the write fails.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/init-local.ts",
+      "line": 47,
+      "summary": "The return type's inline `stop: { next: string; handoff: string }` has mutable fields, while the rest of `InitialGateConfig` is readonly. Fix: mark `next` and `handoff` `readonly`, or give the stop block a named type.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/task/commands.ts",
+      "line": 233,
+      "summary": "The question check refuses only CR, LF, U+2028 and U+2029. Other control characters, such as ESC and U+0085, are stored and then printed as-is by `task next` and `task show`. Fix: also refuse `\\p{Cc}` except tab.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/drivers/task.mjs",
+      "line": 410,
+      "summary": "`features/task.md` now says starting clears a leftover blocked marker, but the `task` driver has no case for it. Fix: in `driveBlock`, after Ready, write `.aletha/.cache/blocked-2` again, run `start 2`, and throw `DriveFailure` if the marker is still there.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/task/commands.ts",
+      "line": 234,
+      "summary": "A question with ESC or NEL gets the message \"the question must be one non-blank line\", which doesn't say what is wrong. Fix: say something like \"one non-blank line without control characters\", and update the expected stderr in `block.test.ts` and the driver.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/935/summary.md",
+      "line": 9,
+      "summary": "The Changes list still says only a blank or multi-line question is refused, but `block` now also refuses control characters other than tabs. Fix: say \"a blank question, a line break or a control character other than a tab\".",
+      "resolution": "fixed"
+    }
+  ]
+}
