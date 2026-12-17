@@ -1,0 +1,2 @@
+{"schema":1,"session":"01a282fe-e99d-724c-a30d-7bdf879b6282","harness":"omp","at":"2026-12-17T08:00:13.861Z","models":[{"model":"gpt-6.3-astra","input":66633,"output":3670,"cacheRead":1036803,"cacheWrite":0,"cost":1.0945852},{"model":"claude-haiku-5-5","input":4,"output":25,"cacheRead":0,"cacheWrite":713,"cost":0.0001555}]}
+{"schema":1,"session":"01a28300-dfe6-733b-b4c4-29975ceefafa","harness":"omp","at":"2026-12-17T08:00:13.861Z","models":[{"model":"claude-opus-5-5","input":28,"output":5669,"cacheRead":732450,"cacheWrite":28509,"cost":0.48805399999999993}]}
