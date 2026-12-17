@@ -9,7 +9,8 @@
       "severity": "minor",
       "file": ".aletha/evidence/827/summary.md",
       "line": 18,
-      "summary": "Goal item 5 asks for the run URL and duration of `fixtures (vue)` and `audit (vue)`, but the summary only says \"CI discovers the fixture for its separate smoke and audit jobs\". No PR exists yet, so this has to come after the first `ship` push. The fix is to run `gh pr checks`, add both job URLs, their durations and their green status, as #841's summary does, and ship again."
+      "summary": "Goal item 5 asks for the run URL and duration of `fixtures (vue)` and `audit (vue)`, but the summary only says \"CI discovers the fixture for its separate smoke and audit jobs\". No PR exists yet, so this has to come after the first `ship` push. The fix is to run `gh pr checks`, add both job URLs, their durations and their green status, as #841's summary does, and ship again.",
+      "resolution": "fixed"
     },
     {
       "severity": "minor",
