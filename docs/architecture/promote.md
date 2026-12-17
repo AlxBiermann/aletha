@@ -121,8 +121,9 @@
       the proof commands an agent gives or a record holds, but judge no tree), `usage record`
       (`ticket.mjs ship` before the evidence commit; it reads the policy JSON and the harnesses'
       session files, no code), and the built-ins `map lint`, `map drift`, `correct check`,
-      `skills lint`, `gate codeowners` and `evidence check` (it reads the record and asks git;
-      it runs no proof). `verify` fails with the reason that judged-tree code
+      `skills lint`, `gate codeowners`, `evidence check` (it reads the record and asks git;
+      it runs no proof) and `receipt check` (it reads the receipt and bundle files and asks git
+      for the base's policy and keys). `verify` fails with the reason that judged-tree code
       would run inside the judge. So does any use of the runner function other than a named
       import and a direct call.
     - The test pins the modules that name the bundle file, and the modules that start Node
