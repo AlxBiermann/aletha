@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "issue": 1005,
+  "reviewer": "omp task ScratchReview",
+  "changedHash": "53d2ac80a080fd652bffbf5c136ea1231b92e35766e5828ece136799f890e589",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/testing/scratch-git.test.ts",
+      "line": 86,
+      "summary": "`toThrow(/config/)` (and `/git init/` on line 82) also matches the command line that Node puts in every failure message, so it does not show why setup failed; assert Git's reason instead, such as `/not a git repository/`.",
+      "resolution": "wontfix: The test checks which command failed and verifies both configs stayed unchanged without depending on Git's version-specific diagnostic wording."
+    }
+  ]
+}
