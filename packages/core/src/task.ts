@@ -1,5 +1,4 @@
 import { z } from "zod";
-import type { TextHash } from "./repo-signals-files.ts";
 
 // A task of the local tracker (docs/architecture/local-mode.md, "Tasks"): `.aletha/tasks/<N>.md`,
 // a title line and a body the user and the agent edit, and `.aletha/tasks/<N>.json`, the record
@@ -11,7 +10,8 @@ export const TASKS_DIR = ".aletha/tasks";
 export const TASK_STATUSES = ["Backlog", "Ready", "In progress", "Done"] as const;
 export const TASK_PRIORITIES = ["P0", "P1", "P2"] as const;
 export const TASK_SIZES = ["XS", "S", "M", "L", "XL"] as const;
-const TASK_PLAYBOOKS: readonly string[] = ["feature", "bugfix", "chore"];
+const PR_TYPES: Record<string, string> = { feature: "feat", bugfix: "fix", chore: "chore" };
+const TASK_PLAYBOOKS = Object.keys(PR_TYPES);
 const SECTIONS = ["Goal", "Proof criteria", "Scope", "Blocked by", "Playbook"] as const;
 
 export type TaskStatus = (typeof TASK_STATUSES)[number];
@@ -229,7 +229,19 @@ export interface TaskRecord {
   question: string | null;
   branch: string | null;
   createdAt: string;
+  prUrl?: string | undefined;
 }
+
+export const taskPullUrl = z.string().refine((value) => {
+  const url = URL.parse(value);
+  return (
+    url !== null &&
+    /^https?:\/\//.test(value) &&
+    !url.username &&
+    !url.password &&
+    !/[\s\p{Cc}]/u.test(value)
+  );
+}, "must be an HTTP(S) URL without credentials");
 
 /** The schema of the record of task `id`: its `id` key must name it. */
 function recordSchema(id: number): z.ZodType<TaskRecord> {
@@ -254,6 +266,7 @@ function recordSchema(id: number): z.ZodType<TaskRecord> {
       question: z.string({ error: "must be a string or null" }).nullable(),
       branch: z.string({ error: "must be a branch name or null" }).min(1).nullable(),
       createdAt: z.iso.datetime({ error: "must be an ISO 8601 time" }),
+      prUrl: taskPullUrl.optional(),
     },
     // An unknown key keeps zod's message, which names it.
     {
@@ -271,13 +284,17 @@ export class TaskError extends Error {
     this.name = "TaskError";
     this.issues = issues;
   }
+
+  static fromZod(error: z.ZodError): TaskError {
+    return new TaskError(issueLines(error));
+  }
 }
 
 /** Validates the parsed JSON of `<id>.json`; throws a `TaskError` naming each key. */
 export function parseTaskRecord(input: unknown, id: number): TaskRecord {
   const result = recordSchema(id).safeParse(input);
   if (result.success) return result.data;
-  throw new TaskError(issueLines(result.error));
+  throw TaskError.fromZod(result.error);
 }
 
 /** One `<key>: <message>` line per issue of `error`. */
@@ -442,6 +459,22 @@ function rawSection(body: string, name: string): string[] {
   return [];
 }
 
+/** Keep Markdown (including fenced examples) for display, but read the playbook as lint does. */
+export function taskSections(body: string) {
+  const playbook = scanSections(body, 1).find((section) => section.name === "Playbook");
+  const name = playbook?.lines
+    .map((line) => line.text)
+    .join("\n")
+    .trim();
+  const type = name && Object.hasOwn(PR_TYPES, name) ? PR_TYPES[name] : undefined;
+  if (!type) throw new TaskError([`expected a playbook: ${TASK_PLAYBOOKS.join(", ")}`]);
+  return {
+    goal: rawSection(body, "Goal").join("\n").trim(),
+    criteria: rawSection(body, "Proof criteria").join("\n").trim(),
+    type,
+  };
+}
+
 /**
  * The `## Proof criteria` section of `body` as `aletha task start` freezes and hashes it, Stage 0's
  * normalisation (`tools/ticket/criteria.mjs`): LF line endings, HTML comments dropped, trimmed,
@@ -458,62 +491,4 @@ export function normaliseTaskCriteria(body: string): string | null {
     .split("\n")
     .map((line) => line.replace(/[ \t]+$/, "").replace(/^(\s*[-*] )\[[xX]\]/, "$1[ ]"))
     .join("\n");
-}
-
-/** `criteria.json` of a task's evidence folder: Stage 0's record (`validateCriteria`). */
-export interface FrozenCriteria {
-  schema: 1;
-  issue: number;
-  /** The sha256 of `criteria`, lowercase hex. */
-  hash: string;
-  criteria: string;
-  /** `YYYY-MM-DD`. */
-  frozenAt: string;
-  changes: { at: string; hash: string; reason: string }[];
-}
-
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
-
-/** The record that freezes the normalised `criteria` of task `issue` on day `at`. */
-export function freezeTaskCriteria(
-  issue: number,
-  criteria: string,
-  at: string,
-  hash: TextHash,
-): FrozenCriteria {
-  return { schema: 1, issue, hash: hash(criteria), criteria, frozenAt: at, changes: [] };
-}
-
-/** The schema of `criteria.json` of task `issue`, whose `hash` must be `hash` of its text. */
-function frozenSchema(issue: number, hash: TextHash): z.ZodType<FrozenCriteria> {
-  const sha256 = z.string().regex(/^[0-9a-f]{64}$/, "must be 64 lowercase hex characters");
-  const day = z
-    .string({ error: "must be a YYYY-MM-DD date" })
-    .regex(DAY, "must be a YYYY-MM-DD date");
-  return z
-    .strictObject({
-      schema: z.literal(1, { error: "must be 1" }),
-      issue: z.literal(issue, { error: `must be ${String(issue)}` }),
-      hash: sha256,
-      criteria: z.string({ error: "must be the normalised criteria text" }).min(1),
-      frozenAt: day,
-      changes: z.array(
-        z.strictObject({
-          at: day,
-          hash: sha256,
-          reason: z.string().regex(/\S/, "must not be blank"),
-        }),
-      ),
-    })
-    .refine((record) => record.hash === hash(record.criteria), {
-      path: ["hash"],
-      message: 'is not the sha256 of "criteria"; the frozen record was edited',
-    });
-}
-
-/** Validates the parsed `criteria.json` of task `issue`; throws a `TaskError` naming each key. */
-export function parseFrozenCriteria(input: unknown, issue: number, hash: TextHash): FrozenCriteria {
-  const result = frozenSchema(issue, hash).safeParse(input);
-  if (result.success) return result.data;
-  throw new TaskError(issueLines(result.error));
 }

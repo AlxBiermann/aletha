@@ -284,3 +284,5 @@ Each ticket of #918 adds its line here.
     "handoff": "Round {rounds} is still red. Stop fixing and run `aletha task block {issue} \"<what each round tried and what is still red>\"`."
   }
   ```
+
+- #937: `aletha task pr [<N>] [--remote <name>] [--repo <owner>/<repo>] [--api-url <url>]` pushes a clean, verified Done branch and opens a draft or replaces the description of its open pull request. `task show` includes the saved URL. Run `aletha task done` again for older tasks or after changing the branch or proofs. For a local base, pass `--remote`; without `board.repo` or a GitHub remote URL, pass `--repo`. Set `GITHUB_TOKEN` or `GH_TOKEN` with pull request write access. Proof output is published as recorded and must contain no secrets.
