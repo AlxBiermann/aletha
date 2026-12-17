@@ -61,12 +61,6 @@
     "packages/cli/src/hook/stop.ts": {
       "aletha/no-swallowed-catch": 2
     },
-    "packages/cli/src/init/detect.ts": {
-      "aletha/no-swallowed-catch": 1
-    },
-    "packages/cli/src/init/setup/files.ts": {
-      "aletha/no-swallowed-catch": 1
-    },
     "packages/cli/src/init/setup/run.test.ts": {
       "max-lines": 1
     },
@@ -156,9 +150,6 @@
     },
     "packages/core/src/init-hooks.test.ts": {
       "max-lines": 1
-    },
-    "packages/core/src/init-hooks.ts": {
-      "aletha/no-swallowed-catch": 2
     },
     "packages/core/src/metrics.ts": {
       "aletha/no-swallowed-catch": 1

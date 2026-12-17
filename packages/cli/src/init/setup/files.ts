@@ -10,7 +10,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import type { Stats } from "node:fs";
+import type { Dirent, Stats } from "node:fs";
 import { dirname, join } from "node:path";
 
 /**
@@ -129,12 +129,17 @@ export function createLink(root: string, path: string, target: string): void {
  */
 export function subfolders(root: string, path: string): string[] {
   if (inspect(root, path).kind !== "folder") return [];
+  const folder = join(root, path);
+  let entries: Dirent[];
   try {
-    return readdirSync(join(root, path), { withFileTypes: true })
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => entry.name)
-      .sort();
-  } catch {
-    return [];
+    entries = readdirSync(folder, { withFileTypes: true });
+  } catch (error) {
+    if (!(error instanceof Error && "code" in error)) throw error;
+    if ("path" in error || error.code === "ERR_ACCESS_DENIED") return [];
+    throw error;
   }
+  return entries
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .sort();
 }
