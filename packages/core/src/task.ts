@@ -11,7 +11,8 @@ export const TASKS_DIR = ".aletha/tasks";
 export const TASK_STATUSES = ["Backlog", "Ready", "In progress", "Done"] as const;
 export const TASK_PRIORITIES = ["P0", "P1", "P2"] as const;
 export const TASK_SIZES = ["XS", "S", "M", "L", "XL"] as const;
-const TASK_PLAYBOOKS: readonly string[] = ["feature", "bugfix", "chore"];
+const PR_TYPES: Record<string, string> = { feature: "feat", bugfix: "fix", chore: "chore" };
+const TASK_PLAYBOOKS = Object.keys(PR_TYPES);
 const SECTIONS = ["Goal", "Proof criteria", "Scope", "Blocked by", "Playbook"] as const;
 
 export type TaskStatus = (typeof TASK_STATUSES)[number];
@@ -458,13 +459,16 @@ function rawSection(body: string, name: string): string[] {
 /** Keep Markdown (including fenced examples) for display, but read the playbook as lint does. */
 export function taskSections(body: string) {
   const playbook = scanSections(body, 1).find((section) => section.name === "Playbook");
+  const name = playbook?.lines
+    .map((line) => line.text)
+    .join("\n")
+    .trim();
+  const type = name && Object.hasOwn(PR_TYPES, name) ? PR_TYPES[name] : undefined;
+  if (!type) throw new TaskError([`expected a playbook: ${TASK_PLAYBOOKS.join(", ")}`]);
   return {
     goal: rawSection(body, "Goal").join("\n").trim(),
     criteria: rawSection(body, "Proof criteria").join("\n").trim(),
-    playbook: playbook?.lines
-      .map((line) => line.text)
-      .join("\n")
-      .trim(),
+    type,
   };
 }
 

@@ -136,7 +136,7 @@ export async function runPr(
     return 0;
   } catch (error) {
     if (error instanceof TaskFailure || error instanceof GithubFailure) {
-      context.error(error.message.replace(/[\r\n]+/g, " "));
+      context.error(error.message.replace(/^task: /, "task pr: ").replace(/[\r\n]+/g, " "));
     } else if (
       error instanceof TaskError ||
       error instanceof EvidenceFailure ||

@@ -714,7 +714,7 @@ describe("aletha task done", () => {
         { id: "test", phase: "exec", run: 'echo test >> "$REPORT_LOG"' },
       ]);
       const refs = git(repo.tree, repo.env, "show-ref");
-      const verified = `verified: #2 on ${BRANCH}: 2 proof(s), gate green\nnext: the branch is local and unmerged; push it the way your team does\n`;
+      const verified = `verified: #2 on ${BRANCH}: 2 proof(s), gate green\nnext: the branch is local and unmerged; push it the way your team does\noptional: aletha task pr publishes the branch and proof output on GitHub\n`;
       for (const attempt of [1, 2]) {
         const result = task(repo, "done");
         expect(result.status).toBe(0);

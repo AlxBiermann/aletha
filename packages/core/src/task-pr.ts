@@ -54,23 +54,10 @@ function evidence({ runs, transcriptOf, strip }: Description) {
   return { table: header + rows.join("\n"), transcripts };
 }
 
-function typeOf(playbook: string | undefined): string {
-  switch (playbook) {
-    case "feature":
-      return "feat";
-    case "bugfix":
-      return "fix";
-    case "chore":
-      return "chore";
-    default:
-      throw new TaskError(["expected a feature, bugfix or chore playbook"]);
-  }
-}
-
 /** The table and verification scope always survive. Remove whole transcripts, last first. */
 export function renderTaskPr(input: Description): { title: string; body: string } {
-  const { goal, criteria, playbook } = taskSections(input.body);
-  const title = `${typeOf(playbook)}: ${input.title}`;
+  const { goal, criteria, type } = taskSections(input.body);
+  const title = `${type}: ${input.title}`;
   if (!goal || !criteria) throw new TaskError(["missing task goal or proof criteria"]);
   const { table, transcripts } = evidence(input);
   const start = [

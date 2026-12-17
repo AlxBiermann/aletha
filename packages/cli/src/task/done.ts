@@ -171,6 +171,7 @@ export async function runDone(reason: string | undefined): Promise<number> {
       `verified: #${String(repo.issue)} on ${repo.branch}: ${String(verified.length)} proof(s), gate green`,
     );
     console.log("next: the branch is local and unmerged; push it the way your team does");
+    console.log("optional: aletha task pr publishes the branch and proof output on GitHub");
     return 0;
   } catch (error) {
     if (error instanceof TaskFailure || error instanceof GateRefusal) console.error(error.message);

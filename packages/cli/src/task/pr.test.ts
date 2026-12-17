@@ -319,7 +319,7 @@ describe("aletha task pr", { timeout: 30_000 }, () => {
     git("switch", "-q", branch);
     const result = await publish(repo);
     expect(result.code).toBe(1);
-    expect(result.output.join(" ")).toMatch(/rejected|non-fast-forward/);
+    expect(result.output.join(" ")).toMatch(/^task pr: .*?(rejected|non-fast-forward)/);
     expect(result.calls).toEqual([]);
     expect(tip()).toBe(other);
     expect(repo.record()).not.toContain("prUrl");
