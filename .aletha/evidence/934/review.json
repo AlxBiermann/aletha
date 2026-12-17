@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "issue": 934,
+  "reviewer": "omp task LocalReview",
+  "changedHash": "cacceeadde4bf169538bfaef5daa0ceb305740a11744c5a1c397ac1f58a74452",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/cli/src/task/done.ts",
+      "line": 46,
+      "summary": "When the Aletha files live in the work tree, done requires a fully clean tree at the start and after each proof and the gate, but writes the task record, criteria.json and evidence.json there; leave the task store and evidence folders out of both checks as start already does and add a test for done in that mode.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/task/done.ts",
+      "line": 79,
+      "summary": "When a proof writes a file, the refusal reuses start's advice to commit or stash them first; say that P1 changed the work tree and name the files.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/task/done.ts",
+      "line": 140,
+      "summary": "Closing parents goes up only one level, so a grandparent can stay open; repeat the rule up the parent chain.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/task/done.ts",
+      "line": 120,
+      "summary": "The parent rule is decision logic inside finish, between the file reads and writes, and is tested only through the CLI; move it to a pure, tested function in packages/core/src/task.ts.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/drivers/task.mjs",
+      "line": 468,
+      "summary": "Some claims in the feature map's done entry have no driver case: refusing a dirty work tree, refusing a proof that changes the tree, and the changes entry with date, hash and reason; add a case for each.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/features/task.md",
+      "line": 67,
+      "summary": "No driver case covers the new claim that done ignores .aletha/tasks/ and .aletha/evidence/ when the repository holds the local tracker; add a driver case that keeps the policy in the work tree and runs done there, also covering start's matching claim.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/task/task.test.ts",
+      "line": 880,
+      "summary": "The new done test sits under describe(\"aletha task start in a work tree that keeps its Aletha files\"); rename the block so it covers both commands.",
+      "resolution": "fixed"
+    }
+  ]
+}
