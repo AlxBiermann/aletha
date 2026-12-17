@@ -1,7 +1,7 @@
 // Driver of features/init-local.md: `aletha init --local`. Contract: ../SKILL.md.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, readFileSync, realpathSync } from "node:fs";
+import { cpSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import {
   BIN,
@@ -9,6 +9,7 @@ import {
   ENV,
   FIXTURES,
   OWNER_MARKER,
+  ROOT,
   git,
   initRepo,
   makeTempDir,
@@ -26,13 +27,14 @@ const CREATED = [
   ".agents/skills/work-task",
   ".aletha/policy.json",
   ".aletha/gate.json",
+  "eslint.config.ratchet.mjs",
   ".aletha/corrections.jsonl",
 ];
 /** The start of the `feature-map` row's fix in the gate config `init --local` writes. */
 const FEATURE_MAP_FIX =
   "fix: a repository without a verify-<app> skill has no feature map yet: run the `create-verification-skill` skill in your harness";
 /** How the temp repositories run this checkout's CLI; the transcript shows it as `<BIN>`. */
-const CLI = `node ${BIN}`;
+const CLI = `node ${/^[\w./-]+$/.test(BIN) ? BIN : `'${BIN.replaceAll("'", "'\\''")}'`}`;
 /** The variables that move a harness's user-level folder: dropped, so only the temp home counts. */
 const MOVED = ["CLAUDE_CONFIG_DIR", "CODEX_HOME", "PI_CODING_AGENT_DIR", "CURSOR_PROJECT_DIR"];
 const USER_ENV = Object.fromEntries(Object.entries(ENV).filter(([key]) => !MOVED.includes(key)));
@@ -63,6 +65,7 @@ function expect({ label, args, cwd, home, user, exit, includes }) {
     );
   }
   console.log("ok\n");
+  return result.stdout;
 }
 
 /** Fails the drive unless the repository's `git status --porcelain` is empty and its config as it was. */
@@ -111,6 +114,72 @@ function expectTaskSkills(name, folder, run) {
   });
 }
 
+/** Run step 1 with the checkout's install and exercise the full row and per-file check. */
+function driveRatchet(run, folder, config, output) {
+  const { cwd, home, user } = run;
+  const args = ["gate", "run", "--only", "ratchet"];
+  expect({
+    label: "ratchet: the missing install is red with a local fix",
+    args,
+    ...run,
+    exit: 1,
+    includes: ["npm install --prefix", "eslint eslint-plugin-aletha", "gate: RED (ratchet)"],
+  });
+  expectUntouched("missing install", cwd, config);
+  const modules = join(folder, "node_modules");
+  mkdirSync(join(modules, ".bin"), { recursive: true });
+  symlinkSync(join(ROOT, "node_modules/eslint"), join(modules, "eslint"));
+  symlinkSync("../eslint/bin/eslint.js", join(modules, ".bin/eslint"));
+  symlinkSync(join(ROOT, "packages/eslint-plugin"), join(modules, "eslint-plugin-aletha"));
+  const command = output.split("\n").find((line) => line.includes("ratchet update --init"));
+  if (!command) throw new DriveFailure("ratchet: missing baseline command");
+  const baseline = spawnSync("/bin/sh", ["-c", command], {
+    cwd,
+    encoding: "utf8",
+    env: { ...USER_ENV, ALETHA_HOME: home, HOME: user },
+  });
+  const result = baseline.stdout + baseline.stderr;
+  console.log(
+    masked(`## ratchet: create the baseline\n$ ${command.trim()}\n${result}`, home, user),
+  );
+  const path = join(folder, ".aletha/baseline.json");
+  if (baseline.status !== 0 || !result.includes(`wrote ${path},`)) {
+    throw new DriveFailure("ratchet: the printed command did not create the local baseline");
+  }
+  expect({
+    label: "ratchet: the work tree passes against the local baseline",
+    args,
+    ...run,
+    exit: 0,
+    includes: ["✔ ratchet", "gate: GREEN"],
+  });
+  expectUntouched("local baseline", cwd, config);
+  const file = "src/change.jsx";
+  writeFileSync(join(cwd, file), 'import { useEffect } from "react";\nuseEffect(() => {}, []);\n');
+  const suppressions = "eslint-suppressions.json";
+  writeFileSync(
+    join(cwd, suppressions),
+    JSON.stringify({ [file]: { "aletha/no-use-effect": { count: 1 } } }),
+  );
+  git(["add", file, suppressions], cwd);
+  git(["commit", "-qm", "add an effect suppressed by the work tree"], cwd);
+  for (const extra of [[], ["--edited", file]]) {
+    expect({
+      label: `ratchet: the ${extra.length ? "edit" : "full"} check reports the effect and fix`,
+      args: [...args, ...extra],
+      ...run,
+      exit: 1,
+      includes: [
+        `${file}: aletha/no-use-effect 1 > 0 allowed`,
+        `${file}:2:1`,
+        "Fix: compute the value during render",
+        "gate: RED (ratchet)",
+      ],
+    });
+    expectUntouched("ratchet", cwd, config);
+  }
+}
+
 function driveReference(name) {
   const tree = referenceRepo(name);
   const config = readFileSync(join(tree, ".git/config"), "utf8");
@@ -131,13 +200,15 @@ function driveReference(name) {
       `local: this repository has no local folder (${folder}); create it with aletha init --local\n`,
     ],
   });
-  expect({
+  const output = expect({
     label: `${name}: init --local sets the local folder up`,
     args: ["init", "--local", "--cli", CLI],
     ...run,
     exit: 0,
     includes: [
-      `ci: none\nlocal folder: ${folder}\n${CREATED.map((path) => `created: ${path}\n`).join("")}init: 6 created, 0 updated, 0 kept\nnext:\n`,
+      `ci: none\nlocal folder: ${folder}\n${CREATED.map((path) => `created: ${path}\n`).join("")}init: 7 created, 0 updated, 0 kept\nnext:\n1. `,
+      `   npm install --prefix "${folder}" eslint eslint-plugin-aletha`,
+      `${CLI} ratchet update --init --eslint-json`,
       `   claude: ${CLI} hook stop --harness claude --local\n`,
       `   codex: ${CLI} hook stop --harness codex --local\n`,
       `   ${CLI} gate run\n`,
@@ -186,15 +257,19 @@ function driveReference(name) {
     includes: ["✖ feature-map\n", FEATURE_MAP_FIX, "gate: RED (feature-map)\n"],
   });
   expectUntouched(name, tree, config);
-  expect({
+  if (name === "vite-react") driveRatchet(run, folder, config, output);
+  const second = expect({
     label: `${name}: a second run keeps every path`,
     args: ["init", "--local", "--cli", CLI],
     ...run,
     exit: 0,
     includes: [
-      `${CREATED.map((path) => `kept: ${path}\n`).join("")}init: 0 created, 0 updated, 6 kept\n`,
+      `${CREATED.map((path) => `kept: ${path}\n`).join("")}init: 0 created, 0 updated, 7 kept\n`,
     ],
   });
+  if (name === "vite-react" && second.includes("ratchet update --init")) {
+    throw new DriveFailure("ratchet: asked to create a baseline that already exists");
+  }
   expectUntouched(name, tree, config);
 }
 
@@ -238,7 +313,7 @@ function driveUserLevel() {
       `hooks: cursor: stop hook in ${paths.cursor[0]}; per-edit feedback is not wired for cursor\n`,
       `hooks: codex: stop hook in ${paths.codex[0]}; per-edit feedback is not wired for codex\n`,
       `hooks: omp: stop and edit hook in ${paths.omp[0]}\n`,
-      "init: 14 created, 0 updated, 0 kept\n",
+      "init: 15 created, 0 updated, 0 kept\n",
       `claude: add ${JSON.stringify(home)} to sandbox.filesystem.allowWrite in ${paths.claude[0]}\n`,
       "open /hooks in Codex",
     ],
@@ -262,7 +337,7 @@ function driveUserLevel() {
     exit: 0,
     includes: [
       all.map((path) => `kept: ${path}\n`).join(""),
-      "init: 6 created, 0 updated, 8 kept\n",
+      "init: 7 created, 0 updated, 8 kept\n",
     ],
   });
   expect({

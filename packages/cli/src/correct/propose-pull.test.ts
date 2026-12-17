@@ -12,7 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { runCli } from "../testing/index.ts";
+import { configureScratchGit, initScratchGit, runCli } from "../testing/index.ts";
 
 const BIN = join(resolve(import.meta.dirname, "../../../.."), "packages/cli/src/bin.ts");
 const QUEUE = ".aletha/corrections.jsonl";
@@ -112,12 +112,13 @@ function commit(dir: string, message: string[], files: Record<string, string | n
  */
 function repo() {
   const dir = tempDir();
-  git(dir, "init", "-q", "-b", "main");
+  initScratchGit({ cwd: dir, env: ENV, quiet: true, branch: "main" });
   const base = commit(dir, ["base"], {
     [QUEUE]: `${[line(record(5)), line(record(6))].join("\n")}\n`,
   });
   const clone = join(tempDir(), "clone");
   git(dir, "clone", "-q", dir, clone);
+  configureScratchGit({ cwd: clone, env: ENV });
   git(clone, "checkout", "-q", "-b", "feature");
   const bad = commit(clone, ["mistake"], { "mistake.txt": "x\n" });
   const fix = commit(clone, ["review fix"], { "mistake.txt": null, "feature.txt": "y\n" });
@@ -127,7 +128,7 @@ function repo() {
   const stray = commit(clone, ["stray"], { "stray.txt": "z\n" });
   const ahead = commit(clone, ["ahead"], { "ahead.txt": "a\n" });
   const unrelated = join(tempDir(), "unrelated");
-  git(dir, "init", "-q", "-b", "main", unrelated);
+  initScratchGit({ cwd: dir, env: ENV, target: unrelated, quiet: true, branch: "main" });
   const foreign = commit(unrelated, ["foreign"], { "f.txt": "f\n" });
   git(unrelated, "update-ref", REF, foreign);
   const out = join(dir, "bundles");

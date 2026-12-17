@@ -13,7 +13,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
-import { runCli } from "../testing/index.ts";
+import { initScratchGit, runCli } from "../testing/index.ts";
 import {
   RATCHET_ESLINT_CONFIG_PATH,
   SIGNAL_LIMITS,
@@ -118,9 +118,7 @@ function bundle(issue: number): Files {
 
 /** Makes `dir` an empty repository on `main` with its root commit on 11-01. */
 function buildRepo(dir: string): void {
-  git(dir, ["init", "-q", "-b", "main"]);
-  git(dir, ["config", "gc.auto", "0"]);
-  git(dir, ["config", "maintenance.auto", "false"]);
+  initScratchGit({ cwd: dir, env: ENV, quiet: true, branch: "main" });
   commit(dir, "root", "2026-11-01T09:00:00Z");
 }
 

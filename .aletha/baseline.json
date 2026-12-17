@@ -281,7 +281,7 @@
   },
   "values": {
     "packages/cli/src/correct/correct.test.ts": {
-      "max-lines": [1106]
+      "max-lines": [1104]
     },
     "packages/cli/src/correct/propose.test.ts": {
       "max-lines": [706]

@@ -1,4 +1,3 @@
-import { spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -12,7 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { runCli } from "../testing/index.ts";
+import { initScratchGit, runCli } from "../testing/index.ts";
 import { checkQueueFile } from "./check.ts";
 
 // `aletha correct check` on every shared case of `fixtures/corrections/cases.json`, each run on a
@@ -174,8 +173,7 @@ const ENV: NodeJS.ProcessEnv = {
 /** A temp git repo with the queue `content` (`null`: none). */
 function repoWithQueue(content: string | null): string {
   const dir = tempDir();
-  const result = spawnSync("git", ["init", "-q", "-b", "main"], { cwd: dir, env: ENV });
-  if (result.status !== 0) throw new Error(`git init: ${String(result.stderr)}`);
+  initScratchGit({ cwd: dir, env: ENV, quiet: true, branch: "main" });
   writeQueue(dir, content);
   return dir;
 }

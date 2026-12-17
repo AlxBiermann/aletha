@@ -1,0 +1,113 @@
+{
+  "schema": 1,
+  "issue": 827,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Frozen offline install matches the Vue manifest without fixture packages",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'pnpm --dir fixtures/reference/vue install --frozen-lockfile --lockfile-only --offline --config.trust-lockfile=true'",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/827/P1.txt",
+      "sourceHash": "c7a03496eaa6c2a89598573dce266ed1323e9c89cc46cc27ba5004cbb49bedc3",
+      "changeHash": "7152d88a0e369b0969b7870073e1f39d5b816716d051c02a3ec3da39cbc5970e"
+    },
+    {
+      "id": "P2",
+      "claim": "A drifted Vue version is rejected by the frozen lockfile",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'sed -i.bak \"s/\\\"vue\\\": \\\"3\\.5\\.[0-9]*\\\"/\\\"vue\\\": \\\"3.5.0\\\"/\" fixtures/reference/vue/package.json && pnpm --dir fixtures/reference/vue install --frozen-lockfile --lockfile-only --offline --config.trust-lockfile=true'",
+      "expectExit": 1,
+      "expectOutput": "specifiers in the lockfile don't match",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/827/P2.txt",
+      "sourceHash": "c7a03496eaa6c2a89598573dce266ed1323e9c89cc46cc27ba5004cbb49bedc3",
+      "changeHash": "7152d88a0e369b0969b7870073e1f39d5b816716d051c02a3ec3da39cbc5970e"
+    },
+    {
+      "id": "P3",
+      "claim": "The root workspace contains multiple projects but no fixtures",
+      "command": "pnpm ls -r --depth -1 --json | node -e 'const p = JSON.parse(require(\"node:fs\").readFileSync(0, \"utf8\")); const f = p.filter((x) => x.path.includes(\"/fixtures/\")).length; console.log(\"projects: \" + p.length + \", under fixtures/: \" + f); process.exit(f === 0 && p.length > 1 ? 0 : 1)'",
+      "expectExit": 0,
+      "expectOutput": "under fixtures/: 0$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/827/P3.txt",
+      "sourceHash": "c7a03496eaa6c2a89598573dce266ed1323e9c89cc46cc27ba5004cbb49bedc3",
+      "changeHash": "7152d88a0e369b0969b7870073e1f39d5b816716d051c02a3ec3da39cbc5970e"
+    },
+    {
+      "id": "P4",
+      "claim": "Exactly the Vue manifest, lockfile and workspace need the owner",
+      "command": "node tools/gate/checks/protected-paths.mjs --files-from <(git ls-files -co --exclude-standard fixtures/reference/vue)",
+      "expectExit": 1,
+      "expectOutput": "^fixtures/reference/vue/package\\.json ← fixtures/reference/\\*/package\\.json\\nfixtures/reference/vue/pnpm-lock\\.yaml ← \\*\\*/pnpm-lock\\.yaml\\nfixtures/reference/vue/pnpm-workspace\\.yaml ← \\*\\*/pnpm-workspace\\.yaml$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/827/P4.txt",
+      "sourceHash": "c7a03496eaa6c2a89598573dce266ed1323e9c89cc46cc27ba5004cbb49bedc3",
+      "changeHash": "7152d88a0e369b0969b7870073e1f39d5b816716d051c02a3ec3da39cbc5970e"
+    },
+    {
+      "id": "P5",
+      "claim": "All remaining Vue fixture files are unprotected",
+      "command": "node tools/gate/checks/protected-paths.mjs --files-from <(git ls-files -co --exclude-standard fixtures/reference/vue | grep -vxE 'fixtures/reference/vue/(package\\.json|pnpm-lock\\.yaml|pnpm-workspace\\.yaml)')",
+      "expectExit": 0,
+      "expectOutput": "no protected paths touched \\([1-9][0-9]* files checked\\)",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/827/P5.txt",
+      "sourceHash": "c7a03496eaa6c2a89598573dce266ed1323e9c89cc46cc27ba5004cbb49bedc3",
+      "changeHash": "7152d88a0e369b0969b7870073e1f39d5b816716d051c02a3ec3da39cbc5970e"
+    },
+    {
+      "id": "P6",
+      "claim": "The tracked Vue fixture has no TypeScript, jsconfig or agent hints",
+      "command": "git ls-files fixtures/reference/vue | node -e 'const f = require(\"node:fs\").readFileSync(0, \"utf8\").split(\"\\n\").filter(Boolean); const bad = f.filter((p) => /\\.(ts|tsx|mts|cts)$|\\/(tsconfig[^/]*|jsconfig)\\.json$|\\/(AGENTS|CLAUDE)\\.md$|\\/\\.agents\\//.test(p)); console.log(\"files: \" + f.length + \", TypeScript, jsconfig or agent files: \" + bad.length); process.exit(f.length > 0 && bad.length === 0 ? 0 : 1)'",
+      "expectExit": 0,
+      "expectOutput": "TypeScript, jsconfig or agent files: 0$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/827/P6.txt",
+      "sourceHash": "c7a03496eaa6c2a89598573dce266ed1323e9c89cc46cc27ba5004cbb49bedc3",
+      "changeHash": "7152d88a0e369b0969b7870073e1f39d5b816716d051c02a3ec3da39cbc5970e"
+    },
+    {
+      "id": "P7",
+      "claim": "Root ESLint checks only smoke.mjs, src/main.js and vite.config.js without findings",
+      "command": "pnpm exec eslint --max-warnings 0 --format json fixtures/reference/vue | node -e 'const r = JSON.parse(require(\"node:fs\").readFileSync(0, \"utf8\")); const f = r.map((x) => require(\"node:path\").relative(process.cwd(), x.filePath)).sort(); console.log(\"linted: \" + f.join(\" \")); process.exit(r.some((x) => x.errorCount + x.warningCount > 0) ? 1 : 0)'",
+      "expectExit": 0,
+      "expectOutput": "^linted: fixtures/reference/vue/smoke\\.mjs fixtures/reference/vue/src/main\\.js fixtures/reference/vue/vite\\.config\\.js$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/827/P7.txt",
+      "sourceHash": "c7a03496eaa6c2a89598573dce266ed1323e9c89cc46cc27ba5004cbb49bedc3",
+      "changeHash": "7152d88a0e369b0969b7870073e1f39d5b816716d051c02a3ec3da39cbc5970e"
+    },
+    {
+      "id": "P8",
+      "claim": "Driver discovery and verification doctor pass",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs doctor",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/827/P8.txt",
+      "sourceHash": "c7a03496eaa6c2a89598573dce266ed1323e9c89cc46cc27ba5004cbb49bedc3",
+      "changeHash": "7152d88a0e369b0969b7870073e1f39d5b816716d051c02a3ec3da39cbc5970e"
+    },
+    {
+      "id": "P9",
+      "claim": "Missing fixture dependencies fail smoke immediately with the install command",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'node fixtures/reference/vue/smoke.mjs'",
+      "expectExit": 1,
+      "expectOutput": "^smoke failed: vue: .*pnpm --dir fixtures/reference/vue install",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/827/P9.txt",
+      "sourceHash": "c7a03496eaa6c2a89598573dce266ed1323e9c89cc46cc27ba5004cbb49bedc3",
+      "changeHash": "7152d88a0e369b0969b7870073e1f39d5b816716d051c02a3ec3da39cbc5970e"
+    },
+    {
+      "id": "P10",
+      "claim": "Static checks pass",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/827/P10.txt",
+      "sourceHash": "c7a03496eaa6c2a89598573dce266ed1323e9c89cc46cc27ba5004cbb49bedc3",
+      "changeHash": "7152d88a0e369b0969b7870073e1f39d5b816716d051c02a3ec3da39cbc5970e"
+    }
+  ]
+}

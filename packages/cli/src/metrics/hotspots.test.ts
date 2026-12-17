@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { runCli } from "../testing/index.ts";
+import { initScratchGit, runCli } from "../testing/index.ts";
 
 const temps: string[] = [];
 afterEach(() => {
@@ -57,9 +57,7 @@ function commit(dir: string, message: string, date: string, files: Record<string
 /** A repo whose root (11-01) holds `.aletha/baseline.json` as `baseline`, then two changes to `a.js`. */
 function history(baseline: string | null): { dir: string; head: string } {
   const dir = tempDir();
-  git(dir, ["init", "-q", "-b", "main"]);
-  git(dir, ["config", "gc.auto", "0"]);
-  git(dir, ["config", "maintenance.auto", "false"]);
+  initScratchGit({ cwd: dir, env: ENV, quiet: true, branch: "main" });
   const root = baseline === null ? { "README.md": "x\n" } : { ".aletha/baseline.json": baseline };
   commit(dir, "root", "2026-11-01T09:00:00Z", root);
   commit(dir, "feat: a (#1)", "2026-11-02T09:00:00Z", { "a.js": "1\n" });
