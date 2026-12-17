@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "issue": 1014,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Existing matcher, CLI and Stage 0 parity suites pass",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/policy-paths.test.ts packages/cli/src/gate/protected-paths.test.ts packages/cli/src/gate/protected-paths-cases.test.ts packages/cli/src/gate/agent-paths-cases.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1014/P1.txt",
+      "sourceHash": "24ed3c2f8300ae1894b94381375ef15760d2acdaef8aeba3334dbf2ec90ba6f1",
+      "changeHash": "8ae47e0da48ee4020556d7319ef065c3d859b50b5c5bc9a4ad8288918754d53d"
+    },
+    {
+      "id": "P2",
+      "claim": "Protected hits and a missing protectedPaths key both refuse the change",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/gate/protected-paths.test.ts -t 'lists each protected file|rejects a policy without protectedPaths'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1014/P2.txt",
+      "sourceHash": "24ed3c2f8300ae1894b94381375ef15760d2acdaef8aeba3334dbf2ec90ba6f1",
+      "changeHash": "8ae47e0da48ee4020556d7319ef065c3d859b50b5c5bc9a4ad8288918754d53d"
+    },
+    {
+      "id": "P3",
+      "claim": "All four existing test files are unchanged",
+      "command": "git diff --exit-code origin/main -- packages/core/src/policy-paths.test.ts packages/cli/src/gate/protected-paths.test.ts packages/cli/src/gate/protected-paths-cases.test.ts packages/cli/src/gate/agent-paths-cases.test.ts",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1014/P3.txt",
+      "sourceHash": "24ed3c2f8300ae1894b94381375ef15760d2acdaef8aeba3334dbf2ec90ba6f1",
+      "changeHash": "8ae47e0da48ee4020556d7319ef065c3d859b50b5c5bc9a4ad8288918754d53d"
+    },
+    {
+      "id": "P4",
+      "claim": "The protected-paths drive verifies clean and rejected lists and Stage 0 parity",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs gate-protected-paths",
+      "expectExit": 0,
+      "expectOutput": "^drive gate-protected-paths: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1014/P4.txt",
+      "sourceHash": "24ed3c2f8300ae1894b94381375ef15760d2acdaef8aeba3334dbf2ec90ba6f1",
+      "changeHash": "8ae47e0da48ee4020556d7319ef065c3d859b50b5c5bc9a4ad8288918754d53d"
+    },
+    {
+      "id": "P5",
+      "claim": "Neither file remains in counts or values",
+      "command": "jq -e --argjson paths '[\"packages/cli/src/gate/protected-paths.ts\",\"packages/core/src/policy-paths.ts\"]' '. as $b | all($paths[]; . as $p | ($b.counts | has($p) | not) and ($b.values | has($p) | not))' .aletha/baseline.json",
+      "expectExit": 0,
+      "expectOutput": "^true$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1014/P5.txt",
+      "sourceHash": "24ed3c2f8300ae1894b94381375ef15760d2acdaef8aeba3334dbf2ec90ba6f1",
+      "changeHash": "8ae47e0da48ee4020556d7319ef065c3d859b50b5c5bc9a4ad8288918754d53d"
+    },
+    {
+      "id": "P6",
+      "claim": "The added refactoring recipe cites ticket #1014",
+      "command": "sh -c 'git diff --unified=0 origin/main -- .agents/skills/work-ticket/references/refactoring.md | grep -E \"^[+]- [*][*]Shown in:[*][*] #[0-9]+\"'",
+      "expectExit": 0,
+      "expectOutput": "^\\+- \\*\\*Shown in:\\*\\* #1014$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1014/P6.txt",
+      "sourceHash": "24ed3c2f8300ae1894b94381375ef15760d2acdaef8aeba3334dbf2ec90ba6f1",
+      "changeHash": "8ae47e0da48ee4020556d7319ef065c3d859b50b5c5bc9a4ad8288918754d53d"
+    }
+  ]
+}
