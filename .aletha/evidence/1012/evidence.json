@@ -1,0 +1,82 @@
+{
+  "schema": 1,
+  "issue": 1012,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "All four existing correction and proposal suites pass.",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/correction-collect.test.ts packages/cli/src/correct/correct.test.ts packages/cli/src/correct/propose.test.ts packages/cli/src/correct/propose-pull.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1012/P1.txt",
+      "sourceHash": "e923029784c7141254fca119cfe43e78ede04fdc092dde00b83ef8b37117c1ca",
+      "changeHash": "6c0c2b4c68bc69b4beab49fd696886ffc1fb2e5fe14fce8622f505397000fe04"
+    },
+    {
+      "id": "P2",
+      "claim": "Refuse invalid queue lines, absolute or escaping paths and non-files before running a check.",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/correct.test.ts packages/cli/src/correct/propose.test.ts -t 'every command refuses an invalid existing line|refuses check files that are absolute'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1012/P2.txt",
+      "sourceHash": "e923029784c7141254fca119cfe43e78ede04fdc092dde00b83ef8b37117c1ca",
+      "changeHash": "6c0c2b4c68bc69b4beab49fd696886ffc1fb2e5fe14fce8622f505397000fe04"
+    },
+    {
+      "id": "P3",
+      "claim": "All four test files are unchanged from main.",
+      "command": "git diff --exit-code origin/main -- packages/core/src/correction-collect.test.ts packages/cli/src/correct/correct.test.ts packages/cli/src/correct/propose.test.ts packages/cli/src/correct/propose-pull.test.ts",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1012/P3.txt",
+      "sourceHash": "e923029784c7141254fca119cfe43e78ede04fdc092dde00b83ef8b37117c1ca",
+      "changeHash": "6c0c2b4c68bc69b4beab49fd696886ffc1fb2e5fe14fce8622f505397000fe04"
+    },
+    {
+      "id": "P4",
+      "claim": "The correct-propose driver verifies checks in isolated copies and refusals.",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs correct-propose",
+      "expectExit": 0,
+      "expectOutput": "^drive correct-propose: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1012/P4.txt",
+      "sourceHash": "e923029784c7141254fca119cfe43e78ede04fdc092dde00b83ef8b37117c1ca",
+      "changeHash": "6c0c2b4c68bc69b4beab49fd696886ffc1fb2e5fe14fce8622f505397000fe04"
+    },
+    {
+      "id": "P5",
+      "claim": "The correct driver verifies queue validation, ordered collection and repeat runs.",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs correct",
+      "expectExit": 0,
+      "expectOutput": "^drive correct: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1012/P5.txt",
+      "sourceHash": "e923029784c7141254fca119cfe43e78ede04fdc092dde00b83ef8b37117c1ca",
+      "changeHash": "6c0c2b4c68bc69b4beab49fd696886ffc1fb2e5fe14fce8622f505397000fe04"
+    },
+    {
+      "id": "P6",
+      "claim": "None of the five targets remains in baseline counts or values.",
+      "command": "jq -e --argjson paths '[\"packages/cli/src/correct/correct.ts\",\"packages/cli/src/correct/propose-copy.ts\",\"packages/cli/src/correct/propose-paths.ts\",\"packages/cli/src/correct/propose-run.ts\",\"packages/core/src/correction-collect.ts\"]' '. as $b | all($paths[]; . as $p | ($b.counts | has($p) | not) and ($b.values | has($p) | not))' .aletha/baseline.json",
+      "expectExit": 0,
+      "expectOutput": "^true$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1012/P6.txt",
+      "sourceHash": "e923029784c7141254fca119cfe43e78ede04fdc092dde00b83ef8b37117c1ca",
+      "changeHash": "6c0c2b4c68bc69b4beab49fd696886ffc1fb2e5fe14fce8622f505397000fe04"
+    },
+    {
+      "id": "P7",
+      "claim": "The new refactoring recipe cites #1012.",
+      "command": "sh -c 'git diff --unified=0 origin/main -- .agents/skills/work-ticket/references/refactoring.md | grep -E \"^[+]- [*][*]Shown in:[*][*] #[0-9]+\"'",
+      "expectExit": 0,
+      "expectOutput": "^[+]- [*][*]Shown in:[*][*] #1012$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1012/P7.txt",
+      "sourceHash": "e923029784c7141254fca119cfe43e78ede04fdc092dde00b83ef8b37117c1ca",
+      "changeHash": "6c0c2b4c68bc69b4beab49fd696886ffc1fb2e5fe14fce8622f505397000fe04"
+    }
+  ]
+}
