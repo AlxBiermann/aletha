@@ -41,7 +41,8 @@ function isControl(codePoint: number): boolean {
 }
 
 function needsQuotes(file: string): boolean {
-  if (file === "" || file.startsWith('"') || file.includes("←") || file.trim() !== file) return true;
+  if (file === "" || file.startsWith('"') || file.includes("←") || file.trim() !== file)
+    return true;
   for (const char of file) {
     if (isControl(char.codePointAt(0) ?? 0)) return true;
   }
