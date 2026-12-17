@@ -147,6 +147,8 @@ local folder is unknown, so the stop goes through ungated` on stderr. Otherwise 
   or for a failure (git, policy, internal error). The line is written after the guard's state is
   saved; a file that cannot be written records nothing and adds one stderr line
   `hook stop: rounds not recorded: <message>`, the verdict and the state unchanged.
+  The shared rounds writer refuses links in the evidence path, multiple links to the same file
+  and nonregular destinations; a FIFO cannot block a stop.
   `packages/cli/src/hook/rounds.test.ts` proves the cases; the driver drives a red and a green
   stop and one with the marker.
 - Session start (#731, `docs/architecture/session-start.md`): `aletha hook start --harness claude|omp`

@@ -120,6 +120,37 @@ describe.each([USAGE, ROUNDS])("the tail of a merged ticket: %s", (file) => {
     expect(existsSync(join(repo, file))).toBe(false);
   });
 
+  it("discards a staged append even if the working copy matches HEAD", () => {
+    git(repo, "checkout", "-q", "-b", BRANCH);
+    commitFiles(repo, file);
+    appendFileSync(join(repo, file), LINE);
+    git(repo, "add", file);
+    writeFileSync(join(repo, file), LINE);
+    expect(discardTelemetryTails(7, gitAt(repo))).toEqual([discarded(file)]);
+    expect(git(repo, "status", "--porcelain")).toBe("");
+    git(repo, "checkout", "-q", "main");
+    expect(existsSync(join(repo, file))).toBe(false);
+  });
+
+  it("preserves staged descendants and their unstaged edits instead of restoring over them", () => {
+    const dir = join(base, "repo-worktrees", "7");
+    git(repo, "worktree", "add", "-q", "-b", BRANCH, dir);
+    commitFiles(dir, file);
+    git(dir, "rm", "-q", file);
+    mkdirSync(join(dir, file), { recursive: true });
+    const child = join(file, "notes");
+    writeFileSync(join(dir, child), "staged\n");
+    git(dir, "add", child);
+    writeFileSync(join(dir, child), "unstaged\n");
+    expect(discardTelemetryTails(7, gitAt(dir))).toEqual([]);
+    expect(git(dir, "show", `:${child}`)).toBe("staged\n");
+    expect(readFileSync(join(dir, child), "utf8")).toBe("unstaged\n");
+    rmSync(join(dir, file), { recursive: true });
+    const lines = keptLines({ main: repo, dir, branch: BRANCH, n: 7 });
+    expect(runPrinted(lines[2], "  or by hand: ")).not.toBe(0);
+    expect(git(dir, "show", `:${child}`)).toBe("staged\n");
+  });
+
   it("leaves unchanged and absent files alone", () => {
     commitFiles(repo, file);
     expect(discardTelemetryTails(7, gitAt(repo))).toEqual([]);
@@ -162,13 +193,13 @@ describe.each([USAGE, ROUNDS])("the tail of a merged ticket: %s", (file) => {
   });
 });
 
-describe("the removal commands ship prints", () => {
-  /** Runs the shell command after `prefix` in `line`; returns its exit code. */
-  function runPrinted(line, prefix) {
-    expect(line.startsWith(prefix)).toBe(true);
-    return spawnSync("sh", ["-c", line.slice(prefix.length)], { env, encoding: "utf8" }).status;
-  }
+/** Runs the shell command after `prefix` in `line`; returns its exit code. */
+function runPrinted(line, prefix) {
+  expect(line.startsWith(prefix)).toBe(true);
+  return spawnSync("sh", ["-c", line.slice(prefix.length)], { env, encoding: "utf8" }).status;
+}
 
+describe("the removal commands ship prints", () => {
   it("remove a worktree with both tracked tails by the human path's line", () => {
     const dir = join(base, "repo's worktrees", "7");
     git(repo, "worktree", "add", "-q", "-b", BRANCH, dir);

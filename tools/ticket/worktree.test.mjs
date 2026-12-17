@@ -275,7 +275,7 @@ describe("finish plan", () => {
       new RegExp(`^worktree kept: ${dir}: fatal: .*contains modified or untracked files`),
     );
     expect(dirty[1]).toBe(
-      `  check it, then remove it: (cd ${dir} && for file in .aletha/evidence/7/usage.jsonl .aletha/evidence/7/rounds.jsonl; do [ ! -d "$file" ] || exit 1; if git cat-file -e "HEAD:$file" 2>/dev/null; then git checkout -q HEAD -- "$file"; else git rm -q -f --cached --ignore-unmatch -- "$file" && rm -f "$file"; fi || exit 1; done) && git -C ${repo} worktree remove ${dir} && git -C ${repo} branch -D ${branch}`,
+      `  check it, then remove it: (cd ${dir} && for file in .aletha/evidence/7/usage.jsonl .aletha/evidence/7/rounds.jsonl; do children=$(git ls-files -- "$file/*") && [ -z "$children" ] && [ ! -d "$file" ] || exit 1; if git cat-file -e "HEAD:$file" 2>/dev/null; then git checkout -q HEAD -- "$file"; else git rm -q -f --cached --ignore-unmatch -- "$file" && git clean -q -f -- "$file"; fi || exit 1; done) && git -C ${repo} worktree remove ${dir} && git -C ${repo} branch -D ${branch}`,
     );
     expect(existsSync(join(dir, "a.txt"))).toBe(true);
 
@@ -299,7 +299,7 @@ describe("finish plan", () => {
     expect(lines).toEqual([
       "worktree kept: /w/aletha-worktrees/7",
       "  after the merge, run node tools/ticket.mjs ship there again: it marks #7 Done and removes the worktree and agent/7-x",
-      '  or by hand: (cd /w/aletha-worktrees/7 && for file in .aletha/evidence/7/usage.jsonl .aletha/evidence/7/rounds.jsonl; do [ ! -d "$file" ] || exit 1; if git cat-file -e "HEAD:$file" 2>/dev/null; then git checkout -q HEAD -- "$file"; else git rm -q -f --cached --ignore-unmatch -- "$file" && rm -f "$file"; fi || exit 1; done) && git -C /w/aletha worktree remove /w/aletha-worktrees/7 && git -C /w/aletha branch -D agent/7-x',
+      '  or by hand: (cd /w/aletha-worktrees/7 && for file in .aletha/evidence/7/usage.jsonl .aletha/evidence/7/rounds.jsonl; do children=$(git ls-files -- "$file/*") && [ -z "$children" ] && [ ! -d "$file" ] || exit 1; if git cat-file -e "HEAD:$file" 2>/dev/null; then git checkout -q HEAD -- "$file"; else git rm -q -f --cached --ignore-unmatch -- "$file" && git clean -q -f -- "$file"; fi || exit 1; done) && git -C /w/aletha worktree remove /w/aletha-worktrees/7 && git -C /w/aletha branch -D agent/7-x',
     ]);
   });
 });

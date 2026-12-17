@@ -2,10 +2,12 @@ import { spawnSync } from "node:child_process";
 import {
   cpSync,
   existsSync,
+  linkSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -184,6 +186,30 @@ describe("hook stop records nothing for a stop the gate did not judge", () => {
 });
 
 describe("hook stop: rounds not recorded", () => {
+  it("does not create a ticket folder through a linked evidence directory", SLOW, async () => {
+    const dir = repo();
+    const target = join(dir, "other");
+    mkdirSync(target);
+    symlinkSync(target, join(dir, ".aletha/evidence"), "dir");
+    const result = await stop(dir, red);
+    expect(result.stdout).toMatch(/^\{"decision":"block"/);
+    expect(result.stderr).toMatch(/^hook stop: rounds not recorded: [^\n]+\n$/);
+    expect(existsSync(join(target, "7"))).toBe(false);
+  });
+
+  it.each(["symbolic", "hard"])("never appends through a %s link", SLOW, async (kind) => {
+    const dir = repo();
+    const target = join(dir, "notes");
+    writeFileSync(target, "untouched\n");
+    mkdirSync(join(dir, ".aletha/evidence/7"), { recursive: true });
+    const link = kind === "hard" ? linkSync : symlinkSync;
+    link(target, join(dir, ROUNDS));
+    const result = await stop(dir, green);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toMatch(/^hook stop: rounds not recorded: [^\n]+\n$/);
+    expect(readFileSync(target, "utf8")).toBe("untouched\n");
+  });
+
   it(
     "a rounds file that cannot be written leaves the verdict and the state as without it",
     SLOW,

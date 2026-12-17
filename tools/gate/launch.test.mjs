@@ -6,6 +6,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -501,7 +502,7 @@ describe("the launcher in a checkout", () => {
       expect(red.stdout).toMatch(/\ngate: RED \(lint, lint\)\n$/);
     });
 
-    it("records each red phase through the promoted CLI, but not a manual gate", () => {
+    function recordingCheckout() {
       checkout(null);
       mkdirSync(join(root, dirname(BUNDLE)), { recursive: true });
       copyFileSync(join(ROOT, BUNDLE), join(root, BUNDLE));
@@ -517,7 +518,11 @@ describe("the launcher in a checkout", () => {
         { id: "test", phase: "exec", run: "exit 1" },
       ];
       writeFileSync(join(root, ".aletha/gate.json"), JSON.stringify({ schema: 1, checks }));
-      const rounds = join(root, ".aletha/evidence/7/rounds.jsonl");
+      return join(root, ".aletha/evidence/7/rounds.jsonl");
+    }
+
+    it("records each red phase through the promoted CLI, but not a manual gate", () => {
+      const rounds = recordingCheckout();
       const pushed = prePush(pushTo("bot/7-probe"));
       expect(pushed.status).toBe(1);
       expect(pushed.stdout).toMatch(/gate: RED \(lint, test\)\n$/);
@@ -533,6 +538,19 @@ describe("the launcher in a checkout", () => {
       ]);
       expect(launch([])).toEqual(pushed);
       expect(readFileSync(rounds, "utf8")).toBe(text);
+    });
+
+    it("holds a red push without recording either phase through a rounds symlink", () => {
+      const rounds = recordingCheckout();
+      const target = join(root, "notes");
+      writeFileSync(target, "untouched\n");
+      mkdirSync(dirname(rounds), { recursive: true });
+      symlinkSync(target, rounds);
+      const pushed = prePush(pushTo("bot/7-probe"));
+      expect(pushed.status).toBe(1);
+      expect(pushed.stdout).toMatch(/gate: RED \(lint, test\)\n$/);
+      expect(pushed.stderr.match(/gate: rounds not recorded:/g)).toHaveLength(2);
+      expect(readFileSync(target, "utf8")).toBe("untouched\n");
     });
 
     it("holds the push when the bundle is missing", () => {

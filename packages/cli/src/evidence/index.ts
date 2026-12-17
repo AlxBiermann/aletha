@@ -24,6 +24,8 @@ import { branchChangeKey, mergeBase } from "./change-key.ts";
 import { rewriteReason } from "./rewrite.ts";
 import { EvidenceFailure, shortHead, shownPath, sourceHash, ticketBranch } from "./repo.ts";
 
+export { appendRound } from "./rounds.ts";
+
 // What `receipt check` shares with `evidence check`: the branch and judge rule, the change key.
 export { EVIDENCE_RUN_ENV } from "./proof.ts";
 export { branchChangeKey, mergeBase } from "./change-key.ts";

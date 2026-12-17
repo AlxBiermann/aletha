@@ -229,9 +229,10 @@ function discardCommand(dir, n) {
   const files = telemetryPaths(n).map(shellQuote).join(" ");
   return (
     `(cd ${shellQuote(dir)} && for file in ${files}; do ` +
-    '[ ! -d "$file" ] || exit 1; if git cat-file -e "HEAD:$file" 2>/dev/null; ' +
+    'children=$(git ls-files -- "$file/*") && [ -z "$children" ] && [ ! -d "$file" ] || exit 1; ' +
+    'if git cat-file -e "HEAD:$file" 2>/dev/null; ' +
     'then git checkout -q HEAD -- "$file"; ' +
-    'else git rm -q -f --cached --ignore-unmatch -- "$file" && rm -f "$file"; ' +
+    'else git rm -q -f --cached --ignore-unmatch -- "$file" && git clean -q -f -- "$file"; ' +
     "fi || exit 1; done)"
   );
 }
@@ -261,9 +262,11 @@ export function keptLines({ main, dir, branch, n }) {
  * when there was no tail.
  */
 function discardTail(path, git) {
-  const others = git(["ls-files", "--others", "-z", "--error-unmatch", "--", path]);
-  if (others.code === 0 && others.stdout !== `${path}\0`) return null;
-  if (others.code !== 0 && git(["diff", "--quiet", "HEAD", "--", path]).code === 0) return null;
+  // Both columns matter: the index can hold a tail even if the working file matches HEAD.
+  // A deletion, a type change or any child of this path is not a telemetry append.
+  const status = git(["status", "--porcelain", "-z", "--no-renames", "-uall", "--", path]);
+  if (status.code !== 0) return `ship: could not inspect ${path}: ${oneLine(status.out)}`;
+  if (status.out.slice(3) !== `${path}\0` || !/^[ AM?][ M?] /.test(status.out)) return null;
   const steps =
     git(["cat-file", "-e", `HEAD:${path}`]).code === 0
       ? [["checkout", "HEAD", "--", path]]

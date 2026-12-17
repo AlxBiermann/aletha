@@ -24721,6 +24721,34 @@ function rewriteReason(input) {
 	const regex = `/${stored.expectOutput ?? ""}/`;
 	return after === "match" ? `output matches ${regex} now` : `output no longer matches ${regex}`;
 }
+// packages/cli/src/evidence/rounds.ts
+const FLAGS = constants.O_WRONLY | constants.O_CREAT | constants.O_APPEND | constants.O_NOFOLLOW | constants.O_NONBLOCK;
+/** Create one folder at a time: never create a ticket folder through a link in the checkout. */
+function ensureFolders(root, path) {
+	let dir = root;
+	for (const part of path.split("/").slice(0, -1)) {
+		dir = join(dir, part);
+		mkdirSync(dir, { recursive: true });
+		if (!lstatSync(dir).isDirectory()) throw new Error(`${dir} is not a real directory`);
+	}
+}
+/** Append one validated line to a regular file with no other links under the state root. */
+function appendRound(root, issue, round) {
+	const line = roundsLine(round);
+	const path = evidenceRoundsPath(issue);
+	ensureFolders(root, path);
+	const file = join(root, path);
+	const prior = lstatSync(file, { throwIfNoEntry: false });
+	if (prior && !prior.isFile() && !prior.isDirectory()) throw new Error(`${path} is not a regular file`);
+	const fd = openSync(file, FLAGS);
+	try {
+		const stat = fstatSync(fd);
+		if (!stat.isFile() || stat.nlink !== 1) throw new Error(`${path} is not a single regular file`);
+		appendFileSync(fd, line);
+	} finally {
+		closeSync(fd);
+	}
+}
 // packages/cli/src/evidence/index.ts
 const USAGE = `usage:
   aletha evidence run <P-id> "<claim>" [--expect-exit <n>] [--expect-output <regex>] -- <command…>
@@ -26150,15 +26178,12 @@ function recordPrePush(tree, red, env) {
 	try {
 		const issue = ticketOf$1(tree, env);
 		if (issue === null) return "";
-		const line = roundsLine({
+		appendRound(tree, issue, {
 			schema: 1,
 			at: (/* @__PURE__ */ new Date()).toISOString(),
 			source: "pre-push",
 			red: [...red]
 		});
-		const file = join(tree, evidenceRoundsPath(issue));
-		mkdirSync(dirname(file), { recursive: true });
-		appendFileSync(file, line);
 		return "";
 	} catch (error) {
 		return `gate: rounds not recorded: ${message$2(error)}\n`;
@@ -27216,8 +27241,7 @@ function message$1(error) {
 */
 function recordRound(options) {
 	try {
-		const file = join(options.root, evidenceRoundsPath(options.issue));
-		const line = roundsLine({
+		appendRound(options.root, options.issue, {
 			schema: 1,
 			at: (/* @__PURE__ */ new Date()).toISOString(),
 			source: "stop",
@@ -27225,8 +27249,6 @@ function recordRound(options) {
 			verdict: roundVerdict(options),
 			red: [...options.red ?? []]
 		});
-		mkdirSync(dirname(file), { recursive: true });
-		appendFileSync(file, line);
 		return "";
 	} catch (error) {
 		return `hook stop: rounds not recorded: ${message$1(error)}\n`;
