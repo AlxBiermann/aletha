@@ -388,8 +388,9 @@ build without it, such as the bundle under `tools/vendor/`, refuses naming the m
 `references/<id>.md`, the reference of each verifier package the CLI bundles
 (`cli/src/verify-skill/verifiers.ts`, #879), refused all or nothing when `verifierReferences`
 reports a problem; `generatorTemplate()` lists the same files for `aletha init` and
-`aletha update`. `installGenerator(root)` is the function `aletha init` (#24)
-calls. The installed skill is an ordinary skill of the user's repository: `aletha skills lint`
+`aletha update`. Both use the same `installSkill` as `aletha init` (#24) for the generator.
+Only `aletha init --local` also installs `groom-task` and `work-task`, without verifier references.
+The installed skill is an ordinary skill of the user's repository: `aletha skills lint`
 checks it, and `aletha verify lint` does not, since it is no `verify-<app>` skill.
 
 What the skill tells the agent, in five steps: interview the repo, not the user (surface, stack

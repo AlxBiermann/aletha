@@ -28,7 +28,8 @@ status: verified
   when the root is the top folder of a git work tree. To create a policy in a nested project
   or with a non-GitHub `origin`, pass `--repo OWNER/REPO` explicitly.
 - The paths, in the order of the report: `.agents/skills/create-verification-skill` (the generator
-  skill); with `claude`, `.claude/skills`, a symlink to `../.agents/skills`; each harness's
+  skill; `groom-task` and `work-task` are only installed with `--local`); with `claude`,
+  `.claude/skills`, a symlink to `../.agents/skills`; each harness's
   stop-hook file (`.claude/settings.json`, `.codex/hooks.json`, `.cursor/hooks.json`,
   `.omp/hooks/pre/aletha.ts`); `.aletha/policy.json`; `.aletha/gate.json`; an empty
   `.aletha/corrections.jsonl`; `eslint.config.ratchet.mjs` on a root with `package.json`; each
