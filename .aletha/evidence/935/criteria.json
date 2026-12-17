@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 935,
+  "hash": "e5761384166a5c74bb0d16e1b116998494d1196ea5a505c37eac527a0c262789",
+  "criteria": "- [ ] **P1** `block` writes the marker, moves the task to Backlog with the question, and `next` lists it as waiting: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/task -t \"block\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** With the marker a red task branch lets the session end, and after `set --status Ready` it is held again: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/hook -t \"blocked task\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** A blank question is refused and nothing is written: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/task -t \"block refuses\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** The local gate config names `task block` in both stop texts and parses: `pnpm exec vitest run --config vitest.config.ts packages/core/src/init-local.test.ts -t \"stop\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P5** The journeys are driven: `for f in task init-local hook-stop; do node .agents/skills/verify-aletha/scripts/drive.mjs $f || exit 1; done` exits 0 and its output matches `^drive hook-stop: ok$`.\n- [ ] **P6** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-17",
+  "changes": []
+}

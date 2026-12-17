@@ -1,5 +1,6 @@
 import { STOP_HOOK_HARNESSES, hasEditHook, ratchetCommands, stopHookPath } from "@aletha/core";
 import type { LintPreset } from "@aletha/core";
+import packageJson from "../../../package.json" with { type: "json" };
 import { agentsSection, agentsTextInput } from "./agents-text.ts";
 import { inspect, subfolders } from "./files.ts";
 import type { InitInputs } from "./inputs.ts";
@@ -9,6 +10,7 @@ import { AGENTS_PATH, PLUGIN, lintPresets, ratchetSteps } from "./render.ts";
 
 export const SKILLS = ".agents/skills";
 const BASELINE = ".aletha/baseline.json";
+const PINNED_PLUGIN = `${PLUGIN}@${packageJson.version}`;
 const CHECK_RUNS = "aletha/guardrails, aletha/evidence and aletha/feature-map";
 /** A folder name that is printed and put into a command: a skill's name, nothing else. */
 export const VERIFY_SKILL = /^verify-[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -29,14 +31,47 @@ function quote(word: string): string {
   return `'${word.replaceAll("'", "'\\''")}'`;
 }
 
+/** Compare the declared release (or a simple range's floor), not a lockfile resolution or tag. */
+function olderPlugin(spec: unknown): boolean {
+  if (typeof spec !== "string") return false;
+  const [, release, prerelease] =
+    /^(?:[~^=]|>=)?\s*v?(\d+\.\d+\.\d+)(-[\w.-]+)?(?:\+[\w.-]+)?$/.exec(spec.trim()) ?? [];
+  if (release === undefined) return false;
+  const order = release.localeCompare(packageJson.version, "en", { numeric: true });
+  return order < 0 || (order === 0 && prerelease !== undefined);
+}
+
+/** Detection validated the manifest, but the next steps see the root after the writes. */
+function needsPluginUpdate(root: string): boolean {
+  const entry = inspect(root, "package.json");
+  if (entry.kind !== "file") return false;
+  try {
+    const manifest = JSON.parse(entry.text) as {
+      devDependencies?: Record<string, unknown>;
+      dependencies?: Record<string, unknown>;
+    };
+    return olderPlugin(manifest.devDependencies?.[PLUGIN] ?? manifest.dependencies?.[PLUGIN]);
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    return false;
+  }
+}
+
 /** What the user installs for the ratchet: ESLint and the plugin with `package.json`, each preset's linter. */
-function linterInstalls({ javascript }: InitInputs, presets: readonly LintPreset[]): string[] {
+function linterInstalls(
+  { javascript }: InitInputs,
+  presets: readonly LintPreset[],
+  update: boolean,
+): string[] {
   const linters = presets.flatMap(({ steps }) =>
     steps.map(({ id, install }) => `${id} with ${install}`),
   );
   if (javascript === null) return linters;
-  const packages = ["eslint", PLUGIN, ...(javascript.typescript ? ["typescript-eslint"] : [])];
-  return [`${packages.join(", ")} as dev dependencies`, ...linters];
+  const packages = ["eslint"];
+  if (!update) packages.push(PINNED_PLUGIN);
+  if (javascript.typescript) packages.push("typescript-eslint");
+  const kind = packages.length === 1 ? "a dev dependency" : "dev dependencies";
+  return [`${packages.join(", ")} as ${kind}`, ...linters];
 }
 
 /**
@@ -47,14 +82,19 @@ function linterInstalls({ javascript }: InitInputs, presets: readonly LintPreset
 function baselineStep({ root, inputs }: StepsInput): Step[] {
   const { cli, javascript } = inputs;
   const sarifSteps = ratchetSteps(inputs);
-  const none = javascript === null && sarifSteps.length === 0;
-  if (none || inspect(root, BASELINE).kind !== "absent") return [];
+  if (javascript === null && sarifSteps.length === 0) return [];
+  const update = javascript !== null && needsPluginUpdate(root);
+  const upgrade = `Update to ${PINNED_PLUGIN}`;
+  if (inspect(root, BASELINE).kind !== "absent") {
+    return update ? [[`${upgrade} (init changes no manifest).`]] : [];
+  }
   const eslint = javascript === null ? {} : { eslint: javascript.eslint };
-  const installs = linterInstalls(inputs, lintPresets(inputs));
+  const installs = linterInstalls(inputs, lintPresets(inputs), update);
+  const install = update ? `${upgrade} and install` : "Install";
   const create =
     installs.length === 0
       ? "Create"
-      : `Install ${installs.join(" and ")} (init changes no manifest), then create`;
+      : `${install} ${installs.join(" and ")} (init changes no manifest), then create`;
   return [
     [
       `${create} the baseline and commit ${BASELINE}:`,
@@ -182,7 +222,7 @@ export function hookLines(inputs: InitInputs): string[] {
 
 /**
  * The numbered lines after `next:`: what only the user can do, each with its real command. A step
- * that no longer applies (a baseline that exists, a wired harness, nothing written) is left out.
+ * that no longer applies (creating an existing baseline, a wired harness, nothing written) is left out.
  */
 export function nextSteps(input: StepsInput): string[] {
   const steps: Step[] = [

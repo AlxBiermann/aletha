@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 842,
+  "hash": "2b264119472a1a5d36dc2a6f05334d5cecb453ec777a678248e05e74d3b8ab53",
+  "criteria": "- [ ] **P1** The planned gate runs on a copy of the Solid fixture, its preset loaded: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/gate-plan.test.ts -t \"copy of the solid reference fixture\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** A derived effect added to the fixture turns its ratchet red: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/gate-plan.test.ts -t \"effect added to the Solid reference fixture\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** The fixture's sources pass the preset: `pnpm exec eslint --config fixtures/eslint-plugin/solid-preset.config.mjs fixtures/reference/solid/src` exits 0.\n- [ ] **P4** `node packages/cli/src/bin.ts init detect --root fixtures/reference/solid` exits 0 and its output matches `^stack: solid \\(dependency solid-js\\)$`.\n- [ ] **P5** `node .agents/skills/verify-aletha/scripts/drive.mjs init-detect` exits 0.\n- [ ] **P6** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-17",
+  "changes": []
+}

@@ -98,7 +98,7 @@ describe("GithubApi", () => {
     const { seen, fetch } = stub(() => new Response(null, again));
     const api = client(fetch);
     const refused = (method: string) =>
-      `probe fetch: ${method} /x: 302 redirect not followed (a POST, or more than 3 in a row)`;
+      `probe fetch: ${method} /x: 302 redirect not followed (a POST or PATCH, or more than 3 in a row)`;
     expect(await failure(api.get(api.url("/x"), parse))).toEqual([refused("GET")]);
     expect(seen.length).toBe(4);
     expect(await failure(api.graphql(api.url("/x"), {}, parse))).toEqual([refused("POST")]);
@@ -340,6 +340,28 @@ describe("GithubApi retries", () => {
   });
 });
 
+describe("GithubApi.patch", () => {
+  it.each([307, 503, 0])("never redirects or retries a write (status %i)", async (status) => {
+    const { seen, fetch } = stub(() => {
+      if (status === 0) throw new Error("offline");
+      return new Response("{}", { status, headers: { location: `${BASE}/moved` } });
+    });
+    const api = new GithubApi({
+      ...CALLER,
+      base: BASE,
+      token: "tok-1",
+      fetch,
+      now: () => 0,
+      wait: () => Promise.resolve(),
+    });
+    const lines = await failure(api.patch(api.url("/x"), { body: "replacement" }, parse));
+    expect(lines[0]).toContain(`PATCH /x: ${status === 0 ? "no response" : String(status)}`);
+    expect(seen.map(({ init }) => [init.method, init.body, init.redirect])).toEqual([
+      ["PATCH", '{"body":"replacement"}', "manual"],
+    ]);
+  });
+});
+
 describe("GithubApi.post", () => {
   it("sends the body as JSON with the token to the base's host and maps the answer", async () => {
     const { seen, fetch } = stub(() => new Response('{"id":7}', { status: 201 }));
@@ -367,7 +389,7 @@ describe("GithubApi.post", () => {
         "https://elsewhere.test/x",
         "redirect to another host (https://elsewhere.test) refused; the token is only sent to the --api-url host",
       ],
-      [`${BASE}/y`, "redirect not followed (a POST, or more than 3 in a row)"],
+      [`${BASE}/y`, "redirect not followed (a POST or PATCH, or more than 3 in a row)"],
     ] as const) {
       const { seen, fetch } = stub(
         () => new Response(null, { status: 307, headers: { location } }),
@@ -445,7 +467,7 @@ describe("GithubApi.post", () => {
     expect(error).toMatchObject({ call: "POST /x: 429", resetAt: "1970-01-01T00:01:00.000Z" });
     const moved = client(stub(() => broken(307, { location: `${BASE}/y` })).fetch);
     expect(await failure(moved.post(moved.url("/x"), {}, parse))).toEqual([
-      "probe fetch: POST /x: 307 redirect not followed (a POST, or more than 3 in a row)",
+      "probe fetch: POST /x: 307 redirect not followed (a POST or PATCH, or more than 3 in a row)",
     ]);
   });
 

@@ -288,7 +288,7 @@ describe("aletha init: writes stay below the root", () => {
       {
         path: ".agents/skills/create-verification-skill",
         change: "created",
-        write: { kind: "generator" },
+        write: { kind: "skill", name: "create-verification-skill" },
       },
     ]);
     expect(applied.done.map((action) => action.path)).toEqual(["AGENTS.md"]);

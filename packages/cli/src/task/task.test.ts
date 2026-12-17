@@ -287,7 +287,7 @@ describe("aletha task store", () => {
     const repo = localRepo();
     fileTwo(repo);
     for (const [status, by] of [
-      ["In progress", "is In progress; its status changes only by aletha task start and done"],
+      ["In progress", "is In progress; use aletha task block or aletha task done"],
       ["Done", "is Done; its status is not set by hand"],
     ] as const) {
       const started = { ...record(repo, 2), status, branch: "work/2-export" };
@@ -714,7 +714,7 @@ describe("aletha task done", () => {
         { id: "test", phase: "exec", run: 'echo test >> "$REPORT_LOG"' },
       ]);
       const refs = git(repo.tree, repo.env, "show-ref");
-      const verified = `verified: #2 on ${BRANCH}: 2 proof(s), gate green\nnext: the branch is local and unmerged; push it the way your team does\n`;
+      const verified = `verified: #2 on ${BRANCH}: 2 proof(s), gate green\nnext: the branch is local and unmerged; push it the way your team does\noptional: aletha task pr publishes the branch and proof output on GitHub\n`;
       for (const attempt of [1, 2]) {
         const result = task(repo, "done");
         expect(result.status).toBe(0);
@@ -848,9 +848,7 @@ describe("aletha task done", () => {
       const criteria = frozen.criteria.replace("per entry", "per item");
       const hash = createHash("sha256").update(criteria).digest("hex");
       const out = refused(repo);
-      expect(out).toContain(frozen.hash);
-      expect(out).toContain(hash);
-      expect(out).toContain("--criteria-changed");
+      for (const text of [frozen.hash, hash, "--criteria-changed"]) expect(out).toContain(text);
       expect(refused(repo, "--criteria-changed", " ")).toContain("--criteria-changed");
       writeFileSync(body, changed.replace("**P1**", "P1"));
       expect(refused(repo, "--criteria-changed", "wrong syntax")).toContain("does not match");
@@ -863,6 +861,8 @@ describe("aletha task done", () => {
         ...frozen,
         criteria,
         hash,
+        originalHash: frozen.hash,
+        verified: expect.any(Object) as unknown,
         changes: [{ at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) as unknown, hash, reason }],
       });
       writeFileSync(body, changed.replace("[ ]", "[X]"));

@@ -1,0 +1,69 @@
+{
+  "schema": 1,
+  "issue": 842,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The planned gate runs on the Solid reference copy and its ratchet passes at baseline",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/gate-plan.test.ts -t 'copy of the solid reference fixture'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/842/P1.txt",
+      "sourceHash": "d9d7cbdeda2e2d116030656e2f9c901a97a5af799d179a0b2b3da7d70f46b2a7",
+      "changeHash": "865e4e9dd23381e77f56e88be737773aaec71e357b891c6ba536f4cc7c722e43"
+    },
+    {
+      "id": "P2",
+      "claim": "Adding a derived effect to App.jsx after baseline fails the ratchet with aletha/no-derived-create-effect",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/gate-plan.test.ts -t 'effect added to the Solid reference fixture'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/842/P2.txt",
+      "sourceHash": "d9d7cbdeda2e2d116030656e2f9c901a97a5af799d179a0b2b3da7d70f46b2a7",
+      "changeHash": "865e4e9dd23381e77f56e88be737773aaec71e357b891c6ba536f4cc7c722e43"
+    },
+    {
+      "id": "P3",
+      "claim": "The shipped Solid fixture sources lint clean with the Solid preset",
+      "command": "pnpm exec eslint --config fixtures/eslint-plugin/solid-preset.config.mjs fixtures/reference/solid/src",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/842/P3.txt",
+      "sourceHash": "d9d7cbdeda2e2d116030656e2f9c901a97a5af799d179a0b2b3da7d70f46b2a7",
+      "changeHash": "865e4e9dd23381e77f56e88be737773aaec71e357b891c6ba536f4cc7c722e43"
+    },
+    {
+      "id": "P4",
+      "claim": "init detect recognises the Solid reference app from solid-js",
+      "command": "node packages/cli/src/bin.ts init detect --root fixtures/reference/solid",
+      "expectExit": 0,
+      "expectOutput": "^stack: solid \\(dependency solid-js\\)$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/842/P4.txt",
+      "sourceHash": "d9d7cbdeda2e2d116030656e2f9c901a97a5af799d179a0b2b3da7d70f46b2a7",
+      "changeHash": "865e4e9dd23381e77f56e88be737773aaec71e357b891c6ba536f4cc7c722e43"
+    },
+    {
+      "id": "P5",
+      "claim": "The init-detect drive checks all six lines on a copy of the Solid fixture and exercises invalid roots",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs init-detect",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/842/P5.txt",
+      "sourceHash": "d9d7cbdeda2e2d116030656e2f9c901a97a5af799d179a0b2b3da7d70f46b2a7",
+      "changeHash": "865e4e9dd23381e77f56e88be737773aaec71e357b891c6ba536f4cc7c722e43"
+    },
+    {
+      "id": "P6",
+      "claim": "The static gate passes with the Solid fixture checks and updated detection map",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/842/P6.txt",
+      "sourceHash": "72ee769371e742dac39291b0683ffe9d2fadecae04188ea87ed4d67d2fa6d6da",
+      "changeHash": "865e4e9dd23381e77f56e88be737773aaec71e357b891c6ba536f4cc7c722e43"
+    }
+  ]
+}

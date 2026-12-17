@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 937,
+  "reviewer": "omp task TaskPrReview",
+  "changedHash": "edda58271a0ac9275be342758e56f4a4243503b497604bd2e6d55f5bb7ed488a",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/task/done.ts",
+      "line": 173,
+      "summary": "The `next:` hint after `task done` still says \"push it the way your team does\"; it should name `aletha task pr`, now the documented way to publish (update `task.test.ts:717` with it).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/task-pr.ts",
+      "line": 57,
+      "summary": "`typeOf` writes out the playbook-to-type mapping again, beside `TASK_PLAYBOOKS` in `task.ts:14` and `PR_TYPES` in `tools/ticket/body.mjs`; core should define one mapping and use it in both places.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/task/pr.ts",
+      "line": 131,
+      "summary": "A rejected push is reported through `gitOk` as \"task: `git push …` failed\", while every other refusal of this command starts with \"task pr:\"; give the push error the `task pr:` prefix too.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/local-mode.md",
+      "line": 279,
+      "summary": "The #937 line in \"Built so far\" sits before the #935 line; move it after #935 to keep the list in order.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/937/summary.md",
+      "line": null,
+      "summary": "Risks and deviations still says `packages/core/src/task.ts` validates the verification metadata, but its schema (`parseFrozenCriteria`, `verified`, `originalHash`) now lives in `packages/core/src/task-pr.ts`; that line should say `task.ts` now holds only the saved-URL check and the section reader.",
+      "resolution": "fixed"
+    }
+  ]
+}

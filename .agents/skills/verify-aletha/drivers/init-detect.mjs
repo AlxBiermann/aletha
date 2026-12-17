@@ -23,6 +23,7 @@ const REFERENCE = {
   "vite-react": "stack: vite-react (dependencies vite and react)",
   next: "stack: next (dependency next)",
   electron: "stack: electron (dependency electron)",
+  solid: "stack: solid (dependency solid-js)",
 };
 const HARNESSES = "init/detect/harnesses";
 const TWO_LOCKFILES = "init/detect/two-lockfiles";
