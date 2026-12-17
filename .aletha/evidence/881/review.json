@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "issue": 881,
+  "reviewer": "omp task Review881Barrel",
+  "changedHash": "c465767528bc4c81627ab4b523c817917f8f37f73fd75ed3abeefe693f2891a6",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/core/src/gate-config.ts",
+      "line": 200,
+      "summary": "The default fix `run delos run or MCP verify_run again, then commit .delos/receipts/<N>.*` is printed under every red receipt line, though `receipt check` already gives each rule its own fix. For `base-missing`, `key-missing`, `key-invalid` and, after #987, the unprotected-keys refusal, that second fix points the agent at a new Delos run that can't help. Fix: make the default fix defer to the line above (e.g. `follow the fix in the receipt line above; for a new receipt run delos run or MCP verify_run, then commit .delos/receipts/<N>.*`) or add an `omit`-style mechanism, and update the ticket text, docs and the test's `DELOS_FIX` to match.",
+      "resolution": "fixed"
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "schema": 1,
+  "issue": 881,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "gate config takes minIsolation only with aletha/delos-receipt and only at the five levels",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/gate-config.test.ts -t delos-receipt",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/881/P1.txt",
+      "sourceHash": "235fe5fa7007037a71bfee0f9d1c529269ae533d8dc30b9473a2598ee3326b4e",
+      "changeHash": "c465767528bc4c81627ab4b523c817917f8f37f73fd75ed3abeefe693f2891a6"
+    },
+    {
+      "id": "P2",
+      "claim": "gate run runs aletha/delos-receipt: red without a receipt on a ticket branch, green off one, --min-isolation passed through",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/gate/run-builtin.test.ts -t aletha/delos-receipt",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/881/P2.txt",
+      "sourceHash": "235fe5fa7007037a71bfee0f9d1c529269ae533d8dc30b9473a2598ee3326b4e",
+      "changeHash": "c465767528bc4c81627ab4b523c817917f8f37f73fd75ed3abeefe693f2891a6"
+    },
+    {
+      "id": "P3",
+      "claim": "the new built-in is pinned and receipt check is allowed",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/lib/bundle-callers.test.mjs -t built-in",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/881/P3.txt",
+      "sourceHash": "235fe5fa7007037a71bfee0f9d1c529269ae533d8dc30b9473a2598ee3326b4e",
+      "changeHash": "c465767528bc4c81627ab4b523c817917f8f37f73fd75ed3abeefe693f2891a6"
+    },
+    {
+      "id": "P4",
+      "claim": "the gate-run feature drives green",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs gate-run",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/881/P4.txt",
+      "sourceHash": "235fe5fa7007037a71bfee0f9d1c529269ae533d8dc30b9473a2598ee3326b4e",
+      "changeHash": "c465767528bc4c81627ab4b523c817917f8f37f73fd75ed3abeefe693f2891a6"
+    },
+    {
+      "id": "P5",
+      "claim": "the static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/881/P5.txt",
+      "sourceHash": "a55763b081180fe5927f18ede4ad20cb3ea68c6abed36789c4df77dc09d406cd",
+      "changeHash": "c465767528bc4c81627ab4b523c817917f8f37f73fd75ed3abeefe693f2891a6"
+    }
+  ]
+}

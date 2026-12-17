@@ -16,7 +16,7 @@ status: verified
   mtimes included. Without it (#745) it plans the same way, refuses the same way and writes
   nothing while a path is refused, then writes (see the last sub-features).
 - Inputs: a flag given wins, else the value `.aletha/installed.json` records, else `init`'s
-  default. The detection is read fresh, so a build tool added since is rendered. The refusals of
+  default. Detection runs again, so a new build tool or a second stack's presets are rendered. The refusals of
   the detection and the inputs are `init`'s, printed as `update: ` and the problem, exit 1.
   Without a repository from a flag, the manifest or the remote, the policy renders with the
   `board.repo` of the policy that is there (`init` keeps a policy without knowing the
@@ -143,6 +143,9 @@ one, `mypy.ini` then `.importlinter`: before each, `update --check` names `.alet
 written config's first rows are `pytest=uv run pytest`,
 `mypy=uv run --no-sync mypy --no-incremental .` and, after `.importlinter`,
 `import-linter=uv run --no-sync lint-imports --config .importlinter --no-cache`.
+On a Solid root with React but no Vite, `init` writes no React preset. Adding Vite to
+`devDependencies` leaves Solid first, but `update --check` reports `eslint.config.ratchet.mjs`
+behind (exit 1) and `update` writes the React preset before Solid.
 
 ## Gotchas
 

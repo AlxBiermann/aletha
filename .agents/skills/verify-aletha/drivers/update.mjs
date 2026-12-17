@@ -178,6 +178,40 @@ function driveConfiguredTools() {
   }
 }
 
+/** Adding a lower-priority stack changes the ratchet even when the primary stays the same. */
+function driveAddedStack() {
+  const dir = makeTempDir();
+  const path = join(dir, "package.json");
+  const dependencies = { "solid-js": "1", react: "19" };
+  writeFileSync(path, JSON.stringify({ dependencies }));
+  expectRun({
+    label: "React without Vite adds no stack to Solid",
+    args: ["init", "--repo", "acme/app", "--harness", "codex"],
+    cwd: dir,
+    exit: 0,
+    includes: ["stack: solid (dependency solid-js)\n", "created: eslint.config.ratchet.mjs\n"],
+  });
+  const config = () => readFileSync(join(dir, "eslint.config.ratchet.mjs"), "utf8");
+  if (config().includes("aletha.configs.react.rules")) {
+    throw new DriveFailure("React alone enabled the Vite + React preset");
+  }
+  writeFileSync(path, JSON.stringify({ dependencies, devDependencies: { vite: "8" } }));
+  expectCheck("adding Vite changes the presets even though Solid stays first", dir, {
+    exit: 1,
+    includes: ["update: behind: eslint.config.ratchet.mjs\n"],
+  });
+  expectRun({
+    label: "update adds React ahead of Solid",
+    args: ["update"],
+    cwd: dir,
+    exit: 0,
+    includes: ["replaced: eslint.config.ratchet.mjs\n"],
+  });
+  if (!config().includes("...aletha.configs.react.rules,\n      ...aletha.configs.solid.rules,")) {
+    throw new DriveFailure("update did not write React and Solid in preset order");
+  }
+}
+
 /** The first rows of the gate config in `dir`, as `id=run`, are `expected`. */
 function expectFirstRows(dir, expected) {
   const { checks } = JSON.parse(readFileSync(join(dir, ".aletha/gate.json"), "utf8"));
@@ -257,4 +291,5 @@ export default function drive() {
   drivePinned();
   driveKept();
   driveConfiguredTools();
+  driveAddedStack();
 }

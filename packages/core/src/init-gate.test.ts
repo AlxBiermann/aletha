@@ -5,11 +5,13 @@ import {
   PACKAGE_MANAGERS,
   RATCHET_ESLINT_CONFIG_PATH,
   checkPhase,
+  detectRepo,
   hasEdit,
   initialGateConfig,
   parseGateConfig,
   planCheck,
   presetsForStack,
+  presetsForStacks,
   protectedFiles,
   ratchetCommands,
   ratchetEslintConfig,
@@ -504,6 +506,22 @@ describe("ratchetCommands", () => {
     ]);
   });
 });
+
+it.each([
+  [{}, ["react", "solid"]],
+  [{ next: "16", electron: "45" }, ["react", "electron", "solid"]],
+])(
+  "applies the presets of every matching stack once in preset order with %j",
+  (extra, expected) => {
+    const dependencies = { react: "19", "react-dom": "19", vite: "8", "solid-js": "1", ...extra };
+    const packageJson = { json: { dependencies } };
+    const result = detectRepo({ entries: ["package.json"], workflows: [], packageJson });
+    if ("problems" in result || !result.detection.packageJson)
+      throw new Error("expected detection");
+    const presets = presetsForStacks(result.detection.stacks.map(({ value }) => value));
+    expect(presets).toEqual(expected);
+  },
+);
 
 describe("presetsForStack", () => {
   it("maps each detected stack to the presets on top of node", () => {

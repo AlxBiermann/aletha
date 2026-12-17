@@ -59,6 +59,40 @@ describe("detectRepo: stack", () => {
     expect(detected(facts(json)).stack.value).toBe(stack);
   });
 
+  it("lists all matches and facts in table order, keeping the first as primary", () => {
+    const dependencies = { react: "19", vue: "3", "solid-js": "1", nuxt: "4" };
+    const devDependencies = {
+      vite: "8",
+      "solid-js": "1",
+      "@angular/core": "21",
+      next: "16",
+      electron: "45",
+    };
+    const result = detected(facts({ dependencies, devDependencies }));
+    expect(result.stacks).toEqual([
+      { value: "electron", fact: "dependency electron" },
+      { value: "next", fact: "dependency next" },
+      { value: "angular", fact: "dependency @angular/core" },
+      { value: "nuxt", fact: "dependency nuxt" },
+      { value: "vue", fact: "dependency vue" },
+      { value: "solid", fact: "dependency solid-js" },
+      { value: "vite-react", fact: "dependencies vite and react" },
+    ]);
+    expect(result.stack).toEqual(result.stacks[0]);
+    expect(detectionLines(result)[0]).toBe(
+      "stack: electron, next, angular, nuxt, vue, solid, vite-react (dependency electron, dependency next, dependency @angular/core, dependency nuxt, dependency vue, dependency solid-js, dependencies vite and react)",
+    );
+  });
+
+  it("adds no partial or peer-only matches alongside a stack or the node fallback", () => {
+    const json = { peerDependencies: { vite: "8" }, optionalDependencies: { electron: "45" } };
+    const react = { react: "19" };
+    const fallback = detected(facts({ ...json, dependencies: react }));
+    expect(fallback.stacks.map(({ value }) => value)).toEqual(["node"]);
+    const solid = detected(facts({ ...json, dependencies: { ...react, "solid-js": "1" } }));
+    expect(solid.stacks.map(({ value }) => value)).toEqual(["solid"]);
+  });
+
   it("checks the rows in order: electron before next before vite-react", () => {
     const all = { electron: "45.4.1", next: "16.4.6", vite: "8.3.8", react: "19.3.1" };
     expect(detected(facts({ dependencies: all })).stack).toEqual({
