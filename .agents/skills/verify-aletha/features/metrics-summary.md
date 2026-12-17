@@ -189,8 +189,8 @@ it has no lead time.
 
 ## Gotchas
 
-- To reproduce the shallow-clone refusal locally, use `git clone --depth 1 file:///path/to/repo`.
-  Git ignores `--depth` for a plain local path.
+- The shallow-clone refusal depends on how the clone was made: Git honors `--depth` for a
+  `file://` URL but ignores it for a plain local path.
 - `--until` defaults to today in UTC, so the output changes with the clock: proofs and CI pin
   `--until` and `--ref` to a commit.
 - The window is in UTC days, not hours: a change at 23:59:59Z belongs to its day, and one at
