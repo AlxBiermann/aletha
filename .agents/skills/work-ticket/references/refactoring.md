@@ -108,6 +108,5 @@ more section below, with `- **Shown in:** #<ticket>`.
   cursor. A CLI check mixes its exit decision with printing names that may need quoting.
 - **Recipe:** recognize a whole `**` segment in a predicate, leaving the loop to consume the
   following slash only for `**/`. Translate single characters separately. Give the CLI a hit
-  printer and keep the decision to quote a name separate from escaping it, so the verdict uses
-  the original paths.
+  printer and keep the decision to quote a name separate from escaping it.
 - **Shown in:** #1014

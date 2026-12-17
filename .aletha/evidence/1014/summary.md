@@ -4,7 +4,7 @@ Simplify protected path matching and filename display without changing which fil
 
 ## Changes
 
-- Recognize `**` across directories only when it occupies a whole path segment.
+- Isolate the whole-segment check for `**` without changing which directories it matches.
 - Keep the human merge decision separate from printing and escaping filenames.
 - Remove the two complexity exceptions and document the refactoring recipe.
 
