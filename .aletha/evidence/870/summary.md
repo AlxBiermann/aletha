@@ -17,8 +17,9 @@ none
 
 ## Risks and deviations
 
+- CI checks this PR with the previous Stage 0 reader on `main`, which rejects `rounds.jsonl`. For this transition only, I preserved #870's untracked rounds in a private, SHA-256-verified archive outside the checkout. `usage.jsonl` remains in the bundle. This PR's rounds will not appear in the metrics.
 - Scope now includes the plugin bundle, its Solid fixture and driver entry, the affected maps and the printed command tests. Review also exposed an unsafe append through links, so the two CLI recorders now share a guarded writer.
-- Promotion takes all merged source changes since #900, including local tasks and hooks, policy base refs, Delos receipts and new stack checks. If product sources move before merge, have the agent sync, promote, refresh proofs and review, and ship again (#903).
+- Promotion takes all merged sources since #900, including local tasks and hooks, policy base refs, Delos receipts, multi-stack init (#1000), hook refactoring (#1017) and the Vue verification guide (#832). If product sources move before merge, have the agent sync, promote, refresh proofs and review, and ship again (#903).
 - A failing run after the last evidence commit reaches the bundle only if another ship commits it before merge. A failed test can be a flake.
 
 ## Untested until merge

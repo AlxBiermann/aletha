@@ -8,6 +8,7 @@ import process$1 from "node:process";
 import { isDeepStrictEqual, stripVTControlCharacters } from "node:util";
 import { createHash, createPublicKey, randomBytes, verify } from "node:crypto";
 import { constants as constants$1, homedir, tmpdir } from "node:os";
+import { constants as constants$2 } from "node:buffer";
 import { pathToFileURL } from "node:url";
 import { request } from "node:http";
 // node_modules/.pnpm/commander@15.1.0/node_modules/commander/lib/error.js
@@ -3788,12 +3789,12 @@ const _safeParse = (_Err) => (schema, value, _ctx) => {
 		issues: []
 	}, ctx);
 	if (result instanceof Promise) throw new $ZodAsyncError();
-	return result.issues.length ? failure$1(_Err, result.issues, ctx) : {
+	return result.issues.length ? failure(_Err, result.issues, ctx) : {
 		success: true,
 		data: result.value
 	};
 };
-function failure$1(Err, issues, ctx) {
+function failure(Err, issues, ctx) {
 	let error;
 	return {
 		success: false,
@@ -3822,7 +3823,7 @@ const _safeParseAsync = (_Err) => async (schema, value, _ctx) => {
 		issues: []
 	}, ctx);
 	if (result instanceof Promise) result = await result;
-	return result.issues.length ? failure$1(_Err, result.issues, ctx) : {
+	return result.issues.length ? failure(_Err, result.issues, ctx) : {
 		success: true,
 		data: result.value
 	};
@@ -11494,6 +11495,10 @@ function refuse$8(issues) {
 */
 function presetsForStack(stack) {
 	return Object.hasOwn(PRESETS_OF_STACK, stack) ? PRESETS_OF_STACK[stack] ?? [] : [];
+}
+/** Every preset requested by a matching stack, once in config order, not detection order. */
+function presetsForStacks(stacks) {
+	return STACK_PRESETS.filter((preset) => stacks.some((stack) => presetsForStack(stack).includes(preset)));
 }
 /**
 * The extensions of the files the ratchet config judges; its `files` and the `edit` command's
@@ -19982,16 +19987,24 @@ function managerOfLockfiles(entries) {
 	};
 	return { problem: `${listed(found.map(({ name, lockfile }) => `${lockfile} (${name})`))} are lockfiles of ${String(found.length)} package managers: delete the stale ones, or name the manager in the packageManager field of package.json` };
 }
-function stackOf(dependencies) {
-	const found = STACKS.find((row) => row.dependencies.every((name) => dependencies.has(name)));
-	if (found === void 0) return {
+function stacksOf(dependencies) {
+	const stacks = [];
+	for (const { stack, dependencies: names } of STACKS) {
+		if (!names.every((name) => dependencies.has(name))) continue;
+		const fact = names.length === 1 ? `dependency ${names[0]}` : `dependencies ${listed(names)}`;
+		stacks.push({
+			value: stack,
+			fact
+		});
+	}
+	const stack = stacks[0] ?? {
 		value: "node",
 		fact: NO_STACK
 	};
-	const [first] = found.dependencies;
+	if (stacks.length === 0) stacks.push(stack);
 	return {
-		value: found.stack,
-		fact: found.dependencies.length === 1 ? `dependency ${first}` : `dependencies ${listed(found.dependencies)}`
+		stack,
+		stacks
 	};
 }
 function typescriptOf(dependencies, entries) {
@@ -20064,7 +20077,7 @@ function rivalLockfiles(found) {
 	if (first === void 0) return null;
 	return `${listed(rivals.map(({ value, fact }) => `${fact} (${value})`))} are lockfiles of ${String(rivals.length)} package managers next to ${BUILD_TOOLS[first.value].beside ?? ""}: delete the stale one`;
 }
-/** The stack, package manager and TypeScript of a root's `package.json`, parsed as `json`. */
+/** The stacks, package manager and TypeScript of a root's `package.json`, parsed as `json`. */
 function javascriptOf(json, entries) {
 	const read = readManifest$2(json);
 	if ("problems" in read) return read;
@@ -20073,7 +20086,7 @@ function javascriptOf(json, entries) {
 	if ("problem" in packageManager) return { problems: [packageManager.problem] };
 	const dependencies = /* @__PURE__ */ new Set([...Object.keys(manifest.dependencies ?? {}), ...Object.keys(manifest.devDependencies ?? {})]);
 	return { value: {
-		stack: stackOf(dependencies),
+		...stacksOf(dependencies),
 		packageManager,
 		typescript: typescriptOf(dependencies, entries)
 	} };
@@ -20097,7 +20110,7 @@ function workflowProblems(workflows) {
 	return workflowFiles$1(workflows).filter((name) => onOneLine(name) !== name).map((name) => `.github/workflows: the file name "${onOneLine(name)}" holds a control or format character or a line break: rename the file`);
 }
 /**
-* Detects stack, package manager, TypeScript, build tools, harnesses and CI from `facts`. Only the
+* Detects stacks, package manager, TypeScript, build tools, harnesses and CI from `facts`. Only the
 * root counts: a monorepo root is read as its own manifest says, its workspace packages are not
 * looked at. A root without `package.json` has no JavaScript values and needs a build tool.
 */
@@ -20140,9 +20153,9 @@ function javascriptLines(detection) {
 		line$1("package manager", "none", NO_PACKAGE_JSON),
 		"typescript: no"
 	];
-	const { stack, packageManager, typescript } = detection;
+	const { stacks, packageManager, typescript } = detection;
 	return [
-		line$1("stack", stack.value, stack.fact),
+		listLine$1("stack", stacks),
 		line$1("package manager", packageManager.value, packageManager.fact),
 		line$1("typescript", typescript.value ? "yes" : "no", typescript.fact)
 	];
@@ -20645,8 +20658,9 @@ function parseSessionStart(text, session) {
 	let value;
 	try {
 		value = JSON.parse(text);
-	} catch {
-		return null;
+	} catch (error) {
+		if (error instanceof SyntaxError) return null;
+		throw error;
 	}
 	const parsed = sessionStartSchema.safeParse(value);
 	return parsed.success && parsed.data.session === session ? parsed.data : null;
@@ -24172,7 +24186,7 @@ function fileState(roots, path) {
 	};
 }
 /** The text of `file`, or null when it cannot be read as a file. */
-function readText$3(file) {
+function readText$4(file) {
 	try {
 		return readFileSync(file, "utf8");
 	} catch {
@@ -24188,7 +24202,7 @@ function checkedLine(roots, id, artifact) {
 	const file = videoChaptersPath(artifact.path);
 	const fileProblem = chapterFileRefusal(id, artifact.path, fileState(roots, file));
 	if (fileProblem !== null) throw new EvidenceFailure(fileProblem);
-	const chapters = videoChapters(id, artifact.path, readText$3(join(rootOf(roots, file), file)));
+	const chapters = videoChapters(id, artifact.path, readText$4(join(rootOf(roots, file), file)));
 	if ("refusal" in chapters) throw new EvidenceFailure(chapters.refusal);
 	return `${line} (${String(chapters.chapters)} chapter${chapters.chapters === 1 ? "" : "s"})`;
 }
@@ -24240,7 +24254,7 @@ function probeOf(roots) {
 	return {
 		state: (path) => fileState(roots, path),
 		head: (path) => readHead(join(rootOf(roots, path), path)),
-		text: (path) => readText$3(join(rootOf(roots, path), path))
+		text: (path) => readText$4(join(rootOf(roots, path), path))
 	};
 }
 /** The checked media grouped by run, in order, each file read in full and base64-encoded. */
@@ -26612,15 +26626,21 @@ const HARNESSES = [
 	"cursor",
 	"codex"
 ];
-/** stdin as a JSON object; empty input, invalid JSON, an array or a scalar read as `{}`. */
-function hookObject(stdin) {
+/** Only the edit hook distinguishes malformed JSON from a valid non-object. */
+function decodeHookInput(stdin) {
 	let value;
 	try {
 		value = JSON.parse(stdin);
-	} catch {
-		return {};
+	} catch (error) {
+		if (error instanceof SyntaxError) return "no JSON";
+		throw error;
 	}
-	return typeof value === "object" && value !== null && !Array.isArray(value) ? value : {};
+	return typeof value === "object" && value !== null && !Array.isArray(value) ? value : "no JSON object";
+}
+/** Codecs read unusable stdin as `{}`. The edit hook can pass its already decoded event. */
+function hookObject(stdin) {
+	const input = typeof stdin === "string" ? decodeHookInput(stdin) : stdin;
+	return typeof input === "string" ? {} : input;
 }
 /** `value` as JSON on one line: every harness here reads one JSON object from stdout. */
 function line(value) {
@@ -26839,16 +26859,6 @@ const EDIT_CODECS = {
 		render: (context) => `${JSON.stringify(context === null ? {} : { additionalContext: context })}\n`
 	}
 };
-/** Why `stdin` is no event to read (no JSON, or not one object), or null when it is one. */
-function unreadable$1(stdin) {
-	try {
-		const value = JSON.parse(stdin);
-		if (typeof value === "object" && value !== null && !Array.isArray(value)) return null;
-	} catch {
-		return "stdin is no JSON; nothing run";
-	}
-	return "stdin is no JSON object; nothing run";
-}
 /** The context of a red run: the header, the capped report, and the rows the budget cut off. */
 function contextOf(report, outOfBudget) {
 	const unfinished = outOfBudget === void 0 ? [] : [`not finished within the budget: ${outOfBudget.join(", ")}`];
@@ -26906,9 +26916,9 @@ async function editHook(options, runner = runGate) {
 	});
 	const side = editSide(options);
 	if ("silent" in side) return silent(side.silent);
-	const bad = unreadable$1(options.stdin);
-	if (bad !== null) return silent(bad);
-	const edited = codec.parse(options.stdin);
+	const input = decodeHookInput(options.stdin);
+	if (typeof input === "string") return silent(`stdin is ${input}; nothing run`);
+	const edited = codec.parse(input);
 	if (edited.length === 0) return silent(null);
 	try {
 		const context = await editContext(options, edited, runner, side.folder);
@@ -27091,6 +27101,73 @@ function workTreeFingerprint(root, env = process.env) {
 	}
 	return hash.digest("hex");
 }
+// packages/cli/src/hook/state.ts
+/** System calls and Node's own permission, size and directory errors can all prevent file I/O. */
+function isFileError(error) {
+	if (!(error instanceof Error && "code" in error)) return false;
+	return "syscall" in error || error.code === "ERR_ACCESS_DENIED" || error.code === "ERR_FS_FILE_TOO_LARGE" || error.code === "ERR_STRING_TOO_LONG" || error.code === "ERR_FS_EISDIR";
+}
+/** An unreadable state file supplies no evidence about the session. */
+function readText$3(file) {
+	try {
+		return readFileSync(file, "utf8");
+	} catch (error) {
+		if (isFileError(error)) return null;
+		throw error;
+	}
+}
+/** Start and stop must agree on whether this file holds a record for this session. */
+function readRecord$1(file, session) {
+	const text = readText$3(file);
+	return text === null ? null : parseSessionStart(text, session);
+}
+/** The loop guard's state of the work tree at `root`; unreadable or invalid state counts as none. */
+function readStopState(root) {
+	const text = readText$3(join(root, STOP_STATE_PATH));
+	if (text === null) return null;
+	let value;
+	try {
+		value = JSON.parse(text);
+	} catch (error) {
+		if (error instanceof SyntaxError) return null;
+		throw error;
+	}
+	return parseStopState(value);
+}
+/** Report the error code rather than an absolute path, or the message for errors without a code. */
+function cause(error) {
+	if (error instanceof Error && "code" in error && typeof error.code === "string") return error.code;
+	return error instanceof Error ? error.message : String(error);
+}
+/**
+* Saves `next` atomically (a temp file renamed over the state file) or, for null, removes the
+* file. Returns null, or the reason it could not, naming the file relative to the work tree.
+*/
+function saveStopState(root, next) {
+	const file = join(root, STOP_STATE_PATH);
+	const temp = `${file}.${String(process.pid)}.tmp`;
+	try {
+		if (next === null) {
+			rmSync(file, { force: true });
+			return null;
+		}
+		mkdirSync(dirname(file), { recursive: true });
+		writeFileSync(temp, `${JSON.stringify(next)}\n`);
+		renameSync(temp, file);
+		return null;
+	} catch (error) {
+		removeQuietly(temp);
+		return `the loop guard cannot save ${STOP_STATE_PATH} (${cause(error)})`;
+	}
+}
+/** Removes a leftover temp file; one that cannot be reached is left alone. */
+function removeQuietly(path) {
+	try {
+		rmSync(path, { force: true });
+	} catch (error) {
+		if (!isFileError(error)) throw error;
+	}
+}
 // packages/cli/src/hook/start.ts
 /** The harnesses `aletha hook start --harness` speaks to. */
 const START_HARNESSES = ["claude", "omp"];
@@ -27110,11 +27187,6 @@ const CODECS = {
 	claude: sessionId,
 	omp: sessionId
 };
-/** An error as a line without absolute paths: its code when it has one, else its message. */
-function cause(error) {
-	if (error instanceof Error && "code" in error && typeof error.code === "string") return error.code;
-	return error instanceof Error ? error.message : String(error);
-}
 /** The top level of the git work tree at `cwd`, or null outside one. */
 function topLevel(cwd, env) {
 	const result = spawnSync("git", ["rev-parse", "--show-toplevel"], {
@@ -27124,16 +27196,6 @@ function topLevel(cwd, env) {
 	});
 	const out = result.stdout?.trim() ?? "";
 	return result.status === 0 && out !== "" ? out : null;
-}
-/** The record of `session` in `file`; a missing or invalid file, or another id's, is none. */
-function readRecord$1(file, session) {
-	let text;
-	try {
-		text = readFileSync(file, "utf8");
-	} catch {
-		return null;
-	}
-	return parseSessionStart(text, session);
 }
 /**
 * The first existing component of the relative folder `dir` under `root` that is a symlink, or
@@ -27158,7 +27220,7 @@ function claim(temp, file, session) {
 	try {
 		linkSync(temp, file);
 	} catch (error) {
-		if (cause(error) !== "EEXIST") throw error;
+		if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) throw error;
 		if (readRecord$1(file, session) === null) renameSync(temp, file);
 	}
 }
@@ -27179,14 +27241,8 @@ function save(root, path, record) {
 	} catch (error) {
 		return `cannot write ${path} (${cause(error)})`;
 	} finally {
-		removeQuietly$1(temp);
+		removeQuietly(temp);
 	}
-}
-/** Removes a leftover temp file; one whose directory cannot be reached was never written. */
-function removeQuietly$1(path) {
-	try {
-		rmSync(path, { force: true });
-	} catch {}
 }
 /** Records the session's start; null, or why nothing was recorded. */
 function record$1(options) {
@@ -27253,47 +27309,6 @@ function recordRound(options) {
 	} catch (error) {
 		return `hook stop: rounds not recorded: ${message$1(error)}\n`;
 	}
-}
-// packages/cli/src/hook/state.ts
-/** The loop guard's state of the work tree at `root`; unreadable or invalid state counts as none. */
-function readStopState(root) {
-	try {
-		return parseStopState(JSON.parse(readFileSync(join(root, STOP_STATE_PATH), "utf8")));
-	} catch {
-		return null;
-	}
-}
-/** A write failure as a line without the absolute path: the error code, else the message. */
-function failure(error) {
-	if (error instanceof Error && "code" in error && typeof error.code === "string") return error.code;
-	return error instanceof Error ? error.message : String(error);
-}
-/**
-* Saves `next` atomically (a temp file renamed over the state file) or, for null, removes the
-* file. Returns null, or the reason it could not, naming the file relative to the work tree.
-*/
-function saveStopState(root, next) {
-	const file = join(root, STOP_STATE_PATH);
-	const temp = `${file}.${String(process.pid)}.tmp`;
-	try {
-		if (next === null) {
-			rmSync(file, { force: true });
-			return null;
-		}
-		mkdirSync(dirname(file), { recursive: true });
-		writeFileSync(temp, `${JSON.stringify(next)}\n`);
-		renameSync(temp, file);
-		return null;
-	} catch (error) {
-		removeQuietly(temp);
-		return `the loop guard cannot save ${STOP_STATE_PATH} (${failure(error)})`;
-	}
-}
-/** Removes a leftover temp file; one that cannot be reached is left alone. */
-function removeQuietly(path) {
-	try {
-		rmSync(path, { force: true });
-	} catch {}
 }
 // packages/cli/src/hook/usage.ts
 /**
@@ -27515,12 +27530,17 @@ async function gateOutcome(sides, issue, options, runner) {
 */
 function untouched(sides, session, env) {
 	if (session === void 0) return false;
+	const record = readRecord$1(join(sides.state, sessionStartPath(session, sha256$2)), session);
+	if (record === null) return false;
+	let fingerprint;
 	try {
-		const record = parseSessionStart(readFileSync(join(sides.state, sessionStartPath(session, sha256$2)), "utf8"), session);
-		return record !== null && record.fingerprint === workTreeFingerprint(sides.tree, env);
-	} catch {
-		return false;
+		fingerprint = workTreeFingerprint(sides.tree, env);
+	} catch (error) {
+		if (isFileError(error)) return false;
+		if (error instanceof Error && /^`git [^`]+` failed: /.test(error.message)) return false;
+		throw error;
 	}
+	return record.fingerprint === fingerprint;
 }
 /**
 * Gates a ticket branch (`branchPrefix` + `<N>-…`) without a `blocked-<N>` marker
@@ -27653,7 +27673,9 @@ function endLoop(options, local) {
 	let root = local?.state ?? options.cwd ?? process.cwd();
 	if (local === void 0) try {
 		root = workTree(root, options.env ?? process.env);
-	} catch {}
+	} catch (error) {
+		if (!(error instanceof HookFailure)) throw error;
+	}
 	const unsaved = saveStopState(root, null);
 	return unsaved === null ? "" : `hook stop: ${unsaved}\n`;
 }
@@ -27757,15 +27779,22 @@ async function stopHook(options, runner = runGate) {
 // packages/cli/src/hook/index.ts
 /** All of stdin as text; none (a terminal) or a read error is empty input, read as `{}`. */
 async function readStdin() {
-	if (process.stdin.isTTY) return "";
+	const input = process.stdin;
+	if (input.isTTY) return "";
+	input.setEncoding("utf8");
+	let text = "";
 	try {
-		let text = "";
-		process.stdin.setEncoding("utf8");
-		for await (const chunk of process.stdin) text += String(chunk);
-		return text;
-	} catch {
-		return "";
+		for await (const chunk of input) {
+			const part = String(chunk);
+			if (text.length + part.length > constants$2.MAX_STRING_LENGTH) return "";
+			text += part;
+		}
+	} catch (error) {
+		if (error !== null && error === input.errored) return "";
+		if (error instanceof Error && "code" in error && error.code === "ERR_STREAM_PREMATURE_CLOSE") return "";
+		throw error;
 	}
+	return text;
 }
 /**
 * `--local`: for a hook in the harness's user-level files, which runs in every session on the
@@ -31040,7 +31069,7 @@ function cliAndJavascript(option, { detection, packageJson: manifest }, version)
 				run: manager.run
 			},
 			typescript: detection.typescript.value,
-			stack: detection.stack.value
+			presets: presetsForStacks(detection.stacks.map(({ value }) => value))
 		}
 	};
 }
@@ -31279,7 +31308,7 @@ function ratchetRendering(inputs) {
 	}));
 	if (javascript === null) return presets;
 	const render = () => ratchetEslintConfig({
-		presets: presetsForStack(javascript.stack),
+		presets: javascript.presets,
 		typescript: javascript.typescript,
 		plugin: PLUGIN
 	});
@@ -31753,7 +31782,7 @@ function planLocal(folder, inputs, base, root) {
 		...ratchet === null ? [] : [planFile(folder, {
 			path: RATCHET_ESLINT_CONFIG_PATH,
 			render: () => ratchetEslintConfig({
-				presets: presetsForStack(ratchet.stack),
+				presets: ratchet.presets,
 				typescript: ratchet.typescript,
 				plugin: PLUGIN
 			})
