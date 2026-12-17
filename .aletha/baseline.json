@@ -95,6 +95,9 @@
     "packages/cli/src/skills/lint.ts": {
       "aletha/no-swallowed-catch": 1
     },
+    "packages/cli/src/task/task.test.ts": {
+      "max-lines": 1
+    },
     "packages/cli/src/verify-skill/cleanup.ts": {
       "aletha/no-swallowed-catch": 2
     },
@@ -165,6 +168,9 @@
     },
     "packages/core/src/metrics.ts": {
       "aletha/no-swallowed-catch": 1
+    },
+    "packages/core/src/repo-signals.test.ts": {
+      "max-lines": 1
     },
     "packages/core/src/sarif.ts": {
       "aletha/no-swallowed-catch": 2
@@ -289,11 +295,26 @@
     "packages/cli/src/evidence/args.ts": {
       "complexity": [18]
     },
+    "packages/cli/src/gate/run.test.ts": {
+      "max-lines": [1420]
+    },
+    "packages/cli/src/hook/hook.test.ts": {
+      "max-lines": [810]
+    },
+    "packages/cli/src/init/setup/run.test.ts": {
+      "max-lines": [1179]
+    },
+    "packages/cli/src/metrics/fetch.test.ts": {
+      "max-lines": [722]
+    },
+    "packages/cli/src/ratchet/ratchet.test.ts": {
+      "max-lines": [1245]
+    },
     "packages/cli/src/ratchet/ratchet.ts": {
       "complexity": [11]
     },
     "packages/cli/src/task/task.test.ts": {
-      "max-lines": [621]
+      "max-lines": [858]
     },
     "packages/core/src/baseline.ts": {
       "complexity": [13]
@@ -304,6 +325,18 @@
     },
     "packages/core/src/feature-map.ts": {
       "complexity": [15]
+    },
+    "packages/core/src/gate-config.test.ts": {
+      "max-lines": [674]
+    },
+    "packages/core/src/init-hooks.test.ts": {
+      "max-lines": [716]
+    },
+    "packages/core/src/repo-signals.test.ts": {
+      "max-lines": [787]
+    },
+    "tools/evidence.test.mjs": {
+      "max-lines": [764]
     },
     "tools/gate/checks/agents-md.mjs": {
       "complexity": [17]
