@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 801,
+  "reviewer": "omp task AngularReview",
+  "changedHash": "4196a1fa21ee920489492a8065bfa06f524a0ea2c992ecce58e7e293e0536aab",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/eslint-plugin/src/rules/no-derived-state-effect.ts",
+      "line": 97,
+      "summary": "`effectTarget` accepts `async` (and generator) callbacks. That means `effect(async () => { total.set(await load()); })` is reported with a `computed()`/`linkedSignal()` fix that cannot work for async loading. Return `undefined` when `callback.async` (or `callback.generator`) is set, and add a matching valid `RuleTester` case. I confirmed the report with an in-memory `Linter` run.",
+      "resolution": "wontfix: Goal 1 specifies every arrow or function expression containing only set/update calls regardless of callback modifiers or arguments; the summary now explains the async limitation."
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/801/summary.md",
+      "line": 18,
+      "summary": "Risks and Untested-until-merge do not say that the vendored bundle `tools/vendor/eslint-plugin.mjs` lacks `aletha/no-derived-state-effect`. Because of that, the `eslint-plugin-bundle` drive now also fails on `fixtures/eslint-plugin/angular/derived.ts`, and the exports differ. Add a line saying this, as #800 and #834 did: the next routine promote fixes it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/eslint-plugin/src/rules/no-derived-state-effect.ts",
+      "line": 7,
+      "summary": "The doc comment on `Decorated` mentions method overloads without a body, but the interface only types `decorators`. Move that clause to the `body === null` check at line 171, or delete it.",
+      "resolution": "fixed"
+    }
+  ]
+}

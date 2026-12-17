@@ -3,7 +3,7 @@ covers:
   - "packages/cli/src/init/index.ts"
   - "packages/cli/src/init/setup/**"
   - "fixtures/init/hooks/**"
-last_verified: 2026-12-10
+last_verified: 2026-12-17
 status: verified
 ---
 
@@ -25,7 +25,8 @@ status: verified
   the `version` of `packages/cli/package.json` (`0.1.0` in a checkout); `aletha update` moves a
   recorded older pin of that form to the running release (the `update` map, #779). The
   repository is `--repo`, else the GitHub repository of the remote `origin` (https and ssh forms)
-  when the root is the top folder of a git work tree.
+  when the root is the top folder of a git work tree. To create a policy in a nested project
+  or with a non-GitHub `origin`, pass `--repo OWNER/REPO` explicitly.
 - The paths, in the order of the report: `.agents/skills/create-verification-skill` (the generator
   skill); with `claude`, `.claude/skills`, a symlink to `../.agents/skills`; each harness's
   stop-hook file (`.claude/settings.json`, `.codex/hooks.json`, `.cursor/hooks.json`,
@@ -73,7 +74,7 @@ status: verified
   root without `package.json` no gate row has an `edit` command, so Claude Code and omp get the
   stop hook only:
   `hooks: claude: stop hook in .claude/settings.json; no edit hook: no row of the gate takes edited files`.
-- Claude Code's file and the omp module hold the session-start hook too, with or without an edit hook (#733): a `SessionStart` group without a matcher (timeout 30) running `<cli> hook start --harness claude`, and `session_start` and `session_switch` handlers running `<cli> hook start --harness omp`; the `hooks:` lines stay as they are.
+- Claude Code's file and the omp module hold the session-start hook too, with or without an edit hook (#733): a `SessionStart` group without a matcher (timeout 30) running `<cli> hook start --harness claude`, and `session_start` and `session_switch` handlers running `<cli> hook start --harness omp`; the `hooks:` lines stay as they are. Both omp handlers skip subagents (`ctx.agent.kind === "sub"`) and record the main session synchronously before its first tool runs (#757).
 - The written gate config gives only the `ratchet` row an `edit` command, the one the edit hook
   runs: of the edited files it keeps those the ratchet config judges (its extensions, the
   TypeScript ones only in a TypeScript repository, outside `node_modules`, `dist`, `build`, `out`,

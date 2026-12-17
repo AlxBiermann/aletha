@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 934,
+  "hash": "f1dadf8651da2f328cc7767e91ce6847da59fcbd49bf622bf3cf88c8200e1816",
+  "criteria": "- [ ] **P1** A task with a proof for every criterion and a green gate becomes Done, its branch untouched: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/task -t \"done\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** A criterion without a proof, a failing re-run and a red gate each keep the task In progress and name the cause: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/task -t \"done refuses\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** A reworded criterion is refused until `--criteria-changed` records it: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/task -t \"criteria changed\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** The last child's `done` closes its parent: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/task -t \"parent\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P5** The journey is driven: `node .agents/skills/verify-aletha/scripts/drive.mjs task` exits 0 and its output matches `^drive task: ok$`.\n- [ ] **P6** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-17",
+  "changes": []
+}

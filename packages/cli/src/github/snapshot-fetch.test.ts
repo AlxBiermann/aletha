@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import {
   mkdirSync,
   mkdtempSync,
@@ -11,6 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { initScratchGit } from "../testing/index.ts";
 import { GithubFailure } from "./client.ts";
 import { planSnapshotFetch, writeSnapshotFile } from "./snapshot-fetch.ts";
 import type { SnapshotFetchOptions } from "./snapshot-fetch.ts";
@@ -86,9 +87,9 @@ describe("planSnapshotFetch", () => {
 
   it("takes --repo from a GitHub origin and --out at the repository root", () => {
     const dir = tempDir();
-    const git = (...args: string[]) => spawnSync("git", args, { cwd: dir, encoding: "utf8" });
-    git("init", "-q");
-    git("remote", "add", "origin", "git@github.com:acme/gadgets.git");
+    initScratchGit({ cwd: dir, env: process.env, quiet: true });
+    const origin = "git@github.com:acme/gadgets.git";
+    execFileSync("git", ["remote", "add", "origin", origin], { cwd: dir });
     mkdirSync(join(dir, "sub"));
     expect(plan({ since: OK.since, apiUrl: OK.apiUrl }, join(dir, "sub"))).toEqual({
       owner: "acme",

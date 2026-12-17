@@ -26,7 +26,11 @@ import { EvidenceFailure, shortHead, shownPath, sourceHash, ticketBranch } from 
 
 // What `receipt check` shares with `evidence check`: the branch and judge rule, the change key.
 export { EVIDENCE_RUN_ENV } from "./proof.ts";
-export { branchChangeKey } from "./change-key.ts";
+export { branchChangeKey, mergeBase } from "./change-key.ts";
+export { readBundle } from "./bundle.ts";
+export type { WrittenRun } from "./bundle.ts";
+export { locked, rerunOne, commitRewritten };
+export type { TicketRepo };
 export { EvidenceFailure, judgeRoot, ticketBranch } from "./repo.ts";
 
 const USAGE = `usage:

@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { parseUsageFile } from "@aletha/core";
 import { afterEach, describe, expect, it } from "vitest";
+import { initScratchGit } from "../testing/index.ts";
 import { stopHook } from "./stop.ts";
 import { localUsagePath, recordUsage } from "./usage.ts";
 
@@ -56,7 +57,7 @@ function repo(branch = "bot/7-probe", policy: Record<string, unknown> = {}): str
   const path = join(dir, ".aletha/policy.json");
   const base = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
   writeFileSync(path, `${JSON.stringify({ ...base, ...policy })}\n`);
-  git(dir, "init", "-q", "-b", "main");
+  initScratchGit({ cwd: dir, env: ENV, quiet: true, branch: "main" });
   git(dir, "add", "-A");
   git(dir, "commit", "-q", "-m", "base");
   git(dir, "update-ref", "refs/remotes/origin/main", "HEAD");
