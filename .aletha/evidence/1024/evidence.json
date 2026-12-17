@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "issue": 1024,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Usage totals, deduplication and session selection pass their existing suites",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/session-usage.test.ts packages/cli/src/usage/record.test.ts packages/cli/src/usage/subagents.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1024/P1.txt",
+      "sourceHash": "790fe13b573a2e4d7358f4ed0eb238858d51af5735294e8059a17a21aa5ce701",
+      "changeHash": "bdcbcf5ee9fe3a5be7328f4da9bd8b5b740c998025c141e6a90d7ea844452cb0"
+    },
+    {
+      "id": "P2",
+      "claim": "Refuses malformed usage by line number and warns when there is no session",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/session-usage.test.ts packages/cli/src/usage/record.test.ts -t 'refuses a line that is no JSON|warns and exits 1 when it finds no session'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1024/P2.txt",
+      "sourceHash": "790fe13b573a2e4d7358f4ed0eb238858d51af5735294e8059a17a21aa5ce701",
+      "changeHash": "bdcbcf5ee9fe3a5be7328f4da9bd8b5b740c998025c141e6a90d7ea844452cb0"
+    },
+    {
+      "id": "P3",
+      "claim": "All three usage test files match main",
+      "command": "git diff --exit-code origin/main -- packages/core/src/session-usage.test.ts packages/cli/src/usage/record.test.ts packages/cli/src/usage/subagents.test.ts",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1024/P3.txt",
+      "sourceHash": "790fe13b573a2e4d7358f4ed0eb238858d51af5735294e8059a17a21aa5ce701",
+      "changeHash": "bdcbcf5ee9fe3a5be7328f4da9bd8b5b740c998025c141e6a90d7ea844452cb0"
+    },
+    {
+      "id": "P4",
+      "claim": "None of the three target files remains in baseline counts or values",
+      "command": "jq -e --argjson paths '[\"packages/cli/src/usage/sessions.ts\",\"packages/cli/src/usage/subagents.ts\",\"packages/core/src/session-usage.ts\"]' '. as $b | all($paths[]; . as $p | ($b.counts | has($p) | not) and ($b.values | has($p) | not))' .aletha/baseline.json",
+      "expectExit": 0,
+      "expectOutput": "^true$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1024/P4.txt",
+      "sourceHash": "790fe13b573a2e4d7358f4ed0eb238858d51af5735294e8059a17a21aa5ce701",
+      "changeHash": "bdcbcf5ee9fe3a5be7328f4da9bd8b5b740c998025c141e6a90d7ea844452cb0"
+    },
+    {
+      "id": "P5",
+      "claim": "Added the usage JSON recipe citing #1024",
+      "command": "sh -c 'git diff --unified=0 origin/main -- .agents/skills/work-ticket/references/refactoring.md | grep -E \"^[+]- [*][*]Shown in:[*][*] #[0-9]+\"'",
+      "expectExit": 0,
+      "expectOutput": "Shown in:.*#1024",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1024/P5.txt",
+      "sourceHash": "790fe13b573a2e4d7358f4ed0eb238858d51af5735294e8059a17a21aa5ce701",
+      "changeHash": "bdcbcf5ee9fe3a5be7328f4da9bd8b5b740c998025c141e6a90d7ea844452cb0"
+    },
+    {
+      "id": "P6",
+      "claim": "Static gate passes for the usage refactor",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1024/P6.txt",
+      "sourceHash": "790fe13b573a2e4d7358f4ed0eb238858d51af5735294e8059a17a21aa5ce701",
+      "changeHash": "bdcbcf5ee9fe3a5be7328f4da9bd8b5b740c998025c141e6a90d7ea844452cb0"
+    }
+  ]
+}
