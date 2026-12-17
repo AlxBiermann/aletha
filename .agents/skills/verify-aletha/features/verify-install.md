@@ -19,8 +19,10 @@ status: verified
   parent folders are created; other skills in `.agents/skills/` stay as they are.
 - The files are the regular files of the template folder
   `packages/cli/src/verify-skill/template/create-verification-skill/`, copied byte for byte:
-  `SKILL.md`, `references/web.md`, `references/no-driver.md` and every reference file a later
-  ticket adds there. Dotfiles and links in the template are not copied.
+  `SKILL.md`, `references/web.md`, `references/no-driver.md`, `references/vue.md` and every
+  reference file a later ticket adds there. The Vue reference (#832) covers Vite's preview lock
+  and how to repair a missing dependency link or stale install marker with pnpm 11. Dotfiles and
+  links in the template are not copied.
 - The references come from two places (#879): the template folder, and the verifier packages
   the CLI bundles (`VERIFIERS` in `packages/cli/src/verify-skill/verifiers.ts`), each verifier's
   `reference` written as `references/<id>.md` in UTF-8 and counted in the `installed:` line.

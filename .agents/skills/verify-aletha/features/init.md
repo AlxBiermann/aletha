@@ -54,7 +54,8 @@ status: verified
 - `.aletha/installed.json` records what the run wrote from a template (#743): its `inputs` are
   `--cli`, the harnesses of an existing manifest together with this run's, and the repository
   the run resolved, else the recorded one; its `files` keep every earlier entry and add, for
-  each file of the generator skill (`.agents/skills/create-verification-skill/<file>`),
+  each file of the generator skill (`.agents/skills/create-verification-skill/<file>`, including
+  `references/vue.md` for Vue's Vite preview and pnpm install checks),
   `.aletha/policy.json`, `.aletha/gate.json`, `eslint.config.ratchet.mjs`, `.aletha/ratchet/ruff.toml`,
   `.aletha/ratchet/.golangci.yml`, `.aletha/ratchet/clippy.toml`, `.aletha/ratchet/phpmd.yml`,
   `.github/workflows/aletha.yml` and `AGENTS.md` that the run creates,

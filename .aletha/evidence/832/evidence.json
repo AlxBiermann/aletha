@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "issue": 832,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The generated Vue skill has current recorded passes",
+      "command": "node packages/cli/src/bin.ts verify lint fixtures/verify-generated/vue/verify-reference-app --require-verified",
+      "expectExit": 0,
+      "expectOutput": "^verify lint ok: verify-reference-app \\([3-5] feature\\(s\\), [1-5] verified\\)$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/832/P1.txt",
+      "sourceHash": "a136efef33db61dcff99716976215503f48d85d97b151adee607afa961bc5f03",
+      "changeHash": "d493c77c357e0151d4dcea2b923ac466450d40df4d901d829d9aa6db097af453"
+    },
+    {
+      "id": "P2",
+      "claim": "The generated Vue skill has three to five feature maps",
+      "command": "n=$(ls fixtures/verify-generated/vue/verify-reference-app/features/*.md | grep -cv '/README\\.md$'); echo \"$n maps\"; test \"$n\" -ge 3 && test \"$n\" -le 5",
+      "expectExit": 0,
+      "expectOutput": "^[3-5] maps$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/832/P2.txt",
+      "sourceHash": "a136efef33db61dcff99716976215503f48d85d97b151adee607afa961bc5f03",
+      "changeHash": "d493c77c357e0151d4dcea2b923ac466450d40df4d901d829d9aa6db097af453"
+    },
+    {
+      "id": "P3",
+      "claim": "The generated Vue skill contains no identifiers from the other drivers or fixtures",
+      "command": "! grep -rnE 'verify-aletha|reference-vue|drive\\.mjs|verify-generated/(vite-react|next|electron|angular)' fixtures/verify-generated/vue",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/832/P3.txt",
+      "sourceHash": "a136efef33db61dcff99716976215503f48d85d97b151adee607afa961bc5f03",
+      "changeHash": "d493c77c357e0151d4dcea2b923ac466450d40df4d901d829d9aa6db097af453"
+    },
+    {
+      "id": "P4",
+      "claim": "Editing app.mjs invalidates the recorded Vue passes",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'd=fixtures/verify-generated/vue/verify-reference-app; printf \"// changed\\n\" >> $d/app.mjs && node packages/cli/src/bin.ts verify lint $d'",
+      "expectExit": 1,
+      "expectOutput": "status verified without a recorded passing run",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/832/P4.txt",
+      "sourceHash": "a136efef33db61dcff99716976215503f48d85d97b151adee607afa961bc5f03",
+      "changeHash": "d493c77c357e0151d4dcea2b923ac466450d40df4d901d829d9aa6db097af453"
+    },
+    {
+      "id": "P5",
+      "claim": "Doctor refuses the Vue fixture without an install and names the fix",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'node packages/cli/src/bin.ts verify doctor --skill fixtures/verify-generated/vue/verify-reference-app --root fixtures/reference/vue'",
+      "expectExit": 1,
+      "expectOutput": "^✖ doctor: .*install",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/832/P5.txt",
+      "sourceHash": "a136efef33db61dcff99716976215503f48d85d97b151adee607afa961bc5f03",
+      "changeHash": "d493c77c357e0151d4dcea2b923ac466450d40df4d901d829d9aa6db097af453"
+    },
+    {
+      "id": "P6",
+      "claim": "The static gate passes for the generated Vue skill",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/832/P6.txt",
+      "sourceHash": "a21002b52ee113b47649fb3e9ac070b7af6183df3c38ca969e0a95c98879fb4b",
+      "changeHash": "d493c77c357e0151d4dcea2b923ac466450d40df4d901d829d9aa6db097af453"
+    }
+  ]
+}

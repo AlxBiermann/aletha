@@ -10,6 +10,16 @@ import { MessageChannel, SHARE_ENV, Worker, receiveMessageOnPort } from "node:wo
 
 export { configureScratchGit, initScratchGit } from "../../../../fixtures/git/scratch.ts";
 
+/** Expected manifest order, independent of the file discovery used by init and update. */
+export const GENERATOR_FILES = [
+  ".agents/skills/create-verification-skill/SKILL.md",
+  ".agents/skills/create-verification-skill/references/electron.md",
+  ".agents/skills/create-verification-skill/references/next.md",
+  ".agents/skills/create-verification-skill/references/no-driver.md",
+  ".agents/skills/create-verification-skill/references/vue.md",
+  ".agents/skills/create-verification-skill/references/web.md",
+] as const;
+
 /** How a call ended: what `spawnSync` reports, plus both streams in the order written. */
 interface CliResult {
   /** The exit code the CLI process would have ended with. */
