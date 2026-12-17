@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 757,
+  "reviewer": "omp task HookReview",
+  "changedHash": "07057755b66290fce329092aabc2b29ead644afabe0637e21d35f1e3d14991f4",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/drivers/init.mjs",
+      "line": 379,
+      "summary": "The feature map now claims at `features/init.md:76` that both omp handlers skip subagents. It also moves `last_verified` to 2026-12-17. The driver has no case that asserts the skip. Fix: add the generated `if (ctx.agent.kind === \"sub\") return;` line to the lines it reads and to its `expected` list. The ticket's Scope lists this driver.",
+      "resolution": "wontfix: P1 exercises both handlers and detects removal of the guard, whereas matching the source line would pin its spelling without proving the skip; the map's driver section claims only the command and handler registrations."
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/757/evidence.json",
+      "line": null,
+      "summary": "Only P1 is captured. P2 (`pnpm gate --phase static`) has no run or `P2.txt`, so the gate's `evidence` row will be red on the real branch. Fix: capture it with `node tools/evidence.mjs run P2 \"<claim>\" -- pnpm gate --phase static` before ship.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/init-hooks.md",
+      "line": 49,
+      "summary": "The new bullet cites `omp://extensions.md` with no version, but the omp bullet above it records reading omp 19.4.8; omp 19.7.1 is installed here. Fix: name the omp version `ctx.agent.kind` was read from.",
+      "resolution": "wontfix: The new bullet cites the field directly and follows the repository hook from #734, not a version-specific behavior of the locally installed omp."
+    }
+  ]
+}

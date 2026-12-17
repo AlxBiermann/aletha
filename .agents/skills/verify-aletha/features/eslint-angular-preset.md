@@ -1,9 +1,10 @@
 ---
 covers:
   - "packages/eslint-plugin/src/rules/no-unmanaged-subscribe*"
+  - "packages/eslint-plugin/src/rules/no-derived-state-effect*"
   - "fixtures/eslint-plugin/angular/**"
   - "fixtures/eslint-plugin/angular-preset.config.mjs"
-last_verified: 2026-12-09
+last_verified: 2026-12-17
 status: verified
 ---
 
@@ -13,10 +14,22 @@ status: verified
 
 - `configs.angular` of `@aletha/eslint-plugin` (`packages/eslint-plugin/src/index.ts`) is a flat
   config named `aletha/angular` that registers the plugin as `aletha` and sets
-  `aletha/no-unmanaged-subscribe` to `error`. Like `configs.node` it has no `files` and no
+  `aletha/no-unmanaged-subscribe` and `aletha/no-derived-state-effect` to `error`.
+  Like `configs.node` it has no `files` and no
   `ignores`, and it stacks with the other presets: all register the same plugin object. The
   plugin's `index.ts`, `message-contract.ts` and `plugin.test.ts` belong to feature
   `eslint-node-preset`; `messageContract` checks every preset, `angular` included.
+- `aletha/no-derived-state-effect` (no options or autofix) reports an Angular `effect()` at
+  the call when its arrow or function expression does nothing but call `.set()` or `.update()`.
+  It names the first target's last member and recommends `computed(() => …)` or, for writable
+  state, `linkedSignal()`.
+- The same rule reports the instance method `ngOnChanges` at its key on a `Component` or
+  `Directive` when it only assigns `this.field = …`, including assignments in `if` branches.
+  It names the first field and recommends `input()` and `computed(() => …)`.
+- Both checks resolve `@angular/core` imports by scope, including aliases and namespace members.
+  Empty bodies, other statements, shadowed names, type-only imports and other modules pass.
+  The checks are syntactic: they do not prove a `.set()` receiver is a signal or inspect the
+  right side of an assignment for side effects.
 - `aletha/no-unmanaged-subscribe` (`meta.type: "problem"`, no options, no autofix, no suggestion:
   which teardown fits is the author's call) reports every call `<receiver>.subscribe(…)`, also
   `<receiver>["subscribe"](…)` and a template-literal key, at the call, inside a class decorated
@@ -71,7 +84,9 @@ consumer:
     ];
 
 From the repo root, `pnpm exec eslint --config fixtures/eslint-plugin/angular-preset.config.mjs fixtures/eslint-plugin/angular/subscriptions.ts`
-prints four errors, each ending in `aletha/no-unmanaged-subscribe`, and exits 1; on
+prints four errors, each ending in `aletha/no-unmanaged-subscribe`, and exits 1. On
+`fixtures/eslint-plugin/angular/derived.ts` it prints two `aletha/no-derived-state-effect`
+errors and exits 1; on
 `fixtures/eslint-plugin/angular/clean.ts` it prints nothing and exits 0. This repo has no Angular
 code and no Angular dependency: the rule reads import sources only, and nothing here loads the
 preset but the fixtures. The promoted bundle `tools/vendor/eslint-plugin.mjs` gets the preset with
@@ -82,25 +97,28 @@ the next routine promote (`docs/architecture/eslint-plugin.md`).
 Run `node .agents/skills/verify-aletha/scripts/drive.mjs eslint-angular-preset`. It runs the
 repo's ESLint (`node_modules/eslint/bin/eslint.js`) from the repo root with
 `--config fixtures/eslint-plugin/angular-preset.config.mjs --format json` (ESLint writes nothing,
-so there is no temp copy) and asserts exact reports, all `aletha/no-unmanaged-subscribe`, each
-message containing `. Fix: `:
+so there is no temp copy) and asserts exact reports, each message containing `. Fix: `:
 
-- `fixtures/eslint-plugin/angular/subscriptions.ts` exits 1 with `11:28 interval(…)` (a property
+- `fixtures/eslint-plugin/angular/subscriptions.ts` exits 1 with `aletha/no-unmanaged-subscribe`
+  at `11:28 interval(…)` (a property
   initializer of a component decorated through the alias `NgComponent`), `16:5 params` (the
   constructor), `20:5 get(…)` (a bracket `["subscribe"]` in `ngOnInit`) and `38:26 pipe(…)` (an
   arrow function nested in a directive's `ngAfterViewInit`); the event
   handler `save()` and the `pipe(takeUntilDestroyed(this.destroyRef))` subscription are not
   reported.
+- `fixtures/eslint-plugin/angular/derived.ts` exits 1 with `aletha/no-derived-state-effect`
+  at `10:5 effect()` (the cart's `total`) and `19:3 ngOnChanges` (the directive's `label`).
+  The driver checks both complete fixes.
 - `fixtures/eslint-plugin/angular/clean.ts` (an `@Injectable` service that subscribes in its
   constructor, `toSignal`, a template-bound observable, `takeUntilDestroyed(this.destroyRef)` in
-  `ngOnInit`, an arrow-function field and a method as event handlers) exits 0 with no message.
+  `ngOnInit`, an arrow-function field and a method as event handlers, a `computed` order id
+  and an `effect` writing it to `localStorage`) exits 0 with no message.
 
 ## Gotchas
 
 - The stacked `node` preset reports comments, timers and swallowing `catch` clauses: the fixtures
-  have none (`interval` from `rxjs` is no global timer), so every report is
-  `aletha/no-unmanaged-subscribe`; a comment added to a fixture changes the driver's expected
-  reports.
+  have none (`interval` from `rxjs` is no global timer), so only the Angular rules report.
+  A comment added to a fixture changes the driver's expected reports.
 - ESLint's default parser reads no TypeScript decorators: the consumer needs `typescript-eslint`'s
   parser, which the fixture config sets for `**/*.ts`.
 - Nothing type-checks or installs the fixtures' imports (`@angular/core`, `rxjs`): they are text

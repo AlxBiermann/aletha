@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 801,
+  "hash": "a720a123ffc9b64e77d71c4fa63f10b681c74cd218db0222c66888467f2f1134",
+  "criteria": "- [ ] **P1** The rule reports both forms: `pnpm exec vitest run --config vitest.config.ts packages/eslint-plugin/src/rules/no-derived-state-effect.test.ts -t \"no-derived-state-effect invalid\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** The rule leaves effects with outside work and look-alikes alone: `pnpm exec vitest run --config vitest.config.ts packages/eslint-plugin/src/rules/no-derived-state-effect.test.ts -t \"no-derived-state-effect valid\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** The preset turns the rule on and its messages keep the contract: `pnpm exec vitest run --config vitest.config.ts packages/eslint-plugin/src/plugin.test.ts -t \"no-derived-state-effect\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** A consumer config with the preset rejects the fixture and names `computed()`: `pnpm exec eslint --config fixtures/eslint-plugin/angular-preset.config.mjs fixtures/eslint-plugin/angular/derived.ts` exits 1 and its output matches `\\. Fix: derive it with .computed\\(\\(\\) => …\\).*aletha/no-derived-state-effect`.\n- [ ] **P5** The clean fixture, with a legitimate `effect`, passes: `pnpm exec eslint --config fixtures/eslint-plugin/angular-preset.config.mjs fixtures/eslint-plugin/angular/clean.ts` exits 0.\n- [ ] **P6** `node .agents/skills/verify-aletha/scripts/drive.mjs eslint-angular-preset` exits 0.\n- [ ] **P7** `node .agents/skills/verify-aletha/scripts/drive.mjs eslint-node-preset` exits 0.\n- [ ] **P8** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-17",
+  "changes": []
+}
