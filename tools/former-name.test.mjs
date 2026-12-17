@@ -16,6 +16,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { initScratchGit } from "../fixtures/git/scratch.ts";
 import { isBinary } from "./lib/change-key.mjs";
 import { EVIDENCE_ROOT } from "./lib/evidence-bundle.mjs";
 import { firstMatch } from "./lib/glob.mjs";
@@ -253,7 +254,7 @@ describe("the former-name scan", () => {
   /** A temp git repo with `tracked` added to the index and `untracked` only on disk. */
   function makeRepo(tracked, untracked = {}) {
     repo = mkdtempSync(join(tmpdir(), "aletha-former-name-"));
-    expect(git(["init", "-q", "-b", "main"], repo).code).toBe(0);
+    initScratchGit({ cwd: repo, env: GIT_ENV, quiet: true, branch: "main" });
     for (const [path, content] of Object.entries({ ...tracked, ...untracked })) {
       mkdirSync(dirname(join(repo, path)), { recursive: true });
       writeFileSync(join(repo, path), content);

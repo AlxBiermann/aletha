@@ -3,6 +3,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { initScratchGit } from "../../../fixtures/git/scratch.ts";
 import { parseWorkflowYaml } from "../../ci/workflow-yaml.mjs";
 import { textHash } from "../../lib/evidence-bundle.mjs";
 import { loadPolicy } from "../../lib/policy.mjs";
@@ -50,7 +51,7 @@ describe("coverage --root", () => {
   it("reads the branch of the root, not of the cwd", () => {
     const dir = mkdtempSync(join(tmpdir(), "aletha-coverage-"));
     try {
-      execFileSync("git", ["init", "-q", "-b", "main"], { cwd: dir });
+      initScratchGit({ cwd: dir, env, quiet: true, branch: "main" });
       const result = coverage(["--root", dir]);
       expect(result.stderr).toBe("");
       expect(result.stdout).toBe(
@@ -65,7 +66,7 @@ describe("coverage --root", () => {
   it("checks the bundle of the root's <prefix><N>-… branch against issue N", () => {
     const dir = mkdtempSync(join(tmpdir(), "aletha-coverage-"));
     try {
-      execFileSync("git", ["init", "-q", "-b", `${PREFIX}7-probe`], { cwd: dir });
+      initScratchGit({ cwd: dir, env, quiet: true, branch: `${PREFIX}7-probe` });
       // A stub `gh` that answers `issue view 7` with two proof criteria.
       const bin = join(dir, "bin");
       mkdirSync(bin);
@@ -156,12 +157,12 @@ describe("coverage --root", () => {
     const last = (result) => result.stdout.trimEnd().split("\n").at(-1);
     const dir = mkdtempSync(join(tmpdir(), "aletha-coverage-"));
     try {
-      execFileSync("git", ["init", "-q", "-b", "main"], { cwd: dir });
+      initScratchGit({ cwd: dir, env, quiet: true, branch: "main" });
       const off = coverage(["--root", dir]);
       expect(off.status).toBe(0);
       expect(last(off)).toBe(`coverage: not on a ticket branch (${PREFIX}<N>-…), nothing to check`);
       expect(last(off)).toMatch(pattern);
-      execFileSync("git", ["checkout", "-q", "-b", `${PREFIX}7-probe`], { cwd: dir });
+      execFileSync("git", ["checkout", "-q", "-b", `${PREFIX}7-probe`], { cwd: dir, env });
       const body = "## Proof criteria\n\n- [ ] **P1** one\n";
       const bin = join(dir, "bin");
       mkdirSync(bin);

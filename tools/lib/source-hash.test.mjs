@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { initScratchGit } from "../../fixtures/git/scratch.ts";
 import { changeKey } from "./change-key.mjs";
 import { branchFiles, hashEntries } from "./source-hash.mjs";
 
@@ -37,7 +38,7 @@ describe("branchFiles and the change key over them", () => {
   function branchRepo() {
     root = mkdtempSync(join(tmpdir(), "aletha-branch-hash-"));
     tempDirs.push(root);
-    git("init", "-q", "-b", "main");
+    initScratchGit({ cwd: root, env, quiet: true, branch: "main" });
     mkdirSync(join(root, "docs"));
     write(DOC, text(LINES));
     write("a.txt", "a\n");

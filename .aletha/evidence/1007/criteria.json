@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 1007,
+  "hash": "12d411fceab104053e77374b9444b4a1e27aa1837b3e49bb7bb8ab1fd7edbc8b",
+  "criteria": "- [ ] **P1** The catch-up world’s bare origin and independent local and server clones each report gc.auto=0 and maintenance.auto=false with git config --local --get, not just inherited environment settings. `pnpm exec vitest run --config vitest.config.ts tools/ticket/catch-up.test.mjs -t \"catch-up world disables maintenance locally\"` exits 0 and output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** Existing behavior still passes in the migrated agent-session, container, doctor, catch-up, coverage, scenarios, identity, keep-current-run, keep-current tests. `pnpm exec vitest run --config vitest.config.ts tools/identity/agent-session.test.mjs tools/identity/container.test.mjs tools/identity/doctor.test.mjs tools/ticket/catch-up.test.mjs tools/ticket/commands/coverage.test.mjs tools/ticket/commands/scenarios.test.mjs tools/ticket/identity.test.mjs tools/ticket/keep-current-run.test.mjs tools/ticket/keep-current.test.mjs` exits 0 and output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** Existing behavior still passes in the migrated github-labels, usage-tail, worktree tests. `pnpm exec vitest run --config vitest.config.ts tools/ticket/tracker/github-labels.test.mjs tools/ticket/usage-tail.test.mjs tools/ticket/worktree.test.mjs` exits 0 and output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-17",
+  "changes": []
+}
