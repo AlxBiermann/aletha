@@ -25,6 +25,16 @@
       "changeHash": "d4ecc89407c1f0a3fec37e021452eaf015f53d263deec6a6fda95e8259b3e3d4"
     },
     {
+      "id": "P3",
+      "claim": "The static gate passes on the reviewed reference.",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/891/P3.txt",
+      "sourceHash": "d8d995f7cb9442a10c0ec806c3adcbfb50c78aef248bf7f37403c9209f5e9d73",
+      "changeHash": "d4ecc89407c1f0a3fec37e021452eaf015f53d263deec6a6fda95e8259b3e3d4"
+    },
+    {
       "id": "P4",
       "claim": "The ratchet drive exercises accepted inputs and rejects incompatible options and increases above the baseline.",
       "command": "node .agents/skills/verify-aletha/scripts/drive.mjs ratchet",
@@ -32,7 +42,7 @@
       "expectOutput": "^drive ratchet: ok$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/891/P4.txt",
-      "sourceHash": "d86edfe30bf888e508b1f1efc3c336dbda285d8a6514348081bae601f1a615ee",
+      "sourceHash": "d8d995f7cb9442a10c0ec806c3adcbfb50c78aef248bf7f37403c9209f5e9d73",
       "changeHash": "d4ecc89407c1f0a3fec37e021452eaf015f53d263deec6a6fda95e8259b3e3d4"
     },
     {

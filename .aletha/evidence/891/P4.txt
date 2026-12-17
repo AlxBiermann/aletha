@@ -1,3 +1,41 @@
+## local mode: update --init with external report two-violations and baseline
+$ aletha ratchet update --init --eslint-json /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-tmaaLI/two-violations.json --baseline /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-tmaaLI/local/.aletha/baseline.json   (cwd: temp copy)
+ratchet update --init: wrote /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-tmaaLI/local/.aletha/baseline.json, 2 violation(s) in 2 file(s)
+exit 0
+ok
+
+## local mode: check with external report two-violations and baseline
+$ aletha ratchet check --eslint-json /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-tmaaLI/two-violations.json --baseline /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-tmaaLI/local/.aletha/baseline.json   (cwd: temp copy)
+ratchet ok: 3 file(s) linted, 2 violation(s) within the baseline /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-tmaaLI/local/.aletha/baseline.json
+exit 0
+ok
+
+## local mode: check with external report three-violations and baseline
+$ aletha ratchet check --eslint-json /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-tmaaLI/three-violations.json --baseline /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-tmaaLI/local/.aletha/baseline.json   (cwd: temp copy)
+src/c.ts: prefer-const 1 > 0 allowed
+  src/c.ts:2:5 'total' is never reassigned. Use 'const' instead.
+ratchet check failed: 1 count(s) above the baseline, 0 message(s) without a rule id
+fix: fix the new violation at its cause; the baseline only shrinks
+new rule(s) unknown to the baseline: prefer-const; a rule just turned on enters it only with `aletha ratchet update --admit-new-rules`, in a change the owner merges
+exit 1
+ok
+
+## local mode: update with external report one-violation and baseline
+$ aletha ratchet update --eslint-json /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-tmaaLI/one-violation.json --baseline /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-tmaaLI/local/.aletha/baseline.json   (cwd: temp copy)
+lowered: src/a.ts: no-unused-vars 1 → 0
+ratchet update: wrote /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-tmaaLI/local/.aletha/baseline.json, 1 count(s) lowered, 1 violation(s) remain
+exit 0
+ok
+
+## local mode: check with external report two-violations and baseline
+$ aletha ratchet check --eslint-json /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-tmaaLI/two-violations.json --baseline /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-tmaaLI/local/.aletha/baseline.json   (cwd: temp copy)
+src/a.ts: no-unused-vars 1 > 0 allowed
+  src/a.ts:3:7 'unused' is assigned a value but never used.
+ratchet check failed: 1 count(s) above the baseline, 0 message(s) without a rule id
+fix: fix the new violation at its cause; the baseline only shrinks
+exit 1
+ok
+
 ## update --init writes the default baseline from the two-violation fixture
 $ aletha ratchet update --init --eslint-json two-violations.json   (cwd: temp copy)
 ratchet update --init: wrote .aletha/baseline.json, 2 violation(s) in 2 file(s)
