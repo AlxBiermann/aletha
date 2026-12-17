@@ -10,8 +10,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/940/P1.txt",
-      "sourceHash": "1a2641c436ed5dfe3f60fc01b37e7fd6137e92d139a68c63c7310ebb4ce01044",
-      "changeHash": "c2133834ef261b4b584c2873028f71889073881f1490b0bc0b8e220ac9666a01"
+      "sourceHash": "b71d9d29b02182ead5aacc558124e7265677a01d70a6c88d2b0fee8d5adf8f20",
+      "changeHash": "8ccdace68b02e0e9bd07d01cdd08f30941494288abea246e67667d1cbda1204b"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/940/P2.txt",
-      "sourceHash": "1a2641c436ed5dfe3f60fc01b37e7fd6137e92d139a68c63c7310ebb4ce01044",
-      "changeHash": "c2133834ef261b4b584c2873028f71889073881f1490b0bc0b8e220ac9666a01"
+      "sourceHash": "b71d9d29b02182ead5aacc558124e7265677a01d70a6c88d2b0fee8d5adf8f20",
+      "changeHash": "8ccdace68b02e0e9bd07d01cdd08f30941494288abea246e67667d1cbda1204b"
     },
     {
       "id": "P3",
@@ -32,8 +32,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/940/P3.txt",
-      "sourceHash": "1a2641c436ed5dfe3f60fc01b37e7fd6137e92d139a68c63c7310ebb4ce01044",
-      "changeHash": "c2133834ef261b4b584c2873028f71889073881f1490b0bc0b8e220ac9666a01"
+      "sourceHash": "b71d9d29b02182ead5aacc558124e7265677a01d70a6c88d2b0fee8d5adf8f20",
+      "changeHash": "8ccdace68b02e0e9bd07d01cdd08f30941494288abea246e67667d1cbda1204b"
     },
     {
       "id": "P4",
@@ -43,8 +43,8 @@
       "expectOutput": "^drive ratchet: ok$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/940/P4.txt",
-      "sourceHash": "1a2641c436ed5dfe3f60fc01b37e7fd6137e92d139a68c63c7310ebb4ce01044",
-      "changeHash": "c2133834ef261b4b584c2873028f71889073881f1490b0bc0b8e220ac9666a01"
+      "sourceHash": "b71d9d29b02182ead5aacc558124e7265677a01d70a6c88d2b0fee8d5adf8f20",
+      "changeHash": "8ccdace68b02e0e9bd07d01cdd08f30941494288abea246e67667d1cbda1204b"
     }
   ]
 }

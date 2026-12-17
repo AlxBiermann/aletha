@@ -186,7 +186,7 @@ export function runInitLocal(options: LocalInitOptions, local: LocalOptions = {}
   const { folder, base } = where;
   const side: UserSide = { env: local.env ?? process.env, home: local.home ?? homedir() };
   const harnesses = userHarnesses(options.harness === undefined ? null : inputs.harnesses, side);
-  const plan = planLocal(folder, inputs, base);
+  const plan = planLocal(folder, inputs, base, root);
   const user = planUser(harnesses, inputs.cli, side);
   if (plan.problems.length > 0 || user.problems.length > 0) {
     const err = [
@@ -206,10 +206,15 @@ export function runInitLocal(options: LocalInitOptions, local: LocalOptions = {}
     ...user.lines,
     `init: ${count(done, "created")}, ${count(done, "updated")}, ${count(done, "kept")}`,
     "next:",
-    ...localNextSteps(inputs, folder, {
-      wired: harnesses,
-      sandbox: sandboxLines(harnesses, dirname(folder), side),
-    }),
+    ...localNextSteps(
+      inputs.cli,
+      folder,
+      {
+        wired: harnesses,
+        sandbox: sandboxLines(harnesses, dirname(folder), side),
+      },
+      plan,
+    ),
   );
   return { code: 0, out, err: [] };
 }

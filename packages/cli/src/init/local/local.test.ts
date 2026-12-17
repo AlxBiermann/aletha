@@ -286,18 +286,32 @@ describe("aletha init --local: ratchet", SPAWNS, () => {
     symlinkSync(join(REPO_ROOT, "packages/eslint-plugin"), join(modules, "eslint-plugin-aletha"));
   }
 
-  it("does not require an ESLint ratchet on a Go-only root", () => {
-    const at = repo("go-only", "go");
-    const result = init(at, { cli });
-    expect(result.code, result.err.join("\n")).toBe(0);
-    expect(result.out.join("\n")).not.toMatch(/npm install --prefix|ratchet update --init/);
-    const config = parseGateConfig(
-      JSON.parse(readFileSync(join(at.folder, ".aletha/gate.json"), "utf8")),
-    );
-    expect(config.checks.map(({ id }) => id)).not.toContain("ratchet");
-    expect(existsSync(join(at.folder, "eslint.config.ratchet.mjs"))).toBe(false);
-    expect(git(at.tree, "status", "--porcelain")).toBe("");
-  });
+  it.each(["go-only", "go-with-prettier"])(
+    "does not require an ESLint ratchet without lintable sources: %s",
+    (stack) => {
+      const at = repo(stack, "go");
+      if (stack === "go-with-prettier") {
+        mkdirSync(join(at.tree, "web/dist"), { recursive: true });
+        commit(at, {
+          "package.json": JSON.stringify({
+            scripts: { test: "go test ./..." },
+            devDependencies: { prettier: "^3" },
+          }),
+          "web/dist/compiled.js": "// generated\n",
+        });
+      }
+      const result = init(at, { cli });
+      expect(result.code, result.err.join("\n")).toBe(0);
+      expect(result.out.join("\n")).not.toMatch(/npm install --prefix|ratchet update --init/);
+      const config = parseGateConfig(
+        JSON.parse(readFileSync(join(at.folder, ".aletha/gate.json"), "utf8")),
+      );
+      expect(config.checks.map(({ id }) => id)).not.toContain("ratchet");
+      if (stack === "go-with-prettier") expect(config.checks.map(({ id }) => id)).toContain("test");
+      expect(existsSync(join(at.folder, "eslint.config.ratchet.mjs"))).toBe(false);
+      expect(git(at.tree, "status", "--porcelain")).toBe("");
+    },
+  );
 
   it("ratchet without eslint is red with the local install and baseline commands", () => {
     const at = repo("missing-linter");

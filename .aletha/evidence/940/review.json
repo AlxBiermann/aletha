@@ -2,7 +2,7 @@
   "schema": 1,
   "issue": 940,
   "reviewer": "omp task LocalGuardrailsReview",
-  "changedHash": "e94d88dea63cea04474642155414a09982d9777513e0c5562c94ddf120d77f6a",
+  "changedHash": "c2133834ef261b4b584c2873028f71889073881f1490b0bc0b8e220ac9666a01",
   "verdict": "changes-requested",
   "findings": [
     {
@@ -24,6 +24,13 @@
       "file": ".agents/skills/verify-aletha/drivers/init-local.mjs",
       "line": 37,
       "summary": "The driver now executes its unquoted checkout path in the printed baseline shell command, so a checkout path containing spaces breaks the proof; shell-quote BIN when constructing CLI.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/init/local/plan.ts",
+      "line": 35,
+      "summary": "The no-lintable-sources fix still relies on package.json presence: I reproduced the printed baseline command failing on a Go repository with package.json solely for Prettier, so handle roots with no eligible source files explicitly and add a regression case without weakening the rejection of invalid reports.",
       "resolution": "fixed"
     }
   ]

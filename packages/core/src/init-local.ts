@@ -36,7 +36,7 @@ export function localPolicy({ base }: LocalPolicyAnswers): Policy {
 
 /** Local mode installs the linter beside the config, not with the repository's package manager. */
 export type LocalGateInput = Pick<InitialGateInput, "cli" | "scripts"> & {
-  /** Null on a root without package.json: as in tracked init, there is no ESLint setup. */
+  /** Null when the repository has no ESLint inputs, so there is no baseline to create. */
   readonly typescript?: boolean | null;
 };
 

@@ -406,8 +406,11 @@ ESLint evaluates `files` and `ignores` relative to the **current working directo
 config's folder ([ESLint 10, “Specify files and ignores”](https://eslint.org/docs/latest/use/configure/configuration-files#specify-files-and-ignores),
 checked 2026-12-17). No `basePath` override is needed. The config imports the plugin and, for
 TypeScript, the parser from the install beside it in the local folder. As in tracked init,
-roots without `package.json` get no ESLint setup: a Go-only work tree has nothing for ESLint
-to lint. Every local invocation passes an empty file (`{}`) via `--suppressions-location`
+roots without `package.json` get no ESLint setup. Local init also skips ESLint if there is
+nothing to lint outside ignored folders, for example when a Go project uses npm only for
+formatting. The local config is not itself a source in the work tree, and the ratchet refuses
+empty reports. To add the row after the first source file, follow the upgrade steps below.
+Every local invocation passes an empty file (`{}`) via `--suppressions-location`
 from its temporary report folder so a work tree's `eslint-suppressions.json` cannot suppress
 new findings or remove existing ones from the baseline.
 

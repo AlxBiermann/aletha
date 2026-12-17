@@ -38,8 +38,9 @@ status: verified
   While there is no baseline, step 1 prints `npm install --prefix "<local folder>" eslint eslint-plugin-aletha`
   (also `typescript-eslint` for TypeScript) and the command to lint and `ratchet update --init`.
   Init itself installs nothing. The red row explains setup and how to lower counts. The work
-  tree's `eslint-suppressions.json` cannot hide findings. A root without `package.json` gets
-  no ESLint config, ratchet row or baseline step (Go-only case in `local.test.ts`).
+  tree's `eslint-suppressions.json` cannot hide findings. A root without `package.json` or
+  without an eligible source gets no ESLint config, ratchet row or baseline step (Go with and
+  without a tooling manifest in `local.test.ts`).
 - `init`'s rules, the local folder as root: every path is planned first, nothing that exists is
   overwritten, a symlink on the way is refused, a new file is created exclusively. A policy or
   gate config the product's reader accepts is kept; one it refuses stops the run before any
