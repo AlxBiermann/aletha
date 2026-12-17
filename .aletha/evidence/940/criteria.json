@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 940,
+  "hash": "66e54caf100558a5f1079172e4824819655664fb0d388a5798756237c988af98",
+  "criteria": "- [ ] **P1** With ESLint and the plugin in the local folder, the baseline is created there and a new violation in the work tree turns `ratchet` red with its fix: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/local -t \"ratchet\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** Without the install the row is red and its fix names the `npm install --prefix` line: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/local -t \"ratchet without eslint\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** The row and its `edit` command are what the gate config reader accepts: `pnpm exec vitest run --config vitest.config.ts packages/core/src/init-local.test.ts -t \"ratchet\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** The features are driven: `for f in init-local ratchet; do node .agents/skills/verify-aletha/scripts/drive.mjs $f || exit 1; done` exits 0 and its output matches `^drive ratchet: ok$`.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-17",
+  "changes": []
+}

@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "issue": 940,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A local baseline allows existing violations; the full and edit checks reject a new effect with its fix and leave git clean.",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/local -t ratchet",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/940/P1.txt",
+      "sourceHash": "b71d9d29b02182ead5aacc558124e7265677a01d70a6c88d2b0fee8d5adf8f20",
+      "changeHash": "8ccdace68b02e0e9bd07d01cdd08f30941494288abea246e67667d1cbda1204b"
+    },
+    {
+      "id": "P2",
+      "claim": "Without local ESLint the row fails and prints the npm install --prefix and baseline commands.",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/local -t 'ratchet without eslint'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/940/P2.txt",
+      "sourceHash": "b71d9d29b02182ead5aacc558124e7265677a01d70a6c88d2b0fee8d5adf8f20",
+      "changeHash": "8ccdace68b02e0e9bd07d01cdd08f30941494288abea246e67667d1cbda1204b"
+    },
+    {
+      "id": "P3",
+      "claim": "The gate reader accepts the static local ratchet and its per-edit command without a base ref.",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-local.test.ts -t ratchet",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/940/P3.txt",
+      "sourceHash": "b71d9d29b02182ead5aacc558124e7265677a01d70a6c88d2b0fee8d5adf8f20",
+      "changeHash": "8ccdace68b02e0e9bd07d01cdd08f30941494288abea246e67667d1cbda1204b"
+    },
+    {
+      "id": "P4",
+      "claim": "Both feature drives pass, including the missing install, the new effect and the lowered external baseline.",
+      "command": "for f in init-local ratchet; do node .agents/skills/verify-aletha/scripts/drive.mjs $f || exit 1; done",
+      "expectExit": 0,
+      "expectOutput": "^drive ratchet: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/940/P4.txt",
+      "sourceHash": "b71d9d29b02182ead5aacc558124e7265677a01d70a6c88d2b0fee8d5adf8f20",
+      "changeHash": "8ccdace68b02e0e9bd07d01cdd08f30941494288abea246e67667d1cbda1204b"
+    },
+    {
+      "id": "P5",
+      "claim": "The static gate passes.",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/940/P5.txt",
+      "sourceHash": "d453f35aa481bf4c505131a1a231a92cb82f591418fe429ba98fd9b2d9201011",
+      "changeHash": "8ccdace68b02e0e9bd07d01cdd08f30941494288abea246e67667d1cbda1204b"
+    }
+  ]
+}
