@@ -19,7 +19,7 @@ import { readInstalled, renderGateWorkflow, renderInstalled } from "@aletha/core
 import type { InstalledEntry } from "@aletha/core";
 import { afterAll, describe, expect, it } from "vitest";
 import packageJson from "../../../package.json" with { type: "json" };
-import { GENERATOR_FILES } from "../../testing/generator-files.ts";
+import { GENERATOR_FILES } from "../../testing/index.ts";
 import { runInit } from "../setup/run.ts";
 import { planUpdate } from "./plan.ts";
 import { runUpdate } from "./run.ts";

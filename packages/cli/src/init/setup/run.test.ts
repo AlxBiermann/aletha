@@ -32,8 +32,7 @@ import {
 import type { SarifStep } from "@aletha/core";
 import { afterAll, describe, expect, it } from "vitest";
 import packageJson from "../../../package.json" with { type: "json" };
-import { GENERATOR_FILES } from "../../testing/generator-files.ts";
-import { initScratchGit } from "../../testing/index.ts";
+import { GENERATOR_FILES, initScratchGit } from "../../testing/index.ts";
 import { runInit } from "./run.ts";
 
 const FIXTURE = resolve(import.meta.dirname, "../../../../../fixtures/init/hooks");

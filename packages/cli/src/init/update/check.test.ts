@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readInstalled, renderGateWorkflow, renderInstalled } from "@aletha/core";
 import { afterAll, describe, expect, it } from "vitest";
-import { GENERATOR_FILES } from "../../testing/generator-files.ts";
+import { GENERATOR_FILES } from "../../testing/index.ts";
 import { runInit } from "../setup/run.ts";
 import { movedCli } from "./plan.ts";
 import { runUpdate } from "./run.ts";

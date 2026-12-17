@@ -17,7 +17,7 @@ import {
   makeTempDir,
   withFixtures,
 } from "../scripts/drive.mjs";
-import { GENERATOR_FILES } from "../../../../packages/cli/src/testing/generator-files.ts";
+import { GENERATOR_FILES } from "../../../../packages/cli/src/testing/index.ts";
 
 const CARGO = "init/detect/cargo";
 export const fixtures = [`${CARGO}/Cargo.toml`];

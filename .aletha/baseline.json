@@ -270,7 +270,7 @@
       "max-lines": [810]
     },
     "packages/cli/src/init/setup/run.test.ts": {
-      "max-lines": [1173]
+      "max-lines": [1172]
     },
     "packages/cli/src/metrics/fetch.test.ts": {
       "max-lines": [722]

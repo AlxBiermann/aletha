@@ -16,7 +16,7 @@ none
 
 ## Risks and deviations
 
-- Expanded the ticket Scope for the affected tests, shared expected file list, update driver, feature maps and required baseline reduction. Sharing the list reduced `packages/cli/src/init/setup/run.test.ts` from 1,179 to 1,173 measured lines. `node tools/gate/checks/ratchet.mjs update` lowered only that value; no counts changed.
+- Expanded the ticket Scope for the affected tests, CLI testing entry, update driver, feature maps and required baseline reduction. Sharing the list reduced `packages/cli/src/init/setup/run.test.ts` from 1,179 to 1,172 measured lines. `node tools/gate/checks/ratchet.mjs update` lowered only that value; no counts changed.
 - Review found that a normal repeat install can report success without repairing the install. In a fresh copy, doctor rejected both a newer `pnpm-workspace.yaml` and a missing `node_modules/vue` link, and passed after the prescribed repair in each case.
 - Run drives serially in one checkout. Vite refused a second preview during exploration even on a different port.
 - The browser runs are local. CI checks the records and rejection cases without the fixture's install; it does not repeat the browser journeys.
