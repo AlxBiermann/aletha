@@ -49,19 +49,23 @@ export function runNext(): number {
   });
 }
 
-/**
- * Refuse uncommitted changes or untracked files. Only `start` excludes its own state paths.
- */
-export function requireClean(top: string, label = "task", paths: string[] = []): void {
-  const changed = gitOk(top, ["status", "--porcelain", "--", ...paths]);
+/** Only a tracker kept in the work tree excludes its own task and proof files. */
+export function requireClean(top: string, root: string, step?: string): void {
+  const own = root === top ? [".", `:(exclude)${TASKS_DIR}`, `:(exclude)${EVIDENCE_ROOT}`] : [];
+  const changed = gitOk(top, ["status", "--porcelain", "--", ...own]);
   if (changed === "") return;
   // `XY <path>`: two status letters (either may be a space) and a space before the path.
   const files = changed
     .split("\n")
     .filter((line) => line !== "")
     .map((line) => line.slice(3));
+  if (step !== undefined) {
+    throw new TaskFailure([
+      `task: ${step} changed the work tree (${files.join(", ")}); inspect the changes`,
+    ]);
+  }
   throw new TaskFailure([
-    `${label}: the work tree has uncommitted changes (${files.join(", ")}); commit or stash them first`,
+    `task: the work tree has uncommitted changes (${files.join(", ")}); commit or stash them first`,
   ]);
 }
 
@@ -163,11 +167,7 @@ export function runStart(n: string): number {
     const task = find(tasks, taskNumber(n));
     const problems = startRefusals(task, tasks, tracker.policy.wip.maxInProgress);
     if (problems.length > 0) throw new TaskFailure(problems.map((problem) => `task: ${problem}`));
-    const own =
-      tracker.root === tracker.top
-        ? [".", `:(exclude)${TASKS_DIR}`, `:(exclude)${EVIDENCE_ROOT}`]
-        : [];
-    requireClean(tracker.top, "task", own);
+    requireClean(tracker.top, tracker.root);
     const { branch, args } = checkOut(tracker, task);
     const freeze = planFreeze(tracker.root, task);
     // Every refusal is behind; the criteria first, so a failed switch leaves them to reuse.

@@ -64,7 +64,8 @@ status: verified
   a run for each criterion, re-run every stored proof, refuse a failing proof or one that changes
   the work tree by name, then run all phases of the gate and print its report on red. Only then
   mark the task Done and close its parent if all siblings are Done. A repeat verifies again;
-  no commit, merge or push.
+  no commit, merge or push. Like `start`, when the repository itself holds the local tracker,
+  `done` excludes `.aletha/tasks/` and `.aletha/evidence/` from the clean-tree checks.
 - A folder entry that is no task file, a record that does not parse, a body without its record,
   a record without its body and a file that cannot be read are each named with the file; every
   command refuses them.
@@ -102,8 +103,9 @@ criteria in the local folder and checks out `<branchPrefix>2-export-the-report-a
 prefix read from the policy fixture); `next` continues it; `start 3` names the blocker and the
 WIP limit; after `git switch main`, `start 2` resumes on the branch with the frozen file
 unchanged; a commit and `aletha evidence run P1` on the branch record the proof in the local
-folder. `done` refuses a missing proof, changed criteria without an explanation, a failed re-run
-after recording the change and a red exec check. The task stays In progress. With both gate rows
+folder. `done` refuses a missing proof, an untracked `output.csv`, changed criteria without an
+explanation, a failed re-run after recording the new text, date, hash and reason, a proof that
+creates `output.csv` and a red exec check. The task stays In progress. With both gate rows
 green, `done` verifies twice on the same branch and `list` shows both child and parent Done.
 `git status --porcelain` of the repository stays empty.
 

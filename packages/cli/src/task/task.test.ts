@@ -799,7 +799,7 @@ describe("aletha task done", () => {
     capture(repo, "test -f src/app.js", "P2");
     writeFileSync(join(folderOf(repo), "../write"), "");
     const output = refused(repo);
-    expect(output).toMatch(/P1.*src\/app.js/);
+    expect(output).toContain("P1 changed the work tree (src/app.js); inspect the changes");
     expect(output).not.toContain("P2");
     expect(status(repo)).toContain("src/app.js");
   });
@@ -877,6 +877,33 @@ describe("aletha task done", () => {
 });
 
 describe("aletha task start in a work tree that keeps its Aletha files", () => {
+  it(
+    "done ignores its own local tracker writes on repeat, not changes to source files",
+    SLOW,
+    () => {
+      const repo = localRepo();
+      mkdirSync(join(repo.tree, ".aletha"));
+      writeFileSync(join(repo.tree, ".aletha/policy.json"), LOCAL_POLICY);
+      writeFileSync(
+        join(repo.tree, ".aletha/gate.json"),
+        JSON.stringify({ schema: 1, checks: [{ id: "app", run: "test -f src/app.js" }] }),
+      );
+      git(repo.tree, repo.env, "add", "-A");
+      git(repo.tree, repo.env, "commit", "-q", "-m", "policy");
+      const tracked = { ...repo, tasks: join(repo.tree, ".aletha/tasks") };
+      fileTwo(tracked);
+      expect(task(tracked, "start", "2").status).toBe(0);
+      capture(tracked, "test -f src/app.js");
+      writeFileSync(join(tracked.tasks, "2.md"), READY.replace("per entry", "per item"));
+      writeFileSync(join(repo.tree, "src/app.js"), "export const app = 1;");
+      expect(refused(tracked)).toContain("src/app.js");
+      git(repo.tree, repo.env, "commit", "-q", "-am", "change app");
+      expect(task(tracked, "done", "--criteria-changed", "call entries items").status).toBe(0);
+      expect(task(tracked, "done").status).toBe(0);
+      expect(record(tracked, 2)).toMatchObject({ status: "Done" });
+    },
+  );
+
   it(
     "start: the task store and the frozen criteria in the work tree do not count as changes",
     SLOW,

@@ -53,10 +53,10 @@ interface Section {
 }
 
 /** The lines of `body`, numbered from `firstLine`, without fenced code and its markers. */
-function unfencedLines(body: string, firstLine: number): Line[] {
+function unfencedLines(body: readonly string[], firstLine: number): Line[] {
   const lines: Line[] = [];
   let fence: string | null = null;
-  body.split("\n").forEach((text, i) => {
+  body.forEach((text, i) => {
     const marker = /^\s*(`{3,}|~{3,})/.exec(text)?.[1];
     if (fence === null && marker === undefined) lines.push({ n: firstLine + i, text });
     else if (fence === null) fence = marker ?? null;
@@ -73,7 +73,7 @@ function unfencedLines(body: string, firstLine: number): Line[] {
 function scanSections(body: string, firstLine: number): Section[] {
   const sections: Section[] = [];
   let current: Section | null = null;
-  for (const line of unfencedLines(body, firstLine)) {
+  for (const line of unfencedLines(body.split("\n"), firstLine)) {
     const name = /^## (?!#)(.+?)\s*$/.exec(line.text)?.[1];
     if (name !== undefined) {
       current = { name, heading: line.n, lines: [] };
@@ -111,9 +111,8 @@ function proofCriteria(section: Section, content: readonly Line[]) {
     if (id === undefined) {
       problems.push(at(n, `"## Proof criteria" line "${text}" does not match ${PROOF_FORMAT}`));
     } else if (ids.has(id)) problems.push(at(n, `proof id ${id} is used twice`));
-    ids.add(id ?? "");
+    else ids.add(id);
   }
-  ids.delete("");
   if (ids.size === 0 && problems.length === 0) {
     const message = `"## Proof criteria" needs at least one line like ${PROOF_FORMAT}`;
     problems.push(at(section.heading, message));
@@ -407,17 +406,25 @@ export function taskBranch(prefix: string, id: number, title: string): string {
   return `${prefix}${String(id)}-${slug}`;
 }
 
-/** Per line of `lines`, whether it may be a heading: outside fenced code and no fence marker. */
-function outsideFences(lines: readonly string[]): boolean[] {
-  let fence: string | null = null;
-  return lines.map((line) => {
-    const marker = /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
-    if (marker === undefined) return fence === null;
-    if (fence === null) fence = marker;
-    // A fence closes on a marker of its character at least as long as its opening one.
-    else if (marker.startsWith(fence[0] ?? "") && marker.length >= fence.length) fence = null;
-    return false;
-  });
+/** Records to close, child first. A repeat can finish a chain interrupted between writes. */
+export function taskCompletions(task: TaskRecord, tasks: readonly TaskEntry[]): TaskRecord[] {
+  const close: TaskRecord[] = [];
+  const seen = new Set<number>();
+  let current = task;
+  for (;;) {
+    const { id, parent } = current;
+    if (seen.has(id)) throw new TaskError([`parent cycle at #${String(id)}`]);
+    seen.add(id);
+    if (current.status !== "Done") close.push({ ...current, status: "Done" });
+    if (parent === null) return close;
+    const pending = tasks.some(
+      ({ record }) => record.parent === parent && record.id !== id && record.status !== "Done",
+    );
+    if (pending) return close;
+    const next = tasks.find(({ record }) => record.id === parent);
+    if (!next) throw new TaskError([`missing parent #${String(parent)}`]);
+    current = next.record;
+  }
 }
 
 /**
@@ -426,18 +433,13 @@ function outsideFences(lines: readonly string[]): boolean[] {
  */
 function rawSection(body: string, name: string): string[] {
   const lines = body.replace(/\r\n?/g, "\n").split("\n");
-  const open = outsideFences(lines);
-  let current: string[] | null = null;
-  let found: string[] = [];
-  for (const [i, line] of lines.entries()) {
-    const h2 = open[i] === true ? /^## (?!#)(.+?)\s*$/.exec(line)?.[1] : undefined;
-    if (h2 !== undefined) {
-      current = [];
-      if (h2 === name) found = current;
-    } else if (open[i] === true && line.startsWith("# ")) current = null;
-    else current?.push(line);
+  let end = lines.length;
+  for (const { n, text } of unfencedLines(lines, 0).reverse()) {
+    const h2 = /^## (?!#)(.+?)\s*$/.exec(text)?.[1];
+    if (h2 === name) return lines.slice(n + 1, end);
+    if (h2 !== undefined || text.startsWith("# ")) end = n;
   }
-  return found;
+  return [];
 }
 
 /**

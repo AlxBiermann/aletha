@@ -11,6 +11,7 @@ import {
   parseTaskRecord,
   startRefusals,
   taskBranch,
+  taskCompletions,
 } from "./index.ts";
 import type { TaskEntry, TaskRecord } from "./index.ts";
 
@@ -215,6 +216,33 @@ function entry(id: number, fields: Partial<TaskRecord>, body = BODY): TaskEntry 
 }
 
 const blockedBy = (ids: string): string => withSection("Blocked by", ids);
+
+describe("taskCompletions", () => {
+  const grandparent = entry(1, { status: "Backlog" });
+  const parent = entry(2, { parent: 1, status: "Backlog" });
+  const child = entry(3, { parent: 2, status: "In progress" });
+  const tree = [grandparent, parent, child];
+
+  it("closes every newly complete ancestor and stops at an open sibling", () => {
+    expect(taskCompletions(child.record, tree)).toMatchObject([
+      { id: 3, status: "Done" },
+      { id: 2, status: "Done" },
+      { id: 1, status: "Done" },
+    ]);
+    const sibling = entry(4, { parent: 1, status: "Ready" });
+    expect(taskCompletions(child.record, [...tree, sibling])).toMatchObject([{ id: 3 }, { id: 2 }]);
+    expect(taskCompletions({ ...child.record, status: "Done" }, tree)).toMatchObject([
+      { id: 2 },
+      { id: 1 },
+    ]);
+  });
+
+  it("refuses a broken parent chain before any record is closed", () => {
+    expect(() => taskCompletions(child.record, [child])).toThrow("missing parent #2");
+    const cycle = entry(2, { parent: 3 });
+    expect(() => taskCompletions(child.record, [child, cycle])).toThrow("parent cycle");
+  });
+});
 
 describe("nextTask", () => {
   it("next: reads the blockers of a Ready task in its Blocked by section, none for none", () => {

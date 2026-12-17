@@ -7,6 +7,7 @@ import {
   issueFromBranch,
   missingTaskProofs,
   normaliseTaskCriteria,
+  taskCompletions,
 } from "@aletha/core";
 import type { EvidenceRun } from "@aletha/core";
 import {
@@ -43,7 +44,7 @@ function checkout({ top, root, policy, dir }: Tracker): { repo: Checkout; task: 
       `task: #${String(issue)} (${status ?? "no such task"}) was not started on ${branch}; run aletha task start ${String(issue)}`,
     ]);
   }
-  requireClean(top);
+  requireClean(top, root);
   const head = gitOk(top, ["rev-parse", "HEAD"]);
   const base = policy.base ?? DEFAULT_BASE;
   const shownIn = root === top ? undefined : root;
@@ -76,7 +77,7 @@ function checkCriteria(repo: Checkout, task: Task, reason: string | undefined): 
 
 /** A clean status alone misses a proof that committed or switched branches. */
 function unchanged(repo: Checkout, label: string): void {
-  requireClean(repo.root, `task: ${label}`);
+  requireClean(repo.root, repo.state, label);
   if (
     gitOk(repo.root, ["rev-parse", "HEAD"]) !== repo.head ||
     gitOk(repo.root, ["branch", "--show-current"]).trim() !== repo.branch
@@ -130,14 +131,7 @@ function finish(dir: string, task: Task): void {
       "task: the task changed during verification; run aletha task done again",
     ]);
   }
-  const parent = record.parent === null ? null : find(tasks, record.parent).record;
-  if (record.status !== "Done") writeRecord(dir, { ...record, status: "Done" });
-  if (parent === null || parent.status === "Done") return;
-  const pending = tasks.some(
-    ({ record: other }) =>
-      other.parent === parent.id && other.id !== record.id && other.status !== "Done",
-  );
-  if (!pending) writeRecord(dir, { ...parent, status: "Done" });
+  for (const completed of taskCompletions(record, tasks)) writeRecord(dir, completed);
 }
 
 export async function runDone(reason: string | undefined): Promise<number> {

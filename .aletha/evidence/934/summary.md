@@ -15,7 +15,7 @@ none
 
 ## Risks and deviations
 
-Proofs and gate commands run in the current work tree, not a fresh checkout. If a command writes files, Aletha refuses completion and leaves the changes for you to inspect.
+Proofs and gate commands run in the current work tree, not a fresh checkout. If a command changes the tree, Aletha refuses completion and leaves the changes for you to inspect. When the repository itself holds the local tracker, the clean-tree checks ignore `.aletha/tasks/` and `.aletha/evidence/` as `aletha task start` does. With the local folder outside the repository, nothing is excluded.
 
 ## Untested until merge
 

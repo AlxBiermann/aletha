@@ -1,5 +1,6 @@
 // Driver of features/task.md: `aletha task new|list|show|set|next|start|done`. Contract: ../SKILL.md.
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   chmodSync,
   copyFileSync,
@@ -449,7 +450,7 @@ function driveStart({ run, tree, tasks, folder, home }) {
       "P1",
       "the export works",
       "--",
-      'grep -q "rows = 1" src/export.js && test ! -f "$ALETHA_HOME/fail"',
+      'if test -f "$ALETHA_HOME/write"; then touch output.csv; fi; grep -q "rows = 1" src/export.js && test ! -f "$ALETHA_HOME/fail"',
     ],
     { cwd: tree, encoding: "utf8", env: { ...ENV, ALETHA_HOME: home } },
   );
@@ -469,6 +470,15 @@ function driveDone({ run, home, folder, tree, tasks, branch }) {
   const args = ["done"];
   const file = join(tasks, "2.md");
   writeFileSync(file, READY.replace("one row per entry", "one row per item"));
+  const output = join(tree, "output.csv");
+  writeFileSync(output, "draft");
+  run({
+    label: "done refuses a dirty tree before checking criteria",
+    args,
+    exit: 1,
+    includes: ["output.csv", "commit"],
+  });
+  rmSync(output);
   run({
     label: "done refuses unexplained changes",
     args,
@@ -484,6 +494,28 @@ function driveDone({ run, home, folder, tree, tasks, branch }) {
     includes: ["proof re-run failed: P1"],
   });
   rmSync(fail);
+  const frozen = JSON.parse(readFileSync(join(folder, ".aletha/evidence/2/criteria.json"), "utf8"));
+  const [change] = frozen.changes;
+  if (
+    frozen.changes.length !== 1 ||
+    !frozen.criteria.includes("one row per item") ||
+    frozen.hash !== createHash("sha256").update(frozen.criteria).digest("hex") ||
+    change.hash !== frozen.hash ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(change.at) ||
+    change.reason !== "match the item terminology"
+  )
+    throw new DriveFailure("done did not record the changed criteria, date, hash and reason");
+  console.log(`criteria changed: ${JSON.stringify(change)}`);
+  const write = join(home, "write");
+  writeFileSync(write, "");
+  run({
+    label: "done names the proof that changed the tree",
+    args,
+    exit: 1,
+    includes: ["P1 changed the work tree (output.csv)"],
+  });
+  rmSync(write);
+  rmSync(output);
   const checks = [
     { id: "source", phase: "static", run: "test -f src/export.js" },
     { id: "accept", phase: "exec", run: 'test -f "$ALETHA_HOME/approved"' },
