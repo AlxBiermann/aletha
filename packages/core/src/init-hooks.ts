@@ -194,10 +194,10 @@ function parseRoot(path: string, existing: string): JsonObject {
   try {
     value = JSON.parse(existing);
   } catch (error) {
-    const cause = error instanceof Error ? error.message : String(error);
+    if (!(error instanceof SyntaxError)) throw error;
     refuse(
       path,
-      `is not valid JSON (${cause}); correct it by hand (plain JSON: no comments, no trailing commas, no byte-order mark) or delete it, then run again`,
+      `is not valid JSON (${error.message}); correct it by hand (plain JSON: no comments, no trailing commas, no byte-order mark) or delete it, then run again`,
     );
   }
   if (!isObject(value)) {
@@ -466,18 +466,23 @@ export function stopHookPath(harness: StopHookHarness): string {
   return harness === "omp" ? OMP_PATH : JSON_LAYOUTS[harness].path;
 }
 
+/** A wiring probe treats malformed JSON as unwired; planning instead refuses it in `parseRoot`. */
+function probeJson(text: string): unknown {
+  try {
+    return JSON.parse(text) as unknown;
+  } catch (error) {
+    if (error instanceof SyntaxError) return null;
+    throw error;
+  }
+}
+
 /**
  * The handlers in the stop list of a JSON hook file's text; none when the text is no JSON object,
  * when `hooks` or the stop list is of another type, or when the file lacks the `version` its
  * harness requires (`planStopHook` would change such a file, so it is not the file it writes).
  */
 function stopHandlers(layout: JsonLayout, text: string): JsonObject[] {
-  let root: unknown;
-  try {
-    root = JSON.parse(text);
-  } catch {
-    return [];
-  }
+  const root = probeJson(text);
   if (!isObject(root) || !isObject(root.hooks)) return [];
   if (layout.versioned && !Object.hasOwn(root, "version")) return [];
   const list = Object.hasOwn(root.hooks, layout.event) ? root.hooks[layout.event] : null;
@@ -497,12 +502,8 @@ function ompStopCommand(text: string): string | null {
     .map((line) => OMP_COMMAND_LINE.exec(line)?.[1])
     .find((found) => found !== undefined);
   if (literal === undefined) return null;
-  try {
-    const command: unknown = JSON.parse(literal);
-    return typeof command === "string" ? command : null;
-  } catch {
-    return null;
-  }
+  const command = probeJson(literal);
+  return typeof command === "string" ? command : null;
 }
 
 /**

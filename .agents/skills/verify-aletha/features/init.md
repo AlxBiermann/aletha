@@ -270,8 +270,10 @@ status: verified
   baseline (`ratchetCommands`' `init`, over ESLint and every step), left out once
   `.aletha/baseline.json` exists. An older plugin declaration in `package.json` gets an explicit
   update to that version, even when the baseline exists;
-  the `create-verification-skill` skill and `verify lint` with `--require-verified`; without a
-  harness, `init --harness`; without GitHub Actions, `gate workflow` with the command lines to
+  `verify lint` with `--require-verified` for the first `verify-<app>` skill by folder name under
+  `.agents/skills/` (real folders only), or instructions to run `create-verification-skill` when
+  none is found or the folder cannot be listed; without a harness, `init --harness`; without
+  GitHub Actions, `gate workflow` with the command lines to
   pass and, on a root with build tools, `--root .`; `git add` with the written paths; `gate run`.
 - It installs nothing and changes no manifest and no lockfile.
 
