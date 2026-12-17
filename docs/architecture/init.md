@@ -48,7 +48,7 @@ in common.
    forms), read only when the root is the top folder of a git work tree, so the remote of
    a repository that merely contains the root is not taken. On a root with `package.json` the
    script prefix, the ESLint command (`<exec> eslint`) and the install command come from
-   `PACKAGE_MANAGERS`, the presets from `presetsForStack`; on every root the build tools' gate rows
+   `PACKAGE_MANAGERS`, the presets from `presetsForStacks`; on every root the build tools' gate rows
    (`buildChecks`) come from the `check` of each detected build tool (`BUILD_TOOLS` below).
    Refused: an unknown harness name, a `--cli` that is blank or holds a control character or a line
    or paragraph separator (`isCliLine`), a `--repo` that is not `<owner>/<repo>` or has a `.` or
@@ -415,6 +415,11 @@ the names of the regular files in `.github/workflows/`, and the parsed `package.
 returns the detection or the problems. Every rule is a table in `init-detect.ts`, one row per
 answer, checked in order; every value carries the fact it rests on, in the words `init detect`
 prints in brackets.
+
+For `stack` the line lists every match in row order, then the facts in the same order, for
+example `stack: solid, vite-react (dependency solid-js, dependencies vite and react)`. The first
+match (`stack`) stays primary for fixtures and verifiers. The ratchet takes presets from all
+matches (`stacks`); `node` appears only when there is no match.
 
 | Value            | Rows, in order                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Otherwise                           |
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |

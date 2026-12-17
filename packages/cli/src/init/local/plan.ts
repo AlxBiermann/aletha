@@ -9,7 +9,6 @@ import {
   localPolicy,
   parseGateConfig,
   parsePolicy,
-  presetsForStack,
   ratchetEslintConfig,
 } from "@aletha/core";
 import { GENERATOR } from "../../verify-skill/index.ts";
@@ -86,7 +85,7 @@ export function planLocal(
             path: RATCHET_ESLINT_CONFIG_PATH,
             render: () =>
               ratchetEslintConfig({
-                presets: presetsForStack(ratchet.stack),
+                presets: ratchet.presets,
                 typescript: ratchet.typescript,
                 plugin: PLUGIN,
               }),

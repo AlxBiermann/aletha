@@ -1,0 +1,511 @@
+## vite-react: before init --local, local path names no local folder
+$ aletha local path   (cwd: temp repository)
+local: this repository has no local folder (<ALETHA_HOME>/app-bba13b61); create it with aletha init --local
+exit 1
+ok
+
+## vite-react: init --local sets the local folder up
+$ aletha init --local --cli "node <BIN>"   (cwd: temp repository)
+stack: vite-react (dependencies vite and react)
+package manager: pnpm (packageManager pnpm@11.25.0)
+typescript: no
+build tools: none
+harness: none
+ci: none
+local folder: <ALETHA_HOME>/app-bba13b61
+created: .agents/skills/create-verification-skill
+created: .agents/skills/groom-task
+created: .agents/skills/work-task
+created: .aletha/policy.json
+created: .aletha/gate.json
+created: eslint.config.ratchet.mjs
+created: .aletha/corrections.jsonl
+init: 7 created, 0 updated, 0 kept
+next:
+1. From the work tree, install the linter in the local folder, then create the local baseline:
+   npm install --prefix "<ALETHA_HOME>/app-bba13b61" eslint eslint-plugin-aletha
+   (ALETHA_GATE_JUDGE="<ALETHA_HOME>/app-bba13b61" && mkdir -p "$ALETHA_GATE_JUDGE/.aletha/.cache" && d=$(mktemp -d "$ALETHA_GATE_JUDGE/.aletha/.cache/ratchet-eslint.XXXXXX") && trap 'rm -f "$d/empty.json" "$d/report.json"; rmdir "$d"' EXIT && printf '{}' > "$d/empty.json" && { "$ALETHA_GATE_JUDGE/node_modules/.bin/eslint" --config "$ALETHA_GATE_JUDGE/eslint.config.ratchet.mjs" --suppressions-location "$d/empty.json" --format json --output-file "$d/report.json" . || [ "$?" -eq 1 ]; } && node <BIN> ratchet update --init --eslint-json "$d/report.json" --baseline "$ALETHA_GATE_JUDGE/.aletha/baseline.json")
+2. For a harness not wired here, add the hooks to its user-level hooks by hand, or run again with --harness naming it; with --local they gate only a repository that has a local folder:
+   claude: node <BIN> hook stop --harness claude --local
+   claude: node <BIN> hook edit --harness claude --local
+   omp: node <BIN> hook stop --harness omp --local
+   omp: node <BIN> hook edit --harness omp --local
+   cursor: cd "$CURSOR_PROJECT_DIR" && node <BIN> hook stop --harness cursor --local
+   codex: node <BIN> hook stop --harness codex --local
+3. Run the skill at <ALETHA_HOME>/app-bba13b61/.agents/skills/create-verification-skill/SKILL.md in your harness: it writes <ALETHA_HOME>/app-bba13b61/.agents/skills/verify-<app> and drives the app once. Then check the result:
+   node <BIN> verify lint <ALETHA_HOME>/app-bba13b61/.agents/skills/verify-<app> --require-verified
+4. Run the gate in the work tree. Until the verify skill exists, feature-map is red, with its fix:
+   node <BIN> gate run
+exit 0
+ok
+
+vite-react: git status --porcelain empty, .git/config unchanged
+
+Fix the cause. If blocked on a human decision, run `node <BIN> task block {issue} "<question, options, your recommendation>"`.
+Round {rounds} is still red. Stop fixing and run `node <BIN> task block {issue} "<what each round tried and what is still red>"`.
+## vite-react: after init --local, local path prints the local folder
+$ aletha local path   (cwd: temp repository)
+<ALETHA_HOME>/app-bba13b61
+exit 0
+ok
+
+## vite-react: skills lint checks the generator, groom-task and work-task
+$ aletha skills lint   (cwd: temp repository)
+skills ok: 3 skill(s)
+exit 0
+ok
+
+## vite-react: the gate's skills and corrections rows are green in the work tree
+$ aletha gate run --only skills,corrections   (cwd: temp repository)
+✔ skills
+✔ corrections
+
+gate: GREEN
+exit 0
+ok
+
+## vite-react: feature-map is red with its fix until the verify skill exists
+$ aletha gate run --only feature-map   (cwd: temp repository)
+✖ feature-map
+
+✖ feature-map
+map lint: no feature-map files in <ALETHA_HOME>/app-bba13b61/.agents/skills/verify-*/features
+fix: a repository without a verify-<app> skill has no feature map yet: run the `create-verification-skill` skill in your harness; otherwise repair what each finding names in the map file: frontmatter (covers, last_verified, status), the four H2 sections in order, no placeholders
+
+gate: RED (feature-map)
+exit 1
+ok
+
+vite-react: git status --porcelain empty, .git/config unchanged
+
+## ratchet: the missing install is red with a local fix
+$ aletha gate run --only ratchet   (cwd: temp repository)
+✖ ratchet
+
+✖ ratchet
+/bin/sh: line 1: <ALETHA_HOME>/app-bba13b61/node_modules/.bin/eslint: No such file or directory
+fix: install the local linter with `(d="$(node <BIN> local path)" && npm install --prefix "$d" eslint eslint-plugin-aletha)`; if the baseline is missing, create it from the work tree with `(ALETHA_GATE_JUDGE="$(node <BIN> local path)" && mkdir -p "$ALETHA_GATE_JUDGE/.aletha/.cache" && d=$(mktemp -d "$ALETHA_GATE_JUDGE/.aletha/.cache/ratchet-eslint.XXXXXX") && trap 'rm -f "$d/empty.json" "$d/report.json"; rmdir "$d"' EXIT && printf '{}' > "$d/empty.json" && { "$ALETHA_GATE_JUDGE/node_modules/.bin/eslint" --config "$ALETHA_GATE_JUDGE/eslint.config.ratchet.mjs" --suppressions-location "$d/empty.json" --format json --output-file "$d/report.json" . || [ "$?" -eq 1 ]; } && node <BIN> ratchet update --init --eslint-json "$d/report.json" --baseline "$ALETHA_GATE_JUDGE/.aletha/baseline.json")`; fix each new violation at its cause, then run the same command without --init to lower counts
+
+gate: RED (ratchet)
+exit 1
+ok
+
+missing install: git status --porcelain empty, .git/config unchanged
+
+## ratchet: create the baseline
+$ (ALETHA_GATE_JUDGE="<ALETHA_HOME>/app-bba13b61" && mkdir -p "$ALETHA_GATE_JUDGE/.aletha/.cache" && d=$(mktemp -d "$ALETHA_GATE_JUDGE/.aletha/.cache/ratchet-eslint.XXXXXX") && trap 'rm -f "$d/empty.json" "$d/report.json"; rmdir "$d"' EXIT && printf '{}' > "$d/empty.json" && { "$ALETHA_GATE_JUDGE/node_modules/.bin/eslint" --config "$ALETHA_GATE_JUDGE/eslint.config.ratchet.mjs" --suppressions-location "$d/empty.json" --format json --output-file "$d/report.json" . || [ "$?" -eq 1 ]; } && node <BIN> ratchet update --init --eslint-json "$d/report.json" --baseline "$ALETHA_GATE_JUDGE/.aletha/baseline.json")
+ratchet update --init: wrote <ALETHA_HOME>/app-bba13b61/.aletha/baseline.json, 14 violation(s) in 2 file(s)
+
+## ratchet: the work tree passes against the local baseline
+$ aletha gate run --only ratchet   (cwd: temp repository)
+✔ ratchet
+
+gate: GREEN
+exit 0
+ok
+
+local baseline: git status --porcelain empty, .git/config unchanged
+
+## ratchet: the full check reports the effect and fix
+$ aletha gate run --only ratchet   (cwd: temp repository)
+✖ ratchet
+
+✖ ratchet
+src/change.jsx: aletha/no-use-effect 1 > 0 allowed
+  src/change.jsx:2:1 `useEffect` syncs a component with the outside world after render. Fix: compute the value during render, do the work in the event handler that causes it, or call a hook of the framework layer (for example `useSyncExternalStore` for a subscription, the router's loader for data); only files your ESLint config exempts from `aletha/no-use-effect` call effects.
+ratchet check failed: 1 count(s) above the baseline, 0 message(s) without a rule id
+fix: fix the new violation at its cause; the baseline only shrinks
+fix: install the local linter with `(d="$(node <BIN> local path)" && npm install --prefix "$d" eslint eslint-plugin-aletha)`; if the baseline is missing, create it from the work tree with `(ALETHA_GATE_JUDGE="$(node <BIN> local path)" && mkdir -p "$ALETHA_GATE_JUDGE/.aletha/.cache" && d=$(mktemp -d "$ALETHA_GATE_JUDGE/.aletha/.cache/ratchet-eslint.XXXXXX") && trap 'rm -f "$d/empty.json" "$d/report.json"; rmdir "$d"' EXIT && printf '{}' > "$d/empty.json" && { "$ALETHA_GATE_JUDGE/node_modules/.bin/eslint" --config "$ALETHA_GATE_JUDGE/eslint.config.ratchet.mjs" --suppressions-location "$d/empty.json" --format json --output-file "$d/report.json" . || [ "$?" -eq 1 ]; } && node <BIN> ratchet update --init --eslint-json "$d/report.json" --baseline "$ALETHA_GATE_JUDGE/.aletha/baseline.json")`; fix each new violation at its cause, then run the same command without --init to lower counts
+
+gate: RED (ratchet)
+exit 1
+ok
+
+ratchet: git status --porcelain empty, .git/config unchanged
+
+## ratchet: the edit check reports the effect and fix
+$ aletha gate run --only ratchet --edited src/change.jsx   (cwd: temp repository)
+✖ ratchet
+
+✖ ratchet
+src/change.jsx: aletha/no-use-effect 1 > 0 allowed
+  src/change.jsx:2:1 `useEffect` syncs a component with the outside world after render. Fix: compute the value during render, do the work in the event handler that causes it, or call a hook of the framework layer (for example `useSyncExternalStore` for a subscription, the router's loader for data); only files your ESLint config exempts from `aletha/no-use-effect` call effects.
+ratchet check failed: 1 count(s) above the baseline, 0 message(s) without a rule id
+fix: fix the new violation at its cause; the baseline only shrinks
+fix: install the local linter with `(d="$(node <BIN> local path)" && npm install --prefix "$d" eslint eslint-plugin-aletha)`; if the baseline is missing, create it from the work tree with `(ALETHA_GATE_JUDGE="$(node <BIN> local path)" && mkdir -p "$ALETHA_GATE_JUDGE/.aletha/.cache" && d=$(mktemp -d "$ALETHA_GATE_JUDGE/.aletha/.cache/ratchet-eslint.XXXXXX") && trap 'rm -f "$d/empty.json" "$d/report.json"; rmdir "$d"' EXIT && printf '{}' > "$d/empty.json" && { "$ALETHA_GATE_JUDGE/node_modules/.bin/eslint" --config "$ALETHA_GATE_JUDGE/eslint.config.ratchet.mjs" --suppressions-location "$d/empty.json" --format json --output-file "$d/report.json" . || [ "$?" -eq 1 ]; } && node <BIN> ratchet update --init --eslint-json "$d/report.json" --baseline "$ALETHA_GATE_JUDGE/.aletha/baseline.json")`; fix each new violation at its cause, then run the same command without --init to lower counts
+
+gate: RED (ratchet)
+exit 1
+ok
+
+ratchet: git status --porcelain empty, .git/config unchanged
+
+## vite-react: a second run keeps every path
+$ aletha init --local --cli "node <BIN>"   (cwd: temp repository)
+stack: vite-react (dependencies vite and react)
+package manager: pnpm (packageManager pnpm@11.25.0)
+typescript: no
+build tools: none
+harness: none
+ci: none
+local folder: <ALETHA_HOME>/app-bba13b61
+kept: .agents/skills/create-verification-skill
+kept: .agents/skills/groom-task
+kept: .agents/skills/work-task
+kept: .aletha/policy.json
+kept: .aletha/gate.json
+kept: eslint.config.ratchet.mjs
+kept: .aletha/corrections.jsonl
+init: 0 created, 0 updated, 7 kept
+next:
+1. For a harness not wired here, add the hooks to its user-level hooks by hand, or run again with --harness naming it; with --local they gate only a repository that has a local folder:
+   claude: node <BIN> hook stop --harness claude --local
+   claude: node <BIN> hook edit --harness claude --local
+   omp: node <BIN> hook stop --harness omp --local
+   omp: node <BIN> hook edit --harness omp --local
+   cursor: cd "$CURSOR_PROJECT_DIR" && node <BIN> hook stop --harness cursor --local
+   codex: node <BIN> hook stop --harness codex --local
+2. Run the skill at <ALETHA_HOME>/app-bba13b61/.agents/skills/create-verification-skill/SKILL.md in your harness: it writes <ALETHA_HOME>/app-bba13b61/.agents/skills/verify-<app> and drives the app once. Then check the result:
+   node <BIN> verify lint <ALETHA_HOME>/app-bba13b61/.agents/skills/verify-<app> --require-verified
+3. Run the gate in the work tree. Until the verify skill exists, feature-map is red, with its fix:
+   node <BIN> gate run
+exit 0
+ok
+
+vite-react: git status --porcelain empty, .git/config unchanged
+
+## next: before init --local, local path names no local folder
+$ aletha local path   (cwd: temp repository)
+local: this repository has no local folder (<ALETHA_HOME>/app-204e2d00); create it with aletha init --local
+exit 1
+ok
+
+## next: init --local sets the local folder up
+$ aletha init --local --cli "node <BIN>"   (cwd: temp repository)
+stack: next (dependency next)
+package manager: pnpm (packageManager pnpm@11.25.0)
+typescript: no
+build tools: none
+harness: none
+ci: none
+local folder: <ALETHA_HOME>/app-204e2d00
+created: .agents/skills/create-verification-skill
+created: .agents/skills/groom-task
+created: .agents/skills/work-task
+created: .aletha/policy.json
+created: .aletha/gate.json
+created: eslint.config.ratchet.mjs
+created: .aletha/corrections.jsonl
+init: 7 created, 0 updated, 0 kept
+next:
+1. From the work tree, install the linter in the local folder, then create the local baseline:
+   npm install --prefix "<ALETHA_HOME>/app-204e2d00" eslint eslint-plugin-aletha
+   (ALETHA_GATE_JUDGE="<ALETHA_HOME>/app-204e2d00" && mkdir -p "$ALETHA_GATE_JUDGE/.aletha/.cache" && d=$(mktemp -d "$ALETHA_GATE_JUDGE/.aletha/.cache/ratchet-eslint.XXXXXX") && trap 'rm -f "$d/empty.json" "$d/report.json"; rmdir "$d"' EXIT && printf '{}' > "$d/empty.json" && { "$ALETHA_GATE_JUDGE/node_modules/.bin/eslint" --config "$ALETHA_GATE_JUDGE/eslint.config.ratchet.mjs" --suppressions-location "$d/empty.json" --format json --output-file "$d/report.json" . || [ "$?" -eq 1 ]; } && node <BIN> ratchet update --init --eslint-json "$d/report.json" --baseline "$ALETHA_GATE_JUDGE/.aletha/baseline.json")
+2. For a harness not wired here, add the hooks to its user-level hooks by hand, or run again with --harness naming it; with --local they gate only a repository that has a local folder:
+   claude: node <BIN> hook stop --harness claude --local
+   claude: node <BIN> hook edit --harness claude --local
+   omp: node <BIN> hook stop --harness omp --local
+   omp: node <BIN> hook edit --harness omp --local
+   cursor: cd "$CURSOR_PROJECT_DIR" && node <BIN> hook stop --harness cursor --local
+   codex: node <BIN> hook stop --harness codex --local
+3. Run the skill at <ALETHA_HOME>/app-204e2d00/.agents/skills/create-verification-skill/SKILL.md in your harness: it writes <ALETHA_HOME>/app-204e2d00/.agents/skills/verify-<app> and drives the app once. Then check the result:
+   node <BIN> verify lint <ALETHA_HOME>/app-204e2d00/.agents/skills/verify-<app> --require-verified
+4. Run the gate in the work tree. Until the verify skill exists, feature-map is red, with its fix:
+   node <BIN> gate run
+exit 0
+ok
+
+next: git status --porcelain empty, .git/config unchanged
+
+Fix the cause. If blocked on a human decision, run `node <BIN> task block {issue} "<question, options, your recommendation>"`.
+Round {rounds} is still red. Stop fixing and run `node <BIN> task block {issue} "<what each round tried and what is still red>"`.
+## next: after init --local, local path prints the local folder
+$ aletha local path   (cwd: temp repository)
+<ALETHA_HOME>/app-204e2d00
+exit 0
+ok
+
+## next: skills lint checks the generator, groom-task and work-task
+$ aletha skills lint   (cwd: temp repository)
+skills ok: 3 skill(s)
+exit 0
+ok
+
+## next: the gate's skills and corrections rows are green in the work tree
+$ aletha gate run --only skills,corrections   (cwd: temp repository)
+✔ skills
+✔ corrections
+
+gate: GREEN
+exit 0
+ok
+
+## next: feature-map is red with its fix until the verify skill exists
+$ aletha gate run --only feature-map   (cwd: temp repository)
+✖ feature-map
+
+✖ feature-map
+map lint: no feature-map files in <ALETHA_HOME>/app-204e2d00/.agents/skills/verify-*/features
+fix: a repository without a verify-<app> skill has no feature map yet: run the `create-verification-skill` skill in your harness; otherwise repair what each finding names in the map file: frontmatter (covers, last_verified, status), the four H2 sections in order, no placeholders
+
+gate: RED (feature-map)
+exit 1
+ok
+
+next: git status --porcelain empty, .git/config unchanged
+
+## next: a second run keeps every path
+$ aletha init --local --cli "node <BIN>"   (cwd: temp repository)
+stack: next (dependency next)
+package manager: pnpm (packageManager pnpm@11.25.0)
+typescript: no
+build tools: none
+harness: none
+ci: none
+local folder: <ALETHA_HOME>/app-204e2d00
+kept: .agents/skills/create-verification-skill
+kept: .agents/skills/groom-task
+kept: .agents/skills/work-task
+kept: .aletha/policy.json
+kept: .aletha/gate.json
+kept: eslint.config.ratchet.mjs
+kept: .aletha/corrections.jsonl
+init: 0 created, 0 updated, 7 kept
+next:
+1. From the work tree, install the linter in the local folder, then create the local baseline:
+   npm install --prefix "<ALETHA_HOME>/app-204e2d00" eslint eslint-plugin-aletha
+   (ALETHA_GATE_JUDGE="<ALETHA_HOME>/app-204e2d00" && mkdir -p "$ALETHA_GATE_JUDGE/.aletha/.cache" && d=$(mktemp -d "$ALETHA_GATE_JUDGE/.aletha/.cache/ratchet-eslint.XXXXXX") && trap 'rm -f "$d/empty.json" "$d/report.json"; rmdir "$d"' EXIT && printf '{}' > "$d/empty.json" && { "$ALETHA_GATE_JUDGE/node_modules/.bin/eslint" --config "$ALETHA_GATE_JUDGE/eslint.config.ratchet.mjs" --suppressions-location "$d/empty.json" --format json --output-file "$d/report.json" . || [ "$?" -eq 1 ]; } && node <BIN> ratchet update --init --eslint-json "$d/report.json" --baseline "$ALETHA_GATE_JUDGE/.aletha/baseline.json")
+2. For a harness not wired here, add the hooks to its user-level hooks by hand, or run again with --harness naming it; with --local they gate only a repository that has a local folder:
+   claude: node <BIN> hook stop --harness claude --local
+   claude: node <BIN> hook edit --harness claude --local
+   omp: node <BIN> hook stop --harness omp --local
+   omp: node <BIN> hook edit --harness omp --local
+   cursor: cd "$CURSOR_PROJECT_DIR" && node <BIN> hook stop --harness cursor --local
+   codex: node <BIN> hook stop --harness codex --local
+3. Run the skill at <ALETHA_HOME>/app-204e2d00/.agents/skills/create-verification-skill/SKILL.md in your harness: it writes <ALETHA_HOME>/app-204e2d00/.agents/skills/verify-<app> and drives the app once. Then check the result:
+   node <BIN> verify lint <ALETHA_HOME>/app-204e2d00/.agents/skills/verify-<app> --require-verified
+4. Run the gate in the work tree. Until the verify skill exists, feature-map is red, with its fix:
+   node <BIN> gate run
+exit 0
+ok
+
+next: git status --porcelain empty, .git/config unchanged
+
+## electron: before init --local, local path names no local folder
+$ aletha local path   (cwd: temp repository)
+local: this repository has no local folder (<ALETHA_HOME>/app-6cbf3fbd); create it with aletha init --local
+exit 1
+ok
+
+## electron: init --local sets the local folder up
+$ aletha init --local --cli "node <BIN>"   (cwd: temp repository)
+stack: electron (dependency electron)
+package manager: pnpm (packageManager pnpm@11.25.0)
+typescript: no
+build tools: none
+harness: none
+ci: none
+local folder: <ALETHA_HOME>/app-6cbf3fbd
+created: .agents/skills/create-verification-skill
+created: .agents/skills/groom-task
+created: .agents/skills/work-task
+created: .aletha/policy.json
+created: .aletha/gate.json
+created: eslint.config.ratchet.mjs
+created: .aletha/corrections.jsonl
+init: 7 created, 0 updated, 0 kept
+next:
+1. From the work tree, install the linter in the local folder, then create the local baseline:
+   npm install --prefix "<ALETHA_HOME>/app-6cbf3fbd" eslint eslint-plugin-aletha
+   (ALETHA_GATE_JUDGE="<ALETHA_HOME>/app-6cbf3fbd" && mkdir -p "$ALETHA_GATE_JUDGE/.aletha/.cache" && d=$(mktemp -d "$ALETHA_GATE_JUDGE/.aletha/.cache/ratchet-eslint.XXXXXX") && trap 'rm -f "$d/empty.json" "$d/report.json"; rmdir "$d"' EXIT && printf '{}' > "$d/empty.json" && { "$ALETHA_GATE_JUDGE/node_modules/.bin/eslint" --config "$ALETHA_GATE_JUDGE/eslint.config.ratchet.mjs" --suppressions-location "$d/empty.json" --format json --output-file "$d/report.json" . || [ "$?" -eq 1 ]; } && node <BIN> ratchet update --init --eslint-json "$d/report.json" --baseline "$ALETHA_GATE_JUDGE/.aletha/baseline.json")
+2. For a harness not wired here, add the hooks to its user-level hooks by hand, or run again with --harness naming it; with --local they gate only a repository that has a local folder:
+   claude: node <BIN> hook stop --harness claude --local
+   claude: node <BIN> hook edit --harness claude --local
+   omp: node <BIN> hook stop --harness omp --local
+   omp: node <BIN> hook edit --harness omp --local
+   cursor: cd "$CURSOR_PROJECT_DIR" && node <BIN> hook stop --harness cursor --local
+   codex: node <BIN> hook stop --harness codex --local
+3. Run the skill at <ALETHA_HOME>/app-6cbf3fbd/.agents/skills/create-verification-skill/SKILL.md in your harness: it writes <ALETHA_HOME>/app-6cbf3fbd/.agents/skills/verify-<app> and drives the app once. Then check the result:
+   node <BIN> verify lint <ALETHA_HOME>/app-6cbf3fbd/.agents/skills/verify-<app> --require-verified
+4. Run the gate in the work tree. Until the verify skill exists, feature-map is red, with its fix:
+   node <BIN> gate run
+exit 0
+ok
+
+electron: git status --porcelain empty, .git/config unchanged
+
+Fix the cause. If blocked on a human decision, run `node <BIN> task block {issue} "<question, options, your recommendation>"`.
+Round {rounds} is still red. Stop fixing and run `node <BIN> task block {issue} "<what each round tried and what is still red>"`.
+## electron: after init --local, local path prints the local folder
+$ aletha local path   (cwd: temp repository)
+<ALETHA_HOME>/app-6cbf3fbd
+exit 0
+ok
+
+## electron: skills lint checks the generator, groom-task and work-task
+$ aletha skills lint   (cwd: temp repository)
+skills ok: 3 skill(s)
+exit 0
+ok
+
+## electron: the gate's skills and corrections rows are green in the work tree
+$ aletha gate run --only skills,corrections   (cwd: temp repository)
+✔ skills
+✔ corrections
+
+gate: GREEN
+exit 0
+ok
+
+## electron: feature-map is red with its fix until the verify skill exists
+$ aletha gate run --only feature-map   (cwd: temp repository)
+✖ feature-map
+
+✖ feature-map
+map lint: no feature-map files in <ALETHA_HOME>/app-6cbf3fbd/.agents/skills/verify-*/features
+fix: a repository without a verify-<app> skill has no feature map yet: run the `create-verification-skill` skill in your harness; otherwise repair what each finding names in the map file: frontmatter (covers, last_verified, status), the four H2 sections in order, no placeholders
+
+gate: RED (feature-map)
+exit 1
+ok
+
+electron: git status --porcelain empty, .git/config unchanged
+
+## electron: a second run keeps every path
+$ aletha init --local --cli "node <BIN>"   (cwd: temp repository)
+stack: electron (dependency electron)
+package manager: pnpm (packageManager pnpm@11.25.0)
+typescript: no
+build tools: none
+harness: none
+ci: none
+local folder: <ALETHA_HOME>/app-6cbf3fbd
+kept: .agents/skills/create-verification-skill
+kept: .agents/skills/groom-task
+kept: .agents/skills/work-task
+kept: .aletha/policy.json
+kept: .aletha/gate.json
+kept: eslint.config.ratchet.mjs
+kept: .aletha/corrections.jsonl
+init: 0 created, 0 updated, 7 kept
+next:
+1. From the work tree, install the linter in the local folder, then create the local baseline:
+   npm install --prefix "<ALETHA_HOME>/app-6cbf3fbd" eslint eslint-plugin-aletha
+   (ALETHA_GATE_JUDGE="<ALETHA_HOME>/app-6cbf3fbd" && mkdir -p "$ALETHA_GATE_JUDGE/.aletha/.cache" && d=$(mktemp -d "$ALETHA_GATE_JUDGE/.aletha/.cache/ratchet-eslint.XXXXXX") && trap 'rm -f "$d/empty.json" "$d/report.json"; rmdir "$d"' EXIT && printf '{}' > "$d/empty.json" && { "$ALETHA_GATE_JUDGE/node_modules/.bin/eslint" --config "$ALETHA_GATE_JUDGE/eslint.config.ratchet.mjs" --suppressions-location "$d/empty.json" --format json --output-file "$d/report.json" . || [ "$?" -eq 1 ]; } && node <BIN> ratchet update --init --eslint-json "$d/report.json" --baseline "$ALETHA_GATE_JUDGE/.aletha/baseline.json")
+2. For a harness not wired here, add the hooks to its user-level hooks by hand, or run again with --harness naming it; with --local they gate only a repository that has a local folder:
+   claude: node <BIN> hook stop --harness claude --local
+   claude: node <BIN> hook edit --harness claude --local
+   omp: node <BIN> hook stop --harness omp --local
+   omp: node <BIN> hook edit --harness omp --local
+   cursor: cd "$CURSOR_PROJECT_DIR" && node <BIN> hook stop --harness cursor --local
+   codex: node <BIN> hook stop --harness codex --local
+3. Run the skill at <ALETHA_HOME>/app-6cbf3fbd/.agents/skills/create-verification-skill/SKILL.md in your harness: it writes <ALETHA_HOME>/app-6cbf3fbd/.agents/skills/verify-<app> and drives the app once. Then check the result:
+   node <BIN> verify lint <ALETHA_HOME>/app-6cbf3fbd/.agents/skills/verify-<app> --require-verified
+4. Run the gate in the work tree. Until the verify skill exists, feature-map is red, with its fix:
+   node <BIN> gate run
+exit 0
+ok
+
+electron: git status --porcelain empty, .git/config unchanged
+
+## user level: init --local --harness claude,cursor,codex,omp wires each harness at user level
+$ aletha init --local --harness claude,cursor,codex,omp --cli "node <BIN>"   (cwd: temp repository)
+stack: vite-react (dependencies vite and react)
+package manager: pnpm (packageManager pnpm@11.25.0)
+typescript: no
+build tools: none
+harness: none
+ci: none
+local folder: <ALETHA_HOME>/app-b8896ad0
+created: .agents/skills/create-verification-skill
+created: .agents/skills/groom-task
+created: .agents/skills/work-task
+created: .aletha/policy.json
+created: .aletha/gate.json
+created: eslint.config.ratchet.mjs
+created: .aletha/corrections.jsonl
+created: <HOME>/.claude/settings.json
+created: <HOME>/.claude/skills/aletha-local
+created: <HOME>/.cursor/hooks.json
+created: <HOME>/.cursor/skills/aletha-local
+created: <HOME>/.codex/hooks.json
+created: <HOME>/.agents/skills/aletha-local
+created: <HOME>/.omp/agent/hooks/pre/aletha-local.ts
+created: <HOME>/.omp/agent/skills/aletha-local
+hooks: claude: stop and edit hook in <HOME>/.claude/settings.json
+hooks: cursor: stop hook in <HOME>/.cursor/hooks.json; per-edit feedback is not wired for cursor
+hooks: codex: stop hook in <HOME>/.codex/hooks.json; per-edit feedback is not wired for codex
+hooks: omp: stop and edit hook in <HOME>/.omp/agent/hooks/pre/aletha-local.ts
+init: 15 created, 0 updated, 0 kept
+next:
+1. From the work tree, install the linter in the local folder, then create the local baseline:
+   npm install --prefix "<ALETHA_HOME>/app-b8896ad0" eslint eslint-plugin-aletha
+   (ALETHA_GATE_JUDGE="<ALETHA_HOME>/app-b8896ad0" && mkdir -p "$ALETHA_GATE_JUDGE/.aletha/.cache" && d=$(mktemp -d "$ALETHA_GATE_JUDGE/.aletha/.cache/ratchet-eslint.XXXXXX") && trap 'rm -f "$d/empty.json" "$d/report.json"; rmdir "$d"' EXIT && printf '{}' > "$d/empty.json" && { "$ALETHA_GATE_JUDGE/node_modules/.bin/eslint" --config "$ALETHA_GATE_JUDGE/eslint.config.ratchet.mjs" --suppressions-location "$d/empty.json" --format json --output-file "$d/report.json" . || [ "$?" -eq 1 ]; } && node <BIN> ratchet update --init --eslint-json "$d/report.json" --baseline "$ALETHA_GATE_JUDGE/.aletha/baseline.json")
+2. If you run a harness in its sandbox, let it write the local folders: aletha evidence run and aletha task write there:
+   claude: add "<ALETHA_HOME>" to sandbox.filesystem.allowWrite in <HOME>/.claude/settings.json
+   cursor: add "<ALETHA_HOME>" to additionalReadwritePaths in <HOME>/.cursor/sandbox.json
+   codex: add "<ALETHA_HOME>" to sandbox_workspace_write.writable_roots in <HOME>/.codex/config.toml
+3. Codex runs a new user hook only once you trust it: open /hooks in Codex and trust the Aletha stop hook.
+4. Run the skill at <ALETHA_HOME>/app-b8896ad0/.agents/skills/create-verification-skill/SKILL.md in your harness: it writes <ALETHA_HOME>/app-b8896ad0/.agents/skills/verify-<app> and drives the app once. Then check the result:
+   node <BIN> verify lint <ALETHA_HOME>/app-b8896ad0/.agents/skills/verify-<app> --require-verified
+5. Run the gate in the work tree. Until the verify skill exists, feature-map is red, with its fix:
+   node <BIN> gate run
+exit 0
+ok
+
+user level: git status --porcelain empty, .git/config unchanged
+
+each user-level file runs hook stop --local and no hook start
+
+## user level: a second repository keeps the user-level files
+$ aletha init --local --harness claude,cursor,codex,omp --cli "node <BIN>"   (cwd: temp repository)
+stack: next (dependency next)
+package manager: pnpm (packageManager pnpm@11.25.0)
+typescript: no
+build tools: none
+harness: none
+ci: none
+local folder: <ALETHA_HOME>/app-2b2dc500
+created: .agents/skills/create-verification-skill
+created: .agents/skills/groom-task
+created: .agents/skills/work-task
+created: .aletha/policy.json
+created: .aletha/gate.json
+created: eslint.config.ratchet.mjs
+created: .aletha/corrections.jsonl
+kept: <HOME>/.claude/settings.json
+kept: <HOME>/.claude/skills/aletha-local
+kept: <HOME>/.cursor/hooks.json
+kept: <HOME>/.cursor/skills/aletha-local
+kept: <HOME>/.codex/hooks.json
+kept: <HOME>/.agents/skills/aletha-local
+kept: <HOME>/.omp/agent/hooks/pre/aletha-local.ts
+kept: <HOME>/.omp/agent/skills/aletha-local
+hooks: claude: stop and edit hook in <HOME>/.claude/settings.json
+hooks: cursor: stop hook in <HOME>/.cursor/hooks.json; per-edit feedback is not wired for cursor
+hooks: codex: stop hook in <HOME>/.codex/hooks.json; per-edit feedback is not wired for codex
+hooks: omp: stop and edit hook in <HOME>/.omp/agent/hooks/pre/aletha-local.ts
+init: 7 created, 0 updated, 8 kept
+next:
+1. From the work tree, install the linter in the local folder, then create the local baseline:
+   npm install --prefix "<ALETHA_HOME>/app-2b2dc500" eslint eslint-plugin-aletha
+   (ALETHA_GATE_JUDGE="<ALETHA_HOME>/app-2b2dc500" && mkdir -p "$ALETHA_GATE_JUDGE/.aletha/.cache" && d=$(mktemp -d "$ALETHA_GATE_JUDGE/.aletha/.cache/ratchet-eslint.XXXXXX") && trap 'rm -f "$d/empty.json" "$d/report.json"; rmdir "$d"' EXIT && printf '{}' > "$d/empty.json" && { "$ALETHA_GATE_JUDGE/node_modules/.bin/eslint" --config "$ALETHA_GATE_JUDGE/eslint.config.ratchet.mjs" --suppressions-location "$d/empty.json" --format json --output-file "$d/report.json" . || [ "$?" -eq 1 ]; } && node <BIN> ratchet update --init --eslint-json "$d/report.json" --baseline "$ALETHA_GATE_JUDGE/.aletha/baseline.json")
+2. If you run a harness in its sandbox, let it write the local folders: aletha evidence run and aletha task write there:
+   claude: add "<ALETHA_HOME>" to sandbox.filesystem.allowWrite in <HOME>/.claude/settings.json
+   cursor: add "<ALETHA_HOME>" to additionalReadwritePaths in <HOME>/.cursor/sandbox.json
+   codex: add "<ALETHA_HOME>" to sandbox_workspace_write.writable_roots in <HOME>/.codex/config.toml
+3. Codex runs a new user hook only once you trust it: open /hooks in Codex and trust the Aletha stop hook.
+4. Run the skill at <ALETHA_HOME>/app-2b2dc500/.agents/skills/create-verification-skill/SKILL.md in your harness: it writes <ALETHA_HOME>/app-2b2dc500/.agents/skills/verify-<app> and drives the app once. Then check the result:
+   node <BIN> verify lint <ALETHA_HOME>/app-2b2dc500/.agents/skills/verify-<app> --require-verified
+5. Run the gate in the work tree. Until the verify skill exists, feature-map is red, with its fix:
+   node <BIN> gate run
+exit 0
+ok
+
+## user level: the pointer skill passes the skills lint
+$ aletha skills lint .claude/skills --root <HOME>   (cwd: temp repository)
+skills ok: 1 skill(s)
+exit 0
+ok
+
+drive init-local: ok
