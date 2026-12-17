@@ -173,6 +173,9 @@ and a 403 that is no rate limit on the same call in a fresh directory (exit 1, t
   `--max-calls` across retries; the client alone in `packages/cli/src/github/client.test.ts` (the
   waits, the cap of 10 retries, the per-try signal, a body its deadline cut short, no retry of a
   POST, a rate limit or without a wait).
+- A failed call names the path and query without the host. A malformed percent escape leaves the
+  whole path and query encoded in that message. A non-JSON success says `the response is not JSON`;
+  a non-JSON HTTP error uses the status text instead of quoting the body.
 - The client (`packages/cli/src/github/client.ts`) is shared with `correct fetch` and, through its
   REST `post`, with `gate publish` (#467; feature map `gate-publish`). `task pr` (#937) uses
   the same client; like REST `post`, `patch` never retries or follows redirects. Since #467 an answer whose
