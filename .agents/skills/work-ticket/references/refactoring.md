@@ -101,3 +101,12 @@ more section below, with `- **Shown in:** #<ticket>`.
   `tools/hooks/command-guard-gh.mjs`, whose verdict functions return a reason key the guard turns
   into its message.
 - **Shown in:** #872
+
+## Distinguish transcript noise from a broken usage record
+
+- **Smell:** a catch around parsing and filtering treats every failure as a malformed line. A
+  parser's message can also quote private transcript text.
+- **Recipe:** put only `JSON.parse` inside the `try` and handle only `SyntaxError`. Skip that line
+  in a live transcript, but collect `line <n>: not JSON` in a committed usage file. Check the
+  parsed value outside the catch and rethrow unexpected failures.
+- **Shown in:** #1024
