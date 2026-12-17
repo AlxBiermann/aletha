@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "issue": 885,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Sums both schemas and selects the last UTC-day point, preserving zero and removal gaps",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/metrics-baseline.test.ts -t baseline",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/885/P1.txt",
+      "sourceHash": "c6180f4a94acfcecc9855056c2dbb4821a432d9937009d41009f53c64a29d443",
+      "changeHash": "8ed94b32e5b7450287b677ce6f5fe015a4d4325f5d22ab73c981f8cadeb8a572"
+    },
+    {
+      "id": "P2",
+      "claim": "CSV and JSON schema 4 append baseline_violations, schema 3 omits it and text explains missing values",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/metrics-summary.test.ts -t baseline_violations",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/885/P2.txt",
+      "sourceHash": "c6180f4a94acfcecc9855056c2dbb4821a432d9937009d41009f53c64a29d443",
+      "changeHash": "8ed94b32e5b7450287b677ce6f5fe015a4d4325f5d22ab73c981f8cadeb8a572"
+    },
+    {
+      "id": "P3",
+      "claim": "Real git history: day-end sums, no file, removal, invalid JSON and counts, and the 16 MiB boundary; schemas 1–3 stay compatible",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/metrics/summary.test.ts -t baseline_violations",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/885/P3.txt",
+      "sourceHash": "c6180f4a94acfcecc9855056c2dbb4821a432d9937009d41009f53c64a29d443",
+      "changeHash": "8ed94b32e5b7450287b677ce6f5fe015a4d4325f5d22ab73c981f8cadeb8a572"
+    },
+    {
+      "id": "P4",
+      "claim": "The CLI prints a measured baseline and an empty replacement, and rejects unsupported schema pins",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs metrics-summary",
+      "expectExit": 0,
+      "expectOutput": "baseline_violations[\\s\\S]*drive metrics-summary: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/885/P4.txt",
+      "sourceHash": "c6180f4a94acfcecc9855056c2dbb4821a432d9937009d41009f53c64a29d443",
+      "changeHash": "8ed94b32e5b7450287b677ce6f5fe015a4d4325f5d22ab73c981f8cadeb8a572"
+    },
+    {
+      "id": "P5",
+      "claim": "Daily checks accept both contract headers and 30 schema-4 rows, rejecting wrong headers and shapes",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ci/metrics-workflow.test.mjs -t 'checks both CSV headers'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/885/P5.txt",
+      "sourceHash": "c6180f4a94acfcecc9855056c2dbb4821a432d9937009d41009f53c64a29d443",
+      "changeHash": "8ed94b32e5b7450287b677ce6f5fe015a4d4325f5d22ab73c981f8cadeb8a572"
+    },
+    {
+      "id": "P6",
+      "claim": "Exactly one daily summary header ends in baseline_violations",
+      "command": "grep -cE '^ +expected_summary='\\''date,[a-z0-9_,]+,baseline_violations'\\''$' .github/workflows/metrics.yml",
+      "expectExit": 0,
+      "expectOutput": "^1$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/885/P6.txt",
+      "sourceHash": "c6180f4a94acfcecc9855056c2dbb4821a432d9937009d41009f53c64a29d443",
+      "changeHash": "8ed94b32e5b7450287b677ce6f5fe015a4d4325f5d22ab73c981f8cadeb8a572"
+    },
+    {
+      "id": "P7",
+      "claim": "The daily JSON summary command pins its schema",
+      "command": "grep -cE 'summary .*--format json --schema [0-9]+' .github/workflows/metrics.yml",
+      "expectExit": 0,
+      "expectOutput": "^[1-9]$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/885/P7.txt",
+      "sourceHash": "c6180f4a94acfcecc9855056c2dbb4821a432d9937009d41009f53c64a29d443",
+      "changeHash": "8ed94b32e5b7450287b677ce6f5fe015a4d4325f5d22ab73c981f8cadeb8a572"
+    }
+  ]
+}
