@@ -263,11 +263,12 @@ status: verified
 - A second run on the result changes nothing and reports `0 created, 0 updated`; a later run with
   one more harness creates only that harness's file and adds the harness to the manifest.
 - The next steps name real commands: on a root with `package.json` the install of ESLint and the
-  plugin `eslint-plugin-aletha` (the npm name the written ratchet config imports,
+  plugin `eslint-plugin-aletha@<CLI version>` (the written ratchet config still imports
   `import aletha from "eslint-plugin-aletha"`; no written file names the workspace package
   `@aletha/eslint-plugin`), and each lint preset's linter, with the command that creates the
   baseline (`ratchetCommands`' `init`, over ESLint and every step), left out once
-  `.aletha/baseline.json` exists;
+  `.aletha/baseline.json` exists. An older plugin declaration in `package.json` gets an explicit
+  update to that version, even when the baseline exists;
   the `create-verification-skill` skill and `verify lint` with `--require-verified`; without a
   harness, `init --harness`; without GitHub Actions, `gate workflow` with the command lines to
   pass and, on a root with build tools, `--root .`; `git add` with the written paths; `gate run`.
@@ -281,12 +282,15 @@ report and the next steps, or the `init:` lines that say why nothing was written
 
 ## Driving it with the CLI harness
 
+The mixed fixture with `mvnw` declares an older plugin in `devDependencies`. The drive checks
+that `init` asks for the update to the CLI's version and leaves `package.json` byte for byte.
+
 Run `node .agents/skills/verify-aletha/scripts/drive.mjs init`. For each reference fixture
 (`vite-react`, `next`, `electron`) it makes a temp git repository with one commit and
 `refs/remotes/origin/main` at it, copied without install and build output, and runs `init` with all
 four harnesses and this checkout's CLI as `--cli`; every command there runs with pnpm's
 install-before-run off. It asserts the detection lines, the thirteen `created:` lines and the counts,
-the link, that no workflow and no install appeared, the ratchet config's first line
+the link, that no workflow and no install appeared, the plugin pin at the CLI's version, the ratchet config's first line
 `import aletha from "eslint-plugin-aletha";`, that `AGENTS.md` names the ratchet's `update` and
 `admit` commands and the paths an admission needs, `policy check` and `skills lint` on what was
 written, `.aletha/installed.json` with the run's inputs and, for each file of the generator skill,

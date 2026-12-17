@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "issue": 1001,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Init pins the plugin at the CLI version and requests updates only for older declarations",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/run.test.ts -t 'pins the plugin'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1001/P1.txt",
+      "sourceHash": "c6665a59524a5ab49411c605afb938dc0b4da62e0e4fc0b833a94d36d5756a06",
+      "changeHash": "9a9a69082b8153e709bf60c06d6f182ef358d1ddae0038ed889af574176409de"
+    }
+  ]
+}
