@@ -263,8 +263,11 @@ followed.
 - **Generated verify skill: Angular** (#820).
   `fixtures/verify-generated/angular/verify-reference-app/` holds the recorded Chromium drives
   for `counter`, `dark-mode` and `todos`. The generator found the build and launch recipe in
-  `angular.json`, the package scripts and `smoke.mjs`, without an Angular reference. After
-  `NG_CLI_ANALYTICS=false pnpm run build`, the skill serves `dist/browser/` on `127.0.0.1` at
-  a free port. Its doctor refuses a missing install, a missing index or bundle, and a build
-  older than the sources, build configuration, manifest or lockfile. The drives run locally
-  with the fixture's own install; CI checks the recorded passes without rebuilding the app.
+  `angular.json`, the package scripts and `smoke.mjs`, without an Angular reference. The skill
+  serves `dist/browser/` on `127.0.0.1` at a free port. Its doctor refuses a missing install,
+  a missing index or bundle, and a build older than the sources, build configuration, manifest
+  or lockfile. To drive it here with Node 24.15 or later in the 24 series:
+  `pnpm --dir fixtures/reference/angular install --frozen-lockfile --ignore-scripts`, then
+  `NG_CLI_ANALYTICS=false pnpm --dir fixtures/reference/angular run build`, then
+  `node packages/cli/src/bin.ts verify drive <feature> --skill fixtures/verify-generated/angular/verify-reference-app --root fixtures/reference/angular`.
+  The drives run locally; CI checks the recorded passes without rebuilding the app.
