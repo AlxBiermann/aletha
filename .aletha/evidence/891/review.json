@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "issue": 891,
+  "reviewer": "omp task ReferenceReview",
+  "changedHash": "d4ecc89407c1f0a3fec37e021452eaf015f53d263deec6a6fda95e8259b3e3d4",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/891/summary.md",
+      "line": null,
+      "summary": "Ticket proof P2 passes when the fallback text is missing because grep accepts an empty pattern; note this limitation under Risks and deviations or require a nonempty extracted line before matching.",
+      "resolution": "fixed"
+    }
+  ]
+}
