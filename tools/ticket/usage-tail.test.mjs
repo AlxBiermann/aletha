@@ -199,6 +199,19 @@ function runPrinted(line, prefix) {
   return spawnSync("sh", ["-c", line.slice(prefix.length)], { env, encoding: "utf8" }).status;
 }
 
+it("discards both tails even when a successful git status warns on stderr", () => {
+  commitFiles(repo, USAGE);
+  appendFileSync(join(repo, USAGE), LINE);
+  writeFileSync(join(repo, ROUNDS), LINE);
+  const warningGit = (args) => {
+    const result = gitResult(args, repo);
+    if (args[0] === "status") result.out += "warning: unable to access global excludes file\n";
+    return result;
+  };
+  expect(discardTelemetryTails(7, warningGit)).toEqual([discarded(USAGE), discarded(ROUNDS)]);
+  expect(git(repo, "status", "--porcelain")).toBe("");
+});
+
 describe("the removal commands ship prints", () => {
   it("remove a worktree with both tracked tails by the human path's line", () => {
     const dir = join(base, "repo's worktrees", "7");
