@@ -4,7 +4,7 @@ import type { Rule, SourceCode } from "eslint";
 type Node = Rule.Node;
 type Statement = (Node & { type: "BlockStatement" })["body"][number];
 
-/** TypeScript's parser adds decorators to classes and leaves method overloads without a body. */
+/** TypeScript's parser adds decorators to classes. */
 interface Decorated {
   decorators?: readonly { expression: { callee?: object } }[];
 }
@@ -166,7 +166,8 @@ export const noDerivedStateEffect: Rule.RuleModule = {
       MethodDefinition(node) {
         if (node.static || node.kind !== "method") return;
         if (staticName(node.key as Node, node.computed) !== "ngOnChanges") return;
-        if (!isAngularClass(node.parent?.parent as Decorated, reads)) return;
+        if (!isAngularClass(node.parent.parent as Decorated, reads)) return;
+        // TypeScript method overload signatures have no body.
         const body = node.value.body as { body: Statement[] } | null;
         if (body === null) return;
         const target = onlyWrites(body.body, fieldTarget);

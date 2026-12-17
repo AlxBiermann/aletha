@@ -15,7 +15,9 @@ none
 
 ## Risks and deviations
 
-The rule checks syntax, not signal types. A different object with a `set()` or `update()` method can match, and a call inside a value expression may have side effects. The rule does not rewrite code.
+The rule checks syntax, not signal types. Other objects with `set()` or `update()` can match. A write that wraps asynchronous work, such as `total.set(await load())`, also matches. Keep the loading separate before deriving the value. The rule does not rewrite code.
+
+The vendored plugin still lacks this rule. The `eslint-plugin-bundle` drive reports a difference on `derived.ts` as well as the existing Solid difference. The next routine promotion updates the bundle.
 
 ## Untested until merge
 
