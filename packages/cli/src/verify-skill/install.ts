@@ -124,8 +124,8 @@ export function installSkill(
   }: SkillOptions = {},
 ): SkillInstall {
   const files = templateFiles(template);
-  const label = name === GENERATOR ? "generator" : name;
   if (!files.includes("SKILL.md")) {
+    const label = name === GENERATOR ? "generator" : name;
     return {
       ok: false,
       refusal: `no template at ${template}: this build of aletha does not carry the ${label} skill; run aletha from its sources`,
@@ -146,9 +146,10 @@ export function installSkill(
     mkdirSync(target);
   } catch (error) {
     if (!hasCode(error, "EEXIST")) throw error;
+    const what = name === GENERATOR ? "generator" : `${name} skill`;
     return {
       ok: false,
-      refusal: `${shown} already exists; nothing written (remove it to install the ${label} again)`,
+      refusal: `${shown} already exists; nothing written (remove it to install the ${what} again)`,
     };
   }
   try {

@@ -263,8 +263,6 @@ never reviews itself.
 
 Each ticket of #918 adds its line here.
 
-- #936: `aletha init --local` installs `groom-task` to slice requirements and `work-task` to implement and verify a local branch, with feature, bugfix and chore playbooks. They live beside `create-verification-skill` in the local folder's `.agents/skills/`. Run `aletha init --local` again to add missing skills; existing skill folders keep all edits.
-
 - #922: `cli/src/local` (`localFolder`, `stateRoot`) and `aletha local path`; nothing reads the state root yet.
 - #928: `aletha drive web` writes its default output to `.aletha/.cache/drive/<session>/` under the state root and prints paths relative to it.
 - #923: the policy's `base` replaces the fixed `refs/remotes/origin/main` in `aletha evidence`, `aletha hook stop`, `gate run --changed` and `aletha/map-drift`.
@@ -286,3 +284,5 @@ Each ticket of #918 adds its line here.
     "handoff": "Round {rounds} is still red. Stop fixing and run `aletha task block {issue} \"<what each round tried and what is still red>\"`."
   }
   ```
+
+- #936: `aletha init --local` installs `groom-task` to slice requirements and `work-task` to implement and verify a local branch, with feature, bugfix and chore playbooks. They live beside `create-verification-skill` in the local folder's `.agents/skills/`. Run `aletha init --local` again to add missing skills; existing skill folders keep all edits.

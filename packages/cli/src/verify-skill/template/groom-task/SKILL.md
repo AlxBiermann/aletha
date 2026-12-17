@@ -9,6 +9,9 @@ description: Slice a local requirement into Ready tasks. Use when asked to groom
    its callers and tests. Check `aletha task list` for work already filed. If only the human
    can decide something, stop with `aletha task block <N> "<question>"` on the requirement.
    Give the options and your recommendation in the same line.
+   Once the human answers, resume grooming by number with `aletha task show <N>`.
+   `aletha task next` does not offer a blocked requirement for grooming, and setting its
+   status to Backlog does not clear the question.
 2. Slice by observable behaviour, not by layer. Each task delivers one behaviour with its
    tests. Order the tasks by dependency so you can name the earlier tasks by number.
 3. Write each task as a separate Markdown file outside the work tree and the task store.

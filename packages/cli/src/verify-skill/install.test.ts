@@ -158,7 +158,7 @@ describe("installSkill", () => {
     expect(installSkill(root, "work-task")).toEqual({
       ok: false,
       refusal:
-        ".agents/skills/work-task already exists; nothing written (remove it to install the work-task again)",
+        ".agents/skills/work-task already exists; nothing written (remove it to install the work-task skill again)",
     });
     expect(readFileSync(join(target, "references/chore.md"), "utf8")).toBe("mine\n");
   });

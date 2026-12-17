@@ -17,6 +17,8 @@ none
 
 I corrected the scope of #936 to include the installer calls in setup and update, the matching manifest and refusal test, and their documentation and feature maps. The proof criteria are unchanged. Tracked `aletha init`, `aletha update` and `aletha verify install` still install only the generator. An existing skill folder is kept as a whole, so a missing file inside it is not restored.
 
+The existing tracker does not clear a blocked requirement's question when it stays in Backlog. After answering, ask the agent to resume grooming by number rather than relying on `aletha task next`. Changing the tracker's status rules is outside #936.
+
 ## Untested until merge
 
 none
