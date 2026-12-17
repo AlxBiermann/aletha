@@ -34,30 +34,7 @@ export * from "./message-contract.ts";
 export { CONTEXT_LINES, changeKey, fileHunks, staleReason } from "./change-key.ts";
 export type { ChangeSide, ChangedFile } from "./change-key.ts";
 export { CodeownersError, codeownersDifference, renderCodeowners } from "./codeowners.ts";
-export {
-  DELOS_FILE_CAPS,
-  ISOLATIONS,
-  canonicalJson,
-  checkReceipt,
-  delosBundleSchema,
-  delosReceiptSchema,
-  keysUnprotected,
-  printable,
-  receiptReport,
-} from "./delos-receipt.ts";
-export type {
-  DelosBundle,
-  DelosFile,
-  DelosReceipt,
-  Isolation,
-  ReceiptBroken,
-  ReceiptCrypto,
-  ReceiptCurrent,
-  ReceiptInput,
-  ReceiptResult,
-  ReceiptRule,
-  SignatureAlg,
-} from "./delos-receipt.ts";
+export * from "./delos-receipt.ts";
 export { gitEnv } from "./git-env.ts";
 export * from "./init-gate.ts";
 export type { SarifStep } from "./init-sarif-step.ts";
@@ -248,13 +225,21 @@ export {
   GATE_CONFIG_PATH,
   GATE_PHASES,
   GateConfigError,
+  ISOLATIONS,
   checkPhase,
   hasEdit,
   isGatePhase,
   parseGateConfig,
   planCheck,
 } from "./gate-config.ts";
-export type { GateCheck, GateConfig, GatePhase, PlanContext, ResultLine } from "./gate-config.ts";
+export type {
+  GateCheck,
+  GateConfig,
+  GatePhase,
+  Isolation,
+  PlanContext,
+  ResultLine,
+} from "./gate-config.ts";
 export { GATE_GROUPS, gateGroupName, groupConclusion } from "./gate-group.ts";
 export type { GateGroup, GroupConclusion, MemberStatus } from "./gate-group.ts";
 export { GateResultError, buildGateResult, parseGateResult } from "./gate-result.ts";

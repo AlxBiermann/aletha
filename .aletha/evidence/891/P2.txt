@@ -1,0 +1,1 @@
+stack: node (no dependency electron, next, @angular/core, nuxt, vue, solid-js, or vite with react)
