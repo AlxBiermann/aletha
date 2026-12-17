@@ -10,6 +10,7 @@ The ticket asked `aletha metrics summary` to report the break rate of each day's
 - `.github/workflows/metrics.yml` pins `--schema 3` and checks the new summary header and that `summary.json` holds schema 3 with 25 columns; `tools/ci/metrics-workflow.test.mjs` follows.
 - `packages/core/src/metrics-summary.ts` was at its 400-line limit. The window's break-rate columns and their text line now live in `metrics-rounds.ts`, and the summary's tokens line moved, unchanged, next to `windowTokens` in `metrics-tokens.ts`. The half-up rounding these modules and `summaryRate` each had is now one function in the new `packages/core/src/half-up.ts`.
 - `docs/architecture/metrics.md` defines the columns and says that `break_rate` is read next to `flake_rate`; `docs/architecture/break-rate.md` gets a paragraph that links there. The `metrics-summary` feature map and its driver cover a day with a break rate.
+- The CLI tests share their JSON checks and GitHub snapshot runs to stay within the new 600-line test limit. The break-rate proof still runs both the core and CLI cases, and the CLI now checks that schema 2 omits all four new columns.
 
 ## After merge
 
