@@ -1,0 +1,1 @@
+linted: fixtures/reference/vue/smoke.mjs fixtures/reference/vue/src/main.js fixtures/reference/vue/vite.config.js
