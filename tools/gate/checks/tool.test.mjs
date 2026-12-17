@@ -7,6 +7,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { initScratchGit } from "../../../fixtures/git/scratch.ts";
 import { loadPolicy } from "../../lib/policy.mjs";
 import { ROOT, run } from "../../lib/sh.mjs";
 
@@ -19,7 +20,7 @@ afterEach(() => {
 function repo(files) {
   const dir = mkdtempSync(join(tmpdir(), "aletha-row-script-"));
   temps.push(dir);
-  expect(run("git", ["init", "-q"], { cwd: dir }).code).toBe(0);
+  initScratchGit({ cwd: dir, env: ENV, quiet: true });
   for (const [path, content] of Object.entries(files)) {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
     writeFileSync(join(dir, path), content);

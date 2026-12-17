@@ -14,6 +14,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { configureScratchGit, initScratchGit } from "../../fixtures/git/scratch.ts";
 import {
   changeKey,
   fileEntry,
@@ -57,7 +58,7 @@ const key = () => changeKey(root);
 function repo(files) {
   root = mkdtempSync(join(tmpdir(), "aletha-change-key-"));
   dirs.push(root);
-  git("init", "-q", "-b", "main");
+  initScratchGit({ cwd: root, env: process.env, quiet: true, branch: "main" });
   mkdirSync(join(root, "docs"));
   for (const [path, content] of Object.entries(files)) write(path, content);
   git("add", "-A");
@@ -272,7 +273,7 @@ describe("branch change key", () => {
   it("keys a checked-out gitlink by its checked-out commit, kept across a merge of main (#430)", () => {
     repo({ "other.txt": "other\n" });
     commit("branch: a checked-out submodule", () => {
-      git("init", "-q", "-b", "main", "sub");
+      initScratchGit({ cwd: root, env: process.env, quiet: true, branch: "main", target: "sub" });
       git("-C", "sub", "commit", "-q", "--allow-empty", "-m", "sub one");
       const head = git("-C", "sub", "rev-parse", "HEAD").trim();
       git("update-index", "--add", "--cacheinfo", `160000,${head},sub`);
@@ -307,6 +308,7 @@ describe("branch change key", () => {
     dirs.push(ciDir);
     git("clone", "-q", "--no-local", root, join(ciDir, "repo"));
     root = join(ciDir, "repo");
+    configureScratchGit({ cwd: root, env: process.env });
     git("checkout", "-q", "--detach", head);
     expect(git("rev-parse", ORIGIN_MAIN)).toBe(main);
     expect(key()).toBe(before);
