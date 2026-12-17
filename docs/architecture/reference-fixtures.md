@@ -271,6 +271,16 @@ followed.
   `NG_CLI_ANALYTICS=false pnpm --dir fixtures/reference/angular run build`, then
   `node packages/cli/src/bin.ts verify drive <feature> --skill fixtures/verify-generated/angular/verify-reference-app --root fixtures/reference/angular`.
   The drives run locally; CI checks the recorded passes without rebuilding the app.
+- **Vue** (#827). `fixtures/reference/vue/` uses Vue 3.5.47, Vite 8.4.2 and `@vitejs/plugin-vue`
+  6.1.1. Its two single-file components use JavaScript in `<script setup>`: `src/App.vue` derives
+  the counter label with `computed` and uses `watch` only to write to `localStorage` and toggle
+  the page's `dark` class. `src/TodoList.vue` owns the form and list. Root ESLint sees `src/main.js`,
+  `vite.config.js` and `smoke.mjs`, not the `.vue` files. Only the manifest, workspace file and
+  lockfile need the owner. Of the 62 packages in its lockfile (36 installed on macOS arm64), none
+  has a `preinstall`, `install` or `postinstall` script or a `binding.gyp` at its root. The native
+  parts are optional platform packages, so `install --frozen-lockfile --ignore-scripts` leaves
+  nothing unbuilt. The smoke uses `vite preview` as for Vite/React; `reference-vue` drives the
+  production build, including both ways to add a todo and the dark-mode setting across a reload.
 - **Solid** (#841). `fixtures/reference/solid/` is the app built with Solid 1.9 (`solid-js`
   1.9.20) and Vite (`vite` 8.4.2, `vite-plugin-solid` 2.11.17), no SolidStart. Solid 1, not 2:
   the stable `vite-plugin-solid` peers on `solid-js` `^1.7.2` (its Solid 2 line is `3.0.0-next`).
@@ -290,13 +300,3 @@ followed.
   `install --frozen-lockfile --ignore-scripts` leaves nothing unbuilt. The `reference-solid`
   driver drives the build like `reference-vite-react` and, like `reference-angular`, the dark
   mode over a `reload`.
-- **Vue** (#827). `fixtures/reference/vue/` uses Vue 3.5.47, Vite 8.4.2 and `@vitejs/plugin-vue`
-  6.1.1. Its two single-file components use JavaScript in `<script setup>`: `src/App.vue` derives
-  the counter label with `computed` and uses `watch` only to write to `localStorage` and toggle
-  the page's `dark` class. `src/TodoList.vue` owns the form and list. Root ESLint sees `src/main.js`,
-  `vite.config.js` and `smoke.mjs`, not the `.vue` files. Only the manifest, workspace file and
-  lockfile need the owner. Of the 62 packages in its lockfile (36 installed on macOS arm64), none
-  has a `preinstall`, `install` or `postinstall` script or a `binding.gyp` at its root. The native
-  parts are optional platform packages, so `install --frozen-lockfile --ignore-scripts` leaves
-  nothing unbuilt. The smoke uses `vite preview` as for Vite/React; `reference-vue` drives the
-  production build, including both ways to add a todo and the dark-mode setting across a reload.
