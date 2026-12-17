@@ -610,14 +610,11 @@ describe("git env", () => {
     const { calls } = stubs();
     git(["push", "-u", "origin", "HEAD"]);
     git(["commit", "-m", "x"]);
+    const gitKeys = (env) =>
+      Object.keys(env).filter((key) => /^GIT_(CONFIG|AUTHOR|COMMITTER|ASKPASS)/.test(key));
+    const ambient = gitKeys(process.env);
     for (const call of calls()) {
-      expect(
-        Object.keys(call.env).filter((key) => /^GIT_(CONFIG|AUTHOR|COMMITTER|ASKPASS)/.test(key)),
-      ).toEqual(
-        Object.keys(process.env).filter((key) =>
-          /^GIT_(CONFIG|AUTHOR|COMMITTER|ASKPASS)/.test(key),
-        ),
-      );
+      expect(gitKeys(call.env)).toEqual(ambient);
       expect(JSON.stringify(call)).not.toContain(TOKEN);
     }
   });

@@ -72,21 +72,14 @@ const OWNER = "AlxBiermann";
 const REPO = "o/r";
 const POLICY = { board: { repo: REPO }, branchPrefix: "agent/", codeOwner: OWNER };
 const IDENTITY = { kind: "shared", reason: "a test", tracker: "github-labels" };
-const GREEN = [
-  { name: "gate", bucket: "pass" },
-  { name: "gate-exec", bucket: "pass" },
-  { name: "workflow-lint", bucket: "pass" },
+const checkFrame = (gate, lint) => [
+  { name: "gate", bucket: gate },
+  { name: "gate-exec", bucket: gate },
+  { name: "workflow-lint", bucket: lint },
 ];
-const PENDING = [
-  { name: "gate", bucket: "pending" },
-  { name: "gate-exec", bucket: "pending" },
-  { name: "workflow-lint", bucket: "pass" },
-];
-const CANCELLED = [
-  { name: "gate", bucket: "cancel" },
-  { name: "gate-exec", bucket: "cancel" },
-  { name: "workflow-lint", bucket: "pending" },
-];
+const GREEN = checkFrame("pass", "pass");
+const PENDING = checkFrame("pending", "pass");
+const CANCELLED = checkFrame("cancel", "pending");
 /**
  * The checks of an updated head, one frame per poll (10 s): the old runs cancelled, then a CI
  * round that turns green 130 s after the update.

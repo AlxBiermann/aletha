@@ -101,13 +101,13 @@ function git(args, opts) {
   return spawnSync("git", args, { encoding: "utf8", ...opts });
 }
 
+function gitEnv(home, bin) {
+  const path = bin ? `${bin}${delimiter}${process.env.PATH}` : process.env.PATH;
+  return { PATH: path, HOME: home, GIT_CONFIG_NOSYSTEM: "1" };
+}
+
 function initCheckout(cwd) {
-  const env = {
-    PATH: process.env.PATH,
-    HOME: scratch,
-    GIT_CONFIG_NOSYSTEM: "1",
-    GIT_CONFIG_GLOBAL: "/dev/null",
-  };
+  const env = { ...gitEnv(scratch), GIT_CONFIG_GLOBAL: "/dev/null" };
   initScratchGit({ cwd, env, quiet: true });
   return { cwd, env };
 }
@@ -262,7 +262,7 @@ describe("git in the session", () => {
       join(home, ".gitconfig"),
       `[credential]\n\thelper = "${owner}"\n[credential "https://github.com"]\n\thelper = "${owner}"\n`,
     );
-    const ownerEnv = { PATH: process.env.PATH, HOME: home, GIT_CONFIG_NOSYSTEM: "1" };
+    const ownerEnv = gitEnv(home);
     const input = "protocol=https\nhost=github.com\n\n";
     const fill = (env) => git(["credential", "fill"], { cwd: home, env, input });
     fill({ ...ownerEnv, GIT_TERMINAL_PROMPT: "0" });
@@ -304,23 +304,24 @@ describe("gh wrapper", () => {
     return { ...result, ran: existsSync(join(real, "ran")) };
   }
 
+  function refusal(args, extra) {
+    const result = wrapper(args, extra);
+    expect(result.status).toBe(1);
+    expect(result.ran).toBe(false);
+    return result.stderr;
+  }
+
   it.each(["login", "logout", "switch", "setup-git", "token", "refresh", "git-credential"])(
     "refuses gh auth %s before anything runs",
     (sub) => {
-      const result = wrapper(["auth", sub]);
-      expect(result.status).toBe(1);
-      expect(result.stderr).toContain(`refuses gh auth ${sub}`);
-      expect(result.ran).toBe(false);
+      expect(refusal(["auth", sub])).toContain(`refuses gh auth ${sub}`);
     },
   );
 
   it.each([["-t"], ["--show-token"], ["-at"], ["-h", "github.com", "--show-token=true"]])(
     "refuses gh auth status %s",
     (...flags) => {
-      const result = wrapper(["auth", "status", ...flags]);
-      expect(result.status).toBe(1);
-      expect(result.stderr).toContain("it prints the session's token");
-      expect(result.ran).toBe(false);
+      expect(refusal(["auth", "status", ...flags])).toContain("it prints the session's token");
     },
   );
 
@@ -335,10 +336,7 @@ describe("gh wrapper", () => {
     ["--force", "x", "--hostname=github.com", "auth", "setup-git"],
     ["auth"],
   ])("refuses gh %s … with options before the group or the subcommand", (...args) => {
-    const result = wrapper(args);
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain("refuses gh auth");
-    expect(result.ran).toBe(false);
+    expect(refusal(args)).toContain("refuses gh auth");
   });
 
   it.each([
@@ -355,10 +353,7 @@ describe("gh wrapper", () => {
     [["secret", "list", "--user", "--jq", "env"]],
     [["issue", "list", "--json", "number", "--search", "--jq", "--jq", "$ENV.GH_TOKEN"]],
   ])("refuses %j, which would print this call's token", (args) => {
-    const result = wrapper(args);
-    expect(result.status).toBe(1);
-    expect(result.stderr).toMatch(/refuses .*token/);
-    expect(result.ran).toBe(false);
+    expect(refusal(args)).toMatch(/refuses .*token/);
   });
 
   it.each([
@@ -378,10 +373,8 @@ describe("gh wrapper", () => {
       ["auth", "status"],
       ["auth", "-h", "github.com", "status"],
     ]) {
-      const result = wrapper(args, { ALETHA_APP_CONFIG: NO_CONFIG });
-      expect(result.status).toBe(1);
-      expect(result.stderr).toContain(`no App config at ${NO_CONFIG}`);
-      expect(result.ran).toBe(false);
+      const error = refusal(args, { ALETHA_APP_CONFIG: NO_CONFIG });
+      expect(error).toContain(`no App config at ${NO_CONFIG}`);
     }
   });
 
@@ -399,7 +392,7 @@ describe("gh wrapper", () => {
 async function launchWith({
   name,
   origin = "https://github.com/o/r.git",
-  argv,
+  argv = ["--", "omp"],
   extraEnv = {},
   io = {},
 }) {
@@ -411,12 +404,7 @@ async function launchWith({
   const stdout = collector();
   const stderr = collector();
   const code = await main(argv, {
-    env: {
-      PATH: `${real}${delimiter}${process.env.PATH}`,
-      HOME: home,
-      GIT_CONFIG_NOSYSTEM: "1",
-      ...extraEnv,
-    },
+    env: { ...gitEnv(home, real), ...extraEnv },
     stdout,
     stderr,
     root,
@@ -489,11 +477,7 @@ describe("main", () => {
   });
 
   it("refuses an SSH origin before it mints", async () => {
-    const run = await launchWith({
-      name: "ssh",
-      origin: "git@github.com:o/r.git",
-      argv: ["--", "omp"],
-    });
+    const run = await launchWith({ name: "ssh", origin: "git@github.com:o/r.git" });
     expect(run.code).toBe(1);
     expect(run.err).toContain("git remote set-url origin https://github.com/");
     expect(run.minted()).toBe(0);
@@ -504,7 +488,7 @@ describe("main", () => {
     const home = dir("stored-home");
     mkdirSync(agentConfigDir(home), { recursive: true });
     writeFileSync(join(agentConfigDir(home), "hosts.yml"), "github.com:\n");
-    const run = await launchWith({ name: "stored", argv: ["--", "omp"], extraEnv: { HOME: home } });
+    const run = await launchWith({ name: "stored", extraEnv: { HOME: home } });
     expect(run.code).toBe(1);
     expect(run.err).toContain("holds a stored gh login (hosts.yml)");
     expect(run.launched).toBe(null);
@@ -525,7 +509,7 @@ describe("main", () => {
       join(home, ".netrc"),
       `machine github.com login owner password ${OWNER_SECRET}\n`,
     );
-    const run = await launchWith({ name: "netrc", argv: ["--", "omp"], extraEnv: { HOME: home } });
+    const run = await launchWith({ name: "netrc", extraEnv: { HOME: home } });
     expect(run.code).toBe(1);
     expect(run.err).toContain("has an entry for github.com");
     expect(run.err).not.toContain(OWNER_SECRET);
@@ -538,7 +522,7 @@ describe("main", () => {
       join(home, ".gitconfig"),
       `[http "https://github.com/Owner/"]\n\textraheader = X: ${OWNER_SECRET}\n`,
     );
-    const run = await launchWith({ name: "header", argv: ["--", "omp"], extraEnv: { HOME: home } });
+    const run = await launchWith({ name: "header", extraEnv: { HOME: home } });
     expect(run.code).toBe(0);
     for (const url of ["https://github.com/Owner/other.git", "https://github.com/Owner/r"]) {
       const shown = git(["config", "--get-urlmatch", "http.extraheader", url], {
@@ -571,7 +555,7 @@ describe("--check: owner credential", () => {
     }
     const real = stubGh(`${name}-gh`, authStatus);
     const agentDir = agentConfigDir(home);
-    const full = { PATH: process.env.PATH, HOME: home, GIT_CONFIG_NOSYSTEM: "1", ...env };
+    const full = { ...gitEnv(home), ...env };
     if (full.GH_CONFIG_DIR === "AGENT") full.GH_CONFIG_DIR = agentDir;
     return ownerVerdict(
       observeOwner({ env: full, gh: join(real, "gh"), agentDir, root: home, home }),
@@ -730,12 +714,7 @@ describe("--check: owner credential", () => {
       opts,
     );
     const root = checkout("session-root", upstream);
-    const env = {
-      PATH: `${real}${delimiter}${process.env.PATH}`,
-      HOME: dir("session-home"),
-      GIT_CONFIG_NOSYSTEM: "1",
-      GIT_TERMINAL_PROMPT: "0",
-    };
+    const env = { ...gitEnv(dir("session-home"), real), GIT_TERMINAL_PROMPT: "0" };
     const observed = observeSession({ env, root });
     expect(observed.user.out).toContain("Resource not accessible by integration");
     expect(observed.repos.stdout.trim()).toBe(REPO);
