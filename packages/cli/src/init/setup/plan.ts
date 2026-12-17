@@ -11,6 +11,8 @@ import {
   hasEditHook,
 } from "@aletha/core";
 import type { StopHookHarness } from "@aletha/core";
+import { GENERATOR, skillPath } from "../../verify-skill/index.ts";
+import type { TemplateSkill } from "../../verify-skill/index.ts";
 import { inspect } from "./files.ts";
 import type { Entry } from "./files.ts";
 import type { InitInputs } from "./inputs.ts";
@@ -31,7 +33,7 @@ import {
 } from "./render.ts";
 import type { HookWiring, Rendering } from "./render.ts";
 
-export const GENERATOR_PATH = ".agents/skills/create-verification-skill";
+export const GENERATOR_PATH = skillPath(GENERATOR);
 export const CLAUDE_SKILLS_PATH = ".claude/skills";
 const GITIGNORE_PATH = ".gitignore";
 /** Where `.claude/skills` points: the folder every other harness reads by itself. */
@@ -47,8 +49,8 @@ export type Write =
   /** The new text of a regular file that is there. */
   | { readonly kind: "replace"; readonly text: string }
   | { readonly kind: "link"; readonly target: string }
-  /** The generator skill's folder, copied from the template by `installGenerator`. */
-  | { readonly kind: "generator" };
+  /** A whole folder copied from a bundled template. */
+  | { readonly kind: "skill"; readonly name: TemplateSkill };
 
 /** One path of the plan and what the run does with it. */
 export type Action =
@@ -193,16 +195,17 @@ function planHook(root: string, wiring: HookWiring): Planned {
   }
 }
 
-export function planGenerator(root: string): Planned {
-  const entry = inspect(root, GENERATOR_PATH);
+export function planSkill(root: string, name: TemplateSkill): Planned {
+  const path = skillPath(name);
+  const entry = inspect(root, path);
   if (entry.kind === "absent") {
-    return { action: { path: GENERATOR_PATH, change: "created", write: { kind: "generator" } } };
+    return { action: { path, change: "created", write: { kind: "skill", name } } };
   }
-  if (entry.kind === "folder") return kept(GENERATOR_PATH);
+  if (entry.kind === "folder") return kept(path);
   if (entry.kind === "file") {
-    return refused(GENERATOR_PATH, ["is a file where the skill's folder is needed: move it away"]);
+    return refused(path, ["is a file where the skill's folder is needed: move it away"]);
   }
-  return noFile(GENERATOR_PATH, entry);
+  return noFile(path, entry);
 }
 
 /**
@@ -289,7 +292,7 @@ export function planInit(root: string, inputs: InitInputs): InitPlan {
   const { harnesses, cli } = inputs;
   const editRows = hasEditRows(inputs);
   const planned: Planned[] = [
-    planGenerator(root),
+    planSkill(root, GENERATOR),
     ...(harnesses.includes("claude") ? [planClaudeSkills(root)] : []),
     ...harnesses.map((harness) => planHook(root, { harness, cli, editRows })),
     planPolicy(root, inputs),

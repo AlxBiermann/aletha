@@ -1,6 +1,9 @@
 ---
 covers:
   - "packages/cli/src/init/local/**"
+  - "packages/cli/src/verify-skill/template/groom-task/**"
+  - "packages/cli/src/verify-skill/template/work-task/**"
+  - "packages/cli/src/verify-skill/skill-commands.test.ts"
   - "packages/core/src/init-local*"
 last_verified: 2026-12-17
 status: verified
@@ -18,7 +21,9 @@ status: verified
   path, one `created:` or `kept:` line per path relative to the local folder, the counts
   `init: A created, 0 updated, C kept`, `next:` and the numbered next steps. Exit 0.
 - The paths, in the order of the report: `.agents/skills/create-verification-skill` (the generator
-  skill); `.aletha/policy.json` (core's `localPolicy`: `tracker.adapter` `local`, no `board`, the
+  skill); `.agents/skills/groom-task` (slice a requirement into Ready tasks);
+  `.agents/skills/work-task` (verify one task using its feature, bugfix or chore playbook);
+  `.aletha/policy.json` (core's `localPolicy`: `tracker.adapter` `local`, no `board`, the
   `base`, and from `initialPolicy` the branch prefix, one task in progress, the protected paths
   and auto-merge off); `.aletha/gate.json` (core's `localGateConfig`: a row per `lint`,
   `typecheck` and `test` script of the root `package.json`, then `skills`, `corrections`,
@@ -30,7 +35,8 @@ status: verified
   overwritten, a symlink on the way is refused, a new file is created exclusively. A policy or
   gate config the product's reader accepts is kept; one it refuses stops the run before any
   write, naming the file's absolute path. The local folder and `ALETHA_HOME` are created when
-  missing. A second run reports `0 created` and changes nothing.
+  missing. An existing skill folder is kept as a whole, including edited playbooks. A second
+  run reports `0 created` and changes nothing.
 - Inputs: `cli` is `--cli`, else `aletha` (a global install: the repository's manifest is not
   changed). `base` is `--base`, else the ref the local symbolic ref `refs/remotes/origin/HEAD`
   points to when it resolves to a commit, else `refs/heads/` and the current branch; nothing is
@@ -64,7 +70,7 @@ status: verified
 
 In the top folder of a git work tree without `.aletha/`, run `aletha init --local`. During
 development the command is `node packages/cli/src/bin.ts init --local --cli "node <checkout>/packages/cli/src/bin.ts"`.
-The user sees the detection, the local folder, four `created:` lines and what to do next;
+The user sees the detection, the local folder, six `created:` lines and what to do next;
 `git status` shows nothing new.
 
 ## Driving it with the CLI harness
@@ -76,18 +82,19 @@ read or written. For each reference fixture
 `node_modules`, `dist` and `.next` (one commit on `main`, no remote) and a temp `ALETHA_HOME`, and
 asserts: before the run `local path` names no local folder (exit 1, naming the folder);
 `init --local --cli "node BIN"` prints `local folder:` with the folder the key rule names,
-the four `created:` lines and `init: 4 created, 0 updated, 0 kept`, and the hook and gate next
+the six `created:` lines and `init: 6 created, 0 updated, 0 kept`, and the hook and gate next
 steps; `git status --porcelain` stays empty and `.git/config` unchanged; the policy is the local
 tracker on `refs/heads/main` without `board`; both stop steps use `node BIN task block` with
-the question or round report; `local path` now prints the folder (exit 0); `gate run --only
-skills,corrections` is green in the work tree; `gate run --only feature-map` is red with the row's
-fix naming the `create-verification-skill` skill; a second run reports four `kept:` lines and
-`init: 0 created, 0 updated, 4 kept`, the repository still untouched. Then the user level:
+the question or round report; `local path` now prints the folder (exit 0); the local `groom-task`
+and `work-task` folders each hold their `SKILL.md` and `skills lint` reports `skills ok: 3 skill(s)`
+(exit 0); `gate run --only skills,corrections` is green in the work tree; `gate run --only feature-map`
+is red with the row's fix naming the `create-verification-skill` skill; a second run reports six
+`kept:` lines and `init: 0 created, 0 updated, 6 kept`, the repository still untouched. Then the user level:
 `init --local --harness claude,cursor,codex,omp` under one temp home prints the eight `created:`
-user-level paths, the four `hooks:` lines, `init: 12 created, 0 updated, 0 kept`, the sandbox step
+user-level paths, the four `hooks:` lines, `init: 14 created, 0 updated, 0 kept`, the sandbox step
 and the Codex trust step, leaves the repository untouched, and each written file runs
 `hook stop --harness NAME --local` and no `hook start`; a second repository reports the eight
-`kept:` paths and `init: 4 created, 0 updated, 8 kept`; `skills lint` passes the pointer skill.
+`kept:` paths and `init: 6 created, 0 updated, 8 kept`; `skills lint` passes the pointer skill.
 The refusals, the three base cases and the kept files are pinned in
 `packages/cli/src/init/local/local.test.ts`; the user-level merge, the all-or-nothing refusals
 and each written stop command run through the shell (blocked on a red task branch of a repository

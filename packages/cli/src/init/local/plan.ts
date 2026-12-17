@@ -6,8 +6,9 @@ import {
   parseGateConfig,
   parsePolicy,
 } from "@aletha/core";
+import { GENERATOR } from "../../verify-skill/index.ts";
 import type { InitInputs } from "../setup/inputs.ts";
-import { planFile, planGenerator, readerRefusals } from "../setup/plan.ts";
+import { planFile, planSkill, readerRefusals } from "../setup/plan.ts";
 import type { Action, Planned } from "../setup/plan.ts";
 import { POLICY_PATH } from "../setup/render.ts";
 
@@ -27,7 +28,7 @@ function gateInput({ cli, javascript }: InitInputs) {
 
 /**
  * Plans every path `init --local` writes below the local folder `folder`, in the order of the
- * report, with `init`'s rules: the generator skill, the policy for `base`, the gate config and the
+ * report, with `init`'s rules: the skills, the policy for `base`, the gate config and the
  * empty correction queue. A policy and a gate config the product's reader accepts are kept as they
  * are; one it refuses stops the run. Reads only the planned entries and writes nothing.
  */
@@ -36,7 +37,9 @@ export function planLocal(folder: string, inputs: InitInputs, base: string): Loc
   const fix = (what: string) =>
     `correct the file in the local folder (${what}) or move it away, then run again`;
   const planned: Planned[] = [
-    planGenerator(folder),
+    planSkill(folder, GENERATOR),
+    planSkill(folder, "groom-task"),
+    planSkill(folder, "work-task"),
     planFile(folder, {
       path: POLICY_PATH,
       render: () => json(localPolicy({ base })),

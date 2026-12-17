@@ -74,7 +74,7 @@ There is no `--dry-run`: the report is the plan. Each planned path appears exact
 
 | Path                                                           | Content                                                         | When something is there                                                                                                             |
 | -------------------------------------------------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `.agents/skills/create-verification-skill`                     | the generator skill, copied by `installGenerator` (#371)        | a folder is kept; a file or a link is refused                                                                                       |
+| `.agents/skills/create-verification-skill`                     | the generator skill, copied by `installSkill` (#371)            | a folder is kept; a file or a link is refused                                                                                       |
 | `.claude/skills` (only with `claude`)                          | a symlink to `../.agents/skills`                                | that link is kept; a folder of the repository's own is kept and becomes a next step; a link to anywhere else and a file are refused |
 | each harness's stop-hook file                                  | `planStopHook` with the file's present text                     | merged: `updated` when the text changes, `kept` when not; a file `planStopHook` cannot merge is refused with its line               |
 | `.aletha/policy.json`                                          | `initialPolicy({ repo })`, two-space JSON                       | kept when `parsePolicy` accepts it; refused, one line per key, when it is not JSON or the reader refuses it                         |
@@ -101,7 +101,7 @@ the recorded one. Its `files` keep every earlier entry and add `{written: h, ren
 `sha256:` and the hex SHA-256 of the bytes, hashed with `node:crypto`) for each path of the
 templated kind the run creates: each file of the generator skill
 (`.agents/skills/create-verification-skill/<file>`, read through `generatorTemplate`, the files
-`installGenerator` writes), `.aletha/policy.json`, `.aletha/gate.json`,
+`installSkill` writes), `.aletha/policy.json`, `.aletha/gate.json`,
 `eslint.config.ratchet.mjs`, `.github/workflows/aletha.yml` and `AGENTS.md`. A kept file gets no
 entry, so a repository set up before #743 gets a manifest with its inputs and no file entries on
 its next run. Not recorded: the hook files (every run merges them again), `.claude/skills`,
@@ -224,7 +224,7 @@ plugin or the ratchet's baseline.
   protected at write time.
 - A `--cli` that holds a backtick breaks the code spans of the written `AGENTS.md`; it is not
   refused.
-- No test runs `init` from the vendored bundle; the refusal there is `installGenerator`'s (#371).
+- No test runs `init` from the vendored bundle; the refusal there is `installSkill`'s (#371).
 - `.gitignore` is kept when one of its lines is the cache folder's pattern; a later line that
   re-includes the folder (`!.aletha/.cache/`) is not seen.
 - The remote is read from the repository's own config (`remote.origin.url`), so a rewrite in the
@@ -258,7 +258,7 @@ repository: its work tree and `.git/config` stay byte for byte as they were. The
    prefix can be assumed and the CLI is a global install. `base`: `--base`, else the ref the local
    symbolic ref `refs/remotes/origin/HEAD` points to when it resolves to a commit, else
    `refs/heads/<current branch>`. No network call.
-4. **Plan, then write** with the planners of `setup/plan.ts` (`planGenerator`, `planFile`,
+4. **Plan, then write** with the planners of `setup/plan.ts` (`planSkill`, `planFile`,
    `readerRefusals`) and `setup/apply.ts`, the local folder as root: nothing is overwritten, no
    symlink on the way, exclusive creation. A refused path is printed with its absolute path. The
    local folder (and `ALETHA_HOME`) is created only when the plan has no problem. The user-level
@@ -275,7 +275,9 @@ repository: its work tree and `.git/config` stay byte for byte as they were. The
 
 | Path in the local folder                   | Content                                                                                                                                         | When something is there                                   |
 | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| `.agents/skills/create-verification-skill` | the generator skill (`installGenerator`)                                                                                                        | a folder is kept; a file or a link is refused             |
+| `.agents/skills/create-verification-skill` | the generator skill (`installSkill`)                                                                                                            | a folder is kept; a file or a link is refused             |
+| `.agents/skills/groom-task`                | slice a requirement into Ready tasks                                                                                                            | a folder is kept; a file or a link is refused             |
+| `.agents/skills/work-task`                 | work one task with its feature, bugfix or chore playbook                                                                                        | a folder is kept; a file or a link is refused             |
 | `.aletha/policy.json`                      | `localPolicy({ base })`: `tracker.adapter` `local`, no `board`, `base`, `initialPolicy`'s branch prefix, WIP 1, protected paths, auto-merge off | kept when `parsePolicy` accepts it; refused otherwise     |
 | `.aletha/gate.json`                        | `localGateConfig`: the `lint`, `typecheck` and `test` script rows, then `skills`, `corrections`, `feature-map`, `evidence`                      | kept when `parseGateConfig` accepts it; refused otherwise |
 | `.aletha/corrections.jsonl`                | empty                                                                                                                                           | kept                                                      |
@@ -369,7 +371,7 @@ nothing for a creation. Otherwise the run stops at that path (below). Then:
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
 | `current`          | nothing                                                                                                                                                                                                                         | `current: <path>`                                       |
 | `will be replaced` | `replaceFile` (`setup/files.ts`): opened with `O_NOFOLLOW`, so a link put there after the check is not written through                                                                                                          | `replaced: <path>`                                      |
-| `will be created`  | `createFile`: exclusive, so an entry that appeared after the check is not overwritten; the generator skill's folder, when absent with every file of it new, by `installGenerator` as `init` copies it                           | `created: <path>`                                       |
+| `will be created`  | `createFile`: exclusive, so an entry that appeared after the check is not overwritten; the generator skill's folder, when absent with every file of it new, by `installSkill` as `init` copies it                               | `created: <path>`                                       |
 | `changed locally`  | nothing; the person decides. The line is followed by `lineDiff` (core, `line-diff.ts`) from the file to the rendering, headed `--- <path> (this repository)` and `+++ <path> (aletha <version>)`; a link `init` keeps gets none | `changed locally: <path>` and the diff                  |
 | `deleted locally`  | nothing                                                                                                                                                                                                                         | `deleted locally: <path>: aletha init creates it again` |
 
