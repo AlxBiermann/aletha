@@ -91,16 +91,22 @@ interface Repo {
 }
 
 /**
- * A git work tree `app` in a folder of its own: the vite-react reference fixture without its
- * install, one commit on `main`, no remote; `ALETHA_HOME` a folder that does not exist yet, and an
+ * A git work tree `app`: the vite-react fixture without its install or a Go-only root.
+ * One commit on `main`, no remote; `ALETHA_HOME` a folder that does not exist yet, and an
  * empty user home folder.
  */
-function repo(name: string): Repo {
+function repo(name: string, stack: "vite-react" | "go" = "vite-react"): Repo {
   const tree = join(SCRATCH, name, "app");
-  cpSync(REFERENCE, tree, {
-    recursive: true,
-    filter: (source) => !UNTRACKED.includes(basename(source)),
-  });
+  if (stack === "go") {
+    mkdirSync(tree, { recursive: true });
+    writeFileSync(join(tree, "go.mod"), "module example.com/app\n\ngo 1.26.0\n");
+    writeFileSync(join(tree, "main.go"), "package main\nfunc main() {}\n");
+  } else {
+    cpSync(REFERENCE, tree, {
+      recursive: true,
+      filter: (source) => !UNTRACKED.includes(basename(source)),
+    });
+  }
   initScratchGit({ cwd: tree, env: ENV, quiet: true, branch: "main" });
   git(tree, "add", "-A");
   git(tree, "commit", "-q", "-m", "base");
@@ -280,6 +286,19 @@ describe("aletha init --local: ratchet", SPAWNS, () => {
     symlinkSync(join(REPO_ROOT, "packages/eslint-plugin"), join(modules, "eslint-plugin-aletha"));
   }
 
+  it("does not require an ESLint ratchet on a Go-only root", () => {
+    const at = repo("go-only", "go");
+    const result = init(at, { cli });
+    expect(result.code, result.err.join("\n")).toBe(0);
+    expect(result.out.join("\n")).not.toMatch(/npm install --prefix|ratchet update --init/);
+    const config = parseGateConfig(
+      JSON.parse(readFileSync(join(at.folder, ".aletha/gate.json"), "utf8")),
+    );
+    expect(config.checks.map(({ id }) => id)).not.toContain("ratchet");
+    expect(existsSync(join(at.folder, "eslint.config.ratchet.mjs"))).toBe(false);
+    expect(git(at.tree, "status", "--porcelain")).toBe("");
+  });
+
   it("ratchet without eslint is red with the local install and baseline commands", () => {
     const at = repo("missing-linter");
     const before = snapshot(at.tree);
@@ -299,10 +318,16 @@ describe("aletha init --local: ratchet", SPAWNS, () => {
     expect(git(at.tree, "status", "--porcelain")).toBe("");
   });
 
-  it("creates and lowers the local baseline and judges only the edited TypeScript files", () => {
+  it("creates and lowers the local baseline and rejects suppressed effects on full and edit runs", () => {
     const at = repo("local $HOME and 'quotes'");
     const effect = 'import {useEffect} from "react";\nuseEffect(() => {}, []);\n';
-    commit(at, { "tsconfig.json": "{}\n", "src/old.tsx": effect });
+    const suppress = (path: string) =>
+      JSON.stringify({ [path]: { "aletha/no-use-effect": { count: 1 } } });
+    commit(at, {
+      "tsconfig.json": "{}\n",
+      "src/old.tsx": effect,
+      "eslint-suppressions.json": suppress("src/old.tsx"),
+    });
     const before = snapshot(at.tree);
     const { out } = init(at, { cli });
     const next = out.slice(out.indexOf("next:") + 1);
@@ -324,7 +349,11 @@ describe("aletha init --local: ratchet", SPAWNS, () => {
     expect(git(at.tree, "status", "--porcelain")).toBe("");
 
     const file = "src/new effect.tsx";
-    commit(at, { [file]: effect, "src/other.js": "// another violation\n" });
+    commit(at, {
+      [file]: effect,
+      "src/other.js": "// another violation\n",
+      "eslint-suppressions.json": suppress(file),
+    });
     const changed = snapshot(at.tree);
     const red = gate(at);
     expect(red.status).toBe(1);

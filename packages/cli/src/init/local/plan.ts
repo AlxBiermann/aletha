@@ -32,7 +32,7 @@ const json = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
  */
 export function planLocal(folder: string, inputs: InitInputs, base: string): LocalPlan {
   const { cli, javascript } = inputs;
-  const typescript = javascript?.typescript ?? false;
+  const typescript = javascript?.typescript ?? null;
   const scripts = javascript === null ? {} : { scripts: javascript.scripts };
   const fix = (what: string) =>
     `correct the file in the local folder (${what}) or move it away, then run again`;
@@ -51,15 +51,19 @@ export function planLocal(folder: string, inputs: InitInputs, base: string): Loc
       render: () => json(localGateConfig({ cli, typescript, ...scripts })),
       refusals: (text) => readerRefusals(text, parseGateConfig, fix("each key named above")),
     }),
-    planFile(folder, {
-      path: RATCHET_ESLINT_CONFIG_PATH,
-      render: () =>
-        ratchetEslintConfig({
-          presets: javascript === null ? [] : presetsForStack(javascript.stack),
-          typescript,
-          plugin: PLUGIN,
-        }),
-    }),
+    ...(javascript === null
+      ? []
+      : [
+          planFile(folder, {
+            path: RATCHET_ESLINT_CONFIG_PATH,
+            render: () =>
+              ratchetEslintConfig({
+                presets: presetsForStack(javascript.stack),
+                typescript: javascript.typescript,
+                plugin: PLUGIN,
+              }),
+          }),
+        ]),
     planFile(folder, { path: CORRECTIONS_PATH, render: () => "" }),
   ];
   return {

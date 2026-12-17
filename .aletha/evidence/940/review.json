@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 940,
+  "reviewer": "omp task LocalGuardrailsReview",
+  "changedHash": "e94d88dea63cea04474642155414a09982d9777513e0c5562c94ddf120d77f6a",
+  "verdict": "changes-requested",
+  "findings": [
+    {
+      "severity": "blocker",
+      "file": "packages/core/src/init-local.ts",
+      "line": 51,
+      "summary": "ESLint automatically reads the work tree’s eslint-suppressions.json, which I reproduced turning a new aletha/no-comments violation green against an unchanged empty baseline; pass an explicit --suppressions-location pointing to an empty JSON object in the local folder for every lint invocation and add a rejecting test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/core/src/init-local.ts",
+      "line": 52,
+      "summary": "A supported Go-only repository receives a mandatory ESLint row whose printed baseline command fails because no files match, and allowing unmatched patterns still produces an empty report that ratchet refuses; handle repositories without lintable sources without installing an unusable mandatory check and cover that case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/drivers/init-local.mjs",
+      "line": 37,
+      "summary": "The driver now executes its unquoted checkout path in the printed baseline shell command, so a checkout path containing spaces breaks the proof; shell-quote BIN when constructing CLI.",
+      "resolution": "fixed"
+    }
+  ]
+}

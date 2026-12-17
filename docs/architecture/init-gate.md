@@ -405,7 +405,11 @@ Run the commands from the work tree's top level. With an alternate config passed
 ESLint evaluates `files` and `ignores` relative to the **current working directory**, not the
 config's folder ([ESLint 10, “Specify files and ignores”](https://eslint.org/docs/latest/use/configure/configuration-files#specify-files-and-ignores),
 checked 2026-12-17). No `basePath` override is needed. The config imports the plugin and, for
-TypeScript, the parser from the install beside it in the local folder.
+TypeScript, the parser from the install beside it in the local folder. As in tracked init,
+roots without `package.json` get no ESLint setup: a Go-only work tree has nothing for ESLint
+to lint. Every local invocation passes an empty file (`{}`) via `--suppressions-location`
+from its temporary report folder so a work tree's `eslint-suppressions.json` cannot suppress
+new findings or remove existing ones from the baseline.
 
 Checked with the CLI from one temporary copy of `fixtures/ratchet` and absolute `--eslint-json`
 and `--baseline` paths in a second: `update --init` recorded two violations, `check` accepted

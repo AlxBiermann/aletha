@@ -34,7 +34,7 @@ const CREATED = [
 const FEATURE_MAP_FIX =
   "fix: a repository without a verify-<app> skill has no feature map yet: run the `create-verification-skill` skill in your harness";
 /** How the temp repositories run this checkout's CLI; the transcript shows it as `<BIN>`. */
-const CLI = `node ${BIN}`;
+const CLI = `node ${/^[\w./-]+$/.test(BIN) ? BIN : `'${BIN.replaceAll("'", "'\\''")}'`}`;
 /** The variables that move a harness's user-level folder: dropped, so only the temp home counts. */
 const MOVED = ["CLAUDE_CONFIG_DIR", "CODEX_HOME", "PI_CODING_AGENT_DIR", "CURSOR_PROJECT_DIR"];
 const USER_ENV = Object.fromEntries(Object.entries(ENV).filter(([key]) => !MOVED.includes(key)));
@@ -156,8 +156,13 @@ function driveRatchet(run, folder, config, output) {
   expectUntouched("local baseline", cwd, config);
   const file = "src/change.jsx";
   writeFileSync(join(cwd, file), 'import { useEffect } from "react";\nuseEffect(() => {}, []);\n');
-  git(["add", file], cwd);
-  git(["commit", "-qm", "add an effect"], cwd);
+  const suppressions = "eslint-suppressions.json";
+  writeFileSync(
+    join(cwd, suppressions),
+    JSON.stringify({ [file]: { "aletha/no-use-effect": { count: 1 } } }),
+  );
+  git(["add", file, suppressions], cwd);
+  git(["commit", "-qm", "add an effect suppressed by the work tree"], cwd);
   for (const extra of [[], ["--edited", file]]) {
     expect({
       label: `ratchet: the ${extra.length ? "edit" : "full"} check reports the effect and fix`,

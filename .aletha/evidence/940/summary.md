@@ -4,10 +4,10 @@
 
 ## Changes
 
-- The local folder gets `eslint.config.ratchet.mjs` with presets for the detected stack. Init keeps an existing file and installs nothing.
+- For repositories with `package.json`, the local folder gets `eslint.config.ratchet.mjs` with presets for the detected stack. Init keeps an existing file and installs nothing.
 - Until a baseline exists, init prints `npm install --prefix` with the local path and packages, then the command to create the baseline from the work tree.
 - The new `ratchet` check fails if the local install is missing. Run the printed baseline command without `--init` after fixing violations to lower the counts.
-- Each run uses its own temporary report in the local folder. The edit check judges only the edited source files.
+- Each run uses its own temporary report in the local folder and ignores the repository's `eslint-suppressions.json`. The edit check judges only the edited source files.
 
 ## After merge
 

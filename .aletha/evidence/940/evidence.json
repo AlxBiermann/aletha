@@ -10,8 +10,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/940/P1.txt",
-      "sourceHash": "5e296fce9e79932c082adbac4c431b6ac286a82b09ecc5610ff660e2efdad85c",
-      "changeHash": "e94d88dea63cea04474642155414a09982d9777513e0c5562c94ddf120d77f6a"
+      "sourceHash": "1a2641c436ed5dfe3f60fc01b37e7fd6137e92d139a68c63c7310ebb4ce01044",
+      "changeHash": "c2133834ef261b4b584c2873028f71889073881f1490b0bc0b8e220ac9666a01"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/940/P2.txt",
-      "sourceHash": "5e296fce9e79932c082adbac4c431b6ac286a82b09ecc5610ff660e2efdad85c",
-      "changeHash": "e94d88dea63cea04474642155414a09982d9777513e0c5562c94ddf120d77f6a"
+      "sourceHash": "1a2641c436ed5dfe3f60fc01b37e7fd6137e92d139a68c63c7310ebb4ce01044",
+      "changeHash": "c2133834ef261b4b584c2873028f71889073881f1490b0bc0b8e220ac9666a01"
     },
     {
       "id": "P3",
@@ -32,8 +32,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/940/P3.txt",
-      "sourceHash": "5e296fce9e79932c082adbac4c431b6ac286a82b09ecc5610ff660e2efdad85c",
-      "changeHash": "e94d88dea63cea04474642155414a09982d9777513e0c5562c94ddf120d77f6a"
+      "sourceHash": "1a2641c436ed5dfe3f60fc01b37e7fd6137e92d139a68c63c7310ebb4ce01044",
+      "changeHash": "c2133834ef261b4b584c2873028f71889073881f1490b0bc0b8e220ac9666a01"
     },
     {
       "id": "P4",
@@ -43,8 +43,8 @@
       "expectOutput": "^drive ratchet: ok$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/940/P4.txt",
-      "sourceHash": "5e296fce9e79932c082adbac4c431b6ac286a82b09ecc5610ff660e2efdad85c",
-      "changeHash": "e94d88dea63cea04474642155414a09982d9777513e0c5562c94ddf120d77f6a"
+      "sourceHash": "1a2641c436ed5dfe3f60fc01b37e7fd6137e92d139a68c63c7310ebb4ce01044",
+      "changeHash": "c2133834ef261b4b584c2873028f71889073881f1490b0bc0b8e220ac9666a01"
     }
   ]
 }

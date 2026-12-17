@@ -37,7 +37,9 @@ status: verified
   there is outside git (no `--base`). `gate run --edited` judges only edited source files.
   While there is no baseline, step 1 prints `npm install --prefix "<local folder>" eslint eslint-plugin-aletha`
   (also `typescript-eslint` for TypeScript) and the command to lint and `ratchet update --init`.
-  Init itself installs nothing. The red row explains setup and how to lower counts.
+  Init itself installs nothing. The red row explains setup and how to lower counts. The work
+  tree's `eslint-suppressions.json` cannot hide findings. A root without `package.json` gets
+  no ESLint config, ratchet row or baseline step (Go-only case in `local.test.ts`).
 - `init`'s rules, the local folder as root: every path is planned first, nothing that exists is
   overwritten, a symlink on the way is refused, a new file is created exclusively. A policy or
   gate config the product's reader accepts is kept; one it refuses stops the run before any
@@ -97,7 +99,8 @@ and `work-task` folders each hold their `SKILL.md` and `skills lint` reports `sk
 (exit 0); `gate run --only skills,corrections` is green in the work tree; `gate run --only feature-map`
 is red with the row's fix naming the `create-verification-skill` skill. In `vite-react`, `ratchet`
 is red without the install. Link this checkout's ESLint and plugin in the local folder and run
-the printed command: the local baseline is created and the row passes. Commit a new React effect:
+the printed command: the local baseline is created and the row passes. Commit a new React effect
+with a matching entry in the work tree's `eslint-suppressions.json`:
 the full and edit checks fail with its location and fix, and git status stays empty. A second init
 omits the baseline step there and reports seven `kept:` lines and `init: 0 created, 0 updated, 7 kept`
 on each fixture. Then the user level:

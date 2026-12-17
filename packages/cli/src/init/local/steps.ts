@@ -22,12 +22,8 @@ function word(path: string): string {
 }
 
 function baselineStep({ cli, javascript }: InitInputs, folder: string): Step[] {
-  if (inspect(folder, ".aletha/baseline.json").kind !== "absent") return [];
-  const { install, init } = localGateConfig.ratchetSetup(
-    cli,
-    javascript?.typescript ?? false,
-    folder,
-  );
+  if (javascript === null || inspect(folder, ".aletha/baseline.json").kind !== "absent") return [];
+  const { install, init } = localGateConfig.ratchetSetup(cli, javascript.typescript, folder);
   return [
     [
       "From the work tree, install the linter in the local folder, then create the local baseline:",

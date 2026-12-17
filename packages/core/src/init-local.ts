@@ -36,7 +36,8 @@ export function localPolicy({ base }: LocalPolicyAnswers): Policy {
 
 /** Local mode installs the linter beside the config, not with the repository's package manager. */
 export type LocalGateInput = Pick<InitialGateInput, "cli" | "scripts"> & {
-  readonly typescript?: boolean;
+  /** Null on a root without package.json: as in tracked init, there is no ESLint setup. */
+  readonly typescript?: boolean | null;
 };
 
 const CACHE = "$ALETHA_GATE_JUDGE/.aletha/.cache";
@@ -44,15 +45,16 @@ const BASELINE = "$ALETHA_GATE_JUDGE/.aletha/baseline.json";
 
 /**
  * Linked work trees share the judge. Give each run its own report, including full runs and
- * baseline updates. ESLint's 1 means findings; any other failure stops before the ratchet.
+ * baseline updates. Supply an empty suppressions file so the work tree's eslint-suppressions.json
+ * cannot hide a violation. ESLint's 1 means findings; any other failure stops before the ratchet.
  */
 function ratchetRun(cli: string, action: "check" | "edit" | "update --init"): string {
-  const report = `mkdir -p "${CACHE}" && r=$(mktemp "${CACHE}/ratchet-eslint.XXXXXX") && trap 'rm -f "$r"' EXIT`;
+  const report = `mkdir -p "${CACHE}" && d=$(mktemp -d "${CACHE}/ratchet-eslint.XXXXXX") && trap 'rm -f "$d/empty.json" "$d/report.json"; rmdir "$d"' EXIT && printf '{}' > "$d/empty.json"`;
   const eslint = `"$ALETHA_GATE_JUDGE/node_modules/.bin/eslint" --config "$ALETHA_GATE_JUDGE/${RATCHET_ESLINT_CONFIG_PATH}"`;
   const targets = action === "edit" ? '--no-warn-ignored "$@"' : ".";
-  const lint = `{ ${eslint} --format json --output-file "$r" ${targets} || [ "$?" -eq 1 ]; }`;
+  const lint = `{ ${eslint} --suppressions-location "$d/empty.json" --format json --output-file "$d/report.json" ${targets} || [ "$?" -eq 1 ]; }`;
   const command = action === "edit" ? 'check --files "$@"' : action;
-  return `${report} && ${lint} && ${cli} ratchet ${command} --eslint-json "$r" --baseline "${BASELINE}"`;
+  return `${report} && ${lint} && ${cli} ratchet ${command} --eslint-json "$d/report.json" --baseline "${BASELINE}"`;
 }
 
 /** Keep only files the generated config judges: --files refuses a file absent from the report. */
@@ -107,13 +109,13 @@ export function localGateConfig({
   const { checks } = initialGateConfig({
     cli,
     ...(scripts === undefined ? {} : { scripts }),
-    typescript,
+    typescript: typescript ?? false,
   });
   return {
     schema: 1,
     checks: [
       ...checks.filter(({ use }) => use === undefined),
-      localRatchet(cli.trim(), typescript),
+      ...(typescript === null ? [] : [localRatchet(cli.trim(), typescript)]),
       ...checks.filter(({ use, id }) => use !== undefined && id !== "map-drift"),
       { id: "evidence", use: "aletha/evidence" },
     ],
