@@ -56,6 +56,16 @@
       "transcript": ".aletha/evidence/934/P5.txt",
       "sourceHash": "8e1aeb9d60a9f589862894b439d24c827f6fc7f187da216af9205a3599832444",
       "changeHash": "cacceeadde4bf169538bfaef5daa0ceb305740a11744c5a1c397ac1f58a74452"
+    },
+    {
+      "id": "P6",
+      "claim": "Static gate passes for the reviewed task completion changes",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/934/P6.txt",
+      "sourceHash": "8e1aeb9d60a9f589862894b439d24c827f6fc7f187da216af9205a3599832444",
+      "changeHash": "cacceeadde4bf169538bfaef5daa0ceb305740a11744c5a1c397ac1f58a74452"
     }
   ]
 }
