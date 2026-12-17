@@ -10,8 +10,8 @@
       "expectOutput": "^verify lint ok: verify-reference-app \\([3-5] feature\\(s\\), [1-5] verified\\)$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/832/P1.txt",
-      "sourceHash": "f6de8ffd01467cb2abdca8090f66df744bb0f7d0a88127627371b5a6141276ef",
-      "changeHash": "e8f03b19870518955046f615cffa38b29b28984ea3bced8c4bebeaec965819d5"
+      "sourceHash": "a136efef33db61dcff99716976215503f48d85d97b151adee607afa961bc5f03",
+      "changeHash": "d493c77c357e0151d4dcea2b923ac466450d40df4d901d829d9aa6db097af453"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "^[3-5] maps$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/832/P2.txt",
-      "sourceHash": "f6de8ffd01467cb2abdca8090f66df744bb0f7d0a88127627371b5a6141276ef",
-      "changeHash": "e8f03b19870518955046f615cffa38b29b28984ea3bced8c4bebeaec965819d5"
+      "sourceHash": "a136efef33db61dcff99716976215503f48d85d97b151adee607afa961bc5f03",
+      "changeHash": "d493c77c357e0151d4dcea2b923ac466450d40df4d901d829d9aa6db097af453"
     },
     {
       "id": "P3",
@@ -31,8 +31,8 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".aletha/evidence/832/P3.txt",
-      "sourceHash": "f6de8ffd01467cb2abdca8090f66df744bb0f7d0a88127627371b5a6141276ef",
-      "changeHash": "e8f03b19870518955046f615cffa38b29b28984ea3bced8c4bebeaec965819d5"
+      "sourceHash": "a136efef33db61dcff99716976215503f48d85d97b151adee607afa961bc5f03",
+      "changeHash": "d493c77c357e0151d4dcea2b923ac466450d40df4d901d829d9aa6db097af453"
     },
     {
       "id": "P4",
@@ -42,8 +42,8 @@
       "expectOutput": "status verified without a recorded passing run",
       "exitCode": 1,
       "transcript": ".aletha/evidence/832/P4.txt",
-      "sourceHash": "f6de8ffd01467cb2abdca8090f66df744bb0f7d0a88127627371b5a6141276ef",
-      "changeHash": "e8f03b19870518955046f615cffa38b29b28984ea3bced8c4bebeaec965819d5"
+      "sourceHash": "a136efef33db61dcff99716976215503f48d85d97b151adee607afa961bc5f03",
+      "changeHash": "d493c77c357e0151d4dcea2b923ac466450d40df4d901d829d9aa6db097af453"
     },
     {
       "id": "P5",
@@ -53,8 +53,8 @@
       "expectOutput": "^✖ doctor: .*install",
       "exitCode": 1,
       "transcript": ".aletha/evidence/832/P5.txt",
-      "sourceHash": "f6de8ffd01467cb2abdca8090f66df744bb0f7d0a88127627371b5a6141276ef",
-      "changeHash": "e8f03b19870518955046f615cffa38b29b28984ea3bced8c4bebeaec965819d5"
+      "sourceHash": "a136efef33db61dcff99716976215503f48d85d97b151adee607afa961bc5f03",
+      "changeHash": "d493c77c357e0151d4dcea2b923ac466450d40df4d901d829d9aa6db097af453"
     }
   ]
 }
