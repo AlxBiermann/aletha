@@ -103,12 +103,14 @@ export function headObjects(file: string): Record<string, unknown>[] {
     closeSync(fd);
   }
   return text.split("\n").flatMap((line) => {
+    let value: unknown;
     try {
-      const value: unknown = JSON.parse(line);
-      return isObject(value) ? [value] : [];
-    } catch {
-      return [];
+      value = JSON.parse(line);
+    } catch (error) {
+      if (error instanceof SyntaxError) return [];
+      throw error;
     }
+    return isObject(value) ? [value] : [];
   });
 }
 
