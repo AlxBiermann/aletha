@@ -19,27 +19,34 @@ export const fixtures = [
   "metrics/history/4/P1.txt",
   "metrics/github/snapshot.json",
   "metrics/usage/usage.jsonl",
+  "metrics/rounds/rounds.jsonl",
+  "metrics/rounds/green.jsonl",
+  "metrics/rounds/invalid.jsonl",
 ];
 
 const HEADER =
-  "date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change,token_changes,cost_per_change_usd";
+  "date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change,token_changes,cost_per_change_usd,rounds_changes,break_changes,break_rate,red_rounds_per_change";
+const NO_ROUNDS =
+  "  not measured: break rate (no change in the window has a valid rounds file in a passing bundle)";
 const NOT_MEASURED = [
   "  not measured: flake rate (needs a GitHub snapshot)",
+  NO_ROUNDS,
   "  not measured: lead time (needs a GitHub snapshot)",
   "  not measured: CI minutes (needs a GitHub snapshot)",
   "  not measured: tokens (no change in the window has a valid usage file in a passing bundle)",
 ];
 const SNAPSHOT_LINE =
   "github snapshot: acme/widgets from 2026-11-01, fetched 2026-11-05T12:00:00Z; not compared: no GitHub origin remote";
-const TOKENS = NOT_MEASURED[3];
+const TOKENS = NOT_MEASURED[4];
 
 /**
  * A CSV row: the ten git columns, the three flake-rate, three lead-time and two CI-minutes
- * columns, then the token columns of a window without usage files: `tokens_per_change` empty,
- * `token_changes` 0, `cost_per_change_usd` empty.
+ * columns, then the token columns of a window without usage files (`tokens_per_change` empty,
+ * `token_changes` 0, `cost_per_change_usd` empty) and the four break-rate columns of a window
+ * without rounds files, all empty.
  */
 const csvRow = (git, ci, lead, minutes) =>
-  [...git, ...ci, ...lead, ...minutes, "", "0", ""].join(",");
+  [...git, ...ci, ...lead, ...minutes, "", "0", "", "", "", "", ""].join(",");
 
 /** Copies the fixture bundle of `issue` into `.aletha/evidence/<issue>/` of `repo`. */
 function addBundle(repo, issue) {
@@ -97,7 +104,7 @@ function driveTokens() {
     args: [...day, "--format", "csv"],
     cwd: repo,
     exit: 0,
-    out: `${HEADER}\n2026-11-02,1,2,0,0,0.0000,2,1.0000,1,0.5000,,,,,,,,,9565,2,0.2110\n`,
+    out: `${HEADER}\n2026-11-02,1,2,0,0,0.0000,2,1.0000,1,0.5000,,,,,,,,,9565,2,0.2110,,,,\n`,
   });
   expectExact({
     label: "text: the tokens line, then '-' below --min-sample changes with tokens",
@@ -111,15 +118,106 @@ function driveTokens() {
       "  unresolved reverts 0",
       "  evidence share - (2 of 2: below the minimum sample of 3 changes)",
       "  media evidence share - (1 of 2: below the minimum sample of 3 changes)",
-      ...NOT_MEASURED.slice(0, 3),
+      ...NOT_MEASURED.slice(0, 4),
       "  tokens per change - (2 of 2 changes: below the minimum sample of 3 changes)",
       "",
     ].join("\n"),
   });
 }
 
+/**
+ * Three changes on 2026-11-02: `feat: a (#1)` whose bundle holds fixtures/metrics/rounds/rounds.jsonl
+ * (2 red stop rounds, 2 red test runs), `feat: b (#4)` whose bundle holds green.jsonl (0 and 0),
+ * `feat: c (#3)` without a bundle; on 11-03 `feat: d (#1)` modifies bundle 1 (its record, and its
+ * rounds file now fixtures/metrics/rounds/invalid.jsonl): the change has evidence, but its invalid
+ * rounds file counts as none. The break rate divides by the 2 changes with rounds data.
+ */
+function driveRounds() {
+  const repo = makeTempDir();
+  initRepo(repo, [OWNER_MARKER]);
+  commitAt(repo, "chore: root", "2026-11-01T09:00:00Z", { "README.md": "widgets\n" });
+  for (const [issue, file, at] of [
+    [1, "rounds.jsonl", "2026-11-02T09:00:00Z"],
+    [4, "green.jsonl", "2026-11-02T10:00:00Z"],
+  ]) {
+    addBundle(repo, issue);
+    cpSync(
+      join(FIXTURES, "metrics/rounds", file),
+      join(repo, `.aletha/evidence/${String(issue)}/rounds.jsonl`),
+    );
+    commitAt(repo, `feat: ${String(issue)} (#${String(issue)})`, at, {
+      [`${String(issue)}.txt`]: "x\n",
+    });
+  }
+  commitAt(repo, "feat: c (#3)", "2026-11-02T11:00:00Z", { "c.txt": "c\n" });
+  const record = join(repo, ".aletha/evidence/1/evidence.json");
+  writeFileSync(record, readFileSync(record, "utf8").replaceAll("1".repeat(64), "2".repeat(64)));
+  cpSync(
+    join(FIXTURES, "metrics/rounds/invalid.jsonl"),
+    join(repo, ".aletha/evidence/1/rounds.jsonl"),
+  );
+  commitAt(repo, "feat: d (#1)", "2026-11-03T09:00:00Z", { "d.txt": "d\n" });
+  const days = ["metrics", "summary", "--until", "2026-11-03", "--window", "1", "--days", "2"];
+  expectExact({
+    label:
+      "csv: rounds_changes, break_changes, break_rate and red_rounds_per_change over the changes with rounds data; all four empty for a day whose only change has an invalid rounds file",
+    args: [...days, "--format", "csv"],
+    cwd: repo,
+    exit: 0,
+    out: [
+      HEADER,
+      "2026-11-02,1,3,0,0,0.0000,2,0.6667,1,0.3333,,,,,,,,,,0,,2,1,0.5000,1.00",
+      "2026-11-03,1,1,0,0,0.0000,1,1.0000,0,0.0000,,,,,,,,,,0,,,,,",
+      "",
+    ].join("\n"),
+  });
+  const block = (minSample, breakLine) => ({
+    label:
+      minSample === "1"
+        ? "text: the break rate right after the flake-rate line, with its fraction and the red stop rounds per change"
+        : "text: '-' below --min-sample changes with rounds data, naming how many have it",
+    args: [
+      "metrics",
+      "summary",
+      "--until",
+      "2026-11-02",
+      "--window",
+      "1",
+      "--min-sample",
+      minSample,
+    ],
+    cwd: repo,
+    exit: 0,
+    out: [
+      "2026-11-02: 1 day, 2026-11-02 to 2026-11-02",
+      "  changes 3",
+      "  revert rate 0.0000 (0 of 3)",
+      "  unresolved reverts 0",
+      "  evidence share 0.6667 (2 of 3)",
+      "  media evidence share 0.3333 (1 of 3)",
+      NOT_MEASURED[0],
+      breakLine,
+      ...NOT_MEASURED.slice(2),
+      "",
+    ].join("\n"),
+  });
+  expectExact(
+    block(
+      "1",
+      "  break rate 0.5000 (1 of 2 changes with a red test run), red stop rounds per change 1.00",
+    ),
+  );
+  expectExact(
+    block(
+      "3",
+      "  break rate -, red stop rounds per change - (2 of 3 changes with rounds data: below the minimum sample of 3 changes)",
+    ),
+  );
+}
+
 export default function drive() {
   driveTokens();
+  driveRounds();
   const repo = makeTempDir();
   const head = buildHistory(repo);
   expectExact({
@@ -141,11 +239,11 @@ export default function drive() {
     exit: 0,
     out: [
       HEADER,
-      "2026-11-04,5,3,0,0,0.0000,2,0.6667,1,0.3333,,,,,,,,,,0,",
-      "2026-11-05,5,3,1,0,0.3333,2,0.6667,1,0.3333,,,,,,,,,,0,",
-      "2026-11-06,5,3,1,1,0.3333,2,0.6667,1,0.3333,,,,,,,,,,0,",
-      "2026-11-07,5,2,0,1,0.0000,1,0.5000,1,0.5000,,,,,,,,,,0,",
-      "2026-11-08,5,0,0,1,,0,,0,,,,,,,,,,,0,",
+      "2026-11-04,5,3,0,0,0.0000,2,0.6667,1,0.3333,,,,,,,,,,0,,,,,",
+      "2026-11-05,5,3,1,0,0.3333,2,0.6667,1,0.3333,,,,,,,,,,0,,,,,",
+      "2026-11-06,5,3,1,1,0.3333,2,0.6667,1,0.3333,,,,,,,,,,0,,,,,",
+      "2026-11-07,5,2,0,1,0.0000,1,0.5000,1,0.5000,,,,,,,,,,0,,,,,",
+      "2026-11-08,5,0,0,1,,0,,0,,,,,,,,,,,0,,,,,",
       "",
     ].join("\n"),
   });
@@ -207,7 +305,7 @@ export default function drive() {
     exit: 0,
     out: `${JSON.stringify(
       {
-        schema: 2,
+        schema: 3,
         ref: head,
         min_sample: 1,
         rows: [
@@ -233,6 +331,10 @@ export default function drive() {
             tokens_per_change: null,
             token_changes: 0,
             cost_per_change_usd: null,
+            rounds_changes: null,
+            break_changes: null,
+            break_rate: null,
+            red_rounds_per_change: null,
           },
         ],
       },
@@ -338,6 +440,7 @@ function driveGithub(repo, head) {
       "  evidence share - (0 of 0: no changes in the window)",
       "  media evidence share - (0 of 0: no changes in the window)",
       "  not measured: flake rate (the snapshot starts 2026-11-01)",
+      NO_ROUNDS,
       "  not measured: lead time (the snapshot starts 2026-11-01)",
       "  not measured: CI minutes (the snapshot starts 2026-11-01)",
       TOKENS,
@@ -349,6 +452,7 @@ function driveGithub(repo, head) {
       "  evidence share 1.0000 (1 of 1)",
       "  media evidence share 0.0000 (0 of 1)",
       "  flake rate 0.2857 (2 of 7 CI attempts)",
+      NO_ROUNDS,
       "  lead time p50 21.5 h, p90 21.5 h (1 of 1 changes)",
       "  CI minutes 53.1, per change 53.1 (1 changes)",
       TOKENS,
@@ -371,6 +475,7 @@ function driveGithub(repo, head) {
       "  evidence share - (1 of 2: below the minimum sample of 3 changes)",
       "  media evidence share - (1 of 2: below the minimum sample of 3 changes)",
       "  flake rate - (0 of 2 CI attempts: below the minimum sample of 3 CI attempts)",
+      NO_ROUNDS,
       "  lead time - (1 of 2 changes: below the minimum sample of 3 changes)",
       "  not measured: CI minutes (1 run without job data started in the window or the day before)",
       TOKENS,
@@ -382,6 +487,7 @@ function driveGithub(repo, head) {
       "  evidence share - (0 of 0: no changes in the window)",
       "  media evidence share - (0 of 0: no changes in the window)",
       "  flake rate - (0 of 0 CI attempts: no CI attempts in the window)",
+      NO_ROUNDS,
       "  lead time - (0 of 0 changes: no changes in the window)",
       "  not measured: CI minutes (1 run without job data started in the window or the day before)",
       TOKENS,
@@ -393,6 +499,7 @@ function driveGithub(repo, head) {
       "  evidence share - (0 of 0: no changes in the window)",
       "  media evidence share - (0 of 0: no changes in the window)",
       "  not measured: flake rate (the snapshot ends 2026-11-05)",
+      NO_ROUNDS,
       "  not measured: lead time (the snapshot ends 2026-11-05)",
       "  not measured: CI minutes (the snapshot ends 2026-11-05)",
       TOKENS,
@@ -406,7 +513,7 @@ function driveGithub(repo, head) {
     exit: 0,
     out: `${JSON.stringify(
       {
-        schema: 2,
+        schema: 3,
         ref: head,
         min_sample: 1,
         rows: [
@@ -432,6 +539,10 @@ function driveGithub(repo, head) {
             tokens_per_change: null,
             token_changes: 0,
             cost_per_change_usd: null,
+            rounds_changes: null,
+            break_changes: null,
+            break_rate: null,
+            red_rounds_per_change: null,
           },
         ],
       },
@@ -505,6 +616,7 @@ function driveWithoutJobs(repo) {
       "  evidence share 1.0000 (1 of 1)",
       "  media evidence share 0.0000 (0 of 1)",
       "  flake rate 0.2857 (2 of 7 CI attempts)",
+      NO_ROUNDS,
       "  lead time p50 21.5 h, p90 21.5 h (1 of 1 changes)",
       "  not measured: CI minutes (the snapshot holds no job data; write it again with `aletha metrics fetch`)",
       TOKENS,
@@ -559,11 +671,11 @@ function driveSchema(repo, head) {
     )}\n`,
   });
   expectExact({
-    label: "--schema 3 is refused, naming the supported schemas and the latest",
-    args: [...day, "--format", "json", "--schema", "3"],
+    label: "--schema 4 is refused, naming the supported schemas and the latest",
+    args: [...day, "--format", "json", "--schema", "4"],
     cwd: repo,
     exit: 1,
-    out: "metrics summary: --schema 3: supported 1, 2; omit --schema for the latest (2)\n",
+    out: "metrics summary: --schema 4: supported 1, 2, 3; omit --schema for the latest (3)\n",
   });
   expectExact({
     label: "--schema with --format csv is refused",
