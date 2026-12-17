@@ -2,7 +2,7 @@
 covers:
   - "packages/cli/src/task/**"
   - "packages/core/src/task.ts"
-last_verified: 2026-12-09
+last_verified: 2026-12-17
 status: verified
 ---
 
@@ -58,6 +58,14 @@ status: verified
   task is resumed: its branch checked out (created from `base` when it is gone), its frozen
   criteria left as they are (`criteria frozen <date>: <hash12> (<path>)`), and the last line is
   `resumed: #<N> on <branch>`.
+- `aletha task done [--criteria-changed "<what and why>"]`: on the recorded branch of an In
+  progress or Done task, require a clean work tree and the frozen criteria. An explained change
+  replaces the frozen text and hash and appends the date, hash and reason to `changes`. Require
+  a run for each criterion, re-run every stored proof, refuse a failing proof or one that changes
+  the work tree by name, then run all phases of the gate and print its report on red. Only then
+  mark the task Done and close its parent if all siblings are Done. A repeat verifies again;
+  no commit, merge or push. Like `start`, when the repository itself holds the local tracker,
+  `done` excludes `.aletha/tasks/` and `.aletha/evidence/` from the clean-tree checks.
 - A folder entry that is no task file, a record that does not parse, a body without its record,
   a record without its body and a file that cannot be read are each named with the file; every
   command refuses them.
@@ -67,7 +75,8 @@ status: verified
 In a repository whose local folder holds a policy with `tracker.adapter: "local"`
 (`aletha local path` prints it), write a task file anywhere and run `aletha task new <file>`, then
 `aletha task list`, `aletha task show <N>`, `aletha task set <N> …`, `aletha task next` and
-`aletha task start <N>`. During development the
+`aletha task start <N>`. Commit your work, capture each `aletha evidence run <id> …` and run
+`aletha task done`. During development the
 command is `node packages/cli/src/bin.ts task …`.
 
 ## Driving it with the CLI harness
@@ -94,7 +103,13 @@ criteria in the local folder and checks out `<branchPrefix>2-export-the-report-a
 prefix read from the policy fixture); `next` continues it; `start 3` names the blocker and the
 WIP limit; after `git switch main`, `start 2` resumes on the branch with the frozen file
 unchanged; a commit and `aletha evidence run P1` on the branch record the proof in the local
-folder. `git status --porcelain` of the repository stays empty.
+folder. `done` refuses a missing proof, an untracked `output.csv`, changed criteria without an
+explanation, a failed re-run after recording the new text, date, hash and reason, a proof that
+creates `output.csv` and a red exec check. The task stays In progress. With both gate rows
+green, `done` verifies twice on the same branch and `list` shows both child and parent Done.
+`git status --porcelain` of the repository stays empty. In a separate repository that keeps its
+local tracker in the work tree, `start` and two `done` runs succeed despite the task and proof
+files they write there.
 
 ## Gotchas
 
