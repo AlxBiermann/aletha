@@ -126,9 +126,10 @@ function relatedErrors(related) {
 /**
  * Lint errors for an agent-workable ticket body; empty means valid. `legacyScope`: the issue was
  * filed before the Scope grammar reached `main` (#158), so its `## Scope` only has to be present
- * and non-empty.
+ * and non-empty. `topLevel`: the names at the repo root, with which a Scope note naming a second
+ * path is refused (`parseScope`).
  */
-export function lintTicketBody(body, { legacyScope = false } = {}) {
+export function lintTicketBody(body, { legacyScope = false, topLevel } = {}) {
   const { sections, duplicates } = parseSections(body);
   const errors = [];
   for (const name of new Set(duplicates)) {
@@ -146,7 +147,7 @@ export function lintTicketBody(body, { legacyScope = false } = {}) {
   if (proof) errors.push(...proofErrors(proof));
 
   const scope = sections.get("Scope");
-  if (scope && !legacyScope) errors.push(...parseScope(scope).errors);
+  if (scope && !legacyScope) errors.push(...parseScope(scope, { topLevel }).errors);
 
   const blocked = sections.get("Blocked by");
   if (blocked && blocked !== "none" && !BLOCKED_BY.test(blocked)) {
