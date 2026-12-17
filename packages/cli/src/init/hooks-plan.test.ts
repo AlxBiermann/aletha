@@ -1,6 +1,14 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -156,11 +164,18 @@ type OmpEditHandler = (
   ctx: { cwd: string },
 ) => { additionalContext: string } | undefined;
 
+interface OmpStartContext {
+  cwd: string;
+  agent: { kind: "main" | "sub" };
+  sessionManager: { getSessionId: () => string };
+}
+
+function startContext(cwd: string, id: string, kind: "main" | "sub" = "main"): OmpStartContext {
+  return { cwd, agent: { kind }, sessionManager: { getSessionId: () => id } };
+}
+
 /** What the planned omp module's `session_start` and `session_switch` handlers take and return. */
-type OmpStartHandler = (
-  event: object,
-  ctx: { cwd: string; sessionManager: { getSessionId: () => string } },
-) => unknown;
+type OmpStartHandler = (event: object, ctx: OmpStartContext) => unknown;
 
 /** Loads the module at `file` as omp does and returns the handlers it registers, by event. */
 async function ompHandlers(file: string): Promise<Map<string, OmpHandler>> {
@@ -442,16 +457,19 @@ describe("the planned session-start hook writes the session's start record", () 
     expect(startRecord(dir, "c1")?.session).toBe("c1");
   });
 
-  it("omp: session_start and session_switch record the session the manager names, and return nothing", async () => {
+  it("omp: session_start and session_switch skip a subagent and record the main session synchronously", async () => {
     const { dir, file } = repo("omp");
     const handlers = await ompHandlers(file);
-    const ctx = (id: string) => ({ cwd: dir, sessionManager: { getSessionId: () => id } });
     for (const [event, id] of [
       ["session_start", "o1"],
       ["session_switch", "o2"],
     ] as const) {
       const handler = handlers.get(event) as unknown as OmpStartHandler;
-      expect(handler({ type: event }, ctx(id))).toBeUndefined();
+      const child = `${id}-sub`;
+      expect(handler({ type: event }, startContext(dir, child, "sub"))).toBeUndefined();
+      expect(existsSync(join(dir, sessionStartPath(child, sha256)))).toBe(false);
+
+      expect(handler({ type: event }, startContext(dir, id))).toBeUndefined();
       expect(startRecord(dir, id)?.session).toBe(id);
     }
     // Both sessions start on the same tree.
@@ -459,13 +477,11 @@ describe("the planned session-start hook writes the session's start record", () 
   });
 
   it("omp: a start command that fails, times out or cannot spawn still lets the session start", async () => {
-    const ctx = (cwd: string) => ({ cwd, sessionManager: { getSessionId: () => "o1" } });
+    const event = { type: "session_start" };
     const broken = await plannedHandlers("echo broken; exit 3 #");
-    expect(broken.start({ type: "session_start" }, ctx(broken.dir))).toBeUndefined();
-    expect(
-      broken.start({ type: "session_start" }, ctx(join(broken.dir, "missing"))),
-    ).toBeUndefined();
+    expect(broken.start(event, startContext(broken.dir, "o1"))).toBeUndefined();
+    expect(broken.start(event, startContext(join(broken.dir, "missing"), "o1"))).toBeUndefined();
     const slow = await plannedHandlers("exec sleep 5 #", "START_TIMEOUT_MS");
-    expect(slow.start({ type: "session_start" }, ctx(slow.dir))).toBeUndefined();
+    expect(slow.start(event, startContext(slow.dir, "o1"))).toBeUndefined();
   });
 });
