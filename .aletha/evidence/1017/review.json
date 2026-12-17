@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "issue": 1017,
+  "reviewer": "omp task HookReview",
+  "changedHash": "d3fc668c33ac51b169970295b1164866f954225724ea1c48fb89550f929ca55b",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/cli/src/hook/index.ts",
+      "line": 21,
+      "summary": "Reproduced a RangeError escaping readStdin when two chunks exceed Node’s MAX_STRING_LENGTH, rejecting the hook instead of treating unreadable input as empty; check the combined length before concatenation and return empty input on overflow.",
+      "resolution": "fixed"
+    }
+  ]
+}
