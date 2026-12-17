@@ -21,6 +21,7 @@ import {
   currentBranch,
   issueFromBranch,
   ticketBranch,
+  topLevelNames,
 } from "./git.mjs";
 
 describe("issueFromBranch", () => {
@@ -327,5 +328,38 @@ describe("addedAt (Scope transition)", () => {
 
   it("returns null for an unknown ref", () => {
     expect(addedAt("tools/scope.mjs", "refs/remotes/origin/nope", root)).toBeNull();
+  });
+});
+
+describe("topLevelNames (Scope second-path check)", () => {
+  it("names what HEAD tracks at the root, never untracked or ignored folders", () => {
+    const root = mkdtempSync(join(tmpdir(), "aletha-top-"));
+    const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^GIT_/.test(k)));
+    const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8", env });
+    try {
+      git("init", "-q", "-b", "main");
+      mkdirSync(join(root, "tools"));
+      writeFileSync(join(root, "tools", "a.mjs"), "x\n");
+      writeFileSync(join(root, ".gitignore"), "node_modules/\n");
+      git("add", "-A");
+      git(
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@t",
+        "-c",
+        "commit.gpgsign=false",
+        "commit",
+        "-qm",
+        "base",
+      );
+      mkdirSync(join(root, "node_modules"));
+      writeFileSync(join(root, "node_modules", "m.js"), "x\n");
+      mkdirSync(join(root, "scratch"));
+      writeFileSync(join(root, "scratch", "s.txt"), "x\n");
+      expect([...topLevelNames(root)].sort()).toEqual([".gitignore", "tools"]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });

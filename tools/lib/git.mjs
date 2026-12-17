@@ -112,3 +112,11 @@ export function addedAt(path, ref, root = ROOT) {
   if (result.code !== 0) return null;
   return result.stdout.trim().split("\n").at(-1) || null;
 }
+
+/**
+ * The names at the root of `HEAD`'s tree in the checkout at `root` (files and directories git
+ * tracks), so untracked or ignored folders such as `node_modules` never count.
+ */
+export function topLevelNames(root = ROOT) {
+  return new Set(splitZ(git(["ls-tree", "--name-only", "-z", "HEAD"], root)));
+}
