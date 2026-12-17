@@ -77,6 +77,16 @@
       "transcript": ".aletha/evidence/1017/P7.txt",
       "sourceHash": "9f747a0719b183df18246c4929c6dedc4292b7cfc26b2c27a56a9229d28bf927",
       "changeHash": "d3fc668c33ac51b169970295b1164866f954225724ea1c48fb89550f929ca55b"
+    },
+    {
+      "id": "P8",
+      "claim": "The static gate passes after the hook refactor and independent review",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1017/P8.txt",
+      "sourceHash": "7369da453d2d48b81d16b8d91a3b48ab400e64718b744fb7cae7aaa10d5800a8",
+      "changeHash": "d3fc668c33ac51b169970295b1164866f954225724ea1c48fb89550f929ca55b"
     }
   ]
 }

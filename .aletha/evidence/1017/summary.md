@@ -17,6 +17,8 @@ none
 
 The fingerprint reader reports failed git commands as plain errors. The stop hook recognizes their current message format; a change to that format would need a matching update.
 
+Main lowered the line count for `packages/core/src/gate-config.test.ts` from 674 to 667. One stop went red on `ratchet` before merging main brought in that reduction. The stop hook wrote the round to `rounds.jsonl`, which the repository's evidence reader does not yet accept (#870). The record was retained in the local cache rather than added to the bundle.
+
 ## Untested until merge
 
 none
