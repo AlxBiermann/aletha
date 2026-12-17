@@ -1,12 +1,12 @@
 ## Summary
 
-A repository can now make the Delos receipt check (#585) part of its gate with one row in its protected `.aletha/gate.json`: `{ "id": "delos", "use": "aletha/delos-receipt", "minIsolation": "container" }`. The row runs `aletha receipt check --min-isolation <level>` with the CLI that runs the gate, like the other built-ins: static, in full under `--changed`, so it runs in `gate run`, `pre-push`, CI's static job and the stop hook (a repository that wants it only at push time names its id in `stop.skip`). This repository adds no such row; it runs no Delos and pins no key.
+To require a Delos receipt, add `{ "id": "delos", "use": "aletha/delos-receipt", "minIsolation": "container" }` to `checks` in the repository's protected `.aletha/gate.json`. The gate runs `aletha receipt check --min-isolation container` as a static check, even under `--changed`. The row also runs in pre-push, CI's static job and the stop hook. To skip it at stop time, add `delos` to `stop.skip`. This repository does not enable the check or pin a key.
 
 ## Changes
 
 - `BUILTINS` in `packages/core/src/gate-config.ts` gains `aletha/delos-receipt`: arguments `receipt check --min-isolation <minIsolation, default none>`, green only with a line starting `receipt ok: `, default fix `follow the fix in the receipt line above; for a new receipt run delos run or MCP verify_run, then commit .delos/receipts/<N>.*`.
 - New option `minIsolation` (`none`, `process`, `container`, `gvisor`, `microvm`), refused at any other level (`checks.<i>.minIsolation: must be one of …`) and on any other row (`only with use aletha/delos-receipt`).
-- `ISOLATIONS` and `Isolation` move from `delos-receipt.ts` to `gate-config.ts`, which `delos-receipt.ts` already imports; importing the other way would be a module cycle that breaks at load time. The public exports of `@aletha/core` stay the same.
+- The gate and receipt check share `ISOLATIONS` and `Isolation` from `gate-config.ts` without a circular import. `@aletha/core` re-exports the receipt module as a group to keep `index.ts` below the line limit without changing its public API.
 - `tools/lib/bundle-callers.test.mjs` pins the new entry and the table's new sha256, and allows `receipt check` (it reads the receipt and bundle files and asks git; it loads no code of the tree it judges).
 - Gate config tests share setup and exact error checks. They cover all five isolation levels, invalid levels, the option on other checks, the refusal of `autofix` and the command with or without a separate state root.
 - Through `gate run`, the row is green off a ticket branch, red with `receipt receipt-missing` on one without a receipt, and passes `--min-isolation` through (`packages/cli/src/gate/run-builtin.test.ts`).
