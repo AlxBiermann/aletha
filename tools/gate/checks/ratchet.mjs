@@ -1,8 +1,8 @@
 // Stage 1 check `ratchet` (PRD G-2, G-1): for source files the size and complexity thresholds and
-// the `node` preset of `@aletha/eslint-plugin`; for vitest's test files only the plugin's
-// `test` preset (#380: no skipped or retried tests, no timers), no thresholds; `tools/vendor/`
-// is not judged. The judged tree's ESLint runs with the protected config
-// `eslint.config.ratchet.js` over `packages/` and `tools/`; the config loads the plugin from
+// the `node` preset of `@aletha/eslint-plugin`; for vitest's test files the plugin's `test`
+// preset (#380: no skipped or retried tests, no timers) and `max-lines` 600 (#783), no other
+// threshold; `tools/vendor/` is not judged. The judged tree's ESLint runs with the protected
+// config `eslint.config.ratchet.js` over `packages/` and `tools/`; the config loads the plugin from
 // ALETHA_ESLINT_PLUGIN, which this check sets to the judging checkout's promoted plugin bundle
 // (`PLUGIN_BUNDLE`), so the judged tree's plugin sources never run. The judging checkout's
 // promoted CLI bundle (tools/lib/bundle.mjs) runs `aletha ratchet check --base`, which compares
