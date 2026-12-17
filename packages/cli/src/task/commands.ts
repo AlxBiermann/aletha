@@ -1,16 +1,25 @@
-// `aletha task new|list|show|set`: the commands that file and read the tasks of the local tracker.
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+// `aletha task new|list|show|set|block`: file, read and update tasks of the local tracker.
+import { mkdirSync, readFileSync, rmSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
 import {
   TASK_PRIORITIES,
   TASK_SIZES,
   TASK_STATUSES,
+  blockedMarkerPath,
   lintTaskBody,
   parseTaskFile,
 } from "@aletha/core";
 import type { TaskFile, TaskRecord, TaskStatus } from "@aletha/core";
-import { TaskFailure, createTask, readTasks, tasksFolder, writeRecord } from "./store.ts";
-import type { Task } from "./store.ts";
+import {
+  TaskFailure,
+  createTask,
+  localTracker,
+  readTasks,
+  replaceFile,
+  tasksFolder,
+  writeRecord,
+} from "./store.ts";
+import type { Task, Tracker } from "./store.ts";
 
 export interface FieldOptions {
   readonly status?: string;
@@ -178,7 +187,7 @@ function withStatus(task: Task, value: string): TaskRecord {
   if (record.status === "Done")
     throw new TaskFailure([`task: ${id} is Done; its status is not set by hand`]);
   if (record.status === "In progress") {
-    const line = `task: ${id} is In progress; its status changes only by aletha task start and done`;
+    const line = `task: ${id} is In progress; use aletha task block or aletha task done`;
     throw new TaskFailure([line]);
   }
   const status = settableStatus(value);
@@ -197,6 +206,38 @@ function withFields(task: Task, options: FieldOptions): TaskRecord {
   return record;
 }
 
+/** Update the stop hook's marker only after saving the decision. Undo it if the marker fails. */
+function saveDecision({ dir, root }: Tracker, before: TaskRecord, after: TaskRecord): void {
+  const marker = join(root, blockedMarkerPath(before.id));
+  writeRecord(dir, after);
+  try {
+    if (after.needsHuman) {
+      mkdirSync(dirname(marker), { recursive: true });
+      replaceFile(dirname(marker), basename(marker), "");
+    } else {
+      rmSync(marker, { force: true });
+    }
+  } catch (error) {
+    writeRecord(dir, before);
+    throw new TaskFailure([`task: cannot update ${marker}: ${(error as Error).message}`]);
+  }
+}
+
+/** `aletha task block <N> "<question>"`: hand the task to the human without losing its work. */
+export function runBlock(n: string, question: string): number {
+  return refusing(() => {
+    const tracker = localTracker(process.cwd());
+    const { record } = find(readTasks(tracker.dir), taskNumber(n));
+    const label = `#${String(record.id)}`;
+    if (record.status === "Done") throw new TaskFailure([`task: ${label} is Done`]);
+    if (question.trim() === "" || /[\r\n\u2028\u2029]/.test(question)) {
+      throw new TaskFailure(["task: the question must be one non-blank line"]);
+    }
+    saveDecision(tracker, record, { ...record, status: "Backlog", needsHuman: true, question });
+    console.log(`blocked: ${label}; the session can stop`);
+  });
+}
+
 /** `aletha task set <N> [--status Backlog|Ready] [--priority <P>] [--size <S>]`. */
 export function runSet(n: string, options: FieldOptions): number {
   return refusing(() => {
@@ -207,10 +248,11 @@ export function runSet(n: string, options: FieldOptions): number {
     ) {
       throw new TaskFailure(["task: set needs --status, --priority or --size"]);
     }
-    const dir = tasksFolder(process.cwd());
-    const task = find(readTasks(dir), taskNumber(n));
+    const tracker = localTracker(process.cwd());
+    const task = find(readTasks(tracker.dir), taskNumber(n));
     const record = withFields(task, options);
-    writeRecord(dir, record);
+    if (options.status === "Ready") saveDecision(tracker, task.record, record);
+    else writeRecord(tracker.dir, record);
     console.log(listLine({ ...task, record }));
   });
 }

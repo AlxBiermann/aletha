@@ -6,6 +6,7 @@ covers:
   - "packages/cli/src/hook/codecs.ts"
   - "packages/cli/src/hook/index.ts"
   - "packages/cli/src/hook/hook.test.ts"
+  - "packages/cli/src/hook/blocked-task.test.ts"
   - "packages/cli/src/hook/usage*"
   - "packages/cli/src/hook/rounds*"
   - "packages/cli/src/hook/start*"
@@ -425,7 +426,9 @@ and the work tree is unchanged.
 - Unit tests call `stopHook` with a fake gate runner for the guard's paths and the real `runGate`
   for configs; the SIGTERM row lets the check send SIGTERM to the hook (its parent) instead of
   waiting on a timer.
-- A `blocked-<N>` marker outlives the decision it waited for: nothing in the product removes it.
+- On the local tracker, `aletha task block <N> "<question>"` creates `blocked-<N>` and
+  `aletha task set <N> --status Ready` removes it. `blocked-task.test.ts` exercises both
+  decisions against a red `hook stop --local`. Other workflows manage their own markers.
 - A budget cut-off cannot tell load from a check the change made hang: both let the stop through
   without a verdict (#209). The stop gate is the agent's early signal, not the merge decision; a
   repository that uses `aletha hook stop` needs a gate before the merge that runs every check

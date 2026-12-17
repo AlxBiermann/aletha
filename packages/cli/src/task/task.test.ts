@@ -287,7 +287,7 @@ describe("aletha task store", () => {
     const repo = localRepo();
     fileTwo(repo);
     for (const [status, by] of [
-      ["In progress", "is In progress; its status changes only by aletha task start and done"],
+      ["In progress", "is In progress; use aletha task block or aletha task done"],
       ["Done", "is Done; its status is not set by hand"],
     ] as const) {
       const started = { ...record(repo, 2), status, branch: "work/2-export" };

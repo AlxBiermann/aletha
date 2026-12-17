@@ -34,9 +34,13 @@ status: verified
 - `aletha task show <N>`: `#<N> <title>`, one line of fields, `file: <absolute path of <N>.md>`, a
   blank line, the body.
 - `aletha task set <N> [--status Backlog|Ready] [--priority] [--size]`: prints the list line.
-  `Ready` is linted and clears `needsHuman` and `question`; `In progress` and `Done` are refused,
+  `Ready` is linted and clears the marker, `needsHuman` and `question`; `In progress` and `Done` are refused,
   naming `aletha task start` and `aletha task done`, and so is any status change of a task that
   is `In progress` or `Done`.
+- `aletha task block <N> "<question>"`: one non-blank line for a known task that is not Done.
+  Moves it to Backlog with `needsHuman` and the question, writes `.aletha/.cache/blocked-<N>`
+  under the state root and prints `blocked: #<N>; the session can stop`. Leaves the branch and
+  frozen criteria alone. Answer with `aletha task set <N> --status Ready`.
 - `aletha task next`: one decision, exit 0: `continue: #<N> <title> (<branch>)` for the lowest
   In progress task once `wip.maxInProgress` tasks are In progress; else `start: #<N> <title>` for
   the first Ready task without `needsHuman` whose `## Blocked by` tasks are all Done; else
@@ -47,16 +51,17 @@ status: verified
   branches, HEAD, `.git/config`): an unknown task; a status other than Ready or In progress; a
   body the lint refuses; a blocker that is not Done (`#<N> (<status>)`); the WIP limit reached by
   other tasks; uncommitted or untracked files in the work tree (when the state root is the work
-  tree, its `.aletha/tasks/` and `.aletha/evidence/` do not count); the policy's `base` not
-  found; the task's branch existing already for a Ready task; an invalid `criteria.json`, or for
-  a Ready task one that holds other criteria than its body. Otherwise the
+  tree, its `.aletha/tasks/` and `.aletha/evidence/` do not count); a missing `base` when a
+  branch must be created; a branch name collision on first start; an invalid `criteria.json`,
+  or on first start one that holds other criteria than the body. Otherwise the
   branch `<branchPrefix><N>-<slug>` (slug: lower case ASCII, runs of other characters as one `-`,
   at most 40) is created from `base` with `--no-track` and checked out, nothing fetched; the
   `## Proof criteria` section, normalised as Stage 0 does (LF, HTML comments dropped, trailing
   blanks removed, ticked boxes unticked), is frozen into `.aletha/evidence/<N>/criteria.json`
   under the state root with its sha256 (`criteria frozen now: <hash12> (<path>)`); the record
   becomes In progress with `branch`; the last line is `started: #<N> on <branch>`. An In progress
-  task is resumed: its branch checked out (created from `base` when it is gone), its frozen
+  task or a Ready task with a recorded branch is resumed: its branch checked out (created from
+  `base` when it is gone), its frozen
   criteria left as they are (`criteria frozen <date>: <hash12> (<path>)`), and the last line is
   `resumed: #<N> on <branch>`.
 - `aletha task done [--criteria-changed "<what and why>"]`: on the recorded branch of an In
@@ -102,8 +107,10 @@ blocked by `#2` is refused by `start`, so are the Backlog `#1` and `#2` with an 
 the work tree, with `main` still checked out and no criteria frozen; `start 2` freezes the
 criteria in the local folder and checks out `<branchPrefix>2-export-the-report-as-csv` (the
 prefix read from the policy fixture); `next` continues it; `start 3` names the blocker and the
-WIP limit; after `git switch main`, `start 2` resumes on the branch with the frozen file
-unchanged; a commit and `aletha evidence run P1` on the branch record the proof in the local
+WIP limit; after `git switch main`, `start 2` resumes on the branch. `block` refuses a Done or
+unknown task and a blank or multi-line question. Blocking `#2` writes the marker and `next`
+shows the question. After switching to `main`, Ready removes the marker and `start 2` returns
+to the existing branch with the frozen file unchanged. A commit and `aletha evidence run P1` on the branch record the proof in the local
 folder. `done` refuses a missing proof, an untracked `output.csv`, changed criteria without an
 explanation, a failed re-run after recording the new text, date, hash and reason, a proof that
 creates `output.csv` and a red exec check. The task stays In progress. With both gate rows

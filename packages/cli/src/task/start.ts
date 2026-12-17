@@ -104,27 +104,27 @@ export function readFrozen(root: string, id: number): FrozenCriteria | null {
   }
 }
 
-/**
- * What freezes the criteria of `task` when nothing is frozen and returns the line `start` prints.
- * A Ready task's frozen record must hold its live criteria (one a failed start left behind);
- * another one is refused before anything is written. A resumed task keeps what is frozen.
- */
+/** Answering a block puts a started task back in Ready without forgetting its branch. */
+const resuming = ({ record }: Task): boolean =>
+  record.branch !== null || record.status === "In progress";
+
+/** A first start may reuse a failed start's freeze only if it matches. Resumes keep it as is. */
 function planFreeze(root: string, task: Task): () => string {
   const { id } = task.record;
   const file = criteriaFile(root, id);
   const frozen = readFrozen(root, id);
+  if (frozen !== null) {
+    if (!resuming(task) && normaliseTaskCriteria(task.body) !== frozen.criteria) {
+      throw new TaskFailure([
+        `task: ${file} holds other criteria than #${String(id)} (frozen ${frozen.frozenAt}, ${frozen.hash.slice(0, 12)}); delete it to freeze the current ones`,
+      ]);
+    }
+    return () => `criteria frozen ${frozen.frozenAt}: ${frozen.hash.slice(0, 12)} (${file})`;
+  }
   const criteria = normaliseTaskCriteria(task.body);
   // The lint `startRefusals` runs requires a proof criterion, so the section is never empty.
   if (criteria === null) throw new Error(`task #${String(id)} has no proof criteria to freeze`);
   const record = freezeTaskCriteria(id, criteria, new Date().toISOString().slice(0, 10), sha256);
-  if (frozen !== null && task.record.status === "Ready" && frozen.hash !== record.hash) {
-    throw new TaskFailure([
-      `task: ${file} holds other criteria than #${String(id)} (frozen ${frozen.frozenAt}, ${frozen.hash.slice(0, 12)}); delete it to freeze the current ones`,
-    ]);
-  }
-  if (frozen !== null) {
-    return () => `criteria frozen ${frozen.frozenAt}: ${frozen.hash.slice(0, 12)} (${file})`;
-  }
   return () => {
     mkdirSync(join(root, evidenceDir(id)), { recursive: true });
     writeFileSync(file, `${JSON.stringify(record, null, 2)}\n`);
@@ -132,18 +132,14 @@ function planFreeze(root: string, task: Task): () => string {
   };
 }
 
-/**
- * The branch of `task` and the git command that checks it out: a Ready task's new branch is
- * created from the policy's `base` (refused when it exists already or `base` is missing); an In
- * progress task's branch is checked out, or created from `base` when it is gone.
- */
+/** Check out the recorded branch or create it from `base`; never take over a name collision. */
 function checkOut(tracker: Tracker, task: Task): { branch: string; args: string[] } {
   const { top, policy } = tracker;
   const { record, title } = task;
   const branch = record.branch ?? taskBranch(policy.branchPrefix, record.id, title);
   const exists = hasCommit(top, `refs/heads/${branch}`);
-  if (exists && record.status === "In progress") {
-    return { branch, args: ["switch", "--quiet", branch] };
+  if (exists && resuming(task)) {
+    return { branch, args: ["switch", "--quiet", "--", branch] };
   }
   if (exists) {
     throw new TaskFailure([
@@ -156,9 +152,8 @@ function checkOut(tracker: Tracker, task: Task): { branch: string; args: string[
 
 /**
  * `aletha task start <N>`: refused, with nothing changed, unless the task may start (`startRefusals`),
- * the work tree is clean, and the base or the task's branch is there. A Ready task gets its
- * criteria frozen, its branch from `base` and the status In progress; an In progress task is
- * resumed on its branch, its frozen criteria left as they are.
+ * the work tree is clean, and the base or the task's branch is there. Only a first start freezes
+ * the live criteria; a resumed task keeps its original freeze even after a human decision.
  */
 export function runStart(n: string): number {
   return refusing(() => {
@@ -174,7 +169,7 @@ export function runStart(n: string): number {
     console.log(freeze());
     gitOk(tracker.top, args);
     writeRecord(tracker.dir, { ...task.record, status: "In progress", branch });
-    const verb = task.record.status === "In progress" ? "resumed" : "started";
+    const verb = resuming(task) ? "resumed" : "started";
     console.log(`${verb}: #${String(task.record.id)} on ${branch}`);
   });
 }
