@@ -128,12 +128,12 @@ more section below, with `- **Shown in:** #<ticket>`.
   printer and keep the decision to quote a name separate from escaping it.
 - **Shown in:** #1014
 
-## Separate a read-only probe from a refusal to write
+## Keep the fallback specific to the input and the caller
 
-- **Smell:** a probe catches a whole chain of reads, filtering and sorting. A bug in that chain
-  looks like a missing folder or an unwired hook.
-- **Recipe:** protect only the filesystem call or `JSON.parse`. Keep the empty result for a path
-  the system cannot inspect or list, then filter and sort outside the catch. Treat a `SyntaxError`
-  as unwired when looking for a command, but refuse the same input with the file and fix when
-  planning a merge. Rethrow unexpected errors in both cases.
-- **Shown in:** #1018
+- **Smell:** a catch around decoding or parsing treats every exception as malformed input.
+  Printing the parser's message instead can leak the response body or the results file.
+- **Recipe:** prepare the text first and protect only the conversion. Keep the original encoded
+  path on `URIError`. On a `JSON.parse` `SyntaxError`, let the HTTP status decide how to report a
+  non-JSON response, but refuse an invalid results file before sending anything. Rethrow other
+  errors.
+- **Shown in:** #1016
