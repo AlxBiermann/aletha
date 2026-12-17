@@ -15,6 +15,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { initScratchGit } from "../testing/index.ts";
 import { workTreeFingerprint } from "./fingerprint.ts";
 import { startHook } from "./start.ts";
 import type { StartHarness } from "./start.ts";
@@ -56,7 +57,7 @@ function repo(): string {
     });
     if (result.status !== 0) throw new Error(`git ${args.join(" ")}: ${result.stderr}`);
   };
-  git("init", "-q", "-b", "main");
+  initScratchGit({ cwd: dir, env: ENV, quiet: true, branch: "main" });
   writeFileSync(join(dir, "a.txt"), "one\n");
   git("add", "-A");
   git("commit", "-q", "-m", "base");

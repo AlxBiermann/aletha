@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "issue": 1005,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Scratch repos, bare origins and clones disable maintenance locally before use; immediate copy preserves config and HEAD",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/testing/scratch-git.test.ts -t 'sets local maintenance before first use'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1005/P1.txt",
+      "sourceHash": "1a3d8ea70e604f6e668b1b194c1ea4b1db33baf55dd54a6c6bd21108475e9e03",
+      "changeHash": "53d2ac80a080fd652bffbf5c136ea1231b92e35766e5828ece136799f890e589"
+    },
+    {
+      "id": "P2",
+      "claim": "Invalid init and non-clone targets fail without touching the parent or global config",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/testing/scratch-git.test.ts -t 'refuses a failed scratch init'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1005/P2.txt",
+      "sourceHash": "1a3d8ea70e604f6e668b1b194c1ea4b1db33baf55dd54a6c6bd21108475e9e03",
+      "changeHash": "53d2ac80a080fd652bffbf5c136ea1231b92e35766e5828ece136799f890e589"
+    },
+    {
+      "id": "P3",
+      "claim": "Hook and usage recording tests pass with shared scratch setup",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/hook/edit.test.ts packages/cli/src/hook/fingerprint.test.ts packages/cli/src/hook/hook.test.ts packages/cli/src/hook/local.test.ts packages/cli/src/hook/rounds.test.ts packages/cli/src/hook/start.test.ts packages/cli/src/hook/untouched.test.ts packages/cli/src/hook/usage.test.ts packages/cli/src/usage/record.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1005/P3.txt",
+      "sourceHash": "1a3d8ea70e604f6e668b1b194c1ea4b1db33baf55dd54a6c6bd21108475e9e03",
+      "changeHash": "53d2ac80a080fd652bffbf5c136ea1231b92e35766e5828ece136799f890e589"
+    },
+    {
+      "id": "P4",
+      "claim": "Subagent usage tests pass with linked scratch worktrees",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/usage/subagents.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1005/P4.txt",
+      "sourceHash": "1a3d8ea70e604f6e668b1b194c1ea4b1db33baf55dd54a6c6bd21108475e9e03",
+      "changeHash": "53d2ac80a080fd652bffbf5c136ea1231b92e35766e5828ece136799f890e589"
+    },
+    {
+      "id": "P5",
+      "claim": "Static gate passes for the reviewed scratch Git setup and migrated tests",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1005/P5.txt",
+      "sourceHash": "1a3d8ea70e604f6e668b1b194c1ea4b1db33baf55dd54a6c6bd21108475e9e03",
+      "changeHash": "53d2ac80a080fd652bffbf5c136ea1231b92e35766e5828ece136799f890e589"
+    }
+  ]
+}
