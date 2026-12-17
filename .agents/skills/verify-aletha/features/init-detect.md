@@ -24,8 +24,9 @@ status: verified
   `react`), else `node`, whose fact names every row:
   `no dependency electron, next, @angular/core, nuxt, vue, solid-js, or vite with react`.
   `dependencies` and `devDependencies` count, no other list. `aletha init` adds the `solid`
-  preset on top of `node` for Solid. Until their presets land (#689, #688), `angular`, `nuxt`
-  and `vue` get the presets of `node`.
+  preset on top of `node` for Solid (checked by `packages/core/src/init-gate.test.ts` and
+  `packages/cli/src/init/gate-plan.test.ts`). Until their presets land (#689, #688), `angular`,
+  `nuxt` and `vue` get the presets of `node`.
 - `package manager`: the `packageManager` field of `package.json` decides (`pnpm@11.25.0` gives
   `pnpm`), also over lockfiles; without the field the root's lockfile (`pnpm-lock.yaml`;
   `package-lock.json` or `npm-shrinkwrap.json`; `yarn.lock`; `bun.lock` or `bun.lockb`); without
@@ -91,8 +92,9 @@ Run `node .agents/skills/verify-aletha/scripts/drive.mjs init-detect`. It copies
 fixture under `fixtures/reference/` without its install and build output (`node_modules`, `dist`,
 `.next`) and asserts the exact six lines, the package manager line built from the fixture's own
 `packageManager` field. For `fixtures/reference/solid/` the first line must be
-`stack: solid (dependency solid-js)`. It runs `init --help` and asserts the `--cli` default on a root without
-package.json, `npx --yes aletha@<version>` with the version of `packages/cli/package.json`. In a copy of `fixtures/init/detect/harnesses/` it asserts the four
+`stack: solid (dependency solid-js)`. It runs `init --help` and asserts the `--cli` default on a
+root without `package.json`, `npx --yes aletha@<version>` with the version of
+`packages/cli/package.json`. In a copy of `fixtures/init/detect/harnesses/` it asserts the four
 harnesses, the workflow file and `npm (package-lock.json)`, and that the run left every path and
 every file's content as it was; then it adds a workflow file whose name holds a line break and a
 forged line, and asserts the refusal with the name escaped. In a copy of

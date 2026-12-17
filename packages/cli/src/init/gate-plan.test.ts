@@ -371,10 +371,12 @@ describe("the planned gate and ratchet config, run by the real tools", SPAWNS, (
 
     const app = join(dir, "src/App.jsx");
     const source = readFileSync(app, "utf8");
+    const root = "export function App() {";
+    expect(source).toContain(root);
     const derived = `export function App(props) {
   const [, setTitle] = createSignal("");
   createEffect(() => setTitle(props.title));`;
-    writeFileSync(app, source.replace("export function App() {", derived));
+    writeFileSync(app, source.replace(root, derived));
 
     const grown = await gate(dir, ["ratchet"]);
     expect(grown.green).toBe(false);
