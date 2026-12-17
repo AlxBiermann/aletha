@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "issue": 843,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The generated Solid skill passes lint with recorded runs",
+      "command": "node packages/cli/src/bin.ts verify lint fixtures/verify-generated/solid/verify-reference-app --require-verified",
+      "expectExit": 0,
+      "expectOutput": "^verify lint ok: verify-reference-app \\([3-5] feature\\(s\\), [1-5] verified\\)$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/843/P1.txt",
+      "sourceHash": "561fcb35ee34817a77aec6aa792d8a003f40d40dbeb7effd80edba2979c11c0e",
+      "changeHash": "8cf0da0663399df722ad75f984e009e6530590c75e9d46da7df5b4d0b16cfe29"
+    },
+    {
+      "id": "P2",
+      "claim": "Solid has three to five feature maps apart from the README",
+      "command": "n=$(ls fixtures/verify-generated/solid/verify-reference-app/features/*.md | grep -cv '/README\\.md$'); echo \"$n maps\"; test \"$n\" -ge 3 && test \"$n\" -le 5",
+      "expectExit": 0,
+      "expectOutput": "^[3-5] maps$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/843/P2.txt",
+      "sourceHash": "561fcb35ee34817a77aec6aa792d8a003f40d40dbeb7effd80edba2979c11c0e",
+      "changeHash": "8cf0da0663399df722ad75f984e009e6530590c75e9d46da7df5b4d0b16cfe29"
+    },
+    {
+      "id": "P3",
+      "claim": "No references to the Aletha harness or other generated examples",
+      "command": "! grep -rnE 'verify-aletha|reference-solid|drive\\.mjs|verify-generated/(vite-react|next|electron|angular|vue)' fixtures/verify-generated/solid",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/843/P3.txt",
+      "sourceHash": "561fcb35ee34817a77aec6aa792d8a003f40d40dbeb7effd80edba2979c11c0e",
+      "changeHash": "8cf0da0663399df722ad75f984e009e6530590c75e9d46da7df5b4d0b16cfe29"
+    },
+    {
+      "id": "P4",
+      "claim": "Changing the app module invalidates the recorded runs",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'd=fixtures/verify-generated/solid/verify-reference-app; printf \"// changed\\n\" >> $d/app.mjs && node packages/cli/src/bin.ts verify lint $d'",
+      "expectExit": 1,
+      "expectOutput": "status verified without a recorded passing run",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/843/P4.txt",
+      "sourceHash": "561fcb35ee34817a77aec6aa792d8a003f40d40dbeb7effd80edba2979c11c0e",
+      "changeHash": "8cf0da0663399df722ad75f984e009e6530590c75e9d46da7df5b4d0b16cfe29"
+    },
+    {
+      "id": "P5",
+      "claim": "Doctor rejects a missing Solid install and gives the install command",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'node packages/cli/src/bin.ts verify doctor --skill fixtures/verify-generated/solid/verify-reference-app --root fixtures/reference/solid'",
+      "expectExit": 1,
+      "expectOutput": "^✖ doctor: .*install",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/843/P5.txt",
+      "sourceHash": "561fcb35ee34817a77aec6aa792d8a003f40d40dbeb7effd80edba2979c11c0e",
+      "changeHash": "8cf0da0663399df722ad75f984e009e6530590c75e9d46da7df5b4d0b16cfe29"
+    }
+  ]
+}
