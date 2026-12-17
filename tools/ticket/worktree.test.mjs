@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { initScratchGit } from "../../fixtures/git/scratch.ts";
 import {
   GIT_DIRS,
   finishPlan,
@@ -59,7 +60,7 @@ beforeEach(() => {
     GIT_COMMITTER_NAME: "probe",
     GIT_COMMITTER_EMAIL: "probe@example.invalid",
   };
-  git(repo, "init", "-q", "-b", "main");
+  initScratchGit({ cwd: repo, env, quiet: true, branch: "main" });
   writeFileSync(join(repo, ".gitignore"), "node_modules/\n");
   writeFileSync(join(repo, "a.txt"), "a\n");
   git(repo, "add", "-A");
