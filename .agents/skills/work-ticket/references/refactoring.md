@@ -102,10 +102,19 @@ more section below, with `- **Shown in:** #<ticket>`.
   into its message.
 - **Shown in:** #872
 
+## Distinguish transcript noise from a broken usage record
+
+- **Smell:** a catch around parsing and filtering treats every failure as a malformed line. A
+  parser's message can also quote private transcript text.
+- **Recipe:** put only `JSON.parse` inside the `try` and handle only `SyntaxError`. Skip that line
+  in a live transcript, but collect `line <n>: not JSON` in a committed usage file. Check the
+  parsed value outside the catch and rethrow unexpected failures.
+- **Shown in:** #1024
+
 ## Distinguish a malformed pattern from a failed validator
 
-- **Smell:** A pattern validator catches every exception and reports it as a mistake in the
-  caller's regular expression.
+- **Smell:** `aletha/no-swallowed-catch` in `compiles` in `packages/core/src/electron-boundaries.ts`:
+  the validator reports every exception as a mistake in the caller's regular expression.
 - **Recipe:** Put only `new RegExp(pattern)` in the `try` block. Return `false` for a `SyntaxError`
   so the schema reports the offending key with its usual message. Rethrow any other error.
 - **Shown in:** #1027
