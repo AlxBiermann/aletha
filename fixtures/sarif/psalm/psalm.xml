@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<psalm errorLevel="3" errorBaseline="psalm-baseline.xml" findUnusedCode="false">
+    <projectFiles>
+        <file name="probe.php" />
+    </projectFiles>
+    <issueHandlers>
+        <MissingReturnType errorLevel="info" />
+    </issueHandlers>
+</psalm>

@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { runCli } from "../testing/index.ts";
+import { configureScratchGit, initScratchGit, runCli } from "../testing/index.ts";
 import { LocalError, localFolder, stateRoot } from "./folder.ts";
 
 /** Tests here run git as a child process. */
@@ -48,7 +48,7 @@ function repo(name = "app"): string {
   const tree = join(temp(), name);
   mkdirSync(join(tree, "src"), { recursive: true });
   writeFileSync(join(tree, "src/main.ts"), "export {};\n");
-  git(tree, "init", "-q", "-b", "main");
+  initScratchGit({ cwd: tree, env: ENV, quiet: true, branch: "main" });
   git(tree, "add", "-A");
   git(tree, "commit", "-q", "-m", "base");
   return tree;
@@ -95,6 +95,8 @@ describe("localFolder", () => {
   it("names a work tree of a bare repository after the common dir without .git", SLOW, () => {
     const bare = join(temp(), "foo.git");
     git(repo(), "clone", "-q", "--bare", ".", bare);
+    configureScratchGit({ cwd: bare, env: ENV, bare: true });
+    expect(git(bare, "rev-parse", "--is-bare-repository").trim()).toBe("true");
     const linked = join(temp(), "checkout");
     git(bare, "worktree", "add", "-q", linked, "main");
     const home = temp();

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ratchetCommands } from "./init-gate.ts";
-import { LINT_CONFIG_PATHS, LINT_PRESET_ROWS } from "./lint-preset-rows.ts";
+import { LINT_CONFIG_PATHS, LINT_PRESET_ROWS, lintPresetAt } from "./lint-preset-rows.ts";
 
 const RUFF_ARGS =
   "check --config .aletha/ratchet/ruff.toml --ignore-noqa --output-format sarif --output-file {reports}ruff.sarif --exit-zero .";
@@ -48,9 +48,10 @@ describe("LINT_PRESET_ROWS", () => {
       ".aletha/ratchet pyproject.toml poetry.lock",
       ".aletha/ratchet pyproject.toml requirements.txt",
     ]);
-    expect(
-      (["cargo", "maven", "gradle", "composer"] as const).map((tool) => LINT_PRESET_ROWS[tool]),
-    ).toEqual([undefined, undefined, undefined, undefined]);
+    expect((["maven", "gradle"] as const).map((tool) => LINT_PRESET_ROWS[tool])).toEqual([
+      undefined,
+      undefined,
+    ]);
   });
 
   it("writes a ruff config with the thresholds ruff has, one shared by the python build tools", () => {
@@ -60,6 +61,8 @@ describe("LINT_PRESET_ROWS", () => {
     expect(LINT_CONFIG_PATHS).toEqual([
       ".aletha/ratchet/ruff.toml",
       ".aletha/ratchet/.golangci.yml",
+      ".aletha/ratchet/clippy.toml",
+      ".aletha/ratchet/phpmd.yml",
     ]);
     const settings = (config?.text ?? "").split("\n").filter((line) => !line.startsWith("#"));
     expect(settings).toEqual([
@@ -151,6 +154,171 @@ describe("LINT_PRESET_ROWS", () => {
       "  max-issues-per-linter: 0",
       "  max-same-issues: 0",
       "  uniq-by-line: false",
+      "",
+    ]);
+  });
+
+  it("gives cargo the clippy step: every target of the workspace, --locked only with Cargo.lock, phase exec", () => {
+    const row = LINT_PRESET_ROWS.cargo;
+    if (row === undefined) throw new Error("cargo has no lint preset");
+    // the threshold lints forced to warnings, so no #[allow] or [lints] table hides them, and
+    // every denied lint capped at a warning, so it is counted, not a failed build
+    const lints =
+      "--cap-lints warn --force-warn clippy::cognitive_complexity --force-warn clippy::too_many_arguments --force-warn clippy::too_many_lines --force-warn clippy::excessive_nesting";
+    // the messages into a file first, then the converter: no pipe hides cargo's exit
+    const run = (cargo: string) =>
+      `CLIPPY_CONF_DIR=.aletha/ratchet ${cargo} --workspace --all-targets --message-format=json -- ${lints} > {reports}clippy.json && clippy-sarif --input {reports}clippy.json --output {reports}clippy.sarif`;
+    const step = {
+      id: "clippy",
+      run: run("cargo clippy"),
+      phase: "exec",
+      admission: ["Cargo.toml", ".cargo/config.toml", "rust-toolchain.toml", "rust-toolchain"],
+      install:
+        'a `rust-toolchain.toml` that pins the toolchain with clippy (`channel = "<version>"`, `components = ["clippy"]`) and `cargo install --locked clippy-sarif@<version>` on every machine and runner that runs the gate (no file of the repository pins clippy-sarif)',
+    };
+    expect(lintPresetAt(row, ["Cargo.toml", "src"])).toEqual({ steps: [step], config: row.config });
+    expect(lintPresetAt(row, ["Cargo.lock", "Cargo.toml"])).toEqual({
+      steps: [{ ...step, run: run("cargo clippy --locked") }],
+      config: row.config,
+    });
+    // an exec step: the ratchet-exec row runs it, the static ratchet row does not exist
+    const { check, checkExec } = ratchetCommands({ cli: "npx aletha", sarifSteps: [row.step] });
+    expect(check).toBeUndefined();
+    expect(checkExec?.split(" --admit-new-rules-if-changed ")[1]).toBe(
+      ".aletha/ratchet Cargo.toml .cargo/config.toml rust-toolchain.toml rust-toolchain",
+    );
+    // a row without `instead` is the same at every root
+    const uv = LINT_PRESET_ROWS.uv;
+    expect(uv && lintPresetAt(uv, ["Cargo.lock"])).toEqual({
+      steps: [uv?.step],
+      config: uv?.config,
+    });
+  });
+
+  it("writes a clippy config with the thresholds clippy has, and no other setting", () => {
+    const config = LINT_PRESET_ROWS.cargo?.config;
+    expect(config?.path).toBe(".aletha/ratchet/clippy.toml");
+    const settings = (config?.text ?? "").split("\n").filter((line) => !line.startsWith("#"));
+    expect(settings).toEqual([
+      "cognitive-complexity-threshold = 10",
+      "too-many-arguments-threshold = 4",
+      "too-many-lines-threshold = 60",
+      // clippy counts the function's body: 4 lets a free function nest three blocks, as max-depth 3
+      "excessive-nesting-threshold = 4",
+      "",
+    ]);
+  });
+
+  it("gives composer the phpmd step: the whole root from the ruleset's folder, suppressions reported, phase exec", () => {
+    const excludes = [
+      // dependencies at any depth; Composer's vendor/ and the build output at the root only
+      "node_modules/*",
+      ...["vendor", "dist", "build", "out", ".next", ".angular", ".nuxt", ".output", ".vinxi"].map(
+        (folder) => `$root/${folder}/*`,
+      ),
+      "$root/coverage/*",
+      "$root/.aletha/*",
+    ].map((pattern) => `--exclude "${pattern}"`);
+    const run = [
+      // PDepend skips every file below a folder named like a VCS folder: refuse such a root
+      `root=$(pwd -P) && if printf '%s' "$root" | grep -Eiq '/(\\.git|\\.svn|cvs|\\.bzr|\\.hg|sccs)'; then`,
+      'echo "phpmd would skip every file: a folder of $root starts with .git, .svn, CVS, .bzr, .hg or SCCS" >&2;',
+      // the protected folder as working directory: no pdepend.yml of the root is read
+      'exit 1; fi && cd .aletha/ratchet && { GITHUB_ACTIONS=false "$root/vendor/bin/phpmd" analyze',
+      "--ruleset phpmd.yml --strict --quiet --ignore-violations-on-exit",
+      ...excludes,
+      '--reportfile-sarif "$root/{reports}phpmd.sarif" --reportfile-text "$root/{reports}phpmd.txt" "$root"',
+      // a parse error exits 3: its line of the text report goes to stderr, the exit stays
+      `|| { status=$?; awk 'index($0, "\\t-\\t")' "$root/{reports}phpmd.txt" >&2; exit "$status"; }; }`,
+    ].join(" ");
+    const row = LINT_PRESET_ROWS.composer;
+    expect(row).toEqual({
+      step: {
+        id: "phpmd",
+        run,
+        phase: "exec",
+        admission: ["composer.json", "composer.lock"],
+        install: "`composer require --dev phpmd/phpmd:^3` (pinned in `composer.lock`)",
+      },
+      config: row?.config,
+      also: row?.also,
+    });
+    const { check, checkExec } = ratchetCommands({
+      cli: "npx aletha",
+      sarifSteps: row ? [row.step] : [],
+    });
+    expect(check).toBeUndefined();
+    expect(checkExec?.split(" --admit-new-rules-if-changed ")[1]).toBe(
+      ".aletha/ratchet composer.json composer.lock",
+    );
+  });
+
+  it("gives composer the psalm step when the root has a psalm config: after phpmd, phase exec", () => {
+    const row = LINT_PRESET_ROWS.composer;
+    if (row === undefined) throw new Error("composer has no lint preset");
+    const psalm = {
+      id: "psalm",
+      run: [
+        // the repository's own config; no baseline file, no cache; infos stay out of the log
+        "{ vendor/bin/psalm --no-progress --no-cache --ignore-baseline --report-show-info=false",
+        // one line per issue type, also on GitHub Actions; exit 2 (errors found) passes on
+        '--output-format=count --report={reports}psalm.sarif || [ "$?" -eq 2 ]; }',
+      ].join(" "),
+      phase: "exec",
+      admission: ["composer.json", "composer.lock", "psalm.xml", "psalm.xml.dist"],
+      install: "`composer require --dev vimeo/psalm` (pinned in `composer.lock`)",
+    };
+    for (const config of ["psalm.xml", "psalm.xml.dist"]) {
+      expect(lintPresetAt(row, ["composer.json", "composer.lock", config, "src"])).toEqual({
+        steps: [row.step, psalm],
+        config: row.config,
+      });
+    }
+    // both run in the ratchet-exec row, phpmd first; a new psalm.xml admits new rules
+    const { steps } = lintPresetAt(row, ["composer.json", "psalm.xml.dist"]);
+    const { check, checkExec } = ratchetCommands({ cli: "npx aletha", sarifSteps: steps });
+    expect(check).toBeUndefined();
+    expect(checkExec).toContain(
+      ' && rm -rf .aletha/.cache/ratchet-psalm && mkdir -p .aletha/.cache/ratchet-psalm && ( { vendor/bin/psalm --no-progress --no-cache --ignore-baseline --report-show-info=false --output-format=count --report=.aletha/.cache/ratchet-psalm/psalm.sarif || [ "$?" -eq 2 ]; } ) && npx aletha ratchet check --sarif .aletha/.cache/ratchet-phpmd/*.sarif .aletha/.cache/ratchet-psalm/*.sarif ',
+    );
+    expect(checkExec?.split(" --admit-new-rules-if-changed ")[1]).toBe(
+      ".aletha/ratchet composer.json composer.lock psalm.xml psalm.xml.dist",
+    );
+  });
+
+  it("gives composer no psalm step without a psalm config", () => {
+    const row = LINT_PRESET_ROWS.composer;
+    if (row === undefined) throw new Error("composer has no lint preset");
+    // a Psalm baseline or PHPStan's config is not Psalm's config
+    const entries = ["composer.json", "composer.lock", "psalm-baseline.xml", "phpstan.neon", "src"];
+    expect(lintPresetAt(row, entries)).toEqual({ steps: [row.step], config: row.config });
+    // no other row has a further step
+    const others = Object.entries(LINT_PRESET_ROWS).filter(([tool]) => tool !== "composer");
+    expect(others.map(([, other]) => other.also)).toEqual(others.map(() => undefined));
+  });
+
+  it("writes a phpmd ruleset with the thresholds PHPMD has, each the largest value that passes", () => {
+    const config = LINT_PRESET_ROWS.composer?.config;
+    expect(config?.path).toBe(".aletha/ratchet/phpmd.yml");
+    const settings = (config?.text ?? "").split("\n").filter((line) => !line.startsWith("#"));
+    expect(settings).toEqual([
+      "rules:",
+      // PHPMD 3 reports a value above maximum
+      "  - ref: rulesets/codesize.xml/CyclomaticComplexity",
+      "    properties:",
+      "      maximum: 10",
+      "  - ref: rulesets/codesize.xml/ExcessiveParameterList",
+      "    properties:",
+      "      maximum: 4",
+      // blank and comment lines not counted, as the ESLint ratchet counts them
+      "  - ref: rulesets/codesize.xml/ExcessiveMethodLength",
+      "    properties:",
+      "      maximum: 60",
+      "      ignore-whitespace: true",
+      "  - ref: rulesets/codesize.xml/ExcessiveClassLength",
+      "    properties:",
+      "      maximum: 400",
+      "      ignore-whitespace: true",
       "",
     ]);
   });

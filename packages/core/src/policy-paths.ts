@@ -25,32 +25,33 @@ export const OUTSIDE_AGENT_PATHS = "(outside agentPaths)";
 
 const compiled = new Map<string, RegExp>();
 
-function escape(char: string): string {
+function segmentToken(char: string): string {
+  if (char === "*") return "[^/]*";
+  if (char === "?") return "[^/]";
   return /[.+^${}()|[\]\\]/.test(char) ? `\\${char}` : char;
+}
+
+function isGlobstar(pattern: string, i: number): boolean {
+  return (
+    pattern.startsWith("**", i) &&
+    (i === 0 || pattern.charAt(i - 1) === "/") &&
+    (i + 2 === pattern.length || pattern.charAt(i + 2) === "/")
+  );
 }
 
 function compile(pattern: string, flags: string): RegExp {
   let source = "";
   for (let i = 0; i < pattern.length; i++) {
-    const char = pattern.charAt(i);
-    if (char === "*" && pattern.charAt(i + 1) === "*") {
-      const startsSegment = i === 0 || pattern.charAt(i - 1) === "/";
-      const endsPattern = i + 2 === pattern.length;
-      if (startsSegment && pattern.charAt(i + 2) === "/") {
-        source += "(?:[^/]*/)*";
-        i += 2;
-        continue;
-      }
-      if (startsSegment && endsPattern) {
-        // Any character: `.` stops at the line terminators \n, \r, U+2028 and U+2029.
-        source += "[\\s\\S]*";
-        i += 1;
-        continue;
-      }
+    if (!isGlobstar(pattern, i)) {
+      source += segmentToken(pattern.charAt(i));
+    } else if (i + 2 === pattern.length) {
+      // Any character: `.` stops at the line terminators \n, \r, U+2028 and U+2029.
+      source += "[\\s\\S]*";
+      break;
+    } else {
+      source += "(?:[^/]*/)*";
+      i += 2; // Consume the slash with ** so it can match zero directories.
     }
-    if (char === "*") source += "[^/]*";
-    else if (char === "?") source += "[^/]";
-    else source += escape(char);
   }
   return new RegExp(`^${source}$`, flags);
 }

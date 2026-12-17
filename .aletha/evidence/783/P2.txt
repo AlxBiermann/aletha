@@ -1,0 +1,4 @@
+$ node tools/gate/launch.mjs --only ratchet
+✔ ratchet
+
+gate: GREEN

@@ -13,7 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { runCli } from "../testing/index.ts";
+import { initScratchGit, runCli } from "../testing/index.ts";
 
 /** Tests here run git as a child process. */
 const SLOW = { timeout: 30_000 };
@@ -62,7 +62,7 @@ function localRepo(): { tree: string; folder: string; env: NodeJS.ProcessEnv } {
   const tree = join(temp(), "app");
   mkdirSync(join(tree, "src"), { recursive: true });
   writeFileSync(join(tree, "src/main.ts"), "export {};\n");
-  git(tree, "init", "-q", "-b", "main");
+  initScratchGit({ cwd: tree, env: ENV, quiet: true, branch: "main" });
   git(tree, "add", "-A");
   git(tree, "commit", "-q", "-m", "base");
   const home = temp();

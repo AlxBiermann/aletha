@@ -1,6 +1,6 @@
 /**
  * The lint preset of each build tool of `BUILD_TOOLS` (`init-detect.ts`) that has one: the SARIF
- * step `aletha init` adds to the ratchet (`init-sarif-step.ts`) and the linter config it writes
+ * steps `aletha init` adds to the ratchet (`init-sarif-step.ts`) and the linter config it writes
  * under `.aletha/ratchet/`, holding the ratchet's thresholds (docs/architecture/ratchet.md). A tool
  * without a row gets no step. See docs/architecture/init-gate.md, "Lint presets of the build tools".
  */
@@ -16,13 +16,28 @@ export interface LintConfigFile {
 }
 
 /**
- * A build tool's lint preset: its step, whose `install` says how the repository adds the linter at
- * a pinned version (the baseline next step and the ratchet row's `fix` name it; `init` installs
- * nothing), and its config.
+ * A preset's SARIF step, whose `install` says how the repository adds the linter at a pinned
+ * version (the baseline next step and the ratchet row's `fix` name it; `init` installs nothing).
  */
+export type LintStep = SarifStep & { readonly install: string };
+
+/** A build tool's lint preset at a root: its steps and the config `init` writes for them. */
 export interface LintPreset {
-  readonly step: SarifStep & { readonly install: string };
+  readonly steps: readonly LintStep[];
   readonly config: LintConfigFile;
+}
+
+/**
+ * A row of `LINT_PRESET_ROWS`: a step and its config; the step's `run` when the root has `entry`
+ * instead, as `BUILD_TOOL_ROWS` chooses a build tool's row (`Cargo.lock`: `--locked`); and `also`,
+ * a further step the root gets when it has one of `entries`: the config of a linter the repository
+ * configures itself, which `init` cannot write.
+ */
+export interface LintPresetRow {
+  readonly step: LintStep;
+  readonly config: LintConfigFile;
+  readonly instead?: readonly [entry: string, run: string];
+  readonly also?: { readonly entries: readonly string[]; readonly step: LintStep };
 }
 
 /** A TOML array of strings. */
@@ -122,7 +137,7 @@ const RUFF_CONFIG: LintConfigFile = {
  * config ruff cannot read still exits non-zero. The version `install` pins shows in
  * `pyproject.toml` or in the tool's file of `admission`, so an upgrade changes an admission path.
  */
-function ruff(command: string, admission: string, install: string): LintPreset {
+function ruff(command: string, admission: string, install: string): LintPresetRow {
   const options = `--config ${RUFF_CONFIG.path} --ignore-noqa --output-format sarif`;
   return {
     step: {
@@ -236,7 +251,7 @@ export const GOLANGCI_LINT_INSTALL =
  * discover, so no config of the repository loads a plugin, and the phase is `static`;
  * `--issues-exit-code 0` passes findings on with exit 0.
  */
-const GOLANGCI_LINT: LintPreset = {
+const GOLANGCI_LINT: LintPresetRow = {
   step: {
     id: "golangci-lint",
     run: golangciLintRun(
@@ -252,7 +267,193 @@ const GOLANGCI_LINT: LintPreset = {
   config: GOLANGCI_CONFIG,
 };
 
-export const LINT_PRESET_ROWS: Readonly<Partial<Record<BuildToolName, LintPreset>>> = {
+/**
+ * clippy's config: the four thresholds clippy has. `excessive-nesting-threshold` counts every
+ * block, a function's body and each `impl` and `mod` block around it among them, and reports the
+ * block one deeper than the threshold: at 4 a free function nests three blocks, as `max-depth` 3
+ * allows, a method in an `impl` two.
+ */
+const CLIPPY_CONFIG: LintConfigFile = {
+  path: ".aletha/ratchet/clippy.toml",
+  text: [
+    "# Written by aletha init: the ratchet's thresholds for clippy. cognitive-complexity stands for",
+    "# complexity 10; excessive-nesting counts the function's body and each impl and mod block, so 4",
+    "# lets a free function nest three blocks. clippy has no lint for the 400 lines per file.",
+    "cognitive-complexity-threshold = 10",
+    "too-many-arguments-threshold = 4",
+    "too-many-lines-threshold = 60",
+    "excessive-nesting-threshold = 4",
+    "",
+  ].join("\n"),
+};
+
+/** The lints that hold the thresholds of `CLIPPY_CONFIG`. */
+const CLIPPY_LINTS = [
+  "cognitive_complexity",
+  "too_many_arguments",
+  "too_many_lines",
+  "excessive_nesting",
+];
+
+/**
+ * `cargo clippy` over every target of every workspace member, with `CLIPPY_CONF_DIR` at the
+ * config's folder, which clippy reads before any `clippy.toml` or `.clippy.toml` of a crate. Each
+ * threshold lint is forced to a warning (`--force-warn`), which no `#[allow]`, `#[expect]` or
+ * `[lints]` table lowers, and `--cap-lints warn` makes every denied lint (clippy's `correctness`
+ * group, a `#![deny(warnings)]`) a warning the ratchet counts, not a failed build. The JSON
+ * messages go into a file, then `&&` clippy-sarif converts them: a crate that does not compile
+ * exits 101 and ends the step before a log exists (a pipe would pass on clippy-sarif's exit
+ * instead). Phase `exec`: build scripts and proc macros run.
+ */
+function clippyRun(cargo: string): string {
+  const folder = CLIPPY_CONFIG.path.slice(0, CLIPPY_CONFIG.path.lastIndexOf("/"));
+  const lints = CLIPPY_LINTS.map((lint) => `--force-warn clippy::${lint}`).join(" ");
+  return [
+    `CLIPPY_CONF_DIR=${folder} ${cargo} --workspace --all-targets --message-format=json`,
+    `-- --cap-lints warn ${lints} > ${REPORTS}clippy.json`,
+    `&& clippy-sarif --input ${REPORTS}clippy.json --output ${REPORTS}clippy.sarif`,
+  ].join(" ");
+}
+
+/**
+ * clippy at the version the toolchain file pins, and clippy-sarif, which no file of the
+ * repository pins. Admission: the toolchain files, `Cargo.toml` (its `[lints]` table turns lints
+ * on) and Cargo's config (its `rustflags`).
+ */
+const CLIPPY: LintPresetRow = {
+  step: {
+    id: "clippy",
+    run: clippyRun("cargo clippy"),
+    phase: "exec",
+    admission: ["Cargo.toml", ".cargo/config.toml", "rust-toolchain.toml", "rust-toolchain"],
+    install:
+      'a `rust-toolchain.toml` that pins the toolchain with clippy (`channel = "<version>"`, `components = ["clippy"]`) and `cargo install --locked clippy-sarif@<version>` on every machine and runner that runs the gate (no file of the repository pins clippy-sarif)',
+  },
+  config: CLIPPY_CONFIG,
+  instead: ["Cargo.lock", clippyRun("cargo clippy --locked")],
+};
+
+/**
+ * PHPMD 3's ruleset: the four thresholds PHPMD has, each a `maximum` it reports above. With
+ * `ignore-whitespace` both length rules count PDepend's executable lines, without blank and
+ * comment lines: a method's from its opening brace to its closing one, a class's as the sum of its
+ * methods' (properties, constants and signatures do not count). PHPMD has no rule for nesting
+ * depth and none for a file's length.
+ */
+const PHPMD_CONFIG: LintConfigFile = {
+  path: ".aletha/ratchet/phpmd.yml",
+  text: [
+    "# Written by aletha init: the ratchet's thresholds for PHPMD 3, each the largest value that",
+    "# passes. The length rules count lines without blank and comment lines, a class the lines of",
+    "# its methods. PHPMD has no rule for nesting depth and none for the 400 lines per file.",
+    "rules:",
+    "  - ref: rulesets/codesize.xml/CyclomaticComplexity",
+    "    properties:",
+    "      maximum: 10",
+    "  - ref: rulesets/codesize.xml/ExcessiveParameterList",
+    "    properties:",
+    "      maximum: 4",
+    "  - ref: rulesets/codesize.xml/ExcessiveMethodLength",
+    "    properties:",
+    "      maximum: 60",
+    "      ignore-whitespace: true",
+    "  - ref: rulesets/codesize.xml/ExcessiveClassLength",
+    "    properties:",
+    "      maximum: 400",
+    "      ignore-whitespace: true",
+    "",
+  ].join("\n"),
+};
+
+/**
+ * The path segments below which PDepend, which parses the files for PHPMD, skips every file: its
+ * built-in exclude patterns match the start of any segment of a file's absolute path, in any case.
+ */
+const PDEPEND_SKIPPED = String.raw`/(\.git|\.svn|cvs|\.bzr|\.hg|sccs)`;
+
+/**
+ * The folders PHPMD skips: `node_modules` at any depth, Composer's `vendor/` and
+ * `ROOT_ONLY_FOLDERS` at the root only. PHPMD matches a pattern against the start of each segment
+ * of a file's path and against its absolute path, so a pattern below `$root` names one folder.
+ */
+const PHPMD_EXCLUDES = [
+  "node_modules/*",
+  ...["vendor", ...ROOT_ONLY_FOLDERS].map((f) => `$root/${f}/*`),
+]
+  .map((pattern) => `--exclude "${pattern}"`)
+  .join(" ");
+
+/**
+ * `vendor/bin/phpmd` over the whole root, run from the ruleset's folder: PDepend reads a
+ * `pdepend.yml` or `pdepend.yml.dist` of the working directory (its cache, code it imports), and
+ * no policy protects one at the root, while `.aletha/ratchet/` is protected. `--ruleset` replaces
+ * the `phpmd.yml`, `phpmd.xml.dist` and the like PHPMD would read, `--strict` reports what a
+ * `@SuppressWarnings` annotation or `#[SuppressWarnings]` attribute hides, and
+ * `--ignore-violations-on-exit` passes findings on with exit 0, while a file PDepend cannot parse
+ * exits 3, its error printed from the text report, and a missing PHPMD, PHPMD 2 (no `analyze`
+ * command) or a ruleset it cannot read exit non-zero too. A root below a folder PDepend skips
+ * (`PDEPEND_SKIPPED`) would be analysed as empty, so it ends the step. `GITHUB_ACTIONS=false`:
+ * on Actions PHPMD would add an annotation per finding, the baseline's among them.
+ */
+function phpmdRun(): string {
+  const folder = PHPMD_CONFIG.path.slice(0, PHPMD_CONFIG.path.lastIndexOf("/"));
+  const ruleset = PHPMD_CONFIG.path.slice(folder.length + 1);
+  const report = `"$root/${REPORTS}phpmd`;
+  return [
+    `root=$(pwd -P) && if printf '%s' "$root" | grep -Eiq '${PDEPEND_SKIPPED}'; then`,
+    `echo "phpmd would skip every file: a folder of $root starts with .git, .svn, CVS, .bzr, .hg or SCCS" >&2;`,
+    `exit 1; fi && cd ${folder} && { GITHUB_ACTIONS=false "$root/vendor/bin/phpmd" analyze`,
+    `--ruleset ${ruleset} --strict --quiet --ignore-violations-on-exit ${PHPMD_EXCLUDES}`,
+    `--reportfile-sarif ${report}.sarif" --reportfile-text ${report}.txt" "$root"`,
+    `|| { status=$?; awk 'index($0, "\\t-\\t")' ${report}.txt" >&2; exit "$status"; }; }`,
+  ].join(" ");
+}
+
+/**
+ * PHPMD 3 at the version `composer.lock` pins, run from `vendor/bin/`. Phase `exec`: PHPMD loads
+ * the project's Composer autoloader, which runs each `autoload.files` entry of `composer.json`.
+ */
+const PHPMD_STEP: LintStep = {
+  id: "phpmd",
+  run: phpmdRun(),
+  phase: "exec",
+  admission: ["composer.json", "composer.lock"],
+  install: "`composer require --dev phpmd/phpmd:^3` (pinned in `composer.lock`)",
+};
+
+/** The configs Psalm reads from the root, the first it finds: the repository's own, protected. */
+const PSALM_CONFIGS = ["psalm.xml", "psalm.xml.dist"];
+
+/**
+ * Psalm at the version `composer.lock` pins, run from `vendor/bin/` at the root with the
+ * repository's config (`PSALM_CONFIGS`: project files, error level, issue handlers, plugins, stubs).
+ * `--ignore-baseline` reports what a baseline file (`errorBaseline`, at any path) would hide,
+ * `--no-cache` reads no cache, which a diff run would trust for unchanged files, and
+ * `--report-show-info=false` keeps the issues the config makes infos out of the log, so the log
+ * holds the errors Psalm would fail on. `--output-format=count` prints one line per issue type,
+ * also on GitHub Actions, where Psalm would add an annotation per error. Psalm exits 2 when it found
+ * errors, which passes on, and 1 on a config it cannot read; a missing Psalm exits 127. Phase
+ * `exec`: Psalm loads the project's Composer autoloader and the config's plugins.
+ */
+const PSALM_STEP: LintStep = {
+  id: "psalm",
+  run: [
+    "{ vendor/bin/psalm --no-progress --no-cache --ignore-baseline --report-show-info=false",
+    `--output-format=count --report=${REPORTS}psalm.sarif || [ "$?" -eq 2 ]; }`,
+  ].join(" "),
+  phase: "exec",
+  admission: ["composer.json", "composer.lock", ...PSALM_CONFIGS],
+  install: "`composer require --dev vimeo/psalm` (pinned in `composer.lock`)",
+};
+
+/** PHPMD with its ruleset, and Psalm on a root that configures it. */
+const PHPMD: LintPresetRow = {
+  step: PHPMD_STEP,
+  config: PHPMD_CONFIG,
+  also: { entries: PSALM_CONFIGS, step: PSALM_STEP },
+};
+
+export const LINT_PRESET_ROWS: Readonly<Partial<Record<BuildToolName, LintPresetRow>>> = {
   uv: ruff("uv run --no-sync ruff", "uv.lock", "`uv add --dev ruff`"),
   poetry: ruff("poetry run ruff", "poetry.lock", "`poetry add --group dev ruff`"),
   pip: ruff(
@@ -261,7 +462,21 @@ export const LINT_PRESET_ROWS: Readonly<Partial<Record<BuildToolName, LintPreset
     "a pinned line `ruff==<version>` in requirements.txt, then `python -I -m pip install -r requirements.txt`",
   ),
   go: GOLANGCI_LINT,
+  cargo: CLIPPY,
+  composer: PHPMD,
 };
+
+/**
+ * `row` at a root whose entries are `entries`: its step, with its `instead` run when the root has
+ * that entry, then its `also` step when the root has one of that step's entries.
+ */
+export function lintPresetAt(row: LintPresetRow, entries: readonly string[]): LintPreset {
+  const { step, config, instead, also } = row;
+  const chosen =
+    instead === undefined || !entries.includes(instead[0]) ? step : { ...step, run: instead[1] };
+  const configured = also?.entries.some((entry) => entries.includes(entry)) === true;
+  return { steps: also && configured ? [chosen, also.step] : [chosen], config };
+}
 
 /** The config path of every preset, each once: the files `init` records as rendered. */
 export const LINT_CONFIG_PATHS: readonly string[] = [

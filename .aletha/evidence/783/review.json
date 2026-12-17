@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "issue": 783,
+  "reviewer": "omp task Review783",
+  "changedHash": "c69946844f58a2bcb4d675508633bf9ec0c5c71888288c53ef4d0d842b118173",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": "tools/gate/checks/ratchet.test.mjs",
+      "line": 137,
+      "summary": "The \"no other threshold\" case only fails if `complexity` applies to test files (COMPLEX is 15 lines and the 586/601 lines are top-level), so a `max-lines-per-function` added to the test-file entry would go unnoticed, although the ticket gives a long `describe` callback as the reason; wrap the test file's lines in a function of more than 60 lines and keep the `not.toContain` checks for its rule names.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/ratchet.md",
+      "line": 82,
+      "summary": "The #783 admission sentence (lines 82-84) still gives the figures from the earlier measurement, \"20 of 250 test files\" with `packages/cli/src/correct/correct.test.ts` (1,106) as the third largest, but `bdc42edd` has 253 test files and `.aletha/baseline.json` puts `packages/cli/src/init/setup/run.test.ts` third at 1,179 (summary.md already says 253 and 1,179); change it to \"20 of 253 test files\" and name `packages/cli/src/init/setup/run.test.ts` (1,179) as the third largest.",
+      "resolution": "fixed"
+    }
+  ]
+}

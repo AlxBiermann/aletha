@@ -59,6 +59,25 @@ const PIP_LINT_IMPORTS = `python -I -c "import sys; from importlinter.cli import
 const DEPGUARD = golangciLintRun("--enable-only depguard --issues-exit-code 1");
 const GOLANGCI_LINT_INSTALL_PINNED = `${GOLANGCI_LINT_INSTALL} (pinned in \`go.mod\` and \`go.sum\`)`;
 
+/**
+ * cargo-deny's four checks (advisories, bans, licenses, sources) with the root's `deny.toml` alone:
+ * without `--config`, a deleted `deny.toml` lets an unprotected `.deny.toml` or a parent folder's
+ * `deny.toml` take its place; with it, cargo-deny falls back to its default config, which allows
+ * no licence (red). `--locked`, a cargo-deny flag before `check`, reaches `cargo metadata`: a
+ * missing or stale `Cargo.lock` is red instead of being written by the gate. Phase `exec`: `cargo
+ * metadata` runs the `rustc` wrapper `.cargo/config.toml` names, which can be any file.
+ */
+const CARGO_DENY = "cargo deny --locked --config deny.toml check";
+
+/**
+ * deptrac with the root's `deptrac.yaml` alone, from the project's Composer install: without
+ * `--config-file`, deptrac reads a `deptrac.php` before `deptrac.yaml`, a name the policy does not
+ * protect. `--no-cache`: a committed `.deptrac.cache` whose entry matches a file's hash keeps that
+ * file's old dependencies. Phase `exec`: `vendor/bin/deptrac` loads the project's Composer
+ * autoloader, which runs every file its `autoload.files` names.
+ */
+const DEPTRAC = "vendor/bin/deptrac analyse --config-file=deptrac.yaml --no-cache --no-progress";
+
 const CONFIG_ROWS: readonly ConfigRow[] = [
   {
     id: "mypy",
@@ -110,6 +129,31 @@ const CONFIG_ROWS: readonly ConfigRow[] = [
     },
     fix: (install) =>
       `depguard did not run or found an import that crosses a rule: install golangci-lint with ${install}; then fix each import it names at the import. A config without depguard rules gets depguard's default rule \`Main\`, which allows the standard library alone: declare the module's boundaries as rules under \`linters.settings.depguard.rules\`; changing a rule is a change to the golangci-lint config, a protected file, and waits for a human`,
+  },
+  {
+    id: "cargo-deny",
+    entries: ["deny.toml"],
+    commands: {
+      cargo: {
+        run: CARGO_DENY,
+        install:
+          "`cargo install --locked cargo-deny@<version>` on every machine and runner that runs the gate (no file of the repository pins it)",
+      },
+    },
+    fix: (install) =>
+      `cargo-deny did not run or found an advisory, licence, banned crate or source that \`deny.toml\` refuses: install cargo-deny with ${install}; it fetches the advisory database and the crates, so it needs the network, and \`--locked\` needs a committed \`Cargo.lock\` that matches \`Cargo.toml\` (\`cargo generate-lockfile\`). Then fix each finding in \`Cargo.toml\` and \`Cargo.lock\`, or admit it in \`deny.toml\`, a protected file, a change that waits for a human`,
+  },
+  {
+    id: "deptrac",
+    entries: ["deptrac.yaml"],
+    commands: {
+      composer: {
+        run: DEPTRAC,
+        install: "`composer require --dev deptrac/deptrac` (pinned in `composer.lock`)",
+      },
+    },
+    fix: (install) =>
+      `deptrac did not run or found a dependency that crosses a layer: install deptrac with ${install}; then fix each dependency it names at the class that depends; changing a layer, the ruleset or a skipped violation is a change to \`deptrac.yaml\`, a protected file, and waits for a human`,
   },
 ];
 

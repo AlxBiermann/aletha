@@ -1,0 +1,9 @@
+
+/Users/alexanderbiermann/Develop/trellis-worktrees/834/fixtures/eslint-plugin/solid/effects.jsx
+  13:3  error  `createEffect()` only sets `setFullName`. Fix: derive the value with `createMemo(() => …)` or a plain function `() => …` (in Solid 2 a writable derived signal `createSignal(() => …)`); keep effects for work outside Solid's state (the DOM, storage, logging)        aletha/no-derived-create-effect
+  14:3  error  `createRenderEffect()` only sets `setInitials`. Fix: derive the value with `createMemo(() => …)` or a plain function `() => …` (in Solid 2 a writable derived signal `createSignal(() => …)`); keep effects for work outside Solid's state (the DOM, storage, logging)  aletha/no-derived-create-effect
+  17:3  error  `createEffect()` only sets `setState`. Fix: derive the value with `createMemo(() => …)` or a plain function `() => …` (in Solid 2 a writable derived signal `createSignal(() => …)`); keep effects for work outside Solid's state (the DOM, storage, logging)           aletha/no-derived-create-effect
+  24:3  error  `createEffect()` only sets `setShout`. Fix: derive the value with `createMemo(() => …)` or a plain function `() => …` (in Solid 2 a writable derived signal `createSignal(() => …)`); keep effects for work outside Solid's state (the DOM, storage, logging)           aletha/no-derived-create-effect
+
+✖ 4 problems (4 errors, 0 warnings)
+
