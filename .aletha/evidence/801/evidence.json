@@ -1,0 +1,90 @@
+{
+  "schema": 1,
+  "issue": 801,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Reports signal-only Angular effects and assignment-only input hooks at their call and key",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/eslint-plugin/src/rules/no-derived-state-effect.test.ts -t 'no-derived-state-effect invalid'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/801/P1.txt",
+      "sourceHash": "120903b1e3d149a0a78996557d0fcfa89023258fa5eb589a9e124c6fd34072d7",
+      "changeHash": "4196a1fa21ee920489492a8065bfa06f524a0ea2c992ecce58e7e293e0536aab"
+    },
+    {
+      "id": "P2",
+      "claim": "Exempts outside work, empty bodies, shadowed names and look-alike imports",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/eslint-plugin/src/rules/no-derived-state-effect.test.ts -t 'no-derived-state-effect valid'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/801/P2.txt",
+      "sourceHash": "120903b1e3d149a0a78996557d0fcfa89023258fa5eb589a9e124c6fd34072d7",
+      "changeHash": "4196a1fa21ee920489492a8065bfa06f524a0ea2c992ecce58e7e293e0536aab"
+    },
+    {
+      "id": "P3",
+      "claim": "The Angular preset enables both rules and both new messages name their fixes",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/eslint-plugin/src/plugin.test.ts -t no-derived-state-effect",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/801/P3.txt",
+      "sourceHash": "120903b1e3d149a0a78996557d0fcfa89023258fa5eb589a9e124c6fd34072d7",
+      "changeHash": "4196a1fa21ee920489492a8065bfa06f524a0ea2c992ecce58e7e293e0536aab"
+    },
+    {
+      "id": "P4",
+      "claim": "Consumer ESLint rejects derived state with the computed fix",
+      "command": "pnpm exec eslint --config fixtures/eslint-plugin/angular-preset.config.mjs fixtures/eslint-plugin/angular/derived.ts",
+      "expectExit": 1,
+      "expectOutput": "\\. Fix: derive it with .computed\\(\\(\\) => …\\).*aletha/no-derived-state-effect",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/801/P4.txt",
+      "sourceHash": "120903b1e3d149a0a78996557d0fcfa89023258fa5eb589a9e124c6fd34072d7",
+      "changeHash": "4196a1fa21ee920489492a8065bfa06f524a0ea2c992ecce58e7e293e0536aab"
+    },
+    {
+      "id": "P5",
+      "claim": "Consumer ESLint accepts computed state and a storage effect",
+      "command": "pnpm exec eslint --config fixtures/eslint-plugin/angular-preset.config.mjs fixtures/eslint-plugin/angular/clean.ts",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/801/P5.txt",
+      "sourceHash": "120903b1e3d149a0a78996557d0fcfa89023258fa5eb589a9e124c6fd34072d7",
+      "changeHash": "4196a1fa21ee920489492a8065bfa06f524a0ea2c992ecce58e7e293e0536aab"
+    },
+    {
+      "id": "P6",
+      "claim": "Angular drive verifies all six reports and the clean fixture",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs eslint-angular-preset",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/801/P6.txt",
+      "sourceHash": "120903b1e3d149a0a78996557d0fcfa89023258fa5eb589a9e124c6fd34072d7",
+      "changeHash": "4196a1fa21ee920489492a8065bfa06f524a0ea2c992ecce58e7e293e0536aab"
+    },
+    {
+      "id": "P7",
+      "claim": "Node drive verifies the shared plugin still reports node violations and accepts clean code",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs eslint-node-preset",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/801/P7.txt",
+      "sourceHash": "120903b1e3d149a0a78996557d0fcfa89023258fa5eb589a9e124c6fd34072d7",
+      "changeHash": "4196a1fa21ee920489492a8065bfa06f524a0ea2c992ecce58e7e293e0536aab"
+    },
+    {
+      "id": "P8",
+      "claim": "The static gate passes with current proofs and independent review",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/801/P8.txt",
+      "sourceHash": "120903b1e3d149a0a78996557d0fcfa89023258fa5eb589a9e124c6fd34072d7",
+      "changeHash": "4196a1fa21ee920489492a8065bfa06f524a0ea2c992ecce58e7e293e0536aab"
+    }
+  ]
+}
