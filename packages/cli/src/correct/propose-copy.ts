@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, posix } from "node:path";
 import { git } from "./propose-git.ts";
 import type { GitRunner } from "./propose-git.ts";
+import { lookupPath } from "./propose-paths.ts";
 import { CorrectFailure } from "./queue.ts";
 import { runGrouped } from "./propose-run.ts";
 import type { Guard } from "./propose-run.ts";
@@ -42,11 +43,7 @@ export function committableFiles(root: string): Set<string> {
 }
 
 function lstatOrNull(path: string): Stats | null {
-  try {
-    return lstatSync(path);
-  } catch {
-    return null;
-  }
+  return lookupPath<Stats>(path, lstatSync);
 }
 
 /**

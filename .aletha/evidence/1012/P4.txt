@@ -1,0 +1,150 @@
+## valid
+$ aletha correct propose .aletha/proposals/valid.json   (cwd: temp copy)
+correct propose: missing-evidence: 2 occurrences (acme/widgets#3, acme/widgets#6); cites b17ffc05e5e7e1dc448e8451d16d279009c712f7, an ancestor of HEAD
+fails at b17ffc05e5e7e1dc448e8451d16d279009c712f7: exit 1
+passes on the working tree: exit 0
+correct propose: missing-evidence: valid
+exit 0
+ok: repository unchanged, one worktree, no copy left
+
+## source not queued
+$ aletha correct propose .aletha/proposals/source-not-queued.json   (cwd: temp copy)
+correct propose: .aletha/proposals/source-not-queued.json: missing-evidence refused; check not run
+  sources.2: https://github.com/acme/widgets/pull/12 is the source of no queue entry
+fix: correct the proposal or the queue; the rules are in docs/architecture/correction-loop.md
+exit 1
+ok: repository unchanged, one worktree, no copy left
+
+## foreign rule
+$ aletha correct propose .aletha/proposals/foreign-rule.json   (cwd: temp copy)
+correct propose: .aletha/proposals/foreign-rule.json: guard-parses-shell-loosely refused; check not run
+  class: guard-parses-shell-loosely is enforced already: the entry from https://github.com/acme/widgets/issues/4 has rule "hook:command-guard", not null or the proposal's "gate:lint"
+fix: correct the proposal or the queue; the rules are in docs/architecture/correction-loop.md
+exit 1
+ok: repository unchanged, one worktree, no copy left
+
+## same rule
+$ aletha correct propose .aletha/proposals/same-rule.json   (cwd: temp copy)
+correct propose: guard-parses-shell-loosely: 2 occurrences (acme/widgets#4, acme/widgets#7); cites b17ffc05e5e7e1dc448e8451d16d279009c712f7, an ancestor of HEAD
+fails at b17ffc05e5e7e1dc448e8451d16d279009c712f7: exit 1
+passes on the working tree: exit 0
+correct propose: guard-parses-shell-loosely: valid
+exit 0
+ok: repository unchanged, one worktree, no copy left
+
+## one pull request
+$ aletha correct propose .aletha/proposals/one-pull-request.json   (cwd: temp copy)
+correct propose: .aletha/proposals/one-pull-request.json: wrong-layer refused; check not run
+  sources: 1 occurrence (acme/widgets#9) of wrong-layer in the queue; a proposal needs at least 2 distinct occurrences (sources of one issue, pull request, review record or commit count once)
+fix: correct the proposal or the queue; the rules are in docs/architecture/correction-loop.md
+exit 1
+ok: repository unchanged, one worktree, no copy left
+
+## commit unknown
+$ aletha correct propose .aletha/proposals/commit-unknown.json   (cwd: temp copy)
+correct propose: .aletha/proposals/commit-unknown.json: missing-evidence refused; check not run
+  failsAt.commit: ffffffffffffffffffffffffffffffffffffffff is not a commit of this repository
+fix: correct the proposal or the queue; the rules are in docs/architecture/correction-loop.md
+exit 1
+ok: repository unchanged, one worktree, no copy left
+
+## commit not an ancestor
+$ aletha correct propose .aletha/proposals/commit-not-an-ancestor.json   (cwd: temp copy)
+correct propose: .aletha/proposals/commit-not-an-ancestor.json: missing-evidence refused; check not run
+  failsAt.commit: 9140cc7021b30cc16232603147a6116f52f124a1 is not a strict ancestor of HEAD
+fix: correct the proposal or the queue; the rules are in docs/architecture/correction-loop.md
+exit 1
+ok: repository unchanged, one worktree, no copy left
+
+## commit is head
+$ aletha correct propose .aletha/proposals/commit-is-head.json   (cwd: temp copy)
+correct propose: .aletha/proposals/commit-is-head.json: missing-evidence refused; check not run
+  failsAt.commit: a03921b72a8155049da488b504af4e4eb554d1f2 is HEAD itself, not a strict ancestor of HEAD
+fix: correct the proposal or the queue; the rules are in docs/architecture/correction-loop.md
+exit 1
+ok: repository unchanged, one worktree, no copy left
+
+## check file outside
+$ aletha correct propose .aletha/proposals/check-file-outside.json   (cwd: temp copy)
+correct propose: .aletha/proposals/check-file-outside.json: missing-evidence refused; check not run
+  check.files.0: ../evidence.mjs leaves the repository
+fix: correct the proposal or the queue; the rules are in docs/architecture/correction-loop.md
+exit 1
+ok: repository unchanged, one worktree, no copy left
+
+## reserved class
+$ aletha correct propose .aletha/proposals/reserved-class.json   (cwd: temp copy)
+correct propose: .aletha/proposals/reserved-class.json is invalid; check not run
+  class: is a queue state (unclassified, dismissed), not the class of a mistake
+fix: correct each named key; the format is in docs/architecture/correction-loop.md
+exit 1
+ok: repository unchanged, one worktree, no copy left
+
+## pull request commit
+$ aletha correct propose .aletha/proposals/pull-request-commit.json   (cwd: temp copy)
+correct propose: missing-evidence: 2 occurrences (acme/widgets#3, acme/widgets#6); cites d2b6f6ac27be409a95f6d616dca7fc9702df0a81, a commit of pull request #3 merged as a03921b72a8155049da488b504af4e4eb554d1f2, from bundles/pr-3.bundle (head 5403af62b68b515b004c8528ab6aca217f95f29d)
+compare: git bundle list-heads bundles/pr-3.bundle refs/pull/3/head
+compare: git ls-remote origin refs/pull/3/head
+fails at d2b6f6ac27be409a95f6d616dca7fc9702df0a81: exit 1
+passes on the working tree: exit 0
+correct propose: missing-evidence: valid
+exit 0
+ok: repository unchanged, one worktree, no copy left
+
+## pull request ref missing
+$ aletha correct propose .aletha/proposals/pull-request-ref-missing.json   (cwd: temp copy)
+correct propose: .aletha/proposals/pull-request-ref-missing.json: missing-evidence refused; check not run
+  failsAt.pullRequest.bundle: bundles/pr-3.bundle has no refs/pull/6/head (it holds refs/pull/3/head)
+  failsAt.pullRequest.number: no commit of HEAD's first-parent history has a subject ending in (#6), as the pull request's squash merge would
+fix: cite a commit of the pull request that HEAD does not contain, carried in a bundle made in a temporary bare repository (git fetch <repository URL> <default branch>:base refs/pull/6/head:refs/pull/6/head, then git bundle create bundles/pr-3.bundle refs/pull/6/head ^base); the rules are in docs/architecture/correction-loop.md
+exit 1
+ok: repository unchanged, one worktree, no copy left
+
+## fails on the working tree
+$ aletha correct propose .aletha/proposals/fails-on-the-working-tree.json   (cwd: temp copy)
+correct propose: missing-evidence: 2 occurrences (acme/widgets#3, acme/widgets#6); cites b17ffc05e5e7e1dc448e8451d16d279009c712f7, an ancestor of HEAD
+fails at b17ffc05e5e7e1dc448e8451d16d279009c712f7: exit 1
+correct propose: .aletha/proposals/fails-on-the-working-tree.json: missing-evidence refused: the check exits 1 on the working tree; it must pass there
+the check printed nothing on the working tree
+fix: the check must pass on what this branch ships: correct the check, or remove the mistake it still finds from the working tree
+exit 1
+ok: repository unchanged, one worktree, no copy left
+
+## setup fails
+$ aletha correct propose .aletha/proposals/setup-fails.json   (cwd: temp copy)
+correct propose: missing-evidence: 2 occurrences (acme/widgets#3, acme/widgets#6); cites b17ffc05e5e7e1dc448e8451d16d279009c712f7, an ancestor of HEAD
+correct propose: .aletha/proposals/setup-fails.json: missing-evidence refused: setup exits 1 at b17ffc05e5e7e1dc448e8451d16d279009c712f7
+output of setup at b17ffc05e5e7e1dc448e8451d16d279009c712f7, the copy's path shown as <copy>:
+  no package.json here
+fix: setup runs in a copy without .git or node_modules and must install what the check needs there (this repository: pnpm install --frozen-lockfile --offline --ignore-scripts --trust-lockfile)
+exit 1
+ok: repository unchanged, one worktree, no copy left
+
+## cannot start
+$ aletha correct propose .aletha/proposals/cannot-start.json   (cwd: temp copy)
+correct propose: missing-evidence: 2 occurrences (acme/widgets#3, acme/widgets#6); cites b17ffc05e5e7e1dc448e8451d16d279009c712f7, an ancestor of HEAD
+correct propose: .aletha/proposals/cannot-start.json: missing-evidence refused: the check cannot start at b17ffc05e5e7e1dc448e8451d16d279009c712f7: exit 127 (command not found)
+the check printed nothing at b17ffc05e5e7e1dc448e8451d16d279009c712f7
+fix: a script the check runs belongs in check.files, a tool it needs comes from check.setup or PATH; exit 126 or 127 is never the failure a check looks for
+exit 1
+ok: repository unchanged, one worktree, no copy left
+
+## times out
+$ aletha correct propose .aletha/proposals/times-out.json --timeout 1   (cwd: temp copy)
+correct propose: missing-evidence: 2 occurrences (acme/widgets#3, acme/widgets#6); cites b17ffc05e5e7e1dc448e8451d16d279009c712f7, an ancestor of HEAD
+correct propose: .aletha/proposals/times-out.json: missing-evidence refused: the check timed out after 1 s at b17ffc05e5e7e1dc448e8451d16d279009c712f7
+the check printed nothing at b17ffc05e5e7e1dc448e8451d16d279009c712f7
+fix: make the check faster, or allow more with --timeout <seconds>
+exit 1
+ok: repository unchanged, one worktree, no copy left
+
+## terminated: SIGTERM while the check runs
+propose ended by SIGTERM; the check's process is gone
+ok: repository unchanged, one worktree, no copy left
+
+## report lists what propose accepts
+missing-evidence 2
+triage: 2 entries are unclassified; give each a class or dismissed (.agents/skills/correct/references/triage.md)
+ok
+
+drive correct-propose: ok
