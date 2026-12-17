@@ -10,13 +10,14 @@ export function doctor(ctx) {
   const installed = modified(join(root, "node_modules/.modules.yaml"));
   const settings = modified(join(root, "pnpm-workspace.yaml"));
   const dependencies = ["vite/bin/vite.js", "vue/package.json", "@vitejs/plugin-vue/package.json"];
+  const repair = "pnpm install --frozen-lockfile --config.optimistic-repeat-install=false";
+  if (!settings) ctx.fail(`restore pnpm-workspace.yaml and run ${repair}`);
   if (
     !installed ||
-    !settings ||
     settings > installed ||
     dependencies.some((file) => !modified(join(root, "node_modules", file)))
   ) {
-    ctx.fail("dependencies missing or settings changed; run pnpm install --frozen-lockfile");
+    ctx.fail(`dependencies missing or settings changed; run ${repair}`);
   }
 
   const index = join(root, "dist/index.html");

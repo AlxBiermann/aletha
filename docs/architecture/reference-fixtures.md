@@ -283,9 +283,11 @@ followed.
   production build, including both ways to add a todo and the dark-mode setting across a reload.
 - **Generated verify skill: Vue** (#832).
   `fixtures/verify-generated/vue/verify-reference-app/` records three Chromium drives: `counter`,
-  `todos` and `dark-mode`. The generator needed no Vue-specific reference. The skill starts
-  `vite preview` on a free loopback port and reads the URL from Vite's `Local:` line. Run one
-  drive at a time: Vite locks the checkout even when the ports differ. To run a drive locally:
+  `todos` and `dark-mode`. The generator's `references/vue.md` explains why the doctor's
+  repair command disables pnpm's optimistic repeat install: otherwise a missing Vue link
+  can stay missing. The skill starts `vite preview` on a free loopback port and reads the URL
+  from Vite's `Local:` line. Run one drive at a time: Vite locks the checkout even when the
+  ports differ. To run a drive locally:
   `pnpm --dir fixtures/reference/vue install --frozen-lockfile --ignore-scripts`, then
   `pnpm --dir fixtures/reference/vue run build`, then
   `node packages/cli/src/bin.ts verify drive <feature> --skill fixtures/verify-generated/vue/verify-reference-app --root fixtures/reference/vue`.

@@ -17,6 +17,7 @@ import {
   makeTempDir,
   withFixtures,
 } from "../scripts/drive.mjs";
+import { GENERATOR_FILES } from "../../../../packages/cli/src/testing/generator-files.ts";
 
 const CARGO = "init/detect/cargo";
 export const fixtures = [`${CARGO}/Cargo.toml`];
@@ -27,8 +28,7 @@ const MANIFEST = ".aletha/installed.json";
 const WORKFLOW = ".github/workflows/aletha.yml";
 const SETTINGS = ".claude/settings.json";
 const PATHS = [
-  ".agents/skills/create-verification-skill/SKILL.md",
-  ".agents/skills/create-verification-skill/references/web.md",
+  ...GENERATOR_FILES,
   SETTINGS,
   ".aletha/policy.json",
   ".aletha/gate.json",
@@ -206,7 +206,7 @@ export default function drive() {
       includes: [
         ...PATHS.map((path) => `current: ${path}\n`),
         VERIFY_LINE,
-        "update: 11 current, 0 will be replaced, 0 changed locally, 0 deleted locally, 0 will be created\n",
+        `update: ${PATHS.length} current, 0 will be replaced, 0 changed locally, 0 deleted locally, 0 will be created\n`,
         "update: nothing is behind\n",
       ],
     });

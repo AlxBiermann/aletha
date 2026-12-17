@@ -13,7 +13,7 @@ run it. It never prints its own verdict: the runner does.
 Run `pnpm install --frozen-lockfile` and `pnpm run build` in the app root. The runner uses
 the `preview` script in `package.json`: `pnpm run preview --host 127.0.0.1 --port 0`.
 Vite serves `dist/` at the address in `Local: http://127.0.0.1:<port>/`. The first preview,
-open and snapshot took under four seconds here; allow 60 seconds for the ready line. The page
+open and snapshot took 3–9 seconds here; allow 60 seconds for the ready line. The page
 loads only from this origin. No environment settings, secrets, login or seeds are needed.
 Count and todos live in memory; dark mode uses local storage in a fresh browser profile.
 Run one drive at a time per checkout: Vite locks the project even on a free port, and drives
@@ -22,10 +22,12 @@ of the same feature also share a session name.
 ## Doctor
 
 `aletha verify doctor` reads the install markers for pnpm, Vite, Vue and its Vite plugin.
-Restore missing files and run `pnpm install --frozen-lockfile` if dependencies are missing
-or `pnpm-workspace.yaml` changed. Restore any missing build input and run `pnpm run build`
-if the built HTML or one of its assets is missing, or if `index.html`, `src/` (including
-directories), `vite.config.js`, the manifest or the lockfile is newer than the build.
+Restore `pnpm-workspace.yaml` if missing. If settings changed or dependencies are missing,
+run `pnpm install --frozen-lockfile --config.optimistic-repeat-install=false`. A plain repeat
+install can skip repairing a missing link or refreshing the install marker.
+Restore any missing build input and run `pnpm run build` if the built HTML or one of its
+assets is missing, or if `index.html`, `src/` (including directories), `vite.config.js`,
+the manifest or the lockfile is newer than the build.
 Doctor does not install or start anything. The first browser `open`, not doctor, reports a
 missing Playwright or Chromium and gives the install command.
 

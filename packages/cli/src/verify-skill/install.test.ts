@@ -291,6 +291,7 @@ describe("aletha verify install with bundled verifiers it refuses", () => {
     expect(process.exitCode).toBe(1);
     expect(errors).toEqual([
       "verify install: verifier vue: reference: the first line is not a title `# <title>`; nothing written",
+      "verify install: verifier vue: references/vue.md is also a file of the generator template; nothing written",
       "verify install: verifier solid is listed twice; nothing written",
     ]);
     expect(readdirSync(parent)).toEqual([]);
