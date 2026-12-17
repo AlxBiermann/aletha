@@ -27,6 +27,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import workspace from "../../../../package.json" with { type: "json" };
 import packageJson from "../../package.json" with { type: "json" };
 import { runGate } from "../gate/index.ts";
+import { initScratchGit } from "../testing/index.ts";
 import { runInit } from "./setup/run.ts";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
@@ -116,7 +117,7 @@ function writePlan(
 
 /** Commits everything in `dir` but the `node_modules` link on `main`, `refs/remotes/origin/main` at it. */
 function commitAsMain(dir: string): void {
-  git(dir, "init", "-q", "-b", "main");
+  initScratchGit({ cwd: dir, env: ENV, quiet: true, branch: "main" });
   git(dir, "add", "-A", "--", ".", ":!node_modules");
   git(dir, "commit", "-q", "-m", "init");
   git(dir, "update-ref", "refs/remotes/origin/main", "HEAD");
