@@ -79,9 +79,9 @@
     lines and comments not counted (#783; the p90 of the distribution measured in #613). No
     other threshold (a `describe` callback is a function, so per-function limits would judge
     whole suites) and no `no-comments` there, and the `node` entry ignores them. #783 admitted
-    the test files already above 600 with their measured line counts: 20 of 250 test files, the
+    the test files already above 600 with their measured line counts: 20 of 253 test files, the
     largest `packages/cli/src/gate/run.test.ts` (1,420), `packages/cli/src/ratchet/ratchet.test.ts`
-    (1,245) and `packages/cli/src/correct/correct.test.ts` (1,106); they may only shrink. A new
+    (1,245) and `packages/cli/src/init/setup/run.test.ts` (1,179); they may only shrink. A new
     test file above 600 is red as `<file>: max-lines 1 > 0 allowed`, an admitted one that grows
     as `<file>: max-lines value <n> > <m> allowed`. Consumers' `eslint.config.ratchet.mjs`
     (`aletha init`) has no test-file limit. Measured when the preset came in, on 113 test files: no
