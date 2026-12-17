@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 1000,
+  "hash": "c8f7e5e61bd64570ef70ab62eb3237fdd30d6ebcd0fb5c1fae8c77d3ed18e279",
+  "criteria": "- [ ] **P1** A root with `react`, `react-dom`, `vite` and `solid-js` gets both presets: `pnpm exec vitest run --config vitest.config.ts packages/core/src/init-gate.test.ts -t \"every matching stack\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-17",
+  "changes": []
+}

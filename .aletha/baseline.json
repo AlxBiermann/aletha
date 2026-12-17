@@ -28,26 +28,8 @@
     "packages/cli/src/gate/run.test.ts": {
       "max-lines": 1
     },
-    "packages/cli/src/hook/codecs.ts": {
-      "aletha/no-swallowed-catch": 1
-    },
-    "packages/cli/src/hook/edit.ts": {
-      "aletha/no-swallowed-catch": 1
-    },
     "packages/cli/src/hook/hook.test.ts": {
       "max-lines": 1
-    },
-    "packages/cli/src/hook/index.ts": {
-      "aletha/no-swallowed-catch": 1
-    },
-    "packages/cli/src/hook/start.ts": {
-      "aletha/no-swallowed-catch": 2
-    },
-    "packages/cli/src/hook/state.ts": {
-      "aletha/no-swallowed-catch": 2
-    },
-    "packages/cli/src/hook/stop.ts": {
-      "aletha/no-swallowed-catch": 2
     },
     "packages/cli/src/init/setup/run.test.ts": {
       "max-lines": 1
@@ -142,9 +124,6 @@
     },
     "packages/core/src/sarif.ts": {
       "aletha/no-swallowed-catch": 2
-    },
-    "packages/core/src/session-start.ts": {
-      "aletha/no-swallowed-catch": 1
     },
     "packages/core/src/verify-skill-record.ts": {
       "aletha/no-swallowed-catch": 1
@@ -270,7 +249,7 @@
       "max-lines": [810]
     },
     "packages/cli/src/init/setup/run.test.ts": {
-      "max-lines": [1179]
+      "max-lines": [1172]
     },
     "packages/cli/src/metrics/fetch.test.ts": {
       "max-lines": [722]

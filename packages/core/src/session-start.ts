@@ -35,8 +35,9 @@ export function parseSessionStart(text: string, session: string): SessionStart |
   let value: unknown;
   try {
     value = JSON.parse(text);
-  } catch {
-    return null;
+  } catch (error) {
+    if (error instanceof SyntaxError) return null;
+    throw error;
   }
   const parsed = sessionStartSchema.safeParse(value);
   return parsed.success && parsed.data.session === session ? parsed.data : null;

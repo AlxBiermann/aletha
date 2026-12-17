@@ -1,0 +1,1 @@
+init detect: package.json: devDependencies: expected an object of package names

@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "issue": 1000,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Vite + React with Solid gets both presets; Next and Electron add no duplicate React",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-gate.test.ts -t 'every matching stack'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1000/P1.txt",
+      "sourceHash": "64e60f3bc82daf1d95be9c4ae1010fed8cff6e3638ac37c49c6d86d389b55564",
+      "changeHash": "c2624892a45d9f1cde1e276f8d66914294a581318bbc22fd90a8307bf8a0a26f"
+    },
+    {
+      "id": "P2",
+      "claim": "Static checks pass after merging current main",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1000/P2.txt",
+      "sourceHash": "0004629f43b056041b42ac9474afb4e1320a5bcb8ccb63e24f086f097d90ca1d",
+      "changeHash": "c2624892a45d9f1cde1e276f8d66914294a581318bbc22fd90a8307bf8a0a26f"
+    },
+    {
+      "id": "P3",
+      "claim": "Detection lists all matches and facts; invalid lockfiles are still refused",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs init-detect",
+      "expectExit": 0,
+      "expectOutput": "init detect: package-lock.json \\(npm\\) and yarn.lock \\(yarn\\)[\\s\\S]*stack: electron, angular, vite-react \\(dependency electron, dependency @angular/core, dependencies vite and react\\)[\\s\\S]*drive init-detect: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1000/P3.txt",
+      "sourceHash": "64e60f3bc82daf1d95be9c4ae1010fed8cff6e3638ac37c49c6d86d389b55564",
+      "changeHash": "c2624892a45d9f1cde1e276f8d66914294a581318bbc22fd90a8307bf8a0a26f"
+    },
+    {
+      "id": "P4",
+      "claim": "The CLI prints both mixed stacks and writes each matching preset once in config order",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs init",
+      "expectExit": 0,
+      "expectOutput": "stack: solid, vite-react \\(dependency solid-js, dependencies vite and react\\)[\\s\\S]*eslint.config.ratchet.mjs: node, react, solid, test[\\s\\S]*stack: electron, next, solid, vite-react[\\s\\S]*eslint.config.ratchet.mjs: node, react, electron, solid, test[\\s\\S]*drive init: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1000/P4.txt",
+      "sourceHash": "64e60f3bc82daf1d95be9c4ae1010fed8cff6e3638ac37c49c6d86d389b55564",
+      "changeHash": "c2624892a45d9f1cde1e276f8d66914294a581318bbc22fd90a8307bf8a0a26f"
+    },
+    {
+      "id": "P5",
+      "claim": "React alone does not match; adding Vite makes update --check reject the stale config, then update writes both presets",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs update",
+      "expectExit": 0,
+      "expectOutput": "stack: solid \\(dependency solid-js\\)[\\s\\S]*update: behind: eslint.config.ratchet.mjs[\\s\\S]*replaced: eslint.config.ratchet.mjs[\\s\\S]*drive update: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1000/P5.txt",
+      "sourceHash": "64e60f3bc82daf1d95be9c4ae1010fed8cff6e3638ac37c49c6d86d389b55564",
+      "changeHash": "c2624892a45d9f1cde1e276f8d66914294a581318bbc22fd90a8307bf8a0a26f"
+    },
+    {
+      "id": "P6",
+      "claim": "Local setup leaves the worktree untouched and the React preset catches the effect",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs init-local",
+      "expectExit": 0,
+      "expectOutput": "no-use-effect[\\s\\S]*drive init-local: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1000/P6.txt",
+      "sourceHash": "64e60f3bc82daf1d95be9c4ae1010fed8cff6e3638ac37c49c6d86d389b55564",
+      "changeHash": "c2624892a45d9f1cde1e276f8d66914294a581318bbc22fd90a8307bf8a0a26f"
+    },
+    {
+      "id": "P7",
+      "claim": "All seven stack facts follow table order; ignore partial, peer-only and optional matches, including local Vue plus Solid",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-detect.test.ts packages/cli/src/init/local/local.test.ts -t 'lists all matches and facts|adds no partial or peer-only matches|keeps Vue primary'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1000/P7.txt",
+      "sourceHash": "64e60f3bc82daf1d95be9c4ae1010fed8cff6e3638ac37c49c6d86d389b55564",
+      "changeHash": "c2624892a45d9f1cde1e276f8d66914294a581318bbc22fd90a8307bf8a0a26f"
+    },
+    {
+      "id": "P8",
+      "claim": "A valid Solid dependency does not hide a malformed devDependencies list",
+      "command": "node --input-type=module -e 'import {withFixtures, aletha} from \"./.agents/skills/verify-aletha/scripts/drive.mjs\"; import {writeFileSync} from \"node:fs\"; withFixtures([\"init/detect/solid\"], dir => { writeFileSync(`${dir}/package.json`, JSON.stringify({dependencies:{\"solid-js\":\"1\"}, devDependencies:[\"vite\", \"react\"]})); const {code, out} = aletha([\"init\", \"detect\"], dir); process.stdout.write(out); process.exitCode = code; });'",
+      "expectExit": 1,
+      "expectOutput": "^init detect: package.json: devDependencies: expected an object of package names$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/1000/P8.txt",
+      "sourceHash": "64e60f3bc82daf1d95be9c4ae1010fed8cff6e3638ac37c49c6d86d389b55564",
+      "changeHash": "c2624892a45d9f1cde1e276f8d66914294a581318bbc22fd90a8307bf8a0a26f"
+    }
+  ]
+}

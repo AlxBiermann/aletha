@@ -15,6 +15,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readInstalled, renderGateWorkflow, renderInstalled } from "@aletha/core";
 import { afterAll, describe, expect, it } from "vitest";
+import { GENERATOR_FILES } from "../../testing/index.ts";
 import { runInit } from "../setup/run.ts";
 import { movedCli } from "./plan.ts";
 import { runUpdate } from "./run.ts";
@@ -28,14 +29,6 @@ const MANIFEST_PATH = ".aletha/installed.json";
 const WORKFLOW = ".github/workflows/aletha.yml";
 const SETTINGS = ".claude/settings.json";
 const POLICY = ".aletha/policy.json";
-/** The generator skill's files as the template holds them. */
-const GENERATOR_FILES = [
-  "SKILL.md",
-  "references/electron.md",
-  "references/next.md",
-  "references/no-driver.md",
-  "references/web.md",
-].map((file) => `.agents/skills/create-verification-skill/${file}`);
 /** The hook files of all four harnesses, in the order the manifest records the harnesses. */
 const HOOK_FILES = [
   SETTINGS,
@@ -43,6 +36,17 @@ const HOOK_FILES = [
   ".cursor/hooks.json",
   ".codex/hooks.json",
 ];
+const NODE_FILES = [
+  ...GENERATOR_FILES,
+  ...HOOK_FILES,
+  POLICY,
+  ".aletha/gate.json",
+  "eslint.config.ratchet.mjs",
+  WORKFLOW,
+  "AGENTS.md",
+];
+// The Cargo cases have one hook, policy, gate, Clippy preset, workflow and AGENTS.md.
+const CARGO_COUNT = GENERATOR_FILES.length + 6;
 
 /** A fresh folder with `files` (path to text). */
 function folder(files: Readonly<Record<string, string>>): string {
@@ -97,17 +101,9 @@ describe("aletha update --check", () => {
     const result = check(dir);
     expect(result.err).toEqual([]);
     expect(result.out).toEqual([
-      ...[
-        ...GENERATOR_FILES,
-        ...HOOK_FILES,
-        POLICY,
-        ".aletha/gate.json",
-        "eslint.config.ratchet.mjs",
-        WORKFLOW,
-        "AGENTS.md",
-      ].map((path) => `current: ${path}`),
+      ...NODE_FILES.map((path) => `current: ${path}`),
       "not updated: .agents/skills/verify-shop: written by the create-verification-skill skill for this repository, not copied from a template; to regenerate it run that skill, then npx aletha verify lint .agents/skills/verify-shop --require-verified",
-      "update: 14 current, 0 will be replaced, 0 changed locally, 0 deleted locally, 0 will be created",
+      `update: ${String(NODE_FILES.length)} current, 0 will be replaced, 0 changed locally, 0 deleted locally, 0 will be created`,
       "update: nothing is behind",
     ]);
     expect(result.code).toBe(0);
@@ -134,7 +130,7 @@ describe("aletha update --check", () => {
     expect(result.out).toContain(`will be replaced: ${SETTINGS}`);
     expect(result.out).toContain(`will be replaced: ${WORKFLOW}`);
     expect(result.out.slice(-2)).toEqual([
-      "update: 9 current, 2 will be replaced, 0 changed locally, 0 deleted locally, 0 will be created",
+      `update: ${String(CARGO_COUNT - 2)} current, 2 will be replaced, 0 changed locally, 0 deleted locally, 0 will be created`,
       `update: behind: ${SETTINGS}, ${WORKFLOW}`,
     ]);
     expect(result.code).toBe(1);
@@ -151,7 +147,7 @@ describe("aletha update --check", () => {
     const deleted = check(dir);
     expect(deleted.out).toContain("deleted locally: AGENTS.md");
     expect(deleted.out.slice(-2)).toEqual([
-      "update: 13 current, 0 will be replaced, 0 changed locally, 1 deleted locally, 0 will be created",
+      `update: ${String(NODE_FILES.length - 1)} current, 0 will be replaced, 0 changed locally, 1 deleted locally, 0 will be created`,
       "update: nothing is behind",
     ]);
     expect(deleted.code).toBe(0);
@@ -321,7 +317,7 @@ describe("aletha update --check", () => {
     it("names the files that hold an older release behind", () => {
       const result = check(pinned("npx --yes aletha@0.0.1"));
       expect(result.out.slice(-2)).toEqual([
-        "update: 7 current, 4 will be replaced, 0 changed locally, 0 deleted locally, 0 will be created",
+        `update: ${String(CARGO_COUNT - 4)} current, 4 will be replaced, 0 changed locally, 0 deleted locally, 0 will be created`,
         `update: behind: ${SETTINGS}, .aletha/gate.json, ${WORKFLOW}, AGENTS.md`,
       ]);
       expect(result.code).toBe(1);

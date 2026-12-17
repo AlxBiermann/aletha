@@ -19,6 +19,7 @@ import { readInstalled, renderGateWorkflow, renderInstalled } from "@aletha/core
 import type { InstalledEntry } from "@aletha/core";
 import { afterAll, describe, expect, it } from "vitest";
 import packageJson from "../../../package.json" with { type: "json" };
+import { GENERATOR_FILES } from "../../testing/index.ts";
 import { runInit } from "../setup/run.ts";
 import { planUpdate } from "./plan.ts";
 import { runUpdate } from "./run.ts";
@@ -36,13 +37,6 @@ const POLICY = ".aletha/policy.json";
 const GATE = ".aletha/gate.json";
 const RATCHET = "eslint.config.ratchet.mjs";
 const SKILL = ".agents/skills/create-verification-skill";
-const GENERATOR_FILES = [
-  "SKILL.md",
-  "references/electron.md",
-  "references/next.md",
-  "references/no-driver.md",
-  "references/web.md",
-].map((file) => `${SKILL}/${file}`);
 const ALL = "claude,codex,cursor,omp";
 const COMMIT = 'git commit -m "chore: update aletha files"';
 const CARGO = {
@@ -270,15 +264,16 @@ describe("aletha update", () => {
     const dir = initialized();
     rmSync(join(dir, SKILL), { recursive: true });
     rmSync(join(dir, RATCHET));
-    record(dir, Object.fromEntries([...GENERATOR_FILES, RATCHET].map((path) => [path, undefined])));
+    const created = [...GENERATOR_FILES, RATCHET];
+    record(dir, Object.fromEntries(created.map((path) => [path, undefined])));
     const first = runUpdate({ root: dir });
     expect(first.err).toEqual([]);
     expect(first.out.filter((line) => line.startsWith("created: "))).toEqual(
-      [...GENERATOR_FILES, RATCHET].map((path) => `created: ${path}`),
+      created.map((path) => `created: ${path}`),
     );
     expect(first.out).toContain(`updated: ${MANIFEST}`);
     expect(first.out).toContain(
-      "update: 0 replaced, 6 created, 0 changed locally, 0 deleted locally",
+      `update: 0 replaced, ${String(created.length)} created, 0 changed locally, 0 deleted locally`,
     );
     const before = tree(dir);
     const second = runUpdate({ root: dir });

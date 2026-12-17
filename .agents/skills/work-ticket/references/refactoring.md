@@ -156,3 +156,12 @@ more section below, with `- **Shown in:** #<ticket>`.
   original findings. Pass each match and its position to a collector. Handle decoding and path
   lookup failures at the operation that can fail, outside the code that builds the entry.
 - **Shown in:** #1012
+
+## Keep missing evidence out of the session decision
+
+- **Smell:** one catch covers reading a record, decoding it and deciding whether a session can
+  skip the gate. A broken comparison looks like an unreadable file.
+- **Recipe:** handle I/O errors at the file read or temp-file removal and `SyntaxError` at the
+  JSON parse. Validate the session id outside those catches. Compare fingerprints only with a
+  valid record, and run the gate when git or a file read prevents the comparison.
+- **Shown in:** #1017

@@ -281,6 +281,17 @@ followed.
   parts are optional platform packages, so `install --frozen-lockfile --ignore-scripts` leaves
   nothing unbuilt. The smoke uses `vite preview` as for Vite/React; `reference-vue` drives the
   production build, including both ways to add a todo and the dark-mode setting across a reload.
+- **Generated verify skill: Vue** (#832).
+  `fixtures/verify-generated/vue/verify-reference-app/` records three Chromium drives: `counter`,
+  `todos` and `dark-mode`. The generator's `references/vue.md` explains why the doctor's
+  repair command disables pnpm's optimistic repeat install: otherwise a missing Vue link
+  can stay missing. The skill starts `vite preview` on a free loopback port and reads the URL
+  from Vite's `Local:` line. Run one drive at a time: Vite locks the checkout even when the
+  ports differ. To run a drive locally:
+  `pnpm --dir fixtures/reference/vue install --frozen-lockfile --ignore-scripts`, then
+  `pnpm --dir fixtures/reference/vue run build`, then
+  `node packages/cli/src/bin.ts verify drive <feature> --skill fixtures/verify-generated/vue/verify-reference-app --root fixtures/reference/vue`.
+  CI checks the recorded passes without installing the fixture.
 - **Solid** (#841). `fixtures/reference/solid/` is the app built with Solid 1.9 (`solid-js`
   1.9.20) and Vite (`vite` 8.4.2, `vite-plugin-solid` 2.11.17), no SolidStart. Solid 1, not 2:
   the stable `vite-plugin-solid` peers on `solid-js` `^1.7.2` (its Solid 2 line is `3.0.0-next`).

@@ -187,10 +187,10 @@ local folder is unknown, so the stop goes through ungated` on stderr. Otherwise 
   the gate does not run, the loop guard's state is neither saved nor removed (it may be the
   working session's), and no usage line or round is recorded for ticket N. The fingerprint is
   taken before anything is recorded and leaves the usage and rounds files out, so another
-  session's judged stop in between does not gate this one. No
-  session id, no record, an
-  invalid record or another id's, any difference in the fingerprint (whoever made it), and a
-  fingerprint that cannot be taken (git fails, a listed file cannot be read) are gated as before.
+  session's judged stop in between does not gate this one. The gate runs if the session id is
+  missing, the record is missing, unreadable, invalid or another id's, or the fingerprint differs
+  (whoever changed the tree). It also runs if git fails or a listed file cannot be read: an
+  unavailable fingerprint never counts as a match.
   A session that changed files and changed them back is untouched.
 - Case table (`packages/cli/src/hook/hook.test.ts` proves every row, `untouched.test.ts` the
   rows of a recorded session; the driver drives the rows marked "driven"):

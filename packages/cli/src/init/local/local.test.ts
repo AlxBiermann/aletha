@@ -148,6 +148,23 @@ function init({ tree, env, user }: Repo, options: LocalInitOptions = {}) {
 }
 
 describe("aletha init --local on a reference fixture", SPAWNS, () => {
+  it("keeps Vue primary but applies Solid too, without React for Vite alone", () => {
+    const at = repo("mixed");
+    const dependencies = { vue: "3", "solid-js": "1", vite: "8" };
+    writeFileSync(join(at.tree, "package.json"), JSON.stringify({ dependencies }));
+    const before = snapshot(at.tree);
+    const result = init(at);
+    expect(result.code).toBe(0);
+    expect(result.out[0]).toBe("stack: vue, solid (dependency vue, dependency solid-js)");
+    const config = readFileSync(join(at.folder, "eslint.config.ratchet.mjs"), "utf8");
+    expect(config.match(/aletha\.configs\.\w+\.rules/g)).toEqual([
+      "aletha.configs.node.rules",
+      "aletha.configs.solid.rules",
+      "aletha.configs.test.rules",
+    ]);
+    expect(snapshot(at.tree)).toBe(before);
+  });
+
   it("sets the local folder up and changes nothing in the repository", async () => {
     const at = repo("fresh");
     const before = snapshot(at.tree);

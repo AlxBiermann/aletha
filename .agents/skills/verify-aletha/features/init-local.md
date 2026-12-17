@@ -29,7 +29,8 @@ status: verified
   `typecheck` and `test` script of the root `package.json`, then `ratchet`, `skills`, `corrections`,
   `feature-map` and `evidence`; `stop.next` and `stop.handoff` name `<cli> task block {issue}`
   for human decisions and the last red round; no build tool rows, no `map-drift`);
-  `eslint.config.ratchet.mjs` with the detected stack's presets; an empty `.aletha/corrections.jsonl`.
+  `eslint.config.ratchet.mjs` with every matching stack's presets once, in `init`'s order;
+  an empty `.aletha/corrections.jsonl`.
   No hook file, no `.claude/skills` link, no `AGENTS.md`, no `.gitignore` line, no workflow,
   no `.aletha/installed.json`.
 - The static `ratchet` row runs the local folder's ESLint with its config against the work tree.
@@ -110,7 +111,8 @@ user-level paths, the four `hooks:` lines, `init: 15 created, 0 updated, 0 kept`
 and the Codex trust step, leaves the repository untouched, and each written file runs
 `hook stop --harness NAME --local` and no `hook start`; a second repository reports the eight
 `kept:` paths and `init: 7 created, 0 updated, 8 kept`; `skills lint` passes the pointer skill.
-The refusals, the three base cases and the kept files are pinned in
+The Vue + Solid case (Solid rules even with Vue first, no React rules for Vite alone),
+the refusals, the three base cases and the kept files are pinned in
 `packages/cli/src/init/local/local.test.ts`; the user-level merge, the all-or-nothing refusals
 and each written stop command run through the shell (blocked on a red task branch of a repository
 with a local folder, silent in one without) in `user.test.ts`.

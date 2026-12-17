@@ -23,10 +23,10 @@ status: verified
   dependency `vue`), `solid` (a dependency `solid-js`), `vite-react` (dependencies `vite` and
   `react`), else `node`, whose fact names every row:
   `no dependency electron, next, @angular/core, nuxt, vue, solid-js, or vite with react`.
-  `dependencies` and `devDependencies` count, no other list. `aletha init` adds the `solid`
-  preset on top of `node` for Solid (checked by `packages/core/src/init-gate.test.ts` and
-  `packages/cli/src/init/gate-plan.test.ts`). Until their presets land (#689, #688), `angular`,
-  `nuxt` and `vue` get the presets of `node`.
+  `dependencies` and `devDependencies` count, no other list. All matches appear once in row
+  order, then their facts in the same order. The first is primary for a fixture or verifier.
+  `aletha init` uses every match for presets (`init` map); `angular`, `nuxt` and `vue` add
+  none of their own yet (#689, #688).
 - `package manager`: the `packageManager` field of `package.json` decides (`pnpm@11.25.0` gives
   `pnpm`), also over lockfiles; without the field the root's lockfile (`pnpm-lock.yaml`;
   `package-lock.json` or `npm-shrinkwrap.json`; `yarn.lock`; `bun.lock` or `bun.lockb`); without
@@ -102,11 +102,11 @@ forged line, and asserts the refusal with the name escaped. In a copy of
 `fixtures/init/detect/two-lockfiles/` it asserts the refusal, then writes a `packageManager` field
 for yarn and a `typescript` dependency and asserts the accepted output, then a field naming `deno`
 and a field holding a line break and an escape sequence, and asserts both refusals. In a copy of
-`fixtures/init/detect/angular/` it asserts `stack: angular (dependency @angular/core)`, still with
-`vite` and `react` added, and `electron` once that is added too. In a copy of
-`fixtures/init/detect/nuxt/` (`nuxt` and `vue`) it asserts `stack: nuxt (dependency nuxt)`; in
-`vue/` `stack: vue (dependency vue)`, still with `vite` added, and `electron` once that is added
-too; in `solid/` (`@solidjs/start` and `solid-js`) the same for `stack: solid (dependency solid-js)`.
+`fixtures/init/detect/angular/` it asserts `stack: angular (dependency @angular/core)`, then
+`angular, vite-react` with `vite` and `react` added and `electron, angular, vite-react` once
+`electron` is added too. In `nuxt/` it asserts `stack: nuxt, vue (dependency nuxt, dependency vue)`;
+in `vue/` `stack: vue (dependency vue)`, still with `vite` added, then `electron, vue` with
+`electron` too; in `solid/` the same for `solid` and `electron, solid`.
 In a copy of
 `fixtures/init/detect/cargo/` it asserts `none (no package.json)` and `cargo (Cargo.toml)`, that the
 run left every file as it was, then adds `go.mod` and `build.gradle.kts` and asserts the three tools

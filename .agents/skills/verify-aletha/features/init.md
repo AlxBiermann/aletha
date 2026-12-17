@@ -27,6 +27,10 @@ status: verified
   repository is `--repo`, else the GitHub repository of the remote `origin` (https and ssh forms)
   when the root is the top folder of a git work tree. To create a policy in a nested project
   or with a non-GitHub `origin`, pass `--repo OWNER/REPO` explicitly.
+- The stack line lists all matches in detection order (`init-detect` map). The ratchet applies
+  each matching preset once in this order after `node`: `react` (Next or Vite + React),
+  `electron`, `solid`. The first stack stays primary for a fixture or verifier. Test files get
+  only `test`.
 - The paths, in the order of the report: `.agents/skills/create-verification-skill` (the generator
   skill; `groom-task` and `work-task` are only installed with `--local`); with `claude`,
   `.claude/skills`, a symlink to `../.agents/skills`; each harness's
@@ -50,7 +54,8 @@ status: verified
 - `.aletha/installed.json` records what the run wrote from a template (#743): its `inputs` are
   `--cli`, the harnesses of an existing manifest together with this run's, and the repository
   the run resolved, else the recorded one; its `files` keep every earlier entry and add, for
-  each file of the generator skill (`.agents/skills/create-verification-skill/<file>`),
+  each file of the generator skill (`.agents/skills/create-verification-skill/<file>`, including
+  `references/vue.md` for Vue's Vite preview and pnpm install checks),
   `.aletha/policy.json`, `.aletha/gate.json`, `eslint.config.ratchet.mjs`, `.aletha/ratchet/ruff.toml`,
   `.aletha/ratchet/.golangci.yml`, `.aletha/ratchet/clippy.toml`, `.aletha/ratchet/phpmd.yml`,
   `.github/workflows/aletha.yml` and `AGENTS.md` that the run creates,
@@ -309,7 +314,10 @@ with a `PostToolUse` payload for `package.json`, exits 0 without output: the `ra
 `<cli> hook start --harness claude`, and in the omp module the `START_COMMAND` line and its
 `session_start` and `session_switch` handlers. The rows of the written `.aletha/gate.json`
 with an `edit` are exactly `ratchet`, and its `edit` runs `ratchet check --files`. A second `init` reports `0 created, 0 updated, 13 kept` and leaves the
-work tree without a difference. Then on `next` with an `AGENTS.md`, the hook file of
+work tree without a difference. In fresh copies of `vite-react`, add `solid-js`, then in another
+copy also `next` and `electron`. The driver checks the stack line and facts in `init detect`
+and `init`, and every preset in the written ratchet config: `node, react, solid, test` and
+`node, react, electron, solid, test`, respectively. Then on `next` with an `AGENTS.md`, the hook file of
 `fixtures/init/hooks/` and an empty workflow file: `AGENTS.md` is kept with the text to add, the
 hook file is `updated` and holds both stop hooks, its `PreToolUse` group and the edit hook, and
 the written workflow equals the output of
