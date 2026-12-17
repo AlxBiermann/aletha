@@ -6,6 +6,7 @@ covers:
   - "packages/core/src/metrics-ci*"
   - "packages/core/src/metrics-lead-time*"
   - "packages/cli/src/metrics/summary*"
+  - "packages/cli/src/metrics/baseline.ts"
   - "packages/cli/src/metrics/snapshot.ts"
   - "packages/cli/src/metrics/index.ts"
   - "packages/cli/src/metrics/git.ts"
@@ -165,8 +166,12 @@ with invalid JSON. It asserts the CSV of 11-02 ending `,2,1,0.5000,1.00,5` (rate
 changes with rounds, not 3; 5 baseline violations) and of 11-03 with evidence 1 and all five
 cells empty, and the text of 11-02 with `baseline violations 5` after tokens and the break-rate
 line after the flake-rate one, at `--min-sample 1` and,
-as `-` with `2 of 3 changes with rounds data`, at 3. Then it makes an empty temp
-repo and commits, with fixed dates and identity, a root; `feat: a (#1)` on 11-02 with the passing
+as `-` with `2 of 3 changes with rounds data`, at 3. In a separate repo with `log.showRoot=false`,
+it checks three days of CSV: 7 violations from the root tree, an empty cell when a symlink replaces
+the baseline, then 0 when a regular file returns with empty counts.
+
+Then it makes an empty temp repo and commits, with fixed dates and identity, a root;
+`feat: a (#1)` on 11-02 with the passing
 bundle `fixtures/metrics/history/1/`; `feat: b (#4)` on 11-03 with
 `fixtures/metrics/history/4/` (a `screenshot` artifact); `feat: c (#3)` at 11-03 23:59:59Z
 without a bundle; a `git revert` of it at 11-05 00:00:00Z; an unresolved `Revert "feat: z"` on

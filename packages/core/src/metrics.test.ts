@@ -75,6 +75,7 @@ describe("parseChangeLog", () => {
         body: "line 1\nwith \x1f inside\n",
         changedPaths: ["a.txt", "c\td.txt"],
         removedPaths: ["b.txt"],
+        typeChangedPaths: ["e"],
       },
       {
         sha: sha(3),

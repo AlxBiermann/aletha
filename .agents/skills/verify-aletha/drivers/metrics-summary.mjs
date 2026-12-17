@@ -1,11 +1,12 @@
 // Driver of features/metrics-summary.md: `aletha metrics summary`. Contract: ../SKILL.md.
-import { cpSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readFileSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   FIXTURES,
   OWNER_MARKER,
   commitAt,
   expectExact,
+  git,
   gitAt,
   initRepo,
   makeTempDir,
@@ -225,9 +226,52 @@ function driveRounds() {
   );
 }
 
+function driveBaseline() {
+  const repo = makeTempDir();
+  initRepo(repo, [OWNER_MARKER]);
+  git(["config", "log.showRoot", "false"], repo);
+  mkdirSync(join(repo, ".aletha"));
+  const path = ".aletha/baseline.json";
+  const file = join(repo, path);
+  const seven = '{"schema":1,"counts":{"a.ts":{"eqeqeq":7}}}';
+  commitAt(repo, "root", "2026-11-01T10:00:00Z", { [path]: seven, "other.json": seven });
+  unlinkSync(file);
+  symlinkSync("../other.json", file);
+  commitAt(repo, "replace with symlink", "2026-11-02T10:00:00Z", {});
+  unlinkSync(file);
+  commitAt(repo, "restore regular file", "2026-11-03T10:00:00Z", {
+    [path]: '{"schema":2,"counts":{}}',
+  });
+  expectExact({
+    label: "baseline_violations: hidden root diff, symlink instead of a file, then zero counts",
+    args: [
+      "metrics",
+      "summary",
+      "--until",
+      "2026-11-03",
+      "--window",
+      "1",
+      "--days",
+      "3",
+      "--format",
+      "csv",
+    ],
+    cwd: repo,
+    exit: 0,
+    out: [
+      HEADER,
+      "2026-11-01,1,0,0,0,,0,,0,,,,,,,,,,,0,,,,,,7",
+      "2026-11-02,1,1,0,0,0.0000,0,0.0000,0,0.0000,,,,,,,,,,0,,,,,,",
+      "2026-11-03,1,1,0,0,0.0000,0,0.0000,0,0.0000,,,,,,,,,,0,,,,,,0",
+      "",
+    ].join("\n"),
+  });
+}
+
 export default function drive() {
   driveTokens();
   driveRounds();
+  driveBaseline();
   const repo = makeTempDir();
   const head = buildHistory(repo);
   expectExact({

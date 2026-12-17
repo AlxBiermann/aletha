@@ -1,10 +1,7 @@
 import {
   MetricsError,
-  RatchetInputError,
   addDays,
-  baselineViolations,
   changeRows,
-  parseBaseline,
   summaryCsv,
   summaryJson,
   summaryRows,
@@ -19,33 +16,12 @@ import type {
   SummaryRow,
   SummarySpec,
 } from "@aletha/core";
-import {
-  MetricsFailure,
-  readBundleAt,
-  readFirstParentLog,
-  readTreeFiles,
-  readTreeTexts,
-  resolveRef,
-} from "./git.ts";
+import { readBaselineChange } from "./baseline.ts";
+import { MetricsFailure, readBundleAt, readFirstParentLog, resolveRef } from "./git.ts";
 import { readSnapshot } from "./snapshot.ts";
 import type { LoadedSnapshot } from "./snapshot.ts";
 
 const COMMAND = "metrics summary";
-const BASELINE = ".aletha/baseline.json";
-const BASELINE_BOUNDS = { fileBytes: 16 * 1024 * 1024, totalBytes: 16 * 1024 * 1024, files: 1 };
-
-function readBaseline(sha: string, cwd: string): number | null {
-  const file = readTreeFiles(sha, cwd).find(({ path }) => path === BASELINE);
-  if (!file) return null;
-  const text = readTreeTexts([file], [BASELINE], cwd, BASELINE_BOUNDS)[BASELINE];
-  if (text === undefined) return null;
-  try {
-    return baselineViolations(parseBaseline(JSON.parse(text)).counts);
-  } catch (error) {
-    if (error instanceof SyntaxError || error instanceof RatchetInputError) return null;
-    throw error;
-  }
-}
 
 /**
  * Walk back to the version in force on the first day. Only read a changed blob if some
@@ -63,12 +39,9 @@ function readBaselines(commits: readonly LoggedCommit[], spec: SummarySpec, cwd:
     if (earliest === undefined || commit.committedAt < earliest) earliest = commit.committedAt;
     const day = earliest.slice(0, 10);
     if (day > until) continue;
-    const removed = commit.removedPaths.includes(BASELINE);
-    if (!removed && !commit.changedPaths.includes(BASELINE)) continue;
-    points.push({
-      committedAt: earliest,
-      violations: removed ? null : readBaseline(commit.sha, cwd),
-    });
+    const violations = readBaselineChange(commit, cwd);
+    if (violations === undefined) continue;
+    points.push({ committedAt: earliest, violations });
     if (day <= first) break;
     until = addDays(day, -1);
     earliest = undefined;

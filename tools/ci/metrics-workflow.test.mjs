@@ -233,6 +233,7 @@ describe(PATH, () => {
       [{ ...good, "summary.json": rows(30, 4, schema4.slice(0, 21)) }, "::error::summary.json is"],
       [{ ...good, "summary.json": rows(30, 4, schema4.slice(0, 25)) }, "::error::summary.json is"],
       [{ ...good, "summary.json": rows(30, 4, [...schema4, "x"]) }, "::error::summary.json is"],
+      [{ ...good, "summary.json": rows(30, 4, [schema4.join(",")]) }, "::error::summary.json is"],
     ];
     for (const [files, error] of bad) {
       const result = runCheck(check, files);

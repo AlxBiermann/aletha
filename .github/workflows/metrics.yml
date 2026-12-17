@@ -121,7 +121,14 @@ jobs:
               code=1
             fi
           done
-          if ! node -e 'const [file, header] = process.argv.slice(1); const s = JSON.parse(require("fs").readFileSync(file, "utf8")); const keys = header.split(",").slice(0, 26).join(","); if (s.schema !== 4 || s.rows?.length !== 30 || s.rows.some((row) => Object.keys(row).join(",") !== keys)) process.exit(1);' "$out/summary.json" "$expected_summary"; then
+          if ! node -e '
+            const { isDeepStrictEqual } = require("node:util");
+            const [file, header] = process.argv.slice(1);
+            const s = JSON.parse(require("node:fs").readFileSync(file, "utf8"));
+            const keys = header.split(",").slice(0, 26);
+            if (s.schema !== 4 || s.rows?.length !== 30 ||
+                s.rows.some((row) => !isDeepStrictEqual(Object.keys(row), keys))) process.exit(1);
+          ' "$out/summary.json" "$expected_summary"; then
             echo "::error::summary.json is not a schema-4 summary with 30 rows"
             code=1
           fi
