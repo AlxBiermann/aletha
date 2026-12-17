@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 936,
+  "reviewer": "omp task MergedSkillsReview (previous rounds: LocalSkillsReview)",
+  "changedHash": "0d83150c29b28f55af04b48b7c8f8f5ab91eb8e897ca67f88a42a277e2e2cb16",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/task/commands.ts",
+      "line": null,
+      "summary": "A human cannot answer a blocked requirement. `groom-task/SKILL.md:10` tells the agent to run `aletha task block <N>` on the requirement. After that, `task set --status Backlog` does not clear `needsHuman`. `--status Ready` is refused by the task lint, and if it were allowed, `task next` would offer the requirement to `start` instead of groom. The repro above shows it. This gap comes from #935, not this diff, and the ticket asks for this instruction. Fix: file a follow-up task so that `task set <N> --status Backlog` (or an answer command) clears the question and the marker, and add that step to `groom-task`.",
+      "resolution": "wontfix: Tracker status changes are outside #936 and other tickets are excluded; the skill and owner summary explain the limitation and how to resume grooming by number."
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/local-mode.md",
+      "line": 266,
+      "summary": "The #936 line is placed at the top of \"Built so far\", followed by a blank line. Every other ticket's line is appended in order, which the section's \"Each ticket of #918 adds its line here\" implies. Fix: move it to the end of the list and drop the blank line.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/install.ts",
+      "line": 151,
+      "summary": "For a task skill the refusal reads \"remove it to install the work-task again\". Fix: make the label `${name} skill` when the name is not the generator.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/verify-skill.md",
+      "line": 391,
+      "summary": "\"Both use the same `installSkill` as `aletha init` (#24) for the generator\" is circular after the sentence names `aletha init` and `aletha update`. Fix: say \"`aletha verify install`, `aletha init` and `aletha update` install the generator with `installSkill`\".",
+      "resolution": "fixed"
+    }
+  ]
+}

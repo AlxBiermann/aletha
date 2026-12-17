@@ -1,3 +1,4 @@
+import { halfUp } from "./half-up.ts";
 import { UsageFileError, parseUsageFile } from "./session-usage.ts";
 import type { UsageLine } from "./session-usage.ts";
 
@@ -29,11 +30,6 @@ export const COST_DECIMALS = 4;
 const COST_SCALE = 10 ** COST_DECIMALS;
 /** A reported cost is read in whole 1e-10 USD, which drops the float noise of its decimal text. */
 const REPORTED_SCALE = 10 ** 10;
-
-/** `a / b` rounded half up, for whole `a ≥ 0` and `b > 0`, in whole numbers. */
-function halfUp(a: number, b: number): number {
-  return Math.floor((2 * a + b) / (2 * b));
-}
 
 /** The sessions of a usage file's `text` (each its last line); none for a file that is invalid. */
 function sessions(text: string): UsageLine[] {
@@ -133,4 +129,29 @@ export function windowTokens(
     tokens_per_change: enough ? halfUp(sum, n) : null,
     cost_per_change_usd: enough && costUnits !== null ? halfUp(costUnits, n) / COST_SCALE : null,
   };
+}
+
+/**
+ * The tokens line of a `metrics summary` text block for `tokens` of a window with `changes`: tokens
+ * and cost per change over the changes with tokens, `-` and why, or that no change in the window
+ * has any.
+ */
+export function windowTokensLine(
+  tokens: Readonly<Record<keyof WindowTokens, number | null>>,
+  changes: number,
+  minSample: number,
+): string {
+  const n = tokens.token_changes ?? 0;
+  if (n === 0) {
+    return "  not measured: tokens (no change in the window has a valid usage file in a passing bundle)";
+  }
+  const fraction = `${String(n)} of ${String(changes)} changes`;
+  if (tokens.tokens_per_change === null) {
+    return `  tokens per change - (${fraction}: below the minimum sample of ${String(minSample)} changes)`;
+  }
+  const cost =
+    tokens.cost_per_change_usd === null
+      ? ", cost not measured (a change without one)"
+      : `, cost per change ${tokens.cost_per_change_usd.toFixed(COST_DECIMALS)} USD`;
+  return `  tokens per change ${String(tokens.tokens_per_change)}${cost} (${fraction})`;
 }

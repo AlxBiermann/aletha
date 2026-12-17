@@ -101,6 +101,15 @@ describe("localGateConfig: rows the gate config reader accepts (base of a local 
     ]);
   });
 
+  it("stop names the local task command for a decision and for the last red round", () => {
+    const config = localGateConfig({ cli: "node /opt/aletha/bin.ts" });
+    expect(parseGateConfig(config).stop).toEqual({
+      next: 'Fix the cause. If blocked on a human decision, run `node /opt/aletha/bin.ts task block {issue} "<question, options, your recommendation>"`.',
+      handoff:
+        'Round {rounds} is still red. Stop fixing and run `node /opt/aletha/bin.ts task block {issue} "<what each round tried and what is still red>"`.',
+    });
+  });
+
   it("names the CLI in the corrections row's fix", () => {
     const config = localGateConfig({ cli: "node /opt/aletha/bin.ts" });
     const corrections = config.checks.find(({ id }) => id === "corrections");

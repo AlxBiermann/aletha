@@ -1,0 +1,129 @@
+$ aletha local path
+local: this repository has no local folder (/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-MLpoHz/home/app-7a3ca644); create it with aletha init --local
+exit 1
+$ aletha task new /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-MLpoHz/task.md --status Ready
+#1
+exit 0
+$ aletha task start 1
+criteria frozen now: 6b07df159e28 (/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-MLpoHz/home/app-7a3ca644/.aletha/evidence/1/criteria.json)
+started: #1 on agent/1-export-csv
+exit 0
+$ aletha task pr --remote team --repo acme/reports
+task pr: #1 is not Done; run aletha task done
+exit 1
+$ aletha evidence run P1 check the header -- cat report.csv
+✔ P1 exit 0 → /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-MLpoHz/home/app-7a3ca644/.aletha/evidence/1/P1.txt
+exit 0
+$ aletha task done
+✔ P1 exit 0 → /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-MLpoHz/home/app-7a3ca644/.aletha/evidence/1/P1.txt (transcript kept)
+verified: #1 on agent/1-export-csv: 1 proof(s), gate green
+next: the branch is local and unmerged; push it the way your team does
+optional: aletha task pr publishes the branch and proof output on GitHub
+exit 0
+$ aletha task pr --remote team --repo acme/reports
+task pr: no token: set GITHUB_TOKEN or GH_TOKEN in the environment; this command never creates or looks one up task pr: the token needs write access to Pull requests
+exit 1
+$ aletha task pr
+task pr: specify --remote <name> for a local base branch
+exit 1
+$ aletha task pr --remote team --repo acme/reports
+draft pull request: http://127.0.0.1:52370/acme/reports/pull/42
+exit 0
+$ aletha task show 1
+#1 Export CSV
+status Done, priority -, size -, parent -, created 2026-12-17T16:36:41.681Z, branch agent/1-export-csv, pull request http://127.0.0.1:52370/acme/reports/pull/42
+file: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-MLpoHz/home/app-7a3ca644/.aletha/tasks/1.md
+
+## Goal
+Include every row.
+## Proof criteria
+- [ ] **P1** The report contains a header.
+## Scope
+- `report.csv`
+## Blocked by
+none
+## Playbook
+feature
+exit 0
+$ aletha task pr --remote team --repo acme/reports
+task pr: P1 is stale; run aletha task done again
+exit 1
+$ aletha task done --criteria-changed revised criterion
+✔ P1 exit 0 → /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-MLpoHz/home/app-7a3ca644/.aletha/evidence/1/P1.txt (transcript rewritten: the branch's change differs)
+verified: #1 on agent/1-export-csv: 1 proof(s), gate green
+next: the branch is local and unmerged; push it the way your team does
+optional: aletha task pr publishes the branch and proof output on GitHub
+exit 0
+$ aletha task pr 1 --remote team --repo acme/reports --api-url http://127.0.0.1:52370
+updated: http://127.0.0.1:52370/acme/reports/pull/42
+exit 0
+GET /repos/acme/reports/pulls?head=acme%3Aagent%2F1-export-csv&state=open
+POST /repos/acme/reports/pulls
+GET /repos/acme/reports/pulls?head=acme%3Aagent%2F1-export-csv&state=open
+PATCH /repos/acme/reports/pulls/42
+draft description:
+## Goal
+
+Include every row.
+
+## Proof criteria
+
+- [ ] **P1** The report contains a header.
+
+Frozen on 2026-12-17: sha256 `6b07df159e28055158d4863cfcb1a2665caf921ca916e757344b4acb07de9fe8`.
+
+## Evidence
+
+1 proofs, all as expected
+
+<details><summary>Proofs and transcripts</summary>
+
+| id | claim | command | result |
+| --- | --- | --- | --- |
+| P1 | check the header | `cat report.csv` | ✔ exit 0 |
+
+<details><summary><code>P1</code> transcript</summary>
+
+```text
+name,count
+```
+
+</details>
+
+</details>
+
+Proofs were re-run in the author's work tree with `aletha task done` on 2026-12-17, not on a clean checkout.
+updated description:
+## Goal
+
+Include every row.
+
+## Proof criteria
+
+- [ ] **P1** The report contains the total header.
+
+Frozen on 2026-12-17: sha256 `6b07df159e28055158d4863cfcb1a2665caf921ca916e757344b4acb07de9fe8`.
+- Changed on 2026-12-17: sha256 `589f6a358226da9611bfdb82f1ca02f21915d408c82c5763346af3b883281c31` — revised criterion
+
+## Evidence
+
+1 proofs, all as expected
+
+<details><summary>Proofs and transcripts</summary>
+
+| id | claim | command | result |
+| --- | --- | --- | --- |
+| P1 | check the header | `cat report.csv` | ✔ exit 0 |
+
+<details><summary><code>P1</code> transcript</summary>
+
+```text
+name,total
+```
+
+</details>
+
+</details>
+
+Proofs were re-run in the author's work tree with `aletha task done` on 2026-12-17, not on a clean checkout.
+drive task-pr: ok

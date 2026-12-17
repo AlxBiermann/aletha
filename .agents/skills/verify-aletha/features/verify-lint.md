@@ -7,7 +7,7 @@ covers:
   - "packages/cli/src/verify-skill/record*"
   - "packages/cli/src/verify-skill/skill-dir*"
   - "fixtures/verify-skill/verify-ok/**"
-last_verified: 2026-12-09
+last_verified: 2026-12-17
 status: verified
 ---
 
@@ -127,7 +127,7 @@ next to a draft map is ignored.
   record.
 - The record cases record with a browserless driver so this drive needs no Playwright; the real
   browser record runs in the `verify-drive` drive.
-- `packages/cli/src/verify-skill/index.ts` also exports `installGenerator` for `aletha init`
+- `packages/cli/src/verify-skill/index.ts` also exports `installSkill` for `aletha init`
   (#468) and `generatorTemplate`, the template's files and bytes that `init` records in
   `.aletha/installed.json` (#743); those lines change nothing `verify lint` does. Their feature
   is `init`.

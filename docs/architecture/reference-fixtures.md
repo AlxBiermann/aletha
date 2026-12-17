@@ -290,3 +290,13 @@ followed.
   `install --frozen-lockfile --ignore-scripts` leaves nothing unbuilt. The `reference-solid`
   driver drives the build like `reference-vite-react` and, like `reference-angular`, the dark
   mode over a `reload`.
+- **Generated verify skill: Solid** (#843).
+  `fixtures/verify-generated/solid/verify-reference-app/` holds the recorded Chromium drives for
+  `counter`, `todos` and `dark-mode`. The installed generator needed no Solid reference. The
+  skill serves the build with `vite preview` on `127.0.0.1` at a free port and reads the URL
+  from the `Local:` line. Run one drive at a time: Vite can refuse a second preview of the same
+  checkout even on a different port. To drive it here:
+  `pnpm --dir fixtures/reference/solid install --frozen-lockfile --ignore-scripts`, then
+  `pnpm --dir fixtures/reference/solid run build`, then
+  `node packages/cli/src/bin.ts verify drive <feature> --skill fixtures/verify-generated/solid/verify-reference-app --root fixtures/reference/solid`.
+  The drives run locally. CI checks the recorded passes without installing the fixture.

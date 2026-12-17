@@ -22,6 +22,8 @@ export const fixtures = REFERENCES.map((name) => `reference/${name}/package.json
 const UNTRACKED = ["node_modules", "dist", ".next"];
 const CREATED = [
   ".agents/skills/create-verification-skill",
+  ".agents/skills/groom-task",
+  ".agents/skills/work-task",
   ".aletha/policy.json",
   ".aletha/gate.json",
   ".aletha/corrections.jsonl",
@@ -92,6 +94,23 @@ function referenceRepo(name) {
   return tree;
 }
 
+/** Show that lint saw the two task skills in this repository's local folder, not elsewhere. */
+function expectTaskSkills(name, folder, run) {
+  for (const skill of ["groom-task", "work-task"]) {
+    const file = join(folder, ".agents/skills", skill, "SKILL.md");
+    if (!readFileSync(file, "utf8").includes(`name: ${skill}\n`)) {
+      throw new DriveFailure(`${name}: ${file} does not name ${skill}`);
+    }
+  }
+  expect({
+    label: `${name}: skills lint checks the generator, groom-task and work-task`,
+    args: ["skills", "lint"],
+    ...run,
+    exit: 0,
+    includes: ["skills ok: 3 skill(s)\n"],
+  });
+}
+
 function driveReference(name) {
   const tree = referenceRepo(name);
   const config = readFileSync(join(tree, ".git/config"), "utf8");
@@ -118,13 +137,24 @@ function driveReference(name) {
     ...run,
     exit: 0,
     includes: [
-      `ci: none\nlocal folder: ${folder}\n${CREATED.map((path) => `created: ${path}\n`).join("")}init: 4 created, 0 updated, 0 kept\nnext:\n`,
+      `ci: none\nlocal folder: ${folder}\n${CREATED.map((path) => `created: ${path}\n`).join("")}init: 6 created, 0 updated, 0 kept\nnext:\n`,
       `   claude: ${CLI} hook stop --harness claude --local\n`,
       `   codex: ${CLI} hook stop --harness codex --local\n`,
       `   ${CLI} gate run\n`,
     ],
   });
   expectUntouched(name, tree, config);
+  const { stop } = JSON.parse(readFileSync(join(folder, ".aletha/gate.json"), "utf8"));
+  if (
+    !stop?.next?.includes(`${CLI} task block {issue} "<question, options, your recommendation>"`) ||
+    !stop.handoff?.includes("Round {rounds}") ||
+    !stop.handoff.includes(
+      `${CLI} task block {issue} "<what each round tried and what is still red>"`,
+    )
+  ) {
+    throw new DriveFailure(`${name}: the stop steps do not name the local task block command`);
+  }
+  console.log(masked(`${stop.next}\n${stop.handoff}`, home, user));
   const policy = JSON.parse(readFileSync(join(folder, ".aletha/policy.json"), "utf8"));
   if (
     policy.base !== "refs/heads/main" ||
@@ -140,6 +170,7 @@ function driveReference(name) {
     exit: 0,
     includes: [`${folder}\n`],
   });
+  expectTaskSkills(name, folder, run);
   expect({
     label: `${name}: the gate's skills and corrections rows are green in the work tree`,
     args: ["gate", "run", "--only", "skills,corrections"],
@@ -161,7 +192,7 @@ function driveReference(name) {
     ...run,
     exit: 0,
     includes: [
-      `${CREATED.map((path) => `kept: ${path}\n`).join("")}init: 0 created, 0 updated, 4 kept\n`,
+      `${CREATED.map((path) => `kept: ${path}\n`).join("")}init: 0 created, 0 updated, 6 kept\n`,
     ],
   });
   expectUntouched(name, tree, config);
@@ -207,7 +238,7 @@ function driveUserLevel() {
       `hooks: cursor: stop hook in ${paths.cursor[0]}; per-edit feedback is not wired for cursor\n`,
       `hooks: codex: stop hook in ${paths.codex[0]}; per-edit feedback is not wired for codex\n`,
       `hooks: omp: stop and edit hook in ${paths.omp[0]}\n`,
-      "init: 12 created, 0 updated, 0 kept\n",
+      "init: 14 created, 0 updated, 0 kept\n",
       `claude: add ${JSON.stringify(home)} to sandbox.filesystem.allowWrite in ${paths.claude[0]}\n`,
       "open /hooks in Codex",
     ],
@@ -231,7 +262,7 @@ function driveUserLevel() {
     exit: 0,
     includes: [
       all.map((path) => `kept: ${path}\n`).join(""),
-      "init: 4 created, 0 updated, 8 kept\n",
+      "init: 6 created, 0 updated, 8 kept\n",
     ],
   });
   expect({

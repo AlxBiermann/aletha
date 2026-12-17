@@ -6,20 +6,19 @@ import { Command } from "commander";
 import { VERIFIERS } from "./verifiers.ts";
 import { writeRoot } from "./write-root.ts";
 
-/** The generator skill: the name of its folder in the template and in a repository. */
-const GENERATOR = "create-verification-skill";
+export const GENERATOR = "create-verification-skill";
+export type TemplateSkill = typeof GENERATOR | "groom-task" | "work-task";
 
-/** Where the generator goes in a repository, relative to its root, as every message shows it. */
-const TARGET = `.agents/skills/${GENERATOR}`;
+/** The same relative path in the work tree or in the local folder. */
+export function skillPath(name: TemplateSkill): string {
+  return `.agents/skills/${name}`;
+}
 
-/** The template, read next to this module's source; a bundle does not carry it (#30). */
-const TEMPLATE = join(import.meta.dirname, "template", GENERATOR);
+const TARGET = skillPath(GENERATOR);
+const TEMPLATES = join(import.meta.dirname, "template");
 
-/**
- * The generator's files that were written, relative to the skill folder, or the refusal: one line
- * per problem.
- */
-export type GeneratorInstall = { ok: true; files: string[] } | { ok: false; refusal: string };
+/** Paths relative to the skill folder, or one line per problem. */
+type SkillInstall = { ok: true; files: string[] } | { ok: false; refusal: string };
 
 /** True for the error `code` of a file system call. */
 function hasCode(error: unknown, code: string): boolean {
@@ -46,15 +45,15 @@ function templateFiles(template: string): string[] {
 }
 
 /**
- * The generator's files: the template's paths and the text of each verifier's reference by its
- * path, all paths sorted; or the problems `verifierReferences` reports, one per line.
+ * The template paths plus, for the generator only, the bundled verifiers' references.
  */
-function generatorFiles(
-  files: readonly string[],
+function skillFiles(
+  files: string[],
   verifiers: readonly Verifier[],
 ):
   | { ok: true; paths: string[]; references: Map<string, string> }
   | { ok: false; problems: string[] } {
+  if (verifiers.length === 0) return { ok: true, paths: files, references: new Map() };
   const result = verifierReferences(verifiers, files);
   if (!result.ok) return result;
   const references = new Map(result.files.map(({ path, text }) => [path, text]));
@@ -62,22 +61,23 @@ function generatorFiles(
 }
 
 /**
- * The files `installGenerator` writes: each path below the skill folder, `/`-separated and sorted,
+ * The files `installSkill` writes for the generator: paths below the skill folder, sorted,
  * with its bytes, the template's read from it and each verifier's reference as UTF-8. None when
  * this build does not carry the template; a verifier `verifierReferences` refuses throws.
  */
 export function generatorTemplate(
   verifiers: readonly Verifier[] = VERIFIERS,
 ): { readonly path: string; readonly bytes: Buffer }[] {
-  const files = templateFiles(TEMPLATE);
+  const template = join(TEMPLATES, GENERATOR);
+  const files = templateFiles(template);
   if (files.length === 0) return [];
-  const generator = generatorFiles(files, verifiers);
+  const generator = skillFiles(files, verifiers);
   if (!generator.ok) throw new Error(generator.problems.join("\n"));
   return generator.paths.map((path) => {
     const reference = generator.references.get(path);
     return {
       path,
-      bytes: reference === undefined ? readFileSync(join(TEMPLATE, path)) : Buffer.from(reference),
+      bytes: reference === undefined ? readFileSync(join(template, path)) : Buffer.from(reference),
     };
   });
 }
@@ -103,61 +103,65 @@ function writeFiles(
   }
 }
 
-/**
- * Writes the generator skill `create-verification-skill` into `<root>/.agents/skills/`: the files
- * of `template` and each verifier's reference as `references/<id>.md`. All or nothing: a verifier
- * `verifierReferences` refuses, and an existing folder, file or link of that name, are refused
- * and nothing is written, and a write that fails removes what it wrote before it throws.
- */
-export function installGenerator(
-  root: string,
-  template: string = TEMPLATE,
-  verifiers: readonly Verifier[] = VERIFIERS,
-): GeneratorInstall {
-  return installInto(root, TARGET, template, verifiers);
+interface SkillOptions {
+  readonly template?: string;
+  readonly verifiers?: readonly Verifier[];
+  /** How the CLI shows the target folder in a refusal. */
+  readonly shown?: string;
 }
 
-/** `installGenerator`, its refusals naming the skill folder as `shown`. */
-function installInto(
-  root: string,
-  shown: string,
-  template: string = TEMPLATE,
-  verifiers: readonly Verifier[] = VERIFIERS,
-): GeneratorInstall {
+/** Resolve and validate the source before creating anything at the destination. */
+function prepareSkill(
+  name: TemplateSkill,
+  { template = join(TEMPLATES, name), verifiers = VERIFIERS }: SkillOptions,
+) {
   const files = templateFiles(template);
   if (!files.includes("SKILL.md")) {
+    const label = name === GENERATOR ? "generator" : name;
     return {
-      ok: false,
-      refusal: `no template at ${template}: this build of aletha does not carry the generator skill; run aletha from its sources`,
+      refusal: `no template at ${template}: this build of aletha does not carry the ${label} skill; run aletha from its sources`,
     };
   }
-  const generator = generatorFiles(files, verifiers);
-  if (!generator.ok) {
-    return {
-      ok: false,
-      refusal: generator.problems.map((problem) => `${problem}; nothing written`).join("\n"),
-    };
+  const skill = skillFiles(files, name === GENERATOR ? verifiers : []);
+  if (!skill.ok) {
+    return { refusal: skill.problems.map((problem) => `${problem}; nothing written`).join("\n") };
   }
+  return { template, skill };
+}
+
+/**
+ * Install one complete template. Never reuse an existing entry, even a dangling link.
+ * On a failed copy remove only the folder this call created.
+ */
+export function installSkill(
+  root: string,
+  name: TemplateSkill,
+  options: SkillOptions = {},
+): SkillInstall {
+  const source = prepareSkill(name, options);
+  if (source.refusal !== undefined) return { ok: false, refusal: source.refusal };
   const problem = rootProblem(root);
   if (problem !== null) return { ok: false, refusal: `--root ${root}: ${problem}` };
-  const target = join(root, TARGET);
+  const path = skillPath(name);
+  const target = join(root, path);
   mkdirSync(dirname(target), { recursive: true });
   try {
     mkdirSync(target);
   } catch (error) {
     if (!hasCode(error, "EEXIST")) throw error;
+    const what = name === GENERATOR ? "generator" : `${name} skill`;
     return {
       ok: false,
-      refusal: `${shown} already exists; nothing written (remove it to install the generator again)`,
+      refusal: `${options.shown ?? path} already exists; nothing written (remove it to install the ${what} again)`,
     };
   }
   try {
-    writeFiles(target, template, generator);
+    writeFiles(target, source.template, source.skill);
   } catch (error) {
     rmSync(target, { recursive: true, force: true });
     throw error;
   }
-  return { ok: true, files: generator.paths };
+  return { ok: true, files: source.skill.paths };
 }
 
 /** `verify install`'s options. */
@@ -171,12 +175,12 @@ interface InstallOptions {
  */
 function install(options: InstallOptions): number {
   let shown = TARGET;
-  let result: GeneratorInstall;
+  let result: SkillInstall;
   try {
     const where = writeRoot(options.root);
     if (where.ok) {
       shown = where.shown(TARGET);
-      result = installInto(where.root, shown);
+      result = installSkill(where.root, GENERATOR, { shown });
     } else {
       result = where;
     }
