@@ -47,6 +47,8 @@ const MANIFEST = {
   dependencies: { next: "16.0.0" },
 };
 const ALL = "claude,codex,cursor,omp";
+const PLUGIN = `eslint-plugin-aletha@${packageJson.version}`;
+const RATCHET_ROWS = ["ratchet", "skills", "corrections", "feature-map", "map-drift"];
 const HOOK_FILES = [
   ".claude/settings.json",
   ".codex/hooks.json",
@@ -189,14 +191,7 @@ describe("aletha init on a repository without any of its files", () => {
   it("writes files the product's own readers accept, with the detected command lines", () => {
     expect(parsePolicy(JSON.parse(read(dir, ".aletha/policy.json"))).board?.repo).toBe("acme/shop");
     const gate = parseGateConfig(JSON.parse(read(dir, ".aletha/gate.json")));
-    expect(gate.checks.map((check) => check.id)).toEqual([
-      "test",
-      "ratchet",
-      "skills",
-      "corrections",
-      "feature-map",
-      "map-drift",
-    ]);
+    expect(gate.checks.map((check) => check.id)).toEqual(["test", ...RATCHET_ROWS]);
     expect(gate.checks[0]).toMatchObject({ run: "npm run test" });
     expect(read(dir, ".claude/settings.json")).toContain("npx aletha hook stop --harness claude");
     expect(read(dir, "eslint.config.ratchet.mjs")).toContain("...aletha.configs.react.rules,");
@@ -235,9 +230,9 @@ describe("aletha init on a repository without any of its files", () => {
     expect(text).toContain("turning a rule on in `eslint.config.ratchet.mjs`");
   });
 
-  it("names as next steps the baseline command, the generator skill, the workflow and the gate", () => {
+  it("pins the plugin in the install step before the baseline, generator, workflow and gate", () => {
     const steps = first.out.slice(first.out.indexOf("next:") + 1).join("\n");
-    expect(steps).toMatch(/^1\. Install eslint, eslint-plugin-aletha as dev dependencies/);
+    expect(steps.startsWith(`1. Install eslint, ${PLUGIN} as dev dependencies`)).toBe(true);
     expect(steps).toContain("npx aletha ratchet update --init --eslint-json");
     expect(steps).toContain(
       "npx aletha verify lint .agents/skills/verify-<app> --require-verified",
@@ -249,6 +244,43 @@ describe("aletha init on a repository without any of its files", () => {
     expect(steps).toMatch(/\n {3}npx aletha gate run$/);
     expect(steps).not.toContain("init --harness");
     expect(steps).not.toContain("AGENTS.md is yours");
+  });
+
+  it.each([
+    ["devDependencies", "0.0.1"],
+    ["dependencies", "^0.0.10"],
+    ["devDependencies", `~${packageJson.version}-rc.1`],
+  ])("pins the plugin in an update for %s at %s without editing the manifest", (field, version) => {
+    const manifest = JSON.stringify({ [field]: { "eslint-plugin-aletha": version } });
+    const root = repo({ "package.json": manifest });
+    const result = runInit({ root, repo: "acme/shop" });
+    expect(result.code).toBe(0);
+    expect(result.out.join("\n")).toContain(`1. Update to ${PLUGIN} and install eslint`);
+    expect(read(root, "package.json")).toBe(manifest);
+  });
+
+  const newer = `${String(Number(packageJson.version.split(".")[0]) + 1)}.0.0`;
+  it.each([packageJson.version, newer, "latest", "workspace:*"])(
+    "pins the plugin without claiming %s needs an update",
+    (version) => {
+      const devDependencies = { "eslint-plugin-aletha": version };
+      const root = repo({ "package.json": JSON.stringify({ devDependencies }) });
+      const result = runInit({ root, repo: "acme/shop" });
+      expect(result.code).toBe(0);
+      expect(result.out.join("\n")).toContain(`1. Install eslint, ${PLUGIN} as dev dependencies`);
+      expect(result.out.join("\n")).not.toContain("Update to");
+    },
+  );
+
+  it("pins the plugin update even when the baseline already exists", () => {
+    const root = repo({
+      "package.json": JSON.stringify({ devDependencies: { "eslint-plugin-aletha": "~0.0.1" } }),
+      ".aletha/baseline.json": "{}",
+    });
+    const result = runInit({ root, repo: "acme/shop" });
+    expect(result.code).toBe(0);
+    expect(result.out).toContain(`1. Update to ${PLUGIN} (init changes no manifest).`);
+    expect(result.out.join("\n")).not.toContain("ratchet update --init");
   });
 
   it("imports the plugin by its npm name eslint-plugin-aletha, and no written file names the workspace package", () => {
@@ -349,7 +381,7 @@ describe("aletha init on a repository that has some of the files", () => {
     ]);
     expect(read(dir, "eslint.config.ratchet.mjs")).toContain("parser: tseslint.parser");
     const steps = result.out.slice(result.out.indexOf("next:") + 1).join("\n");
-    expect(steps).toContain("Install eslint, eslint-plugin-aletha, typescript-eslint as dev");
+    expect(steps).toContain(`Install eslint, ${PLUGIN}, typescript-eslint as dev`);
   });
 
   it("never touches an AGENTS.md that exists and prints the text to add", () => {
@@ -757,14 +789,7 @@ describe("aletha init on a root without package.json", () => {
       "init: 12 created, 0 updated, 0 kept",
     ]);
     const gate = parseGateConfig(JSON.parse(read(dir, ".aletha/gate.json")));
-    expect(gate.checks.map((check) => check.id)).toEqual([
-      "maven-verify",
-      "ratchet",
-      "skills",
-      "corrections",
-      "feature-map",
-      "map-drift",
-    ]);
+    expect(gate.checks.map((check) => check.id)).toEqual(["maven-verify", ...RATCHET_ROWS]);
     expect(gate.checks.find((check) => check.id === "ratchet")).toMatchObject({
       run: commands.check,
       phase: "static",
@@ -893,14 +918,7 @@ describe("aletha init on a root with a lint preset", () => {
     expect(read(dir, ".aletha/ratchet/ruff.toml")).toBe(RUFF.config.text);
     const commands = ratchetCommands({ cli: CLI, sarifSteps: [RUFF.step, ownRules(CLI)] });
     const gate = parseGateConfig(JSON.parse(read(dir, ".aletha/gate.json")));
-    expect(gate.checks.map((check) => check.id)).toEqual([
-      "pytest",
-      "ratchet",
-      "skills",
-      "corrections",
-      "feature-map",
-      "map-drift",
-    ]);
+    expect(gate.checks.map((check) => check.id)).toEqual(["pytest", ...RATCHET_ROWS]);
     const row = runRows(dir).find((check) => check.id === "ratchet");
     expect(row).toMatchObject({ id: "ratchet", run: commands.check, phase: "static" });
     expect(row?.edit).toBeUndefined();
@@ -953,7 +971,7 @@ describe("aletha init on a root with a lint preset", () => {
     );
     expect(ratchets[0]?.edit).toContain("ratchet check --files");
     expect(steps(result.out)).toContain(
-      "1. Install eslint, eslint-plugin-aletha as dev dependencies and ruff with `uv add --dev ruff` (init changes no manifest)",
+      `1. Install eslint, ${PLUGIN} as dev dependencies and ruff with \`uv add --dev ruff\` (init changes no manifest)`,
     );
     expect(read(dir, "AGENTS.md")).toContain(`  \`${commands.update}\``);
   });
@@ -970,14 +988,7 @@ describe("aletha init on a root with a lint preset", () => {
     expect(read(dir, ".aletha/ratchet/.golangci.yml")).toBe(GOLANGCI.config.text);
     const commands = ratchetCommands({ cli: CLI, sarifSteps: [GOLANGCI.step, ownRules(CLI)] });
     const gate = parseGateConfig(JSON.parse(read(dir, ".aletha/gate.json")));
-    expect(gate.checks.map((check) => check.id)).toEqual([
-      "go-test",
-      "ratchet",
-      "skills",
-      "corrections",
-      "feature-map",
-      "map-drift",
-    ]);
+    expect(gate.checks.map((check) => check.id)).toEqual(["go-test", ...RATCHET_ROWS]);
     const row = runRows(dir).find((check) => check.id === "ratchet");
     expect(row).toMatchObject({ id: "ratchet", run: commands.check, phase: "static" });
     const install =
@@ -1018,11 +1029,7 @@ describe("aletha init on a root with a lint preset", () => {
     expect(gate.checks.map((check) => check.id)).toEqual([
       "cargo-test",
       "ratchet-exec",
-      "ratchet",
-      "skills",
-      "corrections",
-      "feature-map",
-      "map-drift",
+      ...RATCHET_ROWS,
     ]);
     const exec = runRows(dir).find((check) => check.id === "ratchet-exec");
     if (exec === undefined) throw new Error("no ratchet-exec row");
@@ -1070,11 +1077,7 @@ describe("aletha init on a root with a lint preset", () => {
     expect(gate.checks.map((check) => check.id)).toEqual([
       "phpunit",
       "ratchet-exec",
-      "ratchet",
-      "skills",
-      "corrections",
-      "feature-map",
-      "map-drift",
+      ...RATCHET_ROWS,
     ]);
     const exec = runRows(dir).find((check) => check.id === "ratchet-exec");
     if (exec === undefined) throw new Error("no ratchet-exec row");

@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 1042,
+  "hash": "34a9706462b21819b57a18358c39dfb571abe9dae71930eed783766f58d07eb1",
+  "criteria": "- [ ] **P1** The reviewer brief assigns the gate: `grep -Fi 'leave the ticket-wide gate to the shipping agent' .agents/skills/review-pr/SKILL.md` exits 0.\n- [ ] **P2** Both incidents link to the rule: `node -e 'const r=require(\"node:fs\").readFileSync(\".aletha/corrections.jsonl\",\"utf8\").trim().split(\"\\n\").map(JSON.parse);process.exit([757,934].every(n=>r.some(x=>x.class===\"duplicate-review-gate\"&&x.source.endsWith(\"/issues/\"+n)&&x.rule===\".agents/skills/review-pr/SKILL.md\"))?0:1)'` exits 0.\n- [ ] **P3** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-17",
+  "changes": []
+}

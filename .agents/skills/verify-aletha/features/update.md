@@ -2,7 +2,7 @@
 covers:
   - "packages/cli/src/init/update/**"
   - "packages/cli/src/init/setup/render.ts"
-last_verified: 2026-12-10
+last_verified: 2026-12-17
 status: verified
 ---
 
@@ -78,7 +78,7 @@ status: verified
   became a link or a file edited since planning stops the run. `will be replaced` is written with
   `replaceFile` (`O_NOFOLLOW`, so a link put there after that check is not written through) as `replaced: <path>`; `will be created` with
   `createFile` (exclusive) as `created: <path>`, or the whole generator skill by
-  `installGenerator` when its folder is absent and every file of it is new. `current` is named;
+  `installSkill` when its folder is absent and every file of it is new. `current` is named;
   `changed locally` is not written and is followed by the diff (`lineDiff`) from the file to the
   rendering, headed `--- <path> (this repository)` and `+++ <path> (aletha <version>)`; a link
   `init` keeps gets no diff. `deleted locally` is not written:

@@ -1,4 +1,4 @@
-import { installGenerator } from "../../verify-skill/index.ts";
+import { installSkill } from "../../verify-skill/index.ts";
 import { createFile, createLink, replaceFile } from "./files.ts";
 import type { Action, Write } from "./plan.ts";
 
@@ -11,8 +11,8 @@ export interface Applied {
 
 /** Performs one write; the returned text is a refusal, null means done. A file system error throws. */
 function write(root: string, path: string, change: Write): string | null {
-  if (change.kind === "generator") {
-    const result = installGenerator(root);
+  if (change.kind === "skill") {
+    const result = installSkill(root, change.name);
     return result.ok ? null : result.refusal;
   }
   if (change.kind === "link") createLink(root, path, change.target);

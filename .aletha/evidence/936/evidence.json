@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "issue": 936,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Skill commands exist in the CLI; invented groups and subcommands are reported",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify-skill -t \"names real commands\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/936/P1.txt",
+      "sourceHash": "bfa007773abb4b65a994c5419bd521ad093ac5c4e16e47f0abc7d51b39e41d60",
+      "changeHash": "0d83150c29b28f55af04b48b7c8f8f5ab91eb8e897ca67f88a42a277e2e2cb16"
+    },
+    {
+      "id": "P2",
+      "claim": "Local task skills install, pass lint, keep edits and refuse file and link collisions",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/local -t \"task skills\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/936/P2.txt",
+      "sourceHash": "bfa007773abb4b65a994c5419bd521ad093ac5c4e16e47f0abc7d51b39e41d60",
+      "changeHash": "0d83150c29b28f55af04b48b7c8f8f5ab91eb8e897ca67f88a42a277e2e2cb16"
+    },
+    {
+      "id": "P3",
+      "claim": "Neither task template refers to the repository tools or a hosted review workflow",
+      "command": "grep -rlE \"tools/ticket|tools/evidence|gh issue|gh pr|pull request\" packages/cli/src/verify-skill/template/groom-task packages/cli/src/verify-skill/template/work-task; test $? -eq 1 && echo \"none\"",
+      "expectExit": 0,
+      "expectOutput": "^none$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/936/P3.txt",
+      "sourceHash": "bfa007773abb4b65a994c5419bd521ad093ac5c4e16e47f0abc7d51b39e41d60",
+      "changeHash": "0d83150c29b28f55af04b48b7c8f8f5ab91eb8e897ca67f88a42a277e2e2cb16"
+    },
+    {
+      "id": "P4",
+      "claim": "Local and tracked init, verify install, new, lint and drive pass the feature drives",
+      "command": "for f in init-local init verify-install verify-new verify-lint verify-drive; do node .agents/skills/verify-aletha/scripts/drive.mjs $f || exit 1; done",
+      "expectExit": 0,
+      "expectOutput": "^drive verify-drive: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/936/P4.txt",
+      "sourceHash": "bfa007773abb4b65a994c5419bd521ad093ac5c4e16e47f0abc7d51b39e41d60",
+      "changeHash": "0d83150c29b28f55af04b48b7c8f8f5ab91eb8e897ca67f88a42a277e2e2cb16"
+    },
+    {
+      "id": "P5",
+      "claim": "The static gate passes on the reviewed local skills change",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/936/P5.txt",
+      "sourceHash": "bfa007773abb4b65a994c5419bd521ad093ac5c4e16e47f0abc7d51b39e41d60",
+      "changeHash": "0d83150c29b28f55af04b48b7c8f8f5ab91eb8e897ca67f88a42a277e2e2cb16"
+    }
+  ]
+}

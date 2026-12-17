@@ -167,7 +167,7 @@ const afterTries = (tries: number) => (tries > 1 ? ` after ${String(tries)} trie
  * origin of `base`: a redirect or a next page on another origin is refused before anything is
  * sent there. Counts every request in `calls`, a followed redirect and a retry too. With `wait`,
  * a GET or GraphQL query that gets a 5xx or no answer (none within `TRY_TIMEOUT_MS`) is sent
- * again after each wait of `RETRY_WAITS_MS`, at most `MAX_RETRIES` times per client; a REST POST
+ * again after each wait of `RETRY_WAITS_MS`, at most `MAX_RETRIES` times per client; REST writes
  * and any other answer (a rate limit, 401, 403, 404) are never retried. A 5xx or no answer that is
  * left is a `TransientFailure`. A request beyond `maxCalls` is not sent: `CallBudgetSpent` is
  * thrown instead.
@@ -233,7 +233,16 @@ export class GithubApi {
    * a redirect is refused and nothing is retried, since a POST sent twice creates twice.
    */
   async post<T>(url: URL, body: object, parse: (json: unknown) => T): Promise<T> {
-    const sent = await this.#send("POST", url, JSON.stringify(body), false);
+    return this.#write("POST", url, body, parse);
+  }
+
+  /** Replaces fields once; a redirect or transient failure must never replay a write. */
+  async patch<T>(url: URL, body: object, parse: (json: unknown) => T): Promise<T> {
+    return this.#write("PATCH", url, body, parse);
+  }
+
+  async #write<T>(method: "POST" | "PATCH", url: URL, body: object, parse: (json: unknown) => T) {
+    const sent = await this.#send(method, url, JSON.stringify(body), false);
     const json = await this.#read(sent);
     const { call } = sent;
     return this.#mapped(call, () => parse(json));
@@ -266,7 +275,7 @@ export class GithubApi {
    * Sends one request, following same-origin redirects of a GET; refuses any other redirect.
    * `retry`: a 5xx or no answer is retried as the class says.
    */
-  async #send(method: "GET" | "POST", start: URL, body: string | null, retry: boolean) {
+  async #send(method: "GET" | "POST" | "PATCH", start: URL, body: string | null, retry: boolean) {
     let url = start;
     for (let hops = 0; ; hops += 1) {
       const call = callName(method, url);
@@ -346,7 +355,7 @@ export class GithubApi {
     }
     if (!follow) {
       this.#refuse(
-        `${call}: ${status} redirect not followed (a POST, or more than ${String(MAX_REDIRECTS)} in a row)`,
+        `${call}: ${status} redirect not followed (a POST or PATCH, or more than ${String(MAX_REDIRECTS)} in a row)`,
       );
     }
     return target;

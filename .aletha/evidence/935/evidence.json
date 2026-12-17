@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "issue": 935,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Block records the question in Backlog, lists it as waiting and resumes the same branch and freeze after Ready",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/task -t block",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/935/P1.txt",
+      "sourceHash": "e4f2538478138a9d53055baeab477dd0e52612f77eb8bbd024979f4814f124d1",
+      "changeHash": "717e4fad2a7a23a237f779c6a615f8135582815dc0f0091799bb9ef1a590dea2"
+    },
+    {
+      "id": "P2",
+      "claim": "A red local hook allows a blocked task to stop and holds it again after Ready",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/hook -t 'blocked task'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/935/P2.txt",
+      "sourceHash": "e4f2538478138a9d53055baeab477dd0e52612f77eb8bbd024979f4814f124d1",
+      "changeHash": "717e4fad2a7a23a237f779c6a615f8135582815dc0f0091799bb9ef1a590dea2"
+    },
+    {
+      "id": "P3",
+      "claim": "Block refuses blank or multiline questions and unknown or Done tasks without writing",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/task -t 'block refuses'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/935/P3.txt",
+      "sourceHash": "e4f2538478138a9d53055baeab477dd0e52612f77eb8bbd024979f4814f124d1",
+      "changeHash": "717e4fad2a7a23a237f779c6a615f8135582815dc0f0091799bb9ef1a590dea2"
+    },
+    {
+      "id": "P4",
+      "claim": "Both stop steps name the configured CLI and parse as gate configuration",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-local.test.ts -t stop",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/935/P4.txt",
+      "sourceHash": "e4f2538478138a9d53055baeab477dd0e52612f77eb8bbd024979f4814f124d1",
+      "changeHash": "717e4fad2a7a23a237f779c6a615f8135582815dc0f0091799bb9ef1a590dea2"
+    },
+    {
+      "id": "P5",
+      "claim": "Drive local tasks, initialization and the stop hook, including refusals and resume",
+      "command": "for f in task init-local hook-stop; do node .agents/skills/verify-aletha/scripts/drive.mjs $f || exit 1; done",
+      "expectExit": 0,
+      "expectOutput": "^drive hook-stop: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/935/P5.txt",
+      "sourceHash": "e4f2538478138a9d53055baeab477dd0e52612f77eb8bbd024979f4814f124d1",
+      "changeHash": "717e4fad2a7a23a237f779c6a615f8135582815dc0f0091799bb9ef1a590dea2"
+    },
+    {
+      "id": "P6",
+      "claim": "The static gate passes with the local block and resume changes",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/935/P6.txt",
+      "sourceHash": "8e62c5206bef9974ea34380906f4ca75c5d499c96a04da924dc0458da513782d",
+      "changeHash": "717e4fad2a7a23a237f779c6a615f8135582815dc0f0091799bb9ef1a590dea2"
+    }
+  ]
+}

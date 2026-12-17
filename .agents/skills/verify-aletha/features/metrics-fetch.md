@@ -174,7 +174,8 @@ and a 403 that is no rate limit on the same call in a fresh directory (exit 1, t
   waits, the cap of 10 retries, the per-try signal, a body its deadline cut short, no retry of a
   POST, a rate limit or without a wait).
 - The client (`packages/cli/src/github/client.ts`) is shared with `correct fetch` and, through its
-  REST `post`, with `gate publish` (#467; feature map `gate-publish`). Since #467 an answer whose
+  REST `post`, with `gate publish` (#467; feature map `gate-publish`). `task pr` (#937) uses
+  the same client; like REST `post`, `patch` never retries or follows redirects. Since #467 an answer whose
   body ends while it is read is a refusal naming the call
   (`… <status> the response ended early: <reason>`) instead of a crash, a rate limit is decided
   by status and headers before the body is read, and the token is blanked in an API message
