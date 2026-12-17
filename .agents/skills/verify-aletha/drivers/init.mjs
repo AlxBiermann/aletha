@@ -401,6 +401,28 @@ function expectStartHooks(name, dir, cli = CLI) {
   console.log("ok\n");
 }
 
+/** Add stacks to the actual Vite + React manifest; check both the CLI and the written rules. */
+function driveStackPresets(extra, stacks, presets) {
+  const dir = referenceRepo("vite-react");
+  const path = join(dir, "package.json");
+  const manifest = JSON.parse(readFileSync(path, "utf8"));
+  Object.assign(manifest.dependencies, extra);
+  writeFileSync(path, JSON.stringify(manifest));
+  const line = `stack: ${stacks}\n`;
+  expect("init detect names every matching stack", ["init", "detect"], dir, {
+    exit: 0,
+    includes: [line],
+  });
+  expect("init writes the union of matching presets", initArgs("mixed"), dir, {
+    exit: 0,
+    includes: [line, "created: eslint.config.ratchet.mjs\n"],
+  });
+  const config = readFileSync(join(dir, "eslint.config.ratchet.mjs"), "utf8");
+  const actual = Array.from(config.matchAll(/aletha\.configs\.(\w+)\.rules/g), (match) => match[1]);
+  console.log(`eslint.config.ratchet.mjs: ${actual.join(", ")}\n`);
+  if (actual.join(", ") !== presets) throw new DriveFailure(`expected presets: ${presets}`);
+}
+
 function driveReference(name, stack) {
   const dir = referenceRepo(name);
   driveSetup(name, stack, dir);
@@ -1377,6 +1399,16 @@ function driveComposerPsalmRoot() {
 
 export default function drive() {
   for (const [name, stack] of Object.entries(REFERENCE)) driveReference(name, stack);
+  driveStackPresets(
+    { "solid-js": "1.9.20" },
+    "solid, vite-react (dependency solid-js, dependencies vite and react)",
+    "node, react, solid, test",
+  );
+  driveStackPresets(
+    { "solid-js": "1.9.20", next: "16.4.6", electron: "45.4.1" },
+    "electron, next, solid, vite-react (dependency electron, dependency next, dependency solid-js, dependencies vite and react)",
+    "node, react, electron, solid, test",
+  );
   driveExisting();
   driveRefusals();
   driveCargoRoot();

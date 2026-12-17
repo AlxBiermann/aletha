@@ -224,7 +224,10 @@ interface RootDetection {
 
 /** The JavaScript values of a root with `package.json`. */
 interface JavaScriptDetection {
+  /** The primary stack for choices that need one fixture or verifier. */
   readonly stack: Detected<RepoStack>;
+  /** Every match in table order, or `node` alone when none matched. */
+  readonly stacks: readonly Detected<RepoStack>[];
   readonly packageManager: DetectedPackageManager;
   readonly typescript: Detected<boolean>;
 }
@@ -329,19 +332,18 @@ function managerOfLockfiles(entries: ReadonlySet<string>): ManagerVerdict {
   };
 }
 
-function stackOf(dependencies: ReadonlySet<string>): Detected<RepoStack> {
-  const found = STACKS.find((row) => row.dependencies.every((name) => dependencies.has(name)));
-  if (found === undefined) {
-    return { value: "node", fact: NO_STACK };
+function stacksOf(
+  dependencies: ReadonlySet<string>,
+): Pick<JavaScriptDetection, "stack" | "stacks"> {
+  const stacks: Detected<RepoStack>[] = [];
+  for (const { stack, dependencies: names } of STACKS) {
+    if (!names.every((name) => dependencies.has(name))) continue;
+    const fact = names.length === 1 ? `dependency ${names[0]}` : `dependencies ${listed(names)}`;
+    stacks.push({ value: stack, fact });
   }
-  const [first] = found.dependencies;
-  return {
-    value: found.stack,
-    fact:
-      found.dependencies.length === 1
-        ? `dependency ${first}`
-        : `dependencies ${listed(found.dependencies)}`,
-  };
+  const stack: Detected<RepoStack> = stacks[0] ?? { value: "node", fact: NO_STACK };
+  if (stacks.length === 0) stacks.push(stack);
+  return { stack, stacks };
 }
 
 function typescriptOf(
@@ -408,7 +410,7 @@ function rivalLockfiles(found: readonly FoundBuildTool[]): string | null {
   return `${files} are lockfiles of ${String(rivals.length)} package managers next to ${BUILD_TOOLS[first.value].beside ?? ""}: delete the stale one`;
 }
 
-/** The stack, package manager and TypeScript of a root's `package.json`, parsed as `json`. */
+/** The stacks, package manager and TypeScript of a root's `package.json`, parsed as `json`. */
 function javascriptOf(json: unknown, entries: ReadonlySet<string>): Judged<JavaScriptDetection> {
   const read = readManifest(json);
   if ("problems" in read) return read;
@@ -424,7 +426,7 @@ function javascriptOf(json: unknown, entries: ReadonlySet<string>): Judged<JavaS
   ]);
   return {
     value: {
-      stack: stackOf(dependencies),
+      ...stacksOf(dependencies),
       packageManager,
       typescript: typescriptOf(dependencies, entries),
     },
@@ -458,7 +460,7 @@ function workflowProblems(workflows: readonly string[]): string[] {
 }
 
 /**
- * Detects stack, package manager, TypeScript, build tools, harnesses and CI from `facts`. Only the
+ * Detects stacks, package manager, TypeScript, build tools, harnesses and CI from `facts`. Only the
  * root counts: a monorepo root is read as its own manifest says, its workspace packages are not
  * looked at. A root without `package.json` has no JavaScript values and needs a build tool.
  */
@@ -514,9 +516,9 @@ function javascriptLines(detection: RepoDetection | RepoDetectionWithoutPackageJ
       "typescript: no",
     ];
   }
-  const { stack, packageManager, typescript } = detection;
+  const { stacks, packageManager, typescript } = detection;
   return [
-    line("stack", stack.value, stack.fact),
+    listLine("stack", stacks),
     line("package manager", packageManager.value, packageManager.fact),
     line("typescript", typescript.value ? "yes" : "no", typescript.fact),
   ];

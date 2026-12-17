@@ -1,3 +1,4 @@
+import { constants } from "node:buffer";
 import { DEFAULT_BASE, GATE_CONFIG_PATH } from "@aletha/core";
 import { Command, InvalidArgumentError, Option } from "commander";
 import { HARNESSES } from "./codecs.ts";
@@ -13,15 +14,25 @@ export { localUsagePath, recordUsage } from "./usage.ts";
 
 /** All of stdin as text; none (a terminal) or a read error is empty input, read as `{}`. */
 async function readStdin(): Promise<string> {
-  if (process.stdin.isTTY) return "";
+  const input = process.stdin;
+  if (input.isTTY) return "";
+  input.setEncoding("utf8");
+  let text = "";
   try {
-    let text = "";
-    process.stdin.setEncoding("utf8");
-    for await (const chunk of process.stdin) text += String(chunk);
-    return text;
-  } catch {
-    return "";
+    for await (const chunk of input) {
+      const part = String(chunk);
+      if (text.length + part.length > constants.MAX_STRING_LENGTH) return "";
+      text += part;
+    }
+  } catch (error) {
+    // The iterator can report a premature close even when the stream emitted no error.
+    if (error !== null && error === input.errored) return "";
+    if (error instanceof Error && "code" in error && error.code === "ERR_STREAM_PREMATURE_CLOSE") {
+      return "";
+    }
+    throw error;
   }
+  return text;
 }
 
 interface StopFlags {

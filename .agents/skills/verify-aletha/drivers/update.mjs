@@ -17,6 +17,7 @@ import {
   makeTempDir,
   withFixtures,
 } from "../scripts/drive.mjs";
+import { GENERATOR_FILES } from "../../../../packages/cli/src/testing/index.ts";
 
 const CARGO = "init/detect/cargo";
 export const fixtures = [`${CARGO}/Cargo.toml`];
@@ -27,8 +28,7 @@ const MANIFEST = ".aletha/installed.json";
 const WORKFLOW = ".github/workflows/aletha.yml";
 const SETTINGS = ".claude/settings.json";
 const PATHS = [
-  ".agents/skills/create-verification-skill/SKILL.md",
-  ".agents/skills/create-verification-skill/references/web.md",
+  ...GENERATOR_FILES,
   SETTINGS,
   ".aletha/policy.json",
   ".aletha/gate.json",
@@ -178,6 +178,40 @@ function driveConfiguredTools() {
   }
 }
 
+/** Adding a lower-priority stack changes the ratchet even when the primary stays the same. */
+function driveAddedStack() {
+  const dir = makeTempDir();
+  const path = join(dir, "package.json");
+  const dependencies = { "solid-js": "1", react: "19" };
+  writeFileSync(path, JSON.stringify({ dependencies }));
+  expectRun({
+    label: "React without Vite adds no stack to Solid",
+    args: ["init", "--repo", "acme/app", "--harness", "codex"],
+    cwd: dir,
+    exit: 0,
+    includes: ["stack: solid (dependency solid-js)\n", "created: eslint.config.ratchet.mjs\n"],
+  });
+  const config = () => readFileSync(join(dir, "eslint.config.ratchet.mjs"), "utf8");
+  if (config().includes("aletha.configs.react.rules")) {
+    throw new DriveFailure("React alone enabled the Vite + React preset");
+  }
+  writeFileSync(path, JSON.stringify({ dependencies, devDependencies: { vite: "8" } }));
+  expectCheck("adding Vite changes the presets even though Solid stays first", dir, {
+    exit: 1,
+    includes: ["update: behind: eslint.config.ratchet.mjs\n"],
+  });
+  expectRun({
+    label: "update adds React ahead of Solid",
+    args: ["update"],
+    cwd: dir,
+    exit: 0,
+    includes: ["replaced: eslint.config.ratchet.mjs\n"],
+  });
+  if (!config().includes("...aletha.configs.react.rules,\n      ...aletha.configs.solid.rules,")) {
+    throw new DriveFailure("update did not write React and Solid in preset order");
+  }
+}
+
 /** The first rows of the gate config in `dir`, as `id=run`, are `expected`. */
 function expectFirstRows(dir, expected) {
   const { checks } = JSON.parse(readFileSync(join(dir, ".aletha/gate.json"), "utf8"));
@@ -206,7 +240,7 @@ export default function drive() {
       includes: [
         ...PATHS.map((path) => `current: ${path}\n`),
         VERIFY_LINE,
-        "update: 11 current, 0 will be replaced, 0 changed locally, 0 deleted locally, 0 will be created\n",
+        `update: ${PATHS.length} current, 0 will be replaced, 0 changed locally, 0 deleted locally, 0 will be created\n`,
         "update: nothing is behind\n",
       ],
     });
@@ -257,4 +291,5 @@ export default function drive() {
   drivePinned();
   driveKept();
   driveConfiguredTools();
+  driveAddedStack();
 }

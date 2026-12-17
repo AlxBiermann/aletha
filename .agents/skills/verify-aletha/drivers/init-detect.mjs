@@ -315,36 +315,40 @@ function driveAngular(dir) {
   const web = { ...manifest.dependencies, vite: "8.3.8", react: "19.3.1" };
   writeFileSync(join(dir, "package.json"), JSON.stringify({ ...manifest, dependencies: web }));
   expectExact({
-    label: "with vite and react added the row angular, checked first, still wins",
+    label: "angular stays first, followed by vite-react",
     args: ["init", "detect"],
     cwd: dir,
     exit: 0,
-    out: angular,
+    out: npmOnly(
+      "stack: angular, vite-react (dependency @angular/core, dependencies vite and react)",
+    ),
   });
   const desktop = { ...web, electron: "45.4.1" };
   writeFileSync(join(dir, "package.json"), JSON.stringify({ ...manifest, dependencies: desktop }));
   expectExact({
-    label: "with electron added the row electron, checked before angular, wins",
+    label: "electron takes precedence without hiding angular or vite-react",
     args: ["init", "detect"],
     cwd: dir,
     exit: 0,
-    out: npmOnly("stack: electron (dependency electron)"),
+    out: npmOnly(
+      "stack: electron, angular, vite-react (dependency electron, dependency @angular/core, dependencies vite and react)",
+    ),
   });
 }
 
 function driveNuxt(dir) {
   expectExact({
-    label: "a dependency nuxt, next to vue, is the stack nuxt",
+    label: "nuxt comes before vue when both match",
     args: ["init", "detect"],
     cwd: dir,
     exit: 0,
-    out: npmOnly("stack: nuxt (dependency nuxt)"),
+    out: npmOnly("stack: nuxt, vue (dependency nuxt, dependency vue)"),
   });
 }
 
 /**
  * In `dir`, whose manifest is the stack `stack` by its dependency `dependency`: the stack, still
- * with `vite` added (a Vite app with `app`), and `electron` once that is added too.
+ * with `vite` added (a Vite app with `app`), and both with `electron` added too.
  */
 function driveViteStack(dir, { stack, dependency, app, label }) {
   const line = npmOnly(`stack: ${stack} (dependency ${dependency})`);
@@ -362,11 +366,11 @@ function driveViteStack(dir, { stack, dependency, app, label }) {
   const desktop = { ...web, electron: "45.4.1" };
   writeFileSync(join(dir, "package.json"), JSON.stringify({ ...manifest, dependencies: desktop }));
   expectExact({
-    label: `with electron added the row electron, checked before ${stack}, wins`,
+    label: `with electron added, electron comes before ${stack}`,
     args: ["init", "detect"],
     cwd: dir,
     exit: 0,
-    out: npmOnly("stack: electron (dependency electron)"),
+    out: npmOnly(`stack: electron, ${stack} (dependency electron, dependency ${dependency})`),
   });
 }
 

@@ -1,0 +1,2 @@
+✖ doctor: dependencies missing or settings changed; run pnpm install --frozen-lockfile --config.optimistic-repeat-install=false
+verify doctor failed: verify-reference-app

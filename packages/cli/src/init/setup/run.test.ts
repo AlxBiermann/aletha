@@ -32,7 +32,7 @@ import {
 import type { SarifStep } from "@aletha/core";
 import { afterAll, describe, expect, it } from "vitest";
 import packageJson from "../../../package.json" with { type: "json" };
-import { initScratchGit } from "../../testing/index.ts";
+import { GENERATOR_FILES, initScratchGit } from "../../testing/index.ts";
 import { runInit } from "./run.ts";
 
 const FIXTURE = resolve(import.meta.dirname, "../../../../../fixtures/init/hooks");
@@ -62,14 +62,6 @@ const UNPROTECTED = [
   ".gitignore",
   ".aletha/installed.json",
 ];
-/** The generator skill's files as the template holds them. */
-const GENERATOR_FILES = [
-  "SKILL.md",
-  "references/electron.md",
-  "references/next.md",
-  "references/no-driver.md",
-  "references/web.md",
-].map((file) => `.agents/skills/create-verification-skill/${file}`);
 
 /** The step of Aletha's own rules that `init` plans on a root with a build tool, for the CLI `cli`. */
 function ownRules(cli: string): SarifStep {
