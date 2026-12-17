@@ -3,7 +3,7 @@ covers:
   - "packages/cli/src/init/index.ts"
   - "packages/cli/src/init/setup/**"
   - "fixtures/init/hooks/**"
-last_verified: 2026-12-10
+last_verified: 2026-12-17
 status: verified
 ---
 
@@ -25,20 +25,24 @@ status: verified
   the `version` of `packages/cli/package.json` (`0.1.0` in a checkout); `aletha update` moves a
   recorded older pin of that form to the running release (the `update` map, #779). The
   repository is `--repo`, else the GitHub repository of the remote `origin` (https and ssh forms)
-  when the root is the top folder of a git work tree.
+  when the root is the top folder of a git work tree. To create a policy in a nested project
+  or with a non-GitHub `origin`, pass `--repo OWNER/REPO` explicitly.
 - The paths, in the order of the report: `.agents/skills/create-verification-skill` (the generator
   skill); with `claude`, `.claude/skills`, a symlink to `../.agents/skills`; each harness's
   stop-hook file (`.claude/settings.json`, `.codex/hooks.json`, `.cursor/hooks.json`,
   `.omp/hooks/pre/aletha.ts`); `.aletha/policy.json`; `.aletha/gate.json`; an empty
   `.aletha/corrections.jsonl`; `eslint.config.ratchet.mjs` on a root with `package.json`; each
   detected build tool's lint preset config (`.aletha/ratchet/ruff.toml` for uv, Poetry and pip,
-  `.aletha/ratchet/.golangci.yml` for Go);
+  `.aletha/ratchet/.golangci.yml` for Go, `.aletha/ratchet/clippy.toml` for Cargo,
+  `.aletha/ratchet/phpmd.yml` for Composer);
   with CI `github-actions`, `.github/workflows/aletha.yml`; `AGENTS.md` (at most 40 lines; on a
   root with the ratchet its rules name the ratchet's `update` and `admit` commands and that the
   gate accepts admitted counts only in a change to the ratchet config, the root `package.json` or
   its pnpm, npm, Yarn or Bun lockfile, #795, and with a lint preset to a file under
   `.aletha/ratchet/` or the preset's admission paths, `pyproject.toml` and the lockfile for ruff,
-  `go.mod` and `go.sum` for golangci-lint; with a build tool they name `aletha` among what is
+  `go.mod` and `go.sum` for golangci-lint, `Cargo.toml`, `.cargo/config.toml`,
+  `rust-toolchain.toml` and `rust-toolchain` for clippy, `composer.json` and `composer.lock` for
+  PHPMD, with `psalm.xml` and `psalm.xml.dist` for Psalm; with a build tool they name `aletha` among what is
   upgraded and `.aletha/gate.json` among those paths, #821, and without ESLint and a lint preset
   no config a rule is turned on in);
   `.gitignore` with the line `.aletha/.cache/`; last `.aletha/installed.json`.
@@ -47,7 +51,7 @@ status: verified
   the run resolved, else the recorded one; its `files` keep every earlier entry and add, for
   each file of the generator skill (`.agents/skills/create-verification-skill/<file>`),
   `.aletha/policy.json`, `.aletha/gate.json`, `eslint.config.ratchet.mjs`, `.aletha/ratchet/ruff.toml`,
-  `.aletha/ratchet/.golangci.yml`,
+  `.aletha/ratchet/.golangci.yml`, `.aletha/ratchet/clippy.toml`, `.aletha/ratchet/phpmd.yml`,
   `.github/workflows/aletha.yml` and `AGENTS.md` that the run creates,
   `{"written": h, "rendered": h}` with `h` = `sha256:` and the SHA-256 of the file's bytes. A
   kept file gets no entry; the hook files, `.claude/skills`, the corrections file and
@@ -70,7 +74,7 @@ status: verified
   root without `package.json` no gate row has an `edit` command, so Claude Code and omp get the
   stop hook only:
   `hooks: claude: stop hook in .claude/settings.json; no edit hook: no row of the gate takes edited files`.
-- Claude Code's file and the omp module hold the session-start hook too, with or without an edit hook (#733): a `SessionStart` group without a matcher (timeout 30) running `<cli> hook start --harness claude`, and `session_start` and `session_switch` handlers running `<cli> hook start --harness omp`; the `hooks:` lines stay as they are.
+- Claude Code's file and the omp module hold the session-start hook too, with or without an edit hook (#733): a `SessionStart` group without a matcher (timeout 30) running `<cli> hook start --harness claude`, and `session_start` and `session_switch` handlers running `<cli> hook start --harness omp`; the `hooks:` lines stay as they are. Both omp handlers skip subagents (`ctx.agent.kind === "sub"`) and record the main session synchronously before its first tool runs (#757).
 - The written gate config gives only the `ratchet` row an `edit` command, the one the edit hook
   runs: of the edited files it keeps those the ratchet config judges (its extensions, the
   TypeScript ones only in a TypeScript repository, outside `node_modules`, `dist`, `build`, `out`,
@@ -162,12 +166,48 @@ status: verified
   new rules on a change to `.aletha/ratchet`, `go.mod`, `go.sum` and `.aletha/gate.json`. The baseline next step and
   the row's `fix` name the install
   ``golangci-lint with `go get -tool github.com/golangci/golangci-lint/v2/cmd/golangci-lint@<version>` ``.
+- A Cargo root gets clippy's lint preset (#835): `.aletha/ratchet/clippy.toml` with
+  `cognitive-complexity-threshold = 10`, `too-many-arguments-threshold = 4`,
+  `too-many-lines-threshold = 60` and `excessive-nesting-threshold = 4` (clippy counts the
+  function's body), and a `ratchet-exec` row (phase `exec`: clippy compiles the crates) before
+  `ratchet`, which runs
+  `rm -rf .aletha/.cache/ratchet-clippy && mkdir -p .aletha/.cache/ratchet-clippy && ( CLIPPY_CONF_DIR=.aletha/ratchet cargo clippy --locked --workspace --all-targets --message-format=json -- --cap-lints warn --force-warn clippy::cognitive_complexity --force-warn clippy::too_many_arguments --force-warn clippy::too_many_lines --force-warn clippy::excessive_nesting > .aletha/.cache/ratchet-clippy/clippy.json && clippy-sarif --input .aletha/.cache/ratchet-clippy/clippy.json --output .aletha/.cache/ratchet-clippy/clippy.sarif )`
+  (`cargo clippy` without `--locked` on a root without `Cargo.lock`), then `ratchet check` with
+  `--sarif .aletha/.cache/ratchet-clippy/*.sarif`, admitting new rules on a change to
+  `.aletha/ratchet`, `Cargo.toml`, `.cargo/config.toml`, `rust-toolchain.toml`, `rust-toolchain`
+  and `.aletha/gate.json`; the `ratchet` row runs only the `aletha-rules` step, with the same
+  admission paths. A compile error ends the row red before any log. The baseline next step and
+  the row's `fix` name the install: a `rust-toolchain.toml` that pins the toolchain with clippy,
+  and `cargo install --locked clippy-sarif@<version>`.
+- A Composer root gets PHPMD's lint preset (#838): `.aletha/ratchet/phpmd.yml`, a PHPMD 3
+  ruleset with `CyclomaticComplexity` (`maximum: 10`), `ExcessiveParameterList` (`maximum: 4`),
+  `ExcessiveMethodLength` (`maximum: 60`) and `ExcessiveClassLength` (`maximum: 400`), both
+  lengths with `ignore-whitespace: true`, and a `ratchet-exec` row (phase `exec`: PHPMD loads the
+  project's Composer autoloader) after the build tool's and configured tools' rows, whose step
+  refuses a root whose path has a folder starting with `.git`, `.svn`, `CVS`, `.bzr`, `.hg` or
+  `SCCS`, then runs `"$root/vendor/bin/phpmd" analyze --ruleset phpmd.yml --strict --quiet --ignore-violations-on-exit`
+  from `.aletha/ratchet`, with `--exclude "node_modules/*"` and `--exclude "$root/<folder>/*"` for
+  `vendor` and the build output folders, into `.aletha/.cache/ratchet-phpmd/phpmd.sarif` and
+  `phpmd.txt` (a parse error's line of the text report goes to stderr, the exit kept), then
+  `ratchet check` with `--sarif .aletha/.cache/ratchet-phpmd/*.sarif`, admitting new rules on a
+  change to `.aletha/ratchet`, `composer.json`, `composer.lock` and `.aletha/gate.json`; the
+  `ratchet` row runs only the `aletha-rules` step. The baseline next step and the row's `fix`
+  name the install ``phpmd with `composer require --dev phpmd/phpmd:^3` (pinned in `composer.lock`)``.
+- A Composer root with `psalm.xml` or `psalm.xml.dist` gets a `psalm` step after PHPMD's in the
+  same `ratchet-exec` row (#839), run with the repository's own config, which `init` leaves as it
+  is and writes none for: `{ vendor/bin/psalm --no-progress --no-cache --ignore-baseline --report-show-info=false --output-format=count --report=.aletha/.cache/ratchet-psalm/psalm.sarif || [ "$?" -eq 2 ]; }`
+  (exit 2, errors found, passes on), then `ratchet check` reads both logs
+  (`--sarif .aletha/.cache/ratchet-phpmd/*.sarif .aletha/.cache/ratchet-psalm/*.sarif`), admitting
+  new rules also on `psalm.xml` and `psalm.xml.dist`. The baseline next step names both installs
+  (``… and psalm with `composer require --dev vimeo/psalm` (pinned in `composer.lock`)``), the
+  row's `fix` both, separated by a semicolon. A Composer root without a Psalm config gets PHPMD
+  alone.
 - A root with `package.json` and a build manifest is set up as one without the manifest, rival Python
   lockfiles included (their tools get no row and no toolchain step), and its `.aletha/gate.json` gets each build tool's row (`maven-verify`
   running `./mvnw -B verify` with `mvnw` at the root, else `mvn -B verify`; `gradle-check`,
   `cargo-test`, `pytest`, `phpunit`, `go-test`), phase `exec`, after the script rows and before
-  `ratchet`; no build tool gets a ratchet row of its own (a lint preset's step and Aletha's own
-  rules join `ratchet`).
+  the ratchet rows; no build tool gets a ratchet row of its own (a lint preset's step and Aletha's
+  own rules join `ratchet`, or `ratchet-exec` for an `exec` linter such as clippy or PHPMD).
   Rival Python lockfiles (`uv.lock` and `poetry.lock` next to `pyproject.toml`) get no row and
   no ruff step or config; a next step names both files with their tools (delete the
   stale one, then add the remaining tool's row) and both candidate rows,
@@ -209,6 +249,14 @@ status: verified
   that it needs the network and a committed `Cargo.lock` that matches `Cargo.toml`, and that a
   finding is fixed in `Cargo.toml` and `Cargo.lock` or admitted in the protected `deny.toml`. A
   `.deny.toml` gets no row. `init` leaves `deny.toml` as it was.
+- A Composer root with `deptrac.yaml` at the root gets a `deptrac` row (#840), phase `exec`
+  (`vendor/bin/deptrac` loads the project's Composer autoloader), right after `phpunit`:
+  `vendor/bin/deptrac analyse --config-file=deptrac.yaml --no-cache --no-progress`, the
+  repository's own layers without deptrac's cache. Its `fix` names the install
+  (``install deptrac with `composer require --dev deptrac/deptrac` (pinned in `composer.lock`)``),
+  that a dependency across a layer is fixed at the class that depends, and that a changed layer,
+  ruleset or skipped violation is a change to the protected `deptrac.yaml`. A `deptrac.yml` or
+  `deptrac.php` gets no row. `init` leaves `deptrac.yaml` as it was.
 - A folder with no manifest at all is refused with the detection's line, which names every
   manifest init sets up:
   `init: no manifest init knows at the root: init reads package.json, pom.xml, …; run it in the folder that holds one`.
@@ -272,21 +320,27 @@ as they were), an empty folder (the line naming every manifest), a run without `
 without a remote, and the same run after `git remote add origin`. Then, in a copy of
 `fixtures/init/detect/cargo/` with a `Cargo.lock` and an empty `.github/workflows/ci.yml`: with
 `--repo crate` the six detection lines, the `--repo` refusal and `nothing was written`, every path
-as it was; without `--cli` and with the harnesses claude, codex and omp the twelve `created:`
-lines, the counts and the `hooks: claude: stop hook …; no edit hook` and
+as it was; without `--cli` and with the harnesses claude, codex and omp the thirteen `created:`
+lines (`.aletha/ratchet/clippy.toml` after the corrections file), the counts and the
+`hooks: claude: stop hook …; no edit hook` and
 `hooks: omp: stop hook …; no edit hook` lines, the gate rows `cargo-test=cargo test --locked`,
-`ratchet=` with the `aletha-rules` step run by `npx --yes aletha@<version>` and admission on
-`.aletha/ratchet .aletha/gate.json`, `skills`, `corrections`, `feature-map`, `map-drift`, no ESLint config, a workflow with the
+`ratchet-exec=` with the clippy step above (`--locked`) and `ratchet check` over its log, without
+`phase` and with a fix naming the install, `ratchet=` with the `aletha-rules` step run by
+`npx --yes aletha@<version>`, both admitting on
+`.aletha/ratchet Cargo.toml .cargo/config.toml rust-toolchain.toml rust-toolchain .aletha/gate.json`,
+`skills`, `corrections`, `feature-map`, `map-drift`, the config holding the four thresholds, no
+ESLint config, a workflow with the
 `actions-rust-lang/setup-rust-toolchain` step and the step `Install pr/ (cargo)` running
 `cargo fetch --locked`, no npm install and no `corepack`, equal to the output of
 `gate workflow --cli … --root .` in that folder, `npx --yes aletha@<version> hook stop --harness claude`
 in `.claude/settings.json` (`<version>` from `packages/cli/package.json`) and no `hook edit`,
 no `EDIT_COMMAND`, `hook edit` or `tool_result` in `.omp/hooks/pre/aletha.ts`, the same start
 hook with that pinned line in both files, the manifest's `inputs.cli` that line, no `eslint` in
-the next steps and the `AGENTS.md`, the first next step `1. Create the baseline and commit .aletha/baseline.json:`
-with the `aletha-rules` step and `ratchet update --init --sarif .aletha/.cache/ratchet-aletha-rules/*.sarif`, `- After upgrading aletha,`
-and `` `.aletha/gate.json`; `` in the text, `gate run --only skills,corrections`
-green, the manifest with the workflow's entry and no ratchet config's, and a second run with `12 kept`. Last, in
+the next steps and the `AGENTS.md`, the first next step installing clippy with the
+`rust-toolchain.toml` and `cargo install --locked clippy-sarif@<version>` before the baseline
+command over the clippy and `aletha-rules` steps, ``- After upgrading clippy or aletha or turning a rule on in `.aletha/ratchet/clippy.toml`,``
+and the admission paths ending `` `.aletha/gate.json`; `` in the text, `gate run --only skills,corrections`
+green, the manifest with the workflow's and the clippy config's entries, and a second run with `13 kept`. Last, in
 copies of `fixtures/init/detect/mixed/`
 (`package.json`, `package-lock.json`, `pom.xml`): the rows of the written `.aletha/gate.json` up to
 `ratchet` are `maven-verify=mvn -B verify` and `ratchet (static)`; with `mvnw` and a `test` script
@@ -340,10 +394,29 @@ whose `pyproject.toml` holds only `[tool.mypy]` and `[tool.importlinter]` (`pyte
 `ratchet (static)`), its `depguard` row without `phase` and its fix naming the `go get -tool`
 install, a uv root with `.golangci.yml` (`pytest=uv run pytest`, `ratchet (static)`, no
 `depguard`), a Cargo root with `Cargo.lock` and `deny.toml` (`cargo-test=cargo test --locked`,
-`cargo-deny=cargo deny --locked --config deny.toml check`, `ratchet (static)`), its `cargo-deny`
-row without `phase` and its fix naming the `cargo install` install, and a Cargo root with
-`.deny.toml` (`cargo-test=cargo test`, `ratchet (static)`, no `cargo-deny`). The drive installs
-neither mypy, import-linter, Go nor cargo-deny.
+`cargo-deny=cargo deny --locked --config deny.toml check`, `ratchet-exec=` with the `--locked`
+clippy step, `ratchet (static)`), its `cargo-deny`
+row without `phase` and its fix naming the `cargo install` install, a Cargo root with
+`.deny.toml` (`cargo-test=cargo test`, `ratchet-exec=` with the clippy step without `--locked`,
+`ratchet (static)`, no `cargo-deny`), a Composer root with `composer.lock` and `deptrac.yaml`
+(`phpunit=vendor/bin/phpunit`,
+`deptrac=vendor/bin/deptrac analyse --config-file=deptrac.yaml --no-cache --no-progress`,
+`ratchet-exec=` with the PHPMD step, `ratchet (static)`), its `deptrac` row without `phase` and
+its fix naming the `composer require` install, and a Composer root with `deptrac.yml` and
+`deptrac.php` (`phpunit=vendor/bin/phpunit`, `ratchet-exec=` with the PHPMD step,
+`ratchet (static)`, no `deptrac`). Then a Composer root with `composer.lock`: the output names
+`build tools: composer (composer.json)`, `created: .aletha/ratchet/phpmd.yml` after the
+corrections file, and as first next step the PHPMD install before the baseline command over the
+PHPMD and `aletha-rules` steps; the ruleset holds the four rules with their `maximum`; the rows
+are `phpunit=vendor/bin/phpunit`, `ratchet-exec=` with the PHPMD step and `ratchet check`
+admitting on `.aletha/ratchet composer.json composer.lock .aletha/gate.json`, and
+`ratchet (static)`; the `ratchet-exec` row has no `phase` and its fix names the install; the
+`ratchet` row runs no PHPMD and admits on the same paths. The drive installs neither mypy,
+import-linter, Go, cargo-deny, deptrac, clippy, clippy-sarif nor PHPMD;
+`packages/cli/src/init/lint-presets.test.ts` judges logs clippy-sarif wrote
+(`fixtures/sarif/clippy/`) and PHPMD wrote (`fixtures/sarif/phpmd/`), and runs the planned
+`ratchet-exec` rows with a `cargo` that fails to compile and a `vendor/bin/phpmd` that exits 3 on
+a parse error.
 
 ## Gotchas
 

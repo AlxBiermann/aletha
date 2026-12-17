@@ -510,12 +510,13 @@ describe("presetsForStack", () => {
     expect(presetsForStack("vite-react")).toEqual(["react"]);
     expect(presetsForStack("next")).toEqual(["react"]);
     expect(presetsForStack("electron")).toEqual(["electron"]);
+    expect(presetsForStack("solid")).toEqual(["solid"]);
     expect(presetsForStack("node")).toEqual([]);
   });
 
   it("has no preset for a stack it does not know, also one named like an object key", () => {
     expect(presetsForStack("vue")).toEqual([]);
-    expect(presetsForStack("solid")).toEqual([]);
+    expect(presetsForStack("nuxt")).toEqual([]);
     expect(presetsForStack("constructor")).toEqual([]);
   });
 });
@@ -593,6 +594,18 @@ describe("ratchetEslintConfig", () => {
     expect(text).not.toMatch(/^\s*(\/\/|\/\*)|"off"|no-comments/m);
   });
 
+  it("spreads the solid preset a Solid repository gets on top of node", () => {
+    const text = ratchetEslintConfig({
+      presets: presetsForStack("solid"),
+      typescript: true,
+      plugin: PLUGIN,
+    });
+    expect(text).toContain(
+      "    rules: {\n      ...aletha.configs.node.rules,\n      ...aletha.configs.solid.rules,\n    },",
+    );
+    expect(text).toContain('["**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}"]');
+  });
+
   it("writes the plugin specifier as a string literal", () => {
     const text = ratchetEslintConfig({ presets: [], typescript: false, plugin: ' a"b\\c ' });
     expect(text).toContain('import aletha from "a\\"b\\\\c";');
@@ -601,8 +614,8 @@ describe("ratchetEslintConfig", () => {
   it("refuses a preset the plugin does not have for a stack, naming it", () => {
     const input = { presets: ["react", "vue", "node"], typescript: false, plugin: PLUGIN };
     expect(issuesOf(() => ratchetEslintConfig(input))).toEqual([
-      'presets: unknown preset "vue"; known: react, electron (node and test are always applied)',
-      'presets: unknown preset "node"; known: react, electron (node and test are always applied)',
+      'presets: unknown preset "vue"; known: react, electron, solid (node and test are always applied)',
+      'presets: unknown preset "node"; known: react, electron, solid (node and test are always applied)',
     ]);
   });
 

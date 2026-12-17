@@ -1,23 +1,25 @@
 // Driver of features/eslint-angular-preset.md: ESLint with the `node` and `angular` presets of
 // `@aletha/eslint-plugin`, loaded from its `.ts` sources, on an Angular component and directive
-// that subscribe in their setup code. Contract: ../SKILL.md.
+// that subscribe in setup code or copy derived state. Contract: ../SKILL.md.
 import { join } from "node:path";
 import { DriveFailure, ROOT, node } from "../scripts/drive.mjs";
 
 const ESLINT = join(ROOT, "node_modules/eslint/bin/eslint.js");
 const CONFIG = "fixtures/eslint-plugin/angular-preset.config.mjs";
 const RULE = "aletha/no-unmanaged-subscribe";
+const DERIVED = "aletha/no-derived-state-effect";
 
 export const fixtures = [
   "eslint-plugin/angular-preset.config.mjs",
   "eslint-plugin/angular/subscriptions.ts",
+  "eslint-plugin/angular/derived.ts",
   "eslint-plugin/angular/clean.ts",
 ];
 
-/** One line per ESLint message: `<line>:<column> <rule>`, then the name in backticks it starts with. */
-function summarize(message) {
-  const name = /^`([^`]+)`/.exec(message.message)?.[1];
-  return [`${message.line}:${message.column}`, message.ruleId, name].filter(Boolean).join(" ");
+/** Show the whole derivation fix, or just the receiver for the repeated subscription fix. */
+function summarize({ line, column, ruleId, message }) {
+  const detail = ruleId === RULE ? /^`([^`]+)`/.exec(message)?.[1] : message;
+  return `${line}:${column} ${ruleId} ${detail}`;
 }
 
 /** The messages of the one linted file in ESLint's JSON output; a `DriveFailure` otherwise. */
@@ -68,7 +70,21 @@ export default function drive() {
     ],
   });
   lint({
-    label: "the preset passes clean.ts (a service, toSignal, takeUntilDestroyed, an event handler)",
+    label: "the preset reports a signal-only effect and a field-only ngOnChanges in derived.ts",
+    file: "fixtures/eslint-plugin/angular/derived.ts",
+    exit: 1,
+    expected: [
+      `10:5 ${DERIVED} ` +
+        "`effect()` only writes derived state into `total`. Fix: derive it with " +
+        "`computed(() => …)`, or with `linkedSignal()` when it must stay writable; keep `effect()` " +
+        "for work outside Angular's state (DOM, storage, logging).",
+      `19:3 ${DERIVED} ` +
+        "`ngOnChanges` only copies inputs into `label`. Fix: declare the inputs with `input()` " +
+        "and derive `label` with `computed(() => …)`.",
+    ],
+  });
+  lint({
+    label: "the preset passes clean.ts (managed subscriptions, computed and a storage effect)",
     file: "fixtures/eslint-plugin/angular/clean.ts",
     exit: 0,
     expected: [],

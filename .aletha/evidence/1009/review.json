@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 1009,
+  "reviewer": "omp task Review1009",
+  "changedHash": "3f4adc3877d42d4f3cdb0cf22cc38ab71a5145bf9be938de57bccf38b6ae7f7f",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/features/init.md",
+      "line": 28,
+      "summary": "The new sentence says a nested project or a non-GitHub `origin` needs `--repo OWNER/REPO`, but `drivers/init.mjs` only checks the no-remote and GitHub-remote cases (lines 569–577), so the map now makes a claim no driver case backs. Fix: add driver cases for a root nested in an outer repo and for a GitLab `origin`, each expecting exit 1 with `pass --repo <owner>/<repo>`.",
+      "resolution": "wontfix: P2 tests both refusals directly in run.test.ts and refusals.test.ts; driver changes are outside scope and the coverage distinction is in the owner summary."
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/github/snapshot-fetch.test.ts",
+      "line": 90,
+      "summary": "`initScratchGit` gets the unfiltered `process.env`, though the helper's comment asks for an env \"without inherited repository variables\". Fix: drop `GIT_*` keys the way `refusals.test.ts` and `run.test.ts` do. Low priority, since the old test used `process.env` too and the ticket asks to keep each test's existing environment.",
+      "resolution": "wontfix: beforeEach already clears GIT_DIR and GIT_WORK_TREE and sets GIT_CEILING_DIRECTORIES; keeping that environment for both commands preserves the requested isolation."
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/1009/summary.md",
+      "line": null,
+      "summary": "\"Changes\" leaves out the new behaviour text in `features/init.md` and `features/task.md`, which was added so the map drift check sees a change, because both maps were already marked verified today. Fix: add one line naming those two map edits.",
+      "resolution": "fixed"
+    }
+  ]
+}

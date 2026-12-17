@@ -196,4 +196,31 @@ describe("configRowChecks", () => {
     // no cargo build tool
     expect(cargoDenyRow(["go.mod", "deny.toml"])).toBeUndefined();
   });
+
+  it("adds deptrac when the composer root has layers", () => {
+    for (const entries of [
+      ["composer.json", "composer.lock", "deptrac.yaml"],
+      ["composer.json", "deptrac.yaml", "deptrac.baseline.yaml"],
+    ]) {
+      const planned = plannedRows(entries);
+      // right after the build tool's row, with or without a composer.lock
+      expect(planned.map(({ id }) => id).slice(0, 2)).toEqual(["phpunit", "deptrac"]);
+      expect(planned[1]).toEqual({
+        id: "deptrac",
+        run: "vendor/bin/deptrac analyse --config-file=deptrac.yaml --no-cache --no-progress",
+        phase: "exec",
+        fix: "deptrac did not run or found a dependency that crosses a layer: install deptrac with `composer require --dev deptrac/deptrac` (pinned in `composer.lock`); then fix each dependency it names at the class that depends; changing a layer, the ruleset or a skipped violation is a change to `deptrac.yaml`, a protected file, and waits for a human",
+      });
+    }
+  });
+
+  it("adds no deptrac row without layers", () => {
+    const deptracRow = (entries: readonly string[]) => plannedRow("deptrac", entries);
+    expect(deptracRow(["composer.json", "composer.lock"])).toBeUndefined();
+    // configs the policy does not protect: deptrac.php wins without --config-file, the others need it
+    const unprotected = ["deptrac.yml", "depfile.yaml", "deptrac.php"];
+    expect(deptracRow(["composer.json", "composer.lock", ...unprotected])).toBeUndefined();
+    // no composer build tool
+    expect(deptracRow(["pyproject.toml", "uv.lock", "deptrac.yaml"])).toBeUndefined();
+  });
 });

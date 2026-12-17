@@ -6,6 +6,7 @@ import type { ESLint, Linter } from "eslint";
 import packageJson from "../package.json" with { type: "json" };
 import { noComments } from "./rules/no-comments.ts";
 import { noDerivedCreateEffect } from "./rules/no-derived-create-effect.ts";
+import { noDerivedStateEffect } from "./rules/no-derived-state-effect.ts";
 import { noDerivedWatch } from "./rules/no-derived-watch.ts";
 import { noFlakeWorkarounds } from "./rules/no-flake-workarounds.ts";
 import { noImperativeTimers } from "./rules/no-imperative-timers.ts";
@@ -40,6 +41,7 @@ const electron: Linter.Config = {
 const angular: Linter.Config = {
   name: "aletha/angular",
   rules: {
+    "aletha/no-derived-state-effect": "error",
     "aletha/no-unmanaged-subscribe": "error",
   },
 };
@@ -75,6 +77,7 @@ const plugin = {
   rules: {
     "no-comments": noComments,
     "no-derived-create-effect": noDerivedCreateEffect,
+    "no-derived-state-effect": noDerivedStateEffect,
     "no-derived-watch": noDerivedWatch,
     "no-flake-workarounds": noFlakeWorkarounds,
     "no-imperative-timers": noImperativeTimers,

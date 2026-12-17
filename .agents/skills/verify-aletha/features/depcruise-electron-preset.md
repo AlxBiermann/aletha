@@ -2,7 +2,7 @@
 covers:
   - "packages/core/src/electron-boundaries*"
   - "fixtures/depcruise-electron/**"
-last_verified: 2026-11-23
+last_verified: 2026-12-17
 status: verified
 ---
 
