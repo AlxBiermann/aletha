@@ -4,7 +4,7 @@ covers:
   - "packages/cli/src/gate/publish*"
   - "packages/cli/src/github/client.ts"
   - "fixtures/gate/results/**"
-last_verified: 2026-12-01
+last_verified: 2026-12-17
 status: verified
 ---
 

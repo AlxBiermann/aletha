@@ -848,9 +848,7 @@ describe("aletha task done", () => {
       const criteria = frozen.criteria.replace("per entry", "per item");
       const hash = createHash("sha256").update(criteria).digest("hex");
       const out = refused(repo);
-      expect(out).toContain(frozen.hash);
-      expect(out).toContain(hash);
-      expect(out).toContain("--criteria-changed");
+      for (const text of [frozen.hash, hash, "--criteria-changed"]) expect(out).toContain(text);
       expect(refused(repo, "--criteria-changed", " ")).toContain("--criteria-changed");
       writeFileSync(body, changed.replace("**P1**", "P1"));
       expect(refused(repo, "--criteria-changed", "wrong syntax")).toContain("does not match");
@@ -863,6 +861,8 @@ describe("aletha task done", () => {
         ...frozen,
         criteria,
         hash,
+        originalHash: frozen.hash,
+        verified: expect.any(Object) as unknown,
         changes: [{ at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) as unknown, hash, reason }],
       });
       writeFileSync(body, changed.replace("[ ]", "[X]"));

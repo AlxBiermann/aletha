@@ -229,7 +229,19 @@ export interface TaskRecord {
   question: string | null;
   branch: string | null;
   createdAt: string;
+  prUrl?: string | undefined;
 }
+
+export const taskPullUrl = z.string().refine((value) => {
+  const url = URL.parse(value);
+  return (
+    url !== null &&
+    /^https?:\/\//.test(value) &&
+    !url.username &&
+    !url.password &&
+    !/[\s\p{Cc}]/u.test(value)
+  );
+}, "must be an HTTP(S) URL without credentials");
 
 /** The schema of the record of task `id`: its `id` key must name it. */
 function recordSchema(id: number): z.ZodType<TaskRecord> {
@@ -254,6 +266,7 @@ function recordSchema(id: number): z.ZodType<TaskRecord> {
       question: z.string({ error: "must be a string or null" }).nullable(),
       branch: z.string({ error: "must be a branch name or null" }).min(1).nullable(),
       createdAt: z.iso.datetime({ error: "must be an ISO 8601 time" }),
+      prUrl: taskPullUrl.optional(),
     },
     // An unknown key keeps zod's message, which names it.
     {
@@ -442,6 +455,19 @@ function rawSection(body: string, name: string): string[] {
   return [];
 }
 
+/** Keep Markdown (including fenced examples) for display, but read the playbook as lint does. */
+export function taskSections(body: string) {
+  const playbook = scanSections(body, 1).find((section) => section.name === "Playbook");
+  return {
+    goal: rawSection(body, "Goal").join("\n").trim(),
+    criteria: rawSection(body, "Proof criteria").join("\n").trim(),
+    playbook: playbook?.lines
+      .map((line) => line.text)
+      .join("\n")
+      .trim(),
+  };
+}
+
 /**
  * The `## Proof criteria` section of `body` as `aletha task start` freezes and hashes it, Stage 0's
  * normalisation (`tools/ticket/criteria.mjs`): LF line endings, HTML comments dropped, trimmed,
@@ -470,6 +496,10 @@ export interface FrozenCriteria {
   /** `YYYY-MM-DD`. */
   frozenAt: string;
   changes: { at: string; hash: string; reason: string }[];
+  /** Before the first explained edit, `hash` itself is the original hash. */
+  originalHash?: string | undefined;
+  /** Last successful `task done`, bound to the criteria, runs and transcripts it verified. */
+  verified?: { at: string; hash: string } | undefined;
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -504,6 +534,8 @@ function frozenSchema(issue: number, hash: TextHash): z.ZodType<FrozenCriteria> 
           reason: z.string().regex(/\S/, "must not be blank"),
         }),
       ),
+      originalHash: sha256.optional(),
+      verified: z.strictObject({ at: z.iso.date(), hash: sha256 }).optional(),
     })
     .refine((record) => record.hash === hash(record.criteria), {
       path: ["hash"],

@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "issue": 937,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A verified branch is pushed and its draft contains the goal, criteria and proof transcripts",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/task -t 'draft pull request'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/937/P1.txt",
+      "sourceHash": "c8cd93ad0d5a93c23f110b2191a89fc54f11ca1f83a6d8749e35e93703dafdda",
+      "changeHash": "d72bed3c57c3cf46ce0a775227616bc96ba3a4bcd570008b2eab99068a02bfc4"
+    },
+    {
+      "id": "P2",
+      "claim": "The open pull request gets a body-only PATCH instead of a duplicate",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/task -t 'updates the open pull request'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/937/P2.txt",
+      "sourceHash": "c8cd93ad0d5a93c23f110b2191a89fc54f11ca1f83a6d8749e35e93703dafdda",
+      "changeHash": "d72bed3c57c3cf46ce0a775227616bc96ba3a4bcd570008b2eab99068a02bfc4"
+    },
+    {
+      "id": "P3",
+      "claim": "Invalid state, stale proofs and missing credentials cause no push or request; rejected pushes stop before GitHub",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/task -t 'pr refuses'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/937/P3.txt",
+      "sourceHash": "c8cd93ad0d5a93c23f110b2191a89fc54f11ca1f83a6d8749e35e93703dafdda",
+      "changeHash": "d72bed3c57c3cf46ce0a775227616bc96ba3a4bcd570008b2eab99068a02bfc4"
+    },
+    {
+      "id": "P4",
+      "claim": "Over 60,000 characters, whole transcripts are omitted from the end with notices",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src -t 'description too long'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/937/P4.txt",
+      "sourceHash": "c8cd93ad0d5a93c23f110b2191a89fc54f11ca1f83a6d8749e35e93703dafdda",
+      "changeHash": "d72bed3c57c3cf46ce0a775227616bc96ba3a4bcd570008b2eab99068a02bfc4"
+    },
+    {
+      "id": "P5",
+      "claim": "The real CLI pushes a verified branch, creates a draft and updates it only after verification",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs task-pr",
+      "expectExit": 0,
+      "expectOutput": "^drive task-pr: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/937/P5.txt",
+      "sourceHash": "c8cd93ad0d5a93c23f110b2191a89fc54f11ca1f83a6d8749e35e93703dafdda",
+      "changeHash": "d72bed3c57c3cf46ce0a775227616bc96ba3a4bcd570008b2eab99068a02bfc4"
+    },
+    {
+      "id": "P6",
+      "claim": "Gate publish, metrics fetch and correct fetch still work against their local APIs",
+      "command": "for f in gate-publish metrics-fetch correct-fetch; do node .agents/skills/verify-aletha/scripts/drive.mjs $f || exit 1; done",
+      "expectExit": 0,
+      "expectOutput": "^drive correct-fetch: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/937/P6.txt",
+      "sourceHash": "c8cd93ad0d5a93c23f110b2191a89fc54f11ca1f83a6d8749e35e93703dafdda",
+      "changeHash": "d72bed3c57c3cf46ce0a775227616bc96ba3a4bcd570008b2eab99068a02bfc4"
+    }
+  ]
+}
