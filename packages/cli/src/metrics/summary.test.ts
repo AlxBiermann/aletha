@@ -14,7 +14,7 @@ import { pathToFileURL } from "node:url";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 import { SUMMARY_DECIMALS } from "@aletha/core";
 import type { SummaryColumn } from "@aletha/core";
-import { initScratchGit, runCli } from "../testing/index.ts";
+import { configureScratchGit, initScratchGit, runCli } from "../testing/index.ts";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
 const READER = pathToFileURL(join(REPO_ROOT, "packages/cli/src/metrics/summary.ts")).href;
@@ -354,6 +354,7 @@ describe("aletha metrics summary", () => {
     expect(ref.stderr).toContain('metrics summary: unknown ref "no-such-ref"');
     const clone = join(tempDir(), "clone");
     git(tmpdir(), ["clone", "-q", "--depth", "1", `file://${dir}`, clone]);
+    configureScratchGit({ cwd: clone, env: ENV });
     const shallow = summary(clone);
     expect([shallow.code, shallow.stdout]).toEqual([1, ""]);
     expect(shallow.stderr).toMatch(/^metrics summary: this repository is a shallow clone;/);

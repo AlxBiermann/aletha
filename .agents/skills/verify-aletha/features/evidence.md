@@ -319,7 +319,9 @@ tree's `git status --porcelain` stays empty and it gets no `.aletha/`. The temp 
   edits of `main` within and beyond 3 lines, moved hunk, rename, delete, binary, invalid UTF-8,
   mode change, symlink, a file turned into a symlink, a submodule gitlink, 250 files, untracked
   and uncommitted files, a hand-resolved conflict, nothing changed); a change to either side's key
-  gets its case there. Stage 0's own trial merge (`mergeKeepsKey`) predicts stale for a branch
+  gets its case there. The test also checks that a copy from the cached template starts with the
+  same base commit, clean index and disabled automatic maintenance as the original checkout,
+  without picking up edits made there. Stage 0's own trial merge (`mergeKeepsKey`) predicts stale for a branch
   that adds a gitlink although both keys stay equal: it reads the gitlink from the merged tree,
   the key from disk.
 - The bundle folder may hold only `evidence.json`, `review.json`, `criteria.json` (the proof
