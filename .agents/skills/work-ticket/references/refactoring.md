@@ -147,3 +147,12 @@ more section below, with `- **Shown in:** #<ticket>`.
   as unwired when looking for a command, but refuse the same input with the file and fix when
   planning a merge. Rethrow unexpected errors in both cases.
 - **Shown in:** #1018
+
+## Keep source positions in the scan, not the collector
+
+- **Smell:** one loop counts diff lines, recognises comments and builds queue entries. Filtering
+  first would renumber the lines or review findings that their source links identify.
+- **Recipe:** let the hunk reader consume the header's counts and the review reader walk the
+  original findings. Pass each match and its position to a collector. Handle decoding and path
+  lookup failures at the operation that can fail, outside the code that builds the entry.
+- **Shown in:** #1012
