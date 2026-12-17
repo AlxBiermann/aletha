@@ -12,6 +12,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { initScratchGit } from "../../fixtures/git/scratch.ts";
 import { sessionEnv } from "../identity/agent-session.mjs";
 import { tokenSource } from "../identity/app-token.mjs";
 import { TOKEN_MARGIN_MS, appActor, tokenOptions } from "./actor.mjs";
@@ -652,7 +653,7 @@ describe("git env", () => {
     const origin = "https://github.com/AlxBiermann/aletha.git";
     const env = { PATH: process.env.PATH, HOME: dir, GIT_CONFIG_GLOBAL: join(dir, "stored.cfg") };
     const repo = tempDir();
-    execFileSync("git", ["init", "-q", repo], { env });
+    initScratchGit({ cwd: repo, env, quiet: true });
     execFileSync("git", ["-C", repo, "remote", "add", "origin", origin], { env });
     const tokens = () => ({ token: TOKEN, slug: "probe-app", appId: 42 });
     const gitEnv = (extra) =>

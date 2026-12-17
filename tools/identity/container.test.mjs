@@ -13,6 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { initScratchGit } from "../../fixtures/git/scratch.ts";
 import { ROOT } from "../lib/sh.mjs";
 import { main } from "./agent-session.mjs";
 import { API_KEY_VARS, checkClone, imageSource, imageTag } from "./container.mjs";
@@ -28,21 +29,22 @@ const USER = { uid: 501, gid: 20 };
 
 let scratch;
 let launcher;
+let gitEnv;
 beforeAll(() => {
   scratch = realpathSync(mkdtempSync(join(tmpdir(), "aletha-container-")));
+  gitEnv = {
+    PATH: process.env.PATH,
+    HOME: scratch,
+    GIT_CONFIG_NOSYSTEM: "1",
+    GIT_CONFIG_GLOBAL: "/dev/null",
+  };
   launcher = launcherCheckout("launcher-checkout");
 });
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
 /** git with no inherited GIT_* variable and no global or system config. */
 function git(args, cwd) {
-  const env = {
-    PATH: process.env.PATH,
-    HOME: scratch,
-    GIT_CONFIG_NOSYSTEM: "1",
-    GIT_CONFIG_GLOBAL: "/dev/null",
-  };
-  const result = spawnSync("git", args, { cwd, encoding: "utf8", env });
+  const result = spawnSync("git", args, { cwd, encoding: "utf8", env: gitEnv });
   if (result.status !== 0) throw new Error(`git ${args.join(" ")}: ${result.stderr}`);
   return result.stdout;
 }
@@ -50,7 +52,7 @@ function git(args, cwd) {
 /** A standalone clone stand-in: a git repo with one commit. */
 function clone(name) {
   const dir = join(scratch, name);
-  git(["init", "-q", "-b", "main", dir]);
+  initScratchGit({ cwd: scratch, env: gitEnv, target: dir, quiet: true, branch: "main" });
   git(
     ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x"],
     dir,
@@ -71,7 +73,7 @@ function launcherCheckout(name, withGit = true) {
     copyFileSync(join(ROOT, path), join(dir, path));
   }
   if (!withGit) return dir;
-  git(["init", "-q", "-b", "main", dir]);
+  initScratchGit({ cwd: scratch, env: gitEnv, target: dir, quiet: true, branch: "main" });
   git(["add", "-A"], dir);
   git(["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "launcher"], dir);
   return dir;

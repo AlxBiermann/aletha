@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { compileFunction } from "node:vm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { configureScratchGit, initScratchGit } from "../../fixtures/git/scratch.ts";
 import { run } from "../lib/sh.mjs";
 import {
   CHECKS_LIMIT_MS,
@@ -111,11 +112,6 @@ beforeEach(() => {
   }
   vi.stubEnv("GIT_CONFIG_GLOBAL", "/dev/null");
   vi.stubEnv("GIT_CONFIG_NOSYSTEM", "1");
-  // git starts `git maintenance run --auto --detach` after a commit, fetch or merge: a process
-  // that may still write into a world `afterEach` is removing (ENOTEMPTY, seen once for #670).
-  vi.stubEnv("GIT_CONFIG_COUNT", "1");
-  vi.stubEnv("GIT_CONFIG_KEY_0", "maintenance.auto");
-  vi.stubEnv("GIT_CONFIG_VALUE_0", "false");
   for (const role of ["AUTHOR", "COMMITTER"]) {
     vi.stubEnv(`GIT_${role}_NAME`, "probe");
     vi.stubEnv(`GIT_${role}_EMAIL`, "probe@example.invalid");
@@ -224,17 +220,20 @@ function world() {
   const dir = mkdtempSync(join(tmpdir(), "aletha-keep-current-run-"));
   temps.push(dir);
   const origin = join(dir, "origin.git");
-  git(dir, "init", "-q", "--bare", "-b", "main", origin);
   const seed = join(dir, "seed");
-  mkdirSync(seed);
-  git(seed, "init", "-q", "-b", "main");
+  const init = { cwd: dir, env: process.env, quiet: true, branch: "main" };
+  initScratchGit({ ...init, target: origin, bare: true });
+  initScratchGit({ ...init, target: seed });
   writeFileSync(join(seed, "a.txt"), `${LINES.join("\n")}\n`);
   writeFileSync(join(seed, "docs.txt"), "docs\n");
   git(seed, "add", "-A");
   git(seed, "commit", "-qm", "main");
   git(seed, "remote", "add", "origin", origin);
   git(seed, "push", "-q", "origin", "main");
-  for (const clone of ["local", "author", "github"]) git(dir, "clone", "-q", origin, clone);
+  for (const target of ["local", "author", "github"]) {
+    git(dir, "clone", "-q", origin, target);
+    configureScratchGit({ cwd: dir, env: process.env, target });
+  }
   const local = join(dir, "local");
   const author = join(dir, "author");
   const calls = [];

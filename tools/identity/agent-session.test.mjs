@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { initScratchGit } from "../../fixtures/git/scratch.ts";
 import { loadPolicy } from "../lib/policy.mjs";
 import { ROOT } from "../lib/sh.mjs";
 import {
@@ -100,11 +101,22 @@ function git(args, opts) {
   return spawnSync("git", args, { encoding: "utf8", ...opts });
 }
 
+function initCheckout(cwd) {
+  const env = {
+    PATH: process.env.PATH,
+    HOME: scratch,
+    GIT_CONFIG_NOSYSTEM: "1",
+    GIT_CONFIG_GLOBAL: "/dev/null",
+  };
+  initScratchGit({ cwd, env, quiet: true });
+  return { cwd, env };
+}
+
 /** A checkout stand-in: a git repo with `origin` at `url` and this repo's policy. */
 function checkout(name, url) {
   const root = dir(name);
-  git(["init", "-q", root]);
-  git(["remote", "add", "origin", url], { cwd: root });
+  const opts = initCheckout(root);
+  git(["remote", "add", "origin", url], opts);
   mkdirSync(join(root, ".aletha"), { recursive: true });
   copyFileSync(join(ROOT, ".aletha", "policy.json"), join(root, ".aletha", "policy.json"));
   return root;
@@ -712,10 +724,11 @@ describe("--check: owner credential", () => {
   it("owner credential: observeSession runs gh from the session's PATH and git in the checkout", () => {
     const real = stubGh("session-gh");
     const upstream = dir("session-upstream");
-    git(["init", "-q", upstream]);
-    git(["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x"], {
-      cwd: upstream,
-    });
+    const opts = initCheckout(upstream);
+    git(
+      ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x"],
+      opts,
+    );
     const root = checkout("session-root", upstream);
     const env = {
       PATH: `${real}${delimiter}${process.env.PATH}`,

@@ -11,6 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { initScratchGit } from "../../../fixtures/git/scratch.ts";
 import { renderIdentitySection } from "../body.mjs";
 import { finishMerged } from "../commands/ship-merge.mjs";
 import { Refusal, useActor } from "../github.mjs";
@@ -358,7 +359,7 @@ describe("Done after GitHub closed the issue itself (#268)", () => {
       const dir = join(base, "repo-worktrees", "4");
       const branch = "agent/4-four";
       mkdirSync(repo);
-      gitIn(["init", "-q", "-b", "main"], repo);
+      initScratchGit({ cwd: repo, env, quiet: true, branch: "main" });
       gitIn(["commit", "-q", "--allow-empty", "-m", "main"], repo);
       gitIn(["worktree", "add", "-q", "-b", branch, dir], repo);
       const lines = [];
