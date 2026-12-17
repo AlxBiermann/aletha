@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 991,
+  "hash": "dec0d54165331ce5fb5a14c000494c37cb0883c6f316aa87062e9d0de2b96e2e",
+  "criteria": "- [ ] **P1** A second path in a note is refused, other code spans in notes pass: `pnpm exec vitest run --config vitest.config.ts tools/ticket/scope.test.mjs -t \"second path\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-10",
+  "changes": []
+}
