@@ -59,6 +59,12 @@ feature
       const held = await stop();
       expect(JSON.parse(held.stdout)).toMatchObject({ decision: "block" });
       expect(held.stdout).toContain("gate: RED");
+      // An interrupted answer can leave a stale marker after the record became Ready.
+      const folder = cli("local", "path").stdout.trim();
+      expect(folder.startsWith(`${env.ALETHA_HOME}/`)).toBe(true);
+      writeFileSync(join(folder, ".aletha/.cache/blocked-1"), "");
+      expect(cli("task", "start", "1").status).toBe(0);
+      expect((await stop()).stdout).toContain("gate: RED");
       expect(existsSync(join(cwd, ".aletha"))).toBe(false);
     } finally {
       rmSync(home, { recursive: true, force: true });

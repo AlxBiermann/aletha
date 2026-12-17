@@ -114,7 +114,16 @@ describe("aletha task block", { timeout: 30_000 }, () => {
     const { task, state, file } = setup();
     const before = readFileSync(file, "utf8");
     const paths = readdirSync(state, { recursive: true });
-    for (const question of ["", " \t ", "a\nb", "a\r", "a\u2028b", "a\u2029b"]) {
+    for (const question of [
+      "",
+      " \t ",
+      "a\nb",
+      "a\r",
+      "a\u2028b",
+      "a\u2029b",
+      "a\u0085b",
+      "\u001b[0m",
+    ]) {
       expect(task("block", "1", question)).toMatchObject({
         status: 1,
         stderr: "task: the question must be one non-blank line\n",

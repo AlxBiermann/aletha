@@ -230,7 +230,7 @@ export function runBlock(n: string, question: string): number {
     const { record } = find(readTasks(tracker.dir), taskNumber(n));
     const label = `#${String(record.id)}`;
     if (record.status === "Done") throw new TaskFailure([`task: ${label} is Done`]);
-    if (question.trim() === "" || /[\r\n\u2028\u2029]/.test(question)) {
+    if (question.trim() === "" || /(?!\t)[\p{Cc}\u2028\u2029]/u.test(question)) {
       throw new TaskFailure(["task: the question must be one non-blank line"]);
     }
     saveDecision(tracker, record, { ...record, status: "Backlog", needsHuman: true, question });

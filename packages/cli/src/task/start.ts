@@ -3,13 +3,14 @@
 // (docs/architecture/local-mode.md, "Tasks"). Nothing is fetched: local mode never talks to a remote.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   DEFAULT_BASE,
   EVIDENCE_ROOT,
   TASKS_DIR,
   TaskError,
+  blockedMarkerPath,
   evidenceDir,
   freezeTaskCriteria,
   nextTask,
@@ -165,7 +166,9 @@ export function runStart(n: string): number {
     requireClean(tracker.top, tracker.root);
     const { branch, args } = checkOut(tracker, task);
     const freeze = planFreeze(tracker.root, task);
-    // Every refusal is behind; the criteria first, so a failed switch leaves them to reuse.
+    // A crash after writing Ready may have left the stop exemption behind.
+    rmSync(join(tracker.root, blockedMarkerPath(task.record.id)), { force: true });
+    // The criteria first, so a failed switch leaves them to reuse.
     console.log(freeze());
     gitOk(tracker.top, args);
     writeRecord(tracker.dir, { ...task.record, status: "In progress", branch });

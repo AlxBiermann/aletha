@@ -37,7 +37,8 @@ status: verified
   `Ready` is linted and clears the marker, `needsHuman` and `question`; `In progress` and `Done` are refused,
   naming `aletha task start` and `aletha task done`, and so is any status change of a task that
   is `In progress` or `Done`.
-- `aletha task block <N> "<question>"`: one non-blank line for a known task that is not Done.
+- `aletha task block <N> "<question>"`: one non-blank line without control characters other
+  than tabs, for a known task that is not Done.
   Moves it to Backlog with `needsHuman` and the question, writes `.aletha/.cache/blocked-<N>`
   under the state root and prints `blocked: #<N>; the session can stop`. Leaves the branch and
   frozen criteria alone. Answer with `aletha task set <N> --status Ready`.
@@ -63,7 +64,7 @@ status: verified
   task or a Ready task with a recorded branch is resumed: its branch checked out (created from
   `base` when it is gone), its frozen
   criteria left as they are (`criteria frozen <date>: <hash12> (<path>)`), and the last line is
-  `resumed: #<N> on <branch>`.
+  `resumed: #<N> on <branch>`. Starting clears a stale blocked marker left by an interrupted answer.
 - `aletha task done [--criteria-changed "<what and why>"]`: on the recorded branch of an In
   progress or Done task, require a clean work tree and the frozen criteria. An explained change
   replaces the frozen text and hash and appends the date, hash and reason to `changes`. Require

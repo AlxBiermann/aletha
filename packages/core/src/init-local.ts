@@ -41,10 +41,9 @@ export type LocalGateInput = Pick<InitialGateInput, "cli" | "scripts">;
  * and no `map-drift` row: the maps are not in git, so local mode has no drift check. Throws
  * `initialGateConfig`'s `InitGateError` for a blank or multi-line `cli` or `scripts.run`.
  */
-export function localGateConfig({
-  cli,
-  scripts,
-}: LocalGateInput): InitialGateConfig & { readonly stop: { next: string; handoff: string } } {
+export function localGateConfig({ cli, scripts }: LocalGateInput): InitialGateConfig & {
+  readonly stop: { readonly next: string; readonly handoff: string };
+} {
   const { checks } = initialGateConfig({
     cli,
     ...(scripts === undefined ? {} : { scripts }),
