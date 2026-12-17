@@ -1,4 +1,4 @@
-import { Component, DestroyRef, Injectable, inject } from "@angular/core";
+import { Component, DestroyRef, Injectable, computed, effect, inject } from "@angular/core";
 import { takeUntilDestroyed, toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute } from "@angular/router";
 import { HttpClient } from "@angular/common/http";
@@ -19,9 +19,14 @@ export class OrderComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute);
   private readonly http = inject(HttpClient);
-  readonly id = toSignal(this.route.paramMap);
+  readonly params = toSignal(this.route.paramMap);
+  readonly id = computed(() => this.params()?.get("id") ?? "");
   readonly lines$: Observable<string[]> = this.http.get<string[]>("/api/lines");
   title = "";
+
+  constructor() {
+    effect(() => localStorage.setItem("lastOrder", this.id()));
+  }
 
   ngOnInit(): void {
     this.route.title.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((title) => {
