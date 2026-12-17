@@ -72,6 +72,7 @@
       "claim": "New refactoring recipe cites #1016",
       "command": "sh -c 'git diff --unified=0 origin/main -- .agents/skills/work-ticket/references/refactoring.md | grep -E \"^[+]- [*][*]Shown in:[*][*] #[0-9]+\"'",
       "expectExit": 0,
+      "expectOutput": "^\\+- \\*\\*Shown in:\\*\\* #1016$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1016/P7.txt",
       "sourceHash": "40201151e6d0f5f60c47e508169b84e42371bd70d707045286bd4202edcdda78",

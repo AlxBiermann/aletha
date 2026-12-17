@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "issue": 1016,
+  "reviewer": "omp task Review1016",
+  "changedHash": "27b49363486eaef0b4da5c1d3cb5190cdfb555e3caa40b79dc9eb5d03ee55a86",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/1016/evidence.json",
+      "line": null,
+      "summary": "P7 claims the recipe cites #1016 but accepts any ticket number; add an expected-output assertion matching the exact #1016 citation.",
+      "resolution": "fixed"
+    }
+  ]
+}
