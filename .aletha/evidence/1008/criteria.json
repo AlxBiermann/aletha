@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 1008,
+  "hash": "892dd3720b6f64bf6e1707994f4658fd42e5e4ace16e43a7fb503154034d1547",
+  "criteria": "- [ ] **P1** Two scratchBundle copies report local gc.auto=0 and maintenance.auto=false; committing a change in one leaves the other’s HEAD and index untouched. `pnpm exec vitest run --config vitest.config.ts tools/evidence.test.mjs -t \"evidence copies keep maintenance off\"` exits 0 and output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** Existing behavior still passes in the migrated release-workflow, evidence, former-name, actions-pinned, proof-rules, ratchet, secrets, tool, omp-extension tests. `pnpm exec vitest run --config vitest.config.ts tools/ci/release-workflow.test.mjs tools/evidence.test.mjs tools/former-name.test.mjs tools/gate/checks/actions-pinned.test.mjs tools/gate/checks/proof-rules.test.mjs tools/gate/checks/ratchet.test.mjs tools/gate/checks/secrets.test.mjs tools/gate/checks/tool.test.mjs tools/hooks/omp-extension.test.mjs` exits 0 and output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** Existing behavior still passes in the migrated pre-push, change-key, git, source-hash, package, review tests. `pnpm exec vitest run --config vitest.config.ts tools/hooks/pre-push.test.mjs tools/lib/change-key.test.mjs tools/lib/git.test.mjs tools/lib/source-hash.test.mjs tools/package.test.mjs tools/review.test.mjs` exits 0 and output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-17",
+  "changes": []
+}

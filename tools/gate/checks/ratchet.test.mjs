@@ -13,6 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { initScratchGit } from "../../../fixtures/git/scratch.ts";
 import { BASE_REF } from "../../lib/bundle.mjs";
 import { ROOT } from "../../lib/sh.mjs";
 import { BUNDLE, PLUGIN_BUNDLE } from "../../promote.mjs";
@@ -66,7 +67,7 @@ function judged({ files = { "tools/a.mjs": SIMPLE }, baseline = EMPTY } = {}) {
   symlinkSync(join(ROOT, "node_modules"), join(root, "node_modules"), "dir");
   for (const [path, content] of Object.entries(files)) write(root, path, content);
   if (baseline !== null) write(root, BASELINE, baseline);
-  git(root, "init", "-q", "-b", "agent/1-probe");
+  initScratchGit({ cwd: root, env: process.env, quiet: true, branch: "agent/1-probe" });
   write(root, ".git/info/exclude", "/node_modules\n");
   git(root, "add", "-A");
   git(root, "commit", "-q", "-m", "base");

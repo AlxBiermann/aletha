@@ -13,7 +13,8 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, onTestFinished } from "vitest";
+import { initScratchGit } from "../fixtures/git/scratch.ts";
 import { EVIDENCE_RUN_ENV, NO_APP_CONFIG, proofEnv, shellJoin } from "./evidence.mjs";
 import { parseWorkflowYaml } from "./ci/workflow-yaml.mjs";
 import { changeKey } from "./lib/change-key.mjs";
@@ -140,7 +141,7 @@ function buildScratch(dir) {
   cpSync(join(source, POLICY_FILE), join(repo, POLICY_FILE));
   const scratch = scratchAt(dir);
   writeFileSync(join(dir, "counter"), "0");
-  scratch.git("init", "-q", "-b", "main");
+  initScratchGit({ cwd: repo, env: scratch.env, quiet: true, branch: "main" });
   scratch.git("config", "user.name", "probe");
   scratch.git("config", "user.email", "probe@example.invalid");
   scratch.git("add", "-A");
@@ -182,12 +183,12 @@ function scratchAt(dir) {
   });
   return {
     repo,
+    env,
     git,
     evidence,
     files,
     counter: () => readFileSync(counter, "utf8"),
     runs: () => JSON.parse(file(bundlePath(7))).runs,
-    cleanup: () => rmSync(dir, { recursive: true, force: true }),
   };
 }
 
@@ -209,6 +210,7 @@ function scratchBundle() {
     scratchTemplate = base;
   }
   const dir = mkdtempSync(join(tmpdir(), "aletha-rerun-"));
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
   cpSync(scratchTemplate, dir, {
     recursive: true,
     mode: constants.COPYFILE_FICLONE,
@@ -221,26 +223,40 @@ function scratchBundle() {
   return scratch;
 }
 
+it("evidence copies keep maintenance off and isolate HEAD and the index", () => {
+  const first = scratchBundle();
+  const second = scratchBundle();
+  for (const { git } of [first, second]) {
+    expect(git("config", "--local", "--get", "gc.auto").trim()).toBe("0");
+    expect(git("config", "--local", "--get", "maintenance.auto").trim()).toBe("false");
+  }
+  const head = second.git("rev-parse", "HEAD");
+  const index = join(second.repo, ".git", "index");
+  const before = readFileSync(index);
+  writeFileSync(join(first.repo, "change.txt"), "only in the first copy\n");
+  first.git("add", "change.txt");
+  first.git("commit", "-qm", "change the first copy");
+  expect(first.git("rev-parse", "HEAD")).not.toBe(head);
+  expect(second.git("rev-parse", "HEAD")).toBe(head);
+  expect(readFileSync(index)).toEqual(before);
+});
+
 describe("rerun keeps unchanged runs", () => {
   it("P2: a second rerun with only a volatile line changed leaves the bundle byte-identical", () => {
     const scratch = scratchBundle();
-    try {
-      const captured = scratch.files();
-      expect(captured.P1).toBe("Duration 0 ms\nok\n");
-      for (const round of [1, 2]) {
-        const rerun = scratch.evidence(["rerun"]);
-        expect(rerun.stderr).toBe("");
-        expect(rerun.status).toBe(0);
-        expect(rerun.stdout).toContain("✔ P1 exit 0, output matches /^ok$/ → ");
-        expect(rerun.stdout).toContain("P1.txt (transcript kept)");
-        expect(rerun.stdout).toContain("P2.txt (transcript kept)");
-        // Both proofs ran and printed a new Duration line; nothing on disk changed.
-        expect(scratch.counter()).toBe(`${2 + 2 * round}\n`);
-        expect(scratch.files()).toEqual(captured);
-        expect(scratch.git("status", "--porcelain")).toBe("");
-      }
-    } finally {
-      scratch.cleanup();
+    const captured = scratch.files();
+    expect(captured.P1).toBe("Duration 0 ms\nok\n");
+    for (const round of [1, 2]) {
+      const rerun = scratch.evidence(["rerun"]);
+      expect(rerun.stderr).toBe("");
+      expect(rerun.status).toBe(0);
+      expect(rerun.stdout).toContain("✔ P1 exit 0, output matches /^ok$/ → ");
+      expect(rerun.stdout).toContain("P1.txt (transcript kept)");
+      expect(rerun.stdout).toContain("P2.txt (transcript kept)");
+      // Both proofs ran and printed a new Duration line; nothing on disk changed.
+      expect(scratch.counter()).toBe(`${2 + 2 * round}\n`);
+      expect(scratch.files()).toEqual(captured);
+      expect(scratch.git("status", "--porcelain")).toBe("");
     }
   });
 });
@@ -288,7 +304,6 @@ describe("capture and rerun refuse a suite-running proof", () => {
         expect(scratch.files()).toEqual(edited);
       }
     } finally {
-      scratch.cleanup();
       rmSync(bin, { recursive: true, force: true });
     }
   });
@@ -297,159 +312,131 @@ describe("capture and rerun refuse a suite-running proof", () => {
 describe("rerun rewrites changed runs", () => {
   it("P3: rewrites every transcript and both hashes when a file the branch changes changed", () => {
     const scratch = scratchBundle();
-    try {
-      const before = scratch.runs();
-      writeFileSync(join(scratch.repo, "tools", "new.mjs"), "export {};\n");
-      const rerun = scratch.evidence(["rerun"]);
-      expect(rerun.status).toBe(0);
-      expect(rerun.stdout).toContain("P1.txt (transcript rewritten: the branch's change differs)");
-      expect(rerun.stdout).toContain("P2.txt (transcript rewritten: the branch's change differs)");
-      expect(scratch.files().P1).toBe("Duration 2 ms\nok\n");
-      expect(scratch.files().P2).toBe("Duration 3 ms\nok\n");
-      const after = scratch.runs();
-      expect(after[0].sourceHash).not.toBe(before[0].sourceHash);
-      expect(after[0].changeHash).not.toBe(before[0].changeHash);
-      expect(after[0].changeHash).toMatch(/^[0-9a-f]{64}$/);
-      expect(after[1].sourceHash).toBe(after[0].sourceHash);
-      expect(after[1].changeHash).toBe(after[0].changeHash);
-    } finally {
-      scratch.cleanup();
-    }
+    const before = scratch.runs();
+    writeFileSync(join(scratch.repo, "tools", "new.mjs"), "export {};\n");
+    const rerun = scratch.evidence(["rerun"]);
+    expect(rerun.status).toBe(0);
+    expect(rerun.stdout).toContain("P1.txt (transcript rewritten: the branch's change differs)");
+    expect(rerun.stdout).toContain("P2.txt (transcript rewritten: the branch's change differs)");
+    expect(scratch.files().P1).toBe("Duration 2 ms\nok\n");
+    expect(scratch.files().P2).toBe("Duration 3 ms\nok\n");
+    const after = scratch.runs();
+    expect(after[0].sourceHash).not.toBe(before[0].sourceHash);
+    expect(after[0].changeHash).not.toBe(before[0].changeHash);
+    expect(after[0].changeHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(after[1].sourceHash).toBe(after[0].sourceHash);
+    expect(after[1].changeHash).toBe(after[0].changeHash);
   });
 
   it("P3: keeps every run after merging a main commit that changes no file of the branch", () => {
     const scratch = scratchBundle();
-    try {
-      const before = scratch.files();
-      const branch = scratch.git("branch", "--show-current").trim();
-      scratch.git("switch", "-q", "main");
-      writeFileSync(join(scratch.repo, "unrelated.txt"), "x\n");
-      scratch.git("add", "unrelated.txt");
-      scratch.git("commit", "-qm", "main moves");
-      scratch.git("update-ref", "refs/remotes/origin/main", "HEAD");
-      scratch.git("switch", "-q", branch);
-      scratch.git("merge", "-q", "--no-edit", "main");
-      const rerun = scratch.evidence(["rerun"]);
-      expect(rerun.status).toBe(0);
-      expect(rerun.stdout).toContain("P1.txt (transcript kept)");
-      expect(rerun.stdout).toContain("P2.txt (transcript kept)");
-      expect(scratch.files()).toEqual(before);
-      expect(scratch.git("status", "--porcelain")).toBe("");
-    } finally {
-      scratch.cleanup();
-    }
+    const before = scratch.files();
+    const branch = scratch.git("branch", "--show-current").trim();
+    scratch.git("switch", "-q", "main");
+    writeFileSync(join(scratch.repo, "unrelated.txt"), "x\n");
+    scratch.git("add", "unrelated.txt");
+    scratch.git("commit", "-qm", "main moves");
+    scratch.git("update-ref", "refs/remotes/origin/main", "HEAD");
+    scratch.git("switch", "-q", branch);
+    scratch.git("merge", "-q", "--no-edit", "main");
+    const rerun = scratch.evidence(["rerun"]);
+    expect(rerun.status).toBe(0);
+    expect(rerun.stdout).toContain("P1.txt (transcript kept)");
+    expect(rerun.stdout).toContain("P2.txt (transcript kept)");
+    expect(scratch.files()).toEqual(before);
+    expect(scratch.git("status", "--porcelain")).toBe("");
   });
 
   it("P3: rewrites a run recorded without changeHash once", () => {
     const scratch = scratchBundle();
-    try {
-      const stripped = JSON.parse(scratch.files().bundle);
-      for (const r of stripped.runs) delete r.changeHash;
-      writeFileSync(join(scratch.repo, bundlePath(7)), `${JSON.stringify(stripped, null, 2)}\n`);
-      const first = scratch.evidence(["rerun"]);
-      expect(first.status).toBe(0);
-      expect(first.stdout).toContain("P1.txt (transcript rewritten: no changeHash)");
-      expect(scratch.runs().every((r) => /^[0-9a-f]{64}$/.test(r.changeHash))).toBe(true);
-      const second = scratch.evidence(["rerun"]);
-      expect(second.stdout).toContain("P1.txt (transcript kept)");
-      expect(second.stdout).toContain("P2.txt (transcript kept)");
-    } finally {
-      scratch.cleanup();
-    }
+    const stripped = JSON.parse(scratch.files().bundle);
+    for (const r of stripped.runs) delete r.changeHash;
+    writeFileSync(join(scratch.repo, bundlePath(7)), `${JSON.stringify(stripped, null, 2)}\n`);
+    const first = scratch.evidence(["rerun"]);
+    expect(first.status).toBe(0);
+    expect(first.stdout).toContain("P1.txt (transcript rewritten: no changeHash)");
+    expect(scratch.runs().every((r) => /^[0-9a-f]{64}$/.test(r.changeHash))).toBe(true);
+    const second = scratch.evidence(["rerun"]);
+    expect(second.stdout).toContain("P1.txt (transcript kept)");
+    expect(second.stdout).toContain("P2.txt (transcript kept)");
   });
 
   it("P3: rewrites a run whose exit code changed", () => {
     const scratch = scratchBundle();
-    try {
-      const rerun = scratch.evidence(["rerun"], { PROBE_EXIT: "3" });
-      expect(rerun.status).toBe(1);
-      expect(rerun.stdout).toContain("✖ P1 exit 3, expected 0 → ");
-      expect(rerun.stdout).toContain("P1.txt (transcript rewritten: exit code 0 → 3)");
-      expect(rerun.stdout).toContain("P2.txt (transcript rewritten: exit code 0 → 3)");
-      expect(scratch.runs().map((r) => r.exitCode)).toEqual([3, 3]);
-      expect(scratch.files().P1).toBe("Duration 2 ms\nok\n");
-    } finally {
-      scratch.cleanup();
-    }
+    const rerun = scratch.evidence(["rerun"], { PROBE_EXIT: "3" });
+    expect(rerun.status).toBe(1);
+    expect(rerun.stdout).toContain("✖ P1 exit 3, expected 0 → ");
+    expect(rerun.stdout).toContain("P1.txt (transcript rewritten: exit code 0 → 3)");
+    expect(rerun.stdout).toContain("P2.txt (transcript rewritten: exit code 0 → 3)");
+    expect(scratch.runs().map((r) => r.exitCode)).toEqual([3, 3]);
+    expect(scratch.files().P1).toBe("Duration 2 ms\nok\n");
   });
 
   it("P3: rewrites a run whose --expect-output verdict changed; a run without one is kept", () => {
     const scratch = scratchBundle();
-    try {
-      const before = scratch.files();
-      const rerun = scratch.evidence(["rerun"], { PROBE_OUT: "changed" });
-      expect(rerun.status).toBe(1);
-      expect(rerun.stdout).toContain(
-        "P1.txt (transcript rewritten: output no longer matches /^ok$/)",
-      );
-      expect(scratch.files().P1).toBe("Duration 2 ms\nchanged\n");
-      // Same source, same exit code, no regex: the earlier transcript stays (the accepted limit).
-      expect(rerun.stdout).toContain("P2.txt (transcript kept)");
-      expect(scratch.files().P2).toBe(before.P2);
-    } finally {
-      scratch.cleanup();
-    }
+    const before = scratch.files();
+    const rerun = scratch.evidence(["rerun"], { PROBE_OUT: "changed" });
+    expect(rerun.status).toBe(1);
+    expect(rerun.stdout).toContain(
+      "P1.txt (transcript rewritten: output no longer matches /^ok$/)",
+    );
+    expect(scratch.files().P1).toBe("Duration 2 ms\nchanged\n");
+    // Same source, same exit code, no regex: the earlier transcript stays (the accepted limit).
+    expect(rerun.stdout).toContain("P2.txt (transcript kept)");
+    expect(scratch.files().P2).toBe(before.P2);
   });
 
   it("P3: --refresh rewrites every transcript; --check --refresh is refused", () => {
     const scratch = scratchBundle();
-    try {
-      const before = scratch.files();
-      const refused = scratch.evidence(["rerun", "--check", "--refresh"]);
-      expect(refused.stderr).toContain("--refresh rewrites transcripts and --check writes nothing");
-      expect(refused.status).toBe(1);
-      expect(scratch.files()).toEqual(before);
-      const rerun = scratch.evidence(["rerun", "--refresh"]);
-      expect(rerun.status).toBe(0);
-      expect(rerun.stdout).toContain("P1.txt (transcript rewritten: --refresh)");
-      expect(scratch.files().P1).toBe("Duration 2 ms\nok\n");
-      expect(scratch.files().P2).toBe("Duration 3 ms\nok\n");
-      expect(scratch.runs().map((r) => r.sourceHash)).toEqual(
-        JSON.parse(before.bundle).runs.map((r) => r.sourceHash),
-      );
-    } finally {
-      scratch.cleanup();
-    }
+    const before = scratch.files();
+    const refused = scratch.evidence(["rerun", "--check", "--refresh"]);
+    expect(refused.stderr).toContain("--refresh rewrites transcripts and --check writes nothing");
+    expect(refused.status).toBe(1);
+    expect(scratch.files()).toEqual(before);
+    const rerun = scratch.evidence(["rerun", "--refresh"]);
+    expect(rerun.status).toBe(0);
+    expect(rerun.stdout).toContain("P1.txt (transcript rewritten: --refresh)");
+    expect(scratch.files().P1).toBe("Duration 2 ms\nok\n");
+    expect(scratch.files().P2).toBe("Duration 3 ms\nok\n");
+    expect(scratch.runs().map((r) => r.sourceHash)).toEqual(
+      JSON.parse(before.bundle).runs.map((r) => r.sourceHash),
+    );
   });
 
   it("branch change key: run and review.mjs hash record the change key whatever origin/main holds; rerun rewrites a run holding another key", () => {
     const scratch = scratchBundle();
-    try {
-      const branch = scratch.git("branch", "--show-current").trim();
-      writeFileSync(join(scratch.repo, "notes.mjs"), "export const notes = 1;\n");
-      scratch.git("add", "notes.mjs");
-      scratch.git("commit", "-qm", "branch adds notes.mjs");
-      const key = changeKey(scratch.repo);
-      // origin/main without tools/lib/change-key.mjs (a judge before #263) changes nothing (#269).
-      scratch.git("switch", "-q", "-c", "old-judge", "main");
-      scratch.git("rm", "-q", "tools/lib/change-key.mjs");
-      scratch.git("commit", "-qm", "judge before #263");
-      scratch.git("update-ref", "refs/remotes/origin/main", "HEAD");
-      scratch.git("switch", "-q", branch);
-      const hash = () =>
-        spawnSync(process.execPath, [join(scratch.repo, "tools", "review.mjs"), "hash"], {
-          cwd: scratch.repo,
-          encoding: "utf8",
-          env: { PATH: process.env.PATH, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" },
-        }).stdout.trim();
-      expect(hash()).toBe(key);
-      const asserted = ["run", "P1", "asserts", "--expect-output", "^ok$", "--", VOLATILE];
-      expect(scratch.evidence(asserted).status).toBe(0);
-      expect(scratch.runs()[0].changeHash).toBe(key);
-      scratch.git("update-ref", "refs/remotes/origin/main", "main");
-      expect(hash()).toBe(key);
-      const file = join(scratch.repo, bundlePath(7));
-      const record = JSON.parse(readFileSync(file, "utf8"));
-      record.runs[0].changeHash = "c".repeat(64);
-      writeFileSync(file, JSON.stringify(record));
-      const rerun = scratch.evidence(["rerun"]);
-      expect(rerun.status).toBe(0);
-      expect(rerun.stdout).toContain("P1.txt (transcript rewritten: the branch's change differs)");
-      expect(scratch.runs().map((r) => r.changeHash)).toEqual([key, key]);
-      expect(scratch.evidence(["rerun"]).stdout).toContain("P1.txt (transcript kept)");
-    } finally {
-      scratch.cleanup();
-    }
+    const branch = scratch.git("branch", "--show-current").trim();
+    writeFileSync(join(scratch.repo, "notes.mjs"), "export const notes = 1;\n");
+    scratch.git("add", "notes.mjs");
+    scratch.git("commit", "-qm", "branch adds notes.mjs");
+    const key = changeKey(scratch.repo);
+    // origin/main without tools/lib/change-key.mjs (a judge before #263) changes nothing (#269).
+    scratch.git("switch", "-q", "-c", "old-judge", "main");
+    scratch.git("rm", "-q", "tools/lib/change-key.mjs");
+    scratch.git("commit", "-qm", "judge before #263");
+    scratch.git("update-ref", "refs/remotes/origin/main", "HEAD");
+    scratch.git("switch", "-q", branch);
+    const hash = () =>
+      spawnSync(process.execPath, [join(scratch.repo, "tools", "review.mjs"), "hash"], {
+        cwd: scratch.repo,
+        encoding: "utf8",
+        env: { PATH: process.env.PATH, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" },
+      }).stdout.trim();
+    expect(hash()).toBe(key);
+    const asserted = ["run", "P1", "asserts", "--expect-output", "^ok$", "--", VOLATILE];
+    expect(scratch.evidence(asserted).status).toBe(0);
+    expect(scratch.runs()[0].changeHash).toBe(key);
+    scratch.git("update-ref", "refs/remotes/origin/main", "main");
+    expect(hash()).toBe(key);
+    const file = join(scratch.repo, bundlePath(7));
+    const record = JSON.parse(readFileSync(file, "utf8"));
+    record.runs[0].changeHash = "c".repeat(64);
+    writeFileSync(file, JSON.stringify(record));
+    const rerun = scratch.evidence(["rerun"]);
+    expect(rerun.status).toBe(0);
+    expect(rerun.stdout).toContain("P1.txt (transcript rewritten: the branch's change differs)");
+    expect(scratch.runs().map((r) => r.changeHash)).toEqual([key, key]);
+    expect(scratch.evidence(["rerun"]).stdout).toContain("P1.txt (transcript kept)");
   });
 });
 
@@ -457,93 +444,77 @@ describe("rerun --check result line", () => {
   it("ends with the result line the CI step asserts, on a ticket branch and off one; a failing re-run ends with a count the step's pattern refuses", () => {
     const pattern = stepResultLine("gate-exec", "Re-run evidence");
     const scratch = scratchBundle();
-    try {
-      const green = scratch.evidence(["rerun", "--check"]);
-      expect(green.status).toBe(0);
-      expect(lastLine(green.stdout)).toBe("evidence: 2 proofs pass, 0 fail");
-      expect(lastLine(green.stdout)).toMatch(pattern);
-      const red = scratch.evidence(["rerun", "--check"], { PROBE_EXIT: "1" });
-      expect(red.status).toBe(1);
-      expect(red.stdout).toContain(
-        "evidence: 2 run(s) no longer match their expected exit code or output\nevidence: 0 proofs pass, 2 fail\n",
-      );
-      expect(lastLine(red.stdout)).not.toMatch(pattern);
-      const branch = scratch.git("branch", "--show-current").trim();
-      scratch.git("switch", "-q", "main");
-      const off = scratch.evidence(["rerun", "--check"]);
-      expect(off.status).toBe(0);
-      expect(off.stdout).toBe(
-        `evidence: not on a ticket branch (${loadPolicy(scratch.repo).branchPrefix}<N>-…), nothing to re-run\n`,
-      );
-      expect(lastLine(off.stdout)).toMatch(pattern);
-      scratch.git("switch", "-q", branch);
-      expect(scratch.git("status", "--porcelain")).toBe("");
-    } finally {
-      scratch.cleanup();
-    }
+    const green = scratch.evidence(["rerun", "--check"]);
+    expect(green.status).toBe(0);
+    expect(lastLine(green.stdout)).toBe("evidence: 2 proofs pass, 0 fail");
+    expect(lastLine(green.stdout)).toMatch(pattern);
+    const red = scratch.evidence(["rerun", "--check"], { PROBE_EXIT: "1" });
+    expect(red.status).toBe(1);
+    expect(red.stdout).toContain(
+      "evidence: 2 run(s) no longer match their expected exit code or output\nevidence: 0 proofs pass, 2 fail\n",
+    );
+    expect(lastLine(red.stdout)).not.toMatch(pattern);
+    const branch = scratch.git("branch", "--show-current").trim();
+    scratch.git("switch", "-q", "main");
+    const off = scratch.evidence(["rerun", "--check"]);
+    expect(off.status).toBe(0);
+    expect(off.stdout).toBe(
+      `evidence: not on a ticket branch (${loadPolicy(scratch.repo).branchPrefix}<N>-…), nothing to re-run\n`,
+    );
+    expect(lastLine(off.stdout)).toMatch(pattern);
+    scratch.git("switch", "-q", branch);
+    expect(scratch.git("status", "--porcelain")).toBe("");
   });
 
   it("passes a stale record whose runs all pass, as on main: staleness is the evidence gate check's, and the count stays the last line (#402)", () => {
     const pattern = stepResultLine("gate-exec", "Re-run evidence");
     const scratch = scratchBundle();
-    try {
-      writeFileSync(join(scratch.repo, "notes.txt"), "the branch moves on\n");
-      const current = changeKey(scratch.repo);
-      expect(scratch.runs().map((r) => r.changeHash === current)).toEqual([false, false]);
-      const check = scratch.evidence(["rerun", "--check"]);
-      expect(check.status).toBe(0);
-      expect(check.stdout).not.toContain("stale");
-      expect(check.stderr).toBe("");
-      expect(lastLine(check.stdout)).toBe("evidence: 2 proofs pass, 0 fail");
-      expect(lastLine(check.stdout)).toMatch(pattern);
-    } finally {
-      scratch.cleanup();
-    }
+    writeFileSync(join(scratch.repo, "notes.txt"), "the branch moves on\n");
+    const current = changeKey(scratch.repo);
+    expect(scratch.runs().map((r) => r.changeHash === current)).toEqual([false, false]);
+    const check = scratch.evidence(["rerun", "--check"]);
+    expect(check.status).toBe(0);
+    expect(check.stdout).not.toContain("stale");
+    expect(check.stderr).toBe("");
+    expect(lastLine(check.stdout)).toBe("evidence: 2 proofs pass, 0 fail");
+    expect(lastLine(check.stdout)).toMatch(pattern);
   });
 });
 
 describe("run refuses a repeated --expect-output", () => {
   it("refuses a repeated --expect-output or --expect-exit with a usage error and writes nothing; one joined pattern is captured", () => {
     const scratch = scratchBundle();
-    try {
-      const before = scratch.files();
-      const twice = ["--expect-output", "^a$", "--expect-output", "^b$"];
-      const refused = scratch.evidence(["run", "P3", "x", ...twice, "--", "printf 'a\\nb\\n'"]);
-      expect(refused.status).toBe(1);
-      expect(refused.stderr).toContain(
-        "evidence run: --expect-output given twice; join the patterns into one regex with [\\s\\S]* (A[\\s\\S]*B matches A, then B)",
-      );
-      expect(refused.stderr).toContain("each flag at most once");
-      const exits = ["--expect-exit", "1", "--expect-exit", "0"];
-      const refusedExit = scratch.evidence(["run", "P3", "x", ...exits, "--", "true"]);
-      expect(refusedExit.status).toBe(1);
-      expect(refusedExit.stderr).toContain("evidence run: --expect-exit given twice");
-      expect(scratch.files()).toEqual(before);
-      expect(scratch.git("status", "--porcelain")).toBe("");
-      const joined = ["--expect-output", "^a$[\\s\\S]*^b$"];
-      const captured = scratch.evidence(["run", "P3", "x", ...joined, "--", "printf 'a\\nb\\n'"]);
-      expect(captured.status).toBe(0);
-      expect(scratch.runs()[2].expectOutput).toBe("^a$[\\s\\S]*^b$");
-    } finally {
-      scratch.cleanup();
-    }
+    const before = scratch.files();
+    const twice = ["--expect-output", "^a$", "--expect-output", "^b$"];
+    const refused = scratch.evidence(["run", "P3", "x", ...twice, "--", "printf 'a\\nb\\n'"]);
+    expect(refused.status).toBe(1);
+    expect(refused.stderr).toContain(
+      "evidence run: --expect-output given twice; join the patterns into one regex with [\\s\\S]* (A[\\s\\S]*B matches A, then B)",
+    );
+    expect(refused.stderr).toContain("each flag at most once");
+    const exits = ["--expect-exit", "1", "--expect-exit", "0"];
+    const refusedExit = scratch.evidence(["run", "P3", "x", ...exits, "--", "true"]);
+    expect(refusedExit.status).toBe(1);
+    expect(refusedExit.stderr).toContain("evidence run: --expect-exit given twice");
+    expect(scratch.files()).toEqual(before);
+    expect(scratch.git("status", "--porcelain")).toBe("");
+    const joined = ["--expect-output", "^a$[\\s\\S]*^b$"];
+    const captured = scratch.evidence(["run", "P3", "x", ...joined, "--", "printf 'a\\nb\\n'"]);
+    expect(captured.status).toBe(0);
+    expect(scratch.runs()[2].expectOutput).toBe("^a$[\\s\\S]*^b$");
   });
 });
 
 describe("run warns of a vacuous --expect-output", () => {
   it("prints the warning after the vendored CLI's result line; the run is captured", () => {
     const scratch = scratchBundle();
-    try {
-      const table = ["--expect-output", "name", "--", 'printf "name,b,c\\n1,2,3\\n"'];
-      const captured = scratch.evidence(["run", "P3", "table", ...table]);
-      expect(captured.status).toBe(0);
-      expect(captured.stdout).toBe(
-        "✔ P3 exit 0, output matches /name/ → .aletha/evidence/7/P3.txt\nwarning: P3: /name/ also matches the table header at line 1 (name,b,c), which the command prints whatever it measured; anchor the pattern on the measured value, for example lead_time_hours=25\\.3\n",
-      );
-      expect(scratch.runs().map((r) => r.id)).toEqual(["P1", "P2", "P3"]);
-    } finally {
-      scratch.cleanup();
-    }
+    const table = ["--expect-output", "name", "--", 'printf "name,b,c\\n1,2,3\\n"'];
+    const captured = scratch.evidence(["run", "P3", "table", ...table]);
+    expect(captured.status).toBe(0);
+    expect(captured.stdout).toBe(
+      "✔ P3 exit 0, output matches /name/ → .aletha/evidence/7/P3.txt\nwarning: P3: /name/ also matches the table header at line 1 (name,b,c), which the command prints whatever it measured; anchor the pattern on the measured value, for example lead_time_hours=25\\.3\n",
+    );
+    expect(scratch.runs().map((r) => r.id)).toEqual(["P1", "P2", "P3"]);
   });
 });
 
@@ -560,62 +531,49 @@ describe("the hand-over to the vendored CLI fails closed (#402)", () => {
     ],
   ])("run: a bundle that %s is exit 1 naming the restore, nothing written", (_name, body, end) => {
     const scratch = scratchBundle();
-    try {
-      const bundle = join(scratch.repo, "tools/vendor/aletha.mjs");
-      if (body === null) rmSync(bundle);
-      else writeFileSync(bundle, body);
-      const before = scratch.files();
-      const result = scratch.evidence(["run", "P3", "x", "--", "true"]);
-      expect(result.status).toBe(1);
-      expect(lastLine(result.stderr)).toMatch(/^evidence run: tools\/vendor\/aletha\.mjs /);
-      expect(lastLine(result.stderr).endsWith(end)).toBe(true);
-      expect(scratch.files()).toEqual(before);
-      expect(existsSync(join(scratch.repo, transcriptPath(7, "P3")))).toBe(false);
-    } finally {
-      scratch.cleanup();
-    }
+    const bundle = join(scratch.repo, "tools/vendor/aletha.mjs");
+    if (body === null) rmSync(bundle);
+    else writeFileSync(bundle, body);
+    const before = scratch.files();
+    const result = scratch.evidence(["run", "P3", "x", "--", "true"]);
+    expect(result.status).toBe(1);
+    expect(lastLine(result.stderr)).toMatch(/^evidence run: tools\/vendor\/aletha\.mjs /);
+    expect(lastLine(result.stderr).endsWith(end)).toBe(true);
+    expect(scratch.files()).toEqual(before);
+    expect(existsSync(join(scratch.repo, transcriptPath(7, "P3")))).toBe(false);
   });
 
   it("rerun and summary: a bundle that exits 0 without re-running or printing is exit 1", () => {
     const scratch = scratchBundle();
-    try {
-      writeFileSync(join(scratch.repo, "tools/vendor/aletha.mjs"), "process.exit(0);\n");
-      const rerun = scratch.evidence(["rerun"]);
-      expect(rerun.status).toBe(1);
-      expect(rerun.stderr).toBe(
-        `evidence rerun: tools/vendor/aletha.mjs exited 0 but the runs P1, P2 are not keyed to the branch's change now; ${RESTORE}\n`,
-      );
-      const summary = scratch.evidence(["summary"]);
-      expect(summary.status).toBe(1);
-      expect(summary.stderr).toBe(
-        `evidence summary: tools/vendor/aletha.mjs exited 0 but its summary has no row for P1, P2; ${RESTORE}\n`,
-      );
-    } finally {
-      scratch.cleanup();
-    }
+    writeFileSync(join(scratch.repo, "tools/vendor/aletha.mjs"), "process.exit(0);\n");
+    const rerun = scratch.evidence(["rerun"]);
+    expect(rerun.status).toBe(1);
+    expect(rerun.stderr).toBe(
+      `evidence rerun: tools/vendor/aletha.mjs exited 0 but the runs P1, P2 are not keyed to the branch's change now; ${RESTORE}\n`,
+    );
+    const summary = scratch.evidence(["summary"]);
+    expect(summary.status).toBe(1);
+    expect(summary.stderr).toBe(
+      `evidence summary: tools/vendor/aletha.mjs exited 0 but its summary has no row for P1, P2; ${RESTORE}\n`,
+    );
   });
 
   it("run: a bundle that exits 0 while an earlier run of the same proof stands is exit 1", () => {
     const scratch = scratchBundle();
-    try {
-      writeFileSync(join(scratch.repo, "tools/vendor/aletha.mjs"), 'console.log("✔ P1");\n');
-      const again = ["run", "P1", "asserts", "--expect-output", "^ok$", "--", VOLATILE];
-      const result = scratch.evidence(again);
-      expect(result.status).toBe(1);
-      expect(lastLine(result.stderr)).toBe(
-        `evidence run: tools/vendor/aletha.mjs exited 0 but it did not write .aletha/evidence/7/P1.txt; ${RESTORE}`,
-      );
-    } finally {
-      scratch.cleanup();
-    }
+    writeFileSync(join(scratch.repo, "tools/vendor/aletha.mjs"), 'console.log("✔ P1");\n');
+    const again = ["run", "P1", "asserts", "--expect-output", "^ok$", "--", VOLATILE];
+    const result = scratch.evidence(again);
+    expect(result.status).toBe(1);
+    expect(lastLine(result.stderr)).toBe(
+      `evidence run: tools/vendor/aletha.mjs exited 0 but it did not write .aletha/evidence/7/P1.txt; ${RESTORE}`,
+    );
   });
 
   it("rerun: a bundle that removes the record or a run is exit 1", () => {
     const scratch = scratchBundle();
-    try {
-      const bundle = join(scratch.repo, "tools/vendor/aletha.mjs");
-      const record = join(scratch.repo, bundlePath(7));
-      const dropP2 = `import { readFileSync, rmSync, writeFileSync } from "node:fs";
+    const bundle = join(scratch.repo, "tools/vendor/aletha.mjs");
+    const record = join(scratch.repo, bundlePath(7));
+    const dropP2 = `import { readFileSync, rmSync, writeFileSync } from "node:fs";
 const file = ${JSON.stringify(record)};
 const record = JSON.parse(readFileSync(file, "utf8"));
 record.runs = record.runs.filter((r) => r.id !== "P2");
@@ -623,99 +581,87 @@ writeFileSync(file, JSON.stringify(record, null, 2) + "\\n");
 rmSync(${JSON.stringify(join(scratch.repo, transcriptPath(7, "P2")))});
 console.log("✔ P1");
 `;
-      writeFileSync(bundle, dropP2);
-      const lost = scratch.evidence(["rerun"]);
-      expect(lost.status).toBe(1);
-      expect(lastLine(lost.stderr)).toBe(
-        `evidence rerun: tools/vendor/aletha.mjs exited 0 but .aletha/evidence/7/evidence.json lost P2; ${RESTORE}`,
-      );
-      scratch.git("checkout", "--", ".aletha");
-      writeFileSync(
-        bundle,
-        `import { rmSync } from "node:fs";\nrmSync(${JSON.stringify(record)});\n`,
-      );
-      const gone = scratch.evidence(["rerun"]);
-      expect(gone.status).toBe(1);
-      expect(lastLine(gone.stderr)).toBe(
-        `evidence rerun: tools/vendor/aletha.mjs exited 0 but .aletha/evidence/7/evidence.json is gone; ${RESTORE}`,
-      );
-    } finally {
-      scratch.cleanup();
-    }
+    writeFileSync(bundle, dropP2);
+    const lost = scratch.evidence(["rerun"]);
+    expect(lost.status).toBe(1);
+    expect(lastLine(lost.stderr)).toBe(
+      `evidence rerun: tools/vendor/aletha.mjs exited 0 but .aletha/evidence/7/evidence.json lost P2; ${RESTORE}`,
+    );
+    scratch.git("checkout", "--", ".aletha");
+    writeFileSync(
+      bundle,
+      `import { rmSync } from "node:fs";\nrmSync(${JSON.stringify(record)});\n`,
+    );
+    const gone = scratch.evidence(["rerun"]);
+    expect(gone.status).toBe(1);
+    expect(lastLine(gone.stderr)).toBe(
+      `evidence rerun: tools/vendor/aletha.mjs exited 0 but .aletha/evidence/7/evidence.json is gone; ${RESTORE}`,
+    );
   });
 
   it("rerun: a record the bundle leaves invalid names the restore; a held lock is no fault of the bundle", () => {
     const scratch = scratchBundle();
-    try {
-      const bundle = join(scratch.repo, "tools/vendor/aletha.mjs");
-      const record = join(scratch.repo, bundlePath(7));
-      writeFileSync(
-        bundle,
-        `import { writeFileSync } from "node:fs";\nwriteFileSync(${JSON.stringify(record)}, "{");\nconsole.log("✔ P1");\n`,
-      );
-      const invalid = scratch.evidence(["rerun"]);
-      expect(invalid.status).toBe(1);
-      expect(invalid.stderr).toContain(
-        "evidence rerun: tools/vendor/aletha.mjs exited 0 but its record cannot be read: the evidence bundle is invalid:",
-      );
-      expect(lastLine(invalid.stderr).endsWith(RESTORE)).toBe(true);
-      scratch.git("checkout", "--", ".aletha");
-      const lock = join(scratch.repo, ".aletha/.cache/evidence/7/lock");
-      const hold = `import { mkdirSync, writeFileSync } from "node:fs";\nmkdirSync(${JSON.stringify(join(lock, ".."))}, { recursive: true });\nwriteFileSync(${JSON.stringify(lock)}, "${process.pid}\\n");\nconsole.log("✔ P1");\n`;
-      writeFileSync(bundle, hold);
-      const held = scratch.evidence(["rerun"]);
-      expect(held.status).toBe(1);
-      expect(lastLine(held.stderr)).toMatch(
-        /^evidence rerun: tools\/vendor\/aletha\.mjs finished and may have written \.aletha\/evidence\/7\/evidence\.json, but reading it back could not take its lock: \.aletha\/\.cache\/evidence\/7\/lock is held by pid \d+ for more than 10 s\. Run again when that process has ended; .*rm \.aletha\/\.cache\/evidence\/7\/lock$/,
-      );
-      expect(held.stderr).not.toContain(RESTORE);
-    } finally {
-      scratch.cleanup();
-    }
+    const bundle = join(scratch.repo, "tools/vendor/aletha.mjs");
+    const record = join(scratch.repo, bundlePath(7));
+    writeFileSync(
+      bundle,
+      `import { writeFileSync } from "node:fs";\nwriteFileSync(${JSON.stringify(record)}, "{");\nconsole.log("✔ P1");\n`,
+    );
+    const invalid = scratch.evidence(["rerun"]);
+    expect(invalid.status).toBe(1);
+    expect(invalid.stderr).toContain(
+      "evidence rerun: tools/vendor/aletha.mjs exited 0 but its record cannot be read: the evidence bundle is invalid:",
+    );
+    expect(lastLine(invalid.stderr).endsWith(RESTORE)).toBe(true);
+    scratch.git("checkout", "--", ".aletha");
+    const lock = join(scratch.repo, ".aletha/.cache/evidence/7/lock");
+    const hold = `import { mkdirSync, writeFileSync } from "node:fs";\nmkdirSync(${JSON.stringify(join(lock, ".."))}, { recursive: true });\nwriteFileSync(${JSON.stringify(lock)}, "${process.pid}\\n");\nconsole.log("✔ P1");\n`;
+    writeFileSync(bundle, hold);
+    const held = scratch.evidence(["rerun"]);
+    expect(held.status).toBe(1);
+    expect(lastLine(held.stderr)).toMatch(
+      /^evidence rerun: tools\/vendor\/aletha\.mjs finished and may have written \.aletha\/evidence\/7\/evidence\.json, but reading it back could not take its lock: \.aletha\/\.cache\/evidence\/7\/lock is held by pid \d+ for more than 10 s\. Run again when that process has ended; .*rm \.aletha\/\.cache\/evidence\/7\/lock$/,
+    );
+    expect(held.stderr).not.toContain(RESTORE);
   }, 30_000);
 
   it("rerun: exit 1 passes when the product names a run whose rewrite it dropped, and only then", () => {
     const scratch = scratchBundle();
-    try {
-      // The product's own `run`, and a `rerun` that prints its dropped-rewrite line (#542) or not.
-      const vendor = join(scratch.repo, "tools/vendor");
-      renameSync(join(vendor, "aletha.mjs"), join(vendor, "aletha-product.mjs"));
-      const DROPPED = "P1: rewrite dropped; a run of P1 was captured while rerun ran, and it stays";
-      const fake = `if (process.argv[3] === "rerun") {
+    // The product's own `run`, and a `rerun` that prints its dropped-rewrite line (#542) or not.
+    const vendor = join(scratch.repo, "tools/vendor");
+    renameSync(join(vendor, "aletha.mjs"), join(vendor, "aletha-product.mjs"));
+    const DROPPED = "P1: rewrite dropped; a run of P1 was captured while rerun ran, and it stays";
+    const fake = `if (process.argv[3] === "rerun") {
   console.log(process.env.PROBE_DROP ? ${JSON.stringify(DROPPED)} : "✖ P1");
   process.exit(1);
 }
 await import("./aletha-product.mjs");
 `;
-      writeFileSync(join(vendor, "aletha.mjs"), fake);
-      const asserted = ["run", "P1", "asserts", "--expect-output", "^ok$", "--", VOLATILE];
-      expect(scratch.evidence(asserted).status).toBe(0);
-      expect(scratch.evidence(["run", "P2", "exit only", "--", VOLATILE]).status).toBe(0);
-      const dropped = scratch.evidence(["rerun"], { PROBE_DROP: "1" });
-      expect(dropped.status).toBe(1);
-      expect(dropped.stdout).toBe(`${DROPPED}\n`);
-      expect(dropped.stderr).toBe("");
-      const unexplained = scratch.evidence(["rerun"]);
-      expect(unexplained.status).toBe(1);
-      expect(lastLine(unexplained.stderr)).toBe(
-        `evidence rerun: tools/vendor/aletha.mjs exited 1 but every run in the record passes; ${RESTORE}`,
-      );
-    } finally {
-      scratch.cleanup();
-    }
+    writeFileSync(join(vendor, "aletha.mjs"), fake);
+    const asserted = ["run", "P1", "asserts", "--expect-output", "^ok$", "--", VOLATILE];
+    expect(scratch.evidence(asserted).status).toBe(0);
+    expect(scratch.evidence(["run", "P2", "exit only", "--", VOLATILE]).status).toBe(0);
+    const dropped = scratch.evidence(["rerun"], { PROBE_DROP: "1" });
+    expect(dropped.status).toBe(1);
+    expect(dropped.stdout).toBe(`${DROPPED}\n`);
+    expect(dropped.stderr).toBe("");
+    const unexplained = scratch.evidence(["rerun"]);
+    expect(unexplained.status).toBe(1);
+    expect(lastLine(unexplained.stderr)).toBe(
+      `evidence rerun: tools/vendor/aletha.mjs exited 1 but every run in the record passes; ${RESTORE}`,
+    );
   });
 
   it("rerun: a same-proof run that lands while the proofs run is not judged, in either direction; a transcript the bundle rewrote itself is", () => {
     const scratch = scratchBundle();
-    try {
-      // The product's own `run`; its `rerun` reports P1 and P2 kept while another `run` of P1
-      // lands (#542: a new transcript and a new record entry), written here, by event. With
-      // PROBE_ENTRY unset only the transcript changes, as a bundle that rewrote it itself would.
-      const vendor = join(scratch.repo, "tools/vendor");
-      renameSync(join(vendor, "aletha.mjs"), join(vendor, "aletha-product.mjs"));
-      const p1 = join(scratch.repo, transcriptPath(7, "P1"));
-      const record = join(scratch.repo, bundlePath(7));
-      const fake = `import { readFileSync, rmSync, writeFileSync } from "node:fs";
+    // The product's own `run`; its `rerun` reports P1 and P2 kept while another `run` of P1
+    // lands (#542: a new transcript and a new record entry), written here, by event. With
+    // PROBE_ENTRY unset only the transcript changes, as a bundle that rewrote it itself would.
+    const vendor = join(scratch.repo, "tools/vendor");
+    renameSync(join(vendor, "aletha.mjs"), join(vendor, "aletha-product.mjs"));
+    const p1 = join(scratch.repo, transcriptPath(7, "P1"));
+    const record = join(scratch.repo, bundlePath(7));
+    const fake = `import { readFileSync, rmSync, writeFileSync } from "node:fs";
 if (process.argv[3] === "rerun") {
   const fails = process.env.PROBE_LANDS === "failing";
   writeFileSync(${JSON.stringify(p1)}, fails ? "nope\\n" : "Duration 9 ms\\nok\\n");
@@ -734,95 +680,80 @@ if (process.argv[3] === "rerun") {
 }
 await import("./aletha-product.mjs");
 `;
-      writeFileSync(join(vendor, "aletha.mjs"), fake);
-      const asserted = ["run", "P1", "asserts", "--expect-output", "^ok$", "--", VOLATILE];
-      const capture = () => {
-        expect(scratch.evidence(asserted).status).toBe(0);
-        expect(scratch.evidence(["run", "P2", "exit only", "--", VOLATILE]).status).toBe(0);
-      };
-      capture();
-      const bundleOnly = scratch.evidence(["rerun"], { PROBE_LANDS: "failing" });
-      expect(bundleOnly.status).toBe(1);
-      expect(lastLine(bundleOnly.stderr)).toBe(
-        `evidence rerun: tools/vendor/aletha.mjs exited 0 but a run in the record fails; ${RESTORE}`,
-      );
-      capture();
-      const failingLands = scratch.evidence(["rerun"], {
-        PROBE_LANDS: "failing",
-        PROBE_ENTRY: "1",
-      });
-      expect([failingLands.status, failingLands.stderr]).toEqual([0, ""]);
-      capture();
-      const passingLands = scratch.evidence(["rerun"], {
-        PROBE_LANDS: "passing",
-        PROBE_ENTRY: "1",
-      });
-      expect([passingLands.status, passingLands.stderr]).toEqual([1, ""]);
-      capture();
-      const lostKept = scratch.evidence(["rerun"], {
-        PROBE_LANDS: "failing",
-        PROBE_ENTRY: "delete",
-      });
-      expect(lastLine(lostKept.stderr)).toBe(
-        `evidence rerun: tools/vendor/aletha.mjs exited 0 but .aletha/evidence/7/evidence.json lost P1; ${RESTORE}`,
-      );
-    } finally {
-      scratch.cleanup();
-    }
+    writeFileSync(join(vendor, "aletha.mjs"), fake);
+    const asserted = ["run", "P1", "asserts", "--expect-output", "^ok$", "--", VOLATILE];
+    const capture = () => {
+      expect(scratch.evidence(asserted).status).toBe(0);
+      expect(scratch.evidence(["run", "P2", "exit only", "--", VOLATILE]).status).toBe(0);
+    };
+    capture();
+    const bundleOnly = scratch.evidence(["rerun"], { PROBE_LANDS: "failing" });
+    expect(bundleOnly.status).toBe(1);
+    expect(lastLine(bundleOnly.stderr)).toBe(
+      `evidence rerun: tools/vendor/aletha.mjs exited 0 but a run in the record fails; ${RESTORE}`,
+    );
+    capture();
+    const failingLands = scratch.evidence(["rerun"], {
+      PROBE_LANDS: "failing",
+      PROBE_ENTRY: "1",
+    });
+    expect([failingLands.status, failingLands.stderr]).toEqual([0, ""]);
+    capture();
+    const passingLands = scratch.evidence(["rerun"], {
+      PROBE_LANDS: "passing",
+      PROBE_ENTRY: "1",
+    });
+    expect([passingLands.status, passingLands.stderr]).toEqual([1, ""]);
+    capture();
+    const lostKept = scratch.evidence(["rerun"], {
+      PROBE_LANDS: "failing",
+      PROBE_ENTRY: "delete",
+    });
+    expect(lastLine(lostKept.stderr)).toBe(
+      `evidence rerun: tools/vendor/aletha.mjs exited 0 but .aletha/evidence/7/evidence.json lost P1; ${RESTORE}`,
+    );
   });
 
   it("rerun: a proof that changes the tree is refused as that, naming the new file, not blamed on the bundle", () => {
     const scratch = scratchBundle();
-    try {
-      const moves = ["run", "P3", "moves the tree", "--", 'touch "moved-$$.txt"'];
-      expect(scratch.evidence(moves).status).toBe(0);
-      const rerun = scratch.evidence(["rerun"]);
-      expect(rerun.status).toBe(1);
-      expect(lastLine(rerun.stderr)).toMatch(
-        /^evidence rerun: the working tree changed while the proofs ran \(git status: \?\? moved-\d+\.txt\), so the runs are not keyed to the branch's change now; /,
-      );
-      expect(rerun.stderr).not.toContain(RESTORE);
-      writeFileSync(join(scratch.repo, "gone.txt"), "x\n");
-      const removes = ["run", "P4", "removes a file", "--", "rm -f gone.txt"];
-      expect(scratch.evidence(removes).status).toBe(0);
-      writeFileSync(join(scratch.repo, "gone.txt"), "x\n");
-      const again = scratch.evidence(["rerun"]);
-      expect(again.status).toBe(1);
-      expect(lastLine(again.stderr)).toContain("gone: ?? gone.txt");
-    } finally {
-      scratch.cleanup();
-    }
+    const moves = ["run", "P3", "moves the tree", "--", 'touch "moved-$$.txt"'];
+    expect(scratch.evidence(moves).status).toBe(0);
+    const rerun = scratch.evidence(["rerun"]);
+    expect(rerun.status).toBe(1);
+    expect(lastLine(rerun.stderr)).toMatch(
+      /^evidence rerun: the working tree changed while the proofs ran \(git status: \?\? moved-\d+\.txt\), so the runs are not keyed to the branch's change now; /,
+    );
+    expect(rerun.stderr).not.toContain(RESTORE);
+    writeFileSync(join(scratch.repo, "gone.txt"), "x\n");
+    const removes = ["run", "P4", "removes a file", "--", "rm -f gone.txt"];
+    expect(scratch.evidence(removes).status).toBe(0);
+    writeFileSync(join(scratch.repo, "gone.txt"), "x\n");
+    const again = scratch.evidence(["rerun"]);
+    expect(again.status).toBe(1);
+    expect(lastLine(again.stderr)).toContain("gone: ?? gone.txt");
   });
 
   it("passes a refusal after other lines on stdout and stderr through unchanged, as a lock refusal of rerun", () => {
     const scratch = scratchBundle();
-    try {
-      const late =
-        'console.log("✔ P1");\nconsole.error("Debugger listening");\nconsole.error("evidence rerun: lock held");\nprocess.exit(1);\n';
-      writeFileSync(join(scratch.repo, "tools/vendor/aletha.mjs"), late);
-      const rerun = scratch.evidence(["rerun"]);
-      expect(rerun.status).toBe(1);
-      expect(rerun.stdout).toBe("✔ P1\n");
-      expect(rerun.stderr).toBe("Debugger listening\nevidence rerun: lock held\n");
-    } finally {
-      scratch.cleanup();
-    }
+    const late =
+      'console.log("✔ P1");\nconsole.error("Debugger listening");\nconsole.error("evidence rerun: lock held");\nprocess.exit(1);\n';
+    writeFileSync(join(scratch.repo, "tools/vendor/aletha.mjs"), late);
+    const rerun = scratch.evidence(["rerun"]);
+    expect(rerun.status).toBe(1);
+    expect(rerun.stdout).toBe("✔ P1\n");
+    expect(rerun.stderr).toBe("Debugger listening\nevidence rerun: lock held\n");
   });
 
   it("passes the vendored CLI's own refusal through unchanged", () => {
     const scratch = scratchBundle();
-    try {
-      scratch.git("update-ref", "-d", "refs/remotes/origin/main");
-      const before = scratch.files();
-      const run = scratch.evidence(["run", "P3", "x", "--", "true"]);
-      expect(run.status).toBe(1);
-      expect(run.stdout).toBe("");
-      expect(run.stderr).toMatch(
-        /^evidence run: changeHash is keyed to the branch's change against its merge base with refs\/remotes\/origin\/main, which cannot be found: .*; fetch it: git fetch origin main\n$/s,
-      );
-      expect(scratch.files()).toEqual(before);
-    } finally {
-      scratch.cleanup();
-    }
+    scratch.git("update-ref", "-d", "refs/remotes/origin/main");
+    const before = scratch.files();
+    const run = scratch.evidence(["run", "P3", "x", "--", "true"]);
+    expect(run.status).toBe(1);
+    expect(run.stdout).toBe("");
+    expect(run.stderr).toMatch(
+      /^evidence run: changeHash is keyed to the branch's change against its merge base with refs\/remotes\/origin\/main, which cannot be found: .*; fetch it: git fetch origin main\n$/s,
+    );
+    expect(scratch.files()).toEqual(before);
   });
 });

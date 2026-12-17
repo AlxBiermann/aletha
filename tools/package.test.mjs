@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { initScratchGit } from "../fixtures/git/scratch.ts";
 import { ROOT, run } from "./lib/sh.mjs";
 import {
   BIN,
@@ -108,7 +109,7 @@ function snapshot(dir) {
 function scaffold(cli) {
   const repo = tempDir("aletha-package-repo-");
   writeFileSync(join(repo, "package.json"), '{ "name": "app", "private": true }\n');
-  expect(run("git", ["init", "-q"], { cwd: repo }).code).toBe(0);
+  initScratchGit({ cwd: repo, env: process.env, quiet: true });
   const steps = [
     ["verify", "new", "demo"],
     ["init", "--repo", "owner/app", "--harness", "claude", "--cli", "aletha"],
