@@ -17,6 +17,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { parseUsageFile, sessionUsage } from "@aletha/core";
 import { afterEach, describe, expect, it } from "vitest";
+import { initScratchGit } from "../testing/index.ts";
 import { recordSessions } from "./record.ts";
 import type { RecordSessionsOptions } from "./record.ts";
 import { claudeProjectDir } from "./sessions.ts";
@@ -75,7 +76,7 @@ function repo(branch = BRANCH, policy: Record<string, unknown> = {}): string {
   const path = join(dir, ".aletha/policy.json");
   const base = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
   writeFileSync(path, `${JSON.stringify({ ...base, ...policy })}\n`);
-  git(dir, "init", "-q", "-b", "main");
+  initScratchGit({ cwd: dir, env: ENV, quiet: true, branch: "main" });
   git(dir, "add", "-A");
   git(dir, "commit", "-q", "-m", "base");
   if (branch !== "main") git(dir, "switch", "-q", "-c", branch);

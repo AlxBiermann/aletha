@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "issue": 1027,
+  "reviewer": "omp task PatternReview",
+  "changedHash": "fc05601c1eca2a04248cf6a9cd34d7f139b0344102c36c72d051d89fc57aae46",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": ".agents/skills/work-ticket/references/refactoring.md",
+      "line": 107,
+      "summary": "The new Smell names no example, unlike nearby recipes that cite the rule and the function (e.g. #874), so readers can't find the original case; add \"`aletha/no-swallowed-catch` in `compiles` in `packages/core/src/electron-boundaries.ts`\".",
+      "resolution": "fixed"
+    }
+  ]
+}

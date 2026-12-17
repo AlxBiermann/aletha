@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "issue": 838,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The table gives a Composer root the PHPMD step with its command, phase exec and admission paths",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/lint-preset-rows.test.ts -t 'gives composer the phpmd step'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/838/P1.txt",
+      "sourceHash": "d9b4c13262b5e7e26266d917bea0f6dc7909fc9d97c632347b1304d5f2fcf31f",
+      "changeHash": "26f751dfd605fdba32b529bbe8e260d09f1887660790055bcfffb895d99e0a9f"
+    },
+    {
+      "id": "P2",
+      "claim": "The ruleset maps the four thresholds PHPMD has, each the largest value that passes",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/lint-preset-rows.test.ts -t 'writes a phpmd ruleset with the thresholds'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/838/P2.txt",
+      "sourceHash": "d9b4c13262b5e7e26266d917bea0f6dc7909fc9d97c632347b1304d5f2fcf31f",
+      "changeHash": "26f751dfd605fdba32b529bbe8e260d09f1887660790055bcfffb895d99e0a9f"
+    },
+    {
+      "id": "P3",
+      "claim": "The committed PHPMD 3.0.0 log is read per rule, and a suppressed fifth parameter in a second log is red against a baseline of the first",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/lint-presets.test.ts -t 'judges the log phpmd writes for the preset'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/838/P3.txt",
+      "sourceHash": "d9b4c13262b5e7e26266d917bea0f6dc7909fc9d97c632347b1304d5f2fcf31f",
+      "changeHash": "26f751dfd605fdba32b529bbe8e260d09f1887660790055bcfffb895d99e0a9f"
+    },
+    {
+      "id": "P4",
+      "claim": "init on a Composer root writes the ruleset and the ratchet-exec row with the PHPMD step",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/run.test.ts -t 'writes the phpmd preset on a composer root'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/838/P4.txt",
+      "sourceHash": "d9b4c13262b5e7e26266d917bea0f6dc7909fc9d97c632347b1304d5f2fcf31f",
+      "changeHash": "26f751dfd605fdba32b529bbe8e260d09f1887660790055bcfffb895d99e0a9f"
+    },
+    {
+      "id": "P5",
+      "claim": "The init drive exits 0, the Composer root with the PHPMD preset among its cases",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs init",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/838/P5.txt",
+      "sourceHash": "d9b4c13262b5e7e26266d917bea0f6dc7909fc9d97c632347b1304d5f2fcf31f",
+      "changeHash": "26f751dfd605fdba32b529bbe8e260d09f1887660790055bcfffb895d99e0a9f"
+    },
+    {
+      "id": "P6",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/838/P6.txt",
+      "sourceHash": "d9b4c13262b5e7e26266d917bea0f6dc7909fc9d97c632347b1304d5f2fcf31f",
+      "changeHash": "26f751dfd605fdba32b529bbe8e260d09f1887660790055bcfffb895d99e0a9f"
+    }
+  ]
+}

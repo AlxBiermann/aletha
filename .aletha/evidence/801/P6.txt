@@ -1,0 +1,20 @@
+## the preset reports every setup-time subscribe in subscriptions.ts, each with its fix
+$ eslint --config fixtures/eslint-plugin/angular-preset.config.mjs --format json fixtures/eslint-plugin/angular/subscriptions.ts
+11:28 aletha/no-unmanaged-subscribe interval(…).subscribe()
+16:5 aletha/no-unmanaged-subscribe params.subscribe()
+20:5 aletha/no-unmanaged-subscribe get(…).subscribe()
+38:26 aletha/no-unmanaged-subscribe pipe(…).subscribe()
+exit 1
+
+## the preset reports a signal-only effect and a field-only ngOnChanges in derived.ts
+$ eslint --config fixtures/eslint-plugin/angular-preset.config.mjs --format json fixtures/eslint-plugin/angular/derived.ts
+10:5 aletha/no-derived-state-effect `effect()` only writes derived state into `total`. Fix: derive it with `computed(() => …)`, or with `linkedSignal()` when it must stay writable; keep `effect()` for work outside Angular's state (DOM, storage, logging).
+19:3 aletha/no-derived-state-effect `ngOnChanges` only copies inputs into `label`. Fix: declare the inputs with `input()` and derive `label` with `computed(() => …)`.
+exit 1
+
+## the preset passes clean.ts (managed subscriptions, computed and a storage effect)
+$ eslint --config fixtures/eslint-plugin/angular-preset.config.mjs --format json fixtures/eslint-plugin/angular/clean.ts
+
+exit 0
+
+drive eslint-angular-preset: ok

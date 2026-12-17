@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 820,
+  "reviewer": "omp task AngularReview",
+  "changedHash": "0122ec7c5016de8cce84aa5a7b3f4eb8e6f7e0d8599233d34dae1b229e498960",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "docs/architecture/reference-fixtures.md",
+      "line": 263,
+      "summary": "Unlike the Next.js (line 91) and Electron (line 230) bullets, the Angular bullet does not give the commands to drive the skill here, so add the install `pnpm --dir fixtures/reference/angular install --frozen-lockfile --ignore-scripts`, the build `NG_CLI_ANALYTICS=false pnpm --dir fixtures/reference/angular run build`, `node packages/cli/src/bin.ts verify drive <feature> --skill fixtures/verify-generated/angular/verify-reference-app --root fixtures/reference/angular`, and that the drive needs Node 24.15 or later.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/820/summary.md",
+      "line": null,
+      "summary": "The Goal says what this run teaches about Angular belongs in #274's notes, but the summary does not say a note was added there and the #274 body has only the Related line, so add the note (the Node 24.15 floor, that the skill serves the built `dist/browser/` and has no preview, and the build staleness check) and say so in the summary.",
+      "resolution": "wontfix: Direct GitHub notes are outside dispatch authority; the coordinator received the #274 notes and the summary discloses this."
+    },
+    {
+      "severity": "nit",
+      "file": "fixtures/verify-generated/angular/verify-reference-app/app.mjs",
+      "line": 56,
+      "summary": "The static server answers 404 to any URL with a query string and to any non-html/js/css asset (fonts, images, `media/`), which is harmless for this fixture but would break silently if the app gains assets; if it is ever worth fixing, fix it in the generator template and generate again, not by editing the output.",
+      "resolution": "wontfix: The fixture uses only bare HTML, JavaScript and CSS paths; expanding the generated server for hypothetical assets is outside scope."
+    },
+    {
+      "severity": "nit",
+      "file": "fixtures/verify-generated/angular/verify-reference-app/SKILL.md",
+      "line": 10,
+      "summary": "It says only \"Node 24.15 or later in the 24 series\", while the Angular CLI also accepts Node 22.22.3 or later (see the fixture's doc bullet); this is generated output, so leave it, or fix it in a template rule and generate again.",
+      "resolution": "wontfix: The skill recommends a working Node 24 version rather than listing all supported versions, and the output must remain byte-identical."
+    }
+  ]
+}

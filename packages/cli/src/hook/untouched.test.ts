@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { STOP_STATE_PATH } from "@aletha/core";
 import { afterEach, describe, expect, it } from "vitest";
+import { initScratchGit } from "../testing/index.ts";
 import { startHook } from "./start.ts";
 import { stopHook } from "./stop.ts";
 import type { GateRunner } from "./stop.ts";
@@ -62,7 +63,7 @@ function repo(): string {
   const dir = mkdtempSync(join(tmpdir(), "aletha-untouched-"));
   dirs.push(dir);
   cpSync(FIXTURE, dir, { recursive: true });
-  git(dir, "init", "-q", "-b", "main");
+  initScratchGit({ cwd: dir, env: ENV, quiet: true, branch: "main" });
   git(dir, "add", "-A");
   git(dir, "commit", "-q", "-m", "base");
   git(dir, "switch", "-q", "-c", "bot/7-probe");

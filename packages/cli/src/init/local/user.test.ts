@@ -16,7 +16,7 @@ import { basename, join, resolve } from "node:path";
 import { STOP_HOOK_HARNESSES } from "@aletha/core";
 import type { StopHookHarness } from "@aletha/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { runCli } from "../../testing/index.ts";
+import { initScratchGit, runCli } from "../../testing/index.ts";
 import { runInitLocal } from "./run.ts";
 
 // `aletha init --local` wires each harness's user-level hooks file and the pointer skill
@@ -101,7 +101,7 @@ function repo(at: Machine, name: string): Repo {
     recursive: true,
     filter: (source) => !["node_modules", "dist"].includes(basename(source)),
   });
-  git(tree, "init", "-q", "-b", "main");
+  initScratchGit({ cwd: tree, env: ENV, quiet: true, branch: "main" });
   git(tree, "add", "-A");
   git(tree, "commit", "-q", "-m", "base");
   const hash = createHash("sha256").update(join(tree, ".git")).digest("hex").slice(0, 8);

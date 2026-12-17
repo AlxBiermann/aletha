@@ -3,13 +3,14 @@ import { Command } from "commander";
 import { runList, runNew, runSet, runShow } from "./commands.ts";
 import type { FieldOptions, NewOptions } from "./commands.ts";
 import { runNext, runStart } from "./start.ts";
+import { runDone } from "./done.ts";
 
 const PRIORITY_HELP = `one of ${TASK_PRIORITIES.join(", ")}`;
 const SIZE_HELP = `one of ${TASK_SIZES.join(", ")}`;
 const SET_STATUS_HELP =
   "Backlog or Ready (Ready is linted; In progress and Done are set by aletha task start and done)";
 
-/** `aletha task new|list|show|set|next|start`: the tasks of the local tracker. */
+/** `aletha task new|list|show|set|next|start|done`: the tasks of the local tracker. */
 export function taskCommand(): Command {
   const task = new Command("task").description(
     "requirements and tasks of the local tracker (.aletha/tasks/ in the local folder)",
@@ -52,6 +53,11 @@ export function taskCommand(): Command {
     .action((n: string, options: FieldOptions) => {
       process.exitCode = runSet(n, options);
     });
+  addWorkflow(task);
+  return task;
+}
+
+function addWorkflow(task: Command): void {
   task
     .command("next")
     .description("what to do now: continue, start or groom a task; then the tasks waiting for you")
@@ -65,5 +71,11 @@ export function taskCommand(): Command {
     .action((n: string) => {
       process.exitCode = runStart(n);
     });
-  return task;
+  task
+    .command("done")
+    .description("re-run every proof and the whole gate before marking the local task Done")
+    .option("--criteria-changed <reason>", "record what changed in the proof criteria and why")
+    .action(async ({ criteriaChanged }: { criteriaChanged?: string }) => {
+      process.exitCode = await runDone(criteriaChanged);
+    });
 }

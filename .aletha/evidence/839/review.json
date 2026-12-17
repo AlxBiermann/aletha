@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "issue": 839,
+  "reviewer": "omp task Review824",
+  "changedHash": "dbc0c01b8cd5762c18716993dd12f19b41e607de1f83b9fd85e4374933dbc2e1",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "docs/architecture/init-gate.md",
+      "line": 253,
+      "summary": "A run that analyses no file is green: with Psalm 7.34.0, a config whose `<projectFiles>` directory holds no PHP file exited 0 with an empty SARIF. So code a PR moves out of the `<projectFiles>` folders, or into an `<ignoreFiles>` path, is no longer counted. Also, the config's `autoloader` attribute names a PHP file at an unprotected path that runs on every analysis, like the plugins and stubs. Add both to the step's limits.",
+      "resolution": "fixed"
+    }
+  ]
+}

@@ -1,0 +1,81 @@
+{
+  "schema": 1,
+  "issue": 820,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The generated skill is valid and verified",
+      "command": "node packages/cli/src/bin.ts verify lint fixtures/verify-generated/angular/verify-reference-app --require-verified",
+      "expectExit": 0,
+      "expectOutput": "^verify lint ok: verify-reference-app \\([3-5] feature\\(s\\), [1-5] verified\\)$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/820/P1.txt",
+      "sourceHash": "cdcb5aa88dce11cbce1bef24b29535724876fe17e90bd5e1ea4adefa44cd1484",
+      "changeHash": "0122ec7c5016de8cce84aa5a7b3f4eb8e6f7e0d8599233d34dae1b229e498960"
+    },
+    {
+      "id": "P2",
+      "claim": "It seeds three to five feature maps",
+      "command": "n=$(ls fixtures/verify-generated/angular/verify-reference-app/features/*.md | grep -cv '/README\\.md$'); echo \"$n maps\"; test \"$n\" -ge 3 && test \"$n\" -le 5",
+      "expectExit": 0,
+      "expectOutput": "^[3-5] maps$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/820/P2.txt",
+      "sourceHash": "cdcb5aa88dce11cbce1bef24b29535724876fe17e90bd5e1ea4adefa44cd1484",
+      "changeHash": "0122ec7c5016de8cce84aa5a7b3f4eb8e6f7e0d8599233d34dae1b229e498960"
+    },
+    {
+      "id": "P3",
+      "claim": "It found the build and the analytics setting",
+      "command": "grep -l 'NG_CLI_ANALYTICS' fixtures/verify-generated/angular/verify-reference-app/app.mjs && grep -lE 'ng build|run build' fixtures/verify-generated/angular/verify-reference-app/app.mjs",
+      "expectExit": 0,
+      "expectOutput": "app\\.mjs$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/820/P3.txt",
+      "sourceHash": "cdcb5aa88dce11cbce1bef24b29535724876fe17e90bd5e1ea4adefa44cd1484",
+      "changeHash": "0122ec7c5016de8cce84aa5a7b3f4eb8e6f7e0d8599233d34dae1b229e498960"
+    },
+    {
+      "id": "P4",
+      "claim": "It found the app on its own",
+      "command": "! grep -rnE 'verify-aletha|reference-angular|drive\\.mjs|verify-generated/(vite-react|next|electron)' fixtures/verify-generated/angular",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/820/P4.txt",
+      "sourceHash": "cdcb5aa88dce11cbce1bef24b29535724876fe17e90bd5e1ea4adefa44cd1484",
+      "changeHash": "0122ec7c5016de8cce84aa5a7b3f4eb8e6f7e0d8599233d34dae1b229e498960"
+    },
+    {
+      "id": "P5",
+      "claim": "A change after the recorded run is refused",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'd=fixtures/verify-generated/angular/verify-reference-app; printf \"// changed\\n\" >> $d/app.mjs && node packages/cli/src/bin.ts verify lint $d'",
+      "expectExit": 1,
+      "expectOutput": "status verified without a recorded passing run",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/820/P5.txt",
+      "sourceHash": "cdcb5aa88dce11cbce1bef24b29535724876fe17e90bd5e1ea4adefa44cd1484",
+      "changeHash": "0122ec7c5016de8cce84aa5a7b3f4eb8e6f7e0d8599233d34dae1b229e498960"
+    },
+    {
+      "id": "P6",
+      "claim": "Its doctor fails closed without the fixture's install and names it",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'node packages/cli/src/bin.ts verify doctor --skill fixtures/verify-generated/angular/verify-reference-app --root fixtures/reference/angular'",
+      "expectExit": 1,
+      "expectOutput": "^✖ doctor: .*install",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/820/P6.txt",
+      "sourceHash": "cdcb5aa88dce11cbce1bef24b29535724876fe17e90bd5e1ea4adefa44cd1484",
+      "changeHash": "0122ec7c5016de8cce84aa5a7b3f4eb8e6f7e0d8599233d34dae1b229e498960"
+    },
+    {
+      "id": "P7",
+      "claim": "The static gate passes with the Angular skill and independent review",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/820/P7.txt",
+      "sourceHash": "cdcb5aa88dce11cbce1bef24b29535724876fe17e90bd5e1ea4adefa44cd1484",
+      "changeHash": "0122ec7c5016de8cce84aa5a7b3f4eb8e6f7e0d8599233d34dae1b229e498960"
+    }
+  ]
+}
