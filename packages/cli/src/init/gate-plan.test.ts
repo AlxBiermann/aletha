@@ -148,12 +148,17 @@ const UNTRACKED = ["node_modules", "dist", "coverage", ".playwright-cli", ".next
  * A copy of the reference fixture `stack` as the repository tracks it, so the planned gate sees
  * the same files in a fresh checkout and in one where the fixture is installed or built.
  */
-function referenceCopy(stack: string): string {
-  const dir = join(SCRATCH, `reference-${stack}`);
+function plannedReference(stack: string): string {
+  const dir = mkdtempSync(join(SCRATCH, `reference-${stack}-`));
   cpSync(join(REPO_ROOT, "fixtures/reference", stack), dir, {
     recursive: true,
     filter: (source) => !UNTRACKED.includes(basename(source)),
   });
+  const manifest = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as {
+    scripts?: Record<string, string>;
+  };
+  writePlan(dir, stack, Object.keys(manifest.scripts ?? {}));
+  commitAsMain(dir);
   return dir;
 }
 
@@ -343,15 +348,10 @@ describe("the planned gate and ratchet config, run by the real tools", SPAWNS, (
     expect(drift.report).toContain(`fix: ${plannedFix("map-drift")}`);
   });
 
-  it.each(["vite-react", "next", "electron"])(
+  it.each(["vite-react", "next", "electron", "solid"])(
     "is accepted by the runner in a copy of the %s reference fixture, its preset loaded",
     async (stack) => {
-      const dir = referenceCopy(stack);
-      const manifest = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as {
-        scripts?: Record<string, string>;
-      };
-      writePlan(dir, stack, Object.keys(manifest.scripts ?? {}));
-      commitAsMain(dir);
+      const dir = plannedReference(stack);
 
       const { report, green } = await gate(dir);
       expect(green).toBe(false);
@@ -363,6 +363,26 @@ describe("the planned gate and ratchet config, run by the real tools", SPAWNS, (
       expect(ratchet.report).toMatch(/^✔ ratchet$/m);
     },
   );
+
+  it("rejects a derived effect added to the Solid reference fixture after the baseline", async () => {
+    const dir = plannedReference("solid");
+    expect(sh(dir, COMMANDS.init)).toMatchObject({ code: 0 });
+    expect(await gate(dir, ["ratchet"])).toEqual(GREEN_RATCHET);
+
+    const app = join(dir, "src/App.jsx");
+    const source = readFileSync(app, "utf8");
+    const root = "export function App() {";
+    expect(source).toContain(root);
+    const derived = `export function App(props) {
+  const [, setTitle] = createSignal("");
+  createEffect(() => setTitle(props.title));`;
+    writeFileSync(app, source.replace(root, derived));
+
+    const grown = await gate(dir, ["ratchet"]);
+    expect(grown.green).toBe(false);
+    expect(grown.red).toEqual(["ratchet"]);
+    expect(grown.report).toContain("src/App.jsx: aletha/no-derived-create-effect 1 > 0 allowed");
+  });
 
   it("admits a new rule's existing counts in the change that edits the ratchet config", async () => {
     const dir = ruleOffRepo("admit-config");

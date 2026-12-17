@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 1001,
+  "hash": "bedf5f3a00f7eef4bae15da2a56af78965ed3e11dbf9914cccc55f6d1b9f06f2",
+  "criteria": "- [ ] **P1** The install step pins the CLI's version: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/run.test.ts -t \"pins the plugin\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-17",
+  "changes": []
+}

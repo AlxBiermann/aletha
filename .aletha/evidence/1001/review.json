@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "issue": 1001,
+  "reviewer": "omp task Review1001",
+  "changedHash": "9ebb0b266e965a80d4e03cc2c1ef577194fc5b7ba8d888a3b0e2941762a29b88",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/init/update/run.ts",
+      "line": 47,
+      "summary": "`aletha update` rewrites `eslint.config.ratchet.mjs` (through `ratchetRendering` in `update/states.ts:152`) for a newer CLI but never names the plugin pin or update. This is the usual way a repo ends up with an older locked plugin and a newer config, so the load error the ticket describes still happens there. Fix: file a follow-up ticket (none exists) and record the gap under \"Risks and deviations\" in `summary.md`.",
+      "resolution": "wontfix: The separate update command is outside #1001 and the dispatch forbids filing issues; the gap is recorded in the owner summary."
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/init.md",
+      "line": 184,
+      "summary": "The \"The next steps\" section still says step 1 installs an unpinned `eslint-plugin-aletha` only when there is no baseline. Fix: name `eslint-plugin-aletha@<CLI version>` and the update step that appears even with a baseline, or note the file as out of scope in `summary.md`.",
+      "resolution": "wontfix: Outside #1001's Scope; recorded under Risks and deviations in summary.md."
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/init/setup/steps.ts",
+      "line": 35,
+      "summary": "`olderPlugin` is private, always compares against the imported `packageJson.version`, and is tested only through `runInit`. No test tells a numeric comparison from a text one (`^0.0.10` is below `0.1.0` either way), and the `>=`, `=`, `v` prefix and `+build` forms are untested. Fix: export it as a pure function that takes the CLI version, and test cases such as `0.9.0` against `0.10.0` and each accepted range form.",
+      "resolution": "wontfix: Keep this private rather than export a test-only API; the regression tests exercise the real CLI version and the common exact, caret and tilde declarations."
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/features/init.md",
+      "line": 271,
+      "summary": "The map claims an older plugin gets an update step \"even when the baseline exists\", but the driver only covers the case without a baseline. Fix: add a driver case with `.aletha/baseline.json` present that asserts `1. Update to ${PLUGIN} (init changes no manifest).`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/init/setup/steps.ts",
+      "line": 45,
+      "summary": "`needsPluginUpdate` reads and parses `package.json` again, even though detection already validated and parsed it, and its `SyntaxError` branch can never run. Fix: pass the plugin spec from the detected manifest through `InitInputs`.",
+      "resolution": "wontfix: InitInputs is outside scope and the manifest can change between detection and the next steps, as noted in the owner summary."
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/features/init.md",
+      "line": 285,
+      "summary": "The new paragraph about \"the mixed fixture with `mvnw`\" comes before the paragraph that introduces the drive and its fixtures. Fix: move it after the description of the mixed-root case, or after the \"Run `node … drive.mjs init`\" paragraph.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/init/setup/steps.ts",
+      "line": 73,
+      "summary": "The singular \"as a dev dependency\" wording (update step, no TypeScript) is never asserted. The update tests only check the prefix `1. Update to … and install eslint`. Fix: assert the full line once in a test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/1001/review.json",
+      "line": 20,
+      "summary": "The `docs/architecture/init.md` finding is marked `\"fixed\"`, but the branch never changes that file, so its step 1 still describes the unpinned install that appears only without a baseline. `summary.md` records it as a deviation instead. Fix: change the resolution to `wontfix: outside #1001's Scope; recorded under Risks and deviations in summary.md`, or actually update line 184.",
+      "resolution": "fixed"
+    }
+  ]
+}

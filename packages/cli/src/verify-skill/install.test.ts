@@ -15,7 +15,7 @@ import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Verifier } from "@aletha/core";
 import { runCli } from "../testing/index.ts";
-import { generatorTemplate, installGenerator } from "./install.ts";
+import { GENERATOR, generatorTemplate, installSkill } from "./install.ts";
 import { VERIFIERS } from "./verifiers.ts";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
@@ -103,13 +103,13 @@ describe("aletha verify install", () => {
     const asFile = tempDir();
     mkdirSync(join(asFile, ".agents/skills"), { recursive: true });
     writeFileSync(join(asFile, TARGET), "a file\n");
-    expect(installGenerator(asFile).ok).toBe(false);
+    expect(installSkill(asFile, GENERATOR).ok).toBe(false);
     expect(readFileSync(join(asFile, TARGET), "utf8")).toBe("a file\n");
 
     const asLink = tempDir();
     mkdirSync(join(asLink, ".agents/skills"), { recursive: true });
     symlinkSync("gone", join(asLink, TARGET));
-    expect(installGenerator(asLink)).toEqual({
+    expect(installSkill(asLink, GENERATOR)).toEqual({
       ok: false,
       refusal: `${TARGET} already exists; nothing written (remove it to install the generator again)`,
     });
@@ -142,13 +142,33 @@ describe("aletha verify install", () => {
   });
 });
 
-describe("installGenerator", () => {
+describe("installSkill", () => {
+  it("installs a task skill with its own references only and refuses to replace it", () => {
+    const root = tempDir();
+    const target = join(root, ".agents/skills/work-task");
+    const files = [
+      "SKILL.md",
+      "references/bugfix.md",
+      "references/chore.md",
+      "references/feature.md",
+    ];
+    expect(installSkill(root, "work-task")).toEqual({ ok: true, files });
+    expect(filesOf(target)).toEqual(files);
+    writeFileSync(join(target, "references/chore.md"), "mine\n");
+    expect(installSkill(root, "work-task")).toEqual({
+      ok: false,
+      refusal:
+        ".agents/skills/work-task already exists; nothing written (remove it to install the work-task skill again)",
+    });
+    expect(readFileSync(join(target, "references/chore.md"), "utf8")).toBe("mine\n");
+  });
+
   it("refuses a template folder that is missing or holds no SKILL.md, before it writes", () => {
     const root = tempDir();
     const missing = join(tempDir(), "template");
     const empty = template({ "references/web.md": "web\n" });
     for (const dir of [missing, empty]) {
-      expect(installGenerator(root, dir)).toEqual({
+      expect(installSkill(root, GENERATOR, { template: dir })).toEqual({
         ok: false,
         refusal: `no template at ${dir}: this build of aletha does not carry the generator skill; run aletha from its sources`,
       });
@@ -165,7 +185,7 @@ describe("installGenerator", () => {
       "references/.hidden/note.md": "hidden\n",
     });
     symlinkSync("SKILL.md", join(source, "LINK.md"));
-    expect(installGenerator(root, source, [])).toEqual({
+    expect(installSkill(root, GENERATOR, { template: source, verifiers: [] })).toEqual({
       ok: true,
       files: ["SKILL.md", "references/deep/next.md"],
     });
@@ -180,10 +200,10 @@ describe("installGenerator", () => {
       const root = tempDir();
       const source = template({ "SKILL.md": "skill\n", "references/web.md": "web\n" });
       chmodSync(join(source, "references/web.md"), 0o000);
-      expect(() => installGenerator(root, source)).toThrow(/EACCES/);
+      expect(() => installSkill(root, GENERATOR, { template: source })).toThrow(/EACCES/);
       expect(readdirSync(join(root, ".agents/skills"))).toEqual([]);
       chmodSync(join(source, "references/web.md"), 0o644);
-      expect(installGenerator(root, source).ok).toBe(true);
+      expect(installSkill(root, GENERATOR, { template: source }).ok).toBe(true);
     },
   );
 });
@@ -199,7 +219,10 @@ describe("verifier references", () => {
     const source = template({ "SKILL.md": "skill\n", "references/web.md": "web\n" });
     const verifiers = [verifier("vue"), verifier("angular")];
     const files = ["SKILL.md", "references/angular.md", "references/vue.md", "references/web.md"];
-    expect(installGenerator(root, source, verifiers)).toEqual({ ok: true, files });
+    expect(installSkill(root, GENERATOR, { template: source, verifiers })).toEqual({
+      ok: true,
+      files,
+    });
     expect(filesOf(join(root, TARGET))).toEqual(files);
     for (const { id, reference } of verifiers) {
       expect(readFileSync(join(root, TARGET, `references/${id}.md`))).toEqual(
@@ -225,7 +248,7 @@ describe("verifier references", () => {
     const root = tempDir();
     const source = template({ "SKILL.md": "skill\n", "references/vue.md": "vue\n" });
     const verifiers = [verifier("vue"), verifier("nuxt"), verifier("nuxt")];
-    expect(installGenerator(root, source, verifiers)).toEqual({
+    expect(installSkill(root, GENERATOR, { template: source, verifiers })).toEqual({
       ok: false,
       refusal: [
         "verifier vue: references/vue.md is also a file of the generator template; nothing written",

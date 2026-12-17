@@ -1,0 +1,6 @@
+stack: solid (dependency solid-js)
+package manager: pnpm (packageManager pnpm@11.25.0)
+typescript: no
+build tools: none
+harness: none
+ci: none

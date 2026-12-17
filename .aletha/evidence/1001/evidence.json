@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "issue": 1001,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Init pins the plugin at the CLI version and requests updates only for older declarations",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/run.test.ts -t 'pins the plugin'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1001/P1.txt",
+      "sourceHash": "dbdc778bc426e9c7fa09952cba61b32ddcf89815d948351591e2e9f120c9f82f",
+      "changeHash": "9ebb0b266e965a80d4e03cc2c1ef577194fc5b7ba8d888a3b0e2941762a29b88"
+    },
+    {
+      "id": "P2",
+      "claim": "The static gate passes with the pinned plugin guidance",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1001/P2.txt",
+      "sourceHash": "dbdc778bc426e9c7fa09952cba61b32ddcf89815d948351591e2e9f120c9f82f",
+      "changeHash": "9ebb0b266e965a80d4e03cc2c1ef577194fc5b7ba8d888a3b0e2941762a29b88"
+    }
+  ]
+}

@@ -8,7 +8,8 @@ import { lintCommand } from "./lint.ts";
 import { listCommand } from "./list.ts";
 import { newCommand } from "./new.ts";
 
-export { generatorTemplate, installGenerator } from "./install.ts";
+export { GENERATOR, generatorTemplate, installSkill, skillPath } from "./install.ts";
+export type { TemplateSkill } from "./install.ts";
 
 /** `aletha verify …`: checks and runs a generated `verify-<app>` skill (V-1). */
 export function verifyCommand(): Command {

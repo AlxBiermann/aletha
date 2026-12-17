@@ -9,7 +9,7 @@ import {
   normaliseTaskCriteria,
   taskCompletions,
 } from "@aletha/core";
-import type { EvidenceRun } from "@aletha/core";
+import type { EvidenceRun, FrozenCriteria } from "@aletha/core";
 import {
   EvidenceFailure,
   commitRewritten,
@@ -24,6 +24,7 @@ import { find } from "./commands.ts";
 import { criteriaFile, gitOk, readFrozen, requireClean, sha256 } from "./start.ts";
 import { TaskFailure, localTracker, readTasks, replaceFile, writeRecord } from "./store.ts";
 import type { Task, Tracker } from "./store.ts";
+import { proofSnapshot } from "./proofs.ts";
 
 interface Checkout extends TicketRepo {
   readonly branch: string;
@@ -52,7 +53,7 @@ function checkout({ top, root, policy, dir }: Tracker): { repo: Checkout; task: 
 }
 
 /** Record an explained edit before requiring coverage of the new criteria. */
-function checkCriteria(repo: Checkout, task: Task, reason: string | undefined): void {
+function checkCriteria(repo: Checkout, task: Task, reason: string | undefined): FrozenCriteria {
   const { state, issue } = repo;
   const frozen = readFrozen(state, issue);
   const file = criteriaFile(state, issue);
@@ -61,7 +62,7 @@ function checkCriteria(repo: Checkout, task: Task, reason: string | undefined): 
   const criteria = normaliseTaskCriteria(task.body);
   if (!criteria) throw new TaskFailure([`task: ${task.file} has no proof criteria`]);
   const hash = sha256(criteria);
-  if (hash === frozen.hash) return;
+  if (hash === frozen.hash) return frozen;
   if (!reason?.trim()) {
     throw new TaskFailure([
       `task: proof criteria changed (frozen ${frozen.hash}, live ${hash}); run aletha task done --criteria-changed "<what and why>"`,
@@ -71,8 +72,10 @@ function checkCriteria(repo: Checkout, task: Task, reason: string | undefined): 
   missingTaskProofs(task.body, []);
   const at = new Date().toISOString().slice(0, 10);
   const changes = [...frozen.changes, { at, hash, reason }];
-  const record = { ...frozen, criteria, hash, changes };
+  const originalHash = frozen.changes.length === 0 ? frozen.hash : frozen.originalHash;
+  const record = { ...frozen, criteria, hash, changes, originalHash, verified: undefined };
   replaceFile(dirname(file), "criteria.json", `${JSON.stringify(record, null, 2)}\n`);
+  return record;
 }
 
 /** A clean status alone misses a proof that committed or switched branches. */
@@ -138,8 +141,9 @@ export async function runDone(reason: string | undefined): Promise<number> {
   try {
     const tracker = localTracker(process.cwd());
     const { repo, task } = checkout(tracker);
-    checkCriteria(repo, task, reason);
+    const frozen = checkCriteria(repo, task, reason);
     const verified = rerun(repo, task);
+    const hash = locked(repo, () => proofSnapshot(repo.state, frozen, verified).hash);
     const gate = await runGate(undefined, { cwd: repo.root });
     if (!gate.green) {
       console.log(gate.report);
@@ -147,17 +151,27 @@ export async function runDone(reason: string | undefined): Promise<number> {
     }
     unchanged(repo, "gate");
     locked(repo, () => {
-      if (!isDeepStrictEqual(stored(repo), verified)) {
+      const runs = stored(repo);
+      if (
+        !isDeepStrictEqual(runs, verified) ||
+        readFrozen(repo.state, repo.issue)?.hash !== frozen.hash ||
+        proofSnapshot(repo.state, frozen, runs).hash !== hash
+      ) {
         throw new TaskFailure([
           "task: evidence changed during verification; run aletha task done again",
         ]);
       }
       finish(tracker.dir, task);
+      const file = criteriaFile(repo.state, repo.issue);
+      const at = new Date().toISOString().slice(0, 10);
+      const record = { ...frozen, verified: { at, hash } };
+      replaceFile(dirname(file), "criteria.json", `${JSON.stringify(record, null, 2)}\n`);
     });
     console.log(
       `verified: #${String(repo.issue)} on ${repo.branch}: ${String(verified.length)} proof(s), gate green`,
     );
     console.log("next: the branch is local and unmerged; push it the way your team does");
+    console.log("optional: aletha task pr publishes the branch and proof output on GitHub");
     return 0;
   } catch (error) {
     if (error instanceof TaskFailure || error instanceof GateRefusal) console.error(error.message);

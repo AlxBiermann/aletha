@@ -187,8 +187,9 @@
     files, 7 workers): 20.3 to 21.2 CPU-s before, 13.5 to 13.7 after. A failing test's line now
     names its project (`FAIL |spawning| tools/…`).
   - **No detached git maintenance in `catch-up.test.mjs` and `keep-current.test.mjs`** (186 and
-    116 of the 1575 calls): their worlds set `maintenance.auto=false` through `GIT_CONFIG_COUNT`,
-    as `keep-current-run.test.mjs` does since #670. `evidence/change-key.test.ts` (142) is left.
+    116 of the 1575 calls): at the time, their worlds set `maintenance.auto=false` through
+    `GIT_CONFIG_COUNT`, as `keep-current-run.test.mjs` had since #670.
+    `evidence/change-key.test.ts` (142) was outside that change.
   - **The compile cache is bounded.** `aletha-node-compile-cache` under the OS temp dir held
     1.1 GB in 108 288 files, 55 619 of them written on one day: every copy of a fixture in a new
     temp path writes new entries, and Node removes none. `freshCacheDir` in `vitest.config.ts`
@@ -214,3 +215,9 @@
   the tree, so a run cannot be reused), per-file isolation of the other 153 files, and three
   timing tests that failed once each under 9 or more workers (`process/group.test.ts`,
   `verify-skill/run.test.ts`, `gate/run.test.ts`).
+
+  Since #1007 the identity and ticket tests use `fixtures/git/scratch.ts` to set `gc.auto=0`
+  and `maintenance.auto=false` in each scratch repository, including seeds and bare origins.
+  A template copy keeps that local config; an independent `git clone` does not, so the tests
+  configure each clone before use. This keeps detached maintenance from racing a copy or cleanup
+  even when a test clears `GIT_*` variables.

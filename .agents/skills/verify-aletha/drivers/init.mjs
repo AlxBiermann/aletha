@@ -47,6 +47,8 @@ const UNTRACKED = ["node_modules", "dist", ".next"];
 /** As `with-copy.mjs` sets it: no pnpm command in a temp repository starts an install. */
 const RUN_ENV = { ...ENV, pnpm_config_verify_deps_before_run: "false" };
 const ALL_HARNESSES = "claude,codex,cursor,omp";
+const { version } = JSON.parse(readFileSync(join(ROOT, "packages/cli/package.json"), "utf8"));
+const PLUGIN = `eslint-plugin-aletha@${version}`;
 const POLICY = ".aletha/policy.json";
 const SETTINGS = ".claude/settings.json";
 const WORKFLOW = ".github/workflows/aletha.yml";
@@ -147,7 +149,7 @@ function driveSetup(name, stack, dir) {
       exit: 0,
       includes: [
         `${stack}\npackage manager: pnpm (packageManager ${packageManager})\ntypescript: no\nbuild tools: none\nharness: none\nci: none\n`,
-        `${CREATED.map((path) => `created: ${path}\n`).join("")}${HOOK_LINES.map((line) => `${line}\n`).join("")}init: ${CREATED.length} created, 0 updated, 0 kept\nnext:\n1. Install eslint, eslint-plugin-aletha as dev dependencies`,
+        `${CREATED.map((path) => `created: ${path}\n`).join("")}${HOOK_LINES.map((line) => `${line}\n`).join("")}init: ${CREATED.length} created, 0 updated, 0 kept\nnext:\n1. Install eslint, ${PLUGIN} as dev dependencies`,
         " ratchet update --init --eslint-json .aletha/.cache/ratchet-eslint.json\n",
         " verify lint .agents/skills/verify-<app> --require-verified\n",
         " gate run\n",
@@ -598,7 +600,7 @@ const CARGO_CREATED = [
 ];
 
 /** What `init` writes as the CLI on a root without package.json: this checkout's npm release. */
-const PINNED = `npx --yes aletha@${JSON.parse(readFileSync(join(ROOT, "packages/cli/package.json"), "utf8")).version}`;
+const PINNED = `npx --yes aletha@${version}`;
 
 /** Where the `aletha-rules` step of a root with a build tool writes its log. */
 const OWN_RULES = ".aletha/.cache/ratchet-aletha-rules";
@@ -848,14 +850,27 @@ function driveMixedRoot() {
   });
   expectGateRows("without mvnw", plain, ["maven-verify=mvn -B verify", "ratchet (static)"]);
   const manifest = JSON.parse(readFileSync(join(FIXTURES, MIXED, "package.json"), "utf8"));
-  const wrapped = mixedRepo({
-    "package.json": JSON.stringify({ ...manifest, scripts: { test: "node --test" } }),
-    mvnw: "#!/bin/sh\n",
+  const older = JSON.stringify({
+    ...manifest,
+    scripts: { test: "node --test" },
+    devDependencies: { "eslint-plugin-aletha": "^0.0.1" },
   });
-  expect("with mvnw and a test script", initArgs("mixed"), wrapped, {
+  const wrapped = mixedRepo({ "package.json": older, mvnw: "#!/bin/sh\n" });
+  expect("with mvnw, a test script and an older plugin", initArgs("mixed"), wrapped, {
     exit: 0,
-    includes: ["created: .aletha/gate.json\n"],
+    includes: [
+      "created: .aletha/gate.json\n",
+      `1. Update to ${PLUGIN} and install eslint as a dev dependency (init changes no manifest), then create the baseline and commit .aletha/baseline.json:\n`,
+    ],
   });
+  writeFileSync(join(wrapped, ".aletha/baseline.json"), "{}\n");
+  expect("with an older plugin and an existing baseline", initArgs("mixed"), wrapped, {
+    exit: 0,
+    includes: [`1. Update to ${PLUGIN} (init changes no manifest).\n`],
+  });
+  if (readFileSync(join(wrapped, "package.json"), "utf8") !== older) {
+    throw new DriveFailure("init changed the older plugin's declaration in package.json");
+  }
   expectGateRows("with mvnw and a test script", wrapped, [
     "test=npm run test",
     "maven-verify=./mvnw -B verify",
@@ -1027,7 +1042,7 @@ function driveMixedPython() {
     includes: [
       "build tools: maven, uv (pom.xml, uv.lock)\n",
       `created: eslint.config.ratchet.mjs\ncreated: ${RUFF_CONFIG}\n`,
-      "1. Install eslint, eslint-plugin-aletha as dev dependencies and ruff with `uv add --dev ruff`",
+      `1. Install eslint, ${PLUGIN} as dev dependencies and ruff with \`uv add --dev ruff\``,
     ],
   });
   expectGateRows("package.json and uv.lock", dir, [

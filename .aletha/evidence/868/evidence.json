@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "issue": 868,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The summary divides by the changes with rounds data, and a window without any leaves the four columns empty",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/metrics-summary.test.ts packages/cli/src/metrics/summary.test.ts -t 'break rate'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/868/P1.txt",
+      "sourceHash": "07429e91e896e091ff1a93cf5086ad592fb9ac4da07999d57d2de26d9f426813",
+      "changeHash": "f33756b96e49f5b74a672c0b9a3f2583b8b8e6b19d24367e36fd6311d28aa10e"
+    },
+    {
+      "id": "P2",
+      "claim": "The verify driver shows a day with a break rate",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs metrics-summary",
+      "expectExit": 0,
+      "expectOutput": "break_rate[\\s\\S]*drive metrics-summary: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/868/P2.txt",
+      "sourceHash": "07429e91e896e091ff1a93cf5086ad592fb9ac4da07999d57d2de26d9f426813",
+      "changeHash": "f33756b96e49f5b74a672c0b9a3f2583b8b8e6b19d24367e36fd6311d28aa10e"
+    },
+    {
+      "id": "P3",
+      "claim": "The daily workflow pins the new schema and checks its header and number",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ci/metrics-workflow.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/868/P3.txt",
+      "sourceHash": "07429e91e896e091ff1a93cf5086ad592fb9ac4da07999d57d2de26d9f426813",
+      "changeHash": "f33756b96e49f5b74a672c0b9a3f2583b8b8e6b19d24367e36fd6311d28aa10e"
+    },
+    {
+      "id": "P4",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/868/P4.txt",
+      "sourceHash": "454be2fe3aee7f91f351975f41797e4a73ef61fbed97d70f0e04d5e07f8fbc45",
+      "changeHash": "f33756b96e49f5b74a672c0b9a3f2583b8b8e6b19d24367e36fd6311d28aa10e"
+    }
+  ]
+}
