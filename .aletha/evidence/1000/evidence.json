@@ -14,6 +14,16 @@
       "changeHash": "c2624892a45d9f1cde1e276f8d66914294a581318bbc22fd90a8307bf8a0a26f"
     },
     {
+      "id": "P2",
+      "claim": "Static checks pass after merging current main",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1000/P2.txt",
+      "sourceHash": "0004629f43b056041b42ac9474afb4e1320a5bcb8ccb63e24f086f097d90ca1d",
+      "changeHash": "c2624892a45d9f1cde1e276f8d66914294a581318bbc22fd90a8307bf8a0a26f"
+    },
+    {
       "id": "P3",
       "claim": "Detection lists all matches and facts; invalid lockfiles are still refused",
       "command": "node .agents/skills/verify-aletha/scripts/drive.mjs init-detect",
