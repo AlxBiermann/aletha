@@ -336,7 +336,7 @@
       "max-lines": [787]
     },
     "tools/evidence.test.mjs": {
-      "max-lines": [764]
+      "max-lines": [694]
     },
     "tools/gate/checks/agents-md.mjs": {
       "complexity": [17]
