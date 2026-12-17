@@ -12,6 +12,16 @@
       "transcript": ".aletha/evidence/1001/P1.txt",
       "sourceHash": "c6665a59524a5ab49411c605afb938dc0b4da62e0e4fc0b833a94d36d5756a06",
       "changeHash": "9a9a69082b8153e709bf60c06d6f182ef358d1ddae0038ed889af574176409de"
+    },
+    {
+      "id": "P2",
+      "claim": "The static gate passes with the pinned plugin guidance",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1001/P2.txt",
+      "sourceHash": "dbdc778bc426e9c7fa09952cba61b32ddcf89815d948351591e2e9f120c9f82f",
+      "changeHash": "9ebb0b266e965a80d4e03cc2c1ef577194fc5b7ba8d888a3b0e2941762a29b88"
     }
   ]
 }
