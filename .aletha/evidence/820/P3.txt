@@ -1,0 +1,2 @@
+fixtures/verify-generated/angular/verify-reference-app/app.mjs
+fixtures/verify-generated/angular/verify-reference-app/app.mjs
