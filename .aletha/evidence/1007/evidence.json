@@ -10,8 +10,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1007/P1.txt",
-      "sourceHash": "94d70f628479bef2eeee494ab432ab9250b4e5e514585b229cb911ecf75994c0",
-      "changeHash": "3d68124ea6c0aaa53dc3602c2376d185a327a2524697545ec4372c0f0cefee1c"
+      "sourceHash": "f0cd3d4bcf7bbdea48af31be52a2b3e4458b54296d30d93a2d0b3f6e1915216f",
+      "changeHash": "576a1e93b80288071f3e51ac0d50c164154af43b80af392f19a40a6e648648f6"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1007/P2.txt",
-      "sourceHash": "94d70f628479bef2eeee494ab432ab9250b4e5e514585b229cb911ecf75994c0",
-      "changeHash": "3d68124ea6c0aaa53dc3602c2376d185a327a2524697545ec4372c0f0cefee1c"
+      "sourceHash": "f0cd3d4bcf7bbdea48af31be52a2b3e4458b54296d30d93a2d0b3f6e1915216f",
+      "changeHash": "576a1e93b80288071f3e51ac0d50c164154af43b80af392f19a40a6e648648f6"
     },
     {
       "id": "P3",
@@ -32,18 +32,18 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1007/P3.txt",
-      "sourceHash": "94d70f628479bef2eeee494ab432ab9250b4e5e514585b229cb911ecf75994c0",
-      "changeHash": "3d68124ea6c0aaa53dc3602c2376d185a327a2524697545ec4372c0f0cefee1c"
+      "sourceHash": "f0cd3d4bcf7bbdea48af31be52a2b3e4458b54296d30d93a2d0b3f6e1915216f",
+      "changeHash": "576a1e93b80288071f3e51ac0d50c164154af43b80af392f19a40a6e648648f6"
     },
     {
       "id": "P4",
-      "claim": "The static gate passes with the migrated Git fixtures",
+      "claim": "The static gate passes with the migrated Git fixtures and lowered line limits",
       "command": "pnpm gate --phase static",
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".aletha/evidence/1007/P4.txt",
-      "sourceHash": "0f28e5b38b989367c919e6864d96a890a07136f696a924ad2b172972e41317db",
-      "changeHash": "3d68124ea6c0aaa53dc3602c2376d185a327a2524697545ec4372c0f0cefee1c"
+      "sourceHash": "f0cd3d4bcf7bbdea48af31be52a2b3e4458b54296d30d93a2d0b3f6e1915216f",
+      "changeHash": "576a1e93b80288071f3e51ac0d50c164154af43b80af392f19a40a6e648648f6"
     }
   ]
 }
