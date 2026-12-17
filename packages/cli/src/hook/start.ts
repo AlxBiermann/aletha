@@ -1,18 +1,11 @@
 import { spawnSync } from "node:child_process";
-import {
-  linkSync,
-  lstatSync,
-  mkdirSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { linkSync, lstatSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { gitEnv, parseSessionStart, sessionStartPath } from "@aletha/core";
+import { gitEnv, sessionStartPath } from "@aletha/core";
 import type { SessionStart } from "@aletha/core";
 import { hookObject } from "./codecs.ts";
 import { sha256, workTreeFingerprint } from "./fingerprint.ts";
+import { cause, readRecord, removeQuietly } from "./state.ts";
 
 // `aletha hook start` (#731, docs/architecture/session-start.md): a harness calls it when a session
 // starts; it records the fingerprint of the work tree, once per session id, so the stop hook can
@@ -56,13 +49,6 @@ export interface StartHookOutput {
   readonly stderr: string;
 }
 
-/** An error as a line without absolute paths: its code when it has one, else its message. */
-function cause(error: unknown): string {
-  if (error instanceof Error && "code" in error && typeof error.code === "string")
-    return error.code;
-  return error instanceof Error ? error.message : String(error);
-}
-
 /** The top level of the git work tree at `cwd`, or null outside one. */
 function topLevel(cwd: string, env: NodeJS.ProcessEnv): string | null {
   const result = spawnSync("git", ["rev-parse", "--show-toplevel"], {
@@ -73,17 +59,6 @@ function topLevel(cwd: string, env: NodeJS.ProcessEnv): string | null {
   // @types/node types it as a string, but it is null when git could not be spawned.
   const out = (result.stdout as string | null)?.trim() ?? "";
   return result.status === 0 && out !== "" ? out : null;
-}
-
-/** The record of `session` in `file`; a missing or invalid file, or another id's, is none. */
-function readRecord(file: string, session: string): SessionStart | null {
-  let text: string;
-  try {
-    text = readFileSync(file, "utf8");
-  } catch {
-    return null;
-  }
-  return parseSessionStart(text, session);
 }
 
 /**
@@ -110,7 +85,7 @@ function claim(temp: string, file: string, session: string): void {
   try {
     linkSync(temp, file);
   } catch (error) {
-    if (cause(error) !== "EEXIST") throw error;
+    if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) throw error;
     if (readRecord(file, session) === null) renameSync(temp, file);
   }
 }
@@ -133,15 +108,6 @@ function save(root: string, path: string, record: SessionStart): string | null {
     return `cannot write ${path} (${cause(error)})`;
   } finally {
     removeQuietly(temp);
-  }
-}
-
-/** Removes a leftover temp file; one whose directory cannot be reached was never written. */
-function removeQuietly(path: string): void {
-  try {
-    rmSync(path, { force: true });
-  } catch {
-    // Its directory is what failed: nothing was written there.
   }
 }
 
