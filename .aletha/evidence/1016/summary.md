@@ -15,7 +15,7 @@ none
 
 ## Risks and deviations
 
-No target drift: the ratchet update removed two exceptions from the GitHub client and one from gate publication. The shared client already supported `task pr`; its POST and PATCH requests still neither redirect nor retry. Both feature maps already had the date of the new drives.
+The ratchet update removed exactly two exceptions from the GitHub client and one from gate publication. Since #937, `task pr` also uses the client. I added its missing feature map to the ticket scope and ran `node .agents/skills/verify-aletha/scripts/drive.mjs task-pr` alongside the two listed drives. All three maps already had the date of the new drives.
 
 ## Untested until merge
 
