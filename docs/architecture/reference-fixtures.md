@@ -260,3 +260,11 @@ followed.
   its smoke builds with `ng build` and serves `dist/browser/` from a `node:http` server on
   `127.0.0.1` at a free port; the build and smoke took about 1.3 s on macOS, well within the
   60 s timeout.
+- **Generated verify skill: Angular** (#820).
+  `fixtures/verify-generated/angular/verify-reference-app/` holds the recorded Chromium drives
+  for `counter`, `dark-mode` and `todos`. The generator found the build and launch recipe in
+  `angular.json`, the package scripts and `smoke.mjs`, without an Angular reference. After
+  `NG_CLI_ANALYTICS=false pnpm run build`, the skill serves `dist/browser/` on `127.0.0.1` at
+  a free port. Its doctor refuses a missing install, a missing index or bundle, and a build
+  older than the sources, build configuration, manifest or lockfile. The drives run locally
+  with the fixture's own install; CI checks the recorded passes without rebuilding the app.
