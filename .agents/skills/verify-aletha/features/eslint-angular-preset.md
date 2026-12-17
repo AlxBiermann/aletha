@@ -89,8 +89,8 @@ prints four errors, each ending in `aletha/no-unmanaged-subscribe`, and exits 1.
 errors and exits 1; on
 `fixtures/eslint-plugin/angular/clean.ts` it prints nothing and exits 0. This repo has no Angular
 code and no Angular dependency: the rule reads import sources only, and nothing here loads the
-preset but the fixtures. The promoted bundle `tools/vendor/eslint-plugin.mjs` gets the preset with
-the next routine promote (`docs/architecture/eslint-plugin.md`).
+preset but the fixtures. The promoted bundle `tools/vendor/eslint-plugin.mjs` carries
+`aletha/no-derived-state-effect` since #870 (`docs/architecture/eslint-plugin.md`).
 
 ## Driving it with the CLI harness
 

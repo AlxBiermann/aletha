@@ -3,7 +3,7 @@ covers:
   - "packages/eslint-plugin/src/rules/no-derived-create-effect*"
   - "fixtures/eslint-plugin/solid/**"
   - "fixtures/eslint-plugin/solid-preset.config.mjs"
-last_verified: 2026-12-10
+last_verified: 2026-12-17
 status: verified
 ---
 
@@ -100,8 +100,8 @@ From the repo root, `pnpm exec eslint --config fixtures/eslint-plugin/solid-pres
 prints four errors, each ending in `aletha/no-derived-create-effect`, and exits 1; on
 `fixtures/eslint-plugin/solid/clean.jsx` it prints nothing and exits 0. This repo has no Solid
 code and no Solid dependency: the rule reads import sources and scope only, and nothing here
-loads the preset but the fixtures. The promoted bundle `tools/vendor/eslint-plugin.mjs` gets the
-preset with the next routine promote (`docs/architecture/eslint-plugin.md`).
+loads the preset but the fixtures. The promoted bundle `tools/vendor/eslint-plugin.mjs` carries
+the preset since #870 (`docs/architecture/eslint-plugin.md`).
 
 ## Driving it with the CLI harness
 
