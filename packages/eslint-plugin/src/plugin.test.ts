@@ -75,10 +75,13 @@ describe("plugin", () => {
     expect(plugin.configs.electron.ignores).toBeUndefined();
   });
 
-  it("the angular preset registers the plugin as aletha and turns no-unmanaged-subscribe on", () => {
+  it("the angular preset turns on no-unmanaged-subscribe and no-derived-state-effect", () => {
     expect(plugin.configs.angular.name).toBe("aletha/angular");
     expect(plugin.configs.angular.plugins).toEqual({ aletha: plugin });
-    expect(plugin.configs.angular.rules).toEqual({ "aletha/no-unmanaged-subscribe": "error" });
+    expect(plugin.configs.angular.rules).toEqual({
+      "aletha/no-derived-state-effect": "error",
+      "aletha/no-unmanaged-subscribe": "error",
+    });
     expect(plugin.configs.angular.files).toBeUndefined();
     expect(plugin.configs.angular.ignores).toBeUndefined();
   });
@@ -166,6 +169,7 @@ describe("plugin", () => {
         "./rules/no-use-effect.ts",
         "./rules/no-derived-watch.ts",
         "./rules/no-derived-create-effect.ts",
+        "./rules/no-derived-state-effect.ts",
       ]),
     );
     expect(valueImports).toEqual([]);
@@ -223,6 +227,14 @@ describe("message contract", () => {
       slept: expect.stringContaining(". Fix: ") as string,
     });
     expect(plugin.configs.test.rules?.["aletha/no-flake-workarounds"]).toBe("error");
+  });
+
+  it("covers both no-derived-state-effect fixes in the angular preset", () => {
+    expect(plugin.rules["no-derived-state-effect"].meta?.messages).toEqual({
+      effect: expect.stringContaining(". Fix: derive it with `computed(() => …)`") as string,
+      onChanges: expect.stringContaining(". Fix: declare the inputs with `input()`") as string,
+    });
+    expect(messageContract(plugin)).toEqual([]);
   });
 
   it("covers no-unmanaged-subscribe, which the angular preset turns on as error", () => {

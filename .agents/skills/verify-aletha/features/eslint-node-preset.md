@@ -8,7 +8,7 @@ covers:
   - "packages/eslint-plugin/src/rules/no-swallowed-catch*"
   - "fixtures/eslint-plugin/node/**"
   - "fixtures/eslint-plugin/node-preset.config.mjs"
-last_verified: 2026-12-10
+last_verified: 2026-12-17
 status: verified
 ---
 
@@ -20,7 +20,8 @@ status: verified
   `eslint-plugin-aletha`) is an ESLint 10 plugin: `meta` (`name` `eslint-plugin-aletha`, the
   npm name, and `version` from its `package.json`), `rules`, `configs.node`,
   `configs.react` (feature `eslint-react-preset`), `configs.electron` (feature
-  `eslint-electron-preset`), `configs.angular` (feature `eslint-angular-preset`), `configs.vue`
+  `eslint-electron-preset`), `configs.angular` (`no-unmanaged-subscribe` and
+  `no-derived-state-effect`, feature `eslint-angular-preset`), `configs.vue`
   (feature `eslint-vue-preset`), `configs.solid` (feature `eslint-solid-preset`) and
   `configs.test` (feature `eslint-test-preset`). `configs.node` is
   a flat config named `aletha/node` that registers the plugin as `aletha` and sets
