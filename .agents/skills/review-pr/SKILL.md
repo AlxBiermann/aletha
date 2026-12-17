@@ -37,8 +37,14 @@ The summary lives in the evidence folder, outside the hash: fixing it after the 
 review neither stale nor due again, but send the new text along with the next round.
 
 Ask it to check every checklist item against the diff and the ticket's Goal, read surrounding code
-where the diff is not enough, and change nothing. Code it runs that changes files in the repo (a
-proof, a repro) runs only through `node .agents/skills/verify-aletha/scripts/with-copy.mjs [--git] -- '<command>'`,
+where the diff is not enough, and change nothing. Include this instruction in the reviewer brief:
+
+> Leave the ticket-wide gate to the shipping agent. Use targeted tests and safe reproductions to
+> check findings. If the gate itself needs a full run to reproduce a finding, coordinate that run
+> with the implementer first.
+
+Code it runs that changes files in the repo (a proof, a repro) runs only through
+`node .agents/skills/verify-aletha/scripts/with-copy.mjs [--git] -- '<command>'`,
 never in a copy it builds by hand that links this repo's `node_modules`: a `pnpm` command there
 rewrites this repo's install (#102). Ask it to return its verdict and findings in the format under
 "What it returns".
