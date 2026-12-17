@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "issue": 1008,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Two evidence copies inherit disabled Git maintenance and keep separate HEADs and indexes after a commit",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/evidence.test.mjs -t 'evidence copies keep maintenance off'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1008/P1.txt",
+      "sourceHash": "db39e168db217d8e442856f4628fcc73cb15dcaeeb32b9acf316fcbfe1ed4cbc",
+      "changeHash": "cb45de00a8dc74eff0402dc84cec0f35cc251b827af1aada7cebfb4e2b31a70d"
+    },
+    {
+      "id": "P2",
+      "claim": "Release, evidence, former-name, gate and omp extension tests pass, including refusals",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ci/release-workflow.test.mjs tools/evidence.test.mjs tools/former-name.test.mjs tools/gate/checks/actions-pinned.test.mjs tools/gate/checks/proof-rules.test.mjs tools/gate/checks/ratchet.test.mjs tools/gate/checks/secrets.test.mjs tools/gate/checks/tool.test.mjs tools/hooks/omp-extension.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1008/P2.txt",
+      "sourceHash": "db39e168db217d8e442856f4628fcc73cb15dcaeeb32b9acf316fcbfe1ed4cbc",
+      "changeHash": "cb45de00a8dc74eff0402dc84cec0f35cc251b827af1aada7cebfb4e2b31a70d"
+    },
+    {
+      "id": "P3",
+      "claim": "Pre-push, change key, Git, source hash, packaging and review tests pass, including refusals",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/hooks/pre-push.test.mjs tools/lib/change-key.test.mjs tools/lib/git.test.mjs tools/lib/source-hash.test.mjs tools/package.test.mjs tools/review.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1008/P3.txt",
+      "sourceHash": "db39e168db217d8e442856f4628fcc73cb15dcaeeb32b9acf316fcbfe1ed4cbc",
+      "changeHash": "cb45de00a8dc74eff0402dc84cec0f35cc251b827af1aada7cebfb4e2b31a70d"
+    },
+    {
+      "id": "P4",
+      "claim": "All static gate checks pass with the migrated scratch repositories",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1008/P4.txt",
+      "sourceHash": "db39e168db217d8e442856f4628fcc73cb15dcaeeb32b9acf316fcbfe1ed4cbc",
+      "changeHash": "cb45de00a8dc74eff0402dc84cec0f35cc251b827af1aada7cebfb4e2b31a70d"
+    }
+  ]
+}

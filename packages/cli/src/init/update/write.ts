@@ -8,7 +8,7 @@ import {
 import type { InstalledEntry } from "@aletha/core";
 // A JSON import, as in `program.ts`: the promoted bundle inlines it.
 import packageJson from "../../../package.json" with { type: "json" };
-import { installGenerator } from "../../verify-skill/index.ts";
+import { GENERATOR, installSkill } from "../../verify-skill/index.ts";
 import { createFile, inspect, replaceFile } from "../setup/files.ts";
 import { hashOf } from "../setup/installed.ts";
 import { GENERATOR_PATH } from "../setup/plan.ts";
@@ -60,7 +60,7 @@ function manifestAfter({ installed, inputs, states }: UpdatePlan): string {
 }
 
 /**
- * The generator file whose write copies the whole skill with `installGenerator`, as `init` does
+ * The generator file whose write copies the whole skill with `installSkill`, as `init` does
  * when the skill's folder is absent and every file of it is new; null when each file is written
  * on its own.
  */
@@ -94,7 +94,7 @@ function write(root: string, item: Write, whole: string | null): string | null {
     if (item.path !== whole) return null;
     const changed = changedSinceRead(root, GENERATOR_PATH, null);
     if (changed !== null) return changed;
-    const result = installGenerator(root);
+    const result = installSkill(root, GENERATOR);
     return result.ok ? null : result.refusal;
   }
   const changed = changedSinceRead(root, item.path, item.present);

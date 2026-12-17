@@ -1,8 +1,8 @@
-import { spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { initScratchGit } from "../../fixtures/git/scratch.ts";
 import { main } from "./agent-session.mjs";
 import { classify, observe } from "./doctor.mjs";
 
@@ -165,7 +165,7 @@ describe("doctor observe", () => {
     }
     const repo = join(home, "clone");
     const gitEnv = { PATH: process.env.PATH, HOME: home, GIT_CONFIG_NOSYSTEM: "1" };
-    expect(spawnSync("git", ["init", "-q", repo], { env: gitEnv }).status).toBe(0);
+    initScratchGit({ cwd: home, env: gitEnv, target: repo, quiet: true });
     const realGh = join(home, "gh");
     writeFileSync(
       realGh,

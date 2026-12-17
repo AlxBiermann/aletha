@@ -53,7 +53,15 @@ export function runNext(): number {
 /** Only a tracker kept in the work tree excludes its own task and proof files. */
 export function requireClean(top: string, root: string, step?: string): void {
   const own = root === top ? [".", `:(exclude)${TASKS_DIR}`, `:(exclude)${EVIDENCE_ROOT}`] : [];
-  const changed = gitOk(top, ["status", "--porcelain", "--", ...own]);
+  const changed = gitOk(top, [
+    "--no-optional-locks",
+    "status",
+    "--porcelain",
+    "--untracked-files=normal",
+    "--ignore-submodules=none",
+    "--",
+    ...own,
+  ]);
   if (changed === "") return;
   // `XY <path>`: two status letters (either may be a space) and a space before the path.
   const files = changed

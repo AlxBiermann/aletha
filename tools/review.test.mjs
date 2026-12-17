@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { initScratchGit } from "../fixtures/git/scratch.ts";
 import { changeKey } from "./lib/change-key.mjs";
 import { branchFiles, hashEntries, worktreeObjects } from "./lib/source-hash.mjs";
 import {
@@ -262,6 +263,12 @@ describe("Markdown cell helpers", () => {
   });
 });
 
+function reviewRepo(prefix) {
+  const cwd = mkdtempSync(join(tmpdir(), prefix));
+  initScratchGit({ cwd, env: process.env, quiet: true, branch: "main" });
+  return cwd;
+}
+
 describe("reviewCheck on another checkout", () => {
   let root;
   const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" });
@@ -269,8 +276,7 @@ describe("reviewCheck on another checkout", () => {
   const PREFIX = loadPolicy().branchPrefix;
 
   beforeAll(() => {
-    root = mkdtempSync(join(tmpdir(), "aletha-review-root-"));
-    git("init", "-q", "-b", "main");
+    root = reviewRepo("aletha-review-root-");
     writeFileSync(join(root, "a.mjs"), "1\n");
     git("add", "-A");
     git(
@@ -340,8 +346,7 @@ describe("reviewCheck with the branch prefix from the policy", () => {
   };
 
   beforeAll(() => {
-    root = mkdtempSync(join(tmpdir(), "aletha-review-prefix-"));
-    git("init", "-q", "-b", "main");
+    root = reviewRepo("aletha-review-prefix-");
     writeFileSync(join(root, "a.mjs"), "1\n");
     git("add", "-A");
     git(
@@ -421,8 +426,7 @@ describe("branch change key", () => {
       vi.stubEnv(`GIT_${role}_NAME`, "probe");
       vi.stubEnv(`GIT_${role}_EMAIL`, "probe@example.invalid");
     }
-    root = mkdtempSync(join(tmpdir(), "aletha-review-key-"));
-    git("init", "-q", "-b", "main");
+    root = reviewRepo("aletha-review-key-");
     mkdirSync(join(root, "docs"));
     write(DOC, text(rows(12)));
     write(

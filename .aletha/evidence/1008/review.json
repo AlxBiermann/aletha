@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "issue": 1008,
+  "reviewer": "omp task ScratchReview",
+  "changedHash": "cb45de00a8dc74eff0402dc84cec0f35cc251b827af1aada7cebfb4e2b31a70d",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": "tools/evidence.test.mjs",
+      "line": 226,
+      "summary": "The new P1 test checks that a commit in the first copy leaves the second copy's HEAD and index unchanged. That check would pass even without the fix, because the two copies are separate directories. Only the `gc.auto` and `maintenance.auto` checks fail on main. To make the isolation check meaningful, compare against the template, for example by also asserting the template's HEAD is unchanged. Otherwise, say in the test that only the config checks fail on main.",
+      "resolution": "wontfix: P1 requires both the new maintenance settings and preservation of copy isolation, so the latter assertions guard against replacing independent repositories with shared Git state rather than reproducing the original race."
+    }
+  ]
+}

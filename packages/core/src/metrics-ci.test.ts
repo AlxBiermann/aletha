@@ -505,7 +505,9 @@ describe("the CI-minutes columns of metrics summary", () => {
     expect(windowSeconds(data.runs, "2026-11-01", "2026-11-02")).toBe(333);
     expect(minutes("2026-11-02", 2)).toEqual([5.6, 2.8]);
     expect(minutes("2026-11-02", 1)).toEqual([2.6, 1.3]);
-    expect(summaryCsv(summaryRows(rows, spec("2026-11-02", 2), data))).toMatch(/,5\.6,2\.8,,0,\n$/);
+    expect(summaryCsv(summaryRows(rows, spec("2026-11-02", 2), data))).toMatch(
+      /,5\.6,2\.8,,0,,,,,\n$/,
+    );
   });
 
   it("applies --min-sample to changes; a window without changes has minutes but none per change", () => {
