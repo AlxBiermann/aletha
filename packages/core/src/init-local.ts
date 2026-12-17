@@ -41,7 +41,9 @@ export type LocalGateInput = Pick<InitialGateInput, "cli" | "scripts">;
  * and no `map-drift` row: the maps are not in git, so local mode has no drift check. Throws
  * `initialGateConfig`'s `InitGateError` for a blank or multi-line `cli` or `scripts.run`.
  */
-export function localGateConfig({ cli, scripts }: LocalGateInput): InitialGateConfig {
+export function localGateConfig({ cli, scripts }: LocalGateInput): InitialGateConfig & {
+  readonly stop: { readonly next: string; readonly handoff: string };
+} {
   const { checks } = initialGateConfig({
     cli,
     ...(scripts === undefined ? {} : { scripts }),
@@ -53,5 +55,9 @@ export function localGateConfig({ cli, scripts }: LocalGateInput): InitialGateCo
       ...checks.filter(({ id }) => id !== "map-drift"),
       { id: "evidence", use: "aletha/evidence" },
     ],
+    stop: {
+      next: `Fix the cause. If blocked on a human decision, run \`${cli} task block {issue} "<question, options, your recommendation>"\`.`,
+      handoff: `Round {rounds} is still red. Stop fixing and run \`${cli} task block {issue} "<what each round tried and what is still red>"\`.`,
+    },
   };
 }

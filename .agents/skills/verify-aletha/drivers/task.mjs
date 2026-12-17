@@ -1,4 +1,4 @@
-// Driver of features/task.md: `aletha task new|list|show|set|next|start|done`. Contract: ../SKILL.md.
+// Driver of features/task.md: the local tracker. Contract: ../SKILL.md.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
@@ -196,7 +196,7 @@ export default function drive() {
     label: "a started task's status is not set by hand",
     args: ["set", "2", "--status", "Backlog"],
     exit: 1,
-    out: "task: #2 is In progress; its status changes only by aletha task start and done\n",
+    out: "task: #2 is In progress; use aletha task block or aletha task done\n",
   });
   writeFileSync(
     join(tasks, "2.json"),
@@ -208,10 +208,19 @@ export default function drive() {
     exit: 1,
     out: "task: #2 is Done; its status is not set by hand\n",
   });
-  writeFileSync(
-    join(tasks, "2.json"),
-    JSON.stringify({ ...record2, status: "Backlog", needsHuman: true, question: "CSV or TSV?" }),
-  );
+  run({
+    label: "block refuses a Done task",
+    args: ["block", "2", "CSV or TSV?"],
+    exit: 1,
+    out: "task: #2 is Done\n",
+  });
+  writeFileSync(join(tasks, "2.json"), JSON.stringify(record2));
+  run({
+    label: "block asks for a decision before starting",
+    args: ["block", "2", "CSV or TSV?"],
+    exit: 0,
+    out: "blocked: #2; the session can stop\n",
+  });
   run({
     label: "list --status shows a task waiting for the human",
     args: ["list", "--status", "Backlog"],
@@ -361,6 +370,55 @@ function expectHead(tree, branch) {
   if (head !== branch) throw new DriveFailure(`expected ${branch} checked out, found ${head}`);
 }
 
+function driveBlock({ run, tree, folder, branch }) {
+  const marker = join(folder, ".aletha/.cache/blocked-2");
+  run({
+    label: "block refuses an unknown task",
+    args: ["block", "9", "CSV or TSV?"],
+    exit: 1,
+    out: "task: there is no task #9\n",
+  });
+  for (const question of ["  ", "CSV\nor TSV?", "CSV\u0085or TSV?"]) {
+    run({
+      label: "block refuses blank questions, line breaks and control characters",
+      args: ["block", "2", question],
+      exit: 1,
+      out: "task: the question must be one non-blank line without control characters except tabs\n",
+    });
+  }
+  if (existsSync(marker)) throw new DriveFailure("unexpected marker before block");
+  run({
+    label: "block hands over the started task",
+    args: ["block", "2", "CSV or TSV?"],
+    exit: 0,
+    out: "blocked: #2; the session can stop\n",
+  });
+  if (!existsSync(marker)) throw new DriveFailure("block left no marker in the local folder");
+  run({
+    label: "next lists the question while the task waits",
+    args: ["next"],
+    exit: 0,
+    includes: ["waiting: #2 Export the report as CSV: CSV or TSV?\n"],
+  });
+  git(["switch", "-q", "main"], tree);
+  run({
+    label: "Ready answers the block and removes the marker",
+    args: ["set", "2", "--status", "Ready"],
+    exit: 0,
+    out: "#2  Ready  P1  S  Export the report as CSV\n",
+  });
+  if (existsSync(marker)) throw new DriveFailure("Ready left the blocked marker behind");
+  writeFileSync(marker, "");
+  run({
+    label: "start clears a stale marker and resumes the answered task on its existing branch",
+    args: ["start", "2"],
+    exit: 0,
+    includes: [`resumed: #2 on ${branch}\n`],
+  });
+  if (existsSync(marker)) throw new DriveFailure("start left a stale blocked marker behind");
+  expectHead(tree, branch);
+}
+
 /** `next` picks the work; `start` refuses, opens the branch from the base, and resumes. */
 function driveStart({ run, tree, tasks, folder, home }) {
   const prefix = JSON.parse(readFileSync(join(FIXTURES, LOCAL_POLICY), "utf8")).branchPrefix;
@@ -461,6 +519,7 @@ function driveStart({ run, tree, tasks, folder, home }) {
     includes: [`resumed: #2 on ${branch}\n`],
   });
   expectHead(tree, branch);
+  driveBlock({ run, tree, folder, branch });
   if (readFileSync(criteria, "utf8") !== frozen) {
     throw new DriveFailure("resuming the task changed its frozen criteria");
   }

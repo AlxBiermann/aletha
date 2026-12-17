@@ -125,6 +125,17 @@ function driveReference(name) {
     ],
   });
   expectUntouched(name, tree, config);
+  const { stop } = JSON.parse(readFileSync(join(folder, ".aletha/gate.json"), "utf8"));
+  if (
+    !stop?.next?.includes(`${CLI} task block {issue} "<question, options, your recommendation>"`) ||
+    !stop.handoff?.includes("Round {rounds}") ||
+    !stop.handoff.includes(
+      `${CLI} task block {issue} "<what each round tried and what is still red>"`,
+    )
+  ) {
+    throw new DriveFailure(`${name}: the stop steps do not name the local task block command`);
+  }
+  console.log(masked(`${stop.next}\n${stop.handoff}`, home, user));
   const policy = JSON.parse(readFileSync(join(folder, ".aletha/policy.json"), "utf8"));
   if (
     policy.base !== "refs/heads/main" ||

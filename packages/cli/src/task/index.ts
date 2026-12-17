@@ -1,6 +1,6 @@
 import { TASK_PRIORITIES, TASK_SIZES, TASK_STATUSES } from "@aletha/core";
 import { Command } from "commander";
-import { runList, runNew, runSet, runShow } from "./commands.ts";
+import { runBlock, runList, runNew, runSet, runShow } from "./commands.ts";
 import type { FieldOptions, NewOptions } from "./commands.ts";
 import { runNext, runStart } from "./start.ts";
 import { runDone } from "./done.ts";
@@ -10,7 +10,7 @@ const SIZE_HELP = `one of ${TASK_SIZES.join(", ")}`;
 const SET_STATUS_HELP =
   "Backlog or Ready (Ready is linted; In progress and Done are set by aletha task start and done)";
 
-/** `aletha task new|list|show|set|next|start|done`: the tasks of the local tracker. */
+/** `aletha task new|list|show|set|next|start|block|done`: the tasks of the local tracker. */
 export function taskCommand(): Command {
   const task = new Command("task").description(
     "requirements and tasks of the local tracker (.aletha/tasks/ in the local folder)",
@@ -66,10 +66,18 @@ function addWorkflow(task: Command): void {
     });
   task
     .command("start")
-    .description("start a Ready task (branch from base, criteria frozen) or resume one In progress")
+    .description("start a Ready task or resume work on its recorded branch")
     .argument("<N>", "task number")
     .action((n: string) => {
       process.exitCode = runStart(n);
+    });
+  task
+    .command("block")
+    .description("hand a task to a human until task set <N> --status Ready")
+    .argument("<N>", "task number")
+    .argument("<question>", "one non-blank line asking for the decision")
+    .action((n: string, question: string) => {
+      process.exitCode = runBlock(n, question);
     });
   task
     .command("done")
