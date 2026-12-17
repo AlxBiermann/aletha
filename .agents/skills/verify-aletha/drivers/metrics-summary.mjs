@@ -25,7 +25,9 @@ export const fixtures = [
 ];
 
 const HEADER =
-  "date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change,token_changes,cost_per_change_usd,rounds_changes,break_changes,break_rate,red_rounds_per_change";
+  "date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change,token_changes,cost_per_change_usd,rounds_changes,break_changes,break_rate,red_rounds_per_change,baseline_violations";
+const noBaseline = (day) =>
+  `  not measured: baseline violations (no readable .aletha/baseline.json at the last change on or before ${day})`;
 const NO_ROUNDS =
   "  not measured: break rate (no change in the window has a valid rounds file in a passing bundle)";
 const NOT_MEASURED = [
@@ -43,10 +45,10 @@ const TOKENS = NOT_MEASURED[4];
  * A CSV row: the ten git columns, the three flake-rate, three lead-time and two CI-minutes
  * columns, then the token columns of a window without usage files (`tokens_per_change` empty,
  * `token_changes` 0, `cost_per_change_usd` empty) and the four break-rate columns of a window
- * without rounds files, all empty.
+ * without rounds files, all empty. The history has no baseline.
  */
 const csvRow = (git, ci, lead, minutes) =>
-  [...git, ...ci, ...lead, ...minutes, "", "0", "", "", "", "", ""].join(",");
+  [...git, ...ci, ...lead, ...minutes, "", "0", "", "", "", "", "", ""].join(",");
 
 /** Copies the fixture bundle of `issue` into `.aletha/evidence/<issue>/` of `repo`. */
 function addBundle(repo, issue) {
@@ -104,7 +106,7 @@ function driveTokens() {
     args: [...day, "--format", "csv"],
     cwd: repo,
     exit: 0,
-    out: `${HEADER}\n2026-11-02,1,2,0,0,0.0000,2,1.0000,1,0.5000,,,,,,,,,9565,2,0.2110,,,,\n`,
+    out: `${HEADER}\n2026-11-02,1,2,0,0,0.0000,2,1.0000,1,0.5000,,,,,,,,,9565,2,0.2110,,,,,\n`,
   });
   expectExact({
     label: "text: the tokens line, then '-' below --min-sample changes with tokens",
@@ -120,6 +122,7 @@ function driveTokens() {
       "  media evidence share - (1 of 2: below the minimum sample of 3 changes)",
       ...NOT_MEASURED.slice(0, 4),
       "  tokens per change - (2 of 2 changes: below the minimum sample of 3 changes)",
+      noBaseline("2026-11-02"),
       "",
     ].join("\n"),
   });
@@ -149,25 +152,31 @@ function driveRounds() {
       [`${String(issue)}.txt`]: "x\n",
     });
   }
-  commitAt(repo, "feat: c (#3)", "2026-11-02T11:00:00Z", { "c.txt": "c\n" });
+  commitAt(repo, "feat: c (#3)", "2026-11-02T11:00:00Z", {
+    "c.txt": "c\n",
+    ".aletha/baseline.json": '{"schema":1,"counts":{"a.ts":{"eqeqeq":3},"b.ts":{"eqeqeq":2}}}',
+  });
   const record = join(repo, ".aletha/evidence/1/evidence.json");
   writeFileSync(record, readFileSync(record, "utf8").replaceAll("1".repeat(64), "2".repeat(64)));
   cpSync(
     join(FIXTURES, "metrics/rounds/invalid.jsonl"),
     join(repo, ".aletha/evidence/1/rounds.jsonl"),
   );
-  commitAt(repo, "feat: d (#1)", "2026-11-03T09:00:00Z", { "d.txt": "d\n" });
+  commitAt(repo, "feat: d (#1)", "2026-11-03T09:00:00Z", {
+    "d.txt": "d\n",
+    ".aletha/baseline.json": "{",
+  });
   const days = ["metrics", "summary", "--until", "2026-11-03", "--window", "1", "--days", "2"];
   expectExact({
     label:
-      "csv: rounds_changes, break_changes, break_rate and red_rounds_per_change over the changes with rounds data; all four empty for a day whose only change has an invalid rounds file",
+      "csv: break-rate columns over changes with rounds data; baseline_violations is 5, then empty when the baseline and rounds files are invalid",
     args: [...days, "--format", "csv"],
     cwd: repo,
     exit: 0,
     out: [
       HEADER,
-      "2026-11-02,1,3,0,0,0.0000,2,0.6667,1,0.3333,,,,,,,,,,0,,2,1,0.5000,1.00",
-      "2026-11-03,1,1,0,0,0.0000,1,1.0000,0,0.0000,,,,,,,,,,0,,,,,",
+      "2026-11-02,1,3,0,0,0.0000,2,0.6667,1,0.3333,,,,,,,,,,0,,2,1,0.5000,1.00,5",
+      "2026-11-03,1,1,0,0,0.0000,1,1.0000,0,0.0000,,,,,,,,,,0,,,,,,",
       "",
     ].join("\n"),
   });
@@ -198,6 +207,7 @@ function driveRounds() {
       NOT_MEASURED[0],
       breakLine,
       ...NOT_MEASURED.slice(2),
+      "  baseline violations 5",
       "",
     ].join("\n"),
   });
@@ -239,11 +249,11 @@ export default function drive() {
     exit: 0,
     out: [
       HEADER,
-      "2026-11-04,5,3,0,0,0.0000,2,0.6667,1,0.3333,,,,,,,,,,0,,,,,",
-      "2026-11-05,5,3,1,0,0.3333,2,0.6667,1,0.3333,,,,,,,,,,0,,,,,",
-      "2026-11-06,5,3,1,1,0.3333,2,0.6667,1,0.3333,,,,,,,,,,0,,,,,",
-      "2026-11-07,5,2,0,1,0.0000,1,0.5000,1,0.5000,,,,,,,,,,0,,,,,",
-      "2026-11-08,5,0,0,1,,0,,0,,,,,,,,,,,0,,,,,",
+      "2026-11-04,5,3,0,0,0.0000,2,0.6667,1,0.3333,,,,,,,,,,0,,,,,,",
+      "2026-11-05,5,3,1,0,0.3333,2,0.6667,1,0.3333,,,,,,,,,,0,,,,,,",
+      "2026-11-06,5,3,1,1,0.3333,2,0.6667,1,0.3333,,,,,,,,,,0,,,,,,",
+      "2026-11-07,5,2,0,1,0.0000,1,0.5000,1,0.5000,,,,,,,,,,0,,,,,,",
+      "2026-11-08,5,0,0,1,,0,,0,,,,,,,,,,,0,,,,,,",
       "",
     ].join("\n"),
   });
@@ -271,6 +281,7 @@ export default function drive() {
       "  evidence share 0.6667 (2 of 3)",
       "  media evidence share 0.3333 (1 of 3)",
       ...NOT_MEASURED,
+      noBaseline("2026-11-04"),
       "",
       "2026-11-05: 5 days, 2026-11-01 to 2026-11-05",
       "  changes 3",
@@ -279,6 +290,7 @@ export default function drive() {
       "  evidence share 0.6667 (2 of 3)",
       "  media evidence share 0.3333 (1 of 3)",
       ...NOT_MEASURED,
+      noBaseline("2026-11-05"),
       "",
     ].join("\n"),
   });
@@ -295,6 +307,7 @@ export default function drive() {
       "  evidence share - (1 of 2: below the minimum sample of 3 changes)",
       "  media evidence share - (1 of 2: below the minimum sample of 3 changes)",
       ...NOT_MEASURED,
+      noBaseline("2026-11-03"),
       "",
     ].join("\n"),
   });
@@ -305,7 +318,7 @@ export default function drive() {
     exit: 0,
     out: `${JSON.stringify(
       {
-        schema: 3,
+        schema: 4,
         ref: head,
         min_sample: 1,
         rows: [
@@ -335,6 +348,7 @@ export default function drive() {
             break_changes: null,
             break_rate: null,
             red_rounds_per_change: null,
+            baseline_violations: null,
           },
         ],
       },
@@ -444,6 +458,7 @@ function driveGithub(repo, head) {
       "  not measured: lead time (the snapshot starts 2026-11-01)",
       "  not measured: CI minutes (the snapshot starts 2026-11-01)",
       TOKENS,
+      noBaseline("2026-11-01"),
       "",
       "2026-11-02: 2 days, 2026-11-01 to 2026-11-02",
       "  changes 1",
@@ -456,6 +471,7 @@ function driveGithub(repo, head) {
       "  lead time p50 21.5 h, p90 21.5 h (1 of 1 changes)",
       "  CI minutes 53.1, per change 53.1 (1 changes)",
       TOKENS,
+      noBaseline("2026-11-02"),
       "",
     ].join("\n"),
   });
@@ -479,6 +495,7 @@ function driveGithub(repo, head) {
       "  lead time - (1 of 2 changes: below the minimum sample of 3 changes)",
       "  not measured: CI minutes (1 run without job data started in the window or the day before)",
       TOKENS,
+      noBaseline("2026-11-04"),
       "",
       "2026-11-05: 2 days, 2026-11-04 to 2026-11-05",
       "  changes 0",
@@ -491,6 +508,7 @@ function driveGithub(repo, head) {
       "  lead time - (0 of 0 changes: no changes in the window)",
       "  not measured: CI minutes (1 run without job data started in the window or the day before)",
       TOKENS,
+      noBaseline("2026-11-05"),
       "",
       "2026-11-06: 2 days, 2026-11-05 to 2026-11-06",
       "  changes 0",
@@ -503,6 +521,7 @@ function driveGithub(repo, head) {
       "  not measured: lead time (the snapshot ends 2026-11-05)",
       "  not measured: CI minutes (the snapshot ends 2026-11-05)",
       TOKENS,
+      noBaseline("2026-11-06"),
       "",
     ].join("\n"),
   });
@@ -513,7 +532,7 @@ function driveGithub(repo, head) {
     exit: 0,
     out: `${JSON.stringify(
       {
-        schema: 3,
+        schema: 4,
         ref: head,
         min_sample: 1,
         rows: [
@@ -543,6 +562,7 @@ function driveGithub(repo, head) {
             break_changes: null,
             break_rate: null,
             red_rounds_per_change: null,
+            baseline_violations: null,
           },
         ],
       },
@@ -620,6 +640,7 @@ function driveWithoutJobs(repo) {
       "  lead time p50 21.5 h, p90 21.5 h (1 of 1 changes)",
       "  not measured: CI minutes (the snapshot holds no job data; write it again with `aletha metrics fetch`)",
       TOKENS,
+      noBaseline("2026-11-02"),
       "",
     ].join("\n"),
   });
@@ -671,11 +692,11 @@ function driveSchema(repo, head) {
     )}\n`,
   });
   expectExact({
-    label: "--schema 4 is refused, naming the supported schemas and the latest",
-    args: [...day, "--format", "json", "--schema", "4"],
+    label: "--schema 5 is refused, naming the supported schemas and the latest",
+    args: [...day, "--format", "json", "--schema", "5"],
     cwd: repo,
     exit: 1,
-    out: "metrics summary: --schema 4: supported 1, 2, 3; omit --schema for the latest (3)\n",
+    out: "metrics summary: --schema 5: supported 1, 2, 3, 4; omit --schema for the latest (4)\n",
   });
   expectExact({
     label: "--schema with --format csv is refused",
