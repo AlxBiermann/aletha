@@ -11,7 +11,8 @@ status: verified
 ## Sub-features
 
 - The task store of the local tracker: `.aletha/tasks/` under the state root, the local folder in
-  local mode (`docs/architecture/local-mode.md`, "Tasks"). A task is `<N>.md` (first line
+  local mode (`docs/architecture/local-mode.md`, "Tasks"). Filing a task from a subdirectory
+  in local mode creates no `.aletha` folder in the work tree. A task is `<N>.md` (first line
   `# <title>`, then the body the user and the agent edit) and `<N>.json` (the record only the CLI
   writes: `schema`, `id`, `status`, `priority`, `size`, `parent`, `needsHuman`, `question`,
   `branch`, `createdAt`).

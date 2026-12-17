@@ -14,7 +14,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { runCli } from "../testing/index.ts";
+import { initScratchGit, runCli } from "../testing/index.ts";
 import { createTask, readTasks } from "./store.ts";
 
 /** Tests here run git as a child process. */
@@ -111,7 +111,7 @@ function localRepo(): Repo {
   const tree = join(temp(), "app");
   mkdirSync(join(tree, "src"), { recursive: true });
   writeFileSync(join(tree, "src/app.js"), "export {};\n");
-  git(tree, env, "init", "-q", "-b", "main");
+  initScratchGit({ cwd: tree, env, quiet: true, branch: "main" });
   git(tree, env, "add", "-A");
   git(tree, env, "commit", "-q", "-m", "base");
   const named = runCli(["local", "path"], { cwd: tree, env }).stderr;
@@ -157,6 +157,16 @@ function fileTwo(repo: Repo): void {
 }
 
 describe("aletha task store", () => {
+  it("local task scratch tree stays clean", SLOW, () => {
+    const repo = localRepo();
+    const { tree, env } = repo;
+    expect(git(tree, env, "config", "--local", "--get", "gc.auto").trim()).toBe("0");
+    expect(git(tree, env, "config", "--local", "--get", "maintenance.auto").trim()).toBe("false");
+    expect(git(tree, env, "branch", "--show-current").trim()).toBe("main");
+    expect(status(repo)).toBe("");
+    expect(existsSync(join(tree, ".aletha"))).toBe(false);
+  });
+
   it(
     "store: new numbers tasks from 1, writes both files into the local folder and leaves the work tree clean",
     SLOW,

@@ -15,6 +15,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import { initScratchGit } from "../../testing/index.ts";
 import { applyPlan } from "./apply.ts";
 import { runInit } from "./run.ts";
 
@@ -321,12 +322,9 @@ describe("aletha init: what it prints of a repository and what it cannot read", 
     const env = Object.fromEntries(
       Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")),
     );
-    for (const args of [
-      ["init", "-q"],
-      ["remote", "add", "origin", "git@gitlab.com:acme/shop.git"],
-    ]) {
-      expect(spawnSync("git", args, { cwd: dir, env }).status).toBe(0);
-    }
+    initScratchGit({ cwd: dir, env, quiet: true });
+    const args = ["remote", "add", "origin", "git@gitlab.com:acme/shop.git"];
+    expect(spawnSync("git", args, { cwd: dir, env }).status).toBe(0);
     const result = runInit({ root: dir, harness: "codex" });
     expect(result.code).toBe(1);
     expect(result.err[0]).toMatch(/^init: \.aletha\/policy\.json: .*pass --repo <owner>\/<repo>$/);
