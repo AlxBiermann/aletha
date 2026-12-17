@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "issue": 1014,
+  "reviewer": "omp task PathReview",
+  "changedHash": "524bbcec8705d6fcc3b09d34d6613b0a1544d37c301dd34e5657bbf1d228081c",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/1014/summary.md",
+      "line": null,
+      "summary": "The Changes bullet \"Recognize `**` across directories only when it occupies a whole path segment\" reads like a new behaviour, though it was already the rule. Reword it as a refactor, e.g. \"Move the whole-segment `**` check into one predicate; matching is unchanged.\"",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/work-ticket/references/refactoring.md",
+      "line": 111,
+      "summary": "The recipe ends with \"so the verdict uses the original paths\", which suggests the verdict once used escaped names; it never did. Drop the clause or say the split keeps printing out of the exit decision.",
+      "resolution": "fixed"
+    }
+  ]
+}
