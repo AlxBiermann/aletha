@@ -22,7 +22,8 @@ status: verified
   `base`, and from `initialPolicy` the branch prefix, one task in progress, the protected paths
   and auto-merge off); `.aletha/gate.json` (core's `localGateConfig`: a row per `lint`,
   `typecheck` and `test` script of the root `package.json`, then `skills`, `corrections`,
-  `feature-map` and `evidence`; no ratchet, no build tool rows, no `map-drift`); an empty
+  `feature-map` and `evidence`; `stop.next` and `stop.handoff` name `<cli> task block {issue}`
+  for human decisions and the last red round; no ratchet, no build tool rows, no `map-drift`); an empty
   `.aletha/corrections.jsonl`. No hook file, no `.claude/skills` link, no `AGENTS.md`, no
   `.gitignore` line, no ESLint config, no workflow, no `.aletha/installed.json`.
 - `init`'s rules, the local folder as root: every path is planned first, nothing that exists is
@@ -77,7 +78,8 @@ asserts: before the run `local path` names no local folder (exit 1, naming the f
 `init --local --cli "node BIN"` prints `local folder:` with the folder the key rule names,
 the four `created:` lines and `init: 4 created, 0 updated, 0 kept`, and the hook and gate next
 steps; `git status --porcelain` stays empty and `.git/config` unchanged; the policy is the local
-tracker on `refs/heads/main` without `board`; `local path` now prints the folder (exit 0); `gate run --only
+tracker on `refs/heads/main` without `board`; both stop steps use `node BIN task block` with
+the question or round report; `local path` now prints the folder (exit 0); `gate run --only
 skills,corrections` is green in the work tree; `gate run --only feature-map` is red with the row's
 fix naming the `create-verification-skill` skill; a second run reports four `kept:` lines and
 `init: 0 created, 0 updated, 4 kept`, the repository still untouched. Then the user level:
