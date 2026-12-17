@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "issue": 832,
+  "reviewer": "omp task Review832",
+  "changedHash": "e8f03b19870518955046f615cffa38b29b28984ea3bced8c4bebeaec965819d5",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "fixtures/verify-generated/vue/verify-reference-app/app.mjs",
+      "line": 19,
+      "summary": "After changing pnpm-workspace.yaml or removing the Vue dependency link, the prescribed pnpm install --frozen-lockfile reports “Already up to date” and doctor still fails; regenerate the skill with --config.optimistic-repeat-install=false in the recovery command and matching SKILL.md guidance, then re-record the drives.",
+      "resolution": "fixed"
+    }
+  ]
+}
