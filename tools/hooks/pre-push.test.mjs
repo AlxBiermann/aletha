@@ -3,6 +3,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { initScratchGit } from "../../fixtures/git/scratch.ts";
 import { ROOT } from "../lib/sh.mjs";
 
 // `.githooks/pre-push` in a scratch repository whose `tools/gate/launch.mjs` is a stand-in that
@@ -20,12 +21,20 @@ describe(".githooks/pre-push on a tag push", () => {
     root = undefined;
   });
 
+  const environment = () => ({ PATH: process.env.PATH, HOME: root, GIT_CONFIG_NOSYSTEM: "1" });
+
+  function bareRepo(name) {
+    const target = join(root, name);
+    initScratchGit({ cwd: root, env: environment(), quiet: true, bare: true, target });
+    return target;
+  }
+
   /**
    * Runs `command` with `args` in the scratch repo with only PATH, HOME, GIT_CONFIG_NOSYSTEM and
    * `extraEnv` set.
    */
   function run(command, args, input = "", extraEnv = {}) {
-    const env = { PATH: process.env.PATH, HOME: root, GIT_CONFIG_NOSYSTEM: "1", ...extraEnv };
+    const env = { ...environment(), ...extraEnv };
     const result = spawnSync(command, args, { cwd: root, env, input, encoding: "utf8" });
     return { status: result.status, stdout: result.stdout, stderr: result.stderr };
   }
@@ -51,11 +60,10 @@ describe(".githooks/pre-push on a tag push", () => {
       join(root, "tools/gate/launch.mjs"),
       `process.stdout.write(${JSON.stringify(GATE_RAN)}); process.exit(7);\n`,
     );
-    git("init", "-q", "-b", "work");
+    initScratchGit({ cwd: root, env: environment(), quiet: true, branch: "work" });
     git("commit", "-q", "--allow-empty", "-m", "on main");
     const onMain = git("rev-parse", "HEAD");
-    const dest = join(root, "dest.git");
-    git("init", "-q", "--bare", dest);
+    const dest = bareRepo("dest.git");
     git("push", "-q", dest, `${onMain}:refs/heads/main`);
     git("commit", "-q", "--allow-empty", "-m", "outside main");
     const outside = git("rev-parse", "HEAD");
@@ -104,8 +112,7 @@ describe(".githooks/pre-push on a tag push", () => {
     const { onMain, dest } = scratch();
     git("update-ref", "refs/remotes/origin/main", onMain);
     expect(prePush(tag("v0.1.0", onMain), join(root, "missing.git"))).toEqual(gateRan);
-    const empty = join(root, "empty.git");
-    git("init", "-q", "--bare", empty);
+    const empty = bareRepo("empty.git");
     expect(prePush(tag("v0.1.0", onMain), empty)).toEqual(gateRan);
     git("--git-dir", dest, "update-ref", "refs/heads/main", orphan(dest));
     expect(prePush(tag("v0.1.0", onMain))).toEqual(gateRan);
@@ -117,8 +124,7 @@ describe(".githooks/pre-push on a tag push", () => {
    */
   function withFake() {
     const { outside, dest } = scratch();
-    const fake = join(root, "fake.git");
-    git("init", "-q", "--bare", fake);
+    const fake = bareRepo("fake.git");
     git("push", "-q", fake, `${outside}:refs/heads/main`);
     const outsideTag = tag("v0.2.0", outside);
     expect(prePush(outsideTag, fake)).toEqual(noGate);

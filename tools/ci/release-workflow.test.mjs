@@ -9,6 +9,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { initScratchGit } from "../../fixtures/git/scratch.ts";
 import { workflowProblems } from "../gate/checks/actions-pinned.mjs";
 import { ROOT } from "../lib/sh.mjs";
 import { npmProblem, tagProblem } from "./release-version.mjs";
@@ -221,8 +222,9 @@ function repository(temps) {
   temps.push(temp);
   const [origin, work, bin] = ["origin.git", "work", "bin"].map((name) => join(temp, name));
   for (const dir of [origin, work, bin]) mkdirSync(dir);
-  git(origin, "init", "-q", "--bare", "-b", "main");
-  git(work, "init", "-q", "-b", "main");
+  const options = { env: { ...process.env, ...GIT_ENV }, quiet: true, branch: "main" };
+  initScratchGit({ ...options, cwd: origin, bare: true });
+  initScratchGit({ ...options, cwd: work });
   mkdirSync(join(work, "packages", "cli"), { recursive: true });
   writeFileSync(join(work, "packages", "cli", "package.json"), '{ "version": "0.1.0" }\n');
   git(work, "add", ".");

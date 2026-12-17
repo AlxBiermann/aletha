@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { initScratchGit } from "../../../fixtures/git/scratch.ts";
 import { EVIDENCE_RUN_ENV } from "../../evidence.mjs";
 import { POLICY_FILE, loadPolicy } from "../../lib/policy.mjs";
 import { ROOT, run } from "../../lib/sh.mjs";
@@ -53,13 +54,18 @@ function git(...args) {
   });
 }
 
+function probeRepo(branch = `${PREFIX}999-probe`) {
+  root = mkdtempSync(join(tmpdir(), "aletha-proof-rules-"));
+  initScratchGit({ cwd: root, env: GIT_ENV, quiet: true, branch });
+  return root;
+}
+
 /**
  * A ticket branch of #999 off an origin/main, changing `changed`, with a bundle of `runs` (null:
  * no bundle) and `summary` (null: none).
  */
 function ticketRepo({ changed = "a.mjs", runs = [storedRun()], summary = VALID_SUMMARY } = {}) {
-  root = mkdtempSync(join(tmpdir(), "aletha-proof-rules-"));
-  git("init", "-q", "-b", "main");
+  probeRepo("main");
   writeFileSync(join(root, changed), "one\n");
   git("add", "-A");
   git("commit", "-q", "-m", "base");
@@ -81,12 +87,6 @@ function ticketRepo({ changed = "a.mjs", runs = [storedRun()], summary = VALID_S
 
 describe("check: skips and the branch", () => {
   const OTHER = PREFIX === "bot/" ? "zz/" : "bot/";
-
-  function probeRepo(branch = `${PREFIX}999-probe`) {
-    root = mkdtempSync(join(tmpdir(), "aletha-proof-rules-"));
-    execFileSync("git", ["init", "-q", "-b", branch], { cwd: root });
-    return root;
-  }
 
   /** Writes this repo's policy with `edit` applied into the probe repo; returns the probe root. */
   function probePolicy(edit) {
