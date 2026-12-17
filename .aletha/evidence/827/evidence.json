@@ -9,8 +9,8 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".aletha/evidence/827/P1.txt",
-      "sourceHash": "a9600d2594dd7cf64aaef7fda5a6992ec79435a30a5fc4db881894c7005b1ca7",
-      "changeHash": "09bdc63200adf6a8ee27245d5abf72f4d8b61d079751757ab2021824a5f26abc"
+      "sourceHash": "c7a03496eaa6c2a89598573dce266ed1323e9c89cc46cc27ba5004cbb49bedc3",
+      "changeHash": "7152d88a0e369b0969b7870073e1f39d5b816716d051c02a3ec3da39cbc5970e"
     },
     {
       "id": "P2",
@@ -20,8 +20,8 @@
       "expectOutput": "specifiers in the lockfile don't match",
       "exitCode": 1,
       "transcript": ".aletha/evidence/827/P2.txt",
-      "sourceHash": "a9600d2594dd7cf64aaef7fda5a6992ec79435a30a5fc4db881894c7005b1ca7",
-      "changeHash": "09bdc63200adf6a8ee27245d5abf72f4d8b61d079751757ab2021824a5f26abc"
+      "sourceHash": "c7a03496eaa6c2a89598573dce266ed1323e9c89cc46cc27ba5004cbb49bedc3",
+      "changeHash": "7152d88a0e369b0969b7870073e1f39d5b816716d051c02a3ec3da39cbc5970e"
     },
     {
       "id": "P3",
@@ -31,8 +31,8 @@
       "expectOutput": "under fixtures/: 0$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/827/P3.txt",
-      "sourceHash": "a9600d2594dd7cf64aaef7fda5a6992ec79435a30a5fc4db881894c7005b1ca7",
-      "changeHash": "09bdc63200adf6a8ee27245d5abf72f4d8b61d079751757ab2021824a5f26abc"
+      "sourceHash": "c7a03496eaa6c2a89598573dce266ed1323e9c89cc46cc27ba5004cbb49bedc3",
+      "changeHash": "7152d88a0e369b0969b7870073e1f39d5b816716d051c02a3ec3da39cbc5970e"
     },
     {
       "id": "P4",
@@ -42,8 +42,8 @@
       "expectOutput": "^fixtures/reference/vue/package\\.json ← fixtures/reference/\\*/package\\.json\\nfixtures/reference/vue/pnpm-lock\\.yaml ← \\*\\*/pnpm-lock\\.yaml\\nfixtures/reference/vue/pnpm-workspace\\.yaml ← \\*\\*/pnpm-workspace\\.yaml$",
       "exitCode": 1,
       "transcript": ".aletha/evidence/827/P4.txt",
-      "sourceHash": "a9600d2594dd7cf64aaef7fda5a6992ec79435a30a5fc4db881894c7005b1ca7",
-      "changeHash": "09bdc63200adf6a8ee27245d5abf72f4d8b61d079751757ab2021824a5f26abc"
+      "sourceHash": "c7a03496eaa6c2a89598573dce266ed1323e9c89cc46cc27ba5004cbb49bedc3",
+      "changeHash": "7152d88a0e369b0969b7870073e1f39d5b816716d051c02a3ec3da39cbc5970e"
     },
     {
       "id": "P5",
@@ -53,8 +53,8 @@
       "expectOutput": "no protected paths touched \\([1-9][0-9]* files checked\\)",
       "exitCode": 0,
       "transcript": ".aletha/evidence/827/P5.txt",
-      "sourceHash": "a9600d2594dd7cf64aaef7fda5a6992ec79435a30a5fc4db881894c7005b1ca7",
-      "changeHash": "09bdc63200adf6a8ee27245d5abf72f4d8b61d079751757ab2021824a5f26abc"
+      "sourceHash": "c7a03496eaa6c2a89598573dce266ed1323e9c89cc46cc27ba5004cbb49bedc3",
+      "changeHash": "7152d88a0e369b0969b7870073e1f39d5b816716d051c02a3ec3da39cbc5970e"
     },
     {
       "id": "P6",
@@ -64,8 +64,8 @@
       "expectOutput": "TypeScript, jsconfig or agent files: 0$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/827/P6.txt",
-      "sourceHash": "a9600d2594dd7cf64aaef7fda5a6992ec79435a30a5fc4db881894c7005b1ca7",
-      "changeHash": "09bdc63200adf6a8ee27245d5abf72f4d8b61d079751757ab2021824a5f26abc"
+      "sourceHash": "c7a03496eaa6c2a89598573dce266ed1323e9c89cc46cc27ba5004cbb49bedc3",
+      "changeHash": "7152d88a0e369b0969b7870073e1f39d5b816716d051c02a3ec3da39cbc5970e"
     },
     {
       "id": "P7",
@@ -75,8 +75,8 @@
       "expectOutput": "^linted: fixtures/reference/vue/smoke\\.mjs fixtures/reference/vue/src/main\\.js fixtures/reference/vue/vite\\.config\\.js$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/827/P7.txt",
-      "sourceHash": "a9600d2594dd7cf64aaef7fda5a6992ec79435a30a5fc4db881894c7005b1ca7",
-      "changeHash": "09bdc63200adf6a8ee27245d5abf72f4d8b61d079751757ab2021824a5f26abc"
+      "sourceHash": "c7a03496eaa6c2a89598573dce266ed1323e9c89cc46cc27ba5004cbb49bedc3",
+      "changeHash": "7152d88a0e369b0969b7870073e1f39d5b816716d051c02a3ec3da39cbc5970e"
     },
     {
       "id": "P8",
@@ -85,8 +85,8 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".aletha/evidence/827/P8.txt",
-      "sourceHash": "a9600d2594dd7cf64aaef7fda5a6992ec79435a30a5fc4db881894c7005b1ca7",
-      "changeHash": "09bdc63200adf6a8ee27245d5abf72f4d8b61d079751757ab2021824a5f26abc"
+      "sourceHash": "c7a03496eaa6c2a89598573dce266ed1323e9c89cc46cc27ba5004cbb49bedc3",
+      "changeHash": "7152d88a0e369b0969b7870073e1f39d5b816716d051c02a3ec3da39cbc5970e"
     },
     {
       "id": "P9",
@@ -96,8 +96,8 @@
       "expectOutput": "^smoke failed: vue: .*pnpm --dir fixtures/reference/vue install",
       "exitCode": 1,
       "transcript": ".aletha/evidence/827/P9.txt",
-      "sourceHash": "a9600d2594dd7cf64aaef7fda5a6992ec79435a30a5fc4db881894c7005b1ca7",
-      "changeHash": "09bdc63200adf6a8ee27245d5abf72f4d8b61d079751757ab2021824a5f26abc"
+      "sourceHash": "c7a03496eaa6c2a89598573dce266ed1323e9c89cc46cc27ba5004cbb49bedc3",
+      "changeHash": "7152d88a0e369b0969b7870073e1f39d5b816716d051c02a3ec3da39cbc5970e"
     },
     {
       "id": "P10",
@@ -106,8 +106,8 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".aletha/evidence/827/P10.txt",
-      "sourceHash": "a9600d2594dd7cf64aaef7fda5a6992ec79435a30a5fc4db881894c7005b1ca7",
-      "changeHash": "09bdc63200adf6a8ee27245d5abf72f4d8b61d079751757ab2021824a5f26abc"
+      "sourceHash": "c7a03496eaa6c2a89598573dce266ed1323e9c89cc46cc27ba5004cbb49bedc3",
+      "changeHash": "7152d88a0e369b0969b7870073e1f39d5b816716d051c02a3ec3da39cbc5970e"
     }
   ]
 }

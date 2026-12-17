@@ -2,7 +2,7 @@
   "schema": 1,
   "issue": 827,
   "reviewer": "omp task VueReview",
-  "changedHash": "09bdc63200adf6a8ee27245d5abf72f4d8b61d079751757ab2021824a5f26abc",
+  "changedHash": "7152d88a0e369b0969b7870073e1f39d5b816716d051c02a3ec3da39cbc5970e",
   "verdict": "approve",
   "findings": [
     {
