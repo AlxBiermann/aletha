@@ -25,7 +25,7 @@ import {
   parseCorrectionQueue,
 } from "@aletha/core";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { runCli } from "../testing/index.ts";
+import { initScratchGit, runCli } from "../testing/index.ts";
 import { collectFromHistory } from "./correct.ts";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
@@ -127,9 +127,7 @@ function fromTemplate<T>(key: string, dir: string, build: (template: string) => 
 /** A temp git repo on `branch` with auto-maintenance off, built in `dir`. */
 function initRepo(dir: string, branch = "main"): void {
   fromTemplate(`repo:${branch}`, dir, (template) => {
-    git(template, ["init", "-q", "-b", branch]);
-    git(template, ["config", "gc.auto", "0"]);
-    git(template, ["config", "maintenance.auto", "false"]);
+    initScratchGit({ cwd: template, env: ENV, quiet: true, branch });
   });
 }
 

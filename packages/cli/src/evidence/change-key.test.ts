@@ -15,6 +15,7 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { staleReason } from "@aletha/core";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { initScratchGit } from "../testing/index.ts";
 import { branchChangeKey } from "./change-key.ts";
 
 // The product's change key against Stage 0's (`tools/lib/change-key.mjs`, #263) on small git
@@ -120,7 +121,7 @@ function repo(files: Record<string, string | Buffer>): void {
     gitOk("update-index", "-q", "--refresh");
     return;
   }
-  gitOk("init", "-q", "-b", "main");
+  initScratchGit({ cwd: root, env: process.env, quiet: true, branch: "main" });
   for (const [path, content] of Object.entries(files)) write(path, content);
   gitOk("add", "-A");
   gitOk("commit", "-q", "-m", "base");
@@ -129,6 +130,13 @@ function repo(files: Record<string, string | Buffer>): void {
   const copy = mkdtempSync(join(tmpdir(), "aletha-change-key-template-"));
   cpSync(root, copy, CLONE);
   templates.set(key, copy);
+}
+
+function addSubmodule(): void {
+  initScratchGit({ cwd: root, env: process.env, target: "sub", quiet: true, branch: "main" });
+  gitOk("-C", "sub", "commit", "-q", "--allow-empty", "-m", "sub one");
+  const head = gitOk("-C", "sub", "rev-parse", "HEAD").trim();
+  gitOk("update-index", "--add", "--cacheinfo", `160000,${head},sub`);
 }
 
 /** Commits what `edit()` writes (an empty commit when it changes nothing). */
@@ -418,12 +426,7 @@ const CASES: readonly Case[] = [
   {
     name: "a checked-out submodule gitlink; its checked-out commit moves after the record",
     files: { "other.txt": "other\n" },
-    branch: () => {
-      gitOk("init", "-q", "-b", "main", "sub");
-      gitOk("-C", "sub", "commit", "-q", "--allow-empty", "-m", "sub one");
-      const head = gitOk("-C", "sub", "rev-parse", "HEAD").trim();
-      gitOk("update-index", "--add", "--cacheinfo", `160000,${head},sub`);
-    },
+    branch: addSubmodule,
     then: () => {
       gitOk("-C", "sub", "commit", "-q", "--allow-empty", "-m", "sub two");
     },
@@ -459,6 +462,28 @@ const CASES: readonly Case[] = [
   },
 ];
 
+it("change key copies inherit maintenance settings", () => {
+  function fixtureHead(date: string): string {
+    // Rebuilding instead of copying the template would give the second commit a different SHA.
+    vi.stubEnv("GIT_COMMITTER_DATE", date);
+    repo({ "cache.txt": "base\n" });
+    expect(gitOk("config", "--local", "--get", "gc.auto").trim()).toBe("0");
+    expect(gitOk("config", "--local", "--get", "maintenance.auto").trim()).toBe("false");
+    // Check the copied index before status can refresh it.
+    gitOk("diff-index", "--quiet", "HEAD");
+    expect(gitOk("status", "--porcelain")).toBe("");
+    const head = gitOk("rev-parse", "HEAD");
+    expect(head).toBe(gitOk("rev-parse", ORIGIN_MAIN));
+    return head;
+  }
+
+  const base = fixtureHead("2026-11-01T10:00:00Z");
+  const first = root;
+  write("cache.txt", "dirty\n");
+  expect(fixtureHead("2026-11-02T10:00:00Z")).toBe(base);
+  expect(root).not.toBe(first);
+});
+
 describe("changeHash equals Stage 0's change key", () => {
   it.each(CASES)("$name", ({ files, branch, then, current }) => {
     repo(files);
@@ -480,12 +505,7 @@ describe("changeHash equals Stage 0's change key", () => {
 
   it("keys a checked-out submodule by its own HEAD under an inherited GIT_DIR, as in a git hook", () => {
     repo({ "other.txt": "other\n" });
-    commit("branch: a checked-out submodule", () => {
-      gitOk("init", "-q", "-b", "main", "sub");
-      gitOk("-C", "sub", "commit", "-q", "--allow-empty", "-m", "sub one");
-      const head = gitOk("-C", "sub", "rev-parse", "HEAD").trim();
-      gitOk("update-index", "--add", "--cacheinfo", `160000,${head},sub`);
-    });
+    commit("branch: a checked-out submodule", addSubmodule);
     const plain = bothKeys();
     vi.stubEnv("GIT_DIR", join(root, ".git"));
     expect(bothKeys()).toBe(plain);

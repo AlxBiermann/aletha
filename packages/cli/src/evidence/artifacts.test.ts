@@ -14,7 +14,7 @@ import { dirname, join, resolve } from "node:path";
 import { serializeEvidenceBundle } from "@aletha/core";
 import type { EvidenceArtifact, EvidenceRun } from "@aletha/core";
 import { afterEach, describe, expect, it } from "vitest";
-import { runCli } from "../testing/index.ts";
+import { initScratchGit, runCli } from "../testing/index.ts";
 import { readBundle } from "./bundle.ts";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
@@ -64,7 +64,7 @@ function tempRepo(branch = "agent/1-probe"): string {
     join(dir, ".aletha/policy.json"),
     readFileSync(join(REPO_ROOT, ".aletha/policy.json")),
   );
-  git(dir, "init", "-q", "-b", "main");
+  initScratchGit({ cwd: dir, env: ENV, quiet: true, branch: "main" });
   appendFileSync(join(dir, ".git/info/exclude"), "/.aletha/.cache/\n");
   git(dir, "add", "-A");
   git(dir, "commit", "-q", "-m", "base");

@@ -17,6 +17,8 @@ status: verified
   `{ "schema": 2, "counts": { "<file>": { "<rule>": <n> } }, "values": { "<file>": { "<rule>": [<v>, …] } } }`
   (`"values": {}` when no threshold rule has a violation). It refuses (exit 1, nothing written)
   when the file exists or a message has no rule id.
+- `--eslint-json` and `--baseline` can both name absolute paths outside the working directory.
+  The local gate uses them without `--base`; the linted files must still belong to the work tree.
 - Measured values (#116): the five ESLint threshold rules `complexity`, `max-depth`,
   `max-params`, `max-lines-per-function` and `max-lines` carry a number in their message
   (`Function 'run' has a complexity of 13. Maximum allowed is 10.`,
@@ -282,6 +284,11 @@ under the copy's real path (accepted, `1 count(s) below it`; `update` lowers `sr
 baseline equals the expected bytes, `no-unused-vars` under `cleared`) and under `/elsewhere`
 (rejected, each path named).
 
+For local mode the driver also runs from a separate temp directory, with absolute paths for
+reports and a second baseline in the first copy. `update --init` creates it on two violations;
+`check` accepts two and rejects three with the message. `update` lowers it on the one-violation
+report and `check` now rejects two.
+
 In the second copy it drives the admission: after `--init` on two violations,
 `update --admit-new-rules` on `existing-rule-new-file.json` exits 1 with exactly the `eqeqeq`
 report and `nothing written` (no `admitted:` line, baseline byte-identical). It commits the copy
@@ -397,7 +404,7 @@ touches the baseline.
 - `--eslint-json` and `--baseline` are relative to the working directory, not to the repo's git
   root; only `--base` calls git.
 - Proofs never touch this repo's own `.aletha/baseline.json`; the tests pass `--baseline` inside
-  their temp directory, the driver uses the default path inside its temp copy.
+  their temp directory, the driver uses only paths in its temporary folders.
 - `packages/core/src/baseline.ts` also exports `keyPath` and `parseWith` for the SARIF parser
   `packages/core/src/sarif.ts`: an edit to those helpers changes the refusal text of
   `--eslint-json` and of `--sarif` alike.
