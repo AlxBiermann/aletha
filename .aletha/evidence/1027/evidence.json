@@ -1,0 +1,81 @@
+{
+  "schema": 1,
+  "issue": 1027,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "All Electron boundary tests pass with the original assertions",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/electron-boundaries.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1027/P1.txt",
+      "sourceHash": "880dfa4e3ba70a742e70eb1436093f069ad7bf7b5b348568336fd4a4775c300b",
+      "changeHash": "fc05601c1eca2a04248cf6a9cd34d7f139b0344102c36c72d051d89fc57aae46"
+    },
+    {
+      "id": "P2",
+      "claim": "The preset rejects missing, empty and malformed patterns by key",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/electron-boundaries.test.ts -t \"refuses a missing, empty or invalid pattern\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1027/P2.txt",
+      "sourceHash": "880dfa4e3ba70a742e70eb1436093f069ad7bf7b5b348568336fd4a4775c300b",
+      "changeHash": "fc05601c1eca2a04248cf6a9cd34d7f139b0344102c36c72d051d89fc57aae46"
+    },
+    {
+      "id": "P3",
+      "claim": "The Electron boundary test file matches main",
+      "command": "git diff --exit-code origin/main -- packages/core/src/electron-boundaries.test.ts",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1027/P3.txt",
+      "sourceHash": "880dfa4e3ba70a742e70eb1436093f069ad7bf7b5b348568336fd4a4775c300b",
+      "changeHash": "fc05601c1eca2a04248cf6a9cd34d7f139b0344102c36c72d051d89fc57aae46"
+    },
+    {
+      "id": "P4",
+      "claim": "The Electron preset accepts the good fixtures and rejects the forbidden edges",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs depcruise-electron-preset",
+      "expectExit": 0,
+      "expectOutput": "^drive depcruise-electron-preset: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1027/P4.txt",
+      "sourceHash": "880dfa4e3ba70a742e70eb1436093f069ad7bf7b5b348568336fd4a4775c300b",
+      "changeHash": "fc05601c1eca2a04248cf6a9cd34d7f139b0344102c36c72d051d89fc57aae46"
+    },
+    {
+      "id": "P5",
+      "claim": "Neither baseline section has an Electron boundary entry",
+      "command": "jq -e --argjson paths '[\"packages/core/src/electron-boundaries.ts\"]' '. as $b | all($paths[]; . as $p | ($b.counts | has($p) | not) and ($b.values | has($p) | not))' .aletha/baseline.json",
+      "expectExit": 0,
+      "expectOutput": "^true$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1027/P5.txt",
+      "sourceHash": "880dfa4e3ba70a742e70eb1436093f069ad7bf7b5b348568336fd4a4775c300b",
+      "changeHash": "fc05601c1eca2a04248cf6a9cd34d7f139b0344102c36c72d051d89fc57aae46"
+    },
+    {
+      "id": "P6",
+      "claim": "The new regular expression recipe cites #1027",
+      "command": "sh -c 'git diff --unified=0 origin/main -- .agents/skills/work-ticket/references/refactoring.md | grep -E \"^[+]- [*][*]Shown in:[*][*] #[0-9]+\"'",
+      "expectExit": 0,
+      "expectOutput": "Shown in:.*#1027",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1027/P6.txt",
+      "sourceHash": "880dfa4e3ba70a742e70eb1436093f069ad7bf7b5b348568336fd4a4775c300b",
+      "changeHash": "fc05601c1eca2a04248cf6a9cd34d7f139b0344102c36c72d051d89fc57aae46"
+    },
+    {
+      "id": "P7",
+      "claim": "The static gate passes on the reviewed Electron validator change",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1027/P7.txt",
+      "sourceHash": "880dfa4e3ba70a742e70eb1436093f069ad7bf7b5b348568336fd4a4775c300b",
+      "changeHash": "fc05601c1eca2a04248cf6a9cd34d7f139b0344102c36c72d051d89fc57aae46"
+    }
+  ]
+}
