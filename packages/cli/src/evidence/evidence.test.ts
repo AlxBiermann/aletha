@@ -11,7 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { EvidenceRun } from "@aletha/core";
-import { runCli } from "../testing/index.ts";
+import { initScratchGit, runCli } from "../testing/index.ts";
 import { readBundle } from "./bundle.ts";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -73,7 +73,7 @@ function tempRepo(branch = "agent/1-probe", prefix: string | null = "agent/"): s
   writeFileSync(join(dir, "src/app.js"), "export const answer = 42;\n");
   mkdirSync(join(dir, ".aletha"));
   writeFileSync(join(dir, ".aletha/policy.json"), policyWith(prefix));
-  git(dir, "init", "-q", "-b", "main");
+  initScratchGit({ cwd: dir, env: ENV, quiet: true, branch: "main" });
   git(dir, "add", "-A");
   git(dir, "commit", "-q", "-m", "base");
   git(dir, "update-ref", "refs/remotes/origin/main", "main");
@@ -566,7 +566,7 @@ function trunkRepo(base: string | null): string {
   writeFileSync(join(dir, "src/app.js"), "export const answer = 42;\n");
   mkdirSync(join(dir, ".aletha"));
   writeFileSync(join(dir, ".aletha/policy.json"), policyWithBase(base));
-  git(dir, "init", "-q", "-b", "trunk");
+  initScratchGit({ cwd: dir, env: ENV, quiet: true, branch: "trunk" });
   git(dir, "add", "-A");
   git(dir, "commit", "-q", "-m", "base");
   git(dir, "switch", "-q", "-c", "agent/1-probe");
