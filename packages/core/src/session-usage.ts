@@ -61,12 +61,14 @@ function isObject(value: unknown): value is Json {
 function jsonLines(text: string): Json[] {
   return text.split("\n").flatMap((line) => {
     if (line.trim() === "") return [];
+    let value: unknown;
     try {
-      const value: unknown = JSON.parse(line);
-      return isObject(value) ? [value] : [];
-    } catch {
-      return [];
+      value = JSON.parse(line);
+    } catch (error) {
+      if (error instanceof SyntaxError) return [];
+      throw error;
     }
+    return isObject(value) ? [value] : [];
   });
 }
 
@@ -258,7 +260,8 @@ export function parseUsageFile(text: string): UsageLine[] {
     let value: unknown;
     try {
       value = JSON.parse(raw);
-    } catch {
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
       issues.push(`${where}: not JSON`);
       return;
     }

@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 1009,
+  "hash": "af44a046a61b876b79f926d3d83caa938c76cda526f5c3c78c8945ba4df2af93",
+  "criteria": "- [ ] **P1** The real localRepo fixture has gc.auto=0 and maintenance.auto=false in local Git config, a clean main branch and no Aletha files in the work tree. `pnpm exec vitest run --config vitest.config.ts packages/cli/src/task/task.test.ts -t \"local task scratch tree stays clean\"` exits 0 and output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** Existing behavior still passes in the migrated snapshot-fetch, gate-plan, hooks-plan, local, user, refusals, run, local, task tests. `pnpm exec vitest run --config vitest.config.ts packages/cli/src/github/snapshot-fetch.test.ts packages/cli/src/init/gate-plan.test.ts packages/cli/src/init/hooks-plan.test.ts packages/cli/src/init/local/local.test.ts packages/cli/src/init/local/user.test.ts packages/cli/src/init/setup/refusals.test.ts packages/cli/src/init/setup/run.test.ts packages/cli/src/local/local.test.ts packages/cli/src/task/task.test.ts` exits 0 and output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** Existing behavior still passes in the migrated local, run-artifacts, paths tests. `pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify-skill/local.test.ts packages/cli/src/verify-skill/run-artifacts.test.ts packages/cli/src/verify/paths.test.ts` exits 0 and output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-17",
+  "changes": []
+}

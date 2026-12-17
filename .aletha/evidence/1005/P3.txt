@@ -1,0 +1,9 @@
+
+ RUN  v5.1.0 /Users/alexanderbiermann/Develop/trellis-worktrees/1005
+
+
+ Test Files  9 passed (9)
+      Tests  165 passed (165)
+   Start at  08:38:15
+   Duration  21.29s (tests 75%, transform 21%, import 4%)
+

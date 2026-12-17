@@ -6,7 +6,7 @@ covers:
   - "packages/cli/src/hook/reason.ts"
   - "packages/cli/src/hook/local*"
   - "fixtures/hook/edit/**"
-last_verified: 2026-12-09
+last_verified: 2026-12-17
 status: verified
 ---
 

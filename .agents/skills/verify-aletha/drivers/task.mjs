@@ -1,5 +1,6 @@
-// Driver of features/task.md: `aletha task new|list|show|set|next|start`. Contract: ../SKILL.md.
+// Driver of features/task.md: `aletha task new|list|show|set|next|start|done`. Contract: ../SKILL.md.
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   chmodSync,
   copyFileSync,
@@ -227,6 +228,39 @@ export default function drive() {
   expectClean(tree);
   driveRefusals({ run, tree, tasks, folder, home });
   driveStart({ run, tree, tasks, folder, home });
+  driveInTree(home, ready);
+}
+
+/** The local tracker can also live in the repository. Its own writes must not block a repeat. */
+function driveInTree(home, ready) {
+  const tree = join(makeTempDir(), "tracked");
+  mkdirSync(join(tree, ".aletha"), { recursive: true });
+  initRepo(tree, []);
+  copyFileSync(join(FIXTURES, LOCAL_POLICY), join(tree, ".aletha/policy.json"));
+  const checks = [{ id: "policy", run: "test -f .aletha/policy.json" }];
+  writeFileSync(join(tree, ".aletha/gate.json"), JSON.stringify({ schema: 1, checks }));
+  git(["add", "-A"], tree);
+  git(["commit", "-q", "-m", "policy"], tree);
+  const run = (spec) => expectTask({ cwd: tree, home, ...spec, exit: 0 });
+  run({ label: "file in the repository", args: ["new", ready, "--status", "Ready"], out: "#1\n" });
+  run({
+    label: "start with task files in the tree",
+    args: ["start", "1"],
+    includes: ["started: #1"],
+  });
+  const result = spawnSync(
+    process.execPath,
+    [BIN, "evidence", "run", "P1", "check policy", "--", "test -f .aletha/policy.json"],
+    { cwd: tree, encoding: "utf8", env: { ...ENV, ALETHA_HOME: home } },
+  );
+  process.stdout.write(result.stdout + result.stderr);
+  if (result.status !== 0) throw new DriveFailure("could not capture the in-tree proof");
+  for (const label of [
+    "finish with evidence in the tree",
+    "repeat with a Done record in the tree",
+  ]) {
+    run({ label, args: ["done"], includes: ["✔ P1", "verified: #1", "1 proof(s), gate green"] });
+  }
 }
 
 /** Every command refuses a half-written or foreign store, another tracker, and a folder outside git. */
@@ -434,9 +468,23 @@ function driveStart({ run, tree, tasks, folder, home }) {
   writeFileSync(join(tree, "src/export.js"), "export const rows = 1;\n");
   git(["add", "-A"], tree);
   git(["commit", "-q", "-m", "export"], tree);
+  run({
+    label: "done requires a run for each criterion",
+    args: ["done"],
+    exit: 1,
+    includes: ["aletha evidence run P1"],
+  });
   const proof = spawnSync(
     process.execPath,
-    [BIN, "evidence", "run", "P1", "the export works", "--", "true"],
+    [
+      BIN,
+      "evidence",
+      "run",
+      "P1",
+      "the export works",
+      "--",
+      'if test -f "$ALETHA_HOME/write"; then touch output.csv; fi; grep -q "rows = 1" src/export.js && test ! -f "$ALETHA_HOME/fail"',
+    ],
     { cwd: tree, encoding: "utf8", env: { ...ENV, ALETHA_HOME: home } },
   );
   console.log("## evidence run on the task branch");
@@ -446,6 +494,95 @@ function driveStart({ run, tree, tasks, folder, home }) {
     throw new DriveFailure(`evidence run did not record P1 in ${bundle}`);
   }
   console.log(`recorded: ${bundle}\nok\n`);
+  driveDone({ run, home, folder, tree, tasks, branch });
   expectFiles(tasks, ["1.json", "1.md", "2.json", "2.md", "3.json", "3.md"]);
   expectClean(tree);
+}
+
+function driveDone({ run, home, folder, tree, tasks, branch }) {
+  const args = ["done"];
+  const file = join(tasks, "2.md");
+  writeFileSync(file, READY.replace("one row per entry", "one row per item"));
+  const output = join(tree, "output.csv");
+  writeFileSync(output, "draft");
+  run({
+    label: "done refuses a dirty tree before checking criteria",
+    args,
+    exit: 1,
+    includes: ["output.csv", "commit"],
+  });
+  rmSync(output);
+  run({
+    label: "done refuses unexplained changes",
+    args,
+    exit: 1,
+    includes: ["frozen ", "live ", "--criteria-changed"],
+  });
+  const fail = join(home, "fail");
+  writeFileSync(fail, "");
+  run({
+    label: "done records the explanation but refuses a failing re-run",
+    args: [...args, "--criteria-changed", "match the item terminology"],
+    exit: 1,
+    includes: ["proof re-run failed: P1"],
+  });
+  rmSync(fail);
+  const frozen = JSON.parse(readFileSync(join(folder, ".aletha/evidence/2/criteria.json"), "utf8"));
+  const [change] = frozen.changes;
+  if (
+    frozen.changes.length !== 1 ||
+    !frozen.criteria.includes("one row per item") ||
+    frozen.hash !== createHash("sha256").update(frozen.criteria).digest("hex") ||
+    change.hash !== frozen.hash ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(change.at) ||
+    change.reason !== "match the item terminology"
+  )
+    throw new DriveFailure("done did not record the changed criteria, date, hash and reason");
+  console.log(`criteria changed: ${JSON.stringify(change)}`);
+  const write = join(home, "write");
+  writeFileSync(write, "");
+  run({
+    label: "done names the proof that changed the tree",
+    args,
+    exit: 1,
+    includes: ["P1 changed the work tree (output.csv)"],
+  });
+  rmSync(write);
+  rmSync(output);
+  const checks = [
+    { id: "source", phase: "static", run: "test -f src/export.js" },
+    { id: "accept", phase: "exec", run: 'test -f "$ALETHA_HOME/approved"' },
+  ];
+  writeFileSync(join(folder, ".aletha/gate.json"), JSON.stringify({ schema: 1, checks }));
+  run({
+    label: "done reports the whole red gate",
+    args,
+    exit: 1,
+    includes: ["✔ source", "gate: RED (accept)"],
+  });
+  run({
+    label: "a refusal leaves the task In progress",
+    args: ["list", "--status", "In progress"],
+    exit: 0,
+    includes: ["#2  In progress"],
+  });
+  writeFileSync(join(home, "approved"), "");
+  for (const label of ["done verifies", "done verifies again"]) {
+    run({
+      label,
+      args,
+      exit: 0,
+      includes: [
+        "✔ P1",
+        `verified: #2 on ${branch}: 1 proof(s), gate green\nnext: the branch is local and unmerged; push it the way your team does\n`,
+      ],
+    });
+    expectHead(tree, branch);
+  }
+  run({
+    label: "done closes the only child and its parent",
+    args: ["list", "--status", "Done"],
+    exit: 0,
+    includes: ["#1  Done", "#2  Done"],
+  });
 }

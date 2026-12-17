@@ -21,6 +21,7 @@ import {
 } from "@aletha/core";
 import type { StopHookHarness } from "@aletha/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { initScratchGit } from "../testing/index.ts";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
 /** The CLI of this checkout as the planned files call it; quoted, so a path with spaces works. */
@@ -71,7 +72,7 @@ function repo(harness: StopHookHarness): { dir: string; file: string } {
   const file = join(dir, plan.path);
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, plan.content);
-  git(dir, "init", "-q", "-b", "main");
+  initScratchGit({ cwd: dir, env: ENV, quiet: true, branch: "main" });
   git(dir, "add", "-A");
   git(dir, "commit", "-q", "-m", "base");
   git(dir, "update-ref", "refs/remotes/origin/main", "HEAD");

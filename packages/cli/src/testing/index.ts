@@ -8,6 +8,8 @@
 // behind (a timer, an open handle, module state) live on into the next call of the same test file.
 import { MessageChannel, SHARE_ENV, Worker, receiveMessageOnPort } from "node:worker_threads";
 
+export { configureScratchGit, initScratchGit } from "../../../../fixtures/git/scratch.ts";
+
 /** How a call ended: what `spawnSync` reports, plus both streams in the order written. */
 interface CliResult {
   /** The exit code the CLI process would have ended with. */

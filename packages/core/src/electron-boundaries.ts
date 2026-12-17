@@ -40,10 +40,11 @@ export class ElectronBoundariesError extends Error {
 function compiles(pattern: string): boolean {
   try {
     new RegExp(pattern);
-    return true;
-  } catch {
-    return false;
+  } catch (error) {
+    if (error instanceof SyntaxError) return false;
+    throw error;
   }
+  return true;
 }
 
 const pattern = z
