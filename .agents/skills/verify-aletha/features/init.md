@@ -25,7 +25,8 @@ status: verified
   the `version` of `packages/cli/package.json` (`0.1.0` in a checkout); `aletha update` moves a
   recorded older pin of that form to the running release (the `update` map, #779). The
   repository is `--repo`, else the GitHub repository of the remote `origin` (https and ssh forms)
-  when the root is the top folder of a git work tree.
+  when the root is the top folder of a git work tree. To create a policy in a nested project
+  or with a non-GitHub `origin`, pass `--repo OWNER/REPO` explicitly.
 - The paths, in the order of the report: `.agents/skills/create-verification-skill` (the generator
   skill); with `claude`, `.claude/skills`, a symlink to `../.agents/skills`; each harness's
   stop-hook file (`.claude/settings.json`, `.codex/hooks.json`, `.cursor/hooks.json`,

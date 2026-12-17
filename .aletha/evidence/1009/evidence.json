@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "issue": 1009,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The task fixture disables Git maintenance locally and keeps main clean without Aletha files",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/task/task.test.ts -t 'local task scratch tree stays clean'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1009/P1.txt",
+      "sourceHash": "a4e9285af13e2f459ef3d3954c7a8c05a1391e7e7ab814f55bc571ea8f1aa6e2",
+      "changeHash": "3f4adc3877d42d4f3cdb0cf22cc38ab71a5145bf9be938de57bccf38b6ae7f7f"
+    },
+    {
+      "id": "P2",
+      "claim": "Snapshot discovery, init plans and refusals, bare local paths and task workflows pass",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/github/snapshot-fetch.test.ts packages/cli/src/init/gate-plan.test.ts packages/cli/src/init/hooks-plan.test.ts packages/cli/src/init/local/local.test.ts packages/cli/src/init/local/user.test.ts packages/cli/src/init/setup/refusals.test.ts packages/cli/src/init/setup/run.test.ts packages/cli/src/local/local.test.ts packages/cli/src/task/task.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1009/P2.txt",
+      "sourceHash": "a4e9285af13e2f459ef3d3954c7a8c05a1391e7e7ab814f55bc571ea8f1aa6e2",
+      "changeHash": "3f4adc3877d42d4f3cdb0cf22cc38ab71a5145bf9be938de57bccf38b6ae7f7f"
+    },
+    {
+      "id": "P3",
+      "claim": "Local verification, run artifacts and output path tests pass",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify-skill/local.test.ts packages/cli/src/verify-skill/run-artifacts.test.ts packages/cli/src/verify/paths.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1009/P3.txt",
+      "sourceHash": "a4e9285af13e2f459ef3d3954c7a8c05a1391e7e7ab814f55bc571ea8f1aa6e2",
+      "changeHash": "3f4adc3877d42d4f3cdb0cf22cc38ab71a5145bf9be938de57bccf38b6ae7f7f"
+    },
+    {
+      "id": "P4",
+      "claim": "The static gate passes with current proofs and independent review",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1009/P4.txt",
+      "sourceHash": "244d0b8d0dc5475df8c867ca60371d34efabac7e568ddbbc38d85bee189b4ff2",
+      "changeHash": "3f4adc3877d42d4f3cdb0cf22cc38ab71a5145bf9be938de57bccf38b6ae7f7f"
+    }
+  ]
+}

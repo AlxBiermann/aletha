@@ -32,6 +32,7 @@ import {
 import type { SarifStep } from "@aletha/core";
 import { afterAll, describe, expect, it } from "vitest";
 import packageJson from "../../../package.json" with { type: "json" };
+import { initScratchGit } from "../../testing/index.ts";
 import { runInit } from "./run.ts";
 
 const FIXTURE = resolve(import.meta.dirname, "../../../../../fixtures/init/hooks");
@@ -120,10 +121,12 @@ function hookReport(out: readonly string[]): string[] {
   return out.filter((line) => line.startsWith("hooks: "));
 }
 
-function git(dir: string, args: readonly string[]): void {
+function initWithOrigin(dir: string, url: string): void {
   const env = Object.fromEntries(
     Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")),
   );
+  initScratchGit({ cwd: dir, env, quiet: true });
+  const args = ["remote", "add", "origin", url];
   const result = spawnSync("git", args, { cwd: dir, encoding: "utf8", env });
   if (result.status !== 0) throw new Error(`git ${args.join(" ")}: ${result.stderr}`);
 }
@@ -563,8 +566,7 @@ describe("aletha init: the inputs", () => {
     ["ssh://git@github.com/acme/shop.io.git", "acme/shop.io"],
   ])("takes the repository from the remote origin %s", (url, expected) => {
     const dir = repo();
-    git(dir, ["init", "-q"]);
-    git(dir, ["remote", "add", "origin", url]);
+    initWithOrigin(dir, url);
     const result = runInit({ root: dir, harness: "codex" });
     expect(result.code).toBe(0);
     expect(parsePolicy(JSON.parse(read(dir, ".aletha/policy.json"))).board?.repo).toBe(expected);
@@ -572,8 +574,7 @@ describe("aletha init: the inputs", () => {
 
   it("does not take the remote of a repository that only contains the root", () => {
     const outer = repo();
-    git(outer, ["init", "-q"]);
-    git(outer, ["remote", "add", "origin", "git@github.com:acme/outer.git"]);
+    initWithOrigin(outer, "git@github.com:acme/outer.git");
     mkdirSync(join(outer, "inner"));
     writeFileSync(join(outer, "inner/package.json"), JSON.stringify(MANIFEST));
     const result = runInit({ root: join(outer, "inner"), harness: "codex" });
