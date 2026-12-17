@@ -206,7 +206,7 @@ export function runInitLocal(options: LocalInitOptions, local: LocalOptions = {}
     ...user.lines,
     `init: ${count(done, "created")}, ${count(done, "updated")}, ${count(done, "kept")}`,
     "next:",
-    ...localNextSteps(inputs.cli, folder, {
+    ...localNextSteps(inputs, folder, {
       wired: harnesses,
       sandbox: sandboxLines(harnesses, dirname(folder), side),
     }),

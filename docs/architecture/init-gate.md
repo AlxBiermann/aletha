@@ -399,6 +399,28 @@ The ESLint call in detail: the old report is deleted first, so a report an earli
 
 `aletha/no-comments` stays on, as the `node` preset has it (owner's decision, 2026-11-25): the comments a repository has when it starts sit in the baseline, and a new file must do without. This repository's own `eslint.config.ratchet.js` still turns the rule off (#16).
 
+## Local mode (#940)
+
+Run the commands from the work tree's top level. With an alternate config passed via `--config`,
+ESLint evaluates `files` and `ignores` relative to the **current working directory**, not the
+config's folder ([ESLint 10, “Specify files and ignores”](https://eslint.org/docs/latest/use/configure/configuration-files#specify-files-and-ignores),
+checked 2026-12-17). No `basePath` override is needed. The config imports the plugin and, for
+TypeScript, the parser from the install beside it in the local folder.
+
+Checked with the CLI from one temporary copy of `fixtures/ratchet` and absolute `--eslint-json`
+and `--baseline` paths in a second: `update --init` recorded two violations, `check` accepted
+two and rejected three, `update` lowered the count to one and `check` then rejected two. Only
+the report and baseline live outside the tree: the files the report names must still be inside.
+There is no `--base` comparison because the local baseline is not in git.
+
+`init --local` keeps an existing gate or ESLint config. To add the row to an older setup, move
+the local `.aletha/gate.json` aside, run `aletha init --local` again with the same options and
+merge any custom checks back into the new file. Follow step 1 from the work tree: install under
+the printed prefix, then create the baseline. After fixing violations, run the same baseline
+command without `--init` to lower the counts. Never commit the baseline. Both the full row and
+the edit command use a fresh report under the local `.aletha/.cache/` and remove it on exit:
+linked work trees share the local folder and must not read each other's reports.
+
 ## What the plan does not do
 
 - It guesses no framework layer for `aletha/no-use-effect`. The existing effects sit in the baseline; a repository that has a layer where effects belong adds an entry for it to the config by hand.

@@ -1,5 +1,9 @@
-import { initialGateConfig } from "./init-gate.ts";
-import type { InitialGateConfig, InitialGateInput } from "./init-gate.ts";
+import {
+  RATCHET_ESLINT_CONFIG_PATH,
+  RATCHET_IGNORED_FOLDERS,
+  initialGateConfig,
+} from "./init-gate.ts";
+import type { InitialGateCheck, InitialGateConfig, InitialGateInput } from "./init-gate.ts";
 import { initialPolicy } from "./init-policy.ts";
 import { parsePolicy } from "./policy.ts";
 import type { Policy } from "./policy.ts";
@@ -30,29 +34,87 @@ export function localPolicy({ base }: LocalPolicyAnswers): Policy {
   });
 }
 
-/** What `localGateConfig` is given: the CLI's command line and the repository's scripts. */
-export type LocalGateInput = Pick<InitialGateInput, "cli" | "scripts">;
+/** Local mode installs the linter beside the config, not with the repository's package manager. */
+export type LocalGateInput = Pick<InitialGateInput, "cli" | "scripts"> & {
+  readonly typescript?: boolean;
+};
+
+const CACHE = "$ALETHA_GATE_JUDGE/.aletha/.cache";
+const BASELINE = "$ALETHA_GATE_JUDGE/.aletha/baseline.json";
+
+/**
+ * Linked work trees share the judge. Give each run its own report, including full runs and
+ * baseline updates. ESLint's 1 means findings; any other failure stops before the ratchet.
+ */
+function ratchetRun(cli: string, action: "check" | "edit" | "update --init"): string {
+  const report = `mkdir -p "${CACHE}" && r=$(mktemp "${CACHE}/ratchet-eslint.XXXXXX") && trap 'rm -f "$r"' EXIT`;
+  const eslint = `"$ALETHA_GATE_JUDGE/node_modules/.bin/eslint" --config "$ALETHA_GATE_JUDGE/${RATCHET_ESLINT_CONFIG_PATH}"`;
+  const targets = action === "edit" ? '--no-warn-ignored "$@"' : ".";
+  const lint = `{ ${eslint} --format json --output-file "$r" ${targets} || [ "$?" -eq 1 ]; }`;
+  const command = action === "edit" ? 'check --files "$@"' : action;
+  return `${report} && ${lint} && ${cli} ratchet ${command} --eslint-json "$r" --baseline "${BASELINE}"`;
+}
+
+/** Keep only files the generated config judges: --files refuses a file absent from the report. */
+function ratchetEdit(cli: string, typescript: boolean): string {
+  const ignored = [
+    ...RATCHET_IGNORED_FOLDERS.flatMap((dir) => [`${dir}/*`, `*/${dir}/*`]),
+    ".aletha/*",
+  ];
+  const sources = "*.js|*.mjs|*.cjs|*.jsx" + (typescript ? "|*.ts|*.mts|*.cts|*.tsx" : "");
+  const select = `set -- && for f in {files}; do [ -f "$f" ] || continue; case "$f" in ${ignored.join("|")}) ;; ${sources}) set -- "$@" "$f" ;; esac; done`;
+  return `${select} && if [ "$#" -gt 0 ]; then ${ratchetRun(cli, "edit")}; fi`;
+}
+
+/** Copyable outside a gate: resolve the local folder before running either command. */
+function ratchetSetup(cli: string, typescript: boolean, folder?: string) {
+  const prefix =
+    folder === undefined ? `$(${cli} local path)` : folder.replaceAll(/["\\$`]/g, "\\$&");
+  const packages = `eslint eslint-plugin-aletha${typescript ? " typescript-eslint" : ""}`;
+  const install =
+    folder === undefined
+      ? `(d="${prefix}" && npm install --prefix "$d" ${packages})`
+      : `npm install --prefix "${prefix}" ${packages}`;
+  const init = `(ALETHA_GATE_JUDGE="${prefix}" && ${ratchetRun(cli, "update --init")})`;
+  return { install, init };
+}
+
+function localRatchet(cli: string, typescript: boolean): InitialGateCheck {
+  const { install, init } = ratchetSetup(cli, typescript);
+  return {
+    id: "ratchet",
+    phase: "static",
+    run: ratchetRun(cli, "check"),
+    edit: ratchetEdit(cli, typescript),
+    fix: `install the local linter with \`${install}\`; if the baseline is missing, create it from the work tree with \`${init}\`; fix each new violation at its cause, then run the same command without --init to lower counts`,
+  };
+}
 
 /**
  * The `.aletha/gate.json` of a repository's local folder: one row per script among `lint`,
- * `typecheck` and `test` it has (`initialGateConfig`'s commands), then the built-ins `skills`,
- * `corrections`, `feature-map` (`aletha/map-lint`) and `evidence` (`aletha/evidence`). No ratchet
- * row (its ESLint config and plugin would change the repository's manifest), no build tool rows
- * and no `map-drift` row: the maps are not in git, so local mode has no drift check. Throws
+ * `typecheck` and `test` it has (`initialGateConfig`'s commands), the local ratchet, then the
+ * built-ins `skills`, `corrections`, `feature-map` and `evidence`. No build tool rows, `--base`
+ * or `map-drift`: neither the baseline nor the maps are in git. Throws
  * `initialGateConfig`'s `InitGateError` for a blank or multi-line `cli` or `scripts.run`.
  */
-export function localGateConfig({ cli, scripts }: LocalGateInput): InitialGateConfig & {
+export function localGateConfig({
+  cli,
+  scripts,
+  typescript = false,
+}: LocalGateInput): InitialGateConfig & {
   readonly stop: { readonly next: string; readonly handoff: string };
 } {
   const { checks } = initialGateConfig({
     cli,
     ...(scripts === undefined ? {} : { scripts }),
-    typescript: false,
+    typescript,
   });
   return {
     schema: 1,
     checks: [
-      ...checks.filter(({ id }) => id !== "map-drift"),
+      ...checks.filter(({ use }) => use === undefined),
+      localRatchet(cli.trim(), typescript),
+      ...checks.filter(({ use, id }) => use !== undefined && id !== "map-drift"),
       { id: "evidence", use: "aletha/evidence" },
     ],
     stop: {
@@ -61,3 +123,6 @@ export function localGateConfig({ cli, scripts }: LocalGateInput): InitialGateCo
     },
   };
 }
+
+/** The same instructions as the row's fix, with a known local folder for `init --local`. */
+localGateConfig.ratchetSetup = ratchetSetup;

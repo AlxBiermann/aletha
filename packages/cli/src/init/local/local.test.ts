@@ -32,6 +32,7 @@ const CREATED = [
   ".agents/skills/work-task",
   ".aletha/policy.json",
   ".aletha/gate.json",
+  "eslint.config.ratchet.mjs",
   ".aletha/corrections.jsonl",
 ];
 
@@ -152,7 +153,7 @@ describe("aletha init --local on a reference fixture", SPAWNS, () => {
     expect(report).toEqual([
       `local folder: ${at.folder}`,
       ...CREATED.map((path) => `created: ${path}`),
-      "init: 6 created, 0 updated, 0 kept",
+      "init: 7 created, 0 updated, 0 kept",
     ]);
     expect(snapshot(at.tree)).toBe(before);
     expect(git(at.tree, "status", "--porcelain")).toBe("");
@@ -165,8 +166,8 @@ describe("aletha init --local on a reference fixture", SPAWNS, () => {
     const gate = parseGateConfig(
       JSON.parse(readFileSync(join(at.folder, ".aletha/gate.json"), "utf8")),
     );
-    // The fixture has no lint, typecheck or test script, so only the built-ins.
     expect(gate.checks.map(({ id }) => id)).toEqual([
+      "ratchet",
       "skills",
       "corrections",
       "feature-map",
@@ -195,7 +196,7 @@ describe("aletha init --local on a reference fixture", SPAWNS, () => {
     const written = contents(at.folder);
     const second = init(at);
     expect(second.code).toBe(0);
-    expect(second.out).toContain("init: 0 created, 0 updated, 6 kept");
+    expect(second.out).toContain("init: 0 created, 0 updated, 7 kept");
     expect(second.out.filter((line) => line.startsWith("kept: "))).toEqual(
       CREATED.map((path) => `kept: ${path}`),
     );
@@ -255,6 +256,104 @@ describe("aletha init --local on a reference fixture", SPAWNS, () => {
       `   node /opt/aletha.ts verify lint ${at.folder}/.agents/skills/verify-<app> --require-verified`,
     );
     expect(next.at(-1)).toBe("   node /opt/aletha.ts gate run");
+  });
+});
+
+describe("aletha init --local: ratchet", SPAWNS, () => {
+  const cli = `node ${JSON.stringify(BIN)}`;
+  const gate = ({ tree, env }: Repo, ...args: string[]) =>
+    runCli(["gate", "run", "--only", "ratchet", ...args], { cwd: tree, env });
+
+  function commit(at: Repo, files: Record<string, string>): void {
+    for (const [file, text] of Object.entries(files)) writeFileSync(join(at.tree, file), text);
+    git(at.tree, "add", ...Object.keys(files));
+    git(at.tree, "commit", "-qm", "change the fixture");
+  }
+
+  function linkInstall(folder: string): void {
+    const modules = join(folder, "node_modules");
+    mkdirSync(join(modules, ".bin"), { recursive: true });
+    for (const name of ["eslint", "typescript-eslint"]) {
+      symlinkSync(join(REPO_ROOT, "node_modules", name), join(modules, name));
+    }
+    symlinkSync("../eslint/bin/eslint.js", join(modules, ".bin/eslint"));
+    symlinkSync(join(REPO_ROOT, "packages/eslint-plugin"), join(modules, "eslint-plugin-aletha"));
+  }
+
+  it("ratchet without eslint is red with the local install and baseline commands", () => {
+    const at = repo("missing-linter");
+    const before = snapshot(at.tree);
+    const { out } = init(at, { cli });
+    const first = out.slice(out.indexOf("next:") + 1);
+    expect(first[0]).toMatch(/^1\. .*local baseline/);
+    expect(first[1]).toBe(`   npm install --prefix "${at.folder}" eslint eslint-plugin-aletha`);
+    expect(existsSync(join(at.folder, "node_modules"))).toBe(false);
+    const red = gate(at);
+    expect(red.status).toBe(1);
+    expect(red.output).toContain("gate: RED (ratchet)");
+    expect(red.output).toMatch(/fix: .*npm install --prefix .*eslint eslint-plugin-aletha/);
+    expect(red.output).toContain(`${cli} ratchet update --init --eslint-json`);
+    expect(gate(at, "--edited", "src/App.jsx").status).toBe(1);
+    expect(gate(at, "--edited", "package.json").status).toBe(0);
+    expect(snapshot(at.tree)).toBe(before);
+    expect(git(at.tree, "status", "--porcelain")).toBe("");
+  });
+
+  it("creates and lowers the local baseline and judges only the edited TypeScript files", () => {
+    const at = repo("local $HOME and 'quotes'");
+    const effect = 'import {useEffect} from "react";\nuseEffect(() => {}, []);\n';
+    commit(at, { "tsconfig.json": "{}\n", "src/old.tsx": effect });
+    const before = snapshot(at.tree);
+    const { out } = init(at, { cli });
+    const next = out.slice(out.indexOf("next:") + 1);
+    expect(next[1]).toMatch(/eslint eslint-plugin-aletha typescript-eslint$/);
+    const command = next[2] ?? "";
+    expect(command).toContain(`${cli} ratchet update --init`);
+    linkInstall(at.folder);
+    const baseline = join(at.folder, ".aletha/baseline.json");
+    expect(gate(at).output).toContain(`no baseline at ${baseline}`);
+    const run = (line: string) =>
+      spawnSync("/bin/sh", ["-c", line], { cwd: at.tree, env: at.env, encoding: "utf8" });
+    const created = run(command);
+    expect(created.status, created.stdout + created.stderr).toBe(0);
+    expect(JSON.parse(readFileSync(baseline, "utf8"))).toMatchObject({
+      counts: { "src/old.tsx": { "aletha/no-use-effect": 1 } },
+    });
+    expect(gate(at).status).toBe(0);
+    expect(snapshot(at.tree)).toBe(before);
+    expect(git(at.tree, "status", "--porcelain")).toBe("");
+
+    const file = "src/new effect.tsx";
+    commit(at, { [file]: effect, "src/other.js": "// another violation\n" });
+    const changed = snapshot(at.tree);
+    const red = gate(at);
+    expect(red.status).toBe(1);
+    expect(red.output).toContain(`${file}: aletha/no-use-effect 1 > 0 allowed`);
+    expect(red.output).toContain("Fix: compute the value during render");
+    expect(red.output).toContain("src/other.js: aletha/no-comments");
+    const edit = gate(at, "--edited", file, "package.json");
+    expect(edit.status).toBe(1);
+    expect(edit.output).toContain(`${file}:2:1`);
+    expect(edit.output).not.toContain("src/other.js");
+    expect(gate(at, "--edited", "src/old.tsx").status).toBe(0);
+    expect(snapshot(at.tree)).toBe(changed);
+    expect(git(at.tree, "status", "--porcelain")).toBe("");
+
+    const clean = "export const value: number = 1;\n";
+    commit(at, { [file]: clean, "src/old.tsx": clean, "src/other.js": "" });
+    const lowered = run(command.replace("update --init", "update"));
+    expect(lowered.status, lowered.stdout + lowered.stderr).toBe(0);
+    expect(lowered.stdout).toContain("lowered: src/old.tsx: aletha/no-use-effect 1 → 0");
+    const cache = readdirSync(join(at.folder, ".aletha/.cache"));
+    expect(cache.filter((name) => name.startsWith("ratchet-eslint"))).toEqual([]);
+    const config = join(at.folder, "eslint.config.ratchet.mjs");
+    const custom = `${readFileSync(config, "utf8")}\n// custom\n`;
+    writeFileSync(config, custom);
+    const again = init(at, { cli });
+    expect(again.out).toContain("kept: eslint.config.ratchet.mjs");
+    expect(readFileSync(config, "utf8")).toBe(custom);
+    expect(again.out.join("\n")).not.toMatch(/npm install --prefix|ratchet update --init/);
+    expect(git(at.tree, "status", "--porcelain")).toBe("");
   });
 });
 

@@ -1,16 +1,19 @@
 import {
   CORRECTIONS_PATH,
   GATE_CONFIG_PATH,
+  RATCHET_ESLINT_CONFIG_PATH,
   localGateConfig,
   localPolicy,
   parseGateConfig,
   parsePolicy,
+  presetsForStack,
+  ratchetEslintConfig,
 } from "@aletha/core";
 import { GENERATOR } from "../../verify-skill/index.ts";
 import type { InitInputs } from "../setup/inputs.ts";
 import { planFile, planSkill, readerRefusals } from "../setup/plan.ts";
 import type { Action, Planned } from "../setup/plan.ts";
-import { POLICY_PATH } from "../setup/render.ts";
+import { PLUGIN, POLICY_PATH } from "../setup/render.ts";
 
 /** The local folder's plan: nothing is written while `problems` holds a line. */
 export interface LocalPlan {
@@ -21,19 +24,16 @@ export interface LocalPlan {
 
 const json = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
 
-/** What the local gate config is given: the CLI and, on a root with `package.json`, its scripts. */
-function gateInput({ cli, javascript }: InitInputs) {
-  return javascript === null ? { cli } : { cli, scripts: javascript.scripts };
-}
-
 /**
  * Plans every path `init --local` writes below the local folder `folder`, in the order of the
- * report, with `init`'s rules: the skills, the policy for `base`, the gate config and the
+ * report, with `init`'s rules: the skills, the policy for `base`, the gate and ESLint configs and the
  * empty correction queue. A policy and a gate config the product's reader accepts are kept as they
  * are; one it refuses stops the run. Reads only the planned entries and writes nothing.
  */
 export function planLocal(folder: string, inputs: InitInputs, base: string): LocalPlan {
-  const { cli } = inputs;
+  const { cli, javascript } = inputs;
+  const typescript = javascript?.typescript ?? false;
+  const scripts = javascript === null ? {} : { scripts: javascript.scripts };
   const fix = (what: string) =>
     `correct the file in the local folder (${what}) or move it away, then run again`;
   const planned: Planned[] = [
@@ -48,8 +48,17 @@ export function planLocal(folder: string, inputs: InitInputs, base: string): Loc
     }),
     planFile(folder, {
       path: GATE_CONFIG_PATH,
-      render: () => json(localGateConfig(gateInput(inputs))),
+      render: () => json(localGateConfig({ cli, typescript, ...scripts })),
       refusals: (text) => readerRefusals(text, parseGateConfig, fix("each key named above")),
+    }),
+    planFile(folder, {
+      path: RATCHET_ESLINT_CONFIG_PATH,
+      render: () =>
+        ratchetEslintConfig({
+          presets: javascript === null ? [] : presetsForStack(javascript.stack),
+          typescript,
+          plugin: PLUGIN,
+        }),
     }),
     planFile(folder, { path: CORRECTIONS_PATH, render: () => "" }),
   ];
