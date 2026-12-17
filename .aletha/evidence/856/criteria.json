@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 856,
+  "hash": "411e5f984253cb603f63ce41935f3ba418d53e528115e9235e83d0323a82a7ad",
+  "criteria": "- [ ] **P1** G-6 names the chosen tools: `grep -E '^\\| G-6 \\|.*Checkstyle, SpotBugs, ArchUnit.*Psalm, PHPMD, deptrac' docs/prd.md` exits 0.\n- [ ] **P2** No PMD, PHPStan or PHP_CodeSniffer is left in G-6: `node -e 'const l=require(\"node:fs\").readFileSync(\"docs/prd.md\",\"utf8\").split(\"\\n\").find((x)=>x.startsWith(\"| G-6 |\"));process.exit(/\\b(PMD|PHPStan|PHP_CodeSniffer)\\b/.test(l)?1:0)'` exits 0.\n- [ ] **P3** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-17",
+  "changes": []
+}
