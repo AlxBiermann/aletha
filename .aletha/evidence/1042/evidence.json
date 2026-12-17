@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "issue": 1042,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The reviewer brief leaves the ticket-wide gate to the shipping agent.",
+      "command": "grep -Fi 'leave the ticket-wide gate to the shipping agent' .agents/skills/review-pr/SKILL.md",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1042/P1.txt",
+      "sourceHash": "42745446330c8063f050d8da41d9dd3f784b6d11f14133ed2e712a299fc0f5fc",
+      "changeHash": "53e4860904e38c05cea68ae309c45d937d208ff0fe9b9a9e95056cacb5654ff3"
+    },
+    {
+      "id": "P2",
+      "claim": "Both reviewer incidents link to the review skill.",
+      "command": "node -e 'const r=require(\"node:fs\").readFileSync(\".aletha/corrections.jsonl\",\"utf8\").trim().split(\"\\n\").map(JSON.parse);process.exit([757,934].every(n=>r.some(x=>x.class===\"duplicate-review-gate\"&&x.source.endsWith(\"/issues/\"+n)&&x.rule===\".agents/skills/review-pr/SKILL.md\"))?0:1)'",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1042/P2.txt",
+      "sourceHash": "42745446330c8063f050d8da41d9dd3f784b6d11f14133ed2e712a299fc0f5fc",
+      "changeHash": "53e4860904e38c05cea68ae309c45d937d208ff0fe9b9a9e95056cacb5654ff3"
+    },
+    {
+      "id": "P3",
+      "claim": "The static gate passes after independent review.",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1042/P3.txt",
+      "sourceHash": "42745446330c8063f050d8da41d9dd3f784b6d11f14133ed2e712a299fc0f5fc",
+      "changeHash": "53e4860904e38c05cea68ae309c45d937d208ff0fe9b9a9e95056cacb5654ff3"
+    }
+  ]
+}
