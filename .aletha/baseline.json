@@ -25,9 +25,6 @@
     "packages/cli/src/evidence/repo.ts": {
       "aletha/no-swallowed-catch": 1
     },
-    "packages/cli/src/gate/protected-paths.ts": {
-      "complexity": 1
-    },
     "packages/cli/src/gate/publish.ts": {
       "aletha/no-swallowed-catch": 1
     },
@@ -142,9 +139,6 @@
     "packages/core/src/metrics.ts": {
       "aletha/no-swallowed-catch": 1
     },
-    "packages/core/src/policy-paths.ts": {
-      "complexity": 1
-    },
     "packages/core/src/sarif.ts": {
       "aletha/no-swallowed-catch": 2
     },
@@ -235,9 +229,6 @@
     "packages/cli/src/evidence/args.ts": {
       "complexity": [18]
     },
-    "packages/cli/src/gate/protected-paths.ts": {
-      "complexity": [12]
-    },
     "packages/cli/src/ratchet/ratchet.ts": {
       "complexity": [11]
     },
@@ -250,9 +241,6 @@
     },
     "packages/core/src/feature-map.ts": {
       "complexity": [15]
-    },
-    "packages/core/src/policy-paths.ts": {
-      "complexity": [11]
     },
     "tools/gate/checks/agents-md.mjs": {
       "complexity": [17]
