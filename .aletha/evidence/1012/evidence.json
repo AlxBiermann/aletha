@@ -10,8 +10,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1012/P1.txt",
-      "sourceHash": "e923029784c7141254fca119cfe43e78ede04fdc092dde00b83ef8b37117c1ca",
-      "changeHash": "6c0c2b4c68bc69b4beab49fd696886ffc1fb2e5fe14fce8622f505397000fe04"
+      "sourceHash": "c8f1ad4953934ed7de4ccfa2c4263e6bde66c47973b1d5235c9efef31508e19b",
+      "changeHash": "047d21c58a3aaeaed37e21c03d7c70a5d47a2ebcf41acfb248f11fd1b8649da1"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1012/P2.txt",
-      "sourceHash": "e923029784c7141254fca119cfe43e78ede04fdc092dde00b83ef8b37117c1ca",
-      "changeHash": "6c0c2b4c68bc69b4beab49fd696886ffc1fb2e5fe14fce8622f505397000fe04"
+      "sourceHash": "c8f1ad4953934ed7de4ccfa2c4263e6bde66c47973b1d5235c9efef31508e19b",
+      "changeHash": "047d21c58a3aaeaed37e21c03d7c70a5d47a2ebcf41acfb248f11fd1b8649da1"
     },
     {
       "id": "P3",
@@ -31,8 +31,8 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".aletha/evidence/1012/P3.txt",
-      "sourceHash": "e923029784c7141254fca119cfe43e78ede04fdc092dde00b83ef8b37117c1ca",
-      "changeHash": "6c0c2b4c68bc69b4beab49fd696886ffc1fb2e5fe14fce8622f505397000fe04"
+      "sourceHash": "c8f1ad4953934ed7de4ccfa2c4263e6bde66c47973b1d5235c9efef31508e19b",
+      "changeHash": "047d21c58a3aaeaed37e21c03d7c70a5d47a2ebcf41acfb248f11fd1b8649da1"
     },
     {
       "id": "P4",
@@ -42,8 +42,8 @@
       "expectOutput": "^drive correct-propose: ok$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1012/P4.txt",
-      "sourceHash": "e923029784c7141254fca119cfe43e78ede04fdc092dde00b83ef8b37117c1ca",
-      "changeHash": "6c0c2b4c68bc69b4beab49fd696886ffc1fb2e5fe14fce8622f505397000fe04"
+      "sourceHash": "c8f1ad4953934ed7de4ccfa2c4263e6bde66c47973b1d5235c9efef31508e19b",
+      "changeHash": "047d21c58a3aaeaed37e21c03d7c70a5d47a2ebcf41acfb248f11fd1b8649da1"
     },
     {
       "id": "P5",
@@ -53,8 +53,8 @@
       "expectOutput": "^drive correct: ok$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1012/P5.txt",
-      "sourceHash": "e923029784c7141254fca119cfe43e78ede04fdc092dde00b83ef8b37117c1ca",
-      "changeHash": "6c0c2b4c68bc69b4beab49fd696886ffc1fb2e5fe14fce8622f505397000fe04"
+      "sourceHash": "c8f1ad4953934ed7de4ccfa2c4263e6bde66c47973b1d5235c9efef31508e19b",
+      "changeHash": "047d21c58a3aaeaed37e21c03d7c70a5d47a2ebcf41acfb248f11fd1b8649da1"
     },
     {
       "id": "P6",
@@ -64,8 +64,8 @@
       "expectOutput": "^true$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1012/P6.txt",
-      "sourceHash": "e923029784c7141254fca119cfe43e78ede04fdc092dde00b83ef8b37117c1ca",
-      "changeHash": "6c0c2b4c68bc69b4beab49fd696886ffc1fb2e5fe14fce8622f505397000fe04"
+      "sourceHash": "c8f1ad4953934ed7de4ccfa2c4263e6bde66c47973b1d5235c9efef31508e19b",
+      "changeHash": "047d21c58a3aaeaed37e21c03d7c70a5d47a2ebcf41acfb248f11fd1b8649da1"
     },
     {
       "id": "P7",
@@ -75,8 +75,18 @@
       "expectOutput": "^[+]- [*][*]Shown in:[*][*] #1012$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1012/P7.txt",
-      "sourceHash": "e923029784c7141254fca119cfe43e78ede04fdc092dde00b83ef8b37117c1ca",
-      "changeHash": "6c0c2b4c68bc69b4beab49fd696886ffc1fb2e5fe14fce8622f505397000fe04"
+      "sourceHash": "c8f1ad4953934ed7de4ccfa2c4263e6bde66c47973b1d5235c9efef31508e19b",
+      "changeHash": "047d21c58a3aaeaed37e21c03d7c70a5d47a2ebcf41acfb248f11fd1b8649da1"
+    },
+    {
+      "id": "P8",
+      "claim": "Static checks pass after the correction refactor and independent review.",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1012/P8.txt",
+      "sourceHash": "c8f1ad4953934ed7de4ccfa2c4263e6bde66c47973b1d5235c9efef31508e19b",
+      "changeHash": "047d21c58a3aaeaed37e21c03d7c70a5d47a2ebcf41acfb248f11fd1b8649da1"
     }
   ]
 }

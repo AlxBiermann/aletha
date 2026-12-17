@@ -208,43 +208,43 @@ exit 1
 ok
 
 ## local folder: add appends PR 3 to the local folder's queue
-$ ALETHA_HOME=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-NIbhbk/home aletha correct add --class missing-evidence --source https://github.com/acme/widgets/pull/3 --note No proof run.   (cwd: temp repo)
-correct add: appended missing-evidence (2026-12-17) to /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-NIbhbk/home/app-3dffb4f0/.aletha/corrections.jsonl
+$ ALETHA_HOME=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-gTpRU7/home aletha correct add --class missing-evidence --source https://github.com/acme/widgets/pull/3 --note No proof run.   (cwd: temp repo)
+correct add: appended missing-evidence (2026-12-17) to /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-gTpRU7/home/app-21239030/.aletha/corrections.jsonl
 exit 0
 git status --porcelain: empty
 ok
 
 ## local folder: add appends PR 6 to the local folder's queue
-$ ALETHA_HOME=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-NIbhbk/home aletha correct add --class missing-evidence --source https://github.com/acme/widgets/pull/6 --note No proof run.   (cwd: temp repo)
-correct add: appended missing-evidence (2026-12-17) to /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-NIbhbk/home/app-3dffb4f0/.aletha/corrections.jsonl
+$ ALETHA_HOME=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-gTpRU7/home aletha correct add --class missing-evidence --source https://github.com/acme/widgets/pull/6 --note No proof run.   (cwd: temp repo)
+correct add: appended missing-evidence (2026-12-17) to /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-gTpRU7/home/app-21239030/.aletha/corrections.jsonl
 exit 0
 git status --porcelain: empty
 ok
 
 ## local folder: check reads the local folder's queue
-$ ALETHA_HOME=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-NIbhbk/home aletha correct check   (cwd: temp repo)
+$ ALETHA_HOME=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-gTpRU7/home aletha correct check   (cwd: temp repo)
 corrections ok: 2 line(s)
 exit 0
 git status --porcelain: empty
 ok
 
 ## local folder: report reads it
-$ ALETHA_HOME=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-NIbhbk/home aletha correct report   (cwd: temp repo)
+$ ALETHA_HOME=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-gTpRU7/home aletha correct report   (cwd: temp repo)
 missing-evidence 2
 exit 0
 git status --porcelain: empty
 ok
 
 ## local folder: collect without --file is not part of local mode
-$ ALETHA_HOME=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-NIbhbk/home aletha correct collect --since 2020-01-01   (cwd: temp repo)
-correct collect: not part of local mode: it reads committed history, and this repository keeps its Aletha files in /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-NIbhbk/home/app-3dffb4f0; pass --file <path> for a queue of your choice
+$ ALETHA_HOME=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-gTpRU7/home aletha correct collect --since 2020-01-01   (cwd: temp repo)
+correct collect: not part of local mode: it reads committed history, and this repository keeps its Aletha files in /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-gTpRU7/home/app-21239030; pass --file <path> for a queue of your choice
 exit 1
 git status --porcelain: empty
 ok
 
 ## local folder: propose without --file is not part of local mode
-$ ALETHA_HOME=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-NIbhbk/home aletha correct propose /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-WXN9XS/proposal.json --no-run   (cwd: temp repo)
-correct propose: not part of local mode: it reads a cited commit, and this repository keeps its Aletha files in /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-NIbhbk/home/app-3dffb4f0; pass --file <path> for a queue of your choice
+$ ALETHA_HOME=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-gTpRU7/home aletha correct propose /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-EzXUfi/proposal.json --no-run   (cwd: temp repo)
+correct propose: not part of local mode: it reads a cited commit, and this repository keeps its Aletha files in /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-gTpRU7/home/app-21239030; pass --file <path> for a queue of your choice
 exit 1
 git status --porcelain: empty
 ok
