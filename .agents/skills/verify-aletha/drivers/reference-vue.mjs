@@ -152,9 +152,13 @@ export default async function drive() {
   try {
     try {
       await driveApp(web, origin);
-    } finally {
-      await web("close the session", ["close"], ["closed: session <session>"]);
+    } catch (error) {
+      await web("clean up after failure", ["close"]).catch((cleanup) =>
+        console.error(cleanup.message),
+      );
+      throw error;
     }
+    await web("close the session", ["close"], ["closed: session <session>"], ["was not open"]);
     const list = await command("list sessions", PLAYWRIGHT, ["cli", "list"]);
     if (!/### Browsers|\(no browsers\)/.test(list) || list.includes(`- ${SESSION}:`)) {
       throw new DriveFailure("playwright cli list did not confirm the session is gone");
