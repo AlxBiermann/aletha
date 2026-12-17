@@ -54,6 +54,16 @@
       "transcript": ".aletha/evidence/842/P5.txt",
       "sourceHash": "d9d7cbdeda2e2d116030656e2f9c901a97a5af799d179a0b2b3da7d70f46b2a7",
       "changeHash": "865e4e9dd23381e77f56e88be737773aaec71e357b891c6ba536f4cc7c722e43"
+    },
+    {
+      "id": "P6",
+      "claim": "The static gate passes with the Solid fixture checks and updated detection map",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/842/P6.txt",
+      "sourceHash": "72ee769371e742dac39291b0683ffe9d2fadecae04188ea87ed4d67d2fa6d6da",
+      "changeHash": "865e4e9dd23381e77f56e88be737773aaec71e357b891c6ba536f4cc7c722e43"
     }
   ]
 }

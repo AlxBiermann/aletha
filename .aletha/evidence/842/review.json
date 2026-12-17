@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 842,
+  "reviewer": "omp task Review842",
+  "changedHash": "865e4e9dd23381e77f56e88be737773aaec71e357b891c6ba536f4cc7c722e43",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/init/gate-plan.test.ts",
+      "line": 377,
+      "summary": "`source.replace(\"export function App() {\", …)` silently does nothing if the fixture's `App` signature changes, which would show up later as a confusing \"green\" failure. Add `expect(source).toContain(\"export function App() {\")` first, as the baseline test does with `expect(original).toContain(effect)`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/features/init-detect.md",
+      "line": 26,
+      "summary": "The claim that `aletha init` adds the `solid` preset on top of `node` is about `init`'s presets, which the `init-detect` driver never checks (`init-gate.test.ts` and `gate-plan.test.ts` do). Name those tests next to the claim, or move it to the map whose driver runs `init`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/features/init-detect.md",
+      "line": 94,
+      "summary": "The inserted sentence leaves a 109-character line where the paragraph around it wraps near 95 columns. Re-wrap the paragraph.",
+      "resolution": "fixed"
+    }
+  ]
+}
