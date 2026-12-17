@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 843,
+  "reviewer": "omp task SolidColdReview",
+  "changedHash": "8cf0da0663399df722ad75f984e009e6530590c75e9d46da7df5b4d0b16cfe29",
+  "verdict": "approve",
+  "findings": []
+}
