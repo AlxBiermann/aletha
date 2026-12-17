@@ -10,7 +10,7 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/885/P1.txt",
-      "sourceHash": "c6180f4a94acfcecc9855056c2dbb4821a432d9937009d41009f53c64a29d443",
+      "sourceHash": "168f0a71a296ca8151278a728270c7749c308c92e0924feaa1abd40bf691e1bd",
       "changeHash": "8ed94b32e5b7450287b677ce6f5fe015a4d4325f5d22ab73c981f8cadeb8a572"
     },
     {
@@ -21,7 +21,7 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/885/P2.txt",
-      "sourceHash": "c6180f4a94acfcecc9855056c2dbb4821a432d9937009d41009f53c64a29d443",
+      "sourceHash": "168f0a71a296ca8151278a728270c7749c308c92e0924feaa1abd40bf691e1bd",
       "changeHash": "8ed94b32e5b7450287b677ce6f5fe015a4d4325f5d22ab73c981f8cadeb8a572"
     },
     {
@@ -32,7 +32,7 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/885/P3.txt",
-      "sourceHash": "c6180f4a94acfcecc9855056c2dbb4821a432d9937009d41009f53c64a29d443",
+      "sourceHash": "168f0a71a296ca8151278a728270c7749c308c92e0924feaa1abd40bf691e1bd",
       "changeHash": "8ed94b32e5b7450287b677ce6f5fe015a4d4325f5d22ab73c981f8cadeb8a572"
     },
     {
@@ -43,7 +43,7 @@
       "expectOutput": "baseline_violations[\\s\\S]*drive metrics-summary: ok",
       "exitCode": 0,
       "transcript": ".aletha/evidence/885/P4.txt",
-      "sourceHash": "c6180f4a94acfcecc9855056c2dbb4821a432d9937009d41009f53c64a29d443",
+      "sourceHash": "168f0a71a296ca8151278a728270c7749c308c92e0924feaa1abd40bf691e1bd",
       "changeHash": "8ed94b32e5b7450287b677ce6f5fe015a4d4325f5d22ab73c981f8cadeb8a572"
     },
     {
@@ -54,7 +54,7 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/885/P5.txt",
-      "sourceHash": "c6180f4a94acfcecc9855056c2dbb4821a432d9937009d41009f53c64a29d443",
+      "sourceHash": "168f0a71a296ca8151278a728270c7749c308c92e0924feaa1abd40bf691e1bd",
       "changeHash": "8ed94b32e5b7450287b677ce6f5fe015a4d4325f5d22ab73c981f8cadeb8a572"
     },
     {
@@ -65,7 +65,7 @@
       "expectOutput": "^1$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/885/P6.txt",
-      "sourceHash": "c6180f4a94acfcecc9855056c2dbb4821a432d9937009d41009f53c64a29d443",
+      "sourceHash": "168f0a71a296ca8151278a728270c7749c308c92e0924feaa1abd40bf691e1bd",
       "changeHash": "8ed94b32e5b7450287b677ce6f5fe015a4d4325f5d22ab73c981f8cadeb8a572"
     },
     {
@@ -76,7 +76,17 @@
       "expectOutput": "^[1-9]$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/885/P7.txt",
-      "sourceHash": "c6180f4a94acfcecc9855056c2dbb4821a432d9937009d41009f53c64a29d443",
+      "sourceHash": "168f0a71a296ca8151278a728270c7749c308c92e0924feaa1abd40bf691e1bd",
+      "changeHash": "8ed94b32e5b7450287b677ce6f5fe015a4d4325f5d22ab73c981f8cadeb8a572"
+    },
+    {
+      "id": "P8",
+      "claim": "The static gate passes on the reviewed daily baseline summary",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/885/P8.txt",
+      "sourceHash": "168f0a71a296ca8151278a728270c7749c308c92e0924feaa1abd40bf691e1bd",
       "changeHash": "8ed94b32e5b7450287b677ce6f5fe015a4d4325f5d22ab73c981f8cadeb8a572"
     }
   ]
