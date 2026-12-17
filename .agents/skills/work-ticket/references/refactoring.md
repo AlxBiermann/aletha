@@ -118,3 +118,12 @@ more section below, with `- **Shown in:** #<ticket>`.
 - **Recipe:** Put only `new RegExp(pattern)` in the `try` block. Return `false` for a `SyntaxError`
   so the schema reports the offending key with its usual message. Rethrow any other error.
 - **Shown in:** #1027
+
+## Separate token recognition from consumption and verdicts from display
+
+- **Smell:** a glob compiler checks segment boundaries while escaping literals and advancing its
+  cursor. A CLI check mixes its exit decision with printing names that may need quoting.
+- **Recipe:** recognize a whole `**` segment in a predicate, leaving the loop to consume the
+  following slash only for `**/`. Translate single characters separately. Give the CLI a hit
+  printer and keep the decision to quote a name separate from escaping it.
+- **Shown in:** #1014
