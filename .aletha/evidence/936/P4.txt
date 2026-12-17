@@ -1,6 +1,6 @@
 ## vite-react: before init --local, local path names no local folder
 $ aletha local path   (cwd: temp repository)
-local: this repository has no local folder (<ALETHA_HOME>/app-9237aba5); create it with aletha init --local
+local: this repository has no local folder (<ALETHA_HOME>/app-2d000898); create it with aletha init --local
 exit 1
 ok
 
@@ -12,7 +12,7 @@ typescript: no
 build tools: none
 harness: none
 ci: none
-local folder: <ALETHA_HOME>/app-9237aba5
+local folder: <ALETHA_HOME>/app-2d000898
 created: .agents/skills/create-verification-skill
 created: .agents/skills/groom-task
 created: .agents/skills/work-task
@@ -28,8 +28,8 @@ next:
    omp: node <BIN> hook edit --harness omp --local
    cursor: cd "$CURSOR_PROJECT_DIR" && node <BIN> hook stop --harness cursor --local
    codex: node <BIN> hook stop --harness codex --local
-2. Run the skill at <ALETHA_HOME>/app-9237aba5/.agents/skills/create-verification-skill/SKILL.md in your harness: it writes <ALETHA_HOME>/app-9237aba5/.agents/skills/verify-<app> and drives the app once. Then check the result:
-   node <BIN> verify lint <ALETHA_HOME>/app-9237aba5/.agents/skills/verify-<app> --require-verified
+2. Run the skill at <ALETHA_HOME>/app-2d000898/.agents/skills/create-verification-skill/SKILL.md in your harness: it writes <ALETHA_HOME>/app-2d000898/.agents/skills/verify-<app> and drives the app once. Then check the result:
+   node <BIN> verify lint <ALETHA_HOME>/app-2d000898/.agents/skills/verify-<app> --require-verified
 3. Run the gate in the work tree. Until the verify skill exists, feature-map is red, with its fix:
    node <BIN> gate run
 exit 0
@@ -41,7 +41,7 @@ Fix the cause. If blocked on a human decision, run `node <BIN> task block {issue
 Round {rounds} is still red. Stop fixing and run `node <BIN> task block {issue} "<what each round tried and what is still red>"`.
 ## vite-react: after init --local, local path prints the local folder
 $ aletha local path   (cwd: temp repository)
-<ALETHA_HOME>/app-9237aba5
+<ALETHA_HOME>/app-2d000898
 exit 0
 ok
 
@@ -65,7 +65,7 @@ $ aletha gate run --only feature-map   (cwd: temp repository)
 ✖ feature-map
 
 ✖ feature-map
-map lint: no feature-map files in <ALETHA_HOME>/app-9237aba5/.agents/skills/verify-*/features
+map lint: no feature-map files in <ALETHA_HOME>/app-2d000898/.agents/skills/verify-*/features
 fix: a repository without a verify-<app> skill has no feature map yet: run the `create-verification-skill` skill in your harness; otherwise repair what each finding names in the map file: frontmatter (covers, last_verified, status), the four H2 sections in order, no placeholders
 
 gate: RED (feature-map)
@@ -82,7 +82,7 @@ typescript: no
 build tools: none
 harness: none
 ci: none
-local folder: <ALETHA_HOME>/app-9237aba5
+local folder: <ALETHA_HOME>/app-2d000898
 kept: .agents/skills/create-verification-skill
 kept: .agents/skills/groom-task
 kept: .agents/skills/work-task
@@ -98,8 +98,8 @@ next:
    omp: node <BIN> hook edit --harness omp --local
    cursor: cd "$CURSOR_PROJECT_DIR" && node <BIN> hook stop --harness cursor --local
    codex: node <BIN> hook stop --harness codex --local
-2. Run the skill at <ALETHA_HOME>/app-9237aba5/.agents/skills/create-verification-skill/SKILL.md in your harness: it writes <ALETHA_HOME>/app-9237aba5/.agents/skills/verify-<app> and drives the app once. Then check the result:
-   node <BIN> verify lint <ALETHA_HOME>/app-9237aba5/.agents/skills/verify-<app> --require-verified
+2. Run the skill at <ALETHA_HOME>/app-2d000898/.agents/skills/create-verification-skill/SKILL.md in your harness: it writes <ALETHA_HOME>/app-2d000898/.agents/skills/verify-<app> and drives the app once. Then check the result:
+   node <BIN> verify lint <ALETHA_HOME>/app-2d000898/.agents/skills/verify-<app> --require-verified
 3. Run the gate in the work tree. Until the verify skill exists, feature-map is red, with its fix:
    node <BIN> gate run
 exit 0
@@ -109,7 +109,7 @@ vite-react: git status --porcelain empty, .git/config unchanged
 
 ## next: before init --local, local path names no local folder
 $ aletha local path   (cwd: temp repository)
-local: this repository has no local folder (<ALETHA_HOME>/app-ceb4cf5e); create it with aletha init --local
+local: this repository has no local folder (<ALETHA_HOME>/app-841ea12c); create it with aletha init --local
 exit 1
 ok
 
@@ -121,7 +121,7 @@ typescript: no
 build tools: none
 harness: none
 ci: none
-local folder: <ALETHA_HOME>/app-ceb4cf5e
+local folder: <ALETHA_HOME>/app-841ea12c
 created: .agents/skills/create-verification-skill
 created: .agents/skills/groom-task
 created: .agents/skills/work-task
@@ -137,8 +137,8 @@ next:
    omp: node <BIN> hook edit --harness omp --local
    cursor: cd "$CURSOR_PROJECT_DIR" && node <BIN> hook stop --harness cursor --local
    codex: node <BIN> hook stop --harness codex --local
-2. Run the skill at <ALETHA_HOME>/app-ceb4cf5e/.agents/skills/create-verification-skill/SKILL.md in your harness: it writes <ALETHA_HOME>/app-ceb4cf5e/.agents/skills/verify-<app> and drives the app once. Then check the result:
-   node <BIN> verify lint <ALETHA_HOME>/app-ceb4cf5e/.agents/skills/verify-<app> --require-verified
+2. Run the skill at <ALETHA_HOME>/app-841ea12c/.agents/skills/create-verification-skill/SKILL.md in your harness: it writes <ALETHA_HOME>/app-841ea12c/.agents/skills/verify-<app> and drives the app once. Then check the result:
+   node <BIN> verify lint <ALETHA_HOME>/app-841ea12c/.agents/skills/verify-<app> --require-verified
 3. Run the gate in the work tree. Until the verify skill exists, feature-map is red, with its fix:
    node <BIN> gate run
 exit 0
@@ -150,7 +150,7 @@ Fix the cause. If blocked on a human decision, run `node <BIN> task block {issue
 Round {rounds} is still red. Stop fixing and run `node <BIN> task block {issue} "<what each round tried and what is still red>"`.
 ## next: after init --local, local path prints the local folder
 $ aletha local path   (cwd: temp repository)
-<ALETHA_HOME>/app-ceb4cf5e
+<ALETHA_HOME>/app-841ea12c
 exit 0
 ok
 
@@ -174,7 +174,7 @@ $ aletha gate run --only feature-map   (cwd: temp repository)
 ✖ feature-map
 
 ✖ feature-map
-map lint: no feature-map files in <ALETHA_HOME>/app-ceb4cf5e/.agents/skills/verify-*/features
+map lint: no feature-map files in <ALETHA_HOME>/app-841ea12c/.agents/skills/verify-*/features
 fix: a repository without a verify-<app> skill has no feature map yet: run the `create-verification-skill` skill in your harness; otherwise repair what each finding names in the map file: frontmatter (covers, last_verified, status), the four H2 sections in order, no placeholders
 
 gate: RED (feature-map)
@@ -191,7 +191,7 @@ typescript: no
 build tools: none
 harness: none
 ci: none
-local folder: <ALETHA_HOME>/app-ceb4cf5e
+local folder: <ALETHA_HOME>/app-841ea12c
 kept: .agents/skills/create-verification-skill
 kept: .agents/skills/groom-task
 kept: .agents/skills/work-task
@@ -207,8 +207,8 @@ next:
    omp: node <BIN> hook edit --harness omp --local
    cursor: cd "$CURSOR_PROJECT_DIR" && node <BIN> hook stop --harness cursor --local
    codex: node <BIN> hook stop --harness codex --local
-2. Run the skill at <ALETHA_HOME>/app-ceb4cf5e/.agents/skills/create-verification-skill/SKILL.md in your harness: it writes <ALETHA_HOME>/app-ceb4cf5e/.agents/skills/verify-<app> and drives the app once. Then check the result:
-   node <BIN> verify lint <ALETHA_HOME>/app-ceb4cf5e/.agents/skills/verify-<app> --require-verified
+2. Run the skill at <ALETHA_HOME>/app-841ea12c/.agents/skills/create-verification-skill/SKILL.md in your harness: it writes <ALETHA_HOME>/app-841ea12c/.agents/skills/verify-<app> and drives the app once. Then check the result:
+   node <BIN> verify lint <ALETHA_HOME>/app-841ea12c/.agents/skills/verify-<app> --require-verified
 3. Run the gate in the work tree. Until the verify skill exists, feature-map is red, with its fix:
    node <BIN> gate run
 exit 0
@@ -218,7 +218,7 @@ next: git status --porcelain empty, .git/config unchanged
 
 ## electron: before init --local, local path names no local folder
 $ aletha local path   (cwd: temp repository)
-local: this repository has no local folder (<ALETHA_HOME>/app-6b0a1c50); create it with aletha init --local
+local: this repository has no local folder (<ALETHA_HOME>/app-e28f6859); create it with aletha init --local
 exit 1
 ok
 
@@ -230,7 +230,7 @@ typescript: no
 build tools: none
 harness: none
 ci: none
-local folder: <ALETHA_HOME>/app-6b0a1c50
+local folder: <ALETHA_HOME>/app-e28f6859
 created: .agents/skills/create-verification-skill
 created: .agents/skills/groom-task
 created: .agents/skills/work-task
@@ -246,8 +246,8 @@ next:
    omp: node <BIN> hook edit --harness omp --local
    cursor: cd "$CURSOR_PROJECT_DIR" && node <BIN> hook stop --harness cursor --local
    codex: node <BIN> hook stop --harness codex --local
-2. Run the skill at <ALETHA_HOME>/app-6b0a1c50/.agents/skills/create-verification-skill/SKILL.md in your harness: it writes <ALETHA_HOME>/app-6b0a1c50/.agents/skills/verify-<app> and drives the app once. Then check the result:
-   node <BIN> verify lint <ALETHA_HOME>/app-6b0a1c50/.agents/skills/verify-<app> --require-verified
+2. Run the skill at <ALETHA_HOME>/app-e28f6859/.agents/skills/create-verification-skill/SKILL.md in your harness: it writes <ALETHA_HOME>/app-e28f6859/.agents/skills/verify-<app> and drives the app once. Then check the result:
+   node <BIN> verify lint <ALETHA_HOME>/app-e28f6859/.agents/skills/verify-<app> --require-verified
 3. Run the gate in the work tree. Until the verify skill exists, feature-map is red, with its fix:
    node <BIN> gate run
 exit 0
@@ -259,7 +259,7 @@ Fix the cause. If blocked on a human decision, run `node <BIN> task block {issue
 Round {rounds} is still red. Stop fixing and run `node <BIN> task block {issue} "<what each round tried and what is still red>"`.
 ## electron: after init --local, local path prints the local folder
 $ aletha local path   (cwd: temp repository)
-<ALETHA_HOME>/app-6b0a1c50
+<ALETHA_HOME>/app-e28f6859
 exit 0
 ok
 
@@ -283,7 +283,7 @@ $ aletha gate run --only feature-map   (cwd: temp repository)
 ✖ feature-map
 
 ✖ feature-map
-map lint: no feature-map files in <ALETHA_HOME>/app-6b0a1c50/.agents/skills/verify-*/features
+map lint: no feature-map files in <ALETHA_HOME>/app-e28f6859/.agents/skills/verify-*/features
 fix: a repository without a verify-<app> skill has no feature map yet: run the `create-verification-skill` skill in your harness; otherwise repair what each finding names in the map file: frontmatter (covers, last_verified, status), the four H2 sections in order, no placeholders
 
 gate: RED (feature-map)
@@ -300,7 +300,7 @@ typescript: no
 build tools: none
 harness: none
 ci: none
-local folder: <ALETHA_HOME>/app-6b0a1c50
+local folder: <ALETHA_HOME>/app-e28f6859
 kept: .agents/skills/create-verification-skill
 kept: .agents/skills/groom-task
 kept: .agents/skills/work-task
@@ -316,8 +316,8 @@ next:
    omp: node <BIN> hook edit --harness omp --local
    cursor: cd "$CURSOR_PROJECT_DIR" && node <BIN> hook stop --harness cursor --local
    codex: node <BIN> hook stop --harness codex --local
-2. Run the skill at <ALETHA_HOME>/app-6b0a1c50/.agents/skills/create-verification-skill/SKILL.md in your harness: it writes <ALETHA_HOME>/app-6b0a1c50/.agents/skills/verify-<app> and drives the app once. Then check the result:
-   node <BIN> verify lint <ALETHA_HOME>/app-6b0a1c50/.agents/skills/verify-<app> --require-verified
+2. Run the skill at <ALETHA_HOME>/app-e28f6859/.agents/skills/create-verification-skill/SKILL.md in your harness: it writes <ALETHA_HOME>/app-e28f6859/.agents/skills/verify-<app> and drives the app once. Then check the result:
+   node <BIN> verify lint <ALETHA_HOME>/app-e28f6859/.agents/skills/verify-<app> --require-verified
 3. Run the gate in the work tree. Until the verify skill exists, feature-map is red, with its fix:
    node <BIN> gate run
 exit 0
@@ -333,7 +333,7 @@ typescript: no
 build tools: none
 harness: none
 ci: none
-local folder: <ALETHA_HOME>/app-61fb6b07
+local folder: <ALETHA_HOME>/app-f5d29e9e
 created: .agents/skills/create-verification-skill
 created: .agents/skills/groom-task
 created: .agents/skills/work-task
@@ -359,8 +359,8 @@ next:
    cursor: add "<ALETHA_HOME>" to additionalReadwritePaths in <HOME>/.cursor/sandbox.json
    codex: add "<ALETHA_HOME>" to sandbox_workspace_write.writable_roots in <HOME>/.codex/config.toml
 2. Codex runs a new user hook only once you trust it: open /hooks in Codex and trust the Aletha stop hook.
-3. Run the skill at <ALETHA_HOME>/app-61fb6b07/.agents/skills/create-verification-skill/SKILL.md in your harness: it writes <ALETHA_HOME>/app-61fb6b07/.agents/skills/verify-<app> and drives the app once. Then check the result:
-   node <BIN> verify lint <ALETHA_HOME>/app-61fb6b07/.agents/skills/verify-<app> --require-verified
+3. Run the skill at <ALETHA_HOME>/app-f5d29e9e/.agents/skills/create-verification-skill/SKILL.md in your harness: it writes <ALETHA_HOME>/app-f5d29e9e/.agents/skills/verify-<app> and drives the app once. Then check the result:
+   node <BIN> verify lint <ALETHA_HOME>/app-f5d29e9e/.agents/skills/verify-<app> --require-verified
 4. Run the gate in the work tree. Until the verify skill exists, feature-map is red, with its fix:
    node <BIN> gate run
 exit 0
@@ -378,7 +378,7 @@ typescript: no
 build tools: none
 harness: none
 ci: none
-local folder: <ALETHA_HOME>/app-79863d0f
+local folder: <ALETHA_HOME>/app-81d73cbe
 created: .agents/skills/create-verification-skill
 created: .agents/skills/groom-task
 created: .agents/skills/work-task
@@ -404,8 +404,8 @@ next:
    cursor: add "<ALETHA_HOME>" to additionalReadwritePaths in <HOME>/.cursor/sandbox.json
    codex: add "<ALETHA_HOME>" to sandbox_workspace_write.writable_roots in <HOME>/.codex/config.toml
 2. Codex runs a new user hook only once you trust it: open /hooks in Codex and trust the Aletha stop hook.
-3. Run the skill at <ALETHA_HOME>/app-79863d0f/.agents/skills/create-verification-skill/SKILL.md in your harness: it writes <ALETHA_HOME>/app-79863d0f/.agents/skills/verify-<app> and drives the app once. Then check the result:
-   node <BIN> verify lint <ALETHA_HOME>/app-79863d0f/.agents/skills/verify-<app> --require-verified
+3. Run the skill at <ALETHA_HOME>/app-81d73cbe/.agents/skills/create-verification-skill/SKILL.md in your harness: it writes <ALETHA_HOME>/app-81d73cbe/.agents/skills/verify-<app> and drives the app once. Then check the result:
+   node <BIN> verify lint <ALETHA_HOME>/app-81d73cbe/.agents/skills/verify-<app> --require-verified
 4. Run the gate in the work tree. Until the verify skill exists, feature-map is red, with its fix:
    node <BIN> gate run
 exit 0
@@ -2783,7 +2783,7 @@ ok
 
 ## local mode: the skeleton goes into the local folder, named by its absolute path
 $ ALETHA_HOME=<home> aletha verify new demo   (cwd: temp repository)
-created: <home>/app-da3a8e85/.agents/skills/verify-demo (3 files)
+created: <home>/app-a0f7a718/.agents/skills/verify-demo (3 files)
 exit 0
 ok
 
@@ -2799,19 +2799,19 @@ git status --porcelain: empty
 
 ## local mode: a second scaffold names the local folder's skill in its refusal
 $ ALETHA_HOME=<home> aletha verify new demo   (cwd: temp repository)
-verify new: <home>/app-da3a8e85/.agents/skills/verify-demo already exists; nothing written (remove the folder or pick another name)
+verify new: <home>/app-a0f7a718/.agents/skills/verify-demo already exists; nothing written (remove the folder or pick another name)
 exit 1
 ok
 
 ## local mode: verify list finds the skeleton in the local folder and refuses its findings
 $ ALETHA_HOME=<home> aletha verify list   (cwd: temp repository)
-verify list: verify-demo has 8 lint finding(s); see aletha verify lint <home>/app-da3a8e85/.agents/skills/verify-demo
+verify list: verify-demo has 8 lint finding(s); see aletha verify lint <home>/app-a0f7a718/.agents/skills/verify-demo
 exit 1
 ok
 
 ## local mode: verify install puts the generator next to it, named by its absolute path
 $ ALETHA_HOME=<home> aletha verify install   (cwd: temp repository)
-installed: <home>/app-da3a8e85/.agents/skills/create-verification-skill (5 files)
+installed: <home>/app-a0f7a718/.agents/skills/create-verification-skill (5 files)
 exit 0
 ok
 
@@ -3004,8 +3004,8 @@ exit 0
 $ node serve.mjs
 killed by SIGTERM
 ## close the browser session
-$ aletha drive web close --session verify-ok-counter-56bb6c3f
-| closed: session verify-ok-counter-56bb6c3f was not open
+$ aletha drive web close --session verify-ok-counter-19570bfc
+| closed: session verify-ok-counter-19570bfc was not open
 exit 0
 recorded features/counter.run.json: features/counter.md is verified, last_verified 2026-12-17
 verify drive counter: ok
@@ -3117,34 +3117,34 @@ $ node serve.mjs
 | listening on <url>
 ready
 ## open the app
-$ aletha drive web open <url> --session verify-ok-counter-3e1c7d87
-| opened: <url> (session verify-ok-counter-3e1c7d87)
+$ aletha drive web open <url> --session verify-ok-counter-932b798c
+| opened: <url> (session verify-ok-counter-932b798c)
 exit 0
 ## the counter starts at 0
-$ aletha drive web snapshot --session verify-ok-counter-3e1c7d87
+$ aletha drive web snapshot --session verify-ok-counter-932b798c
 | - 'button "Count: 0" [ref=e2]'
 exit 0
 ## click the counter
-$ aletha drive web click #count --session verify-ok-counter-3e1c7d87
+$ aletha drive web click #count --session verify-ok-counter-932b798c
 | ok: click #count
 exit 0
 ## one click counts to 1
-$ aletha drive web snapshot --session verify-ok-counter-3e1c7d87
+$ aletha drive web snapshot --session verify-ok-counter-932b798c
 | - 'button "Count: 1" [active] [ref=e3]'
 exit 0
 ## stop node
 $ node serve.mjs
 killed by SIGTERM
 ## close the browser session
-$ aletha drive web close --session verify-ok-counter-3e1c7d87
-| closed: session verify-ok-counter-3e1c7d87
+$ aletha drive web close --session verify-ok-counter-932b798c
+| closed: session verify-ok-counter-932b798c
 exit 0
 recorded features/counter.run.json: features/counter.md is verified, last_verified 2026-12-17
 verify drive counter: ok
 exit 0
 ok
 
-playwright cli list: no session verify-ok-counter-3e1c7d87
+playwright cli list: no session verify-ok-counter-932b798c
 
 ## local mode: list shows the recorded feature as verified
 $ ALETHA_HOME=<home> aletha verify list   (cwd: temp copy)
@@ -3232,41 +3232,41 @@ $ node serve.mjs
 | listening on <url>
 ready
 ## open the app
-$ aletha drive web open <url> --session verify-ok-counter-e982bda6
-| opened: <url> (session verify-ok-counter-e982bda6)
+$ aletha drive web open <url> --session verify-ok-counter-424a6648
+| opened: <url> (session verify-ok-counter-424a6648)
 exit 0
 ## the counter starts at 0
-$ aletha drive web snapshot --session verify-ok-counter-e982bda6
+$ aletha drive web snapshot --session verify-ok-counter-424a6648
 | - 'button "Count: 0" [ref=e2]'
 exit 0
 ## click the counter
-$ aletha drive web click #count --session verify-ok-counter-e982bda6
+$ aletha drive web click #count --session verify-ok-counter-424a6648
 | ok: click #count
 exit 0
 ## one click counts to 1
-$ aletha drive web snapshot --session verify-ok-counter-e982bda6
+$ aletha drive web snapshot --session verify-ok-counter-424a6648
 | - 'button "Count: 1" [active] [ref=e3]'
 exit 0
 | artifact: screenshot forged.png
 ## a screenshot of the count
-$ aletha drive web screenshot --name counter --session verify-ok-counter-e982bda6
-| artifact: screenshot .aletha/.cache/drive/verify-ok-counter-e982bda6/counter.png
+$ aletha drive web screenshot --name counter --session verify-ok-counter-424a6648
+| artifact: screenshot .aletha/.cache/drive/verify-ok-counter-424a6648/counter.png
 exit 0
 ## stop node
 $ node serve.mjs
 killed by SIGTERM
 ## close the browser session
-$ aletha drive web close --session verify-ok-counter-e982bda6
-| closed: session verify-ok-counter-e982bda6
+$ aletha drive web close --session verify-ok-counter-424a6648
+| closed: session verify-ok-counter-424a6648
 exit 0
-artifact: screenshot .aletha/.cache/drive/verify-ok-counter-e982bda6/counter.png
+artifact: screenshot .aletha/.cache/drive/verify-ok-counter-424a6648/counter.png
 verify drive counter: ok
 exit 0
 ok
 
-playwright cli list: no session verify-ok-counter-e982bda6
+playwright cli list: no session verify-ok-counter-424a6648
 
-artifact line before the verdict: artifact: screenshot .aletha/.cache/drive/verify-ok-counter-e982bda6/counter.png
+artifact line before the verdict: artifact: screenshot .aletha/.cache/drive/verify-ok-counter-424a6648/counter.png
 
 ## a second copy drives the same feature while the first one waits after open
 $ aletha verify drive counter --skill verify-ok --root app   (cwd: temp copy)
@@ -3275,27 +3275,27 @@ $ node serve.mjs
 | listening on <url>
 ready
 ## open the app
-$ aletha drive web open <url> --session verify-ok-counter-eaec9304
-| opened: <url> (session verify-ok-counter-eaec9304)
+$ aletha drive web open <url> --session verify-ok-counter-19960237
+| opened: <url> (session verify-ok-counter-19960237)
 exit 0
 ## the counter starts at 0
-$ aletha drive web snapshot --session verify-ok-counter-eaec9304
+$ aletha drive web snapshot --session verify-ok-counter-19960237
 | - 'button "Count: 0" [ref=e2]'
 exit 0
 ## click the counter
-$ aletha drive web click #count --session verify-ok-counter-eaec9304
+$ aletha drive web click #count --session verify-ok-counter-19960237
 | ok: click #count
 exit 0
 ## one click counts to 1
-$ aletha drive web snapshot --session verify-ok-counter-eaec9304
+$ aletha drive web snapshot --session verify-ok-counter-19960237
 | - 'button "Count: 1" [active] [ref=e3]'
 exit 0
 ## stop node
 $ node serve.mjs
 killed by SIGTERM
 ## close the browser session
-$ aletha drive web close --session verify-ok-counter-eaec9304
-| closed: session verify-ok-counter-eaec9304
+$ aletha drive web close --session verify-ok-counter-19960237
+| closed: session verify-ok-counter-19960237
 exit 0
 verify drive counter: ok
 exit 0
@@ -3308,35 +3308,35 @@ $ node serve.mjs
 | listening on <url>
 ready
 ## open the app
-$ aletha drive web open <url> --session verify-ok-counter-5147652c
-| opened: <url> (session verify-ok-counter-5147652c)
+$ aletha drive web open <url> --session verify-ok-counter-18b10b86
+| opened: <url> (session verify-ok-counter-18b10b86)
 exit 0
 ## the counter starts at 0
-$ aletha drive web snapshot --session verify-ok-counter-5147652c
+$ aletha drive web snapshot --session verify-ok-counter-18b10b86
 | - 'button "Count: 0" [ref=e2]'
 exit 0
 ## click the counter
-$ aletha drive web click #count --session verify-ok-counter-5147652c
+$ aletha drive web click #count --session verify-ok-counter-18b10b86
 | ok: click #count
 exit 0
 ## one click counts to 1
-$ aletha drive web snapshot --session verify-ok-counter-5147652c
+$ aletha drive web snapshot --session verify-ok-counter-18b10b86
 | - 'button "Count: 1" [active] [ref=e3]'
 exit 0
 ## stop node
 $ node serve.mjs
 killed by SIGTERM
 ## close the browser session
-$ aletha drive web close --session verify-ok-counter-5147652c
-| closed: session verify-ok-counter-5147652c
+$ aletha drive web close --session verify-ok-counter-18b10b86
+| closed: session verify-ok-counter-18b10b86
 exit 0
 verify drive counter: ok
 exit 0
-playwright cli list: no session verify-ok-counter-5147652c
+playwright cli list: no session verify-ok-counter-18b10b86
 
-playwright cli list: no session verify-ok-counter-eaec9304
+playwright cli list: no session verify-ok-counter-19960237
 
-two copies at once: verify-ok-counter-5147652c and verify-ok-counter-eaec9304 both passed
+two copies at once: verify-ok-counter-18b10b86 and verify-ok-counter-19960237 both passed
 
 ## a passing drive with --record writes the run record and marks the map verified
 $ aletha verify drive counter --record --skill verify-ok --root app   (cwd: temp copy)
@@ -3345,34 +3345,34 @@ $ node serve.mjs
 | listening on <url>
 ready
 ## open the app
-$ aletha drive web open <url> --session verify-ok-counter-ca6ccb16
-| opened: <url> (session verify-ok-counter-ca6ccb16)
+$ aletha drive web open <url> --session verify-ok-counter-c098ae7e
+| opened: <url> (session verify-ok-counter-c098ae7e)
 exit 0
 ## the counter starts at 0
-$ aletha drive web snapshot --session verify-ok-counter-ca6ccb16
+$ aletha drive web snapshot --session verify-ok-counter-c098ae7e
 | - 'button "Count: 0" [ref=e2]'
 exit 0
 ## click the counter
-$ aletha drive web click #count --session verify-ok-counter-ca6ccb16
+$ aletha drive web click #count --session verify-ok-counter-c098ae7e
 | ok: click #count
 exit 0
 ## one click counts to 1
-$ aletha drive web snapshot --session verify-ok-counter-ca6ccb16
+$ aletha drive web snapshot --session verify-ok-counter-c098ae7e
 | - 'button "Count: 1" [active] [ref=e3]'
 exit 0
 ## stop node
 $ node serve.mjs
 killed by SIGTERM
 ## close the browser session
-$ aletha drive web close --session verify-ok-counter-ca6ccb16
-| closed: session verify-ok-counter-ca6ccb16
+$ aletha drive web close --session verify-ok-counter-c098ae7e
+| closed: session verify-ok-counter-c098ae7e
 exit 0
 recorded features/counter.run.json: features/counter.md is verified, last_verified 2026-12-17
 verify drive counter: ok
 exit 0
 ok
 
-playwright cli list: no session verify-ok-counter-ca6ccb16
+playwright cli list: no session verify-ok-counter-c098ae7e
 
 ## list shows the recorded feature as verified
 $ aletha verify list --skill verify-ok   (cwd: temp copy)
@@ -3393,27 +3393,27 @@ $ node serve.mjs
 | listening on <url>
 ready
 ## open the app
-$ aletha drive web open <url> --session verify-ok-counter-e7699aac
-| opened: <url> (session verify-ok-counter-e7699aac)
+$ aletha drive web open <url> --session verify-ok-counter-745bc2ed
+| opened: <url> (session verify-ok-counter-745bc2ed)
 exit 0
 ## the counter starts at 0
-$ aletha drive web snapshot --session verify-ok-counter-e7699aac
+$ aletha drive web snapshot --session verify-ok-counter-745bc2ed
 | - 'button "Count: 0" [ref=e2]'
 exit 0
 ## click the counter
-$ aletha drive web click #count --session verify-ok-counter-e7699aac
+$ aletha drive web click #count --session verify-ok-counter-745bc2ed
 | ok: click #count
 exit 0
 ## one click counts to 1
-$ aletha drive web snapshot --session verify-ok-counter-e7699aac
+$ aletha drive web snapshot --session verify-ok-counter-745bc2ed
 | - 'button "Count: 0" [active] [ref=e2]'
 exit 0
 ## stop node
 $ node serve.mjs
 killed by SIGTERM
 ## close the browser session
-$ aletha drive web close --session verify-ok-counter-e7699aac
-| closed: session verify-ok-counter-e7699aac
+$ aletha drive web close --session verify-ok-counter-745bc2ed
+| closed: session verify-ok-counter-745bc2ed
 exit 0
 features/counter.md is a draft; removed features/counter.run.json
 ✖ counter: one click counts to 1: expected output to contain "button \"Count: 1\""
@@ -3421,7 +3421,7 @@ verify drive counter: failed
 exit 1
 ok
 
-playwright cli list: no session verify-ok-counter-e7699aac
+playwright cli list: no session verify-ok-counter-745bc2ed
 
 ## list shows the feature as a draft again
 $ aletha verify list --skill verify-ok   (cwd: temp copy)
@@ -3436,19 +3436,19 @@ $ node serve.mjs
 | listening on <url>
 ready
 ## open the app
-$ aletha drive web open <url> --session verify-ok-counter-8dd206cb
-| opened: <url> (session verify-ok-counter-8dd206cb)
+$ aletha drive web open <url> --session verify-ok-counter-44b22c1a
+| opened: <url> (session verify-ok-counter-44b22c1a)
 exit 0
 ## the counter starts at 0
-$ aletha drive web snapshot --session verify-ok-counter-8dd206cb
+$ aletha drive web snapshot --session verify-ok-counter-44b22c1a
 | - 'button "Count: 0" [ref=e2]'
 exit 0
 ## click the counter
-$ aletha drive web click #count --session verify-ok-counter-8dd206cb
+$ aletha drive web click #count --session verify-ok-counter-44b22c1a
 | ok: click #count
 exit 0
 ## one click counts to 1
-$ aletha drive web snapshot --session verify-ok-counter-8dd206cb
+$ aletha drive web snapshot --session verify-ok-counter-44b22c1a
 | - 'button "Count: 0" [active] [ref=e2]'
 exit 0
 | verify drive counter: ok
@@ -3456,8 +3456,8 @@ exit 0
 $ node serve.mjs
 killed by SIGTERM
 ## close the browser session
-$ aletha drive web close --session verify-ok-counter-8dd206cb
-| closed: session verify-ok-counter-8dd206cb
+$ aletha drive web close --session verify-ok-counter-44b22c1a
+| closed: session verify-ok-counter-44b22c1a
 exit 0
 ✖ counter: one click counts to 1: expected output to contain "button \"Count: 1\""
 verify drive counter: failed
@@ -3466,13 +3466,13 @@ ok
 
 the run's aletha-verify-* temp dir is gone
 
-playwright cli list: no session verify-ok-counter-8dd206cb
+playwright cli list: no session verify-ok-counter-44b22c1a
 
 ## a server that never prints its ready line fails the launch at the start's timeout
 $ aletha verify drive counter --skill fixtures/verify-skill/verify-slow --root fixtures/verify-skill/app
 ## start node
 $ node serve.mjs
-| listening on http://127.0.0.1:54200/
+| listening on http://127.0.0.1:58803/
 node not ready after 3 s; killed by SIGTERM
 ## close the browser session
 $ aletha drive web close --session verify-slow-counter-a418fe59
@@ -3487,7 +3487,7 @@ ok
 $ aletha verify drive counter --skill fixtures/verify-skill/verify-slow --root fixtures/verify-skill/app --timeout 2
 ## start node
 $ node serve.mjs
-| listening on http://127.0.0.1:54218/
+| listening on http://127.0.0.1:58804/
 stopped: the run's time ran out; killed by SIGKILL
 ## close the browser session
 $ aletha drive web close --session verify-slow-counter-a418fe59
@@ -3533,25 +3533,25 @@ $ aletha verify drive counter --skill verify-ok --root app
 $ node serve.mjs
 | listening on <url>
 ready
-## aletha drive web open <url> --session verify-ok-counter-3551f9db
-$ aletha drive web open <url> --session verify-ok-counter-3551f9db
-| opened: <url> (session verify-ok-counter-3551f9db)
+## aletha drive web open <url> --session verify-ok-counter-56c6014a
+$ aletha drive web open <url> --session verify-ok-counter-56c6014a
+| opened: <url> (session verify-ok-counter-56c6014a)
 exit 0
 | driving
 killed by SIGKILL
 
-playwright cli list: the killed run's session verify-ok-counter-3551f9db is open
+playwright cli list: the killed run's session verify-ok-counter-56c6014a is open
 
 ## a session opened by hand under a similar name, outside any verify run
-$ aletha drive web open http://127.0.0.1:54238/ --session verify-ok-counter-3551f9d0   (cwd: temp copy)
-opened: http://127.0.0.1:54238/ (session verify-ok-counter-3551f9d0)
+$ aletha drive web open http://127.0.0.1:58808/ --session verify-ok-counter-56c60140   (cwd: temp copy)
+opened: http://127.0.0.1:58808/ (session verify-ok-counter-56c60140)
 exit 0
 ok
 
 ## a dry run names the session the killed run recorded, and no other
 $ aletha verify cleanup --skill verify-ok --root app --dry-run
 would stop process group N (node) of aletha-verify-XXXXXX
-would close session verify-ok-counter-3551f9db of aletha-verify-XXXXXX
+would close session verify-ok-counter-56c6014a of aletha-verify-XXXXXX
 would remove aletha-verify-XXXXXX
 verify cleanup --dry-run: would stop 1 process group(s), would remove 1 temp dir(s)
 exit 0
@@ -3560,12 +3560,12 @@ ok
 ## cleanup closes the killed run's session the way drive web close does
 $ aletha verify cleanup --skill verify-ok --root app
 stopped process group N (node) of aletha-verify-XXXXXX
-closed session verify-ok-counter-3551f9db of aletha-verify-XXXXXX
+closed session verify-ok-counter-56c6014a of aletha-verify-XXXXXX
 removed aletha-verify-XXXXXX
 verify cleanup: stopped 1 process group(s), removed 1 temp dir(s)
 exit 0
 ok
 
-playwright cli list: verify-ok-counter-3551f9db is closed; the hand-opened verify-ok-counter-3551f9d0 is still open
+playwright cli list: verify-ok-counter-56c6014a is closed; the hand-opened verify-ok-counter-56c60140 is still open
 
 drive verify-drive: ok

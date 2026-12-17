@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "issue": 936,
-  "reviewer": "omp task LocalSkillsReview",
-  "changedHash": "10e93762a260b32ff7fa0f2acf3290c28e6c5e358576056f8ac67c9a93d4b819",
+  "reviewer": "omp task MergedSkillsReview (previous rounds: LocalSkillsReview)",
+  "changedHash": "0d83150c29b28f55af04b48b7c8f8f5ab91eb8e897ca67f88a42a277e2e2cb16",
   "verdict": "approve",
   "findings": [
     {
