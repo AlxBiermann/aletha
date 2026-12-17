@@ -4,18 +4,6 @@
     "packages/cli/src/correct/correct.test.ts": {
       "max-lines": 1
     },
-    "packages/cli/src/correct/correct.ts": {
-      "aletha/no-swallowed-catch": 2
-    },
-    "packages/cli/src/correct/propose-copy.ts": {
-      "aletha/no-swallowed-catch": 1
-    },
-    "packages/cli/src/correct/propose-paths.ts": {
-      "aletha/no-swallowed-catch": 1
-    },
-    "packages/cli/src/correct/propose-run.ts": {
-      "aletha/no-swallowed-catch": 1
-    },
     "packages/cli/src/correct/propose.test.ts": {
       "max-lines": 1
     },
@@ -31,9 +19,6 @@
     "packages/cli/src/evidence/repo.ts": {
       "aletha/no-swallowed-catch": 1
     },
-    "packages/cli/src/gate/publish.ts": {
-      "aletha/no-swallowed-catch": 1
-    },
     "packages/cli/src/gate/run-edited.ts": {
       "aletha/no-swallowed-catch": 2
     },
@@ -42,9 +27,6 @@
     },
     "packages/cli/src/gate/run.test.ts": {
       "max-lines": 1
-    },
-    "packages/cli/src/github/client.ts": {
-      "aletha/no-swallowed-catch": 2
     },
     "packages/cli/src/hook/codecs.ts": {
       "aletha/no-swallowed-catch": 1
@@ -66,12 +48,6 @@
     },
     "packages/cli/src/hook/stop.ts": {
       "aletha/no-swallowed-catch": 2
-    },
-    "packages/cli/src/init/detect.ts": {
-      "aletha/no-swallowed-catch": 1
-    },
-    "packages/cli/src/init/setup/files.ts": {
-      "aletha/no-swallowed-catch": 1
     },
     "packages/cli/src/init/setup/run.test.ts": {
       "max-lines": 1
@@ -134,11 +110,6 @@
     "packages/core/src/baseline.ts": {
       "complexity": 1
     },
-    "packages/core/src/correction-collect.ts": {
-      "aletha/no-swallowed-catch": 1,
-      "complexity": 1,
-      "max-depth": 1
-    },
     "packages/core/src/delos-receipt.ts": {
       "aletha/no-swallowed-catch": 1
     },
@@ -162,9 +133,6 @@
     },
     "packages/core/src/init-hooks.test.ts": {
       "max-lines": 1
-    },
-    "packages/core/src/init-hooks.ts": {
-      "aletha/no-swallowed-catch": 2
     },
     "packages/core/src/metrics.ts": {
       "aletha/no-swallowed-catch": 1
@@ -287,7 +255,7 @@
   },
   "values": {
     "packages/cli/src/correct/correct.test.ts": {
-      "max-lines": [1106]
+      "max-lines": [1104]
     },
     "packages/cli/src/correct/propose.test.ts": {
       "max-lines": [706]
@@ -318,10 +286,6 @@
     },
     "packages/core/src/baseline.ts": {
       "complexity": [13]
-    },
-    "packages/core/src/correction-collect.ts": {
-      "complexity": [19],
-      "max-depth": [4]
     },
     "packages/core/src/feature-map.ts": {
       "complexity": [15]

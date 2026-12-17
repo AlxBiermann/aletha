@@ -7,6 +7,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
+import type { Stats } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 import {
   CORRECTIONS_PATH,
@@ -33,6 +34,7 @@ import {
 import type { AddedReview, CollectResult, CollectScope, Correction } from "@aletha/core";
 import { readGithubSignals } from "./github.ts";
 import type { GithubSignals, OriginRepo } from "./github.ts";
+import { lookupPath } from "./propose-paths.ts";
 import { CorrectFailure, queueAt, readQueue, repoRoot, runGit } from "./queue.ts";
 import type { Queue } from "./queue.ts";
 
@@ -52,13 +54,9 @@ function git(args: readonly string[], cwd: string, allowFailure = false): string
 
 /** `path` relative to the repository `root` with `/` separators, or `null` when outside it. */
 function repoRelative(root: string, path: string): string | null {
-  let real = path;
-  try {
-    // git reports `root` with symlinks resolved; resolve the queue's directory the same way.
-    real = join(realpathSync(dirname(path)), basename(path));
-  } catch {
-    // The directory is missing: compare the path as given.
-  }
+  // Git resolves the root's symlinks. Match it unless the queue directory is still missing.
+  const dir = lookupPath<string>(dirname(path), realpathSync);
+  const real = dir === null ? path : join(dir, basename(path));
   const rel = relative(root, real);
   return rel === "" || rel.startsWith("..") || isAbsolute(rel) ? null : rel.split(sep).join("/");
 }
@@ -68,12 +66,10 @@ function repoRelative(root: string, path: string): string | null {
  * permission bits, else `path` itself.
  */
 function writeTarget(path: string): { path: string; mode: number | null } {
-  try {
-    const real = realpathSync(path);
-    return { path: real, mode: statSync(real).mode & 0o7777 };
-  } catch {
-    return { path, mode: null };
-  }
+  const real = lookupPath<string>(path, realpathSync);
+  if (real === null) return { path, mode: null };
+  const stat = lookupPath<Stats>(real, statSync);
+  return stat === null ? { path, mode: null } : { path: real, mode: stat.mode & 0o7777 };
 }
 
 /**

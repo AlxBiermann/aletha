@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "issue": 1010,
+  "reviewer": "omp task Review1010",
+  "changedHash": "3d1d2bfe35a9c133f5913d23ed73116c51b1e37715b55ee2c5d385730f6a2e10",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/features/metrics-summary.md",
+      "line": 192,
+      "summary": "The map adds a command instruction to a skill; describe instead that Git honors `--depth` for a `file://` URL but ignores it for a plain local path.",
+      "resolution": "fixed"
+    }
+  ]
+}

@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
+import { initScratchGit } from "../testing/index.ts";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
 const METRICS = pathToFileURL(join(REPO_ROOT, "packages/cli/src/metrics/index.ts")).href;
@@ -63,7 +64,7 @@ function write(dir: string, path: string, content: string | Buffer): void {
 function tree(): { dir: string; sha: string } {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "aletha-tree-")));
   temps.push(dir);
-  git(dir, ["init", "-q", "-b", "main"]);
+  initScratchGit({ cwd: dir, env: ENV, quiet: true, branch: "main" });
   write(dir, "README.md", "widgets\n");
   write(dir, "bin/run.sh", "#!/bin/sh\n");
   write(dir, ".agents/skills/verify app/app.mjs", "export {};\n");

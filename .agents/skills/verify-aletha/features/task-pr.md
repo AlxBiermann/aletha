@@ -47,3 +47,6 @@ sends only the new body with PATCH, including the explanation and refreshed tran
 - Older tasks without a verification date need another `aletha task done`. This is a work-tree
   verification, not a clean-checkout run. A failed API call can leave a pushed branch; run
   `aletha task pr` again to look up the open pull request before writing.
+- The client never retries or follows redirects for the POST that creates a draft or the PATCH
+  that updates it. A successful response without JSON reports `the response is not JSON` without
+  printing the body.

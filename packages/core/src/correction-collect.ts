@@ -152,7 +152,8 @@ export function unquoteGitPath(path: string): string {
     );
   try {
     return decodeURIComponent(encoded);
-  } catch {
+  } catch (error) {
+    if (!(error instanceof URIError)) throw error;
     return path;
   }
 }
@@ -166,49 +167,62 @@ function newPath(header: string): string | null {
   return path.startsWith("b/") ? path.slice(2) : path;
 }
 
-/**
- * Tagged comment lines added in `git diff-tree -p -U0 --src-prefix=a/ --dst-prefix=b/` output.
- * Hunks are read by their line counts, so a content line that looks like a header stays content.
- */
-export function addedWorkaroundComments(diff: string): AddedComment[] {
-  const comments: AddedComment[] = [];
-  const lines = diff.split("\n");
+type VisitAddition = (path: string, line: number, text: string) => void;
+
+/** Consume exactly the hunk's old and new lines, even when content looks like a file header. */
+function scanHunk(
+  lines: Iterator<string>,
+  hunk: RegExpExecArray,
+  path: string | null,
+  visit: VisitAddition,
+): void {
+  let oldLeft = Number(hunk[1] ?? "1");
+  let newLeft = Number(hunk[3] ?? "1");
+  let line = Number(hunk[2]);
+  while (oldLeft > 0 || newLeft > 0) {
+    const next = lines.next();
+    if (next.done === true) return;
+    const content = next.value;
+    if (content.startsWith("\\")) continue; // `\ No newline at end of file`
+    if (content.startsWith("-")) {
+      oldLeft -= 1;
+      continue;
+    }
+    if (content.startsWith("+")) {
+      if (path !== null) visit(path, line, content.slice(1));
+    } else {
+      oldLeft -= 1;
+    }
+    line += 1;
+    newLeft -= 1;
+  }
+}
+
+function scanAddedLines(diff: string, visit: VisitAddition): void {
+  const lines = diff.split("\n").values();
   let path: string | null = null;
-  for (let i = 0; i < lines.length; i++) {
-    const header = lines[i] ?? "";
+  for (const header of lines) {
     if (header.startsWith("diff ")) path = null;
     else if (header.startsWith("+++ ")) path = newPath(header);
     const hunk = HUNK_HEADER.exec(header);
-    if (hunk === null) continue;
-    let oldLeft = Number(hunk[1] ?? "1");
-    let newLeft = Number(hunk[3] ?? "1");
-    let line = Number(hunk[2]);
-    while ((oldLeft > 0 || newLeft > 0) && i + 1 < lines.length) {
-      i += 1;
-      const content = lines[i] ?? "";
-      if (content.startsWith("\\")) continue; // `\ No newline at end of file`
-      if (content.startsWith("-")) {
-        oldLeft -= 1;
-      } else if (content.startsWith("+")) {
-        const match = TAGGED_COMMENT.exec(content.slice(1));
-        const tag = match?.[1];
-        if (path !== null && match !== null && tag !== undefined) {
-          const remark = content
-            .slice(1 + match.index + match[0].length)
-            .replace(/\s*(?:\*\/|-->)\s*$/, "")
-            .replace(/^[\s:-]+/, "")
-            .trimEnd();
-          comments.push({ path, line, tag, remark });
-        }
-        line += 1;
-        newLeft -= 1;
-      } else {
-        oldLeft -= 1;
-        newLeft -= 1;
-        line += 1;
-      }
-    }
+    if (hunk !== null) scanHunk(lines, hunk, path, visit);
   }
+}
+
+/** Tagged comment lines added in `git diff-tree -p -U0 --src-prefix=a/ --dst-prefix=b/` output. */
+export function addedWorkaroundComments(diff: string): AddedComment[] {
+  const comments: AddedComment[] = [];
+  scanAddedLines(diff, (path, line, text) => {
+    const match = TAGGED_COMMENT.exec(text);
+    const tag = match?.[1];
+    if (match === null || tag === undefined) return;
+    const remark = text
+      .slice(match.index + match[0].length)
+      .replace(/\s*(?:\*\/|-->)\s*$/, "")
+      .replace(/^[\s:-]+/, "")
+      .trimEnd();
+    comments.push({ path, line, tag, remark });
+  });
   return comments;
 }
 
@@ -304,45 +318,49 @@ function firstProblem(error: unknown): string {
   throw error;
 }
 
-/**
- * The `unclassified` queue entries for the blocker and major findings of a review record the
- * commit added, whatever their resolution; `source` is the record's GitHub blob URL at that
- * commit, or `<sha>:<path>`, with `#finding-<i>` (1-based), `path` as the commit has it (under
- * the root of its time); the note is `review finding: ` and `findingNote`. A record that does not
- * parse gives no entry and a `skipped` line.
- */
-function reviewCorrections(
+/** Visit required findings by their original 1-based position, or return the record's problem. */
+function scanReview(
+  text: string,
+  issue: number,
+  visit: (finding: ReviewFinding, position: number) => void,
+): string | null {
+  let findings: ReviewFinding[];
+  try {
+    findings = parseReviewRecord(JSON.parse(text) as unknown, issue).findings;
+  } catch (error) {
+    return firstProblem(error);
+  }
+  for (const [index, finding] of findings.entries()) {
+    if (MUST_RESOLVE.includes(finding.severity)) visit(finding, index + 1);
+  }
+  return null;
+}
+
+/** Keep the review's path as committed, including the evidence root of its time. */
+function collectReview(
   commit: CollectedCommit,
   review: AddedReview,
   { github, roots }: CollectScope,
-): { entries: Correction[]; skipped: string | null } {
+  result: CollectResult,
+): void {
   const issue = reviewRecordIssue(review.path, roots);
-  if (issue === null) return { entries: [], skipped: null };
-  let findings: ReviewFinding[];
-  try {
-    findings = parseReviewRecord(JSON.parse(review.text) as unknown, issue).findings;
-  } catch (error) {
-    const problem = firstProblem(error);
-    return { entries: [], skipped: `${review.path} at ${commit.sha.slice(0, 7)}: ${problem}` };
-  }
+  if (issue === null) return;
   const record =
     github === null
       ? `${commit.sha}:${review.path}`
       : `https://github.com/${github.owner}/${github.repo}/blob/${commit.sha}/${review.path}`;
-  const entries = findings.flatMap((finding, i) =>
-    MUST_RESOLVE.includes(finding.severity)
-      ? [
-          {
-            date: commit.date,
-            class: UNCLASSIFIED,
-            source: `${record}#finding-${String(i + 1)}`,
-            note: SIGNAL_PREFIXES["review finding"] + findingNote(issue, finding),
-            rule: null,
-          },
-        ]
-      : [],
-  );
-  return { entries, skipped: null };
+  const problem = scanReview(review.text, issue, (finding, position) => {
+    result.entries.push({
+      date: commit.date,
+      class: UNCLASSIFIED,
+      source: `${record}#finding-${String(position)}`,
+      note: SIGNAL_PREFIXES["review finding"] + findingNote(issue, finding),
+      rule: null,
+    });
+  });
+  if (problem !== null) {
+    result.skipped.push(`${review.path} at ${commit.sha.slice(0, 7)}: ${problem}`);
+  }
 }
 
 /**
@@ -359,20 +377,18 @@ export function collectCorrections(
   scope: CollectScope,
 ): CollectResult {
   const roots = scope.roots ?? EVIDENCE_ROOTS;
-  const entries: Correction[] = [];
-  const skipped: string[] = [];
-  for (const commit of commits.filter(({ date }) => date >= since)) {
-    if (isRevertCommit(commit)) entries.push(revertCorrection(commit, scope.github));
+  const result: CollectResult = { entries: [], skipped: [] };
+  for (const commit of commits) {
+    if (commit.date < since) continue;
+    if (isRevertCommit(commit)) result.entries.push(revertCorrection(commit, scope.github));
     for (const comment of addedWorkaroundComments(history.diff(commit.sha))) {
       const quoted = roots.some((root) => comment.path.startsWith(root));
       if (quoted || scope.skipPaths.has(comment.path)) continue;
-      entries.push(workaroundCorrection(commit, comment, scope.github));
+      result.entries.push(workaroundCorrection(commit, comment, scope.github));
     }
     for (const review of history.addedReviews(commit.sha)) {
-      const found = reviewCorrections(commit, review, { ...scope, roots });
-      entries.push(...found.entries);
-      if (found.skipped !== null) skipped.push(found.skipped);
+      collectReview(commit, review, scope, result);
     }
   }
-  return { entries, skipped };
+  return result;
 }

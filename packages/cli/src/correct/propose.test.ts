@@ -19,7 +19,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { runCli } from "../testing/index.ts";
+import { initScratchGit, runCli } from "../testing/index.ts";
 
 const BIN = join(resolve(import.meta.dirname, "../../../.."), "packages/cli/src/bin.ts");
 const QUEUE = ".aletha/corrections.jsonl";
@@ -101,7 +101,7 @@ function commit(dir: string, message: string, files: Record<string, string>): st
  */
 function repo() {
   const dir = tempDir();
-  git(dir, "init", "-q", "-b", "main");
+  initScratchGit({ cwd: dir, env: ENV, quiet: true, branch: "main" });
   const queue = [line("missing-evidence", `${PR}/3`), line("missing-evidence", `${PR}/6`)];
   const base = commit(dir, "base", {
     [QUEUE]: `${queue.join("\n")}\n`,
@@ -400,7 +400,7 @@ function fifo(path: string): Promise<string> {
  */
 function runRepo() {
   const dir = tempDir();
-  git(dir, "init", "-q", "-b", "main");
+  initScratchGit({ cwd: dir, env: ENV, quiet: true, branch: "main" });
   const queue = [line("missing-evidence", `${PR}/3`), line("missing-evidence", `${PR}/6`)];
   const base = commit(dir, "base", {
     [QUEUE]: `${queue.join("\n")}\n`,
@@ -664,7 +664,7 @@ describe("aletha correct propose runs the check", () => {
   it("refuses check files git ignores or that cannot be placed at the cited commit", () => {
     const dir = tempDir();
     const outside = tempDir();
-    git(dir, "init", "-q", "-b", "main");
+    initScratchGit({ cwd: dir, env: ENV, quiet: true, branch: "main" });
     const queue = [line("missing-evidence", `${PR}/3`), line("missing-evidence", `${PR}/6`)];
     symlinkSync(outside, join(dir, "lib"));
     const base = commit(dir, "base", {

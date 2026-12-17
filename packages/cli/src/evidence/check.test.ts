@@ -18,7 +18,7 @@ import { stripVTControlCharacters } from "node:util";
 import { evidenceDir, evidenceRunProblems } from "@aletha/core";
 import type { EvidenceRun } from "@aletha/core";
 import { afterEach, describe, expect, it } from "vitest";
-import { runCli } from "../testing/index.ts";
+import { initScratchGit, runCli } from "../testing/index.ts";
 import { readBundle } from "./bundle.ts";
 
 // `aletha evidence check` on throwaway repositories: every rule it keeps from Stage 0's former gate
@@ -83,7 +83,7 @@ function tempRepo(branch = "agent/1-probe", prefix = "agent/"): string {
   writeFileSync(join(dir, "src/app.js"), "export const answer = 42;\n");
   mkdirSync(join(dir, ".aletha"));
   writeFileSync(join(dir, ".aletha/policy.json"), policyWith(prefix));
-  git(dir, "init", "-q", "-b", "main");
+  initScratchGit({ cwd: dir, env: ENV, quiet: true, branch: "main" });
   git(dir, "add", "-A");
   git(dir, "commit", "-q", "-m", "base");
   git(dir, "update-ref", "refs/remotes/origin/main", "main");
@@ -332,7 +332,7 @@ function localRepo(): { tree: string; folder: string; env: NodeJS.ProcessEnv } {
   const tree = join(tempDir(), "app");
   mkdirSync(join(tree, "src"), { recursive: true });
   writeFileSync(join(tree, "src/app.js"), "export const answer = 42;\n");
-  git(tree, "init", "-q", "-b", "trunk");
+  initScratchGit({ cwd: tree, env: ENV, quiet: true, branch: "trunk" });
   git(tree, "add", "-A");
   git(tree, "commit", "-q", "-m", "base");
   git(tree, "switch", "-q", "-c", "agent/1-probe");
