@@ -1,4 +1,4 @@
-// `discardUsageTail` with real git in temp repos: the stop hook's uncommitted `usage.jsonl` lines
+// `discardTelemetryTails` with real git in temp repos: uncommitted usage and rounds lines
 // must not keep `ship` from checking out main or removing a merged ticket's worktree, and no other
 // change may be lost on the way.
 import { execFileSync, spawnSync } from "node:child_process";
@@ -16,14 +16,16 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { configureScratchGit, initScratchGit } from "../../fixtures/git/scratch.ts";
-import { usagePath } from "../lib/evidence-bundle.mjs";
+import { roundsPath, usagePath } from "../lib/evidence-bundle.mjs";
 import { finishMerged } from "./commands/ship-merge.mjs";
-import { discardUsageTail, keptLines, removeTicketWorktree } from "./worktree.mjs";
+import { discardTelemetryTails, keptLines, removeTicketWorktree } from "./worktree.mjs";
 
 const BRANCH = "agent/7-probe";
 const USAGE = usagePath(7);
+const ROUNDS = roundsPath(7);
 const LINE = '{"schema":1}\n';
-const DISCARDED = `ship: discarded the uncommitted changes to ${USAGE}: they cannot reach the merged bundle`;
+const discarded = (path) =>
+  `ship: discarded the uncommitted changes to ${path}: they cannot reach the merged bundle`;
 
 let base;
 let repo;
@@ -33,19 +35,19 @@ function git(cwd, ...args) {
   return execFileSync("git", args, { cwd, env, encoding: "utf8" });
 }
 
-/** git in `cwd` as `ship` hands it to `discardUsageTail` and `removeTicketWorktree`. */
+/** git in `cwd` as `ship` hands it to `discardTelemetryTails` and `removeTicketWorktree`. */
 function gitResult(args, cwd) {
   const result = spawnSync("git", args, { cwd, env, encoding: "utf8" });
-  return { code: result.status, out: `${result.stdout}${result.stderr}` };
+  return { code: result.status, out: `${result.stdout}${result.stderr}`, stdout: result.stdout };
 }
 
 const gitAt = (cwd) => (args) => gitResult(args, cwd);
 
-/** Commits the usage file with one line on the checked-out branch of `cwd`. */
-function commitUsage(cwd) {
+/** Commits one line per file on the checked-out branch of `cwd`. */
+function commitFiles(cwd, ...files) {
   mkdirSync(join(cwd, dirname(USAGE)), { recursive: true });
-  writeFileSync(join(cwd, USAGE), LINE);
-  git(cwd, "add", USAGE);
+  for (const file of files) writeFileSync(join(cwd, file), LINE);
+  git(cwd, "add", ...files);
   git(cwd, "commit", "-qm", "chore(evidence): #7");
 }
 
@@ -73,14 +75,14 @@ afterEach(() => {
   rmSync(base, { recursive: true, force: true });
 });
 
-describe("the usage tail of a merged ticket", () => {
+describe.each([USAGE, ROUNDS])("the tail of a merged ticket: %s", (file) => {
   it("is restored in a linked worktree, which ship then removes without --force", () => {
     const dir = join(base, "repo-worktrees", "7");
     git(repo, "worktree", "add", "-q", "-b", BRANCH, dir);
-    commitUsage(dir);
-    appendFileSync(join(dir, USAGE), LINE);
-    expect(discardUsageTail(USAGE, gitAt(dir))).toBe(DISCARDED);
-    expect(readFileSync(join(dir, USAGE), "utf8")).toBe(LINE);
+    commitFiles(dir, file);
+    appendFileSync(join(dir, file), LINE);
+    expect(discardTelemetryTails(7, gitAt(dir))).toEqual([discarded(file)]);
+    expect(readFileSync(join(dir, file), "utf8")).toBe(LINE);
     const lines = removeTicketWorktree({ main: repo, dir, branch: BRANCH, n: 7 }, gitResult);
     expect(lines[0]).toBe(`worktree removed: ${dir} (branch ${BRANCH} deleted)`);
     expect(existsSync(dir)).toBe(false);
@@ -90,11 +92,16 @@ describe("the usage tail of a merged ticket", () => {
     const dir = join(base, "repo-worktrees", "7");
     git(repo, "worktree", "add", "-q", "-b", BRANCH, dir);
     mkdirSync(join(dir, dirname(USAGE)), { recursive: true });
-    writeFileSync(join(dir, USAGE), LINE);
+    writeFileSync(join(dir, file), LINE);
     writeFileSync(join(dir, dirname(USAGE), "notes.md"), "kept\n");
     writeFileSync(join(dir, "a.txt"), "changed\n");
-    expect(discardUsageTail(USAGE, gitAt(dir))).toBe(DISCARDED);
-    expect(existsSync(join(dir, USAGE))).toBe(false);
+    mkdirSync(join(dir, dirname(usagePath(8))), { recursive: true });
+    writeFileSync(join(dir, roundsPath(8)), LINE);
+    writeFileSync(join(dir, usagePath(8)), LINE);
+    expect(discardTelemetryTails(7, gitAt(dir))).toEqual([discarded(file)]);
+    expect(existsSync(join(dir, file))).toBe(false);
+    expect(readFileSync(join(dir, roundsPath(8)), "utf8")).toBe(LINE);
+    expect(readFileSync(join(dir, usagePath(8)), "utf8")).toBe(LINE);
     expect(readFileSync(join(dir, dirname(USAGE), "notes.md"), "utf8")).toBe("kept\n");
     expect(readFileSync(join(dir, "a.txt"), "utf8")).toBe("changed\n");
     const lines = removeTicketWorktree({ main: repo, dir, branch: BRANCH, n: 7 }, gitResult);
@@ -103,43 +110,55 @@ describe("the usage tail of a merged ticket", () => {
 
   it("no longer blocks git checkout main in the main checkout, staged or not", () => {
     git(repo, "checkout", "-q", "-b", BRANCH);
-    commitUsage(repo);
-    appendFileSync(join(repo, USAGE), LINE);
-    git(repo, "add", USAGE);
-    appendFileSync(join(repo, USAGE), LINE);
+    commitFiles(repo, file);
+    appendFileSync(join(repo, file), LINE);
+    git(repo, "add", file);
+    appendFileSync(join(repo, file), LINE);
     expect(gitResult(["checkout", "-q", "main"], repo).code).not.toBe(0);
-    expect(discardUsageTail(USAGE, gitAt(repo))).toBe(DISCARDED);
-    expect(gitResult(["checkout", "-q", "main"], repo)).toEqual({ code: 0, out: "" });
-    expect(existsSync(join(repo, USAGE))).toBe(false);
+    expect(discardTelemetryTails(7, gitAt(repo))).toEqual([discarded(file)]);
+    expect(gitResult(["checkout", "-q", "main"], repo)).toEqual({ code: 0, out: "", stdout: "" });
+    expect(existsSync(join(repo, file))).toBe(false);
   });
 
-  it("leaves a checkout alone whose usage file has no uncommitted change", () => {
-    commitUsage(repo);
-    expect(discardUsageTail(USAGE, gitAt(repo))).toBeNull();
-    expect(discardUsageTail(usagePath(8), gitAt(repo))).toBeNull();
+  it("leaves unchanged and absent files alone", () => {
+    commitFiles(repo, file);
+    expect(discardTelemetryTails(7, gitAt(repo))).toEqual([]);
+    expect(discardTelemetryTails(8, gitAt(repo))).toEqual([]);
     expect(git(repo, "status", "--porcelain")).toBe("");
   });
 
-  it("deletes a newly added usage file the branch never committed", () => {
+  it("deletes a newly added file the branch never committed, even with a later append", () => {
     git(repo, "checkout", "-q", "-b", BRANCH);
-    mkdirSync(join(repo, dirname(USAGE)), { recursive: true });
-    writeFileSync(join(repo, USAGE), LINE);
-    git(repo, "add", USAGE);
-    expect(discardUsageTail(USAGE, gitAt(repo))).toBe(DISCARDED);
-    expect(existsSync(join(repo, USAGE))).toBe(false);
+    mkdirSync(join(repo, dirname(file)), { recursive: true });
+    writeFileSync(join(repo, file), LINE);
+    git(repo, "add", file);
+    appendFileSync(join(repo, file), LINE);
+    expect(discardTelemetryTails(7, gitAt(repo))).toEqual([discarded(file)]);
+    expect(existsSync(join(repo, file))).toBe(false);
     expect(git(repo, "status", "--porcelain")).toBe("");
   });
 
-  it("says so when git fails to discard, instead of claiming it did", () => {
+  it("never recursively cleans a directory at the file path", () => {
+    mkdirSync(join(repo, file), { recursive: true });
+    writeFileSync(join(repo, file, "notes.md"), "kept\n");
+    expect(discardTelemetryTails(7, gitAt(repo))).toEqual([]);
+    expect(readFileSync(join(repo, file, "notes.md"), "utf8")).toBe("kept\n");
+  });
+
+  it("reports a failed restore and still discards the other tail", () => {
     git(repo, "checkout", "-q", "-b", BRANCH);
-    commitUsage(repo);
-    appendFileSync(join(repo, USAGE), LINE);
+    commitFiles(repo, USAGE, ROUNDS);
+    for (const path of [USAGE, ROUNDS]) appendFileSync(join(repo, path), LINE);
     const failing = (args) =>
-      args[0] === "checkout" ? { code: 1, out: "error: unable to write\n" } : gitResult(args, repo);
-    expect(discardUsageTail(USAGE, failing)).toBe(
-      `ship: could not discard the uncommitted changes to ${USAGE}: error: unable to write`,
+      args[0] === "checkout" && args.at(-1) === file
+        ? { code: 1, out: "error: unable to write\n" }
+        : gitResult(args, repo);
+    const failure = `ship: could not discard the uncommitted changes to ${file}: error: unable to write`;
+    expect(discardTelemetryTails(7, failing)).toEqual(
+      file === USAGE ? [failure, discarded(ROUNDS)] : [discarded(USAGE), failure],
     );
-    expect(readFileSync(join(repo, USAGE), "utf8")).toBe(`${LINE}${LINE}`);
+    expect(readFileSync(join(repo, file), "utf8")).toBe(`${LINE}${LINE}`);
+    expect(readFileSync(join(repo, file === USAGE ? ROUNDS : USAGE), "utf8")).toBe(LINE);
   });
 });
 
@@ -150,23 +169,39 @@ describe("the removal commands ship prints", () => {
     return spawnSync("sh", ["-c", line.slice(prefix.length)], { env, encoding: "utf8" }).status;
   }
 
-  it("remove a worktree whose usage file has a tracked tail, by the human path's line", () => {
-    const dir = join(base, "repo-worktrees", "7");
+  it("remove a worktree with both tracked tails by the human path's line", () => {
+    const dir = join(base, "repo's worktrees", "7");
     git(repo, "worktree", "add", "-q", "-b", BRANCH, dir);
-    commitUsage(dir);
-    appendFileSync(join(dir, USAGE), LINE);
+    commitFiles(dir, USAGE, ROUNDS);
+    for (const file of [USAGE, ROUNDS]) appendFileSync(join(dir, file), LINE);
     const lines = keptLines({ main: repo, dir, branch: BRANCH, n: 7 });
     expect(runPrinted(lines[2], "  or by hand: ")).toBe(0);
     expect(existsSync(dir)).toBe(false);
   });
 
-  it("remove a worktree whose usage file is untracked or staged, by the kept worktree's line", () => {
+  it("leave unrelated changes intact and the worktree in place", () => {
+    const dir = join(base, "repo-worktrees", "7");
+    git(repo, "worktree", "add", "-q", "-b", BRANCH, dir);
+    commitFiles(dir, USAGE);
+    appendFileSync(join(dir, USAGE), LINE);
+    writeFileSync(join(dir, ROUNDS), LINE);
+    writeFileSync(join(dir, "a.txt"), "kept\n");
+    const lines = keptLines({ main: repo, dir, branch: BRANCH, n: 7 });
+    expect(runPrinted(lines[2], "  or by hand: ")).not.toBe(0);
+    expect(readFileSync(join(dir, USAGE), "utf8")).toBe(LINE);
+    expect(existsSync(join(dir, ROUNDS))).toBe(false);
+    expect(readFileSync(join(dir, "a.txt"), "utf8")).toBe("kept\n");
+  });
+
+  it("remove untracked or staged files by the kept worktree's line", () => {
     for (const stage of [false, true]) {
       const dir = join(base, "repo-worktrees", `7-${String(stage)}`);
       git(repo, "worktree", "add", "-q", "-b", `${BRANCH}-${String(stage)}`, dir);
       mkdirSync(join(dir, dirname(USAGE)), { recursive: true });
-      writeFileSync(join(dir, USAGE), LINE);
-      if (stage) git(dir, "add", USAGE);
+      for (const file of [USAGE, ROUNDS]) {
+        writeFileSync(join(dir, file), LINE);
+        if (stage) git(dir, "add", file);
+      }
       const place = { main: repo, dir, branch: `${BRANCH}-${String(stage)}`, n: 7 };
       const lines = removeTicketWorktree(place, gitResult);
       expect(lines[0]).toMatch(/^worktree kept: .*contains modified or untracked files/);
@@ -181,11 +216,11 @@ describe("ship's finish after the merge", () => {
   const board = { ensureStatus: () => null };
   const finish = (ops) => finishMerged({ board, n: 7, issueUrl: "", branch: BRANCH, prUrl }, ops);
 
-  it("removes a linked worktree whose usage file got a line after the evidence commit", () => {
+  it("removes a linked worktree whose files got lines after the evidence commit", () => {
     const dir = join(base, "repo-worktrees", "7");
     git(repo, "worktree", "add", "-q", "-b", BRANCH, dir);
-    commitUsage(dir);
-    appendFileSync(join(dir, USAGE), LINE);
+    commitFiles(dir, USAGE, ROUNDS);
+    for (const file of [USAGE, ROUNDS]) appendFileSync(join(dir, file), LINE);
     const lines = [];
     const unexpected = () => {
       throw new Error("no git call in the checkout of a linked worktree");
@@ -193,8 +228,9 @@ describe("ship's finish after the merge", () => {
     const ops = { linked: () => true, gitOk: unexpected, git: unexpected, gitIn: gitResult };
     Object.assign(ops, { place: () => ({ main: repo, dir }), say: (line) => lines.push(line) });
     finish(ops);
-    expect(lines.slice(0, 3)).toEqual([
-      DISCARDED,
+    expect(lines.slice(0, 4)).toEqual([
+      discarded(USAGE),
+      discarded(ROUNDS),
       `merged: ${prUrl}`,
       `worktree removed: ${dir} (branch ${BRANCH} deleted)`,
     ]);
@@ -207,9 +243,9 @@ describe("ship's finish after the merge", () => {
     configureScratchGit({ cwd: base, env, target: origin, bare: true });
     git(repo, "remote", "add", "origin", origin);
     git(repo, "checkout", "-q", "-b", BRANCH);
-    commitUsage(repo);
+    commitFiles(repo, USAGE, ROUNDS);
     git(repo, "push", "-q", "origin", `${BRANCH}:main`);
-    appendFileSync(join(repo, USAGE), LINE);
+    for (const file of [USAGE, ROUNDS]) appendFileSync(join(repo, file), LINE);
     const lines = [];
     const gitOk = (args) => {
       const result = gitResult(args, repo);
@@ -219,9 +255,10 @@ describe("ship's finish after the merge", () => {
     const ops = { linked: () => false, gitOk, git: (args) => gitResult(args, repo) };
     Object.assign(ops, { gitIn: gitResult, place: () => ({ main: repo, dir: repo }) });
     finish({ ...ops, say: (line) => lines.push(line) });
-    expect(lines).toEqual([DISCARDED, `merged: ${prUrl}`]);
+    expect(lines).toEqual([discarded(USAGE), discarded(ROUNDS), `merged: ${prUrl}`]);
     expect(git(repo, "branch", "--show-current").trim()).toBe("main");
     expect(readFileSync(join(repo, USAGE), "utf8")).toBe(LINE);
+    expect(readFileSync(join(repo, ROUNDS), "utf8")).toBe(LINE);
     expect(git(repo, "status", "--porcelain")).toBe("");
   });
 });

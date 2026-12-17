@@ -329,10 +329,10 @@ tree's `git status --porcelain` stays empty and it gets no `.aletha/`. The temp 
   `ticket.mjs ship` puts at the top of the PR body; Stage 0 validates both, the CLI only allows
   them), `usage.jsonl` (the token usage the stop hook appends, #635; the CLI refuses a file whose
   lines `parseUsageFile` refuses, each named `.aletha/evidence/<N>/usage.jsonl: line <n>: …`;
-  Stage 0 admits it only with #637), `rounds.jsonl` (gated stops and red pre-push runs, #863,
+  Stage 0 admits it since #637), `rounds.jsonl` (gated stops and red pre-push runs, #863,
   `docs/architecture/break-rate.md`; the CLI refuses a file whose lines `parseRoundsFile`
-  refuses, each named `.aletha/evidence/<N>/rounds.jsonl: line <n>: …`; Stage 0 does not admit
-  it yet) and the run transcripts, also for Stage 0; artifact files
+  refuses, each named `.aletha/evidence/<N>/rounds.jsonl: line <n>: …`; Stage 0 admits it
+  since #870 without reading the lines) and the run transcripts, also for Stage 0; artifact files
   therefore live outside `.aletha/evidence/<N>/`. The policy key `usage` (`"commit"`, the default,
   or `"local"`) decides whether the stop hook writes there or under `.aletha/.cache/usage/`; it
   never moves `rounds.jsonl`. A `usage.jsonl` or `rounds.jsonl` that is no regular file (a

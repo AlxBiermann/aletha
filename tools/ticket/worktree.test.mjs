@@ -274,9 +274,8 @@ describe("finish plan", () => {
     expect(dirty[0]).toMatch(
       new RegExp(`^worktree kept: ${dir}: fatal: .*contains modified or untracked files`),
     );
-    const usage = ".aletha/evidence/7/usage.jsonl";
     expect(dirty[1]).toBe(
-      `  check it, then remove it: { git -C ${dir} checkout -q HEAD -- ${usage} 2>/dev/null || { git -C ${dir} rm -q --cached --ignore-unmatch -- ${usage} && rm -f ${dir}/${usage}; }; } && git -C ${repo} worktree remove ${dir} && git -C ${repo} branch -D ${branch}`,
+      `  check it, then remove it: (cd ${dir} && for file in .aletha/evidence/7/usage.jsonl .aletha/evidence/7/rounds.jsonl; do [ ! -d "$file" ] || exit 1; if git cat-file -e "HEAD:$file" 2>/dev/null; then git checkout -q HEAD -- "$file"; else git rm -q -f --cached --ignore-unmatch -- "$file" && rm -f "$file"; fi || exit 1; done) && git -C ${repo} worktree remove ${dir} && git -C ${repo} branch -D ${branch}`,
     );
     expect(existsSync(join(dir, "a.txt"))).toBe(true);
 
@@ -300,7 +299,7 @@ describe("finish plan", () => {
     expect(lines).toEqual([
       "worktree kept: /w/aletha-worktrees/7",
       "  after the merge, run node tools/ticket.mjs ship there again: it marks #7 Done and removes the worktree and agent/7-x",
-      "  or by hand: { git -C /w/aletha-worktrees/7 checkout -q HEAD -- .aletha/evidence/7/usage.jsonl 2>/dev/null || { git -C /w/aletha-worktrees/7 rm -q --cached --ignore-unmatch -- .aletha/evidence/7/usage.jsonl && rm -f /w/aletha-worktrees/7/.aletha/evidence/7/usage.jsonl; }; } && git -C /w/aletha worktree remove /w/aletha-worktrees/7 && git -C /w/aletha branch -D agent/7-x",
+      '  or by hand: (cd /w/aletha-worktrees/7 && for file in .aletha/evidence/7/usage.jsonl .aletha/evidence/7/rounds.jsonl; do [ ! -d "$file" ] || exit 1; if git cat-file -e "HEAD:$file" 2>/dev/null; then git checkout -q HEAD -- "$file"; else git rm -q -f --cached --ignore-unmatch -- "$file" && rm -f "$file"; fi || exit 1; done) && git -C /w/aletha worktree remove /w/aletha-worktrees/7 && git -C /w/aletha branch -D agent/7-x',
     ]);
   });
 });
