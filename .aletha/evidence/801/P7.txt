@@ -1,0 +1,28 @@
+## the preset reports every imperative timer form in timers.ts, each with its fix
+$ eslint --config fixtures/eslint-plugin/node-preset.config.mjs --format json fixtures/eslint-plugin/node/timers.ts
+1:10 aletha/no-imperative-timers setTimeout
+2:8 aletha/no-imperative-timers timers
+7:18 aletha/no-imperative-timers setInterval
+16:3 aletha/no-imperative-timers globalThis.setTimeout
+exit 1
+
+## the preset reports each comment in comments.ts, but not the top reference or @ts-expect-error
+$ eslint --config fixtures/eslint-plugin/node-preset.config.mjs --format json fixtures/eslint-plugin/node/comments.ts
+2:1 aletha/no-comments
+5:1 aletha/no-comments
+7:31 aletha/no-comments
+exit 1
+
+## the preset reports each swallowed catch in catches.ts, but not the one that rethrows what it does not expect
+$ eslint --config fixtures/eslint-plugin/node-preset.config.mjs --format json fixtures/eslint-plugin/node/catches.ts
+4:5 aletha/no-swallowed-catch
+12:5 aletha/no-swallowed-catch
+18:5 aletha/no-swallowed-catch
+exit 1
+
+## the preset passes clean.ts (AbortSignal.timeout, clearTimeout, a shadowed setTimeout, a rethrowing catch)
+$ eslint --config fixtures/eslint-plugin/node-preset.config.mjs --format json fixtures/eslint-plugin/node/clean.ts
+
+exit 0
+
+drive eslint-node-preset: ok

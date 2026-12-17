@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "issue": 876,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The V-8 row exists once",
+      "command": "grep -c '^| V-8 | Framework-spezifische Verifier sind Plugins' docs/prd.md",
+      "expectExit": 0,
+      "expectOutput": "^1$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/876/P1.txt",
+      "sourceHash": "3066b174a417e34782fb50c2c1c1c122e3e33030daa53c1af7cb5d07e8b0a216",
+      "changeHash": "1c38468d834124c4d0ce66f9dbe614352f5b012914e80223b0e3fe56baef2227"
+    },
+    {
+      "id": "P2",
+      "claim": "The Verify row names the per-framework verifier packages",
+      "command": "grep '^| Verify |' docs/prd.md",
+      "expectExit": 0,
+      "expectOutput": "Verifier-Paket pro Framework",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/876/P2.txt",
+      "sourceHash": "3066b174a417e34782fb50c2c1c1c122e3e33030daa53c1af7cb5d07e8b0a216",
+      "changeHash": "1c38468d834124c4d0ce66f9dbe614352f5b012914e80223b0e3fe56baef2227"
+    },
+    {
+      "id": "P3",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/876/P3.txt",
+      "sourceHash": "3066b174a417e34782fb50c2c1c1c122e3e33030daa53c1af7cb5d07e8b0a216",
+      "changeHash": "1c38468d834124c4d0ce66f9dbe614352f5b012914e80223b0e3fe56baef2227"
+    }
+  ]
+}

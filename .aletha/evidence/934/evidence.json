@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "issue": 934,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A complete local task re-runs every proof and gate phase on the same commit, even when already Done",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/task -t done",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/934/P1.txt",
+      "sourceHash": "8e1aeb9d60a9f589862894b439d24c827f6fc7f187da216af9205a3599832444",
+      "changeHash": "cacceeadde4bf169538bfaef5daa0ceb305740a11744c5a1c397ac1f58a74452"
+    },
+    {
+      "id": "P2",
+      "claim": "Refusals name missing proofs, failed and mutating re-runs and red gate rows without closing the task",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/task -t 'done refuses'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/934/P2.txt",
+      "sourceHash": "8e1aeb9d60a9f589862894b439d24c827f6fc7f187da216af9205a3599832444",
+      "changeHash": "cacceeadde4bf169538bfaef5daa0ceb305740a11744c5a1c397ac1f58a74452"
+    },
+    {
+      "id": "P3",
+      "claim": "Changing frozen criteria needs a recorded explanation and ticking a box does not",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/task -t 'criteria changed'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/934/P3.txt",
+      "sourceHash": "8e1aeb9d60a9f589862894b439d24c827f6fc7f187da216af9205a3599832444",
+      "changeHash": "cacceeadde4bf169538bfaef5daa0ceb305740a11744c5a1c397ac1f58a74452"
+    },
+    {
+      "id": "P4",
+      "claim": "Only the last child closes the parent",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/task -t parent",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/934/P4.txt",
+      "sourceHash": "8e1aeb9d60a9f589862894b439d24c827f6fc7f187da216af9205a3599832444",
+      "changeHash": "cacceeadde4bf169538bfaef5daa0ceb305740a11744c5a1c397ac1f58a74452"
+    },
+    {
+      "id": "P5",
+      "claim": "Local task journey from filing to repeated completion, including proof and gate refusals",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs task",
+      "expectExit": 0,
+      "expectOutput": "^drive task: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/934/P5.txt",
+      "sourceHash": "8e1aeb9d60a9f589862894b439d24c827f6fc7f187da216af9205a3599832444",
+      "changeHash": "cacceeadde4bf169538bfaef5daa0ceb305740a11744c5a1c397ac1f58a74452"
+    },
+    {
+      "id": "P6",
+      "claim": "Static gate passes for the reviewed task completion changes",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/934/P6.txt",
+      "sourceHash": "8e1aeb9d60a9f589862894b439d24c827f6fc7f187da216af9205a3599832444",
+      "changeHash": "cacceeadde4bf169538bfaef5daa0ceb305740a11744c5a1c397ac1f58a74452"
+    }
+  ]
+}

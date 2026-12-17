@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "issue": 834,
+  "reviewer": "omp task Review834",
+  "changedHash": "84f73a9c3b03d13375a06ae0fec5f99ea50cfa269d17b8605ed66122ed766e0b",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/eslint-plugin/src/rules/no-derived-create-effect.ts",
+      "line": 274,
+      "summary": "A setter that is also called outside the effect (the Solid 1 draft-of-prop idiom, `createComputed(() => setDraft(props.v))` plus `onInput={(e) => setDraft(…)}`; Solid 1 documents createComputed as 'mainly used to write to other reactive primitives') is reported as an error although Solid 1 has no writable derived signal, so the message's fix does not exist there; exempt a setter whose variable has call references outside the effect call, add a valid test for it, and update the 'Known false positives' paragraph of the eslint-solid-preset map and the summary.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/eslint-plugin/src/rules/no-derived-create-effect.test.ts",
+      "line": null,
+      "summary": "Ticket Goal 5 requires a RuleTester case for each exemption in Goal 3, but no valid case covers `onMount`/`onSettled`; add one valid case for each.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/eslint-plugin/src/rules/no-derived-create-effect.ts",
+      "line": 184,
+      "summary": "`setterCalls` misses setter-only bodies written as a sequence or behind `void` (`() => (setA(a()), setB(b()))`, `() => void setX(a())`); unwrap `SequenceExpression` and `UnaryExpression[operator=void]`, or list them under 'Out of reach' in the map.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/eslint-plugin/src/rules/no-derived-create-effect.ts",
+      "line": 152,
+      "summary": "An `EffectBundle` whose `error` handler does outside work (`{ effect: (v) => setX(v), error: (e) => console.error(e) }`) is reported although its error path is work outside Solid's state; ignore bundles that have an `error` property, or note the case in the map.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/eslint-plugin/src/rules/no-derived-create-effect.ts",
+      "line": 281,
+      "summary": "elementRead counts typescript-eslint type-only references (`type T = typeof setX`) as an outside read, so the shared exemption hides an effect that only sets a derived value; skip references whose `isValueReference === false` and add a TSX invalid case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/features/eslint-solid-preset.md",
+      "line": null,
+      "summary": "Two effects that each only set the same setter exempt each other through the shared-setter check (`createEffect(() => setX(a())); createEffect(() => setX(b()))` reports nothing); list this under 'Out of reach' or note it as on purpose.",
+      "resolution": "fixed"
+    }
+  ]
+}

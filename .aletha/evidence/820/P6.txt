@@ -1,0 +1,2 @@
+✖ doctor: @angular/common is not installed; run pnpm install --frozen-lockfile --ignore-scripts
+verify doctor failed: verify-reference-app

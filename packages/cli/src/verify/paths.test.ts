@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { initScratchGit } from "../testing/index.ts";
 import { cleanTemps, drive, tempDir, workspace } from "./drive-web-harness.ts";
 import type { Workspace } from "./drive-web-harness.ts";
 import { DriveWebError } from "./failure.ts";
@@ -26,7 +27,7 @@ function git(cwd: string, ...args: string[]): string {
 /** The harness's layout with a real git repository at its top level. */
 function repo(): Workspace {
   const ws = workspace();
-  git(ws.top, "init", "-q");
+  initScratchGit({ cwd: ws.top, env: GIT_ENV, quiet: true });
   return ws;
 }
 

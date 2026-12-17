@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 757,
+  "hash": "a0013473553ec737ecb95e34617f80b3cdff2279566dbce23ce68b4e21b4b2b1",
+  "criteria": "- [ ] **P1** The generated module skips a subagent's start and records a main session's: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/hooks-plan.test.ts -t \"subagent\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-17",
+  "changes": []
+}

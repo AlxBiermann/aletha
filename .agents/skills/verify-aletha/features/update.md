@@ -2,7 +2,7 @@
 covers:
   - "packages/cli/src/init/update/**"
   - "packages/cli/src/init/setup/render.ts"
-last_verified: 2026-12-09
+last_verified: 2026-12-10
 status: verified
 ---
 
@@ -51,7 +51,11 @@ status: verified
   config is behind. And on a root with any build tool the rendered `.aletha/gate.json` holds the
   `aletha-rules` step of Aletha's own rules in its `ratchet` row and `AGENTS.md` names `aletha`
   and `.aletha/gate.json` (#821), so on a root `init` set up before it both are behind; after the
-  update the row is red until the baseline holds the rules' counts, which its `fix` names.
+  update the row is red until the baseline holds the rules' counts, which its `fix` names. And a
+  Composer root with `psalm.xml` or `psalm.xml.dist` renders `.aletha/gate.json` with the `psalm`
+  step after PHPMD's in its `ratchet-exec` row (#839), so on a root `init` set up before it the
+  gate config is behind; `update` renders it as `init` does (`render.ts`, `ratchetSteps`), and the
+  `init` drive covers that rendering.
   One line each: `current`, `will be replaced`, `changed locally`, `deleted locally` or
   `will be created`, a colon and the path. A templated file's state is core's `fileState` with the
   SHA-256 of the file and of the rendering; a hook file is `current` when `init`'s merge leaves it,
@@ -110,8 +114,9 @@ Run `node .agents/skills/verify-aletha/scripts/drive.mjs update`. In a copy of
 `--cli "npx --yes aletha@0.0.0" --repo acme/crate --harness claude` and adds a folder
 `.agents/skills/verify-crate`. Each `update` run is checked to leave every path, its bytes and its
 mtime as they were. Right after `init`: every path `current` (generator files, `.claude/settings.json`,
-policy, gate config, workflow, `AGENTS.md`), the `not updated:` line of `verify-crate`,
-`update: 10 current, 0 will be replaced, …`, `update: nothing is behind`, exit 0. With a line
+policy, gate config, the clippy preset's `.aletha/ratchet/clippy.toml`, workflow, `AGENTS.md`), the
+`not updated:` line of `verify-crate`, `update: 11 current, 0 will be replaced, …`,
+`update: nothing is behind`, exit 0. With a line
 appended to `AGENTS.md`: `changed locally: AGENTS.md` and still exit 0. With the workflow replaced
 by `gate workflow --cli …` (no build tools, what an older Aletha wrote) and its manifest entry
 recording that text: `will be replaced: .github/workflows/aletha.yml`,

@@ -1,0 +1,1 @@
+| Verify | Open Source: CLI und Skills | Ein Repo-Interview erzeugt den Verifikations-Skill. Framework-Wissen liegt in je einem Verifier-Paket pro Framework. Treiber sind Playwright CLI sowie Chrome DevTools und CDP. Dazu kommen Feature Map mit Schema und Beleg-Bundle |

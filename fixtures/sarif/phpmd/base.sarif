@@ -1,0 +1,288 @@
+{
+  "version": "2.1.0",
+  "$schema": "https:\/\/raw.githubusercontent.com\/oasis-tcs\/sarif-spec\/master\/Schemata\/sarif-schema-2.1.0.json",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "PHPMD",
+          "informationUri": "https:\/\/phpmd.org",
+          "version": "3.0.0",
+          "rules": [
+            {
+              "id": "CodeSizeRules\/CyclomaticComplexity",
+              "name": "CyclomaticComplexity",
+              "shortDescription": {
+                "text": "Code Size Rules: CyclomaticComplexity"
+              },
+              "messageStrings": {
+                "default": {
+                  "text": "The {0} {1}() has a Cyclomatic Complexity of {2}. The configured cyclomatic complexity threshold is {3}."
+                }
+              },
+              "help": {
+                "text": "Complexity is determined by the number of decision points in a method plus one for the method entry. The decision points are \u0027if\u0027, \u0027while\u0027, \u0027for\u0027, and \u0027case labels\u0027. Generally, 1-4 is low complexity, 5-7 indicates moderate complexity, 8-10 is high complexity,  and 11+ is very high complexity.",
+                "markdown": "Complexity is determined by the number of decision points in a method plus one for the method entry. The decision points are \u0027if\u0027, \u0027while\u0027, \u0027for\u0027, and \u0027case labels\u0027. Generally, 1-4 is low complexity, 5-7 indicates moderate complexity, 8-10 is high complexity,  and 11+ is very high complexity.\n\n### Example\n\n```php\n\/\/ Cyclomatic Complexity = 11\nclass Foo {\n1   public function example() {\n2       if ($a == $b) {\n3           if ($a1 == $b1) {\n                fiddle();\n4           } elseif ($a2 == $b2) {\n                fiddle();\n            } else {\n                fiddle();\n            }\n5       } elseif ($c == $d) {\n6           while ($c == $d) {\n                fiddle();\n            }\n7        } elseif ($e == $f) {\n8           for ($n = 0; $n \u003C $h; $n++) {\n                fiddle();\n            }\n        } else {\n            switch ($z) {\n9               case 1:\n                    fiddle();\n                    break;\n10              case 2:\n                    fiddle();\n                    break;\n11              case 3:\n                    fiddle();\n                    break;\n                default:\n                    fiddle();\n                    break;\n            }\n        }\n    }\n}\n```"
+              },
+              "helpUri": "https:\/\/phpmd.org\/rules\/codesize.html#cyclomaticcomplexity",
+              "properties": {
+                "ruleSet": "Code Size Rules",
+                "priority": 3,
+                "since": "PHPMD 0.1"
+              }
+            },
+            {
+              "id": "CodeSizeRules\/ExcessiveParameterList",
+              "name": "ExcessiveParameterList",
+              "shortDescription": {
+                "text": "Code Size Rules: ExcessiveParameterList"
+              },
+              "messageStrings": {
+                "default": {
+                  "text": "The {0} {1} has {2} parameters. Consider reducing the number of parameters to {3} or less."
+                }
+              },
+              "help": {
+                "text": "Long parameter lists can indicate that a new object should be created to wrap the numerous parameters.  Basically, try to group the parameters together.",
+                "markdown": "Long parameter lists can indicate that a new object should be created to wrap the numerous parameters.  Basically, try to group the parameters together.\n\n### Example\n\n```php\nclass Foo {\n    public function addData(\n        $p0, $p1, $p2, $p3, $p4, $p5,\n        $p5, $p6, $p7, $p8, $p9, $p10) {\n    }\n}\n```"
+              },
+              "helpUri": "https:\/\/phpmd.org\/rules\/codesize.html#excessiveparameterlist",
+              "properties": {
+                "ruleSet": "Code Size Rules",
+                "priority": 3,
+                "since": "PHPMD 0.1"
+              }
+            },
+            {
+              "id": "CodeSizeRules\/ExcessiveMethodLength",
+              "name": "ExcessiveMethodLength",
+              "shortDescription": {
+                "text": "Code Size Rules: ExcessiveMethodLength"
+              },
+              "messageStrings": {
+                "default": {
+                  "text": "The {0} {1}() has {2} lines of code. Current threshold is set to {3}. Avoid really long methods."
+                }
+              },
+              "help": {
+                "text": "Violations of this rule usually indicate that the method is doing too much. Try to reduce the method size by creating helper methods and removing any copy\/pasted code.",
+                "markdown": "Violations of this rule usually indicate that the method is doing too much. Try to reduce the method size by creating helper methods and removing any copy\/pasted code.\n\n### Example\n\n```php\nclass Foo {\n    public function doSomething() {\n        print(\u0022Hello world!\u0022 . PHP_EOL);\n        print(\u0022Hello world!\u0022 . PHP_EOL);\n        \/\/ 98 copies omitted for brevity.\n    }\n}\n```"
+              },
+              "helpUri": "https:\/\/phpmd.org\/rules\/codesize.html#excessivemethodlength",
+              "properties": {
+                "ruleSet": "Code Size Rules",
+                "priority": 3,
+                "since": "PHPMD 0.1"
+              }
+            },
+            {
+              "id": "CodeSizeRules\/ExcessiveClassLength",
+              "name": "ExcessiveClassLength",
+              "shortDescription": {
+                "text": "Code Size Rules: ExcessiveClassLength"
+              },
+              "messageStrings": {
+                "default": {
+                  "text": "The class {0} has {1} lines of code. Current threshold is {2}. Avoid really long classes."
+                }
+              },
+              "help": {
+                "text": "Long Class files are indications that the class may be trying to do too much. Try to break it down, and reduce the size to something manageable.",
+                "markdown": "Long Class files are indications that the class may be trying to do too much. Try to break it down, and reduce the size to something manageable.\n\n### Example\n\n```php\nclass Foo {\n  public function bar() {\n    \/\/ 1000 lines of code\n  }\n}\n```"
+              },
+              "helpUri": "https:\/\/phpmd.org\/rules\/codesize.html#excessiveclasslength",
+              "properties": {
+                "ruleSet": "Code Size Rules",
+                "priority": 3,
+                "since": "PHPMD 0.1"
+              }
+            }
+          ]
+        }
+      },
+      "originalUriBaseIds": {
+        "WORKINGDIR": {
+          "uri": "file:\/\/\/tmp\/aletha-phpmd-probe\/.aletha\/ratchet\/"
+        }
+      },
+      "results": [
+        {
+          "ruleId": "CodeSizeRules\/CyclomaticComplexity",
+          "ruleIndex": 0,
+          "message": {
+            "id": "default",
+            "arguments": ["method", "elevenPaths", "11", "10"],
+            "text": "The method elevenPaths() has a Cyclomatic Complexity of 11. The configured cyclomatic complexity threshold is 10."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:\/\/\/tmp\/aletha-phpmd-probe\/probe.php"
+                },
+                "region": {
+                  "startLine": 42,
+                  "endLine": 75
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "CodeSizeRules\/ExcessiveParameterList",
+          "ruleIndex": 1,
+          "message": {
+            "id": "default",
+            "arguments": ["method", "five", "5", "4"],
+            "text": "The method five has 5 parameters. Consider reducing the number of parameters to 4 or less."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:\/\/\/tmp\/aletha-phpmd-probe\/probe.php"
+                },
+                "region": {
+                  "startLine": 83,
+                  "endLine": 86
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "CodeSizeRules\/ExcessiveMethodLength",
+          "ruleIndex": 2,
+          "message": {
+            "id": "default",
+            "arguments": ["method", "sixtyOneLines", "61", "60"],
+            "text": "The method sixtyOneLines() has 61 lines of code. Current threshold is set to 60. Avoid really long methods."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:\/\/\/tmp\/aletha-phpmd-probe\/probe.php"
+                },
+                "region": {
+                  "startLine": 153,
+                  "endLine": 214
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "CodeSizeRules\/ExcessiveClassLength",
+          "ruleIndex": 3,
+          "message": {
+            "id": "default",
+            "arguments": ["FourHundredSixLines", "406", "400"],
+            "text": "The class FourHundredSixLines has 406 lines of code. Current threshold is 400. Avoid really long classes."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:\/\/\/tmp\/aletha-phpmd-probe\/probe.php"
+                },
+                "region": {
+                  "startLine": 217,
+                  "endLine": 638
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "CodeSizeRules\/ExcessiveParameterList",
+          "ruleIndex": 1,
+          "message": {
+            "id": "default",
+            "arguments": ["function", "package", "5", "4"],
+            "text": "The function package has 5 parameters. Consider reducing the number of parameters to 4 or less."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:\/\/\/tmp\/aletha-phpmd-probe\/src\/build\/package.php"
+                },
+                "region": {
+                  "startLine": 3,
+                  "endLine": 6
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "CodeSizeRules\/ExcessiveParameterList",
+          "ruleIndex": 1,
+          "message": {
+            "id": "default",
+            "arguments": ["function", "package", "5", "4"],
+            "text": "The function package has 5 parameters. Consider reducing the number of parameters to 4 or less."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:\/\/\/tmp\/aletha-phpmd-probe\/src\/dist\/package.php"
+                },
+                "region": {
+                  "startLine": 3,
+                  "endLine": 6
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "CodeSizeRules\/ExcessiveParameterList",
+          "ruleIndex": 1,
+          "message": {
+            "id": "default",
+            "arguments": ["function", "package", "5", "4"],
+            "text": "The function package has 5 parameters. Consider reducing the number of parameters to 4 or less."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:\/\/\/tmp\/aletha-phpmd-probe\/src\/out\/package.php"
+                },
+                "region": {
+                  "startLine": 3,
+                  "endLine": 6
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "CodeSizeRules\/ExcessiveParameterList",
+          "ruleIndex": 1,
+          "message": {
+            "id": "default",
+            "arguments": ["function", "package", "5", "4"],
+            "text": "The function package has 5 parameters. Consider reducing the number of parameters to 4 or less."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:\/\/\/tmp\/aletha-phpmd-probe\/src\/vendor\/package.php"
+                },
+                "region": {
+                  "startLine": 3,
+                  "endLine": 6
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

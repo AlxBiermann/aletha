@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { humanMergeFiles } from "@aletha/core";
+import type { ProtectedFile } from "@aletha/core";
 import { readPolicyFile, reportInvalidPolicy } from "../policy/index.ts";
 
 // Output and exit codes equal Stage 0's `tools/gate/checks/protected-paths.mjs`:
@@ -39,27 +40,33 @@ function isControl(codePoint: number): boolean {
   );
 }
 
+function needsQuotes(file: string): boolean {
+  if (file === "" || file.startsWith('"') || file.includes("←") || file.trim() !== file)
+    return true;
+  for (const char of file) {
+    if (isControl(char.codePointAt(0) ?? 0)) return true;
+  }
+  return false;
+}
+
 /**
  * A file name as printed on a hit line, so each hit stays one unambiguous line: JSON-quoted (with
  * DEL, C1 controls, U+2028 and U+2029 escaped too) when the name is empty, contains a control
  * character or `←`, starts with `"`, or starts or ends with whitespace; otherwise as is.
  */
 export function displayName(file: string): string {
-  let hasControl = false;
-  for (const char of file) hasControl ||= isControl(char.codePointAt(0) ?? 0);
-  const plain =
-    file !== "" &&
-    !hasControl &&
-    !file.startsWith('"') &&
-    !file.includes("←") &&
-    file.trim() === file;
-  if (plain) return file;
+  if (!needsQuotes(file)) return file;
   let quoted = "";
   for (const char of JSON.stringify(file)) {
     const codePoint = char.codePointAt(0) ?? 0;
     quoted += isControl(codePoint) ? `\\u${codePoint.toString(16).padStart(4, "0")}` : char;
   }
   return quoted;
+}
+
+function printHits(hits: readonly ProtectedFile[]): void {
+  console.log(HITS_HEADER);
+  for (const { file, pattern } of hits) console.log(`${displayName(file)} ← ${pattern}`);
 }
 
 /**
@@ -85,7 +92,6 @@ export function checkProtectedPaths(filesFrom: string, policyPath: string, nul: 
     console.log(`no protected paths touched (${String(files.length)} files checked)`);
     return 0;
   }
-  console.log(HITS_HEADER);
-  for (const { file, pattern } of hits) console.log(`${displayName(file)} ← ${pattern}`);
+  printHits(hits);
   return 1;
 }

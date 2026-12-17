@@ -2,7 +2,7 @@
 covers:
   - "packages/cli/src/init/local/**"
   - "packages/core/src/init-local*"
-last_verified: 2026-12-09
+last_verified: 2026-12-17
 status: verified
 ---
 

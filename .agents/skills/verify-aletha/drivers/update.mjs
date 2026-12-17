@@ -32,6 +32,7 @@ const PATHS = [
   SETTINGS,
   ".aletha/policy.json",
   ".aletha/gate.json",
+  ".aletha/ratchet/clippy.toml",
   WORKFLOW,
   "AGENTS.md",
 ];
@@ -205,7 +206,7 @@ export default function drive() {
       includes: [
         ...PATHS.map((path) => `current: ${path}\n`),
         VERIFY_LINE,
-        "update: 10 current, 0 will be replaced, 0 changed locally, 0 deleted locally, 0 will be created\n",
+        "update: 11 current, 0 will be replaced, 0 changed locally, 0 deleted locally, 0 will be created\n",
         "update: nothing is behind\n",
       ],
     });

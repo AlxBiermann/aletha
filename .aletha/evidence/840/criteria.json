@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 840,
+  "hash": "2a4c0fb843f05161dee792c31308eb0d6f4ca5143b9febba4aeb3a677faba9cd",
+  "criteria": "- [ ] **P1** A Composer root with `deptrac.yaml` gets the `deptrac` row: `pnpm exec vitest run --config vitest.config.ts packages/core/src/config-rows.test.ts -t \"adds deptrac when the composer root has layers\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** A Composer root without `deptrac.yaml` gets none: `pnpm exec vitest run --config vitest.config.ts packages/core/src/config-rows.test.ts -t \"adds no deptrac row without layers\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** `init` on a Composer root with `deptrac.yaml` writes the row, which the gate's parser accepts: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/run.test.ts -t \"writes the deptrac row on a composer root with layers\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** `node .agents/skills/verify-aletha/scripts/drive.mjs init` exits 0.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-10",
+  "changes": []
+}
