@@ -135,7 +135,7 @@ export interface InitialGateInput {
 }
 
 export interface RatchetEslintInput {
-  /** The presets on top of `node`: `presetsForStack(<detected stack>)`. */
+  /** The presets on top of `node`: `presetsForStacks` of the detected stack names. */
   readonly presets: readonly string[];
   /** Whether TypeScript files are judged too, parsed with the parser of `typescript-eslint`. */
   readonly typescript: boolean;
@@ -189,6 +189,13 @@ function refuse(issues: readonly string[]): void {
  */
 export function presetsForStack(stack: string): readonly InitPreset[] {
   return Object.hasOwn(PRESETS_OF_STACK, stack) ? (PRESETS_OF_STACK[stack] ?? []) : [];
+}
+
+/** Every preset requested by a matching stack, once in config order, not detection order. */
+export function presetsForStacks(stacks: readonly string[]): readonly InitPreset[] {
+  return STACK_PRESETS.filter((preset) =>
+    stacks.some((stack) => presetsForStack(stack).includes(preset)),
+  );
 }
 
 /**
