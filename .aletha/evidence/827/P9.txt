@@ -1,0 +1,1 @@
+smoke failed: vue: vite is not installed; run `pnpm --dir fixtures/reference/vue install --frozen-lockfile --ignore-scripts`
