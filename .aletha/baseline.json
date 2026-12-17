@@ -127,9 +127,6 @@
     "packages/core/src/delos-receipt.ts": {
       "aletha/no-swallowed-catch": 1
     },
-    "packages/core/src/electron-boundaries.ts": {
-      "aletha/no-swallowed-catch": 1
-    },
     "packages/core/src/evidence-rounds.ts": {
       "aletha/no-swallowed-catch": 1
     },

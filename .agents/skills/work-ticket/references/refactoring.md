@@ -101,3 +101,11 @@ more section below, with `- **Shown in:** #<ticket>`.
   `tools/hooks/command-guard-gh.mjs`, whose verdict functions return a reason key the guard turns
   into its message.
 - **Shown in:** #872
+
+## Distinguish a malformed pattern from a failed validator
+
+- **Smell:** A pattern validator catches every exception and reports it as a mistake in the
+  caller's regular expression.
+- **Recipe:** Put only `new RegExp(pattern)` in the `try` block. Return `false` for a `SyntaxError`
+  so the schema reports the offending key with its usual message. Rethrow any other error.
+- **Shown in:** #1027
