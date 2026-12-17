@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "issue": 757,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Generated omp start and switch handlers skip subagents and immediately record the main session",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/hooks-plan.test.ts -t subagent",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/757/P1.txt",
+      "sourceHash": "70e8fe179d6657c3a17a80a28b7cc661ffdfd36c54de4e9cd4f6b452ed64b615",
+      "changeHash": "07057755b66290fce329092aabc2b29ead644afabe0637e21d35f1e3d14991f4"
+    }
+  ]
+}
