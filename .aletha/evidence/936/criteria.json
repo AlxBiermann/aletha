@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 936,
+  "hash": "02584966ecde64336e02f10ebf919c6f00841e5895d9dede9f950503a0278cf5",
+  "criteria": "- [ ] **P1** Every command a template skill names exists in the CLI, and a made-up one is reported: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify-skill -t \"names real commands\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** `init --local` installs both skills, keeps an edited one on a second run, and the local folder's skills pass the lint: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/local -t \"task skills\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** No template names this repo's tools or GitHub: `grep -rlE \"tools/ticket|tools/evidence|gh issue|gh pr|pull request\" packages/cli/src/verify-skill/template/groom-task packages/cli/src/verify-skill/template/work-task; test $? -eq 1 && echo \"none\"` exits 0 and its output matches `^none$`.\n- [ ] **P4** The features whose maps cover the changed files are driven: `for f in init-local init verify-install verify-new verify-lint verify-drive; do node .agents/skills/verify-aletha/scripts/drive.mjs $f || exit 1; done` exits 0 and its output matches `^drive verify-drive: ok$`.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-17",
+  "changes": []
+}
