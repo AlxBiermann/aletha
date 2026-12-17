@@ -16,6 +16,8 @@ import {
 
 const lint = { id: "lint", run: "pnpm lint", fix: "pnpm lint --fix" };
 const test = { id: "unit-tests", run: "pnpm test" };
+const config = (...checks: object[]) => ({ schema: 1, checks });
+const parsedChecks = (...checks: object[]) => parseGateConfig({ schema: 1, checks }).checks;
 
 function issuesOf(input: unknown): readonly string[] {
   try {
@@ -27,47 +29,41 @@ function issuesOf(input: unknown): readonly string[] {
   throw new Error("expected parseGateConfig to throw");
 }
 
+function expectCheckIssue(check: object, issue: string) {
+  expect(issuesOf(config(check))).toEqual([`checks.0.${issue}`]);
+}
+
 describe("parseGateConfig", () => {
   it("returns the parsed config, checks in file order", () => {
-    const config = { schema: 1, checks: [lint, test] };
-    expect(parseGateConfig(config)).toEqual(config);
+    const input = config(lint, test);
+    expect(parseGateConfig(input)).toEqual(input);
     expect(GATE_CONFIG_PATH).toBe(".aletha/gate.json");
   });
 
   it("names both indexes of a duplicate id", () => {
-    expect(issuesOf({ schema: 1, checks: [lint, test, { ...test, run: "true" }] })).toEqual([
+    expect(issuesOf(config(lint, test, { ...test, run: "true" }))).toEqual([
       'checks.2.id: duplicate id "unit-tests", also checks.1.id',
     ]);
   });
 
   it("refuses an empty checks list", () => {
-    expect(issuesOf({ schema: 1, checks: [] })).toEqual(["checks: must list at least one check"]);
+    expect(issuesOf(config())).toEqual(["checks: must list at least one check"]);
   });
 
   it("refuses unknown keys at the root and in a check", () => {
-    expect(issuesOf({ schema: 1, checks: [lint], extra: true })[0]).toMatch(/^\(root\): .*"extra"/);
-    expect(issuesOf({ schema: 1, checks: [{ ...lint, timeout: 5 }] })[0]).toMatch(
-      /^checks\.0: .*"timeout"/,
-    );
+    expect(issuesOf({ ...config(lint), extra: true })[0]).toMatch(/^\(root\): .*"extra"/);
+    expect(issuesOf(config({ ...lint, timeout: 5 }))[0]).toMatch(/^checks\.0: .*"timeout"/);
   });
 
   it("names the key path of a missing run and a non-kebab-case id", () => {
-    expect(issuesOf({ schema: 1, checks: [lint, { id: "x" }] })[0]).toMatch(/^checks\.1\.run: /);
-    expect(issuesOf({ schema: 1, checks: [{ ...lint, id: "Lint_All" }] })).toEqual([
-      "checks.0.id: expected a kebab-case id (a-z, 0-9, -)",
-    ]);
+    expect(issuesOf(config(lint, { id: "x" }))[0]).toMatch(/^checks\.1\.run: /);
+    expectCheckIssue({ ...lint, id: "Lint_All" }, "id: expected a kebab-case id (a-z, 0-9, -)");
   });
 
   it("refuses blank text and NUL bytes in run and fix", () => {
-    expect(issuesOf({ schema: 1, checks: [{ ...lint, run: "  " }] })).toEqual([
-      "checks.0.run: must not be blank",
-    ]);
-    expect(issuesOf({ schema: 1, checks: [{ ...lint, fix: "" }] })).toEqual([
-      "checks.0.fix: must not be blank",
-    ]);
-    expect(issuesOf({ schema: 1, checks: [{ ...lint, run: "true\0x" }] })).toEqual([
-      "checks.0.run: must not contain a NUL byte",
-    ]);
+    expectCheckIssue({ ...lint, run: "  " }, "run: must not be blank");
+    expectCheckIssue({ ...lint, fix: "" }, "fix: must not be blank");
+    expectCheckIssue({ ...lint, run: "true\0x" }, "run: must not contain a NUL byte");
   });
 
   it("refuses another schema version and a non-object", () => {
@@ -80,32 +76,24 @@ describe("parseGateConfig: autofix", () => {
   const fixable = { id: "format", run: "prettier --check .", autofix: "prettier --write ." };
 
   it("autofix: accepts it on a run check, next to fix, files, changed and phase, and keeps it", () => {
-    const input = {
-      schema: 1,
-      checks: [
-        {
-          ...fixable,
-          fix: "pnpm gate --fix",
-          files: ["**"],
-          changed: "x {files}",
-          phase: "static",
-        },
-        test,
-      ],
-    };
+    const input = config(
+      { ...fixable, fix: "pnpm gate --fix", files: ["**"], changed: "x {files}", phase: "static" },
+      test,
+    );
     const parsed = parseGateConfig(input);
     expect(parsed).toEqual(input);
     expect(parsed.checks[0]).toHaveProperty("autofix", "prettier --write .");
   });
 
   it("autofix: refuses blank text, a NUL byte and a non-string at its key path", () => {
-    expect(issuesOf({ schema: 1, checks: [lint, { ...fixable, autofix: " \n" }] })).toEqual([
+    expect(issuesOf(config(lint, { ...fixable, autofix: " \n" }))).toEqual([
       "checks.1.autofix: must not be blank",
     ]);
-    expect(issuesOf({ schema: 1, checks: [{ ...fixable, autofix: "true\0rm -rf" }] })).toEqual([
-      "checks.0.autofix: must not contain a NUL byte",
-    ]);
-    expect(issuesOf({ schema: 1, checks: [{ ...fixable, autofix: ["prettier"] }] })[0]).toMatch(
+    expectCheckIssue(
+      { ...fixable, autofix: "true\0rm -rf" },
+      "autofix: must not contain a NUL byte",
+    );
+    expect(issuesOf(config({ ...fixable, autofix: ["prettier"] }))[0]).toMatch(
       /^checks\.0\.autofix: /,
     );
   });
@@ -118,6 +106,7 @@ describe("parseGateConfig: autofix", () => {
       "aletha/skills",
       "aletha/codeowners",
       "aletha/evidence",
+      "aletha/delos-receipt",
     ];
     const checks = uses.map((use, index) => ({ id: `b${String(index)}`, use, autofix: "true" }));
     expect(issuesOf({ schema: 1, checks })).toEqual(
@@ -142,33 +131,29 @@ describe("parseGateConfig: files, changed and budgetSeconds", () => {
   };
 
   it("accepts files, changed and budgetSeconds, all optional", () => {
-    const config = { schema: 1, budgetSeconds: 300, checks: [docs, { ...lint, files: ["*.ts"] }] };
-    expect(parseGateConfig(config)).toEqual(config);
+    const input = { ...config(docs, { ...lint, files: ["*.ts"] }), budgetSeconds: 300 };
+    expect(parseGateConfig(input)).toEqual(input);
     expect(DEFAULT_BUDGET_SECONDS).toBe(120);
   });
 
   it("refuses changed without files and without the {files} placeholder", () => {
-    expect(issuesOf({ schema: 1, checks: [{ ...lint, changed: "lint {files}" }] })).toEqual([
-      "checks.0.files: required with changed",
-    ]);
-    expect(issuesOf({ schema: 1, checks: [{ ...docs, changed: "lint ." }] })).toEqual([
-      "checks.0.changed: must contain the placeholder {files}",
-    ]);
-    expect(issuesOf({ schema: 1, checks: [{ ...docs, changed: " " }] })).toContain(
+    expectCheckIssue({ ...lint, changed: "lint {files}" }, "files: required with changed");
+    expectCheckIssue(
+      { ...docs, changed: "lint ." },
+      "changed: must contain the placeholder {files}",
+    );
+    expect(issuesOf(config({ ...docs, changed: " " }))).toContain(
       "checks.0.changed: must not be blank",
     );
   });
 
   it("refuses an empty files list and glob syntax the changed-files matcher lacks", () => {
-    expect(issuesOf({ schema: 1, checks: [{ ...docs, files: [] }] })).toEqual([
-      "checks.0.files: must list at least one glob",
-    ]);
-    expect(issuesOf({ schema: 1, checks: [{ ...docs, files: ["*.md", "{a,b}.ts"] }] })).toEqual([
-      "checks.0.files.1: unsupported glob syntax ({, }, [, ] or !); only *, ? and ** are supported",
-    ]);
-    expect(issuesOf({ schema: 1, checks: [{ ...docs, files: "*.md" }] })[0]).toMatch(
-      /^checks\.0\.files: /,
+    expectCheckIssue({ ...docs, files: [] }, "files: must list at least one glob");
+    expectCheckIssue(
+      { ...docs, files: ["*.md", "{a,b}.ts"] },
+      "files.1: unsupported glob syntax ({, }, [, ] or !); only *, ? and ** are supported",
     );
+    expect(issuesOf(config({ ...docs, files: "*.md" }))[0]).toMatch(/^checks\.0\.files: /);
   });
 
   it("refuses a budgetSeconds of 0, 1.5 or a string", () => {
@@ -185,24 +170,22 @@ describe("parseGateConfig: files, changed and budgetSeconds", () => {
 });
 
 describe("parseGateConfig, stopNext, stopRounds and stopHandoff: stop", () => {
-  const withStop = (stop: unknown) => ({ schema: 1, checks: [lint], stop });
+  const withStop = (stop: unknown) => ({ ...config(lint), stop });
+  const expectStopIssue = (stop: object, issue: string) =>
+    expect(issuesOf(withStop(stop))).toEqual([`stop.${issue}`]);
   const next = 'Ship it. Blocked: `ticket block {issue} "<question>"` (#{issue}).';
 
   it("accepts stop with a next holding {issue} and <question>, and a config without stop", () => {
     expect(parseGateConfig(withStop({ next }))).toEqual(withStop({ next }));
-    expect(parseGateConfig({ schema: 1, checks: [lint] }).stop).toBeUndefined();
+    expect(parseGateConfig(config(lint)).stop).toBeUndefined();
   });
 
   it("refuses a blank, non-string or multi-line next at stop.next", () => {
-    expect(issuesOf(withStop({ next: "  " }))).toEqual(["stop.next: must not be blank"]);
+    expectStopIssue({ next: "  " }, "next: must not be blank");
     expect(issuesOf(withStop({ next: 7 }))[0]).toMatch(/^stop\.next: .*string/);
-    expect(issuesOf(withStop({ next: "fix it\nthen ship" }))).toEqual([
-      "stop.next: must be one line",
-    ]);
-    expect(issuesOf(withStop({ next: "fix it\r" }))).toEqual(["stop.next: must be one line"]);
-    expect(issuesOf(withStop({ next: "a\0b" }))).toEqual([
-      "stop.next: must not contain a NUL byte",
-    ]);
+    expectStopIssue({ next: "fix it\nthen ship" }, "next: must be one line");
+    expectStopIssue({ next: "fix it\r" }, "next: must be one line");
+    expectStopIssue({ next: "a\0b" }, "next: must not contain a NUL byte");
   });
 
   it("refuses a placeholder other than {issue} in stop.next, naming each once", () => {
@@ -229,27 +212,21 @@ describe("parseGateConfig, stopNext, stopRounds and stopHandoff: stop", () => {
       expect(stopRounds(parseGateConfig(withStop({ rounds })))).toBe(rounds);
     }
     expect(stopRounds(parseGateConfig(withStop({ next })))).toBe(3);
-    expect(stopRounds(parseGateConfig({ schema: 1, checks: [lint] }))).toBe(3);
+    expect(stopRounds(parseGateConfig(config(lint)))).toBe(3);
   });
 
   it("refuses a stop.rounds of 0, 9, 1.5 or a string, naming stop.rounds", () => {
     for (const rounds of [0, 9, 1.5]) {
-      expect(issuesOf(withStop({ rounds }))).toEqual([
-        "stop.rounds: must be a whole number from 1 to 8",
-      ]);
+      expectStopIssue({ rounds }, "rounds: must be a whole number from 1 to 8");
     }
     expect(issuesOf(withStop({ rounds: "3" }))).toHaveLength(1);
     expect(issuesOf(withStop({ rounds: "3" }))[0]).toMatch(/^stop\.rounds: .*number/);
   });
 
   it("refuses a blank, multi-line or NUL stop.handoff, naming stop.handoff", () => {
-    expect(issuesOf(withStop({ handoff: " " }))).toEqual(["stop.handoff: must not be blank"]);
-    expect(issuesOf(withStop({ handoff: "stop\nhand over" }))).toEqual([
-      "stop.handoff: must be one line",
-    ]);
-    expect(issuesOf(withStop({ handoff: "a\0b" }))).toEqual([
-      "stop.handoff: must not contain a NUL byte",
-    ]);
+    expectStopIssue({ handoff: " " }, "handoff: must not be blank");
+    expectStopIssue({ handoff: "stop\nhand over" }, "handoff: must be one line");
+    expectStopIssue({ handoff: "a\0b" }, "handoff: must not contain a NUL byte");
     expect(issuesOf(withStop({ handoff: 3 }))[0]).toMatch(/^stop\.handoff: .*string/);
   });
 
@@ -265,16 +242,16 @@ describe("parseGateConfig, stopNext, stopRounds and stopHandoff: stop", () => {
 
   it("stopHandoff replaces every {issue} and {rounds} literally and is undefined without it", () => {
     const handoff = "$& $' `x` $(y) {issue}/{rounds} {issue} {rounds}";
-    const config = parseGateConfig(withStop({ handoff, rounds: 5 }));
-    expect(stopHandoff(config, 42, 3)).toBe("$& $' `x` $(y) 42/3 42 3");
+    const parsed = parseGateConfig(withStop({ handoff, rounds: 5 }));
+    expect(stopHandoff(parsed, 42, 3)).toBe("$& $' `x` $(y) 42/3 42 3");
     expect(stopHandoff(parseGateConfig(withStop({ next })), 42, 3)).toBeUndefined();
-    expect(stopNext(config, 42)).toBeUndefined();
+    expect(stopNext(parsed, 42)).toBeUndefined();
   });
 
   it("stopNext replaces every {issue} literally and is undefined without stop", () => {
-    const config = parseGateConfig(withStop({ next: "$& $' `x` $(y) {issue}/{issue}" }));
-    expect(stopNext(config, 42)).toBe("$& $' `x` $(y) 42/42");
-    expect(stopNext(parseGateConfig({ schema: 1, checks: [lint] }), 42)).toBeUndefined();
+    const parsed = parseGateConfig(withStop({ next: "$& $' `x` $(y) {issue}/{issue}" }));
+    expect(stopNext(parsed, 42)).toBe("$& $' `x` $(y) 42/42");
+    expect(stopNext(parseGateConfig(config(lint)), 42)).toBeUndefined();
   });
 });
 
@@ -303,8 +280,6 @@ describe("parseGateConfig: stop.skip", () => {
 });
 
 describe("parseGateConfig and checkPhase: phase", () => {
-  const config = (...checks: object[]) => ({ schema: 1, checks });
-
   it("accepts static and exec on run checks; an undeclared check is exec, a built-in static", () => {
     const input = config(
       { ...lint, phase: "static" },
@@ -320,9 +295,7 @@ describe("parseGateConfig and checkPhase: phase", () => {
 
   it("refuses any other phase value at its key path, listing the valid ones", () => {
     for (const phase of ["later", "Static", "", null, 1]) {
-      expect(issuesOf(config({ ...lint, phase }))).toEqual([
-        "checks.0.phase: must be one of static, exec",
-      ]);
+      expectCheckIssue({ ...lint, phase }, "phase: must be one of static, exec");
     }
     expect(isGatePhase("static")).toBe(true);
     expect(isGatePhase("toString")).toBe(false);
@@ -330,20 +303,21 @@ describe("parseGateConfig and checkPhase: phase", () => {
 
   it("refuses a phase on a built-in, also the phase it has anyway", () => {
     for (const phase of ["static", "exec"]) {
-      expect(issuesOf(config({ id: "feature-map", use: "aletha/map-lint", phase }))).toEqual([
-        "checks.0.phase: not allowed with use; a built-in is static",
-      ]);
+      expectCheckIssue(
+        { id: "feature-map", use: "aletha/map-lint", phase },
+        "phase: not allowed with use; a built-in is static",
+      );
     }
   });
 });
 
 describe("planCheck for --changed", () => {
-  const docs = parseGateConfig({
-    schema: 1,
-    checks: [
-      { id: "docs", run: "lint .", files: ["**/*.md"], changed: "lint {files} && x {files}" },
-    ],
-  }).checks[0];
+  const [docs] = parsedChecks({
+    id: "docs",
+    run: "lint .",
+    files: ["**/*.md"],
+    changed: "lint {files} && x {files}",
+  });
   if (docs === undefined) throw new Error("fixture check missing");
 
   it("runs run without --changed or without files, and when files match but changed is absent", () => {
@@ -379,14 +353,10 @@ describe("planCheck for --changed", () => {
 });
 
 describe("parseGateConfig and planCheck: edit", () => {
-  const config = (check: Record<string, unknown>) => ({ schema: 1, checks: [check] });
-  const [docs, all] = parseGateConfig({
-    schema: 1,
-    checks: [
-      { id: "docs", run: "lint .", files: ["**/*.md"], edit: "lint {files} && x {files}" },
-      { id: "all", run: "fmt .", edit: "fmt {files}" },
-    ],
-  }).checks;
+  const [docs, all] = parsedChecks(
+    { id: "docs", run: "lint .", files: ["**/*.md"], edit: "lint {files} && x {files}" },
+    { id: "all", run: "fmt .", edit: "fmt {files}" },
+  );
   if (docs === undefined || all === undefined) throw new Error("fixture checks missing");
 
   it("edit: accepts it on a run check with or without files, and keeps it", () => {
@@ -396,9 +366,7 @@ describe("parseGateConfig and planCheck: edit", () => {
   });
 
   it("edit: refuses it without {files}, blank, with a NUL byte or not a string, at its key path", () => {
-    expect(issuesOf(config({ ...lint, edit: "lint ." }))).toEqual([
-      "checks.0.edit: must contain the placeholder {files}",
-    ]);
+    expectCheckIssue({ ...lint, edit: "lint ." }, "edit: must contain the placeholder {files}");
     expect(issuesOf(config({ ...lint, edit: " " }))).toContain("checks.0.edit: must not be blank");
     expect(issuesOf(config({ ...lint, edit: "x {files}\0" }))).toContain(
       "checks.0.edit: must not contain a NUL byte",
@@ -444,7 +412,6 @@ describe("parseGateConfig and planCheck: edit", () => {
 describe("parseGateConfig: built-in checks (use)", () => {
   const mapLint = { id: "feature-map", use: "aletha/map-lint" };
   const mapDrift = { id: "map-drift", use: "aletha/map-drift" };
-  const config = (...checks: object[]) => ({ schema: 1, checks });
 
   it("accepts both built-ins with their options and a fix, next to run checks", () => {
     const input = config(
@@ -456,9 +423,7 @@ describe("parseGateConfig: built-in checks (use)", () => {
   });
 
   it("refuses run and use together, and neither, at their key paths", () => {
-    expect(issuesOf(config({ ...mapLint, run: "true" }))).toEqual([
-      "checks.0.use: not allowed together with run",
-    ]);
+    expectCheckIssue({ ...mapLint, run: "true" }, "use: not allowed together with run");
     expect(issuesOf(config(lint, { id: "nothing" }))).toEqual([
       "checks.1.run: required unless use names a built-in check",
     ]);
@@ -472,12 +437,8 @@ describe("parseGateConfig: built-in checks (use)", () => {
   });
 
   it("refuses dir and base on a check of another built-in or a run check", () => {
-    expect(issuesOf(config({ ...mapDrift, dir: "docs" }))).toEqual([
-      "checks.0.dir: only with use aletha/map-lint",
-    ]);
-    expect(issuesOf(config({ ...mapLint, base: "main" }))).toEqual([
-      "checks.0.base: only with use aletha/map-drift",
-    ]);
+    expectCheckIssue({ ...mapDrift, dir: "docs" }, "dir: only with use aletha/map-lint");
+    expectCheckIssue({ ...mapLint, base: "main" }, "base: only with use aletha/map-drift");
     expect(issuesOf(config({ ...lint, dir: "docs", base: "main" }))).toEqual([
       "checks.0.dir: only with use aletha/map-lint",
       "checks.0.base: only with use aletha/map-drift",
@@ -493,23 +454,18 @@ describe("parseGateConfig: built-in checks (use)", () => {
   });
 
   it("refuses an option that is blank or reads as a flag", () => {
-    expect(issuesOf(config({ ...mapDrift, base: "--all" }))).toEqual([
-      "checks.0.base: must not start with -",
-    ]);
-    expect(issuesOf(config({ ...mapLint, dir: " " }))).toEqual(["checks.0.dir: must not be blank"]);
+    expectCheckIssue({ ...mapDrift, base: "--all" }, "base: must not start with -");
+    expectCheckIssue({ ...mapLint, dir: " " }, "dir: must not be blank");
   });
 });
 
 describe("planCheck: built-in checks", () => {
-  const [mapLint, mapDrift, lintIn, driftFrom] = parseGateConfig({
-    schema: 1,
-    checks: [
-      { id: "feature-map", use: "aletha/map-lint" },
-      { id: "map-drift", use: "aletha/map-drift" },
-      { id: "docs-map", use: "aletha/map-lint", dir: "it's/features", fix: "own fix" },
-      { id: "develop-drift", use: "aletha/map-drift", base: "refs/remotes/origin/develop" },
-    ],
-  }).checks;
+  const [mapLint, mapDrift, lintIn, driftFrom] = parsedChecks(
+    { id: "feature-map", use: "aletha/map-lint" },
+    { id: "map-drift", use: "aletha/map-drift" },
+    { id: "docs-map", use: "aletha/map-lint", dir: "it's/features", fix: "own fix" },
+    { id: "develop-drift", use: "aletha/map-drift", base: "refs/remotes/origin/develop" },
+  );
   if (!mapLint || !mapDrift || !lintIn || !driftFrom) throw new Error("fixture checks missing");
   const cli = ["/opt/node js/bin/node", "/repo/packages/cli/src/bin.ts"];
   const prefix = "'/opt/node js/bin/node' '/repo/packages/cli/src/bin.ts'";
@@ -582,19 +538,12 @@ describe("planCheck: built-in checks", () => {
 });
 
 describe("planCheck: built-ins corrections, skills and codeowners", () => {
-  const checks = parseGateConfig({
-    schema: 1,
-    checks: [
-      { id: "corrections", use: "aletha/corrections" },
-      { id: "skills", use: "aletha/skills" },
-      { id: "codeowners", use: "aletha/codeowners" },
-      {
-        id: "owned",
-        use: "aletha/codeowners",
-        fix: "node tools/gate/checks/codeowners.mjs --write",
-      },
-    ],
-  }).checks;
+  const checks = parsedChecks(
+    { id: "corrections", use: "aletha/corrections" },
+    { id: "skills", use: "aletha/skills" },
+    { id: "codeowners", use: "aletha/codeowners" },
+    { id: "owned", use: "aletha/codeowners", fix: "node tools/gate/checks/codeowners.mjs --write" },
+  );
   const cli = ["/usr/bin/node", "/judge/tools/vendor/aletha.mjs"];
   const prefix = "'/usr/bin/node' '/judge/tools/vendor/aletha.mjs'";
   const plans = checks.map((check) => {
@@ -654,18 +603,16 @@ describe("planCheck: built-ins corrections, skills and codeowners", () => {
 });
 
 describe("planCheck: built-ins under a state root apart from the judged tree", () => {
-  const checks = parseGateConfig({
-    schema: 1,
-    checks: [
-      { id: "feature-map", use: "aletha/map-lint" },
-      { id: "docs-map", use: "aletha/map-lint", dir: "docs/features" },
-      { id: "corrections", use: "aletha/corrections" },
-      { id: "skills", use: "aletha/skills" },
-      { id: "map-drift", use: "aletha/map-drift" },
-      { id: "codeowners", use: "aletha/codeowners" },
-      { id: "evidence", use: "aletha/evidence" },
-    ],
-  }).checks;
+  const checks = parsedChecks(
+    { id: "feature-map", use: "aletha/map-lint" },
+    { id: "docs-map", use: "aletha/map-lint", dir: "docs/features" },
+    { id: "corrections", use: "aletha/corrections" },
+    { id: "skills", use: "aletha/skills" },
+    { id: "map-drift", use: "aletha/map-drift" },
+    { id: "codeowners", use: "aletha/codeowners" },
+    { id: "evidence", use: "aletha/evidence" },
+    { id: "delos", use: "aletha/delos-receipt" },
+  );
   const cli = ["/usr/bin/node", "/cli.ts"];
   const prefix = "'/usr/bin/node' '/cli.ts'";
   const commands = (stateRoot?: string) =>
@@ -685,6 +632,7 @@ describe("planCheck: built-ins under a state root apart from the judged tree", (
       `${prefix} 'map' 'drift' '--base' 'refs/remotes/origin/main'`,
       `${prefix} 'gate' 'codeowners' '--check' '.github/CODEOWNERS'`,
       `${prefix} 'evidence' 'check'`,
+      `${prefix} 'receipt' 'check' '--min-isolation' 'none'`,
     ]);
   });
 
@@ -697,18 +645,16 @@ describe("planCheck: built-ins under a state root apart from the judged tree", (
       `${prefix} 'map' 'drift' '--base' 'refs/remotes/origin/main'`,
       `${prefix} 'gate' 'codeowners' '--check' '.github/CODEOWNERS'`,
       `${prefix} 'evidence' 'check'`,
+      `${prefix} 'receipt' 'check' '--min-isolation' 'none'`,
     ]);
   });
 });
 
 describe("planCheck: built-in aletha/evidence", () => {
-  const [check, owned] = parseGateConfig({
-    schema: 1,
-    checks: [
-      { id: "evidence", use: "aletha/evidence" },
-      { id: "owned", use: "aletha/evidence", fix: "node tools/evidence.mjs rerun" },
-    ],
-  }).checks;
+  const [check, owned] = parsedChecks(
+    { id: "evidence", use: "aletha/evidence" },
+    { id: "owned", use: "aletha/evidence", fix: "node tools/evidence.mjs rerun" },
+  );
   if (!check || !owned) throw new Error("fixture checks missing");
   const cli = ["/usr/bin/node", "/judge/tools/vendor/aletha.mjs"];
 
@@ -744,22 +690,18 @@ describe("planCheck: built-in aletha/evidence", () => {
   });
 
   it("aletha/evidence takes the group evidence, the result it is made for", () => {
-    const [grouped] = parseGateConfig({
-      schema: 1,
-      checks: [{ id: "evidence", use: "aletha/evidence", group: "evidence" }],
-    }).checks;
+    const [grouped] = parsedChecks({ id: "evidence", use: "aletha/evidence", group: "evidence" });
     expect(grouped).toMatchObject({ use: "aletha/evidence", group: "evidence" });
   });
 });
 
 describe("aletha/delos-receipt", () => {
   const delos = { id: "delos", use: "aletha/delos-receipt" };
-  const config = (...checks: object[]) => ({ schema: 1, checks });
   const cli = ["/usr/bin/node", "/judge/tools/vendor/aletha.mjs"];
 
   /** The plan of the one check of `config(check)`, with its result line. */
   function planOf(check: object) {
-    const [parsed] = parseGateConfig(config(check)).checks;
+    const [parsed] = parsedChecks(check);
     if (!parsed) throw new Error("fixture check missing");
     const plan = planCheck(parsed, { cli, changedFiles: [] });
     if (!("expect" in plan)) throw new Error("no result line");
@@ -804,12 +746,8 @@ describe("aletha/delos-receipt", () => {
   });
 
   it("aletha/delos-receipt alone takes minIsolation: refused on another built-in and a run check", () => {
-    const message = "only with use aletha/delos-receipt";
-    expect(
-      issuesOf(config({ id: "evidence", use: "aletha/evidence", minIsolation: "container" })),
-    ).toEqual([`checks.0.minIsolation: ${message}`]);
-    expect(issuesOf(config({ ...lint, minIsolation: "none" }))).toEqual([
-      `checks.0.minIsolation: ${message}`,
-    ]);
+    const issue = "minIsolation: only with use aletha/delos-receipt";
+    expectCheckIssue({ id: "evidence", use: "aletha/evidence", minIsolation: "container" }, issue);
+    expectCheckIssue({ ...lint, minIsolation: "none" }, issue);
   });
 });
