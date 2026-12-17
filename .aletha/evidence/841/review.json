@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "issue": 841,
-  "reviewer": "omp task Review841",
-  "changedHash": "5ac0955c750b2faa407ae0599cc4c31339c6aa96a1a6200cb90b19093f4779c1",
+  "reviewer": "omp task SolidRecheck",
+  "changedHash": "d33edbd5db13d5ad725b0cf5b4d089646cd9712c7cedd0f6ddf2a2ccab48207a",
   "verdict": "approve",
   "findings": [
     {
@@ -11,6 +11,13 @@
       "line": null,
       "summary": "Ticket item 5 requires the green `fixtures (solid)` and `audit (solid)` run URLs and durations in summary.md before ship, but no PR exists yet, so the summary cannot have them. After the first ship opens the PR, check `gh pr checks` and add the run URLs, durations and install/smoke times, as #812's summary does.",
       "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/features/reference-solid.md",
+      "line": 60,
+      "summary": "The map says the static server answers 404 for anything that is not a file of the build, and the fixture's own `dist/` stays untouched, but no driver case checks either one. This gap is copied from `reference-vite-react`. Fix: add a `fetch` of a missing path in `reference-solid.mjs` that expects 404, or soften the map's wording to describe the code.",
+      "resolution": "wontfix: The map describes the server and temporary build directory separately from the listed browser assertions, so these implementation details do not warrant new cases in this conflict resolution."
     }
   ]
 }

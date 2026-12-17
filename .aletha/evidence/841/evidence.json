@@ -9,8 +9,8 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".aletha/evidence/841/P1.txt",
-      "sourceHash": "c3ceca90f9387ecbcd3997fc51dcffeca925cb065e77ac12debbe6c93cde204b",
-      "changeHash": "5ac0955c750b2faa407ae0599cc4c31339c6aa96a1a6200cb90b19093f4779c1"
+      "sourceHash": "2d2c560dd82f2d592b2427e29ef0e2a11ecb5cf71525cfc4f0a913dbae0fcceb",
+      "changeHash": "d33edbd5db13d5ad725b0cf5b4d089646cd9712c7cedd0f6ddf2a2ccab48207a"
     },
     {
       "id": "P2",
@@ -20,8 +20,8 @@
       "expectOutput": "specifiers in the lockfile don't match",
       "exitCode": 1,
       "transcript": ".aletha/evidence/841/P2.txt",
-      "sourceHash": "c3ceca90f9387ecbcd3997fc51dcffeca925cb065e77ac12debbe6c93cde204b",
-      "changeHash": "5ac0955c750b2faa407ae0599cc4c31339c6aa96a1a6200cb90b19093f4779c1"
+      "sourceHash": "2d2c560dd82f2d592b2427e29ef0e2a11ecb5cf71525cfc4f0a913dbae0fcceb",
+      "changeHash": "d33edbd5db13d5ad725b0cf5b4d089646cd9712c7cedd0f6ddf2a2ccab48207a"
     },
     {
       "id": "P3",
@@ -31,8 +31,8 @@
       "expectOutput": "under fixtures/: 0$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/841/P3.txt",
-      "sourceHash": "c3ceca90f9387ecbcd3997fc51dcffeca925cb065e77ac12debbe6c93cde204b",
-      "changeHash": "5ac0955c750b2faa407ae0599cc4c31339c6aa96a1a6200cb90b19093f4779c1"
+      "sourceHash": "2d2c560dd82f2d592b2427e29ef0e2a11ecb5cf71525cfc4f0a913dbae0fcceb",
+      "changeHash": "d33edbd5db13d5ad725b0cf5b4d089646cd9712c7cedd0f6ddf2a2ccab48207a"
     },
     {
       "id": "P4",
@@ -42,8 +42,8 @@
       "expectOutput": "^fixtures/reference/solid/package\\.json ← fixtures/reference/\\*/package\\.json\\nfixtures/reference/solid/pnpm-lock\\.yaml ← \\*\\*/pnpm-lock\\.yaml\\nfixtures/reference/solid/pnpm-workspace\\.yaml ← \\*\\*/pnpm-workspace\\.yaml$",
       "exitCode": 1,
       "transcript": ".aletha/evidence/841/P4.txt",
-      "sourceHash": "c3ceca90f9387ecbcd3997fc51dcffeca925cb065e77ac12debbe6c93cde204b",
-      "changeHash": "5ac0955c750b2faa407ae0599cc4c31339c6aa96a1a6200cb90b19093f4779c1"
+      "sourceHash": "2d2c560dd82f2d592b2427e29ef0e2a11ecb5cf71525cfc4f0a913dbae0fcceb",
+      "changeHash": "d33edbd5db13d5ad725b0cf5b4d089646cd9712c7cedd0f6ddf2a2ccab48207a"
     },
     {
       "id": "P5",
@@ -53,8 +53,8 @@
       "expectOutput": "no protected paths touched \\([1-9][0-9]* files checked\\)",
       "exitCode": 0,
       "transcript": ".aletha/evidence/841/P5.txt",
-      "sourceHash": "c3ceca90f9387ecbcd3997fc51dcffeca925cb065e77ac12debbe6c93cde204b",
-      "changeHash": "5ac0955c750b2faa407ae0599cc4c31339c6aa96a1a6200cb90b19093f4779c1"
+      "sourceHash": "2d2c560dd82f2d592b2427e29ef0e2a11ecb5cf71525cfc4f0a913dbae0fcceb",
+      "changeHash": "d33edbd5db13d5ad725b0cf5b4d089646cd9712c7cedd0f6ddf2a2ccab48207a"
     },
     {
       "id": "P6",
@@ -64,8 +64,8 @@
       "expectOutput": "TypeScript, jsconfig or agent files: 0$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/841/P6.txt",
-      "sourceHash": "c3ceca90f9387ecbcd3997fc51dcffeca925cb065e77ac12debbe6c93cde204b",
-      "changeHash": "5ac0955c750b2faa407ae0599cc4c31339c6aa96a1a6200cb90b19093f4779c1"
+      "sourceHash": "2d2c560dd82f2d592b2427e29ef0e2a11ecb5cf71525cfc4f0a913dbae0fcceb",
+      "changeHash": "d33edbd5db13d5ad725b0cf5b4d089646cd9712c7cedd0f6ddf2a2ccab48207a"
     },
     {
       "id": "P7",
@@ -75,8 +75,8 @@
       "expectOutput": "^linted: fixtures/reference/solid/smoke\\.mjs fixtures/reference/solid/vite\\.config\\.js$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/841/P7.txt",
-      "sourceHash": "c3ceca90f9387ecbcd3997fc51dcffeca925cb065e77ac12debbe6c93cde204b",
-      "changeHash": "5ac0955c750b2faa407ae0599cc4c31339c6aa96a1a6200cb90b19093f4779c1"
+      "sourceHash": "2d2c560dd82f2d592b2427e29ef0e2a11ecb5cf71525cfc4f0a913dbae0fcceb",
+      "changeHash": "d33edbd5db13d5ad725b0cf5b4d089646cd9712c7cedd0f6ddf2a2ccab48207a"
     },
     {
       "id": "P8",
@@ -86,8 +86,8 @@
       "expectOutput": "^doctor: ready$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/841/P8.txt",
-      "sourceHash": "c3ceca90f9387ecbcd3997fc51dcffeca925cb065e77ac12debbe6c93cde204b",
-      "changeHash": "5ac0955c750b2faa407ae0599cc4c31339c6aa96a1a6200cb90b19093f4779c1"
+      "sourceHash": "2d2c560dd82f2d592b2427e29ef0e2a11ecb5cf71525cfc4f0a913dbae0fcceb",
+      "changeHash": "d33edbd5db13d5ad725b0cf5b4d089646cd9712c7cedd0f6ddf2a2ccab48207a"
     },
     {
       "id": "P9",
@@ -97,8 +97,8 @@
       "expectOutput": "^smoke failed: solid: .*pnpm --dir fixtures/reference/solid install",
       "exitCode": 1,
       "transcript": ".aletha/evidence/841/P9.txt",
-      "sourceHash": "c3ceca90f9387ecbcd3997fc51dcffeca925cb065e77ac12debbe6c93cde204b",
-      "changeHash": "5ac0955c750b2faa407ae0599cc4c31339c6aa96a1a6200cb90b19093f4779c1"
+      "sourceHash": "2d2c560dd82f2d592b2427e29ef0e2a11ecb5cf71525cfc4f0a913dbae0fcceb",
+      "changeHash": "d33edbd5db13d5ad725b0cf5b4d089646cd9712c7cedd0f6ddf2a2ccab48207a"
     },
     {
       "id": "P10",
@@ -108,8 +108,8 @@
       "expectOutput": "^gate: GREEN$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/841/P10.txt",
-      "sourceHash": "c3ceca90f9387ecbcd3997fc51dcffeca925cb065e77ac12debbe6c93cde204b",
-      "changeHash": "5ac0955c750b2faa407ae0599cc4c31339c6aa96a1a6200cb90b19093f4779c1"
+      "sourceHash": "2d2c560dd82f2d592b2427e29ef0e2a11ecb5cf71525cfc4f0a913dbae0fcceb",
+      "changeHash": "d33edbd5db13d5ad725b0cf5b4d089646cd9712c7cedd0f6ddf2a2ccab48207a"
     }
   ]
 }
