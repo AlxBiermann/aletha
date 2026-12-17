@@ -876,7 +876,7 @@ describe("aletha task done", () => {
   });
 });
 
-describe("aletha task start in a work tree that keeps its Aletha files", () => {
+describe("aletha task in a work tree that keeps its Aletha files", () => {
   it(
     "done ignores its own local tracker writes on repeat, not changes to source files",
     SLOW,

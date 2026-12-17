@@ -228,6 +228,39 @@ export default function drive() {
   expectClean(tree);
   driveRefusals({ run, tree, tasks, folder, home });
   driveStart({ run, tree, tasks, folder, home });
+  driveInTree(home, ready);
+}
+
+/** The local tracker can also live in the repository. Its own writes must not block a repeat. */
+function driveInTree(home, ready) {
+  const tree = join(makeTempDir(), "tracked");
+  mkdirSync(join(tree, ".aletha"), { recursive: true });
+  initRepo(tree, []);
+  copyFileSync(join(FIXTURES, LOCAL_POLICY), join(tree, ".aletha/policy.json"));
+  const checks = [{ id: "policy", run: "test -f .aletha/policy.json" }];
+  writeFileSync(join(tree, ".aletha/gate.json"), JSON.stringify({ schema: 1, checks }));
+  git(["add", "-A"], tree);
+  git(["commit", "-q", "-m", "policy"], tree);
+  const run = (spec) => expectTask({ cwd: tree, home, ...spec, exit: 0 });
+  run({ label: "file in the repository", args: ["new", ready, "--status", "Ready"], out: "#1\n" });
+  run({
+    label: "start with task files in the tree",
+    args: ["start", "1"],
+    includes: ["started: #1"],
+  });
+  const result = spawnSync(
+    process.execPath,
+    [BIN, "evidence", "run", "P1", "check policy", "--", "test -f .aletha/policy.json"],
+    { cwd: tree, encoding: "utf8", env: { ...ENV, ALETHA_HOME: home } },
+  );
+  process.stdout.write(result.stdout + result.stderr);
+  if (result.status !== 0) throw new DriveFailure("could not capture the in-tree proof");
+  for (const label of [
+    "finish with evidence in the tree",
+    "repeat with a Done record in the tree",
+  ]) {
+    run({ label, args: ["done"], includes: ["✔ P1", "verified: #1", "1 proof(s), gate green"] });
+  }
 }
 
 /** Every command refuses a half-written or foreign store, another tracker, and a folder outside git. */

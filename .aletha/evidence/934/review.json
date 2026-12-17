@@ -2,8 +2,8 @@
   "schema": 1,
   "issue": 934,
   "reviewer": "omp task LocalReview",
-  "changedHash": "d4802953308fbb158565c03165387ba870a7d34682608a03a00046838ac36884",
-  "verdict": "changes-requested",
+  "changedHash": "c010cba4467a77b181ce6f9ca62757266c3dc6770f603e10aa139c6720ba627a",
+  "verdict": "approve",
   "findings": [
     {
       "severity": "major",
@@ -38,6 +38,20 @@
       "file": ".agents/skills/verify-aletha/drivers/task.mjs",
       "line": 468,
       "summary": "Some claims in the feature map's done entry have no driver case: refusing a dirty work tree, refusing a proof that changes the tree, and the changes entry with date, hash and reason; add a case for each.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/features/task.md",
+      "line": 67,
+      "summary": "No driver case covers the new claim that done ignores .aletha/tasks/ and .aletha/evidence/ when the repository holds the local tracker; add a driver case that keeps the policy in the work tree and runs done there, also covering start's matching claim.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/task/task.test.ts",
+      "line": 880,
+      "summary": "The new done test sits under describe(\"aletha task start in a work tree that keeps its Aletha files\"); rename the block so it covers both commands.",
       "resolution": "fixed"
     }
   ]

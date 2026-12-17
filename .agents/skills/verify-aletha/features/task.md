@@ -107,7 +107,9 @@ folder. `done` refuses a missing proof, an untracked `output.csv`, changed crite
 explanation, a failed re-run after recording the new text, date, hash and reason, a proof that
 creates `output.csv` and a red exec check. The task stays In progress. With both gate rows
 green, `done` verifies twice on the same branch and `list` shows both child and parent Done.
-`git status --porcelain` of the repository stays empty.
+`git status --porcelain` of the repository stays empty. In a separate repository that keeps its
+local tracker in the work tree, `start` and two `done` runs succeed despite the task and proof
+files they write there.
 
 ## Gotchas
 
