@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -34,6 +34,10 @@ function installedPointer(): string {
   try {
     const cwd = join(home, "app");
     mkdirSync(cwd);
+    copyFileSync(
+      join(import.meta.dirname, "../../../../fixtures/reference/vite-react/package.json"),
+      join(cwd, "package.json"),
+    );
     const env = {
       PATH: process.env.PATH,
       HOME: home,
