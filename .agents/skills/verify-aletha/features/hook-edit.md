@@ -40,9 +40,10 @@ status: verified
 - Nothing to say, and nothing run: an event that names no file, and a config without an `edit`
   row (decided by reading the config first with the core's `hasEdit`, the predicate
   `gate run --edited` selects with, so its refusal is never matched by text). A green run says
-  nothing. Unreadable stdin (`stdin is no JSON; nothing run`, `stdin is no JSON object; nothing
-run`), a missing or invalid config, a refused run and any other failure say nothing to the agent
-  and write one line on stderr: `aletha hook edit: <cause>`.
+  nothing. Empty, unreadable or malformed stdin gives `stdin is no JSON; nothing run`; a valid
+  array, scalar or `null` gives `stdin is no JSON object; nothing run`. These failures, a missing
+  or invalid config, a refused run and any other failure say nothing to the agent and write one
+  line on stderr: `aletha hook edit: <cause>`.
 - `--local` (#926, `docs/architecture/local-mode.md`): for a hook in a harness's user-level
   files. Outside a git work tree, in a work tree that holds `.aletha/policy.json` and in a
   repository without a local folder with a policy it says nothing, not even on stderr, before it

@@ -23,17 +23,26 @@ interface StopCodec {
   readonly render: (verdict: StopVerdict) => string;
 }
 
-/** stdin as a JSON object; empty input, invalid JSON, an array or a scalar read as `{}`. */
-export function hookObject(stdin: string): Record<string, unknown> {
+/** Only the edit hook distinguishes malformed JSON from a valid non-object. */
+export function decodeHookInput(
+  stdin: string,
+): Record<string, unknown> | "no JSON" | "no JSON object" {
   let value: unknown;
   try {
     value = JSON.parse(stdin);
-  } catch {
-    return {};
+  } catch (error) {
+    if (error instanceof SyntaxError) return "no JSON";
+    throw error;
   }
   return typeof value === "object" && value !== null && !Array.isArray(value)
     ? (value as Record<string, unknown>)
-    : {};
+    : "no JSON object";
+}
+
+/** Codecs read unusable stdin as `{}`. The edit hook can pass its already decoded event. */
+export function hookObject(stdin: string | Record<string, unknown>): Record<string, unknown> {
+  const input = typeof stdin === "string" ? decodeHookInput(stdin) : stdin;
+  return typeof input === "string" ? {} : input;
 }
 
 /** `value` as JSON on one line: every harness here reads one JSON object from stdout. */
