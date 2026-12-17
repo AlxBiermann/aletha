@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "issue": 856,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "G-6 names Checkstyle, SpotBugs and ArchUnit for Java/Spring and Psalm, PHPMD and deptrac for PHP.",
+      "command": "grep -E '^\\| G-6 \\|.*Checkstyle, SpotBugs, ArchUnit.*Psalm, PHPMD, deptrac' docs/prd.md",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/856/P1.txt",
+      "sourceHash": "509fe971f51873f789d23569e2310f9dd948aaffce93bf89009c44ab2e1282e4",
+      "changeHash": "8f4beecede070a5e4f9badadbbfe3329e53621be0dc0d0de230892d1adf081fc"
+    },
+    {
+      "id": "P2",
+      "claim": "G-6 excludes PMD, PHPStan and PHP_CodeSniffer as standalone tool names.",
+      "command": "node -e 'const l=require(\"node:fs\").readFileSync(\"docs/prd.md\",\"utf8\").split(\"\\n\").find((x)=>x.startsWith(\"| G-6 |\"));process.exit(/\\b(PMD|PHPStan|PHP_CodeSniffer)\\b/.test(l)?1:0)'",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/856/P2.txt",
+      "sourceHash": "509fe971f51873f789d23569e2310f9dd948aaffce93bf89009c44ab2e1282e4",
+      "changeHash": "8f4beecede070a5e4f9badadbbfe3329e53621be0dc0d0de230892d1adf081fc"
+    },
+    {
+      "id": "P3",
+      "claim": "The static gate passes with the aligned G-6 and stack pack documentation.",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/856/P3.txt",
+      "sourceHash": "509fe971f51873f789d23569e2310f9dd948aaffce93bf89009c44ab2e1282e4",
+      "changeHash": "8f4beecede070a5e4f9badadbbfe3329e53621be0dc0d0de230892d1adf081fc"
+    }
+  ]
+}
