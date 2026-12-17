@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { initScratchGit } from "../testing/index.ts";
 import { readBundle } from "./bundle.ts";
 import { branchChangeKey } from "./change-key.ts";
 import { sourceHash } from "./repo.ts";
@@ -25,7 +26,7 @@ beforeEach(() => {
     vi.stubEnv(`GIT_${role}_EMAIL`, "probe@example.invalid");
   }
   root = mkdtempSync(join(tmpdir(), "aletha-unkeyed-"));
-  git("init", "-q", "-b", "main");
+  initScratchGit({ cwd: root, env: process.env, quiet: true, branch: "main" });
   write("src/a.ts", "export const a = 1;\n");
   git("add", "-A");
   git("commit", "-qm", "base");

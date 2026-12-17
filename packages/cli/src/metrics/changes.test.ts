@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { EVIDENCE_ROOT } from "@aletha/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { runCli } from "../testing/index.ts";
+import { configureScratchGit, initScratchGit, runCli } from "../testing/index.ts";
 import { readChanges } from "./changes.ts";
 import { readBundleAt } from "./git.ts";
 
@@ -60,9 +60,7 @@ function git(cwd: string, args: readonly string[], date = "2026-11-01T10:00:00Z"
 
 function tempRepo(): string {
   const dir = tempDir();
-  git(dir, ["init", "-q", "-b", "main"]);
-  git(dir, ["config", "gc.auto", "0"]);
-  git(dir, ["config", "maintenance.auto", "false"]);
+  initScratchGit({ cwd: dir, env: ENV, quiet: true, branch: "main" });
   return dir;
 }
 
@@ -334,6 +332,7 @@ describe("aletha metrics changes", () => {
     squashHistory(source);
     const clone = join(tempDir(), "clone");
     git(tmpdir(), ["clone", "-q", "--depth", "1", `file://${source}`, clone]);
+    configureScratchGit({ cwd: clone, env: ENV });
     const shallow = metrics(clone);
     expect([shallow.code, shallow.stdout]).toEqual([1, ""]);
     expect(shallow.stderr).toMatch(/^metrics changes: this repository is a shallow clone;/);
@@ -356,6 +355,7 @@ describe("aletha metrics changes", () => {
       `file://${source}`,
       clone,
     ]);
+    configureScratchGit({ cwd: clone, env: ENV });
     const { marker, script } = probe();
     git(clone, ["config", "core.sshCommand", script]);
     git(clone, ["config", "remote.origin.url", "ssh://example.invalid/x"]);
