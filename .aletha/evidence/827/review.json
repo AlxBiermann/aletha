@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "issue": 827,
+  "reviewer": "omp task VueReview",
+  "changedHash": "09bdc63200adf6a8ee27245d5abf72f4d8b61d079751757ab2021824a5f26abc",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/827/summary.md",
+      "line": 18,
+      "summary": "Goal item 5 asks for the run URL and duration of `fixtures (vue)` and `audit (vue)`, but the summary only says \"CI discovers the fixture for its separate smoke and audit jobs\". No PR exists yet, so this has to come after the first `ship` push. The fix is to run `gh pr checks`, add both job URLs, their durations and their green status, as #841's summary does, and ship again."
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/drivers/reference-vue.mjs",
+      "line": 156,
+      "summary": "The `close` step in the `finally` block has two problems: its check `includes(\"closed: session <session>\")` also matches `closed: session <session> was not open`, so a close that did nothing still passes. If `close` throws after `driveApp` failed, its error hides the original failure. The fix is to add \"was not open\" to the excluded texts on the normal path, and to close quietly (no assertion or throw) when `driveApp` has already failed.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/reference-fixtures.md",
+      "line": 35,
+      "summary": "The general shape bullet still says browser code lives in `.jsx` files and that ESLint skips `.jsx`. The new Vue bullet is the only place that mentions `.vue`. The fix is to change it to \"`.jsx` or `.vue` files … skips `.jsx` and `.vue`\", if you want to touch that shared sentence.",
+      "resolution": "wontfix: The ticket limits edits to the shared file to the Vue bullet, which documents the exception."
+    }
+  ]
+}
