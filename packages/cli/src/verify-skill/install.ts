@@ -110,6 +110,25 @@ interface SkillOptions {
   readonly shown?: string;
 }
 
+/** Resolve and validate the source before creating anything at the destination. */
+function prepareSkill(
+  name: TemplateSkill,
+  { template = join(TEMPLATES, name), verifiers = VERIFIERS }: SkillOptions,
+) {
+  const files = templateFiles(template);
+  if (!files.includes("SKILL.md")) {
+    const label = name === GENERATOR ? "generator" : name;
+    return {
+      refusal: `no template at ${template}: this build of aletha does not carry the ${label} skill; run aletha from its sources`,
+    };
+  }
+  const skill = skillFiles(files, name === GENERATOR ? verifiers : []);
+  if (!skill.ok) {
+    return { refusal: skill.problems.map((problem) => `${problem}; nothing written`).join("\n") };
+  }
+  return { template, skill };
+}
+
 /**
  * Install one complete template. Never reuse an existing entry, even a dangling link.
  * On a failed copy remove only the folder this call created.
@@ -117,30 +136,14 @@ interface SkillOptions {
 export function installSkill(
   root: string,
   name: TemplateSkill,
-  {
-    template = join(TEMPLATES, name),
-    verifiers = VERIFIERS,
-    shown = skillPath(name),
-  }: SkillOptions = {},
+  options: SkillOptions = {},
 ): SkillInstall {
-  const files = templateFiles(template);
-  if (!files.includes("SKILL.md")) {
-    const label = name === GENERATOR ? "generator" : name;
-    return {
-      ok: false,
-      refusal: `no template at ${template}: this build of aletha does not carry the ${label} skill; run aletha from its sources`,
-    };
-  }
-  const skill = skillFiles(files, name === GENERATOR ? verifiers : []);
-  if (!skill.ok) {
-    return {
-      ok: false,
-      refusal: skill.problems.map((problem) => `${problem}; nothing written`).join("\n"),
-    };
-  }
+  const source = prepareSkill(name, options);
+  if (source.refusal !== undefined) return { ok: false, refusal: source.refusal };
   const problem = rootProblem(root);
   if (problem !== null) return { ok: false, refusal: `--root ${root}: ${problem}` };
-  const target = join(root, skillPath(name));
+  const path = skillPath(name);
+  const target = join(root, path);
   mkdirSync(dirname(target), { recursive: true });
   try {
     mkdirSync(target);
@@ -149,16 +152,16 @@ export function installSkill(
     const what = name === GENERATOR ? "generator" : `${name} skill`;
     return {
       ok: false,
-      refusal: `${shown} already exists; nothing written (remove it to install the ${what} again)`,
+      refusal: `${options.shown ?? path} already exists; nothing written (remove it to install the ${what} again)`,
     };
   }
   try {
-    writeFiles(target, template, skill);
+    writeFiles(target, source.template, source.skill);
   } catch (error) {
     rmSync(target, { recursive: true, force: true });
     throw error;
   }
-  return { ok: true, files: skill.paths };
+  return { ok: true, files: source.skill.paths };
 }
 
 /** `verify install`'s options. */
