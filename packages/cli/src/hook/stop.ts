@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import {
   DEFAULT_STOP_ROUNDS,
@@ -8,7 +8,6 @@ import {
   guardStop,
   issueFromBranch,
   normalizeReport,
-  parseSessionStart,
   sessionStartPath,
   stopHandoff,
   stopNext,
@@ -31,7 +30,7 @@ import {
 } from "./reason.ts";
 import { localSides } from "./local.ts";
 import { recordRound } from "./rounds.ts";
-import { readStopState, saveStopState } from "./state.ts";
+import { isFileError, readRecord, readStopState, saveStopState } from "./state.ts";
 import { recordUsage } from "./usage.ts";
 import type { UsageTicket } from "./usage.ts";
 
@@ -240,13 +239,18 @@ async function gateOutcome(
  */
 function untouched(sides: Sides, session: string | undefined, env: NodeJS.ProcessEnv): boolean {
   if (session === undefined) return false;
+  const record = readRecord(join(sides.state, sessionStartPath(session, sha256)), session);
+  if (record === null) return false;
+  let fingerprint: string;
   try {
-    const text = readFileSync(join(sides.state, sessionStartPath(session, sha256)), "utf8");
-    const record = parseSessionStart(text, session);
-    return record !== null && record.fingerprint === workTreeFingerprint(sides.tree, env);
-  } catch {
-    return false;
+    fingerprint = workTreeFingerprint(sides.tree, env);
+  } catch (error) {
+    // fingerprint.ts reports failed git commands as plain Errors, without an errno.
+    if (isFileError(error)) return false;
+    if (error instanceof Error && /^`git [^`]+` failed: /.test(error.message)) return false;
+    throw error;
   }
+  return record.fingerprint === fingerprint;
 }
 
 /**
@@ -354,8 +358,9 @@ function endLoop(options: StopHookOptions, local: Sides | undefined): string {
   if (local === undefined) {
     try {
       root = workTree(root, options.env ?? process.env);
-    } catch {
+    } catch (error) {
       // Not in a git work tree: the state, if any, is under the working directory.
+      if (!(error instanceof HookFailure)) throw error;
     }
   }
   const unsaved = saveStopState(root, null);

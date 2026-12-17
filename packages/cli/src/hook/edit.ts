@@ -1,7 +1,7 @@
 import { isAbsolute, join, resolve } from "node:path";
 import { GATE_CONFIG_PATH, hasEdit } from "@aletha/core";
 import { GateRefusal, readGateConfig, runGate } from "../gate/index.ts";
-import { hookObject } from "./codecs.ts";
+import { decodeHookInput, hookObject } from "./codecs.ts";
 import { localSides } from "./local.ts";
 import { capReport } from "./reason.ts";
 
@@ -22,7 +22,7 @@ export const EDIT_BUDGET_SECONDS = 20;
 /** One harness's post-edit contract: the edited paths in its stdin, the findings as its stdout. */
 interface EditCodec {
   /** The paths the tool edited; none when it failed, edited nothing, or is another tool. */
-  readonly parse: (stdin: string) => readonly string[];
+  readonly parse: (stdin: string | Record<string, unknown>) => readonly string[];
   /** The context for the agent (`null`: nothing to say) as the harness reads it. */
   readonly render: (context: string | null) => string;
 }
@@ -142,17 +142,6 @@ export interface EditHookOptions {
   readonly budgetSeconds?: number;
 }
 
-/** Why `stdin` is no event to read (no JSON, or not one object), or null when it is one. */
-function unreadable(stdin: string): string | null {
-  try {
-    const value: unknown = JSON.parse(stdin);
-    if (typeof value === "object" && value !== null && !Array.isArray(value)) return null;
-  } catch {
-    return "stdin is no JSON; nothing run";
-  }
-  return "stdin is no JSON object; nothing run";
-}
-
 /** The context of a red run: the header, the capped report, and the rows the budget cut off. */
 function contextOf(report: string, outOfBudget: readonly string[] | undefined): string {
   const unfinished =
@@ -221,9 +210,9 @@ export async function editHook(
   });
   const side = editSide(options);
   if ("silent" in side) return silent(side.silent);
-  const bad = unreadable(options.stdin);
-  if (bad !== null) return silent(bad);
-  const edited = codec.parse(options.stdin);
+  const input = decodeHookInput(options.stdin);
+  if (typeof input === "string") return silent(`stdin is ${input}; nothing run`);
+  const edited = codec.parse(input);
   if (edited.length === 0) return silent(null);
   try {
     const context = await editContext(options, edited, runner, side.folder);

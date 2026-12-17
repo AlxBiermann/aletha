@@ -1,0 +1,92 @@
+{
+  "schema": 1,
+  "issue": 1017,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The existing session start, edit, stop, untouched and local hook tests pass",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/session-start.test.ts packages/cli/src/hook/hook.test.ts packages/cli/src/hook/edit.test.ts packages/cli/src/hook/start.test.ts packages/cli/src/hook/untouched.test.ts packages/cli/src/hook/local.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1017/P1.txt",
+      "sourceHash": "9f747a0719b183df18246c4929c6dedc4292b7cfc26b2c27a56a9229d28bf927",
+      "changeHash": "d3fc668c33ac51b169970295b1164866f954225724ea1c48fb89550f929ca55b"
+    },
+    {
+      "id": "P2",
+      "claim": "Empty stdin, invalid saved records and paths outside the work tree retain their boundary behavior",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/hook/hook.test.ts packages/cli/src/hook/edit.test.ts packages/cli/src/hook/start.test.ts -t \"reads empty stdin|replaces a record that is invalid|file outside the tree dropped\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1017/P2.txt",
+      "sourceHash": "9f747a0719b183df18246c4929c6dedc4292b7cfc26b2c27a56a9229d28bf927",
+      "changeHash": "d3fc668c33ac51b169970295b1164866f954225724ea1c48fb89550f929ca55b"
+    },
+    {
+      "id": "P3",
+      "claim": "All six suite files are unchanged from main",
+      "command": "git diff --exit-code origin/main -- packages/core/src/session-start.test.ts packages/cli/src/hook/hook.test.ts packages/cli/src/hook/edit.test.ts packages/cli/src/hook/start.test.ts packages/cli/src/hook/untouched.test.ts packages/cli/src/hook/local.test.ts",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1017/P3.txt",
+      "sourceHash": "9f747a0719b183df18246c4929c6dedc4292b7cfc26b2c27a56a9229d28bf927",
+      "changeHash": "d3fc668c33ac51b169970295b1164866f954225724ea1c48fb89550f929ca55b"
+    },
+    {
+      "id": "P4",
+      "claim": "The edit driver checks harness responses, malformed input and local mode",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs hook-edit",
+      "expectExit": 0,
+      "expectOutput": "^drive hook-edit: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1017/P4.txt",
+      "sourceHash": "9f747a0719b183df18246c4929c6dedc4292b7cfc26b2c27a56a9229d28bf927",
+      "changeHash": "d3fc668c33ac51b169970295b1164866f954225724ea1c48fb89550f929ca55b"
+    },
+    {
+      "id": "P5",
+      "claim": "The stop driver checks blocks, releases, first start wins and untouched sessions",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs hook-stop",
+      "expectExit": 0,
+      "expectOutput": "^drive hook-stop: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1017/P5.txt",
+      "sourceHash": "9f747a0719b183df18246c4929c6dedc4292b7cfc26b2c27a56a9229d28bf927",
+      "changeHash": "d3fc668c33ac51b169970295b1164866f954225724ea1c48fb89550f929ca55b"
+    },
+    {
+      "id": "P6",
+      "claim": "None of the seven hook and session files remains in baseline counts or values",
+      "command": "jq -e --argjson paths '[\"packages/cli/src/hook/codecs.ts\",\"packages/cli/src/hook/edit.ts\",\"packages/cli/src/hook/index.ts\",\"packages/cli/src/hook/start.ts\",\"packages/cli/src/hook/state.ts\",\"packages/cli/src/hook/stop.ts\",\"packages/core/src/session-start.ts\"]' '. as $b | all($paths[]; . as $p | ($b.counts | has($p) | not) and ($b.values | has($p) | not))' .aletha/baseline.json",
+      "expectExit": 0,
+      "expectOutput": "^true$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1017/P6.txt",
+      "sourceHash": "9f747a0719b183df18246c4929c6dedc4292b7cfc26b2c27a56a9229d28bf927",
+      "changeHash": "d3fc668c33ac51b169970295b1164866f954225724ea1c48fb89550f929ca55b"
+    },
+    {
+      "id": "P7",
+      "claim": "The added recipe cites ticket #1017",
+      "command": "sh -c 'git diff --unified=0 origin/main -- .agents/skills/work-ticket/references/refactoring.md | grep -E \"^[+]- [*][*]Shown in:[*][*] #[0-9]+\"'",
+      "expectExit": 0,
+      "expectOutput": "^[+]- [*][*]Shown in:[*][*] #1017$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1017/P7.txt",
+      "sourceHash": "9f747a0719b183df18246c4929c6dedc4292b7cfc26b2c27a56a9229d28bf927",
+      "changeHash": "d3fc668c33ac51b169970295b1164866f954225724ea1c48fb89550f929ca55b"
+    },
+    {
+      "id": "P8",
+      "claim": "The static gate passes after the hook refactor and independent review",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1017/P8.txt",
+      "sourceHash": "7369da453d2d48b81d16b8d91a3b48ab400e64718b744fb7cae7aaa10d5800a8",
+      "changeHash": "d3fc668c33ac51b169970295b1164866f954225724ea1c48fb89550f929ca55b"
+    }
+  ]
+}
