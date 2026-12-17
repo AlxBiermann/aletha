@@ -2,10 +2,74 @@ import { z } from "zod";
 import { renderEvidenceSummary } from "./evidence-summary.ts";
 import type { ControlStripper, EvidenceRun } from "./evidence.ts";
 import { GithubResponseError } from "./github-snapshot-api.ts";
+import type { TextHash } from "./repo-signals-files.ts";
 import { TaskError, taskPullUrl, taskSections } from "./task.ts";
-import type { FrozenCriteria } from "./task.ts";
 
 const LIMIT = 60_000;
+
+/** `criteria.json`: the original freeze, subsequent changes and last verified proof set. */
+export interface FrozenCriteria {
+  schema: 1;
+  issue: number;
+  /** The sha256 of `criteria`, lowercase hex. */
+  hash: string;
+  criteria: string;
+  /** `YYYY-MM-DD`. */
+  frozenAt: string;
+  changes: { at: string; hash: string; reason: string }[];
+  /** Before the first explained edit, `hash` itself is the original hash. */
+  originalHash?: string | undefined;
+  /** Last successful `task done`, bound to the criteria, runs and transcripts it verified. */
+  verified?: { at: string; hash: string } | undefined;
+}
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** The record that freezes the normalised `criteria` of task `issue` on day `at`. */
+export function freezeTaskCriteria(
+  issue: number,
+  criteria: string,
+  at: string,
+  hash: TextHash,
+): FrozenCriteria {
+  return { schema: 1, issue, hash: hash(criteria), criteria, frozenAt: at, changes: [] };
+}
+
+/** The schema of `criteria.json` of task `issue`, whose `hash` must be `hash` of its text. */
+function frozenSchema(issue: number, hash: TextHash): z.ZodType<FrozenCriteria> {
+  const sha256 = z.string().regex(/^[0-9a-f]{64}$/, "must be 64 lowercase hex characters");
+  const day = z
+    .string({ error: "must be a YYYY-MM-DD date" })
+    .regex(DAY, "must be a YYYY-MM-DD date");
+  return z
+    .strictObject({
+      schema: z.literal(1, { error: "must be 1" }),
+      issue: z.literal(issue, { error: `must be ${String(issue)}` }),
+      hash: sha256,
+      criteria: z.string({ error: "must be the normalised criteria text" }).min(1),
+      frozenAt: day,
+      changes: z.array(
+        z.strictObject({
+          at: day,
+          hash: sha256,
+          reason: z.string().regex(/\S/, "must not be blank"),
+        }),
+      ),
+      originalHash: sha256.optional(),
+      verified: z.strictObject({ at: z.iso.date(), hash: sha256 }).optional(),
+    })
+    .refine((record) => record.hash === hash(record.criteria), {
+      path: ["hash"],
+      message: 'is not the sha256 of "criteria"; the frozen record was edited',
+    });
+}
+
+/** Validates the parsed `criteria.json` of task `issue`; throws a `TaskError` naming each key. */
+export function parseFrozenCriteria(input: unknown, issue: number, hash: TextHash): FrozenCriteria {
+  const result = frozenSchema(issue, hash).safeParse(input);
+  if (result.success) return result.data;
+  throw TaskError.fromZod(result.error);
+}
 
 /** Never interpret an unrecognised response as permission to create another pull request. */
 export function openPullNumber(json: unknown): number | null {

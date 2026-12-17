@@ -110,6 +110,7 @@ function setup(done = true) {
 
 interface Repo {
   cwd: string;
+  branch: string;
   git: (...args: string[]) => string;
   record: () => string;
   tip: () => string;

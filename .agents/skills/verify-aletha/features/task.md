@@ -2,6 +2,7 @@
 covers:
   - "packages/cli/src/task/**"
   - "packages/core/src/task.ts"
+  - "packages/core/src/task-pr.ts"
 last_verified: 2026-12-17
 status: verified
 ---
