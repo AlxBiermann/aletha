@@ -1,4 +1,5 @@
 import { lstatSync, readFileSync, readdirSync, statSync } from "node:fs";
+import type { Stats } from "node:fs";
 import { join } from "node:path";
 import { detectRepo, detectionLines, onOneLine } from "@aletha/core";
 import type { RepoFacts } from "@aletha/core";
@@ -8,11 +9,16 @@ const WORKFLOWS = [".github", "workflows"];
 
 /** True when `root` is a folder; the root itself may be reached through a symlink. */
 function isFolder(root: string): boolean {
+  let stat: Stats;
   try {
-    return statSync(root).isDirectory();
-  } catch {
-    return false;
+    stat = statSync(root);
+  } catch (error) {
+    if (!(error instanceof Error && "code" in error)) throw error;
+    if ("path" in error || error.code === "ERR_ACCESS_DENIED") return false;
+    if (error.code === "ERR_INVALID_ARG_VALUE" && root.includes("\0")) return false;
+    throw error;
   }
+  return stat.isDirectory();
 }
 
 /**
@@ -44,12 +50,14 @@ function readManifest(
     };
   }
   const text = readFileSync(path, "utf8");
+  let json: unknown;
   try {
-    return { packageJson: { json: JSON.parse(text) as unknown } };
+    json = JSON.parse(text);
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    return { problem: `${MANIFEST} is not JSON (${onOneLine(message)}): fix its syntax` };
+    if (!(error instanceof SyntaxError)) throw error;
+    return { problem: `${MANIFEST} is not JSON (${onOneLine(error.message)}): fix its syntax` };
   }
+  return { packageJson: { json } };
 }
 
 /** The problem for a path the file system refuses to list or read; any other error is thrown on. */

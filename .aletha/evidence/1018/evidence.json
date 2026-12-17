@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "issue": 1018,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Existing hook, detection, planning, setup and refusal suites pass",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-hooks.test.ts packages/cli/src/init/detect.test.ts packages/cli/src/init/hooks-plan.test.ts packages/cli/src/init/setup/run.test.ts packages/cli/src/init/setup/refusals.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1018/P1.txt",
+      "sourceHash": "a96a32eb00a0ba4aa01cae04be41541a53ad3689fed369d1d76cf0e03ec3079a",
+      "changeHash": "b919dd519db39edf250f958d00473e5c3ff0cde11c16d3a1e1c1af27a7fdac02"
+    },
+    {
+      "id": "P2",
+      "claim": "Conflicting lockfiles and invalid hook files are refused with the file and fix",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-hooks.test.ts packages/cli/src/init/detect.test.ts packages/cli/src/init/setup/refusals.test.ts -t \"refuses lockfiles of two managers|prints every refusal|refuses a file that does not parse\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1018/P2.txt",
+      "sourceHash": "a96a32eb00a0ba4aa01cae04be41541a53ad3689fed369d1d76cf0e03ec3079a",
+      "changeHash": "b919dd519db39edf250f958d00473e5c3ff0cde11c16d3a1e1c1af27a7fdac02"
+    },
+    {
+      "id": "P3",
+      "claim": "All five test files match origin/main",
+      "command": "git diff --exit-code origin/main -- packages/core/src/init-hooks.test.ts packages/cli/src/init/detect.test.ts packages/cli/src/init/hooks-plan.test.ts packages/cli/src/init/setup/run.test.ts packages/cli/src/init/setup/refusals.test.ts",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1018/P3.txt",
+      "sourceHash": "a96a32eb00a0ba4aa01cae04be41541a53ad3689fed369d1d76cf0e03ec3079a",
+      "changeHash": "b919dd519db39edf250f958d00473e5c3ff0cde11c16d3a1e1c1af27a7fdac02"
+    },
+    {
+      "id": "P4",
+      "claim": "Detection reports repository facts and rejects unavailable roots",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs init-detect",
+      "expectExit": 0,
+      "expectOutput": "^drive init-detect: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1018/P4.txt",
+      "sourceHash": "a96a32eb00a0ba4aa01cae04be41541a53ad3689fed369d1d76cf0e03ec3079a",
+      "changeHash": "b919dd519db39edf250f958d00473e5c3ff0cde11c16d3a1e1c1af27a7fdac02"
+    },
+    {
+      "id": "P5",
+      "claim": "Setup preserves existing hooks, repeats cleanly and refuses invalid files before writing",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs init",
+      "expectExit": 0,
+      "expectOutput": "^drive init: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1018/P5.txt",
+      "sourceHash": "a96a32eb00a0ba4aa01cae04be41541a53ad3689fed369d1d76cf0e03ec3079a",
+      "changeHash": "b919dd519db39edf250f958d00473e5c3ff0cde11c16d3a1e1c1af27a7fdac02"
+    },
+    {
+      "id": "P6",
+      "claim": "No baseline count or measured value remains for any of the three targets",
+      "command": "jq -e --argjson paths '[\"packages/cli/src/init/detect.ts\",\"packages/cli/src/init/setup/files.ts\",\"packages/core/src/init-hooks.ts\"]' '. as $b | all($paths[]; . as $p | ($b.counts | has($p) | not) and ($b.values | has($p) | not))' .aletha/baseline.json",
+      "expectExit": 0,
+      "expectOutput": "^true$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1018/P6.txt",
+      "sourceHash": "a96a32eb00a0ba4aa01cae04be41541a53ad3689fed369d1d76cf0e03ec3079a",
+      "changeHash": "b919dd519db39edf250f958d00473e5c3ff0cde11c16d3a1e1c1af27a7fdac02"
+    },
+    {
+      "id": "P7",
+      "claim": "New refactoring recipe cites ticket 1018",
+      "command": "sh -c 'git diff --unified=0 origin/main -- .agents/skills/work-ticket/references/refactoring.md | grep -E \"^[+]- [*][*]Shown in:[*][*] #[0-9]+\"'",
+      "expectExit": 0,
+      "expectOutput": "^\\+- \\*\\*Shown in:\\*\\* #1018$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1018/P7.txt",
+      "sourceHash": "a96a32eb00a0ba4aa01cae04be41541a53ad3689fed369d1d76cf0e03ec3079a",
+      "changeHash": "b919dd519db39edf250f958d00473e5c3ff0cde11c16d3a1e1c1af27a7fdac02"
+    },
+    {
+      "id": "P8",
+      "claim": "The static gate passes on the reviewed change",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1018/P8.txt",
+      "sourceHash": "a96a32eb00a0ba4aa01cae04be41541a53ad3689fed369d1d76cf0e03ec3079a",
+      "changeHash": "b919dd519db39edf250f958d00473e5c3ff0cde11c16d3a1e1c1af27a7fdac02"
+    }
+  ]
+}

@@ -70,7 +70,8 @@ status: verified
   `packageManager` value of a manager other than pnpm, npm, yarn and bun; a `.yml` or `.yaml`
   workflow file whose name holds a control character, a format character (a bidi override, a
   zero-width character) or a line break (shown as `\u{…}`); a folder or file the file system does
-  not let it read (the path and the error code); a `--root` that is no folder.
+  not let it read (the path and the error code); a `--root` that is missing, is not a folder or
+  cannot be inspected (`<root> is no folder`, with the path as typed).
 - No control or format character of a repository reaches the terminal, and nothing it holds adds a
   line: a fact is a fixed name, the checked `packageManager` value or a checked workflow file name.
 - Only the root counts: a monorepo root is read as its own manifest says, and its workspace packages

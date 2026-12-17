@@ -218,10 +218,12 @@ function longLists(json: unknown): string[] {
 
 /** The results `bytes` hold, as `parseGateResult` accepts them and nothing else. */
 function parseResults(bytes: Buffer, file: string): GateResult {
+  const text = bytes.toString("utf8");
   let json: unknown;
   try {
-    json = JSON.parse(bytes.toString("utf8"));
-  } catch {
+    json = JSON.parse(text);
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
     // The parser's message quotes the input; none of it is printed.
     refuse(`results invalid: ${file}`, "  (root): not JSON");
   }
