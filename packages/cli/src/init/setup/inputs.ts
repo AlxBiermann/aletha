@@ -5,12 +5,13 @@ import {
   githubRepo,
   isCliLine,
   isRepoName,
+  presetsForStacks,
 } from "@aletha/core";
 import type {
   DetectedPackageManager,
+  InitPreset,
   RepoDetection,
   RepoDetectionWithoutPackageJson,
-  RepoStack,
   StopHookHarness,
 } from "@aletha/core";
 // A JSON import, as in `program.ts`: the promoted bundle inlines the version it pins.
@@ -33,7 +34,7 @@ interface JavaScriptInputs {
   /** The script names of the root `package.json` and the prefix that runs one. */
   readonly scripts: { readonly names: readonly string[]; readonly run: string };
   readonly typescript: boolean;
-  readonly stack: RepoStack;
+  readonly presets: readonly InitPreset[];
 }
 
 /** What the planners are given: the options, and the detection where an option is absent. */
@@ -178,7 +179,7 @@ function cliAndJavascript(
       install: workflowInstall(detection.packageManager),
       scripts: { names: scriptNames(manifest), run: manager.run },
       typescript: detection.typescript.value,
-      stack: detection.stack.value,
+      presets: presetsForStacks(detection.stacks.map(({ value }) => value)),
     },
   };
 }

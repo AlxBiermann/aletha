@@ -14,7 +14,6 @@ import {
   onOneLine,
   planEditHook,
   planStopHook,
-  presetsForStack,
   ratchetEslintConfig,
   renderGateWorkflow,
 } from "@aletha/core";
@@ -140,7 +139,7 @@ export function ratchetRendering(inputs: InitInputs): Rendering[] {
   if (javascript === null) return presets;
   const render = () =>
     ratchetEslintConfig({
-      presets: presetsForStack(javascript.stack),
+      presets: javascript.presets,
       typescript: javascript.typescript,
       plugin: PLUGIN,
     });
