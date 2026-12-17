@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "issue": 891,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The reference names all seven ratchet options listed in the ticket.",
+      "command": "node -e 'const h=require(\"node:fs\").readFileSync(\"docs/site/cli.html\",\"utf8\");const m=[\"--sarif\",\"--admit-from\",\"--admit-new-rules-if-changed\",\"--files\",\"--admit-new-rules\",\"--base\",\"--init\"].filter((o)=>!h.includes(o));if(m.length){console.log(\"missing: \"+m.join(\" \"));process.exit(1)}console.log(\"ok\")'",
+      "expectExit": 0,
+      "expectOutput": "^ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/891/P1.txt",
+      "sourceHash": "d86edfe30bf888e508b1f1efc3c336dbda285d8a6514348081bae601f1a615ee",
+      "changeHash": "d4ecc89407c1f0a3fec37e021452eaf015f53d263deec6a6fda95e8259b3e3d4"
+    },
+    {
+      "id": "P2",
+      "claim": "The example contains the complete fallback line printed by init detect for a root without a recognised stack.",
+      "command": "grep -Fq \"stack: node (no dependency electron, next, @angular/core, nuxt, vue, solid-js, or vite with react)\" docs/site/cli.html && node packages/cli/src/bin.ts init detect --root fixtures/init/detect/mixed | grep -F \"$(sed -n 's/.*\\(no dependency [^)]*\\).*/\\1/p' docs/site/cli.html | head -1)\"",
+      "expectExit": 0,
+      "expectOutput": "^stack: node \\(no dependency electron, next, @angular/core, nuxt, vue, solid-js, or vite with react\\)$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/891/P2.txt",
+      "sourceHash": "d86edfe30bf888e508b1f1efc3c336dbda285d8a6514348081bae601f1a615ee",
+      "changeHash": "d4ecc89407c1f0a3fec37e021452eaf015f53d263deec6a6fda95e8259b3e3d4"
+    },
+    {
+      "id": "P4",
+      "claim": "The ratchet drive exercises accepted inputs and rejects incompatible options and increases above the baseline.",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs ratchet",
+      "expectExit": 0,
+      "expectOutput": "^drive ratchet: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/891/P4.txt",
+      "sourceHash": "d86edfe30bf888e508b1f1efc3c336dbda285d8a6514348081bae601f1a615ee",
+      "changeHash": "d4ecc89407c1f0a3fec37e021452eaf015f53d263deec6a6fda95e8259b3e3d4"
+    },
+    {
+      "id": "P5",
+      "claim": "The detection drive checks recognised stacks, the Node fallback and rejected manifests.",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs init-detect",
+      "expectExit": 0,
+      "expectOutput": "^drive init-detect: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/891/P5.txt",
+      "sourceHash": "d86edfe30bf888e508b1f1efc3c336dbda285d8a6514348081bae601f1a615ee",
+      "changeHash": "d4ecc89407c1f0a3fec37e021452eaf015f53d263deec6a6fda95e8259b3e3d4"
+    }
+  ]
+}
