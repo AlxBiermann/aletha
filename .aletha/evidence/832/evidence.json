@@ -55,6 +55,16 @@
       "transcript": ".aletha/evidence/832/P5.txt",
       "sourceHash": "a136efef33db61dcff99716976215503f48d85d97b151adee607afa961bc5f03",
       "changeHash": "d493c77c357e0151d4dcea2b923ac466450d40df4d901d829d9aa6db097af453"
+    },
+    {
+      "id": "P6",
+      "claim": "The static gate passes for the generated Vue skill",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/832/P6.txt",
+      "sourceHash": "a21002b52ee113b47649fb3e9ac070b7af6183df3c38ca969e0a95c98879fb4b",
+      "changeHash": "d493c77c357e0151d4dcea2b923ac466450d40df4d901d829d9aa6db097af453"
     }
   ]
 }
