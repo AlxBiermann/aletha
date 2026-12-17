@@ -10,8 +10,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1016/P1.txt",
-      "sourceHash": "40201151e6d0f5f60c47e508169b84e42371bd70d707045286bd4202edcdda78",
-      "changeHash": "27b49363486eaef0b4da5c1d3cb5190cdfb555e3caa40b79dc9eb5d03ee55a86"
+      "sourceHash": "033b7e6103bfa41f15e8285506682326fb8cfd9382d3f54402615949fc60efa5",
+      "changeHash": "4ce8379a564afd7991f60665dd5fc539fec0984186a94d52935a6b4387ae996d"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1016/P2.txt",
-      "sourceHash": "40201151e6d0f5f60c47e508169b84e42371bd70d707045286bd4202edcdda78",
-      "changeHash": "27b49363486eaef0b4da5c1d3cb5190cdfb555e3caa40b79dc9eb5d03ee55a86"
+      "sourceHash": "033b7e6103bfa41f15e8285506682326fb8cfd9382d3f54402615949fc60efa5",
+      "changeHash": "4ce8379a564afd7991f60665dd5fc539fec0984186a94d52935a6b4387ae996d"
     },
     {
       "id": "P3",
@@ -31,8 +31,8 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".aletha/evidence/1016/P3.txt",
-      "sourceHash": "40201151e6d0f5f60c47e508169b84e42371bd70d707045286bd4202edcdda78",
-      "changeHash": "27b49363486eaef0b4da5c1d3cb5190cdfb555e3caa40b79dc9eb5d03ee55a86"
+      "sourceHash": "033b7e6103bfa41f15e8285506682326fb8cfd9382d3f54402615949fc60efa5",
+      "changeHash": "4ce8379a564afd7991f60665dd5fc539fec0984186a94d52935a6b4387ae996d"
     },
     {
       "id": "P4",
@@ -42,8 +42,8 @@
       "expectOutput": "^drive gate-publish: ok$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1016/P4.txt",
-      "sourceHash": "40201151e6d0f5f60c47e508169b84e42371bd70d707045286bd4202edcdda78",
-      "changeHash": "27b49363486eaef0b4da5c1d3cb5190cdfb555e3caa40b79dc9eb5d03ee55a86"
+      "sourceHash": "033b7e6103bfa41f15e8285506682326fb8cfd9382d3f54402615949fc60efa5",
+      "changeHash": "4ce8379a564afd7991f60665dd5fc539fec0984186a94d52935a6b4387ae996d"
     },
     {
       "id": "P5",
@@ -53,8 +53,8 @@
       "expectOutput": "^drive metrics-fetch: ok$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1016/P5.txt",
-      "sourceHash": "40201151e6d0f5f60c47e508169b84e42371bd70d707045286bd4202edcdda78",
-      "changeHash": "27b49363486eaef0b4da5c1d3cb5190cdfb555e3caa40b79dc9eb5d03ee55a86"
+      "sourceHash": "033b7e6103bfa41f15e8285506682326fb8cfd9382d3f54402615949fc60efa5",
+      "changeHash": "4ce8379a564afd7991f60665dd5fc539fec0984186a94d52935a6b4387ae996d"
     },
     {
       "id": "P6",
@@ -64,8 +64,8 @@
       "expectOutput": "^true$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1016/P6.txt",
-      "sourceHash": "40201151e6d0f5f60c47e508169b84e42371bd70d707045286bd4202edcdda78",
-      "changeHash": "27b49363486eaef0b4da5c1d3cb5190cdfb555e3caa40b79dc9eb5d03ee55a86"
+      "sourceHash": "033b7e6103bfa41f15e8285506682326fb8cfd9382d3f54402615949fc60efa5",
+      "changeHash": "4ce8379a564afd7991f60665dd5fc539fec0984186a94d52935a6b4387ae996d"
     },
     {
       "id": "P7",
@@ -75,8 +75,18 @@
       "expectOutput": "^\\+- \\*\\*Shown in:\\*\\* #1016$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1016/P7.txt",
-      "sourceHash": "40201151e6d0f5f60c47e508169b84e42371bd70d707045286bd4202edcdda78",
-      "changeHash": "27b49363486eaef0b4da5c1d3cb5190cdfb555e3caa40b79dc9eb5d03ee55a86"
+      "sourceHash": "033b7e6103bfa41f15e8285506682326fb8cfd9382d3f54402615949fc60efa5",
+      "changeHash": "4ce8379a564afd7991f60665dd5fc539fec0984186a94d52935a6b4387ae996d"
+    },
+    {
+      "id": "P8",
+      "claim": "Static checks pass after the client and publication refactor",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1016/P8.txt",
+      "sourceHash": "033b7e6103bfa41f15e8285506682326fb8cfd9382d3f54402615949fc60efa5",
+      "changeHash": "4ce8379a564afd7991f60665dd5fc539fec0984186a94d52935a6b4387ae996d"
     }
   ]
 }
