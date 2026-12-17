@@ -231,7 +231,9 @@ export function runBlock(n: string, question: string): number {
     const label = `#${String(record.id)}`;
     if (record.status === "Done") throw new TaskFailure([`task: ${label} is Done`]);
     if (question.trim() === "" || /(?!\t)[\p{Cc}\u2028\u2029]/u.test(question)) {
-      throw new TaskFailure(["task: the question must be one non-blank line"]);
+      throw new TaskFailure([
+        "task: the question must be one non-blank line without control characters except tabs",
+      ]);
     }
     saveDecision(tracker, record, { ...record, status: "Backlog", needsHuman: true, question });
     console.log(`blocked: ${label}; the session can stop`);

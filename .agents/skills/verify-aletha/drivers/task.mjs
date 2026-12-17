@@ -378,12 +378,12 @@ function driveBlock({ run, tree, folder, branch }) {
     exit: 1,
     out: "task: there is no task #9\n",
   });
-  for (const question of ["  ", "CSV\nor TSV?"]) {
+  for (const question of ["  ", "CSV\nor TSV?", "CSV\u0085or TSV?"]) {
     run({
-      label: "block refuses a blank or multi-line question",
+      label: "block refuses blank questions, line breaks and control characters",
       args: ["block", "2", question],
       exit: 1,
-      out: "task: the question must be one non-blank line\n",
+      out: "task: the question must be one non-blank line without control characters except tabs\n",
     });
   }
   if (existsSync(marker)) throw new DriveFailure("unexpected marker before block");
@@ -408,12 +408,14 @@ function driveBlock({ run, tree, folder, branch }) {
     out: "#2  Ready  P1  S  Export the report as CSV\n",
   });
   if (existsSync(marker)) throw new DriveFailure("Ready left the blocked marker behind");
+  writeFileSync(marker, "");
   run({
-    label: "start resumes the answered task on its existing branch",
+    label: "start clears a stale marker and resumes the answered task on its existing branch",
     args: ["start", "2"],
     exit: 0,
     includes: [`resumed: #2 on ${branch}\n`],
   });
+  if (existsSync(marker)) throw new DriveFailure("start left a stale blocked marker behind");
   expectHead(tree, branch);
 }
 

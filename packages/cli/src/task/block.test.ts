@@ -126,7 +126,8 @@ describe("aletha task block", { timeout: 30_000 }, () => {
     ]) {
       expect(task("block", "1", question)).toMatchObject({
         status: 1,
-        stderr: "task: the question must be one non-blank line\n",
+        stderr:
+          "task: the question must be one non-blank line without control characters except tabs\n",
       });
     }
     expect(task("block", "9", "Why?")).toMatchObject({

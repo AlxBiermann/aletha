@@ -109,9 +109,10 @@ the work tree, with `main` still checked out and no criteria frozen; `start 2` f
 criteria in the local folder and checks out `<branchPrefix>2-export-the-report-as-csv` (the
 prefix read from the policy fixture); `next` continues it; `start 3` names the blocker and the
 WIP limit; after `git switch main`, `start 2` resumes on the branch. `block` refuses a Done or
-unknown task and a blank or multi-line question. Blocking `#2` writes the marker and `next`
-shows the question. After switching to `main`, Ready removes the marker and `start 2` returns
-to the existing branch with the frozen file unchanged. A commit and `aletha evidence run P1` on the branch record the proof in the local
+unknown task and a blank, multi-line or control-character question. Blocking `#2` writes the
+marker and `next` shows the question. After switching to `main`, Ready removes the marker.
+Recreate it to simulate an interrupted answer: `start 2` clears it and returns to the existing
+branch with the frozen file unchanged. A commit and `aletha evidence run P1` record the proof in the local
 folder. `done` refuses a missing proof, an untracked `output.csv`, changed criteria without an
 explanation, a failed re-run after recording the new text, date, hash and reason, a proof that
 creates `output.csv` and a red exec check. The task stays In progress. With both gate rows
