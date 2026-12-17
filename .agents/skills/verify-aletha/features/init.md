@@ -282,9 +282,6 @@ report and the next steps, or the `init:` lines that say why nothing was written
 
 ## Driving it with the CLI harness
 
-The mixed fixture with `mvnw` declares an older plugin in `devDependencies`. The drive checks
-that `init` asks for the update to the CLI's version and leaves `package.json` byte for byte.
-
 Run `node .agents/skills/verify-aletha/scripts/drive.mjs init`. For each reference fixture
 (`vite-react`, `next`, `electron`) it makes a temp git repository with one commit and
 `refs/remotes/origin/main` at it, copied without install and build output, and runs `init` with all
@@ -353,8 +350,11 @@ added, `test=npm run test`, `maven-verify=./mvnw -B verify`, `ratchet (static)`;
 `uv.lock (uv) and poetry.lock (poetry)` and both candidate `pytest` rows, and only `maven-verify`
 before `ratchet`; with an empty `.github/workflows/ci.yml` added, a written workflow whose `judge`
 runs `actions/setup-node`, `actions/setup-java`, then `Install base/` and `Install pr/`, equal to
-the output of `gate workflow --cli … --install 'npm ci --ignore-scripts' --root .` there. Then a
-copy of the Cargo fixture with `Cargo.lock` and no GitHub Actions: no workflow, and the next step
+the output of `gate workflow --cli … --install 'npm ci --ignore-scripts' --root .` there.
+The copy with `mvnw` declares an older plugin in `devDependencies`. The drive checks that `init`
+asks for the update to the CLI's version both before and after `.aletha/baseline.json` exists
+and leaves `package.json` byte for byte. Then a copy of the Cargo fixture with `Cargo.lock` and
+no GitHub Actions: no workflow, and the next step
 `<cli> gate workflow --cli '<cli>' --root .`. Then a uv root (`pyproject.toml`, `uv.lock`, no
 `package.json`) with the harness codex: `build tools: uv (uv.lock)`, `created: .aletha/ratchet/ruff.toml`
 between the corrections file and `AGENTS.md`, nine `created:` lines, the config holding

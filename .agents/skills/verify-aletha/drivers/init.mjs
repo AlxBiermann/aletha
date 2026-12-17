@@ -858,7 +858,15 @@ function driveMixedRoot() {
   const wrapped = mixedRepo({ "package.json": older, mvnw: "#!/bin/sh\n" });
   expect("with mvnw, a test script and an older plugin", initArgs("mixed"), wrapped, {
     exit: 0,
-    includes: ["created: .aletha/gate.json\n", `1. Update to ${PLUGIN} and install eslint`],
+    includes: [
+      "created: .aletha/gate.json\n",
+      `1. Update to ${PLUGIN} and install eslint as a dev dependency (init changes no manifest), then create the baseline and commit .aletha/baseline.json:\n`,
+    ],
+  });
+  writeFileSync(join(wrapped, ".aletha/baseline.json"), "{}\n");
+  expect("with an older plugin and an existing baseline", initArgs("mixed"), wrapped, {
+    exit: 0,
+    includes: [`1. Update to ${PLUGIN} (init changes no manifest).\n`],
   });
   if (readFileSync(join(wrapped, "package.json"), "utf8") !== older) {
     throw new DriveFailure("init changed the older plugin's declaration in package.json");

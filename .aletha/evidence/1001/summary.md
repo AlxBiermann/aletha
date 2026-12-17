@@ -15,6 +15,8 @@ none
 
 The comparison uses declared versions, including the lower bound of simple `^` and `~` ranges. It does not resolve tags, workspace references or lockfiles.
 
+This ticket covers `aletha init` only. `aletha update` can still refresh the config without prompting for a matching plugin. The overview in `docs/architecture/init.md` omits the version and the update step; `docs/architecture/init-gate.md` describes both. The next steps reread the manifest because the setup inputs do not retain dependency versions.
+
 ## Untested until merge
 
 none
