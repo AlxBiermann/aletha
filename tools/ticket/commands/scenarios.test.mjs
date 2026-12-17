@@ -18,6 +18,7 @@ import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
+import { initScratchGit } from "../../../fixtures/git/scratch.ts";
 import { textHash } from "../../lib/evidence-bundle.mjs";
 import { loadPolicy } from "../../lib/policy.mjs";
 import { SECTIONS, body } from "../body-fixture.mjs";
@@ -200,7 +201,7 @@ function buildScratch(dir, { oldJudge, pnpm, bundle }) {
   );
   const env = scratchEnv(bin);
   const git = (...args) => execFileSync("git", args, { cwd: repo, encoding: "utf8", env });
-  git("init", "-q", "-b", "main");
+  initScratchGit({ cwd: repo, env, quiet: true, branch: "main" });
   git("config", "user.name", "probe");
   git("config", "user.email", "probe@example.invalid");
   const bundleModule = join(repo, "tools", "lib", "evidence-bundle.mjs");
@@ -219,8 +220,9 @@ function buildScratch(dir, { oldJudge, pnpm, bundle }) {
   git("add", "-A");
   git("commit", "-qm", "main");
   if (oldJudge) writeFileSync(bundleModule, current);
-  execFileSync("git", ["init", "-q", "--bare", "-b", "main", join(dir, "origin.git")], { env });
-  git("remote", "add", "origin", join(dir, "origin.git"));
+  const origin = join(dir, "origin.git");
+  initScratchGit({ cwd: dir, env, target: origin, bare: true, quiet: true, branch: "main" });
+  git("remote", "add", "origin", origin);
   git("push", "-q", "origin", "main");
   git("fetch", "-q", "origin");
   writeFileSync(join(bin, "gh"), STUB_GH);
@@ -237,12 +239,8 @@ function scratchAt(dir) {
   const git = (...args) => execFileSync("git", args, { cwd: repo, encoding: "utf8", env });
   const state = initialState(policy);
   const save = () => writeFileSync(join(bin, "state.json"), JSON.stringify(state));
-  const node = (script, args) =>
-    spawnSync(process.execPath, [join(repo, "tools", script), ...args], {
-      cwd: repo,
-      encoding: "utf8",
-      env,
-    });
+  const node = (cwd, args) => spawnSync(process.execPath, args, { cwd, encoding: "utf8", env });
+  const ticketIn = (cwd, ...args) => node(cwd, [join(cwd, "tools", "ticket.mjs"), ...args]);
   return {
     repo,
     prefix: policy.branchPrefix,
@@ -253,15 +251,10 @@ function scratchAt(dir) {
       edit(state);
       save();
     },
-    ticket: (...args) => node("ticket.mjs", args),
+    ticket: (...args) => ticketIn(repo, ...args),
     /** `node <cwd>/tools/ticket.mjs <args>` in `cwd`, a worktree of the scratch repo. */
-    ticketIn: (cwd, ...args) =>
-      spawnSync(process.execPath, [join(cwd, "tools", "ticket.mjs"), ...args], {
-        cwd,
-        encoding: "utf8",
-        env,
-      }),
-    evidence: (...args) => node("evidence.mjs", args),
+    ticketIn,
+    evidence: (...args) => node(repo, [join(repo, "tools", "evidence.mjs"), ...args]),
     /** The stub bundle's next answers: `stdout` and exit `code` (`STUB_BUNDLE`). */
     gate: (stdout, code) =>
       writeFileSync(join(dir, "gate-stub.json"), JSON.stringify({ stdout, code })),
@@ -272,12 +265,7 @@ function scratchAt(dir) {
     /** The stub bundle's `usage` calls so far, one line of arguments each. */
     usageCalls: () => readFileSync(join(dir, "usage-calls.log"), "utf8").trimEnd().split("\n"),
     /** `node --input-type=module -e <code>` in the scratch repo. */
-    module: (code) =>
-      spawnSync(process.execPath, ["--input-type=module", "-e", code], {
-        cwd: repo,
-        encoding: "utf8",
-        env,
-      }),
+    module: (code) => node(repo, ["--input-type=module", "-e", code]),
     cleanup: () => rmSync(dir, { recursive: true, force: true }),
   };
 }

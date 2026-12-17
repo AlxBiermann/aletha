@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { compileFunction } from "node:vm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { configureScratchGit, initScratchGit } from "../../fixtures/git/scratch.ts";
 import { BASE_REF } from "../lib/bundle.mjs";
 import { changeKey, mergeKeepsKey } from "../lib/change-key.mjs";
 import { run } from "../lib/sh.mjs";
@@ -141,24 +142,28 @@ function world() {
   const dir = mkdtempSync(join(tmpdir(), "aletha-catch-up-"));
   const git = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
   const origin = join(dir, "origin.git");
-  git(dir, "init", "-q", "--bare", "-b", "main", origin);
   const seed = join(dir, "seed");
-  mkdirSync(seed);
-  git(seed, "init", "-q", "-b", "main");
+  const init = { cwd: dir, env: process.env, quiet: true, branch: "main" };
+  initScratchGit({ ...init, target: origin, bare: true });
+  initScratchGit({ ...init, target: seed });
   writeFileSync(join(seed, "a.txt"), `${LINES.join("\n")}\n`);
   writeFileSync(join(seed, "docs.txt"), "docs\n");
   git(seed, "add", "-A");
   git(seed, "commit", "-qm", "main");
   git(seed, "remote", "add", "origin", origin);
   git(seed, "push", "-q", "origin", "main");
-  const local = join(dir, "local");
-  git(dir, "clone", "-q", origin, local);
+  function clone(name, ...args) {
+    const target = join(dir, name);
+    git(dir, "clone", "-q", ...args, origin, target);
+    configureScratchGit({ cwd: dir, env: process.env, target });
+    return target;
+  }
+  const local = clone("local");
   git(local, "switch", "-q", "-c", BRANCH);
   writeFileSync(join(local, "a.txt"), `ONE\n${LINES.slice(1).join("\n")}\n`);
   git(local, "commit", "-qam", "branch");
   git(local, "push", "-q", "-u", "origin", BRANCH);
-  const server = join(dir, "server");
-  git(dir, "clone", "-q", origin, server);
+  const server = clone("server");
   const bin = join(dir, "bin");
   mkdirSync(bin);
   stub.bin = bin;
@@ -170,6 +175,8 @@ function world() {
   let moves = 0;
   return {
     local,
+    seed,
+    clone,
     head: git(local, "rev-parse", "HEAD"),
     git,
     read,
@@ -249,11 +256,6 @@ beforeEach(() => {
   }
   vi.stubEnv("GIT_CONFIG_GLOBAL", "/dev/null");
   vi.stubEnv("GIT_CONFIG_NOSYSTEM", "1");
-  // git starts `git maintenance run --auto --detach` after a commit, fetch or merge: a process
-  // more per such call, which may still write into a world `afterEach` is removing (#670, #671).
-  vi.stubEnv("GIT_CONFIG_COUNT", "1");
-  vi.stubEnv("GIT_CONFIG_KEY_0", "maintenance.auto");
-  vi.stubEnv("GIT_CONFIG_VALUE_0", "false");
   for (const role of ["AUTHOR", "COMMITTER"]) {
     vi.stubEnv(`GIT_${role}_NAME`, "probe");
     vi.stubEnv(`GIT_${role}_EMAIL`, "probe@example.invalid");
@@ -265,6 +267,14 @@ afterEach(() => {
   stub.bin = null;
   w.cleanup();
   vi.unstubAllEnvs();
+});
+
+it("catch-up world disables maintenance locally", () => {
+  const { origin, server } = w.read();
+  for (const repo of [origin, w.seed, w.local, server]) {
+    expect(w.git(repo, "config", "--local", "--get", "gc.auto")).toBe("0");
+    expect(w.git(repo, "config", "--local", "--get", "maintenance.auto")).toBe("false");
+  }
 });
 
 describe("shipWait: catch-up on the auto-merge path", () => {
@@ -431,16 +441,7 @@ describe("shipWait: catch-up on the auto-merge path", () => {
   it("the update call refused with 422 (the head moved): refused, local branch unchanged", () => {
     w.moveMain();
     // someone else pushes to the PR's branch after ship watched its checks
-    const other = join(w.local, "..", "other");
-    w.git(
-      join(w.local, ".."),
-      "clone",
-      "-q",
-      "-b",
-      BRANCH,
-      join(w.local, "..", "origin.git"),
-      other,
-    );
+    const other = w.clone("other", "-b", BRANCH);
     writeFileSync(join(other, "other.txt"), "other\n");
     w.git(other, "add", "-A");
     w.git(other, "commit", "-qm", "other");
