@@ -8,6 +8,7 @@ import {
   git,
   gitAt,
   initGitRepo,
+  makeTempDir,
   withFixtures,
 } from "../scripts/drive.mjs";
 
@@ -49,6 +50,32 @@ function expectBaseline(dir, label, expected) {
   const actual = readFileSync(join(dir, BASELINE), "utf8");
   if (actual !== expected) throw new DriveFailure(`${label}: baseline changed:\n${actual}`);
   console.log(`## ${label}\nok\n`);
+}
+
+/** Local mode: both inputs are in the local folder, but the reported files belong to cwd. */
+function driveExternal(folder) {
+  const cwd = makeTempDir();
+  const baseline = join(folder, "local", BASELINE);
+  const run = (action, report, exit, ...includes) =>
+    expectRun({
+      label: `local mode: ${action} with external report ${report} and baseline`,
+      args: [
+        "ratchet",
+        ...action.split(" "),
+        "--eslint-json",
+        join(folder, `${report}.json`),
+        "--baseline",
+        baseline,
+      ],
+      cwd,
+      exit,
+      includes,
+    });
+  run("update --init", "two-violations", 0, `wrote ${baseline}, 2 violation(s)`);
+  run("check", "two-violations", 0, `within the baseline ${baseline}`);
+  run("check", "three-violations", 1, "src/c.ts: prefer-const 1 > 0 allowed", MESSAGE);
+  run("update", "one-violation", 0, "lowered: src/a.ts: no-unused-vars 1 → 0");
+  run("check", "two-violations", 1, "src/a.ts: no-unused-vars 1 > 0 allowed");
 }
 
 /** `check` and `update` without the admission flag, from `--init` to a lowered baseline. */
@@ -883,6 +910,7 @@ export default function drive() {
   withFixtures(
     ["ratchet", "ratchet", "ratchet", "ratchet", "ratchet"],
     (counts, admission, measured, sarif, admitFrom) => {
+      driveExternal(counts);
       driveCounts(counts);
       driveAdmission(admission);
       driveMeasured(measured);

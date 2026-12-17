@@ -1,8 +1,9 @@
-import { STOP_HOOK_HARNESSES, userHookCommands } from "@aletha/core";
+import { STOP_HOOK_HARNESSES, localGateConfig, userHookCommands } from "@aletha/core";
 import type { StopHookHarness } from "@aletha/core";
-import { subfolders } from "../setup/files.ts";
+import { inspect, subfolders } from "../setup/files.ts";
 import { GENERATOR_PATH } from "../setup/plan.ts";
 import { SKILLS, VERIFY_SKILL } from "../setup/steps.ts";
+import type { LocalPlan } from "./plan.ts";
 
 /** One step: its first line, then the lines printed below it as they are. */
 type Step = readonly [string, ...string[]];
@@ -18,6 +19,18 @@ export interface UserSteps {
 /** `path` as one word of a POSIX shell command: bare when the shell reads it so, else quoted. */
 function word(path: string): string {
   return /^[\w./-]+$/.test(path) ? path : `'${path.replaceAll("'", "'\\''")}'`;
+}
+
+function baselineStep(cli: string, folder: string, { typescript }: LocalPlan): Step[] {
+  if (typescript === null || inspect(folder, ".aletha/baseline.json").kind !== "absent") return [];
+  const setup = localGateConfig.ratchetSetup(cli, typescript, folder);
+  return [
+    [
+      "From the work tree, install the linter in the local folder, then create the local baseline:",
+      setup.install,
+      setup.init,
+    ],
+  ];
 }
 
 /** The commands for the user-level hooks of each harness the run did not wire; none when all were. */
@@ -76,12 +89,18 @@ function verifyStep(cli: string, folder: string): Step {
 }
 
 /**
- * The numbered lines after `next:` of `init --local` for the CLI `cli` and the local folder
- * `folder`: the hook commands of each harness that was not wired, the sandbox settings and the
+ * The numbered lines after `next:` of `init --local`: the first baseline, the hook commands
+ * of each harness that was not wired, the sandbox settings and the
  * trust of a wired one, the verify skill, the gate.
  */
-export function localNextSteps(cli: string, folder: string, user: UserSteps): string[] {
+export function localNextSteps(
+  cli: string,
+  folder: string,
+  user: UserSteps,
+  plan: LocalPlan,
+): string[] {
   const steps: Step[] = [
+    ...baselineStep(cli, folder, plan),
     ...hooksStep(cli, user.wired),
     ...sandboxStep(user.sandbox),
     ...trustStep(user.wired),

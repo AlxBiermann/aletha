@@ -54,7 +54,7 @@ describe("localPolicy: base and the policy reader", () => {
 describe("localGateConfig: rows the gate config reader accepts (base of a local folder)", () => {
   const cli = "aletha";
 
-  it("has the script rows, then skills, corrections, feature-map and evidence, and parses", () => {
+  it("has the script rows, then ratchet and the local built-ins, and parses", () => {
     const config = localGateConfig({
       cli,
       scripts: { names: ["build", "test", "lint", "typecheck"], run: "pnpm run" },
@@ -63,6 +63,7 @@ describe("localGateConfig: rows the gate config reader accepts (base of a local 
       "lint",
       "typecheck",
       "test",
+      "ratchet",
       "skills",
       "corrections",
       "feature-map",
@@ -73,7 +74,7 @@ describe("localGateConfig: rows the gate config reader accepts (base of a local 
       "pnpm run typecheck",
       "pnpm run test",
     ]);
-    expect(config.checks.slice(3).map(({ use }) => use)).toEqual([
+    expect(config.checks.slice(4).map(({ use }) => use)).toEqual([
       "aletha/skills",
       "aletha/corrections",
       "aletha/map-lint",
@@ -83,22 +84,26 @@ describe("localGateConfig: rows the gate config reader accepts (base of a local 
     expect(parsed.checks.map(({ id }) => id)).toEqual(config.checks.map(({ id }) => id));
   });
 
-  it("has no ratchet, map-drift or edit command, and only the built-ins without scripts", () => {
-    const config = localGateConfig({ cli });
-    expect(config.checks.map(({ id }) => id)).toEqual([
-      "skills",
-      "corrections",
-      "feature-map",
-      "evidence",
-    ]);
-    expect(config.checks.some(({ edit }) => edit !== undefined)).toBe(false);
-    const parsed = parseGateConfig(config);
-    expect(parsed.checks.map((check) => checkPhase(check))).toEqual([
-      "static",
-      "static",
-      "static",
-      "static",
-    ]);
+  it("accepts the static ratchet and its edit command without scripts or a git base", () => {
+    const parsed = parseGateConfig(
+      localGateConfig({ cli: "node /opt/aletha.ts", typescript: true }),
+    );
+    expect(parsed.checks.every((check) => checkPhase(check) === "static")).toBe(true);
+    const editable = parsed.checks
+      .filter((check) => "run" in check)
+      .filter((check) => check.edit !== undefined);
+    expect(editable.map(({ id }) => id)).toEqual(["ratchet"]);
+    const row = editable[0];
+    expect(row?.run).toContain("node /opt/aletha.ts ratchet check --eslint-json");
+    expect(row?.edit).toContain("{files}");
+    expect(row?.edit).toContain('ratchet check --files "$@"');
+    for (const command of [row?.run, row?.edit]) {
+      expect(command).toContain('"$ALETHA_GATE_JUDGE/node_modules/.bin/eslint"');
+      expect(command).toContain('--config "$ALETHA_GATE_JUDGE/eslint.config.ratchet.mjs"');
+      expect(command).toContain('--baseline "$ALETHA_GATE_JUDGE/.aletha/baseline.json"');
+      expect(command).not.toMatch(/--base\b/);
+    }
+    expect(row?.fix).toContain("eslint eslint-plugin-aletha typescript-eslint");
   });
 
   it("stop names the local task command for a decision and for the last red round", () => {
