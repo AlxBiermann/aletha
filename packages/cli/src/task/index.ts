@@ -4,13 +4,14 @@ import { runBlock, runList, runNew, runSet, runShow } from "./commands.ts";
 import type { FieldOptions, NewOptions } from "./commands.ts";
 import { runNext, runStart } from "./start.ts";
 import { runDone } from "./done.ts";
+import { addPrCommand } from "./pr.ts";
 
 const PRIORITY_HELP = `one of ${TASK_PRIORITIES.join(", ")}`;
 const SIZE_HELP = `one of ${TASK_SIZES.join(", ")}`;
 const SET_STATUS_HELP =
   "Backlog or Ready (Ready is linted; In progress and Done are set by aletha task start and done)";
 
-/** `aletha task new|list|show|set|next|start|block|done`: the tasks of the local tracker. */
+/** `aletha task new|list|show|set|next|start|block|done|pr`: the tasks of the local tracker. */
 export function taskCommand(): Command {
   const task = new Command("task").description(
     "requirements and tasks of the local tracker (.aletha/tasks/ in the local folder)",
@@ -54,6 +55,7 @@ export function taskCommand(): Command {
       process.exitCode = runSet(n, options);
     });
   addWorkflow(task);
+  addPrCommand(task);
   return task;
 }
 

@@ -2,6 +2,7 @@
 covers:
   - "packages/cli/src/task/**"
   - "packages/core/src/task.ts"
+  - "packages/core/src/task-pr.ts"
 last_verified: 2026-12-17
 status: verified
 ---
@@ -15,7 +16,7 @@ status: verified
   in local mode creates no `.aletha` folder in the work tree. A task is `<N>.md` (first line
   `# <title>`, then the body the user and the agent edit) and `<N>.json` (the record only the CLI
   writes: `schema`, `id`, `status`, `priority`, `size`, `parent`, `needsHuman`, `question`,
-  `branch`, `createdAt`).
+  `branch`, `createdAt`, and `prUrl` after publishing with `task pr`; see `task-pr.md`).
 - Every command is refused with one line when the state root's policy cannot be read or its
   `tracker.adapter` is not `local`, naming the tracker
   (`task: this repository's tracker is <name>; aletha task works on the local tracker`), and
@@ -70,7 +71,8 @@ status: verified
   replaces the frozen text and hash and appends the date, hash and reason to `changes`. Require
   a run for each criterion, re-run every stored proof, refuse a failing proof or one that changes
   the work tree by name, then run all phases of the gate and print its report on red. Only then
-  mark the task Done and close its parent if all siblings are Done. A repeat verifies again;
+  mark the task Done, record the verification day and digest in `criteria.json` for `task pr`
+  and close its parent if all siblings are Done. A repeat verifies again;
   no commit, merge or push. Like `start`, when the repository itself holds the local tracker,
   `done` excludes `.aletha/tasks/` and `.aletha/evidence/` from the clean-tree checks.
 - A folder entry that is no task file, a record that does not parse, a body without its record,

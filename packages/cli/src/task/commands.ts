@@ -160,6 +160,7 @@ function fieldsLine(record: TaskRecord): string {
     `created ${record.createdAt}`,
   ];
   if (record.branch !== null) fields.push(`branch ${record.branch}`);
+  if (record.prUrl !== undefined) fields.push(`pull request ${record.prUrl}`);
   if (record.needsHuman) fields.push(`waits for you: ${record.question ?? "(no question)"}`);
   return fields.join(", ");
 }
