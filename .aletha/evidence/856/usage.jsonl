@@ -1,0 +1,1 @@
+{"schema":1,"session":"01a282dd-82c9-746d-84db-01749d2a3fc5","harness":"omp","at":"2026-12-17T07:22:47.788Z","models":[{"model":"gpt-6.3-astra","input":77275,"output":3250,"cacheRead":893367,"cacheWrite":0,"cost":1.1055468000000002},{"model":"typesafe/jev-1.14","input":81838,"output":4226,"cacheRead":0,"cacheWrite":0,"cost":0.003437196}]}

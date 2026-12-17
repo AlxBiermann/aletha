@@ -1,0 +1,1 @@
+smoke failed: solid: vite is not installed; run `pnpm --dir fixtures/reference/solid install --frozen-lockfile --ignore-scripts`
