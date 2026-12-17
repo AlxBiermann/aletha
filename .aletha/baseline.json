@@ -327,7 +327,7 @@
       "complexity": [15]
     },
     "packages/core/src/gate-config.test.ts": {
-      "max-lines": [674]
+      "max-lines": [667]
     },
     "packages/core/src/init-hooks.test.ts": {
       "max-lines": [716]

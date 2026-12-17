@@ -171,8 +171,9 @@ describe("parseGateConfig: files, changed and budgetSeconds", () => {
 
 describe("parseGateConfig, stopNext, stopRounds and stopHandoff: stop", () => {
   const withStop = (stop: unknown) => ({ ...config(lint), stop });
-  const expectStopIssue = (stop: object, issue: string) =>
+  function expectStopIssue(stop: object, issue: string) {
     expect(issuesOf(withStop(stop))).toEqual([`stop.${issue}`]);
+  }
   const next = 'Ship it. Blocked: `ticket block {issue} "<question>"` (#{issue}).';
 
   it("accepts stop with a next holding {issue} and <question>, and a config without stop", () => {

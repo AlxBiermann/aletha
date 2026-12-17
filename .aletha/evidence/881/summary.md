@@ -18,7 +18,7 @@ none
 
 ## Risks and deviations
 
-- Scope grew openly by three files, added to the issue: `packages/core/src/delos-receipt.ts` and `packages/core/src/index.ts` (the move of `ISOLATIONS`, to avoid the import cycle), and the feature map `.agents/skills/verify-aletha/features/delos-receipt.md`, which covers `delos-receipt.ts`.
+- Scope grew by four files, listed on the issue: `packages/core/src/delos-receipt.ts` and `packages/core/src/index.ts` to avoid the import cycle, the feature map `.agents/skills/verify-aletha/features/delos-receipt.md` that covers `delos-receipt.ts`, and `.aletha/baseline.json` to lower the line limit for `gate-config.test.ts` after sharing test setup.
 - `tools/lib/bundle-callers.test.mjs` is protected, so this PR waits for the owner's merge.
 - The built-in inherits the refusal of unprotected keys on the base from `receipt check` (#987).
 - The bundled `tools/vendor/aletha.mjs` is unchanged: it takes the new built-in on the next promote.
