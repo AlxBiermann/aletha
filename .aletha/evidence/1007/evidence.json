@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "issue": 1007,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The bare origin, seed, local and server all have both maintenance settings in local Git config",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/catch-up.test.mjs -t 'catch-up world disables maintenance locally'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1007/P1.txt",
+      "sourceHash": "f0cd3d4bcf7bbdea48af31be52a2b3e4458b54296d30d93a2d0b3f6e1915216f",
+      "changeHash": "576a1e93b80288071f3e51ac0d50c164154af43b80af392f19a40a6e648648f6"
+    },
+    {
+      "id": "P2",
+      "claim": "Launcher, container, doctor, catch-up, coverage, scenarios, identity and keep-current tests pass, including refusals",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/identity/agent-session.test.mjs tools/identity/container.test.mjs tools/identity/doctor.test.mjs tools/ticket/catch-up.test.mjs tools/ticket/commands/coverage.test.mjs tools/ticket/commands/scenarios.test.mjs tools/ticket/identity.test.mjs tools/ticket/keep-current-run.test.mjs tools/ticket/keep-current.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1007/P2.txt",
+      "sourceHash": "f0cd3d4bcf7bbdea48af31be52a2b3e4458b54296d30d93a2d0b3f6e1915216f",
+      "changeHash": "576a1e93b80288071f3e51ac0d50c164154af43b80af392f19a40a6e648648f6"
+    },
+    {
+      "id": "P3",
+      "claim": "Label tracker, usage tail and worktree tests pass, including refusal and cleanup paths",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/tracker/github-labels.test.mjs tools/ticket/usage-tail.test.mjs tools/ticket/worktree.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1007/P3.txt",
+      "sourceHash": "f0cd3d4bcf7bbdea48af31be52a2b3e4458b54296d30d93a2d0b3f6e1915216f",
+      "changeHash": "576a1e93b80288071f3e51ac0d50c164154af43b80af392f19a40a6e648648f6"
+    },
+    {
+      "id": "P4",
+      "claim": "The static gate passes with the migrated Git fixtures and lowered line limits",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1007/P4.txt",
+      "sourceHash": "f0cd3d4bcf7bbdea48af31be52a2b3e4458b54296d30d93a2d0b3f6e1915216f",
+      "changeHash": "576a1e93b80288071f3e51ac0d50c164154af43b80af392f19a40a6e648648f6"
+    }
+  ]
+}

@@ -14,12 +14,12 @@ import { pathToFileURL } from "node:url";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 import { SUMMARY_DECIMALS } from "@aletha/core";
 import type { SummaryColumn } from "@aletha/core";
-import { runCli } from "../testing/index.ts";
+import { initScratchGit, runCli } from "../testing/index.ts";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
 const READER = pathToFileURL(join(REPO_ROOT, "packages/cli/src/metrics/summary.ts")).href;
 const HEADER =
-  "date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change,token_changes,cost_per_change_usd";
+  "date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change,token_changes,cost_per_change_usd,rounds_changes,break_changes,break_rate,red_rounds_per_change";
 
 const temps: string[] = [];
 afterEach(() => {
@@ -96,9 +96,7 @@ function bundle(issue: number) {
 
 /** Builds `history()`'s repository in `dir`. */
 function buildHistory(dir: string): void {
-  git(dir, ["init", "-q", "-b", "main"]);
-  git(dir, ["config", "gc.auto", "0"]);
-  git(dir, ["config", "maintenance.auto", "false"]);
+  initScratchGit({ cwd: dir, env: ENV, quiet: true, branch: "main" });
   commit(dir, "root", "2026-11-01T09:00:00Z");
   commit(dir, "feat: a (#1)", "2026-11-02T09:00:00Z", bundle(1));
   const b = commit(dir, "feat: b (#2)", "2026-11-03T23:59:59Z", { "b.txt": "b\n" });
@@ -141,6 +139,16 @@ function summary(cwd: string, args: readonly string[] = []) {
   return { code: result.status, stdout: result.stdout, stderr: result.stderr };
 }
 
+function summaryJson(dir: string, args: readonly string[]) {
+  const result = summary(dir, [...args, "--format", "json"]);
+  expect([result.code, result.stderr]).toEqual([0, ""]);
+  return JSON.parse(result.stdout) as {
+    schema: number;
+    ref: string;
+    rows: Record<string, number | string | null>[];
+  };
+}
+
 /** Calls the exported reader in a child with `ENV` (git.ts reads the environment on import). */
 function readSummaryIn(cwd: string, ref: string, input: Record<string, unknown>): unknown {
   const script = `import { readSummary } from ${JSON.stringify(READER)};
@@ -155,6 +163,7 @@ process.stdout.write(JSON.stringify(readSummary(${JSON.stringify(ref)}, ${JSON.s
 }
 
 const RANGE = ["--until", "2026-11-08", "--window", "5", "--days", "5"];
+const DAY = ["--until", "2026-11-08", "--window", "1", "--days", "1"];
 
 describe("aletha metrics summary", () => {
   it("prints the rolling window per day: revert from its day on, re-land, unresolved revert", () => {
@@ -164,11 +173,11 @@ describe("aletha metrics summary", () => {
     expect(stdout).toBe(
       [
         HEADER,
-        "2026-11-04,5,2,0,0,0.0000,1,0.5000,0,0.0000,,,,,,,,,,0,",
-        "2026-11-05,5,2,1,0,0.5000,1,0.5000,0,0.0000,,,,,,,,,,0,",
-        "2026-11-06,5,2,1,1,0.5000,1,0.5000,0,0.0000,,,,,,,,,,0,",
-        "2026-11-07,5,1,0,1,0.0000,0,0.0000,0,0.0000,,,,,,,,,,0,",
-        "2026-11-08,5,0,0,1,,0,,0,,,,,,,,,,,0,",
+        "2026-11-04,5,2,0,0,0.0000,1,0.5000,0,0.0000,,,,,,,,,,0,,,,,",
+        "2026-11-05,5,2,1,0,0.5000,1,0.5000,0,0.0000,,,,,,,,,,0,,,,,",
+        "2026-11-06,5,2,1,1,0.5000,1,0.5000,0,0.0000,,,,,,,,,,0,,,,,",
+        "2026-11-07,5,1,0,1,0.0000,0,0.0000,0,0.0000,,,,,,,,,,0,,,,,",
+        "2026-11-08,5,0,0,1,,0,,0,,,,,,,,,,,0,,,,,",
         "",
       ].join("\n"),
     );
@@ -176,10 +185,7 @@ describe("aletha metrics summary", () => {
 
   it("renders the same rows as text, CSV and JSON, and the exported reader returns them", () => {
     const dir = history();
-    const json = JSON.parse(summary(dir, [...RANGE, "--format", "json"]).stdout) as {
-      ref: string;
-      rows: Record<string, number | string | null>[];
-    };
+    const json = summaryJson(dir, RANGE);
     const [header = "", ...lines] = summary(dir, [...RANGE, "--format", "csv"])
       .stdout.trimEnd()
       .split("\n");
@@ -239,10 +245,10 @@ describe("aletha metrics summary", () => {
     git(dir, ["tag", "early", "HEAD~3"]);
     const args = ["--until", "2026-11-08", "--window", "10", "--format", "csv"];
     expect(summary(dir, [...args, "--min-sample", "3"]).stdout.split("\n")[1]).toBe(
-      "2026-11-08,10,2,0,1,,1,,0,,,,,,,,,,,0,",
+      "2026-11-08,10,2,0,1,,1,,0,,,,,,,,,,,0,,,,,",
     );
     expect(summary(dir, [...args, "--ref", "early"]).stdout.split("\n")[1]).toBe(
-      "2026-11-08,10,2,0,0,0.0000,1,0.5000,0,0.0000,,,,,,,,,,0,",
+      "2026-11-08,10,2,0,0,0.0000,1,0.5000,0,0.0000,,,,,,,,,,0,,,,,",
     );
   });
 
@@ -274,19 +280,15 @@ describe("aletha metrics summary", () => {
     commit(dir, "feat: c (#3)", "2026-11-08T09:00:00Z", usage(3, 300, 0.1));
     commit(dir, "feat: d (#4)", "2026-11-08T10:00:00Z", usage(4, 101, 0.2));
     commit(dir, "feat: e (#5)", "2026-11-08T11:00:00Z", bundle(5));
-    const day = ["--until", "2026-11-08", "--window", "1", "--days", "1"];
-    const csv = summary(dir, [...day, "--format", "csv", "--min-sample", "2"]).stdout;
-    expect(csv.split("\n")[1]?.split(",").slice(-3)).toEqual(["201", "2", "0.1500"]);
-    const json = JSON.parse(summary(dir, [...day, "--format", "json"]).stdout) as {
-      rows: Record<string, unknown>[];
-    };
-    expect(json.rows[0]).toMatchObject({
+    const csv = summary(dir, [...DAY, "--format", "csv", "--min-sample", "2"]).stdout;
+    expect(csv.split("\n")[1]?.split(",").slice(-7, -4)).toEqual(["201", "2", "0.1500"]);
+    expect(summaryJson(dir, DAY).rows[0]).toMatchObject({
       tokens_per_change: 201,
       token_changes: 2,
       cost_per_change_usd: 0.15,
     });
     const text = (sample: string) =>
-      summary(dir, [...day, "--min-sample", sample])
+      summary(dir, [...DAY, "--min-sample", sample])
         .stdout.split("\n")
         .at(-2);
     expect(text("2")).toBe("  tokens per change 201, cost per change 0.1500 USD (2 of 3 changes)");
@@ -297,6 +299,48 @@ describe("aletha metrics summary", () => {
       summary(dir, ["--until", "2026-11-07", "--window", "1", "--days", "1"]).stdout,
     ).toContain(
       "  not measured: tokens (no change in the window has a valid usage file in a passing bundle)\n",
+    );
+  });
+
+  it("fills the break rate and red stop rounds per change from the bundles' rounds files", () => {
+    const dir = history();
+    const line = (verdict: string, red: string[]) =>
+      `${JSON.stringify({ schema: 1, at: "2026-11-08T08:00:00Z", source: "stop", session: "s", verdict, red })}\n`;
+    const rounds = (issue: number, text: string) => ({
+      ...bundle(issue),
+      [`.aletha/evidence/${String(issue)}/rounds.jsonl`]: text,
+    });
+    commit(dir, "feat: c (#3)", "2026-11-08T09:00:00Z", rounds(3, line("red", ["test"])));
+    commit(dir, "feat: d (#4)", "2026-11-08T10:00:00Z", rounds(4, line("red", ["lint"])));
+    commit(dir, "feat: e (#5)", "2026-11-08T11:00:00Z", rounds(5, line("green", [])));
+    commit(dir, "feat: f (#6)", "2026-11-08T12:00:00Z", bundle(6));
+    const csv = summary(dir, [...DAY, "--format", "csv"]).stdout.split("\n");
+    expect(csv[1]?.split(",").slice(-4)).toEqual(["3", "1", "0.3333", "0.67"]);
+    expect(summaryJson(dir, DAY).rows[0]).toMatchObject({
+      changes: 4,
+      rounds_changes: 3,
+      break_changes: 1,
+      break_rate: 0.3333,
+      red_rounds_per_change: 0.67,
+    });
+    const previous = summaryJson(dir, [...DAY, "--schema", "2"]).rows[0];
+    const added = ["rounds_changes", "break_changes", "break_rate", "red_rounds_per_change"];
+    for (const column of added) expect(previous).not.toHaveProperty(column);
+    const text = (args: readonly string[]) =>
+      summary(dir, [...DAY, ...args])
+        .stdout.split("\n")
+        .filter((l) => l.includes("break rate"));
+    expect(text([])).toEqual([
+      "  break rate 0.3333 (1 of 3 changes with a red test run), red stop rounds per change 0.67",
+    ]);
+    expect(text(["--min-sample", "4"])).toEqual([
+      "  break rate -, red stop rounds per change - (3 of 4 changes with rounds data: below the minimum sample of 4 changes)",
+    ]);
+    expect(text(["--until", "2026-11-07"])).toEqual([
+      "  not measured: break rate (no change in the window has a valid rounds file in a passing bundle)",
+    ]);
+    expect(summary(dir, [...DAY, "--format", "csv", "--until", "2026-11-07"]).stdout).toMatch(
+      /,0,,,,,\n$/,
     );
   });
 
@@ -320,37 +364,38 @@ describe("aletha metrics summary", () => {
 });
 
 describe("aletha metrics summary --schema", () => {
-  it("--schema 1 writes schema 1 rows: the columns up to tokens_per_change, the latest values", () => {
+  it("--schema 1 and 2 write their rows: the columns up to their last one, the latest values", () => {
     const dir = history();
-    const json = (args: readonly string[]) => {
-      const result = summary(dir, [...RANGE, "--format", "json", ...args]);
-      expect([result.code, result.stderr]).toEqual([0, ""]);
-      return JSON.parse(result.stdout) as { schema: number; rows: Record<string, unknown>[] };
-    };
-    const pinned = json(["--schema", "1"]);
-    const latest = json([]);
-    const schema1 = HEADER.split(",").slice(0, 19);
-    expect([pinned.schema, latest.schema]).toEqual([1, 2]);
-    expect(schema1.at(-1)).toBe("tokens_per_change");
-    expect(pinned.rows.map((row) => Object.keys(row))).toEqual(latest.rows.map(() => schema1));
-    expect(pinned.rows).toEqual(
-      latest.rows.map((row) => Object.fromEntries(schema1.map((column) => [column, row[column]]))),
-    );
-    expect(json(["--schema", "2"])).toEqual(latest);
+    const latest = summaryJson(dir, RANGE);
+    expect(latest.schema).toBe(3);
+    for (const [schema, columns, last] of [
+      ["1", 19, "tokens_per_change"],
+      ["2", 21, "cost_per_change_usd"],
+    ] as const) {
+      const pinned = summaryJson(dir, [...RANGE, "--schema", schema]);
+      const keys = HEADER.split(",").slice(0, columns);
+      expect(pinned.schema).toBe(Number(schema));
+      expect(keys.at(-1)).toBe(last);
+      expect(pinned.rows.map((row) => Object.keys(row))).toEqual(latest.rows.map(() => keys));
+      expect(pinned.rows).toEqual(
+        latest.rows.map((row) => Object.fromEntries(keys.map((column) => [column, row[column]]))),
+      );
+    }
+    expect(summaryJson(dir, [...RANGE, "--schema", "3"])).toEqual(latest);
   });
 
   it.each([
     [
-      ["--schema", "3", "--format", "json"],
-      "--schema 3: supported 1, 2; omit --schema for the latest (2)",
+      ["--schema", "4", "--format", "json"],
+      "--schema 4: supported 1, 2, 3; omit --schema for the latest (3)",
     ],
     [
       ["--schema", "x", "--format", "json"],
-      "--schema x: supported 1, 2; omit --schema for the latest (2)",
+      "--schema x: supported 1, 2, 3; omit --schema for the latest (3)",
     ],
     [
       ["--schema", "01", "--format", "json"],
-      "--schema 01: supported 1, 2; omit --schema for the latest (2)",
+      "--schema 01: supported 1, 2, 3; omit --schema for the latest (3)",
     ],
     [["--schema", "1", "--format", "csv"], "--schema applies to --format json only"],
     [["--schema", "1"], "--schema applies to --format json only"],
@@ -374,6 +419,12 @@ const snapshotRun = (id: number, createdAt: string, conclusions: string[], headS
     startedAt: createdAt,
   })),
 });
+
+const snapshotRuns = [
+  snapshotRun(1, "2026-11-02T08:00:00Z", ["failure", "success"]),
+  snapshotRun(2, "2026-11-03T08:00:00Z", ["success"], "2"),
+  { ...snapshotRun(3, "2026-11-03T08:00:00Z", ["failure"]), event: "pull_request_target" },
+];
 
 /** A merged PR `number` of `history()` matched by number, opened at `createdAt`. */
 const snapshotPull = (number: number, createdAt: string, firstCommitAt: string) => ({
@@ -403,11 +454,7 @@ function writeSnapshot(extra: Record<string, unknown> = {}): string {
       snapshotPull(1, "2026-11-02T08:00:00Z", "2026-11-02T06:00:00Z"),
       snapshotPull(2, "2026-11-03T12:00:00Z", "2026-11-03T11:59:59Z"),
     ],
-    runs: [
-      snapshotRun(1, "2026-11-02T08:00:00Z", ["failure", "success"]),
-      snapshotRun(2, "2026-11-03T08:00:00Z", ["success"], "2"),
-      { ...snapshotRun(3, "2026-11-03T08:00:00Z", ["failure"]), event: "pull_request_target" },
-    ],
+    runs: snapshotRuns,
     ...extra,
   };
   writeFileSync(file, `${JSON.stringify(document, null, 2)}\n`);
@@ -467,8 +514,7 @@ describe("aletha metrics summary --github", () => {
       "  lead time p50 3.0 h, p90 12.0 h (2 of 2 changes)",
       "  lead time p50 12.0 h, p90 12.0 h (1 of 1 changes)",
     ]);
-    const json = summary(dir, [...range, "--github", file, "--format", "json"]);
-    const { rows } = JSON.parse(json.stdout) as { rows: Record<string, unknown>[] };
+    const { rows } = summaryJson(dir, [...range, "--github", file]);
     expect(rows.map((row) => [row.ci_runs, row.ci_flaky_runs, row.flake_rate])).toEqual([
       [null, null, null],
       [3, 1, 0.3333],
@@ -485,22 +531,14 @@ describe("aletha metrics summary --github", () => {
 
   it("fills ci_minutes and ci_minutes_per_change from the jobs started in each window, any event", () => {
     const dir = history();
-    const withJobs = <T extends { attempts: { startedAt: string }[] }>(run: T) => ({
+    const runs = snapshotRuns.map((run) => ({
       ...run,
       attempts: run.attempts.map((attempt) => {
         const completedAt = new Date(Date.parse(attempt.startedAt) + 60_000).toISOString();
         const job = { name: "gate", startedAt: attempt.startedAt, completedAt };
         return { ...attempt, jobs: [job] };
       }),
-    });
-    const runs = [
-      withJobs(snapshotRun(1, "2026-11-02T08:00:00Z", ["failure", "success"])),
-      withJobs(snapshotRun(2, "2026-11-03T08:00:00Z", ["success"], "2")),
-      {
-        ...withJobs(snapshotRun(3, "2026-11-03T08:00:00Z", ["failure"])),
-        event: "pull_request_target",
-      },
-    ];
+    }));
     const file = writeSnapshot({ runs });
     const csv = summary(dir, [...range, "--format", "csv", "--github", file]);
     expect(csvCells(csv.stdout).map((cells) => cells.slice(16, 19))).toEqual([
@@ -517,8 +555,7 @@ describe("aletha metrics summary --github", () => {
       "  CI minutes 2.0, per change 2.0 (1 changes)",
       "  not measured: tokens (no change in the window has a valid usage file in a passing bundle)",
     ]);
-    const json = summary(dir, [...range, "--github", file, "--format", "json"]);
-    const { rows } = JSON.parse(json.stdout) as { rows: Record<string, unknown>[] };
+    const { rows } = summaryJson(dir, [...range, "--github", file]);
     expect(rows.map((row) => [row.ci_minutes, row.ci_minutes_per_change])).toEqual([
       [null, null],
       [4, 2],
@@ -534,7 +571,7 @@ describe("aletha metrics summary --github", () => {
       expect(stdout).not.toMatch(/flake rate \d|"ci_runs": \d/);
     }
     expect(summary(dir, [...range, "--format", "csv"]).stdout.split("\n")[2]).toBe(
-      "2026-11-03,2,2,0,0,0.0000,1,0.5000,0,0.0000,,,,,,,,,,0,",
+      "2026-11-03,2,2,0,0,0.0000,1,0.5000,0,0.0000,,,,,,,,,,0,,,,,",
     );
     expect(summary(dir, ["--until", "2026-11-03", "--window", "2"]).stdout).toBe(
       [
@@ -545,6 +582,7 @@ describe("aletha metrics summary --github", () => {
         "  evidence share 0.5000 (1 of 2)",
         "  media evidence share 0.0000 (0 of 2)",
         "  not measured: flake rate (needs a GitHub snapshot)",
+        "  not measured: break rate (no change in the window has a valid rounds file in a passing bundle)",
         "  not measured: lead time (needs a GitHub snapshot)",
         "  not measured: CI minutes (needs a GitHub snapshot)",
         "  not measured: tokens (no change in the window has a valid usage file in a passing bundle)",

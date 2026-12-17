@@ -18,6 +18,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { initScratchGit } from "../../fixtures/git/scratch.ts";
 import { POLICY_FILE, loadPolicy } from "../lib/policy.mjs";
 import { ROOT } from "../lib/sh.mjs";
 import { BUNDLE } from "../promote.mjs";
@@ -113,7 +114,7 @@ async function repo({ command = "false", branch = TICKET_BRANCH, omit = [] } = {
     copyFileSync(join(ROOT, file), join(root, file));
   }
   gateConfig(command);
-  git("init", "-q", "-b", "main");
+  initScratchGit({ cwd: root, env: { ...process.env, ...GIT_ENV }, quiet: true, branch: "main" });
   git("add", "-A");
   git("commit", "-q", "-m", "probe");
   git("update-ref", "refs/remotes/origin/main", "HEAD");

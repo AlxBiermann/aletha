@@ -336,7 +336,7 @@
       "max-lines": [787]
     },
     "tools/evidence.test.mjs": {
-      "max-lines": [764]
+      "max-lines": [694]
     },
     "tools/gate/checks/agents-md.mjs": {
       "complexity": [17]
@@ -351,7 +351,7 @@
       "max-lines": [750]
     },
     "tools/identity/agent-session.test.mjs": {
-      "max-lines": [672]
+      "max-lines": [661]
     },
     "tools/lib/evidence-bundle.mjs": {
       "complexity": [16, 11]
@@ -372,16 +372,16 @@
       "complexity": [18, 12]
     },
     "tools/ticket/commands/scenarios.test.mjs": {
-      "max-lines": [857]
+      "max-lines": [845]
     },
     "tools/ticket/github.mjs": {
       "max-depth": [4]
     },
     "tools/ticket/identity.test.mjs": {
-      "max-lines": [678]
+      "max-lines": [676]
     },
     "tools/ticket/keep-current-run.test.mjs": {
-      "max-lines": [882]
+      "max-lines": [876]
     },
     "tools/ticket/summary.test.mjs": {
       "max-lines": [697]

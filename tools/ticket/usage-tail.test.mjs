@@ -15,6 +15,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { configureScratchGit, initScratchGit } from "../../fixtures/git/scratch.ts";
 import { usagePath } from "../lib/evidence-bundle.mjs";
 import { finishMerged } from "./commands/ship-merge.mjs";
 import { discardUsageTail, keptLines, removeTicketWorktree } from "./worktree.mjs";
@@ -62,7 +63,7 @@ beforeEach(() => {
     GIT_COMMITTER_NAME: "probe",
     GIT_COMMITTER_EMAIL: "probe@example.invalid",
   };
-  git(repo, "init", "-q", "-b", "main");
+  initScratchGit({ cwd: repo, env, quiet: true, branch: "main" });
   writeFileSync(join(repo, "a.txt"), "a\n");
   git(repo, "add", "-A");
   git(repo, "commit", "-qm", "main");
@@ -203,6 +204,7 @@ describe("ship's finish after the merge", () => {
   it("checks out and pulls main in the main checkout, which then holds the merged file", () => {
     const origin = join(base, "origin.git");
     git(base, "clone", "-q", "--bare", repo, origin);
+    configureScratchGit({ cwd: base, env, target: origin, bare: true });
     git(repo, "remote", "add", "origin", origin);
     git(repo, "checkout", "-q", "-b", BRANCH);
     commitUsage(repo);
