@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "issue": 881,
-  "reviewer": "omp task Review881",
-  "changedHash": "70984def048e66775db5b611ebfe71bf7315c99edf45f972cee70105cb8b4e46",
+  "reviewer": "omp task Review881Barrel",
+  "changedHash": "c465767528bc4c81627ab4b523c817917f8f37f73fd75ed3abeefe693f2891a6",
   "verdict": "approve",
   "findings": [
     {
