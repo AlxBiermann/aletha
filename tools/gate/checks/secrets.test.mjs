@@ -2,6 +2,7 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { initScratchGit } from "../../../fixtures/git/scratch.ts";
 import { run } from "../../lib/sh.mjs";
 import {
   SECRET_PATTERNS,
@@ -87,7 +88,7 @@ describe("secrets: check", () => {
 
   function repo(files) {
     dir = mkdtempSync(join(tmpdir(), "aletha-secrets-"));
-    expect(run("git", ["init", "-q"], { cwd: dir }).code).toBe(0);
+    initScratchGit({ cwd: dir, env: process.env, quiet: true });
     for (const [path, content] of Object.entries(files)) {
       mkdirSync(join(dir, path, ".."), { recursive: true });
       writeFileSync(join(dir, path), content);

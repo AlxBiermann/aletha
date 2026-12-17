@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { run } from "../../lib/sh.mjs";
+import { initScratchGit } from "../../../fixtures/git/scratch.ts";
 import { check, pinnedFiles, usesProblem, workflowProblems } from "./actions-pinned.mjs";
 
 const SHA = "3d3c42e5aac5ba805825da76410c181273ba90b1";
@@ -201,7 +201,7 @@ describe("actions-pinned: check", () => {
 
   function repo(files) {
     dir = mkdtempSync(join(tmpdir(), "aletha-actions-"));
-    expect(run("git", ["init", "-q"], { cwd: dir }).code).toBe(0);
+    initScratchGit({ cwd: dir, env: process.env, quiet: true });
     for (const [path, content] of Object.entries(files)) {
       mkdirSync(join(dir, path, ".."), { recursive: true });
       writeFileSync(join(dir, path), content);

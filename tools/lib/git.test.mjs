@@ -11,6 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { initScratchGit } from "../../fixtures/git/scratch.ts";
 import { BASE_REF } from "./bundle.mjs";
 import { POLICY_FILE } from "./policy.mjs";
 import { ROOT } from "./sh.mjs";
@@ -23,6 +24,10 @@ import {
   ticketBranch,
   topLevelNames,
 } from "./git.mjs";
+
+function initRepo(cwd, branch = "main", env = process.env) {
+  initScratchGit({ cwd, env, quiet: true, branch });
+}
 
 describe("issueFromBranch", () => {
   it("reads the issue number from agent/<N>-<slug>", () => {
@@ -69,7 +74,7 @@ describe("ticketBranch with a branch prefix from the policy", () => {
 
   beforeAll(() => {
     repo = mkdtempSync(join(tmpdir(), "aletha-ticket-branch-"));
-    execFileSync("git", ["init", "-q", "-b", "bot/12-probe"], { cwd: repo });
+    initRepo(repo, "bot/12-probe");
     policyRoot = mkdtempSync(join(tmpdir(), "aletha-ticket-policy-"));
     mkdirSync(join(policyRoot, ".aletha"));
   });
@@ -103,7 +108,7 @@ describe("currentBranch", () => {
 
   beforeAll(() => {
     root = mkdtempSync(join(tmpdir(), "aletha-git-"));
-    execFileSync("git", ["init", "-q", "-b", "agent/5-probe"], { cwd: root });
+    initRepo(root, "agent/5-probe");
   });
 
   afterAll(() => {
@@ -132,7 +137,7 @@ describe("changedFiles", () => {
 
   beforeAll(() => {
     root = mkdtempSync(join(tmpdir(), "aletha-changed-"));
-    git("init", "-q", "-b", "main");
+    initRepo(root);
     writeFileSync(join(root, "kept.txt"), "a\n");
     writeFileSync(join(root, "edited.txt"), "a\n");
     git("add", "-A");
@@ -197,7 +202,7 @@ describe("changedFiles by the full ref", () => {
 
   beforeAll(() => {
     root = mkdtempSync(join(tmpdir(), "aletha-full-ref-"));
-    git("init", "-q", "-b", "main");
+    initRepo(root);
     writeFileSync(join(root, "kept.txt"), "a\n");
     git("add", "-A");
     git(...identity, "commit", "-qm", "base");
@@ -243,7 +248,7 @@ describe("changedFiles and currentBranch: renamed files and a detached head", ()
   function branchRepo(files) {
     const root = mkdtempSync(join(tmpdir(), "aletha-renamed-"));
     roots.push(root);
-    gitIn(root, "init", "-q", "-b", "main");
+    initRepo(root, "main", env);
     for (const file of files) writeFileSync(join(root, file), "same\n");
     gitIn(root, "add", "-A");
     gitIn(root, ...identity, "commit", "-qm", "base");
@@ -294,7 +299,7 @@ describe("addedAt (Scope transition)", () => {
 
   beforeAll(() => {
     root = mkdtempSync(join(tmpdir(), "aletha-added-"));
-    git(["init", "-q", "-b", "main"]);
+    initRepo(root, "main", env);
     writeFileSync(join(root, "base.txt"), "a\n");
     git(["add", "-A"]);
     commit("base", "2026-11-01T08:00:00Z");
@@ -337,7 +342,7 @@ describe("topLevelNames (Scope second-path check)", () => {
     const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^GIT_/.test(k)));
     const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8", env });
     try {
-      git("init", "-q", "-b", "main");
+      initRepo(root, "main", env);
       mkdirSync(join(root, "tools"));
       writeFileSync(join(root, "tools", "a.mjs"), "x\n");
       writeFileSync(join(root, ".gitignore"), "node_modules/\n");
