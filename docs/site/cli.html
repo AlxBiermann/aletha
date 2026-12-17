@@ -355,28 +355,67 @@
 
           <h3><code>aletha ratchet</code></h3>
           <p>
-            Compares ESLint's counts per rule and file with <code>.aletha/baseline.json</code>. Both
-            subcommands read ESLint's report from <code>--eslint-json &lt;file&gt;</code> and take
-            <code>--baseline &lt;file&gt;</code>.
+            Compares lint counts and measured values per file and rule with
+            <code>.aletha/baseline.json</code>. Both subcommands take
+            <code>--baseline &lt;file&gt;</code> for another baseline.
+          </p>
+          <p>
+            Give either input or both, from the directory where you ran the linters.
+            <code>--eslint-json &lt;file&gt;</code> reads the output of <code>eslint -f json</code>.
+            <code>--sarif &lt;files...&gt;</code> reads SARIF 2.1.0 logs from other linters and
+            names each rule <code>&lt;tool&gt;/&lt;rule&gt;</code>.
+          </p>
+          <p>
+            <code>--admit-from &lt;file&gt;</code> reads the ESLint JSON report for the same tree
+            under the previous config to admit only the counts and measured values the config change
+            adds (requires <code>--base</code> on <code>check</code>; not with
+            <code>--sarif</code>).
           </p>
           <dl class="terms">
             <dt><code>check</code></dt>
             <dd>
               <p>
-                Fails when a count or a measured value is above the baseline, or ESLint could not
-                parse a file.
+                Fails when a count or a measured value exceeds the baseline or a message has no rule
+                id.
               </p>
               <p>
-                Options: <code>--base &lt;ref&gt;</code> also fails when the branch raised the
-                baseline above the ref's.
+                Options: <code>--base &lt;ref&gt;</code> also fails if the branch raised the
+                baseline above the ref's; use a full ref such as
+                <code>refs/remotes/origin/main</code> so a tag cannot shadow it.
+              </p>
+              <p>
+                With <code>--base</code>, <code>--admit-new-rules</code> accepts higher counts for
+                rules the ref's baseline does not know and names each one.
+              </p>
+              <p>
+                With <code>--base</code>, use
+                <code>--admit-new-rules-if-changed &lt;paths...&gt;</code> instead to admit those
+                rules only if a path listed relative to the working directory differs from the merge
+                base of <code>HEAD</code> and the ref, working tree included.
+              </p>
+              <p>
+                <code>--files &lt;paths...&gt;</code> reports only what exceeds each listed file's
+                own baseline entries (not with <code>--base</code> or <code>--sarif</code>).
               </p>
             </dd>
             <dt><code>update</code></dt>
             <dd>
-              <p>Lowers the baseline to the current counts; refuses if any count grew.</p>
               <p>
-                Options: <code>--init</code> creates the first baseline;
-                <code>--admit-new-rules</code>.
+                Lowers the baseline to the current counts and measured values; refuses if any grew.
+              </p>
+              <p>
+                Options: <code>--init</code> creates the first baseline with measured values and
+                refuses to overwrite it.
+              </p>
+              <p>
+                <code>--admit-new-rules</code> also writes the counts of rules the baseline does not
+                know, naming each one; refuses if there are none.
+              </p>
+              <p>
+                <code>--measure</code> upgrades a counts-only baseline (schema 1) to schema 2 by
+                recording measured values for <code>complexity</code>, <code>max-depth</code>,
+                <code>max-params</code>, <code>max-lines-per-function</code> and
+                <code>max-lines</code> violations.
               </p>
             </dd>
           </dl>
@@ -482,9 +521,9 @@
               <p>Options: <code>--root</code>.</p>
             </dd>
           </dl>
-          <p>Output in the Aletha repository on 2026-12-08:</p>
+          <p>Example: a Node repository with pnpm and TypeScript.</p>
           <pre class="term-block"><code><span class="prompt">$</span> aletha init detect
-<span class="out">stack: node (no dependency electron, next, or vite with react)
+<span class="out">stack: node (no dependency electron, next, @angular/core, nuxt, vue, solid-js, or vite with react)
 package manager: pnpm (packageManager pnpm@11.25.0)
 typescript: yes (dependency typescript)
 build tools: none
