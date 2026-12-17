@@ -111,11 +111,14 @@ export interface GithubApiOptions extends GithubCaller {
 /** `<method> <path with query>` as printed: never the host or its port. */
 function callName(method: string, url: URL): string {
   const path = `${url.pathname}${url.search}`;
+  let shown: string;
   try {
-    return `${method} ${decodeURIComponent(path)}`;
-  } catch {
-    return `${method} ${path}`;
+    shown = decodeURIComponent(path);
+  } catch (error) {
+    if (!(error instanceof URIError)) throw error;
+    shown = path;
   }
+  return `${method} ${shown}`;
 }
 
 /** True for GitHub's rate limit answers: 429, or 403 with no requests left or a `retry-after`. */
@@ -409,11 +412,13 @@ export class GithubApi {
       throw new RateLimited(`${call}: ${status}`, resetAt(response, this.#options.now()));
     }
     const text = await this.#body(response, call);
-    let json: unknown = undefined;
+    let json: unknown;
     try {
       json = JSON.parse(text);
-    } catch {
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
       // Not JSON: an error page or a body this command cannot read; reported below.
+      json = undefined;
     }
     if (response.ok && json !== undefined) return json;
     if (response.ok) this.#refuse(`${call}: ${status} the response is not JSON`);

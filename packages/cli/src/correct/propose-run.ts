@@ -9,6 +9,7 @@ import {
   superviseGroup,
 } from "../process/index.ts";
 import type { ShellRun, Supervised } from "../process/index.ts";
+import { lookupPath } from "./propose-paths.ts";
 
 /**
  * Caller variables a check's environment keeps: what a shell, a package manager's store and the
@@ -35,11 +36,7 @@ const passes = (key: string): boolean =>
 
 /** `path` with symlinks resolved, or as given when it does not exist. */
 function realOrGiven(path: string): string {
-  try {
-    return realpathSync.native(path);
-  } catch {
-    return path;
-  }
+  return lookupPath<string>(path, realpathSync.native) ?? path;
 }
 
 /** Whether the absolute `entry` is `root` or lies inside it, also through symlinks. */

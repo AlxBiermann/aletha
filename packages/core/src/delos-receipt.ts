@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { DELOS_RECEIPTS_ROOT } from "./evidence.ts";
-import { DEFAULT_BASE } from "./gate-config.ts";
+import { DEFAULT_BASE, ISOLATIONS } from "./gate-config.ts";
+import type { Isolation } from "./gate-config.ts";
 import { protectedFiles } from "./policy-paths.ts";
 
 // The Delos receipt check (#585), its pure part: the receipt and bundle schemas, their canonical
@@ -8,10 +9,6 @@ import { protectedFiles } from "./policy-paths.ts";
 // (AlxBiermann/delos `docs/architecture/receipt.md` and the sections "Beleg-Hülle" and "Quittung
 // im Repo" of `docs/architecture/contracts.md`, commit b6b1596); nothing is imported from Delos.
 // Reading the files and keys from git and sha256 and signature checks are handed in by the caller.
-
-/** Isolation levels of a run, weakest first: `minIsolation` admits its own level and those after. */
-export const ISOLATIONS = ["none", "process", "container", "gvisor", "microvm"] as const;
-export type Isolation = (typeof ISOLATIONS)[number];
 
 /** Signature algorithms: a key file (`ed25519`) or an instance's KMS key (`ecdsa-p256-sha256`). */
 const ALGS = ["ed25519", "ecdsa-p256-sha256"] as const;

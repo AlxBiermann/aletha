@@ -226,6 +226,9 @@ exits 1 naming `ALETHA_HOME`, and `git status --porcelain` stays empty after eve
   the `source` keeps a file path as it is. A hand-written note that quotes one, a path that holds
   one (without a GitHub origin), in a committed queue other than the one being collected, is
   collected like any other file's line.
+- Added lines take their numbers from the new side of each diff hunk, even when they look like
+  file headers. A quoted Git path whose bytes do not decode as UTF-8 keeps its literal spelling.
+  A finding's number counts every finding in the record, including the ones not queued.
 - A review record is read only at the commit that added it. Where each ticket lands as one squash
   commit (this repo), that is the final record; where branch commits reach `main` unsquashed, it is
   the first version, and later review rounds add nothing. A record deleted and added again counts
