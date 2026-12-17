@@ -1,3 +1,4 @@
+import { constants } from "node:buffer";
 import { DEFAULT_BASE, GATE_CONFIG_PATH } from "@aletha/core";
 import { Command, InvalidArgumentError, Option } from "commander";
 import { HARNESSES } from "./codecs.ts";
@@ -18,7 +19,11 @@ async function readStdin(): Promise<string> {
   input.setEncoding("utf8");
   let text = "";
   try {
-    for await (const chunk of input) text += String(chunk);
+    for await (const chunk of input) {
+      const part = String(chunk);
+      if (text.length + part.length > constants.MAX_STRING_LENGTH) return "";
+      text += part;
+    }
   } catch (error) {
     // The iterator can report a premature close even when the stream emitted no error.
     if (error !== null && error === input.errored) return "";
