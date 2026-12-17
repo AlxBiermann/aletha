@@ -16,7 +16,7 @@ none
 ## Risks and deviations
 
 - Proof output is published without redaction. Keep secrets out of it. A GitHub API failure can leave the branch pushed; run `aletha task pr` again to look up the open pull request.
-- Added `packages/core/src/task.ts` to the ticket scope to validate the saved URL and verification metadata and reuse its task section reader. Existing records remain readable. Older edited criteria may no longer have the initial hash; the description says when it was not recorded.
+- Added `packages/core/src/task.ts` to the ticket scope to validate the saved URL and reuse its task section reader. `packages/core/src/task-pr.ts` validates the verification metadata. Existing records remain readable. Older edited criteria may no longer have the initial hash; the description says when it was not recorded.
 
 ## Untested until merge
 
