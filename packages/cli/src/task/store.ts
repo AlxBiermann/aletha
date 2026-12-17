@@ -161,7 +161,7 @@ const tempFor = (dir: string, name: string): string =>
   join(dir, `.${name}.${String(process.pid)}.tmp`);
 
 /** Writes `text` to `dir/name` through a temp file and a rename. */
-function replaceFile(dir: string, name: string, text: string): void {
+export function replaceFile(dir: string, name: string, text: string): void {
   const temp = tempFor(dir, name);
   writeFileSync(temp, text);
   renameSync(temp, join(dir, name));

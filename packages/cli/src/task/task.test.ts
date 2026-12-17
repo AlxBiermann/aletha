@@ -661,6 +661,221 @@ describe("aletha task next and start", () => {
   );
 });
 
+function gate(repo: Repo, checks: object[]): void {
+  writeFileSync(join(folderOf(repo), ".aletha/gate.json"), JSON.stringify({ schema: 1, checks }));
+}
+
+function started(): Repo {
+  const repo = localRepo();
+  fileTwo(repo);
+  expect(task(repo, "start", "2").status).toBe(0);
+  writeFileSync(join(repo.tree, "src/export.js"), "export const rows = 1;\n");
+  git(repo.tree, repo.env, "add", "-A");
+  git(repo.tree, repo.env, "commit", "-q", "-m", "export");
+  gate(repo, [{ id: "source", run: "test -f src/app.js" }]);
+  return repo;
+}
+
+function capture(repo: Repo, command: string, id = "P1"): void {
+  const args = ["evidence", "run", id, "check the report", "--", command];
+  expect(runCli(args, { cwd: repo.tree, env: repo.env })).toMatchObject({ status: 0 });
+}
+
+function refused(repo: Repo, ...args: string[]): string {
+  const result = task(repo, "done", ...args);
+  expect(result.status).toBe(1);
+  expect(record(repo, 2)).toMatchObject({ status: "In progress" });
+  expect(record(repo, 1)).toMatchObject({ status: "Backlog" });
+  return result.output;
+}
+
+describe("aletha task done", () => {
+  it(
+    "verifies the same local commit twice, running every proof and both phases each time",
+    SLOW,
+    () => {
+      const repo = started();
+      const log = join(repo.inbox, "log");
+      repo.env.REPORT_LOG = log;
+      capture(repo, 'grep -q rows src/export.js && echo P1 >> "$REPORT_LOG"');
+      capture(repo, 'echo P8 >> "$REPORT_LOG"', "P8");
+      gate(repo, [
+        { id: "lint", phase: "static", run: 'echo lint >> "$REPORT_LOG"', files: ["elsewhere/**"] },
+        { id: "test", phase: "exec", run: 'echo test >> "$REPORT_LOG"' },
+      ]);
+      const refs = git(repo.tree, repo.env, "show-ref");
+      const verified = `verified: #2 on ${BRANCH}: 2 proof(s), gate green\nnext: the branch is local and unmerged; push it the way your team does\n`;
+      for (const attempt of [1, 2]) {
+        const result = task(repo, "done");
+        expect(result.status).toBe(0);
+        expect(result.stdout).toContain(verified);
+        expect(readFileSync(log, "utf8")).toBe("P1\nP8\n" + "P1\nP8\nlint\ntest\n".repeat(attempt));
+        expect(record(repo, 2)).toMatchObject({ status: "Done", branch: BRANCH });
+        expect(head(repo)).toBe(BRANCH);
+        expect(git(repo.tree, repo.env, "show-ref")).toBe(refs);
+        expect(status(repo)).toBe("");
+      }
+      gate(repo, [{ id: "later", run: "exit 1" }]);
+      expect(task(repo, "done").status).toBe(1);
+      expect(record(repo, 2)).toMatchObject({ status: "Done" });
+    },
+  );
+
+  it("done refuses other branches, detached HEAD and an unstarted task", SLOW, () => {
+    const repo = started();
+    git(repo.tree, repo.env, "switch", "-q", "main");
+    expect(refused(repo)).toContain("aletha task start <N>");
+    git(repo.tree, repo.env, "switch", "-q", "--detach");
+    expect(refused(repo)).toContain("aletha task start <N>");
+    for (const id of ["1", "2", "99"]) {
+      git(repo.tree, repo.env, "switch", "-q", "-c", `${PREFIX}${id}-other`);
+      expect(refused(repo)).toContain(`aletha task start ${id}`);
+    }
+  });
+
+  it(
+    "done refuses dirty files before criteria, then missing and edited frozen records",
+    SLOW,
+    () => {
+      const repo = started();
+      const file = join(folderOf(repo), ".aletha/evidence/2/criteria.json");
+      const frozen = JSON.parse(readFileSync(file, "utf8")) as object;
+      rmSync(file);
+      writeFileSync(join(repo.tree, "notes"), "draft");
+      writeFileSync(join(repo.tree, "src/app.js"), "changed");
+      expect(refused(repo)).toMatch(/notes.*src\/app.js.*commit|src\/app.js.*notes.*commit/);
+      git(repo.tree, repo.env, "add", "-A");
+      git(repo.tree, repo.env, "commit", "-q", "-m", "notes");
+      expect(refused(repo)).toContain(`missing ${file}`);
+      writeFileSync(file, JSON.stringify({ ...frozen, criteria: "tampered" }));
+      expect(refused(repo, "--criteria-changed", "new wording")).toContain(
+        "frozen record was edited",
+      );
+    },
+  );
+
+  it("done refuses every missing proof by id before running even a stored proof", SLOW, () => {
+    const repo = started();
+    writeFileSync(
+      join(repo.tasks, "2.md"),
+      READY.replace("## Scope", "- [x] **P7** Empty input.\n- [ ] **P8** Totals.\n\n## Scope"),
+    );
+    const out = refused(repo, "--criteria-changed", "include empty reports and totals");
+    for (const id of ["P1", "P7", "P8"]) expect(out).toContain(`aletha evidence run ${id}`);
+    capture(repo, 'test ! -f "$ALETHA_HOME/stop"');
+    writeFileSync(join(folderOf(repo), "../stop"), "");
+    const partial = refused(repo);
+    expect(partial).toContain("aletha evidence run P7");
+    expect(partial).toContain("aletha evidence run P8");
+    expect(partial).not.toContain("P1");
+  });
+
+  it("done refuses a failed re-run, including an extra proof, before the gate", SLOW, () => {
+    const repo = started();
+    capture(repo, "test -f src/export.js");
+    capture(repo, 'test ! -f "$ALETHA_HOME/fail"', "P9");
+    writeFileSync(join(folderOf(repo), "../fail"), "");
+    gate(repo, [{ id: "unexpected", run: "exit 1" }]);
+    const output = refused(repo);
+    expect(output).toContain("proof re-run failed: P9");
+    expect(output).not.toContain("gate: RED");
+    rmSync(join(folderOf(repo), "../fail"));
+    gate(repo, [{ id: "evidence", use: "aletha/evidence" }]);
+    expect(task(repo, "done").status).toBe(0);
+    const bundle = JSON.parse(
+      readFileSync(join(folderOf(repo), ".aletha/evidence/2/evidence.json"), "utf8"),
+    ) as unknown;
+    expect(bundle).toMatchObject({
+      runs: [
+        { id: "P1", exitCode: 0 },
+        { id: "P9", exitCode: 0 },
+      ],
+    });
+  });
+
+  it("done refuses the proof that dirties the tree before a later proof can hide it", SLOW, () => {
+    const repo = started();
+    capture(repo, 'if test -f "$ALETHA_HOME/write"; then echo dirty >> src/app.js; fi');
+    capture(repo, "test -f src/app.js", "P2");
+    writeFileSync(join(folderOf(repo), "../write"), "");
+    const output = refused(repo);
+    expect(output).toMatch(/P1.*src\/app.js/);
+    expect(output).not.toContain("P2");
+    expect(status(repo)).toContain("src/app.js");
+  });
+
+  it(
+    "done refuses a red gate with the report, including unfiltered static and exec rows",
+    SLOW,
+    () => {
+      const repo = started();
+      capture(repo, "test -f src/export.js");
+      gate(repo, [
+        { id: "format", phase: "static", files: ["docs/**"], run: "echo bad-format; exit 1" },
+        { id: "integration", phase: "exec", run: "echo bad-test; exit 1" },
+      ]);
+      const output = refused(repo);
+      expect(output).toContain("bad-format");
+      expect(output).toContain("bad-test");
+      expect(output).toContain("gate: RED (format, integration)");
+      rmSync(join(folderOf(repo), ".aletha/gate.json"));
+      expect(refused(repo)).toContain("gate.json");
+    },
+  );
+
+  it(
+    "criteria changed: requires both hashes and a reason, records once, ignores ticks",
+    SLOW,
+    () => {
+      const repo = started();
+      capture(repo, "test -f src/export.js");
+      const file = join(folderOf(repo), ".aletha/evidence/2/criteria.json");
+      const before = readFileSync(file, "utf8");
+      const frozen = JSON.parse(before) as { hash: string; criteria: string };
+      const body = join(repo.tasks, "2.md");
+      const changed = READY.replace("per entry", "per item");
+      writeFileSync(body, changed);
+      const criteria = frozen.criteria.replace("per entry", "per item");
+      const hash = createHash("sha256").update(criteria).digest("hex");
+      const out = refused(repo);
+      expect(out).toContain(frozen.hash);
+      expect(out).toContain(hash);
+      expect(out).toContain("--criteria-changed");
+      expect(refused(repo, "--criteria-changed", " ")).toContain("--criteria-changed");
+      writeFileSync(body, changed.replace("**P1**", "P1"));
+      expect(refused(repo, "--criteria-changed", "wrong syntax")).toContain("does not match");
+      expect(readFileSync(file, "utf8")).toBe(before);
+      writeFileSync(body, changed);
+      const reason = "use the item terminology";
+      expect(task(repo, "done", "--criteria-changed", reason).status).toBe(0);
+      const recorded = readFileSync(file, "utf8");
+      expect(JSON.parse(recorded)).toEqual({
+        ...frozen,
+        criteria,
+        hash,
+        changes: [{ at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) as unknown, hash, reason }],
+      });
+      writeFileSync(body, changed.replace("[ ]", "[X]"));
+      expect(task(repo, "done").status).toBe(0);
+      expect(readFileSync(file, "utf8")).toBe(recorded);
+    },
+  );
+
+  it("closes the parent only when the last sibling is Done", SLOW, () => {
+    const repo = started();
+    const other = inboxFile(repo, "pdf.md", READY.replaceAll("CSV", "PDF"));
+    expect(task(repo, "new", other, "--status", "Ready", "--parent", "1").stdout).toBe("#3\n");
+    capture(repo, "test -f src/export.js");
+    expect(task(repo, "done").status).toBe(0);
+    expect(record(repo, 1)).toMatchObject({ status: "Backlog" });
+    expect(task(repo, "start", "3").status).toBe(0);
+    capture(repo, "test -f src/app.js");
+    expect(task(repo, "done").status).toBe(0);
+    expect(record(repo, 1)).toMatchObject({ status: "Done" });
+    expect(record(repo, 3)).toMatchObject({ status: "Done" });
+  });
+});
+
 describe("aletha task start in a work tree that keeps its Aletha files", () => {
   it(
     "start: the task store and the frozen criteria in the work tree do not count as changes",

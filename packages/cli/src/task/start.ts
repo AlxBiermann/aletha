@@ -24,7 +24,8 @@ import { find, refusing, taskNumber } from "./commands.ts";
 import { TaskFailure, localTracker, readTasks, writeRecord } from "./store.ts";
 import type { Task, Tracker } from "./store.ts";
 
-const sha256 = (text: string): string => createHash("sha256").update(text, "utf8").digest("hex");
+export const sha256 = (text: string): string =>
+  createHash("sha256").update(text, "utf8").digest("hex");
 
 /** Runs git in `cwd`; its exit status, its stdout as written and its stderr. */
 function git(cwd: string, args: readonly string[]): { ok: boolean; out: string; err: string } {
@@ -34,7 +35,7 @@ function git(cwd: string, args: readonly string[]): { ok: boolean; out: string; 
 }
 
 /** Runs git in `cwd` and returns its stdout; refused with git's message when it fails. */
-function gitOk(cwd: string, args: readonly string[]): string {
+export function gitOk(cwd: string, args: readonly string[]): string {
   const { ok, out, err } = git(cwd, args);
   if (!ok) throw new TaskFailure([`task: \`git ${args.join(" ")}\` failed: ${err}`]);
   return out;
@@ -49,12 +50,10 @@ export function runNext(): number {
 }
 
 /**
- * Refused when the work tree has uncommitted changes or untracked files. When the state root is
- * the work tree itself, the task store and the evidence folders `start` writes are left out.
+ * Refuse uncommitted changes or untracked files. Only `start` excludes its own state paths.
  */
-function requireClean({ top, root }: Tracker): void {
-  const own = root === top ? [".", `:(exclude)${TASKS_DIR}`, `:(exclude)${EVIDENCE_ROOT}`] : [];
-  const changed = gitOk(top, ["status", "--porcelain", "--", ...own]);
+export function requireClean(top: string, label = "task", paths: string[] = []): void {
+  const changed = gitOk(top, ["status", "--porcelain", "--", ...paths]);
   if (changed === "") return;
   // `XY <path>`: two status letters (either may be a space) and a space before the path.
   const files = changed
@@ -62,7 +61,7 @@ function requireClean({ top, root }: Tracker): void {
     .filter((line) => line !== "")
     .map((line) => line.slice(3));
   throw new TaskFailure([
-    `task: the work tree has uncommitted changes (${files.join(", ")}); commit or stash them first`,
+    `${label}: the work tree has uncommitted changes (${files.join(", ")}); commit or stash them first`,
   ]);
 }
 
@@ -83,11 +82,11 @@ function requireBase({ top, root, policy }: Tracker): string {
 }
 
 /** The path of task `id`'s `criteria.json` under the state root `root`. */
-const criteriaFile = (root: string, id: number): string =>
+export const criteriaFile = (root: string, id: number): string =>
   join(root, evidenceDir(id), "criteria.json");
 
 /** The frozen criteria of task `id`, null when none are frozen; refused when the file is invalid. */
-function readFrozen(root: string, id: number): FrozenCriteria | null {
+export function readFrozen(root: string, id: number): FrozenCriteria | null {
   const file = criteriaFile(root, id);
   if (!existsSync(file)) return null;
   try {
@@ -164,7 +163,11 @@ export function runStart(n: string): number {
     const task = find(tasks, taskNumber(n));
     const problems = startRefusals(task, tasks, tracker.policy.wip.maxInProgress);
     if (problems.length > 0) throw new TaskFailure(problems.map((problem) => `task: ${problem}`));
-    requireClean(tracker);
+    const own =
+      tracker.root === tracker.top
+        ? [".", `:(exclude)${TASKS_DIR}`, `:(exclude)${EVIDENCE_ROOT}`]
+        : [];
+    requireClean(tracker.top, "task", own);
     const { branch, args } = checkOut(tracker, task);
     const freeze = planFreeze(tracker.root, task);
     // Every refusal is behind; the criteria first, so a failed switch leaves them to reuse.

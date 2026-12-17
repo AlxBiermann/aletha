@@ -3,6 +3,7 @@ import {
   TaskError,
   freezeTaskCriteria,
   lintTaskBody,
+  missingTaskProofs,
   nextTask,
   normaliseTaskCriteria,
   parseFrozenCriteria,
@@ -320,6 +321,26 @@ function sha256(text: string): string {
   return sum.toString(16).padStart(64, "0");
 }
 const hashOf = (body: string): string => sha256(normaliseTaskCriteria(body) ?? "");
+
+describe("task proof coverage", () => {
+  it("counts ticked boxes but not examples, comments or unrelated runs", () => {
+    const body = BODY.replace(
+      "## Scope",
+      "```\n- [ ] **P3** example\n```\n<!-- - [ ] **P4** note -->\n## Scope",
+    );
+    expect(missingTaskProofs(body, [])).toEqual(["P1", "P2"]);
+    expect(missingTaskProofs(body, [{ id: "P3" }, { id: "P1" }])).toEqual(["P2"]);
+    expect(missingTaskProofs(body, [{ id: "P2" }, { id: "P1" }])).toEqual([]);
+  });
+
+  it("refuses ambiguous, empty or malformed criteria rather than accepting partial coverage", () => {
+    expect(() => missingTaskProofs(BODY + BODY, [])).toThrow(TaskError);
+    expect(() => missingTaskProofs(withSection("Proof criteria", "none"), [])).toThrow(TaskError);
+    expect(() => missingTaskProofs(BODY.replace("**P2**", "P2"), [{ id: "P1" }])).toThrow(
+      TaskError,
+    );
+  });
+});
 
 describe("frozen criteria", () => {
   it("criteria: normalised as Stage 0 does: LF, comments dropped, trailing blanks, boxes unticked", () => {

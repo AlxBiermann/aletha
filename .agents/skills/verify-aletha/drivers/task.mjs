@@ -1,4 +1,4 @@
-// Driver of features/task.md: `aletha task new|list|show|set|next|start`. Contract: ../SKILL.md.
+// Driver of features/task.md: `aletha task new|list|show|set|next|start|done`. Contract: ../SKILL.md.
 import { spawnSync } from "node:child_process";
 import {
   chmodSync,
@@ -434,9 +434,23 @@ function driveStart({ run, tree, tasks, folder, home }) {
   writeFileSync(join(tree, "src/export.js"), "export const rows = 1;\n");
   git(["add", "-A"], tree);
   git(["commit", "-q", "-m", "export"], tree);
+  run({
+    label: "done requires a run for each criterion",
+    args: ["done"],
+    exit: 1,
+    includes: ["aletha evidence run P1"],
+  });
   const proof = spawnSync(
     process.execPath,
-    [BIN, "evidence", "run", "P1", "the export works", "--", "true"],
+    [
+      BIN,
+      "evidence",
+      "run",
+      "P1",
+      "the export works",
+      "--",
+      'grep -q "rows = 1" src/export.js && test ! -f "$ALETHA_HOME/fail"',
+    ],
     { cwd: tree, encoding: "utf8", env: { ...ENV, ALETHA_HOME: home } },
   );
   console.log("## evidence run on the task branch");
@@ -446,6 +460,64 @@ function driveStart({ run, tree, tasks, folder, home }) {
     throw new DriveFailure(`evidence run did not record P1 in ${bundle}`);
   }
   console.log(`recorded: ${bundle}\nok\n`);
+  driveDone({ run, home, folder, tree, tasks, branch });
   expectFiles(tasks, ["1.json", "1.md", "2.json", "2.md", "3.json", "3.md"]);
   expectClean(tree);
+}
+
+function driveDone({ run, home, folder, tree, tasks, branch }) {
+  const args = ["done"];
+  const file = join(tasks, "2.md");
+  writeFileSync(file, READY.replace("one row per entry", "one row per item"));
+  run({
+    label: "done refuses unexplained changes",
+    args,
+    exit: 1,
+    includes: ["frozen ", "live ", "--criteria-changed"],
+  });
+  const fail = join(home, "fail");
+  writeFileSync(fail, "");
+  run({
+    label: "done records the explanation but refuses a failing re-run",
+    args: [...args, "--criteria-changed", "match the item terminology"],
+    exit: 1,
+    includes: ["proof re-run failed: P1"],
+  });
+  rmSync(fail);
+  const checks = [
+    { id: "source", phase: "static", run: "test -f src/export.js" },
+    { id: "accept", phase: "exec", run: 'test -f "$ALETHA_HOME/approved"' },
+  ];
+  writeFileSync(join(folder, ".aletha/gate.json"), JSON.stringify({ schema: 1, checks }));
+  run({
+    label: "done reports the whole red gate",
+    args,
+    exit: 1,
+    includes: ["✔ source", "gate: RED (accept)"],
+  });
+  run({
+    label: "a refusal leaves the task In progress",
+    args: ["list", "--status", "In progress"],
+    exit: 0,
+    includes: ["#2  In progress"],
+  });
+  writeFileSync(join(home, "approved"), "");
+  for (const label of ["done verifies", "done verifies again"]) {
+    run({
+      label,
+      args,
+      exit: 0,
+      includes: [
+        "✔ P1",
+        `verified: #2 on ${branch}: 1 proof(s), gate green\nnext: the branch is local and unmerged; push it the way your team does\n`,
+      ],
+    });
+    expectHead(tree, branch);
+  }
+  run({
+    label: "done closes the only child and its parent",
+    args: ["list", "--status", "Done"],
+    exit: 0,
+    includes: ["#1  Done", "#2  Done"],
+  });
 }

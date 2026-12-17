@@ -102,7 +102,7 @@ const at = (n: number, message: string): string => `line ${String(n)}: ${message
 const PROOF_LINE = /^- \[[ xX]\] \*\*(P\d+)\*\* .+/;
 const PROOF_FORMAT = '"- [ ] **P<n>** <behavior>"';
 
-function proofProblems(section: Section, content: readonly Line[]): string[] {
+function proofCriteria(section: Section, content: readonly Line[]) {
   const problems: string[] = [];
   const ids = new Set<string>();
   for (const { n, text } of content) {
@@ -118,7 +118,21 @@ function proofProblems(section: Section, content: readonly Line[]): string[] {
     const message = `"## Proof criteria" needs at least one line like ${PROOF_FORMAT}`;
     problems.push(at(section.heading, message));
   }
-  return problems;
+  return { problems, ids };
+}
+
+/** Missing runs in criterion order. A malformed edit must not silently remove a required proof. */
+export function missingTaskProofs(body: string, runs: readonly { id: string }[]): string[] {
+  const sections = scanSections(body.replace(/\r\n?/g, "\n"), 1).filter(
+    (section) => section.name === "Proof criteria",
+  );
+  const [section] = sections;
+  if (section === undefined || sections.length !== 1)
+    throw new TaskError(['expected one "## Proof criteria"']);
+  const { problems, ids } = proofCriteria(section, section.lines);
+  if (problems.length > 0) throw new TaskError(problems);
+  for (const run of runs) ids.delete(run.id);
+  return [...ids];
 }
 
 const SCOPE_FORMAT = '"- `<glob>` [note]"';
@@ -173,7 +187,7 @@ type SectionRule = (section: Section, content: readonly Line[]) => string[];
 
 const RULES: Record<(typeof SECTIONS)[number], SectionRule | null> = {
   Goal: null,
-  "Proof criteria": proofProblems,
+  "Proof criteria": (section, content) => proofCriteria(section, content).problems,
   Scope: scopeProblems,
   "Blocked by": blockedByProblems,
   Playbook: playbookProblems,
