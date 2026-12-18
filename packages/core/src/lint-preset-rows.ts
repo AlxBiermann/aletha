@@ -21,9 +21,9 @@ export interface LintConfigFile {
  */
 export type LintStep = SarifStep & { readonly install: string };
 
-/** A build tool's lint preset at a root: its steps and the config `init` writes for them. */
+/** Steps resolved by the build tool itself, like Maven plugins, need no `install`. */
 export interface LintPreset {
-  readonly steps: readonly LintStep[];
+  readonly steps: readonly SarifStep[];
   readonly config: LintConfigFile;
 }
 
@@ -34,10 +34,10 @@ export interface LintPreset {
  * configures itself, which `init` cannot write.
  */
 export interface LintPresetRow {
-  readonly step: LintStep;
+  readonly step: SarifStep;
   readonly config: LintConfigFile;
   readonly instead?: readonly [entry: string, run: string];
-  readonly also?: { readonly entries: readonly string[]; readonly step: LintStep };
+  readonly also?: { readonly entries: readonly string[]; readonly step: SarifStep };
 }
 
 /** A TOML array of strings. */
@@ -453,6 +453,61 @@ const PHPMD: LintPresetRow = {
   also: { entries: PSALM_CONFIGS, step: PSALM_STEP },
 };
 
+/** Checkstyle counts enclosing statements of the same kind: the fourth has three ancestors. */
+const CHECKSTYLE_CONFIG: LintConfigFile = {
+  path: ".aletha/ratchet/checkstyle.xml",
+  text: `<?xml version="1.0"?>
+<!DOCTYPE module PUBLIC "-//Checkstyle//DTD Checkstyle Configuration 1.3//EN"
+    "https://checkstyle.org/dtds/configuration_1_3.dtd">
+<module name="Checker">
+  <module name="FileLength">
+    <property name="max" value="400"/>
+  </module>
+  <module name="TreeWalker">
+    <module name="CyclomaticComplexity">
+      <property name="max" value="10"/>
+    </module>
+    <module name="NestedIfDepth">
+      <property name="max" value="2"/>
+    </module>
+    <module name="NestedForDepth">
+      <property name="max" value="2"/>
+    </module>
+    <module name="NestedTryDepth">
+      <property name="max" value="2"/>
+    </module>
+    <module name="ParameterNumber">
+      <property name="max" value="4"/>
+    </module>
+    <module name="MethodLength">
+      <property name="max" value="60"/>
+      <property name="countEmpty" value="false"/>
+    </module>
+  </module>
+</module>
+`,
+};
+
+/**
+ * The plugin has no user property for `includeTestSourceDirectory`. Add each project's test
+ * source directory to its source roots for this invocation only. Single quotes leave expansion
+ * to Maven: one root config and one log per reactor coordinate, even with repeated artifact ids.
+ */
+function checkstyleRun(maven: string): string {
+  const root = "${maven.multiModuleProjectDirectory}";
+  const moduleId = "${project.groupId}@${project.artifactId}@${project.version}";
+  return [
+    `${maven} -B -q org.codehaus.mojo:build-helper-maven-plugin:3.9.0:add-source`,
+    "'-Dsources=${project.build.testSourceDirectory}'",
+    "org.apache.maven.plugins:maven-checkstyle-plugin:3.6.0:check",
+    `'-Dcheckstyle.config.location=${root}/${CHECKSTYLE_CONFIG.path}'`,
+    "-Dcheckstyle.output.format=sarif -Dcheckstyle.failOnViolation=false",
+    "-Dcheckstyle.consoleOutput=false -Dcheckstyle.console=false",
+    "-Dcheckstyle.includeResources=false -Dcheckstyle.includeTestResources=false",
+    `'-Dcheckstyle.output.file=${root}/${REPORTS}checkstyle-${moduleId}.sarif'`,
+  ].join(" ");
+}
+
 export const LINT_PRESET_ROWS: Readonly<Partial<Record<BuildToolName, LintPresetRow>>> = {
   uv: ruff("uv run --no-sync ruff", "uv.lock", "`uv add --dev ruff`"),
   poetry: ruff("poetry run ruff", "poetry.lock", "`poetry add --group dev ruff`"),
@@ -464,6 +519,16 @@ export const LINT_PRESET_ROWS: Readonly<Partial<Record<BuildToolName, LintPreset
   go: GOLANGCI_LINT,
   cargo: CLIPPY,
   composer: PHPMD,
+  maven: {
+    step: {
+      id: "checkstyle",
+      run: checkstyleRun("mvn"),
+      phase: "exec",
+      admission: [".aletha/gate.json", "pom.xml"],
+    },
+    instead: ["mvnw", checkstyleRun("./mvnw")],
+    config: CHECKSTYLE_CONFIG,
+  },
 };
 
 /**

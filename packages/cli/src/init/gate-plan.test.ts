@@ -606,7 +606,7 @@ describe("the planned gate and ratchet config, run by the real tools", SPAWNS, (
   });
 });
 
-/** A manifest of a build tool without a lint preset (`LINT_PRESET_ROWS`), Maven's. */
+/** Maven's static row still runs Aletha's own rules, never Maven. */
 const POM_XML = "<project/>\n";
 const OWN_RULES = ".aletha/.cache/ratchet-aletha-rules";
 
@@ -668,6 +668,7 @@ describe("Aletha's own rules in the ratchet init plans", SPAWNS, () => {
     );
     expect(maven).toContain(`--sarif ${OWN_RULES}/*.sarif`);
     expect(maven).toContain("--admit-new-rules-if-changed .aletha/ratchet .aletha/gate.json");
+    expect(maven).not.toMatch(/checkstyle|mvn|eslint/);
 
     const files = { "pom.xml": POM_XML, "go.mod": "module example.com/app\n" };
     const mixed = plannedRatchet(initRoot("own-mixed", files).dir);
@@ -688,7 +689,8 @@ describe("Aletha's own rules in the ratchet init plans", SPAWNS, () => {
 
   it("judges Aletha's own rules in the ratchet row, green at init's baseline and red after a time.sleep(1) is added", async () => {
     const timer = "import time\n\n\ndef wait():\n    time.sleep(1)\n";
-    const files = { "pom.xml": POM_XML, "scripts/wait.py": timer };
+    // A build tool without a lint preset: the real baseline needs no Maven or network.
+    const files = { "build.gradle": "", "scripts/wait.py": timer };
     const { dir, out } = initRoot("own-python", files, offlineCli());
     const step = out.findIndex((line) =>
       line.endsWith("Create the baseline and commit .aletha/baseline.json:"),

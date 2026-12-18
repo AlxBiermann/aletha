@@ -12,7 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { LINT_PRESET_ROWS, ratchetCommands } from "@aletha/core";
+import { LINT_PRESET_ROWS, lintPresetAt, ratchetCommands } from "@aletha/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { runCli } from "../testing/index.ts";
 
@@ -152,6 +152,79 @@ describe("the golangci-lint preset in the ratchet", () => {
     expect(grown.out).toContain(
       '  probe.go:612:2 Line contains nolint//nolint/revive:disable/Code generated/// Code generated: "nolint:revive"\n',
     );
+  });
+});
+
+/**
+ * Maven 3.9.16, JDK 21, build-helper 3.9.0, maven-checkstyle-plugin 3.6.0 (Checkstyle 9.3).
+ * The preset ran on the fixture's reactor in CHECKSTYLE_ROOT with checkstyle.xml under
+ * .aletha/ratchet/. The logs of the parent and the two `app` modules are parent.sarif,
+ * main.sarif and base.sarif. For grown.sarif replace the line `// 83` of Probe.java with
+ * `void grown(int a, int b, int c, int d, int e) {}` at the same indentation and rerun.
+ */
+const CHECKSTYLE = resolve(import.meta.dirname, "../../../../fixtures/sarif/checkstyle");
+const CHECKSTYLE_ROOT = "/private/tmp/aletha-828.U78LuN4D/reactor/";
+
+describe("the Maven preset in the ratchet", () => {
+  it("judges the log checkstyle writes for the preset: all seven checks, one more test violation red", () => {
+    expect(readFileSync(join(CHECKSTYLE, "checkstyle.xml"), "utf8")).toBe(
+      LINT_PRESET_ROWS.maven?.config.text,
+    );
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), "aletha-checkstyle-")));
+    temps.push(dir);
+    const main = "main/src/main/java/Main.java";
+    const test = "nested/tests/src/test/java/Probe.java";
+    for (const file of [main, "main/src/main/java/Limit.java", test]) {
+      mkdirSync(join(dir, file, ".."), { recursive: true });
+      copyFileSync(join(CHECKSTYLE, file), join(dir, file));
+    }
+    for (const log of ["parent.sarif", "main.sarif", "base.sarif", "grown.sarif"]) {
+      const text = readFileSync(join(CHECKSTYLE, log), "utf8");
+      writeFileSync(join(dir, log), text.replaceAll(CHECKSTYLE_ROOT, `${dir}/`));
+    }
+    const logs = ["--sarif", "parent.sarif", "main.sarif"];
+    expect(ratchet(dir, "update", "--init", ...logs, "base.sarif").code).toBe(0);
+    // Limit.java is exactly at each boundary, Probe.java one over each. The two modules
+    // have the same artifact id but separate logs, even though only one has main sources.
+    expect(JSON.parse(readFileSync(join(dir, BASELINE), "utf8"))).toHaveProperty("counts", {
+      [main]: { "Checkstyle/maxParam": 1 },
+      [test]: {
+        "Checkstyle/cyclomaticComplexity": 1,
+        "Checkstyle/nested.if.depth": 1,
+        "Checkstyle/nested.for.depth": 1,
+        "Checkstyle/nested.try.depth": 1,
+        "Checkstyle/maxParam": 1,
+        "Checkstyle/maxLen.method": 1,
+        "Checkstyle/maxLen.file": 1,
+      },
+    });
+    expect(ratchet(dir, "check", ...logs, "base.sarif").code).toBe(0);
+    const grown = ratchet(dir, "check", ...logs, "grown.sarif");
+    expect(grown.code).toBe(1);
+    expect(grown.out).toContain(`${test}: Checkstyle/maxParam 2 > 1 allowed\n`);
+    expect(grown.out).toContain(`  ${test}:83:10 More than 4 parameters (found 5).\n`);
+  });
+
+  it("judges the log checkstyle writes for the preset only after a successful reactor run", () => {
+    const row = LINT_PRESET_ROWS.maven;
+    if (row === undefined) throw new Error("maven has no lint preset");
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), "aletha-checkstyle-exit-")));
+    temps.push(dir);
+    // Even if a module wrote a valid log before the wrapper failed, do not judge partial results.
+    const reports = ".aletha/.cache/ratchet-checkstyle";
+    mkdirSync(join(dir, reports), { recursive: true });
+    copyFileSync(join(CHECKSTYLE, "parent.sarif"), join(dir, reports, "stale.sarif"));
+    copyFileSync(join(CHECKSTYLE, "parent.sarif"), join(dir, "parent.sarif"));
+    writeFileSync(join(dir, "mvnw"), `#!/bin/sh\ncp parent.sarif ${reports}/\nexit 17\n`, {
+      mode: 0o755,
+    });
+    const { steps } = lintPresetAt(row, ["pom.xml", "mvnw"]);
+    const { checkExec } = ratchetCommands({ cli: "echo", sarifSteps: steps });
+    const failed = spawnSync("sh", ["-c", checkExec ?? ""], { cwd: dir, encoding: "utf8" });
+    expect(failed.status).toBe(17);
+    expect(failed.stdout).not.toContain("ratchet check");
+    expect(existsSync(join(dir, reports, "stale.sarif"))).toBe(false);
+    expect(existsSync(join(dir, reports, "parent.sarif"))).toBe(true);
   });
 });
 
