@@ -4,5 +4,11 @@
   "hash": "6e305bd49fb0f13ee89953589076c5006c21cfec74535cb833eda8134df02b46",
   "criteria": "- [ ] **P1** The table gives a Maven root the Checkstyle step, `mvnw` when present, phase `exec`: `pnpm exec vitest run --config vitest.config.ts packages/core/src/lint-preset-rows.test.ts -t \"gives maven the checkstyle step\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** The config maps all five thresholds: `pnpm exec vitest run --config vitest.config.ts packages/core/src/lint-preset-rows.test.ts -t \"writes a checkstyle config with the thresholds\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** The committed log Checkstyle wrote is read per check, and one more finding in a second log is red against a baseline of the first: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/lint-presets.test.ts -t \"judges the log checkstyle writes for the preset\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** `init` on a Maven root writes the config and a `ratchet-exec` row with the step, and no `ratchet` row without `package.json`: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/run.test.ts -t \"writes the checkstyle preset on a maven root\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P5** `node .agents/skills/verify-aletha/scripts/drive.mjs init` exits 0.\n- [ ] **P6** `pnpm gate --phase static` exits 0.",
   "frozenAt": "2026-12-18",
-  "changes": []
+  "changes": [
+    {
+      "at": "2026-12-18",
+      "hash": "d15c55094f121c09aff21ed1f3a0fd7441bf32840a1962aaea1e3689725f6ceb",
+      "reason": "P4 now requires #821's static aletha-rules on Maven-only roots without ESLint or Checkstyle, instead of no static row. Checkstyle remains exclusively exec; the proof command is unchanged."
+    }
+  ]
 }
