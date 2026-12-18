@@ -1,0 +1,131 @@
+$ aletha init --local --harness claude --cli node <BIN>
+stack: vite-react (dependencies vite and react)
+package manager: pnpm (packageManager pnpm@11.25.0)
+typescript: no
+build tools: none
+harness: none
+ci: none
+local folder: <temp>/state/vite-react-c44d8fd5
+created: .agents/skills/create-verification-skill
+created: .agents/skills/groom-task
+created: .agents/skills/work-task
+created: .agents/skills/review-task
+created: .aletha/policy.json
+created: .aletha/gate.json
+created: eslint.config.ratchet.mjs
+created: .aletha/corrections.jsonl
+created: <temp>/user/.claude/settings.json
+created: <temp>/user/.claude/skills/aletha-local
+hooks: claude: stop and edit hook in <temp>/user/.claude/settings.json
+init: 10 created, 0 updated, 0 kept
+next:
+1. From the work tree, install the linter in the local folder, then create the local baseline:
+   npm install --prefix "<temp>/state/vite-react-c44d8fd5" eslint eslint-plugin-aletha
+   (ALETHA_GATE_JUDGE="<temp>/state/vite-react-c44d8fd5" && mkdir -p "$ALETHA_GATE_JUDGE/.aletha/.cache" && d=$(mktemp -d "$ALETHA_GATE_JUDGE/.aletha/.cache/ratchet-eslint.XXXXXX") && trap 'rm -f "$d/empty.json" "$d/report.json"; rmdir "$d"' EXIT && printf '{}' > "$d/empty.json" && { "$ALETHA_GATE_JUDGE/node_modules/.bin/eslint" --config "$ALETHA_GATE_JUDGE/eslint.config.ratchet.mjs" --suppressions-location "$d/empty.json" --format json --output-file "$d/report.json" . || [ "$?" -eq 1 ]; } && node <BIN> ratchet update --init --eslint-json "$d/report.json" --baseline "$ALETHA_GATE_JUDGE/.aletha/baseline.json")
+2. For a harness not wired here, add the hooks to its user-level hooks by hand, or run again with --harness naming it; with --local they gate only a repository that has a local folder:
+   omp: node <BIN> hook stop --harness omp --local
+   omp: node <BIN> hook edit --harness omp --local
+   cursor: cd "$CURSOR_PROJECT_DIR" && node <BIN> hook stop --harness cursor --local
+   codex: node <BIN> hook stop --harness codex --local
+3. If you run a harness in its sandbox, let it write the local folders: aletha evidence run and aletha task write there:
+   claude: add "<temp>/state" to sandbox.filesystem.allowWrite in <temp>/user/.claude/settings.json
+4. Run the skill at <temp>/state/vite-react-c44d8fd5/.agents/skills/create-verification-skill/SKILL.md in your harness: it writes <temp>/state/vite-react-c44d8fd5/.agents/skills/verify-<app> and drives the app once. Then check the result:
+   node <BIN> verify lint <temp>/state/vite-react-c44d8fd5/.agents/skills/verify-<app> --require-verified
+5. Run the gate in the work tree. Until the verify skill exists, feature-map is red, with its fix:
+   node <BIN> gate run
+exit 0
+$ aletha local path
+<temp>/state/vite-react-c44d8fd5
+exit 0
+$    (ALETHA_GATE_JUDGE="<temp>/state/vite-react-c44d8fd5" && mkdir -p "$ALETHA_GATE_JUDGE/.aletha/.cache" && d=$(mktemp -d "$ALETHA_GATE_JUDGE/.aletha/.cache/ratchet-eslint.XXXXXX") && trap 'rm -f "$d/empty.json" "$d/report.json"; rmdir "$d"' EXIT && printf '{}' > "$d/empty.json" && { "$ALETHA_GATE_JUDGE/node_modules/.bin/eslint" --config "$ALETHA_GATE_JUDGE/eslint.config.ratchet.mjs" --suppressions-location "$d/empty.json" --format json --output-file "$d/report.json" . || [ "$?" -eq 1 ]; } && node <BIN> ratchet update --init --eslint-json "$d/report.json" --baseline "$ALETHA_GATE_JUDGE/.aletha/baseline.json")
+ratchet update --init: wrote <temp>/state/vite-react-c44d8fd5/.aletha/baseline.json, 14 violation(s) in 2 file(s)
+exit 0
+$ aletha verify list
+counter	verified
+dark-mode	verified
+todos	verified
+exit 0
+$ aletha task new <temp>/requirement.md
+#1
+exit 0
+$ aletha task next
+groom: #1 Check todos before entry
+exit 0
+$ aletha task new <temp>/slice.md --status Ready --parent 1
+#2
+exit 0
+$ aletha task next
+start: #2 Check one todo
+exit 0
+$ aletha task start 2
+criteria frozen now: ac47c0712579 (<temp>/state/vite-react-c44d8fd5/.aletha/evidence/2/criteria.json)
+started: #2 on agent/2-check-one-todo
+exit 0
+$ node <BIN> hook stop --harness claude --local
+{"decision":"block","reason":"✔ ratchet\n✔ skills\n✔ corrections\n✔ feature-map\n✖ evidence\n✖ review\n\n✖ evidence\n<temp>/state/vite-react-c44d8fd5/.aletha/evidence/2/evidence.json is missing; capture each proof criterion: aletha evidence run <P-id> \"<claim>\" -- <command>\nfix: aletha evidence run <P-id> \"<claim>\" -- <command>, or aletha evidence rerun\n\n✖ review\nreview check: <temp>/state/vite-react-c44d8fd5/.aletha/evidence/2/review.json is missing; have a second agent review the diff using the review-task skill\nfix: follow the review-task skill, then run aletha review check\n\ngate: RED (evidence, review)\n\nFix the cause. If blocked on a human decision, run `node <BIN> task block 2 \"<question, options, your recommendation>\"`."}
+exit 0
+Stop (red): block; judged rounds: red
+$ aletha task block 2 Keep internal spaces?
+blocked: #2; the session can stop
+exit 0
+$ node <BIN> hook stop --harness claude --local
+exit 0
+Stop (blocked task): allow; judged rounds: red
+$ aletha task set 2 --status Ready
+#2  Ready  -  -  Check one todo
+exit 0
+$ aletha task start 2
+criteria frozen 2026-12-18: ac47c0712579 (<temp>/state/vite-react-c44d8fd5/.aletha/evidence/2/criteria.json)
+resumed: #2 on agent/2-check-one-todo
+exit 0
+$ aletha evidence run P1 Trim the todo --expect-output ^Buy milk$ -- node src/todo.js '  Buy milk  '
+✔ P1 exit 0, output matches /^Buy milk$/ → <temp>/state/vite-react-c44d8fd5/.aletha/evidence/2/P1.txt
+exit 0
+$ aletha task done
+task: missing P2; run aletha evidence run P2 "<claim>" -- <command>
+exit 1
+$ aletha evidence run P2 Reject blank input --expect-exit 1 --expect-output ^Enter a todo first$ -- node src/todo.js '   '
+✔ P2 exit 1, output matches /^Enter a todo first$/ → <temp>/state/vite-react-c44d8fd5/.aletha/evidence/2/P2.txt
+exit 0
+$ aletha task done
+✔ P1 exit 0, output matches /^Buy milk$/ → <temp>/state/vite-react-c44d8fd5/.aletha/evidence/2/P1.txt (transcript kept)
+✔ P2 exit 1, output matches /^Enter a todo first$/ → <temp>/state/vite-react-c44d8fd5/.aletha/evidence/2/P2.txt (transcript kept)
+✔ ratchet
+✔ skills
+✔ corrections
+✔ feature-map
+✔ evidence
+✖ review
+
+✖ review
+review check: <temp>/state/vite-react-c44d8fd5/.aletha/evidence/2/review.json is missing; have a second agent review the diff using the review-task skill
+fix: follow the review-task skill, then run aletha review check
+
+gate: RED (review)
+exit 1
+$ aletha task list
+#1  Backlog  -  -  Check todos before entry
+#2  In progress  -  -  Check one todo
+exit 0
+$ aletha review hash
+7dcc5f0cf8ccfa8232a2ea473ac5ab2072afaf511f3974be236b90890a020727
+exit 0
+$ aletha review check
+review ok: approve by omp task TodoFixtureReview, 0 findings, current
+exit 0
+$ node <BIN> hook stop --harness claude --local
+exit 0
+Stop (green): allow; judged rounds: red,green
+$ aletha task done
+✔ P1 exit 0, output matches /^Buy milk$/ → <temp>/state/vite-react-c44d8fd5/.aletha/evidence/2/P1.txt (transcript kept)
+✔ P2 exit 1, output matches /^Enter a todo first$/ → <temp>/state/vite-react-c44d8fd5/.aletha/evidence/2/P2.txt (transcript kept)
+verified: #2 on agent/2-check-one-todo: 2 proof(s), gate green
+next: the branch is local and unmerged; push it the way your team does
+optional: aletha task pr publishes the branch and proof output on GitHub
+exit 0
+$ aletha task list
+#1  Done  -  -  Check todos before entry
+#2  Done  -  -  Check one todo
+exit 0
+Clean after every step; no remote, unchanged .git/config, only agent/2-check-one-todo added.
+drive local-mode: ok
