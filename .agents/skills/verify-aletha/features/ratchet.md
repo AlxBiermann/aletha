@@ -225,6 +225,20 @@ status: verified
   `ratchet ok:` counts as linted every file an input names: for a SARIF log only the files with
   results.
 
+- `ratchet plan-upgrade --base refs/remotes/origin/main --before <file> [--static <file>] [--exec <file>] --reason <text>`
+  (#1057) prints one review proposal, **not an admission**. At the clean repo root the committed
+  candidate may only edit existing, owner-protected ratchet configs and pins without changing
+  modes. The base must already protect `.aletha/ratchet-upgrade.json` and have no proposal.
+  Scratch inputs are schema-2 `ratchet update --init --baseline <unused path>` snapshots, never
+  portable reports. Produce one with all old tools at the base, and one per candidate phase
+  present (at least one). No `cleared`, duplicate options, shared phase rule ids, old slack or
+  value-only increases. A measured count rise keeps every old measurement. At least one known
+  rule must rise. See `docs/architecture/ratchet.md` for the owner checks. Inputs and proposal
+  are bounded at 4 MiB each. Stdout holds deterministic JSON with commit and blob ids, stderr
+  lists additions and measurements. Refusal: exit 1, stderr only. No file or index writes, tool
+  runs, installations, fetches or approval. A clean tool leaves no findings: reproduce every
+  invocation and inspect the whole diff, including manifest scripts.
+
 ## How to get to it (user POV)
 
 From the repo root, lint with the same config the gate uses and write the output to a fresh
@@ -267,7 +281,7 @@ Run `node .agents/skills/verify-aletha/scripts/drive.mjs ratchet`. It copies `fi
 (ESLint JSON with repo-relative paths: `two-violations.json`, `three-violations.json` with a new
 `src/c.ts` `prefer-const`, `one-violation.json` with the `src/a.ts` one fixed, `parse-error.json`,
 `existing-rule-new-file.json`: the three plus an `eqeqeq` in `src/c.ts`; the `measured*`
-files, the SARIF logs and `admit-before.json`/`admit-after.json`, described below) into five
+files, the SARIF logs and `admit-before.json`/`admit-after.json`, described below) into six
 `aletha-verify-*` temp directories and asserts, with the default baseline path, in the first:
 `update --init` on two violations writes the baseline; `check` on the same prints exactly the
 `ratchet ok` line (no message lines); `check` on three violations exits 1 naming
@@ -285,6 +299,10 @@ column; a second `--init` exits 1. It then rewrites the one-violation fixture wi
 under the copy's real path (accepted, `1 count(s) below it`; `update` lowers `src/a.ts` and the
 baseline equals the expected bytes, `no-unused-vars` under `cleared`) and under `/elsewhere`
 (rejected, each path named).
+
+In the sixth copy `plan-upgrade` uses the `admit-before`/`sarif-two` snapshots and the candidate's
+`admit-after`/`sarif-three` snapshots. It proposes the extra complexity value 11 and the new
+`ruff/C901` count, refuses a committed source addition and leaves the baseline byte-identical.
 
 For local mode the driver also runs from a separate temp directory, with absolute paths for
 reports and a second baseline in the first copy. `update --init` creates it on two violations;

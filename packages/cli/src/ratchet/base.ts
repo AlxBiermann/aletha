@@ -19,18 +19,33 @@ const REGULAR_FILE = ["100644", "100755"];
 /**
  * Runs git in the working directory, without the variables that point it at another repository,
  * index or work tree (`gitEnv`); `{ ok, status, stdout, stderr }`, or a refusal if git cannot run.
+ * A bounded upgrade read also forbids fetching, replacing objects and writing optional state;
+ * decode it strictly so lossy UTF-8 conversion cannot alias paths or change trusted JSON.
  */
-export function git(args: readonly string[]): {
+export function git(
+  args: readonly string[],
+  readLimit?: number,
+): {
   ok: boolean;
   status: number | null;
   stdout: string;
   stderr: string;
 } {
   const env = gitEnv(process.env);
-  const result = spawnSync("git", args, { encoding: "utf8", env, maxBuffer: 256 * 1024 * 1024 });
+  if (readLimit !== undefined) {
+    env.GIT_NO_LAZY_FETCH = "1";
+    env.GIT_ALLOW_PROTOCOL = "";
+    env.GIT_OPTIONAL_LOCKS = "0";
+    env.GIT_NO_REPLACE_OBJECTS = "1";
+  }
+  const result = spawnSync("git", args, { env, maxBuffer: readLimit ?? 256 * 1024 * 1024 });
   if (result.error) throw new RatchetFailure([`ratchet: cannot run git: ${result.error.message}`]);
-  const { status, stdout } = result;
-  return { ok: status === 0, status, stdout, stderr: result.stderr.trim() };
+  const { status } = result;
+  const stdout =
+    readLimit === undefined
+      ? result.stdout.toString()
+      : new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(result.stdout);
+  return { ok: status === 0, status, stdout, stderr: result.stderr.toString().trim() };
 }
 
 /**
@@ -82,11 +97,11 @@ function repoRelative(baselinePath: string): string {
 }
 
 /** The commit `ref` names; a refusal when it names none. */
-export function resolveCommit(ref: string): string {
+export function resolveCommit(ref: string, run = git): string {
   // A ref starting with `-` would reach git as an option.
   const sha = ref.startsWith("-")
     ? null
-    : git(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`]);
+    : run(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`]);
   if (sha?.ok !== true) throw new RatchetFailure([`ratchet: base ref ${ref} is not a commit`]);
   return sha.stdout.trim();
 }
@@ -96,8 +111,8 @@ export function resolveCommit(ref: string): string {
  * there. Any git failure, and an entry that is not a regular file, is a refusal: only a clean
  * listing without the entry means the base has no baseline.
  */
-function baseBlob(commit: string, path: string, spec: string): string | null {
-  const tree = git(["--literal-pathspecs", "ls-tree", "--full-tree", "-z", commit, "--", path]);
+export function baseBlob(commit: string, path: string, spec: string, run = git): string | null {
+  const tree = run(["--literal-pathspecs", "ls-tree", "--full-tree", "-z", commit, "--", path]);
   if (!tree.ok) throw new RatchetFailure([`ratchet: cannot list ${spec}: ${tree.stderr}`]);
   if (tree.stdout === "") return null;
   const [mode = "", type, oid = ""] = (tree.stdout.split("\t")[0] ?? "").split(" ");
