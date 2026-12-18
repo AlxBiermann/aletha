@@ -12,12 +12,18 @@
 - Inside `cli`, a module is reachable from other modules only through `src/<module>/index.ts`.
 - A verifier package `@aletha/verify-<stack>` (#273) imports only its own non-test `src` files and
   the `core` entry.
-- Network code lives only in `cli/src/github`: the GitHub client and its token lookup, which every
+- GitHub network code lives in `cli/src/github`: the GitHub client and its token lookup, which every
   command that talks to GitHub reaches through that module's entry, passing in Node's `fetch`. The
   steps around the client that the snapshot commands (`metrics fetch`, `correct fetch`) share live
   there too (`snapshot-fetch.ts`, #110): the option checks in their order before the token is
   read, `--repo` from the `origin` remote, the default `--out` at the repository root, and the
   write through a temp file. They add no host or token rule of their own.
+- Only `cli/src/decide` calls System One. `decide(policy, env, { state, questions })` from
+  `@aletha/cli` returns advice or a skip, never a gate verdict. Without `decisionModel` it does
+  no IO. Only `typesafe` reads `env.TYPESAFE_API_KEY`, for `https://api.typesafe.ai/v1/systemone`.
+  Local requests go directly to numeric loopback, without DNS, proxy or credentials. Neither
+  provider follows redirects. Gate, ratchet and map cannot reach the client, even indirectly
+  through a helper or the CLI package entry.
 - `eslint-plugin` runs inside ESLint, wherever ESLint runs, and reaches the gate only as a bundle
   of `pnpm promote` (#170): its source (tests excepted) imports only its own non-test `src` files,
   its `package.json`, `core` through its entry, and `eslint` with `import type`; no Node builtin,
@@ -40,5 +46,6 @@ module boundary comes with its rule in the same PR.
 | `eslint-plugin-pure`     | `packages/eslint-plugin/src` (tests excepted) importing anything but its non-test `src` files, `package.json`, the `core` entry, and `eslint` type-only     |
 | `package-entry-only`     | importing another package's files other than its `src/index.ts`                                                                                             |
 | `cli-module-entry`       | `packages/cli/src` importing another module's files other than its `index.ts`                                                                               |
+| `decision-isolation`     | `cli/src/gate`, `ratchet` or `map` reaching any file in `cli/src/decide`, directly or transitively                                                          |
 | `tools-standalone`       | `tools/` importing from `packages/`                                                                                                                         |
 | `verifier-pure`          | `packages/verify-*/src` (tests excepted) importing anything but its non-test `src` files and the `core` entry; comes with the first verifier package (#880) |

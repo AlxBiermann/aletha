@@ -93,6 +93,15 @@ module.exports = {
       to: { path: "^packages/cli/src/[^/]+/(?!index\\.ts$)", pathNot: "^packages/cli/src/$1/" },
     },
     {
+      name: "decision-isolation",
+      severity: "error",
+      comment:
+        "Gate, ratchet and map must not reach advisory decisions, even through helpers or the CLI package entry.",
+      from: { path: "^packages/cli/src/(gate|ratchet|map)/" },
+      // A package self-reference can remain a bare specifier in the graph.
+      to: { path: "^(packages/cli/src/decide/|@aletha/cli$)", reachable: true },
+    },
+    {
       name: "tracker-entry-only",
       severity: "error",
       comment:
