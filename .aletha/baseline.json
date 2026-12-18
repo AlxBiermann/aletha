@@ -19,12 +19,6 @@
     "packages/cli/src/evidence/repo.ts": {
       "aletha/no-swallowed-catch": 1
     },
-    "packages/cli/src/gate/run-edited.ts": {
-      "aletha/no-swallowed-catch": 2
-    },
-    "packages/cli/src/gate/run-result.ts": {
-      "aletha/no-swallowed-catch": 1
-    },
     "packages/cli/src/gate/run.test.ts": {
       "max-lines": 1
     },
