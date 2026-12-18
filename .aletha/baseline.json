@@ -7,18 +7,6 @@
     "packages/cli/src/correct/propose.test.ts": {
       "max-lines": 1
     },
-    "packages/cli/src/evidence/args.ts": {
-      "complexity": 1
-    },
-    "packages/cli/src/evidence/artifacts.ts": {
-      "aletha/no-swallowed-catch": 2
-    },
-    "packages/cli/src/evidence/page.ts": {
-      "aletha/no-swallowed-catch": 1
-    },
-    "packages/cli/src/evidence/repo.ts": {
-      "aletha/no-swallowed-catch": 1
-    },
     "packages/cli/src/gate/run.test.ts": {
       "max-lines": 1
     },
@@ -48,12 +36,6 @@
     },
     "packages/cli/src/verify-skill/target.ts": {
       "aletha/no-swallowed-catch": 2
-    },
-    "packages/core/src/evidence-rounds.ts": {
-      "aletha/no-swallowed-catch": 1
-    },
-    "packages/core/src/evidence.ts": {
-      "aletha/no-swallowed-catch": 1
     },
     "packages/core/src/gate-config.test.ts": {
       "max-lines": 1
@@ -177,9 +159,6 @@
     },
     "packages/cli/src/correct/propose.test.ts": {
       "max-lines": [706]
-    },
-    "packages/cli/src/evidence/args.ts": {
-      "complexity": [18]
     },
     "packages/cli/src/gate/run.test.ts": {
       "max-lines": [1420]

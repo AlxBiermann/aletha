@@ -7,10 +7,9 @@ import { staleReason } from "./change-key.ts";
 // validated by Stage 0 only), the `usage.jsonl` the stop hook appends the ticket sessions'
 // token usage to (#635, `usageFileIssues`) and the `rounds.jsonl` of gated stops and red pre-push
 // runs (#612, `roundsFileIssues`). The reference is the Stage 0 reader
-// `tools/lib/evidence-bundle.mjs`: every bundle it accepts parses here unchanged, with two
-// differences: an unknown key is an error here (Stage 0 ignores it), so a misspelt `expectOutput`
-// fails closed instead of dropping its assertion; and Stage 0 does not admit `rounds.jsonl`
-// before #870.
+// `tools/lib/evidence-bundle.mjs`: both admit `rounds.jsonl` since #870, but only the product
+// validates its lines. An unknown key is an error here (Stage 0 ignores it), so a misspelt
+// `expectOutput` fails closed instead of dropping its assertion.
 
 /**
  * Repo-relative POSIX path of the folder that holds every issue's bundle, with a trailing slash:
@@ -328,8 +327,8 @@ function allowedEntry({ name, isFile }: EvidenceFolderEntry, ids: ReadonlySet<st
 /**
  * Problems with the bundle folder `dir`, given its entries and the proof ids of its runs: it holds
  * only `evidence.json`, `review.json`, `criteria.json`, `summary.md`, `usage.jsonl`,
- * `rounds.jsonl` (Stage 0 does not admit it before #870) and the `P<n>.txt` transcripts of the
- * runs, each a regular file, and every run's transcript.
+ * `rounds.jsonl` and the `P<n>.txt` transcripts of the runs, each a regular file, and every run's
+ * transcript.
  */
 function folderIssues(
   entries: readonly EvidenceFolderEntry[],
@@ -383,6 +382,24 @@ export function parseEvidenceBundle(
   throw new EvidenceError(issues);
 }
 
+/** Compact JSON for comparison, or undefined when the record cannot be compared. */
+function comparableRecord(text: string, replace?: (key: string, value: unknown) => unknown) {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch (error) {
+    if (error instanceof SyntaxError) return undefined;
+    throw error;
+  }
+  try {
+    return JSON.stringify(parsed, replace);
+  } catch (error) {
+    // A deeply nested record can parse but exceed the stack limit when rewritten.
+    if (error instanceof RangeError) return undefined;
+    throw error;
+  }
+}
+
 /**
  * Whether two `evidence.json` texts are one record moved from evidence root `from` to `to`: equal
  * once each `transcript` under `from` names the same file under `to`. A move is no change to the
@@ -393,12 +410,8 @@ export function sameMovedRecord(before: string, after: string, from: string, to:
     key === "transcript" && typeof value === "string" && value.startsWith(from)
       ? `${to}${value.slice(from.length)}`
       : value;
-  try {
-    const parsed = JSON.parse(before) as unknown;
-    return JSON.stringify(parsed, moved) === JSON.stringify(JSON.parse(after) as unknown);
-  } catch {
-    return false;
-  }
+  const expected = comparableRecord(before, moved);
+  return expected !== undefined && expected === comparableRecord(after);
 }
 
 /** Runs ordered by the number in their id (`P2` before `P10`). */
