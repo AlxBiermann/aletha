@@ -87,12 +87,16 @@ export function fetchVerdict({ code, stdout, stderr }) {
 
 /** The string `key` of a snapshot's text, or null when it has none. */
 function fieldOf(text, key) {
+  if (text === null) return null;
+  let snapshot;
   try {
-    const value = text === null ? undefined : JSON.parse(text)?.[key];
-    return typeof value === "string" ? value : null;
-  } catch {
-    return null;
+    snapshot = JSON.parse(text);
+  } catch (error) {
+    if (error instanceof SyntaxError) return null;
+    throw error;
   }
+  const value = snapshot?.[key];
+  return typeof value === "string" ? value : null;
 }
 
 /** How much older the restored snapshot may be than the new one and still be put back. */
