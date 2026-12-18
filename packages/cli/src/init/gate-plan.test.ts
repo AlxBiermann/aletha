@@ -24,9 +24,10 @@ import { afterAll, describe, expect, it } from "vitest";
 import workspace from "../../../../package.json" with { type: "json" };
 import packageJson from "../../package.json" with { type: "json" };
 import { runGate } from "../gate/index.ts";
-import { initScratchGit } from "../testing/index.ts";
-import { BIN, LINES, NODE, REPO_ROOT, quote, writePlan } from "./gate-plan-fixture.ts";
+import { gatePlanFixture, initScratchGit } from "../testing/index.ts";
 import { runInit } from "./setup/run.ts";
+
+const { BIN, LINES, NODE, REPO_ROOT, quote, writePlan } = gatePlanFixture;
 
 const REACT_FIXTURES = join(REPO_ROOT, "fixtures/eslint-plugin/react");
 const BASELINE = ".aletha/baseline.json";
