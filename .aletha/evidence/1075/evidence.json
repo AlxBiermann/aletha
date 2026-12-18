@@ -56,6 +56,16 @@
       "transcript": ".aletha/evidence/1075/P5.txt",
       "sourceHash": "9a5f05d9f3aa03cc1b622db3093c2094c9509a733500eb4b68234bc9d7090950",
       "changeHash": "40727c1a6e6eaf16576e94772d81ee862554d3489bec32d287fb0e6ef806f246"
+    },
+    {
+      "id": "P6",
+      "claim": "The static gate passes on the reviewed policy change",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1075/P6.txt",
+      "sourceHash": "bd9e0c87b10a22220fc1d950a423394cd5933a3bc4fdb64751d6efdf5e8c6b83",
+      "changeHash": "40727c1a6e6eaf16576e94772d81ee862554d3489bec32d287fb0e6ef806f246"
     }
   ]
 }
