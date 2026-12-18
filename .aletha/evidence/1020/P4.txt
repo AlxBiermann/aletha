@@ -1,17 +1,17 @@
 ## local mode: update --init with external report two-violations and baseline
-$ aletha ratchet update --init --eslint-json /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-gSMRkh/two-violations.json --baseline /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-gSMRkh/local/.aletha/baseline.json   (cwd: temp copy)
-ratchet update --init: wrote /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-gSMRkh/local/.aletha/baseline.json, 2 violation(s) in 2 file(s)
+$ aletha ratchet update --init --eslint-json /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-gXStwa/two-violations.json --baseline /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-gXStwa/local/.aletha/baseline.json   (cwd: temp copy)
+ratchet update --init: wrote /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-gXStwa/local/.aletha/baseline.json, 2 violation(s) in 2 file(s)
 exit 0
 ok
 
 ## local mode: check with external report two-violations and baseline
-$ aletha ratchet check --eslint-json /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-gSMRkh/two-violations.json --baseline /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-gSMRkh/local/.aletha/baseline.json   (cwd: temp copy)
-ratchet ok: 3 file(s) linted, 2 violation(s) within the baseline /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-gSMRkh/local/.aletha/baseline.json
+$ aletha ratchet check --eslint-json /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-gXStwa/two-violations.json --baseline /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-gXStwa/local/.aletha/baseline.json   (cwd: temp copy)
+ratchet ok: 3 file(s) linted, 2 violation(s) within the baseline /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-gXStwa/local/.aletha/baseline.json
 exit 0
 ok
 
 ## local mode: check with external report three-violations and baseline
-$ aletha ratchet check --eslint-json /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-gSMRkh/three-violations.json --baseline /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-gSMRkh/local/.aletha/baseline.json   (cwd: temp copy)
+$ aletha ratchet check --eslint-json /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-gXStwa/three-violations.json --baseline /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-gXStwa/local/.aletha/baseline.json   (cwd: temp copy)
 src/c.ts: prefer-const 1 > 0 allowed
   src/c.ts:2:5 'total' is never reassigned. Use 'const' instead.
 ratchet check failed: 1 count(s) above the baseline, 0 message(s) without a rule id
@@ -21,14 +21,14 @@ exit 1
 ok
 
 ## local mode: update with external report one-violation and baseline
-$ aletha ratchet update --eslint-json /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-gSMRkh/one-violation.json --baseline /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-gSMRkh/local/.aletha/baseline.json   (cwd: temp copy)
+$ aletha ratchet update --eslint-json /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-gXStwa/one-violation.json --baseline /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-gXStwa/local/.aletha/baseline.json   (cwd: temp copy)
 lowered: src/a.ts: no-unused-vars 1 → 0
-ratchet update: wrote /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-gSMRkh/local/.aletha/baseline.json, 1 count(s) lowered, 1 violation(s) remain
+ratchet update: wrote /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-gXStwa/local/.aletha/baseline.json, 1 count(s) lowered, 1 violation(s) remain
 exit 0
 ok
 
 ## local mode: check with external report two-violations and baseline
-$ aletha ratchet check --eslint-json /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-gSMRkh/two-violations.json --baseline /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-gSMRkh/local/.aletha/baseline.json   (cwd: temp copy)
+$ aletha ratchet check --eslint-json /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-gXStwa/two-violations.json --baseline /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-gXStwa/local/.aletha/baseline.json   (cwd: temp copy)
 src/a.ts: no-unused-vars 1 > 0 allowed
   src/a.ts:3:7 'unused' is assigned a value but never used.
 ratchet check failed: 1 count(s) above the baseline, 0 message(s) without a rule id
