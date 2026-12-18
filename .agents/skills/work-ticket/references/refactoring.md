@@ -185,3 +185,13 @@ more section below, with `- **Shown in:** #<ticket>`.
   start, tolerate a failed Playwright close, remove the config and walk back up the newly created
   directories with `rmdir` until one cannot be removed. Never recurse into files left behind.
 - **Shown in:** #1026
+
+## Keep the comparison order and the source of a refusal explicit
+
+- **Smell:** a comparison builds the same sorted union twice, for files and for rules. A catch
+  around an entire path conversion loses which input failed.
+- **Recipe:** visit the sorted keys from both sides at each level, then compare missing counts
+  as zero. For named files, walk up only when the filesystem lookup fails. For SARIF, check
+  `URL.parse` at the base or file that supplied the URI and handle `URIError` only when decoding
+  the path. Keep the original key path for the report.
+- **Shown in:** #1020

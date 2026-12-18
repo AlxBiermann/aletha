@@ -210,10 +210,11 @@ status: verified
   are `<tool>/<rule>` (`ruff/C901`, `golangci-lint/funlen`): distinct from ESLint's core rules and
   from other tools, but an ESLint plugin id (`react/jsx-key`) has the same shape, so a tool must
   not share its name with a plugin of the repo; all inputs merge into one count map, and a file
-  two inputs report adds up. The same `--sarif` path given twice is refused. A log the parser
-  refuses
-  prints `sarif invalid: <file>` and its issues indented; a path outside the working directory,
-  a Windows drive-letter path (`C:/work/a.py`) included, prints
+  two inputs report adds up. The same `--sarif` path given twice is refused. Relative URIs can
+  name a chain of bases in `originalUriBaseIds`. Only local files count. An invalid base names
+  its key in the run; a malformed path names the result or indexed artifact that supplied it.
+  A log the parser refuses prints `sarif invalid: <file>` and its issues indented; a path
+  outside the working directory, a Windows drive-letter path (`C:/work/a.py`) included, prints
   `sarif invalid: <file>: file(s) outside the working directory; run aletha from the directory the tool ran in`
   and the quoted paths. A result without a rule id is a `no rule id:` line with the fix
   `fix: a SARIF result without a rule id: configure the tool to write ruleId on every result, …`.
