@@ -44,6 +44,16 @@
       "transcript": ".aletha/evidence/829/P4.txt",
       "sourceHash": "39e1677fef3b21ca4b3b4304e9253677c23496823637ed275be652b504d225fd",
       "changeHash": "ec73f73b49478b1611bcc91e1b18b3db6a065bbf23a50d9781270ca0957cae49"
+    },
+    {
+      "id": "P5",
+      "claim": "The static gate passes with the Vue reference coverage, evidence and independent review",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/829/P5.txt",
+      "sourceHash": "39e07574211e4b31c2fe49f09159d4ca0611d485aeb00e5fdc777bab5cd5bf37",
+      "changeHash": "ec73f73b49478b1611bcc91e1b18b3db6a065bbf23a50d9781270ca0957cae49"
     }
   ]
 }
