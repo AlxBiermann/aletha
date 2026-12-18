@@ -254,6 +254,16 @@ function unread(file: "oversize" | "irregular", path: string, cap: number): stri
   return `${path} is larger than ${String(cap)} bytes`;
 }
 
+/** Only malformed JSON yields `undefined`; even `null` must go through the schema. */
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    if (error instanceof SyntaxError) return undefined;
+    throw error;
+  }
+}
+
 /** `file` (named `path`) parsed with `schema`, or the rule `<name>-missing` or `<name>-invalid`. */
 function parseFile<T>(
   file: DelosFile,
@@ -264,12 +274,8 @@ function parseFile<T>(
   if (file === "missing") return broken(`${name}-missing`, `${path} is missing`);
   if (typeof file === "string")
     return broken(`${name}-invalid`, unread(file, path, DELOS_FILE_CAPS[name]));
-  let json: unknown;
-  try {
-    json = JSON.parse(file.text);
-  } catch {
-    return broken(`${name}-invalid`, `${path} is not JSON`);
-  }
+  const json = parseJson(file.text);
+  if (json === undefined) return broken(`${name}-invalid`, `${path} is not JSON`);
   const result = schema.safeParse(json);
   if (result.success) return { ok: true, value: result.data };
   const [first] = result.error.issues;

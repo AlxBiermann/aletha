@@ -3,7 +3,7 @@ covers:
   - "packages/cli/src/task/**"
   - "packages/core/src/task.ts"
   - "packages/core/src/task-pr.ts"
-last_verified: 2026-12-17
+last_verified: 2026-12-18
 status: verified
 ---
 
@@ -70,7 +70,8 @@ status: verified
   progress or Done task, require a clean work tree and the frozen criteria. An explained change
   replaces the frozen text and hash and appends the date, hash and reason to `changes`. Require
   a run for each criterion, re-run every stored proof, refuse a failing proof or one that changes
-  the work tree by name, then run all phases of the gate and print its report on red. Only then
+  the work tree by name, then run all phases of the gate and print its report on red. The default
+  local gate requires a current independent review for changes beyond Markdown. Only then
   mark the task Done, record the verification day and digest in `criteria.json` for `task pr`
   and close its parent if all siblings are Done. A repeat verifies again;
   no commit, merge or push. Like `start`, when the repository itself holds the local tracker,
@@ -84,7 +85,8 @@ status: verified
 In a repository whose local folder holds a policy with `tracker.adapter: "local"`
 (`aletha local path` prints it), write a task file anywhere and run `aletha task new <file>`, then
 `aletha task list`, `aletha task show <N>`, `aletha task set <N> …`, `aletha task next` and
-`aletha task start <N>`. Commit your work, capture each `aletha evidence run <id> …` and run
+`aletha task start <N>`. Commit your work, capture each `aletha evidence run <id> …`, follow
+`review-task` for an independent review when required, and run
 `aletha task done`. During development the
 command is `node packages/cli/src/bin.ts task …`.
 
@@ -117,8 +119,9 @@ Recreate it to simulate an interrupted answer: `start 2` clears it and returns t
 branch with the frozen file unchanged. A commit and `aletha evidence run P1` record the proof in the local
 folder. `done` refuses a missing proof, an untracked `output.csv`, changed criteria without an
 explanation, a failed re-run after recording the new text, date, hash and reason, a proof that
-creates `output.csv` and a red exec check. The task stays In progress. With both gate rows
-green, `done` verifies twice on the same branch and `list` shows both child and parent Done.
+creates `output.csv` and a red exec check. With `aletha/review` added, a missing review also
+leaves the task In progress. Record `aletha review hash` with the verdict in the local folder:
+`done` verifies twice on the same branch and `list` shows both child and parent Done.
 `git status --porcelain` of the repository stays empty. In a separate repository that keeps its
 local tracker in the work tree, `start` and two `done` runs succeed despite the task and proof
 files they write there.

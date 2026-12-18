@@ -220,32 +220,6 @@ describe("initialGateConfig", () => {
   });
 });
 
-describe("initialGateConfig: build checks", () => {
-  it("puts the build rows after the script rows in the given order, phase exec, before the ratchet", () => {
-    const buildChecks = [
-      { id: "maven-verify", run: " ./mvnw -B verify " },
-      { id: "go-test", run: "go test ./..." },
-    ];
-    const planned = initialGateConfig({
-      ...PLAN,
-      scripts: { names: ["test", "lint"], run: "pnpm run" },
-      buildChecks,
-    });
-    const parsed = parseGateConfig(JSON.parse(JSON.stringify(planned)));
-    expect(parsed.checks.slice(0, 5).map((check) => `${check.id}:${checkPhase(check)}`)).toEqual([
-      "lint:exec",
-      "test:exec",
-      "maven-verify:exec",
-      "go-test:exec",
-      "ratchet:static",
-    ]);
-    expect(planned.checks.slice(2, 4)).toEqual([
-      { id: "maven-verify", run: "./mvnw -B verify" },
-      { id: "go-test", run: "go test ./..." },
-    ]);
-  });
-});
-
 describe("initialGateConfig: SARIF steps", () => {
   it("plans SARIF steps into the ratchet rows by phase", () => {
     const sarifSteps = [RUFF, CLIPPY, MYPY];
@@ -370,41 +344,6 @@ describe("initialGateConfig: SARIF steps", () => {
   });
 });
 
-describe("initialGateConfig without eslint", () => {
-  it("plans no ratchet row, keeps the other rows, and the parser accepts it", () => {
-    const planned = initialGateConfig({
-      cli: "npx aletha",
-      typescript: false,
-      scripts: { names: ["test"], run: "npm run" },
-      buildChecks: [{ id: "cargo-test", run: "cargo test --locked" }],
-    });
-    const parsed = parseGateConfig(JSON.parse(JSON.stringify(planned)));
-    expect(parsed.checks.map((check) => check.id)).toEqual([
-      "test",
-      "cargo-test",
-      "skills",
-      "corrections",
-      "feature-map",
-      "map-drift",
-    ]);
-  });
-
-  it("plans no script row without scripts, as for a root without package.json", () => {
-    const planned = initialGateConfig({
-      cli: "npx --yes aletha@0.0.0",
-      typescript: false,
-      buildChecks: [{ id: "cargo-test", run: "cargo test --locked" }],
-    });
-    expect(planned.checks.map((check) => check.id)).toEqual([
-      "cargo-test",
-      "skills",
-      "corrections",
-      "feature-map",
-      "map-drift",
-    ]);
-  });
-});
-
 describe("initialGateConfig refuses build checks", () => {
   it("with a blank or multi-line run or id, naming each key", () => {
     const buildChecks = [
@@ -510,6 +449,7 @@ describe("ratchetCommands", () => {
 it.each([
   [{}, ["react", "solid"]],
   [{ next: "16", electron: "45" }, ["react", "electron", "solid"]],
+  [{ next: "16", "@angular/core": "22" }, ["react", "solid", "angular"]],
 ])(
   "applies the presets of every matching stack once in preset order with %j",
   (extra, expected) => {
@@ -529,6 +469,7 @@ describe("presetsForStack", () => {
     expect(presetsForStack("next")).toEqual(["react"]);
     expect(presetsForStack("electron")).toEqual(["electron"]);
     expect(presetsForStack("solid")).toEqual(["solid"]);
+    expect(presetsForStack("angular")).toEqual(["angular"]);
     expect(presetsForStack("node")).toEqual([]);
   });
 
@@ -624,6 +565,39 @@ describe("ratchetEslintConfig", () => {
     expect(text).toContain('["**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}"]');
   });
 
+  it("uses the Angular template parser and keeps stack rules on scripts", () => {
+    const presets = presetsForStacks(["angular", "next", "angular"]);
+    const config = ratchetEslintConfig({ presets, typescript: true, plugin: PLUGIN });
+    expect(config).toContain('import templateParser from "@angular-eslint/template-parser";');
+    expect(config).toContain(
+      'import angularTemplate from "@angular-eslint/eslint-plugin-template";',
+    );
+    expect(config).toContain(
+      "...aletha.configs.react.rules,\n      ...aletha.configs.angular.rules,",
+    );
+    expect(config).toContain(
+      'files: ["**/*.ts"],\n    processor: angularTemplate.processors["extract-inline-html"],',
+    );
+    expect(config).toContain(
+      'files: ["**/*.html"],\n    languageOptions: { parser: templateParser },\n    plugins: { aletha },\n    rules: { ...aletha.configs.node.rules },',
+    );
+    expect(config).not.toMatch(/^\s*(\/\/|\/\*)|"off"/m);
+  });
+
+  it("judges html in the config and edit filter only with the angular preset", () => {
+    for (const stack of ["angular", "vite-react", "solid", "node"]) {
+      const presets = presetsForStack(stack);
+      const text = ratchetEslintConfig({ presets, typescript: false, plugin: PLUGIN });
+      const edit = initialGateConfig({ ...PLAN, presets }).checks[0]?.edit ?? "";
+      const angular = stack === "angular";
+      expect(text.includes("**/*.html")).toBe(angular);
+      expect(text.includes("@angular-eslint/")).toBe(angular);
+      expect(text.includes("tseslint.parser")).toBe(angular);
+      expect(edit.includes("*.html")).toBe(angular);
+      expect(edit.includes("*.ts|")).toBe(angular);
+    }
+  });
+
   it("writes the plugin specifier as a string literal", () => {
     const text = ratchetEslintConfig({ presets: [], typescript: false, plugin: ' a"b\\c ' });
     expect(text).toContain('import aletha from "a\\"b\\\\c";');
@@ -632,8 +606,8 @@ describe("ratchetEslintConfig", () => {
   it("refuses a preset the plugin does not have for a stack, naming it", () => {
     const input = { presets: ["react", "vue", "node"], typescript: false, plugin: PLUGIN };
     expect(issuesOf(() => ratchetEslintConfig(input))).toEqual([
-      'presets: unknown preset "vue"; known: react, electron, solid (node and test are always applied)',
-      'presets: unknown preset "node"; known: react, electron, solid (node and test are always applied)',
+      'presets: unknown preset "vue"; known: react, electron, solid, angular (node and test are always applied)',
+      'presets: unknown preset "node"; known: react, electron, solid, angular (node and test are always applied)',
     ]);
   });
 

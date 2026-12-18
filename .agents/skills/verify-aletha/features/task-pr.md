@@ -4,7 +4,7 @@ covers:
   - "packages/cli/src/task/pr*"
   - "packages/cli/src/task/done.ts"
   - "packages/cli/src/github/client.ts"
-last_verified: 2026-12-17
+last_verified: 2026-12-18
 status: verified
 ---
 
@@ -19,7 +19,9 @@ status: verified
   and branch. Create a draft if none exists; otherwise replace only its description. `task show`
   includes the URL and the task stays Done.
 - The draft uses the playbook and task title. Its description carries the goal, live criteria,
-  freeze and explained changes, proof table, transcripts and local verification date.
+  freeze and explained changes, proof table, transcripts and local verification date. When
+  `review.json` exists it must be valid and current; the review follows the evidence and names
+  the reviewer, verdict, findings and resolutions.
 
 ## How to get to it (user POV)
 
@@ -35,13 +37,14 @@ neither `board.repo` nor the remote URL names the GitHub repository. The command
 `fixtures/policy/cases/valid/tracker-local-without-board.json`, a temporary local folder,
 a bare Git remote and an HTTP server on loopback. Before pushing, it checks the refusals for
 an unfinished task, no token and no remote. It compares the pushed tip to HEAD, the draft
-fields and proof text, and the URL in `show`. A new commit is refused without a push or API
-call until `done` verifies the revised criterion. The next publication pushes the new tip and
-sends only the new body with PATCH, including the explanation and refreshed transcript.
+fields, proof text, review and URL in `show`. A new commit is refused without a push or API
+call; `done` refuses the stale review. After a new review and verification of the revised
+criterion, publication pushes the new tip and sends only the new body with PATCH, including
+the explanation, refreshed transcript and updated resolution.
 
 ## Gotchas
 
-- Proof output is published as recorded. Keep secrets out of it. The summary shows at most
+- Proof output and review findings are published. Keep secrets out of both. The summary shows at most
   60 lines per proof. Above 60,000 characters, whole transcripts are omitted from the end;
   an oversized description without transcripts is refused.
 - Older tasks without a verification date need another `aletha task done`. This is a work-tree

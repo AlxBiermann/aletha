@@ -161,13 +161,15 @@ relies on it.
 
 A framework preset has these parts:
 
-- a stack row in `STACKS` (`packages/core/src/init-detect.ts`; the first match wins, so a
-  framework row goes before the rows it would otherwise fall into; the `node` fallback's fact is
-  built from the rows, so the row is all detection needs; Angular's row is #798);
-- the framework's files (templates, `.vue` and other component files) in the ratchet config
-  (`ratchetEslintConfig`, `SOURCE_FILES`) and in the filter of the ratchet row's edit command
-  (`ratchetEdit`), both in `packages/core/src/init-gate.ts`;
-- its generated folders in `IGNORED` (`packages/core/src/init-gate.ts`; Angular's `.angular`,
+- a stack row in `STACKS` (`packages/core/src/init-detect.ts`; every matching stack contributes
+  presets, the first is primary for the verifier and fixture, and the `node` fallback's fact is
+  built from the rows; Angular's row is #798);
+- for templates, a row in `TEMPLATE_PRESETS` (`packages/core/src/init-gate.ts`) with the extra
+  extension, TypeScript requirement, imports and ESLint entries. The extension feeds the tracked
+  and local edit filters; the imports supply the packages to install. Angular (#805) uses
+  `@angular-eslint/eslint-plugin-template` to extract inline HTML from `.ts` components and
+  `@angular-eslint/template-parser` to parse both inline and external `.html` with `node` rules;
+- its generated folders in `RATCHET_IGNORED_FOLDERS` (`packages/core/src/init-gate.ts`; Angular's `.angular`,
   #798) and the build config its CLI reads in `INITIAL_PROTECTED_PATHS`
   (`packages/core/src/init-policy.ts`; Angular's `angular.json`, #798);
 - a preset whose rule names the fix for derived state held in an effect or watcher, and its

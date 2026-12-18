@@ -24,12 +24,15 @@ status: verified
   path part `lstat`ed first and the file opened without following a link: absent is `-missing`; a
   symlink, a directory or a file over its cap is `-invalid` and never read. Both files sit outside
   the change key (`.delos/receipts/` is excluded like `.aletha/evidence/`).
+  Malformed JSON gives `receipt-invalid` or `bundle-invalid` with `<path> is not JSON`, never
+  the parser's excerpt. A JSON `null` goes through the schema instead.
 - **Trust anchors on the base ref**: `board.repo` of `.aletha/policy.json` and the public key of
   `keyId` `<origin>:<name>` (`.delos/keys/<origin>/<name>.pub`, at most 16 384 bytes, one SPKI PEM
   block of the signature's algorithm, Ed25519 or P-256) are read at the commit
   `refs/remotes/origin/main` points at, never from the branch: a key the branch pins for itself is
-  `key-missing`. Signatures are checked with `node:crypto` alone over the canonical bundle (keys
-  sorted at every depth) whose `signature` is `{ alg, keyId }`.
+  `key-missing`. A key that cannot be decoded is `key-invalid` without the decoder's message,
+  before signature verification. Signatures are checked with `node:crypto` alone over the
+  canonical bundle (keys sorted at every depth) whose `signature` is `{ alg, keyId }`.
 - **Unprotected keys** (#983): when no `protectedPaths` pattern of the base ref's policy covers
   `.delos/keys/<origin>/<name>.pub` (the policy's own matcher, `protectedFiles`, case ignored;
   `agentPaths` leaving the keys out does not count), the check is refused on stderr with

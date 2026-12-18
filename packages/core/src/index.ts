@@ -352,7 +352,14 @@ export {
   unownedProtectedFiles,
 } from "./policy-paths.ts";
 export type { ProtectedFile } from "./policy-paths.ts";
-export { ReviewError, parseReviewRecord, reviewRecordGlobs } from "./review.ts";
+export {
+  ReviewError,
+  parseReviewRecord,
+  reviewRecordGlobs,
+  reviewRecordPath,
+  reviewRequired,
+} from "./review.ts";
+export type { ReviewRecord } from "./review.ts";
 export { parseSessionStart, sessionStartPath } from "./session-start.ts";
 export type { SessionStart } from "./session-start.ts";
 export * from "./skill.ts";
