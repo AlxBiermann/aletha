@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 829,
+  "hash": "9bc5192c31cbd3e8344e48f387f9feb9cc9aa7f266775450a041742bf81359fa",
+  "criteria": "- [ ] **P1** The planned gate runs on a copy of the Vue fixture, its preset loaded: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/gate-plan.test.ts -t \"copy of the vue reference fixture\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** A derived watcher added to the fixture turns its ratchet red: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/gate-plan.test.ts -t \"watcher added to the Vue reference fixture\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** `node packages/cli/src/bin.ts init detect --root fixtures/reference/vue` exits 0 and its output matches `^stack: vue \\(dependency vue\\)$`.\n- [ ] **P4** `node .agents/skills/verify-aletha/scripts/drive.mjs init-detect` exits 0.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-18",
+  "changes": []
+}
