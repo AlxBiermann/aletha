@@ -192,6 +192,11 @@ const BUILTINS = {
     resultLine: /^evidence ok: /m,
     fix: 'aletha evidence run <P-id> "<claim>" -- <command>, or aletha evidence rerun',
   },
+  "aletha/review": {
+    args: () => ["review", "check"],
+    resultLine: /^review ok: /m,
+    fix: "follow the review-task skill, then run aletha review check",
+  },
   // Judges the Delos receipt of the ticket branch checked out around the tree it runs in (#585),
   // as data: it reads the receipt and bundle files and asks git for the base's policy and keys.
   "aletha/delos-receipt": {

@@ -1,8 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { EVIDENCE_ROOT, ReviewError, parseReviewRecord, reviewRecordGlobs } from "./index.ts";
+import {
+  EVIDENCE_ROOT,
+  ReviewError,
+  parseReviewRecord,
+  reviewRecordGlobs,
+  reviewRequired,
+} from "./index.ts";
 import { reviewRecordIssue } from "./review.ts";
 
 const HASH = "a".repeat(64);
+
+it("requires review for any keyed change except a literal .md suffix", () => {
+  const exempt = ["README.md", "doc/a.md", ".aletha/evidence/3/P1.txt", ".delos/receipts/3.json"];
+  expect(reviewRequired([])).toBe(false);
+  expect(reviewRequired(exempt)).toBe(false);
+  for (const path of ["a.ts", "README.MD", "a.md.js", ".delos/keys/key", ".aletha/evidence"]) {
+    expect(reviewRequired([...exempt, path]), path).toBe(true);
+  }
+});
 
 function record(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {

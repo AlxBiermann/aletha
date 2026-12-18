@@ -3,9 +3,10 @@ covers:
   - "packages/cli/src/init/local/**"
   - "packages/cli/src/verify-skill/template/groom-task/**"
   - "packages/cli/src/verify-skill/template/work-task/**"
+  - "packages/cli/src/verify-skill/template/review-task/**"
   - "packages/cli/src/verify-skill/skill-commands.test.ts"
   - "packages/core/src/init-local*"
-last_verified: 2026-12-17
+last_verified: 2026-12-18
 status: verified
 ---
 
@@ -23,11 +24,12 @@ status: verified
 - The paths, in the order of the report: `.agents/skills/create-verification-skill` (the generator
   skill); `.agents/skills/groom-task` (slice a requirement into Ready tasks);
   `.agents/skills/work-task` (verify one task using its feature, bugfix or chore playbook);
+  `.agents/skills/review-task` (independent review and checklist);
   `.aletha/policy.json` (core's `localPolicy`: `tracker.adapter` `local`, no `board`, the
   `base`, and from `initialPolicy` the branch prefix, one task in progress, the protected paths
   and auto-merge off); `.aletha/gate.json` (core's `localGateConfig`: a row per `lint`,
   `typecheck` and `test` script of the root `package.json`, then `ratchet`, `skills`, `corrections`,
-  `feature-map` and `evidence`; `stop.next` and `stop.handoff` name `<cli> task block {issue}`
+  `feature-map`, `evidence` and `review`; `stop.next` and `stop.handoff` name `<cli> task block {issue}`
   for human decisions and the last red round; no build tool rows, no `map-drift`);
   `eslint.config.ratchet.mjs` with every matching stack's presets once, in `init`'s order;
   an empty `.aletha/corrections.jsonl`.
@@ -81,7 +83,7 @@ status: verified
 
 In the top folder of a git work tree without `.aletha/`, run `aletha init --local`. During
 development the command is `node packages/cli/src/bin.ts init --local --cli "node <checkout>/packages/cli/src/bin.ts"`.
-The user sees the detection, the local folder, seven `created:` lines and what to do next;
+The user sees the detection, the local folder, eight `created:` lines with a ratchet and what to do next;
 `git status` shows nothing new.
 
 ## Driving it with the CLI harness
@@ -93,24 +95,25 @@ read or written. For each reference fixture
 `node_modules`, `dist` and `.next` (one commit on `main`, no remote) and a temp `ALETHA_HOME`, and
 asserts: before the run `local path` names no local folder (exit 1, naming the folder);
 `init --local --cli "node BIN"` prints `local folder:` with the folder the key rule names,
-the seven `created:` lines and `init: 7 created, 0 updated, 0 kept`, and the baseline, hook and gate next
+the eight `created:` lines and `init: 8 created, 0 updated, 0 kept`, and the baseline, hook and gate next
 steps; `git status --porcelain` stays empty and `.git/config` unchanged; the policy is the local
 tracker on `refs/heads/main` without `board`; both stop steps use `node BIN task block` with
-the question or round report; `local path` now prints the folder (exit 0); the local `groom-task`
-and `work-task` folders each hold their `SKILL.md` and `skills lint` reports `skills ok: 3 skill(s)`
-(exit 0); `gate run --only skills,corrections` is green in the work tree; `gate run --only feature-map`
+the question or round report; `local path` now prints the folder (exit 0); the local `groom-task`,
+`work-task` and `review-task` folders each hold their `SKILL.md`, the review checklist is present
+and `skills lint` reports `skills ok: 4 skill(s)` (exit 0). The review row follows evidence;
+`gate run --only skills,corrections,review` is green in the work tree; `gate run --only feature-map`
 is red with the row's fix naming the `create-verification-skill` skill. In `vite-react`, `ratchet`
 is red without the install. Link this checkout's ESLint and plugin in the local folder and run
 the printed command: the local baseline is created and the row passes. Commit a new React effect
 with a matching entry in the work tree's `eslint-suppressions.json`:
 the full and edit checks fail with its location and fix, and git status stays empty. A second init
-omits the baseline step there and reports seven `kept:` lines and `init: 0 created, 0 updated, 7 kept`
+omits the baseline step there and reports eight `kept:` lines and `init: 0 created, 0 updated, 8 kept`
 on each fixture. Then the user level:
 `init --local --harness claude,cursor,codex,omp` under one temp home prints the eight `created:`
-user-level paths, the four `hooks:` lines, `init: 15 created, 0 updated, 0 kept`, the sandbox step
+user-level paths, the four `hooks:` lines, `init: 16 created, 0 updated, 0 kept`, the sandbox step
 and the Codex trust step, leaves the repository untouched, and each written file runs
 `hook stop --harness NAME --local` and no `hook start`; a second repository reports the eight
-`kept:` paths and `init: 7 created, 0 updated, 8 kept`; `skills lint` passes the pointer skill.
+`kept:` paths and `init: 8 created, 0 updated, 8 kept`; `skills lint` passes the pointer skill.
 The Vue + Solid case (Solid rules even with Vue first, no React rules for Vite alone),
 the refusals, the three base cases and the kept files are pinned in
 `packages/cli/src/init/local/local.test.ts`; the user-level merge, the all-or-nothing refusals
@@ -120,7 +123,7 @@ with a local folder, silent in one without) in `user.test.ts`.
 ## Gotchas
 
 - The reference fixtures have no `lint`, `typecheck` or `test` script, so their local gate config
-  holds the ratchet and four built-ins; the script rows are pinned in `packages/core/src/init-local.test.ts`.
+  holds the ratchet and five built-ins; the script rows are pinned in `packages/core/src/init-local.test.ts`.
 - The key's hex digits come from the real path of the common dir: on macOS a temp folder under
   `/var` is `/private/var`, so the driver computes it from `realpath`.
 - `gate run` in the work tree judges with the local folder's gate config only because the work
