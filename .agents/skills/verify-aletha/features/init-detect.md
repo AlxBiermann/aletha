@@ -93,7 +93,8 @@ Run `node .agents/skills/verify-aletha/scripts/drive.mjs init-detect`. It copies
 fixture under `fixtures/reference/` without its install and build output (`node_modules`, `dist`,
 `.next`) and asserts the exact six lines, the package manager line built from the fixture's own
 `packageManager` field. For `fixtures/reference/solid/` the first line must be
-`stack: solid (dependency solid-js)`. For `fixtures/reference/angular/` the first line must be
+`stack: solid (dependency solid-js)`, for `fixtures/reference/vue/` it must be
+`stack: vue (dependency vue)`. For `fixtures/reference/angular/` the first line must be
 `stack: angular (dependency @angular/core)` and the third `typescript: yes (dependency typescript)`;
 the other reference fixtures report `typescript: no`.
 It runs `init --help` and asserts the `--cli` default on a

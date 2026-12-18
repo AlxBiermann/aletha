@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 1074,
+  "hash": "1b6d0ac71e222206e25b35a3e88bb0984bd8c257eb4260a32c11bc8cbd47dab3",
+  "criteria": "- [ ] **P1** Mixed typed questions, 1 and 255 choices and 1 and 10 levels pass. A reply with reordered names retains a fractional score, the selected option, Noul probability, actual answering model and exact input count. `pnpm exec vitest run --config vitest.config.ts packages/core/src/decision.test.ts -t \"accepts System One\"` exits 0 and output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** One invalid request at a time: non-text state, empty question set, invalid name/type, `box`, assets, extra payload, 0/256 choices and 0/11 levels. `pnpm exec vitest run --config vitest.config.ts packages/core/src/decision.test.ts -t \"rejects System One request\"` exits 0 and output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** Separate replies with a missing name, extra name, same-count renamed answer or wrong type each fail as a whole even beside a valid answer. `pnpm exec vitest run --config vitest.config.ts packages/core/src/decision.test.ts -t \"rejects unmatched answers\"` exits 0 and output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** Reject separately a malformed envelope, missing model, invalid usage, nonfinite/out-of-range probabilities, an unoffered choice, a wrong probability key set, a mismatched score legend and an out-of-range score. `pnpm exec vitest run --config vitest.config.ts packages/core/src/decision.test.ts -t \"rejects malformed answers\"` exits 0 and output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-18",
+  "changes": []
+}

@@ -25,6 +25,7 @@ const REFERENCE = {
   electron: "stack: electron (dependency electron)",
   solid: "stack: solid (dependency solid-js)",
   angular: "stack: angular (dependency @angular/core)",
+  vue: "stack: vue (dependency vue)",
 };
 const HARNESSES = "init/detect/harnesses";
 const TWO_LOCKFILES = "init/detect/two-lockfiles";
