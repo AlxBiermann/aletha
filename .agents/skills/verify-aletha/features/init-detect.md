@@ -5,7 +5,7 @@ covers:
   - "packages/cli/src/init/index.ts"
   - "packages/cli/src/init/detect*"
   - "fixtures/init/detect/**"
-last_verified: 2026-12-17
+last_verified: 2026-12-18
 status: verified
 ---
 
@@ -25,8 +25,8 @@ status: verified
   `no dependency electron, next, @angular/core, nuxt, vue, solid-js, or vite with react`.
   `dependencies` and `devDependencies` count, no other list. All matches appear once in row
   order, then their facts in the same order. The first is primary for a fixture or verifier.
-  `aletha init` uses every match for presets (`init` map); `angular`, `nuxt` and `vue` add
-  none of their own yet (#689, #688).
+  `aletha init` uses every match for presets (`init` map); `angular` adds the Angular preset
+  and template checks. `nuxt` and `vue` add none of their own yet (#688).
 - `package manager`: the `packageManager` field of `package.json` decides (`pnpm@11.25.0` gives
   `pnpm`), also over lockfiles; without the field the root's lockfile (`pnpm-lock.yaml`;
   `package-lock.json` or `npm-shrinkwrap.json`; `yarn.lock`; `bun.lock` or `bun.lockb`); without
@@ -93,7 +93,10 @@ Run `node .agents/skills/verify-aletha/scripts/drive.mjs init-detect`. It copies
 fixture under `fixtures/reference/` without its install and build output (`node_modules`, `dist`,
 `.next`) and asserts the exact six lines, the package manager line built from the fixture's own
 `packageManager` field. For `fixtures/reference/solid/` the first line must be
-`stack: solid (dependency solid-js)`. It runs `init --help` and asserts the `--cli` default on a
+`stack: solid (dependency solid-js)`. For `fixtures/reference/angular/` the first line must be
+`stack: angular (dependency @angular/core)` and the third `typescript: yes (dependency typescript)`;
+the other reference fixtures report `typescript: no`.
+It runs `init --help` and asserts the `--cli` default on a
 root without `package.json`, `npx --yes aletha@<version>` with the version of
 `packages/cli/package.json`. In a copy of `fixtures/init/detect/harnesses/` it asserts the four
 harnesses, the workflow file and `npm (package-lock.json)`, and that the run left every path and
