@@ -18,6 +18,7 @@ import {
   readBundle,
   readCriteria,
   readSummary,
+  roundsPath,
   runFailure,
   summaryPath,
   textHash,
@@ -209,7 +210,7 @@ describe("evidence bundle folder", () => {
     });
   });
 
-  it("admits the stop hook's usage.jsonl and names it among the files a stray entry may be", () => {
+  it("admits usage.jsonl and rounds.jsonl without parsing them but refuses a stray file", () => {
     const usage = '{"schema":1}\n';
     writeFolder({
       "evidence.json": JSON.stringify(bundle()),
@@ -217,10 +218,30 @@ describe("evidence bundle folder", () => {
       "usage.jsonl": usage,
     });
     expect(readBundle(root, 7)).toEqual({ bundle: bundle(), errors: [] });
+    expect(roundsPath(7)).toBe(".aletha/evidence/7/rounds.jsonl");
+    writeFileSync(join(root, roundsPath(7)), "not JSON\n");
+    expect(readBundle(root, 7)).toEqual({ bundle: bundle(), errors: [] });
     writeFileSync(join(root, bundleDir(7), "notes.md"), "stray\n");
-    expect(readBundle(root, 7).errors).toEqual([
-      `${bundleDir(7)}notes.md: unexpected file; a bundle folder holds only evidence.json, review.json, criteria.json, summary.md, usage.jsonl and the P<n>.txt transcripts of its runs`,
-    ]);
+    expect(readBundle(root, 7)).toEqual({
+      bundle: null,
+      errors: [
+        `${bundleDir(7)}notes.md: unexpected file; a bundle folder holds only evidence.json, review.json, criteria.json, summary.md, usage.jsonl, rounds.jsonl and the P<n>.txt transcripts of its runs`,
+      ],
+    });
+  });
+
+  it("refuses a directory or link named rounds.jsonl", () => {
+    writeFolder({ "evidence.json": JSON.stringify(bundle()), "P1.txt": "ok\n" });
+    const path = join(root, roundsPath(7));
+    const rejected = {
+      bundle: null,
+      errors: [expect.stringContaining(`${roundsPath(7)}: unexpected entry;`)],
+    };
+    mkdirSync(path);
+    expect(readBundle(root, 7)).toEqual(rejected);
+    rmSync(path, { recursive: true });
+    symlinkSync("P1.txt", path);
+    expect(readBundle(root, 7)).toEqual(rejected);
   });
 });
 

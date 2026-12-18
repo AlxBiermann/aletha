@@ -6,7 +6,7 @@ const EXPECT_ERROR_LINE = /^\/?\s*@ts-expect-error/;
 const EXPECT_ERROR_BLOCK = /^[/*]*\s*@ts-expect-error/;
 const REFERENCE = /^\/\s*<reference\s.*?\/>/i;
 const LINE_BREAK = /\r\n|[\r\n\u2028\u2029]/;
-const messages$7 = { comment: "Comments drift from the code they describe. Fix: say it in code (a clearer name, an extracted function, a type, or a test that pins the behaviour); put a tool setting in the tool's config; record the reason for a decision in the commit message or the architecture doc." };
+const messages$9 = { comment: "Comments drift from the code they describe. Fix: say it in code (a clearer name, an extracted function, a type, or a test that pins the behaviour); put a tool setting in the tool's config; record the reason for a decision in the commit message or the architecture doc." };
 /** A comment TypeScript reads as `@ts-expect-error`, with or without a description. */
 function isExpectError(comment) {
 	if (comment.type === "Line") return EXPECT_ERROR_LINE.test(comment.value);
@@ -26,7 +26,7 @@ const noComments = {
 		type: "suggestion",
 		docs: { description: "Disallow comments, except the `@ts-expect-error` and triple-slash reference directives TypeScript reads" },
 		schema: [],
-		messages: messages$7
+		messages: messages$9
 	},
 	create(context) {
 		const { sourceCode } = context;
@@ -42,6 +42,404 @@ const noComments = {
 				});
 			}
 		} };
+	}
+};
+// packages/eslint-plugin/src/rules/no-derived-create-effect.ts
+const EFFECTS = /* @__PURE__ */ new Set([
+	"createEffect",
+	"createRenderEffect",
+	"createComputed",
+	"createTrackedEffect"
+]);
+const STATE = /* @__PURE__ */ new Set(["createSignal", "createStore"]);
+const SOURCES$1 = /* @__PURE__ */ new Set(["solid-js", "solid-js/store"]);
+const FUNCTIONS$2 = /* @__PURE__ */ new Set(["ArrowFunctionExpression", "FunctionExpression"]);
+const TS_WRAPPERS$5 = /* @__PURE__ */ new Set([
+	"TSAsExpression",
+	"TSNonNullExpression",
+	"TSSatisfiesExpression"
+]);
+const messages$8 = { derived: "`{{effect}}()` only sets `{{setter}}`. Fix: derive the value with `createMemo(() => …)` or a plain function `() => …` (in Solid 2 a writable derived signal `createSignal(() => …)`); keep effects for work outside Solid's state (the DOM, storage, logging)." };
+/** The value of a string literal or of a template literal without `${}`. */
+function stringValue$5(node) {
+	if (node.type === "Literal") return typeof node.value === "string" ? node.value : void 0;
+	if (node.type !== "TemplateLiteral" || node.expressions?.length !== 0) return void 0;
+	return node.quasis?.[0]?.value.cooked ?? void 0;
+}
+/** The name in `object.name`, `object["name"]`, `import { name }`, `import { "name" as x }`. */
+function staticName$7(key, computed = false) {
+	if (computed || key.type !== "Identifier") return stringValue$5(key);
+	return typeof key.name === "string" ? key.name : void 0;
+}
+/** `import type …` and `import { type x }` load nothing at run time. */
+function isTypeOnly$7(node) {
+	return "importKind" in node && node.importKind === "type";
+}
+/** `node` without the TypeScript wrappers around it: `(x as T)` is `x`. */
+function unwrapped$5(node) {
+	let inner = node;
+	while (TS_WRAPPERS$5.has(inner.type) && "expression" in inner) inner = inner.expression;
+	return inner;
+}
+/** Whether `outer`'s source range holds `inner`'s. */
+function within$1(inner, outer) {
+	const [start, end] = outer.range ?? [0, -1];
+	const [from, to] = inner.range ?? [0, -1];
+	return from >= start && to <= end;
+}
+/** The variable `identifier` resolves to; none for a global nobody declares. */
+function variableOf$1(identifier, sourceCode) {
+	if (identifier.type !== "Identifier") return void 0;
+	let scope = sourceCode.getScope(identifier);
+	while (scope !== null && !scope.set.has(identifier.name)) scope = scope.upper;
+	return scope?.set.get(identifier.name);
+}
+/** The Solid import that declares `variable`: the specifier, if it loads from Solid at run time. */
+function solidSpecifier(variable) {
+	const def = variable?.defs[0];
+	if (def?.type !== "ImportBinding") return void 0;
+	const declaration = def.parent;
+	const source = stringValue$5(declaration.source);
+	if (source === void 0 || !SOURCES$1.has(source) || isTypeOnly$7(declaration)) return void 0;
+	return isTypeOnly$7(def.node) ? void 0 : def.node;
+}
+/** The Solid export a callee calls: `createEffect`, `ce` imported as it, `Solid.createEffect`. */
+function solidName(callee, sourceCode) {
+	const inner = unwrapped$5(callee);
+	if (inner.type === "Identifier") {
+		const specifier = solidSpecifier(variableOf$1(inner, sourceCode));
+		return specifier?.type === "ImportSpecifier" ? staticName$7(specifier.imported) : void 0;
+	}
+	if (inner.type !== "MemberExpression") return void 0;
+	if (solidSpecifier(variableOf$1(unwrapped$5(inner.object), sourceCode))?.type !== "ImportNamespaceSpecifier") return void 0;
+	return staticName$7(inner.property, inner.computed);
+}
+/** Whether `init` calls Solid's `createSignal` or `createStore`, behind TypeScript's wrappers. */
+function createsState(init, sourceCode) {
+	const inner = init === null || init === void 0 ? void 0 : unwrapped$5(init);
+	if (inner?.type !== "CallExpression") return false;
+	return STATE.has(solidName(inner.callee, sourceCode) ?? "");
+}
+/**
+* The array pattern `[getter, setter]` that declares `callee` as its second element, initialised
+* with Solid's `createSignal(…)` or `createStore(…)`; none for any other variable.
+*/
+function setterPattern(callee, sourceCode) {
+	const def = variableOf$1(unwrapped$5(callee), sourceCode)?.defs[0];
+	if (def?.type !== "Variable") return void 0;
+	const pattern = def.name.parent;
+	if (pattern?.type !== "ArrayPattern" || pattern.elements[1] !== def.name) return void 0;
+	if (def.node.id !== pattern) return void 0;
+	return createsState(def.node.init, sourceCode) ? pattern : void 0;
+}
+/** `{ <name>: true }` among an options object's properties. */
+function flagged(options, name) {
+	const inner = options === void 0 ? void 0 : unwrapped$5(options);
+	if (inner?.type !== "ObjectExpression") return false;
+	return inner.properties.some((property) => property.type === "Property" && staticName$7(property.key, property.computed) === name && property.value.type === "Literal" && property.value.value === true);
+}
+/** A synchronous function expression, behind TypeScript's wrappers; none for anything else. */
+function asFunction(node) {
+	const inner = node === void 0 ? void 0 : unwrapped$5(node);
+	if (inner?.type !== "ArrowFunctionExpression" && inner?.type !== "FunctionExpression") return;
+	return inner.async || inner.generator ? void 0 : inner;
+}
+/** The value of the property `name` of an object literal, behind TypeScript's wrappers. */
+function propertyOf(node, name) {
+	const inner = node === void 0 ? void 0 : unwrapped$5(node);
+	if (inner?.type !== "ObjectExpression") return void 0;
+	const property = inner.properties.find((candidate) => candidate.type === "Property" && staticName$7(candidate.key, candidate.computed) === name);
+	return property?.type === "Property" ? property.value : void 0;
+}
+/** The handler of Solid 1's `on(deps, fn)`, untracked; none with `{ defer: true }`. */
+function onHandler(on) {
+	const handler = asFunction(on.arguments[1]);
+	if (handler === void 0 || flagged(on.arguments[2], "defer")) return;
+	return {
+		fn: handler,
+		tracked: false
+	};
+}
+/**
+* Solid 2's effect phase, untracked: the second argument as a function, or the `effect` of an
+* `EffectBundle`; `false` for a bundle with an `error` handler (it may do outside work) or without
+* an effect function; none when the second argument is neither (Solid 1).
+*/
+function phasedEffect(second) {
+	const bundled = propertyOf(second, "effect");
+	if (bundled === void 0) {
+		const fn = asFunction(second);
+		return fn === void 0 ? void 0 : {
+			fn,
+			tracked: false
+		};
+	}
+	const fn = propertyOf(second, "error") === void 0 ? asFunction(bundled) : void 0;
+	return fn === void 0 ? false : {
+		fn,
+		tracked: false
+	};
+}
+/**
+* The function Solid runs as the effect: Solid 2's effect phase, Solid 1's `on(deps, fn)`, or the
+* only function argument, which Solid tracks.
+*/
+function effectOf(call, sourceCode) {
+	const [first, second] = call.arguments;
+	const phased = phasedEffect(second);
+	if (phased !== void 0) return phased === false ? void 0 : phased;
+	const inner = first === void 0 ? void 0 : unwrapped$5(first);
+	if (inner?.type === "CallExpression" && solidName(inner.callee, sourceCode) === "on") return onHandler(inner);
+	const fn = asFunction(first);
+	return fn === void 0 ? void 0 : {
+		fn,
+		tracked: true
+	};
+}
+/** The expressions `node` evaluates in turn: `(a(), b())` and `void a()` are `a()` and `b()`. */
+function parts(node) {
+	if (node.type === "SequenceExpression") return node.expressions.flatMap((e) => parts(e));
+	if (node.type === "UnaryExpression" && node.operator === "void") return parts(node.argument);
+	return [node];
+}
+/** The setter calls a body consists of; none when it holds anything else or nothing. */
+function setterCalls(body) {
+	const expressions = (body.type === "BlockStatement" ? body.body.map((statement) => statement.type === "ExpressionStatement" ? statement.expression : statement) : [body]).flatMap((expression) => parts(expression));
+	const calls = expressions.flatMap((expression) => expression.type === "CallExpression" ? [expression] : []);
+	return calls.length > 0 && calls.length === expressions.length ? calls : void 0;
+}
+/** Whether `node` or a node inside it passes `test`, nested functions included. */
+function contains(node, sourceCode, test) {
+	if (test(node)) return true;
+	const fields = node;
+	return (sourceCode.visitorKeys[node.type] ?? []).flatMap((key) => [fields[key]].flat()).some((child) => typeof child === "object" && child !== null && "type" in child && contains(child, sourceCode, test));
+}
+/** The parameter variables of `fn`, the first parameter's apart from the rest. */
+function parameters(fn, sourceCode) {
+	const first = [];
+	const rest = [];
+	for (const variable of sourceCode.getDeclaredVariables(fn)) {
+		const def = variable.defs.find(({ type }) => type === "Parameter");
+		if (def === void 0) continue;
+		const head = fn.params[0];
+		(head !== void 0 && within$1(def.name, head) ? first : rest).push(variable);
+	}
+	return {
+		first,
+		rest
+	};
+}
+/**
+* Whether a setter call writes a derived value: it has arguments, none of them an updater function
+* (which reads the signal's own previous value); a tracked effect reads state in them (a call or a
+* member: `first()`, `props.name`), an untracked one the value Solid hands it.
+*/
+function derives(call, effect, sourceCode) {
+	const args = call.arguments;
+	if (args.length === 0 || args.some((arg) => FUNCTIONS$2.has(unwrapped$5(arg).type))) return false;
+	if (effect.tracked) {
+		const reads = (node) => node.type === "CallExpression" || node.type === "MemberExpression";
+		return args.some((arg) => contains(arg, sourceCode, reads));
+	}
+	return parameters(effect.fn, sourceCode).first.some((variable) => variable.references.some((ref) => args.some((arg) => within$1(ref.identifier, arg))));
+}
+/** Whether `identifier` sits in a type query, `typeof setX` in a type: no value is read there. */
+function inTypeQuery(identifier) {
+	let node = identifier.parent;
+	while (node !== null && node.type !== "TSTypeQuery") node = node.parent;
+	return node !== null;
+}
+/** Whether the variable at `index` of an array pattern has a value read passing `test`. */
+function elementRead(pattern, index, test, sourceCode) {
+	const element = pattern.type === "ArrayPattern" ? pattern.elements[index] : null;
+	return (element === null ? void 0 : variableOf$1(element, sourceCode))?.references.some((ref) => {
+		const identifier = ref.identifier;
+		return ref.isRead() && !inTypeQuery(identifier) && test(identifier);
+	}) === true;
+}
+/**
+* Whether the effect does something `createMemo` cannot: reads a later parameter (the previous
+* value), calls Solid's `untrack` (a snapshot), reads the state it writes anywhere in the call
+* (`setCount(Math.min(count(), 10))` clamps its own source), or calls a setter that code outside
+* the call also uses (a draft of a prop that an input edits is writable state, not derived).
+*/
+function exempt(call, effect, patterns, sourceCode) {
+	const readsPrevious = parameters(effect.fn, sourceCode).rest.some((variable) => variable.references.some((ref) => ref.isRead()));
+	const untracks = (node) => node.type === "CallExpression" && solidName(node.callee, sourceCode) === "untrack";
+	const inside = (identifier) => within$1(identifier, call);
+	const outside = (identifier) => !within$1(identifier, call);
+	const feedsBack = patterns.some((pattern) => elementRead(pattern, 0, inside, sourceCode));
+	const shared = patterns.some((pattern) => elementRead(pattern, 1, outside, sourceCode));
+	return readsPrevious || feedsBack || shared || contains(effect.fn, sourceCode, untracks);
+}
+/** The first setter an effect call only sets derived values with; none otherwise. */
+function onlySetter(call, sourceCode) {
+	const effect = effectOf(call, sourceCode);
+	const calls = effect === void 0 ? void 0 : setterCalls(effect.fn.body);
+	if (effect === void 0 || calls === void 0) return void 0;
+	const patterns = calls.map((setter) => setterPattern(setter.callee, sourceCode));
+	if (!patterns.every((pattern) => pattern !== void 0) || !calls.every((setter) => derives(setter, effect, sourceCode))) return void 0;
+	if (exempt(call, effect, patterns, sourceCode)) return void 0;
+	return sourceCode.getText(unwrapped$5(calls[0]?.callee));
+}
+const noDerivedCreateEffect = {
+	meta: {
+		type: "problem",
+		docs: { description: "Disallow Solid effects that only set signals; derive them with `createMemo` or a function" },
+		schema: [],
+		messages: messages$8
+	},
+	create(context) {
+		const { sourceCode } = context;
+		return { CallExpression(node) {
+			const effect = solidName(node.callee, sourceCode);
+			if (effect === void 0 || !EFFECTS.has(effect)) return;
+			const setter = onlySetter(node, sourceCode);
+			if (setter === void 0) return;
+			context.report({
+				node,
+				messageId: "derived",
+				data: {
+					effect,
+					setter
+				}
+			});
+		} };
+	}
+};
+// packages/eslint-plugin/src/rules/no-derived-state-effect.ts
+const messages$7 = {
+	effect: "`effect()` only writes derived state into `{{name}}`. Fix: derive it with `computed(() => …)`, or with `linkedSignal()` when it must stay writable; keep `effect()` for work outside Angular's state (DOM, storage, logging).",
+	onChanges: "`ngOnChanges` only copies inputs into `{{name}}`. Fix: declare the inputs with `input()` and derive `{{name}}` with `computed(() => …)`."
+};
+/** Only statically named properties count: `x.set` and `x["set"]`, not `x[set]`. */
+function staticName$6(key, computed = false) {
+	if (!computed && key.type === "Identifier") return key.name;
+	if (key.type === "Literal" && typeof key.value === "string") return key.value;
+	if (key.type === "TemplateLiteral" && key.expressions.length === 0) return key.quasis[0]?.value.cooked ?? void 0;
+}
+function isTypeOnly$6(node) {
+	return "importKind" in node && node.importKind === "type";
+}
+function importName(specifier) {
+	if (specifier.type === "ImportNamespaceSpecifier") return "*";
+	if (specifier.type !== "ImportSpecifier") return void 0;
+	const name = staticName$6(specifier.imported);
+	return name === "effect" || name === "Component" || name === "Directive" ? name : void 0;
+}
+/** Resolve aliases and shadowing by recording reads of the actual import binding. */
+function angularReads(sourceCode, statements) {
+	const reads = /* @__PURE__ */ new Map();
+	for (const statement of statements) {
+		if (statement.type !== "ImportDeclaration" || isTypeOnly$6(statement)) continue;
+		const declaration = statement;
+		if (declaration.source.value !== "@angular/core") continue;
+		for (const specifier of declaration.specifiers) {
+			if (isTypeOnly$6(specifier)) continue;
+			const name = importName(specifier);
+			if (name === void 0) continue;
+			for (const variable of sourceCode.getDeclaredVariables(specifier)) variable.references.forEach((ref) => reads.set(ref.identifier, name));
+		}
+	}
+	return reads;
+}
+function angularName(node, reads) {
+	if (node.type === "MemberExpression" && reads.get(node.object) === "*") return staticName$6(node.property, node.computed);
+	return reads.get(node);
+}
+function isAngularClass$1(owner, reads) {
+	return (owner.decorators ?? []).some(({ expression }) => {
+		const name = angularName(expression.callee ?? expression, reads);
+		return name === "Component" || name === "Directive";
+	});
+}
+/** Keep the first target only if every statement writes, and never report an empty block. */
+function onlyWrites(statements, write) {
+	let first;
+	for (const statement of statements) {
+		const target = write(statement);
+		if (target === void 0) return void 0;
+		first ??= target;
+	}
+	return first;
+}
+function signalTarget(expression) {
+	if (expression.type !== "CallExpression" || expression.callee.type !== "MemberExpression") return;
+	const { property, computed, object } = expression.callee;
+	const name = staticName$6(property, computed);
+	return name === "set" || name === "update" ? object : void 0;
+}
+function effectTarget(callback) {
+	if (callback?.type !== "ArrowFunctionExpression" && callback?.type !== "FunctionExpression") return;
+	const { body } = callback;
+	if (body.type !== "BlockStatement") return signalTarget(body);
+	return onlyWrites(body.body, (statement) => statement.type === "ExpressionStatement" ? signalTarget(statement.expression) : void 0);
+}
+function branchTarget(branch) {
+	return branch.type === "BlockStatement" ? onlyWrites(branch.body, fieldTarget) : fieldTarget(branch);
+}
+function fieldTarget(statement) {
+	if (statement.type === "IfStatement") {
+		const first = branchTarget(statement.consequent);
+		if (statement.alternate && branchTarget(statement.alternate) === void 0) return void 0;
+		return first;
+	}
+	return statement.type === "ExpressionStatement" ? assignedField(statement.expression) : void 0;
+}
+function assignedField(expression) {
+	if (expression.type !== "AssignmentExpression" || expression.operator !== "=") return void 0;
+	const { left } = expression;
+	if (left.type !== "MemberExpression" || left.object.type !== "ThisExpression") return void 0;
+	if (left.computed && staticName$6(left.property, true) === void 0) return void 0;
+	return left;
+}
+function targetName(target, sourceCode) {
+	if (target.type === "MemberExpression") {
+		if (target.property.type === "PrivateIdentifier") return `#${target.property.name}`;
+		return staticName$6(target.property, target.computed) ?? sourceCode.getText(target);
+	}
+	return sourceCode.getText(target);
+}
+const noDerivedStateEffect = {
+	meta: {
+		type: "problem",
+		docs: { description: "Disallow Angular effects and ngOnChanges hooks that only derive state" },
+		schema: [],
+		messages: messages$7
+	},
+	create(context) {
+		const { sourceCode } = context;
+		let reads;
+		return {
+			Program(node) {
+				reads = angularReads(sourceCode, node.body);
+			},
+			CallExpression(node) {
+				if (angularName(node.callee, reads) !== "effect") return;
+				const target = effectTarget(node.arguments[0]);
+				if (target === void 0) return;
+				context.report({
+					node,
+					messageId: "effect",
+					data: { name: targetName(target, sourceCode) }
+				});
+			},
+			MethodDefinition(node) {
+				if (node.static || node.kind !== "method") return;
+				if (staticName$6(node.key, node.computed) !== "ngOnChanges") return;
+				if (!isAngularClass$1(node.parent.parent, reads)) return;
+				const body = node.value.body;
+				if (body === null) return;
+				const target = onlyWrites(body.body, fieldTarget);
+				if (target === void 0) return;
+				const name = targetName(target, sourceCode);
+				context.report({
+					node: node.key,
+					messageId: "onChanges",
+					data: { name }
+				});
+			}
+		};
 	}
 };
 // packages/eslint-plugin/src/rules/no-derived-watch.ts
@@ -1573,11 +1971,18 @@ const electron = {
 };
 const angular = {
 	name: "aletha/angular",
-	rules: { "aletha/no-unmanaged-subscribe": "error" }
+	rules: {
+		"aletha/no-derived-state-effect": "error",
+		"aletha/no-unmanaged-subscribe": "error"
+	}
 };
 const vue = {
 	name: "aletha/vue",
 	rules: { "aletha/no-derived-watch": "error" }
+};
+const solid = {
+	name: "aletha/solid",
+	rules: { "aletha/no-derived-create-effect": "error" }
 };
 const test = {
 	name: "aletha/test",
@@ -1593,6 +1998,8 @@ const plugin = {
 	},
 	rules: {
 		"no-comments": noComments,
+		"no-derived-create-effect": noDerivedCreateEffect,
+		"no-derived-state-effect": noDerivedStateEffect,
 		"no-derived-watch": noDerivedWatch,
 		"no-flake-workarounds": noFlakeWorkarounds,
 		"no-imperative-timers": noImperativeTimers,
@@ -1607,6 +2014,7 @@ const plugin = {
 		electron,
 		angular,
 		vue,
+		solid,
 		test
 	}
 };
@@ -1616,6 +2024,7 @@ for (const preset of [
 	electron,
 	angular,
 	vue,
+	solid,
 	test
 ]) preset.plugins = { aletha: plugin };
 export { plugin as default };

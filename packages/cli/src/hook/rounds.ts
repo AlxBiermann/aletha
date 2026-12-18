@@ -1,7 +1,6 @@
-import { appendFileSync, mkdirSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { RoundsFileError, evidenceRoundsPath, roundsLine } from "@aletha/core";
+import { RoundsFileError } from "@aletha/core";
 import type { StopDecision } from "@aletha/core";
+import { appendRound } from "../evidence/index.ts";
 import type { StopVerdict } from "./codecs.ts";
 
 // At each gated stop of a session on a ticket branch, `aletha hook stop` appends one line to the
@@ -46,8 +45,7 @@ function message(error: unknown): string {
  */
 export function recordRound(options: RecordRoundOptions): string {
   try {
-    const file = join(options.root, evidenceRoundsPath(options.issue));
-    const line = roundsLine({
+    appendRound(options.root, options.issue, {
       schema: 1,
       at: new Date().toISOString(),
       source: "stop",
@@ -55,8 +53,6 @@ export function recordRound(options: RecordRoundOptions): string {
       verdict: roundVerdict(options),
       red: [...(options.red ?? [])],
     });
-    mkdirSync(dirname(file), { recursive: true });
-    appendFileSync(file, line);
     return "";
   } catch (error) {
     return `hook stop: rounds not recorded: ${message(error)}\n`;

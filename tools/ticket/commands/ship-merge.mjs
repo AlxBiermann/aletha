@@ -1,7 +1,6 @@
 // Steps 6 to 10 of `ticket.mjs ship`: the pull request, its plan (`shipPlan`), auto-merge armed
 // or cancelled, the wait for checks and the merge, a human merge, and the ticket Done.
 import { BASE_REF } from "../../lib/bundle.mjs";
-import { usagePath } from "../../lib/evidence-bundle.mjs";
 import { mergeKeepsKey } from "../../lib/change-key.mjs";
 import { POLICY_FILE, validatePolicy } from "../../lib/policy.mjs";
 import { EXPECTED_RULESET_FILE, expectedRulesetFromText } from "../../lib/ruleset.mjs";
@@ -41,7 +40,12 @@ import {
   shipProtectedHits,
 } from "../plan.mjs";
 import { OVERLAP_COMMENT, overlapAuthors, overlapTodo } from "../summary.mjs";
-import { discardUsageTail, finishPlan, keptLines, removeTicketWorktree } from "../worktree.mjs";
+import {
+  discardTelemetryTails,
+  finishPlan,
+  keptLines,
+  removeTicketWorktree,
+} from "../worktree.mjs";
 import { launchGate, rerunEvidence, shipEvidence } from "./ship-evidence.mjs";
 
 /** The PR's `reviewDecision`, or null when it cannot be read: the line it feeds is a hint only. */
@@ -66,8 +70,8 @@ const FINISH_OPS = {
 };
 
 /**
- * Step 10 of ship, ticket Done. First the uncommitted tail of the ticket's `usage.jsonl` is
- * discarded (`discardUsageTail`), so neither step below refuses over it. In the main checkout: back
+ * Step 10 of ship, ticket Done. First discard the tails of `usage.jsonl` and `rounds.jsonl`
+ * (`discardTelemetryTails`), so neither step below refuses over them. In the main checkout: back
  * on an up-to-date main, ticket branch deleted. In a linked worktree (`finishPlan`): `main` stays
  * where the main checkout has it, and the worktree and its branch are removed through the main
  * checkout as the very last step, since every later git or gh call would run in the removed
@@ -77,8 +81,8 @@ const FINISH_OPS = {
 export function finishMerged({ board, n, issueUrl, branch, prUrl, done }, ops = FINISH_OPS) {
   const plan = finishPlan({ linked: ops.linked(), merged: true });
   const here = ops.place();
-  const discarded = discardUsageTail(usagePath(n), (args) => ops.gitIn(args, here.dir));
-  if (discarded !== null) ops.say(discarded);
+  const discarded = discardTelemetryTails(n, (args) => ops.gitIn(args, here.dir));
+  for (const line of discarded) ops.say(line);
   if (plan.checkoutMain) ops.gitOk(["checkout", "main"]);
   if (plan.pullMain) ops.gitOk(["pull", "--ff-only", "origin", "main"]);
   if (plan.deleteBranch) ops.git(["branch", "-D", branch]);

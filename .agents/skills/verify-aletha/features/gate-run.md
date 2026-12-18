@@ -347,7 +347,9 @@ status: verified
   `--edited` or `--fix` (`gate: --record and --fix exclude each other; such a run is no push`).
   Recording never changes the verdict: a missing or invalid policy, a git failure (no work tree)
   or a write error records nothing and adds one stderr line after the report,
-  `gate: rounds not recorded: <message>`; stdout and the exit code stay. Format and counting:
+  `gate: rounds not recorded: <message>`; stdout and the exit code stay. The shared writer
+  (`packages/cli/src/evidence/rounds.ts`) refuses links in the evidence path, multiple links to
+  the same file and nonregular destinations. Format and counting:
   `docs/architecture/break-rate.md`, "Recording before a push".
 
 ## How to get to it (user POV)

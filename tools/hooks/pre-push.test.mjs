@@ -9,7 +9,7 @@ import { ROOT } from "../lib/sh.mjs";
 // `.githooks/pre-push` in a scratch repository whose `tools/gate/launch.mjs` is a stand-in that
 // says it ran and exits 7. The push destination (`$2`) is a local bare repository: no network.
 const ZERO = "0".repeat(40);
-const GATE_RAN = "gate ran\n";
+const GATE_RAN = 'gate ran ["--record","pre-push"]\n';
 const MAIN_BLOCKED =
   "pre-push: pushing to main is blocked. Finish ticket work with: node tools/ticket.mjs ship\n";
 
@@ -58,7 +58,7 @@ describe(".githooks/pre-push on a tag push", () => {
     mkdirSync(join(root, "tools/gate"), { recursive: true });
     writeFileSync(
       join(root, "tools/gate/launch.mjs"),
-      `process.stdout.write(${JSON.stringify(GATE_RAN)}); process.exit(7);\n`,
+      'console.log("gate ran", JSON.stringify(process.argv.slice(2))); process.exit(7);\n',
     );
     initScratchGit({ cwd: root, env: environment(), quiet: true, branch: "work" });
     git("commit", "-q", "--allow-empty", "-m", "on main");
@@ -183,7 +183,7 @@ describe(".githooks/pre-push on a tag push", () => {
     );
   });
 
-  it("runs the gate for a branch push next to a tag, even of a commit on the remote's main", () => {
+  it("runs the gate with --record pre-push for a branch, even next to a tag on main", () => {
     const { onMain } = scratch();
     const branch = line("refs/heads/work", onMain, "refs/heads/work");
     expect(prePush(branch)).toEqual(gateRan);

@@ -3,7 +3,7 @@
 // `start`, `start --worktree` and `ship` do there. Pure: git and the file system reach these
 // functions only as arguments (`ops`, `git`), so tests drive them with real git in temp repos.
 import { basename, dirname, join } from "node:path";
-import { usagePath } from "../lib/evidence-bundle.mjs";
+import { roundsPath, usagePath } from "../lib/evidence-bundle.mjs";
 import { issueFromBranch } from "../lib/git.mjs";
 
 const BRANCH_REF = "refs/heads/";
@@ -221,27 +221,30 @@ function oneLine(text) {
   return text.trim().split("\n").join(" ");
 }
 
-/**
- * A shell command that discards the uncommitted changes to ticket `n`'s usage file in worktree
- * `dir`, as `discardUsageTail` does: restored from `HEAD` when it is tracked there, else unstaged
- * and deleted. No other path is touched.
- */
-function usageDiscardCommand(dir, n) {
-  const at = `git -C ${shellQuote(dir)}`;
-  const path = shellQuote(usagePath(n));
-  const file = shellQuote(`${dir}/${usagePath(n)}`);
-  const untracked = `${at} rm -q --cached --ignore-unmatch -- ${path} && rm -f ${file}`;
-  return `{ ${at} checkout -q HEAD -- ${path} 2>/dev/null || { ${untracked}; }; }`;
+/** The only two files a stop can append to after the ticket's evidence commit. */
+const telemetryPaths = (n) => [usagePath(n), roundsPath(n)];
+
+/** The by-hand equivalent of `discardTelemetryTails`. A failed restore must stop removal. */
+function discardCommand(dir, n) {
+  const files = telemetryPaths(n).map(shellQuote).join(" ");
+  return (
+    `(cd ${shellQuote(dir)} && for file in ${files}; do ` +
+    'children=$(git ls-files -- "$file/*") && [ -z "$children" ] && [ ! -d "$file" ] || exit 1; ' +
+    'if git cat-file -e "HEAD:$file" 2>/dev/null; ' +
+    'then git checkout -q HEAD -- "$file"; ' +
+    'else git rm -q -f --cached --ignore-unmatch -- "$file" && git clean -q -f -- "$file"; ' +
+    "fi || exit 1; done)"
+  );
 }
 
 /**
  * The commands that remove worktree `dir` of ticket `n` and its `branch` through the main checkout
- * `main`, after discarding the usage file's uncommitted tail, which a stop on the branch leaves.
+ * `main`, after discarding the two uncommitted tails a stop on the branch leaves.
  */
 function removalCommand({ main, dir, branch, n }) {
   const at = `git -C ${shellQuote(main)}`;
   const remove = `${at} worktree remove ${shellQuote(dir)} && ${at} branch -D ${shellQuote(branch)}`;
-  return `${usageDiscardCommand(dir, n)} && ${remove}`;
+  return `${discardCommand(dir, n)} && ${remove}`;
 }
 
 /** What `ship`'s human path prints in a linked worktree `dir` of ticket `n`. */
@@ -254,22 +257,21 @@ export function keptLines({ main, dir, branch, n }) {
 }
 
 /**
- * Discards the uncommitted changes to the merged ticket's usage file `path` (repo-relative) in the
- * checkout `git(args)` runs in, at its top level: the stop hook appends to it at every stop on the
- * ticket branch, also after the evidence commit, and that tail would block `git checkout main` and
- * `git worktree remove`. It cannot reach the merged bundle anyway. A tracked file is restored from
- * `HEAD`, an untracked or newly added one deleted; no other path is touched. Returns the line
- * `ship` prints: what it discarded, or why it could not; null when there was nothing to discard.
+ * A tracked file is restored from `HEAD`, an untracked or newly added one deleted. Never clean
+ * a directory: git pathspecs match its contents too. Returns the line `ship` prints, or null
+ * when there was no tail.
  */
-export function discardUsageTail(path, git) {
-  const changed = git(["diff", "--quiet", "HEAD", "--", path]).code !== 0;
-  const untracked = git(["ls-files", "--others", "--error-unmatch", "--", path]).code === 0;
-  if (!changed && !untracked) return null;
+function discardTail(path, git) {
+  // Both columns matter: the index can hold a tail even if the working file matches HEAD.
+  // A deletion, a type change or any child of this path is not a telemetry append.
+  const status = git(["status", "--porcelain", "-z", "--no-renames", "-uall", "--", path]);
+  if (status.code !== 0) return `ship: could not inspect ${path}: ${oneLine(status.out)}`;
+  if (status.stdout.slice(3) !== `${path}\0` || !/^[ AM?][ M?] /.test(status.stdout)) return null;
   const steps =
     git(["cat-file", "-e", `HEAD:${path}`]).code === 0
       ? [["checkout", "HEAD", "--", path]]
       : [
-          ["rm", "-q", "--cached", "--ignore-unmatch", "--", path],
+          ["rm", "-q", "-f", "--cached", "--ignore-unmatch", "--", path],
           ["clean", "-q", "-f", "--", path],
         ];
   for (const args of steps) {
@@ -279,6 +281,16 @@ export function discardUsageTail(path, git) {
     }
   }
   return `ship: discarded the uncommitted changes to ${path}: they cannot reach the merged bundle`;
+}
+
+/**
+ * After the merge, discard only the ticket's usage and rounds since the evidence commit:
+ * they would block checkout or worktree removal. Report each independently, including failures.
+ */
+export function discardTelemetryTails(n, git) {
+  return telemetryPaths(n)
+    .map((path) => discardTail(path, git))
+    .filter((line) => line !== null);
 }
 
 /**

@@ -1,13 +1,8 @@
 import { spawnSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import {
-  RoundsFileError,
-  evidenceRoundsPath,
-  gitEnv,
-  issueFromBranch,
-  roundsLine,
-} from "@aletha/core";
+import { existsSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { RoundsFileError, gitEnv, issueFromBranch } from "@aletha/core";
+import { appendRound } from "../evidence/index.ts";
 import { DEFAULT_POLICY_PATH, readPolicyFile } from "../policy/index.ts";
 import { GateRefusal } from "./run-config.ts";
 
@@ -89,10 +84,7 @@ function recordPrePush(tree: string, red: readonly string[], env: NodeJS.Process
     const issue = ticketOf(tree, env);
     if (issue === null) return "";
     const at = new Date().toISOString();
-    const line = roundsLine({ schema: 1, at, source: "pre-push", red: [...red] });
-    const file = join(tree, evidenceRoundsPath(issue));
-    mkdirSync(dirname(file), { recursive: true });
-    appendFileSync(file, line);
+    appendRound(tree, issue, { schema: 1, at, source: "pre-push", red: [...red] });
     return "";
   } catch (error) {
     return `gate: rounds not recorded: ${message(error)}\n`;
