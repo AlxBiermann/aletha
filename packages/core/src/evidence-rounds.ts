@@ -61,8 +61,9 @@ function parsedLine(raw: string, where: string): RoundsLine | string[] {
   let value: unknown;
   try {
     value = JSON.parse(raw);
-  } catch {
-    return [`${where}: not JSON`];
+  } catch (error) {
+    if (error instanceof SyntaxError) return [`${where}: not JSON`];
+    throw error;
   }
   const result = roundsLineSchema.safeParse(value);
   if (result.success) return result.data;

@@ -139,8 +139,9 @@ function runOf(candidate: VerifyLeftoverCandidate, skill: string): VerifyProcess
   let parsed: unknown;
   try {
     parsed = JSON.parse(candidate.record);
-  } catch {
-    return null;
+  } catch (error) {
+    if (error instanceof SyntaxError) return null;
+    throw error;
   }
   const record = verifyProcessRecordSchema.safeParse(parsed);
   if (!record.success) return null;

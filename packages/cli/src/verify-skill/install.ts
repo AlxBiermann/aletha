@@ -1,8 +1,10 @@
 import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import type { Stats } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { verifierReferences } from "@aletha/core";
 import type { Verifier } from "@aletha/core";
 import { Command } from "commander";
+import { probePath } from "./record.ts";
 import { VERIFIERS } from "./verifiers.ts";
 import { writeRoot } from "./write-root.ts";
 
@@ -84,11 +86,9 @@ export function generatorTemplate(
 
 /** Why `root` is no folder to install into (a link to a folder is one), or null when it is. */
 function rootProblem(root: string): string | null {
-  try {
-    return statSync(root).isDirectory() ? null : "not a folder";
-  } catch {
-    return "no such folder";
-  }
+  const stat = probePath<Stats>(root, statSync);
+  if (stat === null) return "no such folder";
+  return stat.isDirectory() ? null : "not a folder";
 }
 
 /** Writes each of `paths` below `target`: a reference's text, or the template file's bytes. */

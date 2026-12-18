@@ -1,4 +1,4 @@
-import { lstatSync, readFileSync, realpathSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { isAbsolute, join, relative, sep } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import {
@@ -15,7 +15,7 @@ import {
 } from "@aletha/core";
 import type { ArtifactFileState, EvidenceArtifact, EvidenceRun } from "@aletha/core";
 import { readTranscript, writeBundle } from "./bundle.ts";
-import { EvidenceFailure, shownPath } from "./repo.ts";
+import { EvidenceFailure, entryStat, isFileError, shownPath } from "./repo.ts";
 
 // `aletha evidence artifacts <P-id>`: the file system half. The rules and refusal texts are
 // `core/src/evidence-artifacts.ts`; this reads the transcript, the files and the chapter files,
@@ -41,12 +41,8 @@ export function rootOf(roots: ArtifactRoots, path: string): string {
 export function fileState(roots: ArtifactRoots, path: string): ArtifactFileState {
   const root = rootOf(roots, path);
   const file = join(root, path);
-  let stat;
-  try {
-    stat = lstatSync(file);
-  } catch {
-    return { kind: "missing" };
-  }
+  const stat = entryStat(file);
+  if (stat === undefined) return { kind: "missing" };
   if (stat.isSymbolicLink()) return { kind: "symlink" };
   if (!stat.isFile()) return { kind: "other" };
   const inside = relative(realpathSync(root), realpathSync(file));
@@ -61,8 +57,9 @@ export function fileState(roots: ArtifactRoots, path: string): ArtifactFileState
 export function readText(file: string): string | null {
   try {
     return readFileSync(file, "utf8");
-  } catch {
-    return null;
+  } catch (error) {
+    if (isFileError(error)) return null;
+    throw error;
   }
 }
 

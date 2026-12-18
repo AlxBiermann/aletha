@@ -5,6 +5,7 @@ import { dirname, resolve } from "node:path";
 import { buildGateResult } from "@aletha/core";
 import type { CheckOutcome, GateCheck } from "@aletha/core";
 import { GateRefusal } from "./run-config.ts";
+import { probePath } from "./run-edited.ts";
 import { failLines } from "./run-report.ts";
 import type { TimedResult } from "./run-report.ts";
 
@@ -18,18 +19,20 @@ function codeOf(error: unknown): string {
   return error instanceof Error && "code" in error ? String(error.code) : String(error);
 }
 
+function statTarget(path: string) {
+  return statSync(path, { bigint: true, throwIfNoEntry: false });
+}
+
 /**
  * True when both paths name one existing file: the same device and inode, whatever the spelling
  * (another case on a case-insensitive file system, a link, `./`).
  */
 function sameFile(first: string, second: string): boolean {
-  try {
-    const [one, other] = [first, second].map((path) => statSync(path, { bigint: true }));
-    return one?.dev === other?.dev && one?.ino === other?.ino;
-  } catch {
-    // One of them does not exist or cannot be read: nothing to protect.
-    return false;
-  }
+  const one = probePath(first, statTarget);
+  if (one === undefined) return false;
+  const other = probePath(second, statTarget);
+  if (other === undefined) return false;
+  return one.dev === other.dev && one.ino === other.ino;
 }
 
 /**

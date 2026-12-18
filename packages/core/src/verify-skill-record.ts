@@ -140,7 +140,8 @@ function parseRecord(id: string, text: string): VerifyRunRecord | string {
   let raw: unknown;
   try {
     raw = JSON.parse(text);
-  } catch {
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
     return `${path} is not valid JSON`;
   }
   const parsed = verifyRunRecordSchema.safeParse(raw);
