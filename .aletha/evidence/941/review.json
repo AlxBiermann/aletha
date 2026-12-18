@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "issue": 941,
+  "reviewer": "omp task Review941",
+  "changedHash": "29e665544102921d8f1bcfb115c47d030db321a92f83c85362c01bb3d6568779",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "README.md",
+      "line": 123,
+      "summary": "The quick start says `aletha init --local` installs hooks and the pointer skill unconditionally, but a fresh home installs neither; mention that only existing harness directories are detected and give `aletha init --local --harness claude` as an explicit setup example.",
+      "resolution": "fixed"
+    }
+  ]
+}
