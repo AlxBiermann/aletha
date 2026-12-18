@@ -1,15 +1,13 @@
 
  RUN  v5.1.0 /Users/alexanderbiermann/Develop/trellis-worktrees/1026
 
- ✓ |spawning| packages/cli/src/verify/attach.test.ts (13 tests | 9 skipped) 2021ms
+ ✓ |spawning| packages/cli/src/verify/attach.test.ts (13 tests | 9 skipped) 1509ms
    ✓ drive web attach (13)
-     ✓ reads a target event that arrives in the same chunk as the answer to the upgrade 392ms
-     ✓ waits for a window that opens after the wait began, then hands Playwright the socket it checked, an output-only config and the code that keeps the page rendering 332ms
-     ✓ attaches at once to an app whose window is open, by the name localhost too, closing a stale session first 340ms
-     ✓ closes the session again and leaves no config and no directory when Playwright's attach or its run-code fails 956ms
+     ✓ reads a target event that arrives in the same chunk as the answer to the upgrade 377ms
+     ✓ closes the session again and leaves no config and no directory when Playwright's attach or its run-code fails 567ms
 
  Test Files  1 passed (1)
       Tests  4 passed | 9 skipped (13)
-   Start at  08:35:04
-   Duration  2.13s (tests 98%, import 1%, transform 1%)
+   Start at  09:04:42
+   Duration  1.58s (tests 99%, import 1%)
 

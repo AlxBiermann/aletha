@@ -1,17 +1,17 @@
 
  RUN  v5.1.0 /Users/alexanderbiermann/Develop/trellis-worktrees/1026
 
- ✓ |spawning| packages/cli/src/verify/drive-web.test.ts (32 tests | 31 skipped) 196ms
- ✓ |spawning| packages/cli/src/verify/perf.test.ts (22 tests | 21 skipped) 180ms
- ✓ |spawning| packages/cli/src/verify/drive-web-media.test.ts (21 tests | 20 skipped) 363ms
+ ✓ |spawning| packages/cli/src/verify/drive-web.test.ts (32 tests | 31 skipped) 188ms
+ ✓ |spawning| packages/cli/src/verify/perf.test.ts (22 tests | 21 skipped) 198ms
+ ✓ |spawning| packages/cli/src/verify/drive-web-media.test.ts (21 tests | 20 skipped) 386ms
    ✓ drive web media (6)
-     ✓ a state path that is no file refuses with open; open removes it only while it is empty 362ms
- ✓ |spawning| packages/cli/src/verify/attach.test.ts (13 tests | 12 skipped) 1829ms
+     ✓ a state path that is no file refuses with open; open removes it only while it is empty 386ms
+ ✓ |spawning| packages/cli/src/verify/attach.test.ts (13 tests | 12 skipped) 1833ms
    ✓ drive web attach (13)
-     ✓ refuses every endpoint but http://<loopback host>:<port>, with no connection and no Playwright call 1827ms
+     ✓ refuses every endpoint but http://<loopback host>:<port>, with no connection and no Playwright call 1832ms
 
  Test Files  4 passed (4)
       Tests  4 passed | 84 skipped (88)
-   Start at  08:33:48
-   Duration  1.92s (tests 83%, import 9%, transform 8%)
+   Start at  09:03:31
+   Duration  1.91s (tests 87%, import 8%, transform 5%)
 

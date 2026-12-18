@@ -15,7 +15,7 @@ none
 
 ## Risks and deviations
 
-The clean CI job installs Chromium but not the standalone Electron fixture. Following `docs/architecture/drive.md` and #459, the real Electron drive remains mandatory locally. [The App's transcript on #1026](https://github.com/AlxBiermann/aletha/issues/1026#issuecomment-7833681912) records `node .agents/skills/verify-aletha/scripts/drive.mjs drive-electron` on `69f33c983b` exiting 0, including a live process and an HTTP 200 after close. The amended P4 checks refusal without the install. P9–P11 check the driver contract and listing, map coverage and four attach cases. P5 still drives real Chromium in CI.
+The clean CI job installs Chromium but not the standalone Electron fixture. Following `docs/architecture/drive.md` and #459, the real Electron drive remains mandatory locally. [The App's transcript on #1026](https://github.com/AlxBiermann/aletha/issues/1026#issuecomment-7834351739) records `node .agents/skills/verify-aletha/scripts/drive.mjs drive-electron` on `970648683d` exiting 0, including a live process and an HTTP 200 after close. The amended P4 checks refusal without the install. P9–P11 check the driver contract and listing, map coverage and four attach cases. P5 still drives real Chromium in CI.
 
 ## Untested until merge
 
