@@ -9,6 +9,7 @@
 import { MessageChannel, SHARE_ENV, Worker, receiveMessageOnPort } from "node:worker_threads";
 
 export { configureScratchGit, initScratchGit } from "../../../../fixtures/git/scratch.ts";
+export * as gatePlanFixture from "./gate-plan-fixture.ts";
 
 /** Expected manifest order, independent of the file discovery used by init and update. */
 export const GENERATOR_FILES = [

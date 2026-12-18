@@ -66,6 +66,9 @@ importers:
       '@angular-eslint/template-parser':
         specifier: 22.8.0
         version: 22.8.0(eslint@10.15.0(supports-color@7.2.0))(typescript@6.0.3)
+      vue-eslint-parser:
+        specifier: 10.5.1
+        version: 10.5.1(eslint@10.15.0(supports-color@7.2.0))(supports-color@7.2.0)
 
   packages/core:
     dependencies:
@@ -1158,6 +1161,12 @@ packages:
       jsdom:
         optional: true
 
+  vue-eslint-parser@10.5.1:
+    resolution: {integrity: sha512-+6J6+BESWcaJTaYFT5lT8a+PGlhGxlAqWflxz2pkitiZqH6gPd+WmpSjM2gRe86r/EZ841yxOjHbdtvO7exRlw==}
+    engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
+    peerDependencies:
+      eslint: ^8.57.0 || ^9.0.0 || ^10.0.0
+
   watskeburt@6.0.0:
     resolution: {integrity: sha512-jfiuDABaxSkC71T6oZ3vCS99roYkSHm/+As+G0Dz8taAHQb+SJBvLEm5RlsgG71XdfAj3rv7eudUBTgwcQUPlQ==}
     engines: {node: ^22.13||^24||>=26}
@@ -2102,6 +2111,18 @@ snapshots:
       '@types/node': 24.19.2
     transitivePeerDependencies:
       - msw
+
+  vue-eslint-parser@10.5.1(eslint@10.15.0(supports-color@7.2.0))(supports-color@7.2.0):
+    dependencies:
+      debug: 4.4.3(supports-color@7.2.0)
+      eslint: 10.15.0(supports-color@7.2.0)
+      eslint-scope: 9.1.2
+      eslint-visitor-keys: 5.0.1
+      espree: 11.2.0
+      esquery: 1.7.0
+      semver: 7.8.6
+    transitivePeerDependencies:
+      - supports-color
 
   watskeburt@6.0.0: {}
 

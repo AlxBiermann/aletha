@@ -161,6 +161,7 @@ describe("aletha init --local on a reference fixture", SPAWNS, () => {
     expect(config.match(/aletha\.configs\.\w+\.rules/g)).toEqual([
       "aletha.configs.node.rules",
       "aletha.configs.solid.rules",
+      "aletha.configs.vue.rules",
       "aletha.configs.test.rules",
     ]);
     expect(snapshot(at.tree)).toBe(before);
@@ -367,6 +368,42 @@ describe("aletha init --local: ratchet", SPAWNS, () => {
     const red = gate(at, "--edited", "app.html");
     expect(red.status).toBe(1);
     expect(red.output).toContain("app.html: aletha/no-comments 1 > 0 allowed");
+  });
+
+  it("judges a Nuxt project's only source, a .vue file, on full and edited runs", () => {
+    const at = repo("nuxt", "go");
+    const file = "App.vue";
+    commit(at, {
+      "package.json": JSON.stringify({ dependencies: { nuxt: "4" } }),
+      [file]: "<script setup>const price = ref(0);</script>\n",
+    });
+    const before = snapshot(at.tree);
+    const { out } = init(at, { cli });
+    const next = out.slice(out.indexOf("next:") + 1);
+    const packages = "eslint eslint-plugin-aletha vue-eslint-parser";
+    expect(next[1]).toBe(`   npm install --prefix "${at.folder}" ${packages}`);
+    expect(gate(at).output).toContain(packages);
+    linkInstall(at.folder);
+    symlinkSync(
+      join(REPO_ROOT, "packages/cli/node_modules/vue-eslint-parser"),
+      join(at.folder, "node_modules/vue-eslint-parser"),
+    );
+    const run = spawnSync("/bin/sh", ["-c", next[2] ?? ""], {
+      cwd: at.tree,
+      env: at.env,
+      encoding: "utf8",
+    });
+    expect(run.status, run.stdout + run.stderr).toBe(0);
+    expect(gate(at).status).toBe(0);
+    expect(snapshot(at.tree)).toBe(before);
+    commit(at, {
+      [file]: "<script setup>watch(price, v => { total.value = v * 2; });</script>\n",
+    });
+    const finding = `${file}: aletha/no-derived-watch 1 > 0 allowed`;
+    for (const result of [gate(at), gate(at, "--edited", file)]) {
+      expect(result.status).toBe(1);
+      expect(result.output).toContain(finding);
+    }
   });
 
   it("ratchet without eslint is red with the local install and baseline commands", () => {

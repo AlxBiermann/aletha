@@ -43,6 +43,8 @@ status: verified
   Angular includes TypeScript plus `@angular-eslint/template-parser` and
   `@angular-eslint/eslint-plugin-template`. Its `.html` files qualify as sources on their own,
   and the edit command judges them as well as inline templates in `.ts` files.
+  Vue or Nuxt adds `vue-eslint-parser` to the local install. A `.vue` component alone qualifies
+  as a source, and its script is judged by the full row and the edit command.
   Init itself installs nothing. The red row explains setup and how to lower counts. The work
   tree's `eslint-suppressions.json` cannot hide findings. A root without `package.json` or
   without an eligible source gets no ESLint config, ratchet row or baseline step (Go with and
@@ -117,7 +119,8 @@ user-level paths, the four `hooks:` lines, `init: 16 created, 0 updated, 0 kept`
 and the Codex trust step, leaves the repository untouched, and each written file runs
 `hook stop --harness NAME --local` and no `hook start`; a second repository reports the eight
 `kept:` paths and `init: 8 created, 0 updated, 8 kept`; `skills lint` passes the pointer skill.
-The Vue + Solid case (Solid rules even with Vue first, no React rules for Vite alone),
+The Vue + Solid case (both presets, no React rules for Vite alone), a Nuxt `.vue` file as the
+only ESLint input (the baseline passes, then full and edit runs reject a derived watcher),
 the refusals, the three base cases and the kept files are pinned in
 `packages/cli/src/init/local/local.test.ts`; the user-level merge, the all-or-nothing refusals
 and each written stop command run through the shell (blocked on a red task branch of a repository
