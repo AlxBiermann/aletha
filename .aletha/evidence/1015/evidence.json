@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "issue": 1015,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The four gate and edit suites pass unchanged",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/gate/run.test.ts packages/cli/src/gate/run-result.test.ts packages/cli/src/hook/edit.test.ts packages/cli/src/gate/run-record.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1015/P1.txt",
+      "sourceHash": "2b0fd5036d5bd0ea190309221fd0fa9bc53d235b3bbb0b629960d6d2fb6acfe9",
+      "changeHash": "73a4c32d92b5ff7d5660e54bb8b2f7f379a9961ef9dcbd15c34fdea9bd9ccc3d"
+    },
+    {
+      "id": "P2",
+      "claim": "Config aliases and invalid configs are refused and outside edits are dropped",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/gate/run.test.ts packages/cli/src/gate/run-result.test.ts packages/cli/src/hook/edit.test.ts -t \"refuses the gate config as the results file|refuses an invalid config|file outside the tree dropped\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1015/P2.txt",
+      "sourceHash": "2b0fd5036d5bd0ea190309221fd0fa9bc53d235b3bbb0b629960d6d2fb6acfe9",
+      "changeHash": "73a4c32d92b5ff7d5660e54bb8b2f7f379a9961ef9dcbd15c34fdea9bd9ccc3d"
+    },
+    {
+      "id": "P3",
+      "claim": "The four test files match origin/main",
+      "command": "git diff --exit-code origin/main -- packages/cli/src/gate/run.test.ts packages/cli/src/gate/run-result.test.ts packages/cli/src/hook/edit.test.ts packages/cli/src/gate/run-record.test.ts",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1015/P3.txt",
+      "sourceHash": "2b0fd5036d5bd0ea190309221fd0fa9bc53d235b3bbb0b629960d6d2fb6acfe9",
+      "changeHash": "73a4c32d92b5ff7d5660e54bb8b2f7f379a9961ef9dcbd15c34fdea9bd9ccc3d"
+    },
+    {
+      "id": "P4",
+      "claim": "The gate-run driver passes its accepted and rejected cases",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs gate-run",
+      "expectExit": 0,
+      "expectOutput": "^drive gate-run: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1015/P4.txt",
+      "sourceHash": "2b0fd5036d5bd0ea190309221fd0fa9bc53d235b3bbb0b629960d6d2fb6acfe9",
+      "changeHash": "73a4c32d92b5ff7d5660e54bb8b2f7f379a9961ef9dcbd15c34fdea9bd9ccc3d"
+    },
+    {
+      "id": "P5",
+      "claim": "Neither probe file remains in counts or values",
+      "command": "jq -e --argjson paths '[\"packages/cli/src/gate/run-edited.ts\",\"packages/cli/src/gate/run-result.ts\"]' '. as $b | all($paths[]; . as $p | ($b.counts | has($p) | not) and ($b.values | has($p) | not))' .aletha/baseline.json",
+      "expectExit": 0,
+      "expectOutput": "^true$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1015/P5.txt",
+      "sourceHash": "2b0fd5036d5bd0ea190309221fd0fa9bc53d235b3bbb0b629960d6d2fb6acfe9",
+      "changeHash": "73a4c32d92b5ff7d5660e54bb8b2f7f379a9961ef9dcbd15c34fdea9bd9ccc3d"
+    },
+    {
+      "id": "P6",
+      "claim": "The new path lookup recipe cites #1015",
+      "command": "sh -c 'git diff --unified=0 origin/main -- .agents/skills/work-ticket/references/refactoring.md | grep -E \"^[+]- [*][*]Shown in:[*][*] #[0-9]+\"'",
+      "expectExit": 0,
+      "expectOutput": "^[+]- [*][*]Shown in:[*][*] #1015$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1015/P6.txt",
+      "sourceHash": "2b0fd5036d5bd0ea190309221fd0fa9bc53d235b3bbb0b629960d6d2fb6acfe9",
+      "changeHash": "73a4c32d92b5ff7d5660e54bb8b2f7f379a9961ef9dcbd15c34fdea9bd9ccc3d"
+    }
+  ]
+}

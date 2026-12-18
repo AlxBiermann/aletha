@@ -214,3 +214,12 @@ more section below, with `- **Shown in:** #<ticket>`.
   reaches the schema. Handle OpenSSL errors only at `createPublicKey`, leaving the caller to
   report the bad key before checking the signature. Rethrow unexpected errors.
 - **Shown in:** #1021
+
+## Resolve only the links that matter to the caller
+
+- **Smell:** a catch around a whole path comparison treats a bug like a missing file. Following
+  every link would also make a symlink look like an edited regular file.
+- **Recipe:** handle filesystem errors at each lookup, then inspect the result outside the
+  catch. Resolve an edit's parent and use `lstat` on the last segment. For a protected file,
+  use `stat` on both paths and compare device and inode only when both lookups succeeded.
+- **Shown in:** #1015
