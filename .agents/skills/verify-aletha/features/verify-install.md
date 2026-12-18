@@ -3,7 +3,7 @@ covers:
   - "packages/cli/src/verify-skill/install*"
   - "packages/cli/src/verify-skill/template/create-verification-skill/**"
   - "packages/verify-*/src/**"
-last_verified: 2026-12-17
+last_verified: 2026-12-18
 status: verified
 ---
 

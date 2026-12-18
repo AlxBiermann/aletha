@@ -3,6 +3,7 @@ import { renderEvidenceSummary } from "./evidence-summary.ts";
 import type { ControlStripper, EvidenceRun } from "./evidence.ts";
 import { GithubResponseError } from "./github-snapshot-api.ts";
 import type { TextHash } from "./repo-signals-files.ts";
+import type { ReviewRecord } from "./review.ts";
 import { TaskError, taskPullUrl, taskSections } from "./task.ts";
 
 const LIMIT = 60_000;
@@ -89,6 +90,7 @@ interface Description {
   readonly body: string;
   readonly frozen: FrozenCriteria;
   readonly verifiedAt: string;
+  readonly review?: ReviewRecord | null;
   readonly runs: readonly EvidenceRun[];
   readonly transcriptOf: (run: EvidenceRun) => string;
   readonly strip: ControlStripper;
@@ -118,6 +120,31 @@ function evidence({ runs, transcriptOf, strip }: Description) {
   return { table: header + rows.join("\n"), transcripts };
 }
 
+/** Keep reviewer text inside one table cell and a code span, even with embedded backticks. */
+function reviewCell(value: string): string {
+  const text = value.replace(/[\r\n]+/g, " ").replaceAll("|", "\\|");
+  let length = 1;
+  for (const [run] of text.matchAll(/`+/g)) length = Math.max(length, run.length + 1);
+  const fence = "`".repeat(length);
+  return length === 1 ? `\`${text}\`` : `${fence} ${text} ${fence}`;
+}
+
+function reviewSection({ reviewer, verdict, findings }: ReviewRecord): string {
+  const heading = `## Review\n\nReviewer: ${reviewCell(reviewer)}. Verdict: **${verdict}**.`;
+  if (!findings.length) return `${heading}\n\nNo findings.`;
+  return [
+    heading,
+    "",
+    "| severity | where | finding | resolution |",
+    "| --- | --- | --- | --- |",
+    ...findings.map(({ severity, file, line, summary, resolution }) => {
+      const where = line === null ? file : `${file}:${String(line)}`;
+      const answer = resolution === undefined ? "–" : reviewCell(resolution);
+      return `| ${severity} | ${reviewCell(where)} | ${reviewCell(summary)} | ${answer} |`;
+    }),
+  ].join("\n");
+}
+
 /** The table and verification scope always survive. Remove whole transcripts, last first. */
 export function renderTaskPr(input: Description): { title: string; body: string } {
   const { goal, criteria, type } = taskSections(input.body);
@@ -136,7 +163,8 @@ export function renderTaskPr(input: Description): { title: string; body: string 
     table,
   ].join("\n\n");
   const end = `</details>\n\nProofs were re-run in the author's work tree with \`aletha task done\` on ${input.verifiedAt}, not on a clean checkout.`;
-  const body = capped(start, end, transcripts, input.runs);
+  const tail = input.review ? `${end}\n\n${reviewSection(input.review)}` : end;
+  const body = capped(start, tail, transcripts, input.runs);
   return { title, body };
 }
 
@@ -155,7 +183,7 @@ function capped(
   }
   if (length > LIMIT)
     throw new TaskError([
-      "description exceeds 60,000 characters even without transcripts; shorten the goal, criteria or proof table",
+      "description exceeds 60,000 characters even without transcripts; shorten the goal, criteria or proof table to leave room for the review",
     ]);
   return [start, ...transcripts, end].join("\n\n");
 }
