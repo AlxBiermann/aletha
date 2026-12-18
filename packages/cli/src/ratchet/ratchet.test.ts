@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { parseBaseline, serializeBaseline } from "@aletha/core";
 import { afterEach, describe, expect, it } from "vitest";
-import { runCli } from "../testing/index.ts";
+import { initScratchGit, runCli } from "../testing/index.ts";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
 const BIN = join(REPO_ROOT, "packages/cli/src/bin.ts");
@@ -80,7 +80,7 @@ const BASE = "refs/remotes/origin/main";
 
 /** Makes `dir` a repo with everything in it committed and `refs/remotes/origin/main` at it. */
 function commitBase(dir: string): void {
-  git(dir, "init", "-q");
+  initScratchGit({ cwd: dir, env: ENV, quiet: true });
   git(dir, "add", "-A");
   git(dir, "commit", "-qm", "base");
   git(dir, "update-ref", BASE, "HEAD");

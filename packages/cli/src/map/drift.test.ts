@@ -3,7 +3,7 @@ import { appendFileSync, cpSync, mkdtempSync, rmSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { runCli } from "../testing/index.ts";
+import { initScratchGit, runCli } from "../testing/index.ts";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
 const MAP = ".agents/skills/verify-demo/features/greet.md";
@@ -41,7 +41,7 @@ function tempRepo(): string {
   const dir = mkdtempSync(join(tmpdir(), "aletha-drift-"));
   repos.push(dir);
   cpSync(join(REPO_ROOT, "fixtures/feature-map/repo"), dir, { recursive: true });
-  git(dir, "init", "-q", "-b", "main");
+  initScratchGit({ cwd: dir, env: ENV, quiet: true, branch: "main" });
   git(dir, "add", "-A");
   git(dir, "commit", "-q", "-m", "base");
   git(dir, "switch", "-q", "-c", "feature");
