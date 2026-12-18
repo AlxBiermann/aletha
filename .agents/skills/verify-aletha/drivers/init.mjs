@@ -888,6 +888,70 @@ function expectCargoWorkflow(dir, cli) {
   console.log("ok: Rust set up, crates fetched, no npm install\n");
 }
 
+const CHECKSTYLE_CONFIG = ".aletha/ratchet/checkstyle.xml";
+const CHECKSTYLE_REPORTS = ".aletha/.cache/ratchet-checkstyle";
+
+/** Check the exec row at Maven-only and mixed roots, including the wrapper and reactor paths. */
+function checkstyleRow(dir, command) {
+  const { checks } = JSON.parse(readFileSync(join(dir, ".aletha/gate.json"), "utf8"));
+  const exec = checks.find((check) => check.id === "ratchet-exec");
+  const required = [
+    `rm -rf ${CHECKSTYLE_REPORTS} && mkdir -p ${CHECKSTYLE_REPORTS} && ( cd -P . && trace=$(${command} -B -q `,
+    "org.codehaus.mojo:build-helper-maven-plugin:3.9.0:add-source '-Dsources=${project.build.testSourceDirectory}'",
+    "-Dorg.slf4j.simpleLogger.log.org.apache.maven.plugin.internal.DefaultMavenPluginManager=debug",
+    "Checkstyle: incomplete reactor or POM override",
+    "'-Dcheckstyle.includes=**/*.java'",
+    "overridden source selection",
+    "org.apache.maven.plugins:maven-checkstyle-plugin:3.6.0:check",
+    "'-Dcheckstyle.config.location=${maven.multiModuleProjectDirectory}/.aletha/ratchet/checkstyle.xml'",
+    "-Dcheckstyle.output.format=sarif -Dcheckstyle.failOnViolation=false",
+    "-Dcheckstyle.consoleOutput=false",
+    "'-Dcheckstyle.output.file=${maven.multiModuleProjectDirectory}/.aletha/.cache/ratchet-checkstyle/checkstyle-${project.groupId}@${project.artifactId}@${project.version}.sarif'",
+    `) && ${CLI} ratchet check --sarif ${CHECKSTYLE_REPORTS}/*.sarif --base refs/remotes/origin/main `,
+    ".aletha/ratchet .aletha/gate.json pom.xml",
+  ];
+  if (!exec || "phase" in exec || required.some((part) => !exec.run.includes(part))) {
+    throw new DriveFailure(`expected the Checkstyle exec row with ${command}, got ${exec?.run}`);
+  }
+  if (/checkstyle|mvn/.test(ratchetRow(dir).run)) {
+    throw new DriveFailure("the static row runs Maven or reads Checkstyle");
+  }
+  return `ratchet-exec=${exec.run}`;
+}
+
+function driveMavenRoot() {
+  const dir = makeTempDir();
+  cpSync(join(FIXTURES, MIXED, "pom.xml"), join(dir, "pom.xml"));
+  expect("Maven only: Checkstyle with no separate install", initArgs("maven"), dir, {
+    exit: 0,
+    includes: [
+      `created: ${CHECKSTYLE_CONFIG}\n`,
+      "1. Create the baseline and commit .aletha/baseline.json:\n",
+      `&& ${ownRulesStep(CLI)} && ${CLI} ratchet update --init --sarif ${CHECKSTYLE_REPORTS}/*.sarif ${OWN_RULES}/*.sarif`,
+    ],
+  });
+  expectGateRows("Maven only", dir, [
+    "maven-verify=mvn -B verify",
+    checkstyleRow(dir, "mvn"),
+    "ratchet (static)",
+  ]);
+  const staticRun = `${ownRulesStep(CLI)} && ${CLI} ratchet check --sarif ${OWN_RULES}/*.sarif --base refs/remotes/origin/main --admit-new-rules-if-changed .aletha/ratchet .aletha/gate.json pom.xml`;
+  if (ratchetRow(dir).run !== staticRun) throw new DriveFailure("expected Aletha's rules alone");
+  const config = readFileSync(join(dir, CHECKSTYLE_CONFIG), "utf8");
+  console.log(`## ${CHECKSTYLE_CONFIG}\n${config}`);
+  for (const name of [
+    "FileLength",
+    "CyclomaticComplexity",
+    "NestedIfDepth",
+    "NestedForDepth",
+    "NestedTryDepth",
+    "MethodLength",
+    "ParameterNumber",
+  ]) {
+    if (!config.includes(`<module name="${name}">`)) throw new DriveFailure(`missing ${name}`);
+  }
+}
+
 /** A copy of the mixed fixture (`package.json`, `package-lock.json`, `pom.xml`) plus `files`. */
 function mixedRepo(files = {}) {
   const dir = makeTempDir();
@@ -903,7 +967,7 @@ function expectGateRows(label, dir, expected) {
   const rows = checks
     .slice(0, end + 1)
     .map(({ id, run, phase }) => (id === "ratchet" ? `${id} (${phase})` : `${id}=${run}`));
-  console.log(`## ${label}: rows of .aletha/gate.json up to ratchet\n${rows.join("\n")}`);
+  console.log(masked(`## ${label}: rows of .aletha/gate.json up to ratchet\n${rows.join("\n")}`));
   if (end < 0 || rows.join("\n") !== expected.join("\n")) {
     throw new DriveFailure(`${label}: expected the rows ${JSON.stringify(expected)}`);
   }
@@ -921,7 +985,11 @@ function driveMixedRoot() {
     exit: 0,
     includes: ["build tools: maven (pom.xml)\n", "created: .aletha/gate.json\n"],
   });
-  expectGateRows("without mvnw", plain, ["maven-verify=mvn -B verify", "ratchet (static)"]);
+  expectGateRows("without mvnw", plain, [
+    "maven-verify=mvn -B verify",
+    checkstyleRow(plain, "mvn"),
+    "ratchet (static)",
+  ]);
   const manifest = JSON.parse(readFileSync(join(FIXTURES, MIXED, "package.json"), "utf8"));
   const older = JSON.stringify({
     ...manifest,
@@ -947,6 +1015,7 @@ function driveMixedRoot() {
   expectGateRows("with mvnw and a test script", wrapped, [
     "test=npm run test",
     "maven-verify=./mvnw -B verify",
+    checkstyleRow(wrapped, "./mvnw"),
     "ratchet (static)",
   ]);
   const rivals = mixedRepo({ "pyproject.toml": "", "uv.lock": "", "poetry.lock": "" });
@@ -961,6 +1030,7 @@ function driveMixedRoot() {
   });
   expectGateRows("with rival Python lockfiles", rivals, [
     "maven-verify=mvn -B verify",
+    checkstyleRow(rivals, "mvn"),
     "ratchet (static)",
   ]);
 }
@@ -1114,13 +1184,14 @@ function driveMixedPython() {
     exit: 0,
     includes: [
       "build tools: maven, uv (pom.xml, uv.lock)\n",
-      `created: eslint.config.ratchet.mjs\ncreated: ${RUFF_CONFIG}\n`,
+      `created: eslint.config.ratchet.mjs\ncreated: ${CHECKSTYLE_CONFIG}\ncreated: ${RUFF_CONFIG}\n`,
       `1. Install eslint, ${PLUGIN} as dev dependencies and ruff with \`uv add --dev ruff\``,
     ],
   });
   expectGateRows("package.json and uv.lock", dir, [
     "maven-verify=mvn -B verify",
     "pytest=uv run pytest",
+    checkstyleRow(dir, "mvn"),
     "ratchet (static)",
   ]);
   const row = ratchetRow(dir);
@@ -1466,6 +1537,7 @@ export default function drive() {
   driveExisting();
   driveRefusals();
   driveCargoRoot();
+  driveMavenRoot();
   driveMixedRoot();
   driveMixedWorkflow();
   driveCargoWithoutCi();

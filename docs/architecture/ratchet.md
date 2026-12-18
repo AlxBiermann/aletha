@@ -218,3 +218,54 @@
     (#799, [init-gate.md](init-gate.md#sarif-steps)); the CLI passes the steps of the detected
     build tools' lint presets, ruff on a uv, Poetry or pip root
     ([init-gate.md](init-gate.md#lint-presets-of-the-build-tools)).
+
+## Propose a pinned upgrade (#1057)
+
+`aletha ratchet plan-upgrade` prints review data. It grants no allowance, changes no file or
+index, runs no linter or repository code, installs nothing and never fetches. Neither a lockfile
+diff nor running the old config with new binaries proves what changed. A regular new rule alone
+still uses `--admit-new-rules` and the gate's conditional admission.
+
+1. Before the base commit S, the owner opts in by protecting `.aletha/ratchet-upgrade.json`
+   (outside `.aletha/ratchet/`) and each file to edit in `protectedPaths`. S must have a regular
+   schema-2 `.aletha/baseline.json` and no proposal. Migrate schema 1 with `--measure` or lower
+   old slack separately. Use complete clean checkouts and fresh files outside them.
+2. At S run **all** old tools with S's pinned versions and configs, in S's root. From that same
+   root run `aletha ratchet update --init --baseline "$scratch/before.json" <report flags>`,
+   with a previously unused path and the normal `--eslint-json` and/or `--sarif` flags. A scratch
+   snapshot is the result, not a raw report to move between roots. Its counts and every sorted
+   measurement must equal S's, ignoring only S's historical `cleared`.
+3. Commit just the intended edits on a descendant of S. Use existing regular files with unchanged
+   modes: `eslint.config.ratchet.mjs`, root `package.json`, a root JS package-manager lockfile or
+   an exact preset config or pin (`LINT_PRESET_ROWS`, including secondary steps). Not any file
+   under the admission folder, not policy, gate, installed record, baseline or source. In the
+   candidate root repeat step 2 with the new pins and configs, **once per phase** with all that
+   phase's tools, into unused `static.json` and `exec.json` paths. Never substitute an empty run
+   for a failed, partial, missing or stale report. Stop if a tool failed.
+4. In the clean candidate root, with the local remote-tracking ref pointing at S, run:
+
+   ```sh
+   aletha ratchet plan-upgrade --base refs/remotes/origin/main \
+     --before "$scratch/before.json" --static "$scratch/static.json" \
+     --exec "$scratch/exec.json" --reason "Explain the increase" >"$scratch/proposal.json"
+   ```
+
+   Omit only a phase the candidate does not have. At least one is required. Each option and
+   scratch file is used once. Snapshots have schema 2 without `cleared`; the two phases cannot
+   share a rule id, even across files. The policy, baseline, each snapshot and the entire
+   proposal are each limited to 4 MiB (4,194,304 UTF-8 bytes). Refusals exit 1 with diagnostics
+   on stderr and no JSON. Success lists the added file/rule counts and extra measurements on
+   stderr. Stdout is one schema-1 document: `from` (S's full commit id), nonblank `reason`,
+   sorted `changes` (path and new `blob` id), and the supplied `static` and/or `exec` snapshots.
+   No commands or report paths.
+
+The exact next baseline is the snapshot union, lowering discarded counts and retaining known
+rules with no remaining findings under `cleared`. A known rule, including a cleared one, must
+rise in some file. A growing measured count must retain all old values, duplicates included;
+only the extra measurements enter. Otherwise compare descending values by position as usual.
+
+**Owner review:** reproduce the complete old and new invocations with the intended binaries,
+configs and roots. A clean tool, a missing tool and a stale clean result can look identical in
+the data. Inspect the entire diff, especially scripts in manifests. The proposal does not
+establish row eligibility or approve itself. Only a separate owner-reviewed proposal already
+merged alone on the protected default branch could serve as approval, never a PR's own copy.

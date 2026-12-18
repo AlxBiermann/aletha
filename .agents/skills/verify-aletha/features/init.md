@@ -46,7 +46,7 @@ status: verified
   `.aletha/corrections.jsonl`; `eslint.config.ratchet.mjs` on a root with `package.json`; each
   detected build tool's lint preset config (`.aletha/ratchet/ruff.toml` for uv, Poetry and pip,
   `.aletha/ratchet/.golangci.yml` for Go, `.aletha/ratchet/clippy.toml` for Cargo,
-  `.aletha/ratchet/phpmd.yml` for Composer);
+  `.aletha/ratchet/phpmd.yml` for Composer, `.aletha/ratchet/checkstyle.xml` for Maven);
   with CI `github-actions`, `.github/workflows/aletha.yml`; `AGENTS.md` (at most 40 lines; on a
   root with the ratchet its rules name the ratchet's `update` and `admit` commands and that the
   gate accepts admitted counts only in a change to the ratchet config, the root `package.json` or
@@ -54,7 +54,7 @@ status: verified
   `.aletha/ratchet/` or the preset's admission paths, `pyproject.toml` and the lockfile for ruff,
   `go.mod` and `go.sum` for golangci-lint, `Cargo.toml`, `.cargo/config.toml`,
   `rust-toolchain.toml` and `rust-toolchain` for clippy, `composer.json` and `composer.lock` for
-  PHPMD, with `psalm.xml` and `psalm.xml.dist` for Psalm; with a build tool they name `aletha` among what is
+  PHPMD, with `psalm.xml` and `psalm.xml.dist` for Psalm, `pom.xml` for Checkstyle; with a build tool they name `aletha` among what is
   upgraded and `.aletha/gate.json` among those paths, #821, and without ESLint and a lint preset
   no config a rule is turned on in);
   `.gitignore` with the line `.aletha/.cache/`; last `.aletha/installed.json`.
@@ -65,7 +65,7 @@ status: verified
   `references/vue.md` for Vue's Vite preview and pnpm install checks),
   `.aletha/policy.json`, `.aletha/gate.json`, `eslint.config.ratchet.mjs`, `.aletha/ratchet/ruff.toml`,
   `.aletha/ratchet/.golangci.yml`, `.aletha/ratchet/clippy.toml`, `.aletha/ratchet/phpmd.yml`,
-  `.github/workflows/aletha.yml` and `AGENTS.md` that the run creates,
+  `.aletha/ratchet/checkstyle.xml`, `.github/workflows/aletha.yml` and `AGENTS.md` that the run creates,
   `{"written": h, "rendered": h}` with `h` = `sha256:` and the SHA-256 of the file's bytes. A
   kept file gets no entry; the hook files, `.claude/skills`, the corrections file and
   `.gitignore` are never recorded. A second run renders the same bytes and reports it `kept`; a
@@ -133,7 +133,7 @@ status: verified
   (no script rows), no `eslint.config.ratchet.mjs` is written, the workflow
   has no npm install step (its build tools' toolchain steps only), and neither the next
   steps nor the `AGENTS.md` text name ESLint or the plugin (`gate workflow` without `--install`);
-  without a lint preset the baseline next step names no install
+  without a linter to install the baseline next step names no install
   (`Create the baseline and commit .aletha/baseline.json:`).
 - A root with a build tool (with or without `package.json`) gets Aletha's own rules (#821) as one
   SARIF step `aletha-rules` of the `ratchet` row (phase `static`), after the lint presets' steps,
@@ -144,6 +144,15 @@ status: verified
   The baseline next step, the gate step and the `AGENTS.md` text read the same steps, so the
   first baseline holds the rules' findings. A root with `package.json` alone gets no such step:
   its gate config is byte for byte the one without it.
+- A Maven root gets `.aletha/ratchet/checkstyle.xml` (#828) with `CyclomaticComplexity` 10,
+  `ParameterNumber` 4, `NestedIfDepth`, `NestedForDepth` and `NestedTryDepth` 2 (three levels
+  allowed), `MethodLength` 60 (`countEmpty=false`) and `FileLength` 400 including comments
+  and blanks. Only `ratchet-exec` runs Maven: `mvn -B -q` or `./mvnw -B -q` with `mvnw`,
+  Build Helper 3.9.0 to add each module's test sources, then the Checkstyle 3.6.0 plugin.
+  The step checks Maven's plugin configuration events for the root config and requires
+  a separate SARIF file for each reactor coordinate under
+  `.aletha/.cache/ratchet-checkstyle/`. Both rows admit on `.aletha/ratchet`, `.aletha/gate.json`
+  and `pom.xml`. The first baseline runs both steps but names no Checkstyle install.
 - A Python root (uv, Poetry, pip; rivals excepted) gets ruff's lint preset (#802):
   `.aletha/ratchet/ruff.toml` sets `respect-gitignore = false` (no unprotected `.gitignore` or
   `.ignore` line hides a tracked file), `exclude` with ruff's default list without `dist`
@@ -364,13 +373,18 @@ the next steps and the `AGENTS.md`, the first next step installing clippy with t
 command over the clippy and `aletha-rules` steps, ``- After upgrading clippy or aletha or turning a rule on in `.aletha/ratchet/clippy.toml`,``
 and the admission paths ending `` `.aletha/gate.json`; `` in the text, `gate run --only skills,corrections`
 green, the manifest with the workflow's and the clippy config's entries, and a second run with `13 kept`. Last, in
-copies of `fixtures/init/detect/mixed/`
+a copy of `fixtures/init/detect/mixed/pom.xml` alone: the Checkstyle config, baseline step
+without an install, `maven-verify`, `ratchet-exec` running the pinned plugins and `ratchet`
+running only Aletha's own rules. The drive needs no Maven. `packages/cli/src/init/lint-presets.test.ts`
+judges the real reactor logs under `fixtures/sarif/checkstyle/` and checks that a failed
+wrapper, missing module report, source filter or conflicting config stops the row, including
+in a symlinked working directory. In copies of `fixtures/init/detect/mixed/`
 (`package.json`, `package-lock.json`, `pom.xml`): the rows of the written `.aletha/gate.json` up to
-`ratchet` are `maven-verify=mvn -B verify` and `ratchet (static)`; with `mvnw` and a `test` script
-added, `test=npm run test`, `maven-verify=./mvnw -B verify`, `ratchet (static)`; with
+`ratchet` are `maven-verify=mvn -B verify`, `ratchet-exec` and `ratchet (static)`; with `mvnw` and a `test` script
+added, `test=npm run test`, `maven-verify=./mvnw -B verify`, `ratchet-exec` using `./mvnw`, `ratchet (static)`; with
 `pyproject.toml`, `uv.lock` and `poetry.lock` added, exit 0, the next step naming
 `uv.lock (uv) and poetry.lock (poetry)` and both candidate `pytest` rows, and only `maven-verify`
-before `ratchet`; with an empty `.github/workflows/ci.yml` added, a written workflow whose `judge`
+and `ratchet-exec` before `ratchet`; with an empty `.github/workflows/ci.yml` added, a written workflow whose `judge`
 runs `actions/setup-node`, `actions/setup-java`, then `Install base/` and `Install pr/`, equal to
 the output of `gate workflow --cli … --install 'npm ci --ignore-scripts' --root .` there.
 The copy with `mvnw` declares an older plugin in `devDependencies`. The drive checks that `init`
@@ -388,9 +402,9 @@ above, then the `aletha-rules` step, judging `.aletha/.cache/ratchet-ruff/*.sari
 without `edit`, the manifest with the config's entry, the next step installing ruff with
 `uv add --dev ruff` before the baseline command over both steps, the gate step naming `ratchet` red, an
 `AGENTS.md` naming `.aletha/ratchet/`, `pyproject.toml`, `uv.lock` and `.aletha/gate.json` and no ESLint, and a
-second run with `9 kept`. Last, the mixed fixture with `pyproject.toml` and `uv.lock`: both
+second run with `9 kept`. Last, the mixed fixture with `pyproject.toml` and `uv.lock`: all three
 configs created, the next step installing ESLint's packages and ruff, the rows
-`maven-verify`, `pytest`, `ratchet (static)`, one `ratchet` row running ESLint, then ruff, with
+`maven-verify`, `pytest`, `ratchet-exec`, `ratchet (static)`, one `ratchet` row running ESLint, then ruff, with
 ESLint's `edit`. The drive installs no ruff; `packages/cli/src/init/lint-presets.test.ts` judges
 logs ruff wrote (`fixtures/sarif/ruff/`). Then a Go root, once with `go.mod` alone and once with
 `go.work` alone (harness codex): `build tools: go (go.mod)` (or `go.work`),
