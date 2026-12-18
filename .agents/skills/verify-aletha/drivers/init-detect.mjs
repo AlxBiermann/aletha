@@ -24,6 +24,7 @@ const REFERENCE = {
   next: "stack: next (dependency next)",
   electron: "stack: electron (dependency electron)",
   solid: "stack: solid (dependency solid-js)",
+  angular: "stack: angular (dependency @angular/core)",
 };
 const HARNESSES = "init/detect/harnesses";
 const TWO_LOCKFILES = "init/detect/two-lockfiles";
@@ -39,7 +40,9 @@ const SOLID = "init/detect/solid";
 const UNTRACKED = ["node_modules", "dist", ".next"];
 const NODE =
   "stack: node (no dependency electron, next, @angular/core, nuxt, vue, solid-js, or vite with react)";
-const BARE = ["typescript: no", "build tools: none", "harness: none", "ci: none"];
+const NO_TOOLS = ["build tools: none", "harness: none", "ci: none"];
+const BARE = ["typescript: no", ...NO_TOOLS];
+const TYPESCRIPT = ["typescript: yes (dependency typescript)", ...NO_TOOLS];
 const NO_JAVASCRIPT = [
   "stack: none (no package.json)",
   "package manager: none (no package.json)",
@@ -104,12 +107,13 @@ function driveReference() {
   for (const [name, stack] of Object.entries(REFERENCE)) {
     const dir = referenceCopy(name);
     const { packageManager } = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
+    const facts = name === "angular" ? TYPESCRIPT : BARE;
     expectExact({
       label: `the reference fixture ${name} is recognised, read as a plain folder`,
       args: ["init", "detect"],
       cwd: dir,
       exit: 0,
-      out: text([stack, `package manager: pnpm (packageManager ${packageManager})`, ...BARE]),
+      out: text([stack, `package manager: pnpm (packageManager ${packageManager})`, ...facts]),
     });
   }
 }

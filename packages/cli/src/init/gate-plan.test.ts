@@ -434,7 +434,7 @@ describe("the planned gate and ratchet config, run by the real tools", SPAWNS, (
     expect(drift.report).toContain(`fix: ${plannedFix("map-drift")}`);
   });
 
-  it.each(["vite-react", "next", "electron", "solid"])(
+  it.each(["vite-react", "next", "electron", "solid", "angular"])(
     "is accepted by the runner in a copy of the %s reference fixture, its preset loaded",
     async (stack) => {
       const dir = plannedReference(stack);
@@ -446,9 +446,43 @@ describe("the planned gate and ratchet config, run by the real tools", SPAWNS, (
 
       expect(sh(dir, COMMANDS.init)).toMatchObject({ code: 0 });
       const ratchet = await gate(dir, ["ratchet"]);
+      expect(ratchet.green).toBe(true);
       expect(ratchet.report).toMatch(/^✔ ratchet$/m);
+
+      if (stack === "angular") {
+        const external = "src/app/app.component.html";
+        const inline = "src/app/todos.component.ts";
+        appendFileSync(join(dir, external), "<!-- added -->\n");
+        const path = join(dir, inline);
+        const source = readFileSync(path, "utf8");
+        writeFileSync(path, source.replace("<section", "<!-- added --><section"));
+        const edited = await gate(dir, ["ratchet"]);
+        expect(edited.red).toEqual(["ratchet"]);
+        expect(edited.report).toContain(`${external}: aletha/no-comments 1 > 0 allowed`);
+        expect(edited.report).toContain(`${inline}: aletha/no-comments 1 > 0 allowed`);
+      }
     },
   );
+
+  it("rejects a setup-time subscribe added to the Angular reference fixture", async () => {
+    const dir = plannedReference("angular");
+    expect(sh(dir, COMMANDS.init)).toMatchObject({ code: 0 });
+    expect(await gate(dir, ["ratchet"])).toEqual(GREEN_RATCHET);
+
+    const file = "src/app/app.component.ts";
+    const app = join(dir, file);
+    const source = readFileSync(app, "utf8");
+    const setup = "constructor() {";
+    expect(source).toContain(setup);
+    const subscribe = "interval(1000).subscribe((n) => this.count.set(n));";
+    const edited = source.replace(setup, `${setup}\n    ${subscribe}`);
+    writeFileSync(app, `import { interval } from "rxjs";\n${edited}`);
+
+    const grown = await gate(dir, ["ratchet"]);
+    expect(grown.green).toBe(false);
+    expect(grown.red).toEqual(["ratchet"]);
+    expect(grown.report).toContain(`${file}: aletha/no-unmanaged-subscribe 1 > 0 allowed`);
+  });
 
   it("rejects a derived effect added to the Solid reference fixture after the baseline", async () => {
     const dir = plannedReference("solid");
