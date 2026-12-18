@@ -45,6 +45,16 @@
       "transcript": ".aletha/evidence/1074/P4.txt",
       "sourceHash": "991602d5d78465d596966e7c409aedb4873b511f4668ef13be5ba8430eb51ff1",
       "changeHash": "0aef608f00e76d85d9c5c7e94850610f902c7576d40c7fe6edc727effe6a12a4"
+    },
+    {
+      "id": "P5",
+      "claim": "The static gate passes on the reviewed System One contract",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1074/P5.txt",
+      "sourceHash": "5ebc27006283f015b91bd0b5779fbd71d5a80e035852ab2ff79aac7a98d5226d",
+      "changeHash": "0aef608f00e76d85d9c5c7e94850610f902c7576d40c7fe6edc727effe6a12a4"
     }
   ]
 }
