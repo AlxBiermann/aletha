@@ -23,7 +23,8 @@
   no IO. Only `typesafe` reads `env.TYPESAFE_API_KEY`, for `https://api.typesafe.ai/v1/systemone`.
   Local requests go directly to numeric loopback, without DNS, proxy or credentials. Neither
   provider follows redirects. Gate, ratchet and map cannot reach the client, even indirectly
-  through a helper or the CLI package entry.
+  through a helper or the CLI package entry. Use literal import targets in those dependency
+  chains: a computed or wrapped dynamic import can hide an edge from dependency-cruiser.
 - `eslint-plugin` runs inside ESLint, wherever ESLint runs, and reaches the gate only as a bundle
   of `pnpm promote` (#170): its source (tests excepted) imports only its own non-test `src` files,
   its `package.json`, `core` through its entry, and `eslint` with `import type`; no Node builtin,

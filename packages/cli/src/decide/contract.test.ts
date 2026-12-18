@@ -64,8 +64,8 @@ describe.each([local, hosted])("adapter contract $provider", (decisionModel) => 
       }),
     );
     const body = fetcher.mock.calls[0]?.[1]?.body;
-    if (typeof body !== "string") throw new Error("expected a JSON string");
-    expect(JSON.parse(body)).toEqual({ model: decisionModel.model, ...request });
+    const wire: unknown = await new Response(body).json();
+    expect(wire).toEqual({ model: decisionModel.model, ...request });
   });
 
   it("discards all advice when one answer does not match", async () => {
@@ -170,5 +170,8 @@ describe("access boundary", () => {
       }),
     );
     expect(JSON.stringify(fetcher.mock.calls).split(env.TYPESAFE_API_KEY)).toHaveLength(2);
+    expect(await new Response(fetcher.mock.calls[0]?.[1]?.body).text()).not.toContain(
+      env.TYPESAFE_API_KEY,
+    );
   });
 });

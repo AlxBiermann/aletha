@@ -6,5 +6,6 @@ export const typesafe: Provider = (_config, env) => {
   return {
     url: "https://api.typesafe.ai/v1/systemone",
     headers: { Authorization: `Bearer ${key}` },
+    acceptsModel: (name) => !name.includes(key),
   };
 };

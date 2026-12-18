@@ -226,6 +226,17 @@ describe("retry and timeout", () => {
     });
   });
 
+  it("does not let native fetch replay a POST on HTTP 421", async () => {
+    let calls = 0;
+    const url = await listen((_req, res) => {
+      calls++;
+      if (calls === 1) res.writeHead(421).end();
+      else res.end(JSON.stringify(reply));
+    });
+    await expect(decide(local(url), env, request)).resolves.toEqual({ skipped: "HTTP 421" });
+    expect(calls).toBe(1);
+  });
+
   it.each([401, 500])("does not retry HTTP %i", async (status) => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status }));
     await expect(decide(hosted, env, request, fetcher)).resolves.toEqual({
@@ -269,6 +280,28 @@ describe("retry and timeout", () => {
 
 describe("safe failure", () => {
   const echo = `${env.TYPESAFE_API_KEY} ${request.state} https://private.invalid/marker`;
+  it.each(["101 Switching Protocols", "099 Invalid", "600 Invalid"])(
+    "rejects an invalid final status %s on loopback",
+    async (status) => {
+      const url = await listen((_req, res) => {
+        res.socket?.end(`HTTP/1.1 ${status}\r\nConnection: close\r\nContent-Length: 3\r\n\r\nbad`);
+      });
+      await expect(decide(local(url), env, request)).resolves.toEqual({ skipped: "network error" });
+    },
+  );
+
+  it.each([`Bearer ${env.TYPESAFE_API_KEY}`, request.state])(
+    "discards a successful reply echoing private data in its model: %s",
+    async (model) => {
+      const fetcher = vi
+        .fn<typeof fetch>()
+        .mockResolvedValue(Response.json({ ...reply, model: `echo: ${model}` }));
+      await expect(decide(hosted, env, request, fetcher)).resolves.toEqual({
+        skipped: "invalid response",
+      });
+    },
+  );
+
   it.each([
     ["network error", () => Promise.reject(new Error(echo))],
     ["invalid JSON", () => Promise.resolve(new Response(echo))],

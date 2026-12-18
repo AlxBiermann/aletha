@@ -1,3 +1,50 @@
+const { globSync, readFileSync } = require("node:fs");
+const ts = require("typescript");
+
+const deterministic = /^packages\/cli\/src\/(gate|ratchet|map)\//;
+
+// depcruise sees import("x"), but not import(("x")), import("x" as const) or a computed
+// target. Treat a module with such an opaque edge as an unsafe destination too. The Stage 0
+// parity tests load untyped tools by file URL; that test-only loader isn't a source import.
+function opaqueImport(file) {
+  const text = readFileSync(file, "utf8");
+  if (!/\b(?:import|require)\s*[(/]/.test(text)) return false;
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest);
+  function visit(node) {
+    if (!ts.isCallExpression(node)) return ts.forEachChild(node, visit);
+    const dynamic = node.expression.kind === ts.SyntaxKind.ImportKeyword;
+    const requireCall = ts.isIdentifier(node.expression) && node.expression.text === "require";
+    if (!dynamic && !requireCall) return ts.forEachChild(node, visit);
+    const arg = node.arguments[0];
+    if (!arg || ts.isStringLiteralLike(arg)) return ts.forEachChild(node, visit);
+    if (!file.endsWith(".test.ts") || !dynamic) return true;
+    // The test-only tools loader takes a tools/...mjs literal, or a path parameter of
+    // stage0() whose callers supply those literals. Do not exempt arbitrary file URLs.
+    const name = arg.getText(source);
+    if (/^pathToFileURL\(join\(REPO_ROOT, "tools\/[\w/-]+\.mjs"\)\)\.href$/.test(name))
+      return false;
+    if (name !== "pathToFileURL(join(REPO_ROOT, path)).href") return true;
+    const calls = text.match(/\bstage0\([^)]*\)/g);
+    return !calls?.every((call) => /^stage0\("tools\/[\w/-]+\.mjs"\)$/.test(call));
+  }
+  return visit(source);
+}
+
+function decisionTargets() {
+  const paths = ["^packages/cli/src/decide/", "^@aletha/cli$"];
+  for (const file of globSync("packages/**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}", {
+    exclude: ["**/node_modules/**"],
+  })) {
+    if (!opaqueImport(file)) continue;
+    // Reachability considers other modules only, not the starting module itself.
+    if (deterministic.test(file)) {
+      throw new Error(`decision-isolation: ${file}: use a literal dynamic import`);
+    }
+    paths.push(`^${RegExp.escape(file)}$`);
+  }
+  return paths;
+}
+
 // Every way an npm package can be reached, listed in the package.json or not.
 const NPM_DEPENDENCY_TYPES = [
   "npm",
@@ -97,9 +144,8 @@ module.exports = {
       severity: "error",
       comment:
         "Gate, ratchet and map must not reach advisory decisions, even through helpers or the CLI package entry.",
-      from: { path: "^packages/cli/src/(gate|ratchet|map)/" },
-      // A package self-reference can remain a bare specifier in the graph.
-      to: { path: "^(packages/cli/src/decide/|@aletha/cli$)", reachable: true },
+      from: { path: deterministic.source },
+      to: { path: decisionTargets(), reachable: true },
     },
     {
       name: "tracker-entry-only",
@@ -119,6 +165,11 @@ module.exports = {
   ],
   options: {
     tsPreCompilationDeps: true,
+    // Follow exports-only workspace helpers through pnpm links, not just relative imports.
+    enhancedResolveOptions: {
+      exportsFields: ["exports"],
+      conditionNames: ["node", "import", "default"],
+    },
     tsConfig: { fileName: "tsconfig.base.json" },
     doNotFollow: { path: "node_modules" },
   },

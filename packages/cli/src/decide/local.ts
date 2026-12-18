@@ -16,8 +16,15 @@ function receive(response: http.IncomingMessage, handler: Handler): void {
   response.on("error", (error) => {
     handler.onError(error);
   });
+  // Fetch only creates a body for a final status. Never call onData/onComplete without one.
+  const status = response.statusCode;
+  if (!status || status < 200 || status > 599) {
+    response.destroy();
+    handler.onError(new Error("invalid final HTTP status"));
+    return;
+  }
   // No response headers are needed: in particular, never pass Location or cookies on.
-  handler.onHeaders(response.statusCode ?? 500, [], () => response.resume(), "");
+  handler.onHeaders(status, [], () => response.resume(), "");
   response.on("data", (chunk: Buffer) => {
     if (!handler.onData(chunk)) response.pause();
   });
@@ -26,7 +33,7 @@ function receive(response: http.IncomingMessage, handler: Handler): void {
   });
 }
 
-function direct(url: URL, body: string) {
+function direct(url: URL, body: Uint8Array) {
   return {
     dispatch(_options: unknown, handler: Handler) {
       const client = url.protocol === "https:" ? https : http;
@@ -41,6 +48,10 @@ function direct(url: URL, body: string) {
       });
       request.on("response", (response) => {
         receive(response, handler);
+      });
+      request.on("upgrade", (_response, socket) => {
+        socket.destroy();
+        handler.onError(new Error("unexpected protocol upgrade"));
       });
       handler.onConnect((error) => request.destroy(error));
       request.end(body);

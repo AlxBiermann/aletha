@@ -9,7 +9,8 @@ import {
 interface Target {
   readonly url: string;
   readonly headers?: Record<string, string>;
-  readonly direct?: (body: string) => object;
+  readonly acceptsModel?: (name: string) => boolean;
+  readonly direct?: (body: Uint8Array) => object;
 }
 
 export type Provider = (
@@ -20,10 +21,24 @@ export type Provider = (
 type Advice = DecisionResult | { skipped: string };
 const BACKOFF: readonly number[] = [1000, 2000];
 
-async function answer(request: DecisionRequest, response: Response): Promise<Advice> {
+async function answer(
+  target: Target,
+  request: DecisionRequest,
+  response: Response,
+): Promise<Advice> {
   try {
     const input: unknown = await response.json();
-    return parseDecisionResponse(request, input) ?? { skipped: "invalid response" };
+    const result = parseDecisionResponse(request, input);
+    // Answer labels and legends must already match the request. The answering model is
+    // the only free text returned by the peer.
+    if (
+      !result ||
+      target.acceptsModel?.(result.model) === false ||
+      (request.state !== "" && result.model.includes(request.state))
+    ) {
+      return { skipped: "invalid response" };
+    }
+    return result;
   } catch (error) {
     return { skipped: error instanceof SyntaxError ? "invalid JSON" : "body read failed" };
   }
@@ -35,20 +50,29 @@ async function send(
   fetcher: typeof fetch,
   signal: AbortSignal,
 ): Promise<Advice> {
-  const body = JSON.stringify(request);
+  const bytes = new TextEncoder().encode(JSON.stringify(request));
   const init = {
     method: "POST",
     redirect: "manual",
     credentials: "omit",
     headers: { "Content-Type": "application/json", ...target.headers },
-    ...(target.direct && { dispatcher: target.direct(body) }),
-    body,
+    ...(target.direct && { dispatcher: target.direct(bytes) }),
+    duplex: "half",
     signal,
   } as const;
   for (let attempt = 0; ; attempt++) {
     signal.throwIfAborted();
-    const response = await fetcher(target.url, init);
-    if (response.ok) return answer(request, response);
+    // A replayable body lets Node fetch silently resend a POST on HTTP 421. Only this
+    // loop may initiate a retry, with a fresh one-shot body each time.
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(bytes);
+        controller.close();
+      },
+    });
+    const response = await fetcher(target.url, { ...init, body });
+    signal.throwIfAborted();
+    if (response.ok) return answer(target, request, response);
     // Never consume an error page or wait for the other end to acknowledge cancellation.
     void response.body?.cancel().catch(() => undefined);
     const status = response.status;
