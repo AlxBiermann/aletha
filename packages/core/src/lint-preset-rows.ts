@@ -489,6 +489,24 @@ const CHECKSTYLE_CONFIG: LintConfigFile = {
 };
 
 /**
+ * A POM can skip Checkstyle, redirect its output, or override configLocation despite -D. An
+ * independent goal marks every reactor project under the fresh reports folder, mirroring its
+ * absolute build directory. Check both the report and the config the plugin actually copied
+ * there. `find -exec ... +` passes paths as arguments and propagates a failed comparison.
+ */
+function checkstyleReports(): string {
+  return [
+    `find ${REPORTS}modules -name '*.module' -exec sh -c 'for marker do`,
+    `path=\${marker#${REPORTS}modules}; name=\${marker##*/};`,
+    `[ -s "${REPORTS}\${name%.module}.sarif" ] ||`,
+    `{ echo "Checkstyle: missing report for \${name%.module}; check skip and outputFile" >&2; exit 1; };`,
+    `cmp -s ${CHECKSTYLE_CONFIG.path} "\${path%/*}/checkstyle-checker.xml" ||`,
+    `{ echo "Checkstyle: conflicting configLocation for \${name%.module}" >&2; exit 1; };`,
+    "done' sh {} +",
+  ].join(" ");
+}
+
+/**
  * The plugin has no user property for `includeTestSourceDirectory`. Add each project's test
  * source directory to its source roots for this invocation only. Single quotes leave expansion
  * to Maven: one root config and one log per reactor coordinate, even with repeated artifact ids.
@@ -499,12 +517,16 @@ function checkstyleRun(maven: string): string {
   return [
     `${maven} -B -q org.codehaus.mojo:build-helper-maven-plugin:3.9.0:add-source`,
     "'-Dsources=${project.build.testSourceDirectory}'",
+    "org.codehaus.mojo:properties-maven-plugin:1.5.0:write-project-properties",
+    "-Dproperties.includedPropertyKeys=aletha.checkstyle.marker",
+    `'-Dproperties.outputFile=${root}/${REPORTS}modules\${project.build.directory}/checkstyle-${moduleId}.module'`,
     "org.apache.maven.plugins:maven-checkstyle-plugin:3.6.0:check",
     `'-Dcheckstyle.config.location=${root}/${CHECKSTYLE_CONFIG.path}'`,
     "-Dcheckstyle.output.format=sarif -Dcheckstyle.failOnViolation=false",
     "-Dcheckstyle.consoleOutput=false -Dcheckstyle.console=false",
     "-Dcheckstyle.includeResources=false -Dcheckstyle.includeTestResources=false",
     `'-Dcheckstyle.output.file=${root}/${REPORTS}checkstyle-${moduleId}.sarif'`,
+    `&& ${checkstyleReports()}`,
   ].join(" ");
 }
 

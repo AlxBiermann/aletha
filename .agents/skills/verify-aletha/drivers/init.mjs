@@ -898,6 +898,10 @@ function checkstyleRow(dir, command) {
   const required = [
     `rm -rf ${CHECKSTYLE_REPORTS} && mkdir -p ${CHECKSTYLE_REPORTS} && ( ${command} -B -q `,
     "org.codehaus.mojo:build-helper-maven-plugin:3.9.0:add-source '-Dsources=${project.build.testSourceDirectory}'",
+    "org.codehaus.mojo:properties-maven-plugin:1.5.0:write-project-properties",
+    "modules${project.build.directory}/checkstyle-${project.groupId}@${project.artifactId}@${project.version}.module",
+    `&& find ${CHECKSTYLE_REPORTS}/modules `,
+    "cmp -s .aletha/ratchet/checkstyle.xml",
     "org.apache.maven.plugins:maven-checkstyle-plugin:3.6.0:check",
     "'-Dcheckstyle.config.location=${maven.multiModuleProjectDirectory}/.aletha/ratchet/checkstyle.xml'",
     "-Dcheckstyle.output.format=sarif -Dcheckstyle.failOnViolation=false",

@@ -213,6 +213,9 @@ describe("LINT_PRESET_ROWS", () => {
     const args = [
       "-B -q org.codehaus.mojo:build-helper-maven-plugin:3.9.0:add-source",
       "'-Dsources=${project.build.testSourceDirectory}'",
+      "org.codehaus.mojo:properties-maven-plugin:1.5.0:write-project-properties",
+      "-Dproperties.includedPropertyKeys=aletha.checkstyle.marker",
+      "'-Dproperties.outputFile=${maven.multiModuleProjectDirectory}/{reports}modules${project.build.directory}/checkstyle-${project.groupId}@${project.artifactId}@${project.version}.module'",
       "org.apache.maven.plugins:maven-checkstyle-plugin:3.6.0:check",
       "'-Dcheckstyle.config.location=${maven.multiModuleProjectDirectory}/.aletha/ratchet/checkstyle.xml'",
       "-Dcheckstyle.output.format=sarif -Dcheckstyle.failOnViolation=false",
@@ -225,10 +228,10 @@ describe("LINT_PRESET_ROWS", () => {
       [["pom.xml", "mvnw"], "./mvnw"],
     ] as const) {
       const { steps } = lintPresetAt(row, entries);
-      expect(steps).toEqual([
+      expect(steps[0]?.run.startsWith(`${command} ${args} && find {reports}modules `)).toBe(true);
+      expect(steps).toMatchObject([
         {
           id: "checkstyle",
-          run: `${command} ${args}`,
           phase: "exec",
           admission: [".aletha/gate.json", "pom.xml"],
         },

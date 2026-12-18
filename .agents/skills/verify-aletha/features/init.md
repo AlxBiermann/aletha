@@ -148,8 +148,9 @@ status: verified
   `ParameterNumber` 4, `NestedIfDepth`, `NestedForDepth` and `NestedTryDepth` 2 (three levels
   allowed), `MethodLength` 60 (`countEmpty=false`) and `FileLength` 400 including comments
   and blanks. Only `ratchet-exec` runs Maven: `mvn -B -q` or `./mvnw -B -q` with `mvnw`,
-  Build Helper 3.9.0 to add each module's test sources, then the Checkstyle 3.6.0 plugin
-  with the root config. Each reactor coordinate writes a separate SARIF file under
+  Build Helper 3.9.0 to add each module's test sources, Properties 1.5.0 to mark each
+  build directory, then the Checkstyle 3.6.0 plugin with the root config. The step checks
+  that config and a separate SARIF file for each reactor coordinate under
   `.aletha/.cache/ratchet-checkstyle/`. Both rows admit on `.aletha/ratchet`, `.aletha/gate.json`
   and `pom.xml`. The first baseline runs both steps but names no Checkstyle install.
 - A Python root (uv, Poetry, pip; rivals excepted) gets ruff's lint preset (#802):
@@ -376,7 +377,7 @@ a copy of `fixtures/init/detect/mixed/pom.xml` alone: the Checkstyle config, bas
 without an install, `maven-verify`, `ratchet-exec` running the pinned plugins and `ratchet`
 running only Aletha's own rules. The drive needs no Maven. `packages/cli/src/init/lint-presets.test.ts`
 judges the real reactor logs under `fixtures/sarif/checkstyle/` and checks that a failed
-wrapper stops the row. In copies of `fixtures/init/detect/mixed/`
+wrapper, missing module report or conflicting config stops the row. In copies of `fixtures/init/detect/mixed/`
 (`package.json`, `package-lock.json`, `pom.xml`): the rows of the written `.aletha/gate.json` up to
 `ratchet` are `maven-verify=mvn -B verify`, `ratchet-exec` and `ratchet (static)`; with `mvnw` and a `test` script
 added, `test=npm run test`, `maven-verify=./mvnw -B verify`, `ratchet-exec` using `./mvnw`, `ratchet (static)`; with
