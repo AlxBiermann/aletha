@@ -13,7 +13,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseRoundsFile } from "@aletha/core";
 import { afterEach, describe, expect, it } from "vitest";
-import { runCli } from "../testing/index.ts";
+import { initScratchGit, runCli } from "../testing/index.ts";
 
 // #866: `aletha gate run --record pre-push` appends a red run to the ticket's rounds file; a
 // recording that fails leaves the report and the exit code as they were.
@@ -70,7 +70,7 @@ function repo(branch = "bot/7-probe"): string {
   dirs.push(dir);
   cpSync(join(FIXTURES, "record"), dir, { recursive: true });
   for (const name of ["red.json", "green.json"]) cpSync(join(FIXTURES, name), join(dir, name));
-  git(dir, "init", "-q", "-b", "main");
+  initScratchGit({ cwd: dir, env: ENV, quiet: true, branch: "main" });
   git(dir, "add", "-A");
   git(dir, "commit", "-q", "-m", "base");
   if (branch !== "main") git(dir, "switch", "-q", "-c", branch);

@@ -3,7 +3,7 @@ import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { runCli } from "../testing/index.ts";
+import { initScratchGit, runCli } from "../testing/index.ts";
 
 const FIXTURES = resolve(import.meta.dirname, "../../../../fixtures/ratchet");
 const BASELINE = "baseline.json";
@@ -67,7 +67,7 @@ function branch(raisedFrom: string): string {
       { cwd: dir, env: ENV },
     ).status,
   ).toBe(0);
-  git(dir, "init", "-q", "-b", "main");
+  initScratchGit({ cwd: dir, env: ENV, quiet: true, branch: "main" });
   git(dir, "add", "-A");
   git(dir, "commit", "-qm", "base");
   git(dir, "update-ref", BASE, "HEAD");

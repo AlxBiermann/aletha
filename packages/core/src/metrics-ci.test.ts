@@ -506,7 +506,7 @@ describe("the CI-minutes columns of metrics summary", () => {
     expect(minutes("2026-11-02", 2)).toEqual([5.6, 2.8]);
     expect(minutes("2026-11-02", 1)).toEqual([2.6, 1.3]);
     expect(summaryCsv(summaryRows(rows, spec("2026-11-02", 2), data))).toMatch(
-      /,5\.6,2\.8,,0,,,,,\n$/,
+      /,5\.6,2\.8,,0,,,,,,\n$/,
     );
   });
 

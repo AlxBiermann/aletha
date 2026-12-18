@@ -1,0 +1,126 @@
+{
+  "schema": 1,
+  "issue": 1026,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "All five unchanged web and attach suites pass",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify/attach.test.ts packages/cli/src/verify/drive-web.test.ts packages/cli/src/verify/drive-web-media.test.ts packages/cli/src/verify/page.test.ts packages/cli/src/verify/perf.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1026/P1.txt",
+      "sourceHash": "60ca5e2b48b837ec07a33196ed0e5b3dea4a42c3b0f9d34e5369e3fa62b0102b",
+      "changeHash": "03c9fcbacdd549932aaeaff4c774a5b9b0e2d8ca9f9a813557031ebd51cc3056"
+    },
+    {
+      "id": "P2",
+      "claim": "Reject non-loopback endpoints, missing Playwright, perf stop before start and non-file state",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify/attach.test.ts packages/cli/src/verify/drive-web.test.ts packages/cli/src/verify/drive-web-media.test.ts packages/cli/src/verify/perf.test.ts -t \"refuses every endpoint|stop without a start is refused|a missing Playwright|a state path that is no file\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1026/P2.txt",
+      "sourceHash": "60ca5e2b48b837ec07a33196ed0e5b3dea4a42c3b0f9d34e5369e3fa62b0102b",
+      "changeHash": "03c9fcbacdd549932aaeaff4c774a5b9b0e2d8ca9f9a813557031ebd51cc3056"
+    },
+    {
+      "id": "P3",
+      "claim": "The five test files have no changes from origin/main",
+      "command": "git diff --exit-code origin/main -- packages/cli/src/verify/attach.test.ts packages/cli/src/verify/drive-web.test.ts packages/cli/src/verify/drive-web-media.test.ts packages/cli/src/verify/page.test.ts packages/cli/src/verify/perf.test.ts",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1026/P3.txt",
+      "sourceHash": "60ca5e2b48b837ec07a33196ed0e5b3dea4a42c3b0f9d34e5369e3fa62b0102b",
+      "changeHash": "03c9fcbacdd549932aaeaff4c774a5b9b0e2d8ca9f9a813557031ebd51cc3056"
+    },
+    {
+      "id": "P4",
+      "claim": "An uninstalled Electron fixture fails closed and names the exact install command",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'node .agents/skills/verify-aletha/scripts/drive.mjs drive-electron'",
+      "expectExit": 1,
+      "expectOutput": "^✖ the fixture is not installed: run .pnpm --dir fixtures/reference/electron install --frozen-lockfile --ignore-scripts. first$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/1026/P4.txt",
+      "sourceHash": "60ca5e2b48b837ec07a33196ed0e5b3dea4a42c3b0f9d34e5369e3fa62b0102b",
+      "changeHash": "03c9fcbacdd549932aaeaff4c774a5b9b0e2d8ca9f9a813557031ebd51cc3056"
+    },
+    {
+      "id": "P5",
+      "claim": "Real Chromium covers web, attached browser survival, timeouts and failed starts",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs drive-web",
+      "expectExit": 0,
+      "expectOutput": "^drive drive-web: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1026/P5.txt",
+      "sourceHash": "60ca5e2b48b837ec07a33196ed0e5b3dea4a42c3b0f9d34e5369e3fa62b0102b",
+      "changeHash": "03c9fcbacdd549932aaeaff4c774a5b9b0e2d8ca9f9a813557031ebd51cc3056"
+    },
+    {
+      "id": "P6",
+      "claim": "Neither baseline table retains any of the seven target paths",
+      "command": "jq -e --argjson paths '[\"packages/cli/src/verify/attach-wait.ts\",\"packages/cli/src/verify/media-state.ts\",\"packages/cli/src/verify/page.ts\",\"packages/cli/src/verify/perf.ts\",\"packages/cli/src/verify/playwright.ts\",\"packages/cli/src/verify/session-start.ts\",\"packages/cli/src/verify/session.ts\"]' '. as $b | all($paths[]; . as $p | ($b.counts | has($p) | not) and ($b.values | has($p) | not))' .aletha/baseline.json",
+      "expectExit": 0,
+      "expectOutput": "true",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1026/P6.txt",
+      "sourceHash": "60ca5e2b48b837ec07a33196ed0e5b3dea4a42c3b0f9d34e5369e3fa62b0102b",
+      "changeHash": "03c9fcbacdd549932aaeaff4c774a5b9b0e2d8ca9f9a813557031ebd51cc3056"
+    },
+    {
+      "id": "P7",
+      "claim": "The new refactoring recipe cites ticket 1026",
+      "command": "sh -c 'git diff --unified=0 origin/main -- .agents/skills/work-ticket/references/refactoring.md | grep -E \"^[+]- [*][*]Shown in:[*][*] #[0-9]+\"'",
+      "expectExit": 0,
+      "expectOutput": "^[+]- [*][*]Shown in:[*][*] #1026$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1026/P7.txt",
+      "sourceHash": "60ca5e2b48b837ec07a33196ed0e5b3dea4a42c3b0f9d34e5369e3fa62b0102b",
+      "changeHash": "03c9fcbacdd549932aaeaff4c774a5b9b0e2d8ca9f9a813557031ebd51cc3056"
+    },
+    {
+      "id": "P8",
+      "claim": "The static gate passes after independent review",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1026/P8.txt",
+      "sourceHash": "60ca5e2b48b837ec07a33196ed0e5b3dea4a42c3b0f9d34e5369e3fa62b0102b",
+      "changeHash": "03c9fcbacdd549932aaeaff4c774a5b9b0e2d8ca9f9a813557031ebd51cc3056"
+    },
+    {
+      "id": "P9",
+      "claim": "The Electron driver satisfies the harness contract and appears in its list",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs doctor && node .agents/skills/verify-aletha/scripts/drive.mjs list",
+      "expectExit": 0,
+      "expectOutput": "^drive-electron$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1026/P9.txt",
+      "sourceHash": "60ca5e2b48b837ec07a33196ed0e5b3dea4a42c3b0f9d34e5369e3fa62b0102b",
+      "changeHash": "03c9fcbacdd549932aaeaff4c774a5b9b0e2d8ca9f9a813557031ebd51cc3056"
+    },
+    {
+      "id": "P10",
+      "claim": "The Electron feature map covers attach and the reference fixture",
+      "command": "grep -c -e '\"packages/cli/src/verify/attach\\*\"' -e '\"fixtures/reference/electron/\\*\\*\"' .agents/skills/verify-aletha/features/drive-electron.md",
+      "expectExit": 0,
+      "expectOutput": "^2$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1026/P10.txt",
+      "sourceHash": "60ca5e2b48b837ec07a33196ed0e5b3dea4a42c3b0f9d34e5369e3fa62b0102b",
+      "changeHash": "03c9fcbacdd549932aaeaff4c774a5b9b0e2d8ca9f9a813557031ebd51cc3056"
+    },
+    {
+      "id": "P11",
+      "claim": "Four focused attach tests cover existing, early and later windows and failed-start cleanup",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify/attach.test.ts -t \"reads a target event|waits for a window|attaches at once|closes the session again\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +4 passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1026/P11.txt",
+      "sourceHash": "60ca5e2b48b837ec07a33196ed0e5b3dea4a42c3b0f9d34e5369e3fa62b0102b",
+      "changeHash": "03c9fcbacdd549932aaeaff4c774a5b9b0e2d8ca9f9a813557031ebd51cc3056"
+    }
+  ]
+}

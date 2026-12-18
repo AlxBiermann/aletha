@@ -12,7 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { runCli } from "../testing/index.ts";
+import { initScratchGit, runCli } from "../testing/index.ts";
 import { GateRefusal, runGate } from "./index.ts";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
@@ -65,7 +65,7 @@ function demoRepo(name: string, checks: object[] = CHECKS): string {
   const dir = join(SCRATCH, name);
   cpSync(join(REPO_ROOT, "fixtures/feature-map/repo"), dir, { recursive: true });
   writeFileSync(join(dir, "gate.json"), JSON.stringify({ schema: 1, checks }));
-  git(dir, "init", "-q", "-b", "main");
+  initScratchGit({ cwd: dir, env: ENV, quiet: true, branch: "main" });
   git(dir, "add", "-A");
   git(dir, "commit", "-q", "-m", "base");
   git(dir, "update-ref", "refs/remotes/origin/main", "HEAD");
@@ -296,7 +296,7 @@ function selfHostTree(name: string, checks: object[] = SELF_HOST): string {
     cpSync(join(REPO_ROOT, file), join(dir, file), { recursive: true });
   }
   writeFileSync(join(dir, "gate.json"), JSON.stringify({ schema: 1, checks }));
-  git(dir, "init", "-q");
+  initScratchGit({ cwd: dir, env: ENV, quiet: true });
   return dir;
 }
 

@@ -20,7 +20,7 @@ import {
   parseSarifResults,
 } from "@aletha/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { runCli } from "../testing/index.ts";
+import { initScratchGit, runCli } from "../testing/index.ts";
 import { rulesCommand } from "./index.ts";
 import { AST_GREP_VERSION, RULES_DIR } from "./run.ts";
 import { LANGUAGE_EXTENSIONS, SUPPRESSION_MESSAGE } from "./suppressions.ts";
@@ -135,7 +135,11 @@ describe("aletha rules", () => {
 
   it("writes the SARIF log of the rules over files an ignore file or a hidden folder holds, without environments and build output", () => {
     const root = repo();
-    expect(spawnSync("git", ["init", "-q"], { cwd: root }).status).toBe(0);
+    const env = Object.fromEntries(
+      Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")),
+    );
+    initScratchGit({ cwd: root, env, quiet: true });
+    expect(existsSync(join(root, ".git/HEAD"))).toBe(true);
     writeFileSync(join(root, ".gitignore"), "timers.py\n");
     writeFileSync(join(root, ".ignore"), "comments.py\n");
     writeFileSync(join(root, ".git/info/exclude"), "test_skipped.py\n");

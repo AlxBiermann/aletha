@@ -1,5 +1,6 @@
 import {
   MetricsError,
+  addDays,
   changeRows,
   summaryCsv,
   summaryJson,
@@ -8,12 +9,45 @@ import {
   summarySpec,
   summaryText,
 } from "@aletha/core";
-import type { SummaryInput, SummaryRow, SummarySpec } from "@aletha/core";
+import type {
+  BaselinePoint,
+  LoggedCommit,
+  SummaryInput,
+  SummaryRow,
+  SummarySpec,
+} from "@aletha/core";
+import { readBaselineChange } from "./baseline.ts";
 import { MetricsFailure, readBundleAt, readFirstParentLog, resolveRef } from "./git.ts";
 import { readSnapshot } from "./snapshot.ts";
 import type { LoadedSnapshot } from "./snapshot.ts";
 
 const COMMAND = "metrics summary";
+
+/**
+ * Walk back to the version in force on the first day. Only read a changed blob if some
+ * requested day ends on that version. A child can predate its parent: the earliest committer
+ * date sharing the version determines the first day it can appear on.
+ */
+function readBaselines(commits: readonly LoggedCommit[], spec: SummarySpec, cwd: string) {
+  const points: BaselinePoint[] = [];
+  const first = addDays(spec.until, 1 - spec.days);
+  let until = spec.until;
+  let earliest: string | undefined;
+  for (let i = commits.length - 1; i >= 0; i--) {
+    const commit = commits[i];
+    if (!commit) continue;
+    if (earliest === undefined || commit.committedAt < earliest) earliest = commit.committedAt;
+    const day = earliest.slice(0, 10);
+    if (day > until) continue;
+    const violations = readBaselineChange(commit, cwd);
+    if (violations === undefined) continue;
+    points.push({ committedAt: earliest, violations });
+    if (day <= first) break;
+    until = addDays(day, -1);
+    earliest = undefined;
+  }
+  return points.reverse();
+}
 
 /** The output formats of `metrics summary`. */
 export const SUMMARY_FORMATS = ["text", "csv", "json"] as const;
@@ -66,7 +100,8 @@ export function readSummary(
   const sha = resolveRef(COMMAND, ref, cwd);
   const commits = readFirstParentLog(sha, cwd);
   const changes = changeRows(commits, (commit, dir) => readBundleAt(commit, dir, cwd));
-  return { sha, spec, rows: summaryRows(changes, spec, snapshot?.ci ?? null), snapshot };
+  const rows = summaryRows(changes, spec, snapshot?.ci ?? null, readBaselines(commits, spec, cwd));
+  return { sha, spec, rows, snapshot };
 }
 
 /**

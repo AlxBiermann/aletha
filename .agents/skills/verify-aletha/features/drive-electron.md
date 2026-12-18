@@ -2,7 +2,7 @@
 covers:
   - "packages/cli/src/verify/attach*"
   - "fixtures/reference/electron/**"
-last_verified: 2026-11-27
+last_verified: 2026-12-18
 status: verified
 ---
 
