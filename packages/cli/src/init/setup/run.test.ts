@@ -433,29 +433,29 @@ describe("aletha init on a repository that has some of the files", () => {
 });
 
 describe("aletha init: the inputs", () => {
+  const html = "@angular-eslint/template-parser, @angular-eslint/eslint-plugin-template";
   it.each([
-    ["Angular", { "@angular/core": "22" }, true],
-    ["Next and Angular", { next: "16", "@angular/core": "22" }, true],
-    ["React", { vite: "8", react: "19" }, false],
+    [{ "@angular/core": "22" }, true, html, false],
+    [{ next: "16", "@angular/core": "22" }, true, html, true],
+    [{ vite: "8", react: "19" }, true, "", true],
+    [{ vue: "3" }, false, "vue-eslint-parser", false],
+    [{ nuxt: "4" }, true, "vue-eslint-parser", false],
   ] as const)(
-    "names angular template dependencies only when needed: %s",
-    (stack, dependencies, angular) => {
-      const manifest = JSON.stringify({ dependencies, devDependencies: { typescript: "6" } });
+    "names angular template dependencies only when needed and vue-eslint-parser for Vue: %j",
+    (dependencies, ts, parser, react) => {
+      const devDependencies = ts ? { typescript: "6" } : {};
+      const manifest = JSON.stringify({ dependencies, devDependencies });
       const root = repo({ "package.json": manifest });
       const result = runInit({ root, repo: "acme/shop" });
       expect(result.code).toBe(0);
-      const packages = angular
-        ? ", @angular-eslint/template-parser, @angular-eslint/eslint-plugin-template"
-        : "";
+      const packages = [PLUGIN, ts && "typescript-eslint", parser].filter(Boolean).join(", ");
       const steps = result.out.slice(result.out.indexOf("next:") + 1);
-      expect(steps[0]).toContain(
-        `Install eslint, ${PLUGIN}, typescript-eslint${packages} as dev dependencies`,
-      );
+      expect(steps[0]).toContain(`Install eslint, ${packages} as dev dependencies`);
       expect(read(root, "package.json")).toBe(manifest);
       const config = read(root, RATCHET_ESLINT_CONFIG_PATH);
-      expect(config.includes("aletha.configs.angular.rules")).toBe(angular);
-      expect(config.includes("aletha.configs.react.rules")).toBe(stack !== "Angular");
-      expect(read(root, ".aletha/gate.json").includes("*.html")).toBe(angular);
+      expect(config.includes("aletha.configs.angular.rules")).toBe(parser === html);
+      expect(config.includes("aletha.configs.react.rules")).toBe(react);
+      expect(read(root, ".aletha/gate.json").includes("*.html")).toBe(parser === html);
     },
   );
 

@@ -37,6 +37,8 @@ const MIXED = "init/detect/mixed";
 export const fixtures = [
   ...Object.keys(REFERENCE).map((name) => `reference/${name}/package.json`),
   "reference/angular/package.json",
+  "reference/vue/package.json",
+  "init/detect/nuxt/package.json",
   `${VERIFY_SKILL}/SKILL.md`,
   HOOKS,
   `${CARGO}/Cargo.toml`,
@@ -445,6 +447,30 @@ function driveAngular() {
   }
   if (!ratchetRow(dir).edit.includes("*.html")) {
     throw new DriveFailure("Angular: the edit command skips external templates");
+  }
+}
+
+function driveVue(name, fixture, stack) {
+  const dir = makeTempDir();
+  cpSync(join(FIXTURES, fixture, "package.json"), join(dir, "package.json"));
+  expect(
+    `${name}: install the component parser before creating the baseline`,
+    initArgs(name),
+    dir,
+    {
+      exit: 0,
+      includes: [
+        `stack: ${stack}\n`,
+        `Install eslint, ${PLUGIN}, vue-eslint-parser as dev dependencies`,
+      ],
+    },
+  );
+  const config = readFileSync(join(dir, "eslint.config.ratchet.mjs"), "utf8");
+  for (const part of ["aletha.configs.vue.rules", 'from "vue-eslint-parser"', "**/*.vue"]) {
+    if (!config.includes(part)) throw new DriveFailure(`${name}: missing ${part} in the config`);
+  }
+  if (!ratchetRow(dir).edit.includes("*.vue")) {
+    throw new DriveFailure(`${name}: the edit command skips single-file components`);
   }
 }
 
@@ -1425,6 +1451,8 @@ function driveComposerPsalmRoot() {
 export default function drive() {
   for (const [name, stack] of Object.entries(REFERENCE)) driveReference(name, stack);
   driveAngular();
+  driveVue("vue", "reference/vue", "vue (dependency vue)");
+  driveVue("nuxt", "init/detect/nuxt", "nuxt, vue (dependency nuxt, dependency vue)");
   driveStackPresets(
     { "solid-js": "1.9.20" },
     "solid, vite-react (dependency solid-js, dependencies vite and react)",

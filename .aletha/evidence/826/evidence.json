@@ -1,0 +1,82 @@
+{
+  "schema": 1,
+  "issue": 826,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Vue and Nuxt select the Vue rules and delegate TypeScript scripts to typescript-eslint through vue-eslint-parser",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-gate.test.ts -t vue-eslint-parser",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/826/P1.txt",
+      "sourceHash": "3c075cf105e5026a03360373babdff03efeeb587bc0913cd654004ac63939c11",
+      "changeHash": "b98f80b40ca4dd4e316fc82a95c5e823937970d1fce2627b649e70167ca973a1"
+    },
+    {
+      "id": "P2",
+      "claim": "Only Vue and Nuxt include .vue in the full config and edit filter; JavaScript alone needs no TypeScript parser",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-gate.test.ts -t 'only with the vue preset'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/826/P2.txt",
+      "sourceHash": "3c075cf105e5026a03360373babdff03efeeb587bc0913cd654004ac63939c11",
+      "changeHash": "b98f80b40ca4dd4e316fc82a95c5e823937970d1fce2627b649e70167ca973a1"
+    },
+    {
+      "id": "P3",
+      "claim": "Real ESLint records one derived watcher in App.vue and none in Clean.vue with JS, JSX, TS assertions and TSX in the planned repositories",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/gate-plan.test.ts -t 'counts a derived watcher in a .vue file'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/826/P3.txt",
+      "sourceHash": "3c075cf105e5026a03360373babdff03efeeb587bc0913cd654004ac63939c11",
+      "changeHash": "b98f80b40ca4dd4e316fc82a95c5e823937970d1fce2627b649e70167ca973a1"
+    },
+    {
+      "id": "P4",
+      "claim": "New comments fail the full row in both components, and the edited run in Clean.vue alone, with and without TypeScript",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/gate-plan.test.ts -t 'turns the ratchet red on a new comment in a .vue file'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/826/P4.txt",
+      "sourceHash": "3c075cf105e5026a03360373babdff03efeeb587bc0913cd654004ac63939c11",
+      "changeHash": "b98f80b40ca4dd4e316fc82a95c5e823937970d1fce2627b649e70167ca973a1"
+    },
+    {
+      "id": "P5",
+      "claim": "Init names the parser for JavaScript Vue and TypeScript Nuxt, but not React or Angular",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/run.test.ts -t vue-eslint-parser",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/826/P5.txt",
+      "sourceHash": "3c075cf105e5026a03360373babdff03efeeb587bc0913cd654004ac63939c11",
+      "changeHash": "b98f80b40ca4dd4e316fc82a95c5e823937970d1fce2627b649e70167ca973a1"
+    },
+    {
+      "id": "P6",
+      "claim": "The CLI prints vue-eslint-parser in the Vue and Nuxt install steps and writes the preset, component glob and edit filter",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs init",
+      "expectExit": 0,
+      "expectOutput": "vue-eslint-parser as dev dependencies",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/826/P6.txt",
+      "sourceHash": "3c075cf105e5026a03360373babdff03efeeb587bc0913cd654004ac63939c11",
+      "changeHash": "b98f80b40ca4dd4e316fc82a95c5e823937970d1fce2627b649e70167ca973a1"
+    },
+    {
+      "id": "P7",
+      "claim": "The static gate passes on the reviewed Vue and Nuxt change",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/826/P7.txt",
+      "sourceHash": "aa634efb715f6f29fb12d2ceee32a2e1bac9466197fa7816d850776b0051150d",
+      "changeHash": "b98f80b40ca4dd4e316fc82a95c5e823937970d1fce2627b649e70167ca973a1"
+    }
+  ]
+}

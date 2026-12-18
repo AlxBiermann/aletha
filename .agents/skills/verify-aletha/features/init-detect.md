@@ -26,7 +26,7 @@ status: verified
   `dependencies` and `devDependencies` count, no other list. All matches appear once in row
   order, then their facts in the same order. The first is primary for a fixture or verifier.
   `aletha init` uses every match for presets (`init` map); `angular` adds the Angular preset
-  and template checks. `nuxt` and `vue` add none of their own yet (#688).
+  and template checks. `nuxt` and `vue` share one Vue preset and enable `.vue` components.
 - `package manager`: the `packageManager` field of `package.json` decides (`pnpm@11.25.0` gives
   `pnpm`), also over lockfiles; without the field the root's lockfile (`pnpm-lock.yaml`;
   `package-lock.json` or `npm-shrinkwrap.json`; `yarn.lock`; `bun.lock` or `bun.lockb`); without

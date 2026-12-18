@@ -8,47 +8,30 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
-  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join, resolve } from "node:path";
+import { basename, join } from "node:path";
 import {
   GATE_CONFIG_PATH,
   RATCHET_ESLINT_CONFIG_PATH,
   initialGateConfig,
   parseGateConfig,
-  presetsForStacks,
   ratchetCommands,
-  ratchetEslintConfig,
 } from "@aletha/core";
 import type { SarifStep } from "@aletha/core";
 import { afterAll, describe, expect, it } from "vitest";
 import workspace from "../../../../package.json" with { type: "json" };
 import packageJson from "../../package.json" with { type: "json" };
 import { runGate } from "../gate/index.ts";
-import { initScratchGit } from "../testing/index.ts";
+import { gatePlanFixture, initScratchGit } from "../testing/index.ts";
 import { runInit } from "./setup/run.ts";
 
-const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
-const BIN = resolve(import.meta.dirname, "../bin.ts");
-const PLUGIN = join(REPO_ROOT, "packages/eslint-plugin/src/index.ts");
+const { BIN, LINES, NODE, REPO_ROOT, quote, writePlan } = gatePlanFixture;
+
 const REACT_FIXTURES = join(REPO_ROOT, "fixtures/eslint-plugin/react");
 const BASELINE = ".aletha/baseline.json";
 
-/** `word` as one word of a POSIX shell command, whatever it holds. */
-function quote(word: string): string {
-  return `'${word.replaceAll("'", "'\\''")}'`;
-}
-
-const NODE = quote(process.execPath);
-
-/** How this checkout's CLI and ESLint run from a planned repository. */
-const LINES = {
-  run: "npm run",
-  cli: `${NODE} ${quote(BIN)}`,
-  eslint: `${NODE} ${quote(join(REPO_ROOT, "node_modules/eslint/bin/eslint.js"))}`,
-};
 const PRETTIER = `${NODE} ${quote(join(REPO_ROOT, "node_modules/prettier/bin/prettier.cjs"))}`;
 const COMMANDS = ratchetCommands(LINES);
 
@@ -88,46 +71,6 @@ function git(dir: string, ...args: string[]): void {
   if (result.status !== 0) throw new Error(`git ${args.join(" ")}: ${result.stderr}`);
 }
 
-/**
- * Writes into `dir` what `init` plans and what its wiring adds: the gate config for `scripts` and
- * `sarifSteps`, the ratchet's ESLint config for `stacks` with TypeScript on, an empty correction
- * queue and the ignore line for the ESLint report. Parsers resolve through links to this
- * checkout's install; no package manager runs there.
- */
-function writePlan(
-  dir: string,
-  stacks: readonly string[],
-  scripts: readonly string[],
-  sarifSteps: readonly SarifStep[] = [],
-): void {
-  mkdirSync(join(dir, ".aletha"), { recursive: true });
-  const presets = presetsForStacks(stacks);
-  const config = initialGateConfig({
-    ...LINES,
-    presets,
-    scripts: { names: scripts, run: LINES.run },
-    typescript: true,
-    sarifSteps,
-  });
-  writeFileSync(join(dir, GATE_CONFIG_PATH), `${JSON.stringify(config, null, 2)}\n`);
-  const eslintConfig = { presets, typescript: true, plugin: PLUGIN };
-  writeFileSync(join(dir, RATCHET_ESLINT_CONFIG_PATH), ratchetEslintConfig(eslintConfig));
-  writeFileSync(join(dir, ".aletha/corrections.jsonl"), "");
-  appendFileSync(join(dir, ".gitignore"), ".aletha/.cache/\n");
-  const modules = join(dir, "node_modules");
-  mkdirSync(modules);
-  symlinkSync(
-    join(REPO_ROOT, "node_modules/typescript-eslint"),
-    join(modules, "typescript-eslint"),
-  );
-  if (presets.includes("angular")) {
-    symlinkSync(
-      join(REPO_ROOT, "packages/cli/node_modules/@angular-eslint"),
-      join(modules, "@angular-eslint"),
-    );
-  }
-}
-
 /** Commits everything in `dir` but the `node_modules` link on `main`, `refs/remotes/origin/main` at it. */
 function commitAsMain(dir: string): void {
   initScratchGit({ cwd: dir, env: ENV, quiet: true, branch: "main" });
@@ -143,7 +86,7 @@ function commitAsMain(dir: string): void {
 function plannedRepo(name: string, sarifSteps: readonly SarifStep[] = []): string {
   const dir = join(SCRATCH, name);
   mkdirSync(join(dir, "src"), { recursive: true });
-  writePlan(dir, ["vite-react"], [], sarifSteps);
+  writePlan(dir, ["vite-react"], { sarifSteps });
   for (const file of ["effects.jsx", "effects.tsx"]) {
     cpSync(join(REACT_FIXTURES, file), join(dir, "src", file));
   }
@@ -170,7 +113,7 @@ function plannedReference(stack: string): string {
   const manifest = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as {
     scripts?: Record<string, string>;
   };
-  writePlan(dir, [stack], Object.keys(manifest.scripts ?? {}));
+  writePlan(dir, [stack], { scripts: Object.keys(manifest.scripts ?? {}) });
   commitAsMain(dir);
   return dir;
 }
@@ -230,7 +173,7 @@ const CLEAN = "src/clean.html";
 function angularRepo(stacks = ["angular"]): string {
   const dir = mkdtempSync(join(SCRATCH, "angular-"));
   mkdirSync(join(dir, "src"));
-  writePlan(dir, stacks, []);
+  writePlan(dir, stacks);
   writeFileSync(
     join(dir, INLINE),
     `import { Component } from "@angular/core";
@@ -284,7 +227,8 @@ describe("the Angular ratchet with the real ESLint", SPAWNS, () => {
   );
 
   it("judges React and Angular source alongside templates even when Next is primary", async () => {
-    const dir = angularRepo(["next", "angular", "vite-react"]);
+    const dir = angularRepo(["next", "angular", "vite-react", "nuxt", "vue"]);
+    writeFileSync(join(dir, "src/App.vue"), vueApp(true));
     cpSync(join(REACT_FIXTURES, "effects.jsx"), join(dir, "src/effects.jsx"));
     cpSync(join(REPO_ROOT, "fixtures/eslint-plugin/angular/derived.ts"), join(dir, "src/cart.ts"));
     appendFileSync(join(dir, CLEAN), "<!-- added -->\n");
@@ -292,7 +236,68 @@ describe("the Angular ratchet with the real ESLint", SPAWNS, () => {
     expect(full.red).toEqual(["ratchet"]);
     expect(full.report).toContain("src/effects.jsx: aletha/no-use-effect 5 > 0 allowed");
     expect(full.report).toContain("src/cart.ts: aletha/no-derived-state-effect 2 > 0 allowed");
+    expect(full.report).toContain("src/App.vue: aletha/no-derived-watch 1 > 0 allowed");
     expect(full.report).toContain(`${CLEAN}: aletha/no-comments 1 > 0 allowed`);
+  });
+});
+
+function vueApp(typescript: boolean): string {
+  return `<script setup${typescript ? ' lang="ts"' : ""}>
+import { ref, watch } from "vue";
+const price = ref(${typescript ? "<number>1" : "1"});
+const total = ref(0);
+watch(price, (value${typescript ? ": number" : ""}) => { total.value = value * 2; });
+</script>
+<template><p>{{ total }}</p></template>
+`;
+}
+
+describe.each([true, false])("Vue with TypeScript %s", SPAWNS, (typescript) => {
+  const app = "src/App.vue";
+  const clean = "src/Clean.vue";
+  const script = "<script>export default {};</script>\n";
+
+  function vueRepo(): string {
+    const dir = mkdtempSync(join(SCRATCH, "vue-"));
+    mkdirSync(join(dir, "src"));
+    writePlan(dir, ["vue"], { typescript });
+    writeFileSync(join(dir, app), vueApp(typescript));
+    writeFileSync(join(dir, clean), script);
+    const jsx = "export default () => <div/>;";
+    writeFileSync(join(dir, "src/Jsx.vue"), `<script lang="jsx">${jsx}</script>`);
+    if (typescript) {
+      const tsx = "export default (n: number) => <div>{n}</div>;";
+      writeFileSync(join(dir, "src/Tsx.vue"), `<script lang="tsx">${tsx}</script>`);
+    }
+    commitAsMain(dir);
+    const created = sh(dir, COMMANDS.init);
+    expect(created.code, created.out).toBe(0);
+    return dir;
+  }
+
+  it("counts a derived watcher in a .vue file", async () => {
+    const dir = vueRepo();
+    const counts = JSON.parse(readFileSync(join(dir, BASELINE), "utf8")) as unknown;
+    expect(counts).toMatchObject({ counts: { [app]: { "aletha/no-derived-watch": 1 } } });
+    expect(JSON.stringify(counts)).not.toContain(clean);
+    expect(await gate(dir, ["ratchet"])).toEqual(GREEN_RATCHET);
+    const format = sh(dir, `${PRETTIER} --check ${RATCHET_ESLINT_CONFIG_PATH}`);
+    expect(format.code, format.out).toBe(0);
+  });
+
+  it("turns the ratchet red on a new comment in a .vue file", async () => {
+    const dir = vueRepo();
+    writeFileSync(join(dir, clean), script.replace("export", "// added\nexport"));
+    writeFileSync(join(dir, app), vueApp(typescript).replace("import", "// another\nimport"));
+    const finding = `${clean}: aletha/no-comments 1 > 0 allowed`;
+    const full = await gate(dir, ["ratchet"]);
+    expect(full.red).toEqual(["ratchet"]);
+    expect(full.report).toContain(finding);
+    expect(full.report).toContain(`${app}: aletha/no-comments 1 > 0 allowed`);
+    const edit = await runGate(GATE_CONFIG_PATH, { cwd: dir, env: ENV, edited: [clean] });
+    expect(edit.red).toEqual(["ratchet"]);
+    expect(edit.report).toContain(finding);
+    expect(edit.report).not.toContain(app);
   });
 });
 
@@ -568,7 +573,7 @@ describe("the planned gate and ratchet config, run by the real tools", SPAWNS, (
   it("counts a Solid app's derived createEffect in the baseline and is red on a new one", async () => {
     const dir = join(SCRATCH, "solid");
     mkdirSync(join(dir, "src"), { recursive: true });
-    writePlan(dir, ["solid"], []);
+    writePlan(dir, ["solid"]);
     const app = join(dir, "src/App.jsx");
     writeFileSync(
       app,

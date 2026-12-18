@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "issue": 826,
+  "reviewer": "omp task Review826",
+  "changedHash": "b98f80b40ca4dd4e316fc82a95c5e823937970d1fce2627b649e70167ca973a1",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/core/src/init-gate.ts",
+      "line": 129,
+      "summary": "Disabling JSX for every TypeScript-enabled Vue component makes valid `<script lang=\"tsx\">export default () => <div/>;</script>` and JSX scripts fail baseline creation with a parsing error; select JSX mode by script language and add regression coverage alongside the existing plain TypeScript case.",
+      "resolution": "fixed"
+    }
+  ]
+}
