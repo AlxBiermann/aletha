@@ -3,7 +3,7 @@
 // whose listing GitHub did not give (a 5xx or no answer after the client's retries).
 import { readFileSync } from "node:fs";
 import { GithubSnapshotError, parseGithubSnapshot, parseJobsPage, withJobs } from "@aletha/core";
-import type { CollectedRun, ListedJob, SnapshotRun } from "@aletha/core";
+import type { CollectedRun, GithubSnapshot, ListedJob, SnapshotRun } from "@aletha/core";
 import { RateLimited, TransientFailure } from "../github/index.ts";
 import type { GithubApi, Reply } from "../github/index.ts";
 
@@ -14,16 +14,22 @@ export interface PreviousRuns {
   readonly note: string | null;
 }
 
-/** The parsed JSON of `path`, or null when there is no such file. */
-function readJson(path: string): unknown {
-  let text: string;
-  try {
-    text = readFileSync(path, "utf8");
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
-    throw error;
+const UNREADABLE = "is not a readable JSON file";
+
+/** A missing cache is silent. Other file errors explain why no runs could be reused. */
+function readFailure(error: unknown): string | null {
+  if (!(error instanceof Error && "code" in error)) throw error;
+  if (error.code === "ENOENT") return null;
+  if (
+    "syscall" in error ||
+    error.code === "ERR_ACCESS_DENIED" ||
+    error.code === "ERR_FS_FILE_TOO_LARGE" ||
+    error.code === "ERR_STRING_TOO_LONG" ||
+    error.code === "ERR_FS_EISDIR"
+  ) {
+    return UNREADABLE;
   }
-  return JSON.parse(text);
+  throw error;
 }
 
 /**
@@ -34,21 +40,30 @@ function readJson(path: string): unknown {
  */
 export function previousRuns(path: string, repo: string): PreviousRuns {
   const none = (note: string | null): PreviousRuns => ({ runs: new Map(), note });
+  if (path.includes("\0")) return none(UNREADABLE);
+  let text: string;
+  try {
+    text = readFileSync(path, "utf8");
+  } catch (error) {
+    return none(readFailure(error));
+  }
   let input: unknown;
   try {
-    input = readJson(path);
-  } catch {
-    return none(`is not a readable JSON file`);
+    input = JSON.parse(text);
+  } catch (error) {
+    if (error instanceof SyntaxError) return none(UNREADABLE);
+    throw error;
   }
   if (input === null) return none(null);
+  let snapshot: GithubSnapshot;
   try {
-    const snapshot = parseGithubSnapshot(input);
-    if (snapshot.repo.toLowerCase() !== repo.toLowerCase()) return none(`is of ${snapshot.repo}`);
-    return { runs: new Map(snapshot.runs.map((run) => [run.id, run])), note: null };
+    snapshot = parseGithubSnapshot(input);
   } catch (error) {
     if (!(error instanceof GithubSnapshotError)) throw error;
     return none("is not a valid snapshot");
   }
+  if (snapshot.repo.toLowerCase() !== repo.toLowerCase()) return none(`is of ${snapshot.repo}`);
+  return { runs: new Map(snapshot.runs.map((run) => [run.id, run])), note: null };
 }
 
 /** Every job of run `id`: `GET <runs>/<id>/jobs?filter=all&per_page=100`, all pages. */

@@ -277,11 +277,13 @@ export function checkBundle(
 ): { passes: boolean; media: boolean } {
   const failed = { passes: false, media: false };
   if (files === null) return failed;
+  const { text } = files;
   let input: unknown;
   try {
-    input = JSON.parse(files.text);
-  } catch {
-    return failed;
+    input = JSON.parse(text);
+  } catch (error) {
+    if (error instanceof SyntaxError) return failed;
+    throw error;
   }
   try {
     const { runs } = parseEvidenceBundle(input, bundle.issue, files.entries, bundle.root);

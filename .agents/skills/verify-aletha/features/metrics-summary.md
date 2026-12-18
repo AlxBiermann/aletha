@@ -16,7 +16,7 @@ covers:
   - "packages/core/src/metrics-tokens*"
   - "packages/core/src/metrics-rounds*"
   - "fixtures/metrics/rounds/**"
-last_verified: 2026-12-17
+last_verified: 2026-12-18
 status: verified
 ---
 
