@@ -6,7 +6,7 @@ Remove five ratchet violations without changing which inputs pass. The baseline 
 
 - Compare both sides in file and rule order, counting missing entries as zero. Keep the count report before any base comparison failure.
 - Resolve named files through the nearest real parent when a filesystem lookup fails.
-- Report invalid SARIF bases and malformed file paths at the keys that supplied them. Keep remote hosts out of the count.
+- Preserve the existing SARIF error paths for URI resolution and decoding. Keep remote hosts out of the count.
 - Document SARIF path errors in the feature map and add a refactoring recipe.
 
 ## After merge

@@ -191,7 +191,7 @@ more section below, with `- **Shown in:** #<ticket>`.
 - **Smell:** a comparison builds the same sorted union twice, for files and for rules. A catch
   around an entire path conversion loses which input failed.
 - **Recipe:** visit the sorted keys from both sides at each level, then compare missing counts
-  as zero. For named files, walk up only when the filesystem lookup fails. For SARIF, check
-  `URL.parse` at the base or file that supplied the URI and handle `URIError` only when decoding
-  the path. Keep the original key path for the report.
+  as zero. For named files, walk up only when the filesystem lookup fails. For SARIF, separate
+  `URL.parse` from percent-decoding and handle `URIError` only at the decoder. Keep each
+  operation's original key path for the report.
 - **Shown in:** #1020

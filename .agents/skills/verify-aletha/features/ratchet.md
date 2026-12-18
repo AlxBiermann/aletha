@@ -211,8 +211,9 @@ status: verified
   from other tools, but an ESLint plugin id (`react/jsx-key`) has the same shape, so a tool must
   not share its name with a plugin of the repo; all inputs merge into one count map, and a file
   two inputs report adds up. The same `--sarif` path given twice is refused. Relative URIs can
-  name a chain of bases in `originalUriBaseIds`. Only local files count. An invalid base names
-  its key in the run; a malformed path names the result or indexed artifact that supplied it.
+  name a chain of bases in `originalUriBaseIds`. Only local files count. A failure to resolve
+  a URI against an absolute base is reported at the base. A failure to decode the resolved path
+  is reported at the `uri` of the result or indexed artifact.
   A log the parser refuses prints `sarif invalid: <file>` and its issues indented; a path
   outside the working directory, a Windows drive-letter path (`C:/work/a.py`) included, prints
   `sarif invalid: <file>: file(s) outside the working directory; run aletha from the directory the tool ran in`
