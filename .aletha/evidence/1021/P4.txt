@@ -230,7 +230,7 @@ $ aletha evidence run P1 the branch's change -- true   (cwd: temp copy)
 exit 0
 ok
 
-evidence.json: P1 changeHash f9ecf5f378d10f935bd0f149dc5d7c66d809687bafa95c29f3bd798eae00d8d8
+evidence.json: P1 changeHash ee3ed53166775030fe1ab053f60b74307f79ac9cf49b60d1a15d28a07f426f1f
 
 ## signed .delos/receipts/1.bundle.json with ed25519 as local:branch; .delos/receipts/1.json names it
 

@@ -2,7 +2,7 @@
   "schema": 1,
   "issue": 1021,
   "reviewer": "omp task ReceiptReview",
-  "changedHash": "411e6a1795bba0f899696d62a64697610c768518efa9d454597fcb04b0309e37",
+  "changedHash": "52fd623fe67af352ba91d0a24cce63ad79272432360a3145e31c0bb48f3395e1",
   "verdict": "approve",
   "findings": [
     {
