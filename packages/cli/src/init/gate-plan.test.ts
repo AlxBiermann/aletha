@@ -260,23 +260,28 @@ describe("the Angular ratchet with the real ESLint", SPAWNS, () => {
   });
 
   it.each([
-    [CLEAN, "1 > 0"],
-    [INLINE, "2 > 1"],
-  ])("turns the ratchet red on a new comment in an Angular template: %s", async (file, change) => {
-    const dir = angularRepo();
-    const path = join(dir, file);
-    writeFileSync(path, readFileSync(path, "utf8").replace("<p>", "<!-- added --><p>"));
-    appendFileSync(join(dir, EXTERNAL), "<!-- another edit -->\n");
-    const finding = `${file}: aletha/no-comments ${change} allowed`;
-    const full = await gate(dir, ["ratchet"]);
-    expect(full.red).toEqual(["ratchet"]);
-    expect(full.report).toContain(finding);
-    expect(full.report).toContain(`${EXTERNAL}: aletha/no-comments 2 > 1 allowed`);
-    const edit = await runGate(GATE_CONFIG_PATH, { cwd: dir, env: ENV, edited: [file] });
-    expect(edit.red).toEqual(["ratchet"]);
-    expect(edit.report).toContain(finding);
-    expect(edit.report).not.toContain(EXTERNAL);
-  });
+    [CLEAN, "added", "1 > 0"],
+    [INLINE, "added", "2 > 1"],
+    [CLEAN, "@ts-expect-error", "1 > 0"],
+    [INLINE, "@ts-expect-error", "2 > 1"],
+  ])(
+    "turns the ratchet red on a new comment in an Angular template: %s, %s",
+    async (file, comment, change) => {
+      const dir = angularRepo();
+      const path = join(dir, file);
+      writeFileSync(path, readFileSync(path, "utf8").replace("<p>", `<!-- ${comment} --><p>`));
+      appendFileSync(join(dir, EXTERNAL), "<!-- another edit -->\n");
+      const finding = `${file}: aletha/no-comments ${change} allowed`;
+      const full = await gate(dir, ["ratchet"]);
+      expect(full.red).toEqual(["ratchet"]);
+      expect(full.report).toContain(finding);
+      expect(full.report).toContain(`${EXTERNAL}: aletha/no-comments 2 > 1 allowed`);
+      const edit = await runGate(GATE_CONFIG_PATH, { cwd: dir, env: ENV, edited: [file] });
+      expect(edit.red).toEqual(["ratchet"]);
+      expect(edit.report).toContain(finding);
+      expect(edit.report).not.toContain(EXTERNAL);
+    },
+  );
 
   it("judges React and Angular source alongside templates even when Next is primary", async () => {
     const dir = angularRepo(["next", "angular", "vite-react"]);

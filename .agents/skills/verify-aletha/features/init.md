@@ -30,8 +30,9 @@ status: verified
 - The stack line lists all matches in detection order (`init-detect` map). The ratchet applies
   each matching preset once in this order after `node`: `react` (Next or Vite + React),
   `electron`, `solid`, `angular`. The first stack stays primary for a fixture or verifier. Test
-  files get only `test`. Angular adds TypeScript and template parsing: `node` judges external
-  `.html` files and inline templates attributed to the component's `.ts` file. Both the full
+  scripts get only `test`. Angular adds TypeScript and template parsing: `node` judges external
+  `.html` files and inline templates attributed to the component's `.ts` file, including templates
+  extracted from test scripts such as `app.spec.ts`. Both the full
   ratchet and its edit command include these files. The baseline step names `typescript-eslint`,
   `@angular-eslint/template-parser` and `@angular-eslint/eslint-plugin-template` in that order.
 - The paths, in the order of the report: `.agents/skills/create-verification-skill` (the generator
