@@ -185,3 +185,13 @@ more section below, with `- **Shown in:** #<ticket>`.
   start, tolerate a failed Playwright close, remove the config and walk back up the newly created
   directories with `rmdir` until one cannot be removed. Never recurse into files left behind.
 - **Shown in:** #1026
+
+## Keep the location with the caller of a decoder
+
+- **Smell:** a scalar reader treats every exception as a bad escape, and a Markdown loop decides
+  whether each line belongs to the frontmatter while also checking section headings and content.
+- **Recipe:** let the decoder translate only a `SyntaxError` from `JSON.parse` into a reason. The
+  caller still knows the key, original line and raw text to keep. Track fences across the whole
+  file, but send only unfenced body lines to the section reader. Likewise, let a failed path
+  lookup report no path and leave the link's name and refusal to the caller.
+- **Shown in:** #1022
