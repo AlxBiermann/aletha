@@ -32,7 +32,17 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1011/P3.txt",
-      "sourceHash": "56aaeb836a84c707d10411a26f242ed3d4dbeade5e01c481633818e554234b27",
+      "sourceHash": "899fa691b0832b8bf6643a2f32808e59e2589e9f753952e718fa0af2718bb5fb",
+      "changeHash": "3bb8885bef36f712629cad61e578c7ce789e898422ca0e08ea6280e6417c45ab"
+    },
+    {
+      "id": "P4",
+      "claim": "The static gate passes on the reviewed repository test",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1011/P4.txt",
+      "sourceHash": "899fa691b0832b8bf6643a2f32808e59e2589e9f753952e718fa0af2718bb5fb",
       "changeHash": "3bb8885bef36f712629cad61e578c7ce789e898422ca0e08ea6280e6417c45ab"
     }
   ]
