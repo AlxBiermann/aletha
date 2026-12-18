@@ -1,0 +1,36 @@
+
+ RUN  v5.1.0 /Users/alexanderbiermann/Develop/trellis-worktrees/1026
+
+ ✓ |spawning| packages/cli/src/verify/page.test.ts (28 tests) 1529ms
+   ✓ drive web (28)
+     ✓ drive web reload hands Playwright `reload` with the session and prints ok: reload 490ms
+ ✓ |spawning| packages/cli/src/verify/drive-web.test.ts (32 tests) 3134ms
+   ✓ drive web (7)
+     ✓ open hands Playwright an isolated headless Chromium config with the URL's origin 554ms
+     ✓ every call carries -s=<session> and never a persistent profile, attach or the extension 506ms
+ ✓ |spawning| packages/cli/src/verify/drive-web-media.test.ts (21 tests) 3341ms
+   ✓ drive web media (6)
+     ✓ video stop writes the video and a chapter file with the chapters in order 452ms
+     ✓ trace stop prints the zip relative to the top level; --name and counting name the files 493ms
+     ✓ open and close discard an unfinished recording, its partial file and the state 387ms
+ ✓ |spawning| packages/cli/src/verify/perf.test.ts (22 tests) 3360ms
+   ✓ drive web perf (22)
+     ✓ start and stop print the trace's path, keep its name in the state meanwhile and hand Playwright two fixed functions 338ms
+     ✓ start counts the default name up and takes --name; an older file of the name goes first 406ms
+     ✓ a trace runs next to a video and a Playwright trace; stopping one keeps the others 393ms
+     ✓ attach discards an unfinished trace like open does 333ms
+ ✓ |spawning| packages/cli/src/verify/attach.test.ts (13 tests) 8160ms
+   ✓ drive web attach (13)
+     ✓ refuses every endpoint but http://<loopback host>:<port>, with no connection and no Playwright call 2468ms
+     ✓ refuses a --timeout that is not a whole number of seconds from 1 to 600 555ms
+     ✓ refuses an endpoint that answers, but not as a DevTools endpoint 1346ms
+     ✓ gives up when the app opened no window within --timeout 1135ms
+     ✓ says so when the app quits or closes its DevTools socket before it opened a window, also when a page follows the close frame 396ms
+     ✓ refuses what no DevTools server sends: a message above 4 MiB in fragments below it, a frame that announces more before its bytes come, a message in thousands of fragments 401ms
+     ✓ closes the session again and leaves no config and no directory when Playwright's attach or its run-code fails 633ms
+
+ Test Files  5 passed (5)
+      Tests  116 passed (116)
+   Start at  09:03:21
+   Duration  8.27s (tests 97%, transform 2%, import 1%)
+

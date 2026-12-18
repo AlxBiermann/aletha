@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { accessSync, constants, statSync } from "node:fs";
+import type { Stats } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { DriveWebError, INSTALL_BROWSER } from "./failure.ts";
 
@@ -15,13 +16,28 @@ function ancestors(dir: string): string[] {
   return dirs;
 }
 
+/** File system calls, including Node's own permission, size and directory errors. */
+export function isFileError(error: unknown): boolean {
+  if (!(error instanceof Error && "code" in error)) return false;
+  return (
+    "syscall" in error ||
+    error.code === "ERR_ACCESS_DENIED" ||
+    error.code === "ERR_FS_FILE_TOO_LARGE" ||
+    error.code === "ERR_STRING_TOO_LONG" ||
+    error.code === "ERR_FS_EISDIR"
+  );
+}
+
 function isExecutableFile(path: string): boolean {
+  let stat: Stats;
   try {
     accessSync(path, constants.X_OK);
-    return statSync(path).isFile();
-  } catch {
-    return false;
+    stat = statSync(path);
+  } catch (error) {
+    if (isFileError(error)) return false;
+    throw error;
   }
+  return stat.isFile();
 }
 
 /**
@@ -45,6 +61,16 @@ export function findPlaywright(cwd: string, env: NodeJS.ProcessEnv, cliDir: stri
   throw new DriveWebError(
     `Playwright not found (tried ${candidates.join(", ")}); install it: \`pnpm add -D playwright@1.65.1\`, then \`${INSTALL_BROWSER}\``,
   );
+}
+
+/** A CDP or Playwright reply. Each caller has its own refusal for missing or malformed data. */
+export function parseReply(text: string): unknown {
+  try {
+    return JSON.parse(text) as unknown;
+  } catch (error) {
+    if (error instanceof SyntaxError) return undefined;
+    throw error;
+  }
 }
 
 /** Inherited variables the child never sees: they redirect the session or colour its output. */

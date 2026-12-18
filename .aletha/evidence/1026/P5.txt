@@ -1,0 +1,669 @@
+## open without an installed browser exits 1 with one line naming the install
+$ PLAYWRIGHT_BROWSERS_PATH=<empty temp dir> aletha drive web open <origin>/ --session <session>
+drive web: browser "chromium" is not installed; run `pnpm exec playwright install --only-shell --no-remove chromium`
+exit 1
+ok
+
+## reload on a session that was never opened exits 1 with one line
+$ aletha drive web reload --session <session>
+drive web: session "<session>" is not open; run `aletha drive web open <url> --session <session>` or `aletha drive web attach <endpoint> --session <session>`
+exit 1
+ok
+
+## open starts a session at the fixture page
+$ aletha drive web open <origin>/ --session <session>
+opened: <origin>/ (session <session>)
+exit 0
+ok
+
+## open on an open session closes it first
+$ aletha drive web open <origin>/ --session <session>
+drive web: closed stale session "<session>" before opening
+opened: <origin>/ (session <session>)
+exit 0
+ok
+
+## snapshot prints the ARIA tree with refs
+$ aletha drive web snapshot --session <session>
+- generic [active] [ref=e1]:
+  - heading "Greeter" [level=1] [ref=e2]
+  - text: Name
+  - textbox "Name" [ref=e3]
+  - button "Greet" [ref=e4]
+  - status
+  - 'button "Count: 0" [ref=e5]'
+  - generic [ref=e6]:
+    - checkbox "Dark mode" [ref=e7]
+    - text: Dark mode
+exit 0
+ok
+
+## fill by snapshot ref
+$ aletha drive web fill e3 Ada --session <session>
+ok: fill e3 Ada
+exit 0
+ok
+
+## click by CSS selector
+$ aletha drive web click #greet --session <session>
+ok: click #greet
+exit 0
+ok
+
+## the page shows the greeting
+$ aletha drive web snapshot --session <session>
+- generic [ref=e1]:
+  - heading "Greeter" [level=1] [ref=e2]
+  - text: Name
+  - textbox "Name" [ref=e3]: Ada
+  - button "Greet" [active] [ref=e4]
+  - status [ref=e8]: Hello, Ada
+  - 'button "Count: 0" [ref=e5]'
+  - generic [ref=e6]:
+    - checkbox "Dark mode" [ref=e7]
+    - text: Dark mode
+exit 0
+ok
+
+## console lists the page's messages
+$ aletha drive web console --session <session>
+Total messages: 2 (Errors: 0, Warnings: 1)
+
+[WARNING] fixture loaded @ <origin>/:20
+[LOG] greeted Ada @ <origin>/:24
+exit 0
+ok
+
+## style prints the page's background
+$ aletha drive web style body background-color --session <session>
+rgba(0, 0, 0, 0)
+exit 0
+ok
+
+## one click on the counter
+$ aletha drive web click #count --session <session>
+ok: click #count
+exit 0
+ok
+
+## Dark mode on
+$ aletha drive web click #dark --session <session>
+ok: click #dark
+exit 0
+ok
+
+## before the reload: the counter counted and the box is checked
+$ aletha drive web snapshot --session <session>
+- generic [ref=e1]:
+  - heading "Greeter" [level=1] [ref=e2]
+  - text: Name
+  - textbox "Name" [ref=e3]: Ada
+  - button "Greet" [ref=e4]
+  - status [ref=e8]: Hello, Ada
+  - 'button "Count: 1" [ref=e9]'
+  - generic [ref=e6]:
+    - checkbox "Dark mode" [checked] [active] [ref=e7]
+    - text: Dark mode
+exit 0
+ok
+
+## style prints the dark background
+$ aletha drive web style body background-color --session <session>
+rgb(17, 17, 17)
+exit 0
+ok
+
+## press F5 is accepted and reloads nothing
+$ aletha drive web press F5 --session <session>
+ok: press F5
+exit 0
+ok
+
+## the counter still shows its click
+$ aletha drive web snapshot --session <session>
+- generic [ref=e1]:
+  - heading "Greeter" [level=1] [ref=e2]
+  - text: Name
+  - textbox "Name" [ref=e3]: Ada
+  - button "Greet" [ref=e4]
+  - status [ref=e8]: Hello, Ada
+  - 'button "Count: 1" [ref=e9]'
+  - generic [ref=e6]:
+    - checkbox "Dark mode" [checked] [active] [ref=e7]
+    - text: Dark mode
+exit 0
+ok
+
+## reload
+$ aletha drive web reload --session <session>
+ok: reload
+exit 0
+ok
+
+## after the reload: the counter starts again, the box is still checked
+$ aletha drive web snapshot --session <session>
+- generic [active] [ref=f1e1]:
+  - heading "Greeter" [level=1] [ref=f1e2]
+  - text: Name
+  - textbox "Name" [ref=f1e3]
+  - button "Greet" [ref=f1e4]
+  - status
+  - 'button "Count: 0" [ref=f1e5]'
+  - generic [ref=f1e6]:
+    - checkbox "Dark mode" [checked] [ref=f1e7]
+    - text: Dark mode
+exit 0
+ok
+
+## the background is still dark
+$ aletha drive web style body background-color --session <session>
+rgb(17, 17, 17)
+exit 0
+ok
+
+## style takes a locator as target
+$ aletha drive web style role=heading[name="Greeter"] display --session <session>
+block
+exit 0
+ok
+
+## style refuses the property "background color" before Playwright runs
+$ aletha drive web style body "background color" --session <session>
+drive web: style takes a CSS property name such as background-color, got "background color"
+exit 1
+ok
+
+## style refuses the property "color;fetch(1)" before Playwright runs
+$ aletha drive web style body color;fetch(1) --session <session>
+drive web: style takes a CSS property name such as background-color, got "color;fetch(1)"
+exit 1
+ok
+
+## style refuses the property "color\"+alert(1)+\"" before Playwright runs
+$ aletha drive web style body color"+alert(1)+" --session <session>
+drive web: style takes a CSS property name such as background-color, got "color\"+alert(1)+\""
+exit 1
+ok
+
+## style on a missing target names snapshot
+$ aletha drive web style #missing color --session <session>
+drive web: "#missing" does not match any elements; run `aletha drive web snapshot --session <session>` and use a ref or selector from it
+exit 1
+ok
+
+## style on a property without a value
+$ aletha drive web style body no-such-prop --session <session>
+drive web: body has no computed value for "no-such-prop"
+exit 1
+ok
+
+## a target with quotes and backticks is no target
+$ aletha drive web style "body'\"`); document.body.dataset.pwned = \"1\"; ('" color --session <session>
+drive web: "body'"`); document.body.dataset.pwned = "1"; ('" is not a valid target. Use a ref from the page snapshot (e.g. "e5"), a CSS selector, or a locator (e.g. "getByRole('button', { name: 'Submit' })").
+exit 1
+ok
+
+## and it ran as no script: the page's body carries no mark
+$ aletha drive web style body[data-pwned] color --session <session>
+drive web: "body[data-pwned]" does not match any elements; run `aletha drive web snapshot --session <session>` and use a ref or selector from it
+exit 1
+ok
+
+## screenshot writes a PNG under the git-ignored cache
+$ aletha drive web screenshot --session <session>
+artifact: screenshot .aletha/.cache/drive/<session>/screenshot-1.png
+exit 0
+ok
+
+screenshot-1.png starts with 89504e47: PNG
+
+## a click on a missing target exits 1 with one line
+$ aletha drive web click #missing --session <session>
+drive web: "#missing" does not match any elements; run `aletha drive web snapshot --session <session>` and use a ref or selector from it
+exit 1
+ok
+
+## video chapter without video start exits 1
+$ aletha drive web video chapter Intro --session <session>
+drive web: no video is recording in session "<session>"; run `aletha drive web video start --session <session>` first
+exit 1
+ok
+
+## video stop without video start exits 1
+$ aletha drive web video stop --session <session>
+drive web: no video is recording in session "<session>"; run `aletha drive web video start --session <session>` first
+exit 1
+ok
+
+## trace stop without trace start exits 1
+$ aletha drive web trace stop --session <session>
+drive web: no trace is recording in session "<session>"; run `aletha drive web trace start --session <session>` first
+exit 1
+ok
+
+## perf stop without perf start exits 1
+$ aletha drive web perf stop --session <session>
+drive web: no perf is recording in session "<session>"; run `aletha drive web perf start --session <session>` first
+exit 1
+ok
+
+## a chapter title " " exits 1 before Playwright runs
+$ aletha drive web video chapter " " --session <session>
+drive web: video chapter takes a non-blank title on one line, got " "
+exit 1
+ok
+
+## a chapter title "two\nlines" exits 1 before Playwright runs
+$ aletha drive web video chapter "two\nlines" --session <session>
+drive web: video chapter takes a non-blank title on one line, got "two\nlines"
+exit 1
+ok
+
+## video start records the page
+$ aletha drive web video start --session <session>
+recording: video .aletha/.cache/drive/<session>/video-1.webm
+exit 0
+ok
+
+## a second video start exits 1
+$ aletha drive web video start --session <session>
+drive web: video "video-1" is already recording in session "<session>"; run `aletha drive web video stop --session <session>` first
+exit 1
+ok
+
+## video chapter shows a chapter card
+$ aletha drive web video chapter Greeting --session <session>
+ok: video chapter Greeting
+exit 0
+ok
+
+## fill while recording
+$ aletha drive web fill #name Grace --session <session>
+ok: fill #name Grace
+exit 0
+ok
+
+## click while recording
+$ aletha drive web click #greet --session <session>
+ok: click #greet
+exit 0
+ok
+
+## a second chapter
+$ aletha drive web video chapter Done --session <session>
+ok: video chapter Done
+exit 0
+ok
+
+## video stop writes the video and its chapter file
+$ aletha drive web video stop --session <session>
+artifact: video .aletha/.cache/drive/<session>/video-1.webm
+chapters: .aletha/.cache/drive/<session>/video-1.chapters.json
+chapter: Greeting
+chapter: Done
+exit 0
+ok
+
+video-1.webm starts with 1a45dfa3 and has DocType webm: WebM
+
+video-1.chapters.json: Greeting, Done; atMs non-negative and in order
+
+## trace start
+$ aletha drive web trace start --session <session>
+recording: trace .aletha/.cache/drive/<session>/trace-1.zip
+exit 0
+ok
+
+## a second trace start exits 1
+$ aletha drive web trace start --session <session>
+drive web: trace "trace-1" is already recording in session "<session>"; run `aletha drive web trace stop --session <session>` first
+exit 1
+ok
+
+## click while tracing
+$ aletha drive web click #greet --session <session>
+ok: click #greet
+exit 0
+ok
+
+## trace stop writes one zip
+$ aletha drive web trace stop --session <session>
+artifact: trace .aletha/.cache/drive/<session>/trace-1.zip
+exit 0
+ok
+
+trace-1.zip starts with 504b0304 and its central directory lists trace.trace: zip
+
+## perf start
+$ aletha drive web perf start --session <session>
+recording: perf .aletha/.cache/drive/<session>/perf-1.json
+exit 0
+ok
+
+## a second perf start exits 1, whatever name it asks for
+$ aletha drive web perf start --name other --session <session>
+drive web: perf "perf-1" is already recording in session "<session>"; run `aletha drive web perf stop --session <session>` first
+exit 1
+ok
+
+## click while Chrome traces
+$ aletha drive web click #greet --session <session>
+ok: click #greet
+exit 0
+ok
+
+## perf stop writes one JSON file
+$ aletha drive web perf stop --session <session>
+artifact: perf .aletha/.cache/drive/<session>/perf-1.json
+exit 0
+ok
+
+perf-1.json parses as JSON; its traceEvents hold an EventDispatch event of type click
+
+no other.json: the refused start did not move the running trace to its name
+
+## perf start --name ../outside exits 1 before Playwright runs
+$ aletha drive web perf start --name ../outside --session <session>
+drive web: --name "../outside" does not match ^[a-z0-9][a-z0-9-]{0,62}$
+exit 1
+ok
+
+## perf start --name media-state exits 1 before Playwright runs
+$ aletha drive web perf start --name media-state --session <session>
+drive web: --name "media-state" would write the perf over the session's state file media-state.json; pass another --name
+exit 1
+ok
+
+## reload, so the page is in its first state
+$ aletha drive web reload --session <session>
+ok: reload
+exit 0
+ok
+
+## metrics prints the eight counters in order
+$ aletha drive web metrics --session <session>
+Documents <n>
+Frames <n>
+JSEventListeners <n>
+LayoutObjects <n>
+Nodes <n>
+Resources <n>
+JSHeapUsedSize <n>
+JSHeapTotalSize <n>
+exit 0
+ok
+
+## reload again
+$ aletha drive web reload --session <session>
+ok: reload
+exit 0
+ok
+
+## metrics after the second reload
+$ aletha drive web metrics --session <session>
+Documents <n>
+Frames <n>
+JSEventListeners <n>
+LayoutObjects <n>
+Nodes <n>
+Resources <n>
+JSHeapUsedSize <n>
+JSHeapTotalSize <n>
+exit 0
+ok
+
+the six object counters are the same in both reads: the reload left no garbage
+
+## a budget above the count exits 0
+$ aletha drive web metrics --max Nodes=100000 --session <session>
+Documents <n>
+Frames <n>
+JSEventListeners <n>
+LayoutObjects <n>
+Nodes <n>
+Resources <n>
+JSHeapUsedSize <n>
+JSHeapTotalSize <n>
+exit 0
+ok
+
+## a budget below the count exits 1 with the count
+$ aletha drive web metrics --max Nodes=1 --session <session>
+Documents <n>
+Frames <n>
+JSEventListeners <n>
+LayoutObjects <n>
+Nodes <n>
+Resources <n>
+JSHeapUsedSize <n>
+JSHeapTotalSize <n>
+drive web: metric over --max: Nodes is <n> (max 1)
+exit 1
+ok
+
+the over-budget line names the count that the Nodes line printed
+
+## metrics --max Nodes exits 1 before Playwright runs
+$ aletha drive web metrics --max Nodes --session <session>
+drive web: --max takes Name=number, e.g. Nodes=1500, got "Nodes"
+exit 1
+ok
+
+## metrics --max --filename=pwned.json=1 exits 1 before Playwright runs
+$ aletha drive web metrics --max --filename=pwned.json=1 --session <session>
+drive web: --max takes Name=number, e.g. Nodes=1500, got "--filename=pwned.json=1"
+exit 1
+ok
+
+## metrics --max Bogus=1 exits 1 before Playwright runs
+$ aletha drive web metrics --max Bogus=1 --session <session>
+drive web: --max names no counter "Bogus"; the counters that take a budget are Documents, Frames, JSEventListeners, LayoutObjects, Nodes, Resources, JSHeapUsedSize
+exit 1
+ok
+
+## metrics --max JSHeapTotalSize=1 exits 1 before Playwright runs
+$ aletha drive web metrics --max JSHeapTotalSize=1 --session <session>
+drive web: --max takes no budget for JSHeapTotalSize (what V8 reserved, not what the page holds); budget JSHeapUsedSize
+exit 1
+ok
+
+## a video that close will discard
+$ aletha drive web video start --session <session>
+recording: video .aletha/.cache/drive/<session>/video-2.webm
+exit 0
+ok
+
+## a perf trace that close will discard
+$ aletha drive web perf start --session <session>
+recording: perf .aletha/.cache/drive/<session>/perf-2.json
+exit 0
+ok
+
+## close ends the session and discards the unfinished video and perf trace
+$ aletha drive web close --session <session>
+closed: session <session>
+drive web: discarded the unfinished video "video-2"
+drive web: discarded the unfinished perf "perf-2"
+exit 0
+ok
+
+no video-2.webm and no media-state.json left
+
+playwright cli list: the session is gone
+
+## video stop after close exits 1
+$ aletha drive web video stop --session <session>
+drive web: no video is recording in session "<session>"; run `aletha drive web video start --session <session>` first
+exit 1
+ok
+
+## an action after close exits 1 with one line
+$ aletha drive web click #greet --session <session>
+drive web: session "<session>" is not open; run `aletha drive web open <url> --session <session>` or `aletha drive web attach <endpoint> --session <session>`
+exit 1
+ok
+
+a headless Chromium the driver started shows the fixture page at <endpoint>
+
+## attach drives the app that already runs
+$ aletha drive web attach <endpoint> --session <session>
+attached: <endpoint> (session <session>)
+exit 0
+ok
+
+## snapshot shows the app's page
+$ aletha drive web snapshot --session <session>
+- generic [active] [ref=e1]:
+  - heading "Greeter" [level=1] [ref=e2]
+  - text: Name
+  - textbox "Name" [ref=e3]
+  - button "Greet" [ref=e4]
+  - status
+  - 'button "Count: 0" [ref=e5]'
+  - generic [ref=e6]:
+    - checkbox "Dark mode" [ref=e7]
+    - text: Dark mode
+exit 0
+ok
+
+## style reads the attached app's page
+$ aletha drive web style body background-color --session <session>
+rgba(0, 0, 0, 0)
+exit 0
+ok
+
+## reload in the attached app
+$ aletha drive web reload --session <session>
+ok: reload
+exit 0
+ok
+
+## perf start in the attached app
+$ aletha drive web perf start --name attached --session <session>
+recording: perf .aletha/.cache/drive/<session>/attached.json
+exit 0
+ok
+
+## fill in the attached app
+$ aletha drive web fill #name Ada --session <session>
+ok: fill #name Ada
+exit 0
+ok
+
+## click in the attached app
+$ aletha drive web click #greet --session <session>
+ok: click #greet
+exit 0
+ok
+
+## perf stop in the attached app
+$ aletha drive web perf stop --session <session>
+artifact: perf .aletha/.cache/drive/<session>/attached.json
+exit 0
+ok
+
+attached.json parses as JSON; its traceEvents hold an EventDispatch event of type click
+
+## metrics judges the attached app's page against a budget
+$ aletha drive web metrics --max Nodes=1 --session <session>
+Documents <n>
+Frames <n>
+JSEventListeners <n>
+LayoutObjects <n>
+Nodes <n>
+Resources <n>
+JSHeapUsedSize <n>
+JSHeapTotalSize <n>
+drive web: metric over --max: Nodes is <n> (max 1)
+exit 1
+ok
+
+the over-budget line names the count that the Nodes line printed
+
+## the app shows the greeting
+$ aletha drive web snapshot --session <session>
+- generic [ref=f1e1]:
+  - heading "Greeter" [level=1] [ref=f1e2]
+  - text: Name
+  - textbox "Name" [ref=f1e3]: Ada
+  - button "Greet" [active] [ref=f1e4]
+  - status [ref=f1e8]: Hello, Ada
+  - 'button "Count: 0" [ref=f1e5]'
+  - generic [ref=f1e6]:
+    - checkbox "Dark mode" [ref=f1e7]
+    - text: Dark mode
+exit 0
+ok
+
+## console lists the app's messages
+$ aletha drive web console --session <session>
+Total messages: 2 (Errors: 0, Warnings: 1)
+
+[WARNING] fixture loaded @ <origin>/:20
+[LOG] greeted Ada @ <origin>/:24
+exit 0
+ok
+
+## screenshot of the attached app
+$ aletha drive web screenshot --name attached --session <session>
+artifact: screenshot .aletha/.cache/drive/<session>/attached.png
+exit 0
+ok
+
+attached.png starts with 89504e47: PNG
+
+## close ends the session
+$ aletha drive web close --session <session>
+closed: session <session>
+exit 0
+ok
+
+the browser the driver started is still connected; its page shows Hello, Ada
+
+## an action after close names open and attach
+$ aletha drive web click #greet --session <session>
+drive web: session "<session>" is not open; run `aletha drive web open <url> --session <session>` or `aletha drive web attach <endpoint> --session <session>`
+exit 1
+ok
+
+the driver closed every page of the app: it runs without a window
+
+## attach to an app that opens no window before the deadline exits 1
+$ aletha drive web attach <endpoint> --timeout 1 --session <session>
+drive web: the app at <endpoint> opened no window within 1 s
+exit 1
+ok
+
+## attach to a server that is no DevTools endpoint (the fixture's page server) exits 1
+$ aletha drive web attach <origin> --session <session>
+drive web: <origin> is not a DevTools endpoint: GET /json/version answered 404; pass the port the app was started with (--remote-debugging-port)
+exit 1
+ok
+
+the driver closed the browser: nothing listens at <endpoint> any more
+
+## attach to an endpoint nothing listens on exits 1 at once
+$ aletha drive web attach <endpoint> --session <session>
+drive web: nothing answers at <endpoint>; start the app with --remote-debugging-port=<port> first
+exit 1
+ok
+
+## open from a repository without Aletha files, its local folder set up
+(in <repo>)
+$ ALETHA_HOME=<home> aletha drive web open <origin>/ --session <session>
+opened: <origin>/ (session <session>)
+exit 0
+ok
+
+## screenshot prints the path relative to the local folder
+(in <repo>)
+$ ALETHA_HOME=<home> aletha drive web screenshot --session <session>
+artifact: screenshot .aletha/.cache/drive/<session>/screenshot-1.png
+exit 0
+ok
+
+<local folder>/.aletha/.cache/drive/<session>/screenshot-1.png starts with 89504e47: PNG
+<repo>/.aletha does not exist
+git status --porcelain in <repo>: empty
+
+drive drive-web: ok

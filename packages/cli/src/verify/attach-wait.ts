@@ -1,5 +1,6 @@
 import { httpGet, openSocket } from "./attach-http.ts";
 import { DriveWebError } from "./failure.ts";
+import { parseReply } from "./playwright.ts";
 
 // Waits until a Chromium-based app has a window, over the Chrome DevTools Protocol and on an
 // event: `GET <endpoint>/json/version` names the browser's DevTools socket, and on that socket
@@ -39,15 +40,6 @@ function field(value: unknown, key: string): unknown {
     : undefined;
 }
 
-/** `text` parsed as JSON, or `undefined` when it is none. */
-function parseJson(text: string): unknown {
-  try {
-    return JSON.parse(text) as unknown;
-  } catch {
-    return undefined;
-  }
-}
-
 /** Status and body of `GET <endpoint>/json/version`; a redirect is not followed. */
 async function versionOf(
   app: Awaited,
@@ -73,7 +65,7 @@ async function browserSocket(app: Awaited, signal: AbortSignal): Promise<string>
   const { status, body } = await versionOf(app, signal);
   if (status !== 200) throw notDevTools(endpoint, `GET /json/version answered ${String(status)}`);
   const { host } = new URL(endpoint);
-  const named = field(parseJson(body), "webSocketDebuggerUrl");
+  const named = field(parseReply(body), "webSocketDebuggerUrl");
   const socket = typeof named === "string" && URL.canParse(named) ? new URL(named) : undefined;
   if (socket?.protocol !== "ws:" || socket.host !== host) {
     throw notDevTools(endpoint, `GET /json/version names no webSocketDebuggerUrl at ws://${host}`);
@@ -86,7 +78,7 @@ type Meaning = "page" | "refused" | "other";
 
 /** A page target that was created, a refused discovery (or no JSON at all), or anything else. */
 function meaningOf(text: string): Meaning {
-  const message = parseJson(text);
+  const message = parseReply(text);
   if (typeof message !== "object" || message === null) return "refused";
   if (field(message, "id") === DISCOVER_ID) return "error" in message ? "refused" : "other";
   const created = field(message, "method") === "Target.targetCreated";

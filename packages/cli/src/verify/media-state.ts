@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { VideoChaptersError, parseMediaState } from "@aletha/core";
 import type { MediaState } from "@aletha/core";
 import { DriveWebError } from "./failure.ts";
+import { isFileError } from "./playwright.ts";
 import { reasonOf, suggest } from "./session.ts";
 import type { Context } from "./session.ts";
 
@@ -15,19 +16,36 @@ import type { Context } from "./session.ts";
 /** The state file's name in the output directory; no recording may be written over it. */
 export const STATE_FILE = "media-state.json";
 
+function unreadable(ctx: Context, file: string, reason: string): DriveWebError {
+  return new DriveWebError(
+    `cannot read ${file} (${reason}); run \`${suggest(ctx, "open <url>")}\` to start over`,
+  );
+}
+
 /** The media state of `ctx`'s session; `{}` when there is no state file. */
 export function readState(ctx: Context): MediaState {
   const file = join(ctx.out, STATE_FILE);
-  let reason: string;
+  let text: string;
   try {
-    return parseMediaState(JSON.parse(readFileSync(file, "utf8")));
+    text = readFileSync(file, "utf8");
   } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "ENOENT") return {};
-    reason = error instanceof VideoChaptersError ? (error.issues[0] ?? "") : reasonOf(error);
+    if (hasCode(error, "ENOENT")) return {};
+    if (!isFileError(error)) throw error;
+    throw unreadable(ctx, file, reasonOf(error));
   }
-  throw new DriveWebError(
-    `cannot read ${file} (${reason}); run \`${suggest(ctx, "open <url>")}\` to start over`,
-  );
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    throw unreadable(ctx, file, error.message);
+  }
+  try {
+    return parseMediaState(value);
+  } catch (error) {
+    if (!(error instanceof VideoChaptersError)) throw error;
+    throw unreadable(ctx, file, error.issues[0] ?? "");
+  }
 }
 
 /** Writes `state` atomically (temporary file, then rename); removes the file when nothing runs. */
@@ -61,6 +79,7 @@ function removeStateFile(file: string): void {
   } catch (error) {
     // ENOTDIR: the output directory is a file, so there is no state; `open` refuses it next.
     if (hasCode(error, "ENOTDIR")) return;
+    if (!isFileError(error)) throw error;
   }
   try {
     rmdirSync(file);
@@ -78,7 +97,8 @@ export function takeState(ctx: Context): MediaState {
   let state: MediaState;
   try {
     state = readState(ctx);
-  } catch {
+  } catch (error) {
+    if (!(error instanceof DriveWebError)) throw error;
     state = {};
   }
   removeStateFile(join(ctx.out, STATE_FILE));
