@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 1022,
+  "reviewer": "omp task Review1022",
+  "changedHash": "20dca513166535859af90de0a221895b5776db0cdb50c455281041461d492474",
+  "verdict": "approve",
+  "findings": []
+}

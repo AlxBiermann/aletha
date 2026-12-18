@@ -1,0 +1,104 @@
+{
+  "schema": 1,
+  "issue": 1022,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "All five unchanged map and skill suites pass",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/feature-map.test.ts packages/cli/src/map/map.test.ts packages/cli/src/map/drift.test.ts packages/cli/src/skills/lint.test.ts packages/cli/src/verify-skill/lint.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1022/P1.txt",
+      "sourceHash": "7e2ebef8c2de1377fdd49f393ec79511e16ef56f2512ed9ef88915b305f07d94",
+      "changeHash": "20dca513166535859af90de0a221895b5776db0cdb50c455281041461d492474"
+    },
+    {
+      "id": "P2",
+      "claim": "Invalid status, date and escaping links are refused",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/feature-map.test.ts packages/cli/src/skills/lint.test.ts -t 'names the key of an invalid status|refuses links out of the repository|names an invalid date'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1022/P2.txt",
+      "sourceHash": "7e2ebef8c2de1377fdd49f393ec79511e16ef56f2512ed9ef88915b305f07d94",
+      "changeHash": "20dca513166535859af90de0a221895b5776db0cdb50c455281041461d492474"
+    },
+    {
+      "id": "P3",
+      "claim": "None of the five test files changed",
+      "command": "git diff --exit-code origin/main -- packages/core/src/feature-map.test.ts packages/cli/src/map/map.test.ts packages/cli/src/map/drift.test.ts packages/cli/src/skills/lint.test.ts packages/cli/src/verify-skill/lint.test.ts",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1022/P3.txt",
+      "sourceHash": "7e2ebef8c2de1377fdd49f393ec79511e16ef56f2512ed9ef88915b305f07d94",
+      "changeHash": "20dca513166535859af90de0a221895b5776db0cdb50c455281041461d492474"
+    },
+    {
+      "id": "P4",
+      "claim": "Map drift flags only covered changes without their map",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs map-drift",
+      "expectExit": 0,
+      "expectOutput": "^drive map-drift: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1022/P4.txt",
+      "sourceHash": "7e2ebef8c2de1377fdd49f393ec79511e16ef56f2512ed9ef88915b305f07d94",
+      "changeHash": "20dca513166535859af90de0a221895b5776db0cdb50c455281041461d492474"
+    },
+    {
+      "id": "P5",
+      "claim": "Map lint accepts a complete map and names bad keys, sections and placeholders",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs map-lint",
+      "expectExit": 0,
+      "expectOutput": "^drive map-lint: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1022/P5.txt",
+      "sourceHash": "7e2ebef8c2de1377fdd49f393ec79511e16ef56f2512ed9ef88915b305f07d94",
+      "changeHash": "20dca513166535859af90de0a221895b5776db0cdb50c455281041461d492474"
+    },
+    {
+      "id": "P6",
+      "claim": "Skills lint handles linked folders and rejects escaping links and invalid skills",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs skills-lint",
+      "expectExit": 0,
+      "expectOutput": "^drive skills-lint: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1022/P6.txt",
+      "sourceHash": "7e2ebef8c2de1377fdd49f393ec79511e16ef56f2512ed9ef88915b305f07d94",
+      "changeHash": "20dca513166535859af90de0a221895b5776db0cdb50c455281041461d492474"
+    },
+    {
+      "id": "P7",
+      "claim": "Verify lint preserves skill, feature map and run record checks",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs verify-lint",
+      "expectExit": 0,
+      "expectOutput": "^drive verify-lint: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1022/P7.txt",
+      "sourceHash": "7e2ebef8c2de1377fdd49f393ec79511e16ef56f2512ed9ef88915b305f07d94",
+      "changeHash": "20dca513166535859af90de0a221895b5776db0cdb50c455281041461d492474"
+    },
+    {
+      "id": "P8",
+      "claim": "All three target paths are absent from baseline counts and values",
+      "command": "jq -e --argjson paths '[\"packages/cli/src/skills/lint.ts\",\"packages/core/src/feature-map-scalar.ts\",\"packages/core/src/feature-map.ts\"]' '. as $b | all($paths[]; . as $p | ($b.counts | has($p) | not) and ($b.values | has($p) | not))' .aletha/baseline.json",
+      "expectExit": 0,
+      "expectOutput": "^true$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1022/P8.txt",
+      "sourceHash": "7e2ebef8c2de1377fdd49f393ec79511e16ef56f2512ed9ef88915b305f07d94",
+      "changeHash": "20dca513166535859af90de0a221895b5776db0cdb50c455281041461d492474"
+    },
+    {
+      "id": "P9",
+      "claim": "The new refactoring recipe cites ticket 1022",
+      "command": "sh -c 'git diff --unified=0 origin/main -- .agents/skills/work-ticket/references/refactoring.md | grep -E \"^[+]- [*][*]Shown in:[*][*] #[0-9]+\"'",
+      "expectExit": 0,
+      "expectOutput": "^[+]- [*][*]Shown in:[*][*] #1022$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1022/P9.txt",
+      "sourceHash": "7e2ebef8c2de1377fdd49f393ec79511e16ef56f2512ed9ef88915b305f07d94",
+      "changeHash": "20dca513166535859af90de0a221895b5776db0cdb50c455281041461d492474"
+    }
+  ]
+}
