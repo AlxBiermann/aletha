@@ -214,3 +214,12 @@ more section below, with `- **Shown in:** #<ticket>`.
   reaches the schema. Handle OpenSSL errors only at `createPublicKey`, leaving the caller to
   report the bad key before checking the signature. Rethrow unexpected errors.
 - **Shown in:** #1021
+
+## Keep snapshot recovery separate from the date cutoff
+
+- **Smell:** a catch around parsing a snapshot and reading a date field treats every failure as
+  missing metadata. The same field reader serves two different decisions.
+- **Recipe:** return `null` for an absent snapshot before parsing. Catch only `SyntaxError` from
+  `JSON.parse` and check for a string field outside the catch. Let the callers decide whether to
+  end the rows yesterday or restore a longer snapshot after a rate limit.
+- **Shown in:** #1036

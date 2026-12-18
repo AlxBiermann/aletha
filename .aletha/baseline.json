@@ -76,9 +76,6 @@
     "packages/core/src/verify-skill-run-processes.ts": {
       "aletha/no-swallowed-catch": 1
     },
-    "tools/ci/metrics-fetch.mjs": {
-      "aletha/no-swallowed-catch": 1
-    },
     "tools/evidence.test.mjs": {
       "max-lines": 1
     },
