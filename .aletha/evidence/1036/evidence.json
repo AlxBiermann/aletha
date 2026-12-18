@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "issue": 1036,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The unchanged daily metrics suite passes",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ci/metrics-fetch.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1036/P1.txt",
+      "sourceHash": "e8ed996437e9074c1f8f3d0f32c9a4d70f5cdcbd0901b2e2dc4896712d6d0024",
+      "changeHash": "32380319481ed07fbefaed87e060dcc0e29e0e7ac3c4bdb9f91292a1bacca2eb"
+    },
+    {
+      "id": "P2",
+      "claim": "Unreadable metadata falls back, but failed or incomplete fetches exit 1",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ci/metrics-fetch.test.mjs -t 'without a readable one|exits 1 with an error and no note|exits 1 when the command exits 0'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1036/P2.txt",
+      "sourceHash": "e8ed996437e9074c1f8f3d0f32c9a4d70f5cdcbd0901b2e2dc4896712d6d0024",
+      "changeHash": "32380319481ed07fbefaed87e060dcc0e29e0e7ac3c4bdb9f91292a1bacca2eb"
+    },
+    {
+      "id": "P3",
+      "claim": "The metrics wrapper tests match main",
+      "command": "git diff --exit-code origin/main -- tools/ci/metrics-fetch.test.mjs",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1036/P3.txt",
+      "sourceHash": "e8ed996437e9074c1f8f3d0f32c9a4d70f5cdcbd0901b2e2dc4896712d6d0024",
+      "changeHash": "32380319481ed07fbefaed87e060dcc0e29e0e7ac3c4bdb9f91292a1bacca2eb"
+    },
+    {
+      "id": "P4",
+      "claim": "The daily metrics wrapper has no ratchet counts or values",
+      "command": "jq -e --argjson paths '[\"tools/ci/metrics-fetch.mjs\"]' '. as $b | all($paths[]; . as $p | ($b.counts | has($p) | not) and ($b.values | has($p) | not))' .aletha/baseline.json",
+      "expectExit": 0,
+      "expectOutput": "^true$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1036/P4.txt",
+      "sourceHash": "e8ed996437e9074c1f8f3d0f32c9a4d70f5cdcbd0901b2e2dc4896712d6d0024",
+      "changeHash": "32380319481ed07fbefaed87e060dcc0e29e0e7ac3c4bdb9f91292a1bacca2eb"
+    },
+    {
+      "id": "P5",
+      "claim": "The new snapshot recipe cites ticket #1036",
+      "command": "sh -c 'git diff --unified=0 origin/main -- .agents/skills/work-ticket/references/refactoring.md | grep -E \"^[+]- [*][*]Shown in:[*][*] #[0-9]+\"'",
+      "expectExit": 0,
+      "expectOutput": "^[+]- [*][*]Shown in:[*][*] #1036$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1036/P5.txt",
+      "sourceHash": "e8ed996437e9074c1f8f3d0f32c9a4d70f5cdcbd0901b2e2dc4896712d6d0024",
+      "changeHash": "32380319481ed07fbefaed87e060dcc0e29e0e7ac3c4bdb9f91292a1bacca2eb"
+    },
+    {
+      "id": "P6",
+      "claim": "The static gate passes after independent review",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1036/P6.txt",
+      "sourceHash": "e8ed996437e9074c1f8f3d0f32c9a4d70f5cdcbd0901b2e2dc4896712d6d0024",
+      "changeHash": "32380319481ed07fbefaed87e060dcc0e29e0e7ac3c4bdb9f91292a1bacca2eb"
+    }
+  ]
+}
