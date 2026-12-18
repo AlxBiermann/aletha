@@ -45,6 +45,16 @@
       "transcript": ".aletha/evidence/1057/P4.txt",
       "sourceHash": "cc285068e8685a31b0669c959f3c30d3a8c919f6230a755bc72efa3e48208990",
       "changeHash": "1a9f7db2e005ae4e39a97ac2f52e1a7f05c0529b3f55cab4f9c5336f11f3ab20"
+    },
+    {
+      "id": "P5",
+      "claim": "The complete static gate accepts the reviewed ratchet planner and its evidence",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1057/P5.txt",
+      "sourceHash": "ca9f28284a90480218fdf895ac5770bad28700a86e2b02cade4f0c35e0ddd6d4",
+      "changeHash": "1a9f7db2e005ae4e39a97ac2f52e1a7f05c0529b3f55cab4f9c5336f11f3ab20"
     }
   ]
 }
