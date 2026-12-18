@@ -295,6 +295,16 @@ export interface CountChange {
   readonly allowed: number;
 }
 
+/** Visit every key on either side once, in code unit order, for both files and rules. */
+function sortedKeys(
+  current: ReadonlyMap<string, unknown> | undefined,
+  allowed: ReadonlyMap<string, unknown> | undefined,
+): string[] {
+  const keys = new Set(current?.keys());
+  if (allowed !== undefined) for (const key of allowed.keys()) keys.add(key);
+  return [...keys].sort();
+}
+
 /**
  * Compares `current` against `allowed`; a missing entry counts as 0. `grown` holds the entries above
  * `allowed`, `shrunk` those below it, each sorted by file, then rule (code unit order). Works on
@@ -306,15 +316,14 @@ export function compareCounts(
 ): { readonly grown: readonly CountChange[]; readonly shrunk: readonly CountChange[] } {
   const grown: CountChange[] = [];
   const shrunk: CountChange[] = [];
-  const files = [...new Set([...current.keys(), ...allowed.keys()])].sort();
-  for (const file of files) {
+  for (const file of sortedKeys(current, allowed)) {
     const now = current.get(file);
     const before = allowed.get(file);
-    const rules = [...new Set([...(now?.keys() ?? []), ...(before?.keys() ?? [])])].sort();
-    for (const rule of rules) {
-      const change = { file, rule, current: now?.get(rule) ?? 0, allowed: before?.get(rule) ?? 0 };
-      if (change.current > change.allowed) grown.push(change);
-      else if (change.current < change.allowed) shrunk.push(change);
+    for (const rule of sortedKeys(now, before)) {
+      const count = now?.get(rule) ?? 0;
+      const limit = before?.get(rule) ?? 0;
+      if (count > limit) grown.push({ file, rule, current: count, allowed: limit });
+      else if (count < limit) shrunk.push({ file, rule, current: count, allowed: limit });
     }
   }
   return { grown, shrunk };

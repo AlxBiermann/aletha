@@ -54,12 +54,15 @@ function isInside(root: string, path: string): boolean {
   return fromRoot !== ".." && !fromRoot.startsWith(`..${sep}`) && !isAbsolute(fromRoot);
 }
 
-/** The real path of `path`, or null when it is a link that does not resolve (or loops). */
+/** An unresolvable path (including a link loop) is a refusal, never a path to lint. */
 function realOrNull(path: string): string | null {
   try {
     return realpathSync(path);
-  } catch {
-    return null;
+  } catch (error) {
+    if (!(error instanceof Error && "code" in error)) throw error;
+    if ("path" in error || error.code === "ERR_ACCESS_DENIED") return null;
+    if (error.code === "ERR_INVALID_ARG_VALUE" && path.includes("\0")) return null;
+    throw error;
   }
 }
 

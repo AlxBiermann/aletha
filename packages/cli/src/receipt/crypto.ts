@@ -16,8 +16,16 @@ function publicKey(pem: string): KeyObject | null {
   if (!SPKI_PEM.test(pem)) return null;
   try {
     return createPublicKey({ key: pem, format: "pem" });
-  } catch {
-    return null;
+  } catch (error) {
+    // OpenSSL can reject the PEM envelope or the encoded key. Never report its decoder text.
+    if (
+      error instanceof Error &&
+      "code" in error &&
+      typeof error.code === "string" &&
+      error.code.startsWith("ERR_OSSL_")
+    )
+      return null;
+    throw error;
   }
 }
 
