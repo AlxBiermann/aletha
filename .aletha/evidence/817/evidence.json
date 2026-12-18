@@ -1,0 +1,69 @@
+{
+  "schema": 1,
+  "issue": 817,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The Angular fixture starts red without a baseline, passes after init and flags comments in both the external and inline templates",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/gate-plan.test.ts -t 'copy of the angular reference fixture'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/817/P1.txt",
+      "sourceHash": "6f1ab7c40b1be2e34f0110f3b284d6144603c270f54a66c7ca81bdd625ee6003",
+      "changeHash": "e4ec8f1e44df82aa90ec6ada7ae493ba7ce703d0655e8abe63564d99f4b097ae"
+    },
+    {
+      "id": "P2",
+      "claim": "Adding an unmanaged RxJS subscription in the root constructor turns the green ratchet red for app.component.ts with aletha/no-unmanaged-subscribe",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/gate-plan.test.ts -t 'subscribe added to the Angular reference fixture'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/817/P2.txt",
+      "sourceHash": "6f1ab7c40b1be2e34f0110f3b284d6144603c270f54a66c7ca81bdd625ee6003",
+      "changeHash": "e4ec8f1e44df82aa90ec6ada7ae493ba7ce703d0655e8abe63564d99f4b097ae"
+    },
+    {
+      "id": "P3",
+      "claim": "The Angular reference sources pass the Angular preset unchanged",
+      "command": "pnpm exec eslint --config fixtures/eslint-plugin/angular-preset.config.mjs fixtures/reference/angular/src",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/817/P3.txt",
+      "sourceHash": "6f1ab7c40b1be2e34f0110f3b284d6144603c270f54a66c7ca81bdd625ee6003",
+      "changeHash": "e4ec8f1e44df82aa90ec6ada7ae493ba7ce703d0655e8abe63564d99f4b097ae"
+    },
+    {
+      "id": "P4",
+      "claim": "init detect recognises the Angular reference by its @angular/core dependency",
+      "command": "node packages/cli/src/bin.ts init detect --root fixtures/reference/angular",
+      "expectExit": 0,
+      "expectOutput": "^stack: angular \\(dependency @angular/core\\)$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/817/P4.txt",
+      "sourceHash": "6f1ab7c40b1be2e34f0110f3b284d6144603c270f54a66c7ca81bdd625ee6003",
+      "changeHash": "e4ec8f1e44df82aa90ec6ada7ae493ba7ce703d0655e8abe63564d99f4b097ae"
+    },
+    {
+      "id": "P5",
+      "claim": "The detection drive checks the exact Angular reference facts, mixed stacks and refusals",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs init-detect",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/817/P5.txt",
+      "sourceHash": "6f1ab7c40b1be2e34f0110f3b284d6144603c270f54a66c7ca81bdd625ee6003",
+      "changeHash": "e4ec8f1e44df82aa90ec6ada7ae493ba7ce703d0655e8abe63564d99f4b097ae"
+    },
+    {
+      "id": "P6",
+      "claim": "The static gate passes on the reviewed Angular reference checks",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/817/P6.txt",
+      "sourceHash": "a04b24deeb4129106c8187120080dda70f19b0a1701dcc867b425a20de5dd261",
+      "changeHash": "e4ec8f1e44df82aa90ec6ada7ae493ba7ce703d0655e8abe63564d99f4b097ae"
+    }
+  ]
+}

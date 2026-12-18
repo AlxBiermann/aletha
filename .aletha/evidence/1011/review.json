@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "issue": 1011,
+  "reviewer": "omp task Review1011",
+  "changedHash": "3bb8885bef36f712629cad61e578c7ce789e898422ca0e08ea6280e6417c45ab",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "tools/gate/checks/scratch-git.test.mjs",
+      "line": 124,
+      "summary": "The cwd heuristic misses `git(\"repo\", \"init\")` and `const dir = `${tmp}/repo`; git(dir, [\"init\"])`; recognize the existing cwd-first wrapper signatures without relying on a leading dot or slash and add rejecting cases.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/gate/checks/scratch-git.test.mjs",
+      "line": 46,
+      "summary": "Destructured command lists such as `for (const [command, ...args] of [[\"git\", \"init\"]]) spawnSync(command, args)` escape detection; resolve literal tuple bindings and add a rejecting case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/gate/checks/scratch-git.test.mjs",
+      "line": 102,
+      "summary": "Literal shell initialization after `else` is missed, as in `execSync(\"if true; then echo ok; else git init; fi\")`; recognize shell command-prefix keywords consistently and add a rejecting case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/gate/checks/scratch-git.test.mjs",
+      "line": 129,
+      "summary": "A multiline shell template containing two Git initializations reports only the template's opening line; retain each offending command's source offset and test that both actual lines are reported.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/gate/checks/scratch-git.test.mjs",
+      "line": 114,
+      "summary": "The regex exclusion only handles inline literals, so `const re = /git/; re.exec(\"git init\")` incorrectly fails the gate; resolve locally bound regex receivers and add an accepting case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/gate/checks/scratch-git.test.mjs",
+      "line": 163,
+      "summary": "The fixed Git verb list mistakes valid operands for initialization in `gitIn([\"rev-list\", \"init\"], repo)` and `scratch.git(\"ls-tree\", \"init\")` while missing `git(\"worktree\", [\"init\"])`; preserve argv boundaries and use wrapper signatures instead of guessing from command names, with regression cases for both directions.",
+      "resolution": "fixed"
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "issue": 941,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "J5: the written Stop blocks on missing proof and review, task block releases it, and two proofs plus the reviewed change close both tasks on a local branch",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs local-mode",
+      "expectExit": 0,
+      "expectOutput": "^drive local-mode: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/941/P1.txt",
+      "sourceHash": "530a7df89bec875199477b1c152fdc4af28b2479f8a2c0781e39cb91791c9284",
+      "changeHash": "29e665544102921d8f1bcfb115c47d030db321a92f83c85362c01bb3d6568779"
+    },
+    {
+      "id": "P2",
+      "claim": "Map lint accepts the feature maps including the verified local-mode journey",
+      "command": "node packages/cli/src/bin.ts map lint .agents/skills/verify-aletha/features",
+      "expectExit": 0,
+      "expectOutput": "^map lint ok: [1-9][0-9]* file\\(s\\)$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/941/P2.txt",
+      "sourceHash": "530a7df89bec875199477b1c152fdc4af28b2479f8a2c0781e39cb91791c9284",
+      "changeHash": "29e665544102921d8f1bcfb115c47d030db321a92f83c85362c01bb3d6568779"
+    },
+    {
+      "id": "P3",
+      "claim": "The README names setup, filing, verification, optional publication and the local folder command",
+      "command": "for c in \"aletha init --local\" \"aletha task new\" \"aletha task done\" \"aletha task pr\" \"aletha local path\"; do grep -q \"$c\" README.md || { echo \"missing: $c\"; exit 1; }; done; echo \"all named\"",
+      "expectExit": 0,
+      "expectOutput": "^all named$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/941/P3.txt",
+      "sourceHash": "530a7df89bec875199477b1c152fdc4af28b2479f8a2c0781e39cb91791c9284",
+      "changeHash": "29e665544102921d8f1bcfb115c47d030db321a92f83c85362c01bb3d6568779"
+    },
+    {
+      "id": "P4",
+      "claim": "The static gate passes",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/941/P4.txt",
+      "sourceHash": "71b9648838dbf68ea6f530c750a0e4506fcf5fe6e3c8a05e0c182a2c422e1dda",
+      "changeHash": "29e665544102921d8f1bcfb115c47d030db321a92f83c85362c01bb3d6568779"
+    }
+  ]
+}

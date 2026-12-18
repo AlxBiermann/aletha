@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 941,
+  "hash": "fc3a001eb22e046e63b45d5760697cf5c83edafb62ac646351dbbfc05ef289a0",
+  "criteria": "- [ ] **P1** The journey from `init --local` to two Done tasks runs with the repository untouched but for the task branch: `node .agents/skills/verify-aletha/scripts/drive.mjs local-mode` exits 0 and its output matches `^drive local-mode: ok$`.\n- [ ] **P2** The feature map is valid and its run is recorded: `node packages/cli/src/bin.ts map lint .agents/skills/verify-aletha/features` exits 0 and its output matches `^map lint ok: [1-9][0-9]* file\\(s\\)$`.\n- [ ] **P3** The README names the quick start: `for c in \"aletha init --local\" \"aletha task new\" \"aletha task done\" \"aletha task pr\" \"aletha local path\"; do grep -q \"$c\" README.md || { echo \"missing: $c\"; exit 1; }; done; echo \"all named\"` exits 0 and its output matches `^all named$`.\n- [ ] **P4** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-18",
+  "changes": []
+}

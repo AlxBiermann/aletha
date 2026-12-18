@@ -172,14 +172,33 @@ export function ticketBranch(
   };
 }
 
-function entryKind(path: string): "file" | "symlink" | "other" {
+/** File probes can fail in a system call or in Node's permission, size or directory checks. */
+export function isFileError(error: unknown): boolean {
+  if (!(error instanceof Error && "code" in error)) return false;
+  return (
+    "syscall" in error ||
+    error.code === "ERR_ACCESS_DENIED" ||
+    error.code === "ERR_FS_FILE_TOO_LARGE" ||
+    error.code === "ERR_STRING_TOO_LONG" ||
+    error.code === "ERR_FS_EISDIR"
+  );
+}
+
+/** Inspect the entry itself, never a link's target. An inaccessible entry has no stats. */
+export function entryStat(path: string) {
   try {
-    const stat = lstatSync(path);
-    if (stat.isSymbolicLink()) return "symlink";
-    return stat.isFile() ? "file" : "other";
-  } catch {
-    return "other";
+    return lstatSync(path);
+  } catch (error) {
+    if (isFileError(error)) return undefined;
+    throw error;
   }
+}
+
+function entryKind(path: string): "file" | "symlink" | "other" {
+  const stat = entryStat(path);
+  if (stat === undefined) return "other";
+  if (stat.isSymbolicLink()) return "symlink";
+  return stat.isFile() ? "file" : "other";
 }
 
 /**

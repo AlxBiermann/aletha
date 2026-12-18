@@ -1,0 +1,6 @@
+stack: angular (dependency @angular/core)
+package manager: pnpm (packageManager pnpm@11.25.0)
+typescript: yes (dependency typescript)
+build tools: none
+harness: none
+ci: none
