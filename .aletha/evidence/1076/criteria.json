@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 1076,
+  "hash": "88b9c367f73e2ca0b295d3a7561371cf81fa31e4561589d70aa90f152ad64ec7",
+  "criteria": "- [ ] **P1** `0`, just below 0.3, both exact boundaries, a midpoint, just above 0.7 and `1` read as specified; independent custom cutoffs change the classification and retain strict comparisons. `pnpm exec vitest run --config vitest.config.ts packages/core/src/decision-read.test.ts -t \"Noul cutoffs\"` exits 0 and output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** With a clear yes, a non-first choice exactly at the default or caller-supplied minimum is returned despite low confidence; just below it gives `null` despite high confidence. `pnpm exec vitest run --config vitest.config.ts packages/core/src/decision-read.test.ts -t \"selected probability\"` exits 0 and output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** A `no`, `unsure` or exactly 0.7 companion independently vetoes even a near-certain Choice. `pnpm exec vitest run --config vitest.config.ts packages/core/src/decision-read.test.ts -t \"companion veto\"` exits 0 and output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-18",
+  "changes": []
+}

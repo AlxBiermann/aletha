@@ -140,3 +140,21 @@ export function parseDecisionResponse(
   }
   return parsed.data;
 }
+
+/** Both cutoffs belong to the uncertain interval. */
+export function readNoul(p: number, noBelow = 0.3, yesAbove = 0.7): "no" | "unsure" | "yes" {
+  if (p < noBelow) return "no";
+  if (p > yesAbove) return "yes";
+  return "unsure";
+}
+
+/** Choice always selects an option, even when none fits. Ask the companion first. */
+export function readChoice(
+  answer: Extract<DecisionAnswer, { type: "choice" }>,
+  anyFits: Extract<DecisionAnswer, { type: "noul" }>,
+  minProbability = 0.7,
+): string | null {
+  if (readNoul(anyFits.noul) !== "yes") return null;
+  const selected = answer.probabilities[answer.choice];
+  return selected !== undefined && selected >= minProbability ? answer.choice : null;
+}
