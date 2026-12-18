@@ -14,6 +14,29 @@ export const fixtures = [
   AUTO_MERGE_ON,
 ];
 
+function checkDecisionModel(cwd) {
+  const path = join(cwd, ".aletha/policy.json");
+  const policy = JSON.parse(readFileSync(path, "utf8"));
+  policy.decisionModel = { provider: "local", model: "kev-latest", baseUrl: "http://[::1]:8009" };
+  writeFileSync(path, JSON.stringify(policy));
+  expectRun({
+    label: "local decision model on loopback is accepted",
+    args: ["policy", "check"],
+    cwd,
+    exit: 0,
+    includes: ["policy ok: .aletha/policy.json"],
+  });
+  policy.decisionModel.baseUrl = "https://localhost.example:8009";
+  writeFileSync(path, JSON.stringify(policy));
+  expectRun({
+    label: "local decision model on a remote host is rejected",
+    args: ["policy", "check"],
+    cwd,
+    exit: 1,
+    includes: ["policy invalid: .aletha/policy.json\n", "  decisionModel.baseUrl: "],
+  });
+}
+
 export default function drive() {
   withFixtures(["policy/valid", "policy/invalid"], (valid, invalid) => {
     expectRun({
@@ -64,5 +87,6 @@ export default function drive() {
       exit: 1,
       includes: ["policy invalid: auto-merge-on.json\n", "  autoMerge.override: "],
     });
+    checkDecisionModel(valid);
   });
 }

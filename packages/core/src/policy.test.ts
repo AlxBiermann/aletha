@@ -3,7 +3,7 @@ import { PolicyError, parsePolicy } from "./index.ts";
 
 // Acceptance and rejection per constraint, and the real `.aletha/policy.json`, are pinned by the
 // shared cases in `fixtures/policy/cases/` (`packages/cli/src/policy/policy-cases.test.ts`; core
-// stays pure, so it reads no files). This file covers how issues are reported.
+// stays pure, so it reads no files). This file also covers decisionModel until the Stage 0 twin.
 const policy = {
   schema: 1,
   board: { owner: "example", number: 1, repo: "example/app" },
@@ -204,6 +204,105 @@ describe("parsePolicy", () => {
     for (const usage of ["off", "", true]) {
       expect(issuesOf({ ...policy, usage })[0]).toMatch(/^usage: /);
     }
+  });
+
+  describe("decisionModel", () => {
+    const hosted = { provider: "typesafe", model: "jev-1.14.0" };
+    const local = { provider: "local", model: "kev-latest", baseUrl: "http://127.0.0.1:8009" };
+
+    it("decisionModel accepts a policy without adding a provider", () => {
+      expect(parsePolicy(policy)).not.toHaveProperty("decisionModel");
+    });
+
+    it.each([
+      hosted,
+      local,
+      { ...local, baseUrl: "https://localhost" },
+      { ...local, baseUrl: "http://[::1]:1/" },
+      { ...local, baseUrl: "https://127.0.0.1:65535" },
+      { ...local, baseUrl: "http://localhost:80" },
+    ])("decisionModel accepts %j unchanged", (decisionModel) => {
+      const input = { ...policy, decisionModel };
+      expect(parsePolicy(input)).toStrictEqual(input);
+    });
+
+    it.each([
+      ["decisionModel", null],
+      ["decisionModel", ["private-marker"]],
+      ["decisionModel", "private-marker"],
+      ["decisionModel.provider", { model: hosted.model }],
+      ["decisionModel.provider", { ...hosted, provider: "private-marker" }],
+      ["decisionModel.provider", { ...hosted, provider: 42 }],
+      ["decisionModel.model", { provider: "typesafe" }],
+      ["decisionModel.model", { ...hosted, model: 42 }],
+      ["decisionModel.model", { ...hosted, model: "" }],
+      ["decisionModel.model", { ...hosted, model: " \t\n" }],
+      ["decisionModel.model", { ...hosted, model: "\u0085" }],
+      ["decisionModel.model", { ...local, model: " " }],
+      ["decisionModel.model", { ...hosted, model: "jev-latest" }],
+      ["decisionModel.model", { ...hosted, model: "jev-preview" }],
+      ["decisionModel.model", { ...hosted, model: "\tjev-latest " }],
+      ["decisionModel.model", { ...hosted, model: "jev-\npreview" }],
+      ["decisionModel.model", { ...hosted, model: "jev-\u0085latest" }],
+      ["decisionModel.baseUrl", { ...hosted, baseUrl: "https://api.typesafe.ai" }],
+      ["decisionModel.baseUrl", { provider: "local", model: local.model }],
+      ["decisionModel.baseUrl", { ...local, baseUrl: 42 }],
+      ["decisionModel.apiKey", { ...hosted, apiKey: "private-marker" }],
+      ["decisionModel.headers", { ...local, headers: { authorization: "private-marker" } }],
+      ["decisionModel.auth", { ...local, auth: "private-marker" }],
+      ["decisionModel.extra", { ...hosted, extra: "private-marker" }],
+      ["decisionModel.a\\u{a}\\u{1b}[31m", { ...hosted, "a\n\u001b[31m": "private-marker" }],
+    ] as const)("decisionModel rejects configuration at %s: %j", (path, decisionModel) => {
+      const issues = issuesOf({ ...policy, decisionModel });
+      expect(issues).toHaveLength(1);
+      expect(issues[0]?.split(": ")[0]).toBe(path);
+      expect(issues[0]).not.toMatch(/private-marker|api\.typesafe\.ai|jev-|42/);
+    });
+
+    it.each([
+      "",
+      "not a URL",
+      "ftp://localhost",
+      "//localhost:8009",
+      "http:localhost",
+      "http:///localhost",
+      "http://[::1",
+      "http://localhost:",
+      "http://localhost:abc",
+      "http://localhost:-1",
+      "http://localhost:0",
+      "http://localhost:65536",
+      "https://remote.example",
+      "http://localhost.example",
+      "http://localhost.",
+      "http://127.0.0.2",
+      "http://127.1",
+      "http://2130706433",
+      "http://0x7f000001",
+      "http://0177.0.0.1",
+      "http://%31%32%37.0.0.1",
+      "http://%6cocalhost",
+      "http://local\thost",
+      "http://[0:0:0:0:0:0:0:1]",
+      "http://[::ffff:127.0.0.1]",
+      "http://private-marker:password@localhost",
+      "http://@localhost",
+      "http://localhost@remote.example",
+      "http://localhost?private-marker",
+      "http://localhost?",
+      "http://localhost#private-marker",
+      "http://localhost#",
+      "http://localhost\\remote.example",
+      "http://localhost/v1",
+      "http://localhost/..",
+      "http://localhost//remote.example",
+    ])("decisionModel rejects local URL %j", (baseUrl) => {
+      const issues = issuesOf({ ...policy, decisionModel: { ...local, baseUrl } });
+      expect(issues).toHaveLength(1);
+      expect(issues[0]).toMatch(/^decisionModel\.baseUrl: /);
+      expect(issues[0]).not.toMatch(/private-marker|password|remote\.example/);
+      if (baseUrl !== "") expect(issues[0]).not.toContain(baseUrl);
+    });
   });
 
   describe("overrides", () => {
