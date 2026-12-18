@@ -350,8 +350,9 @@ tree's `git status --porcelain` stays empty and it gets no `.aletha/`. The temp 
   ones only the product rejects, and which disagreement waits for its ticket), and both readers
   accept every `.aletha/evidence/<N>/` record in this repository. A new rule for the bundle gets
   its case there, not an inline test.
-- `run` needs `--` before the command: options are positional throughout the CLI, so the command's
-  own flags reach it verbatim.
+- `run` needs `--` before the command. The first two words are the proof id and claim, even when
+  the claim looks like a flag. Only the words between the claim and `--` supply expectations.
+  A single command argument is a shell script; several are quoted as separate words and joined.
 - Everything this feature writes or reads in the working tree uses the one current root,
   `EVIDENCE_ROOT`: a stray directory under a former root (`EVIDENCE_ROOTS` after it) is never
   evidence here, and a bundle whose transcripts name a former root is refused

@@ -214,3 +214,13 @@ more section below, with `- **Shown in:** #<ticket>`.
   reaches the schema. Handle OpenSSL errors only at `createPublicKey`, leaving the caller to
   report the bad key before checking the signature. Rethrow unexpected errors.
 - **Shown in:** #1021
+
+## Keep the meaning of a failed probe with its caller
+
+- **Smell:** several callers catch the same lookup failure but need different answers. A catch
+  around the whole comparison can also mistake a bug for two different records.
+- **Recipe:** guard just `lstatSync` and return no stats for file errors. The artifact checker
+  reports a missing file; the source hash skips the entry. Both still see links as links. For a
+  record move, handle malformed JSON before rewriting transcript paths, then compare only if the
+  first record could be rewritten. Two failed conversions must never count as a match.
+- **Shown in:** #1013

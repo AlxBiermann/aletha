@@ -20,7 +20,7 @@ import {
 import type { CheckedMedia, EvidenceRun, PageMedia, PageProbe } from "@aletha/core";
 import { fileState, readText, rootOf } from "./artifacts.ts";
 import type { ArtifactRoots } from "./artifacts.ts";
-import { EvidenceFailure } from "./repo.ts";
+import { EvidenceFailure, isFileError } from "./repo.ts";
 
 // `aletha evidence page`: the file system half. The checks, refusal texts and the HTML are
 // `core/src/evidence-page.ts`; this reads the files through a probe, encodes them as base64 and
@@ -30,14 +30,17 @@ import { EvidenceFailure } from "./repo.ts";
 function readHead(file: string): Uint8Array | null {
   const head = Buffer.alloc(SIGNATURE_BYTES);
   let fd;
+  let bytes;
   try {
     fd = openSync(file, "r");
-    return head.subarray(0, readSync(fd, head, 0, SIGNATURE_BYTES, 0));
-  } catch {
-    return null;
+    bytes = readSync(fd, head, 0, SIGNATURE_BYTES, 0);
+  } catch (error) {
+    if (isFileError(error)) return null;
+    throw error;
   } finally {
     if (fd !== undefined) closeSync(fd);
   }
+  return head.subarray(0, bytes);
 }
 
 /** The base64 contents of the file of `media` (`rootOf` names its folder), or an `EvidenceFailure`. */
