@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "issue": 829,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The planned gate starts red on the Vue reference app and the ratchet passes with no component findings in the first baseline",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/gate-plan.test.ts -t 'copy of the vue reference fixture'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/829/P1.txt",
+      "sourceHash": "39e1677fef3b21ca4b3b4304e9253677c23496823637ed275be652b504d225fd",
+      "changeHash": "ec73f73b49478b1611bcc91e1b18b3db6a065bbf23a50d9781270ca0957cae49"
+    },
+    {
+      "id": "P2",
+      "claim": "After the clean baseline a watcher deriving a ref from count turns the ratchet red on src/App.vue with aletha/no-derived-watch 1 > 0 allowed",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/gate-plan.test.ts -t 'watcher added to the Vue reference fixture'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/829/P2.txt",
+      "sourceHash": "39e1677fef3b21ca4b3b4304e9253677c23496823637ed275be652b504d225fd",
+      "changeHash": "ec73f73b49478b1611bcc91e1b18b3db6a065bbf23a50d9781270ca0957cae49"
+    },
+    {
+      "id": "P3",
+      "claim": "Detection names Vue from the reference app dependency",
+      "command": "node packages/cli/src/bin.ts init detect --root fixtures/reference/vue",
+      "expectExit": 0,
+      "expectOutput": "^stack: vue \\(dependency vue\\)$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/829/P3.txt",
+      "sourceHash": "39e1677fef3b21ca4b3b4304e9253677c23496823637ed275be652b504d225fd",
+      "changeHash": "ec73f73b49478b1611bcc91e1b18b3db6a065bbf23a50d9781270ca0957cae49"
+    },
+    {
+      "id": "P4",
+      "claim": "The init-detect drive checks all six facts for the Vue reference fixture alongside existing stacks and refusals",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs init-detect",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/829/P4.txt",
+      "sourceHash": "39e1677fef3b21ca4b3b4304e9253677c23496823637ed275be652b504d225fd",
+      "changeHash": "ec73f73b49478b1611bcc91e1b18b3db6a065bbf23a50d9781270ca0957cae49"
+    }
+  ]
+}
