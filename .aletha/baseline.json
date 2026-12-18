@@ -68,27 +68,6 @@
     "packages/cli/src/verify-skill/target.ts": {
       "aletha/no-swallowed-catch": 2
     },
-    "packages/cli/src/verify/attach-wait.ts": {
-      "aletha/no-swallowed-catch": 1
-    },
-    "packages/cli/src/verify/media-state.ts": {
-      "aletha/no-swallowed-catch": 1
-    },
-    "packages/cli/src/verify/page.ts": {
-      "aletha/no-swallowed-catch": 1
-    },
-    "packages/cli/src/verify/perf.ts": {
-      "aletha/no-swallowed-catch": 1
-    },
-    "packages/cli/src/verify/playwright.ts": {
-      "aletha/no-swallowed-catch": 1
-    },
-    "packages/cli/src/verify/session-start.ts": {
-      "aletha/no-swallowed-catch": 1
-    },
-    "packages/cli/src/verify/session.ts": {
-      "aletha/no-swallowed-catch": 1
-    },
     "packages/core/src/baseline.ts": {
       "complexity": 1
     },

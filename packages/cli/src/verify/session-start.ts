@@ -2,7 +2,7 @@ import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DriveWebError, failureLine } from "./failure.ts";
 import { discardRecordings } from "./media.ts";
-import { playwright } from "./playwright.ts";
+import { isFileError, playwright } from "./playwright.ts";
 import { makeOut, removeCreated } from "./session.ts";
 import type { Context } from "./session.ts";
 
@@ -33,11 +33,17 @@ export function closeSession(ctx: Context): boolean {
 function discardFailedStart(ctx: Context, config: string, created: string | undefined): void {
   try {
     playwright(ctx.session, ["close"]);
-  } catch {
-    // Reported by the failure of the start itself; the cleanup below still runs.
+  } catch (error) {
+    // Failure to run Playwright again must not replace the original start diagnostic.
+    if (!(error instanceof DriveWebError)) throw error;
+  } finally {
+    try {
+      rmSync(config, { force: true });
+    } catch (error) {
+      if (!isFileError(error)) throw error;
+    }
+    removeCreated(ctx.out, created);
   }
-  rmSync(config, { force: true });
-  removeCreated(ctx.out, created);
 }
 
 /**
@@ -58,10 +64,15 @@ export function startSession(
   const file = join(ctx.out, CONFIG_FILE);
   try {
     writeFileSync(file, `${JSON.stringify(config, null, 2)}\n`);
+  } catch (error) {
+    discardFailedStart(ctx, file, created);
+    if (!isFileError(error)) throw error;
+    throw new DriveWebError(`cannot write ${file}: ${String(error)}`);
+  }
+  try {
     start(file);
   } catch (error) {
     discardFailedStart(ctx, file, created);
-    if (error instanceof DriveWebError) throw error;
-    throw new DriveWebError(`cannot write ${file}: ${String(error)}`);
+    throw error;
   }
 }

@@ -1,5 +1,6 @@
 import { DriveWebError } from "./failure.ts";
 import { startNamed, stopNamed } from "./media.ts";
+import { parseReply } from "./playwright.ts";
 import { run } from "./session.ts";
 import type { Context } from "./session.ts";
 
@@ -86,13 +87,8 @@ function isCounter(entry: unknown): entry is { name: string; value: number } {
  * are there, so a changed Chromium cannot pass a budget with a counter that was never read.
  */
 function countersOf(answer: string): Record<Counter, number> {
-  const [first = ""] = answer.trim().split("\n");
-  let listed: unknown;
-  try {
-    listed = JSON.parse(first);
-  } catch {
-    listed = undefined;
-  }
+  const [first = ""] = answer.trim().split("\n", 1);
+  const listed = parseReply(first);
   const read = new Map(
     (Array.isArray(listed) ? listed : []).filter(isCounter).map(({ name, value }) => [name, value]),
   );
