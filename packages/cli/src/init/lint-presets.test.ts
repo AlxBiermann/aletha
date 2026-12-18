@@ -7,12 +7,13 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { LINT_PRESET_ROWS, ratchetCommands } from "@aletha/core";
+import { LINT_PRESET_ROWS, lintPresetAt, ratchetCommands } from "@aletha/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { runCli } from "../testing/index.ts";
 
@@ -152,6 +153,140 @@ describe("the golangci-lint preset in the ratchet", () => {
     expect(grown.out).toContain(
       '  probe.go:612:2 Line contains nolint//nolint/revive:disable/Code generated/// Code generated: "nolint:revive"\n',
     );
+  });
+});
+
+/**
+ * Maven 3.9.16, JDK 21, build-helper 3.9.0, Checkstyle plugin 3.6.0 (9.3).
+ * configuration.txt is Maven's stdout filtered to the project, configLocation, outputFile,
+ * source selection and skip flags of its two goals, in the order emitted by the plugin manager.
+ * The preset ran on the fixture's reactor in CHECKSTYLE_ROOT with checkstyle.xml under
+ * .aletha/ratchet/. The logs of the parent and the two `app` modules are parent.sarif,
+ * main.sarif and base.sarif. For grown.sarif replace the line `// 83` of Probe.java with
+ * `void grown(int a, int b, int c, int d, int e) {}` at the same indentation and rerun.
+ */
+const CHECKSTYLE = resolve(import.meta.dirname, "../../../../fixtures/sarif/checkstyle");
+const CHECKSTYLE_ROOT = "/private/tmp/aletha-828.U78LuN4D/reactor/";
+
+describe("the Maven preset in the ratchet", () => {
+  it("judges the log checkstyle writes for the preset: all seven checks, one more test violation red", () => {
+    expect(readFileSync(join(CHECKSTYLE, "checkstyle.xml"), "utf8")).toBe(
+      LINT_PRESET_ROWS.maven?.config.text,
+    );
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), "aletha-checkstyle-")));
+    temps.push(dir);
+    const main = "main/src/main/java/Main.java";
+    const test = "nested/tests/src/test/java/Probe.java";
+    for (const file of [main, "main/src/main/java/Limit.java", test]) {
+      mkdirSync(join(dir, file, ".."), { recursive: true });
+      copyFileSync(join(CHECKSTYLE, file), join(dir, file));
+    }
+    for (const log of ["parent.sarif", "main.sarif", "base.sarif", "grown.sarif"]) {
+      const text = readFileSync(join(CHECKSTYLE, log), "utf8");
+      writeFileSync(join(dir, log), text.replaceAll(CHECKSTYLE_ROOT, `${dir}/`));
+    }
+    const logs = ["--sarif", "parent.sarif", "main.sarif"];
+    expect(ratchet(dir, "update", "--init", ...logs, "base.sarif").code).toBe(0);
+    // Limit.java is exactly at each boundary, Probe.java one over each. The two modules
+    // have the same artifact id but separate logs, even though only one has main sources.
+    expect(JSON.parse(readFileSync(join(dir, BASELINE), "utf8"))).toHaveProperty("counts", {
+      [main]: { "Checkstyle/maxParam": 1 },
+      [test]: {
+        "Checkstyle/cyclomaticComplexity": 1,
+        "Checkstyle/nested.if.depth": 1,
+        "Checkstyle/nested.for.depth": 1,
+        "Checkstyle/nested.try.depth": 1,
+        "Checkstyle/maxParam": 1,
+        "Checkstyle/maxLen.method": 1,
+        "Checkstyle/maxLen.file": 1,
+      },
+    });
+    expect(ratchet(dir, "check", ...logs, "base.sarif").code).toBe(0);
+    const grown = ratchet(dir, "check", ...logs, "grown.sarif");
+    expect(grown.code).toBe(1);
+    expect(grown.out).toContain(`${test}: Checkstyle/maxParam 2 > 1 allowed\n`);
+    expect(grown.out).toContain(`  ${test}:83:10 More than 4 parameters (found 5).\n`);
+  });
+
+  it("judges the log checkstyle writes for the preset only after a successful reactor run", () => {
+    const row = LINT_PRESET_ROWS.maven;
+    if (row === undefined) throw new Error("maven has no lint preset");
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), "aletha-checkstyle-exit-")));
+    temps.push(dir);
+    // Even if a module wrote a valid log before the wrapper failed, do not judge partial results.
+    const reports = ".aletha/.cache/ratchet-checkstyle";
+    mkdirSync(join(dir, reports), { recursive: true });
+    copyFileSync(join(CHECKSTYLE, "parent.sarif"), join(dir, reports, "stale.sarif"));
+    copyFileSync(join(CHECKSTYLE, "parent.sarif"), join(dir, "parent.sarif"));
+    writeFileSync(join(dir, "mvnw"), `#!/bin/sh\ncp parent.sarif ${reports}/\nexit 17\n`, {
+      mode: 0o755,
+    });
+    const { steps } = lintPresetAt(row, ["pom.xml", "mvnw"]);
+    const { checkExec } = ratchetCommands({ cli: "echo", sarifSteps: steps });
+    const failed = spawnSync("sh", ["-c", checkExec ?? ""], { cwd: dir, encoding: "utf8" });
+    expect(failed.status).toBe(17);
+    expect(failed.stdout).not.toContain("ratchet check");
+    expect(existsSync(join(dir, reports, "stale.sarif"))).toBe(false);
+    expect(existsSync(join(dir, reports, "parent.sarif"))).toBe(true);
+  });
+
+  it("judges the log checkstyle writes for the preset only with every module and the generated config", () => {
+    const row = LINT_PRESET_ROWS.maven;
+    if (row === undefined) throw new Error("maven has no lint preset");
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), "aletha reactor ")));
+    temps.push(dir);
+    const config = join(dir, row.config.path);
+    const trace = readFileSync(join(CHECKSTYLE, "configuration.txt"), "utf8").replaceAll(
+      CHECKSTYLE_ROOT,
+      `${dir}/`,
+    );
+    const inventory = join(dir, "configuration.txt");
+    writeFileSync(inventory, trace);
+    const logs = join(dir, "reactor");
+    mkdirSync(logs);
+    copyFileSync(join(CHECKSTYLE, "parent.sarif"), join(logs, "checkstyle-example@parent@1.sarif"));
+    symlinkSync(".", join(dir, "alias"));
+    writeFileSync(
+      join(dir, "mvnw"),
+      `#!/bin/sh
+[ "$PWD" = "$(pwd -P)" ] || exit 8
+cp -R reactor/. .aletha/.cache/ratchet-checkstyle/ && cat configuration.txt
+`,
+      { mode: 0o755 },
+    );
+    const { steps } = lintPresetAt(row, ["pom.xml", "mvnw"]);
+    const { checkExec } = ratchetCommands({ cli: "echo", sarifSteps: steps });
+    if (!checkExec) throw new Error("Missing exec ratchet");
+    const check = () =>
+      spawnSync("sh", ["-c", `cd alias && ${checkExec}`], { cwd: dir, encoding: "utf8" });
+    copyFileSync(join(CHECKSTYLE, "main.sarif"), join(logs, "checkstyle-example.main@app@1.sarif"));
+    const partial = check();
+    expect(partial.status).not.toBe(0);
+    expect(partial.stderr).toContain("missing report for example.tests@app@1");
+    expect(partial.stdout).not.toContain("ratchet check");
+    copyFileSync(
+      join(CHECKSTYLE, "base.sarif"),
+      join(logs, "checkstyle-example.tests@app@1.sarif"),
+    );
+    expect(check().stdout).toContain("ratchet check");
+    writeFileSync(inventory, trace.replace(config, "google_checks.xml"));
+    const conflict = check();
+    expect(conflict.status).not.toBe(0);
+    expect(conflict.stderr).toContain("conflicting configLocation");
+    expect(conflict.stdout).not.toContain("ratchet check");
+    writeFileSync(inventory, trace.replace("skip = false", "skip = true"));
+    expect(check().stderr).toContain("skipped goal");
+    for (const selection of ["sourceDirectories = [src/main/java]", "excludes = **/Probe.java"]) {
+      writeFileSync(inventory, `${trace}[DEBUG]   (f) ${selection}\n`);
+      expect(check().stderr).toContain("overridden source selection");
+    }
+    writeFileSync(inventory, trace.replace("**/*.java", "**/Main.java"));
+    expect(check().stderr).toContain("restricted includes");
+    writeFileSync(inventory, "");
+    expect(check().stderr).toContain("incomplete reactor");
+    writeFileSync(inventory, trace);
+    copyFileSync(join(CHECKSTYLE, "parent.sarif"), join(logs, "unexpected.sarif"));
+    expect(check().stderr).toContain("incomplete reactor");
   });
 });
 

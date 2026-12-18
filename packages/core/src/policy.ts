@@ -64,6 +64,34 @@ const autoMergeOverride = z.object({
   reason: z.string().min(1),
 });
 
+// URL parsing alone would turn e.g. 127.1, 0x7f000001 and %6cocalhost into allowed hosts.
+// Check the literal origin first, then the parsed host and port (URL rejects ports above 65535).
+function isLoopbackBase(value: string): boolean {
+  const raw = /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(?::\d+)?\/?$/.exec(value);
+  if (!raw) return false;
+  const url = URL.parse(value);
+  return url !== null && url.hostname === raw[1] && url.port !== "0";
+}
+
+// ECMAScript whitespace includes the BOM but omits Unicode's next-line character (U+0085).
+const modelName = z.string().regex(/[^\s\u0085]/, "expected a non-blank model name");
+const decisionModel = z.discriminatedUnion("provider", [
+  z.strictObject({
+    provider: z.literal("typesafe"),
+    model: modelName.refine(
+      (name) => !/^jev-(latest|preview)$/i.test(name.replace(/[\s\u0085]/g, "")),
+      "pin a model version instead of a moving alias",
+    ),
+  }),
+  z.strictObject({
+    provider: z.literal("local"),
+    model: modelName,
+    baseUrl: z
+      .string()
+      .refine(isLoopbackBase, "expected an HTTP(S) origin on 127.0.0.1, localhost or [::1]"),
+  }),
+]);
+
 /** Schema of `.aletha/policy.json`, schema version 1. */
 const policySchema = z
   .object({
@@ -116,6 +144,8 @@ const policySchema = z
     // ticket's evidence bundle, committed with it ("commit", also when the key is absent), or only
     // on this machine under `.aletha/.cache/usage/` ("local", the owner's opt-out).
     usage: z.enum(["commit", "local"]).optional(),
+    // Advisory only. No configured provider unless the repository opts in.
+    decisionModel: decisionModel.optional(),
   })
   .superRefine((policy, ctx) => {
     if (policy.codeOwner !== undefined && policy.agentPaths === undefined) {
@@ -160,14 +190,25 @@ export class PolicyError extends Error {
   }
 }
 
+// Unlike schema paths, unknown keys come from the policy. Keep each diagnostic on one line.
+function printableKey(key: string): string {
+  return key.replace(
+    /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/gu,
+    (char) => `\\u{${(char.codePointAt(0) ?? 0).toString(16)}}`,
+  );
+}
+
 /** Validates parsed JSON against the policy schema; throws a `PolicyError` naming each key path. */
 export function parsePolicy(input: unknown): Policy {
   const result = policySchema.safeParse(input);
   if (result.success) return result.data;
   throw new PolicyError(
-    result.error.issues.map(
-      (issue) =>
-        `${issue.path.length === 0 ? "(root)" : issue.path.map(String).join(".")}: ${issue.message}`,
-    ),
+    result.error.issues.flatMap((issue) => {
+      const path = issue.path.map(String);
+      if (issue.code === "unrecognized_keys") {
+        return issue.keys.map((key) => `${[...path, printableKey(key)].join(".")}: unknown key`);
+      }
+      return `${path.length === 0 ? "(root)" : path.join(".")}: ${issue.message}`;
+    }),
   );
 }

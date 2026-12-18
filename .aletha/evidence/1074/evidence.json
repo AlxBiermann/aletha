@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "issue": 1074,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Mixed and reordered replies preserve values, option and level bounds, own names, model and input count",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/decision.test.ts -t 'accepts System One'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1074/P1.txt",
+      "sourceHash": "991602d5d78465d596966e7c409aedb4873b511f4668ef13be5ba8430eb51ff1",
+      "changeHash": "0aef608f00e76d85d9c5c7e94850610f902c7576d40c7fe6edc727effe6a12a4"
+    },
+    {
+      "id": "P2",
+      "claim": "Refuse invalid models, non-text inputs, bad names, unsupported questions, extras and out-of-bounds criteria",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/decision.test.ts -t 'rejects System One request'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1074/P2.txt",
+      "sourceHash": "991602d5d78465d596966e7c409aedb4873b511f4668ef13be5ba8430eb51ff1",
+      "changeHash": "0aef608f00e76d85d9c5c7e94850610f902c7576d40c7fe6edc727effe6a12a4"
+    },
+    {
+      "id": "P3",
+      "claim": "Discard all answers on any missing, extra, renamed or mistyped answer, including prototype names",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/decision.test.ts -t 'rejects unmatched answers'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1074/P3.txt",
+      "sourceHash": "991602d5d78465d596966e7c409aedb4873b511f4668ef13be5ba8430eb51ff1",
+      "changeHash": "0aef608f00e76d85d9c5c7e94850610f902c7576d40c7fe6edc727effe6a12a4"
+    },
+    {
+      "id": "P4",
+      "claim": "Refuse malformed envelopes, usage, probabilities, confidence, choices, legends and scores without returning advice",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/decision.test.ts -t 'rejects malformed answers'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1074/P4.txt",
+      "sourceHash": "991602d5d78465d596966e7c409aedb4873b511f4668ef13be5ba8430eb51ff1",
+      "changeHash": "0aef608f00e76d85d9c5c7e94850610f902c7576d40c7fe6edc727effe6a12a4"
+    },
+    {
+      "id": "P5",
+      "claim": "The static gate passes on the reviewed System One contract",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1074/P5.txt",
+      "sourceHash": "5ebc27006283f015b91bd0b5779fbd71d5a80e035852ab2ff79aac7a98d5226d",
+      "changeHash": "0aef608f00e76d85d9c5c7e94850610f902c7576d40c7fe6edc727effe6a12a4"
+    }
+  ]
+}

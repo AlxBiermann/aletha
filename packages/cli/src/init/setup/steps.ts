@@ -5,7 +5,7 @@ import {
   ratchetDependencies,
   stopHookPath,
 } from "@aletha/core";
-import type { LintPreset } from "@aletha/core";
+import type { SarifStep } from "@aletha/core";
 import packageJson from "../../../package.json" with { type: "json" };
 import { agentsSection, agentsTextInput } from "./agents-text.ts";
 import { inspect, subfolders } from "./files.ts";
@@ -63,14 +63,14 @@ function needsPluginUpdate(root: string): boolean {
   }
 }
 
-/** What the user installs for the ratchet: ESLint and the plugin with `package.json`, each preset's linter. */
+/** ESLint and the plugin with `package.json`, then only linters that need a separate install. */
 function linterInstalls(
   { javascript }: InitInputs,
-  presets: readonly LintPreset[],
+  steps: readonly SarifStep[],
   update: boolean,
 ): string[] {
-  const linters = presets.flatMap(({ steps }) =>
-    steps.map(({ id, install }) => `${id} with ${install}`),
+  const linters = steps.flatMap(({ id, install }) =>
+    install === undefined ? [] : [`${id} with ${install}`],
   );
   if (javascript === null) return linters;
   const packages = ["eslint"];
@@ -95,7 +95,7 @@ function baselineStep({ root, inputs }: StepsInput): Step[] {
     return update ? [[`${upgrade} (init changes no manifest).`]] : [];
   }
   const eslint = javascript === null ? {} : { eslint: javascript.eslint };
-  const installs = linterInstalls(inputs, lintPresets(inputs), update);
+  const installs = linterInstalls(inputs, sarifSteps, update);
   const install = update ? `${upgrade} and install` : "Install";
   const create =
     installs.length === 0

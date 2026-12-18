@@ -350,11 +350,7 @@ describe("the planned gate and ratchet config, run by the real tools", SPAWNS, (
     const allowed = JSON.parse(readFileSync(join(dir, BASELINE), "utf8")) as unknown;
     expect(JSON.stringify(allowed)).toContain('"src/effects.jsx":{"aletha/no-use-effect":5}');
     expect(JSON.stringify(allowed)).toContain('"src/effects.tsx":{"aletha/no-use-effect":');
-    expect(await gate(dir, ["ratchet"])).toEqual({
-      report: "✔ ratchet\n\ngate: GREEN",
-      green: true,
-      red: [],
-    });
+    expect(await gate(dir, ["ratchet"])).toEqual(GREEN_RATCHET);
 
     appendFileSync(
       jsx,
@@ -372,11 +368,7 @@ describe("the planned gate and ratchet config, run by the real tools", SPAWNS, (
     const lowered = sh(dir, COMMANDS.update);
     expect(lowered.out).toContain("lowered: src/effects.jsx: aletha/no-use-effect 5 → 4");
     expect(lowered.code).toBe(0);
-    expect(await gate(dir, ["ratchet"])).toEqual({
-      report: "✔ ratchet\n\ngate: GREEN",
-      green: true,
-      red: [],
-    });
+    expect(await gate(dir, ["ratchet"])).toEqual(GREEN_RATCHET);
 
     writeFileSync(jsx, original);
     const back = await gate(dir, ["ratchet"]);
@@ -439,7 +431,7 @@ describe("the planned gate and ratchet config, run by the real tools", SPAWNS, (
     expect(drift.report).toContain(`fix: ${plannedFix("map-drift")}`);
   });
 
-  it.each(["vite-react", "next", "electron", "solid", "angular"])(
+  it.each(["vite-react", "next", "electron", "solid", "angular", "vue"])(
     "is accepted by the runner in a copy of the %s reference fixture, its preset loaded",
     async (stack) => {
       const dir = plannedReference(stack);
@@ -450,6 +442,9 @@ describe("the planned gate and ratchet config, run by the real tools", SPAWNS, (
       expect(report).toMatch(/^gate: RED \(ratchet, feature-map, map-drift\)$/m);
 
       expect(sh(dir, COMMANDS.init)).toMatchObject({ code: 0 });
+      if (stack === "vue") {
+        expect(readFileSync(join(dir, BASELINE), "utf8")).not.toContain('.vue"');
+      }
       const ratchet = await gate(dir, ["ratchet"]);
       expect(ratchet.green).toBe(true);
       expect(ratchet.report).toMatch(/^✔ ratchet$/m);
@@ -469,44 +464,48 @@ describe("the planned gate and ratchet config, run by the real tools", SPAWNS, (
     },
   );
 
-  it("rejects a setup-time subscribe added to the Angular reference fixture", async () => {
-    const dir = plannedReference("angular");
+  async function rejects(stack: string, file: string, rule: string, edit: (s: string) => string) {
+    const dir = plannedReference(stack);
     expect(sh(dir, COMMANDS.init)).toMatchObject({ code: 0 });
     expect(await gate(dir, ["ratchet"])).toEqual(GREEN_RATCHET);
 
-    const file = "src/app/app.component.ts";
     const app = join(dir, file);
-    const source = readFileSync(app, "utf8");
-    const setup = "constructor() {";
-    expect(source).toContain(setup);
-    const subscribe = "interval(1000).subscribe((n) => this.count.set(n));";
-    const edited = source.replace(setup, `${setup}\n    ${subscribe}`);
-    writeFileSync(app, `import { interval } from "rxjs";\n${edited}`);
-
+    writeFileSync(app, edit(readFileSync(app, "utf8")));
     const grown = await gate(dir, ["ratchet"]);
     expect(grown.green).toBe(false);
     expect(grown.red).toEqual(["ratchet"]);
-    expect(grown.report).toContain(`${file}: aletha/no-unmanaged-subscribe 1 > 0 allowed`);
+    expect(grown.report).toContain(`${file}: aletha/${rule} 1 > 0 allowed`);
+  }
+
+  it("rejects a setup-time subscribe added to the Angular reference fixture", async () => {
+    const file = "src/app/app.component.ts";
+    await rejects("angular", file, "no-unmanaged-subscribe", (source) => {
+      const setup = "constructor() {";
+      expect(source).toContain(setup);
+      const subscribe = "interval(1000).subscribe((n) => this.count.set(n));";
+      const edited = source.replace(setup, `${setup}\n    ${subscribe}`);
+      return `import { interval } from "rxjs";\n${edited}`;
+    });
   });
 
   it("rejects a derived effect added to the Solid reference fixture after the baseline", async () => {
-    const dir = plannedReference("solid");
-    expect(sh(dir, COMMANDS.init)).toMatchObject({ code: 0 });
-    expect(await gate(dir, ["ratchet"])).toEqual(GREEN_RATCHET);
-
-    const app = join(dir, "src/App.jsx");
-    const source = readFileSync(app, "utf8");
-    const root = "export function App() {";
-    expect(source).toContain(root);
-    const derived = `export function App(props) {
+    await rejects("solid", "src/App.jsx", "no-derived-create-effect", (source) => {
+      const root = "export function App() {";
+      expect(source).toContain(root);
+      const derived = `export function App(props) {
   const [, setTitle] = createSignal("");
   createEffect(() => setTitle(props.title));`;
-    writeFileSync(app, source.replace(root, derived));
+      return source.replace(root, derived);
+    });
+  });
 
-    const grown = await gate(dir, ["ratchet"]);
-    expect(grown.green).toBe(false);
-    expect(grown.red).toEqual(["ratchet"]);
-    expect(grown.report).toContain("src/App.jsx: aletha/no-derived-create-effect 1 > 0 allowed");
+  it("rejects a derived watcher added to the Vue reference fixture after the baseline", async () => {
+    await rejects("vue", "src/App.vue", "no-derived-watch", (source) => {
+      expect(source).toContain("</script>");
+      const derived = `const doubled = ref(0);
+watch(count, (value) => { doubled.value = value * 2; });`;
+      return source.replace("</script>", `${derived}\n</script>`);
+    });
   });
 
   it("admits a new rule's existing counts in the change that edits the ratchet config", async () => {
@@ -606,7 +605,7 @@ describe("the planned gate and ratchet config, run by the real tools", SPAWNS, (
   });
 });
 
-/** A manifest of a build tool without a lint preset (`LINT_PRESET_ROWS`), Maven's. */
+/** Maven's static row still runs Aletha's own rules, never Maven. */
 const POM_XML = "<project/>\n";
 const OWN_RULES = ".aletha/.cache/ratchet-aletha-rules";
 
@@ -668,6 +667,7 @@ describe("Aletha's own rules in the ratchet init plans", SPAWNS, () => {
     );
     expect(maven).toContain(`--sarif ${OWN_RULES}/*.sarif`);
     expect(maven).toContain("--admit-new-rules-if-changed .aletha/ratchet .aletha/gate.json");
+    expect(maven).not.toMatch(/checkstyle|mvn|eslint/);
 
     const files = { "pom.xml": POM_XML, "go.mod": "module example.com/app\n" };
     const mixed = plannedRatchet(initRoot("own-mixed", files).dir);
@@ -688,7 +688,8 @@ describe("Aletha's own rules in the ratchet init plans", SPAWNS, () => {
 
   it("judges Aletha's own rules in the ratchet row, green at init's baseline and red after a time.sleep(1) is added", async () => {
     const timer = "import time\n\n\ndef wait():\n    time.sleep(1)\n";
-    const files = { "pom.xml": POM_XML, "scripts/wait.py": timer };
+    // A build tool without a lint preset: the real baseline needs no Maven or network.
+    const files = { "build.gradle": "", "scripts/wait.py": timer };
     const { dir, out } = initRoot("own-python", files, offlineCli());
     const step = out.findIndex((line) =>
       line.endsWith("Create the baseline and commit .aletha/baseline.json:"),
