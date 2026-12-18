@@ -1,4 +1,6 @@
 import { halfUp } from "./half-up.ts";
+import { baselineAtDay, baselineLine } from "./metrics-baseline.ts";
+import type { BaselinePoint } from "./metrics-baseline.ts";
 import { ciCounts, ciGap, ciMinutes, ciMinutesGap, windowSeconds } from "./metrics-ci.ts";
 import type { CiData } from "./metrics-ci.ts";
 import { changesLeadTime, nearestRank } from "./metrics-lead-time.ts";
@@ -42,6 +44,7 @@ export const SUMMARY_COLUMNS = [
   "break_changes",
   "break_rate",
   "red_rounds_per_change",
+  "baseline_violations",
 ] as const;
 
 export type SummaryColumn = (typeof SUMMARY_COLUMNS)[number];
@@ -60,6 +63,7 @@ export const SUMMARY_SCHEMAS: readonly { readonly schema: number; readonly colum
   { schema: 1, columns: 19 },
   { schema: 2, columns: 21 },
   { schema: 3, columns: 25 },
+  { schema: 4, columns: 26 },
 ];
 
 /** The latest JSON schema: what `summaryJson` writes without `--schema`. */
@@ -231,6 +235,14 @@ function measuredRow(history: History, first: string, day: string, minSample: nu
     evidence_share: rate(evidence),
     media_evidence_changes: media,
     media_evidence_share: rate(media),
+    ...windowTokens(
+      changes.map(({ tokens }) => tokens ?? null),
+      minSample,
+    ),
+    ...windowRounds(
+      changes.map(({ rounds }) => rounds ?? null),
+      minSample,
+    ),
   };
 }
 
@@ -245,26 +257,6 @@ const UNMEASURED = {
   ci_minutes: null,
   ci_minutes_per_change: null,
 } as const;
-
-/**
- * The columns of the window `[first, day]` from its changes' bundle files: tokens from the usage
- * files (#636), the break rate from the rounds files (#868).
- */
-function bundleFileColumns(history: History, first: string, day: string, minSample: number) {
-  const changes = history.rows.filter(
-    (row) => row.kind === "change" && first <= dayOf(row) && dayOf(row) <= day,
-  );
-  return {
-    ...windowTokens(
-      changes.map(({ tokens }) => tokens ?? null),
-      minSample,
-    ),
-    ...windowRounds(
-      changes.map(({ rounds }) => rounds ?? null),
-      minSample,
-    ),
-  };
-}
 
 /**
  * The flake-rate columns of the window `[first, day]` from `ci`; none (they stay null) when the
@@ -323,12 +315,13 @@ function minutesColumns(
  * The summary of `rows` (the per-change rows of a first-parent history, any order): one row per
  * day from `until − days + 1` to `until`, oldest first, each over the `window` UTC days ending
  * with it. Changes merged after a day never count for it. `ci` (from a GitHub snapshot) fills the
- * flake-rate, lead-time and CI-minutes columns.
+ * flake-rate, lead-time and CI-minutes columns. Baselines are oldest first, independent of the window.
  */
 export function summaryRows(
   rows: readonly ChangeRow[],
   spec: SummarySpec,
   ci: CiData | null = null,
+  baselines: readonly BaselinePoint[] = [],
 ): SummaryRow[] {
   const history: History = {
     rows,
@@ -344,10 +337,10 @@ export function summaryRows(
       window_days: spec.window,
       ...measured,
       ...UNMEASURED,
-      ...bundleFileColumns(history, first, date, spec.minSample),
       ...flakeColumns(ci, first, date, spec.minSample),
       ...leadTimeColumns(history, ci, { first, day: date }, spec.minSample),
       ...minutesColumns(ci, { first, day: date }, measured.changes, spec.minSample),
+      baseline_violations: baselineAtDay(baselines, date),
     };
   });
 }
@@ -526,6 +519,7 @@ function rowLines(row: SummaryRow, spec: SummarySpec, ci: Coverage | null): stri
     windowRoundsLine(row, row.changes ?? 0, spec.minSample),
     ...others.flat(),
     windowTokensLine(row, row.changes ?? 0, spec.minSample),
+    baselineLine(row.date, row.baseline_violations),
   ];
 }
 
