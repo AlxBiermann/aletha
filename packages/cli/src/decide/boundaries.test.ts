@@ -145,6 +145,49 @@ describe("decision isolation", () => {
     },
   );
 
+  it.each([
+    'import { createRequire } from "node:module"; createRequire(import.meta.url)("@aletha/cli");',
+    'import { createRequire as load } from "module"; const get = load(import.meta.url); get("@aletha/cli");',
+    'export { decide } from "../%64ecide/index.ts";',
+    'import { decide } from "../%64ecide/index.ts"; decide();',
+    'await import("../%64ecide/index.ts");',
+  ])("rejects a helper with an untracked loader or encoded target: %s", (code) => {
+    const run = cruise({
+      "map/run.ts": 'import "../helper/index.ts";',
+      "helper/index.ts": code,
+      "index.ts": packageEntry,
+    });
+    expect(run.status, run.output).toBeGreaterThan(0);
+    expect(run.output).toContain("decision-isolation");
+    expect(run.output).toContain(`${src}/map/run.ts`);
+    expect(run.output).toContain(`${src}/helper/index.ts`);
+  });
+
+  it.each([".private.ts", ".private/load.ts"])("checks hidden helper %s", (hidden) => {
+    const run = cruise({
+      "gate/run.ts": 'import "../helper/index.ts";',
+      "helper/index.ts": `export * from "./${hidden}";`,
+      [`helper/${hidden}`]: 'const entry = "@aletha/cli"; await import(entry);',
+      "index.ts": packageEntry,
+    });
+    expect(run.status, run.output).toBeGreaterThan(0);
+    expect(run.output).toContain("decision-isolation");
+    expect(run.output).toContain(`${src}/helper/${hidden}`);
+  });
+
+  it("permits only direct literal tool calls through the Stage 0 test loader", () => {
+    const loader = `const stage0 = (path: string) => import(pathToFileURL(join(REPO_ROOT, path)).href);
+      await stage0("tools/a.mjs");`;
+    const control = cruise({ "gate/test.test.ts": loader });
+    expect(control.status, control.output).toBe(0);
+    const run = cruise({
+      "gate/test.test.ts": `${loader} const load = stage0; await load("packages/cli/src/decide/index.ts");`,
+    });
+    expect(run.status, run.output).toBeGreaterThan(0);
+    expect(run.output).toContain("decision-isolation");
+    expect(run.output).toContain(`${src}/gate/test.test.ts`);
+  });
+
   it("rejects an opaque import in a protected module itself", () => {
     const run = cruise({ "map/run.ts": 'await import(("../decide/index.ts"));' });
     expect(run.status, run.output).toBeGreaterThan(0);

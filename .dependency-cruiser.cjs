@@ -1,44 +1,84 @@
-const { globSync, readFileSync } = require("node:fs");
+const { readdirSync, readFileSync } = require("node:fs");
 const ts = require("typescript");
 
 const deterministic = /^packages\/cli\/src\/(gate|ratchet|map)\//;
 
+// Stage 0 parity tests import untyped tools by file URL. A parameterized loader is safe
+// only if it stays private and *every* reference is a call with a literal tools path.
+function importsTool(source, call) {
+  if (!source.fileName.endsWith(".test.ts")) return false;
+  const target = call.arguments[0].getText(source);
+  if (/^pathToFileURL\(join\(REPO_ROOT, "tools\/[\w/-]+\.mjs"\)\)\.href$/.test(target)) return true;
+  const wrapper = call.parent;
+  if (!ts.isArrowFunction(wrapper) || wrapper.parameters.length !== 1) return false;
+  const parameter = wrapper.parameters[0].name;
+  if (
+    !ts.isIdentifier(parameter) ||
+    target !== `pathToFileURL(join(REPO_ROOT, ${parameter.text})).href`
+  )
+    return false;
+  const declaration = wrapper.parent;
+  if (!ts.isVariableDeclaration(declaration) || !ts.isIdentifier(declaration.name)) return false;
+  const statement = declaration.parent.parent;
+  if (!ts.isVariableStatement(statement) || statement.modifiers?.length) return false;
+  function escapes(node) {
+    if (ts.isIdentifier(node) && node.text === declaration.name.text && node !== declaration.name) {
+      const use = node.parent;
+      return (
+        !ts.isCallExpression(use) ||
+        use.expression !== node ||
+        use.arguments.length !== 1 ||
+        !ts.isStringLiteral(use.arguments[0]) ||
+        !/^tools\/[\w/-]+\.mjs$/.test(use.arguments[0].text)
+      );
+    }
+    return ts.forEachChild(node, escapes);
+  }
+  return !escapes(source);
+}
+
 // depcruise sees import("x"), but not import(("x")), import("x" as const) or a computed
-// target. Treat a module with such an opaque edge as an unsafe destination too. The Stage 0
-// parity tests load untyped tools by file URL; that test-only loader isn't a source import.
+// target. Fail closed on those modules and on specifiers Node can resolve differently.
 function opaqueImport(file) {
   const text = readFileSync(file, "utf8");
-  if (!/\b(?:import|require)\s*[(/]/.test(text)) return false;
-  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest);
+  if (
+    !/\b(?:import\s*[(/]|require|createRequire|getBuiltinModule)|%|\\(?:x|u)|file:|data:/.test(text)
+  )
+    return false;
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
   function visit(node) {
-    if (!ts.isCallExpression(node)) return ts.forEachChild(node, visit);
-    const dynamic = node.expression.kind === ts.SyntaxKind.ImportKeyword;
-    const requireCall = ts.isIdentifier(node.expression) && node.expression.text === "require";
-    if (!dynamic && !requireCall) return ts.forEachChild(node, visit);
-    const arg = node.arguments[0];
-    if (!arg || ts.isStringLiteralLike(arg)) return ts.forEachChild(node, visit);
-    if (!file.endsWith(".test.ts") || !dynamic) return true;
-    // The test-only tools loader takes a tools/...mjs literal, or a path parameter of
-    // stage0() whose callers supply those literals. Do not exempt arbitrary file URLs.
-    const name = arg.getText(source);
-    if (/^pathToFileURL\(join\(REPO_ROOT, "tools\/[\w/-]+\.mjs"\)\)\.href$/.test(name))
-      return false;
-    if (name !== "pathToFileURL(join(REPO_ROOT, path)).href") return true;
-    const calls = text.match(/\bstage0\([^)]*\)/g);
-    return !calls?.every((call) => /^stage0\("tools\/[\w/-]+\.mjs"\)$/.test(call));
+    if (
+      ts.isIdentifier(node) &&
+      ["createRequire", "getBuiltinModule", "require"].includes(node.text)
+    )
+      return true;
+    const dynamic =
+      ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword;
+    const target = dynamic ? node.arguments[0] : node.moduleSpecifier;
+    if (target) {
+      if (!ts.isStringLiteralLike(target)) return !dynamic || !importsTool(source, node);
+      if (/%|^(file|data):/i.test(target.text)) return true;
+    }
+    return ts.forEachChild(node, visit);
   }
   return visit(source);
 }
 
+function* sources(directory) {
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    const file = `${directory}/${entry.name}`;
+    if (entry.isDirectory() && entry.name !== "node_modules") yield* sources(file);
+    if (entry.isFile() && /\.[cm]?[jt]sx?$/.test(file)) yield file;
+  }
+}
+
 function decisionTargets() {
-  const paths = ["^packages/cli/src/decide/", "^@aletha/cli$"];
-  for (const file of globSync("packages/**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}", {
-    exclude: ["**/node_modules/**"],
-  })) {
+  const paths = ["^packages/cli/src/decide/", "^@aletha/cli$", "^(node:)?module$"];
+  for (const file of sources("packages")) {
     if (!opaqueImport(file)) continue;
     // Reachability considers other modules only, not the starting module itself.
     if (deterministic.test(file)) {
-      throw new Error(`decision-isolation: ${file}: use a literal dynamic import`);
+      throw new Error(`decision-isolation: ${file}: use an unencoded literal ES import`);
     }
     paths.push(`^${RegExp.escape(file)}$`);
   }
