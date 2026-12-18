@@ -67,6 +67,16 @@
       "transcript": ".aletha/evidence/1078/P6.txt",
       "sourceHash": "dce867d26dd6df552852940014bdeecc897e381d9e9d7fbfdc07fd83a3027edc",
       "changeHash": "19a1eea5446a3985b7b0fc89545d4af91e73305b760f8c326e42b96574cd62d6"
+    },
+    {
+      "id": "P7",
+      "claim": "The static gate passes with the isolated client and current security review",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1078/P7.txt",
+      "sourceHash": "f18e51632c475fefe63ef6fe0a341c921eb4ee78a461deea216ee51b523e0d97",
+      "changeHash": "19a1eea5446a3985b7b0fc89545d4af91e73305b760f8c326e42b96574cd62d6"
     }
   ]
 }
