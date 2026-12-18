@@ -211,9 +211,6 @@
     "packages/cli/src/task/task.test.ts": {
       "max-lines": [858]
     },
-    "packages/core/src/baseline.ts": {
-      "complexity": [13]
-    },
     "packages/core/src/gate-config.test.ts": {
       "max-lines": [667]
     },
