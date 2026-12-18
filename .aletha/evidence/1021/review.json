@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "issue": 1021,
+  "reviewer": "omp task ReceiptReview",
+  "changedHash": "52fd623fe67af352ba91d0a24cce63ad79272432360a3145e31c0bb48f3395e1",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/cli/src/receipt/crypto.ts",
+      "line": 19,
+      "summary": "Neither the existing fixtures nor the driver reaches the changed decoder catch because both rejected keys decode successfully; add a targeted proof using a valid PUBLIC KEY envelope with invalid DER that asserts a redacted key-invalid result before signature verification, leaving the existing suites unchanged.",
+      "resolution": "fixed"
+    }
+  ]
+}

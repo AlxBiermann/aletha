@@ -1,4 +1,10 @@
-import { STOP_HOOK_HARNESSES, hasEditHook, ratchetCommands, stopHookPath } from "@aletha/core";
+import {
+  STOP_HOOK_HARNESSES,
+  hasEditHook,
+  ratchetCommands,
+  ratchetDependencies,
+  stopHookPath,
+} from "@aletha/core";
 import type { LintPreset } from "@aletha/core";
 import packageJson from "../../../package.json" with { type: "json" };
 import { agentsSection, agentsTextInput } from "./agents-text.ts";
@@ -69,7 +75,7 @@ function linterInstalls(
   if (javascript === null) return linters;
   const packages = ["eslint"];
   if (!update) packages.push(PINNED_PLUGIN);
-  if (javascript.typescript) packages.push("typescript-eslint");
+  packages.push(...ratchetDependencies(javascript));
   const kind = packages.length === 1 ? "a dev dependency" : "dev dependencies";
   return [`${packages.join(", ")} as ${kind}`, ...linters];
 }

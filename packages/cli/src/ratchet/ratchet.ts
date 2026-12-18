@@ -148,23 +148,34 @@ function onlyFiles<T>(map: ReadonlyMap<string, T>, files: ReadonlySet<string>): 
   return new Map([...map].filter(([file]) => files.has(file)));
 }
 
+/** A failed filesystem lookup leaves the parent as the next candidate. */
+function probeRealPath(path: string): string | null {
+  try {
+    return realpathSync(path);
+  } catch (error) {
+    if (!(error instanceof Error && "code" in error)) throw error;
+    if ("syscall" in error || error.code === "ERR_ACCESS_DENIED") return null;
+    if (error.code === "ERR_INVALID_ARG_VALUE" && path.includes("\0")) return null;
+    throw error;
+  }
+}
+
 /**
  * `path` resolved against `root` with the symlinks of its nearest existing ancestor resolved, so
  * an absolute path through a link (macOS's `/var`) meets the resolved working directory, also for
  * a file that is not on disk.
  */
 function realPath(path: string, root: string): string {
-  let existing = resolve(root, path);
+  const absolute = resolve(root, path);
+  let existing = absolute;
   const rest: string[] = [];
   for (;;) {
-    try {
-      return join(realpathSync(existing), ...rest);
-    } catch {
-      const parent = dirname(existing);
-      if (parent === existing) return resolve(root, path);
-      rest.unshift(basename(existing));
-      existing = parent;
-    }
+    const real = probeRealPath(existing);
+    if (real !== null) return join(real, ...rest);
+    const parent = dirname(existing);
+    if (parent === existing) return absolute;
+    rest.unshift(basename(existing));
+    existing = parent;
   }
 }
 
@@ -224,6 +235,14 @@ function checkFiles(run: RatchetRun, paths: readonly string[]): void {
   console.log(`ratchet check ok: ${String(files.size)} file(s) at or below the baseline`);
 }
 
+function checkSummary(linted: Linted, baseline: string, slack: number): string {
+  const below =
+    slack === 0
+      ? ""
+      : `; ${String(slack)} count(s) below it, run \`aletha ratchet update\` to lower it`;
+  return `ratchet ok: ${String(linted.files)} file(s) linted, ${String(total(linted.counts))} violation(s) within the baseline ${baseline}${below}`;
+}
+
 /**
  * Fails on a count above the baseline, on a measured value above its recorded one (schema 2), and
  * on a message without a rule id. With `base`, the baseline is also compared with the same file at
@@ -238,20 +257,11 @@ function check(run: RatchetRun): void {
   const { grown, shrunk } = compareCounts(linted.counts, baseline.counts);
   const sized = sizeChanges(linted.values, baseline.values);
   const counted = countedReport(linted, baseline, { counts: grown, values: sized.grown });
-  const failed = counted.length > 0;
   const based = compareBase(run, baseline, counted, added);
-  if (failed || based?.failed === true) {
-    throw new RatchetFailure([...counted, ...(based?.failed === true ? based.lines : [])]);
-  }
-  const slack = shrunk.length + sized.shrunk.length;
-  const below =
-    slack === 0
-      ? ""
-      : `; ${String(slack)} count(s) below it, run \`aletha ratchet update\` to lower it`;
+  if (based?.failed === true) throw new RatchetFailure([...counted, ...based.lines]);
+  if (counted.length > 0) throw new RatchetFailure(counted);
   if (baseline.values === null) console.log(schemaNotice(run.baseline));
-  console.log(
-    `ratchet ok: ${String(linted.files)} file(s) linted, ${String(total(linted.counts))} violation(s) within the baseline ${run.baseline}${below}`,
-  );
+  console.log(checkSummary(linted, run.baseline, shrunk.length + sized.shrunk.length));
   for (const line of based?.lines ?? []) console.log(line);
 }
 

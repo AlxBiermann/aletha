@@ -54,7 +54,7 @@ describe("localPolicy: base and the policy reader", () => {
 describe("localGateConfig: rows the gate config reader accepts (base of a local folder)", () => {
   const cli = "aletha";
 
-  it("has the script rows, then ratchet and the local built-ins, and parses", () => {
+  it("has the script rows, then ratchet and the local built-ins through review, and parses", () => {
     const config = localGateConfig({
       cli,
       scripts: { names: ["build", "test", "lint", "typecheck"], run: "pnpm run" },
@@ -68,6 +68,7 @@ describe("localGateConfig: rows the gate config reader accepts (base of a local 
       "corrections",
       "feature-map",
       "evidence",
+      "review",
     ]);
     expect(config.checks.slice(0, 3).map(({ run }) => run)).toEqual([
       "pnpm run lint",
@@ -79,6 +80,7 @@ describe("localGateConfig: rows the gate config reader accepts (base of a local 
       "aletha/corrections",
       "aletha/map-lint",
       "aletha/evidence",
+      "aletha/review",
     ]);
     const parsed = parseGateConfig(JSON.parse(JSON.stringify(config)));
     expect(parsed.checks.map(({ id }) => id)).toEqual(config.checks.map(({ id }) => id));

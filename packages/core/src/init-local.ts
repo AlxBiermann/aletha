@@ -1,9 +1,15 @@
 import {
   RATCHET_ESLINT_CONFIG_PATH,
-  RATCHET_IGNORED_FOLDERS,
   initialGateConfig,
+  ratchetDependencies,
+  ratchetEditFilter,
 } from "./init-gate.ts";
-import type { InitialGateCheck, InitialGateConfig, InitialGateInput } from "./init-gate.ts";
+import type {
+  InitialGateCheck,
+  InitialGateConfig,
+  InitialGateInput,
+  RatchetSources,
+} from "./init-gate.ts";
 import { initialPolicy } from "./init-policy.ts";
 import { parsePolicy } from "./policy.ts";
 import type { Policy } from "./policy.ts";
@@ -35,7 +41,7 @@ export function localPolicy({ base }: LocalPolicyAnswers): Policy {
 }
 
 /** Local mode installs the linter beside the config, not with the repository's package manager. */
-export type LocalGateInput = Pick<InitialGateInput, "cli" | "scripts"> & {
+export type LocalGateInput = Pick<InitialGateInput, "cli" | "scripts" | "presets"> & {
   /** Null when the repository has no ESLint inputs, so there is no baseline to create. */
   readonly typescript?: boolean | null;
 };
@@ -57,22 +63,11 @@ function ratchetRun(cli: string, action: "check" | "edit" | "update --init"): st
   return `${report} && ${lint} && ${cli} ratchet ${command} --eslint-json "$d/report.json" --baseline "${BASELINE}"`;
 }
 
-/** Keep only files the generated config judges: --files refuses a file absent from the report. */
-function ratchetEdit(cli: string, typescript: boolean): string {
-  const ignored = [
-    ...RATCHET_IGNORED_FOLDERS.flatMap((dir) => [`${dir}/*`, `*/${dir}/*`]),
-    ".aletha/*",
-  ];
-  const sources = "*.js|*.mjs|*.cjs|*.jsx" + (typescript ? "|*.ts|*.mts|*.cts|*.tsx" : "");
-  const select = `set -- && for f in {files}; do [ -f "$f" ] || continue; case "$f" in ${ignored.join("|")}) ;; ${sources}) set -- "$@" "$f" ;; esac; done`;
-  return `${select} && if [ "$#" -gt 0 ]; then ${ratchetRun(cli, "edit")}; fi`;
-}
-
 /** Copyable outside a gate: resolve the local folder before running either command. */
-function ratchetSetup(cli: string, typescript: boolean, folder?: string) {
+function ratchetSetup(cli: string, sources: RatchetSources, folder?: string) {
   const prefix =
     folder === undefined ? `$(${cli} local path)` : folder.replaceAll(/["\\$`]/g, "\\$&");
-  const packages = `eslint eslint-plugin-aletha${typescript ? " typescript-eslint" : ""}`;
+  const packages = ["eslint", "eslint-plugin-aletha", ...ratchetDependencies(sources)].join(" ");
   const install =
     folder === undefined
       ? `(d="${prefix}" && npm install --prefix "$d" ${packages})`
@@ -81,13 +76,13 @@ function ratchetSetup(cli: string, typescript: boolean, folder?: string) {
   return { install, init };
 }
 
-function localRatchet(cli: string, typescript: boolean): InitialGateCheck {
-  const { install, init } = ratchetSetup(cli, typescript);
+function localRatchet(cli: string, sources: RatchetSources): InitialGateCheck {
+  const { install, init } = ratchetSetup(cli, sources);
   return {
     id: "ratchet",
     phase: "static",
     run: ratchetRun(cli, "check"),
-    edit: ratchetEdit(cli, typescript),
+    edit: `${ratchetEditFilter(sources)} && if [ "$#" -gt 0 ]; then ${ratchetRun(cli, "edit")}; fi`,
     fix: `install the local linter with \`${install}\`; if the baseline is missing, create it from the work tree with \`${init}\`; fix each new violation at its cause, then run the same command without --init to lower counts`,
   };
 }
@@ -95,7 +90,7 @@ function localRatchet(cli: string, typescript: boolean): InitialGateCheck {
 /**
  * The `.aletha/gate.json` of a repository's local folder: one row per script among `lint`,
  * `typecheck` and `test` it has (`initialGateConfig`'s commands), the local ratchet, then the
- * built-ins `skills`, `corrections`, `feature-map` and `evidence`. No build tool rows, `--base`
+ * built-ins `skills`, `corrections`, `feature-map`, `evidence` and `review`. No build tool rows, `--base`
  * or `map-drift`: neither the baseline nor the maps are in git. Throws
  * `initialGateConfig`'s `InitGateError` for a blank or multi-line `cli` or `scripts.run`.
  */
@@ -103,6 +98,7 @@ export function localGateConfig({
   cli,
   scripts,
   typescript = false,
+  presets = [],
 }: LocalGateInput): InitialGateConfig & {
   readonly stop: { readonly next: string; readonly handoff: string };
 } {
@@ -115,9 +111,10 @@ export function localGateConfig({
     schema: 1,
     checks: [
       ...checks.filter(({ use }) => use === undefined),
-      ...(typescript === null ? [] : [localRatchet(cli.trim(), typescript)]),
+      ...(typescript === null ? [] : [localRatchet(cli.trim(), { typescript, presets })]),
       ...checks.filter(({ use, id }) => use !== undefined && id !== "map-drift"),
       { id: "evidence", use: "aletha/evidence" },
+      { id: "review", use: "aletha/review" },
     ],
     stop: {
       next: `Fix the cause. If blocked on a human decision, run \`${cli} task block {issue} "<question, options, your recommendation>"\`.`,

@@ -50,12 +50,15 @@ export const noComments: Rule.RuleModule = {
     const { sourceCode } = context;
     return {
       Program() {
+        // Angular presents HTML comments as Block tokens, but TypeScript never reads templates.
+        const template = "templateNodes" in sourceCode.ast;
         const firstToken = sourceCode.ast.tokens[0]?.range[0] ?? Infinity;
         for (const comment of sourceCode.getAllComments()) {
           // ESLint lists a shebang as a comment of type `Shebang`, which its types leave out.
           const isShebang = (comment.type as string) === "Shebang";
           const beforeFirstToken = sourceCode.getRange(comment)[1] <= firstToken;
-          if (isShebang || isTypeScriptDirective(comment, beforeFirstToken)) continue;
+          if (isShebang || (!template && isTypeScriptDirective(comment, beforeFirstToken)))
+            continue;
           context.report({ loc: sourceCode.getLoc(comment), messageId: "comment" });
         }
       },

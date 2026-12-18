@@ -54,7 +54,14 @@ function checkout({ top, dir, policy, root }: Tracker, n: string | undefined) {
     refuse(`HEAD is not the branch of #${String(issue)}; check out its task branch`);
   requireClean(top, root);
   const base = policy.base ?? DEFAULT_BASE;
-  const repo = { root: top, state: root, shownIn: root === top ? undefined : root, issue, base };
+  const repo = {
+    root: top,
+    state: root,
+    shownIn: root === top ? undefined : root,
+    issue,
+    base,
+    inTreeTracker: root === top,
+  };
   return { branch, repo, task };
 }
 
@@ -152,7 +159,7 @@ export function addPrCommand(task: Command): void {
   task
     .command("pr")
     .description(
-      "push a Done branch and open a draft or update the open pull request; proof output is published as recorded and must contain no secrets",
+      "push a Done branch and open a draft or update the open pull request; published proof output and review findings must contain no secrets",
     )
     .argument("[N]", "task number (default: current branch)")
     .option("--remote <name>", "remote to push to (required for a local base)")
