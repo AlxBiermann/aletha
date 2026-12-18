@@ -1,0 +1,81 @@
+{
+  "schema": 1,
+  "issue": 1020,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The five unchanged baseline, SARIF and ratchet suites pass.",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/baseline.test.ts packages/core/src/baseline-values.test.ts packages/core/src/sarif.test.ts packages/cli/src/ratchet/ratchet.test.ts packages/cli/src/ratchet/sarif.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1020/P1.txt",
+      "sourceHash": "382fcbf9a8279b28aeddd609ea4b7f553f52939b757308865f4ecccbce54c845",
+      "changeHash": "50a8b836fceeece05c55a53a3b5ed5292b107ab1fb43dbbab41f8bf9e737b578"
+    },
+    {
+      "id": "P2",
+      "claim": "Check and update reject growth, and the parser reports every bad result.",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/sarif.test.ts packages/cli/src/ratchet/ratchet.test.ts -t 'check rejects the three-violation|update refuses the three-violation|refuses every bad result'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1020/P2.txt",
+      "sourceHash": "382fcbf9a8279b28aeddd609ea4b7f553f52939b757308865f4ecccbce54c845",
+      "changeHash": "50a8b836fceeece05c55a53a3b5ed5292b107ab1fb43dbbab41f8bf9e737b578"
+    },
+    {
+      "id": "P3",
+      "claim": "The five test files match origin/main.",
+      "command": "git diff --exit-code origin/main -- packages/core/src/baseline.test.ts packages/core/src/baseline-values.test.ts packages/core/src/sarif.test.ts packages/cli/src/ratchet/ratchet.test.ts packages/cli/src/ratchet/sarif.test.ts",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1020/P3.txt",
+      "sourceHash": "382fcbf9a8279b28aeddd609ea4b7f553f52939b757308865f4ecccbce54c845",
+      "changeHash": "50a8b836fceeece05c55a53a3b5ed5292b107ab1fb43dbbab41f8bf9e737b578"
+    },
+    {
+      "id": "P4",
+      "claim": "The ratchet CLI passes the fixture drive, including refusals.",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs ratchet",
+      "expectExit": 0,
+      "expectOutput": "^drive ratchet: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1020/P4.txt",
+      "sourceHash": "382fcbf9a8279b28aeddd609ea4b7f553f52939b757308865f4ecccbce54c845",
+      "changeHash": "50a8b836fceeece05c55a53a3b5ed5292b107ab1fb43dbbab41f8bf9e737b578"
+    },
+    {
+      "id": "P5",
+      "claim": "All three files are absent from baseline counts and values.",
+      "command": "jq -e --argjson paths '[\"packages/cli/src/ratchet/ratchet.ts\",\"packages/core/src/baseline.ts\",\"packages/core/src/sarif.ts\"]' '. as $b | all($paths[]; . as $p | ($b.counts | has($p) | not) and ($b.values | has($p) | not))' .aletha/baseline.json",
+      "expectExit": 0,
+      "expectOutput": "^true$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1020/P5.txt",
+      "sourceHash": "382fcbf9a8279b28aeddd609ea4b7f553f52939b757308865f4ecccbce54c845",
+      "changeHash": "50a8b836fceeece05c55a53a3b5ed5292b107ab1fb43dbbab41f8bf9e737b578"
+    },
+    {
+      "id": "P6",
+      "claim": "The added refactoring recipe cites ticket 1020.",
+      "command": "sh -c 'git diff --unified=0 origin/main -- .agents/skills/work-ticket/references/refactoring.md | grep -E \"^[+]- [*][*]Shown in:[*][*] #[0-9]+\"'",
+      "expectExit": 0,
+      "expectOutput": "^[+]- [*][*]Shown in:[*][*] #1020$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1020/P6.txt",
+      "sourceHash": "382fcbf9a8279b28aeddd609ea4b7f553f52939b757308865f4ecccbce54c845",
+      "changeHash": "50a8b836fceeece05c55a53a3b5ed5292b107ab1fb43dbbab41f8bf9e737b578"
+    },
+    {
+      "id": "P7",
+      "claim": "The static gate passes on the reviewed change.",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1020/P7.txt",
+      "sourceHash": "382fcbf9a8279b28aeddd609ea4b7f553f52939b757308865f4ecccbce54c845",
+      "changeHash": "50a8b836fceeece05c55a53a3b5ed5292b107ab1fb43dbbab41f8bf9e737b578"
+    }
+  ]
+}

@@ -162,11 +162,9 @@ interface UriChain {
 function below(base: string, uri: string, baseAt: PropertyKey[]): Resolved<string> {
   const folder = base.endsWith("/") ? base : `${base}/`;
   if (!SCHEME.test(folder)) return { value: uri.startsWith("/") ? uri : `${folder}${uri}` };
-  try {
-    return { value: new URL(uri, folder).href };
-  } catch {
-    return failed(baseAt, `"${base}" is not a valid base URI`);
-  }
+  const url = URL.parse(uri, folder);
+  if (url === null) return failed(baseAt, `"${base}" is not a valid base URI`);
+  return { value: url.href };
 }
 
 /** `uri` against the base `baseId` names, following chained bases until one is absolute. */
@@ -188,13 +186,14 @@ function againstBase(
   return againstBase(run, joined.value, base.uriBaseId, next);
 }
 
-/** The local path of a `file:` URL; a drive letter keeps its Windows form (`C:/…`). */
-function localPath(url: URL, uri: string, at: PropertyKey[]): Resolved<string> {
-  if (url.host !== "" && url.host !== "localhost") {
-    return failed(at, `"${uri}" names the host "${url.host}": only local files can be counted`);
+/** Decode only the path, but name the whole URI if its percent-encoding is invalid. */
+function decodePath(encoded: string, uri: string, at: PropertyKey[]): Resolved<string> {
+  try {
+    return { value: decodeURIComponent(encoded) };
+  } catch (error) {
+    if (error instanceof URIError) return failed(at, `"${uri}" is not a valid URI`);
+    throw error;
   }
-  const path = decodeURIComponent(url.pathname);
-  return { value: /^\/[A-Za-z]:\//.test(path) ? path.slice(1) : path };
 }
 
 /**
@@ -203,15 +202,18 @@ function localPath(url: URL, uri: string, at: PropertyKey[]): Resolved<string> {
  */
 function toFilePath(uri: string, at: PropertyKey[]): Resolved<string> {
   const scheme = SCHEME.exec(uri)?.[1];
-  if (scheme !== undefined && scheme.toLowerCase() !== "file") {
+  if (scheme === undefined) return decodePath(uri.replace(/[?#].*$/s, ""), uri, at);
+  if (scheme.toLowerCase() !== "file") {
     return failed(at, `"${uri}" is no file URI and no relative path`);
   }
-  try {
-    if (scheme === undefined) return { value: decodeURIComponent(uri.replace(/[?#].*$/s, "")) };
-    return localPath(new URL(uri), uri, at);
-  } catch {
-    return failed(at, `"${uri}" is not a valid URI`);
+  const url = URL.parse(uri);
+  if (url === null) return failed(at, `"${uri}" is not a valid URI`);
+  if (url.host !== "" && url.host !== "localhost") {
+    return failed(at, `"${uri}" names the host "${url.host}": only local files can be counted`);
   }
+  const path = decodePath(url.pathname, uri, at);
+  if ("value" in path && /^\/[A-Za-z]:\//.test(path.value)) return { value: path.value.slice(1) };
+  return path;
 }
 
 /** An artifact location and the key path it was read from. */

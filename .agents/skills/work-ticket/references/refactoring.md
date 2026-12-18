@@ -195,3 +195,13 @@ more section below, with `- **Shown in:** #<ticket>`.
   file, but send only unfenced body lines to the section reader. Likewise, let a failed path
   lookup report no path and leave the link's name and refusal to the caller.
 - **Shown in:** #1022
+
+## Keep the comparison order and the source of a refusal explicit
+
+- **Smell:** a comparison builds the same sorted union twice, for files and for rules. A catch
+  around an entire path conversion loses which input failed.
+- **Recipe:** visit the sorted keys from both sides at each level, then compare missing counts
+  as zero. For named files, walk up only when the filesystem lookup fails. For SARIF, separate
+  `URL.parse` from percent-decoding and handle `URIError` only at the decoder. Keep each
+  operation's original key path for the report.
+- **Shown in:** #1020
