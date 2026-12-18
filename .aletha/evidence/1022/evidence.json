@@ -99,6 +99,16 @@
       "transcript": ".aletha/evidence/1022/P9.txt",
       "sourceHash": "7e2ebef8c2de1377fdd49f393ec79511e16ef56f2512ed9ef88915b305f07d94",
       "changeHash": "20dca513166535859af90de0a221895b5776db0cdb50c455281041461d492474"
+    },
+    {
+      "id": "P10",
+      "claim": "The static gate passes on the reviewed changes",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1022/P10.txt",
+      "sourceHash": "7e2ebef8c2de1377fdd49f393ec79511e16ef56f2512ed9ef88915b305f07d94",
+      "changeHash": "20dca513166535859af90de0a221895b5776db0cdb50c455281041461d492474"
     }
   ]
 }
