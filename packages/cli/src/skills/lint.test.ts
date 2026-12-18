@@ -1,8 +1,8 @@
-import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { initScratchGit } from "../testing/index.ts";
 import { lintSkills, lintSkillsIn, repositoryRoot } from "./lint.ts";
 
 const VALID = "---\nname: alpha\ndescription: Does work. Use when asked.\n---\n\n# Alpha\n";
@@ -139,13 +139,18 @@ describe("lintSkills", () => {
   });
 });
 
+function gitRepo(): string {
+  const root = repo();
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")),
+  );
+  initScratchGit({ cwd: root, env, quiet: true });
+  return root;
+}
+
 describe("repositoryRoot", () => {
   it("is the git work tree around the directory, else the directory itself", () => {
-    const root = repo();
-    const env = Object.fromEntries(
-      Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")),
-    );
-    execFileSync("git", ["init", "-q", root], { env, stdio: "pipe" });
+    const root = gitRepo();
     expect(repositoryRoot(join(root, ".agents/skills"))).toBe(root);
     const plain = repo();
     expect(repositoryRoot(plain)).toBe(plain);
@@ -153,14 +158,9 @@ describe("repositoryRoot", () => {
 });
 
 describe("lintSkillsIn", () => {
-  const env = Object.fromEntries(
-    Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")),
-  );
-
   /** A git repository with valid skills and, in `sub/`, a folder whose skill is misnamed. */
   function nested(): string {
-    const root = repo();
-    execFileSync("git", ["init", "-q", root], { env, stdio: "pipe" });
+    const root = gitRepo();
     mkdirSync(join(root, "sub/.agents/skills/bad"), { recursive: true });
     writeFileSync(join(root, "sub/.agents/skills/bad/SKILL.md"), VALID);
     return root;
