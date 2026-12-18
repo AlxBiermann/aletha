@@ -55,8 +55,18 @@ export const SUMMARY_FILE = "summary.md";
 /** File name of the ticket sessions' token usage the stop hook appends to (#635). */
 const USAGE_FILE = "usage.jsonl";
 
+/** Gated stops and red pre-push runs. As with usage, only the product reads the lines. */
+const ROUNDS_FILE = "rounds.jsonl";
+
 /** Every file name a bundle folder may hold besides the `P<n>.txt` transcripts of its runs. */
-const FOLDER_FILES = ["evidence.json", REVIEW_FILE, CRITERIA_FILE, SUMMARY_FILE, USAGE_FILE];
+const FOLDER_FILES = [
+  "evidence.json",
+  REVIEW_FILE,
+  CRITERIA_FILE,
+  SUMMARY_FILE,
+  USAGE_FILE,
+  ROUNDS_FILE,
+];
 
 /** Repo-relative POSIX path of an issue's bundle folder, with a trailing slash. */
 export function bundleDir(issue) {
@@ -81,6 +91,11 @@ export function summaryPath(issue) {
 /** Repo-relative POSIX path of the token usage file in an issue's bundle folder. */
 export function usagePath(issue) {
   return `${bundleDir(issue)}${USAGE_FILE}`;
+}
+
+/** Repo-relative POSIX path of the rounds file in an issue's bundle folder. */
+export function roundsPath(issue) {
+  return `${bundleDir(issue)}${ROUNDS_FILE}`;
 }
 
 /** Lowercase hex sha256 of a UTF-8 text: the `hash` of a criteria text. */
@@ -223,8 +238,7 @@ function allowedEntry({ name, isFile }, ids) {
 
 /**
  * Error strings for the folder of `issue`'s bundle, given its entries (`{ name, isFile }`): it holds
- * only `evidence.json`, `review.json`, `criteria.json`, `summary.md`, `usage.jsonl` and the
- * `P<n>.txt` transcripts of its runs, and every run's transcript. Pure.
+ * only `FOLDER_FILES` and the `P<n>.txt` transcripts of its runs, and every run's transcript. Pure.
  */
 export function validateFolder(entries, bundle, issue) {
   const dir = bundleDir(issue);

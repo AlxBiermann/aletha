@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 870,
+  "reviewer": "omp task Review870Promote",
+  "changedHash": "44aa19a85d12fd30322b8d67e604eccf578b6b1b19ce5ea5961d474b105ae277",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "blocker",
+      "file": "tools/ticket/worktree.mjs",
+      "line": 265,
+      "summary": "When a tracked telemetry file is replaced by a directory containing a staged child, `ls-files --others` misses it and `checkout HEAD` deletes the child including its unstaged edits; reject directories and indexed descendants before restoring either path and add a regression test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "blocker",
+      "file": "packages/cli/src/gate/run-record.ts",
+      "line": 95,
+      "summary": "The newly enabled pre-push recorder follows a `rounds.jsonl` symlink and appends both failed phases to an unrelated target even though the reader rejects the link; refuse symlinked ancestors and nonregular destinations, use a no-follow append for both recording paths, and re-promote.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/ticket/worktree.mjs",
+      "line": 266,
+      "summary": "A staged telemetry append followed by an unstaged restoration to HEAD makes `git diff --quiet HEAD` report clean despite a dirty index, so cleanup skips the file and checkout fails; check staged changes separately and test this case for both files.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/870/summary.md",
+      "line": 10,
+      "summary": "The summary groups stop recording with newly promoted functionality even though the #900 bundle already invokes `recordRound`; distinguish existing stop recording from the newly enabled Stage 0 admission, push recording and metrics.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/ticket/worktree.mjs",
+      "line": 269,
+      "summary": "Parsing combined status.out silently skips both dirty tails when successful git status emits a stderr warning, blocking post-merge cleanup; parse status.stdout instead, update the gitIn test doubles and cover successful status with stderr.",
+      "resolution": "fixed"
+    }
+  ]
+}

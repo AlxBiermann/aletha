@@ -352,7 +352,11 @@ describe("Done after GitHub closed the issue itself (#268)", () => {
     Object.assign(env, { GIT_AUTHOR_EMAIL: "p@x.invalid", GIT_COMMITTER_EMAIL: "p@x.invalid" });
     const gitIn = (args, cwd) => {
       const result = spawnSync("git", args, { cwd, env, encoding: "utf8" });
-      return { code: result.status, out: `${result.stdout}${result.stderr}` };
+      return {
+        code: result.status,
+        stdout: result.stdout,
+        out: `${result.stdout}${result.stderr}`,
+      };
     };
     try {
       const repo = join(base, "repo");

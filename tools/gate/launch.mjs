@@ -129,20 +129,24 @@ export function launch(args, cwd = process.cwd(), root = ROOT, options = {}) {
   return Promise.resolve(result).then((settled) => outcome(args, settled));
 }
 
-/** Flags that leave the plain gate a plain gate; `--budget` and `--root` take a value. */
+/** Flags that leave the plain gate a plain gate, with or without a value. */
 const SPLIT_FLAGS = ["--durations", "--"];
-const SPLIT_VALUE_FLAGS = ["--budget", "--root"];
+const SPLIT_VALUE_FLAGS = ["--budget", "--root", "--record"];
 
 /**
- * Whether `args` ask for the plain gate, which `launchSplit` runs as its two phases: every
- * argument is `--durations`, `--`, `--budget` or `--root` with its value, or `--budget=…` or
- * `--root=…`. Any other flag selects or changes checks and keeps the gate one run. Pure.
+ * Whether `args` ask for the plain gate. Both phases get the same flags (including `--record`
+ * before a push). A value may follow a space or `=`; the bundle validates it. Pure.
  */
 export function splits(args) {
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (SPLIT_VALUE_FLAGS.includes(arg) && i + 1 < args.length) i++;
-    else if (!SPLIT_FLAGS.includes(arg) && !/^--(?:budget|root)=/.test(arg)) return false;
+    else if (
+      !SPLIT_FLAGS.includes(arg) &&
+      !SPLIT_VALUE_FLAGS.some((flag) => arg.startsWith(`${flag}=`))
+    ) {
+      return false;
+    }
   }
   return true;
 }

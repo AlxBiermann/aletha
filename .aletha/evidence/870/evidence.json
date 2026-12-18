@@ -1,0 +1,59 @@
+{
+  "schema": 1,
+  "issue": 870,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Pre-push records both red phases; a manual gate records nothing and --only never splits",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/hooks/pre-push.test.mjs tools/gate/launch.test.mjs -t record",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/870/P1.txt",
+      "sourceHash": "03f32418d92b0ef6776dc443257e0fadf85b3cab82059df8770adb23e34f300d",
+      "changeHash": "44aa19a85d12fd30322b8d67e604eccf578b6b1b19ce5ea5961d474b105ae277"
+    },
+    {
+      "id": "P2",
+      "claim": "Stage 0 admits rounds.jsonl but rejects stray files, directories and links",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/lib/evidence-bundle.test.mjs -t rounds",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/870/P2.txt",
+      "sourceHash": "03f32418d92b0ef6776dc443257e0fadf85b3cab82059df8770adb23e34f300d",
+      "changeHash": "44aa19a85d12fd30322b8d67e604eccf578b6b1b19ce5ea5961d474b105ae277"
+    },
+    {
+      "id": "P3",
+      "claim": "After merge both tails are discarded and unrelated changes survive automatic and manual cleanup",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/usage-tail.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/870/P3.txt",
+      "sourceHash": "03f32418d92b0ef6776dc443257e0fadf85b3cab82059df8770adb23e34f300d",
+      "changeHash": "44aa19a85d12fd30322b8d67e604eccf578b6b1b19ce5ea5961d474b105ae277"
+    },
+    {
+      "id": "P4",
+      "claim": "Both promoted bundles match a fresh build",
+      "command": "pnpm promote --check",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/870/P4.txt",
+      "sourceHash": "03f32418d92b0ef6776dc443257e0fadf85b3cab82059df8770adb23e34f300d",
+      "changeHash": "44aa19a85d12fd30322b8d67e604eccf578b6b1b19ce5ea5961d474b105ae277"
+    },
+    {
+      "id": "P5",
+      "claim": "The static gate passes",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/870/P5.txt",
+      "sourceHash": "03f32418d92b0ef6776dc443257e0fadf85b3cab82059df8770adb23e34f300d",
+      "changeHash": "44aa19a85d12fd30322b8d67e604eccf578b6b1b19ce5ea5961d474b105ae277"
+    }
+  ]
+}

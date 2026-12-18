@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 870,
+  "hash": "dc17884ad6263feed8984984c92c53c1133c7d55d1b64a79aec183fc66f7d58c",
+  "criteria": "- [ ] **P1** The pre-push hook calls the launcher with `--record pre-push`, and the launcher still splits the plain gate with it but not with `--only`: `pnpm exec vitest run --config vitest.config.ts tools/hooks/pre-push.test.mjs tools/gate/launch.test.mjs -t \"record\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** The Stage 0 reader admits `rounds.jsonl` and still refuses any other stray file: `pnpm exec vitest run --config vitest.config.ts tools/lib/evidence-bundle.test.mjs -t \"rounds\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** After the merge the uncommitted tails of `usage.jsonl` and `rounds.jsonl` are discarded and no other changed file is touched: `pnpm exec vitest run --config vitest.config.ts tools/ticket/usage-tail.test.mjs` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** The bundle is current: `pnpm promote --check` exits 0.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-17",
+  "changes": []
+}

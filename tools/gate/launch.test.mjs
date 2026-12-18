@@ -6,11 +6,13 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { initScratchGit } from "../../fixtures/git/scratch.ts";
 import { ROOT } from "../lib/sh.mjs";
 import { BUNDLE } from "../promote.mjs";
 import {
@@ -122,6 +124,15 @@ describe("readOutcome", () => {
 });
 
 describe("splits", () => {
+  it("splits with either spelling of --record but not with --only or a missing value", () => {
+    for (const flags of [["--record", "pre-push"], ["--record=pre-push"]]) {
+      expect(splits(flags)).toBe(true);
+      expect(splits([...flags, "--only", "test"])).toBe(false);
+      expect(splits(["--only=lint", ...flags])).toBe(false);
+    }
+    expect(splits(["--record"])).toBe(false);
+  });
+
   it.each([
     [[]],
     [["--durations"]],
@@ -477,18 +488,69 @@ describe("the launcher in a checkout", () => {
     const prePush = (input) =>
       spawn("sh", [".githooks/pre-push", "origin", "https://github.com/o/r.git"], root, input);
 
-    it("passes a green gate with the budget, and holds a red one", () => {
+    it("passes --record pre-push and the budget to both phases, and holds a red gate", () => {
       checkout(GREEN_BUNDLE);
       const green = prePush(pushTo("agent/1-x"));
       expect(green.status).toBe(0);
       expect(green.stdout).toBe(
-        `args gate run --budget 1200 --phase static\ncwd ${root}\n` +
-          `args gate run --budget 1200 --phase exec\ncwd ${root}\n\ngate: GREEN\n`,
+        `args gate run --budget 1200 --record pre-push --phase static\ncwd ${root}\n` +
+          `args gate run --budget 1200 --record pre-push --phase exec\ncwd ${root}\n\ngate: GREEN\n`,
       );
       checkout(RED_BUNDLE);
       const red = prePush(pushTo("agent/1-x"));
       expect(red.status).toBe(1);
       expect(red.stdout).toMatch(/\ngate: RED \(lint, lint\)\n$/);
+    });
+
+    function recordingCheckout() {
+      checkout(null);
+      mkdirSync(join(root, dirname(BUNDLE)), { recursive: true });
+      copyFileSync(join(ROOT, BUNDLE), join(root, BUNDLE));
+      mkdirSync(join(root, ".aletha"));
+      copyFileSync(
+        join(ROOT, "fixtures/gate/record/.aletha/policy.json"),
+        join(root, ".aletha/policy.json"),
+      );
+      const env = { PATH: process.env.PATH, HOME: root, GIT_CONFIG_NOSYSTEM: "1" };
+      initScratchGit({ cwd: root, env, quiet: true, branch: "bot/7-probe" });
+      const checks = [
+        { id: "lint", phase: "static", run: "exit 1" },
+        { id: "test", phase: "exec", run: "exit 1" },
+      ];
+      writeFileSync(join(root, ".aletha/gate.json"), JSON.stringify({ schema: 1, checks }));
+      return join(root, ".aletha/evidence/7/rounds.jsonl");
+    }
+
+    it("records each red phase through the promoted CLI, but not a manual gate", () => {
+      const rounds = recordingCheckout();
+      const pushed = prePush(pushTo("bot/7-probe"));
+      expect(pushed.status).toBe(1);
+      expect(pushed.stdout).toMatch(/gate: RED \(lint, test\)\n$/);
+      expect(pushed.stderr).toBe("");
+      const text = readFileSync(rounds, "utf8");
+      const lines = text
+        .trimEnd()
+        .split("\n")
+        .map((line) => JSON.parse(line));
+      expect(lines.map(({ source, red }) => [source, red]).sort()).toEqual([
+        ["pre-push", ["lint"]],
+        ["pre-push", ["test"]],
+      ]);
+      expect(launch([])).toEqual(pushed);
+      expect(readFileSync(rounds, "utf8")).toBe(text);
+    });
+
+    it("holds a red push without recording either phase through a rounds symlink", () => {
+      const rounds = recordingCheckout();
+      const target = join(root, "notes");
+      writeFileSync(target, "untouched\n");
+      mkdirSync(dirname(rounds), { recursive: true });
+      symlinkSync(target, rounds);
+      const pushed = prePush(pushTo("bot/7-probe"));
+      expect(pushed.status).toBe(1);
+      expect(pushed.stdout).toMatch(/gate: RED \(lint, test\)\n$/);
+      expect(pushed.stderr.match(/gate: rounds not recorded:/g)).toHaveLength(2);
+      expect(readFileSync(target, "utf8")).toBe("untouched\n");
     });
 
     it("holds the push when the bundle is missing", () => {
