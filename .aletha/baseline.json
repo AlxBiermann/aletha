@@ -40,13 +40,6 @@
     "packages/cli/src/ratchet/ratchet.test.ts": {
       "max-lines": 1
     },
-    "packages/cli/src/ratchet/ratchet.ts": {
-      "aletha/no-swallowed-catch": 1,
-      "complexity": 1
-    },
-    "packages/cli/src/receipt/crypto.ts": {
-      "aletha/no-swallowed-catch": 1
-    },
     "packages/cli/src/task/task.test.ts": {
       "max-lines": 1
     },
@@ -62,12 +55,6 @@
     "packages/cli/src/verify-skill/target.ts": {
       "aletha/no-swallowed-catch": 2
     },
-    "packages/core/src/baseline.ts": {
-      "complexity": 1
-    },
-    "packages/core/src/delos-receipt.ts": {
-      "aletha/no-swallowed-catch": 1
-    },
     "packages/core/src/evidence-rounds.ts": {
       "aletha/no-swallowed-catch": 1
     },
@@ -82,9 +69,6 @@
     },
     "packages/core/src/repo-signals.test.ts": {
       "max-lines": 1
-    },
-    "packages/core/src/sarif.ts": {
-      "aletha/no-swallowed-catch": 2
     },
     "packages/core/src/verify-skill-record.ts": {
       "aletha/no-swallowed-catch": 1
@@ -218,14 +202,8 @@
     "packages/cli/src/ratchet/ratchet.test.ts": {
       "max-lines": [1245]
     },
-    "packages/cli/src/ratchet/ratchet.ts": {
-      "complexity": [11]
-    },
     "packages/cli/src/task/task.test.ts": {
       "max-lines": [858]
-    },
-    "packages/core/src/baseline.ts": {
-      "complexity": [13]
     },
     "packages/core/src/gate-config.test.ts": {
       "max-lines": [667]

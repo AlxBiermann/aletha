@@ -195,3 +195,22 @@ more section below, with `- **Shown in:** #<ticket>`.
   file, but send only unfenced body lines to the section reader. Likewise, let a failed path
   lookup report no path and leave the link's name and refusal to the caller.
 - **Shown in:** #1022
+
+## Keep the comparison order and the source of a refusal explicit
+
+- **Smell:** a comparison builds the same sorted union twice, for files and for rules. A catch
+  around an entire path conversion loses which input failed.
+- **Recipe:** visit the sorted keys from both sides at each level, then compare missing counts
+  as zero. For named files, walk up only when the filesystem lookup fails. For SARIF, separate
+  `URL.parse` from percent-decoding and handle `URIError` only at the decoder. Keep each
+  operation's original key path for the report.
+- **Shown in:** #1020
+
+## Keep decoding failures separate from signature failures
+
+- **Smell:** a catch treats any exception as a bad receipt or an unusable key. Reporting the
+  exception instead can quote the input.
+- **Recipe:** return `undefined` only for `SyntaxError` from `JSON.parse`, so even JSON `null`
+  reaches the schema. Handle OpenSSL errors only at `createPublicKey`, leaving the caller to
+  report the bad key before checking the signature. Rethrow unexpected errors.
+- **Shown in:** #1021

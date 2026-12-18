@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "issue": 1020,
+  "reviewer": "omp task RatchetReview",
+  "changedHash": "50a8b836fceeece05c55a53a3b5ed5292b107ab1fb43dbbab41f8bf9e737b578",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/features/ratchet.md",
+      "line": 214,
+      "summary": "The map promises diagnostics identify the offending input, but a base containing `%ZZ` is reported at the result URI and `//[bad/a.py` against a valid base is reported at the base; describe URL resolution failures versus resolved-path decoding failures instead.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/1020/summary.md",
+      "line": 9,
+      "summary": "The summary overstates diagnostic attribution; say the refactor preserves existing SARIF error paths rather than claiming they always identify the key supplying the invalid text.",
+      "resolution": "fixed"
+    }
+  ]
+}
