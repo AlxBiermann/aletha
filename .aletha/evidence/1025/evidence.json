@@ -1,0 +1,104 @@
+{
+  "schema": 1,
+  "issue": 1025,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "All six verify skill suites pass",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/verify-skill-record.test.ts packages/core/src/verify-skill-run-processes.test.ts packages/cli/src/verify-skill/cleanup.test.ts packages/cli/src/verify-skill/install.test.ts packages/cli/src/verify-skill/record.test.ts packages/cli/src/verify-skill/run.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1025/P1.txt",
+      "sourceHash": "33b07d560b41832026125b2bdebc6b9974eb149cfc2ce1979cfd6efc2e3bcfd0",
+      "changeHash": "1b28cb8441bb062e353a3b89d8a90dba0bef3238ab30ac98660019c1617ee45b"
+    },
+    {
+      "id": "P2",
+      "claim": "The four boundary cases reject an existing install, unsafe cleanup, a stale pass and a forged verdict",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/verify-skill-run-processes.test.ts packages/cli/src/verify-skill/install.test.ts packages/cli/src/verify-skill/record.test.ts packages/cli/src/verify-skill/run.test.ts -t \"refuses an existing folder|never touches a dir without the marker|after a failure removes the record|refuses a verdict a driver forges\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1025/P2.txt",
+      "sourceHash": "33b07d560b41832026125b2bdebc6b9974eb149cfc2ce1979cfd6efc2e3bcfd0",
+      "changeHash": "1b28cb8441bb062e353a3b89d8a90dba0bef3238ab30ac98660019c1617ee45b"
+    },
+    {
+      "id": "P3",
+      "claim": "All six test files are unchanged from main",
+      "command": "git diff --exit-code origin/main -- packages/core/src/verify-skill-record.test.ts packages/core/src/verify-skill-run-processes.test.ts packages/cli/src/verify-skill/cleanup.test.ts packages/cli/src/verify-skill/install.test.ts packages/cli/src/verify-skill/record.test.ts packages/cli/src/verify-skill/run.test.ts",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1025/P3.txt",
+      "sourceHash": "33b07d560b41832026125b2bdebc6b9974eb149cfc2ce1979cfd6efc2e3bcfd0",
+      "changeHash": "1b28cb8441bb062e353a3b89d8a90dba0bef3238ab30ac98660019c1617ee45b"
+    },
+    {
+      "id": "P4",
+      "claim": "The real verify-drive run passes including browser, record and cleanup cases",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs verify-drive",
+      "expectExit": 0,
+      "expectOutput": "^drive verify-drive: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1025/P4.txt",
+      "sourceHash": "33b07d560b41832026125b2bdebc6b9974eb149cfc2ce1979cfd6efc2e3bcfd0",
+      "changeHash": "1b28cb8441bb062e353a3b89d8a90dba0bef3238ab30ac98660019c1617ee45b"
+    },
+    {
+      "id": "P5",
+      "claim": "The verify-install fixture installs once and rejects existing and invalid targets",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs verify-install",
+      "expectExit": 0,
+      "expectOutput": "^drive verify-install: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1025/P5.txt",
+      "sourceHash": "33b07d560b41832026125b2bdebc6b9974eb149cfc2ce1979cfd6efc2e3bcfd0",
+      "changeHash": "1b28cb8441bb062e353a3b89d8a90dba0bef3238ab30ac98660019c1617ee45b"
+    },
+    {
+      "id": "P6",
+      "claim": "The verify-lint fixture accepts a passing record and rejects stale or malformed records",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs verify-lint",
+      "expectExit": 0,
+      "expectOutput": "^drive verify-lint: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1025/P6.txt",
+      "sourceHash": "33b07d560b41832026125b2bdebc6b9974eb149cfc2ce1979cfd6efc2e3bcfd0",
+      "changeHash": "1b28cb8441bb062e353a3b89d8a90dba0bef3238ab30ac98660019c1617ee45b"
+    },
+    {
+      "id": "P7",
+      "claim": "None of the six paths remain in counts or values",
+      "command": "jq -e --argjson paths '[\"packages/cli/src/verify-skill/cleanup.ts\",\"packages/cli/src/verify-skill/install.ts\",\"packages/cli/src/verify-skill/record.ts\",\"packages/cli/src/verify-skill/target.ts\",\"packages/core/src/verify-skill-record.ts\",\"packages/core/src/verify-skill-run-processes.ts\"]' '. as $b | all($paths[]; . as $p | ($b.counts | has($p) | not) and ($b.values | has($p) | not))' .aletha/baseline.json",
+      "expectExit": 0,
+      "expectOutput": "^true$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1025/P7.txt",
+      "sourceHash": "33b07d560b41832026125b2bdebc6b9974eb149cfc2ce1979cfd6efc2e3bcfd0",
+      "changeHash": "1b28cb8441bb062e353a3b89d8a90dba0bef3238ab30ac98660019c1617ee45b"
+    },
+    {
+      "id": "P8",
+      "claim": "The appended recipe cites #1025",
+      "command": "sh -c 'git diff --unified=0 origin/main -- .agents/skills/work-ticket/references/refactoring.md | grep -E \"^[+]- [*][*]Shown in:[*][*] #[0-9]+\"'",
+      "expectExit": 0,
+      "expectOutput": "^\\+- \\*\\*Shown in:\\*\\* #1025$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1025/P8.txt",
+      "sourceHash": "33b07d560b41832026125b2bdebc6b9974eb149cfc2ce1979cfd6efc2e3bcfd0",
+      "changeHash": "1b28cb8441bb062e353a3b89d8a90dba0bef3238ab30ac98660019c1617ee45b"
+    },
+    {
+      "id": "P9",
+      "claim": "The static gate passes on the reviewed change",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1025/P9.txt",
+      "sourceHash": "33b07d560b41832026125b2bdebc6b9974eb149cfc2ce1979cfd6efc2e3bcfd0",
+      "changeHash": "1b28cb8441bb062e353a3b89d8a90dba0bef3238ab30ac98660019c1617ee45b"
+    }
+  ]
+}
