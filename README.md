@@ -121,10 +121,11 @@ adopt Aletha. You need neither a remote nor CI. Start on the branch you want to 
 
 1. Install the CLI with `npm install -g aletha` (from `v0.1.0`, see [Install](#install)).
 2. Run `aletha init --local` in the repository. It installs hooks and the `aletha-local` pointer
-   skill at user level. Follow the printed steps: install the linter in the local folder and
-   create the baseline when prompted, then use `create-verification-skill` to set up the app's
-   verification skill and run the gate. If your harness uses a sandbox, allow it to write the
-   local folder.
+   skill for harnesses whose user folders already exist. On a fresh machine, name the harness
+   explicitly, for example `aletha init --local --harness claude`. Follow the printed steps:
+   install the linter in the local folder and create the baseline when prompted, then use
+   `create-verification-skill` to set up the app's verification skill and run the gate. If your
+   harness uses a sandbox, allow it to write the local folder.
 3. Write a Markdown file outside the work tree, starting with a `# Title` line followed by the
    requirement. Run `aletha task new <file>` with its path.
 4. Ask your harness to use `aletha-local` to find `groom-task` and `work-task`. The first slices
