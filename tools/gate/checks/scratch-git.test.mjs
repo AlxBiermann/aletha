@@ -31,19 +31,15 @@ function literal(node) {
 
 // Follow local argv bindings to the literal at its definition. A list is Git argv only when
 // consumed by a Git call: the suite also loops over lists of Aletha commands starting with init.
-function elements(expression) {
-  return values(expression).flatMap((node) =>
-    ts.isArrayLiteralExpression(node) ? node.elements : [],
-  );
-}
-
-function values(expression) {
-  const node = ts.skipOuterExpressions(expression);
-  if (!ts.isIdentifier(node)) return [node];
-  const matches = (declaration) => declaration.name.text === node.text;
-  for (let scope = node.parent; scope; scope = scope.parent) {
-    if (ts.isForOfStatement(scope) && scope.expression.end < node.pos) {
-      if (scope.initializer.declarations?.some(matches)) return elements(scope.expression);
+function binding(identifier) {
+  const matches = ({ name }) =>
+    name.text === identifier.text ||
+    (ts.isArrayBindingPattern(name) &&
+      name.elements.some((item) => item.name?.text === identifier.text));
+  for (let scope = identifier.parent; scope; scope = scope.parent) {
+    if (ts.isForOfStatement(scope) && scope.expression.end < identifier.pos) {
+      const declaration = scope.initializer.declarations?.find(matches);
+      if (declaration) return { pattern: declaration.name, list: scope.expression };
     }
     if (ts.isFunctionLike(scope) && scope.parameters.some(matches)) {
       const call = scope.parent;
@@ -53,106 +49,193 @@ function values(expression) {
         ts.isPropertyAccessExpression(call.expression) &&
         ["forEach", "map"].includes(call.expression.name.text)
       ) {
-        return elements(call.expression.expression);
+        return { pattern: scope.parameters[0].name, list: call.expression.expression };
       }
       break;
     }
     if (!ts.isBlock(scope) && !ts.isSourceFile(scope)) continue;
     for (const statement of scope.statements) {
-      if (statement.end > node.pos) break;
+      if (statement.end > identifier.pos) break;
       if (!ts.isVariableStatement(statement)) continue;
       const declaration = statement.declarationList.declarations.find(matches);
-      if (declaration) return declaration.initializer ? values(declaration.initializer) : [node];
+      if (declaration) return declaration;
     }
   }
-  return [node];
+}
+
+// A command and its arguments must come from the same row, never a cross product such as
+// the executable in ["git", "status"] and the argument in ["aletha", "init"].
+function* values(expression, rows) {
+  const node = ts.skipOuterExpressions(expression);
+  const local = ts.isIdentifier(node) && binding(node);
+  if (local?.initializer && ts.isIdentifier(local.name)) {
+    yield* values(local.initializer, rows);
+    return;
+  }
+  if (!local?.list) {
+    yield ts.isArrayLiteralExpression(node) ? node.elements : node;
+    return;
+  }
+  const { pattern, list } = local;
+  if (!rows.has(pattern)) {
+    for (const items of values(list, rows)) {
+      if (!Array.isArray(items)) continue;
+      for (const row of items) {
+        rows.set(pattern, row);
+        yield* values(node, rows);
+        rows.delete(pattern);
+      }
+    }
+    return;
+  }
+  for (const row of values(rows.get(pattern), rows)) {
+    if (ts.isIdentifier(pattern)) yield row;
+    else if (Array.isArray(row)) {
+      const i = pattern.elements.findIndex((item) => item.name?.text === node.text);
+      if (pattern.elements[i].dotDotDotToken) yield row.slice(i);
+      else if (row[i]) yield* values(row[i], rows);
+    }
+  }
 }
 
 /** Expand literal argv, including the suite's [...identity, ...args] in a command loop. */
-function* commands(args, start = 0) {
+function* commands(args, start = 0, rows = new Map()) {
   for (let i = start; i < args.length; i++) {
     const arg = args[i];
-    const options = values(ts.isSpreadElement(arg) ? arg.expression : arg);
-    if (
-      options.length === 0 ||
-      (options.length === 1 && options[0] === arg && !ts.isArrayLiteralExpression(arg))
-    )
-      continue;
-    for (const option of options) {
+    const spread = ts.isSpreadElement(arg);
+    let expanded = false;
+    for (const value of values(spread ? arg.expression : arg, rows)) {
+      if (value === arg) continue;
+      expanded = true;
       // An unknown spread (e.g. Git identity options) has no literal words of its own.
-      const items = ts.isArrayLiteralExpression(option)
-        ? option.elements
-        : ts.isSpreadElement(arg)
-          ? []
-          : [option];
-      yield* commands([...args.slice(0, i), ...items, ...args.slice(i + 1)], i);
+      const items = Array.isArray(value) ? value : spread ? [] : [value];
+      yield* commands([...args.slice(0, i), ...items, ...args.slice(i + 1)], i, rows);
     }
-    return;
+    if (expanded) return;
   }
   yield args;
 }
 
-function initIndex(args) {
-  const index = gitSubcommandIndex(args);
-  return args[index] === "init" ? index : -1;
+// A plain first word can be a relative cwd in git(cwd, ...args), but an operand of another
+// Git command (git("add", "init"), git("commit", "-m", "init")) is not a subcommand.
+const VERBS = new Set([
+  "add",
+  "am",
+  "apply",
+  "archive",
+  "bisect",
+  "blame",
+  "branch",
+  "checkout",
+  "cherry-pick",
+  "clean",
+  "clone",
+  "commit",
+  "config",
+  "diff",
+  "fetch",
+  "grep",
+  "init",
+  "log",
+  "ls-files",
+  "merge",
+  "mv",
+  "pull",
+  "push",
+  "rebase",
+  "remote",
+  "reset",
+  "restore",
+  "rev-parse",
+  "revert",
+  "rm",
+  "show",
+  "stash",
+  "status",
+  "submodule",
+  "switch",
+  "tag",
+  "update-ref",
+  "worktree",
+]);
+
+function wrapperStart(words) {
+  if (words[0].startsWith("-") || VERBS.has(words[0])) return 0;
+  // git(dir, env, ...args) and git(dir, args).
+  return words[1] === "" ? 2 : 1;
 }
 
-function shellInit(text) {
-  return simpleCommands(text).some((words) => {
+// Mark the offset before shell tokenization discards quotes, comments and command separators.
+// The marker travels with the word, so quoted prose cannot shift a later command's location.
+function checkShell(node, report) {
+  const text = literal(node);
+  const marked = text.replaceAll("init", (_, offset) => `init:${offset}:`);
+  for (const words of simpleCommands(marked)) {
     const index = words.findIndex(
-      (word) => !/^(?:\w+=|env$|command$|exec$|if$|then$|!$)/.test(word),
+      (word) => !/^(?:\w+=|(?:env|command|exec|if|then|elif|else|while|until|do|!|\{)$)/.test(word),
     );
-    if (index < 0 || basename(words[index]) !== "git") return false;
-    return initIndex(words.slice(index + 1)) !== -1;
-  });
+    if (index < 0 || basename(words[index]) !== "git") continue;
+    const args = words.slice(index + 1);
+    const match = /^init:(\d+):$/.exec(args[gitSubcommandIndex(args)]);
+    if (match) report(node, Number(match[1]));
+  }
 }
 
 function checkCall(call, report) {
   const name = calledName(call.expression);
   if (!GIT.has(name) && !PROCESS.has(name) && !SHELL.has(name)) return;
-  if (
-    name === "exec" &&
-    call.expression.expression?.kind === ts.SyntaxKind.RegularExpressionLiteral
-  )
-    return;
+  const receiver = call.expression.expression;
+  if (name === "exec" && receiver) {
+    for (const value of values(receiver, new Map())) {
+      if (
+        value.kind === ts.SyntaxKind.RegularExpressionLiteral ||
+        ((ts.isNewExpression(value) || ts.isCallExpression(value)) &&
+          calledName(value.expression) === "RegExp")
+      )
+        return;
+    }
+  }
   for (const args of commands(call.arguments)) {
     if (!args.length) continue;
     const words = args.map(literal);
-    let start = 0;
-    if (GIT.has(name)) {
-      // git(...args), git(cwd, env, ...args), gitIn(args, cwd), scratch.git(...args).
-      while (start < words.length && (!words[start] || /^[./]/.test(words[start]))) start++;
-    } else if (basename(words[0]) === "git") {
-      start = 1;
+    if (GIT.has(name) || basename(words[0]) === "git") {
+      const start = GIT.has(name) ? wrapperStart(words) : 1;
+      const command = start + gitSubcommandIndex(words.slice(start));
+      if (words[command] === "init") report(args[command]);
     } else {
       if (SHELL.has(name) || name === "run" || name === "spawn" || name === "spawnSync") {
-        if (shellInit(words[0])) report(args[0]);
+        checkShell(args[0], report);
       }
       if (/^(?:ba|da|z)?sh$/.test(basename(words[0]))) {
         const flag = words.findIndex((word) => /^-[a-z]*c[a-z]*$/.test(word));
-        if (flag > 0 && shellInit(words[flag + 1] ?? "")) report(args[flag + 1]);
+        if (flag > 0 && args[flag + 1]) checkShell(args[flag + 1], report);
       }
-      continue;
     }
-    const command = initIndex(words.slice(start));
-    if (command !== -1) report(args[start + command]);
   }
 }
 
 function findings(file, text) {
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
-  const sites = new Set();
+  const sites = new Map();
+  function report(site, offset = 0) {
+    const start = site.getStart(source);
+    let line = source.getLineAndCharacterOfPosition(start).line + 1;
+    if (offset && site.getText(source).includes("\n")) {
+      line += literal(site).slice(0, offset).split("\n").length - 1;
+    }
+    sites.set(start + offset, line);
+  }
   function visit(node) {
-    if (ts.isCallExpression(node)) checkCall(node, (site) => sites.add(site.getStart(source)));
+    if (ts.isCallExpression(node)) checkCall(node, report);
     ts.forEachChild(node, visit);
   }
   visit(source);
-  return [...sites]
+  return [...sites.values()]
     .sort((a, b) => a - b)
-    .map((position) => {
-      const line = source.getLineAndCharacterOfPosition(position).line + 1;
-      return `${file}:${line}: replace git init with initScratchGit from fixtures/git/scratch.ts`;
-    });
+    .map(
+      (line) =>
+        `${file}:${line}: replace git init with initScratchGit from fixtures/git/scratch.ts`,
+    );
 }
 
 const TS = "packages/cli/src/probe.test.ts";
@@ -169,6 +252,16 @@ it.each([
   [TS, 'git(dir, env, "init", "-b", "main");\ngitOk("init", "-q", "sub");', [1, 2]],
   [MJS, 'gitIn(["init", "-q"], repo);\nscratch.git("init", "--bare", dest);', [1, 2]],
   [TS, 'const args = ["--git-dir", dir, "init"] as const;\ngit(dir, args);', [1]],
+  [TS, 'git("repo", "init");\nconst dir = `${tmp}/repo`;\ngit(dir, ["init"]);', [1, 3]],
+  [
+    MJS,
+    `for (const [command, ...args] of [
+    ["git", "init"],
+    ["aletha", "init"],
+    ["git", "-C", repo, "init", "--bare", origin],
+  ]) spawnSync(command, args);`,
+    [2, 4],
+  ],
   [
     TS,
     `for (const args of [
@@ -188,6 +281,8 @@ it.each([
     [2],
   ],
   [MJS, 'execSync("cd repo && git init --bare origin.git");', [1]],
+  [MJS, 'execSync("if true; then echo ok; else git init; fi");', [1]],
+  [TS, 'execSync(`\necho "git init"\ngit init\n# git init\ngit init --bare\n`);', [3, 5]],
   [TS, 'child.exec(`git -C "${dir}" init -q`);', [1]],
   [MJS, 'spawn("/bin/sh", ["-c", "git -c gc.auto=0 init"]);', [1]],
 ])("rejects direct git init in %s: %s", (file, source, lines) => {
@@ -209,6 +304,11 @@ it("accepts scratch helper calls, Aletha init, comments and non-command text", (
     const note: string = "git init";
     expect(error).toContain("git init");
     /git/.exec("git init");
+    const re = /git/;
+    re.exec("git init");
+    new RegExp("git").exec("git init");
+    git("add", "init");
+    for (const [cmd, ...args] of [["git", "status"], ["aletha", "init"]]) spawnSync(cmd, args);
     const sample = 'gitOk("init");';
     const unrelated = ["init", "--bare"];
     initScratchGit({ cwd, env, target: "init" });
