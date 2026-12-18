@@ -37,9 +37,6 @@
     "packages/cli/src/metrics/fetch.test.ts": {
       "max-lines": 1
     },
-    "packages/cli/src/metrics/jobs.ts": {
-      "aletha/no-swallowed-catch": 1
-    },
     "packages/cli/src/ratchet/ratchet.test.ts": {
       "max-lines": 1
     },
@@ -110,14 +107,8 @@
     "packages/core/src/gate-config.test.ts": {
       "max-lines": 1
     },
-    "packages/core/src/github-snapshot-api.ts": {
-      "aletha/no-swallowed-catch": 1
-    },
     "packages/core/src/init-hooks.test.ts": {
       "max-lines": 1
-    },
-    "packages/core/src/metrics.ts": {
-      "aletha/no-swallowed-catch": 1
     },
     "packages/core/src/repo-signals.test.ts": {
       "max-lines": 1

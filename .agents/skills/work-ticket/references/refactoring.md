@@ -165,3 +165,13 @@ more section below, with `- **Shown in:** #<ticket>`.
   JSON parse. Validate the session id outside those catches. Compare fingerprints only with a
   valid record, and run the gate when git or a file read prevents the comparison.
 - **Shown in:** #1017
+
+## Separate parsing from the decision to trust a metrics input
+
+- **Smell:** a catch treats any failure as an unusable cache, a malformed API URL or failed
+  evidence, even when the fault lies in the code that uses the input.
+- **Recipe:** use `URL.parse` to distinguish a malformed URL from a parsed origin the caller
+  refuses. Handle file errors at the cache read, keeping a missing file silent. Catch only
+  `SyntaxError` at `JSON.parse`: explain a cache miss, but mark an evidence bundle as failed.
+  Check the schema separately and let unexpected errors propagate.
+- **Shown in:** #1019
