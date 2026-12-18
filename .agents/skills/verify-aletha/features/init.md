@@ -148,9 +148,9 @@ status: verified
   `ParameterNumber` 4, `NestedIfDepth`, `NestedForDepth` and `NestedTryDepth` 2 (three levels
   allowed), `MethodLength` 60 (`countEmpty=false`) and `FileLength` 400 including comments
   and blanks. Only `ratchet-exec` runs Maven: `mvn -B -q` or `./mvnw -B -q` with `mvnw`,
-  Build Helper 3.9.0 to add each module's test sources, Properties 1.5.0 to mark each
-  build directory, then the Checkstyle 3.6.0 plugin with the root config. The step checks
-  that config and a separate SARIF file for each reactor coordinate under
+  Build Helper 3.9.0 to add each module's test sources, then the Checkstyle 3.6.0 plugin.
+  The step checks Maven's plugin configuration events for the root config and requires
+  a separate SARIF file for each reactor coordinate under
   `.aletha/.cache/ratchet-checkstyle/`. Both rows admit on `.aletha/ratchet`, `.aletha/gate.json`
   and `pom.xml`. The first baseline runs both steps but names no Checkstyle install.
 - A Python root (uv, Poetry, pip; rivals excepted) gets ruff's lint preset (#802):

@@ -489,20 +489,25 @@ const CHECKSTYLE_CONFIG: LintConfigFile = {
 };
 
 /**
- * A POM can skip Checkstyle, redirect its output, or override configLocation despite -D. An
- * independent goal marks every reactor project under the fresh reports folder, mirroring its
- * absolute build directory. Check both the report and the config the plugin actually copied
- * there. `find -exec ... +` passes paths as arguments and propagates a failed comparison.
+ * A POM can skip Checkstyle, redirect its output or change its rules despite -D. Read Maven's
+ * own configuration events, not a second output plugin (its paths can be overridden too).
+ * Each coordinate must occur twice, once per goal, with exactly one fresh report. Only stdout
+ * from the plugin manager is inspected; never print or persist the configuration trace.
  */
 function checkstyleReports(): string {
   return [
-    `find ${REPORTS}modules -name '*.module' -exec sh -c 'for marker do`,
-    `path=\${marker#${REPORTS}modules}; name=\${marker##*/};`,
-    `[ -s "${REPORTS}\${name%.module}.sarif" ] ||`,
-    `{ echo "Checkstyle: missing report for \${name%.module}; check skip and outputFile" >&2; exit 1; };`,
-    `cmp -s ${CHECKSTYLE_CONFIG.path} "\${path%/*}/checkstyle-checker.xml" ||`,
-    `{ echo "Checkstyle: conflicting configLocation for \${name%.module}" >&2; exit 1; };`,
-    "done' sh {} +",
+    `set -- ${REPORTS}*.sarif && printf '%s\\n' "$trace" |`,
+    `awk -v root="$(pwd -P)/" -v count="$#" '`,
+    `$1 == "[DEBUG]" && $2 == "(f)" {`,
+    `if ($3 == "project" && $5 == "MavenProject:") { id=$6; gsub(/:/,"@",id); seen[id]++ }`,
+    `if ($3 == "configLocation") { configs++; sub(/^.*configLocation = /,"");`,
+    `if ($0 != root "${CHECKSTYLE_CONFIG.path}") bad="conflicting configLocation" }`,
+    `if ($3 == "skipAddSource" || $3 == "skip" || $3 == "skipExec") {`,
+    `flags++; if ($5 != "false") bad="skipped goal" } }`,
+    `END { for (id in seen) { modules++; file="${REPORTS}checkstyle-" id ".sarif";`,
+    `if (seen[id] != 2 || (getline line < file) != 1) bad="missing report for " id; close(file) }`,
+    `if (!modules || modules != count || configs != modules || flags != 3*modules || bad) {`,
+    `print "Checkstyle: incomplete reactor or POM override:", bad; exit 1 } }' >&2`,
   ].join(" ");
 }
 
@@ -515,18 +520,17 @@ function checkstyleRun(maven: string): string {
   const root = "${maven.multiModuleProjectDirectory}";
   const moduleId = "${project.groupId}@${project.artifactId}@${project.version}";
   return [
-    `${maven} -B -q org.codehaus.mojo:build-helper-maven-plugin:3.9.0:add-source`,
+    `trace=$(${maven} -B -q org.codehaus.mojo:build-helper-maven-plugin:3.9.0:add-source`,
     "'-Dsources=${project.build.testSourceDirectory}'",
-    "org.codehaus.mojo:properties-maven-plugin:1.5.0:write-project-properties",
-    "-Dproperties.includedPropertyKeys=aletha.checkstyle.marker",
-    `'-Dproperties.outputFile=${root}/${REPORTS}modules\${project.build.directory}/checkstyle-${moduleId}.module'`,
+    "-Dorg.slf4j.simpleLogger.log.org.apache.maven.plugin.internal.DefaultMavenPluginManager=debug",
     "org.apache.maven.plugins:maven-checkstyle-plugin:3.6.0:check",
     `'-Dcheckstyle.config.location=${root}/${CHECKSTYLE_CONFIG.path}'`,
     "-Dcheckstyle.output.format=sarif -Dcheckstyle.failOnViolation=false",
     "-Dcheckstyle.consoleOutput=false -Dcheckstyle.console=false",
     "-Dcheckstyle.includeResources=false -Dcheckstyle.includeTestResources=false",
-    `'-Dcheckstyle.output.file=${root}/${REPORTS}checkstyle-${moduleId}.sarif'`,
-    `&& ${checkstyleReports()}`,
+    `'-Dcheckstyle.output.file=${root}/${REPORTS}checkstyle-${moduleId}.sarif')`,
+    `|| { status=$?; printf '%s\\n' "$trace" | grep '^\\[ERROR\\]' >&2; exit "$status"; };`,
+    checkstyleReports(),
   ].join(" ");
 }
 

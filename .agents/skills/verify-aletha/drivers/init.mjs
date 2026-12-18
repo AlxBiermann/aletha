@@ -896,12 +896,10 @@ function checkstyleRow(dir, command) {
   const { checks } = JSON.parse(readFileSync(join(dir, ".aletha/gate.json"), "utf8"));
   const exec = checks.find((check) => check.id === "ratchet-exec");
   const required = [
-    `rm -rf ${CHECKSTYLE_REPORTS} && mkdir -p ${CHECKSTYLE_REPORTS} && ( ${command} -B -q `,
+    `rm -rf ${CHECKSTYLE_REPORTS} && mkdir -p ${CHECKSTYLE_REPORTS} && ( trace=$(${command} -B -q `,
     "org.codehaus.mojo:build-helper-maven-plugin:3.9.0:add-source '-Dsources=${project.build.testSourceDirectory}'",
-    "org.codehaus.mojo:properties-maven-plugin:1.5.0:write-project-properties",
-    "modules${project.build.directory}/checkstyle-${project.groupId}@${project.artifactId}@${project.version}.module",
-    `&& find ${CHECKSTYLE_REPORTS}/modules `,
-    "cmp -s .aletha/ratchet/checkstyle.xml",
+    "-Dorg.slf4j.simpleLogger.log.org.apache.maven.plugin.internal.DefaultMavenPluginManager=debug",
+    "Checkstyle: incomplete reactor or POM override",
     "org.apache.maven.plugins:maven-checkstyle-plugin:3.6.0:check",
     "'-Dcheckstyle.config.location=${maven.multiModuleProjectDirectory}/.aletha/ratchet/checkstyle.xml'",
     "-Dcheckstyle.output.format=sarif -Dcheckstyle.failOnViolation=false",

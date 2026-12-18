@@ -156,7 +156,9 @@ describe("the golangci-lint preset in the ratchet", () => {
 });
 
 /**
- * Maven 3.9.16, JDK 21, build-helper 3.9.0, properties 1.5.0, Checkstyle plugin 3.6.0 (9.3).
+ * Maven 3.9.16, JDK 21, build-helper 3.9.0, Checkstyle plugin 3.6.0 (9.3).
+ * configuration.txt is Maven's stdout filtered to the project, configLocation, outputFile
+ * and skip flags of its two goals, in the order emitted by the plugin manager.
  * The preset ran on the fixture's reactor in CHECKSTYLE_ROOT with checkstyle.xml under
  * .aletha/ratchet/. The logs of the parent and the two `app` modules are parent.sarif,
  * main.sarif and base.sarif. For grown.sarif replace the line `// 83` of Probe.java with
@@ -233,24 +235,18 @@ describe("the Maven preset in the ratchet", () => {
     const dir = realpathSync(mkdtempSync(join(tmpdir(), "aletha reactor ")));
     temps.push(dir);
     const config = join(dir, row.config.path);
-    mkdirSync(join(config, ".."), { recursive: true });
-    copyFileSync(join(CHECKSTYLE, "checkstyle.xml"), config);
-    // Replay the two modules' successful Maven output without Maven or a network in CI.
+    const trace = readFileSync(join(CHECKSTYLE, "configuration.txt"), "utf8").replaceAll(
+      CHECKSTYLE_ROOT,
+      `${dir}/`,
+    );
+    const inventory = join(dir, "configuration.txt");
+    writeFileSync(inventory, trace);
     const logs = join(dir, "reactor");
-    for (const [module, group] of [
-      ["main", "example.main"],
-      ["nested/tests", "example.tests"],
-    ] as const) {
-      const build = join(dir, module, "custom output");
-      const markers = join(logs, "modules", build);
-      mkdirSync(markers, { recursive: true });
-      writeFileSync(join(markers, `checkstyle-${group}@app@1.module`), "#Properties\n");
-      mkdirSync(build, { recursive: true });
-      copyFileSync(config, join(build, "checkstyle-checker.xml"));
-    }
+    mkdirSync(logs);
+    copyFileSync(join(CHECKSTYLE, "parent.sarif"), join(logs, "checkstyle-example@parent@1.sarif"));
     writeFileSync(
       join(dir, "mvnw"),
-      "#!/bin/sh\ncp -R reactor/. .aletha/.cache/ratchet-checkstyle/\n",
+      "#!/bin/sh\ncp -R reactor/. .aletha/.cache/ratchet-checkstyle/ && cat configuration.txt\n",
       { mode: 0o755 },
     );
     const { steps } = lintPresetAt(row, ["pom.xml", "mvnw"]);
@@ -259,23 +255,25 @@ describe("the Maven preset in the ratchet", () => {
     copyFileSync(join(CHECKSTYLE, "main.sarif"), join(logs, "checkstyle-example.main@app@1.sarif"));
     const partial = check();
     expect(partial.status).not.toBe(0);
-    expect(partial.stderr).toContain("missing report for checkstyle-example.tests@app@1");
+    expect(partial.stderr).toContain("missing report for example.tests@app@1");
     expect(partial.stdout).not.toContain("ratchet check");
     copyFileSync(
       join(CHECKSTYLE, "base.sarif"),
       join(logs, "checkstyle-example.tests@app@1.sarif"),
     );
     expect(check().stdout).toContain("ratchet check");
-    writeFileSync(
-      join(dir, "nested/tests/custom output/checkstyle-checker.xml"),
-      '<module name="Checker"/>',
-    );
+    writeFileSync(inventory, trace.replace(config, "google_checks.xml"));
     const conflict = check();
     expect(conflict.status).not.toBe(0);
-    expect(conflict.stderr).toContain(
-      "conflicting configLocation for checkstyle-example.tests@app@1",
-    );
+    expect(conflict.stderr).toContain("conflicting configLocation");
     expect(conflict.stdout).not.toContain("ratchet check");
+    writeFileSync(inventory, trace.replace("skip = false", "skip = true"));
+    expect(check().stderr).toContain("skipped goal");
+    writeFileSync(inventory, "");
+    expect(check().stderr).toContain("incomplete reactor");
+    writeFileSync(inventory, trace);
+    copyFileSync(join(CHECKSTYLE, "parent.sarif"), join(logs, "unexpected.sarif"));
+    expect(check().stderr).toContain("incomplete reactor");
   });
 });
 
