@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { lstatSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import type { Stats } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import {
   formatVerifyRunRecord,
@@ -31,16 +32,38 @@ export function recordHashes(skill: string, id: string): Record<string, string |
   );
 }
 
+/** System errors and paths or file sizes Node itself refuses before returning the bytes. */
+function isFileError(error: unknown, path: string): boolean {
+  if (!(error instanceof Error && "code" in error)) return false;
+  return (
+    "syscall" in error ||
+    error.code === "ERR_ACCESS_DENIED" ||
+    error.code === "ERR_FS_FILE_TOO_LARGE" ||
+    error.code === "ERR_STRING_TOO_LONG" ||
+    error.code === "ERR_FS_EISDIR" ||
+    (error.code === "ERR_INVALID_ARG_VALUE" && path.includes("\0"))
+  );
+}
+
+/** One filesystem lookup or read. An inaccessible path supplies no data for a verify decision. */
+export function probePath<T>(path: string, probe: (path: string) => T): T | null {
+  try {
+    return probe(path);
+  } catch (error) {
+    if (isFileError(error, path)) return null;
+    throw error;
+  }
+}
+
 /** The sha256 of a regular file (a map's without its `status` and `last_verified`), or null. */
 function fileHash(file: string, isMap: boolean): string | null {
-  try {
-    if (!lstatSync(file).isFile()) return null;
-    const bytes = readFileSync(file);
-    const hashed = isMap ? verifyRecordMapText(bytes.toString("utf8")) : bytes;
-    return createHash("sha256").update(hashed).digest("hex");
-  } catch {
-    return null;
-  }
+  if (probePath<Stats>(file, lstatSync)?.isFile() !== true) return null;
+  const content = isMap
+    ? probePath(file, (path) => readFileSync(path, "utf8"))
+    : probePath<Buffer>(file, readFileSync);
+  if (content === null) return null;
+  const hashed = typeof content === "string" ? verifyRecordMapText(content) : content;
+  return createHash("sha256").update(hashed).digest("hex");
 }
 
 /** The error code (`EACCES`) or message of a failed read. */
@@ -140,13 +163,9 @@ function recordPass(request: RecordRequest): string {
 function recordFailure(request: RecordRequest): string {
   const { skill, feature } = request;
   const path = verifyRecordPath(feature);
-  let removed = true;
-  try {
-    lstatSync(join(skill, path));
-  } catch {
-    removed = false;
-  }
-  rmSync(join(skill, path), { force: true });
+  const file = join(skill, path);
+  const removed = probePath<Stats>(file, lstatSync) !== null;
+  rmSync(file, { force: true });
   setStatus(skill, feature, "draft", null);
   return `${verifyMapPath(feature)} is a draft; ${removed ? `removed ${path}` : "no record"}`;
 }

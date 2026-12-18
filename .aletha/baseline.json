@@ -43,18 +43,6 @@
     "packages/cli/src/task/task.test.ts": {
       "max-lines": 1
     },
-    "packages/cli/src/verify-skill/cleanup.ts": {
-      "aletha/no-swallowed-catch": 2
-    },
-    "packages/cli/src/verify-skill/install.ts": {
-      "aletha/no-swallowed-catch": 1
-    },
-    "packages/cli/src/verify-skill/record.ts": {
-      "aletha/no-swallowed-catch": 2
-    },
-    "packages/cli/src/verify-skill/target.ts": {
-      "aletha/no-swallowed-catch": 2
-    },
     "packages/core/src/evidence-rounds.ts": {
       "aletha/no-swallowed-catch": 1
     },
@@ -69,12 +57,6 @@
     },
     "packages/core/src/repo-signals.test.ts": {
       "max-lines": 1
-    },
-    "packages/core/src/verify-skill-record.ts": {
-      "aletha/no-swallowed-catch": 1
-    },
-    "packages/core/src/verify-skill-run-processes.ts": {
-      "aletha/no-swallowed-catch": 1
     },
     "tools/ci/metrics-fetch.mjs": {
       "aletha/no-swallowed-catch": 1

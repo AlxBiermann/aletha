@@ -17,7 +17,7 @@ covers:
   - "packages/cli/src/verify-skill/target*"
   - "packages/core/src/verify-skill*"
   - "fixtures/verify-skill/**"
-last_verified: 2026-12-17
+last_verified: 2026-12-18
 status: verified
 ---
 
@@ -43,6 +43,8 @@ status: verified
   or several are refused) and `--root <dir>` (default: the working directory) and refuse a skill
   with `aletha verify lint` findings (a protected name such as `.tool-versions`, #714, or
   `uv.toml`, #730, among them).
+  If a `verify-*` entry cannot be inspected (for example a dangling link), the default lookup
+  reports no skill rather than choosing from a partial list. Pass `--skill` to name one directly.
   Local mode (#927): without `--skill` and `--root`, in a work tree whose state root is its local
   folder (`docs/architecture/local-mode.md`), the default is the local folder's only
   `.agents/skills/verify-*/` folder, named by its absolute path in a refusal; the app still runs

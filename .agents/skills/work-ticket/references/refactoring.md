@@ -214,3 +214,13 @@ more section below, with `- **Shown in:** #<ticket>`.
   reaches the schema. Handle OpenSSL errors only at `createPublicKey`, leaving the caller to
   report the bad key before checking the signature. Rethrow unexpected errors.
 - **Shown in:** #1021
+
+## Keep an incomplete directory scan from choosing a target
+
+- **Smell:** one catch covers listing, inspecting, filtering and sorting folders. Skipping a
+  failed lookup instead could turn two candidates into one and select the wrong skill.
+- **Recipe:** probe one filesystem operation at a time. If any candidate cannot be inspected,
+  discard the whole list. For cleanup, check type and ownership on the same `lstat` result before
+  reading a marker or record. Handle only `SyntaxError` at `JSON.parse`; keep schema checks,
+  identity comparisons and hashing outside the probes.
+- **Shown in:** #1025

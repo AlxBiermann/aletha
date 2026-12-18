@@ -1,9 +1,11 @@
 import { readdirSync, realpathSync, statSync } from "node:fs";
+import type { Stats } from "node:fs";
 import { join } from "node:path";
 import type { VerifyRecordsLint, VerifySkillLint } from "@aletha/core";
 import type { Command } from "commander";
 import { localSkillsRoot } from "../skills/index.ts";
 import { loadVerifySkill } from "./lint.ts";
+import { probePath } from "./record.ts";
 
 /** Where a repo keeps its skills; `--skill` defaults to the only `verify-*` folder there. */
 const SKILLS_DIR = ".agents/skills";
@@ -45,13 +47,27 @@ function shown(dir: string): string {
 /** The real path of the root folder, or why it is none. */
 function realRoot(root: string | undefined): Resolved<string> {
   const dir = root ?? ".";
-  try {
-    const real = realpathSync(dir);
-    if (statSync(real).isDirectory()) return { ok: true, value: real };
-    return { ok: false, refusal: `--root ${shown(dir)}: not a folder` };
-  } catch {
+  const real = probePath<string>(dir, realpathSync);
+  const stat = real === null ? null : probePath<Stats>(real, statSync);
+  if (real === null || stat === null) {
     return { ok: false, refusal: `--root ${shown(dir)}: no such folder` };
   }
+  if (!stat.isDirectory()) return { ok: false, refusal: `--root ${shown(dir)}: not a folder` };
+  return { ok: true, value: real };
+}
+
+/** A failed lookup makes the whole list inconclusive; never pick a skill from a partial list. */
+function skillNames(dir: string): string[] {
+  const entries = probePath<string[]>(dir, readdirSync);
+  if (entries === null) return [];
+  const names: string[] = [];
+  for (const name of entries) {
+    if (!name.startsWith("verify-")) continue;
+    const stat = probePath<Stats>(join(dir, name), statSync);
+    if (stat === null) return [];
+    if (stat.isDirectory()) names.push(name);
+  }
+  return names.sort();
 }
 
 /**
@@ -59,17 +75,7 @@ function realRoot(root: string | undefined): Resolved<string> {
  * it: below `where`, the skills folder as messages name it.
  */
 function defaultSkill(root: string, where: string): Resolved<string> {
-  let names: string[] = [];
-  try {
-    names = readdirSync(join(root, SKILLS_DIR))
-      .filter(
-        (name) =>
-          name.startsWith("verify-") && statSync(join(root, SKILLS_DIR, name)).isDirectory(),
-      )
-      .sort();
-  } catch {
-    names = [];
-  }
+  const names = skillNames(join(root, SKILLS_DIR));
   const [name] = names;
   if (name === undefined) {
     return { ok: false, refusal: `no verify skill in ${where}; pass --skill <dir>` };
