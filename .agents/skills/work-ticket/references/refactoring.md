@@ -214,3 +214,32 @@ more section below, with `- **Shown in:** #<ticket>`.
   reaches the schema. Handle OpenSSL errors only at `createPublicKey`, leaving the caller to
   report the bad key before checking the signature. Rethrow unexpected errors.
 - **Shown in:** #1021
+
+## Resolve only the links that matter to the caller
+
+- **Smell:** a catch around a whole path comparison treats a bug like a missing file. Following
+  every link would also make a symlink look like an edited regular file.
+- **Recipe:** handle filesystem errors at each lookup, then inspect the result outside the
+  catch. Resolve an edit's parent and use `lstat` on the last segment. For a protected file,
+  use `stat` on both paths and compare device and inode only when both lookups succeeded.
+- **Shown in:** #1015
+
+## Keep the meaning of a failed probe with its caller
+
+- **Smell:** several callers catch the same lookup failure but need different answers. A catch
+  around the whole comparison can also mistake a bug for two different records.
+- **Recipe:** guard just `lstatSync` and return no stats for file errors. The artifact checker
+  reports a missing file; the source hash skips the entry. Both still see links as links. For a
+  record move, handle malformed JSON before rewriting transcript paths, then compare only if the
+  first record could be rewritten. Two failed conversions must never count as a match.
+- **Shown in:** #1013
+
+## Keep an incomplete directory scan from choosing a target
+
+- **Smell:** one catch covers listing, inspecting, filtering and sorting folders. Skipping a
+  failed lookup instead could turn two candidates into one and select the wrong skill.
+- **Recipe:** probe one filesystem operation at a time. If any candidate cannot be inspected,
+  discard the whole list. For cleanup, check type and ownership on the same `lstat` result before
+  reading a marker or record. Handle only `SyntaxError` at `JSON.parse`; keep schema checks,
+  identity comparisons and hashing outside the probes.
+- **Shown in:** #1025

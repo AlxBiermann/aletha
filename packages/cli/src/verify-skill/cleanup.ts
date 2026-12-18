@@ -1,4 +1,5 @@
 import { lstatSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import type { Stats } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -13,27 +14,21 @@ import { killGroup } from "../process/index.ts";
 import { loadVerifySkill } from "./lint.ts";
 import { closeSessionNow } from "./process.ts";
 import { processTable } from "./ps.ts";
+import { probePath } from "./record.ts";
 import { runEnvironment } from "./run.ts";
 import { locateSkill, targetOptions } from "./target.ts";
 import type { TargetOptions } from "./target.ts";
 
-/** Whether `path` is owned by `uid` and writable by nobody else, so no other user wrote it. */
-function ownedAlone(path: string, uid: number): boolean {
-  try {
-    const stat = lstatSync(path);
-    return stat.uid === uid && (stat.mode & 0o022) === 0;
-  } catch {
-    return false;
-  }
+/** Check type and ownership from the same lookup, without following a link. */
+function ownedEntry(path: string, uid: number): Stats | null {
+  const stat = probePath<Stats>(path, lstatSync);
+  return stat?.uid === uid && (stat.mode & 0o022) === 0 ? stat : null;
 }
 
 /** A regular file's text if `uid` owns it alone; null when missing, foreign or not a file. */
 function readText(path: string, uid: number): string | null {
-  try {
-    return lstatSync(path).isFile() && ownedAlone(path, uid) ? readFileSync(path, "utf8") : null;
-  } catch {
-    return null;
-  }
+  if (ownedEntry(path, uid)?.isFile() !== true) return null;
+  return probePath(path, (file) => readFileSync(file, "utf8"));
 }
 
 /**
@@ -45,7 +40,7 @@ function readText(path: string, uid: number): string | null {
 function leftoverCandidates(tempRoot: string, uid: number): VerifyLeftoverCandidate[] {
   return readdirSync(tempRoot, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && entry.name.startsWith(VERIFY_TEMP_PREFIX))
-    .filter(({ name }) => ownedAlone(join(tempRoot, name), uid))
+    .filter(({ name }) => ownedEntry(join(tempRoot, name), uid)?.isDirectory() === true)
     .map(({ name }) => ({
       name,
       marker: readText(join(tempRoot, name, VERIFY_OWNER_MARKER), uid),

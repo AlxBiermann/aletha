@@ -50,8 +50,9 @@ status: verified
 - The generator's `SKILL.md` has a section `Local mode` (#927): when `aletha local path` exits 0
   the skill folder is the one `aletha verify new` prints, nothing is committed (step 4.6 and the
   `.gitignore` change are skipped), and `covers` globs stay paths of the work tree.
-- A root that is no folder is refused with `verify install: --root <dir>: no such folder`, or
-  `…: not a folder` when it is a file.
+- A root that is missing or cannot be inspected is refused with
+  `verify install: --root <dir>: no such folder`. A file gives `…: not a folder`; a link to a
+  folder is accepted as the root, unlike a link at the destination.
 - The template is read next to the module's source. A build that does not carry it (the bundle
   under `tools/vendor/`, until #30 ships it) refuses with
   `verify install: no template at <path>: this build of aletha does not carry the generator skill; run aletha from its sources`.

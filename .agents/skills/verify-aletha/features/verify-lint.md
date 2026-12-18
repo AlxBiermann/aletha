@@ -51,7 +51,8 @@ status: verified
   `date` and the current sha256 of `app.mjs`, `drivers/<id>.mjs` and the map (its `status` and
   `last_verified` lines left out). Otherwise one finding at the map's `status` line:
   `status verified without a recorded passing run of these files (<reason>); run aletha verify drive <id> --record`.
-  A record without its map is a finding; a record next to a `draft` or `stale` map is ignored.
+  A record without its map is a finding. A record next to a `draft` or `stale` map is ignored
+  without reading it, even if its JSON is malformed.
   These findings come after the contract's and do not stop `verify doctor|drive`.
 - `--require-verified` also refuses a draft (no feature with a matching record):
   `verify lint: <name> is a draft: no feature has a recorded passing run; run aletha verify drive <feature> --record (features: <ids>)`,

@@ -1,4 +1,5 @@
 import { lstatSync, realpathSync } from "node:fs";
+import type { Stats } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { hasEdit } from "@aletha/core";
 import type { GateCheck } from "@aletha/core";
@@ -48,25 +49,24 @@ export function editChecks(selected: readonly GateCheck[]): readonly GateCheck[]
   throw new GateRefusal(`gate: --edited: no selected check has an edit command (${ids})`);
 }
 
-/** True when `path` itself is a regular file: not a directory, a symlink or missing. */
-function isRegularFile(path: string): boolean {
+/** An unavailable path gives neither an edited file nor an identity to compare for `--results`. */
+export function probePath<T>(path: string, lookup: (path: string) => T): T | undefined {
   try {
-    return lstatSync(path).isFile();
-  } catch {
-    return false;
+    return lookup(path);
+  } catch (error) {
+    if (!(error instanceof Error && "code" in error)) throw error;
+    if ("syscall" in error || error.code === "ERR_ACCESS_DENIED") return undefined;
+    if (error.code === "ERR_INVALID_ARG_VALUE" && path.includes("\0")) return undefined;
+    throw error;
   }
 }
 
-/**
- * `path` with its directory's symlinks resolved and its last segment kept as it is, so a symlink
- * there is still seen as one; null when the directory does not exist.
- */
-function realParent(path: string): string | null {
-  try {
-    return join(realpathSync(dirname(path)), basename(path));
-  } catch {
-    return null;
-  }
+/** Resolve directory links, but keep only a regular file, never a link, at the last segment. */
+function editedFile(path: string): string | null {
+  const parent = probePath<string>(dirname(path), realpathSync);
+  if (parent === undefined) return null;
+  const real = join(parent, basename(path));
+  return probePath<Stats>(real, lstatSync)?.isFile() === true ? real : null;
 }
 
 /**
@@ -79,8 +79,8 @@ export function editedFiles(paths: readonly string[], judge: string, tree: strin
   const realTree = realpathSync(tree);
   const kept = new Set<string>();
   for (const path of paths) {
-    const real = realParent(resolve(judge, path));
-    if (real === null || !isRegularFile(real)) continue;
+    const real = editedFile(resolve(judge, path));
+    if (real === null) continue;
     const inTree = relative(realTree, real);
     if (inTree === "" || isAbsolute(inTree) || inTree === ".." || inTree.startsWith(`..${sep}`)) {
       continue;
