@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 938,
+  "reviewer": "omp task Review938; re-review by omp task Recheck938",
+  "changedHash": "175e69d823304800b7dcb51c7aa51eb36e248f55af50e9dc7c4c56f89d10cf42",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "blocker",
+      "file": "packages/cli/src/evidence/repo.ts",
+      "line": 65,
+      "summary": "A tag named after the task branch makes `git symbolic-ref --short HEAD` return `heads/agent/1-export-csv`, allowing `task done` to mark an unreviewed code change Done; read the full symbolic ref and strip only `refs/heads/`, with a regression test for the collision.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/task/done.ts",
+      "line": 166,
+      "summary": "With an in-tree local tracker, marking the task Done changes its keyed task JSON and immediately invalidates the accepted review, so a second `task done` fails; ensure tracker-owned completion metadata cannot invalidate the shared proof and review key and test repeated completion with the review row enabled.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/verify-skill/template/review-task/SKILL.md",
+      "line": 22,
+      "summary": "The suggested `git diff` limits review to the current directory when invoked below the repository root, exposing only 9 of this branch's 42 changed files from `packages/core` while recording the whole branch's hash; run the diff from the repository root or use root-anchored pathspecs.",
+      "resolution": "fixed"
+    }
+  ]
+}
