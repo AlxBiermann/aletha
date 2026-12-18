@@ -2,7 +2,7 @@
 covers:
   - "packages/core/src/policy.*"
   - "packages/cli/src/policy/**"
-last_verified: 2026-12-09
+last_verified: 2026-12-18
 status: verified
 ---
 
@@ -28,6 +28,11 @@ status: verified
   ticket's evidence bundle; also when the key is absent) or `"local"` (only under
   `.aletha/.cache/usage/`). Any other value is invalid, naming `usage`. Stage 0's validator does
   not check it until #637.
+- `decisionModel` (#1073) is optional and advisory only. `provider` is `typesafe` (no
+  `baseUrl`, no moving `jev-latest` or `jev-preview` alias) or `local` (requires an HTTP(S)
+  `baseUrl` on literal `127.0.0.1`, `localhost` or `[::1]`, optionally with port 1–65535).
+  Both require a non-blank `model` and reject extra fields, including credentials. Validation
+  names the bad key without printing its value and never contacts a provider.
 - The optional `overrides` key (#356) is a list of dated overrides of a rule, each with `rule`,
   `grantedBy`, `grantedAt` and `until` (real `YYYY-MM-DD` dates), `reason` and `see`, all
   required. An entry without `until` is invalid, naming its index (`overrides.0.until`); so is one
@@ -59,7 +64,10 @@ copy it then checks `fixtures/codeowners/policy.json` (accepted, `policy ok: cod
 that policy without `agentPaths` (exit 1, `agentPaths: required with codeOwner`), then two of the
 shared cases under `fixtures/policy/cases/`: auto-merge off without an override (accepted,
 `policy ok: auto-merge-off.json`) and auto-merge on without one (exit 1, naming
-`autoMerge.override`). Every transcript is printed; the temp directories are removed afterwards.
+`autoMerge.override`). Finally it adds a local `decisionModel` to the valid copy (exit 0,
+`policy ok`), then changes only its base URL from IPv6 loopback to `localhost.example` (exit 1,
+naming `decisionModel.baseUrl`). Every transcript is printed; the temp directories are removed
+afterwards.
 
 ## Gotchas
 

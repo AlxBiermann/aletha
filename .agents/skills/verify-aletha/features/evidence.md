@@ -288,6 +288,8 @@ tree's `git status --porcelain` stays empty and it gets no `.aletha/`. The temp 
   name (#921), with the policy's key path in the message. A fixture policy may drop `board.owner`
   and `board.number` unless it names `github-project`, `board` itself with `tracker.adapter`
   `local` (#921), and `autoMerge.override` while its `autoMerge.enabled` is `false` (#463).
+  No `decisionModel` is needed (#1073); the CLI validates it if present but never asks a model
+  to judge evidence.
 - `rerun --check` also fails on stale runs, unlike `node tools/evidence.mjs rerun --check`, which
   leaves staleness to the gate row `evidence`.
 - `evidence check` has the rules of Stage 0's former gate check `evidence` that any repository
