@@ -2,8 +2,8 @@
   "schema": 1,
   "issue": 1057,
   "reviewer": "omp task UpgradeReview",
-  "changedHash": "5f92737b0212cfcc1a3460ff7c50ed5c3dbc275c438cf943603e7eb0e8d911cd",
-  "verdict": "changes-requested",
+  "changedHash": "1a9f7db2e005ae4e39a97ac2f52e1a7f05c0529b3f55cab4f9c5336f11f3ab20",
+  "verdict": "approve",
   "findings": [
     {
       "severity": "blocker",
