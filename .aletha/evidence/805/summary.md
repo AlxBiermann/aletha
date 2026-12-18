@@ -1,6 +1,6 @@
 ## Summary
 
-Review the two Angular ESLint dev dependencies and their lockfile entries. `aletha init` now checks Angular component templates in the full ratchet and on individual edits. Existing comments count against the component or HTML file; a new comment above that file's baseline turns the row red.
+Review the two Angular ESLint dev dependencies and their lockfile entries. In Angular repositories, `aletha init` and `aletha init --local` now configure the ratchet to check templates on full runs and individual edits. Existing comments count against the component or HTML file; a new comment above that file's baseline turns the row red.
 
 ## Changes
 
@@ -8,7 +8,8 @@ Review the two Angular ESLint dev dependencies and their lockfile entries. `alet
 - Parse external HTML and inline templates with the same `node` rules, attributing inline findings to the TypeScript component. A template comment containing `@ts-expect-error` still counts.
 - List `typescript-eslint`, `@angular-eslint/template-parser` and `@angular-eslint/eslint-plugin-template` before baseline creation. Local setup also names them in the install command and the row's fix.
 - Include HTML in the edit filter and local source search only for Angular. `aletha update` uses the same filter when it renders a new gate.
-- Pin both Angular template packages to `22.8.0` for the real ESLint tests. The dependency audit found one low advisory and none at high or critical severity.
+- Set up the local ratchet even when an Angular template is the only lintable file. Local setup still installs `review-task` and keeps the `review` check after `evidence`.
+- Pin both Angular template packages to `22.8.0` for the real ESLint tests. The dependency audit on the updated PR passed.
 
 ## After merge
 
