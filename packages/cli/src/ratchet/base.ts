@@ -24,7 +24,7 @@ const REGULAR_FILE = ["100644", "100755"];
  */
 export function git(
   args: readonly string[],
-  readLimit?: number,
+  bounded?: { limit: number; input?: string | undefined },
 ): {
   ok: boolean;
   status: number | null;
@@ -32,17 +32,23 @@ export function git(
   stderr: string;
 } {
   const env = gitEnv(process.env);
-  if (readLimit !== undefined) {
+  if (bounded !== undefined) {
+    // GIT_CONFIG redirects `git config` alone, hiding filters that `git status` would run.
+    Reflect.deleteProperty(env, "GIT_CONFIG");
     env.GIT_NO_LAZY_FETCH = "1";
     env.GIT_ALLOW_PROTOCOL = "";
     env.GIT_OPTIONAL_LOCKS = "0";
     env.GIT_NO_REPLACE_OBJECTS = "1";
   }
-  const result = spawnSync("git", args, { env, maxBuffer: readLimit ?? 256 * 1024 * 1024 });
+  const result = spawnSync("git", args, {
+    env,
+    input: bounded?.input,
+    maxBuffer: bounded?.limit ?? 256 * 1024 * 1024,
+  });
   if (result.error) throw new RatchetFailure([`ratchet: cannot run git: ${result.error.message}`]);
   const { status } = result;
   const stdout =
-    readLimit === undefined
+    bounded === undefined
       ? result.stdout.toString()
       : new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(result.stdout);
   return { ok: status === 0, status, stdout, stderr: result.stderr.toString().trim() };

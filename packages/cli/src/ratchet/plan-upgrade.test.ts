@@ -10,6 +10,7 @@ import {
   rmSync,
   symlinkSync,
   truncateSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -89,6 +90,8 @@ function candidate(
     writeFileSync(join(cwd, name), "old\n");
   }
   writeFileSync(join(cwd, "package.json"), "{}");
+  writeFileSync(join(cwd, "tabs\tand\nlines"), "unchanged\n");
+  symlinkSync(SOURCE, join(cwd, "unchanged-link"));
   writeFileSync(join(cwd, ".gitignore"), "ignored\n");
   writeFileSync(join(cwd, ".gitattributes"), `${CONFIG} filter=probe diff=probe\n`);
   init(
@@ -154,6 +157,7 @@ it("proposes the pinned config change deterministically, without touching files 
     GIT_WORK_TREE: "/missing",
     GIT_INDEX_FILE: "/missing",
     GIT_GLOB_PATHSPECS: "1",
+    GIT_CONFIG: "/dev/null",
   };
   const result = runCli(args, { cwd, env });
   expect(result.status, result.output).toBe(0);
@@ -218,6 +222,48 @@ describe("refuses an unsafe proposal", () => {
       refuse(cwd, args, /existing regular files/);
     },
   );
+
+  it("detects same-size unstaged work even with lax stat settings and restored mtime", () => {
+    const { cwd, args } = candidate();
+    const file = join(cwd, CONFIG);
+    const time = new Date("2020-01-01T00:00:00Z");
+    utimesSync(file, time, time);
+    git(cwd, "update-index", "--refresh");
+    git(cwd, "config", "core.checkStat", "minimal");
+    git(cwd, "config", "core.trustctime", "false");
+    const bytes = readFileSync(file);
+    writeFileSync(file, bytes.fill(65));
+    utimesSync(file, time, time);
+    refuse(cwd, args, /clean/);
+  });
+
+  it("inspects initialized submodules without running their filters or hiding dirty files", () => {
+    const { cwd, args } = candidate({
+      prepare(root) {
+        const sub = join(root, "sub");
+        initScratchGit({ cwd: root, target: sub, env: ENV, quiet: true });
+        writeFileSync(join(sub, ".gitattributes"), "a filter=local\n");
+        writeFileSync(join(sub, "a"), "original\n");
+        commit(sub, "submodule");
+      },
+    });
+    const sub = join(cwd, "sub");
+    git(cwd, "config", "diff.ignoreSubmodules", "all");
+    git(sub, "config", "status.showUntrackedFiles", "no");
+    git(sub, "config", "filter.local.clean", "touch .git/filter-ran; cat");
+    const file = join(sub, "a");
+    const time = new Date("2020-01-01T00:00:00Z");
+    utimesSync(file, time, time);
+    const result = runCli(args, { cwd, env: ENV });
+    expect(result.status, result.output).toBe(0);
+    expect(existsSync(join(sub, ".git/filter-ran"))).toBe(false);
+    writeFileSync(join(sub, "untracked"), "new\n");
+    refuse(cwd, args, /clean/);
+    rmSync(join(sub, "untracked"));
+    git(sub, "update-index", "--assume-unchanged", "a");
+    writeFileSync(file, "dirty\n");
+    refuse(cwd, args, /clean/);
+  });
 
   it("does not hide ignored submodule changes", () => {
     const { cwd, args } = candidate();

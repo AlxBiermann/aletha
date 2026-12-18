@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 1057,
+  "reviewer": "omp task UpgradeReview",
+  "changedHash": "4ad9e566687d0a161c071e106f3a41238c3b83526012654d2c3ed37f46511465",
+  "verdict": "changes-requested",
+  "findings": [
+    {
+      "severity": "blocker",
+      "file": "packages/cli/src/ratchet/upgrade-git.ts",
+      "line": 108,
+      "summary": "Git status executed a configured clean filter in an initialized submodule and still emitted a proposal; prevent recursive status from running unsanitized filters by checking each submodule under its own hardened Git configuration.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "blocker",
+      "file": "packages/cli/src/ratchet/base.ts",
+      "line": 36,
+      "summary": "With GIT_CONFIG=/dev/null, filter discovery missed the repository's clean filter while status executed it and the planner succeeded; remove GIT_CONFIG from bounded Git reads so discovery and status use the same configuration.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/ratchet/upgrade-git.ts",
+      "line": 114,
+      "summary": "The planner accepted both a nonignored untracked file hidden by a submodule's status.showUntrackedFiles=no and a modified assume-unchanged submodule file; apply the full untracked and index checks recursively to initialized submodules.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/ratchet/upgrade-git.ts",
+      "line": 20,
+      "summary": "With core.checkStat=minimal and core.trustctime=false the planner accepted an unstaged same-size configuration replacement with its original mtime; force full stat and ctime checks and add a rejecting regression case.",
+      "resolution": "fixed"
+    }
+  ]
+}

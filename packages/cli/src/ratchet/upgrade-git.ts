@@ -1,3 +1,6 @@
+import { createHash } from "node:crypto";
+import { lstatSync, readdirSync, readlinkSync } from "node:fs";
+import { join } from "node:path";
 import {
   DEFAULT_BASE,
   UPGRADE_MAX_BYTES,
@@ -18,6 +21,16 @@ const SAFE = [
   "core.ignoreCase=false",
   "-c",
   "core.fileMode=true",
+  "-c",
+  "core.symlinks=true",
+  "-c",
+  "core.checkStat=default",
+  "-c",
+  "core.trustctime=true",
+  "-c",
+  "core.untrackedCache=false",
+  "-c",
+  "status.submoduleSummary=false",
 ];
 
 function refuse(message: string): never {
@@ -25,8 +38,11 @@ function refuse(message: string): never {
 }
 
 /** No optional locks, replacement commits or lazy fetch. A warning can mean an unreadable directory. */
-function readGit(args: readonly string[], limit = 64 * 1024 * 1024) {
-  const result = git([...SAFE, ...args], limit);
+function readGit(
+  args: readonly string[],
+  { limit = 64 * 1024 * 1024, input }: { limit?: number; input?: string | undefined } = {},
+) {
+  const result = git([...SAFE, ...args], { limit, input });
   if (!result.ok || result.stderr !== "") {
     refuse(`git ${args.join(" ")} failed: ${result.stderr || String(result.status)}`);
   }
@@ -39,7 +55,7 @@ function blobText(commit: string, path: string): string {
   if (oid === null) refuse(`missing ${spec}`);
   const size = Number(readGit(["cat-file", "-s", oid]).stdout);
   if (size > UPGRADE_MAX_BYTES) refuse(`${spec} exceeds ${String(UPGRADE_MAX_BYTES)} bytes`);
-  return readGit(["cat-file", "blob", oid], UPGRADE_MAX_BYTES).stdout;
+  return readGit(["cat-file", "blob", oid], { limit: UPGRADE_MAX_BYTES }).stdout;
 }
 
 /** Require explicit protection, not just absence from the agent allowlist. */
@@ -56,14 +72,15 @@ function checkProtection(commit: string, paths: string[]): void {
 }
 
 /** Disable clean/process filters even when Git rehashes a touched file for status. */
-function statusOptions(): string[] {
-  const keys = readGit(["config", "--name-only", "--list", "-z"]).stdout.split("\0");
+function statusOptions(dir: string): string[] {
+  const keys = readGit(["-C", dir, "config", "--name-only", "--list", "-z"]).stdout.split("\0");
   const options: string[] = [];
   for (const key of keys) {
     if (/^(extensions\.partialclone|remote\..*\.promisor)$/.test(key)) {
       refuse("use a full clone; reading a partial clone may fetch objects");
     }
     if (/^filter\..*\.(clean|process|required)$/s.test(key)) {
+      if (key.includes("=")) refuse("cannot safely disable a filter with '=' in its name");
       options.push("-c", `${key}=${key.endsWith(".required") ? "false" : ""}`);
     }
   }
@@ -82,20 +99,66 @@ function remember(path: string, names: Map<string, string>): void {
   }
 }
 
-/** Status normally omits assume-unchanged and skip-worktree entries. Never trust a partial view. */
-function checkIndex(paths: string[]): void {
-  const names = new Map<string, string>();
-  for (const path of paths) remember(path, names);
-  const listed = readGit(["ls-files", "--cached", "-v", "-z"]).stdout;
-  for (const entry of listed.split("\0")) {
-    if (entry === "") continue;
-    if (!entry.startsWith("H ")) refuse("expected a clean, fully checked-out index");
-    remember(entry.slice(2), names);
+/** Only an empty, uninitialized gitlink can lack its own checkout. Never discover a parent repo. */
+function checkSubmodule(dir: string, oid: string): void {
+  if (!lstatSync(dir).isDirectory()) refuse(`${dir}: expected a submodule directory`);
+  if (!lstatSync(join(dir, ".git"), { throwIfNoEntry: false })) {
+    if (readdirSync(dir).length !== 0) refuse(`${dir}: expected an empty or initialized submodule`);
+    return;
+  }
+  if (cleanHead(dir, []) !== oid) refuse(`${dir}: submodule HEAD differs from the index`);
+}
+
+/** Hash a symlink's target bytes, never the file it points to. */
+function checkLink(path: string, oid: string): void {
+  const bytes = readlinkSync(path, { encoding: "buffer" });
+  const hash = createHash(oid.length === 64 ? "sha256" : "sha1");
+  hash.update(`blob ${String(bytes.length)}\0`);
+  if (hash.update(bytes).digest("hex") !== oid) refuse(`${path}: expected a clean symlink`);
+}
+
+/**
+ * Status can reuse a cached stat even after a same-size edit with a restored timestamp.
+ * Rehash in one read-only batch, retaining Git's EOL handling but not external filters.
+ * --stdin-paths reads one C-quoted name per line, not shell arguments.
+ */
+function checkContents(dir: string, options: readonly string[], files: Map<string, string>): void {
+  if (files.size === 0) return;
+  const input = [...files.keys()].map((path) => JSON.stringify(path)).join("\n");
+  const args = ["-C", dir, ...options, "hash-object", "--stdin-paths"];
+  const hashes = readGit(args, { input }).stdout.split("\n");
+  if (hashes.pop() !== "" || hashes.length !== files.size) refuse("incomplete Git file hashes");
+  let index = 0;
+  for (const [file, oid] of files) {
+    if (hashes[index++] !== oid) refuse(`${file}: expected clean content matching the index`);
   }
 }
 
-function cleanHead(): string {
+/** Status normally omits assume-unchanged and skip-worktree entries. Never trust a partial view. */
+function checkIndex(dir: string, paths: readonly string[], options: readonly string[]): void {
+  const files = new Map<string, string>();
+  const names = new Map<string, string>();
+  for (const path of paths) remember(path, names);
+  const listed = readGit(["-C", dir, "ls-files", "--cached", "--stage", "-v", "-z"]).stdout;
+  for (const entry of listed.split("\0")) {
+    if (entry === "") continue;
+    const match = /^H (\d{6}) ([0-9a-f]+) 0\t(.+)$/s.exec(entry);
+    if (!match) refuse("expected a clean, fully checked-out index");
+    const [, mode, oid = "", path = ""] = match;
+    remember(path, names);
+    const file = join(dir, path);
+    if (mode === "160000") checkSubmodule(file, oid);
+    else if (mode === "120000") checkLink(file, oid);
+    else if (lstatSync(file).isFile()) files.set(path, oid);
+    else refuse(`${path}: expected a regular file`);
+  }
+  checkContents(dir, options, files);
+}
+
+function cleanHead(dir: string, paths: readonly string[]): string {
   const root = readGit([
+    "-C",
+    dir,
     "rev-parse",
     "--show-prefix",
     "--is-inside-work-tree",
@@ -103,19 +166,24 @@ function cleanHead(): string {
   ]);
   if (root.stdout !== "\ntrue\nfalse\n")
     refuse("run at the repository root in a non-shallow checkout");
-  const options = statusOptions();
-  const head = resolveCommit("HEAD", readGit);
+  const options = statusOptions(dir);
+  const head = resolveCommit("HEAD", (args) => readGit(["-C", dir, ...args]));
+  // Check gitlink changes here, but inspect each worktree ourselves with its own filter and
+  // index checks. Git's recursive status would run local filters and honor hidden-file settings.
   const status = readGit([
+    "-C",
+    dir,
     ...options,
     "status",
     "--porcelain=v1",
     "-z",
     "--no-renames",
-    "--ignore-submodules=none",
+    "--ignore-submodules=dirty",
     "--untracked-files=all",
   ]);
   if (status.stdout !== "")
     refuse("expected a clean committed candidate; check staged, unstaged and untracked files");
+  checkIndex(dir, paths, options);
   return head;
 }
 
@@ -165,13 +233,12 @@ function changedBlobs(from: string, head: string) {
 /** Resolve the exact remote-tracking ref once; neither tags nor branch-local policy can stand in. */
 export function upgradeCandidate(ref: string, baselinePath: string) {
   if (ref !== DEFAULT_BASE) refuse(`use --base ${DEFAULT_BASE}`);
-  const head = cleanHead();
+  const head = cleanHead(".", [DEFAULT_POLICY_PATH, baselinePath, UPGRADE_PATH]);
   const from = readGit(["show-ref", "--verify", "--hash", ref]).stdout.trim();
   if (resolveCommit(from, readGit) !== from) refuse(`${ref} must point directly to a commit`);
   readGit(["merge-base", "--is-ancestor", from, head]);
   const changes = changedBlobs(from, head);
   const paths = [UPGRADE_PATH, ...changes.map(({ path }) => path)];
-  checkIndex([DEFAULT_POLICY_PATH, baselinePath, ...paths]);
   checkProtection(from, paths);
   if (baseBlob(from, UPGRADE_PATH, UPGRADE_PATH, readGit) !== null)
     refuse(`${UPGRADE_PATH} already exists at the base`);
