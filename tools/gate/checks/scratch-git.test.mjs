@@ -55,8 +55,9 @@ function binding(identifier) {
     }
     if (!ts.isBlock(scope) && !ts.isSourceFile(scope)) continue;
     for (const statement of scope.statements) {
-      if (statement.end > identifier.pos) break;
-      if (!ts.isVariableStatement(statement)) continue;
+      if (ts.isFunctionDeclaration(statement) && statement.name?.text === identifier.text)
+        return statement;
+      if (statement.end > identifier.pos || !ts.isVariableStatement(statement)) continue;
       const declaration = statement.declarationList.declarations.find(matches);
       if (declaration) return declaration;
     }
@@ -116,53 +117,34 @@ function* commands(args, start = 0, rows = new Map()) {
   yield args;
 }
 
-// A plain first word can be a relative cwd in git(cwd, ...args), but an operand of another
-// Git command (git("add", "init"), git("commit", "-m", "init")) is not a subcommand.
-const VERBS = new Set([
-  "add",
-  "am",
-  "apply",
-  "archive",
-  "bisect",
-  "blame",
-  "branch",
-  "checkout",
-  "cherry-pick",
-  "clean",
-  "clone",
-  "commit",
-  "config",
-  "diff",
-  "fetch",
-  "grep",
-  "init",
-  "log",
-  "ls-files",
-  "merge",
-  "mv",
-  "pull",
-  "push",
-  "rebase",
-  "remote",
-  "reset",
-  "restore",
-  "rev-parse",
-  "revert",
-  "rm",
-  "show",
-  "stash",
-  "status",
-  "submodule",
-  "switch",
-  "tag",
-  "update-ref",
-  "worktree",
-]);
-
-function wrapperStart(words) {
-  if (words[0].startsWith("-") || VERBS.has(words[0])) return 0;
-  // git(dir, env, ...args) and git(dir, args).
-  return words[1] === "" ? 2 : 1;
+// Keep the argv boundary before expanding arrays. The suite uses both git(args, cwd) and
+// git(cwd, args), and a directory can have exactly the same name as a Git command.
+function gitArguments(call) {
+  const args = call.arguments;
+  const callee = ts.skipOuterExpressions(call.expression);
+  const local = ts.isIdentifier(callee) && binding(callee);
+  const parameters = local?.parameters ?? local?.initializer?.parameters;
+  if (parameters) {
+    const rest = parameters.findIndex((param) => param.dotDotDotToken);
+    if (rest >= 0) return args.slice(rest);
+    const argv = parameters.findIndex((param) => /^(?:args|argv)$/.test(param.name.text));
+    if (argv >= 0) return args.slice(argv, argv + 1);
+  }
+  for (const arg of args) {
+    if (ts.isSpreadElement(arg)) break;
+    for (const value of values(arg, new Map())) {
+      if (Array.isArray(value)) return [arg];
+    }
+  }
+  // With no local declaration, members and gitOk take argv directly. A free git/gitIn
+  // can also take a cwd or cwd and env before the command.
+  if (!ts.isIdentifier(callee) || callee.text === "gitOk" || args.length < 2) return args;
+  const first = literal(args[0]);
+  if (ts.isSpreadElement(args[0]) || first === "init" || first.startsWith("-")) return args;
+  if (args.length > 2 && !first && !literal(args[1]) && !ts.isSpreadElement(args[1]))
+    return args.slice(2);
+  if (!first || first.includes("/") || literal(args[1]) === "init") return args.slice(1);
+  return args;
 }
 
 // Mark the offset before shell tokenization discards quotes, comments and command separators.
@@ -195,11 +177,12 @@ function checkCall(call, report) {
         return;
     }
   }
-  for (const args of commands(call.arguments)) {
+  const wrapper = GIT.has(name);
+  for (const args of commands(wrapper ? gitArguments(call) : call.arguments)) {
     if (!args.length) continue;
     const words = args.map(literal);
-    if (GIT.has(name) || basename(words[0]) === "git") {
-      const start = GIT.has(name) ? wrapperStart(words) : 1;
+    if (wrapper || basename(words[0]) === "git") {
+      const start = wrapper ? 0 : 1;
       const command = start + gitSubcommandIndex(words.slice(start));
       if (words[command] === "init") report(args[command]);
     } else {
@@ -253,6 +236,12 @@ it.each([
   [MJS, 'gitIn(["init", "-q"], repo);\nscratch.git("init", "--bare", dest);', [1, 2]],
   [TS, 'const args = ["--git-dir", dir, "init"] as const;\ngit(dir, args);', [1]],
   [TS, 'git("repo", "init");\nconst dir = `${tmp}/repo`;\ngit(dir, ["init"]);', [1, 3]],
+  [MJS, 'git("worktree", ["init"]);', [1]],
+  [
+    TS,
+    'function git(cwd: string, ...args: string[]) { run("git", args, { cwd }); }\ngit("add", "init");',
+    [2],
+  ],
   [
     MJS,
     `for (const [command, ...args] of [
@@ -307,7 +296,13 @@ it("accepts scratch helper calls, Aletha init, comments and non-command text", (
     const re = /git/;
     re.exec("git init");
     new RegExp("git").exec("git init");
-    git("add", "init");
+    {
+      const git = (...args: string[]) => run("git", args, { cwd });
+      git("add", "init");
+      git("rev-list", "init");
+    }
+    gitIn(["rev-list", "init"], repo);
+    scratch.git("ls-tree", "init");
     for (const [cmd, ...args] of [["git", "status"], ["aletha", "init"]]) spawnSync(cmd, args);
     const sample = 'gitOk("init");';
     const unrelated = ["init", "--bare"];

@@ -14,7 +14,7 @@ none
 
 ## Risks and deviations
 
-This is a source check for literal commands and local argument lists, not an interpreter. It cannot determine every command a test constructs at runtime. No user Git settings change.
+This is a source check for literal commands and local argument lists, not an interpreter. It cannot determine every command a test constructs at runtime. Without a local wrapper declaration, a call like `git("repo", "init")` is treated as a working directory followed by a command. No user Git settings change.
 
 ## Untested until merge
 
