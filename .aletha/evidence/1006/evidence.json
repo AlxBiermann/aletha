@@ -1,0 +1,149 @@
+{
+  "schema": 1,
+  "issue": 1006,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The gate fixture disables both automatic maintenance settings locally and leaves a clean feature branch at main and origin/main.",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/gate/run.test.ts -t 'gate scratch repo keeps its base'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1006/P1.txt",
+      "sourceHash": "a792b261334981a2e74fd4a2d96b54cddf6fbb3d5c6ad7c9462c454a9fa2a29a",
+      "changeHash": "c0ead8ec0198e56947925aa288ae9189f931c0c2512c4e4ab488578a2389b04c"
+    },
+    {
+      "id": "P2",
+      "claim": "Gate, map and conditional admission fixtures retain changed-file selection, independent judge and root trees, and base-ref refusals.",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/gate/codeowners.test.ts packages/cli/src/gate/run-builtin.test.ts packages/cli/src/gate/run-local.test.ts packages/cli/src/gate/run-record.test.ts packages/cli/src/gate/run-result.test.ts packages/cli/src/gate/run.test.ts packages/cli/src/map/drift.test.ts packages/cli/src/map/local.test.ts packages/cli/src/ratchet/admit-if-changed.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1006/P2.txt",
+      "sourceHash": "a792b261334981a2e74fd4a2d96b54cddf6fbb3d5c6ad7c9462c454a9fa2a29a",
+      "changeHash": "c0ead8ec0198e56947925aa288ae9189f931c0c2512c4e4ab488578a2389b04c"
+    },
+    {
+      "id": "P3",
+      "claim": "Ratchet, SARIF, receipt, rules and skill tests retain their positive and rejecting cases with maintenance-free scratch Git setup.",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/ratchet/admit.test.ts packages/cli/src/ratchet/ratchet.test.ts packages/cli/src/ratchet/sarif.test.ts packages/cli/src/receipt/check.test.ts packages/cli/src/rules/run.test.ts packages/cli/src/skills/lint.test.ts packages/cli/src/skills/local.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1006/P3.txt",
+      "sourceHash": "a792b261334981a2e74fd4a2d96b54cddf6fbb3d5c6ad7c9462c454a9fa2a29a",
+      "changeHash": "c0ead8ec0198e56947925aa288ae9189f931c0c2512c4e4ab488578a2389b04c"
+    },
+    {
+      "id": "P4",
+      "claim": "The static gate passes with all fixture changes, map refreshes and the independent review.",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1006/P4.txt",
+      "sourceHash": "634f76846a0ea046da4a30ef1ff8268c92bd6e5177843970d74c0e32814590cf",
+      "changeHash": "c0ead8ec0198e56947925aa288ae9189f931c0c2512c4e4ab488578a2389b04c"
+    },
+    {
+      "id": "P5",
+      "claim": "Drive delos-receipt end to end against the CLI, including its refusal cases.",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs delos-receipt",
+      "expectExit": 0,
+      "expectOutput": "^drive delos-receipt: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1006/P5.txt",
+      "sourceHash": "a792b261334981a2e74fd4a2d96b54cddf6fbb3d5c6ad7c9462c454a9fa2a29a",
+      "changeHash": "c0ead8ec0198e56947925aa288ae9189f931c0c2512c4e4ab488578a2389b04c"
+    },
+    {
+      "id": "P6",
+      "claim": "Drive gate-codeowners end to end against the CLI, including its refusal cases.",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs gate-codeowners",
+      "expectExit": 0,
+      "expectOutput": "^drive gate-codeowners: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1006/P6.txt",
+      "sourceHash": "a792b261334981a2e74fd4a2d96b54cddf6fbb3d5c6ad7c9462c454a9fa2a29a",
+      "changeHash": "c0ead8ec0198e56947925aa288ae9189f931c0c2512c4e4ab488578a2389b04c"
+    },
+    {
+      "id": "P7",
+      "claim": "Drive gate-run end to end against the CLI, including its refusal cases.",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs gate-run",
+      "expectExit": 0,
+      "expectOutput": "^drive gate-run: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1006/P7.txt",
+      "sourceHash": "a792b261334981a2e74fd4a2d96b54cddf6fbb3d5c6ad7c9462c454a9fa2a29a",
+      "changeHash": "c0ead8ec0198e56947925aa288ae9189f931c0c2512c4e4ab488578a2389b04c"
+    },
+    {
+      "id": "P8",
+      "claim": "Drive map-drift end to end against the CLI, including its refusal cases.",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs map-drift",
+      "expectExit": 0,
+      "expectOutput": "^drive map-drift: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1006/P8.txt",
+      "sourceHash": "a792b261334981a2e74fd4a2d96b54cddf6fbb3d5c6ad7c9462c454a9fa2a29a",
+      "changeHash": "c0ead8ec0198e56947925aa288ae9189f931c0c2512c4e4ab488578a2389b04c"
+    },
+    {
+      "id": "P9",
+      "claim": "Drive map-lint end to end against the CLI, including its refusal cases.",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs map-lint",
+      "expectExit": 0,
+      "expectOutput": "^drive map-lint: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1006/P9.txt",
+      "sourceHash": "a792b261334981a2e74fd4a2d96b54cddf6fbb3d5c6ad7c9462c454a9fa2a29a",
+      "changeHash": "c0ead8ec0198e56947925aa288ae9189f931c0c2512c4e4ab488578a2389b04c"
+    },
+    {
+      "id": "P10",
+      "claim": "Drive ratchet end to end against the CLI, including its refusal cases.",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs ratchet",
+      "expectExit": 0,
+      "expectOutput": "^drive ratchet: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1006/P10.txt",
+      "sourceHash": "a792b261334981a2e74fd4a2d96b54cddf6fbb3d5c6ad7c9462c454a9fa2a29a",
+      "changeHash": "c0ead8ec0198e56947925aa288ae9189f931c0c2512c4e4ab488578a2389b04c"
+    },
+    {
+      "id": "P11",
+      "claim": "Drive rules end to end against the CLI, including its refusal cases.",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs rules",
+      "expectExit": 0,
+      "expectOutput": "^drive rules: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1006/P11.txt",
+      "sourceHash": "a792b261334981a2e74fd4a2d96b54cddf6fbb3d5c6ad7c9462c454a9fa2a29a",
+      "changeHash": "c0ead8ec0198e56947925aa288ae9189f931c0c2512c4e4ab488578a2389b04c"
+    },
+    {
+      "id": "P12",
+      "claim": "Drive skills-lint end to end against the CLI, including its refusal cases.",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs skills-lint",
+      "expectExit": 0,
+      "expectOutput": "^drive skills-lint: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1006/P12.txt",
+      "sourceHash": "a792b261334981a2e74fd4a2d96b54cddf6fbb3d5c6ad7c9462c454a9fa2a29a",
+      "changeHash": "c0ead8ec0198e56947925aa288ae9189f931c0c2512c4e4ab488578a2389b04c"
+    },
+    {
+      "id": "P13",
+      "claim": "The shared setup preserves Git config across copies, applies it to clones and rejects invalid destinations without changing the enclosing repository.",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/testing/scratch-git.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +2 passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1006/P13.txt",
+      "sourceHash": "a792b261334981a2e74fd4a2d96b54cddf6fbb3d5c6ad7c9462c454a9fa2a29a",
+      "changeHash": "c0ead8ec0198e56947925aa288ae9189f931c0c2512c4e4ab488578a2389b04c"
+    }
+  ]
+}
