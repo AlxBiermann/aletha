@@ -144,7 +144,9 @@ export async function runDone(reason: string | undefined): Promise<number> {
     const frozen = checkCriteria(repo, task, reason);
     const verified = rerun(repo, task);
     const hash = locked(repo, () => proofSnapshot(repo.state, frozen, verified).hash);
-    const gate = await runGate(undefined, { cwd: repo.root });
+    // A local completion judges the checked-out task, even in a job carrying a different PR ref.
+    const env = { ...process.env, GITHUB_HEAD_REF: undefined };
+    const gate = await runGate(undefined, { cwd: repo.root, env });
     if (!gate.green) {
       console.log(gate.report);
       return 1;

@@ -6,7 +6,7 @@ covers:
   - "packages/core/src/stop-guard*"
   - "packages/cli/src/gate/run*"
   - "packages/cli/src/process/**"
-last_verified: 2026-12-17
+last_verified: 2026-12-18
 status: verified
 ---
 
@@ -56,8 +56,8 @@ status: verified
 - Built-in checks: a check has exactly one of `run` and `use`; neither is refused at
   `checks.<i>.run` (`required unless use names a built-in check`), both at `checks.<i>.use`.
   `use` is `aletha/map-lint`, `aletha/map-drift`, `aletha/corrections`, `aletha/skills`,
-  `aletha/codeowners`, `aletha/evidence` or `aletha/delos-receipt`; any other value is refused at `checks.<i>.use`
-  (`unknown built-in check "<name>"; known: aletha/codeowners, aletha/corrections, aletha/delos-receipt, aletha/evidence, aletha/map-drift, aletha/map-lint, aletha/skills`).
+  `aletha/codeowners`, `aletha/evidence`, `aletha/review` or `aletha/delos-receipt`; any other value is refused at `checks.<i>.use`
+  (`unknown built-in check "<name>"; known: aletha/codeowners, aletha/corrections, aletha/delos-receipt, aletha/evidence, aletha/map-drift, aletha/map-lint, aletha/review, aletha/skills`).
   Options: `dir` (only with `aletha/map-lint`, the `[dir]` of `aletha map lint`; default: every
   `.agents/skills/verify-*/features/*.md`) and `base` (only with `aletha/map-drift`, the `--base`
   of `aletha map drift`), each refused elsewhere (`only with use <name>`), not blank and not
@@ -90,6 +90,9 @@ status: verified
   counts for the published result `aletha/evidence` when it also carries `"group": "evidence"`.
   Pinned in `packages/cli/src/gate/run-builtin.test.ts` and
   `packages/core/src/gate-config.test.ts`; the driver of this feature does not run it.
+- `aletha/review` runs `review check` in full, static, requiring `^review ok: ` and exit 0.
+  It reads the review under the state root and uses the judge's branch prefix and base. The
+  `review` driver covers the tracked gate and `task` covers the local gate.
 - `aletha/delos-receipt` (#881) runs `receipt check --min-isolation <minIsolation>` the same way
   (running CLI, own process group, budget, fail closed; static, in full under `--changed`).
   `minIsolation` is one of `none`, `process`, `container`, `gvisor`, `microvm` (default `none`);

@@ -5,6 +5,7 @@ import { missingTaskProofs, normaliseTaskCriteria, renderTaskPr, runFailure } fr
 import type { EvidenceRun, FrozenCriteria } from "@aletha/core";
 import { branchChangeKey, locked, readBundle } from "../evidence/index.ts";
 import type { TicketRepo } from "../evidence/index.ts";
+import { readReview } from "../review/index.ts";
 import { readFrozen, sha256 } from "./start.ts";
 import { TaskFailure } from "./store.ts";
 import type { Task } from "./store.ts";
@@ -55,6 +56,7 @@ export function verifiedDescription(repo: TicketRepo, task: Task) {
       body: task.body,
       frozen,
       verifiedAt: frozen.verified.at,
+      review: readReview(repo, () => current),
       runs,
       transcriptOf,
       strip: stripVTControlCharacters,

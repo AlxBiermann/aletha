@@ -26,14 +26,14 @@ import { EvidenceFailure, shortHead, shownPath, sourceHash, ticketBranch } from 
 
 export { appendRound } from "./rounds.ts";
 
-// What `receipt check` shares with `evidence check`: the branch and judge rule, the change key.
+// The branch, judge and change key shared with receipt and review checks.
 export { EVIDENCE_RUN_ENV } from "./proof.ts";
-export { branchChangeKey, mergeBase } from "./change-key.ts";
+export { branchChangeKey, branchChanges, mergeBase } from "./change-key.ts";
 export { readBundle } from "./bundle.ts";
 export type { WrittenRun } from "./bundle.ts";
 export { locked, rerunOne, commitRewritten };
 export type { TicketRepo };
-export { EvidenceFailure, judgeRoot, ticketBranch } from "./repo.ts";
+export { EvidenceFailure, judgeRoot, shownPath, ticketBranch } from "./repo.ts";
 
 const USAGE = `usage:
   aletha evidence run <P-id> "<claim>" [--expect-exit <n>] [--expect-output <regex>] -- <command…>

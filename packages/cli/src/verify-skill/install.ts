@@ -7,7 +7,7 @@ import { VERIFIERS } from "./verifiers.ts";
 import { writeRoot } from "./write-root.ts";
 
 export const GENERATOR = "create-verification-skill";
-export type TemplateSkill = typeof GENERATOR | "groom-task" | "work-task";
+export type TemplateSkill = typeof GENERATOR | "groom-task" | "work-task" | "review-task";
 
 /** The same relative path in the work tree or in the local folder. */
 export function skillPath(name: TemplateSkill): string {

@@ -255,8 +255,17 @@ function worktreeSides(root: string, paths: readonly string[]): Map<string, Chan
  * `changeKey(root)` of Stage 0's `tools/lib/change-key.mjs`.
  */
 export function branchChangeKey(root: string, ref: string = DEFAULT_BASE): string {
+  return branchChanges(root, ref).key();
+}
+
+/** Review can skip an empty or Markdown-only diff without reading blobs or listing paths twice. */
+export function branchChanges(root: string, ref: string) {
   const base = mergeBase(root, ref);
   const paths = branchFiles(root, base);
+  return { paths, key: () => keyForPaths(root, base, paths) };
+}
+
+function keyForPaths(root: string, base: string, paths: readonly string[]): string {
   const before = treeSides(root, base, paths);
   const after = worktreeSides(root, paths);
   const reader = {
