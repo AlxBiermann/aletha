@@ -3,7 +3,7 @@ covers:
   - "packages/core/src/delos-receipt*"
   - "packages/cli/src/receipt/**"
   - "fixtures/delos-receipt/**"
-last_verified: 2026-12-17
+last_verified: 2026-12-18
 status: verified
 ---
 

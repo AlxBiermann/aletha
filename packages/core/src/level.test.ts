@@ -37,6 +37,7 @@ function row(extra: Partial<SummaryRow> = {}): SummaryRow {
     break_changes: null,
     break_rate: null,
     red_rounds_per_change: null,
+    baseline_violations: null,
     ...extra,
   };
 }

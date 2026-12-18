@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "issue": 1026,
+  "hash": "10e2da9817efe413ac99448e3f43627ea02e6fba6615f1cc2d748d6e553f73fd",
+  "criteria": "- [ ] **P1** The existing suites pass unchanged: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify/attach.test.ts packages/cli/src/verify/drive-web.test.ts packages/cli/src/verify/drive-web-media.test.ts packages/cli/src/verify/page.test.ts packages/cli/src/verify/perf.test.ts` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** Exercise the refusal and boundary cases explicitly: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify/attach.test.ts packages/cli/src/verify/drive-web.test.ts packages/cli/src/verify/drive-web-media.test.ts packages/cli/src/verify/perf.test.ts -t \"refuses every endpoint|stop without a start is refused|a missing Playwright|a state path that is no file\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** The test files are unmodified: `git diff --exit-code origin/main -- packages/cli/src/verify/attach.test.ts packages/cli/src/verify/drive-web.test.ts packages/cli/src/verify/drive-web-media.test.ts packages/cli/src/verify/page.test.ts packages/cli/src/verify/perf.test.ts` exits 0.\n- [ ] **P4** The drive-electron driver still passes: `node .agents/skills/verify-aletha/scripts/drive.mjs drive-electron` exits 0 and its output matches `^drive drive-electron: ok$`.\n- [ ] **P5** The drive-web driver still passes: `node .agents/skills/verify-aletha/scripts/drive.mjs drive-web` exits 0 and its output matches `^drive drive-web: ok$`.\n- [ ] **P6** No target remains in the baseline: `jq -e --argjson paths '[\"packages/cli/src/verify/attach-wait.ts\",\"packages/cli/src/verify/media-state.ts\",\"packages/cli/src/verify/page.ts\",\"packages/cli/src/verify/perf.ts\",\"packages/cli/src/verify/playwright.ts\",\"packages/cli/src/verify/session-start.ts\",\"packages/cli/src/verify/session.ts\"]' '. as $b | all($paths[]; . as $p | ($b.counts | has($p) | not) and ($b.values | has($p) | not))' .aletha/baseline.json` exits 0 and prints `true`.\n- [ ] **P7** A new recipe cites the ticket: `sh -c 'git diff --unified=0 origin/main -- .agents/skills/work-ticket/references/refactoring.md | grep -E \"^[+]- [*][*]Shown in:[*][*] #[0-9]+\"'` exits 0.\n- [ ] **P8** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-18",
+  "changes": [
+    {
+      "at": "2026-12-18",
+      "hash": "fa8eef22e8edc144aa1cf9f801c750bb650848f53dc1e7182d82ced76bb55363",
+      "reason": "CI installs Chromium but not the standalone Electron fixture. As in #459, keep the real Electron pass mandatory on the final code with the App transcript linked in the summary; replay the missing-install refusal (P4), driver contract and listing (P9), map coverage (P10) and four attach lifecycle cases (P11). All other proofs are unchanged."
+    }
+  ]
+}

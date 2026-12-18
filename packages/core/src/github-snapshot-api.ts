@@ -21,12 +21,8 @@ const LOOPBACK_HOSTS = ["127.0.0.1", "localhost", "[::1]"];
  * `https:` or `http:` on a loopback host, and a URL with credentials, a query or a fragment.
  */
 export function checkApiUrl(value: string): { base: string } | { problem: string } {
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
-    return { problem: `--api-url ${JSON.stringify(value)} is not a URL` };
-  }
+  const url = URL.parse(value);
+  if (url === null) return { problem: `--api-url ${JSON.stringify(value)} is not a URL` };
   if (url.username !== "" || url.password !== "" || url.search !== "" || url.hash !== "") {
     return { problem: "--api-url must not hold credentials, a query or a fragment" };
   }

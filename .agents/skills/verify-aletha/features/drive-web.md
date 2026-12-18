@@ -3,7 +3,7 @@ covers:
   - "packages/cli/src/verify/**"
   - "packages/core/src/video-chapters*"
   - "fixtures/drive/web/**"
-last_verified: 2026-12-17
+last_verified: 2026-12-18
 status: verified
 ---
 

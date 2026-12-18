@@ -511,6 +511,8 @@ that file) plus the fix. The work tree's `git status --porcelain` is empty at th
   gate makes.
 - `--changed` must run from the work tree's top level: git lists names relative to it, and checks
   run in the working directory (with `--root`, in the root). A stop hook runs there anyway.
+- With `--changed --root`, the judge's policy can name `refs/heads/trunk` even if the judge is
+  not a Git repository. The ref must exist in the judged tree, which need not have `origin/main`.
 - `ALETHA_GATE_ROOT` and `ALETHA_GATE_JUDGE` are absolute but not resolved through symlinks
   (`path.resolve`): on macOS a check's `pwd -P` under `/var/…` prints `/private/var/…`.
   `aletha hook stop` passes no root, so its checks see the work tree in both.
