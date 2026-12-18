@@ -1,0 +1,53 @@
+## valid policy is accepted
+$ aletha policy check   (cwd: temp copy)
+policy ok: .aletha/policy.json
+exit 0
+ok
+
+## policy without protectedPaths is rejected
+$ aletha policy check   (cwd: temp copy)
+policy invalid: .aletha/policy.json
+  protectedPaths: Invalid input: expected array, received undefined
+exit 1
+ok
+
+## policy with codeOwner and agentPaths is accepted
+$ aletha policy check code-owner.json   (cwd: temp copy)
+policy ok: code-owner.json
+exit 0
+ok
+
+## policy with codeOwner but without agentPaths is rejected
+$ aletha policy check owner-only.json   (cwd: temp copy)
+policy invalid: owner-only.json
+  agentPaths: required with codeOwner
+exit 1
+ok
+
+## policy with auto-merge off and no override is accepted
+$ aletha policy check auto-merge-off.json   (cwd: temp copy)
+policy ok: auto-merge-off.json
+exit 0
+ok
+
+## policy with auto-merge on and no override is rejected
+$ aletha policy check auto-merge-on.json   (cwd: temp copy)
+policy invalid: auto-merge-on.json
+  autoMerge.override: Invalid input: expected object, received undefined
+exit 1
+ok
+
+## local decision model on loopback is accepted
+$ aletha policy check   (cwd: temp copy)
+policy ok: .aletha/policy.json
+exit 0
+ok
+
+## local decision model on a remote host is rejected
+$ aletha policy check   (cwd: temp copy)
+policy invalid: .aletha/policy.json
+  decisionModel.baseUrl: expected an HTTP(S) origin on 127.0.0.1, localhost or [::1]
+exit 1
+ok
+
+drive policy-check: ok

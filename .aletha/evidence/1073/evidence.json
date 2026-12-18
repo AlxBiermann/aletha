@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "issue": 1073,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "An absent provider stays absent; pinned hosted and loopback HTTP(S) policies round-trip unchanged",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/policy.test.ts -t 'decisionModel accepts'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1073/P1.txt",
+      "sourceHash": "0f9205b0ae40d00a686ef7b7c80bf5b58c1fe5017e0deace6efaa5d7fac202c2",
+      "changeHash": "f6656951c474fe2f83b472a659e3f1c78acb7a9241a195a48df35f19a58f9076"
+    },
+    {
+      "id": "P2",
+      "claim": "Invalid provider, model, alias, URL and credential settings fail on the bad key without disclosing values",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/policy.test.ts -t 'decisionModel rejects configuration'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1073/P2.txt",
+      "sourceHash": "0f9205b0ae40d00a686ef7b7c80bf5b58c1fe5017e0deace6efaa5d7fac202c2",
+      "changeHash": "f6656951c474fe2f83b472a659e3f1c78acb7a9241a195a48df35f19a58f9076"
+    },
+    {
+      "id": "P3",
+      "claim": "Malformed, remote, disguised and non-origin local URLs fail on decisionModel.baseUrl without disclosing credentials",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/policy.test.ts -t 'decisionModel rejects local URL'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1073/P3.txt",
+      "sourceHash": "0f9205b0ae40d00a686ef7b7c80bf5b58c1fe5017e0deace6efaa5d7fac202c2",
+      "changeHash": "f6656951c474fe2f83b472a659e3f1c78acb7a9241a195a48df35f19a58f9076"
+    },
+    {
+      "id": "P4",
+      "claim": "The CLI accepts loopback and exits 1 naming decisionModel.baseUrl for a remote endpoint",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs policy-check",
+      "expectExit": 0,
+      "expectOutput": "decisionModel\\.baseUrl:[\\s\\S]*drive policy-check: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1073/P4.txt",
+      "sourceHash": "0f9205b0ae40d00a686ef7b7c80bf5b58c1fe5017e0deace6efaa5d7fac202c2",
+      "changeHash": "f6656951c474fe2f83b472a659e3f1c78acb7a9241a195a48df35f19a58f9076"
+    },
+    {
+      "id": "P5",
+      "claim": "Evidence, codeowners and protected paths still work without decisionModel",
+      "command": "for f in evidence gate-codeowners gate-protected-paths; do node .agents/skills/verify-aletha/scripts/drive.mjs \"$f\" || exit 1; done",
+      "expectExit": 0,
+      "expectOutput": "drive gate-protected-paths: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1073/P5.txt",
+      "sourceHash": "0f9205b0ae40d00a686ef7b7c80bf5b58c1fe5017e0deace6efaa5d7fac202c2",
+      "changeHash": "f6656951c474fe2f83b472a659e3f1c78acb7a9241a195a48df35f19a58f9076"
+    }
+  ]
+}
