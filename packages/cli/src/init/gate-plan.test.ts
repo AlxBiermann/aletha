@@ -262,6 +262,12 @@ describe.each([true, false])("Vue with TypeScript %s", SPAWNS, (typescript) => {
     writePlan(dir, ["vue"], { typescript });
     writeFileSync(join(dir, app), vueApp(typescript));
     writeFileSync(join(dir, clean), script);
+    const jsx = "export default () => <div/>;";
+    writeFileSync(join(dir, "src/Jsx.vue"), `<script lang="jsx">${jsx}</script>`);
+    if (typescript) {
+      const tsx = "export default (n: number) => <div>{n}</div>;";
+      writeFileSync(join(dir, "src/Tsx.vue"), `<script lang="tsx">${tsx}</script>`);
+    }
     commitAsMain(dir);
     const created = sh(dir, COMMANDS.init);
     expect(created.code, created.out).toBe(0);

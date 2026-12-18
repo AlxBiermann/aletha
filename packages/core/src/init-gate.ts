@@ -85,13 +85,29 @@ const PRESETS_OF_STACK: Readonly<Record<string, readonly InitPreset[]>> = {
 
 interface TemplatePreset {
   readonly extension: string;
-  readonly typescript: boolean;
+  readonly typescript?: boolean;
   /** Local binding to module specifier, also the install order. */
   readonly imports: Readonly<Record<string, string>>;
   /** Single-file components share source rules; standalone templates supply their own. */
   readonly source?: boolean;
   readonly entries: (ts: boolean) => string;
 }
+
+/**
+ * vue-eslint-parser falls back to `js` for other languages, including jsx and tsx. Only plain
+ * `lang="ts"` must override the source config's JSX flag: otherwise `<number>1` starts a tag.
+ */
+const VUE_PARSERS = `
+        parser: {
+          js: tseslint.parser,
+          ts: {
+            parseForESLint(code, options) {
+              const ecmaFeatures = { ...options.ecmaFeatures, jsx: false };
+              const ts = { ...options, ecmaFeatures };
+              return tseslint.parser.parseForESLint(code, ts);
+            },
+          },
+        },`;
 
 const TEMPLATE_PRESETS: Partial<Record<InitPreset, TemplatePreset>> = {
   angular: {
@@ -114,25 +130,17 @@ const TEMPLATE_PRESETS: Partial<Record<InitPreset, TemplatePreset>> = {
   },
   vue: {
     extension: "vue",
-    typescript: false,
     imports: { vueParser: "vue-eslint-parser" },
     source: true,
-    // The script config enables JSX. On an unknown extension that makes TypeScript parse TSX.
-    entries: (ts) =>
-      [
-        "  {",
-        '    files: ["**/*.vue"],',
-        "    languageOptions: {",
-        "      parser: vueParser,",
-        "      parserOptions: {",
-        ...(ts
-          ? ["        parser: tseslint.parser,", "        ecmaFeatures: { jsx: false },"]
-          : []),
-        '        extraFileExtensions: [".vue"],',
-        "      },",
-        "    },",
-        "  },",
-      ].join("\n"),
+    entries: (ts) => `  {
+    files: ["**/*.vue"],
+    languageOptions: {
+      parser: vueParser,
+      parserOptions: {${ts ? VUE_PARSERS : ""}
+        extraFileExtensions: [".vue"],
+      },
+    },
+  },`,
   },
 };
 
@@ -526,10 +534,8 @@ export function ratchetEslintConfig({ presets, typescript, plugin }: RatchetEsli
   const stack = stackPresets(presets);
   const { ts, templates, scripts } = languages({ typescript, presets: stack });
   const extensions = scripts.join(",");
-  const components = templates.flatMap(({ source, extension }) =>
-    source ? [`"**/*.${extension}"`] : [],
-  );
-  const sources = [`"**/*.{${extensions}}"`, ...components].join(", ");
+  const sources = [`"**/*.{${extensions}}"`];
+  for (const { source, extension } of templates) if (source) sources.push(`"**/*.${extension}"`);
   const ignores = [...RATCHET_IGNORED_FOLDERS.map((dir) => `**/${dir}/**`), ".aletha/**"];
   return [
     ...(ts ? ['import tseslint from "typescript-eslint";'] : []),
@@ -538,7 +544,7 @@ export function ratchetEslintConfig({ presets, typescript, plugin }: RatchetEsli
     ),
     `import aletha from ${JSON.stringify(plugin.trim())};`,
     "",
-    `const SOURCE_FILES = [${sources}];`,
+    `const SOURCE_FILES = [${sources.join(", ")}];`,
     `const TEST_FILES = ["**/*.{test,spec}.{${extensions}}"];`,
     "const LANGUAGE = {",
     ...(ts ? ["  parser: tseslint.parser,"] : []),

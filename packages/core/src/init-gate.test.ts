@@ -606,7 +606,8 @@ describe("ratchetEslintConfig", () => {
     expect(config).toContain('import vueParser from "vue-eslint-parser";');
     expect(config).toContain('files: ["**/*.vue"],');
     expect(config).toContain("parser: vueParser,");
-    expect(config).toContain("parserOptions: {\n        parser: tseslint.parser,");
+    expect(config).toContain("parser: {\n          js: tseslint.parser,\n          ts: {");
+    expect(config).toContain("return tseslint.parser.parseForESLint(code, ts);");
     expect(config).toContain('extraFileExtensions: [".vue"]');
     expect(config).toContain("...aletha.configs.node.rules,\n      ...aletha.configs.vue.rules,");
   });
