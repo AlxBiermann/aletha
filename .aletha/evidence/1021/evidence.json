@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "issue": 1021,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The existing Delos receipt suites pass",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/delos-receipt.test.ts packages/cli/src/receipt/check.test.ts packages/cli/src/receipt/cases.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1021/P1.txt",
+      "sourceHash": "7b09d23cf88592c88f4db25e6eb54390028d52d535a9d9ac3ba21fd0618b74d9",
+      "changeHash": "411e6a1795bba0f899696d62a64697610c768518efa9d454597fcb04b0309e37"
+    },
+    {
+      "id": "P2",
+      "claim": "Receipt check refuses a branch-only key and oversize or irregular receipts",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/receipt/check.test.ts -t \"refuses a key that only the branch brings|refuses an oversize or irregular receipt\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1021/P2.txt",
+      "sourceHash": "7b09d23cf88592c88f4db25e6eb54390028d52d535a9d9ac3ba21fd0618b74d9",
+      "changeHash": "411e6a1795bba0f899696d62a64697610c768518efa9d454597fcb04b0309e37"
+    },
+    {
+      "id": "P3",
+      "claim": "The three receipt test files match origin/main",
+      "command": "git diff --exit-code origin/main -- packages/core/src/delos-receipt.test.ts packages/cli/src/receipt/check.test.ts packages/cli/src/receipt/cases.test.ts",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1021/P3.txt",
+      "sourceHash": "7b09d23cf88592c88f4db25e6eb54390028d52d535a9d9ac3ba21fd0618b74d9",
+      "changeHash": "411e6a1795bba0f899696d62a64697610c768518efa9d454597fcb04b0309e37"
+    },
+    {
+      "id": "P4",
+      "claim": "The Delos receipt drive accepts signed runs and rejects broken receipts, unprotected keys and branch-only keys",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs delos-receipt",
+      "expectExit": 0,
+      "expectOutput": "^drive delos-receipt: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1021/P4.txt",
+      "sourceHash": "7b09d23cf88592c88f4db25e6eb54390028d52d535a9d9ac3ba21fd0618b74d9",
+      "changeHash": "411e6a1795bba0f899696d62a64697610c768518efa9d454597fcb04b0309e37"
+    },
+    {
+      "id": "P5",
+      "claim": "Neither receipt source remains in baseline counts or values",
+      "command": "jq -e --argjson paths '[\"packages/cli/src/receipt/crypto.ts\",\"packages/core/src/delos-receipt.ts\"]' '. as $b | all($paths[]; . as $p | ($b.counts | has($p) | not) and ($b.values | has($p) | not))' .aletha/baseline.json",
+      "expectExit": 0,
+      "expectOutput": "^true$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1021/P5.txt",
+      "sourceHash": "7b09d23cf88592c88f4db25e6eb54390028d52d535a9d9ac3ba21fd0618b74d9",
+      "changeHash": "411e6a1795bba0f899696d62a64697610c768518efa9d454597fcb04b0309e37"
+    },
+    {
+      "id": "P6",
+      "claim": "The new refactoring recipe cites ticket 1021",
+      "command": "sh -c 'git diff --unified=0 origin/main -- .agents/skills/work-ticket/references/refactoring.md | grep -E \"^[+]- [*][*]Shown in:[*][*] #[0-9]+\"'",
+      "expectExit": 0,
+      "expectOutput": "^\\+- \\*\\*Shown in:\\*\\* #1021$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1021/P6.txt",
+      "sourceHash": "7b09d23cf88592c88f4db25e6eb54390028d52d535a9d9ac3ba21fd0618b74d9",
+      "changeHash": "411e6a1795bba0f899696d62a64697610c768518efa9d454597fcb04b0309e37"
+    }
+  ]
+}

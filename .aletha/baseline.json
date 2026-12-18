@@ -44,9 +44,6 @@
       "aletha/no-swallowed-catch": 1,
       "complexity": 1
     },
-    "packages/cli/src/receipt/crypto.ts": {
-      "aletha/no-swallowed-catch": 1
-    },
     "packages/cli/src/skills/lint.ts": {
       "aletha/no-swallowed-catch": 1
     },
@@ -67,9 +64,6 @@
     },
     "packages/core/src/baseline.ts": {
       "complexity": 1
-    },
-    "packages/core/src/delos-receipt.ts": {
-      "aletha/no-swallowed-catch": 1
     },
     "packages/core/src/evidence-rounds.ts": {
       "aletha/no-swallowed-catch": 1

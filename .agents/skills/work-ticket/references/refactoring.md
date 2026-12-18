@@ -185,3 +185,12 @@ more section below, with `- **Shown in:** #<ticket>`.
   start, tolerate a failed Playwright close, remove the config and walk back up the newly created
   directories with `rmdir` until one cannot be removed. Never recurse into files left behind.
 - **Shown in:** #1026
+
+## Keep decoding failures separate from signature failures
+
+- **Smell:** a catch treats any exception as a bad receipt or an unusable key. Reporting the
+  exception instead can quote the input.
+- **Recipe:** return `undefined` only for `SyntaxError` from `JSON.parse`, so even JSON `null`
+  reaches the schema. Handle OpenSSL errors only at `createPublicKey`, leaving the caller to
+  report the bad key before checking the signature. Rethrow unexpected errors.
+- **Shown in:** #1021
