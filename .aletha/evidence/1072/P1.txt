@@ -1,0 +1,1 @@
+- Kein eigener Coding-Agent und kein eigenes Modell. Aletha arbeitet mit den Harnesses, die das Team schon nutzt. Ausnahme: Ein Team kann optional ein Decision Model anbinden, mit eigenem Schlüssel oder lokal betrieben. Es sortiert vor und schlägt vor, entscheidet aber nie über ein Gate, einen Merge oder eine Stufe. Ohne Konfiguration arbeitet Aletha unverändert.

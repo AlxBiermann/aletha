@@ -208,9 +208,11 @@ status: verified
 - `--edited <path…>` (#621): only the selected rows with `edit` run (core `hasEdit`, which
   `aletha hook edit` also uses, #623); the others, built-ins
   included, are not listed. Each path resolves against the working directory and is kept when it
-  is a regular file inside the judged tree (`packages/cli/src/gate/run-edited.ts`): outside, missing,
-  a directory or a symlink → dropped. A row with `files` gets the kept paths its globs match, one
-  without all of them; `{files}` is filled as for `changed`; none left → `– <id> (no edited files)`,
+  is a regular file inside the judged tree (`packages/cli/src/gate/run-edited.ts`). Directory
+  links are resolved before checking the tree boundary; a link at the last segment, a directory,
+  an unavailable path or a file outside the tree is dropped. The runner keeps each path once,
+  in input order. A row with `files` gets the kept paths its globs match, one without all of them;
+  `{files}` is filled in sorted order as for `changed`; none left → `– <id> (no edited files)`,
   over 64 KiB → `– <id> (edited files too long)`. Refused, nothing run: no path (commander's
   `argument missing`), with `--changed`, `--fix` or `--phase`
   (`gate: --edited and --changed exclude each other; …`), and when no selected row has `edit`
@@ -312,7 +314,8 @@ status: verified
   existing `<file>` is removed before anything else, also before the flags are read, so a refused
   run (an invalid config, an unknown `--phase`, a bad `--budget`, …) leaves no file, also not an
   older one; refused before a check runs: an empty name (`gate: --results needs a file`), the gate
-  config itself (`gate: --results <file>: is the gate config; name another file`), a `<file>` that
+  config itself, including symbolic and hard links to it
+  (`gate: --results <file>: is the gate config; name another file`), a `<file>` that
   cannot be removed, such as a directory (`gate: --results <file>: cannot be replaced (<code>)`),
   and a missing directory (`gate: --results <file>: its directory does not exist`). After the
   checks, green or red, the file is written to a new file `<file>.<random>.tmp` beside it and

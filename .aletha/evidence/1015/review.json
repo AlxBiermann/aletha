@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 1015,
+  "reviewer": "omp task GatePaths",
+  "changedHash": "73a4c32d92b5ff7d5660e54bb8b2f7f379a9961ef9dcbd15c34fdea9bd9ccc3d",
+  "verdict": "approve",
+  "findings": []
+}

@@ -6,7 +6,8 @@ done only when a re-runnable proof says so, and more autonomy is unlocked by mea
 by a setting.
 
 Aletha has no model and no agent of its own. It works with the harness a team already uses (Claude
-Code, Cursor, Codex, omp) and keeps everything it decides on as files in the repository.
+Code, Cursor, Codex, omp). Its files live in the repository for a team, or in a
+[local folder](#local-mode-one-developer-no-github) for one developer.
 
 > **Status: pre-release.** From `v0.1.0` on, Aletha installs from npm: `npx aletha init` in your
 > repository (see [Install](#install)). A version tag publishes the packages `aletha` and
@@ -113,6 +114,40 @@ packages from GitHub Actions with npm provenance
 ([docs/architecture/release.md](docs/architecture/release.md)). Until `npm view aletha version`
 prints `0.1.0` or newer, the names hold placeholder packages: use Local usage below.
 
+## Local mode: one developer, no GitHub
+
+Use local mode in a Git repository when you want verified branches without asking your team to
+adopt Aletha. You need neither a remote nor CI. Start on the branch you want to work from.
+
+1. Install the CLI with `npm install -g aletha` (from `v0.1.0`, see [Install](#install)).
+2. Run `aletha init --local` in the repository. It installs hooks and the `aletha-local` pointer
+   skill for harnesses whose user folders already exist. On a fresh machine, name the harness
+   explicitly, for example `aletha init --local --harness claude`. Follow the printed steps:
+   install the linter in the local folder and create the baseline when prompted, then use
+   `create-verification-skill` to set up the app's verification skill and run the gate. If your
+   harness uses a sandbox, allow it to write the local folder.
+3. Write a Markdown file outside the work tree, starting with a `# Title` line followed by the
+   requirement. Run `aletha task new <file>` with its path.
+4. Ask your harness to use `aletha-local` to find `groom-task` and `work-task`. The first slices
+   the requirement into Ready tasks with proof criteria. The second starts a task, implements it
+   on its own branch and records the proofs. For changes beyond Markdown, `review-task` brings
+   in a second agent to review the diff.
+
+`aletha local path` prints the repository's folder under `~/.aletha/` (or `ALETHA_HOME`). It holds
+the tasks, policy, gate, skills, proofs and reviews. Setup adds no files to the repository.
+
+`aletha task done` requires a clean branch, checks the frozen criteria, re-runs every proof and
+runs the full gate, including the current review when required. Finishing the last slice closes
+the requirement. The branch stays local and unmerged. To share it, push as usual or use
+`aletha task pr` to push and open a draft GitHub pull request with the proofs. Only that optional
+step needs GitHub. Check the proof output for secrets before publishing it.
+
+Three limits matter:
+
+- Proofs run again in your work tree, not on a clean CI checkout.
+- The agent can write the local folder, including the gate and records that judge its work.
+- There are no maturity levels, metrics or automatic merges in local mode.
+
 ## Local usage
 
 Before `v0.1.0` is on npm, and to run the CLI of a branch, a checkout of this repository gives you
@@ -125,11 +160,11 @@ Save this file as `aletha` in a directory on your `PATH` (here `~/.local/bin`), 
 
 ```sh
 #!/bin/sh
-# Runs the Aletha CLI from the sources of a checkout; set ALETHA_HOME to use another one.
-ALETHA_HOME="${ALETHA_HOME:-/path/to/aletha}"
-BIN="$ALETHA_HOME/packages/cli/src/bin.ts"
+# Keep the checkout separate from ALETHA_HOME, which stores local-mode data.
+ALETHA_CHECKOUT="${ALETHA_CHECKOUT:-/path/to/aletha}"
+BIN="$ALETHA_CHECKOUT/packages/cli/src/bin.ts"
 if [ ! -f "$BIN" ]; then
-  echo "aletha: no CLI at $BIN (set ALETHA_HOME to an Aletha checkout)" >&2
+  echo "aletha: no CLI at $BIN (set ALETHA_CHECKOUT to an Aletha checkout)" >&2
   exit 127
 fi
 exec node "$BIN" "$@"

@@ -1,0 +1,102 @@
+{
+  "schema": 1,
+  "issue": 1072,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The first non-goal keeps the original prohibition, limits the exception and states the default",
+      "command": "awk '/^\\*\\*Nicht-Ziele\\*\\*/ {p=1; next} p && /^- / {print; exit}' docs/prd.md",
+      "expectExit": 0,
+      "expectOutput": "^- Kein eigener Coding-Agent und kein eigenes Modell\\. .*Ausnahme: Ein Team kann optional ein Decision Model anbinden, mit eigenem Schlüssel oder lokal betrieben\\. Es sortiert vor und schlägt vor, entscheidet aber nie über ein Gate, einen Merge oder eine Stufe\\. Ohne Konfiguration arbeitet Aletha unverändert\\.$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1072/P1.txt",
+      "sourceHash": "6736e90867a2f43874f301795ef3ed659577bdbf0eb7be04ae09cc15bb3883ef",
+      "changeHash": "4b4c64749f8b09290011291512d89cb6accdc270f820534f4b9e002b3d7fd5b4"
+    },
+    {
+      "id": "P2",
+      "claim": "The security row keeps agent environments secret-free and limits key access to the caller's environment without storage",
+      "command": "grep -Ec '^[|] Sicherheit [|] .*keine Geheimnisse in Agenten-Umgebungen.*Für ein gehostetes Decision Model liest Aletha den API-Schlüssel ausschließlich aus der Umgebung der Person, die den Befehl ausführt, und speichert ihn nicht[.] [|]$' docs/prd.md",
+      "expectExit": 0,
+      "expectOutput": "^1$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1072/P2.txt",
+      "sourceHash": "6736e90867a2f43874f301795ef3ed659577bdbf0eb7be04ae09cc15bb3883ef",
+      "changeHash": "4b4c64749f8b09290011291512d89cb6accdc270f820534f4b9e002b3d7fd5b4"
+    },
+    {
+      "id": "P3",
+      "claim": "The privacy row preserves opt-in and distinguishes the only text a host may receive from what stays local",
+      "command": "grep -Ec '^[|] Datenschutz [|] .*Transkripte verlassen die Maschine nur per Opt-in[.] .*Ein gehostetes Decision Model erhält nur den im jeweiligen Anwendungsfall benannten Text; bei einem lokalen Modell bleibt der Text auf dem Gerät[.] [|]$' docs/prd.md",
+      "expectExit": 0,
+      "expectOutput": "^1$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1072/P3.txt",
+      "sourceHash": "6736e90867a2f43874f301795ef3ed659577bdbf0eb7be04ae09cc15bb3883ef",
+      "changeHash": "4b4c64749f8b09290011291512d89cb6accdc270f820534f4b9e002b3d7fd5b4"
+    },
+    {
+      "id": "P4",
+      "claim": "The cost row retains the hard limit and includes calls per merged PR",
+      "command": "grep -Ec '^[|] Kosten [|] .*harte Abschaltung bei Überschreitung[.] .*Aufrufe des Decision Models zählen zu den Kosten je gemergtem PR[.] [|]$' docs/prd.md",
+      "expectExit": 0,
+      "expectOutput": "^1$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1072/P4.txt",
+      "sourceHash": "6736e90867a2f43874f301795ef3ed659577bdbf0eb7be04ae09cc15bb3883ef",
+      "changeHash": "4b4c64749f8b09290011291512d89cb6accdc270f820534f4b9e002b3d7fd5b4"
+    },
+    {
+      "id": "P5",
+      "claim": "Principle 1 alone identifies the opt-in, all three question types, probability-only answers and the four authority limits",
+      "command": "awk '/^1[.] / {p=1} /^2[.] / {exit} p {$1=$1; printf \"%s \",$0}' docs/architecture/principles.md",
+      "expectExit": 0,
+      "expectOutput": "Aletha has no model of its own\\..*One optional exception: a decision model .*decisionModel.*\\.aletha/policy\\.json.*typed yes/no, choice and score questions about text with probabilities, never generated text\\..*It is advisory: it never changes a gate verdict, a merge, a level or what counts as a protected path\\.",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1072/P5.txt",
+      "sourceHash": "6736e90867a2f43874f301795ef3ed659577bdbf0eb7be04ae09cc15bb3883ef",
+      "changeHash": "4b4c64749f8b09290011291512d89cb6accdc270f820534f4b9e002b3d7fd5b4"
+    },
+    {
+      "id": "P6",
+      "claim": "Principle 1 explicitly keeps gates independent and preserves the no-access and uncertain-answer paths",
+      "command": "awk '/^1[.] / {p=1} /^2[.] / {exit} p {$1=$1; printf \"%s \",$0}' docs/architecture/principles.md",
+      "expectExit": 0,
+      "expectOutput": "Gates stay offline and deterministic\\. Without configuration or caller access, every command works as before\\. If advice is unavailable or uncertain, the harness skill or a human decides as before\\.",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1072/P6.txt",
+      "sourceHash": "6736e90867a2f43874f301795ef3ed659577bdbf0eb7be04ae09cc15bb3883ef",
+      "changeHash": "4b4c64749f8b09290011291512d89cb6accdc270f820534f4b9e002b3d7fd5b4"
+    },
+    {
+      "id": "P7",
+      "claim": "No functional requirement row makes the adviser a product dependency",
+      "command": "grep -Ei '^[|] [A-Z]-[0-9]+ [|].*(decision ?model|entscheidungsmodell)' docs/prd.md",
+      "expectExit": 1,
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/1072/P7.txt",
+      "sourceHash": "6736e90867a2f43874f301795ef3ed659577bdbf0eb7be04ae09cc15bb3883ef",
+      "changeHash": "4b4c64749f8b09290011291512d89cb6accdc270f820534f4b9e002b3d7fd5b4"
+    },
+    {
+      "id": "P8",
+      "claim": "Documenting the opt-in does not switch it on in this repository",
+      "command": "grep -E '\"decisionModel\"[[:space:]]*:' .aletha/policy.json",
+      "expectExit": 1,
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/1072/P8.txt",
+      "sourceHash": "6736e90867a2f43874f301795ef3ed659577bdbf0eb7be04ae09cc15bb3883ef",
+      "changeHash": "4b4c64749f8b09290011291512d89cb6accdc270f820534f4b9e002b3d7fd5b4"
+    },
+    {
+      "id": "P9",
+      "claim": "The static gate passes on the documented contract.",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1072/P9.txt",
+      "sourceHash": "6736e90867a2f43874f301795ef3ed659577bdbf0eb7be04ae09cc15bb3883ef",
+      "changeHash": "4b4c64749f8b09290011291512d89cb6accdc270f820534f4b9e002b3d7fd5b4"
+    }
+  ]
+}

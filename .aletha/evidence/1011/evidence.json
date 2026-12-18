@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "issue": 1011,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "TS and MJS direct process, shell, wrapper, member and command-list Git initializers report the file, line and shared remedy",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/gate/checks/scratch-git.test.mjs -t 'rejects direct git init'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1011/P1.txt",
+      "sourceHash": "56aaeb836a84c707d10411a26f242ed3d4dbeade5e01c481633818e554234b27",
+      "changeHash": "3bb8885bef36f712629cad61e578c7ce789e898422ca0e08ea6280e6417c45ab"
+    },
+    {
+      "id": "P2",
+      "claim": "Scratch helper use, Aletha init, comments and non-command text produce no findings",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/gate/checks/scratch-git.test.mjs -t 'accepts scratch helper calls'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1011/P2.txt",
+      "sourceHash": "56aaeb836a84c707d10411a26f242ed3d4dbeade5e01c481633818e554234b27",
+      "changeHash": "3bb8885bef36f712629cad61e578c7ce789e898422ca0e08ea6280e6417c45ab"
+    },
+    {
+      "id": "P3",
+      "claim": "The real Vitest projects have package, tools and verify-skill tests and no direct Git initialization",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/gate/checks/scratch-git.test.mjs -t 'all repository tests use scratch initialization'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1011/P3.txt",
+      "sourceHash": "899fa691b0832b8bf6643a2f32808e59e2589e9f753952e718fa0af2718bb5fb",
+      "changeHash": "3bb8885bef36f712629cad61e578c7ce789e898422ca0e08ea6280e6417c45ab"
+    },
+    {
+      "id": "P4",
+      "claim": "The static gate passes on the reviewed repository test",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1011/P4.txt",
+      "sourceHash": "899fa691b0832b8bf6643a2f32808e59e2589e9f753952e718fa0af2718bb5fb",
+      "changeHash": "3bb8885bef36f712629cad61e578c7ce789e898422ca0e08ea6280e6417c45ab"
+    }
+  ]
+}
