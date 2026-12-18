@@ -79,23 +79,20 @@ export function readReview(
 
 function review(action: "hash" | "check"): string {
   const env = process.env;
-  const { root, state, shownIn, issue, base, branch, pattern } = ticketBranch(
-    process.cwd(),
-    env,
-    action === "check" ? judgeRoot(env) : undefined,
-  );
+  const repo = ticketBranch(process.cwd(), env, action === "check" ? judgeRoot(env) : undefined);
+  const { root, issue, base, branch, pattern, shownIn, inTreeTracker } = repo;
   if (action === "hash") {
-    const changes = branchChanges(root, base);
+    const changes = branchChanges(root, base, inTreeTracker);
     if (!changes.paths.length)
       throw new EvidenceFailure(`no changed file against ${base}; nothing to review`);
     return changes.key();
   }
   if (issue === null)
     return `review ok: not required (branch "${printable(branch)}" is not ${pattern})`;
-  const changes = branchChanges(root, base);
+  const changes = branchChanges(root, base, inTreeTracker);
   if (!reviewRequired(changes.paths))
     return "review ok: not required (no changed file except *.md)";
-  const record = readReview({ root, state, shownIn, issue, base }, changes.key);
+  const record = readReview({ ...repo, issue }, changes.key);
   if (record === null) {
     const path = printable(shownPath(reviewRecordPath(issue), shownIn));
     throw new EvidenceFailure(

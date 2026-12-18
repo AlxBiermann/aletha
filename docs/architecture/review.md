@@ -5,7 +5,9 @@
 Commit the change, then note `git rev-parse HEAD` and `aletha review hash`. The hash covers the
 work tree, including uncommitted changes and untracked files, against the merge base with the
 policy's `base`. It is the same key a proof stores as `changeHash`. Evidence and Delos receipts
-do not count. An empty change has nothing to review (`hash` exits 1).
+do not count. A local tracker kept in the work tree also excludes its own numbered task JSON
+records so that marking the task Done or saving a pull request URL does not invalidate the review
+or proofs. Task bodies still count. An empty change has nothing to review (`hash` exits 1).
 
 `aletha review check` passes off a task branch or if no keyed file except Markdown (`.md`)
 changed. Otherwise it requires `.aletha/evidence/<N>/review.json` in the state root: the local

@@ -62,13 +62,15 @@ interface TicketRepo {
   readonly state: string;
   readonly shownIn: string | undefined;
   readonly base: string;
+  readonly inTreeTracker: boolean;
 }
 
 /** The ticket checkout of the working directory, or an `EvidenceFailure` off a ticket branch. */
 function ticketRepo(): TicketRepo {
-  const { issue, root, state, shownIn, pattern, base } = ticketBranch(process.cwd(), process.env);
+  const branch = ticketBranch(process.cwd(), process.env);
+  const { issue, pattern } = branch;
   if (issue === null) throw new EvidenceFailure(noBranch(pattern));
-  return { issue, root, state, shownIn, base };
+  return { ...branch, issue };
 }
 
 /** The runs of the bundle of `repo`, read while the caller holds its lock; none is a refusal. */
@@ -126,7 +128,7 @@ function runEvidence(argv: readonly string[]): number {
     exitCode,
     transcript: evidenceTranscriptPath(issue, id),
     sourceHash: sourceHash(root),
-    changeHash: branchChangeKey(root, base),
+    changeHash: branchChangeKey(root, base, repo.inTreeTracker),
   };
   commitRuns(state, issue, [{ run: entry, output }], { shownIn });
   return report(entry, output, shownIn) ? 0 : 1;
@@ -140,7 +142,7 @@ function runEvidence(argv: readonly string[]): number {
  */
 function checkEvidence(repo: TicketRepo, stored: readonly EvidenceRun[]): number {
   const { root, base, shownIn } = repo;
-  const current = branchChangeKey(root, base);
+  const current = branchChangeKey(root, base, repo.inTreeTracker);
   let stale = 0;
   for (const r of stored) {
     const reason = staleReason(r.changeHash, current);
@@ -178,7 +180,7 @@ function rerunOne(
 ): { run: EvidenceRun; rewritten: boolean; passed: boolean; output: string } {
   const { root, state, shownIn, base } = repo;
   const { exitCode, output } = executeProof(root, stored.command);
-  const current = branchChangeKey(root, base);
+  const current = branchChangeKey(root, base, repo.inTreeTracker);
   const storedTranscript = readFileSync(join(state, stored.transcript), "utf8");
   const reason = rewriteReason({ stored, storedTranscript, exitCode, output, current, refresh });
   if (reason === null) {
@@ -212,13 +214,15 @@ function rerunEvidence(check: boolean, refresh: boolean): number {
   if (check && refresh) {
     throw new UsageError("--refresh rewrites transcripts and --check writes nothing; pass one");
   }
-  const { issue, root, state, shownIn, pattern, base } = ticketBranch(process.cwd(), process.env);
+  const branch = ticketBranch(process.cwd(), process.env);
+  const { issue, pattern } = branch;
   if (issue === null) {
     if (!check) throw new EvidenceFailure(noBranch(pattern));
     console.log(`evidence: not on a ticket branch (${pattern}), nothing to re-run`);
     return 0;
   }
-  const repo: TicketRepo = { issue, root, state, shownIn, base };
+  const repo: TicketRepo = { ...branch, issue };
+  const { root, base } = repo;
   const stored = loadRuns(repo);
   mergeBase(root, base); // refuses without the base ref before any proof runs
   if (check) return checkEvidence(repo, stored);

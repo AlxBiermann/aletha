@@ -37,7 +37,7 @@ function requireCurrent(task: Task, runs: readonly EvidenceRun[], current: strin
 /** Read the complete publication under the evidence lock, before pushing or opening a connection. */
 export function verifiedDescription(repo: TicketRepo, task: Task) {
   const { root, state, issue, shownIn, base } = repo;
-  const current = branchChangeKey(root, base);
+  const current = branchChangeKey(root, base, repo.inTreeTracker);
   return locked(repo, () => {
     const frozen = readFrozen(state, issue);
     if (frozen === null) refuse("missing frozen proof criteria");

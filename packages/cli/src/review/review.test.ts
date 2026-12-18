@@ -122,6 +122,17 @@ describe.each([true, false])("review (local folder: %s)", (local) => {
     expect(review("check")).toMatchObject(skipped);
   });
 
+  it("review refuses changes beside the task records; only in-tree tracker metadata is exempt", () => {
+    const { root, review, refused } = setup(local);
+    const dir = join(root, ".aletha/tasks");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "7.json"), "{}");
+    if (local) refused("review-task");
+    else expect(review("check").stdout).toContain("not required");
+    writeFileSync(join(dir, "helper.js"), "export {};");
+    refused("review-task");
+  });
+
   it("review ok with the exact evidence key, a resolved finding and a current verdict", () => {
     const { root, file, env, source, review, record, commit } = setup(local);
     writeFileSync(source, "export const rows = 1;\n");

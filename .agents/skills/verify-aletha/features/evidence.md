@@ -32,7 +32,10 @@ status: verified
   context and the place each sits at, an added, deleted, binary or symlinked file by its whole
   sides, a submodule by `160000` and its commit (in the working tree the checked-out one, else the
   index's gitlink, as a merged tree holds it, #430). Pure hashing in
-  `packages/core/src/change-key.ts`, git in `packages/cli/src/evidence/change-key.ts`. No other
+  `packages/core/src/change-key.ts`, git in `packages/cli/src/evidence/change-key.ts`. A local
+  tracker inside the work tree also leaves out its own `.aletha/tasks/<N>.json` records: finishing
+  or publishing a task must not invalidate its proofs. The judge's policy selects the adapter.
+  A same-named tag does not hide a ticket branch. No other
   key is computed, here or in Stage 0 (#269): a run that holds the content key of #155 is stale.
 - `evidence run <P-id> "<claim>" [--expect-exit <n>] [--expect-output <regex>] -- <command…>` runs
   the command with bash at the repo root, stderr interleaved, in the proof environment, the same

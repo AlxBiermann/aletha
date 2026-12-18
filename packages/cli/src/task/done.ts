@@ -49,7 +49,19 @@ function checkout({ top, root, policy, dir }: Tracker): { repo: Checkout; task: 
   const head = gitOk(top, ["rev-parse", "HEAD"]);
   const base = policy.base ?? DEFAULT_BASE;
   const shownIn = root === top ? undefined : root;
-  return { task, repo: { root: top, state: root, shownIn, issue, branch, head, base } };
+  return {
+    task,
+    repo: {
+      root: top,
+      state: root,
+      shownIn,
+      issue,
+      branch,
+      head,
+      base,
+      inTreeTracker: root === top,
+    },
+  };
 }
 
 /** Record an explained edit before requiring coverage of the new criteria. */

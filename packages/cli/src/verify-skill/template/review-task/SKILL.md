@@ -18,8 +18,9 @@ Give the reviewer these inputs:
 
 1. The output of `aletha task show <N>`.
 2. The diff against the policy's `base` (default `refs/remotes/origin/main`). Read the ref from
-   `.aletha/policy.json` under the state root. With that ref in `base`, run
-   `git diff "$base"...HEAD -- . ':(exclude).aletha/evidence' ':(exclude).delos/receipts'`.
+   `.aletha/policy.json` under the state root. With that ref in `base`, run the diff from the
+   repository root, not just the current directory:
+   `git -C "$(git rev-parse --show-toplevel)" diff "$base"...HEAD -- . ':(exclude).aletha/evidence' ':(exclude).delos/receipts'`.
 3. This skill's `references/checklist.md`.
 
 Ask the reviewer to check every item against the goal and diff, read surrounding code as needed,
@@ -44,5 +45,6 @@ Add a `resolution` to every blocker and major finding (optional for minor and ni
 
 Run `aletha review check`. If stale, commit outstanding changes, note the new commit and hash,
 and give the reviewer the task, checklist, previous findings with resolutions and the diff since
-the reviewed commit. Keep answered findings and record the new verdict, findings and noted hash.
+the reviewed commit, again from the repository root. Keep answered findings and record the
+new verdict, findings and noted hash.
 Repeat until the check passes. Never refresh the hash without a new review.

@@ -54,7 +54,14 @@ function checkout({ top, dir, policy, root }: Tracker, n: string | undefined) {
     refuse(`HEAD is not the branch of #${String(issue)}; check out its task branch`);
   requireClean(top, root);
   const base = policy.base ?? DEFAULT_BASE;
-  const repo = { root: top, state: root, shownIn: root === top ? undefined : root, issue, base };
+  const repo = {
+    root: top,
+    state: root,
+    shownIn: root === top ? undefined : root,
+    issue,
+    base,
+    inTreeTracker: root === top,
+  };
   return { branch, repo, task };
 }
 
