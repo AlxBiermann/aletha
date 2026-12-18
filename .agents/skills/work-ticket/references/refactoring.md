@@ -175,3 +175,13 @@ more section below, with `- **Shown in:** #<ticket>`.
   `SyntaxError` at `JSON.parse`: explain a cache miss, but mark an evidence bundle as failed.
   Check the schema separately and let unexpected errors propagate.
 - **Shown in:** #1019
+
+## Keep the first failure when cleaning up a browser session
+
+- **Smell:** a catch treats any exception as a bad browser reply, a missing executable or an
+  unreadable recording. A second failure during cleanup can hide why the session never started.
+- **Recipe:** catch only `SyntaxError` when decoding a reply and let each caller reject the wrong
+  shape. Distinguish file errors from invalid recording data before discarding state. On a failed
+  start, tolerate a failed Playwright close, remove the config and walk back up the newly created
+  directories with `rmdir` until one cannot be removed. Never recurse into files left behind.
+- **Shown in:** #1026

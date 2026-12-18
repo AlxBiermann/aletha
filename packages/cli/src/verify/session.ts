@@ -1,7 +1,7 @@
 import { mkdirSync, rmSync, rmdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DriveWebError, failureLine } from "./failure.ts";
-import { playwright } from "./playwright.ts";
+import { isFileError, playwright } from "./playwright.ts";
 import type { Session } from "./playwright.ts";
 
 /** Everything an action needs: the session, its arguments, the output and git top level directories. */
@@ -59,8 +59,10 @@ export function removeCreated(out: string, created: string | undefined): void {
   for (let dir = out; dir.startsWith(created); dir = dirname(dir)) {
     try {
       rmdirSync(dir);
-    } catch {
-      return; // Not empty: Playwright wrote files there before it failed; they stay.
+    } catch (error) {
+      // Stop at the first directory we cannot remove, including any with Playwright files.
+      if (isFileError(error)) return;
+      throw error;
     }
   }
 }

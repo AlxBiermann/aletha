@@ -1,4 +1,5 @@
 import { DriveWebError } from "./failure.ts";
+import { parseReply } from "./playwright.ts";
 import { run } from "./session.ts";
 import type { Context } from "./session.ts";
 
@@ -34,13 +35,8 @@ function checkStyle(target: string, property: string): void {
  * follows it (the child's stderr, a Node warning) is not the answer. Anything else is refused.
  */
 function evalString(answer: string): string {
-  const [first = ""] = answer.trim().split("\n");
-  let value: unknown;
-  try {
-    value = JSON.parse(first);
-  } catch {
-    value = undefined;
-  }
+  const [first = ""] = answer.trim().split("\n", 1);
+  const value = parseReply(first);
   if (typeof value === "string") return value;
   throw new DriveWebError(
     `unexpected answer from \`playwright cli eval\`: "${first}"; Aletha expects Playwright 1.65.1`,
