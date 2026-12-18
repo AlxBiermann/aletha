@@ -70,7 +70,7 @@ export const RATCHET_IGNORED_FOLDERS: readonly string[] = [
 const SCRIPT_CHECKS = ["lint", "typecheck", "test"] as const;
 
 /** The presets a stack adds to `node`, which every repository gets. */
-const STACK_PRESETS = ["react", "electron", "solid", "angular"] as const;
+const STACK_PRESETS = ["react", "electron", "solid", "angular", "vue"] as const;
 export type InitPreset = (typeof STACK_PRESETS)[number];
 
 const PRESETS_OF_STACK: Readonly<Record<string, readonly InitPreset[]>> = {
@@ -79,6 +79,8 @@ const PRESETS_OF_STACK: Readonly<Record<string, readonly InitPreset[]>> = {
   electron: ["electron"],
   solid: ["solid"],
   angular: ["angular"],
+  vue: ["vue"],
+  nuxt: ["vue"],
 };
 
 interface TemplatePreset {
@@ -86,7 +88,9 @@ interface TemplatePreset {
   readonly typescript: boolean;
   /** Local binding to module specifier, also the install order. */
   readonly imports: Readonly<Record<string, string>>;
-  readonly entries: string;
+  /** Single-file components share source rules; standalone templates supply their own. */
+  readonly source?: boolean;
+  readonly entries: (ts: boolean) => string;
 }
 
 const TEMPLATE_PRESETS: Partial<Record<InitPreset, TemplatePreset>> = {
@@ -97,7 +101,7 @@ const TEMPLATE_PRESETS: Partial<Record<InitPreset, TemplatePreset>> = {
       templateParser: "@angular-eslint/template-parser",
       angularTemplate: "@angular-eslint/eslint-plugin-template",
     },
-    entries: `  {
+    entries: () => `  {
     files: ["**/*.ts"],
     processor: angularTemplate.processors["extract-inline-html"],
   },
@@ -107,6 +111,28 @@ const TEMPLATE_PRESETS: Partial<Record<InitPreset, TemplatePreset>> = {
     plugins: { aletha },
     rules: { ...aletha.configs.node.rules },
   },`,
+  },
+  vue: {
+    extension: "vue",
+    typescript: false,
+    imports: { vueParser: "vue-eslint-parser" },
+    source: true,
+    // The script config enables JSX. On an unknown extension that makes TypeScript parse TSX.
+    entries: (ts) =>
+      [
+        "  {",
+        '    files: ["**/*.vue"],',
+        "    languageOptions: {",
+        "      parser: vueParser,",
+        "      parserOptions: {",
+        ...(ts
+          ? ["        parser: tseslint.parser,", "        ecmaFeatures: { jsx: false },"]
+          : []),
+        '        extraFileExtensions: [".vue"],',
+        "      },",
+        "    },",
+        "  },",
+      ].join("\n"),
   },
 };
 
@@ -500,6 +526,10 @@ export function ratchetEslintConfig({ presets, typescript, plugin }: RatchetEsli
   const stack = stackPresets(presets);
   const { ts, templates, scripts } = languages({ typescript, presets: stack });
   const extensions = scripts.join(",");
+  const components = templates.flatMap(({ source, extension }) =>
+    source ? [`"**/*.${extension}"`] : [],
+  );
+  const sources = [`"**/*.{${extensions}}"`, ...components].join(", ");
   const ignores = [...RATCHET_IGNORED_FOLDERS.map((dir) => `**/${dir}/**`), ".aletha/**"];
   return [
     ...(ts ? ['import tseslint from "typescript-eslint";'] : []),
@@ -508,7 +538,7 @@ export function ratchetEslintConfig({ presets, typescript, plugin }: RatchetEsli
     ),
     `import aletha from ${JSON.stringify(plugin.trim())};`,
     "",
-    `const SOURCE_FILES = ["**/*.{${extensions}}"];`,
+    `const SOURCE_FILES = [${sources}];`,
     `const TEST_FILES = ["**/*.{test,spec}.{${extensions}}"];`,
     "const LANGUAGE = {",
     ...(ts ? ["  parser: tseslint.parser,"] : []),
@@ -535,7 +565,7 @@ export function ratchetEslintConfig({ presets, typescript, plugin }: RatchetEsli
     "    plugins: { aletha },",
     "    rules: { ...aletha.configs.test.rules },",
     "  },",
-    ...templates.map(({ entries }) => entries),
+    ...templates.map(({ entries }) => entries(ts)),
     "];",
     "",
   ].join("\n");

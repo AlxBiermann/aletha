@@ -450,6 +450,7 @@ it.each([
   [{}, ["react", "solid"]],
   [{ next: "16", electron: "45" }, ["react", "electron", "solid"]],
   [{ next: "16", "@angular/core": "22" }, ["react", "solid", "angular"]],
+  [{ nuxt: "4", vue: "3" }, ["react", "solid", "vue"]],
 ])(
   "applies the presets of every matching stack once in preset order with %j",
   (extra, expected) => {
@@ -470,12 +471,13 @@ describe("presetsForStack", () => {
     expect(presetsForStack("electron")).toEqual(["electron"]);
     expect(presetsForStack("solid")).toEqual(["solid"]);
     expect(presetsForStack("angular")).toEqual(["angular"]);
+    expect(presetsForStack("vue")).toEqual(["vue"]);
+    expect(presetsForStack("nuxt")).toEqual(["vue"]);
     expect(presetsForStack("node")).toEqual([]);
   });
 
   it("has no preset for a stack it does not know, also one named like an object key", () => {
-    expect(presetsForStack("vue")).toEqual([]);
-    expect(presetsForStack("nuxt")).toEqual([]);
+    expect(presetsForStack("unknown")).toEqual([]);
     expect(presetsForStack("constructor")).toEqual([]);
   });
 });
@@ -598,16 +600,40 @@ describe("ratchetEslintConfig", () => {
     }
   });
 
+  it.each(["vue", "nuxt"])("uses vue-eslint-parser for %s components", (stack) => {
+    const presets = presetsForStack(stack);
+    const config = ratchetEslintConfig({ presets, typescript: true, plugin: PLUGIN });
+    expect(config).toContain('import vueParser from "vue-eslint-parser";');
+    expect(config).toContain('files: ["**/*.vue"],');
+    expect(config).toContain("parser: vueParser,");
+    expect(config).toContain("parserOptions: {\n        parser: tseslint.parser,");
+    expect(config).toContain('extraFileExtensions: [".vue"]');
+    expect(config).toContain("...aletha.configs.node.rules,\n      ...aletha.configs.vue.rules,");
+  });
+
+  it("judges components in the config and edit filter only with the vue preset", () => {
+    for (const stack of ["vue", "nuxt", "angular", "vite-react", "solid", "node"]) {
+      const presets = presetsForStack(stack);
+      const text = ratchetEslintConfig({ presets, typescript: false, plugin: PLUGIN });
+      const edit = initialGateConfig({ ...PLAN, presets }).checks[0]?.edit ?? "";
+      const vue = stack === "vue" || stack === "nuxt";
+      expect(text.includes("**/*.vue")).toBe(vue);
+      expect(text.includes("vue-eslint-parser")).toBe(vue);
+      expect(text.includes("typescript-eslint")).toBe(stack === "angular");
+      expect(edit.includes("*.vue")).toBe(vue);
+    }
+  });
+
   it("writes the plugin specifier as a string literal", () => {
     const text = ratchetEslintConfig({ presets: [], typescript: false, plugin: ' a"b\\c ' });
     expect(text).toContain('import aletha from "a\\"b\\\\c";');
   });
 
   it("refuses a preset the plugin does not have for a stack, naming it", () => {
-    const input = { presets: ["react", "vue", "node"], typescript: false, plugin: PLUGIN };
+    const input = { presets: ["react", "nuxt", "node"], typescript: false, plugin: PLUGIN };
     expect(issuesOf(() => ratchetEslintConfig(input))).toEqual([
-      'presets: unknown preset "vue"; known: react, electron, solid, angular (node and test are always applied)',
-      'presets: unknown preset "node"; known: react, electron, solid, angular (node and test are always applied)',
+      'presets: unknown preset "nuxt"; known: react, electron, solid, angular, vue (node and test are always applied)',
+      'presets: unknown preset "node"; known: react, electron, solid, angular, vue (node and test are always applied)',
     ]);
   });
 

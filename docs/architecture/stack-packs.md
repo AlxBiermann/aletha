@@ -168,7 +168,10 @@ A framework preset has these parts:
   extension, TypeScript requirement, imports and ESLint entries. The extension feeds the tracked
   and local edit filters; the imports supply the packages to install. Angular (#805) uses
   `@angular-eslint/eslint-plugin-template` to extract inline HTML from `.ts` components and
-  `@angular-eslint/template-parser` to parse both inline and external `.html` with `node` rules;
+  `@angular-eslint/template-parser` to parse both inline and external `.html` with `node` rules.
+  Vue and Nuxt share the `vue` preset (#826). `vue-eslint-parser` parses `.vue` components,
+  with `typescript-eslint` for TypeScript scripts when enabled. The `node` and stack rules
+  apply to `<script>` and `<script setup>`, not to Vue template markup;
 - its generated folders in `RATCHET_IGNORED_FOLDERS` (`packages/core/src/init-gate.ts`; Angular's `.angular`,
   #798) and the build config its CLI reads in `INITIAL_PROTECTED_PATHS`
   (`packages/core/src/init-policy.ts`; Angular's `angular.json`, #798);

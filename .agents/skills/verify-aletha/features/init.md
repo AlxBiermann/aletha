@@ -29,12 +29,15 @@ status: verified
   or with a non-GitHub `origin`, pass `--repo OWNER/REPO` explicitly.
 - The stack line lists all matches in detection order (`init-detect` map). The ratchet applies
   each matching preset once in this order after `node`: `react` (Next or Vite + React),
-  `electron`, `solid`, `angular`. The first stack stays primary for a fixture or verifier. Test
+  `electron`, `solid`, `angular`, `vue` (Vue or Nuxt). The first stack stays primary for a fixture or verifier. Test
   scripts get only `test`. Angular adds TypeScript and template parsing: `node` judges external
   `.html` files and inline templates attributed to the component's `.ts` file, including templates
   extracted from test scripts such as `app.spec.ts`. Both the full
   ratchet and its edit command include these files. The baseline step names `typescript-eslint`,
   `@angular-eslint/template-parser` and `@angular-eslint/eslint-plugin-template` in that order.
+  Vue and Nuxt add `vue-eslint-parser` once to the installation step, after `typescript-eslint`
+  when enabled. The full row and its edit command judge `.vue` components' `<script>` and
+  `<script setup>` with `node` and all matching framework rules, including `aletha/no-derived-watch`.
 - The paths, in the order of the report: `.agents/skills/create-verification-skill` (the generator
   skill; `groom-task` and `work-task` are only installed with `--local`); with `claude`,
   `.claude/skills`, a symlink to `../.agents/skills`; each harness's
@@ -320,7 +323,9 @@ with a `PostToolUse` payload for `package.json`, exits 0 without output: the `ra
 with an `edit` are exactly `ratchet`, and its `edit` runs `ratchet check --files`. A second `init` reports `0 created, 0 updated, 13 kept` and leaves the
 work tree without a difference. With the Angular reference manifest, check the Angular preset,
 the inline processor, the HTML entry and edit filter, and both template packages in the install
-step. In fresh copies of `vite-react`, add `solid-js`, then in another
+step. With the Vue reference and `init/detect/nuxt` manifests, check the stack line, the
+`vue-eslint-parser` install step and import, the Vue preset, `.vue` glob and edit filter.
+In fresh copies of `vite-react`, add `solid-js`, then in another
 copy also `next` and `electron`. The driver checks the stack line and facts in `init detect`
 and `init`, and every preset in the written ratchet config: `node, react, solid, test` and
 `node, react, electron, solid, test`, respectively. Then on `next` with an `AGENTS.md`, the hook file of
