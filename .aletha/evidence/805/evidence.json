@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "issue": 805,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Angular parses templates separately from stack rules on scripts",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-gate.test.ts -t 'Angular template'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/805/P1.txt",
+      "sourceHash": "929f169f888ea758b81a54e9c0cd4fc48354739976c0d16dbe226609ac0fc29b",
+      "changeHash": "c91ba10dfb4adb6ecd7d5fb001f78c7c10f2fb136db278f1608863af124027af"
+    },
+    {
+      "id": "P2",
+      "claim": "Only Angular adds HTML to the ESLint config and edit filter",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-gate.test.ts -t 'only with the angular preset'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/805/P2.txt",
+      "sourceHash": "929f169f888ea758b81a54e9c0cd4fc48354739976c0d16dbe226609ac0fc29b",
+      "changeHash": "c91ba10dfb4adb6ecd7d5fb001f78c7c10f2fb136db278f1608863af124027af"
+    },
+    {
+      "id": "P3",
+      "claim": "Real ESLint counts one existing comment each on the component and the external template",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/gate-plan.test.ts -t 'counts comments in Angular templates, external and inline'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/805/P3.txt",
+      "sourceHash": "929f169f888ea758b81a54e9c0cd4fc48354739976c0d16dbe226609ac0fc29b",
+      "changeHash": "c91ba10dfb4adb6ecd7d5fb001f78c7c10f2fb136db278f1608863af124027af"
+    },
+    {
+      "id": "P4",
+      "claim": "The full row and an isolated edit both reject new external and inline template comments",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/gate-plan.test.ts -t 'turns the ratchet red on a new comment in an Angular template'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/805/P4.txt",
+      "sourceHash": "929f169f888ea758b81a54e9c0cd4fc48354739976c0d16dbe226609ac0fc29b",
+      "changeHash": "c91ba10dfb4adb6ecd7d5fb001f78c7c10f2fb136db278f1608863af124027af"
+    },
+    {
+      "id": "P5",
+      "claim": "Init names template packages for Angular and mixed Next and Angular but not React alone",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/run.test.ts -t angular",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/805/P5.txt",
+      "sourceHash": "929f169f888ea758b81a54e9c0cd4fc48354739976c0d16dbe226609ac0fc29b",
+      "changeHash": "c91ba10dfb4adb6ecd7d5fb001f78c7c10f2fb136db278f1608863af124027af"
+    },
+    {
+      "id": "P6",
+      "claim": "Init prints both template dev dependencies for the Angular reference manifest",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs init",
+      "expectExit": 0,
+      "expectOutput": "@angular-eslint/template-parser, @angular-eslint/eslint-plugin-template as dev dependencies",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/805/P6.txt",
+      "sourceHash": "929f169f888ea758b81a54e9c0cd4fc48354739976c0d16dbe226609ac0fc29b",
+      "changeHash": "c91ba10dfb4adb6ecd7d5fb001f78c7c10f2fb136db278f1608863af124027af"
+    }
+  ]
+}

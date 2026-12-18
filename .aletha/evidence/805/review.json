@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 805,
+  "reviewer": "omp task Review805",
+  "changedHash": "c91ba10dfb4adb6ecd7d5fb001f78c7c10f2fb136db278f1608863af124027af",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/eslint-plugin/src/rules/no-comments.ts",
+      "line": 58,
+      "summary": "Real ESLint silently accepts `<!-- @ts-expect-error -->` in both inline and external Angular templates; restrict TypeScript directive exemptions to actual script comments and add rejecting cases for both template forms.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/805/summary.md",
+      "line": 19,
+      "summary": "The mandated processor skips inline templates with an aliased `Component` decorator or quoted `'template'` property; document these reproduced upstream limitations in the owner summary.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/features/init.md",
+      "line": 32,
+      "summary": "The map says test files receive only `test`, but inline templates in `.spec.ts` also receive `node` rules; clarify the distinction between the script and its extracted templates.",
+      "resolution": "fixed"
+    }
+  ]
+}
