@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "issue": 1019,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The five existing snapshot and metrics test files pass.",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/github-snapshot.test.ts packages/core/src/metrics.test.ts packages/cli/src/metrics/fetch.test.ts packages/cli/src/metrics/changes.test.ts packages/cli/src/metrics/summary.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1019/P1.txt",
+      "sourceHash": "f2eb7f99b9b267a93f75f21d03ce132209932606b680602c713964f90cf936d0",
+      "changeHash": "531694839eb817d573518dad62cac5353b673eada58348a0b4f19a66a328b734"
+    },
+    {
+      "id": "P2",
+      "claim": "Refuse cross-host redirects, fail invalid evidence and name missing attempts.",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/github-snapshot.test.ts packages/core/src/metrics.test.ts packages/cli/src/metrics/fetch.test.ts -t 'refuses a redirect to another host|fails a failed run|names a missing attempts list'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1019/P2.txt",
+      "sourceHash": "f2eb7f99b9b267a93f75f21d03ce132209932606b680602c713964f90cf936d0",
+      "changeHash": "531694839eb817d573518dad62cac5353b673eada58348a0b4f19a66a328b734"
+    },
+    {
+      "id": "P3",
+      "claim": "The five test files are unchanged from origin/main.",
+      "command": "git diff --exit-code origin/main -- packages/core/src/github-snapshot.test.ts packages/core/src/metrics.test.ts packages/cli/src/metrics/fetch.test.ts packages/cli/src/metrics/changes.test.ts packages/cli/src/metrics/summary.test.ts",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1019/P3.txt",
+      "sourceHash": "f2eb7f99b9b267a93f75f21d03ce132209932606b680602c713964f90cf936d0",
+      "changeHash": "531694839eb817d573518dad62cac5353b673eada58348a0b4f19a66a328b734"
+    },
+    {
+      "id": "P4",
+      "claim": "Metrics changes retains text, CSV, evidence statuses and snapshot refusals.",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs metrics-changes",
+      "expectExit": 0,
+      "expectOutput": "^drive metrics-changes: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1019/P4.txt",
+      "sourceHash": "f2eb7f99b9b267a93f75f21d03ce132209932606b680602c713964f90cf936d0",
+      "changeHash": "531694839eb817d573518dad62cac5353b673eada58348a0b4f19a66a328b734"
+    },
+    {
+      "id": "P5",
+      "claim": "Metrics fetch reuses jobs, preserves call counts and refuses redirects to another host.",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs metrics-fetch",
+      "expectExit": 0,
+      "expectOutput": "^drive metrics-fetch: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1019/P5.txt",
+      "sourceHash": "f2eb7f99b9b267a93f75f21d03ce132209932606b680602c713964f90cf936d0",
+      "changeHash": "531694839eb817d573518dad62cac5353b673eada58348a0b4f19a66a328b734"
+    },
+    {
+      "id": "P6",
+      "claim": "Metrics summary retains schema 4 including baseline_violations, older schema output and refusals.",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs metrics-summary",
+      "expectExit": 0,
+      "expectOutput": "^drive metrics-summary: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1019/P6.txt",
+      "sourceHash": "f2eb7f99b9b267a93f75f21d03ce132209932606b680602c713964f90cf936d0",
+      "changeHash": "531694839eb817d573518dad62cac5353b673eada58348a0b4f19a66a328b734"
+    },
+    {
+      "id": "P7",
+      "claim": "All three metrics paths are absent from baseline counts and values.",
+      "command": "jq -e --argjson paths '[\"packages/cli/src/metrics/jobs.ts\",\"packages/core/src/github-snapshot-api.ts\",\"packages/core/src/metrics.ts\"]' '. as $b | all($paths[]; . as $p | ($b.counts | has($p) | not) and ($b.values | has($p) | not))' .aletha/baseline.json",
+      "expectExit": 0,
+      "expectOutput": "^true$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1019/P7.txt",
+      "sourceHash": "f2eb7f99b9b267a93f75f21d03ce132209932606b680602c713964f90cf936d0",
+      "changeHash": "531694839eb817d573518dad62cac5353b673eada58348a0b4f19a66a328b734"
+    },
+    {
+      "id": "P8",
+      "claim": "The added refactoring recipe cites ticket 1019.",
+      "command": "sh -c 'git diff --unified=0 origin/main -- .agents/skills/work-ticket/references/refactoring.md | grep -E \"^[+]- [*][*]Shown in:[*][*] #[0-9]+\"'",
+      "expectExit": 0,
+      "expectOutput": "^[+]- [*][*]Shown in:[*][*] #1019$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1019/P8.txt",
+      "sourceHash": "f2eb7f99b9b267a93f75f21d03ce132209932606b680602c713964f90cf936d0",
+      "changeHash": "531694839eb817d573518dad62cac5353b673eada58348a0b4f19a66a328b734"
+    }
+  ]
+}
