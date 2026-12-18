@@ -377,7 +377,8 @@ a copy of `fixtures/init/detect/mixed/pom.xml` alone: the Checkstyle config, bas
 without an install, `maven-verify`, `ratchet-exec` running the pinned plugins and `ratchet`
 running only Aletha's own rules. The drive needs no Maven. `packages/cli/src/init/lint-presets.test.ts`
 judges the real reactor logs under `fixtures/sarif/checkstyle/` and checks that a failed
-wrapper, missing module report or conflicting config stops the row. In copies of `fixtures/init/detect/mixed/`
+wrapper, missing module report, source filter or conflicting config stops the row, including
+in a symlinked working directory. In copies of `fixtures/init/detect/mixed/`
 (`package.json`, `package-lock.json`, `pom.xml`): the rows of the written `.aletha/gate.json` up to
 `ratchet` are `maven-verify=mvn -B verify`, `ratchet-exec` and `ratchet (static)`; with `mvnw` and a `test` script
 added, `test=npm run test`, `maven-verify=./mvnw -B verify`, `ratchet-exec` using `./mvnw`, `ratchet (static)`; with

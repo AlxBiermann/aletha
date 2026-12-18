@@ -502,11 +502,14 @@ function checkstyleReports(): string {
     `if ($3 == "project" && $5 == "MavenProject:") { id=$6; gsub(/:/,"@",id); seen[id]++ }`,
     `if ($3 == "configLocation") { configs++; sub(/^.*configLocation = /,"");`,
     `if ($0 != root "${CHECKSTYLE_CONFIG.path}") bad="conflicting configLocation" }`,
+    `if ($3 == "includes") { patterns++; if ($5 != "**/*.java") bad="restricted includes" }`,
+    `if ($3 == "sourceDirectories" || $3 == "excludes" ||`,
+    `($3 == "excludeGeneratedSources" && $5 != "false")) bad="overridden source selection";`,
     `if ($3 == "skipAddSource" || $3 == "skip" || $3 == "skipExec") {`,
     `flags++; if ($5 != "false") bad="skipped goal" } }`,
     `END { for (id in seen) { modules++; file="${REPORTS}checkstyle-" id ".sarif";`,
     `if (seen[id] != 2 || (getline line < file) != 1) bad="missing report for " id; close(file) }`,
-    `if (!modules || modules != count || configs != modules || flags != 3*modules || bad) {`,
+    `if (!modules || modules != count || configs != modules || patterns != modules || flags != 3*modules || bad) {`,
     `print "Checkstyle: incomplete reactor or POM override:", bad; exit 1 } }' >&2`,
   ].join(" ");
 }
@@ -520,11 +523,13 @@ function checkstyleRun(maven: string): string {
   const root = "${maven.multiModuleProjectDirectory}";
   const moduleId = "${project.groupId}@${project.artifactId}@${project.version}";
   return [
+    "cd -P . &&",
     `trace=$(${maven} -B -q org.codehaus.mojo:build-helper-maven-plugin:3.9.0:add-source`,
     "'-Dsources=${project.build.testSourceDirectory}'",
     "-Dorg.slf4j.simpleLogger.log.org.apache.maven.plugin.internal.DefaultMavenPluginManager=debug",
     "org.apache.maven.plugins:maven-checkstyle-plugin:3.6.0:check",
     `'-Dcheckstyle.config.location=${root}/${CHECKSTYLE_CONFIG.path}'`,
+    "'-Dcheckstyle.includes=**/*.java'",
     "-Dcheckstyle.output.format=sarif -Dcheckstyle.failOnViolation=false",
     "-Dcheckstyle.consoleOutput=false -Dcheckstyle.console=false",
     "-Dcheckstyle.includeResources=false -Dcheckstyle.includeTestResources=false",

@@ -216,6 +216,7 @@ describe("LINT_PRESET_ROWS", () => {
       "-Dorg.slf4j.simpleLogger.log.org.apache.maven.plugin.internal.DefaultMavenPluginManager=debug",
       "org.apache.maven.plugins:maven-checkstyle-plugin:3.6.0:check",
       "'-Dcheckstyle.config.location=${maven.multiModuleProjectDirectory}/.aletha/ratchet/checkstyle.xml'",
+      "'-Dcheckstyle.includes=**/*.java'",
       "-Dcheckstyle.output.format=sarif -Dcheckstyle.failOnViolation=false",
       "-Dcheckstyle.consoleOutput=false -Dcheckstyle.console=false",
       "-Dcheckstyle.includeResources=false -Dcheckstyle.includeTestResources=false",
@@ -226,7 +227,7 @@ describe("LINT_PRESET_ROWS", () => {
       [["pom.xml", "mvnw"], "./mvnw"],
     ] as const) {
       const { steps } = lintPresetAt(row, entries);
-      expect(steps[0]?.run.startsWith(`trace=$(${command} ${args}) || `)).toBe(true);
+      expect(steps[0]?.run.startsWith(`cd -P . && trace=$(${command} ${args}) || `)).toBe(true);
       expect(steps).toMatchObject([
         {
           id: "checkstyle",

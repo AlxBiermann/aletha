@@ -7,6 +7,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -157,8 +158,8 @@ describe("the golangci-lint preset in the ratchet", () => {
 
 /**
  * Maven 3.9.16, JDK 21, build-helper 3.9.0, Checkstyle plugin 3.6.0 (9.3).
- * configuration.txt is Maven's stdout filtered to the project, configLocation, outputFile
- * and skip flags of its two goals, in the order emitted by the plugin manager.
+ * configuration.txt is Maven's stdout filtered to the project, configLocation, outputFile,
+ * source selection and skip flags of its two goals, in the order emitted by the plugin manager.
  * The preset ran on the fixture's reactor in CHECKSTYLE_ROOT with checkstyle.xml under
  * .aletha/ratchet/. The logs of the parent and the two `app` modules are parent.sarif,
  * main.sarif and base.sarif. For grown.sarif replace the line `// 83` of Probe.java with
@@ -244,14 +245,20 @@ describe("the Maven preset in the ratchet", () => {
     const logs = join(dir, "reactor");
     mkdirSync(logs);
     copyFileSync(join(CHECKSTYLE, "parent.sarif"), join(logs, "checkstyle-example@parent@1.sarif"));
+    symlinkSync(".", join(dir, "alias"));
     writeFileSync(
       join(dir, "mvnw"),
-      "#!/bin/sh\ncp -R reactor/. .aletha/.cache/ratchet-checkstyle/ && cat configuration.txt\n",
+      `#!/bin/sh
+[ "$PWD" = "$(pwd -P)" ] || exit 8
+cp -R reactor/. .aletha/.cache/ratchet-checkstyle/ && cat configuration.txt
+`,
       { mode: 0o755 },
     );
     const { steps } = lintPresetAt(row, ["pom.xml", "mvnw"]);
     const { checkExec } = ratchetCommands({ cli: "echo", sarifSteps: steps });
-    const check = () => spawnSync("sh", ["-c", checkExec ?? ""], { cwd: dir, encoding: "utf8" });
+    if (!checkExec) throw new Error("Missing exec ratchet");
+    const check = () =>
+      spawnSync("sh", ["-c", `cd alias && ${checkExec}`], { cwd: dir, encoding: "utf8" });
     copyFileSync(join(CHECKSTYLE, "main.sarif"), join(logs, "checkstyle-example.main@app@1.sarif"));
     const partial = check();
     expect(partial.status).not.toBe(0);
@@ -269,6 +276,12 @@ describe("the Maven preset in the ratchet", () => {
     expect(conflict.stdout).not.toContain("ratchet check");
     writeFileSync(inventory, trace.replace("skip = false", "skip = true"));
     expect(check().stderr).toContain("skipped goal");
+    for (const selection of ["sourceDirectories = [src/main/java]", "excludes = **/Probe.java"]) {
+      writeFileSync(inventory, `${trace}[DEBUG]   (f) ${selection}\n`);
+      expect(check().stderr).toContain("overridden source selection");
+    }
+    writeFileSync(inventory, trace.replace("**/*.java", "**/Main.java"));
+    expect(check().stderr).toContain("restricted includes");
     writeFileSync(inventory, "");
     expect(check().stderr).toContain("incomplete reactor");
     writeFileSync(inventory, trace);
