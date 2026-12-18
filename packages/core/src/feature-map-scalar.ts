@@ -31,6 +31,18 @@ function parsePlain(value: string, inFlow: boolean): { value: string } | { error
   return { value: value.replace(PLAIN_COMMENT, "") };
 }
 
+/** Decode the quoted string without exposing the JSON parser's text in a finding. */
+function decodeDoubleQuoted(quoted: string): { value: string } | { error: string } {
+  let decoded: unknown;
+  try {
+    decoded = JSON.parse(quoted);
+  } catch (error) {
+    if (error instanceof SyntaxError) return { error: BAD_ESCAPE };
+    throw error;
+  }
+  return { value: String(decoded) };
+}
+
 /**
  * A scalar as written: a plain value without its ` # comment`, a single-quoted value (`''` is a
  * quote) or a double-quoted value (the escapes JSON knows), either quoted one followed by nothing
@@ -46,9 +58,5 @@ export function parseScalar(raw: string, inFlow: boolean): { value: string } | {
   if (inFlow && match[2] !== undefined) return { error: FLOW_COMMENT };
   const text = match[1] ?? "";
   if (quote === "'") return { value: text.replaceAll("''", "'") };
-  try {
-    return { value: String(JSON.parse(`"${text}"`)) };
-  } catch {
-    return { error: BAD_ESCAPE };
-  }
+  return decodeDoubleQuoted(`"${text}"`);
 }
