@@ -164,9 +164,12 @@ earlier lines count again) and the whole text
 
 - `packages/cli/src/metrics/index.ts` exports the `metrics` command and what `aletha level`
   (`packages/cli/src/level/`) imports: `readSummary`, `MetricsFailure`, the two readers of a
-  commit's tree in `git.ts`, `readTreeFiles` and `readTreeTexts`, which no `metrics` command
-  but `hotspots` calls, and their bounds `TREE_TEXT_BOUNDS` (since #611, shared with
-  `metrics hotspots`). Another reader is exported there when a module imports it;
+  commit's tree in `git.ts`, `readTreeFiles` and `readTreeTexts`, and their bounds
+  `TREE_TEXT_BOUNDS` (since #611, shared with `metrics hotspots`). Both `hotspots` and
+  `summary` read the baseline from git; the day-end `baseline_violations` column (#885) is
+  only in `summary`, not in `changes`. The log parser keeps file type changes separate from
+  additions and edits, so a symlink replacing a regular file affects baseline availability
+  without counting as a new evidence bundle. Another reader is exported there when a module imports it;
   `gate:dead-code` rejects an unread re-export (#114). It also registers `metrics fetch` and its
   options (`--max-calls` since #560, feature `metrics-fetch`) and `metrics summary` with its
   options (`--schema` since #883, feature `metrics-summary`); `metrics changes` is unchanged by

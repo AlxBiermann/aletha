@@ -303,6 +303,8 @@ export type {
   ChangesGithub,
   LoggedCommit,
 } from "./metrics.ts";
+export { baselineAtDay, baselineViolations } from "./metrics-baseline.ts";
+export type { BaselinePoint } from "./metrics-baseline.ts";
 export { changesText } from "./metrics-changes-text.ts";
 export {
   changesCi,
@@ -331,6 +333,7 @@ export {
   SUMMARY_DECIMALS,
   SUMMARY_SCHEMAS,
   SUMMARY_SCHEMA_LATEST,
+  addDays,
   summaryCsv,
   summaryJson,
   summaryRate,

@@ -115,6 +115,8 @@ export interface LoggedCommit {
   readonly changedPaths: readonly string[];
   /** Paths the commit deletes against its first parent. */
   readonly removedPaths: readonly string[];
+  /** Type changes (e.g. regular file to symlink), separate from adds and edits. */
+  readonly typeChangedPaths?: readonly string[];
 }
 
 /** The `evidence` state of a change. */
@@ -187,16 +189,23 @@ const REVERT_SUBJECT = /^Revert "(.*)"(?: \(#\d+\))?$/;
 const BUNDLE_UNDER_ROOT = /^([1-9][0-9]*)\/evidence\.json$/;
 const CSV_QUOTE = /[",\r\n]/;
 
-/** The paths of a record's `-z --name-status` tail (`\0\n<S>\0<path>\0…`) with a status in `wanted`. */
-function pathsWith(tail: string, wanted: readonly string[]): string[] {
-  const tokens = tail.split("\0").slice(1);
-  if (tokens[0]?.startsWith("\n")) tokens[0] = tokens[0].slice(1);
-  const paths: string[] = [];
+/** Split a record's `-z --name-status` tail (`\0\n<S>\0<path>\0…`) once, by status. */
+function recordPaths(tail: string) {
+  const tokens = tail.slice(tail.startsWith("\0\n") ? 2 : 1).split("\0");
+  const changedPaths: string[] = [];
+  const removedPaths: string[] = [];
+  let typeChangedPaths: string[] | undefined;
   for (let i = 0; i + 1 < tokens.length; i += 2) {
-    const [status = "", path] = [tokens[i], tokens[i + 1]];
-    if (wanted.includes(status) && path !== undefined) paths.push(path);
+    const status = tokens[i];
+    const path = tokens[i + 1];
+    if (path === undefined) continue;
+    if (status === "A" || status === "M") changedPaths.push(path);
+    else if (status === "D") removedPaths.push(path);
+    else if (status === "T") (typeChangedPaths ??= []).push(path);
   }
-  return paths;
+  return typeChangedPaths
+    ? { changedPaths, removedPaths, typeChangedPaths }
+    : { changedPaths, removedPaths };
 }
 
 function parseRecord(record: string): LoggedCommit {
@@ -214,8 +223,7 @@ function parseRecord(record: string): LoggedCommit {
     parent: parents.split(" ").find((p) => p !== "") ?? null,
     subject,
     body: fields.slice(4, -1).join("\x1f"),
-    changedPaths: pathsWith(record.slice(nul), ["A", "M"]),
-    removedPaths: pathsWith(record.slice(nul), ["D"]),
+    ...recordPaths(record.slice(nul)),
   };
 }
 
