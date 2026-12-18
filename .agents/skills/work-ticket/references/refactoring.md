@@ -233,3 +233,13 @@ more section below, with `- **Shown in:** #<ticket>`.
   record move, handle malformed JSON before rewriting transcript paths, then compare only if the
   first record could be rewritten. Two failed conversions must never count as a match.
 - **Shown in:** #1013
+
+## Keep an incomplete directory scan from choosing a target
+
+- **Smell:** one catch covers listing, inspecting, filtering and sorting folders. Skipping a
+  failed lookup instead could turn two candidates into one and select the wrong skill.
+- **Recipe:** probe one filesystem operation at a time. If any candidate cannot be inspected,
+  discard the whole list. For cleanup, check type and ownership on the same `lstat` result before
+  reading a marker or record. Handle only `SyntaxError` at `JSON.parse`; keep schema checks,
+  identity comparisons and hashing outside the probes.
+- **Shown in:** #1025
