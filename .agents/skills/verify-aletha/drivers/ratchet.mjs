@@ -1,4 +1,4 @@
-// Driver of features/ratchet.md: `aletha ratchet check|update`. Contract: ../SKILL.md.
+// Driver of features/ratchet.md: `aletha ratchet`. Contract: ../SKILL.md.
 import { readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -906,16 +906,90 @@ function driveAdmitFromRefusals(dir) {
   expectBaseline(dir, "admit-from: no refusal touched the baseline", written);
 }
 
+/** Produce scratch snapshots in their own checkout and bind the proposal to a config-only commit. */
+function driveUpgrade(dir) {
+  const scratch = makeTempDir();
+  const config = "eslint.config.ratchet.mjs";
+  const before = join(scratch, "before.json");
+  const first = join(scratch, "static.json");
+  const second = join(scratch, "exec.json");
+  const init = (path, ...reports) =>
+    expectRun({
+      label: `plan-upgrade: snapshot ${path}`,
+      args: ["ratchet", "update", "--init", "--baseline", path, ...reports],
+      cwd: dir,
+      exit: 0,
+      includes: [`wrote ${path}`],
+    });
+  init(before, "--eslint-json", "admit-before.json", "--sarif", "sarif-two.json");
+  init(BASELINE, "--eslint-json", "admit-before.json", "--sarif", "sarif-two.json");
+  const baseline = readFileSync(join(dir, BASELINE), "utf8");
+  const policy = {
+    schema: 1,
+    board: { repo: "example/repo" },
+    branchPrefix: "work/",
+    wip: { maxInProgress: 1 },
+    protectedPaths: [config, ".aletha/ratchet-upgrade.json"],
+    autoMerge: { enabled: false, mode: "native", method: "squash" },
+  };
+  writeFileSync(join(dir, ".aletha/policy.json"), JSON.stringify(policy));
+  writeFileSync(join(dir, config), "export default [];\n");
+  initGitRepo(dir);
+  git(["update-ref", BASE, "HEAD"], dir);
+  writeFileSync(join(dir, config), "throw new Error('never load the candidate config');\n");
+  git(["commit", "-qam", "tighten lint"], dir);
+  init(first, "--eslint-json", "admit-after.json");
+  init(second, "--sarif", "sarif-three.json");
+  const args = [
+    "ratchet",
+    "plan-upgrade",
+    "--base",
+    BASE,
+    "--before",
+    before,
+    "--static",
+    first,
+    "--exec",
+    second,
+    "--reason",
+    "Review the pinned upgrade",
+  ];
+  expectRun({
+    label: "plan-upgrade: measured ESLint and wider SARIF counts for owner review",
+    args,
+    cwd: dir,
+    exit: 0,
+    includes: [
+      '"reason": "Review the pinned upgrade"',
+      `"path": "${config}"`,
+      '"complexity" 1 → 2; added measurements: 11',
+      '"ruff/C901" 0 → 1',
+    ],
+  });
+  writeFileSync(join(dir, "source.js"), "const mixed = true;\n");
+  git(["add", "source.js"], dir);
+  git(["commit", "-qm", "mixed change"], dir);
+  expectRun({
+    label: "plan-upgrade: even one extra source file refuses the whole proposal",
+    args,
+    cwd: dir,
+    exit: 1,
+    includes: ["source.js: only edits to existing regular files"],
+  });
+  expectBaseline(dir, "plan-upgrade: neither invocation touched the baseline", baseline);
+}
+
 export default function drive() {
   withFixtures(
-    ["ratchet", "ratchet", "ratchet", "ratchet", "ratchet"],
-    (counts, admission, measured, sarif, admitFrom) => {
+    ["ratchet", "ratchet", "ratchet", "ratchet", "ratchet", "ratchet"],
+    (counts, admission, measured, sarif, admitFrom, upgrade) => {
       driveExternal(counts);
       driveCounts(counts);
       driveAdmission(admission);
       driveMeasured(measured);
       driveSarif(sarif);
       driveAdmitFrom(admitFrom);
+      driveUpgrade(upgrade);
     },
   );
 }
