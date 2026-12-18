@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "issue": 828,
+  "reviewer": "omp task Review828",
+  "changedHash": "ef448aadf3d255c06f0f66792dba7d9a26ad00cb815b8ab332912a16626e2224",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/core/src/lint-preset-rows.ts",
+      "line": 507,
+      "summary": "A module with checkstyle.skip=true or a configured outputFile silently disappears from the ratchet: Maven 3.9.16 returned success and the fixture baseline fell from eight violations to one, so require a fresh report for every reactor module and add a rejecting test for partial success.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/core/src/lint-preset-rows.ts",
+      "line": 503,
+      "summary": "An existing plugin configLocation overrides the generated Checkstyle config despite the command-line property: google_checks.xml produced 121 violations instead of eight in the fixture, so isolate the preset from inherited plugin configuration or reject conflicting configuration explicitly and test that case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "blocker",
+      "file": "packages/core/src/lint-preset-rows.ts",
+      "line": 520,
+      "summary": "The marker goal inherits an existing Properties plugin outputFile and can destroy project files: Maven 3.9.16 replaced src/main/resources/build.properties with just #Properties while the baseline succeeded, so use a non-writing reactor inventory or isolate marker output from POM overrides before invoking the goal.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/core/src/lint-preset-rows.ts",
+      "line": 499,
+      "summary": "The guard validates only markers it finds, so a child POM redirecting Properties outputFile bypasses both checks: the skipped-module and conflicting-config reproductions again succeeded with one and 121 findings respectively, so obtain an authoritative reactor inventory and reject missing markers or unmatched reports with regression tests.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/core/src/lint-preset-rows.ts",
+      "line": 500,
+      "summary": "The configLocation comparison rejects valid symlinked working directories: Maven reported /var/... while pwd -P returned /private/var/... for the unchanged fixture, so canonicalize the working directory before starting Maven and add a symlink regression test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/core/src/lint-preset-rows.ts",
+      "line": 505,
+      "summary": "The event guard accepts a complete set of reports with missing test coverage: an existing Checkstyle sourceDirectories restricted to src/main/java or excludes matching Probe.java reduced the fixture baseline from eight violations to one, so validate effective source selection and reject conflicting overrides with regression tests.",
+      "resolution": "fixed"
+    }
+  ]
+}

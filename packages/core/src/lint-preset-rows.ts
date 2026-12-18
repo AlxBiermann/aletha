@@ -21,9 +21,9 @@ export interface LintConfigFile {
  */
 export type LintStep = SarifStep & { readonly install: string };
 
-/** A build tool's lint preset at a root: its steps and the config `init` writes for them. */
+/** Steps resolved by the build tool itself, like Maven plugins, need no `install`. */
 export interface LintPreset {
-  readonly steps: readonly LintStep[];
+  readonly steps: readonly SarifStep[];
   readonly config: LintConfigFile;
 }
 
@@ -34,10 +34,10 @@ export interface LintPreset {
  * configures itself, which `init` cannot write.
  */
 export interface LintPresetRow {
-  readonly step: LintStep;
+  readonly step: SarifStep;
   readonly config: LintConfigFile;
   readonly instead?: readonly [entry: string, run: string];
-  readonly also?: { readonly entries: readonly string[]; readonly step: LintStep };
+  readonly also?: { readonly entries: readonly string[]; readonly step: SarifStep };
 }
 
 /** A TOML array of strings. */
@@ -453,6 +453,92 @@ const PHPMD: LintPresetRow = {
   also: { entries: PSALM_CONFIGS, step: PSALM_STEP },
 };
 
+/** Checkstyle counts enclosing statements of the same kind: the fourth has three ancestors. */
+const CHECKSTYLE_CONFIG: LintConfigFile = {
+  path: ".aletha/ratchet/checkstyle.xml",
+  text: `<?xml version="1.0"?>
+<!DOCTYPE module PUBLIC "-//Checkstyle//DTD Checkstyle Configuration 1.3//EN"
+    "https://checkstyle.org/dtds/configuration_1_3.dtd">
+<module name="Checker">
+  <module name="FileLength">
+    <property name="max" value="400"/>
+  </module>
+  <module name="TreeWalker">
+    <module name="CyclomaticComplexity">
+      <property name="max" value="10"/>
+    </module>
+    <module name="NestedIfDepth">
+      <property name="max" value="2"/>
+    </module>
+    <module name="NestedForDepth">
+      <property name="max" value="2"/>
+    </module>
+    <module name="NestedTryDepth">
+      <property name="max" value="2"/>
+    </module>
+    <module name="ParameterNumber">
+      <property name="max" value="4"/>
+    </module>
+    <module name="MethodLength">
+      <property name="max" value="60"/>
+      <property name="countEmpty" value="false"/>
+    </module>
+  </module>
+</module>
+`,
+};
+
+/**
+ * A POM can skip Checkstyle, redirect its output or change its rules despite -D. Read Maven's
+ * own configuration events, not a second output plugin (its paths can be overridden too).
+ * Each coordinate must occur twice, once per goal, with exactly one fresh report. Only stdout
+ * from the plugin manager is inspected; never print or persist the configuration trace.
+ */
+function checkstyleReports(): string {
+  return [
+    `set -- ${REPORTS}*.sarif && printf '%s\\n' "$trace" |`,
+    `awk -v root="$(pwd -P)/" -v count="$#" '`,
+    `$1 == "[DEBUG]" && $2 == "(f)" {`,
+    `if ($3 == "project" && $5 == "MavenProject:") { id=$6; gsub(/:/,"@",id); seen[id]++ }`,
+    `if ($3 == "configLocation") { configs++; sub(/^.*configLocation = /,"");`,
+    `if ($0 != root "${CHECKSTYLE_CONFIG.path}") bad="conflicting configLocation" }`,
+    `if ($3 == "includes") { patterns++; if ($5 != "**/*.java") bad="restricted includes" }`,
+    `if ($3 == "sourceDirectories" || $3 == "excludes" ||`,
+    `($3 == "excludeGeneratedSources" && $5 != "false")) bad="overridden source selection";`,
+    `if ($3 == "skipAddSource" || $3 == "skip" || $3 == "skipExec") {`,
+    `flags++; if ($5 != "false") bad="skipped goal" } }`,
+    `END { for (id in seen) { modules++; file="${REPORTS}checkstyle-" id ".sarif";`,
+    `if (seen[id] != 2 || (getline line < file) != 1) bad="missing report for " id; close(file) }`,
+    `if (!modules || modules != count || configs != modules || patterns != modules || flags != 3*modules || bad) {`,
+    `print "Checkstyle: incomplete reactor or POM override:", bad; exit 1 } }' >&2`,
+  ].join(" ");
+}
+
+/**
+ * The plugin has no user property for `includeTestSourceDirectory`. Add each project's test
+ * source directory to its source roots for this invocation only. Single quotes leave expansion
+ * to Maven: one root config and one log per reactor coordinate, even with repeated artifact ids.
+ */
+function checkstyleRun(maven: string): string {
+  const root = "${maven.multiModuleProjectDirectory}";
+  const moduleId = "${project.groupId}@${project.artifactId}@${project.version}";
+  return [
+    "cd -P . &&",
+    `trace=$(${maven} -B -q org.codehaus.mojo:build-helper-maven-plugin:3.9.0:add-source`,
+    "'-Dsources=${project.build.testSourceDirectory}'",
+    "-Dorg.slf4j.simpleLogger.log.org.apache.maven.plugin.internal.DefaultMavenPluginManager=debug",
+    "org.apache.maven.plugins:maven-checkstyle-plugin:3.6.0:check",
+    `'-Dcheckstyle.config.location=${root}/${CHECKSTYLE_CONFIG.path}'`,
+    "'-Dcheckstyle.includes=**/*.java'",
+    "-Dcheckstyle.output.format=sarif -Dcheckstyle.failOnViolation=false",
+    "-Dcheckstyle.consoleOutput=false -Dcheckstyle.console=false",
+    "-Dcheckstyle.includeResources=false -Dcheckstyle.includeTestResources=false",
+    `'-Dcheckstyle.output.file=${root}/${REPORTS}checkstyle-${moduleId}.sarif')`,
+    `|| { status=$?; printf '%s\\n' "$trace" | grep '^\\[ERROR\\]' >&2; exit "$status"; };`,
+    checkstyleReports(),
+  ].join(" ");
+}
+
 export const LINT_PRESET_ROWS: Readonly<Partial<Record<BuildToolName, LintPresetRow>>> = {
   uv: ruff("uv run --no-sync ruff", "uv.lock", "`uv add --dev ruff`"),
   poetry: ruff("poetry run ruff", "poetry.lock", "`poetry add --group dev ruff`"),
@@ -464,6 +550,16 @@ export const LINT_PRESET_ROWS: Readonly<Partial<Record<BuildToolName, LintPreset
   go: GOLANGCI_LINT,
   cargo: CLIPPY,
   composer: PHPMD,
+  maven: {
+    step: {
+      id: "checkstyle",
+      run: checkstyleRun("mvn"),
+      phase: "exec",
+      admission: [".aletha/gate.json", "pom.xml"],
+    },
+    instead: ["mvnw", checkstyleRun("./mvnw")],
+    config: CHECKSTYLE_CONFIG,
+  },
 };
 
 /**

@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 1057,
+  "reviewer": "omp task UpgradeReview",
+  "changedHash": "1a9f7db2e005ae4e39a97ac2f52e1a7f05c0529b3f55cab4f9c5336f11f3ab20",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "blocker",
+      "file": "packages/cli/src/ratchet/upgrade-git.ts",
+      "line": 108,
+      "summary": "Git status executed a configured clean filter in an initialized submodule and still emitted a proposal; prevent recursive status from running unsanitized filters by checking each submodule under its own hardened Git configuration.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "blocker",
+      "file": "packages/cli/src/ratchet/base.ts",
+      "line": 36,
+      "summary": "With GIT_CONFIG=/dev/null, filter discovery missed the repository's clean filter while status executed it and the planner succeeded; remove GIT_CONFIG from bounded Git reads so discovery and status use the same configuration.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/ratchet/upgrade-git.ts",
+      "line": 114,
+      "summary": "The planner accepted both a nonignored untracked file hidden by a submodule's status.showUntrackedFiles=no and a modified assume-unchanged submodule file; apply the full untracked and index checks recursively to initialized submodules.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/ratchet/upgrade-git.ts",
+      "line": 20,
+      "summary": "With core.checkStat=minimal and core.trustctime=false the planner accepted an unstaged same-size configuration replacement with its original mtime; force full stat and ctime checks and add a rejecting regression case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/ratchet/upgrade-git.ts",
+      "line": 127,
+      "summary": "JSON.stringify emits Unicode escapes that Git's --stdin-paths rejects, causing a clean eligible candidate with an unchanged vertical-tab filename to fail with 'line is badly quoted'; use Git-compatible C quoting for all control bytes and add a regression case.",
+      "resolution": "fixed"
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "issue": 1076,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Default and independently adjusted Noul cutoffs are strict, including at the endpoints of the uncertain interval",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/decision-read.test.ts -t 'Noul cutoffs'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1076/P1.txt",
+      "sourceHash": "aec134f30db38b3ba450580fd26163fdad8fef0782da1ee19c120a1006b3f8c1",
+      "changeHash": "519bc8f3cce480b5b637db776ecae179f581b77008c7c0d38d7709451a5d9768"
+    },
+    {
+      "id": "P2",
+      "claim": "With a yes, the selected option passes at the default or custom minimum and fails just below it regardless of confidence",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/decision-read.test.ts -t 'selected probability'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1076/P2.txt",
+      "sourceHash": "aec134f30db38b3ba450580fd26163fdad8fef0782da1ee19c120a1006b3f8c1",
+      "changeHash": "519bc8f3cce480b5b637db776ecae179f581b77008c7c0d38d7709451a5d9768"
+    },
+    {
+      "id": "P3",
+      "claim": "No and unsure companions veto the same near-certain Choice even at 0.7; just above 0.7 allows it",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/decision-read.test.ts -t 'companion veto'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1076/P3.txt",
+      "sourceHash": "aec134f30db38b3ba450580fd26163fdad8fef0782da1ee19c120a1006b3f8c1",
+      "changeHash": "519bc8f3cce480b5b637db776ecae179f581b77008c7c0d38d7709451a5d9768"
+    },
+    {
+      "id": "P4",
+      "claim": "The static gate passes after independent review",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1076/P4.txt",
+      "sourceHash": "dcf3e9568f1a41819f92a160528d10ee0837f56228e96e4662a45fcea96fe037",
+      "changeHash": "519bc8f3cce480b5b637db776ecae179f581b77008c7c0d38d7709451a5d9768"
+    }
+  ]
+}

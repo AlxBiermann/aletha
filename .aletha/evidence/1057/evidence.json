@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "issue": 1057,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Two identical proposals bind the resolved base and each changed blob, list complexity 11 and the new ruff count, and leave the worktree, baseline and index unchanged",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/ratchet/plan-upgrade.test.ts -t 'proposes the pinned config change'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1057/P1.txt",
+      "sourceHash": "cc285068e8685a31b0669c959f3c30d3a8c919f6230a755bc72efa3e48208990",
+      "changeHash": "1a9f7db2e005ae4e39a97ac2f52e1a7f05c0529b3f55cab4f9c5336f11f3ab20"
+    },
+    {
+      "id": "P2",
+      "claim": "Unsafe Git changes, unprotected files, stale refs and bad snapshot inputs exit 1 with diagnostics and no proposal",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/ratchet/plan-upgrade.test.ts -t 'refuses an unsafe proposal'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1057/P2.txt",
+      "sourceHash": "cc285068e8685a31b0669c959f3c30d3a8c919f6230a755bc72efa3e48208990",
+      "changeHash": "1a9f7db2e005ae4e39a97ac2f52e1a7f05c0529b3f55cab4f9c5336f11f3ab20"
+    },
+    {
+      "id": "P3",
+      "claim": "Exact phase union and measured additions preserve cleared history; malformed, stale, colliding, inflated and oversized data fail closed",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/baseline-upgrade.test.ts -t 'upgrade snapshots'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1057/P3.txt",
+      "sourceHash": "cc285068e8685a31b0669c959f3c30d3a8c919f6230a755bc72efa3e48208990",
+      "changeHash": "1a9f7db2e005ae4e39a97ac2f52e1a7f05c0529b3f55cab4f9c5336f11f3ab20"
+    },
+    {
+      "id": "P4",
+      "claim": "The real ratchet drive prints a plan-upgrade proposal, refuses a committed source addition and preserves the baseline",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs ratchet",
+      "expectExit": 0,
+      "expectOutput": "plan-upgrade",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1057/P4.txt",
+      "sourceHash": "cc285068e8685a31b0669c959f3c30d3a8c919f6230a755bc72efa3e48208990",
+      "changeHash": "1a9f7db2e005ae4e39a97ac2f52e1a7f05c0529b3f55cab4f9c5336f11f3ab20"
+    },
+    {
+      "id": "P5",
+      "claim": "The complete static gate accepts the reviewed ratchet planner and its evidence",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1057/P5.txt",
+      "sourceHash": "ca9f28284a90480218fdf895ac5770bad28700a86e2b02cade4f0c35e0ddd6d4",
+      "changeHash": "1a9f7db2e005ae4e39a97ac2f52e1a7f05c0529b3f55cab4f9c5336f11f3ab20"
+    }
+  ]
+}

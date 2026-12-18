@@ -1,0 +1,182 @@
+{
+  "$schema": "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "downloadUri": "https://github.com/checkstyle/checkstyle/releases/",
+          "fullName": "Checkstyle",
+          "informationUri": "https://checkstyle.org/",
+          "language": "en",
+          "name": "Checkstyle",
+          "organization": "Checkstyle",
+          "rules": [],
+          "semanticVersion": "9.3",
+          "version": "9.3"
+        }
+      },
+      "results": [
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "/private/tmp/aletha-828.U78LuN4D/reactor/nested/tests/src/test/java/Probe.java"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "File length is 401 lines (max allowed is 400)."
+          },
+          "ruleId": "maxLen.file"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "/private/tmp/aletha-828.U78LuN4D/reactor/nested/tests/src/test/java/Probe.java"
+                },
+                "region": {
+                  "startColumn": 10,
+                  "startLine": 2
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "More than 4 parameters (found 5)."
+          },
+          "ruleId": "maxParam"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "/private/tmp/aletha-828.U78LuN4D/reactor/nested/tests/src/test/java/Probe.java"
+                },
+                "region": {
+                  "startColumn": 5,
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Cyclomatic Complexity is 11 (max allowed is 10)."
+          },
+          "ruleId": "cyclomaticComplexity"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "/private/tmp/aletha-828.U78LuN4D/reactor/nested/tests/src/test/java/Probe.java"
+                },
+                "region": {
+                  "startColumn": 30,
+                  "startLine": 16
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Nested if-else depth is 3 (max allowed is 2)."
+          },
+          "ruleId": "nested.if.depth"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "/private/tmp/aletha-828.U78LuN4D/reactor/nested/tests/src/test/java/Probe.java"
+                },
+                "region": {
+                  "startColumn": 42,
+                  "startLine": 17
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Nested for depth is 3 (max allowed is 2)."
+          },
+          "ruleId": "nested.for.depth"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "/private/tmp/aletha-828.U78LuN4D/reactor/nested/tests/src/test/java/Probe.java"
+                },
+                "region": {
+                  "startColumn": 27,
+                  "startLine": 18
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Nested try depth is 3 (max allowed is 2)."
+          },
+          "ruleId": "nested.try.depth"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "/private/tmp/aletha-828.U78LuN4D/reactor/nested/tests/src/test/java/Probe.java"
+                },
+                "region": {
+                  "startColumn": 5,
+                  "startLine": 20
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Method count length is 61 lines (max allowed is 60)."
+          },
+          "ruleId": "maxLen.method"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "/private/tmp/aletha-828.U78LuN4D/reactor/nested/tests/src/test/java/Probe.java"
+                },
+                "region": {
+                  "startColumn": 10,
+                  "startLine": 83
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "More than 4 parameters (found 5)."
+          },
+          "ruleId": "maxParam"
+        }
+      ]
+    }
+  ]
+}

@@ -1,4 +1,5 @@
 import { Command } from "commander";
+import { planUpgradeCommand } from "./plan-upgrade.ts";
 import { runRatchet } from "./ratchet.ts";
 
 const DEFAULT_BASELINE_PATH = ".aletha/baseline.json";
@@ -98,5 +99,6 @@ export function ratchetCommand(): Command {
     const run = { eslintJson, sarif, baseline, admit, admitFrom, measure: measure === true };
     process.exitCode = runRatchet(action, run);
   });
+  ratchet.addCommand(planUpgradeCommand(DEFAULT_BASELINE_PATH));
   return ratchet;
 }

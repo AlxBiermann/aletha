@@ -1,0 +1,43 @@
+{
+  "$schema": "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "downloadUri": "https://github.com/checkstyle/checkstyle/releases/",
+          "fullName": "Checkstyle",
+          "informationUri": "https://checkstyle.org/",
+          "language": "en",
+          "name": "Checkstyle",
+          "organization": "Checkstyle",
+          "rules": [],
+          "semanticVersion": "9.3",
+          "version": "9.3"
+        }
+      },
+      "results": [
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "/private/tmp/aletha-828.U78LuN4D/reactor/main/src/main/java/Main.java"
+                },
+                "region": {
+                  "startColumn": 19,
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "More than 4 parameters (found 5)."
+          },
+          "ruleId": "maxParam"
+        }
+      ]
+    }
+  ]
+}
