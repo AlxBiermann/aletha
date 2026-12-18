@@ -5,6 +5,7 @@ import { missingTaskProofs, normaliseTaskCriteria, renderTaskPr, runFailure } fr
 import type { EvidenceRun, FrozenCriteria } from "@aletha/core";
 import { branchChangeKey, locked, readBundle } from "../evidence/index.ts";
 import type { TicketRepo } from "../evidence/index.ts";
+import { readReview } from "../review/index.ts";
 import { readFrozen, sha256 } from "./start.ts";
 import { TaskFailure } from "./store.ts";
 import type { Task } from "./store.ts";
@@ -36,7 +37,7 @@ function requireCurrent(task: Task, runs: readonly EvidenceRun[], current: strin
 /** Read the complete publication under the evidence lock, before pushing or opening a connection. */
 export function verifiedDescription(repo: TicketRepo, task: Task) {
   const { root, state, issue, shownIn, base } = repo;
-  const current = branchChangeKey(root, base);
+  const current = branchChangeKey(root, base, repo.inTreeTracker);
   return locked(repo, () => {
     const frozen = readFrozen(state, issue);
     if (frozen === null) refuse("missing frozen proof criteria");
@@ -55,6 +56,7 @@ export function verifiedDescription(repo: TicketRepo, task: Task) {
       body: task.body,
       frozen,
       verifiedAt: frozen.verified.at,
+      review: readReview(repo, () => current),
       runs,
       transcriptOf,
       strip: stripVTControlCharacters,

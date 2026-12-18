@@ -90,7 +90,7 @@ function localRatchet(cli: string, sources: RatchetSources): InitialGateCheck {
 /**
  * The `.aletha/gate.json` of a repository's local folder: one row per script among `lint`,
  * `typecheck` and `test` it has (`initialGateConfig`'s commands), the local ratchet, then the
- * built-ins `skills`, `corrections`, `feature-map` and `evidence`. No build tool rows, `--base`
+ * built-ins `skills`, `corrections`, `feature-map`, `evidence` and `review`. No build tool rows, `--base`
  * or `map-drift`: neither the baseline nor the maps are in git. Throws
  * `initialGateConfig`'s `InitGateError` for a blank or multi-line `cli` or `scripts.run`.
  */
@@ -114,6 +114,7 @@ export function localGateConfig({
       ...(typescript === null ? [] : [localRatchet(cli.trim(), { typescript, presets })]),
       ...checks.filter(({ use, id }) => use !== undefined && id !== "map-drift"),
       { id: "evidence", use: "aletha/evidence" },
+      { id: "review", use: "aletha/review" },
     ],
     stop: {
       next: `Fix the cause. If blocked on a human decision, run \`${cli} task block {issue} "<question, options, your recommendation>"\`.`,

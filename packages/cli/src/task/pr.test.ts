@@ -10,7 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { localPolicy } from "@aletha/core";
+import { localGateConfig, localPolicy } from "@aletha/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { localFolder } from "../local/index.ts";
 import { initScratchGit, runCli } from "../testing/index.ts";
@@ -36,8 +36,8 @@ afterEach(() => {
   for (const path of dirs.splice(0)) rmSync(path, { recursive: true, force: true });
 });
 
-/** A verified task with external state, a separate local bare repository and a nested base name. */
-function setup(done = true) {
+/** A task with a separate local bare repository and a nested base name. */
+function setup(done = true, inTree = false) {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "aletha-pr-")));
   dirs.push(dir);
   const cwd = join(dir, "app");
@@ -63,8 +63,7 @@ function setup(done = true) {
     ).trim();
   git("commit", "--allow-empty", "-qm", "base");
   git("remote", "add", "team", remote);
-  git("push", "team", "main:refs/heads/release/v1");
-  const state = join(localFolder(cwd), ".aletha");
+  const state = join(inTree ? cwd : localFolder(cwd), ".aletha");
   mkdirSync(state, { recursive: true });
   const policy = localPolicy({ base: "refs/remotes/team/release/v1" });
   const configure = (fields: object) => {
@@ -75,6 +74,11 @@ function setup(done = true) {
     join(state, "gate.json"),
     JSON.stringify({ schema: 1, checks: [{ id: "report", run: "test -f report.txt" }] }),
   );
+  if (inTree) {
+    git("add", ".aletha");
+    git("commit", "-qm", "configure tracker");
+  }
+  git("push", "team", "main:refs/heads/release/v1");
   const cli = (...args: string[]) => {
     const result = runCli(args, { cwd, env });
     expect(result.status, result.output).toBe(0);
@@ -105,7 +109,7 @@ function setup(done = true) {
   const record = () => readFileSync(join(state, "tasks/1.json"), "utf8");
   const tip = () =>
     git("--git-dir", remote, "for-each-ref", "--format=%(objectname)", `refs/heads/${branch}`);
-  return { cwd, git, cli, state, remote, configure, branch, record, tip };
+  return { cwd, env, git, cli, state, remote, configure, branch, record, tip };
 }
 
 interface Repo {
@@ -168,6 +172,73 @@ async function refused(repo: Repo, message: string, request: Request = {}) {
 }
 
 describe("aletha task pr", { timeout: 30_000 }, () => {
+  it.each([false, true])(
+    "task done requires review despite a same-name tag and task pr publishes a current review (in-tree: %s)",
+    async (inTree) => {
+      const repo = setup(false, inTree);
+      const { cwd, env, cli, state, record } = repo;
+      writeFileSync(join(cwd, "export.js"), "export const rows = 1;\n");
+      repo.git("tag", repo.branch);
+      const checks = localGateConfig({ cli: "aletha" }).checks.filter(
+        ({ id }) => id === "evidence" || id === "review",
+      );
+      writeFileSync(join(state, "gate.json"), JSON.stringify({ schema: 1, checks }));
+      repo.git("add", "export.js", ...(inTree ? [".aletha/gate.json"] : []));
+      repo.git("commit", "-qm", "export rows");
+      const file = join(state, "evidence/1/review.json");
+      const refusedDone = () => {
+        const result = runCli(["task", "done"], {
+          cwd,
+          env: { ...env, GITHUB_ACTIONS: "true", GITHUB_HEAD_REF: "main" },
+        });
+        expect(result.status, result.output).toBe(1);
+        expect(result.output).toContain("gate: RED (review)");
+        expect(result.output).toContain(inTree ? ".aletha/evidence/1/review.json" : file);
+        expect(JSON.parse(record())).toMatchObject({ status: "In progress" });
+        return result.output;
+      };
+      expect(refusedDone()).toContain("review-task");
+      const review = {
+        schema: 1,
+        issue: 1,
+        reviewer: "second agent",
+        changedHash: cli("review", "hash").trim(),
+        verdict: "changes-requested",
+        findings: [
+          {
+            severity: "major",
+            file: "report.txt",
+            line: 1,
+            summary: "missing rows",
+            resolution: "ticket:#9",
+          },
+        ],
+      };
+      const stale = JSON.stringify({ ...review, changedHash: "a".repeat(64) });
+      writeFileSync(file, stale);
+      expect(refusedDone()).toContain("changedHash is stale");
+      writeFileSync(file, JSON.stringify(review));
+      expect(cli("task", "done")).toContain("verified: #1");
+      expect(JSON.parse(record())).toMatchObject({ status: "Done" });
+      expect(cli("review", "check")).toContain("current");
+      expect(cli("evidence", "check")).toContain("evidence ok: 2 run(s)");
+      expect(cli("task", "done")).toContain("verified: #1");
+      writeFileSync(file, "{");
+      await refused(repo, "review.json: invalid JSON");
+      writeFileSync(file, stale);
+      await refused(repo, "review.json: changedHash is stale");
+      writeFileSync(file, JSON.stringify(review));
+      const result = await publish(repo);
+      expect(result.code, result.output.join("\n")).toBe(0);
+      expect(cli("review", "hash").trim()).toBe(review.changedHash);
+      expect(result.calls[1]?.body).toMatchObject({
+        body: expect.stringMatching(
+          /## Evidence[\s\S]+## Review[\s\S]+second agent[\s\S]+changes-requested[\s\S]+report.txt:1[\s\S]+missing rows[\s\S]+ticket:#9/,
+        ) as unknown,
+      });
+    },
+  );
+
   it("pushes the verified task and opens a draft pull request with both proof transcripts", async () => {
     const repo = setup();
     const { git, branch, tip, cli, record } = repo;
