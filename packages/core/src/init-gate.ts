@@ -5,14 +5,14 @@
  * repository, passes what it found, and writes the results. See docs/architecture/init-gate.md.
  */
 import { CORRECTIONS_PATH } from "./correction.ts";
-import { CHECK_ID, CHECK_ID_MESSAGE, DEFAULT_BASE } from "./gate-config.ts";
-import {
-  REPORTS,
-  phaseAndAdmissionIssues,
-  reportsFolder,
-  stepIntoReports,
-} from "./init-sarif-step.ts";
+import { DEFAULT_BASE } from "./gate-config.ts";
+import { buildCheckIssues, checkedSteps, lineIssues, refuse } from "./init-gate-validation.ts";
+import type { InitialBuildCheck, RatchetCommandLines } from "./init-gate-validation.ts";
+import { reportsFolder, stepIntoReports } from "./init-sarif-step.ts";
 import type { SarifStep } from "./init-sarif-step.ts";
+
+export { InitGateError } from "./init-gate-validation.ts";
+export type { InitialBuildCheck, RatchetCommandLines } from "./init-gate-validation.ts";
 
 /** The ESLint config the `ratchet` row passes with `--config`; ESLint never discovers this name. */
 export const RATCHET_ESLINT_CONFIG_PATH = "eslint.config.ratchet.mjs";
@@ -48,7 +48,7 @@ const ADMISSION_PATHS = [
 const RATCHET_CONFIG_FOLDER = ".aletha/ratchet";
 
 const JS_EXTENSIONS = ["js", "mjs", "cjs", "jsx"];
-const TS_EXTENSIONS = ["ts", "mts", "cts", "tsx"];
+const TS_EXTENSIONS = [...JS_EXTENSIONS, "ts", "mts", "cts", "tsx"];
 /**
  * Dependency and build-output folders the ratchet never judges, at any depth (with `.aletha` at
  * the root): the ESLint config, the edit filter and the lint presets' configs ignore them alike.
@@ -70,7 +70,7 @@ export const RATCHET_IGNORED_FOLDERS: readonly string[] = [
 const SCRIPT_CHECKS = ["lint", "typecheck", "test"] as const;
 
 /** The presets a stack adds to `node`, which every repository gets. */
-const STACK_PRESETS = ["react", "electron", "solid"] as const;
+const STACK_PRESETS = ["react", "electron", "solid", "angular"] as const;
 export type InitPreset = (typeof STACK_PRESETS)[number];
 
 const PRESETS_OF_STACK: Readonly<Record<string, readonly InitPreset[]>> = {
@@ -78,6 +78,36 @@ const PRESETS_OF_STACK: Readonly<Record<string, readonly InitPreset[]>> = {
   next: ["react"],
   electron: ["electron"],
   solid: ["solid"],
+  angular: ["angular"],
+};
+
+interface TemplatePreset {
+  readonly extension: string;
+  readonly typescript: boolean;
+  /** Local binding to module specifier, also the install order. */
+  readonly imports: Readonly<Record<string, string>>;
+  readonly entries: string;
+}
+
+const TEMPLATE_PRESETS: Partial<Record<InitPreset, TemplatePreset>> = {
+  angular: {
+    extension: "html",
+    typescript: true,
+    imports: {
+      templateParser: "@angular-eslint/template-parser",
+      angularTemplate: "@angular-eslint/eslint-plugin-template",
+    },
+    entries: `  {
+    files: ["**/*.ts"],
+    processor: angularTemplate.processors["extract-inline-html"],
+  },
+  {
+    files: ["**/*.html"],
+    languageOptions: { parser: templateParser },
+    plugins: { aletha },
+    rules: { ...aletha.configs.node.rules },
+  },`,
+  },
 };
 
 /** One row of the planned gate config, in the form `.aletha/gate.json` holds it. */
@@ -96,27 +126,13 @@ export interface InitialGateConfig {
   readonly checks: readonly InitialGateCheck[];
 }
 
-/** How the target repository runs things; each a command line: one line, not blank. */
-export interface RatchetCommandLines {
-  /** The Aletha CLI, for example `pnpm exec aletha`. */
-  readonly cli: string;
-  /** The repository's ESLint, for example `pnpm exec eslint`; optional with a SARIF step. */
-  readonly eslint?: string;
-  /** The linters that write SARIF, in this order after ESLint; none when absent. */
-  readonly sarifSteps?: readonly SarifStep[];
+/** File selection shared by both gate modes and their ESLint install instructions. */
+export interface RatchetSources {
+  readonly typescript: boolean;
+  readonly presets?: readonly InitPreset[];
 }
 
-/**
- * A build tool's row of the planned gate, run in phase `exec`: each value one line, not blank. A
- * configured tool's row (`config-rows.ts`) has a `fix` too.
- */
-export interface InitialBuildCheck {
-  readonly id: string;
-  readonly run: string;
-  readonly fix?: string;
-}
-
-export interface InitialGateInput {
+export interface InitialGateInput extends RatchetSources {
   /** The Aletha CLI, for example `pnpm exec aletha`. */
   readonly cli: string;
   /** The repository's ESLint, for example `pnpm exec eslint`; without it no `ratchet` row. */
@@ -126,8 +142,6 @@ export interface InitialGateInput {
    * `pnpm run`; without them no script rows (a root without `package.json`).
    */
   readonly scripts?: { readonly names: readonly string[]; readonly run: string };
-  /** Whether the ratchet config judges TypeScript files too (`RatchetEslintInput.typescript`). */
-  readonly typescript: boolean;
   /** The build tools' rows, in this order after the script rows; none when absent. */
   readonly buildChecks?: readonly InitialBuildCheck[];
   /** The ratchet's SARIF linters (`RatchetCommandLines.sarifSteps`); none when absent. */
@@ -157,36 +171,7 @@ export interface RatchetCommands {
   readonly admit: string;
 }
 
-/** Input a planner refuses; `issues` holds one `<key>: <message>` line per problem. */
-export class InitGateError extends Error {
-  readonly issues: readonly string[];
-
-  constructor(issues: readonly string[]) {
-    super(issues.join("\n"));
-    this.name = "InitGateError";
-    this.issues = issues;
-  }
-}
-
-const LINE_BREAK = /[\n\r\u2028\u2029]/;
-
-/** One issue per key of `lines` whose value is blank, has a line break or a NUL byte. */
-function lineIssues(lines: Readonly<Record<string, string>>): string[] {
-  return Object.entries(lines).flatMap(([key, value]) => {
-    if (value.trim() === "") return [`${key}: must not be blank`];
-    if (LINE_BREAK.test(value) || value.includes("\0")) return [`${key}: must be one line`];
-    return [];
-  });
-}
-
-function refuse(issues: readonly string[]): void {
-  if (issues.length > 0) throw new InitGateError(issues);
-}
-
-/**
- * The presets the ratchet config adds to `node` for a detected stack: `react` for `vite-react` and
- * `next`, `electron` for `electron`, `solid` for `solid`, none for `node` or a stack no preset covers.
- */
+/** The presets for one detected stack; none for `node` or a stack no preset covers. */
 export function presetsForStack(stack: string): readonly InitPreset[] {
   return Object.hasOwn(PRESETS_OF_STACK, stack) ? (PRESETS_OF_STACK[stack] ?? []) : [];
 }
@@ -198,12 +183,24 @@ export function presetsForStacks(stacks: readonly string[]): readonly InitPreset
   );
 }
 
-/**
- * The extensions of the files the ratchet config judges; its `files` and the `edit` command's
- * filter must agree, or `ratchet check --files` refuses a file ESLint did not lint.
- */
-function sourceExtensions(typescript: boolean): readonly string[] {
-  return [...JS_EXTENSIONS, ...(typescript ? TS_EXTENSIONS : [])];
+/** Inline templates need TypeScript even at a workspace root without its own tsconfig. */
+function languages({ typescript, presets = [] }: RatchetSources) {
+  const templates = presets.flatMap((preset) => TEMPLATE_PRESETS[preset] ?? []);
+  const ts = typescript || templates.some((template) => template.typescript);
+  return { templates, ts, scripts: ts ? TS_EXTENSIONS : JS_EXTENSIONS };
+}
+
+/** All the files ESLint judges, including templates which have a separate parser and rules. */
+export function sourceExtensions(sources: RatchetSources): readonly string[] {
+  const { scripts, templates } = languages(sources);
+  return [...scripts, ...templates.map(({ extension }) => extension)];
+}
+
+/** Packages the config imports in addition to the Aletha plugin. */
+export function ratchetDependencies(sources: RatchetSources): readonly string[] {
+  const { ts, templates } = languages(sources);
+  const imports = templates.flatMap((template) => Object.values(template.imports));
+  return ts ? ["typescript-eslint", ...imports] : imports;
 }
 
 /**
@@ -257,44 +254,6 @@ function admissionPaths(eslint: boolean, steps: readonly SarifStep[]): readonly 
   return [...new Set([...npm, RATCHET_CONFIG_FOLDER, ...paths])];
 }
 
-/** The issue of a step's `id` at `key`: blank, multi-line, not kebab-case, or one of `ids`. */
-function stepIdIssues(key: string, id: string, ids: ReadonlySet<string>): string[] {
-  const line = lineIssues({ [key]: id });
-  if (line.length > 0) return line;
-  if (!CHECK_ID.test(id)) return [`${key}: ${CHECK_ID_MESSAGE}`];
-  return ids.has(id) ? [`${key}: ${JSON.stringify(id)} repeats the id of another step`] : [];
-}
-
-/** The issue of a step's `run` at `key`: blank, multi-line, or without `{reports}`. */
-function stepRunIssues(key: string, run: string): string[] {
-  const line = lineIssues({ [key]: run });
-  if (line.length > 0) return line;
-  return run.includes(REPORTS) ? [] : [`${key}: must write its SARIF logs into ${REPORTS}`];
-}
-
-/** The issues of the step at `key`, whose `id` must not be among `ids`. */
-function stepIssues(step: SarifStep, key: string, ids: ReadonlySet<string>): string[] {
-  return [
-    ...stepIdIssues(`${key}.id`, step.id, ids),
-    ...stepRunIssues(`${key}.run`, step.run),
-    ...phaseAndAdmissionIssues(step, key),
-  ];
-}
-
-/** `sarifSteps` once each line of `lines` and every step is one the planner can run; refuses others. */
-function checkedSteps({ cli, eslint, sarifSteps = [] }: RatchetCommandLines): readonly SarifStep[] {
-  refuse(lineIssues({ cli, ...(eslint === undefined ? {} : { eslint }) }));
-  const ids = new Set<string>();
-  const issues = sarifSteps.flatMap((step, index) => {
-    const found = stepIssues(step, `sarifSteps.${String(index)}`, ids);
-    ids.add(step.id);
-    return found;
-  });
-  const none = eslint === undefined && sarifSteps.length === 0;
-  refuse(none ? ["sarifSteps: without eslint, give at least one step"] : issues);
-  return sarifSteps;
-}
-
 /**
  * The commands of baseline mode for a repository whose CLI runs as `cli`, with ESLint as `eslint`
  * and the linters `sarifSteps`: the `ratchet` row (ESLint and the `static` steps) and the
@@ -332,6 +291,16 @@ export function ratchetCommands(lines: RatchetCommandLines): RatchetCommands {
   };
 }
 
+/** Both gate modes must select exactly the files ESLint will report to `ratchet check --files`. */
+export function ratchetEditFilter(input: RatchetSources): string {
+  const ignored = [
+    ...RATCHET_IGNORED_FOLDERS.flatMap((dir) => [`${dir}/*`, `*/${dir}/*`]),
+    ".aletha/*",
+  ];
+  const sources = sourceExtensions(input).map((extension) => `*.${extension}`);
+  return `set -- && for f in {files}; do [ -f "$f" ] || continue; case "$f" in ${ignored.join("|")}) ;; ${sources.join("|")}) set -- "$@" "$f" ;; esac; done`;
+}
+
 /**
  * The `edit` of the `ratchet` row, run by `gate run --edited` and the edit hook: the edited files
  * the ratchet config judges (an existing file with one of its extensions, outside the folders it
@@ -343,13 +312,8 @@ export function ratchetCommands(lines: RatchetCommandLines): RatchetCommands {
  * refuses. The filter matters: `ratchet check --files` refuses a listed file ESLint did not
  * report, so a file the config does not judge would turn the row red.
  */
-function ratchetEdit(cli: string, eslint: string, typescript: boolean): string {
-  const ignored = [
-    ...RATCHET_IGNORED_FOLDERS.flatMap((dir) => [`${dir}/*`, `*/${dir}/*`]),
-    ".aletha/*",
-  ];
-  const sources = sourceExtensions(typescript).map((extension) => `*.${extension}`);
-  const select = `set -- && for f in {files}; do [ -f "$f" ] || continue; case "$f" in ${ignored.join("|")}) ;; ${sources.join("|")}) set -- "$@" "$f" ;; esac; done`;
+function ratchetEdit(cli: string, eslint: string, input: RatchetSources): string {
+  const select = ratchetEditFilter(input);
   const report = `mkdir -p .aletha/.cache && r=$(mktemp .aletha/.cache/ratchet-eslint-edit.XXXXXX) && trap 'rm -f "$r"' EXIT`;
   const lint = eslintInto(`${eslint.trim()} --no-warn-ignored`, '"$r"', '"$@"');
   const check = `${cli.trim()} ratchet check --files "$@" --eslint-json "$r"`;
@@ -435,12 +399,12 @@ function ratchetFix(
  * `--sarif`.
  */
 function ratchetRows(input: InitialGateInput): InitialGateCheck[] {
-  const { cli, eslint, typescript, sarifSteps = [] } = input;
+  const { cli, eslint, sarifSteps = [] } = input;
   if (eslint === undefined && sarifSteps.length === 0) return [];
   const commands = ratchetCommands(input);
   const { check, checkExec } = commands;
   const ofPhase = (phase: SarifStep["phase"]) => sarifSteps.filter((step) => step.phase === phase);
-  const edit = eslint === undefined ? {} : { edit: ratchetEdit(cli, eslint, typescript) };
+  const edit = eslint === undefined ? {} : { edit: ratchetEdit(cli, eslint, input) };
   const fix = ratchetFix(eslint !== undefined, ofPhase("static"), commands);
   return [
     ...(checkExec === undefined
@@ -452,33 +416,6 @@ function ratchetRows(input: InitialGateInput): InitialGateCheck[] {
       ? []
       : [{ id: "ratchet", run: check, ...edit, phase: "static" as const, fix }]),
   ];
-}
-
-/** The issue of a one-line build row `id`: not kebab-case as the gate requires, or in `ids`. */
-function idIssues(key: string, id: string, ids: ReadonlySet<string>): string[] {
-  if (!CHECK_ID.test(id)) return [`${key}.id: ${CHECK_ID_MESSAGE}`];
-  return ids.has(id) ? [`${key}.id: ${JSON.stringify(id)} repeats the id of another row`] : [];
-}
-
-/**
- * One issue per build row whose `id`, `run` or `fix` is blank or more than one line, whose `id` is
- * not kebab-case, or whose `id` repeats one of `taken` (the other rows' ids) or an earlier build
- * row's.
- */
-function buildCheckIssues(
-  buildChecks: readonly InitialBuildCheck[],
-  taken: readonly string[],
-): string[] {
-  const ids = new Set(taken);
-  return buildChecks.flatMap(({ id, run, fix }, index) => {
-    const key = `buildChecks.${String(index)}`;
-    const trimmed = id.trim();
-    const idLine = lineIssues({ [`${key}.id`]: id });
-    const issues = idLine.length > 0 ? idLine : idIssues(key, trimmed, ids);
-    ids.add(trimmed);
-    const lines = { [`${key}.run`]: run, ...(fix === undefined ? {} : { [`${key}.fix`]: fix }) };
-    return [...issues, ...lineIssues(lines)];
-  });
 }
 
 /**
@@ -552,25 +489,29 @@ function arrayLines(indent: string, key: string, entries: readonly string[]): st
 /**
  * The text of `eslint.config.ratchet.mjs`: the `node` preset of the plugin plus `presets` on every
  * source file, and only the `test` preset on test files (`*.test.*`, `*.spec.*` with a source
- * extension). With `typescript`, TypeScript files are judged too and every file is parsed with
- * the parser of `typescript-eslint`. `noInlineConfig`: an `eslint-disable` comment cannot hide a
+ * extension). TypeScript is enabled by detection or a preset; templates use their own parser.
+ * `noInlineConfig`: an `eslint-disable` comment cannot hide a
  * violation. The text holds no comment, since the config lints itself, and is laid out as Prettier
  * with its defaults leaves it. Throws an `InitGateError` for a blank or multi-line `plugin` and
- * for a preset other than `react`, `electron` and `solid`.
+ * for a preset outside `STACK_PRESETS`.
  */
 export function ratchetEslintConfig({ presets, typescript, plugin }: RatchetEslintInput): string {
   refuse(lineIssues({ plugin }));
   const stack = stackPresets(presets);
-  const extensions = sourceExtensions(typescript).join(",");
+  const { ts, templates, scripts } = languages({ typescript, presets: stack });
+  const extensions = scripts.join(",");
   const ignores = [...RATCHET_IGNORED_FOLDERS.map((dir) => `**/${dir}/**`), ".aletha/**"];
   return [
-    ...(typescript ? ['import tseslint from "typescript-eslint";'] : []),
+    ...(ts ? ['import tseslint from "typescript-eslint";'] : []),
+    ...templates.flatMap(({ imports }) =>
+      Object.entries(imports).map(([name, spec]) => `import ${name} from "${spec}";`),
+    ),
     `import aletha from ${JSON.stringify(plugin.trim())};`,
     "",
     `const SOURCE_FILES = ["**/*.{${extensions}}"];`,
     `const TEST_FILES = ["**/*.{test,spec}.{${extensions}}"];`,
     "const LANGUAGE = {",
-    ...(typescript ? ["  parser: tseslint.parser,"] : []),
+    ...(ts ? ["  parser: tseslint.parser,"] : []),
     "  parserOptions: { ecmaFeatures: { jsx: true } },",
     "};",
     "",
@@ -594,6 +535,7 @@ export function ratchetEslintConfig({ presets, typescript, plugin }: RatchetEsli
     "    plugins: { aletha },",
     "    rules: { ...aletha.configs.test.rules },",
     "  },",
+    ...templates.map(({ entries }) => entries),
     "];",
     "",
   ].join("\n");

@@ -8,7 +8,7 @@ covers:
   - "packages/eslint-plugin/src/rules/no-swallowed-catch*"
   - "fixtures/eslint-plugin/node/**"
   - "fixtures/eslint-plugin/node-preset.config.mjs"
-last_verified: 2026-12-17
+last_verified: 2026-12-18
 status: verified
 ---
 
@@ -71,7 +71,9 @@ status: verified
   (tag in any case, as TypeScript lowercases it; after code, or with two slashes or in a block, it
   is an ordinary comment), and a `@ts-expect-error` comment (`//` or `///` line
   starting with it, or a block whose last line starts with it after `/` and `*`; TypeScript's own
-  patterns), with or without a description. Reported, since the PRD names no exception and each
+  patterns), with or without a description. Neither exemption applies in an Angular template:
+  `<!-- @ts-expect-error -->` is a comment, both in external HTML and in the component's
+  inline template (`packages/cli/src/init/gate-plan.test.ts`). Reported, since the PRD names no exception and each
   has a home outside the file: `eslint-` directives, `/* global */`, `@ts-ignore`, `@ts-nocheck`,
   `@ts-check`, `/// <amd-module …/>`, `// @vitest-environment …`, `/*! … */` licence headers and
   JSDoc on exports. A file that needs them gets the rule `off` in a config entry after the preset.
