@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { onOneLine } from "./init-detect.ts";
 
 /** A path glob: the Stage 0 matcher (`tools/lib/glob.mjs`) treats these characters literally. */
 const globPattern = z
@@ -191,6 +190,14 @@ export class PolicyError extends Error {
   }
 }
 
+// Unlike schema paths, unknown keys come from the policy. Keep each diagnostic on one line.
+function printableKey(key: string): string {
+  return key.replace(
+    /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/gu,
+    (char) => `\\u{${(char.codePointAt(0) ?? 0).toString(16)}}`,
+  );
+}
+
 /** Validates parsed JSON against the policy schema; throws a `PolicyError` naming each key path. */
 export function parsePolicy(input: unknown): Policy {
   const result = policySchema.safeParse(input);
@@ -199,7 +206,7 @@ export function parsePolicy(input: unknown): Policy {
     result.error.issues.flatMap((issue) => {
       const path = issue.path.map(String);
       if (issue.code === "unrecognized_keys") {
-        return issue.keys.map((key) => `${[...path, onOneLine(key)].join(".")}: unknown key`);
+        return issue.keys.map((key) => `${[...path, printableKey(key)].join(".")}: unknown key`);
       }
       return `${path.length === 0 ? "(root)" : path.join(".")}: ${issue.message}`;
     }),
