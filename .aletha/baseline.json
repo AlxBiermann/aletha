@@ -43,9 +43,6 @@
     "packages/cli/src/receipt/crypto.ts": {
       "aletha/no-swallowed-catch": 1
     },
-    "packages/cli/src/skills/lint.ts": {
-      "aletha/no-swallowed-catch": 1
-    },
     "packages/cli/src/task/task.test.ts": {
       "max-lines": 1
     },
@@ -69,12 +66,6 @@
     },
     "packages/core/src/evidence.ts": {
       "aletha/no-swallowed-catch": 1
-    },
-    "packages/core/src/feature-map-scalar.ts": {
-      "aletha/no-swallowed-catch": 1
-    },
-    "packages/core/src/feature-map.ts": {
-      "complexity": 1
     },
     "packages/core/src/gate-config.test.ts": {
       "max-lines": 1
@@ -220,8 +211,8 @@
     "packages/cli/src/task/task.test.ts": {
       "max-lines": [858]
     },
-    "packages/core/src/feature-map.ts": {
-      "complexity": [15]
+    "packages/core/src/baseline.ts": {
+      "complexity": [13]
     },
     "packages/core/src/gate-config.test.ts": {
       "max-lines": [667]

@@ -240,13 +240,40 @@ export default function drive() {
   driveInTree(home, ready);
 }
 
+function recordApproval(tree, home, folder, issue) {
+  const result = spawnSync(process.execPath, [BIN, "review", "hash"], {
+    cwd: tree,
+    encoding: "utf8",
+    env: { ...ENV, ALETHA_HOME: home },
+  });
+  console.log(`$ aletha review hash\n${result.stdout}${result.stderr}exit ${result.status}`);
+  if (result.status !== 0 || !/^[a-f0-9]{64}\n$/.test(result.stdout)) {
+    throw new DriveFailure("expected the task change key");
+  }
+  writeFileSync(
+    join(folder, `.aletha/evidence/${issue}/review.json`),
+    JSON.stringify({
+      schema: 1,
+      issue,
+      reviewer: "second agent",
+      verdict: "approve",
+      changedHash: result.stdout.trim(),
+      findings: [],
+    }),
+  );
+}
+
 /** The local tracker can also live in the repository. Its own writes must not block a repeat. */
 function driveInTree(home, ready) {
   const tree = join(makeTempDir(), "tracked");
   mkdirSync(join(tree, ".aletha"), { recursive: true });
   initRepo(tree, []);
   copyFileSync(join(FIXTURES, LOCAL_POLICY), join(tree, ".aletha/policy.json"));
-  const checks = [{ id: "policy", run: "test -f .aletha/policy.json" }];
+  const checks = [
+    { id: "policy", run: "test -f .aletha/policy.json" },
+    { id: "evidence", use: "aletha/evidence" },
+    { id: "review", use: "aletha/review" },
+  ];
   writeFileSync(join(tree, ".aletha/gate.json"), JSON.stringify({ schema: 1, checks }));
   git(["add", "-A"], tree);
   git(["commit", "-q", "-m", "policy"], tree);
@@ -257,6 +284,9 @@ function driveInTree(home, ready) {
     args: ["start", "1"],
     includes: ["started: #1"],
   });
+  writeFileSync(join(tree, "export.js"), "export const rows = 1;\n");
+  git(["add", "export.js"], tree);
+  git(["commit", "-qm", "export"], tree);
   const result = spawnSync(
     process.execPath,
     [BIN, "evidence", "run", "P1", "check policy", "--", "test -f .aletha/policy.json"],
@@ -264,6 +294,7 @@ function driveInTree(home, ready) {
   );
   process.stdout.write(result.stdout + result.stderr);
   if (result.status !== 0) throw new DriveFailure("could not capture the in-tree proof");
+  recordApproval(tree, home, tree, 1);
   for (const label of [
     "finish with evidence in the tree",
     "repeat with a Done record in the tree",
@@ -626,6 +657,22 @@ function driveDone({ run, home, folder, tree, tasks, branch }) {
     includes: ["#2  In progress"],
   });
   writeFileSync(join(home, "approved"), "");
+  checks.push({ id: "review", use: "aletha/review" });
+  writeFileSync(join(folder, ".aletha/gate.json"), JSON.stringify({ schema: 1, checks }));
+  const review = join(folder, ".aletha/evidence/2/review.json");
+  run({
+    label: "done requires a review for code",
+    args,
+    exit: 1,
+    includes: [`${review} is missing`, "review-task", "gate: RED (review)"],
+  });
+  run({
+    label: "no review leaves the task In progress",
+    args: ["list", "--status", "In progress"],
+    exit: 0,
+    includes: ["#2  In progress"],
+  });
+  recordApproval(tree, home, folder, 2);
   for (const label of ["done verifies", "done verifies again"]) {
     run({
       label,

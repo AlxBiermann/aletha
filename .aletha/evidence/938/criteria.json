@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 938,
+  "hash": "93f37ce9dbb86345929f3e1f4dbd160bd0ed1e9a20294c4ac537911b7b395295",
+  "criteria": "- [ ] **P1** `review check` is green for a current record and for a Markdown-only change, each with its line: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/review -t \"review ok\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** A missing record, an unresolved blocker and a record of an earlier commit are each refused, naming the file: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/review -t \"review refuses\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** `aletha task done` stays In progress for a code change without a review record and finishes with one: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/task -t \"review\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** The built-in runs `review check` and the local gate config holds the row: `pnpm exec vitest run --config vitest.config.ts packages/core/src/gate-config.test.ts packages/core/src/init-local.test.ts -t \"review\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P5** The skill names only commands the CLI has: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify-skill -t \"names real commands\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P6** The features are driven: `for f in review task task-pr init-local gate-run correct evidence; do node .agents/skills/verify-aletha/scripts/drive.mjs $f || exit 1; done` exits 0 and its output matches `^drive evidence: ok$`.\n- [ ] **P7** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-18",
+  "changes": []
+}

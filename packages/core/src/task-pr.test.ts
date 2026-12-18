@@ -9,7 +9,7 @@ import {
   renderEvidenceSummary,
   renderTaskPr,
 } from "./index.ts";
-import type { EvidenceRun, FrozenCriteria } from "./index.ts";
+import type { EvidenceRun, FrozenCriteria, ReviewRecord } from "./index.ts";
 
 const hash = "1".repeat(64);
 const frozen: FrozenCriteria = {
@@ -84,6 +84,39 @@ describe("task pull request", () => {
     expect(renderTaskPr({ ...input, body: body.replace("feature", book) }).title).toBe(
       `${type}: Export CSV`,
     );
+  });
+
+  it("keeps the review after evidence, with findings and resolutions inside their cells", () => {
+    const review: ReviewRecord = {
+      schema: 1,
+      issue: 3,
+      changedHash: hash,
+      reviewer: "second agent",
+      verdict: "changes-requested",
+      findings: [
+        {
+          severity: "major",
+          file: "a|b",
+          line: 42,
+          summary: "first\n``second``",
+          resolution: "ticket:#9",
+        },
+        { severity: "nit", file: "c", line: null, summary: "typo" },
+      ],
+    };
+    expect(renderTaskPr(input).body).not.toContain("## Review");
+    const empty = { ...review, verdict: "approve" as const, findings: [] };
+    expect(renderTaskPr({ ...input, review: empty }).body).toMatch(
+      /Verdict: \*\*approve\*\*\.\n\nNo findings\.$/,
+    );
+    const pr = renderTaskPr({ ...input, review, transcriptOf: () => "x".repeat(30_000) });
+    expect(pr.body.length).toBeLessThanOrEqual(60_000);
+    expect(pr.body).toContain("P3 transcript omitted");
+    expect(pr.body).toContain(
+      "not on a clean checkout.\n\n## Review\n\nReviewer: `second agent`. Verdict: **changes-requested**.",
+    );
+    expect(pr.body).toContain("| major | `a\\|b:42` | ``` first ``second`` ``` | `ticket:#9` |");
+    expect(pr.body).toContain("| nit | `c` | `typo` | – |");
   });
 
   it("description too long: drops whole transcripts from the end without parsing the output", () => {

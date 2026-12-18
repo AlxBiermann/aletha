@@ -1,0 +1,82 @@
+{
+  "schema": 1,
+  "issue": 938,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Current records and Markdown-only changes pass review check with the expected line",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/review -t 'review ok'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/938/P1.txt",
+      "sourceHash": "15431950bdf24870855f0e41f19ba61682d5e164bd2595468d64fe6ee7ce6116",
+      "changeHash": "15dacf31db41cb8936953e390c623f5c650999e62028e0a67ecb51dc79275394"
+    },
+    {
+      "id": "P2",
+      "claim": "Missing, unresolved, invalid and stale records are refused by name",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/review -t 'review refuses'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/938/P2.txt",
+      "sourceHash": "15431950bdf24870855f0e41f19ba61682d5e164bd2595468d64fe6ee7ce6116",
+      "changeHash": "15dacf31db41cb8936953e390c623f5c650999e62028e0a67ecb51dc79275394"
+    },
+    {
+      "id": "P3",
+      "claim": "Task done keeps code changes In progress without review, then completes and publishes a current review",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/task -t review",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/938/P3.txt",
+      "sourceHash": "15431950bdf24870855f0e41f19ba61682d5e164bd2595468d64fe6ee7ce6116",
+      "changeHash": "15dacf31db41cb8936953e390c623f5c650999e62028e0a67ecb51dc79275394"
+    },
+    {
+      "id": "P4",
+      "claim": "The static review check requires its result line and follows evidence in new local gates",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/gate-config.test.ts packages/core/src/init-local.test.ts -t review",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/938/P4.txt",
+      "sourceHash": "15431950bdf24870855f0e41f19ba61682d5e164bd2595468d64fe6ee7ce6116",
+      "changeHash": "15dacf31db41cb8936953e390c623f5c650999e62028e0a67ecb51dc79275394"
+    },
+    {
+      "id": "P5",
+      "claim": "The task skills name real commands",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify-skill -t 'names real commands'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/938/P5.txt",
+      "sourceHash": "15431950bdf24870855f0e41f19ba61682d5e164bd2595468d64fe6ee7ce6116",
+      "changeHash": "15dacf31db41cb8936953e390c623f5c650999e62028e0a67ecb51dc79275394"
+    },
+    {
+      "id": "P6",
+      "claim": "Review, task completion and publication, local init, gates, corrections and evidence pass their real CLI drives",
+      "command": "for f in review task task-pr init-local gate-run correct evidence; do node .agents/skills/verify-aletha/scripts/drive.mjs $f || exit 1; done",
+      "expectExit": 0,
+      "expectOutput": "^drive evidence: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/938/P6.txt",
+      "sourceHash": "15431950bdf24870855f0e41f19ba61682d5e164bd2595468d64fe6ee7ce6116",
+      "changeHash": "15dacf31db41cb8936953e390c623f5c650999e62028e0a67ecb51dc79275394"
+    },
+    {
+      "id": "P7",
+      "claim": "All static checks pass on the reviewed change",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/938/P7.txt",
+      "sourceHash": "15431950bdf24870855f0e41f19ba61682d5e164bd2595468d64fe6ee7ce6116",
+      "changeHash": "15dacf31db41cb8936953e390c623f5c650999e62028e0a67ecb51dc79275394"
+    }
+  ]
+}

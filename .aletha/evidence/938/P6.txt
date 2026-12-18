@@ -1,0 +1,3144 @@
+## off a task branch
+$ aletha review check   (cwd: temp copy)
+review ok: not required (branch "main" is not agent/<N>-…)
+exit 0
+ok
+
+## empty diff
+$ aletha review hash   (cwd: temp copy)
+review hash: no changed file against refs/heads/main; nothing to review
+exit 1
+ok
+
+## Markdown only
+$ aletha review check   (cwd: temp copy)
+review ok: not required (no changed file except *.md)
+exit 0
+ok
+
+## missing review
+$ aletha gate run --phase static   (cwd: temp copy)
+✖ review
+
+✖ review
+review check: .aletha/evidence/7/review.json is missing; have a second agent review the diff using the review-task skill
+fix: follow the review-task skill, then run aletha review check
+
+gate: RED (review)
+exit 1
+ok
+
+## capture a proof
+$ aletha evidence run P1 rows -- grep rows export.js   (cwd: temp copy)
+✔ P1 exit 0 → .aletha/evidence/7/P1.txt
+exit 0
+ok
+
+$ aletha review hash
+a73dc575f854a70831725a0bf7e2db5437c6dd54edac161dbbd18cfd78228a0c
+exit 0
+## unresolved blocker
+$ aletha review check   (cwd: temp copy)
+review check: .aletha/evidence/7/review.json: findings.0.resolution: blocker finding has no resolution; it needs "fixed", "ticket:#<n>", or "wontfix: <reason>"; follow review-task
+exit 1
+ok
+
+## current review
+$ aletha review check   (cwd: temp copy)
+review ok: changes-requested by second agent, 1 finding, current
+exit 0
+ok
+
+## the static gate accepts the record
+$ aletha gate run --phase static   (cwd: temp copy)
+✔ review
+
+gate: GREEN
+exit 0
+ok
+
+## stale review
+$ aletha gate run --phase static   (cwd: temp copy)
+✖ review
+
+✖ review
+review check: .aletha/evidence/7/review.json: changedHash is stale; review the diff since the reviewed commit and record aletha review hash
+fix: follow the review-task skill, then run aletha review check
+
+gate: RED (review)
+exit 1
+ok
+
+drive review: ok
+## a requirement is filed as #1 (Backlog)
+$ aletha task new /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-NYll0N/requirement.md  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+#1
+exit 0
+ok
+
+## a Ready task without proof criteria is refused
+$ aletha task new /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-NYll0N/no-proof.md --status Ready  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-NYll0N/no-proof.md is not ready: section "## Proof criteria" is missing
+exit 1
+ok
+
+task folder: 1.json 1.md
+
+## a sliced task is filed as #2 (Ready)
+$ aletha task new /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-NYll0N/ready.md --status Ready --priority P1 --size S --parent 1  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+#2
+exit 0
+ok
+
+## the same title is refused while the task is open
+$ aletha task new /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-NYll0N/ready.md  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+task: #2 is open with the same title: Export the report as CSV
+exit 1
+ok
+
+## list shows both
+$ aletha task list  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+#1  Backlog  -  -  Reports can be exported
+#2  Ready  P1  S  Export the report as CSV
+exit 0
+ok
+
+## show prints the fields, the file in the local folder and the body
+$ aletha task show 2  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+#2 Export the report as CSV
+status Ready, priority P1, size S, parent #1, created 2026-12-18T08:17:46.660Z
+file: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nZs7H5/home/app-75341d5e/.aletha/tasks/2.md
+
+## Goal
+
+Users can export a report as CSV.
+
+## Proof criteria
+
+- [ ] **P1** The export writes one row per entry: `npm test -- export` exits 0.
+
+## Scope
+
+- `src/export/**` new
+
+## Blocked by
+
+none
+
+## Playbook
+
+feature
+exit 0
+ok
+
+## set changes priority and size
+$ aletha task set 1 --priority P0 --size M  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+#1  Backlog  P0  M  Reports can be exported
+exit 0
+ok
+
+## set refuses Ready for a requirement that is not sliced
+$ aletha task set 1 --status Ready  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+task: #1 is not ready: section "## Goal" is missing
+task: #1 is not ready: section "## Proof criteria" is missing
+task: #1 is not ready: section "## Scope" is missing
+task: #1 is not ready: section "## Blocked by" is missing
+task: #1 is not ready: section "## Playbook" is missing
+exit 1
+ok
+
+## Done is never set by hand
+$ aletha task set 2 --status Done  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+task: Done is never set by hand; aletha task done sets it
+exit 1
+ok
+
+## In progress is never set by hand
+$ aletha task set 2 --status In progress  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+task: In progress is never set by hand; aletha task start <N> sets it
+exit 1
+ok
+
+## a started task's status is not set by hand
+$ aletha task set 2 --status Backlog  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+task: #2 is In progress; use aletha task block or aletha task done
+exit 1
+ok
+
+## a Done task's status is not set by hand
+$ aletha task set 2 --status Ready  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+task: #2 is Done; its status is not set by hand
+exit 1
+ok
+
+## block refuses a Done task
+$ aletha task block 2 CSV or TSV?  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+task: #2 is Done
+exit 1
+ok
+
+## block asks for a decision before starting
+$ aletha task block 2 CSV or TSV?  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+blocked: #2; the session can stop
+exit 0
+ok
+
+## list --status shows a task waiting for the human
+$ aletha task list --status Backlog  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+#1  Backlog  P0  M  Reports can be exported
+#2  Backlog  P1  S  Export the report as CSV  (waits for you)
+exit 0
+ok
+
+## set --status Ready answers the question
+$ aletha task set 2 --status Ready  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+#2  Ready  P1  S  Export the report as CSV
+exit 0
+ok
+
+task folder: 1.json 1.md 2.json 2.md
+
+## a body without its record is refused (list)
+$ aletha task list  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nZs7H5/home/app-75341d5e/.aletha/tasks/3.md: has no record 3.json
+exit 1
+ok
+
+## a body without its record is refused (show)
+$ aletha task show 1  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nZs7H5/home/app-75341d5e/.aletha/tasks/3.md: has no record 3.json
+exit 1
+ok
+
+## a body without its record is refused (set)
+$ aletha task set 1 --size L  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nZs7H5/home/app-75341d5e/.aletha/tasks/3.md: has no record 3.json
+exit 1
+ok
+
+## a body without its record is refused (new)
+$ aletha task new /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-RSHyln/new.md  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nZs7H5/home/app-75341d5e/.aletha/tasks/3.md: has no record 3.json
+exit 1
+ok
+
+## a record without its body is refused (list)
+$ aletha task list  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nZs7H5/home/app-75341d5e/.aletha/tasks/3.json: has no body 3.md
+exit 1
+ok
+
+## a record without its body is refused (show)
+$ aletha task show 1  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nZs7H5/home/app-75341d5e/.aletha/tasks/3.json: has no body 3.md
+exit 1
+ok
+
+## a record without its body is refused (set)
+$ aletha task set 1 --size L  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nZs7H5/home/app-75341d5e/.aletha/tasks/3.json: has no body 3.md
+exit 1
+ok
+
+## a record without its body is refused (new)
+$ aletha task new /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-RSHyln/new.md  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nZs7H5/home/app-75341d5e/.aletha/tasks/3.json: has no body 3.md
+exit 1
+ok
+
+## a folder entry that is no task file is refused (list)
+$ aletha task list  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nZs7H5/home/app-75341d5e/.aletha/tasks/notes.txt: not a task file (<N>.md or <N>.json)
+exit 1
+ok
+
+## a folder entry that is no task file is refused (show)
+$ aletha task show 1  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nZs7H5/home/app-75341d5e/.aletha/tasks/notes.txt: not a task file (<N>.md or <N>.json)
+exit 1
+ok
+
+## a folder entry that is no task file is refused (set)
+$ aletha task set 1 --size L  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nZs7H5/home/app-75341d5e/.aletha/tasks/notes.txt: not a task file (<N>.md or <N>.json)
+exit 1
+ok
+
+## a folder entry that is no task file is refused (new)
+$ aletha task new /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-RSHyln/new.md  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nZs7H5/home/app-75341d5e/.aletha/tasks/notes.txt: not a task file (<N>.md or <N>.json)
+exit 1
+ok
+
+## a task file that cannot be read is refused (list)
+$ aletha task list  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nZs7H5/home/app-75341d5e/.aletha/tasks/1.md: cannot be read: EACCES: permission denied, open '/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nZs7H5/home/app-75341d5e/.aletha/tasks/1.md'
+exit 1
+ok
+
+## a task file that cannot be read is refused (show)
+$ aletha task show 1  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nZs7H5/home/app-75341d5e/.aletha/tasks/1.md: cannot be read: EACCES: permission denied, open '/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nZs7H5/home/app-75341d5e/.aletha/tasks/1.md'
+exit 1
+ok
+
+## a task file that cannot be read is refused (set)
+$ aletha task set 1 --size L  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nZs7H5/home/app-75341d5e/.aletha/tasks/1.md: cannot be read: EACCES: permission denied, open '/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nZs7H5/home/app-75341d5e/.aletha/tasks/1.md'
+exit 1
+ok
+
+## a task file that cannot be read is refused (new)
+$ aletha task new /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-RSHyln/new.md  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nZs7H5/home/app-75341d5e/.aletha/tasks/1.md: cannot be read: EACCES: permission denied, open '/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nZs7H5/home/app-75341d5e/.aletha/tasks/1.md'
+exit 1
+ok
+
+task folder: 1.json 1.md 2.json 2.md
+
+## a record that does not parse is refused
+$ aletha task list  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nZs7H5/home/app-75341d5e/.aletha/tasks/1.json: status: must be one of Backlog, Ready, In progress, Done
+exit 1
+ok
+
+## a policy that cannot be read is refused
+$ aletha task list  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+task: cannot read the policy /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nZs7H5/home/app-75341d5e/.aletha/policy.json: Expected property name or '}' in JSON at position 1 (line 1 column 2)
+exit 1
+ok
+
+## a repository whose tracker is not local is told so
+$ aletha task list  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+task: this repository's tracker is github-labels; aletha task works on the local tracker
+exit 1
+ok
+
+## a folder outside git is refused
+$ aletha task list  (cwd: /private/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ZTkB4I)
+task: not in a git work tree: /private/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ZTkB4I
+exit 1
+ok
+
+## next offers the Ready task, not the groomed requirement
+$ aletha task next  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+start: #2 Export the report as CSV
+exit 0
+ok
+
+## next grooms the requirement nobody sliced, and lists the task waiting for the human
+$ aletha task next  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+groom: #1 Reports can be exported
+waiting: #2 Export the report as CSV: CSV or TSV?
+exit 0
+ok
+
+## next has nothing to do when the only Ready task waits for the human
+$ aletha task next  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+nothing to do
+waiting: #2 Export the report as CSV: CSV or TSV?
+exit 0
+ok
+
+## start refuses an unknown task
+$ aletha task start 9  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+task: there is no task #9
+exit 1
+ok
+
+## a task blocked by #2 is filed as #3
+$ aletha task new /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-EAWgk9/blocked.md --status Ready  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+#3
+exit 0
+ok
+
+## start refuses a task whose blocker is not Done
+$ aletha task start 3  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+task: #3 is blocked by #2 (Ready); each must be Done first
+exit 1
+ok
+
+## start refuses a Backlog task
+$ aletha task start 1  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+task: #1 cannot be started: it is Backlog; set it Ready first
+exit 1
+ok
+
+## start refuses a dirty work tree
+$ aletha task start 2  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+task: the work tree has uncommitted changes (notes.txt); commit or stash them first
+exit 1
+ok
+
+HEAD: main
+
+## start opens the branch from the policy's base and freezes the criteria
+$ aletha task start 2  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+criteria frozen now: 1bceb431d911 (/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nZs7H5/home/app-75341d5e/.aletha/evidence/2/criteria.json)
+started: #2 on agent/2-export-the-report-as-csv
+exit 0
+ok
+
+HEAD: agent/2-export-the-report-as-csv
+
+/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nZs7H5/home/app-75341d5e/.aletha/evidence/2/criteria.json:
+{
+  "schema": 1,
+  "issue": 2,
+  "hash": "1bceb431d911f584ac94b0e37121dbe7ae85d44cee7854290a7a4d24e053b8d8",
+  "criteria": "- [ ] **P1** The export writes one row per entry: `npm test -- export` exits 0.",
+  "frozenAt": "2026-12-18",
+  "changes": []
+}
+
+## next continues the started task
+$ aletha task next  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+continue: #2 Export the report as CSV (agent/2-export-the-report-as-csv)
+exit 0
+ok
+
+## start refuses another task while the WIP limit is reached
+$ aletha task start 3  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+task: #3 is blocked by #2 (In progress); each must be Done first
+task: the WIP limit (wip.maxInProgress 1) is reached by #2; finish one first
+exit 1
+ok
+
+## a second start resumes the task on its branch
+$ aletha task start 2  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+criteria frozen 2026-12-18: 1bceb431d911 (/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nZs7H5/home/app-75341d5e/.aletha/evidence/2/criteria.json)
+resumed: #2 on agent/2-export-the-report-as-csv
+exit 0
+ok
+
+HEAD: agent/2-export-the-report-as-csv
+
+## block refuses an unknown task
+$ aletha task block 9 CSV or TSV?  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+task: there is no task #9
+exit 1
+ok
+
+## block refuses blank questions, line breaks and control characters
+$ aletha task block 2     (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+task: the question must be one non-blank line without control characters except tabs
+exit 1
+ok
+
+## block refuses blank questions, line breaks and control characters
+$ aletha task block 2 CSV
+or TSV?  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+task: the question must be one non-blank line without control characters except tabs
+exit 1
+ok
+
+## block refuses blank questions, line breaks and control characters
+$ aletha task block 2 CSVor TSV?  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+task: the question must be one non-blank line without control characters except tabs
+exit 1
+ok
+
+## block hands over the started task
+$ aletha task block 2 CSV or TSV?  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+blocked: #2; the session can stop
+exit 0
+ok
+
+## next lists the question while the task waits
+$ aletha task next  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+nothing to do
+waiting: #2 Export the report as CSV: CSV or TSV?
+exit 0
+ok
+
+## Ready answers the block and removes the marker
+$ aletha task set 2 --status Ready  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+#2  Ready  P1  S  Export the report as CSV
+exit 0
+ok
+
+## start clears a stale marker and resumes the answered task on its existing branch
+$ aletha task start 2  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+criteria frozen 2026-12-18: 1bceb431d911 (/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nZs7H5/home/app-75341d5e/.aletha/evidence/2/criteria.json)
+resumed: #2 on agent/2-export-the-report-as-csv
+exit 0
+ok
+
+HEAD: agent/2-export-the-report-as-csv
+
+## done requires a run for each criterion
+$ aletha task done  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+task: missing P1; run aletha evidence run P1 "<claim>" -- <command>
+exit 1
+ok
+
+## evidence run on the task branch
+✔ P1 exit 0 → /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nZs7H5/home/app-75341d5e/.aletha/evidence/2/P1.txt
+recorded: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nZs7H5/home/app-75341d5e/.aletha/evidence/2/evidence.json
+ok
+
+## done refuses a dirty tree before checking criteria
+$ aletha task done  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+task: the work tree has uncommitted changes (output.csv); commit or stash them first
+exit 1
+ok
+
+## done refuses unexplained changes
+$ aletha task done  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+task: proof criteria changed (frozen 1bceb431d911f584ac94b0e37121dbe7ae85d44cee7854290a7a4d24e053b8d8, live ec62c422278b466a84ed5abbac8d4a9671f0c1db9af0eafb7a870a15eb0f60dc); run aletha task done --criteria-changed "<what and why>"
+exit 1
+ok
+
+## done records the explanation but refuses a failing re-run
+$ aletha task done --criteria-changed match the item terminology  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+✖ P1 exit 1, expected 0 → /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nZs7H5/home/app-75341d5e/.aletha/evidence/2/P1.txt (transcript rewritten: exit code 0 → 1)
+task: proof re-run failed: P1
+exit 1
+ok
+
+criteria changed: {"at":"2026-12-18","hash":"ec62c422278b466a84ed5abbac8d4a9671f0c1db9af0eafb7a870a15eb0f60dc","reason":"match the item terminology"}
+## done names the proof that changed the tree
+$ aletha task done  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+✔ P1 exit 0 → /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nZs7H5/home/app-75341d5e/.aletha/evidence/2/P1.txt (transcript rewritten: the branch's change differs)
+task: P1 changed the work tree (output.csv); inspect the changes
+exit 1
+ok
+
+## done reports the whole red gate
+$ aletha task done  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+✔ P1 exit 0 → /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nZs7H5/home/app-75341d5e/.aletha/evidence/2/P1.txt (transcript rewritten: exit code 1 → 0)
+✔ source
+✖ accept
+
+✖ accept
+(no output)
+
+gate: RED (accept)
+exit 1
+ok
+
+## a refusal leaves the task In progress
+$ aletha task list --status In progress  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+#2  In progress  P1  S  Export the report as CSV
+exit 0
+ok
+
+## done requires a review for code
+$ aletha task done  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+✔ P1 exit 0 → /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nZs7H5/home/app-75341d5e/.aletha/evidence/2/P1.txt (transcript kept)
+✔ source
+✔ accept
+✖ review
+
+✖ review
+review check: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nZs7H5/home/app-75341d5e/.aletha/evidence/2/review.json is missing; have a second agent review the diff using the review-task skill
+fix: follow the review-task skill, then run aletha review check
+
+gate: RED (review)
+exit 1
+ok
+
+## no review leaves the task In progress
+$ aletha task list --status In progress  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+#2  In progress  P1  S  Export the report as CSV
+exit 0
+ok
+
+$ aletha review hash
+f59cddbd119d3d88739cbab76653aa2353b2193979980ad702ea4b3ed42c5b50
+exit 0
+## done verifies
+$ aletha task done  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+✔ P1 exit 0 → /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nZs7H5/home/app-75341d5e/.aletha/evidence/2/P1.txt (transcript kept)
+verified: #2 on agent/2-export-the-report-as-csv: 1 proof(s), gate green
+next: the branch is local and unmerged; push it the way your team does
+optional: aletha task pr publishes the branch and proof output on GitHub
+exit 0
+ok
+
+HEAD: agent/2-export-the-report-as-csv
+
+## done verifies again
+$ aletha task done  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+✔ P1 exit 0 → /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nZs7H5/home/app-75341d5e/.aletha/evidence/2/P1.txt (transcript kept)
+verified: #2 on agent/2-export-the-report-as-csv: 1 proof(s), gate green
+next: the branch is local and unmerged; push it the way your team does
+optional: aletha task pr publishes the branch and proof output on GitHub
+exit 0
+ok
+
+HEAD: agent/2-export-the-report-as-csv
+
+## done closes the only child and its parent
+$ aletha task list --status Done  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ugIajB/app/src)
+#1  Done  P0  M  Reports can be exported
+#2  Done  P1  S  Export the report as CSV
+exit 0
+ok
+
+task folder: 1.json 1.md 2.json 2.md 3.json 3.md
+
+## file in the repository
+$ aletha task new /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-NYll0N/ready.md --status Ready  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-FLS9Ib/tracked)
+#1
+exit 0
+ok
+
+## start with task files in the tree
+$ aletha task start 1  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-FLS9Ib/tracked)
+criteria frozen now: 1bceb431d911 (/private/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-FLS9Ib/tracked/.aletha/evidence/1/criteria.json)
+started: #1 on agent/1-export-the-report-as-csv
+exit 0
+ok
+
+✔ P1 exit 0 → .aletha/evidence/1/P1.txt
+$ aletha review hash
+c5dd81cdf3d3d4f0015dc0d36a4b0a0f9730652c39d927eb906498153fa59180
+exit 0
+## finish with evidence in the tree
+$ aletha task done  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-FLS9Ib/tracked)
+✔ P1 exit 0 → .aletha/evidence/1/P1.txt (transcript kept)
+verified: #1 on agent/1-export-the-report-as-csv: 1 proof(s), gate green
+next: the branch is local and unmerged; push it the way your team does
+optional: aletha task pr publishes the branch and proof output on GitHub
+exit 0
+ok
+
+## repeat with a Done record in the tree
+$ aletha task done  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-FLS9Ib/tracked)
+✔ P1 exit 0 → .aletha/evidence/1/P1.txt (transcript kept)
+verified: #1 on agent/1-export-the-report-as-csv: 1 proof(s), gate green
+next: the branch is local and unmerged; push it the way your team does
+optional: aletha task pr publishes the branch and proof output on GitHub
+exit 0
+ok
+
+drive task: ok
+$ aletha local path
+local: this repository has no local folder (/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-Wqp5dg/home/app-b0f9ea95); create it with aletha init --local
+exit 1
+$ aletha task new /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-Wqp5dg/task.md --status Ready
+#1
+exit 0
+$ aletha task start 1
+criteria frozen now: 6b07df159e28 (/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-Wqp5dg/home/app-b0f9ea95/.aletha/evidence/1/criteria.json)
+started: #1 on agent/1-export-csv
+exit 0
+$ aletha task pr --remote team --repo acme/reports
+task pr: #1 is not Done; run aletha task done
+exit 1
+$ aletha evidence run P1 check the header -- cat report.csv
+✔ P1 exit 0 → /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-Wqp5dg/home/app-b0f9ea95/.aletha/evidence/1/P1.txt
+exit 0
+$ aletha review hash
+fec4c2b90f40b00da8197f5f07036c4ce251da8ac173619c34bc42d82ea1228d
+exit 0
+$ aletha task done
+✔ P1 exit 0 → /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-Wqp5dg/home/app-b0f9ea95/.aletha/evidence/1/P1.txt (transcript kept)
+verified: #1 on agent/1-export-csv: 1 proof(s), gate green
+next: the branch is local and unmerged; push it the way your team does
+optional: aletha task pr publishes the branch and proof output on GitHub
+exit 0
+$ aletha task pr --remote team --repo acme/reports
+task pr: no token: set GITHUB_TOKEN or GH_TOKEN in the environment; this command never creates or looks one up task pr: the token needs write access to Pull requests
+exit 1
+$ aletha task pr
+task pr: specify --remote <name> for a local base branch
+exit 1
+$ aletha task pr --remote team --repo acme/reports
+draft pull request: http://127.0.0.1:49448/acme/reports/pull/42
+exit 0
+$ aletha task show 1
+#1 Export CSV
+status Done, priority -, size -, parent -, created 2026-12-18T08:18:06.901Z, branch agent/1-export-csv, pull request http://127.0.0.1:49448/acme/reports/pull/42
+file: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-Wqp5dg/home/app-b0f9ea95/.aletha/tasks/1.md
+
+## Goal
+Include every row.
+## Proof criteria
+- [ ] **P1** The report contains a header.
+## Scope
+- `report.csv`
+## Blocked by
+none
+## Playbook
+feature
+exit 0
+$ aletha task pr --remote team --repo acme/reports
+task pr: P1 is stale; run aletha task done again
+exit 1
+$ aletha task done
+✔ P1 exit 0 → /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-Wqp5dg/home/app-b0f9ea95/.aletha/evidence/1/P1.txt (transcript rewritten: the branch's change differs)
+✔ csv
+✖ review
+
+✖ review
+review check: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-Wqp5dg/home/app-b0f9ea95/.aletha/evidence/1/review.json: changedHash is stale; review the diff since the reviewed commit and record aletha review hash
+fix: follow the review-task skill, then run aletha review check
+
+gate: RED (review)
+exit 1
+$ aletha review hash
+c943a3ad872106b700bdc1b09d9490e38151c3ecd4a2d057861fc5b047202539
+exit 0
+$ aletha task done --criteria-changed revised criterion
+✔ P1 exit 0 → /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-Wqp5dg/home/app-b0f9ea95/.aletha/evidence/1/P1.txt (transcript kept)
+verified: #1 on agent/1-export-csv: 1 proof(s), gate green
+next: the branch is local and unmerged; push it the way your team does
+optional: aletha task pr publishes the branch and proof output on GitHub
+exit 0
+$ aletha task pr 1 --remote team --repo acme/reports --api-url http://127.0.0.1:49448
+updated: http://127.0.0.1:49448/acme/reports/pull/42
+exit 0
+GET /repos/acme/reports/pulls?head=acme%3Aagent%2F1-export-csv&state=open
+POST /repos/acme/reports/pulls
+GET /repos/acme/reports/pulls?head=acme%3Aagent%2F1-export-csv&state=open
+PATCH /repos/acme/reports/pulls/42
+draft description:
+## Goal
+
+Include every row.
+
+## Proof criteria
+
+- [ ] **P1** The report contains a header.
+
+Frozen on 2026-12-18: sha256 `6b07df159e28055158d4863cfcb1a2665caf921ca916e757344b4acb07de9fe8`.
+
+## Evidence
+
+1 proofs, all as expected
+
+<details><summary>Proofs and transcripts</summary>
+
+| id | claim | command | result |
+| --- | --- | --- | --- |
+| P1 | check the header | `cat report.csv` | ✔ exit 0 |
+
+<details><summary><code>P1</code> transcript</summary>
+
+```text
+name,count
+```
+
+</details>
+
+</details>
+
+Proofs were re-run in the author's work tree with `aletha task done` on 2026-12-18, not on a clean checkout.
+
+## Review
+
+Reviewer: `second agent`. Verdict: **changes-requested**.
+
+| severity | where | finding | resolution |
+| --- | --- | --- | --- |
+| major | `report.csv:1` | `missing total` | `ticket:#9` |
+updated description:
+## Goal
+
+Include every row.
+
+## Proof criteria
+
+- [ ] **P1** The report contains the total header.
+
+Frozen on 2026-12-18: sha256 `6b07df159e28055158d4863cfcb1a2665caf921ca916e757344b4acb07de9fe8`.
+- Changed on 2026-12-18: sha256 `589f6a358226da9611bfdb82f1ca02f21915d408c82c5763346af3b883281c31` — revised criterion
+
+## Evidence
+
+1 proofs, all as expected
+
+<details><summary>Proofs and transcripts</summary>
+
+| id | claim | command | result |
+| --- | --- | --- | --- |
+| P1 | check the header | `cat report.csv` | ✔ exit 0 |
+
+<details><summary><code>P1</code> transcript</summary>
+
+```text
+name,total
+```
+
+</details>
+
+</details>
+
+Proofs were re-run in the author's work tree with `aletha task done` on 2026-12-18, not on a clean checkout.
+
+## Review
+
+Reviewer: `second agent`. Verdict: **changes-requested**.
+
+| severity | where | finding | resolution |
+| --- | --- | --- | --- |
+| major | `report.csv:1` | `missing total` | `fixed` |
+drive task-pr: ok
+## vite-react: before init --local, local path names no local folder
+$ aletha local path   (cwd: temp repository)
+local: this repository has no local folder (<ALETHA_HOME>/app-5414c487); create it with aletha init --local
+exit 1
+ok
+
+## vite-react: init --local sets the local folder up
+$ aletha init --local --cli "node <BIN>"   (cwd: temp repository)
+stack: vite-react (dependencies vite and react)
+package manager: pnpm (packageManager pnpm@11.25.0)
+typescript: no
+build tools: none
+harness: none
+ci: none
+local folder: <ALETHA_HOME>/app-5414c487
+created: .agents/skills/create-verification-skill
+created: .agents/skills/groom-task
+created: .agents/skills/work-task
+created: .agents/skills/review-task
+created: .aletha/policy.json
+created: .aletha/gate.json
+created: eslint.config.ratchet.mjs
+created: .aletha/corrections.jsonl
+init: 8 created, 0 updated, 0 kept
+next:
+1. From the work tree, install the linter in the local folder, then create the local baseline:
+   npm install --prefix "<ALETHA_HOME>/app-5414c487" eslint eslint-plugin-aletha
+   (ALETHA_GATE_JUDGE="<ALETHA_HOME>/app-5414c487" && mkdir -p "$ALETHA_GATE_JUDGE/.aletha/.cache" && d=$(mktemp -d "$ALETHA_GATE_JUDGE/.aletha/.cache/ratchet-eslint.XXXXXX") && trap 'rm -f "$d/empty.json" "$d/report.json"; rmdir "$d"' EXIT && printf '{}' > "$d/empty.json" && { "$ALETHA_GATE_JUDGE/node_modules/.bin/eslint" --config "$ALETHA_GATE_JUDGE/eslint.config.ratchet.mjs" --suppressions-location "$d/empty.json" --format json --output-file "$d/report.json" . || [ "$?" -eq 1 ]; } && node <BIN> ratchet update --init --eslint-json "$d/report.json" --baseline "$ALETHA_GATE_JUDGE/.aletha/baseline.json")
+2. For a harness not wired here, add the hooks to its user-level hooks by hand, or run again with --harness naming it; with --local they gate only a repository that has a local folder:
+   claude: node <BIN> hook stop --harness claude --local
+   claude: node <BIN> hook edit --harness claude --local
+   omp: node <BIN> hook stop --harness omp --local
+   omp: node <BIN> hook edit --harness omp --local
+   cursor: cd "$CURSOR_PROJECT_DIR" && node <BIN> hook stop --harness cursor --local
+   codex: node <BIN> hook stop --harness codex --local
+3. Run the skill at <ALETHA_HOME>/app-5414c487/.agents/skills/create-verification-skill/SKILL.md in your harness: it writes <ALETHA_HOME>/app-5414c487/.agents/skills/verify-<app> and drives the app once. Then check the result:
+   node <BIN> verify lint <ALETHA_HOME>/app-5414c487/.agents/skills/verify-<app> --require-verified
+4. Run the gate in the work tree. Until the verify skill exists, feature-map is red, with its fix:
+   node <BIN> gate run
+exit 0
+ok
+
+vite-react: git status --porcelain empty, .git/config unchanged
+
+Fix the cause. If blocked on a human decision, run `node <BIN> task block {issue} "<question, options, your recommendation>"`.
+Round {rounds} is still red. Stop fixing and run `node <BIN> task block {issue} "<what each round tried and what is still red>"`.
+## vite-react: after init --local, local path prints the local folder
+$ aletha local path   (cwd: temp repository)
+<ALETHA_HOME>/app-5414c487
+exit 0
+ok
+
+## vite-react: skills lint checks the generator, groom-task, work-task and review-task
+$ aletha skills lint   (cwd: temp repository)
+skills ok: 4 skill(s)
+exit 0
+ok
+
+## vite-react: the gate's skills, corrections and review rows are green in the work tree
+$ aletha gate run --only skills,corrections,review   (cwd: temp repository)
+✔ skills
+✔ corrections
+✔ review
+
+gate: GREEN
+exit 0
+ok
+
+## vite-react: feature-map is red with its fix until the verify skill exists
+$ aletha gate run --only feature-map   (cwd: temp repository)
+✖ feature-map
+
+✖ feature-map
+map lint: no feature-map files in <ALETHA_HOME>/app-5414c487/.agents/skills/verify-*/features
+fix: a repository without a verify-<app> skill has no feature map yet: run the `create-verification-skill` skill in your harness; otherwise repair what each finding names in the map file: frontmatter (covers, last_verified, status), the four H2 sections in order, no placeholders
+
+gate: RED (feature-map)
+exit 1
+ok
+
+vite-react: git status --porcelain empty, .git/config unchanged
+
+## ratchet: the missing install is red with a local fix
+$ aletha gate run --only ratchet   (cwd: temp repository)
+✖ ratchet
+
+✖ ratchet
+/bin/sh: line 1: <ALETHA_HOME>/app-5414c487/node_modules/.bin/eslint: No such file or directory
+fix: install the local linter with `(d="$(node <BIN> local path)" && npm install --prefix "$d" eslint eslint-plugin-aletha)`; if the baseline is missing, create it from the work tree with `(ALETHA_GATE_JUDGE="$(node <BIN> local path)" && mkdir -p "$ALETHA_GATE_JUDGE/.aletha/.cache" && d=$(mktemp -d "$ALETHA_GATE_JUDGE/.aletha/.cache/ratchet-eslint.XXXXXX") && trap 'rm -f "$d/empty.json" "$d/report.json"; rmdir "$d"' EXIT && printf '{}' > "$d/empty.json" && { "$ALETHA_GATE_JUDGE/node_modules/.bin/eslint" --config "$ALETHA_GATE_JUDGE/eslint.config.ratchet.mjs" --suppressions-location "$d/empty.json" --format json --output-file "$d/report.json" . || [ "$?" -eq 1 ]; } && node <BIN> ratchet update --init --eslint-json "$d/report.json" --baseline "$ALETHA_GATE_JUDGE/.aletha/baseline.json")`; fix each new violation at its cause, then run the same command without --init to lower counts
+
+gate: RED (ratchet)
+exit 1
+ok
+
+missing install: git status --porcelain empty, .git/config unchanged
+
+## ratchet: create the baseline
+$ (ALETHA_GATE_JUDGE="<ALETHA_HOME>/app-5414c487" && mkdir -p "$ALETHA_GATE_JUDGE/.aletha/.cache" && d=$(mktemp -d "$ALETHA_GATE_JUDGE/.aletha/.cache/ratchet-eslint.XXXXXX") && trap 'rm -f "$d/empty.json" "$d/report.json"; rmdir "$d"' EXIT && printf '{}' > "$d/empty.json" && { "$ALETHA_GATE_JUDGE/node_modules/.bin/eslint" --config "$ALETHA_GATE_JUDGE/eslint.config.ratchet.mjs" --suppressions-location "$d/empty.json" --format json --output-file "$d/report.json" . || [ "$?" -eq 1 ]; } && node <BIN> ratchet update --init --eslint-json "$d/report.json" --baseline "$ALETHA_GATE_JUDGE/.aletha/baseline.json")
+ratchet update --init: wrote <ALETHA_HOME>/app-5414c487/.aletha/baseline.json, 14 violation(s) in 2 file(s)
+
+## ratchet: the work tree passes against the local baseline
+$ aletha gate run --only ratchet   (cwd: temp repository)
+✔ ratchet
+
+gate: GREEN
+exit 0
+ok
+
+local baseline: git status --porcelain empty, .git/config unchanged
+
+## ratchet: the full check reports the effect and fix
+$ aletha gate run --only ratchet   (cwd: temp repository)
+✖ ratchet
+
+✖ ratchet
+src/change.jsx: aletha/no-use-effect 1 > 0 allowed
+  src/change.jsx:2:1 `useEffect` syncs a component with the outside world after render. Fix: compute the value during render, do the work in the event handler that causes it, or call a hook of the framework layer (for example `useSyncExternalStore` for a subscription, the router's loader for data); only files your ESLint config exempts from `aletha/no-use-effect` call effects.
+ratchet check failed: 1 count(s) above the baseline, 0 message(s) without a rule id
+fix: fix the new violation at its cause; the baseline only shrinks
+fix: install the local linter with `(d="$(node <BIN> local path)" && npm install --prefix "$d" eslint eslint-plugin-aletha)`; if the baseline is missing, create it from the work tree with `(ALETHA_GATE_JUDGE="$(node <BIN> local path)" && mkdir -p "$ALETHA_GATE_JUDGE/.aletha/.cache" && d=$(mktemp -d "$ALETHA_GATE_JUDGE/.aletha/.cache/ratchet-eslint.XXXXXX") && trap 'rm -f "$d/empty.json" "$d/report.json"; rmdir "$d"' EXIT && printf '{}' > "$d/empty.json" && { "$ALETHA_GATE_JUDGE/node_modules/.bin/eslint" --config "$ALETHA_GATE_JUDGE/eslint.config.ratchet.mjs" --suppressions-location "$d/empty.json" --format json --output-file "$d/report.json" . || [ "$?" -eq 1 ]; } && node <BIN> ratchet update --init --eslint-json "$d/report.json" --baseline "$ALETHA_GATE_JUDGE/.aletha/baseline.json")`; fix each new violation at its cause, then run the same command without --init to lower counts
+
+gate: RED (ratchet)
+exit 1
+ok
+
+ratchet: git status --porcelain empty, .git/config unchanged
+
+## ratchet: the edit check reports the effect and fix
+$ aletha gate run --only ratchet --edited src/change.jsx   (cwd: temp repository)
+✖ ratchet
+
+✖ ratchet
+src/change.jsx: aletha/no-use-effect 1 > 0 allowed
+  src/change.jsx:2:1 `useEffect` syncs a component with the outside world after render. Fix: compute the value during render, do the work in the event handler that causes it, or call a hook of the framework layer (for example `useSyncExternalStore` for a subscription, the router's loader for data); only files your ESLint config exempts from `aletha/no-use-effect` call effects.
+ratchet check failed: 1 count(s) above the baseline, 0 message(s) without a rule id
+fix: fix the new violation at its cause; the baseline only shrinks
+fix: install the local linter with `(d="$(node <BIN> local path)" && npm install --prefix "$d" eslint eslint-plugin-aletha)`; if the baseline is missing, create it from the work tree with `(ALETHA_GATE_JUDGE="$(node <BIN> local path)" && mkdir -p "$ALETHA_GATE_JUDGE/.aletha/.cache" && d=$(mktemp -d "$ALETHA_GATE_JUDGE/.aletha/.cache/ratchet-eslint.XXXXXX") && trap 'rm -f "$d/empty.json" "$d/report.json"; rmdir "$d"' EXIT && printf '{}' > "$d/empty.json" && { "$ALETHA_GATE_JUDGE/node_modules/.bin/eslint" --config "$ALETHA_GATE_JUDGE/eslint.config.ratchet.mjs" --suppressions-location "$d/empty.json" --format json --output-file "$d/report.json" . || [ "$?" -eq 1 ]; } && node <BIN> ratchet update --init --eslint-json "$d/report.json" --baseline "$ALETHA_GATE_JUDGE/.aletha/baseline.json")`; fix each new violation at its cause, then run the same command without --init to lower counts
+
+gate: RED (ratchet)
+exit 1
+ok
+
+ratchet: git status --porcelain empty, .git/config unchanged
+
+## vite-react: a second run keeps every path
+$ aletha init --local --cli "node <BIN>"   (cwd: temp repository)
+stack: vite-react (dependencies vite and react)
+package manager: pnpm (packageManager pnpm@11.25.0)
+typescript: no
+build tools: none
+harness: none
+ci: none
+local folder: <ALETHA_HOME>/app-5414c487
+kept: .agents/skills/create-verification-skill
+kept: .agents/skills/groom-task
+kept: .agents/skills/work-task
+kept: .agents/skills/review-task
+kept: .aletha/policy.json
+kept: .aletha/gate.json
+kept: eslint.config.ratchet.mjs
+kept: .aletha/corrections.jsonl
+init: 0 created, 0 updated, 8 kept
+next:
+1. For a harness not wired here, add the hooks to its user-level hooks by hand, or run again with --harness naming it; with --local they gate only a repository that has a local folder:
+   claude: node <BIN> hook stop --harness claude --local
+   claude: node <BIN> hook edit --harness claude --local
+   omp: node <BIN> hook stop --harness omp --local
+   omp: node <BIN> hook edit --harness omp --local
+   cursor: cd "$CURSOR_PROJECT_DIR" && node <BIN> hook stop --harness cursor --local
+   codex: node <BIN> hook stop --harness codex --local
+2. Run the skill at <ALETHA_HOME>/app-5414c487/.agents/skills/create-verification-skill/SKILL.md in your harness: it writes <ALETHA_HOME>/app-5414c487/.agents/skills/verify-<app> and drives the app once. Then check the result:
+   node <BIN> verify lint <ALETHA_HOME>/app-5414c487/.agents/skills/verify-<app> --require-verified
+3. Run the gate in the work tree. Until the verify skill exists, feature-map is red, with its fix:
+   node <BIN> gate run
+exit 0
+ok
+
+vite-react: git status --porcelain empty, .git/config unchanged
+
+## next: before init --local, local path names no local folder
+$ aletha local path   (cwd: temp repository)
+local: this repository has no local folder (<ALETHA_HOME>/app-dcdd60b9); create it with aletha init --local
+exit 1
+ok
+
+## next: init --local sets the local folder up
+$ aletha init --local --cli "node <BIN>"   (cwd: temp repository)
+stack: next (dependency next)
+package manager: pnpm (packageManager pnpm@11.25.0)
+typescript: no
+build tools: none
+harness: none
+ci: none
+local folder: <ALETHA_HOME>/app-dcdd60b9
+created: .agents/skills/create-verification-skill
+created: .agents/skills/groom-task
+created: .agents/skills/work-task
+created: .agents/skills/review-task
+created: .aletha/policy.json
+created: .aletha/gate.json
+created: eslint.config.ratchet.mjs
+created: .aletha/corrections.jsonl
+init: 8 created, 0 updated, 0 kept
+next:
+1. From the work tree, install the linter in the local folder, then create the local baseline:
+   npm install --prefix "<ALETHA_HOME>/app-dcdd60b9" eslint eslint-plugin-aletha
+   (ALETHA_GATE_JUDGE="<ALETHA_HOME>/app-dcdd60b9" && mkdir -p "$ALETHA_GATE_JUDGE/.aletha/.cache" && d=$(mktemp -d "$ALETHA_GATE_JUDGE/.aletha/.cache/ratchet-eslint.XXXXXX") && trap 'rm -f "$d/empty.json" "$d/report.json"; rmdir "$d"' EXIT && printf '{}' > "$d/empty.json" && { "$ALETHA_GATE_JUDGE/node_modules/.bin/eslint" --config "$ALETHA_GATE_JUDGE/eslint.config.ratchet.mjs" --suppressions-location "$d/empty.json" --format json --output-file "$d/report.json" . || [ "$?" -eq 1 ]; } && node <BIN> ratchet update --init --eslint-json "$d/report.json" --baseline "$ALETHA_GATE_JUDGE/.aletha/baseline.json")
+2. For a harness not wired here, add the hooks to its user-level hooks by hand, or run again with --harness naming it; with --local they gate only a repository that has a local folder:
+   claude: node <BIN> hook stop --harness claude --local
+   claude: node <BIN> hook edit --harness claude --local
+   omp: node <BIN> hook stop --harness omp --local
+   omp: node <BIN> hook edit --harness omp --local
+   cursor: cd "$CURSOR_PROJECT_DIR" && node <BIN> hook stop --harness cursor --local
+   codex: node <BIN> hook stop --harness codex --local
+3. Run the skill at <ALETHA_HOME>/app-dcdd60b9/.agents/skills/create-verification-skill/SKILL.md in your harness: it writes <ALETHA_HOME>/app-dcdd60b9/.agents/skills/verify-<app> and drives the app once. Then check the result:
+   node <BIN> verify lint <ALETHA_HOME>/app-dcdd60b9/.agents/skills/verify-<app> --require-verified
+4. Run the gate in the work tree. Until the verify skill exists, feature-map is red, with its fix:
+   node <BIN> gate run
+exit 0
+ok
+
+next: git status --porcelain empty, .git/config unchanged
+
+Fix the cause. If blocked on a human decision, run `node <BIN> task block {issue} "<question, options, your recommendation>"`.
+Round {rounds} is still red. Stop fixing and run `node <BIN> task block {issue} "<what each round tried and what is still red>"`.
+## next: after init --local, local path prints the local folder
+$ aletha local path   (cwd: temp repository)
+<ALETHA_HOME>/app-dcdd60b9
+exit 0
+ok
+
+## next: skills lint checks the generator, groom-task, work-task and review-task
+$ aletha skills lint   (cwd: temp repository)
+skills ok: 4 skill(s)
+exit 0
+ok
+
+## next: the gate's skills, corrections and review rows are green in the work tree
+$ aletha gate run --only skills,corrections,review   (cwd: temp repository)
+✔ skills
+✔ corrections
+✔ review
+
+gate: GREEN
+exit 0
+ok
+
+## next: feature-map is red with its fix until the verify skill exists
+$ aletha gate run --only feature-map   (cwd: temp repository)
+✖ feature-map
+
+✖ feature-map
+map lint: no feature-map files in <ALETHA_HOME>/app-dcdd60b9/.agents/skills/verify-*/features
+fix: a repository without a verify-<app> skill has no feature map yet: run the `create-verification-skill` skill in your harness; otherwise repair what each finding names in the map file: frontmatter (covers, last_verified, status), the four H2 sections in order, no placeholders
+
+gate: RED (feature-map)
+exit 1
+ok
+
+next: git status --porcelain empty, .git/config unchanged
+
+## next: a second run keeps every path
+$ aletha init --local --cli "node <BIN>"   (cwd: temp repository)
+stack: next (dependency next)
+package manager: pnpm (packageManager pnpm@11.25.0)
+typescript: no
+build tools: none
+harness: none
+ci: none
+local folder: <ALETHA_HOME>/app-dcdd60b9
+kept: .agents/skills/create-verification-skill
+kept: .agents/skills/groom-task
+kept: .agents/skills/work-task
+kept: .agents/skills/review-task
+kept: .aletha/policy.json
+kept: .aletha/gate.json
+kept: eslint.config.ratchet.mjs
+kept: .aletha/corrections.jsonl
+init: 0 created, 0 updated, 8 kept
+next:
+1. From the work tree, install the linter in the local folder, then create the local baseline:
+   npm install --prefix "<ALETHA_HOME>/app-dcdd60b9" eslint eslint-plugin-aletha
+   (ALETHA_GATE_JUDGE="<ALETHA_HOME>/app-dcdd60b9" && mkdir -p "$ALETHA_GATE_JUDGE/.aletha/.cache" && d=$(mktemp -d "$ALETHA_GATE_JUDGE/.aletha/.cache/ratchet-eslint.XXXXXX") && trap 'rm -f "$d/empty.json" "$d/report.json"; rmdir "$d"' EXIT && printf '{}' > "$d/empty.json" && { "$ALETHA_GATE_JUDGE/node_modules/.bin/eslint" --config "$ALETHA_GATE_JUDGE/eslint.config.ratchet.mjs" --suppressions-location "$d/empty.json" --format json --output-file "$d/report.json" . || [ "$?" -eq 1 ]; } && node <BIN> ratchet update --init --eslint-json "$d/report.json" --baseline "$ALETHA_GATE_JUDGE/.aletha/baseline.json")
+2. For a harness not wired here, add the hooks to its user-level hooks by hand, or run again with --harness naming it; with --local they gate only a repository that has a local folder:
+   claude: node <BIN> hook stop --harness claude --local
+   claude: node <BIN> hook edit --harness claude --local
+   omp: node <BIN> hook stop --harness omp --local
+   omp: node <BIN> hook edit --harness omp --local
+   cursor: cd "$CURSOR_PROJECT_DIR" && node <BIN> hook stop --harness cursor --local
+   codex: node <BIN> hook stop --harness codex --local
+3. Run the skill at <ALETHA_HOME>/app-dcdd60b9/.agents/skills/create-verification-skill/SKILL.md in your harness: it writes <ALETHA_HOME>/app-dcdd60b9/.agents/skills/verify-<app> and drives the app once. Then check the result:
+   node <BIN> verify lint <ALETHA_HOME>/app-dcdd60b9/.agents/skills/verify-<app> --require-verified
+4. Run the gate in the work tree. Until the verify skill exists, feature-map is red, with its fix:
+   node <BIN> gate run
+exit 0
+ok
+
+next: git status --porcelain empty, .git/config unchanged
+
+## electron: before init --local, local path names no local folder
+$ aletha local path   (cwd: temp repository)
+local: this repository has no local folder (<ALETHA_HOME>/app-013bdfd7); create it with aletha init --local
+exit 1
+ok
+
+## electron: init --local sets the local folder up
+$ aletha init --local --cli "node <BIN>"   (cwd: temp repository)
+stack: electron (dependency electron)
+package manager: pnpm (packageManager pnpm@11.25.0)
+typescript: no
+build tools: none
+harness: none
+ci: none
+local folder: <ALETHA_HOME>/app-013bdfd7
+created: .agents/skills/create-verification-skill
+created: .agents/skills/groom-task
+created: .agents/skills/work-task
+created: .agents/skills/review-task
+created: .aletha/policy.json
+created: .aletha/gate.json
+created: eslint.config.ratchet.mjs
+created: .aletha/corrections.jsonl
+init: 8 created, 0 updated, 0 kept
+next:
+1. From the work tree, install the linter in the local folder, then create the local baseline:
+   npm install --prefix "<ALETHA_HOME>/app-013bdfd7" eslint eslint-plugin-aletha
+   (ALETHA_GATE_JUDGE="<ALETHA_HOME>/app-013bdfd7" && mkdir -p "$ALETHA_GATE_JUDGE/.aletha/.cache" && d=$(mktemp -d "$ALETHA_GATE_JUDGE/.aletha/.cache/ratchet-eslint.XXXXXX") && trap 'rm -f "$d/empty.json" "$d/report.json"; rmdir "$d"' EXIT && printf '{}' > "$d/empty.json" && { "$ALETHA_GATE_JUDGE/node_modules/.bin/eslint" --config "$ALETHA_GATE_JUDGE/eslint.config.ratchet.mjs" --suppressions-location "$d/empty.json" --format json --output-file "$d/report.json" . || [ "$?" -eq 1 ]; } && node <BIN> ratchet update --init --eslint-json "$d/report.json" --baseline "$ALETHA_GATE_JUDGE/.aletha/baseline.json")
+2. For a harness not wired here, add the hooks to its user-level hooks by hand, or run again with --harness naming it; with --local they gate only a repository that has a local folder:
+   claude: node <BIN> hook stop --harness claude --local
+   claude: node <BIN> hook edit --harness claude --local
+   omp: node <BIN> hook stop --harness omp --local
+   omp: node <BIN> hook edit --harness omp --local
+   cursor: cd "$CURSOR_PROJECT_DIR" && node <BIN> hook stop --harness cursor --local
+   codex: node <BIN> hook stop --harness codex --local
+3. Run the skill at <ALETHA_HOME>/app-013bdfd7/.agents/skills/create-verification-skill/SKILL.md in your harness: it writes <ALETHA_HOME>/app-013bdfd7/.agents/skills/verify-<app> and drives the app once. Then check the result:
+   node <BIN> verify lint <ALETHA_HOME>/app-013bdfd7/.agents/skills/verify-<app> --require-verified
+4. Run the gate in the work tree. Until the verify skill exists, feature-map is red, with its fix:
+   node <BIN> gate run
+exit 0
+ok
+
+electron: git status --porcelain empty, .git/config unchanged
+
+Fix the cause. If blocked on a human decision, run `node <BIN> task block {issue} "<question, options, your recommendation>"`.
+Round {rounds} is still red. Stop fixing and run `node <BIN> task block {issue} "<what each round tried and what is still red>"`.
+## electron: after init --local, local path prints the local folder
+$ aletha local path   (cwd: temp repository)
+<ALETHA_HOME>/app-013bdfd7
+exit 0
+ok
+
+## electron: skills lint checks the generator, groom-task, work-task and review-task
+$ aletha skills lint   (cwd: temp repository)
+skills ok: 4 skill(s)
+exit 0
+ok
+
+## electron: the gate's skills, corrections and review rows are green in the work tree
+$ aletha gate run --only skills,corrections,review   (cwd: temp repository)
+✔ skills
+✔ corrections
+✔ review
+
+gate: GREEN
+exit 0
+ok
+
+## electron: feature-map is red with its fix until the verify skill exists
+$ aletha gate run --only feature-map   (cwd: temp repository)
+✖ feature-map
+
+✖ feature-map
+map lint: no feature-map files in <ALETHA_HOME>/app-013bdfd7/.agents/skills/verify-*/features
+fix: a repository without a verify-<app> skill has no feature map yet: run the `create-verification-skill` skill in your harness; otherwise repair what each finding names in the map file: frontmatter (covers, last_verified, status), the four H2 sections in order, no placeholders
+
+gate: RED (feature-map)
+exit 1
+ok
+
+electron: git status --porcelain empty, .git/config unchanged
+
+## electron: a second run keeps every path
+$ aletha init --local --cli "node <BIN>"   (cwd: temp repository)
+stack: electron (dependency electron)
+package manager: pnpm (packageManager pnpm@11.25.0)
+typescript: no
+build tools: none
+harness: none
+ci: none
+local folder: <ALETHA_HOME>/app-013bdfd7
+kept: .agents/skills/create-verification-skill
+kept: .agents/skills/groom-task
+kept: .agents/skills/work-task
+kept: .agents/skills/review-task
+kept: .aletha/policy.json
+kept: .aletha/gate.json
+kept: eslint.config.ratchet.mjs
+kept: .aletha/corrections.jsonl
+init: 0 created, 0 updated, 8 kept
+next:
+1. From the work tree, install the linter in the local folder, then create the local baseline:
+   npm install --prefix "<ALETHA_HOME>/app-013bdfd7" eslint eslint-plugin-aletha
+   (ALETHA_GATE_JUDGE="<ALETHA_HOME>/app-013bdfd7" && mkdir -p "$ALETHA_GATE_JUDGE/.aletha/.cache" && d=$(mktemp -d "$ALETHA_GATE_JUDGE/.aletha/.cache/ratchet-eslint.XXXXXX") && trap 'rm -f "$d/empty.json" "$d/report.json"; rmdir "$d"' EXIT && printf '{}' > "$d/empty.json" && { "$ALETHA_GATE_JUDGE/node_modules/.bin/eslint" --config "$ALETHA_GATE_JUDGE/eslint.config.ratchet.mjs" --suppressions-location "$d/empty.json" --format json --output-file "$d/report.json" . || [ "$?" -eq 1 ]; } && node <BIN> ratchet update --init --eslint-json "$d/report.json" --baseline "$ALETHA_GATE_JUDGE/.aletha/baseline.json")
+2. For a harness not wired here, add the hooks to its user-level hooks by hand, or run again with --harness naming it; with --local they gate only a repository that has a local folder:
+   claude: node <BIN> hook stop --harness claude --local
+   claude: node <BIN> hook edit --harness claude --local
+   omp: node <BIN> hook stop --harness omp --local
+   omp: node <BIN> hook edit --harness omp --local
+   cursor: cd "$CURSOR_PROJECT_DIR" && node <BIN> hook stop --harness cursor --local
+   codex: node <BIN> hook stop --harness codex --local
+3. Run the skill at <ALETHA_HOME>/app-013bdfd7/.agents/skills/create-verification-skill/SKILL.md in your harness: it writes <ALETHA_HOME>/app-013bdfd7/.agents/skills/verify-<app> and drives the app once. Then check the result:
+   node <BIN> verify lint <ALETHA_HOME>/app-013bdfd7/.agents/skills/verify-<app> --require-verified
+4. Run the gate in the work tree. Until the verify skill exists, feature-map is red, with its fix:
+   node <BIN> gate run
+exit 0
+ok
+
+electron: git status --porcelain empty, .git/config unchanged
+
+## user level: init --local --harness claude,cursor,codex,omp wires each harness at user level
+$ aletha init --local --harness claude,cursor,codex,omp --cli "node <BIN>"   (cwd: temp repository)
+stack: vite-react (dependencies vite and react)
+package manager: pnpm (packageManager pnpm@11.25.0)
+typescript: no
+build tools: none
+harness: none
+ci: none
+local folder: <ALETHA_HOME>/app-00b8e36e
+created: .agents/skills/create-verification-skill
+created: .agents/skills/groom-task
+created: .agents/skills/work-task
+created: .agents/skills/review-task
+created: .aletha/policy.json
+created: .aletha/gate.json
+created: eslint.config.ratchet.mjs
+created: .aletha/corrections.jsonl
+created: <HOME>/.claude/settings.json
+created: <HOME>/.claude/skills/aletha-local
+created: <HOME>/.cursor/hooks.json
+created: <HOME>/.cursor/skills/aletha-local
+created: <HOME>/.codex/hooks.json
+created: <HOME>/.agents/skills/aletha-local
+created: <HOME>/.omp/agent/hooks/pre/aletha-local.ts
+created: <HOME>/.omp/agent/skills/aletha-local
+hooks: claude: stop and edit hook in <HOME>/.claude/settings.json
+hooks: cursor: stop hook in <HOME>/.cursor/hooks.json; per-edit feedback is not wired for cursor
+hooks: codex: stop hook in <HOME>/.codex/hooks.json; per-edit feedback is not wired for codex
+hooks: omp: stop and edit hook in <HOME>/.omp/agent/hooks/pre/aletha-local.ts
+init: 16 created, 0 updated, 0 kept
+next:
+1. From the work tree, install the linter in the local folder, then create the local baseline:
+   npm install --prefix "<ALETHA_HOME>/app-00b8e36e" eslint eslint-plugin-aletha
+   (ALETHA_GATE_JUDGE="<ALETHA_HOME>/app-00b8e36e" && mkdir -p "$ALETHA_GATE_JUDGE/.aletha/.cache" && d=$(mktemp -d "$ALETHA_GATE_JUDGE/.aletha/.cache/ratchet-eslint.XXXXXX") && trap 'rm -f "$d/empty.json" "$d/report.json"; rmdir "$d"' EXIT && printf '{}' > "$d/empty.json" && { "$ALETHA_GATE_JUDGE/node_modules/.bin/eslint" --config "$ALETHA_GATE_JUDGE/eslint.config.ratchet.mjs" --suppressions-location "$d/empty.json" --format json --output-file "$d/report.json" . || [ "$?" -eq 1 ]; } && node <BIN> ratchet update --init --eslint-json "$d/report.json" --baseline "$ALETHA_GATE_JUDGE/.aletha/baseline.json")
+2. If you run a harness in its sandbox, let it write the local folders: aletha evidence run and aletha task write there:
+   claude: add "<ALETHA_HOME>" to sandbox.filesystem.allowWrite in <HOME>/.claude/settings.json
+   cursor: add "<ALETHA_HOME>" to additionalReadwritePaths in <HOME>/.cursor/sandbox.json
+   codex: add "<ALETHA_HOME>" to sandbox_workspace_write.writable_roots in <HOME>/.codex/config.toml
+3. Codex runs a new user hook only once you trust it: open /hooks in Codex and trust the Aletha stop hook.
+4. Run the skill at <ALETHA_HOME>/app-00b8e36e/.agents/skills/create-verification-skill/SKILL.md in your harness: it writes <ALETHA_HOME>/app-00b8e36e/.agents/skills/verify-<app> and drives the app once. Then check the result:
+   node <BIN> verify lint <ALETHA_HOME>/app-00b8e36e/.agents/skills/verify-<app> --require-verified
+5. Run the gate in the work tree. Until the verify skill exists, feature-map is red, with its fix:
+   node <BIN> gate run
+exit 0
+ok
+
+user level: git status --porcelain empty, .git/config unchanged
+
+each user-level file runs hook stop --local and no hook start
+
+## user level: a second repository keeps the user-level files
+$ aletha init --local --harness claude,cursor,codex,omp --cli "node <BIN>"   (cwd: temp repository)
+stack: next (dependency next)
+package manager: pnpm (packageManager pnpm@11.25.0)
+typescript: no
+build tools: none
+harness: none
+ci: none
+local folder: <ALETHA_HOME>/app-e45f5bc7
+created: .agents/skills/create-verification-skill
+created: .agents/skills/groom-task
+created: .agents/skills/work-task
+created: .agents/skills/review-task
+created: .aletha/policy.json
+created: .aletha/gate.json
+created: eslint.config.ratchet.mjs
+created: .aletha/corrections.jsonl
+kept: <HOME>/.claude/settings.json
+kept: <HOME>/.claude/skills/aletha-local
+kept: <HOME>/.cursor/hooks.json
+kept: <HOME>/.cursor/skills/aletha-local
+kept: <HOME>/.codex/hooks.json
+kept: <HOME>/.agents/skills/aletha-local
+kept: <HOME>/.omp/agent/hooks/pre/aletha-local.ts
+kept: <HOME>/.omp/agent/skills/aletha-local
+hooks: claude: stop and edit hook in <HOME>/.claude/settings.json
+hooks: cursor: stop hook in <HOME>/.cursor/hooks.json; per-edit feedback is not wired for cursor
+hooks: codex: stop hook in <HOME>/.codex/hooks.json; per-edit feedback is not wired for codex
+hooks: omp: stop and edit hook in <HOME>/.omp/agent/hooks/pre/aletha-local.ts
+init: 8 created, 0 updated, 8 kept
+next:
+1. From the work tree, install the linter in the local folder, then create the local baseline:
+   npm install --prefix "<ALETHA_HOME>/app-e45f5bc7" eslint eslint-plugin-aletha
+   (ALETHA_GATE_JUDGE="<ALETHA_HOME>/app-e45f5bc7" && mkdir -p "$ALETHA_GATE_JUDGE/.aletha/.cache" && d=$(mktemp -d "$ALETHA_GATE_JUDGE/.aletha/.cache/ratchet-eslint.XXXXXX") && trap 'rm -f "$d/empty.json" "$d/report.json"; rmdir "$d"' EXIT && printf '{}' > "$d/empty.json" && { "$ALETHA_GATE_JUDGE/node_modules/.bin/eslint" --config "$ALETHA_GATE_JUDGE/eslint.config.ratchet.mjs" --suppressions-location "$d/empty.json" --format json --output-file "$d/report.json" . || [ "$?" -eq 1 ]; } && node <BIN> ratchet update --init --eslint-json "$d/report.json" --baseline "$ALETHA_GATE_JUDGE/.aletha/baseline.json")
+2. If you run a harness in its sandbox, let it write the local folders: aletha evidence run and aletha task write there:
+   claude: add "<ALETHA_HOME>" to sandbox.filesystem.allowWrite in <HOME>/.claude/settings.json
+   cursor: add "<ALETHA_HOME>" to additionalReadwritePaths in <HOME>/.cursor/sandbox.json
+   codex: add "<ALETHA_HOME>" to sandbox_workspace_write.writable_roots in <HOME>/.codex/config.toml
+3. Codex runs a new user hook only once you trust it: open /hooks in Codex and trust the Aletha stop hook.
+4. Run the skill at <ALETHA_HOME>/app-e45f5bc7/.agents/skills/create-verification-skill/SKILL.md in your harness: it writes <ALETHA_HOME>/app-e45f5bc7/.agents/skills/verify-<app> and drives the app once. Then check the result:
+   node <BIN> verify lint <ALETHA_HOME>/app-e45f5bc7/.agents/skills/verify-<app> --require-verified
+5. Run the gate in the work tree. Until the verify skill exists, feature-map is red, with its fix:
+   node <BIN> gate run
+exit 0
+ok
+
+## user level: the pointer skill passes the skills lint
+$ aletha skills lint .claude/skills --root <HOME>   (cwd: temp repository)
+skills ok: 1 skill(s)
+exit 0
+ok
+
+drive init-local: ok
+## a green config prints the green report
+$ aletha gate run --config green.json   (cwd: temp copy)
+✔ always-green
+
+gate: GREEN
+exit 0
+ok
+
+## a red check prints its output and fix in Stage 0's layout
+$ aletha gate run --config red.json   (cwd: temp copy)
+✔ always-green
+✖ always-red
+
+✖ always-red
+red on purpose
+fix: make it green
+
+gate: RED (always-red)
+exit 1
+ok
+
+## --durations: each check's line ends with its seconds; the rest is unchanged
+$ aletha gate run --config green.json --durations   (cwd: temp copy)
+✔ always-green (0.0 s)
+
+gate: GREEN
+exit 0
+ok
+
+## --durations on a red gate: same exit code, details and last line
+$ aletha gate run --config red.json --durations   (cwd: temp copy)
+✔ always-green (0.0 s)
+✖ always-red (0.0 s)
+
+✖ always-red
+red on purpose
+fix: make it green
+
+gate: RED (always-red)
+exit 1
+ok
+
+## an invalid config is refused with its key path
+$ aletha gate run --config invalid.json   (cwd: temp copy)
+gate config invalid: invalid.json
+  checks.1.run: required unless use names a built-in check
+exit 1
+ok
+
+## without .aletha/gate.json and --config the gate refuses
+$ aletha gate run   (cwd: temp copy)
+gate: no config at .aletha/gate.json; create it or pass --config
+exit 1
+ok
+
+## the default config is .aletha/gate.json; --only runs the named checks
+$ aletha gate run --only always-green   (cwd: temp copy)
+✔ always-green
+
+gate: GREEN
+exit 0
+ok
+
+## --only in another order keeps the file order
+$ aletha gate run --only always-red,always-green   (cwd: temp copy)
+✔ always-green
+✖ always-red
+
+✖ always-red
+red on purpose
+fix: make it green
+
+gate: RED (always-red)
+exit 1
+ok
+
+## an unknown --only id is refused
+$ aletha gate run --only nope   (cwd: temp copy)
+unknown check id(s): nope; valid: always-green, always-red
+exit 1
+ok
+
+## an empty --only list is refused
+$ aletha gate run --only ,   (cwd: temp copy)
+unknown check id(s): (none given); valid: always-green, always-red
+exit 1
+ok
+
+## every check runs in the cwd with colour off; output is cleaned, capped, and explained
+$ aletha gate run --config edges.json   (cwd: temp copy)
+✔ in-cwd
+✖ colour-off
+✖ ansi
+✖ long
+✖ silent
+✖ killed
+
+✖ colour-off
+10
+
+✖ ansi
+red
+to stderr
+fix: strip it
+
+✖ long
+line 1
+line 2
+line 3
+line 4
+line 5
+line 6
+line 7
+line 8
+line 9
+line 10
+line 11
+line 12
+line 13
+line 14
+line 15
+line 16
+line 17
+line 18
+line 19
+line 20
+line 21
+line 22
+line 23
+line 24
+line 25
+line 26
+line 27
+line 28
+line 29
+line 30
+line 31
+line 32
+line 33
+line 34
+line 35
+line 36
+line 37
+line 38
+line 39
+line 40
+… 5 more lines (run the check alone to see all)
+
+✖ silent
+(no output)
+
+✖ killed
+before
+killed by SIGKILL
+
+gate: RED (colour-off, ansi, long, silent, killed)
+exit 1
+ok
+
+## a check still running when the 1-second budget ends is killed; the rest is not run
+$ aletha gate run --config slow.json   (cwd: temp copy)
+✖ slow
+✖ after
+
+✖ slow
+timed out after the gate's budget of 1 s
+fix: make the check faster, narrow it with "files" and "changed", or raise "budgetSeconds" (or pass --budget <s>)
+
+✖ after
+not run: the gate's budget of 1 s was spent
+
+gate: RED (slow, after)
+exit 1
+ok
+
+## --durations on a timed-out check and one not run, which shows (0.0 s)
+$ aletha gate run --config slow.json --durations   (cwd: temp copy)
+✖ slow (1.0 s)
+✖ after (0.0 s)
+
+✖ slow
+timed out after the gate's budget of 1 s
+fix: make the check faster, narrow it with "files" and "changed", or raise "budgetSeconds" (or pass --budget <s>)
+
+✖ after
+not run: the gate's budget of 1 s was spent
+
+gate: RED (slow, after)
+exit 1
+ok
+
+## a built-in check with run and use together is refused
+$ aletha gate run --config use.json   (cwd: temp copy)
+gate config invalid: use.json
+  checks.0.use: not allowed together with run
+exit 1
+ok
+
+## a built-in check with an unknown use is refused
+$ aletha gate run --config use.json   (cwd: temp copy)
+gate config invalid: use.json
+  checks.0.use: unknown built-in check "aletha/nope"; known: aletha/codeowners, aletha/corrections, aletha/delos-receipt, aletha/evidence, aletha/map-drift, aletha/map-lint, aletha/review, aletha/skills
+exit 1
+ok
+
+## a built-in check with dir on map drift is refused
+$ aletha gate run --config use.json   (cwd: temp copy)
+gate config invalid: use.json
+  checks.0.dir: only with use aletha/map-lint
+exit 1
+ok
+
+## a built-in check with files is refused
+$ aletha gate run --config use.json   (cwd: temp copy)
+gate config invalid: use.json
+  checks.0.files: not allowed with use; a built-in check runs in full under --changed
+exit 1
+ok
+
+## a built-in check with autofix on aletha/corrections is refused
+$ aletha gate run --config use.json   (cwd: temp copy)
+gate config invalid: use.json
+  checks.0.autofix: not allowed with use; only a run check has an autofix command
+exit 1
+ok
+
+## a built-in check with autofix on aletha/skills is refused
+$ aletha gate run --config use.json   (cwd: temp copy)
+gate config invalid: use.json
+  checks.0.autofix: not allowed with use; only a run check has an autofix command
+exit 1
+ok
+
+## a built-in check with autofix on aletha/codeowners is refused
+$ aletha gate run --config use.json   (cwd: temp copy)
+gate config invalid: use.json
+  checks.0.autofix: not allowed with use; only a run check has an autofix command
+exit 1
+ok
+
+## --phase static runs only the static check
+$ aletha gate run --config phases.json --phase static   (cwd: temp copy)
+✔ reads
+
+gate: GREEN
+exit 0
+ok
+
+## --phase exec runs the exec check and the one without a phase
+$ aletha gate run --config phases.json --phase exec   (cwd: temp copy)
+✔ executes
+✔ undeclared
+
+gate: GREEN
+exit 0
+ok
+
+## without --phase every check runs
+$ aletha gate run --config phases.json   (cwd: temp copy)
+✔ reads
+✔ executes
+✔ undeclared
+
+gate: GREEN
+exit 0
+ok
+
+## --phase with --only intersects, in file order
+$ aletha gate run --config phases.json --phase exec --only reads,undeclared   (cwd: temp copy)
+✔ undeclared
+
+gate: GREEN
+exit 0
+ok
+
+## --phase with --only selecting nothing is refused
+$ aletha gate run --config phases.json --phase static --only executes,undeclared   (cwd: temp copy)
+--phase static with --only selects no check (executes is exec, undeclared is exec)
+exit 1
+ok
+
+## an unknown phase is refused
+$ aletha gate run --config phases.json --phase later   (cwd: temp copy)
+unknown phase "later"; valid: static, exec
+exit 1
+ok
+
+## a phase on a built-in and an unknown phase value are refused at their key paths
+$ aletha gate run --config phase-invalid.json   (cwd: temp copy)
+gate config invalid: phase-invalid.json
+  checks.0.phase: not allowed with use; a built-in is static
+  checks.1.phase: must be one of static, exec
+exit 1
+ok
+
+## a built-in is static: --phase exec on builtins.json selects nothing and is refused
+$ aletha gate run --config builtins.json --phase exec   (cwd: temp copy)
+--phase exec selects no check (feature-map is static)
+exit 1
+ok
+
+## --changed outside a git work tree is refused
+$ aletha gate run --changed --config changed.json   (cwd: temp copy)
+gate: --changed needs a git work tree; the working directory is not in one
+exit 1
+ok
+
+## --changed hands only the changed .md files, quoted, to docs and skips code
+$ aletha gate run --changed --config changed.json   (cwd: temp copy)
+✖ docs
+– code (no changed files)
+
+✖ docs
+README.md
+it's a note.md
+
+gate: RED (docs)
+exit 1
+ok
+
+## --durations with --changed: a skipped check shows (0.0 s)
+$ aletha gate run --changed --config changed.json --durations   (cwd: temp copy)
+✖ docs (0.0 s)
+– code (no changed files) (0.0 s)
+
+✖ docs
+README.md
+it's a note.md
+
+gate: RED (docs)
+exit 1
+ok
+
+## --changed with a base that does not resolve is refused, not run in full
+$ aletha gate run --changed --config changed.json --base refs/remotes/origin/nope   (cwd: temp copy)
+gate: base refs/remotes/origin/nope does not resolve to a commit; run git fetch or pass --base <ref>
+exit 1
+ok
+
+## gate run --edited: a clean file passes the row with edit
+$ aletha gate run --edited src/clean.txt --only no-todo --config gate.json   (cwd: temp copy)
+✔ no-todo
+
+gate: GREEN
+exit 0
+ok
+
+## gate run --edited: files that fail the row, sorted; README.md outside its globs, a path outside the tree and a directory dropped
+$ aletha gate run --edited src/todo.txt src/-dash todo.txt README.md ../green.json src --config gate.json   (cwd: temp copy)
+✖ no-todo
+✖ count
+
+✖ no-todo
+src/-dash todo.txt: a TODO
+src/todo.txt: a TODO
+fix: resolve the TODO or file it as a ticket
+
+✖ count
+3 file(s)
+
+gate: RED (no-todo, count)
+exit 1
+ok
+
+## gate run --edited: a row whose globs match no edited file is skipped
+$ aletha gate run --edited README.md --only no-todo --config gate.json   (cwd: temp copy)
+– no-todo (no edited files)
+
+gate: GREEN
+exit 0
+ok
+
+## gate run --edited with no selected row that has edit is refused
+$ aletha gate run --edited src/todo.txt --only full --config gate.json   (cwd: temp copy)
+gate: --edited: no selected check has an edit command (full)
+exit 1
+ok
+
+## gate run --edited with --changed is refused
+$ aletha gate run --edited README.md --changed --config gate.json   (cwd: temp copy)
+gate: --edited and --changed exclude each other; --edited runs the edit command of each row over the edited files
+exit 1
+ok
+
+## --root: checks run in the judged tree, with the caller's config and both variables
+$ aletha gate run --config judge.json --root root-tree   (cwd: temp copy)
+✔ judged-tree
+✔ variables
+✔ changed
+
+gate: GREEN
+exit 0
+ok
+
+## without --root the same checks run in the caller's directory
+$ aletha gate run --config judge.json --only judged-tree,variables   (cwd: temp copy)
+✖ judged-tree
+✖ variables
+
+✖ judged-tree
+(no output)
+
+✖ variables
+(no output)
+
+gate: RED (judged-tree, variables)
+exit 1
+ok
+
+## inherited ALETHA_GATE_ROOT and ALETHA_GATE_JUDGE are overridden
+$ ALETHA_GATE_ROOT=/nowhere ALETHA_GATE_JUDGE=/nowhere aletha gate run --config judge.json --root root-tree   (cwd: temp copy)
+✔ judged-tree
+✔ variables
+✔ changed
+
+gate: GREEN
+exit 0
+ok
+
+## --only and --phase select from the caller's config, as without --root
+$ aletha gate run --config judge.json --root root-tree --phase exec --only judged-tree   (cwd: temp copy)
+✔ judged-tree
+
+gate: GREEN
+exit 0
+ok
+
+## --durations with --root, --phase and --only
+$ aletha gate run --config judge.json --root root-tree --phase exec --only judged-tree --durations   (cwd: temp copy)
+✔ judged-tree (0.0 s)
+
+gate: GREEN
+exit 0
+ok
+
+## the judged tree's own .aletha/gate.json is never read
+$ aletha gate run --root root-tree   (cwd: temp copy)
+gate: no config at .aletha/gate.json; create it or pass --config
+exit 1
+ok
+
+## --root no-such-tree is refused before any check runs
+$ aletha gate run --config judge.json --root no-such-tree   (cwd: temp copy)
+gate: --root no-such-tree is not a directory
+exit 1
+ok
+
+## --root judge.json is refused before any check runs
+$ aletha gate run --config judge.json --root judge.json   (cwd: temp copy)
+gate: --root judge.json is not a directory
+exit 1
+ok
+
+## --changed with a root that is no git work tree is refused, naming --root
+$ aletha gate run --config judge.json --root root-tree --changed   (cwd: temp copy)
+gate: --changed needs a git work tree; --root root-tree is not in one
+exit 1
+ok
+
+## --changed lists the judged tree's changed files while the caller sits elsewhere
+$ aletha gate run --config judge.json --root root-tree --changed   (cwd: temp copy)
+✔ judged-tree
+✔ variables
+✖ changed
+
+✖ changed
+judged-tree.txt
+
+gate: RED (changed)
+exit 1
+ok
+
+## aletha/map-lint lints the judged tree's maps
+$ aletha gate run --config builtins.json --root maps-tree   (cwd: temp copy)
+✔ feature-map
+
+gate: GREEN
+exit 0
+ok
+
+## aletha/map-drift measures the judged tree's history: a covered file changed alone
+$ aletha gate run --config drift.json --root maps-tree   (cwd: temp copy)
+✖ map-drift
+
+✖ map-drift
+.agents/skills/verify-demo/features/greet.md: covered files changed since refs/remotes/origin/main, the map did not
+  src/greet/index.js
+  fix: update the map, drive the feature again, set `last_verified`
+map drift: 1 of 1 map file(s) drifted
+fix: update each named map file, drive the feature again (verify-aletha skill), set last_verified; commit the map with the change
+
+gate: RED (map-drift)
+exit 1
+ok
+
+## aletha/map-lint is red on a placeholder in the judged tree's map
+$ aletha gate run --config builtins.json --root maps-tree   (cwd: temp copy)
+✖ feature-map
+
+✖ feature-map
+.agents/skills/verify-demo/features/greet.md:27 placeholder "TODO"
+map lint: 1 finding(s) in 1 file(s)
+fix: repair what each finding names in the map file: frontmatter (covers, last_verified, status), the four H2 sections in order, no placeholders; format: .agents/skills/verify-aletha/features/README.md
+
+gate: RED (feature-map)
+exit 1
+ok
+
+## map lint alone: green
+$ aletha map lint   (cwd: temp copy)
+map lint ok: 1 file(s)
+exit 0
+ok
+
+## aletha/map-lint is green where map lint is
+$ aletha gate run --config builtins.json   (cwd: temp copy)
+✔ feature-map
+
+gate: GREEN
+exit 0
+ok
+
+## map lint alone: a placeholder
+$ aletha map lint   (cwd: temp copy)
+.agents/skills/verify-demo/features/greet.md:27 placeholder "TODO"
+map lint: 1 finding(s) in 1 file(s)
+exit 1
+ok
+
+## aletha/map-lint is red where map lint is, with its output and Stage 0's fix
+$ aletha gate run --config builtins.json   (cwd: temp copy)
+✖ feature-map
+
+✖ feature-map
+.agents/skills/verify-demo/features/greet.md:27 placeholder "TODO"
+map lint: 1 finding(s) in 1 file(s)
+fix: repair what each finding names in the map file: frontmatter (covers, last_verified, status), the four H2 sections in order, no placeholders; format: .agents/skills/verify-aletha/features/README.md
+
+gate: RED (feature-map)
+exit 1
+ok
+
+## map drift alone: green
+$ aletha map drift --base refs/remotes/origin/main   (cwd: temp copy)
+map drift ok: 1 map file(s), 0 changed file(s) since refs/remotes/origin/main
+exit 0
+ok
+
+## aletha/map-drift is green where map drift is
+$ aletha gate run --config drift.json   (cwd: temp copy)
+✔ map-drift
+
+gate: GREEN
+exit 0
+ok
+
+## --changed runs a built-in in full, never skipped
+$ aletha gate run --config drift.json --changed   (cwd: temp copy)
+✔ map-drift
+
+gate: GREEN
+exit 0
+ok
+
+## map drift alone: covered file without its map
+$ aletha map drift --base refs/remotes/origin/main   (cwd: temp copy)
+.agents/skills/verify-demo/features/greet.md: covered files changed since refs/remotes/origin/main, the map did not
+  src/greet/index.js
+  fix: update the map, drive the feature again, set `last_verified`
+map drift: 1 of 1 map file(s) drifted
+exit 1
+ok
+
+## aletha/map-drift is red where map drift is, base refs/remotes/origin/main
+$ aletha gate run --config drift.json   (cwd: temp copy)
+✖ map-drift
+
+✖ map-drift
+.agents/skills/verify-demo/features/greet.md: covered files changed since refs/remotes/origin/main, the map did not
+  src/greet/index.js
+  fix: update the map, drive the feature again, set `last_verified`
+map drift: 1 of 1 map file(s) drifted
+fix: update each named map file, drive the feature again (verify-aletha skill), set last_verified; commit the map with the change
+
+gate: RED (map-drift)
+exit 1
+ok
+
+## correct check --file .aletha/corrections.jsonl alone: green
+$ aletha correct check --file .aletha/corrections.jsonl   (cwd: temp copy)
+corrections ok: 28 line(s)
+exit 0
+ok
+
+## skills lint alone: green
+$ aletha skills lint   (cwd: temp copy)
+skills ok: 5 skill(s)
+exit 0
+ok
+
+## gate codeowners --check .github/CODEOWNERS alone: green
+$ aletha gate codeowners --check .github/CODEOWNERS   (cwd: temp copy)
+codeowners ok: .github/CODEOWNERS
+exit 0
+ok
+
+## aletha/corrections, aletha/skills, aletha/codeowners green on this repo's files
+$ aletha gate run --config builtins-self-host.json   (cwd: temp copy)
+✔ corrections
+✔ skills
+✔ codeowners
+
+gate: GREEN
+exit 0
+ok
+
+## correct check --file .aletha/corrections.jsonl alone: broken
+$ aletha correct check --file .aletha/corrections.jsonl   (cwd: temp copy)
+.aletha/corrections.jsonl:29: invalid JSON (Unexpected token 'o', "not json" is not valid JSON)
+exit 1
+ok
+
+## skills lint alone: broken
+$ aletha skills lint   (cwd: temp copy)
+.agents/skills/bad-skill/SKILL.md: `name` "other-name" must equal the folder name "bad-skill"
+skills lint: 1 finding(s) in 6 skill(s)
+exit 1
+ok
+
+## gate codeowners --check .github/CODEOWNERS alone: broken
+$ aletha gate codeowners --check .github/CODEOWNERS   (cwd: temp copy)
+codeowners: .github/CODEOWNERS differs from the rendering of .aletha/policy.json at line 47
+  expected: ""
+  found:    "/extra @someone"
+  fix: aletha gate codeowners --policy .aletha/policy.json > .github/CODEOWNERS
+exit 1
+ok
+
+## all three red: each the command's lines once, then the built-in's fix
+$ aletha gate run --config builtins-self-host.json   (cwd: temp copy)
+✖ corrections
+✖ skills
+✖ codeowners
+
+✖ corrections
+.aletha/corrections.jsonl:29: invalid JSON (Unexpected token 'o', "not json" is not valid JSON)
+fix: line format: see the `correct` skill
+
+✖ skills
+.agents/skills/bad-skill/SKILL.md: `name` "other-name" must equal the folder name "bad-skill"
+fix: correct the SKILL.md frontmatter
+
+✖ codeowners
+codeowners: .github/CODEOWNERS differs from the rendering of .aletha/policy.json at line 47
+  expected: ""
+  found:    "/extra @someone"
+fix: aletha gate codeowners --policy .aletha/policy.json > .github/CODEOWNERS
+
+gate: RED (corrections, skills, codeowners)
+exit 1
+ok
+
+## --root judged: the judged tree's clean files decide, not the caller's broken ones
+$ aletha gate run --config builtins-self-host.json --root judged   (cwd: temp copy)
+✔ corrections
+✔ skills
+✔ codeowners
+
+gate: GREEN
+exit 0
+ok
+
+## --root judged: all three red once the judged tree is broken
+$ aletha gate run --config builtins-self-host.json --root judged   (cwd: temp copy)
+✖ corrections
+✖ skills
+✖ codeowners
+
+✖ corrections
+.aletha/corrections.jsonl:29: invalid JSON (Unexpected token 'o', "not json" is not valid JSON)
+fix: line format: see the `correct` skill
+
+✖ skills
+.agents/skills/bad-skill/SKILL.md: `name` "other-name" must equal the folder name "bad-skill"
+fix: correct the SKILL.md frontmatter
+
+✖ codeowners
+codeowners: .github/CODEOWNERS differs from the rendering of .aletha/policy.json at line 47
+  expected: ""
+  found:    "/extra @someone"
+fix: aletha gate codeowners --policy .aletha/policy.json > .github/CODEOWNERS
+
+gate: RED (corrections, skills, codeowners)
+exit 1
+ok
+
+## without --fix the autofix does not run
+$ aletha gate run --config fix.json   (cwd: temp copy)
+✖ marker
+
+✖ marker
+(no output)
+fix: aletha gate run --fix
+
+gate: RED (marker)
+exit 1
+ok
+
+fixed.txt is absent: ok
+
+## --fix with --root is refused before anything runs
+$ aletha gate run --config fix.json --fix --root .   (cwd: temp copy)
+gate: --fix writes the tree it judges; run it without --root
+exit 1
+ok
+
+fixed.txt is absent: ok
+
+## --fix runs the autofix before its check, which turns green
+$ aletha gate run --config fix.json --fix   (cwd: temp copy)
+✔ marker
+
+gate: GREEN
+exit 0
+ok
+
+fixed.txt exists: ok
+
+## --fix with no autofix among the checks says so on stderr; the report is unchanged
+$ aletha gate run --config green.json --fix   (cwd: temp copy)
+✔ always-green
+
+gate: GREEN
+gate: --fix: no selected check has an autofix command; nothing was repaired
+exit 0
+ok
+
+## autofix on a built-in check is refused at its key path
+$ aletha gate run --config autofix-use.json   (cwd: temp copy)
+gate config invalid: autofix-use.json
+  checks.0.autofix: not allowed with use; only a run check has an autofix command
+exit 1
+ok
+
+## an autofix still running when the 1-second budget ends is killed; no check runs
+$ aletha gate run --config hang.json --fix   (cwd: temp copy)
+✖ hangs
+
+✖ hangs
+not run: its autofix timed out after the gate's budget of 1 s
+fix: make the autofix faster or raise "budgetSeconds" (or pass --budget <s>)
+
+gate: RED (hangs)
+exit 1
+ok
+
+## a config with groups, without --results: the report as ever
+$ aletha gate run --config groups.json   (cwd: temp copy)
+✔ format
+✔ lint
+✔ ratchet
+✖ proofs
+
+✖ proofs
+P1: stale
+fix: run the proofs again
+
+gate: RED (proofs)
+exit 1
+ok
+
+## without --results no file is written
+result.json: no such file
+ok
+
+## --results on a red gate: the same report and exit code
+$ aletha gate run --config groups.json --results result.json   (cwd: temp copy)
+✔ format
+✔ lint
+✔ ratchet
+✖ proofs
+
+✖ proofs
+P1: stale
+fix: run the proofs again
+
+gate: RED (proofs)
+exit 1
+ok
+
+## one green, one red and one empty group; no commit outside git
+result.json:
+{
+  "head": "none",
+  "config": "groups.json",
+  "green": false,
+  "checks": [
+    "format: pass, no group",
+    "lint: pass, guardrails",
+    "ratchet: pass, guardrails",
+    "proofs: fail, evidence"
+  ],
+  "groups": [
+    "aletha/guardrails: success; checks [lint, ratchet]; missing []",
+    "aletha/evidence: failure; checks [proofs]; missing []",
+    "aletha/feature-map: neutral; checks []; missing []"
+  ]
+}
+ok
+
+## --results with --only: the gate is green
+$ aletha gate run --config groups.json --only lint --results result.json   (cwd: temp copy)
+✔ lint
+
+gate: GREEN
+exit 0
+ok
+
+## a check the run did not select makes its group red
+result.json:
+{
+  "head": "none",
+  "config": "groups.json",
+  "green": true,
+  "checks": [
+    "lint: pass, guardrails"
+  ],
+  "groups": [
+    "aletha/guardrails: failure; checks [lint, ratchet]; missing [ratchet]",
+    "aletha/evidence: failure; checks [proofs]; missing [proofs]",
+    "aletha/feature-map: neutral; checks []; missing []"
+  ]
+}
+ok
+
+## an unknown group and a group on an exec check are refused at their key paths
+$ aletha gate run --config group-invalid.json --results result.json   (cwd: temp copy)
+gate config invalid: group-invalid.json
+  checks.0.group: must be one of guardrails, evidence, feature-map
+  checks.1.group: only on a static check; the job that publishes the groups never runs the judged tree's code
+exit 1
+ok
+
+## a refused run leaves no results file, also not the older one
+result.json: no such file
+ok
+
+## --results into a directory that does not exist is refused before a check runs
+$ aletha gate run --config groups.json --results out/result.json   (cwd: temp copy)
+gate: --results out/result.json: its directory does not exist
+exit 1
+ok
+
+## --results on the red report of red.json: the same report and exit code
+$ aletha gate run --config red.json --results result.json   (cwd: temp copy)
+✔ always-green
+✖ always-red
+
+✖ always-red
+red on purpose
+fix: make it green
+
+gate: RED (always-red)
+exit 1
+ok
+
+## --results in a git repository
+$ aletha gate run --config green.json --results result.json   (cwd: temp copy)
+✔ always-green
+
+gate: GREEN
+exit 0
+ok
+
+## the file names the commit that was judged; no group has a check
+result.json:
+{
+  "head": "HEAD",
+  "config": "green.json",
+  "green": true,
+  "checks": [
+    "always-green: pass, no group"
+  ],
+  "groups": [
+    "aletha/guardrails: neutral; checks []; missing []",
+    "aletha/evidence: neutral; checks []; missing []",
+    "aletha/feature-map: neutral; checks []; missing []"
+  ]
+}
+ok
+
+## --record pre-push on a red run in a ticket branch: the report as ever
+$ aletha gate run --config red.json --root record --record pre-push   (cwd: temp copy)
+✔ always-green
+✖ always-red
+
+✖ always-red
+red on purpose
+fix: make it green
+
+gate: RED (always-red)
+exit 1
+ok
+
+## --record pre-push on a green run
+$ aletha gate run --config green.json --root record --record pre-push   (cwd: temp copy)
+✔ always-green
+
+gate: GREEN
+exit 0
+ok
+
+## the red run is a line of the judged tree's rounds.jsonl; the green one is none
+$ cat record/.aletha/evidence/7/rounds.jsonl
+{"schema":1,"at":"2026-12-18T08:18:48.572Z","source":"pre-push","red":["always-red"]}
+
+ok
+
+## --record takes only pre-push
+$ aletha gate run --config red.json --root record --record later   (cwd: temp copy)
+gate: unknown --record "later"; valid: pre-push
+exit 1
+ok
+
+## --record with --fix is refused: such a run is no push
+$ aletha gate run --config ../red.json --record pre-push --fix   (cwd: temp copy)
+gate: --record and --fix exclude each other; such a run is no push
+exit 1
+ok
+
+## --record with --edited is refused: such a run is no push
+$ aletha gate run --config ../red.json --record pre-push --edited ../red.json   (cwd: temp copy)
+gate: --record and --edited exclude each other; such a run is no push
+exit 1
+ok
+
+## a red run on main records nothing
+$ aletha gate run --config red.json --root record --record pre-push   (cwd: temp copy)
+✔ always-green
+✖ always-red
+
+✖ always-red
+red on purpose
+fix: make it green
+
+gate: RED (always-red)
+exit 1
+ok
+
+## a red run on a detached HEAD records nothing
+$ aletha gate run --config red.json --root record --record pre-push   (cwd: temp copy)
+✔ always-green
+✖ always-red
+
+✖ always-red
+red on purpose
+fix: make it green
+
+gate: RED (always-red)
+exit 1
+ok
+
+## an invalid policy: nothing recorded, one stderr line, the report and exit code stay
+$ aletha gate run --config red.json --root record --record pre-push   (cwd: temp copy)
+✔ always-green
+✖ always-red
+
+✖ always-red
+red on purpose
+fix: make it green
+
+gate: RED (always-red)
+gate: rounds not recorded: .aletha/policy.json cannot be used: schema: Invalid input: expected 1; branchPrefix: Invalid input: expected string, received undefined; wip: Invalid input: expected object, received undefined; protectedPaths: Invalid input: expected array, received undefined; autoMerge: Invalid input: expected object, received undefined
+exit 1
+ok
+
+## a bundle that cannot be written: nothing recorded, one stderr line
+$ aletha gate run --config red.json --root record --record pre-push   (cwd: temp copy)
+✔ always-green
+✖ always-red
+
+✖ always-red
+red on purpose
+fix: make it green
+
+gate: RED (always-red)
+gate: rounds not recorded: EEXIST: file already exists, mkdir '/private/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-cPEkMp/record/.aletha/evidence/8'
+exit 1
+ok
+
+## the refused and unrecorded runs added nothing
+$ cat record/.aletha/evidence/7/rounds.jsonl
+{"schema":1,"at":"2026-12-18T08:18:48.572Z","source":"pre-push","red":["always-red"]}
+
+ok
+
+## without a policy nothing is recorded; the report and exit code stay
+$ aletha gate run --config red.json --record pre-push   (cwd: temp copy)
+✔ always-green
+✖ always-red
+
+✖ always-red
+red on purpose
+fix: make it green
+
+gate: RED (always-red)
+gate: rounds not recorded: .aletha/policy.json is missing
+exit 1
+ok
+
+## with a policy outside a git work tree: git fails, nothing is recorded
+$ aletha gate run --config red.json --record pre-push   (cwd: temp copy)
+✔ always-green
+✖ always-red
+
+✖ always-red
+red on purpose
+fix: make it green
+
+gate: RED (always-red)
+gate: rounds not recorded: `git symbolic-ref HEAD` failed: fatal: not a git repository (or any of the parent directories): .git
+exit 1
+ok
+
+## local mode: from a subfolder the local folder's row runs in the work tree's top level
+$ ALETHA_HOME=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-vf6dDH/home aletha gate run  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-TcHRVU/app/src/greet)
+✖ where
+
+✖ where
+cwd=/private/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-TcHRVU/app judge=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-vf6dDH/home/app-a1cf999e root=/private/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-TcHRVU/app
+
+gate: RED (where)
+exit 1
+ok
+
+## local mode: corrections, skills and feature-map are green on the local folder's files
+$ ALETHA_HOME=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-vf6dDH/home aletha gate run  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-TcHRVU/app/src)
+✔ corrections
+✔ skills
+✔ feature-map
+
+gate: GREEN
+exit 0
+ok
+
+## local mode: a refused line in the local folder's queue turns corrections red
+$ ALETHA_HOME=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-vf6dDH/home aletha gate run  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-TcHRVU/app)
+✖ corrections
+✔ skills
+✔ feature-map
+
+✖ corrections
+/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-vf6dDH/home/app-a1cf999e/.aletha/corrections.jsonl:1: invalid JSON (Unexpected token 'o', "not json" is not valid JSON)
+fix: line format: see the `correct` skill
+
+gate: RED (corrections)
+exit 1
+ok
+
+git status --porcelain of the work tree: empty: ok
+
+drive gate-run: ok
+## report lists the class with two unenforced entries, not the enforced or single one
+$ aletha correct report   (cwd: temp copy)
+missing-evidence 2
+exit 0
+ok
+
+## check accepts the queue
+$ aletha correct check   (cwd: temp copy)
+corrections ok: 5 line(s)
+exit 0
+ok
+
+## add appends a second flaky-test entry with today's date
+$ aletha correct add --class flaky-test --source https://github.com/acme/widgets/pull/8 --note A test raced its own temp directory.   (cwd: temp copy)
+correct add: appended flaky-test (2026-12-18) to .aletha/corrections.jsonl
+exit 0
+ok
+
+## add refuses the same entry again, names its line, writes nothing
+$ aletha correct add --class flaky-test --source https://github.com/acme/widgets/pull/8 --note A test raced its own temp directory.   (cwd: temp copy)
+correct add: line 6 of .aletha/corrections.jsonl is already this entry; nothing written
+exit 1
+ok
+
+## the gate row corrections accepts the queue the CLI wrote
+$ aletha correct check --file .aletha/corrections.jsonl   (cwd: temp copy)
+corrections ok: 6 line(s)
+exit 0
+ok
+
+## report now lists both classes, by name at equal counts
+$ aletha correct report   (cwd: temp copy)
+flaky-test 2
+missing-evidence 2
+exit 0
+ok
+
+## report lists the real class, never unclassified or dismissed, and counts the triage
+$ aletha correct report --file corrections.jsonl   (cwd: temp copy)
+missing-evidence 2
+triage: 3 entries are unclassified; give each a class or dismissed (.agents/skills/correct/references/triage.md)
+exit 0
+ok
+
+## check refuses a missing queue in Stage 0's words
+$ aletha correct check   (cwd: temp copy)
+.aletha/corrections.jsonl is missing; create it empty
+exit 1
+ok
+
+## outside a git repo check reads the working directory's queue: none yet
+$ aletha correct check   (cwd: temp copy)
+.aletha/corrections.jsonl is missing; create it empty
+exit 1
+ok
+
+## outside a git repo check reads the working directory's queue: all 8 lines
+$ aletha correct check   (cwd: temp copy)
+corrections ok: 8 line(s)
+exit 0
+ok
+
+## collect adds the workaround comment and the revert since the date
+$ aletha correct collect --since 2026-01-01   (cwd: temp copy)
++ unclassified a2020b99e657d83844cc3bf8e5aa847c9dc65b88:src/app.js:2
++ unclassified dc81b8663be2e7478d1374e2568b581efb6c73f1
+correct collect: 2 entries added to .aletha/corrections.jsonl (1 revert, 1 workaround comment, 0 review finding), 0 already queued; main since 2026-01-01
+exit 0
+ok
+
+## check accepts the collected queue
+$ aletha correct check   (cwd: temp copy)
+corrections ok: 2 line(s)
+exit 0
+ok
+
+## .aletha/corrections.jsonl: every collected entry is unclassified, its note starts with its kind
+unclassified workaround comment: HACK comment added in src/app.js:2: the API drops the first call
+unclassified revert: Revert "feat: cache"
+ok
+
+## report lists no class for collected signals, only the triage count
+$ aletha correct report   (cwd: temp copy)
+triage: 2 entries are unclassified; give each a class or dismissed (.agents/skills/correct/references/triage.md)
+exit 0
+ok
+
+## a second collect adds nothing: the sources are already queued
+$ aletha correct collect --since 2026-01-01   (cwd: temp copy)
+correct collect: 0 entries added to .aletha/corrections.jsonl (0 revert, 0 workaround comment, 0 review finding), 2 already queued; main since 2026-01-01
+exit 0
+ok
+
+## a later --since leaves out the older comment commit
+$ aletha correct collect --since 2026-11-02 --file later.jsonl   (cwd: temp copy)
++ unclassified dc81b8663be2e7478d1374e2568b581efb6c73f1
+correct collect: 1 entry added to later.jsonl (1 revert, 0 workaround comment, 0 review finding), 0 already queued; main since 2026-11-02
+exit 0
+ok
+
+## with a GitHub origin the sources are blob and commit URLs
+$ aletha correct collect --since 2026-01-01 --file github.jsonl   (cwd: temp copy)
++ unclassified https://github.com/acme/widgets/blob/a2020b99e657d83844cc3bf8e5aa847c9dc65b88/src/app.js#L2
++ unclassified https://github.com/acme/widgets/commit/dc81b8663be2e7478d1374e2568b581efb6c73f1
+correct collect: 2 entries added to github.jsonl (1 revert, 1 workaround comment, 0 review finding), 0 already queued; main since 2026-01-01
+exit 0
+ok
+
+## an impossible --since date is rejected
+$ aletha correct collect --since 2026-02-30   (cwd: temp copy)
+correct collect: --since must be a YYYY-MM-DD date, got "2026-02-30"
+exit 1
+ok
+
+## report refuses an invalid queue, naming line and key
+$ aletha correct report   (cwd: temp copy)
+correct: .aletha/corrections.jsonl is invalid; nothing written
+  .aletha/corrections.jsonl:2: class: must be kebab-case (a-z, 0-9, -)
+fix: correct each named line; the line format is in the `correct` skill
+exit 1
+ok
+
+## add refuses to append to an invalid queue
+$ aletha correct add --class flaky-test --source s --note n   (cwd: temp copy)
+correct: .aletha/corrections.jsonl is invalid; nothing written
+  .aletha/corrections.jsonl:2: class: must be kebab-case (a-z, 0-9, -)
+fix: correct each named line; the line format is in the `correct` skill
+exit 1
+ok
+
+## check names the line and key in Stage 0's words
+$ aletha correct check   (cwd: temp copy)
+.aletha/corrections.jsonl:2: "class" must be kebab-case (a-z, 0-9, -)
+exit 1
+ok
+
+## the invalid queue is unchanged
+ok
+
+## collect adds the two major findings of #173 and skips the unparsable record of #9
+$ aletha correct collect --since 2026-01-01   (cwd: temp copy)
+skipped .aletha/evidence/9/review.json at 6a662ee: findings.0.resolution: major finding has no resolution; it needs "fixed", "ticket:#<n>", or "wontfix: <reason>"
++ unclassified 6a662ee915d2061f94500b06f1f62d6658a299cc:.aletha/evidence/173/review.json#finding-1
++ unclassified 6a662ee915d2061f94500b06f1f62d6658a299cc:.aletha/evidence/173/review.json#finding-2
+correct collect: 2 entries added to .aletha/corrections.jsonl (0 revert, 0 workaround comment, 2 review finding), 0 already queued; main since 2026-01-01
+exit 0
+ok
+
+## the gate row corrections accepts the queue the CLI wrote
+$ aletha correct check --file .aletha/corrections.jsonl   (cwd: temp copy)
+corrections ok: 2 line(s)
+exit 0
+ok
+
+## .aletha/corrections.jsonl: every collected entry is unclassified, its note starts with its kind
+unclassified review finding: major, fixed on #173 at packages/cli/src/gate/run-exec.ts:121: The budget can be overrun. `executeCheck` resolves only on `close`, so a process that leaves the check's group (setsid, or `spawn(..., {…
+unclassified review finding: major, fixed on #173 at packages/cli/src/gate/run-exec.ts:81: Killing the gate leaves the running check behind. Each check runs in its own process group (`detached: true`), so Ctrl-C, or a hook runne…
+ok
+
+## a second collect adds nothing and still names the unparsable record
+$ aletha correct collect --since 2026-01-01   (cwd: temp copy)
+skipped .aletha/evidence/9/review.json at 6a662ee: findings.0.resolution: major finding has no resolution; it needs "fixed", "ticket:#<n>", or "wontfix: <reason>"
+correct collect: 0 entries added to .aletha/corrections.jsonl (0 revert, 0 workaround comment, 0 review finding), 2 already queued; main since 2026-01-01
+exit 0
+ok
+
+## records edited by a later commit are read at the commit that added them only
+$ aletha correct collect --since 2026-01-01   (cwd: temp copy)
+skipped .aletha/evidence/9/review.json at 6a662ee: findings.0.resolution: major finding has no resolution; it needs "fixed", "ticket:#<n>", or "wontfix: <reason>"
+correct collect: 0 entries added to .aletha/corrections.jsonl (0 revert, 0 workaround comment, 0 review finding), 2 already queued; main since 2026-01-01
+exit 0
+ok
+
+## collect --github adds the closed agent PR, the human change request and thread start
+$ aletha correct collect --since 2026-11-10 --github snapshot.json   (cwd: temp copy)
+github snapshot: acme/widgets from 2026-11-01, fetched 2026-11-23T12:00:00Z
++ unclassified https://github.com/acme/widgets/pull/7
++ unclassified https://github.com/acme/widgets/pull/8#pullrequestreview-3001
++ unclassified https://github.com/acme/widgets/pull/8#discussion_r4001
+correct collect: 3 entries added to .aletha/corrections.jsonl (0 revert, 0 workaround comment, 0 review finding, 1 closed agent PR, 1 changes requested, 1 review comment), 0 already queued; main since 2026-11-10
+exit 0
+ok
+
+## the gate row corrections accepts the queue the CLI wrote
+$ aletha correct check --file .aletha/corrections.jsonl   (cwd: temp copy)
+corrections ok: 3 line(s)
+exit 0
+ok
+
+## .aletha/corrections.jsonl: every collected entry is unclassified, its note starts with its kind
+unclassified closed agent PR: #7 (agent/7-retry-the-login) closed without merge
+unclassified changes requested: on agent PR #8
+unclassified review comment: on agent PR #8 at src/app.ts:12
+ok
+
+## a second collect --github adds nothing: the links are already queued
+$ aletha correct collect --since 2026-11-10 --github snapshot.json   (cwd: temp copy)
+github snapshot: acme/widgets from 2026-11-01, fetched 2026-11-23T12:00:00Z
+correct collect: 0 entries added to .aletha/corrections.jsonl (0 revert, 0 workaround comment, 0 review finding, 0 closed agent PR, 0 changes requested, 0 review comment), 3 already queued; main since 2026-11-10
+exit 0
+ok
+
+## a --since before the snapshot's since is refused
+$ aletha correct collect --since 2026-10-31 --github snapshot.json   (cwd: temp copy)
+correct collect: --since 2026-10-31 is before the snapshot's since 2026-11-01; it holds no signals from before then; nothing written
+fix: collect --since 2026-11-01 or later, or fetch again with `aletha correct fetch --since 2026-10-31`
+exit 1
+ok
+
+## local folder: add appends PR 3 to the local folder's queue
+$ ALETHA_HOME=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-Mtm3lQ/home aletha correct add --class missing-evidence --source https://github.com/acme/widgets/pull/3 --note No proof run.   (cwd: temp repo)
+correct add: appended missing-evidence (2026-12-18) to /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-Mtm3lQ/home/app-7da1955c/.aletha/corrections.jsonl
+exit 0
+git status --porcelain: empty
+ok
+
+## local folder: add appends PR 6 to the local folder's queue
+$ ALETHA_HOME=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-Mtm3lQ/home aletha correct add --class missing-evidence --source https://github.com/acme/widgets/pull/6 --note No proof run.   (cwd: temp repo)
+correct add: appended missing-evidence (2026-12-18) to /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-Mtm3lQ/home/app-7da1955c/.aletha/corrections.jsonl
+exit 0
+git status --porcelain: empty
+ok
+
+## local folder: check reads the local folder's queue
+$ ALETHA_HOME=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-Mtm3lQ/home aletha correct check   (cwd: temp repo)
+corrections ok: 2 line(s)
+exit 0
+git status --porcelain: empty
+ok
+
+## local folder: report reads it
+$ ALETHA_HOME=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-Mtm3lQ/home aletha correct report   (cwd: temp repo)
+missing-evidence 2
+exit 0
+git status --porcelain: empty
+ok
+
+## local folder: collect without --file is not part of local mode
+$ ALETHA_HOME=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-Mtm3lQ/home aletha correct collect --since 2020-01-01   (cwd: temp repo)
+correct collect: not part of local mode: it reads committed history, and this repository keeps its Aletha files in /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-Mtm3lQ/home/app-7da1955c; pass --file <path> for a queue of your choice
+exit 1
+git status --porcelain: empty
+ok
+
+## local folder: propose without --file is not part of local mode
+$ ALETHA_HOME=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-Mtm3lQ/home aletha correct propose /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-HgSyb9/proposal.json --no-run   (cwd: temp repo)
+correct propose: not part of local mode: it reads a cited commit, and this repository keeps its Aletha files in /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-Mtm3lQ/home/app-7da1955c; pass --file <path> for a queue of your choice
+exit 1
+git status --porcelain: empty
+ok
+
+## local folder: a relative ALETHA_HOME is refused by name
+$ ALETHA_HOME=relative/home aletha correct report   (cwd: temp repo)
+correct: ALETHA_HOME must be an absolute path, got "relative/home"
+exit 1
+git status --porcelain: empty
+ok
+
+drive correct: ok
+## the fixture's branchPrefix is bot/, this repo's agent/
+
+## check on a ticket branch without a record is red
+$ aletha evidence check   (cwd: temp copy)
+.aletha/evidence/1/evidence.json is missing; capture each proof criterion: aletha evidence run <P-id> "<claim>" -- <command>
+exit 1
+ok
+
+## run records a passing run and its transcript
+$ aletha evidence run P1 true succeeds -- true   (cwd: temp copy)
+✔ P1 exit 0 → .aletha/evidence/1/P1.txt
+exit 0
+ok
+
+## --expect-exit 1 on a failing command records a passing run
+$ aletha evidence run P2 false fails --expect-exit 1 -- false   (cwd: temp copy)
+✔ P2 exit 1 → .aletha/evidence/1/P2.txt
+exit 0
+ok
+
+## an output assertion that does not match fails the run
+$ aletha evidence run P3 greets --expect-output ^bye$ -- echo hello   (cwd: temp copy)
+✖ P3 output does not match /^bye$/ → .aletha/evidence/1/P3.txt
+hello
+exit 1
+ok
+
+## check names the record, the failed run and its capture
+$ aletha evidence check   (cwd: temp copy)
+.aletha/evidence/1/evidence.json: P3: output does not match /^bye$/; capture it again: aletha evidence run P3 "<claim>" -- <command>
+exit 1
+ok
+
+## capturing the same id again replaces the run
+$ aletha evidence run P3 greets --expect-output ^hello$ -- echo hello   (cwd: temp copy)
+✔ P3 exit 0, output matches /^hello$/ → .aletha/evidence/1/P3.txt
+exit 0
+ok
+
+## Stage 0 reads the bundle the CLI wrote
+tools/lib/evidence-bundle.mjs: 3 run(s) valid
+tools/lib/change-key.mjs: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 = changeHash of every run
+ok
+
+## rerun --check passes on unchanged sources
+$ aletha evidence rerun --check   (cwd: temp copy)
+✔ P1 exit 0 → .aletha/evidence/1/P1.txt
+✔ P2 exit 1 → .aletha/evidence/1/P2.txt
+✔ P3 exit 0, output matches /^hello$/ → .aletha/evidence/1/P3.txt
+evidence: 3 proofs pass, 0 fail
+exit 0
+ok
+
+## check passes: every run passed and is current
+$ aletha evidence check   (cwd: temp copy)
+evidence ok: 3 run(s) of #1
+exit 0
+ok
+
+## summary lists every run
+$ aletha evidence summary   (cwd: temp copy)
+| id | claim | command | result |
+| --- | --- | --- | --- |
+| P1 | true succeeds | `true` | ✔ exit 0 |
+| P2 | false fails | `false` | ✔ exit 1 |
+| P3 | greets | `echo hello` | ✔ exit 0, output matches `/^hello$/` |
+
+<details><summary><code>P1</code> transcript</summary>
+
+```text
+(no output)
+```
+
+</details>
+
+<details><summary><code>P2</code> transcript</summary>
+
+```text
+(no output)
+```
+
+</details>
+
+<details><summary><code>P3</code> transcript</summary>
+
+```text
+hello
+```
+
+</details>
+exit 0
+ok
+
+## rerun --check after the branch changes a file reports every run as stale
+$ aletha evidence rerun --check   (cwd: temp copy)
+stale: P1, the branch's own change differs from when it ran (its edit, or a merge of main inside or within 3 lines of its hunks; changeHash differs)
+stale: P2, the branch's own change differs from when it ran (its edit, or a merge of main inside or within 3 lines of its hunks; changeHash differs)
+stale: P3, the branch's own change differs from when it ran (its edit, or a merge of main inside or within 3 lines of its hunks; changeHash differs)
+✔ P1 exit 0 → .aletha/evidence/1/P1.txt
+✔ P2 exit 1 → .aletha/evidence/1/P2.txt
+✔ P3 exit 0, output matches /^hello$/ → .aletha/evidence/1/P3.txt
+evidence: 3 proofs pass, 0 fail
+evidence: 3 run(s) stale; capture again: aletha evidence rerun
+exit 1
+ok
+
+## check reports every run as stale, without running a proof
+$ aletha evidence check   (cwd: temp copy)
+.aletha/evidence/1/evidence.json: P1: stale, the branch's own change differs from when it ran (its edit, or a merge of main inside or within 3 lines of its hunks; changeHash differs); re-run: aletha evidence rerun
+.aletha/evidence/1/evidence.json: P2: stale, the branch's own change differs from when it ran (its edit, or a merge of main inside or within 3 lines of its hunks; changeHash differs); re-run: aletha evidence rerun
+.aletha/evidence/1/evidence.json: P3: stale, the branch's own change differs from when it ran (its edit, or a merge of main inside or within 3 lines of its hunks; changeHash differs); re-run: aletha evidence rerun
+exit 1
+ok
+
+## rerun captures again on the current sources, naming the reason
+$ aletha evidence rerun   (cwd: temp copy)
+✔ P1 exit 0 → .aletha/evidence/1/P1.txt (transcript rewritten: the branch's change differs)
+✔ P2 exit 1 → .aletha/evidence/1/P2.txt (transcript rewritten: the branch's change differs)
+✔ P3 exit 0, output matches /^hello$/ → .aletha/evidence/1/P3.txt (transcript rewritten: the branch's change differs)
+exit 0
+ok
+
+## rerun --check passes again
+$ aletha evidence rerun --check   (cwd: temp copy)
+✔ P1 exit 0 → .aletha/evidence/1/P1.txt
+✔ P2 exit 1 → .aletha/evidence/1/P2.txt
+✔ P3 exit 0, output matches /^hello$/ → .aletha/evidence/1/P3.txt
+evidence: 3 proofs pass, 0 fail
+exit 0
+ok
+
+## check passes again
+$ aletha evidence check   (cwd: temp copy)
+evidence ok: 3 run(s) of #1
+exit 0
+ok
+
+## Stage 0 reads the bundle the CLI wrote
+tools/lib/evidence-bundle.mjs: 3 run(s) valid
+tools/lib/change-key.mjs: cf2393df89b769ecd4b64c1bfad98907b6ff3e3dc737c9bcc0bbb57f66cbd0ef = changeHash of every run
+ok
+
+## check accepts a Delos receipt pair, unkeyed
+$ aletha evidence check   (cwd: temp copy)
+evidence ok: 3 run(s) of #1
+exit 0
+ok
+
+## check refuses a stray file at either unkeyed root
+$ aletha evidence check   (cwd: temp copy)
+evidence check: the evidence bundle is invalid:
+  .aletha/evidence/evil.mjs: unexpected file; .aletha/evidence/ holds only the ticket folders <N>/, each a directory. Fix: remove it: rm .aletha/evidence/evil.mjs
+  .delos/receipts/evil.mjs: unexpected file; .delos/receipts/ holds only the Delos receipts <N>.json and <N>.bundle.json, each a regular file. Fix: remove it: rm .delos/receipts/evil.mjs
+fix or remove the named entries, then capture again
+exit 1
+ok
+
+## check passes once the strays are gone
+$ aletha evidence check   (cwd: temp copy)
+evidence ok: 3 run(s) of #1
+exit 0
+ok
+
+## rerun captures the branch's edit
+$ aletha evidence rerun   (cwd: temp copy)
+✔ P1 exit 0 → .aletha/evidence/1/P1.txt (transcript rewritten: the branch's change differs)
+✔ P2 exit 1 → .aletha/evidence/1/P2.txt (transcript rewritten: the branch's change differs)
+✔ P3 exit 0, output matches /^hello$/ → .aletha/evidence/1/P3.txt (transcript rewritten: the branch's change differs)
+exit 0
+ok
+
+## main edits line 2 of src/notes.txt; bot/1-probe merges origin/main
+
+## rerun --check stays green after a merge of main far from the branch's hunk
+$ aletha evidence rerun --check   (cwd: temp copy)
+✔ P1 exit 0 → .aletha/evidence/1/P1.txt
+✔ P2 exit 1 → .aletha/evidence/1/P2.txt
+✔ P3 exit 0, output matches /^hello$/ → .aletha/evidence/1/P3.txt
+evidence: 3 proofs pass, 0 fail
+exit 0
+ok
+
+## Stage 0 reads the bundle the CLI wrote
+tools/lib/evidence-bundle.mjs: 3 run(s) valid
+tools/lib/change-key.mjs: 33e9f7dc551bf214df5ba9fec7795ff776cbf04ad57decb74f89cd9b37d69667 = changeHash of every run
+ok
+
+## rerun keeps every run after a merge of main far from the branch's hunk
+$ aletha evidence rerun   (cwd: temp copy)
+✔ P1 exit 0 → .aletha/evidence/1/P1.txt (transcript kept)
+✔ P2 exit 1 → .aletha/evidence/1/P2.txt (transcript kept)
+✔ P3 exit 0, output matches /^hello$/ → .aletha/evidence/1/P3.txt (transcript kept)
+exit 0
+ok
+
+$ git status --porcelain -- .aletha/evidence
+(empty)
+ok
+
+## main edits line 12 of src/notes.txt; bot/1-probe merges origin/main
+
+## rerun --check reports every run stale after a merge of main next to the branch's hunk
+$ aletha evidence rerun --check   (cwd: temp copy)
+stale: P1, the branch's own change differs from when it ran (its edit, or a merge of main inside or within 3 lines of its hunks; changeHash differs)
+stale: P2, the branch's own change differs from when it ran (its edit, or a merge of main inside or within 3 lines of its hunks; changeHash differs)
+stale: P3, the branch's own change differs from when it ran (its edit, or a merge of main inside or within 3 lines of its hunks; changeHash differs)
+✔ P1 exit 0 → .aletha/evidence/1/P1.txt
+✔ P2 exit 1 → .aletha/evidence/1/P2.txt
+✔ P3 exit 0, output matches /^hello$/ → .aletha/evidence/1/P3.txt
+evidence: 3 proofs pass, 0 fail
+evidence: 3 run(s) stale; capture again: aletha evidence rerun
+exit 1
+ok
+
+## Stage 0 reads the bundle the CLI wrote
+tools/lib/evidence-bundle.mjs: 3 run(s) valid
+tools/lib/change-key.mjs: 7bc7cb0d2f694c9efeee4ed3bb967c465813fe88003fa5c79b2e6e28d8c53964 ≠ changeHash of every run
+ok
+
+## rerun rewrites every run after a merge of main next to the branch's hunk
+$ aletha evidence rerun   (cwd: temp copy)
+✔ P1 exit 0 → .aletha/evidence/1/P1.txt (transcript rewritten: the branch's change differs)
+✔ P2 exit 1 → .aletha/evidence/1/P2.txt (transcript rewritten: the branch's change differs)
+✔ P3 exit 0, output matches /^hello$/ → .aletha/evidence/1/P3.txt (transcript rewritten: the branch's change differs)
+exit 0
+ok
+
+## rerun --refresh rewrites every run, also the current ones
+$ aletha evidence rerun --refresh   (cwd: temp copy)
+✔ P1 exit 0 → .aletha/evidence/1/P1.txt (transcript rewritten: --refresh)
+✔ P2 exit 1 → .aletha/evidence/1/P2.txt (transcript rewritten: --refresh)
+✔ P3 exit 0, output matches /^hello$/ → .aletha/evidence/1/P3.txt (transcript rewritten: --refresh)
+exit 0
+ok
+
+## rerun --check --refresh is refused
+$ aletha evidence rerun --check --refresh   (cwd: temp copy)
+evidence rerun: --refresh rewrites transcripts and --check writes nothing; pass one
+usage:
+  aletha evidence run <P-id> "<claim>" [--expect-exit <n>] [--expect-output <regex>] -- <command…>
+  aletha evidence rerun [--check | --refresh]
+  aletha evidence check
+  aletha evidence summary
+  aletha evidence artifacts <P-id>
+  aletha evidence page
+exit 1
+ok
+
+## two overlapping runs: P5 runs and writes while P4's proof runs
+$ aletha evidence run P4 … -- <waits for P5> & aletha evidence run P5 … -- true
+✔ P5 exit 0 → .aletha/evidence/1/P5.txt
+✔ P4 exit 0 → .aletha/evidence/1/P4.txt
+exit 0
+.aletha/evidence/1/evidence.json: P1,P2,P3,P4,P5
+.aletha/.cache/evidence/1: empty
+ok
+
+## Stage 0 reads the bundle the CLI wrote
+tools/lib/evidence-bundle.mjs: 5 run(s) valid
+tools/lib/change-key.mjs: 7bc7cb0d2f694c9efeee4ed3bb967c465813fe88003fa5c79b2e6e28d8c53964 = changeHash of every run
+ok
+
+## run off a ticket branch is refused with the policy's branch pattern and the next step
+$ aletha evidence run P1 true succeeds -- true   (cwd: temp copy)
+evidence run: not on a ticket branch (bot/<N>-…); start the ticket first: node tools/ticket.mjs start <N>
+exit 1
+ok
+
+## rerun --check off a ticket branch has nothing to re-run
+$ aletha evidence rerun --check   (cwd: temp copy)
+evidence: not on a ticket branch (bot/<N>-…), nothing to re-run
+exit 0
+ok
+
+## check off a ticket branch passes and says why
+$ aletha evidence check   (cwd: temp copy)
+evidence ok: branch "feature" is not bot/<N>-…
+exit 0
+ok
+
+## run on agent/1-probe is refused: the fixture's policy says bot/
+$ aletha evidence run P1 true succeeds -- true   (cwd: temp copy)
+evidence run: not on a ticket branch (bot/<N>-…); start the ticket first: node tools/ticket.mjs start <N>
+exit 1
+ok
+
+## rerun --check is refused when the policy has no branchPrefix
+$ aletha evidence rerun --check   (cwd: temp copy)
+evidence rerun: the ticket branch prefix (branchPrefix) comes from .aletha/policy.json, which cannot be used:
+  branchPrefix: Invalid input: expected string, received undefined
+fix the policy, then check it from the repo root: aletha policy check
+exit 1
+ok
+
+## a proof writes three media files and prints their artifact lines
+$ aletha evidence run P1 prints its media -- node media/demo.mjs   (cwd: temp copy)
+✔ P1 exit 0 → .aletha/evidence/1/P1.txt
+exit 0
+ok
+
+## artifacts registers the three files in transcript order
+$ aletha evidence artifacts P1   (cwd: temp copy)
+artifact: P1 screenshot .aletha/.cache/drive/demo/home.png
+artifact: P1 video .aletha/.cache/drive/demo/walk.webm (2 chapters)
+artifact: P1 trace .aletha/.cache/drive/demo/flow.zip
+exit 0
+ok
+
+evidence.json: P1 lists 3 artifact(s) after aletha evidence artifacts P1
+## Stage 0 reads the bundle the CLI wrote
+tools/lib/evidence-bundle.mjs: 1 run(s) valid
+tools/lib/change-key.mjs: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 = changeHash of every run
+ok
+
+tools/lib/evidence-bundle.mjs: reads P1's artifacts as written
+
+## Stage 0's rerun --refresh rewrites P1 and keeps its artifacts
+$ node tools/evidence.mjs rerun --refresh   (cwd: temp copy, tools/ copied from this repo)
+✔ P1 exit 0 → .aletha/evidence/1/P1.txt (transcript rewritten: --refresh)
+exit 0
+evidence.json: P1 lists 3 artifact(s) after node tools/evidence.mjs rerun --refresh
+ok
+
+## artifacts registers again on the bundle Stage 0 wrote
+$ aletha evidence artifacts P1   (cwd: temp copy)
+artifact: P1 screenshot .aletha/.cache/drive/demo/home.png
+artifact: P1 video .aletha/.cache/drive/demo/walk.webm (2 chapters)
+artifact: P1 trace .aletha/.cache/drive/demo/flow.zip
+exit 0
+ok
+
+evidence.json: P1 keeps the changeHash Stage 0 wrote
+
+## the product's rerun keeps the list
+$ aletha evidence rerun   (cwd: temp copy)
+✔ P1 exit 0 → .aletha/evidence/1/P1.txt (transcript kept)
+exit 0
+ok
+
+evidence.json: P1 lists 3 artifact(s) after aletha evidence rerun
+## a new run of P1 drops the list
+$ aletha evidence run P1 prints its media -- node media/demo.mjs   (cwd: temp copy)
+✔ P1 exit 0 → .aletha/evidence/1/P1.txt
+exit 0
+ok
+
+evidence.json: P1 lists 0 artifact(s) after aletha evidence run P1
+
+## a proof prints screenshot-1.png
+$ aletha evidence run P2 prints screenshot-1.png -- node media/demo.mjs --auto-numbered   (cwd: temp copy)
+✔ P2 exit 0 → .aletha/evidence/1/P2.txt
+exit 0
+ok
+
+## artifacts refuses the auto-numbered name
+$ aletha evidence artifacts P2   (cwd: temp copy)
+evidence artifacts: P2 prints screenshot .aletha/.cache/drive/demo/screenshot-1.png, an auto-numbered name whose number depends on what earlier drives left, so a clean CI re-run may write another name; give it a fixed name with --name (aletha drive web screenshot|video start|trace start --name <name>)
+exit 1
+ok
+
+evidence.json: unchanged by the refusal
+
+## a proof prints a path in the evidence folder
+$ aletha evidence run P4 prints a path in the evidence folder -- echo 'artifact: screenshot ./.Aletha/Evidence/1/home.png'   (cwd: temp copy)
+✔ P4 exit 0 → .aletha/evidence/1/P4.txt
+exit 0
+ok
+
+## artifacts refuses a path inside the evidence folder, in any case
+$ aletha evidence artifacts P4   (cwd: temp copy)
+evidence artifacts: P4 prints ./.Aletha/Evidence/1/home.png, inside the evidence folder .aletha/evidence/, which holds only the record and its transcripts; let the proof write the file under .aletha/.cache/drive/ (the aletha drive web default) or another folder
+exit 1
+ok
+
+evidence.json: unchanged by the refusal
+
+## a proof prints a path that reaches the evidence folder through a symlink
+$ aletha evidence run P5 prints a path that reaches the evidence folder through a symlink -- mkdir -p .aletha/evidence/2 && printf x > .aletha/evidence/2/home.png && ln -sfn ../.aletha/evidence/2 media/ev && echo 'artifact: screenshot media/ev/home.png'   (cwd: temp copy)
+✔ P5 exit 0 → .aletha/evidence/1/P5.txt
+exit 0
+ok
+
+## artifacts refuses a path that resolves into the evidence folder through a symlink
+$ aletha evidence artifacts P5   (cwd: temp copy)
+evidence artifacts: P5 prints screenshot media/ev/home.png, which resolves through a symbolic link inside the evidence folder .aletha/evidence/, which holds only the record and its transcripts; let the proof write the file under .aletha/.cache/drive/ (the aletha drive web default) or another folder
+exit 1
+ok
+
+evidence.json: unchanged by the refusal
+
+## page without registered artifacts writes nothing
+$ aletha evidence page   (cwd: temp copy)
+page: none (no run registered artifacts)
+exit 0
+ok
+
+## a proof whose claim holds markup prints the media again
+$ aletha evidence run P3 shows <b>the</b> media -- node media/demo.mjs   (cwd: temp copy)
+✔ P3 exit 0 → .aletha/evidence/1/P3.txt
+exit 0
+ok
+
+## artifacts registers them for P3
+$ aletha evidence artifacts P3   (cwd: temp copy)
+artifact: P3 screenshot .aletha/.cache/drive/demo/home.png
+artifact: P3 video .aletha/.cache/drive/demo/walk.webm (2 chapters)
+artifact: P3 trace .aletha/.cache/drive/demo/flow.zip
+exit 0
+ok
+
+## page writes the page and prints its path
+$ aletha evidence page   (cwd: temp copy)
+page: .aletha/.cache/evidence/1/evidence-1.html
+exit 0
+ok
+
+.aletha/.cache/evidence/1/evidence-1.html: 1 <video>, 1 <img>, 1 download link, chapters in order, CSP, claim escaped, no <script>, no http: or https:, 4 src/href all data:
+ok
+
+## a second build
+$ aletha evidence page   (cwd: temp copy)
+page: .aletha/.cache/evidence/1/evidence-1.html
+exit 0
+ok
+
+$ cmp first.html .aletha/.cache/evidence/1/evidence-1.html
+exit 0
+ok
+
+## with the registered PNG deleted, page is refused naming run and path
+$ aletha evidence page   (cwd: temp copy)
+evidence page: P3 screenshot .aletha/.cache/drive/demo/home.png does not exist; re-run the proof (node tools/evidence.mjs rerun), which must write the same path, then build the page again
+exit 1
+ok
+
+.aletha/.cache/evidence/1/evidence-1.html: removed by the refused build
+
+## local mode: check names the missing record in the local folder
+$ ALETHA_HOME=<home> aletha evidence check   (cwd: temp work tree)
+<home>/app-04081f24/.aletha/evidence/1/evidence.json is missing; capture each proof criterion: aletha evidence run <P-id> "<claim>" -- <command>
+exit 1
+ok
+
+## local mode: run records a proof run in the work tree, its transcript in the local folder
+$ ALETHA_HOME=<home> aletha evidence run P1 the app greets --expect-output ^1$ -- grep -c hello src/app.js   (cwd: temp work tree)
+✔ P1 exit 0, output matches /^1$/ → <home>/app-04081f24/.aletha/evidence/1/P1.txt
+exit 0
+ok
+
+## local mode: a proof writes media into the local folder, as drive web does
+$ ALETHA_HOME=<home> aletha evidence run P2 shows <b>the</b> media -- cd "$(node <repo>/packages/cli/src/bin.ts local path)" && node <repo>/fixtures/evidence/media/demo.mjs   (cwd: temp work tree)
+✔ P2 exit 0 → <home>/app-04081f24/.aletha/evidence/1/P2.txt
+exit 0
+ok
+
+work tree: git status --porcelain empty, no .aletha/
+ok
+
+## local mode: check judges the record in the local folder
+$ ALETHA_HOME=<home> aletha evidence check   (cwd: temp work tree)
+evidence ok: 2 run(s) of #1
+exit 0
+ok
+
+## local mode: rerun --check runs both proofs again
+$ ALETHA_HOME=<home> aletha evidence rerun --check   (cwd: temp work tree)
+✔ P1 exit 0, output matches /^1$/ → <home>/app-04081f24/.aletha/evidence/1/P1.txt
+✔ P2 exit 0 → <home>/app-04081f24/.aletha/evidence/1/P2.txt
+evidence: 2 proofs pass, 0 fail
+exit 0
+ok
+
+## local mode: summary reads the transcripts in the local folder
+$ ALETHA_HOME=<home> aletha evidence summary   (cwd: temp work tree)
+| id | claim | command | result |
+| --- | --- | --- | --- |
+| P1 | the app greets | `grep -c hello src/app.js` | ✔ exit 0, output matches `/^1$/` |
+| P2 | shows <b>the</b> media | `cd "$(node <repo>/packages/cli/src/bin.ts local path)" && node <repo>/fixtures/evidence/media/demo.mjs` | ✔ exit 0 |
+
+<details><summary><code>P1</code> transcript</summary>
+
+```text
+1
+```
+
+</details>
+
+<details><summary><code>P2</code> transcript</summary>
+
+```text
+artifact: screenshot .aletha/.cache/drive/demo/home.png
+artifact: video .aletha/.cache/drive/demo/walk.webm
+chapters: .aletha/.cache/drive/demo/walk.chapters.json
+chapter: open the page
+chapter: submit the form
+artifact: trace .aletha/.cache/drive/demo/flow.zip
+```
+
+</details>
+exit 0
+ok
+
+## local mode: artifacts looks the .aletha/ paths up in the local folder
+$ ALETHA_HOME=<home> aletha evidence artifacts P2   (cwd: temp work tree)
+artifact: P2 screenshot .aletha/.cache/drive/demo/home.png
+artifact: P2 video .aletha/.cache/drive/demo/walk.webm (2 chapters)
+artifact: P2 trace .aletha/.cache/drive/demo/flow.zip
+exit 0
+ok
+
+## local mode: page writes the page into the local folder and names it
+$ ALETHA_HOME=<home> aletha evidence page   (cwd: temp work tree)
+page: <home>/app-04081f24/.aletha/.cache/evidence/1/evidence-1.html
+exit 0
+ok
+
+.aletha/.cache/evidence/1/evidence-1.html: 1 <video>, 1 <img>, 1 download link, chapters in order, CSP, claim escaped, no <script>, no http: or https:, 4 src/href all data:
+ok
+
+work tree: git status --porcelain empty, no .aletha/
+ok
+
+drive evidence: ok

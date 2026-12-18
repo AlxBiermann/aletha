@@ -186,12 +186,12 @@ more section below, with `- **Shown in:** #<ticket>`.
   directories with `rmdir` until one cannot be removed. Never recurse into files left behind.
 - **Shown in:** #1026
 
-## Keep the comparison order and the source of a refusal explicit
+## Keep the location with the caller of a decoder
 
-- **Smell:** a comparison builds the same sorted union twice, for files and for rules. A catch
-  around an entire path conversion loses which input failed.
-- **Recipe:** visit the sorted keys from both sides at each level, then compare missing counts
-  as zero. For named files, walk up only when the filesystem lookup fails. For SARIF, separate
-  `URL.parse` from percent-decoding and handle `URIError` only at the decoder. Keep each
-  operation's original key path for the report.
-- **Shown in:** #1020
+- **Smell:** a scalar reader treats every exception as a bad escape, and a Markdown loop decides
+  whether each line belongs to the frontmatter while also checking section headings and content.
+- **Recipe:** let the decoder translate only a `SyntaxError` from `JSON.parse` into a reason. The
+  caller still knows the key, original line and raw text to keep. Track fences across the whole
+  file, but send only unfenced body lines to the section reader. Likewise, let a failed path
+  lookup report no path and leave the link's name and refusal to the caller.
+- **Shown in:** #1022
