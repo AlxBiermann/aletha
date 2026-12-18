@@ -8,7 +8,7 @@ import { canonicalJson } from "@aletha/core";
 import type { DelosBundle } from "@aletha/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { branchChangeKey } from "../evidence/index.ts";
-import { runCli } from "../testing/index.ts";
+import { initScratchGit, runCli } from "../testing/index.ts";
 
 // `aletha receipt check` on throwaway repositories: `main` (also `refs/remotes/origin/main`) pins
 // a fresh Ed25519 key and the policy, the ticket branch `agent/7-probe` changes a file and holds a
@@ -100,7 +100,7 @@ function probeRepo(): Probe {
   write(root, ".aletha/policy.json", policy(REPO));
   write(root, "src/app.js", "export const answer = 41;\n");
   write(root, ".delos/keys/local/probe.pub", publicPem(publicKey));
-  git(root, "init", "-q", "-b", "main");
+  initScratchGit({ cwd: root, env: ENV, quiet: true, branch: "main" });
   git(root, "add", "-A");
   git(root, "commit", "-q", "-m", "base");
   git(root, "update-ref", "refs/remotes/origin/main", "main");

@@ -11,7 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { runCli } from "../testing/index.ts";
+import { initScratchGit, runCli } from "../testing/index.ts";
 
 const FIXTURES = resolve(import.meta.dirname, "../../../../fixtures/ratchet");
 const BASELINE = "baseline.json";
@@ -69,8 +69,8 @@ const result = (uri: string, rule?: string) => ({
 /** Makes `dir` a repo with everything in it committed and `refs/remotes/origin/main` at it. */
 function commitBase(dir: string): void {
   const identity = ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"];
+  initScratchGit({ cwd: dir, env: ENV, quiet: true });
   for (const args of [
-    ["init", "-q"],
     ["add", "-A"],
     ["commit", "-qm", "base"],
     ["update-ref", BASE, "HEAD"],

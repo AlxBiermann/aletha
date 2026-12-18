@@ -13,7 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { runCli } from "../testing/index.ts";
+import { initScratchGit, runCli } from "../testing/index.ts";
 import { GateRefusal, runGate } from "./index.ts";
 import type { GateRunOptions } from "./run.ts";
 
@@ -83,7 +83,7 @@ interface LocalRepo {
 function localRepo(name: string, checks: object[]): LocalRepo {
   const tree = join(SCRATCH, name, "app");
   cpSync(join(FEATURE_REPO, "src"), join(tree, "src"), { recursive: true });
-  git(tree, "init", "-q", "-b", "main");
+  initScratchGit({ cwd: tree, env: ENV, quiet: true, branch: "main" });
   git(tree, "add", "-A");
   git(tree, "commit", "-q", "-m", "base");
   git(tree, "switch", "-q", "-c", "feature");

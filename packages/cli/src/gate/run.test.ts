@@ -18,7 +18,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
-import { runCli } from "../testing/index.ts";
+import { initScratchGit, runCli } from "../testing/index.ts";
 import { GateRefusal, runGate } from "./index.ts";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
@@ -88,18 +88,30 @@ function writeFiles(dir: string, files: Record<string, string>): void {
   }
 }
 
-/** A git repo with `files` committed on `main`, `refs/remotes/origin/main` at it, on `feature`. */
-function makeRepo(name: string, files: Record<string, string>): string {
+/** Branch `feature` off a commit of `files` or a fixture directory; only `main` has a remote ref. */
+function makeRepo(name: string, files: Record<string, string> | string, branch = "main"): string {
   const dir = join(SCRATCH, name);
   mkdirSync(dir);
-  git(dir, "init", "-q", "-b", "main");
-  writeFiles(dir, files);
+  if (typeof files === "string") cpSync(files, dir, { recursive: true });
+  else writeFiles(dir, files);
+  initScratchGit({ cwd: dir, env: ENV, quiet: true, branch });
   git(dir, "add", "-A");
   git(dir, "commit", "-q", "-m", "base");
-  git(dir, "update-ref", "refs/remotes/origin/main", "HEAD");
+  if (branch === "main") git(dir, "update-ref", "refs/remotes/origin/main", "HEAD");
   git(dir, "switch", "-q", "-c", "feature");
   return dir;
 }
+
+it("gate scratch repo keeps its base and starts clean with automatic maintenance off", () => {
+  const dir = makeRepo("clean-branch", { "a.md": "a\n" });
+  expect(git(dir, "config", "--local", "--get", "gc.auto")).toBe("0");
+  expect(git(dir, "config", "--local", "--get", "maintenance.auto")).toBe("false");
+  expect(git(dir, "branch", "--show-current")).toBe("feature");
+  expect(git(dir, "status", "--porcelain")).toBe("");
+  const base = git(dir, "rev-parse", "main");
+  expect(git(dir, "rev-parse", "HEAD")).toBe(base);
+  expect(git(dir, "rev-parse", "refs/remotes/origin/main")).toBe(base);
+});
 
 /** PIDs a test waits on with `gone`; what a failed test leaves running is killed after the file. */
 const awaited = new Set<number>();
@@ -581,17 +593,12 @@ function policyText(base: string | null): string {
 
 describe("policy base", () => {
   // No remote: `trunk` with the policy, then `feature` with one committed change.
-  const repo = join(SCRATCH, "policy-base");
-  mkdirSync(repo);
-  git(repo, "init", "-q", "-b", "trunk");
-  writeFiles(repo, {
+  const baseFiles = {
     ".aletha/policy.json": policyText("refs/heads/trunk"),
     "a.md": "a\n",
     "b.md": "b\n",
-  });
-  git(repo, "add", "-A");
-  git(repo, "commit", "-q", "-m", "base");
-  git(repo, "switch", "-q", "-c", "feature");
+  };
+  const repo = makeRepo("policy-base", baseFiles, "trunk");
   writeFiles(repo, { "a.md": "a, on the branch\n" });
   git(repo, "commit", "-q", "-am", "feature work");
   const list = config("policy-base", [
@@ -894,13 +901,7 @@ describe("--root", () => {
     { timeout: 60_000 },
     () => {
       const map = ".agents/skills/verify-demo/features/greet.md";
-      const repo = join(SCRATCH, "root-maps");
-      cpSync(join(REPO_ROOT, "fixtures/feature-map/repo"), repo, { recursive: true });
-      git(repo, "init", "-q", "-b", "main");
-      git(repo, "add", "-A");
-      git(repo, "commit", "-q", "-m", "base");
-      git(repo, "update-ref", "refs/remotes/origin/main", "HEAD");
-      git(repo, "switch", "-q", "-c", "feature");
+      const repo = makeRepo("root-maps", join(REPO_ROOT, "fixtures/feature-map/repo"));
       const file = config("root-maps", [
         { id: "feature-map", use: "aletha/map-lint" },
         { id: "map-drift", use: "aletha/map-drift" },
