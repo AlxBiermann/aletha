@@ -10,7 +10,7 @@ const bin = join(root, "node_modules/dependency-cruiser/bin/dependency-cruiser.m
 const src = "packages/cli/src";
 const entry = "decide/index.ts";
 
-function cruise(files: Record<string, string>, workspace = false) {
+function cruise(files: Record<string, string>, condition?: string) {
   const cwd = mkdtempSync(join(tmpdir(), "aletha-decision-isolation-"));
   const env = { HOME: cwd, PATH: process.env.PATH, GIT_CONFIG_NOSYSTEM: "1" };
   try {
@@ -19,7 +19,7 @@ function cruise(files: Record<string, string>, workspace = false) {
     for (const file of ["tsconfig.base.json", "packages/cli/package.json"]) {
       copyFileSync(join(root, file), join(cwd, file));
     }
-    if (workspace) {
+    if (condition) {
       const helper = join(cwd, "packages/helper");
       mkdirSync(join(helper, "src"), { recursive: true });
       writeFileSync(
@@ -27,13 +27,14 @@ function cruise(files: Record<string, string>, workspace = false) {
         JSON.stringify({
           name: "@aletha/helper",
           type: "module",
-          exports: { ".": { import: "./src/index.ts" } },
+          exports: { ".": { [condition]: "./src/index.ts", default: "./src/safe.ts" } },
         }),
       );
       writeFileSync(
         join(helper, "src/index.ts"),
         'export { decide } from "../../cli/src/index.ts";',
       );
+      writeFileSync(join(helper, "src/safe.ts"), "export function decide() {}");
       const scope = join(cwd, "packages/cli/node_modules/@aletha");
       mkdirSync(scope, { recursive: true });
       symlinkSync(helper, join(scope, "helper"), "dir");
@@ -112,24 +113,27 @@ describe("decision isolation", () => {
     expect(run.output).toMatch(/@aletha\/cli|decide\/index\.ts/);
   });
 
-  it("follows a linked exports-only workspace helper to the CLI entry", () => {
-    const run = cruise(
-      {
-        "gate/run.ts": 'import { decide } from "@aletha/helper"; decide();',
-        "index.ts": packageEntry,
-      },
-      true,
-    );
-    expect(run.status, run.output).toBe(1);
-    for (const path of [
-      "decision-isolation",
-      `${src}/gate/run.ts`,
-      "packages/helper/src/index.ts",
-      `${src}/${entry}`,
-    ]) {
-      expect(run.output).toContain(path);
-    }
-  });
+  it.each(["import", "module-sync", "node-addons"])(
+    "follows the Node %s condition of a linked exports-only workspace helper",
+    (condition) => {
+      const run = cruise(
+        {
+          "gate/run.ts": 'import { decide } from "@aletha/helper"; decide();',
+          "index.ts": packageEntry,
+        },
+        condition,
+      );
+      expect(run.status, run.output).toBe(1);
+      for (const path of [
+        "decision-isolation",
+        `${src}/gate/run.ts`,
+        "packages/helper/src/index.ts",
+        `${src}/${entry}`,
+      ]) {
+        expect(run.output).toContain(path);
+      }
+    },
+  );
 
   it.each(['("../decide/index.ts")', '"../decide/index.ts" as const', "target"])(
     "fails closed for a helper with opaque import(%s)",
@@ -186,6 +190,20 @@ describe("decision isolation", () => {
     expect(run.status, run.output).toBeGreaterThan(0);
     expect(run.output).toContain("decision-isolation");
     expect(run.output).toContain(`${src}/gate/test.test.ts`);
+  });
+
+  it.each(["tools", "fixtures"])("rejects an opaque decision bridge under %s", (folder) => {
+    const run = cruise({
+      "gate/run.ts": 'import "../helper/index.ts";',
+      "helper/index.ts": `export * from "../../../../${folder}/bridge.mjs";`,
+      [`../../../${folder}/bridge.mjs`]:
+        'const entry = "../packages/cli/src/index.ts"; export const { decide } = await import(entry);',
+      "index.ts": packageEntry,
+    });
+    expect(run.status, run.output).toBeGreaterThan(0);
+    expect(run.output).toContain("decision-isolation");
+    expect(run.output).toContain(`${src}/gate/run.ts`);
+    expect(run.output).toContain(`${folder}/bridge.mjs`);
   });
 
   it("rejects an opaque import in a protected module itself", () => {

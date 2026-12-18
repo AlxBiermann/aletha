@@ -26,7 +26,8 @@
   through a helper or the CLI package entry. Use literal import targets in those dependency
   chains: a computed or wrapped dynamic import, an encoded URL or a separate module loader
   can hide an edge from dependency-cruiser. Tests can load Stage 0 tools by file URL with
-  explicit `tools/` paths.
+  explicit `tools/` paths. Keep repository helpers in `packages/` or `fixtures/` where the
+  rule checks their imports. Node builtins and installed dependencies stay external.
 - `eslint-plugin` runs inside ESLint, wherever ESLint runs, and reaches the gate only as a bundle
   of `pnpm promote` (#170): its source (tests excepted) imports only its own non-test `src` files,
   its `package.json`, `core` through its entry, and `eslint` with `import type`; no Node builtin,

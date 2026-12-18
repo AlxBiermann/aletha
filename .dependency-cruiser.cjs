@@ -1,4 +1,5 @@
-const { readdirSync, readFileSync } = require("node:fs");
+const { existsSync, readdirSync, readFileSync } = require("node:fs");
+const { builtinModules } = require("node:module");
 const ts = require("typescript");
 
 const deterministic = /^packages\/cli\/src\/(gate|ratchet|map)\//;
@@ -73,14 +74,25 @@ function* sources(directory) {
 }
 
 function decisionTargets() {
-  const paths = ["^packages/cli/src/decide/", "^@aletha/cli$", "^(node:)?module$"];
-  for (const file of sources("packages")) {
-    if (!opaqueImport(file)) continue;
-    // Reachability considers other modules only, not the starting module itself.
-    if (deterministic.test(file)) {
-      throw new Error(`decision-isolation: ${file}: use an unencoded literal ES import`);
+  // Only scanned repository code, Node builtins and installed packages may be reached.
+  // A bridge outside those trees (or an unresolved package alias) could hide the next edge.
+  const roots = ["packages", "fixtures"];
+  const builtins = builtinModules.map((name) => RegExp.escape(name)).join("|");
+  const paths = [
+    "^packages/cli/src/decide/",
+    "^(node:)?module$",
+    `^(?!(?:${roots.join("|")}|node_modules)/|node:|(?:${builtins})$)`,
+  ];
+  for (const root of roots) {
+    if (!existsSync(root)) continue;
+    for (const file of sources(root)) {
+      if (!opaqueImport(file)) continue;
+      // Reachability considers other modules only, not the starting module itself.
+      if (deterministic.test(file)) {
+        throw new Error(`decision-isolation: ${file}: use an unencoded literal ES import`);
+      }
+      paths.push(`^${RegExp.escape(file)}$`);
     }
-    paths.push(`^${RegExp.escape(file)}$`);
   }
   return paths;
 }
@@ -208,7 +220,7 @@ module.exports = {
     // Follow exports-only workspace helpers through pnpm links, not just relative imports.
     enhancedResolveOptions: {
       exportsFields: ["exports"],
-      conditionNames: ["node", "import", "default"],
+      conditionNames: ["node", "import", "module-sync", "node-addons", "default"],
     },
     tsConfig: { fileName: "tsconfig.base.json" },
     doNotFollow: { path: "node_modules" },
