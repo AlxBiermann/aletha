@@ -437,19 +437,19 @@ ok
 
 ## local mode: check names the missing record in the local folder
 $ ALETHA_HOME=<home> aletha evidence check   (cwd: temp work tree)
-<home>/app-10f06511/.aletha/evidence/1/evidence.json is missing; capture each proof criterion: aletha evidence run <P-id> "<claim>" -- <command>
+<home>/app-6f6ad76e/.aletha/evidence/1/evidence.json is missing; capture each proof criterion: aletha evidence run <P-id> "<claim>" -- <command>
 exit 1
 ok
 
 ## local mode: run records a proof run in the work tree, its transcript in the local folder
 $ ALETHA_HOME=<home> aletha evidence run P1 the app greets --expect-output ^1$ -- grep -c hello src/app.js   (cwd: temp work tree)
-✔ P1 exit 0, output matches /^1$/ → <home>/app-10f06511/.aletha/evidence/1/P1.txt
+✔ P1 exit 0, output matches /^1$/ → <home>/app-6f6ad76e/.aletha/evidence/1/P1.txt
 exit 0
 ok
 
 ## local mode: a proof writes media into the local folder, as drive web does
 $ ALETHA_HOME=<home> aletha evidence run P2 shows <b>the</b> media -- cd "$(node <repo>/packages/cli/src/bin.ts local path)" && node <repo>/fixtures/evidence/media/demo.mjs   (cwd: temp work tree)
-✔ P2 exit 0 → <home>/app-10f06511/.aletha/evidence/1/P2.txt
+✔ P2 exit 0 → <home>/app-6f6ad76e/.aletha/evidence/1/P2.txt
 exit 0
 ok
 
@@ -464,8 +464,8 @@ ok
 
 ## local mode: rerun --check runs both proofs again
 $ ALETHA_HOME=<home> aletha evidence rerun --check   (cwd: temp work tree)
-✔ P1 exit 0, output matches /^1$/ → <home>/app-10f06511/.aletha/evidence/1/P1.txt
-✔ P2 exit 0 → <home>/app-10f06511/.aletha/evidence/1/P2.txt
+✔ P1 exit 0, output matches /^1$/ → <home>/app-6f6ad76e/.aletha/evidence/1/P1.txt
+✔ P2 exit 0 → <home>/app-6f6ad76e/.aletha/evidence/1/P2.txt
 evidence: 2 proofs pass, 0 fail
 exit 0
 ok
@@ -510,7 +510,7 @@ ok
 
 ## local mode: page writes the page into the local folder and names it
 $ ALETHA_HOME=<home> aletha evidence page   (cwd: temp work tree)
-page: <home>/app-10f06511/.aletha/.cache/evidence/1/evidence-1.html
+page: <home>/app-6f6ad76e/.aletha/.cache/evidence/1/evidence-1.html
 exit 0
 ok
 
