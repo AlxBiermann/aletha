@@ -2,7 +2,7 @@
   "schema": 1,
   "issue": 1057,
   "reviewer": "omp task UpgradeReview",
-  "changedHash": "4ad9e566687d0a161c071e106f3a41238c3b83526012654d2c3ed37f46511465",
+  "changedHash": "5f92737b0212cfcc1a3460ff7c50ed5c3dbc275c438cf943603e7eb0e8d911cd",
   "verdict": "changes-requested",
   "findings": [
     {
@@ -31,6 +31,13 @@
       "file": "packages/cli/src/ratchet/upgrade-git.ts",
       "line": 20,
       "summary": "With core.checkStat=minimal and core.trustctime=false the planner accepted an unstaged same-size configuration replacement with its original mtime; force full stat and ctime checks and add a rejecting regression case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/ratchet/upgrade-git.ts",
+      "line": 127,
+      "summary": "JSON.stringify emits Unicode escapes that Git's --stdin-paths rejects, causing a clean eligible candidate with an unchanged vertical-tab filename to fail with 'line is badly quoted'; use Git-compatible C quoting for all control bytes and add a regression case.",
       "resolution": "fixed"
     }
   ]

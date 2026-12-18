@@ -117,6 +117,15 @@ function checkLink(path: string, oid: string): void {
   if (hash.update(bytes).digest("hex") !== oid) refuse(`${path}: expected a clean symlink`);
 }
 
+/** Git's C quoting accepts three octal digits, not JSON's Unicode escapes. */
+function quotePath(path: string): string {
+  const escaped = path.replace(/["\\\p{Cc}]/gu, (char) => {
+    const byte = char.charCodeAt(0);
+    return byte < 128 ? `\\${byte.toString(8).padStart(3, "0")}` : char;
+  });
+  return `"${escaped}"`;
+}
+
 /**
  * Status can reuse a cached stat even after a same-size edit with a restored timestamp.
  * Rehash in one read-only batch, retaining Git's EOL handling but not external filters.
@@ -124,7 +133,7 @@ function checkLink(path: string, oid: string): void {
  */
 function checkContents(dir: string, options: readonly string[], files: Map<string, string>): void {
   if (files.size === 0) return;
-  const input = [...files.keys()].map((path) => JSON.stringify(path)).join("\n");
+  const input = [...files.keys()].map(quotePath).join("\n");
   const args = ["-C", dir, ...options, "hash-object", "--stdin-paths"];
   const hashes = readGit(args, { input }).stdout.split("\n");
   if (hashes.pop() !== "" || hashes.length !== files.size) refuse("incomplete Git file hashes");

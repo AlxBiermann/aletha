@@ -91,6 +91,7 @@ function candidate(
   }
   writeFileSync(join(cwd, "package.json"), "{}");
   writeFileSync(join(cwd, "tabs\tand\nlines"), "unchanged\n");
+  writeFileSync(join(cwd, 'vertical\vtab, "quotes", \\u000b and é'), "also unchanged\n");
   symlinkSync(SOURCE, join(cwd, "unchanged-link"));
   writeFileSync(join(cwd, ".gitignore"), "ignored\n");
   writeFileSync(join(cwd, ".gitattributes"), `${CONFIG} filter=probe diff=probe\n`);
