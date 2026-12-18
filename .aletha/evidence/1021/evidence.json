@@ -66,6 +66,17 @@
       "transcript": ".aletha/evidence/1021/P6.txt",
       "sourceHash": "7b09d23cf88592c88f4db25e6eb54390028d52d535a9d9ac3ba21fd0618b74d9",
       "changeHash": "411e6a1795bba0f899696d62a64697610c768518efa9d454597fcb04b0309e37"
+    },
+    {
+      "id": "P8",
+      "claim": "Invalid DER in a PUBLIC KEY block gives a redacted key-invalid verdict before signature verification",
+      "command": "node --input-type=module -e 'import assert from \"node:assert/strict\"; import cases from \"./fixtures/delos-receipt/cases.json\" with { type: \"json\" }; import {checkReceipt,receiptReport} from \"./packages/core/src/delos-receipt.ts\"; import {nodeReceiptCrypto as crypto} from \"./packages/cli/src/receipt/crypto.ts\"; const c=cases.find(x=>x.name===\"local-run\"); const text=\"-----BEGIN PUBLIC KEY-----\\nAQID\\n-----END PUBLIC KEY-----\\n\"; let calls=0; const result=checkReceipt({...c,receipt:{text:JSON.stringify(c.receipt)},bundle:{text:JSON.stringify(c.bundle)},key:()=>({text}),currentChangeHash:()=>c.currentChangeHash},{...crypto,verify(...args){calls++;return crypto.verify(...args)}}); assert.equal(calls,0); assert.deepEqual(result,{ok:false,rule:\"key-invalid\",detail:\".delos/keys/local/receipt-fixture.pub is no SPKI PEM key for ed25519\"}); console.log(receiptReport(result));'",
+      "expectExit": 0,
+      "expectOutput": "^receipt key-invalid: \\.delos/keys/local/receipt-fixture\\.pub is no SPKI PEM key for ed25519; fix: pin an SPKI PEM key of the signature's alg on main under \\.delos/keys/<origin>/<name>\\.pub$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1021/P8.txt",
+      "sourceHash": "7b09d23cf88592c88f4db25e6eb54390028d52d535a9d9ac3ba21fd0618b74d9",
+      "changeHash": "411e6a1795bba0f899696d62a64697610c768518efa9d454597fcb04b0309e37"
     }
   ]
 }

@@ -14,7 +14,7 @@ none
 
 ## Risks and deviations
 
-No drift in the two targeted counts. The feature map already had the date of the new drive, so its date stays the same.
+No drift in the two targeted counts. The feature map already had the date of the new drive, so its date stays the same. Review added P8 because the original proofs rejected the wrong key type but did not exercise a malformed key inside a valid PEM block.
 
 ## Untested until merge
 
