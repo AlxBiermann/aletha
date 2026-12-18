@@ -3,7 +3,7 @@ import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { runCli } from "../testing/index.ts";
+import { initScratchGit, runCli } from "../testing/index.ts";
 
 const FIXTURES = resolve(import.meta.dirname, "../../../../fixtures/ratchet");
 const BASELINE = "baseline.json";
@@ -42,8 +42,8 @@ const read = (dir: string, name = BASELINE) => readFileSync(join(dir, name), "ut
 /** Commits everything in `dir` and points `refs/remotes/origin/main` at it. */
 function commitBase(dir: string): void {
   const identity = ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"];
+  initScratchGit({ cwd: dir, env: ENV, quiet: true });
   for (const args of [
-    ["init", "-q"],
     ["add", "-A"],
     ["commit", "-qm", "base"],
     ["update-ref", BASE, "HEAD"],

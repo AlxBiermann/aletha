@@ -1,13 +1,5 @@
-import {
-  MetricsError,
-  RatchetInputError,
-  hotspots,
-  hotspotsCsv,
-  hotspotsText,
-  parseBaseline,
-  summarySpec,
-} from "@aletha/core";
-import type { ViolationCounts } from "@aletha/core";
+import { MetricsError, hotspots, hotspotsCsv, hotspotsText, summarySpec } from "@aletha/core";
+import { readCounts } from "./baseline.ts";
 import {
   MetricsFailure,
   TREE_TEXT_BOUNDS,
@@ -16,15 +8,8 @@ import {
   readTreeTexts,
   resolveRef,
 } from "./git.ts";
-import type { TreeFile } from "./git.ts";
 
 const COMMAND = "metrics hotspots";
-
-/** The baseline the violations are summed from, at the root of the ref's tree. */
-const BASELINE = ".aletha/baseline.json";
-
-/** One blob, at most 16 MiB: a larger baseline counts as unreadable. */
-const BASELINE_BOUNDS = { fileBytes: 16 * 1024 * 1024, totalBytes: 16 * 1024 * 1024, files: 1 };
 
 /** The output formats of `metrics hotspots`. */
 export const HOTSPOTS_FORMATS = ["text", "csv"] as const;
@@ -34,18 +19,6 @@ export interface HotspotsOptions {
   readonly until?: string;
   readonly window: string;
   readonly format: (typeof HOTSPOTS_FORMATS)[number];
-}
-
-/** The counts of the baseline in `files`; null without one, or when it does not parse. */
-function readCounts(files: readonly TreeFile[], cwd: string): ViolationCounts | null {
-  const text = readTreeTexts(files, [BASELINE], cwd, BASELINE_BOUNDS)[BASELINE];
-  if (text === undefined) return null;
-  try {
-    return parseBaseline(JSON.parse(text)).counts;
-  } catch (error) {
-    if (error instanceof SyntaxError || error instanceof RatchetInputError) return null;
-    throw error;
-  }
 }
 
 /**

@@ -3,7 +3,7 @@ covers:
   - "packages/core/src/skill*"
   - "packages/cli/src/skills/**"
   - "fixtures/skills/**"
-last_verified: 2026-12-09
+last_verified: 2026-12-18
 status: verified
 ---
 

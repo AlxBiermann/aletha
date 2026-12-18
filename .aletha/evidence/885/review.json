@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 885,
+  "reviewer": "omp task Review885",
+  "changedHash": "8ed94b32e5b7450287b677ce6f5fe015a4d4325f5d22ab73c981f8cadeb8a572",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/cli/src/metrics/summary.ts",
+      "line": 67,
+      "summary": "Git type changes are absent from both path lists, so replacing a valid baseline with a symlink and then a regular empty baseline produced 7, 7, 7 instead of 7, null, 0; include type changes in baseline version selection and add a regression case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/metrics/summary.ts",
+      "line": 67,
+      "summary": "With log.showRoot=false a baseline introduced in the root commit returns null instead of its actual count; handle the root tree independently of suppressed root diffs and test that configuration.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": ".github/workflows/metrics.yml",
+      "line": 124,
+      "summary": "The schema-4 check accepted 30 rows each containing only one key named after the entire CSV header because it compares comma-joined strings; compare ordered key arrays directly and add a rejecting fixture.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/metrics/summary.ts",
+      "line": 35,
+      "summary": "The baseline path, size bounds and parse-error handling duplicate the hotspots reader; share the reader and constants so both metrics retain identical limits and unreadable-file behavior.",
+      "resolution": "fixed"
+    }
+  ]
+}

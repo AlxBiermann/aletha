@@ -112,7 +112,7 @@ min-sample 1, format text.
   from 1970-01-01 on; `--window` and `--days` whole numbers from 1 to 3660; `--min-sample` a whole
   number from 1 to 9007199254740991 (`Number.MAX_SAFE_INTEGER`); `--format` one of the three;
   `--schema` a schema below, written without a leading zero, with `--format json` only:
-  `--schema 4: supported 1, 2, 3; omit --schema for the latest (3)` and
+  `--schema 5: supported 1, 2, 3, 4; omit --schema for the latest (4)` and
   `--schema applies to --format json only`. Then the refusals of `metrics changes`.
 - **Formats**, all rendered from the same computed rows: `csv` under the contract header below
   (rules as above; rates with exactly four decimals); `json`
@@ -125,16 +125,15 @@ min-sample 1, format text.
   `tokens_per_change` (19 columns). Schema 2: through `cost_per_change_usd`, adding
   `token_changes` and `cost_per_change_usd` (21, #645). Schema 3: through
   `red_rounds_per_change`, adding `rounds_changes`, `break_changes`, `break_rate` and
-  `red_rounds_per_change` (all 25, #868). Without `--schema` the JSON is the latest schema; a
-  strict reader (Delos, #650) pins
-  the one it knows with `--schema <n>`, as the daily run pins `--schema 3`. Each column appended
-  to the CSV contract gets a new schema number
-  in `SUMMARY_SCHEMAS`; a test in `metrics-summary.test.ts` fails until it has one. The CSV header
-  has no schema.
+  `red_rounds_per_change` (25, #868). Schema 4: through `baseline_violations`, adding that
+  column (26, #885). Without `--schema` the JSON is the latest schema; a strict reader
+  (Delos, #650) pins the one it knows with `--schema <n>`, as the daily run pins `--schema 4`.
+  Each addition to the CSV contract gets a new schema number in `SUMMARY_SCHEMAS`; a test in
+  `metrics-summary.test.ts` fails until it has one. The CSV header has no schema.
 
 CSV contract of the summary; columns are never renamed, reordered or removed, only appended:
 
-    date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change,token_changes,cost_per_change_usd,rounds_changes,break_changes,break_rate,red_rounds_per_change
+    date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change,token_changes,cost_per_change_usd,rounds_changes,break_changes,break_rate,red_rounds_per_change,baseline_violations
 
 The groups from `ci_runs` to `ci_minutes_per_change` are empty until a GitHub snapshot fills
 them: flake rate (`ci_runs`, `ci_flaky_runs`, `flake_rate`; [Flake rate](metrics-flake-rate.md)),
@@ -161,6 +160,15 @@ flake-rate line, as
 reason when empty (`break rate -, red stop rounds per change - (<n> of <changes> changes with
 rounds data: below the minimum sample of <m> changes)`), or
 `not measured: break rate (no change in the window has a valid rounds file in a passing bundle)`.
+
+`baseline_violations` sums all counts across files and rules in `.aletha/baseline.json` (baseline
+schema 1 or 2) at the last first-parent commit of `--ref` with a committer date through `D`
+23:59:59Z. It carries forward on quiet days, independent of `--window` and `--min-sample`.
+An empty `counts` gives `0`. No such commit, a missing or removed file, a file over 16 MiB or
+an invalid baseline gives an empty cell, not the last readable value. After the tokens line,
+text prints `baseline violations <n>` or
+`not measured: baseline violations (no readable .aletha/baseline.json at the last change on or before <D>)`.
+
 A ticket that fills a group
 sets its columns in `summaryRows`, its decimals in `SUMMARY_DECIMALS`, and its text line in place
 of the `not measured:` line (`SNAPSHOT_LINES` for a group a snapshot fills).

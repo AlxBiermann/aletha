@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 1006,
+  "hash": "63792b6dc8d9df8628c48740268a6f7665830ad011cfd96469bc1176ce41e686",
+  "criteria": "- [ ] **P1** The real makeRepo fixture reports local gc.auto=0 and maintenance.auto=false, a clean feature branch and origin/main at its base commit. `pnpm exec vitest run --config vitest.config.ts packages/cli/src/gate/run.test.ts -t \"gate scratch repo keeps its base\"` exits 0 and output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** Existing behavior still passes in the migrated codeowners, run-builtin, run-local, run-record, run-result, run, drift, local, admit-if-changed tests. `pnpm exec vitest run --config vitest.config.ts packages/cli/src/gate/codeowners.test.ts packages/cli/src/gate/run-builtin.test.ts packages/cli/src/gate/run-local.test.ts packages/cli/src/gate/run-record.test.ts packages/cli/src/gate/run-result.test.ts packages/cli/src/gate/run.test.ts packages/cli/src/map/drift.test.ts packages/cli/src/map/local.test.ts packages/cli/src/ratchet/admit-if-changed.test.ts` exits 0 and output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** Existing behavior still passes in the migrated admit, ratchet, sarif, check, run, lint, local tests. `pnpm exec vitest run --config vitest.config.ts packages/cli/src/ratchet/admit.test.ts packages/cli/src/ratchet/ratchet.test.ts packages/cli/src/ratchet/sarif.test.ts packages/cli/src/receipt/check.test.ts packages/cli/src/rules/run.test.ts packages/cli/src/skills/lint.test.ts packages/cli/src/skills/local.test.ts` exits 0 and output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-18",
+  "changes": []
+}

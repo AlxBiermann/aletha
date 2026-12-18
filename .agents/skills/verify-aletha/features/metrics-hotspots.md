@@ -2,6 +2,7 @@
 covers:
   - "packages/core/src/metrics-hotspots*"
   - "packages/cli/src/metrics/hotspots*"
+  - "packages/cli/src/metrics/baseline.ts"
   - "packages/cli/src/metrics/index.ts"
   - "packages/cli/src/metrics/git.ts"
 last_verified: 2026-12-17
@@ -29,7 +30,8 @@ status: verified
   change is one ticket's session, so this is also the agent density of the file. `bytes`: the size
   of the blob at `--ref`. `violations`: the sum of the file's counts in `.aletha/baseline.json`
   read from the tree of `--ref` (`parseBaseline`), `0` for a file it does not list, empty when the
-  tree has no baseline, it does not parse, or it is larger than 16 MiB.
+  tree has no baseline, it does not parse, or it is larger than 16 MiB. The bounded reader
+  (`packages/cli/src/metrics/baseline.ts`) is shared with `metrics summary` (#885).
 - `findings`: the blocker and major findings (`MUST_RESOLVE`) against the path in the review
   records the changes of the window merged (`reviewRecordIssue`, under every root of
   `EVIDENCE_ROOTS`; one per issue, at its latest path), read from the tree of `--ref` within

@@ -18,7 +18,7 @@ import { join } from "node:path";
 import { parseGateResult } from "@aletha/core";
 import type { GateResult } from "@aletha/core";
 import { afterAll, describe, expect, it } from "vitest";
-import { runCli } from "../testing/index.ts";
+import { initScratchGit, runCli } from "../testing/index.ts";
 import { GateRefusal, runGate } from "./index.ts";
 
 const SCRATCH = realpathSync(mkdtempSync(join(tmpdir(), "aletha-gate-result-")));
@@ -64,7 +64,7 @@ function git(dir: string, ...args: string[]): string {
 
 /** Makes `dir` a git repo with everything committed; returns the commit. */
 function commitAll(dir: string): string {
-  git(dir, "init", "-q", "-b", "main");
+  initScratchGit({ cwd: dir, env: ENV, quiet: true, branch: "main" });
   git(dir, "add", "-A");
   git(dir, "commit", "-q", "-m", "base");
   return git(dir, "rev-parse", "HEAD");

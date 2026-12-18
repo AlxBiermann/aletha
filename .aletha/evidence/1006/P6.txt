@@ -1,0 +1,100 @@
+## prints the CODEOWNERS file the policy implies
+$ aletha gate codeowners --policy policy.json   (cwd: temp copy)
+# Generated from .aletha/policy.json (codeOwner, agentPaths, protectedPaths); do not edit.
+# Regenerate: aletha gate codeowners > .github/CODEOWNERS
+# Everything is owned, agentPaths are not, protectedPaths are again: the last match wins.
+* @example-owner
+/packages/**
+/docs/**
+/.agents/skills/**
+/README.md
+**/*.md
+/.github/** @example-owner
+/tools/** @example-owner
+**/tsconfig*.json @example-owner
+/.prettierrc* @example-owner
+/AGENTS.md @example-owner
+/.agents/skills/*/SKILL.md @example-owner
+**/scripts/** @example-owner
+/P?.txt @example-owner
+/**.txt @example-owner
+exit 0
+ok
+
+## --check outside a git work tree cannot list the files and refuses
+$ aletha gate codeowners --check CODEOWNERS   (cwd: temp copy)
+codeowners: cannot list the tree's files (fatal: not a git repository (or any of the parent directories): .git); run it in the repository
+exit 1
+ok
+
+## --check without --policy reads .aletha/policy.json and accepts the rendering
+$ aletha gate codeowners --check CODEOWNERS   (cwd: temp copy)
+codeowners ok: CODEOWNERS
+exit 0
+ok
+
+## --check refuses a case variant of a protected name inside agentPaths, not Tools/
+$ aletha gate codeowners --check CODEOWNERS   (cwd: temp copy)
+packages/x/Scripts/a.mjs ← **/scripts/**: a case variant of a protected name inside agentPaths, unowned in CODEOWNERS; rename it to the pattern's case or move it out of agentPaths
+packages/x/TSCONFIG.json ← **/tsconfig*.json: a case variant of a protected name inside agentPaths, unowned in CODEOWNERS; rename it to the pattern's case or move it out of agentPaths
+exit 1
+ok
+
+## --check refuses a symlink to the current file
+$ aletha gate codeowners --check link   (cwd: temp copy)
+codeowners: link must be a regular file, not a symlink or directory
+exit 1
+ok
+
+## --check refuses a directory too
+$ aletha gate codeowners --check Tools   (cwd: temp copy)
+codeowners: Tools must be a regular file, not a symlink or directory
+exit 1
+ok
+
+## --check accepts the tree again once the variants are gone
+$ aletha gate codeowners --check CODEOWNERS   (cwd: temp copy)
+codeowners ok: CODEOWNERS
+exit 0
+ok
+
+## --check names the first line of a stale file
+$ aletha gate codeowners --policy policy.json --check stale   (cwd: temp copy)
+codeowners: stale differs from the rendering of policy.json at line 19
+  expected: ""
+  found:    "/docs/ @someone"
+  fix: aletha gate codeowners --policy policy.json > stale
+exit 1
+ok
+
+## --check rejects a protected line whose owner was removed
+$ aletha gate codeowners --policy policy.json --check unowned   (cwd: temp copy)
+codeowners: unowned differs from the rendering of policy.json at line 11
+  expected: "/tools/** @example-owner"
+  found:    "/tools/**"
+  fix: aletha gate codeowners --policy policy.json > unowned
+exit 1
+ok
+
+## a policy without codeOwner and agentPaths cannot be rendered
+$ aletha gate codeowners --policy no-model.json   (cwd: temp copy)
+codeowners: cannot render no-model.json
+  (root): codeOwner and agentPaths are required to render CODEOWNERS
+exit 1
+ok
+
+## codeOwner without agentPaths is an invalid policy
+$ aletha gate codeowners --policy owner-only.json   (cwd: temp copy)
+policy invalid: owner-only.json
+  agentPaths: required with codeOwner
+exit 1
+ok
+
+## a pattern CODEOWNERS cannot express is refused with its index
+$ aletha gate codeowners --policy space.json   (cwd: temp copy)
+codeowners: cannot render space.json
+  agentPaths.5: CODEOWNERS cannot express whitespace, a control character, # or \, or a trailing / in "docs/a b.md"
+exit 1
+ok
+
+drive gate-codeowners: ok
