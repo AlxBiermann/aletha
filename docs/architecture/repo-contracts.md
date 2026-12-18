@@ -21,6 +21,7 @@ until they run the bundle, a Stage 0 script under `tools/` validates the file.
 | `.aletha/gate.json`                                | Gates (`cli/src/gate`)          | `core/src/gate-config.ts`            | `tools/gate/gate-json.test.mjs` pins every row (`PINNED`); stop hooks read it (#246)            |
 | `.aletha/policy.json`                              | Gates (`cli/src/gate`)          | `core/src/policy.ts`                 | `tools/lib/policy.mjs`                                                                          |
 | `.aletha/proposals/<class>.json`                   | Loop (`cli/src/correct`)        | `core/src/correction-proposal.ts`    | none (`aletha correct propose`; outside `agentPaths`)                                           |
+| `.aletha/ratchet-upgrade.json` (optional)          | Guardrails (`cli/src/ratchet`)  | `core/src/baseline-upgrade.ts`       | none (`ratchet plan-upgrade` prints a proposal only)                                            |
 | `AGENTS.md` (rule table)                           | Loop (`cli/src/correct`)        | none yet (Stage 0 only)              | `gate:agents-md` (`tools/gate/checks/agents-md.mjs`)                                            |
 
 JSON contracts carry a `schema` version; a breaking change raises it.

@@ -6,7 +6,7 @@ const RUFF_ARGS =
   "check --config .aletha/ratchet/ruff.toml --ignore-noqa --output-format sarif --output-file {reports}ruff.sarif --exit-zero .";
 
 describe("LINT_PRESET_ROWS", () => {
-  it("gives the python build tools the ruff step, and the other build tools none yet", () => {
+  it("gives the python build tools the ruff step, and gradle none yet", () => {
     const steps = {
       uv: LINT_PRESET_ROWS.uv?.step,
       poetry: LINT_PRESET_ROWS.poetry?.step,
@@ -48,10 +48,7 @@ describe("LINT_PRESET_ROWS", () => {
       ".aletha/ratchet pyproject.toml poetry.lock",
       ".aletha/ratchet pyproject.toml requirements.txt",
     ]);
-    expect((["maven", "gradle"] as const).map((tool) => LINT_PRESET_ROWS[tool])).toEqual([
-      undefined,
-      undefined,
-    ]);
+    expect(LINT_PRESET_ROWS.gradle).toBeUndefined();
   });
 
   it("writes a ruff config with the thresholds ruff has, one shared by the python build tools", () => {
@@ -63,6 +60,7 @@ describe("LINT_PRESET_ROWS", () => {
       ".aletha/ratchet/.golangci.yml",
       ".aletha/ratchet/clippy.toml",
       ".aletha/ratchet/phpmd.yml",
+      ".aletha/ratchet/checkstyle.xml",
     ]);
     const settings = (config?.text ?? "").split("\n").filter((line) => !line.startsWith("#"));
     expect(settings).toEqual([
@@ -206,6 +204,68 @@ describe("LINT_PRESET_ROWS", () => {
       // clippy counts the function's body: 4 lets a free function nest three blocks, as max-depth 3
       "excessive-nesting-threshold = 4",
       "",
+    ]);
+  });
+
+  it("gives maven the checkstyle step, exec only, using the wrapper when present", () => {
+    const row = LINT_PRESET_ROWS.maven;
+    if (row === undefined) throw new Error("maven has no lint preset");
+    const args = [
+      "-B -q org.codehaus.mojo:build-helper-maven-plugin:3.9.0:add-source",
+      "'-Dsources=${project.build.testSourceDirectory}'",
+      "-Dorg.slf4j.simpleLogger.log.org.apache.maven.plugin.internal.DefaultMavenPluginManager=debug",
+      "org.apache.maven.plugins:maven-checkstyle-plugin:3.6.0:check",
+      "'-Dcheckstyle.config.location=${maven.multiModuleProjectDirectory}/.aletha/ratchet/checkstyle.xml'",
+      "'-Dcheckstyle.includes=**/*.java'",
+      "-Dcheckstyle.output.format=sarif -Dcheckstyle.failOnViolation=false",
+      "-Dcheckstyle.consoleOutput=false -Dcheckstyle.console=false",
+      "-Dcheckstyle.includeResources=false -Dcheckstyle.includeTestResources=false",
+      "'-Dcheckstyle.output.file=${maven.multiModuleProjectDirectory}/{reports}checkstyle-${project.groupId}@${project.artifactId}@${project.version}.sarif'",
+    ].join(" ");
+    for (const [entries, command] of [
+      [["pom.xml", "mvnw.cmd"], "mvn"],
+      [["pom.xml", "mvnw"], "./mvnw"],
+    ] as const) {
+      const { steps } = lintPresetAt(row, entries);
+      expect(steps[0]?.run.startsWith(`cd -P . && trace=$(${command} ${args}) || `)).toBe(true);
+      expect(steps).toMatchObject([
+        {
+          id: "checkstyle",
+          phase: "exec",
+          admission: [".aletha/gate.json", "pom.xml"],
+        },
+      ]);
+      const { check, checkExec } = ratchetCommands({ cli: "npx aletha", sarifSteps: steps });
+      expect(check).toBeUndefined();
+      expect(checkExec).toContain("--sarif .aletha/.cache/ratchet-checkstyle/*.sarif ");
+      expect(checkExec?.split(" --admit-new-rules-if-changed ")[1]).toBe(
+        ".aletha/ratchet .aletha/gate.json pom.xml",
+      );
+    }
+  });
+
+  it("writes a checkstyle config with the thresholds and no unrelated checks", () => {
+    const config = LINT_PRESET_ROWS.maven?.config;
+    expect(config?.path).toBe(".aletha/ratchet/checkstyle.xml");
+    // All three depth checks count enclosing statements, not the statement itself.
+    expect(config?.text.match(/<(?:module|property) [^>]+>/g)).toEqual([
+      '<module name="Checker">',
+      '<module name="FileLength">',
+      '<property name="max" value="400"/>',
+      '<module name="TreeWalker">',
+      '<module name="CyclomaticComplexity">',
+      '<property name="max" value="10"/>',
+      '<module name="NestedIfDepth">',
+      '<property name="max" value="2"/>',
+      '<module name="NestedForDepth">',
+      '<property name="max" value="2"/>',
+      '<module name="NestedTryDepth">',
+      '<property name="max" value="2"/>',
+      '<module name="ParameterNumber">',
+      '<property name="max" value="4"/>',
+      '<module name="MethodLength">',
+      '<property name="max" value="60"/>',
+      '<property name="countEmpty" value="false"/>',
     ]);
   });
 

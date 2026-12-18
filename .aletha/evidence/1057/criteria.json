@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 1057,
+  "hash": "4a64e46570bb8aa8c803b89e4606489cb8381bceee39fde41cd00ea50dd8c047",
+  "criteria": "- [ ] **P1** The same config-only candidate produces identical review data twice, binds S and the exact changed blobs, shows an extra measured ESLint finding and a widened known SARIF rule, and leaves the tree, index and baseline unchanged: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/ratchet/plan-upgrade.test.ts -t \"proposes the pinned config change\"` exits 0 and output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** Refuse a mixed code change, dirty tree, symlink or mode change, unprotected config or proposal, unsupported path, unchanged tree and missing or stale base without emitting a proposal: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/ratchet/plan-upgrade.test.ts -t \"refuses an unsafe proposal\"` exits 0 and output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** The exact merged target keeps cleared history and unaffected phase counts; malformed snapshots, stale old counts or values, collisions, missing phases altogether, measurement inflation and an invalid or oversized record fail closed: `pnpm exec vitest run --config vitest.config.ts packages/core/src/baseline-upgrade.test.ts -t \"upgrade snapshots\"` exits 0 and output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** The CLI drive covers proposal and refusal: `node .agents/skills/verify-aletha/scripts/drive.mjs ratchet` exits 0 and output matches `plan-upgrade`.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-18",
+  "changes": []
+}

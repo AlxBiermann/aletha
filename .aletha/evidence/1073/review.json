@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "issue": 1073,
+  "reviewer": "omp task Review1073",
+  "changedHash": "50d82ab1983c75641ffb33c192dc665a50ac73474d28129f458806253c53ef74",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/core/src/policy.ts",
+      "line": 76,
+      "summary": "JavaScript `\\s` excludes Unicode whitespace U+0085, so a blank model and disguised hosted aliases such as `jev-\\u0085latest` pass validation; include Unicode whitespace in both checks and add rejecting cases.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/core/src/policy.ts",
+      "line": 200,
+      "summary": "Unknown field names are interpolated verbatim into CLI diagnostics, allowing a JSON key containing a newline or terminal escape to inject output; escape untrusted path components with the existing `onOneLine` helper and test that each issue remains one safe line.",
+      "resolution": "fixed"
+    }
+  ]
+}

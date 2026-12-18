@@ -1,0 +1,2 @@
+{"schema":1,"at":"2026-12-18T13:07:28.665Z","source":"stop","session":"01a2893a-334c-71d6-9349-570a6445cdb8","verdict":"red","red":["boundaries","ratchet"]}
+{"schema":1,"at":"2026-12-18T13:11:21.348Z","source":"stop","session":"01a2893a-334c-71d6-9349-570a6445cdb8","verdict":"green","red":[]}

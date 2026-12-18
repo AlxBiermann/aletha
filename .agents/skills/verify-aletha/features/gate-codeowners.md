@@ -100,8 +100,8 @@ index.
 
 ## Gotchas
 
-- The policy key `usage` (#635: where the stop hook records token usage) is read by the same
-  `parsePolicy` and plays no part in the rendered file: a policy with it renders the same bytes.
+- `parsePolicy` checks the optional `usage` (#635: where the stop hook records token usage) and
+  `decisionModel` (#1073: advisory provider) keys. Neither changes the rendered file.
 - `packages/cli/src/gate/index.ts` exports only what another module imports: an unread
   re-export is red in `gate:dead-code` (#114 removed `GateRunOptions`).
 - `aletha gate workflow` (#466) and `aletha gate publish` (#467) are registered in the same

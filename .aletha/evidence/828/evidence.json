@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "issue": 828,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Checkstyle uses Maven or its wrapper only in exec, with protected admission and per-module output",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/lint-preset-rows.test.ts -t 'gives maven the checkstyle step'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/828/P1.txt",
+      "sourceHash": "f792eac7f108c94249693df544e249962dcdfc288e3cc4b3fdb050c6c223a1d4",
+      "changeHash": "ef448aadf3d255c06f0f66792dba7d9a26ad00cb815b8ab332912a16626e2224"
+    },
+    {
+      "id": "P2",
+      "claim": "The Checkstyle XML has only the five thresholds including three nesting checks",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/lint-preset-rows.test.ts -t 'writes a checkstyle config with the thresholds'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/828/P2.txt",
+      "sourceHash": "f792eac7f108c94249693df544e249962dcdfc288e3cc4b3fdb050c6c223a1d4",
+      "changeHash": "ef448aadf3d255c06f0f66792dba7d9a26ad00cb815b8ab332912a16626e2224"
+    },
+    {
+      "id": "P3",
+      "claim": "Real Checkstyle reactor logs pass at baseline and fail on growth; reject failed, incomplete or reconfigured runs, including from symlinks",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/lint-presets.test.ts -t 'judges the log checkstyle writes for the preset'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/828/P3.txt",
+      "sourceHash": "f792eac7f108c94249693df544e249962dcdfc288e3cc4b3fdb050c6c223a1d4",
+      "changeHash": "ef448aadf3d255c06f0f66792dba7d9a26ad00cb815b8ab332912a16626e2224"
+    },
+    {
+      "id": "P4",
+      "claim": "Maven-only init writes Checkstyle and runs it exclusively in ratchet-exec, with only aletha-rules in the static row",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/run.test.ts -t 'writes the checkstyle preset on a maven root'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/828/P4.txt",
+      "sourceHash": "f792eac7f108c94249693df544e249962dcdfc288e3cc4b3fdb050c6c223a1d4",
+      "changeHash": "ef448aadf3d255c06f0f66792dba7d9a26ad00cb815b8ab332912a16626e2224"
+    },
+    {
+      "id": "P5",
+      "claim": "Init drives Maven-only, wrapped and mixed roots with no Checkstyle installation step",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs init",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/828/P5.txt",
+      "sourceHash": "f792eac7f108c94249693df544e249962dcdfc288e3cc4b3fdb050c6c223a1d4",
+      "changeHash": "ef448aadf3d255c06f0f66792dba7d9a26ad00cb815b8ab332912a16626e2224"
+    },
+    {
+      "id": "P6",
+      "claim": "The static gate passes",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/828/P6.txt",
+      "sourceHash": "d234f7d581bf2a23f247863532e0ac1e0a3db2cde469db7115d7083376e7b728",
+      "changeHash": "ef448aadf3d255c06f0f66792dba7d9a26ad00cb815b8ab332912a16626e2224"
+    }
+  ]
+}
