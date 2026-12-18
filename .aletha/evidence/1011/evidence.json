@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "issue": 1011,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "TS and MJS direct process, shell, wrapper, member and command-list Git initializers report the file, line and shared remedy",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/gate/checks/scratch-git.test.mjs -t 'rejects direct git init'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1011/P1.txt",
+      "sourceHash": "d49c407ead5530eb12e89cde84b04151b6fc9349b2cf51e93479dfbf93a8cc77",
+      "changeHash": "cdeb20ed40d14c03bb06bf484810d33ce1f6471aa1bf527d1957bf52d5896838"
+    },
+    {
+      "id": "P2",
+      "claim": "Scratch helper use, Aletha init, comments and non-command text produce no findings",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/gate/checks/scratch-git.test.mjs -t 'accepts scratch helper calls'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1011/P2.txt",
+      "sourceHash": "d49c407ead5530eb12e89cde84b04151b6fc9349b2cf51e93479dfbf93a8cc77",
+      "changeHash": "cdeb20ed40d14c03bb06bf484810d33ce1f6471aa1bf527d1957bf52d5896838"
+    },
+    {
+      "id": "P3",
+      "claim": "The real Vitest projects have package, tools and verify-skill tests and no direct Git initialization",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/gate/checks/scratch-git.test.mjs -t 'all repository tests use scratch initialization'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1011/P3.txt",
+      "sourceHash": "d49c407ead5530eb12e89cde84b04151b6fc9349b2cf51e93479dfbf93a8cc77",
+      "changeHash": "cdeb20ed40d14c03bb06bf484810d33ce1f6471aa1bf527d1957bf52d5896838"
+    }
+  ]
+}
