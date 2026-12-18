@@ -152,6 +152,54 @@ function usageModel(policy) {
   if (Object.hasOwn(policy, "usage")) oneOf("commit", "local")(policy.usage, "usage");
 }
 
+// Unlike leaf(), these checks must never echo a supplied value, even on a type error.
+const DECISION_MODEL = {
+  provider(value, path) {
+    if (value !== "typesafe" && value !== "local") fail(path, 'must be "typesafe" or "local"');
+  },
+  model(value, path) {
+    if (typeof value !== "string" || !/[^\s\u0085]/.test(value)) {
+      fail(path, "must be a non-blank model name");
+    }
+  },
+};
+
+const LOCAL_DECISION_MODEL = {
+  ...DECISION_MODEL,
+  baseUrl(value, path) {
+    // Match the literal authority before URL parsing can normalize e.g. 127.1 or %6cocalhost.
+    const raw =
+      typeof value === "string" &&
+      /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(?::\d+)?\/?$/.exec(value);
+    const url = raw && URL.parse(value);
+    if (!url || url.hostname !== raw[1] || url.port === "0") {
+      fail(path, "must be an HTTP(S) origin on 127.0.0.1, localhost or [::1]");
+    }
+  },
+};
+
+// Unknown keys come from the policy. Keep the dotted path on one line, as in parsePolicy.
+function printableKey(key) {
+  return key.replace(
+    /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/gu,
+    (char) => `\\u{${char.codePointAt(0).toString(16)}}`,
+  );
+}
+
+function decisionModel(policy) {
+  const config = policy.decisionModel;
+  if (config === undefined) return;
+  const local = config?.provider === "local";
+  const shape = local ? LOCAL_DECISION_MODEL : DECISION_MODEL;
+  checkShape(config, shape, "decisionModel");
+  if (!local && /^jev-(latest|preview)$/i.test(config.model.replace(/[\s\u0085]/g, ""))) {
+    fail("decisionModel.model", "must pin a model version instead of a moving alias");
+  }
+  for (const key of Object.keys(config)) {
+    if (!Object.hasOwn(shape, key)) fail(`decisionModel.${printableKey(key)}`, "is unknown");
+  }
+}
+
 /** PRD "Override": an override expires after 14 days at the latest. */
 const MAX_OVERRIDE_DAYS = 14;
 const DAY_MS = 86_400_000;
@@ -241,6 +289,7 @@ export function validatePolicy(policy) {
   baseModel(policy);
   overridesModel(policy);
   usageModel(policy);
+  decisionModel(policy);
   return policy;
 }
 
