@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { onOneLine } from "./init-detect.ts";
 
 /** A path glob: the Stage 0 matcher (`tools/lib/glob.mjs`) treats these characters literally. */
 const globPattern = z
@@ -73,12 +74,13 @@ function isLoopbackBase(value: string): boolean {
   return url !== null && url.hostname === raw[1] && url.port !== "0";
 }
 
-const modelName = z.string().regex(/\S/, "expected a non-blank model name");
+// ECMAScript whitespace includes the BOM but omits Unicode's next-line character (U+0085).
+const modelName = z.string().regex(/[^\s\u0085]/, "expected a non-blank model name");
 const decisionModel = z.discriminatedUnion("provider", [
   z.strictObject({
     provider: z.literal("typesafe"),
     model: modelName.refine(
-      (name) => !/^jev-(latest|preview)$/i.test(name.replace(/\s/g, "")),
+      (name) => !/^jev-(latest|preview)$/i.test(name.replace(/[\s\u0085]/g, "")),
       "pin a model version instead of a moving alias",
     ),
   }),
@@ -197,7 +199,7 @@ export function parsePolicy(input: unknown): Policy {
     result.error.issues.flatMap((issue) => {
       const path = issue.path.map(String);
       if (issue.code === "unrecognized_keys") {
-        return issue.keys.map((key) => `${[...path, key].join(".")}: unknown key`);
+        return issue.keys.map((key) => `${[...path, onOneLine(key)].join(".")}: unknown key`);
       }
       return `${path.length === 0 ? "(root)" : path.join(".")}: ${issue.message}`;
     }),

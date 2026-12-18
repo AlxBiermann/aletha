@@ -237,11 +237,13 @@ describe("parsePolicy", () => {
       ["decisionModel.model", { ...hosted, model: 42 }],
       ["decisionModel.model", { ...hosted, model: "" }],
       ["decisionModel.model", { ...hosted, model: " \t\n" }],
+      ["decisionModel.model", { ...hosted, model: "\u0085" }],
       ["decisionModel.model", { ...local, model: " " }],
       ["decisionModel.model", { ...hosted, model: "jev-latest" }],
       ["decisionModel.model", { ...hosted, model: "jev-preview" }],
       ["decisionModel.model", { ...hosted, model: "\tjev-latest " }],
       ["decisionModel.model", { ...hosted, model: "jev-\npreview" }],
+      ["decisionModel.model", { ...hosted, model: "jev-\u0085latest" }],
       ["decisionModel.baseUrl", { ...hosted, baseUrl: "https://api.typesafe.ai" }],
       ["decisionModel.baseUrl", { provider: "local", model: local.model }],
       ["decisionModel.baseUrl", { ...local, baseUrl: 42 }],
@@ -249,6 +251,7 @@ describe("parsePolicy", () => {
       ["decisionModel.headers", { ...local, headers: { authorization: "private-marker" } }],
       ["decisionModel.auth", { ...local, auth: "private-marker" }],
       ["decisionModel.extra", { ...hosted, extra: "private-marker" }],
+      ["decisionModel.a\\u{a}\\u{1b}[31m", { ...hosted, "a\n\u001b[31m": "private-marker" }],
     ] as const)("decisionModel rejects configuration at %s: %j", (path, decisionModel) => {
       const issues = issuesOf({ ...policy, decisionModel });
       expect(issues).toHaveLength(1);
