@@ -10,7 +10,9 @@ import {
   parseGateConfig,
   parsePolicy,
   ratchetEslintConfig,
+  sourceExtensions,
 } from "@aletha/core";
+import type { RatchetSources } from "@aletha/core";
 import { GENERATOR } from "../../verify-skill/index.ts";
 import type { InitInputs } from "../setup/inputs.ts";
 import { planFile, planSkill, readerRefusals } from "../setup/plan.ts";
@@ -20,8 +22,8 @@ import { PLUGIN, POLICY_PATH } from "../setup/render.ts";
 /** The local folder's plan: nothing is written while `problems` holds a line. */
 export interface LocalPlan {
   readonly actions: readonly Action[];
-  /** Whether to include TypeScript when installing the ratchet; null without a ratchet. */
-  readonly typescript: boolean | null;
+  /** Determines the packages to install beside the config; null without a ratchet. */
+  readonly ratchet: RatchetSources | null;
   /** One `<path>: <problem and fix>` line each, the path relative to the local folder. */
   readonly problems: readonly string[];
 }
@@ -32,12 +34,13 @@ const json = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
  * A package.json can be just for tooling. Stop at the first file the generated ESLint config
  * would judge, without following symlinks or walking dependency and output folders.
  */
-function hasSource(root: string, typescript: boolean): boolean {
-  const source = typescript ? /\.(?:[cm]?[jt]s|[jt]sx)$/ : /\.(?:[cm]?js|jsx)$/;
+function hasSource(root: string, sources: RatchetSources): boolean {
+  const extensions = sourceExtensions(sources).map((extension) => `.${extension}`);
   function visit(dir: string): boolean {
     return readdirSync(dir, { withFileTypes: true }).some((entry) => {
       const { name } = entry;
-      if (!entry.isDirectory()) return entry.isFile() && source.test(name);
+      if (!entry.isDirectory())
+        return entry.isFile() && extensions.some((ext) => name.endsWith(ext));
       if (name === ".git" || (dir === root && name === ".aletha")) return false;
       return !RATCHET_IGNORED_FOLDERS.includes(name) && visit(join(dir, name));
     });
@@ -58,8 +61,8 @@ export function planLocal(
   root: string,
 ): LocalPlan {
   const { cli, javascript } = inputs;
-  const ratchet = javascript !== null && hasSource(root, javascript.typescript) ? javascript : null;
-  const typescript = ratchet?.typescript ?? null;
+  const ratchet = javascript !== null && hasSource(root, javascript) ? javascript : null;
+  const sources = { typescript: ratchet?.typescript ?? null, presets: ratchet?.presets ?? [] };
   const scripts = javascript === null ? {} : { scripts: javascript.scripts };
   const fix = (what: string) =>
     `correct the file in the local folder (${what}) or move it away, then run again`;
@@ -75,7 +78,7 @@ export function planLocal(
     }),
     planFile(folder, {
       path: GATE_CONFIG_PATH,
-      render: () => json(localGateConfig({ cli, typescript, ...scripts })),
+      render: () => json(localGateConfig({ cli, ...sources, ...scripts })),
       refusals: (text) => readerRefusals(text, parseGateConfig, fix("each key named above")),
     }),
     ...(ratchet === null
@@ -94,7 +97,7 @@ export function planLocal(
     planFile(folder, { path: CORRECTIONS_PATH, render: () => "" }),
   ];
   return {
-    typescript,
+    ratchet,
     actions: planned.flatMap((item) => ("action" in item ? [item.action] : [])),
     problems: planned.flatMap((item) => ("problems" in item ? item.problems : [])),
   };

@@ -5,7 +5,7 @@ covers:
   - "packages/cli/src/verify-skill/template/work-task/**"
   - "packages/cli/src/verify-skill/skill-commands.test.ts"
   - "packages/core/src/init-local*"
-last_verified: 2026-12-17
+last_verified: 2026-12-18
 status: verified
 ---
 
@@ -38,6 +38,9 @@ status: verified
   there is outside git (no `--base`). `gate run --edited` judges only edited source files.
   While there is no baseline, step 1 prints `npm install --prefix "<local folder>" eslint eslint-plugin-aletha`
   (also `typescript-eslint` for TypeScript) and the command to lint and `ratchet update --init`.
+  Angular includes TypeScript plus `@angular-eslint/template-parser` and
+  `@angular-eslint/eslint-plugin-template`. Its `.html` files qualify as sources on their own,
+  and the edit command judges them as well as inline templates in `.ts` files.
   Init itself installs nothing. The red row explains setup and how to lower counts. The work
   tree's `eslint-suppressions.json` cannot hide findings. A root without `package.json` or
   without an eligible source gets no ESLint config, ratchet row or baseline step (Go with and

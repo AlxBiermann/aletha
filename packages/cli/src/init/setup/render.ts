@@ -117,8 +117,8 @@ function gateInput(inputs: InitInputs): InitialGateInput {
   ];
   const sarifSteps = ratchetSteps(inputs);
   if (javascript === null) return { cli, typescript: false, buildChecks, sarifSteps };
-  const { scripts, eslint, typescript } = javascript;
-  return { cli, scripts, eslint, typescript, buildChecks, sarifSteps };
+  const { scripts, eslint, typescript, presets } = javascript;
+  return { cli, scripts, eslint, typescript, presets, buildChecks, sarifSteps };
 }
 
 export function gateConfigRendering(inputs: InitInputs): Rendering {

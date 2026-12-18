@@ -330,6 +330,39 @@ describe("aletha init --local: ratchet", SPAWNS, () => {
     },
   );
 
+  it("includes Angular HTML as the only local source and judges its edits", () => {
+    const at = repo("angular-html", "go");
+    const dependencies = { "@angular/core": "22" };
+    commit(at, {
+      "package.json": JSON.stringify({ dependencies }),
+      "app.html": "<p>Hello</p>\n",
+    });
+    const { out } = init(at, { cli });
+    const next = out.slice(out.indexOf("next:") + 1);
+    const packages =
+      "typescript-eslint @angular-eslint/template-parser @angular-eslint/eslint-plugin-template";
+    expect(next[1]).toBe(
+      `   npm install --prefix "${at.folder}" eslint eslint-plugin-aletha ${packages}`,
+    );
+    expect(gate(at).output).toContain(packages);
+    linkInstall(at.folder);
+    symlinkSync(
+      join(REPO_ROOT, "packages/cli/node_modules/@angular-eslint"),
+      join(at.folder, "node_modules/@angular-eslint"),
+    );
+    const run = spawnSync("/bin/sh", ["-c", next[2] ?? ""], {
+      cwd: at.tree,
+      env: at.env,
+      encoding: "utf8",
+    });
+    expect(run.status, run.stdout + run.stderr).toBe(0);
+    expect(gate(at).status).toBe(0);
+    commit(at, { "app.html": "<!-- new -->\n<p>Hello</p>\n" });
+    const red = gate(at, "--edited", "app.html");
+    expect(red.status).toBe(1);
+    expect(red.output).toContain("app.html: aletha/no-comments 1 > 0 allowed");
+  });
+
   it("ratchet without eslint is red with the local install and baseline commands", () => {
     const at = repo("missing-linter");
     const before = snapshot(at.tree);

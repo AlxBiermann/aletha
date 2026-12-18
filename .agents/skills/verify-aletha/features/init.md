@@ -3,7 +3,7 @@ covers:
   - "packages/cli/src/init/index.ts"
   - "packages/cli/src/init/setup/**"
   - "fixtures/init/hooks/**"
-last_verified: 2026-12-17
+last_verified: 2026-12-18
 status: verified
 ---
 
@@ -29,8 +29,11 @@ status: verified
   or with a non-GitHub `origin`, pass `--repo OWNER/REPO` explicitly.
 - The stack line lists all matches in detection order (`init-detect` map). The ratchet applies
   each matching preset once in this order after `node`: `react` (Next or Vite + React),
-  `electron`, `solid`. The first stack stays primary for a fixture or verifier. Test files get
-  only `test`.
+  `electron`, `solid`, `angular`. The first stack stays primary for a fixture or verifier. Test
+  files get only `test`. Angular adds TypeScript and template parsing: `node` judges external
+  `.html` files and inline templates attributed to the component's `.ts` file. Both the full
+  ratchet and its edit command include these files. The baseline step names `typescript-eslint`,
+  `@angular-eslint/template-parser` and `@angular-eslint/eslint-plugin-template` in that order.
 - The paths, in the order of the report: `.agents/skills/create-verification-skill` (the generator
   skill; `groom-task` and `work-task` are only installed with `--local`); with `claude`,
   `.claude/skills`, a symlink to `../.agents/skills`; each harness's
@@ -314,7 +317,9 @@ with a `PostToolUse` payload for `package.json`, exits 0 without output: the `ra
 `<cli> hook start --harness claude`, and in the omp module the `START_COMMAND` line and its
 `session_start` and `session_switch` handlers. The rows of the written `.aletha/gate.json`
 with an `edit` are exactly `ratchet`, and its `edit` runs `ratchet check --files`. A second `init` reports `0 created, 0 updated, 13 kept` and leaves the
-work tree without a difference. In fresh copies of `vite-react`, add `solid-js`, then in another
+work tree without a difference. With the Angular reference manifest, check the Angular preset,
+the inline processor, the HTML entry and edit filter, and both template packages in the install
+step. In fresh copies of `vite-react`, add `solid-js`, then in another
 copy also `next` and `electron`. The driver checks the stack line and facts in `init detect`
 and `init`, and every preset in the written ratchet config: `node, react, solid, test` and
 `node, react, electron, solid, test`, respectively. Then on `next` with an `AGENTS.md`, the hook file of

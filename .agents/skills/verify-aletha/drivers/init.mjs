@@ -36,6 +36,7 @@ const MIXED = "init/detect/mixed";
 
 export const fixtures = [
   ...Object.keys(REFERENCE).map((name) => `reference/${name}/package.json`),
+  "reference/angular/package.json",
   `${VERIFY_SKILL}/SKILL.md`,
   HOOKS,
   `${CARGO}/Cargo.toml`,
@@ -421,6 +422,30 @@ function driveStackPresets(extra, stacks, presets) {
   const actual = Array.from(config.matchAll(/aletha\.configs\.(\w+)\.rules/g), (match) => match[1]);
   console.log(`eslint.config.ratchet.mjs: ${actual.join(", ")}\n`);
   if (actual.join(", ") !== presets) throw new DriveFailure(`expected presets: ${presets}`);
+}
+
+function driveAngular() {
+  const dir = makeTempDir();
+  cpSync(join(FIXTURES, "reference/angular/package.json"), join(dir, "package.json"));
+  expect(
+    "Angular: install both template packages before creating the baseline",
+    initArgs("angular"),
+    dir,
+    {
+      exit: 0,
+      includes: [
+        "stack: angular (dependency @angular/core)",
+        `Install eslint, ${PLUGIN}, typescript-eslint, @angular-eslint/template-parser, @angular-eslint/eslint-plugin-template as dev dependencies`,
+      ],
+    },
+  );
+  const config = readFileSync(join(dir, "eslint.config.ratchet.mjs"), "utf8");
+  for (const part of ["aletha.configs.angular.rules", "extract-inline-html", "**/*.html"]) {
+    if (!config.includes(part)) throw new DriveFailure(`Angular: missing ${part} in the config`);
+  }
+  if (!ratchetRow(dir).edit.includes("*.html")) {
+    throw new DriveFailure("Angular: the edit command skips external templates");
+  }
 }
 
 function driveReference(name, stack) {
@@ -1399,6 +1424,7 @@ function driveComposerPsalmRoot() {
 
 export default function drive() {
   for (const [name, stack] of Object.entries(REFERENCE)) driveReference(name, stack);
+  driveAngular();
   driveStackPresets(
     { "solid-js": "1.9.20" },
     "solid, vite-react (dependency solid-js, dependencies vite and react)",

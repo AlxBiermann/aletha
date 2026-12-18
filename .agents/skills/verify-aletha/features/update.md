@@ -2,7 +2,7 @@
 covers:
   - "packages/cli/src/init/update/**"
   - "packages/cli/src/init/setup/render.ts"
-last_verified: 2026-12-17
+last_verified: 2026-12-18
 status: verified
 ---
 
@@ -16,7 +16,10 @@ status: verified
   mtimes included. Without it (#745) it plans the same way, refuses the same way and writes
   nothing while a path is refused, then writes (see the last sub-features).
 - Inputs: a flag given wins, else the value `.aletha/installed.json` records, else `init`'s
-  default. Detection runs again, so a new build tool or a second stack's presets are rendered. The refusals of
+  default. Detection runs again, so a new build tool or a second stack's presets are rendered.
+  Adding Angular changes both the ESLint config and the gate's template edit filter. Install
+  `typescript-eslint`, `@angular-eslint/template-parser` and `@angular-eslint/eslint-plugin-template`
+  before running that gate; `update` does not install dependencies. The refusals of
   the detection and the inputs are `init`'s, printed as `update: ` and the problem, exit 1.
   Without a repository from a flag, the manifest or the remote, the policy renders with the
   `board.repo` of the policy that is there (`init` keeps a policy without knowing the

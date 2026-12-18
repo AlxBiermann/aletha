@@ -21,9 +21,9 @@ function word(path: string): string {
   return /^[\w./-]+$/.test(path) ? path : `'${path.replaceAll("'", "'\\''")}'`;
 }
 
-function baselineStep(cli: string, folder: string, { typescript }: LocalPlan): Step[] {
-  if (typescript === null || inspect(folder, ".aletha/baseline.json").kind !== "absent") return [];
-  const setup = localGateConfig.ratchetSetup(cli, typescript, folder);
+function baselineStep(cli: string, folder: string, { ratchet }: LocalPlan): Step[] {
+  if (ratchet === null || inspect(folder, ".aletha/baseline.json").kind !== "absent") return [];
+  const setup = localGateConfig.ratchetSetup(cli, ratchet, folder);
   return [
     [
       "From the work tree, install the linter in the local folder, then create the local baseline:",
