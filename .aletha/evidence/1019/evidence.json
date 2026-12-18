@@ -88,6 +88,16 @@
       "transcript": ".aletha/evidence/1019/P8.txt",
       "sourceHash": "f2eb7f99b9b267a93f75f21d03ce132209932606b680602c713964f90cf936d0",
       "changeHash": "531694839eb817d573518dad62cac5353b673eada58348a0b4f19a66a328b734"
+    },
+    {
+      "id": "P9",
+      "claim": "The static gate passes on the reviewed metrics refactor.",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1019/P9.txt",
+      "sourceHash": "804366b440181d7d96abacceb44ddbf0a70591129cbda89d03b3ecc366e37440",
+      "changeHash": "531694839eb817d573518dad62cac5353b673eada58348a0b4f19a66a328b734"
     }
   ]
 }
