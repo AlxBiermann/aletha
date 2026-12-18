@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 1011,
+  "hash": "aadd844ff99a9f1768d37a8d5ac1a254044bd75b8bbba63cbb44344061e53868",
+  "criteria": "- [ ] **P1** Isolated bad TS and MJS inputs exercise direct process and shell calls, wrappers, member calls and multiline command arrays, including a bare target. The same check as the tree scan rejects each and reports its file, line and remedy. `pnpm exec vitest run --config vitest.config.ts tools/gate/checks/scratch-git.test.mjs -t \"rejects direct git init\"` exits 0 and output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** Valid inputs using the helper, aletha init, comments and non-command text produce no findings. `pnpm exec vitest run --config vitest.config.ts tools/gate/checks/scratch-git.test.mjs -t \"accepts scratch helper calls\"` exits 0 and output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** The real scan visits nonempty package, tools and verify-skill test sets and reports no unguarded Git initializers. `pnpm exec vitest run --config vitest.config.ts tools/gate/checks/scratch-git.test.mjs -t \"all repository tests use scratch initialization\"` exits 0 and output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-18",
+  "changes": []
+}

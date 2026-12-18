@@ -3,7 +3,12 @@
 1. **Deterministic CLI, judgment in skills.** Aletha has no model of its own. Everything checkable
    (schema, lint, drift, ratchet, gate, metrics) is CLI code. Everything that needs judgment (repo
    interview, forming correction classes, slicing tickets) is a skill that the user's harness runs;
-   the CLI validates its result.
+   the CLI validates its result. One optional exception: a decision model (`decisionModel` in
+   `.aletha/policy.json`) answers typed yes/no, choice and score questions about text with
+   probabilities, never generated text. It may sort, suggest or flag. It is advisory: it never
+   changes a gate verdict, a merge, a level or what counts as a protected path. Gates stay offline
+   and deterministic. Without configuration or caller access, every command works as before. If
+   advice is unavailable or uncertain, the harness skill or a human decides as before.
 2. **Repo files are the contracts.** `.aletha/policy.json`, `.aletha/corrections.jsonl`,
    `.aletha/evidence/<issue>/evidence.json`, `.aletha/baseline.json`, the feature map under
    `.agents/skills/verify-<app>/features/`, and the rule table in `AGENTS.md`.

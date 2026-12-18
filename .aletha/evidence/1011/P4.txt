@@ -1,0 +1,21 @@
+$ node tools/gate/launch.mjs --phase static
+✔ format
+✔ lint
+✔ typecheck
+✔ boundaries
+✔ dead-code
+✔ repo-files
+✔ secrets
+✔ actions-pinned
+✔ codeowners
+✔ skills
+✔ agents-md
+✔ corrections
+✔ feature-map
+✔ map-drift
+✔ ratchet
+✔ evidence
+✔ proof-rules
+✔ review
+
+gate: GREEN

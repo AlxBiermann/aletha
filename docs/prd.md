@@ -42,7 +42,7 @@ Aletha ist erfolgreich, wenn ein Team am ersten Tag einen belegten Agenten-PR me
 
 **Nicht-Ziele**
 
-- Kein eigener Coding-Agent und kein eigenes Modell. Aletha arbeitet mit den Harnesses, die das Team schon nutzt.
+- Kein eigener Coding-Agent und kein eigenes Modell. Aletha arbeitet mit den Harnesses, die das Team schon nutzt. Ausnahme: Ein Team kann optional ein Decision Model anbinden, mit eigenem Schlüssel oder lokal betrieben. Es sortiert vor und schlägt vor, entscheidet aber nie über ein Gate, einen Merge oder eine Stufe. Ohne Konfiguration arbeitet Aletha unverändert.
 - Kein App-Framework wie Dune. Aletha liefert Leitplanken und Migrationshilfe, über die Architektur entscheidet das Team.
 - PR-Volumen ist kein Ziel. Es wird angezeigt, aber nie als Erfolg ausgewiesen.
 - Kein eigener Cloud-Compute für Agenten in v1. Die Läufe nutzen Cursor Cloud Agents, GitHub Actions oder lokale Harnesses.
@@ -209,11 +209,11 @@ Aletha schreibt Code in fremde Repos und schaltet Merges frei. Sicherheit und Ko
 
 | Bereich | Anforderung |
 | --- | --- |
-| Sicherheit | Tokens mit minimalen Rechten, keine Geheimnisse in Agenten-Umgebungen. Code-ändernde Automationen starten nur aus kuratierten Quellen, weil Texte aus Slack, Sentry oder Webhooks Prompt-Injection tragen können. |
+| Sicherheit | Tokens mit minimalen Rechten, keine Geheimnisse in Agenten-Umgebungen. Code-ändernde Automationen starten nur aus kuratierten Quellen, weil Texte aus Slack, Sentry oder Webhooks Prompt-Injection tragen können. Für ein gehostetes Decision Model liest Aletha den API-Schlüssel ausschließlich aus der Umgebung der Person, die den Befehl ausführt, und speichert ihn nicht. |
 | Selbstschutz | Agenten dürfen Hooks, Workflows, Lint-Konfiguration und Aletha-Politik nicht ändern. Jeder Override einer Stufe braucht eine Admin-Freigabe und steht im Audit-Log. |
-| Datenschutz | Das Cockpit speichert Metadaten, Kennzahlen und Belege, aber keinen Quellcode. Transkripte verlassen die Maschine nur per Opt-in. Telemetrie von Fremdtools ist standardmäßig aus, bei Chrome DevTools MCP etwa per `--no-usage-statistics` und `--no-performance-crux`. Es gibt eine EU-Hosting-Option. |
+| Datenschutz | Das Cockpit speichert Metadaten, Kennzahlen und Belege, aber keinen Quellcode. Transkripte verlassen die Maschine nur per Opt-in. Telemetrie von Fremdtools ist standardmäßig aus, bei Chrome DevTools MCP etwa per `--no-usage-statistics` und `--no-performance-crux`. Es gibt eine EU-Hosting-Option. Ein gehostetes Decision Model erhält nur den im jeweiligen Anwendungsfall benannten Text; bei einem lokalen Modell bleibt der Text auf dem Gerät. |
 | Browser-Isolation | Verifikationsläufe nutzen ein eigenes Browserprofil ohne echte Logins und Seed-Daten statt Produktionsdaten. |
-| Kosten | Token-Budget je Automation und je Tag, harte Abschaltung bei Überschreitung. Kosten je gemergtem PR sind sichtbar. Laut Tan geht der Großteil der Tokens in die Verifikation. |
+| Kosten | Token-Budget je Automation und je Tag, harte Abschaltung bei Überschreitung. Kosten je gemergtem PR sind sichtbar. Laut Tan geht der Großteil der Tokens in die Verifikation. Aufrufe des Decision Models zählen zu den Kosten je gemergtem PR. |
 | Kompatibilität | Claude Code, Cursor und Codex über den Agent-Skills-Standard und AGENTS.md. GitHub ab MVP, GitLab ab GA. Node 24+ für die CLI. Der lokale Modus (H-4) braucht weder GitHub noch ein Remote. |
 | Performance | Stop-Gate auf geänderten Dateien lokal in höchstens 2 Minuten, CI-Gates in höchstens 10 Minuten, Doctor in höchstens 30 Sekunden. |
 | Zuverlässigkeit | Gate-Flakes werden gezählt. Eine Flake-Rate über 2 % sperrt den Aufstieg in die nächste Stufe. |
