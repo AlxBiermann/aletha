@@ -49,6 +49,13 @@ The files that steer the gate and the agent, generalised from this repository's 
 
 Left out because each is a decision, not a default: `codeOwner` and `agentPaths` (the code-owner model, [protected-paths.md](protected-paths.md)), `identity` (the agent's own GitHub App, [agent-identity.md](agent-identity.md)), `tracker` with `board.owner` and `board.number` ([ticket-tracker.md](ticket-tracker.md)), `overrides`, more `protectedPaths`, a larger `wip.maxInProgress`, and auto-merge.
 
+A repository can also add `decisionModel` to `.aletha/policy.json` for advice only. Without it there is no provider. `aletha policy check` validates the configuration offline; it does not look up credentials or contact a model. Advice cannot change a gate verdict, a merge, a level or a protected path.
+
+- Hosted: `"decisionModel": { "provider": "typesafe", "model": "jev-1.14.0" }`. Pin a version: the moving aliases `jev-latest` and `jev-preview` are refused. The hosted origin is fixed; do not set `baseUrl`.
+- Local: `"decisionModel": { "provider": "local", "model": "kev-latest", "baseUrl": "http://127.0.0.1:8009" }`. Use `http://` or `https://` with exactly `127.0.0.1`, `localhost` or `[::1]`, an optional port from 1 to 65535 and an optional trailing slash. No other path, userinfo, query or fragment is allowed. Validating the spelling does not secure a connection: the transport must independently keep it on loopback.
+
+Both forms require a non-blank model name. No other fields are allowed. Never put keys, headers or authentication in the policy.
+
 ## When `autoMerge.override` is required
 
 - **The rule (#463).** `autoMerge.override` (`grantedBy`, `grantedAt`, `reason`) records an owner who switched auto-merge on before the level that unlocks it, as this repository did. It is required while `autoMerge.enabled` is `true` and optional while it is `false`. Before, every policy needed one, so a policy that truthfully said "auto-merge is off" was refused and fixtures invented an override to pass.
