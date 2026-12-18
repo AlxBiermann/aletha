@@ -39,7 +39,7 @@ function transcriptOf(state: string, shownIn: string | undefined, run: EvidenceR
  */
 export function checkBundle(cwd: string, env: NodeJS.ProcessEnv): number {
   if (env[EVIDENCE_RUN_ENV]) return verdict(0, ["evidence ok: inside an evidence run"]);
-  const { root, state, shownIn, branch, issue, pattern, base } = ticketBranch(
+  const { root, state, shownIn, branch, issue, pattern, base, inTreeTracker } = ticketBranch(
     cwd,
     env,
     judgeRoot(env),
@@ -56,7 +56,7 @@ export function checkBundle(cwd: string, env: NodeJS.ProcessEnv): number {
     {
       issue,
       runs: bundle.runs,
-      current: branchChangeKey(root, base),
+      current: branchChangeKey(root, base, inTreeTracker),
       transcriptOf: (run) => transcriptOf(state, shownIn, run),
     },
     stripVTControlCharacters,

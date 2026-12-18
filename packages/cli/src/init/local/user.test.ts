@@ -168,7 +168,7 @@ describe("aletha init --local: the user-level hooks and the pointer skill", SPAW
       `hooks: cursor: stop hook in ${paths.cursor[0]}; per-edit feedback is not wired for cursor`,
       `hooks: codex: stop hook in ${paths.codex[0]}; per-edit feedback is not wired for codex`,
       `hooks: omp: stop and edit hook in ${paths.omp[0]}`,
-      "init: 15 created, 0 updated, 0 kept",
+      "init: 16 created, 0 updated, 0 kept",
     ]);
     expect(git(first.tree, "status", "--porcelain")).toBe("");
 
@@ -233,7 +233,7 @@ describe("aletha init --local: the user-level hooks and the pointer skill", SPAW
     const second = repo(at, "other");
     const again = init(at, second, ALL);
     expect(again.code).toBe(0);
-    expect(again.out).toContain("init: 7 created, 0 updated, 8 kept");
+    expect(again.out).toContain("init: 8 created, 0 updated, 8 kept");
     expect(again.out).toEqual(
       expect.arrayContaining(
         ORDER.flatMap((harness) => paths[harness].map((path) => `kept: ${path}`)),
@@ -306,7 +306,7 @@ describe("aletha init --local: the user-level hooks and the pointer skill", SPAW
       expect.arrayContaining([
         `updated: ${hooks}`,
         `updated: ${skill}`,
-        "init: 0 created, 2 updated, 7 kept",
+        "init: 0 created, 2 updated, 8 kept",
       ]),
     );
     expect(stopCommand("codex", hooks)).toBe("aletha hook stop --harness codex --local");

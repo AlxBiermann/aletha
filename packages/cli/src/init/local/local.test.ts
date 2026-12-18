@@ -30,6 +30,7 @@ const CREATED = [
   ".agents/skills/create-verification-skill",
   ".agents/skills/groom-task",
   ".agents/skills/work-task",
+  ".agents/skills/review-task",
   ".aletha/policy.json",
   ".aletha/gate.json",
   "eslint.config.ratchet.mjs",
@@ -176,7 +177,7 @@ describe("aletha init --local on a reference fixture", SPAWNS, () => {
     expect(report).toEqual([
       `local folder: ${at.folder}`,
       ...CREATED.map((path) => `created: ${path}`),
-      "init: 7 created, 0 updated, 0 kept",
+      "init: 8 created, 0 updated, 0 kept",
     ]);
     expect(snapshot(at.tree)).toBe(before);
     expect(git(at.tree, "status", "--porcelain")).toBe("");
@@ -195,6 +196,7 @@ describe("aletha init --local on a reference fixture", SPAWNS, () => {
       "corrections",
       "feature-map",
       "evidence",
+      "review",
     ]);
     expect(readFileSync(join(at.folder, ".aletha/corrections.jsonl"), "utf8")).toBe("");
     expect(existsSync(join(at.folder, ".agents/skills/create-verification-skill/SKILL.md"))).toBe(
@@ -219,7 +221,7 @@ describe("aletha init --local on a reference fixture", SPAWNS, () => {
     const written = contents(at.folder);
     const second = init(at);
     expect(second.code).toBe(0);
-    expect(second.out).toContain("init: 0 created, 0 updated, 7 kept");
+    expect(second.out).toContain("init: 0 created, 0 updated, 8 kept");
     expect(second.out.filter((line) => line.startsWith("kept: "))).toEqual(
       CREATED.map((path) => `kept: ${path}`),
     );
@@ -232,17 +234,21 @@ describe("aletha init --local on a reference fixture", SPAWNS, () => {
     const before = snapshot(at.tree);
     expect(init(at).code).toBe(0);
     const skills = join(at.folder, ".agents/skills");
-    for (const name of ["groom-task", "work-task"]) {
+    for (const name of ["groom-task", "work-task", "review-task"]) {
       expect(readFileSync(join(skills, name, "SKILL.md"), "utf8")).toContain(`name: ${name}\n`);
     }
     const lint = runCli(["skills", "lint"], { cwd: at.tree, env: at.env });
-    expect([lint.status, lint.output]).toEqual([0, "skills ok: 3 skill(s)\n"]);
+    expect([lint.status, lint.output]).toEqual([0, "skills ok: 4 skill(s)\n"]);
+    const checklist = join(skills, "review-task/references/checklist.md");
+    expect(readFileSync(checklist, "utf8")).toContain("## Trust boundary");
+    writeFileSync(checklist, "my checklist\n");
 
     writeFileSync(join(skills, "work-task/references/feature.md"), "my playbook\n");
     const edited = contents(at.folder);
     const again = init(at);
     expect(again.code).toBe(0);
     expect(again.out).toContain("kept: .agents/skills/work-task");
+    expect(again.out).toContain("kept: .agents/skills/review-task");
     expect(contents(at.folder)).toBe(edited);
     expect(snapshot(at.tree)).toBe(before);
   });

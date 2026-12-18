@@ -1,14 +1,22 @@
 import { z } from "zod";
-import { EVIDENCE_ROOTS, evidenceDir } from "./evidence.ts";
+import { EVIDENCE_ROOTS, evidenceDir, isKeyed } from "./evidence.ts";
 
 // The review record of an issue: `.aletha/evidence/<N>/review.json`, written by the author from
 // the findings of a second agent (skill `review-pr`). The reference is Stage 0's `validateReview`
 // in `tools/review.mjs`, which the gate check `review` and `ship` still run: the same keys and
 // structure rules here, with the same verdict and the same named key on every case of
-// `fixtures/review/cases.json`. Whether `changedHash` matches the branch's change is IO and stays
-// with Stage 0.
+// `fixtures/review/cases.json`. The CLI compares `changedHash` with the evidence change key.
 
 const REVIEW_FILE = "review.json";
+
+/** Only paths covered by the change key count; Markdown needs no independent review. */
+export function reviewRequired(paths: readonly string[]): boolean {
+  return paths.some((path) => !path.endsWith(".md") && isKeyed(path));
+}
+
+export function reviewRecordPath(issue: number): string {
+  return `${evidenceDir(issue)}${REVIEW_FILE}`;
+}
 
 /**
  * Globs (`*` within one path segment) of every issue's review record path, one per evidence root

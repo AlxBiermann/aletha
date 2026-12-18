@@ -25,6 +25,7 @@ const CREATED = [
   ".agents/skills/create-verification-skill",
   ".agents/skills/groom-task",
   ".agents/skills/work-task",
+  ".agents/skills/review-task",
   ".aletha/policy.json",
   ".aletha/gate.json",
   "eslint.config.ratchet.mjs",
@@ -97,20 +98,20 @@ function referenceRepo(name) {
   return tree;
 }
 
-/** Show that lint saw the two task skills in this repository's local folder, not elsewhere. */
+/** Show that lint saw the task skills in this repository's local folder, not elsewhere. */
 function expectTaskSkills(name, folder, run) {
-  for (const skill of ["groom-task", "work-task"]) {
+  for (const skill of ["groom-task", "work-task", "review-task"]) {
     const file = join(folder, ".agents/skills", skill, "SKILL.md");
     if (!readFileSync(file, "utf8").includes(`name: ${skill}\n`)) {
       throw new DriveFailure(`${name}: ${file} does not name ${skill}`);
     }
   }
   expect({
-    label: `${name}: skills lint checks the generator, groom-task and work-task`,
+    label: `${name}: skills lint checks the generator, groom-task, work-task and review-task`,
     args: ["skills", "lint"],
     ...run,
     exit: 0,
-    includes: ["skills ok: 3 skill(s)\n"],
+    includes: ["skills ok: 4 skill(s)\n"],
   });
 }
 
@@ -206,7 +207,7 @@ function driveReference(name) {
     ...run,
     exit: 0,
     includes: [
-      `ci: none\nlocal folder: ${folder}\n${CREATED.map((path) => `created: ${path}\n`).join("")}init: 7 created, 0 updated, 0 kept\nnext:\n1. `,
+      `ci: none\nlocal folder: ${folder}\n${CREATED.map((path) => `created: ${path}\n`).join("")}init: 8 created, 0 updated, 0 kept\nnext:\n1. `,
       `   npm install --prefix "${folder}" eslint eslint-plugin-aletha`,
       `${CLI} ratchet update --init --eslint-json`,
       `   claude: ${CLI} hook stop --harness claude --local\n`,
@@ -215,7 +216,14 @@ function driveReference(name) {
     ],
   });
   expectUntouched(name, tree, config);
-  const { stop } = JSON.parse(readFileSync(join(folder, ".aletha/gate.json"), "utf8"));
+  const { stop, checks } = JSON.parse(readFileSync(join(folder, ".aletha/gate.json"), "utf8"));
+  if (checks.at(-2)?.id !== "evidence" || checks.at(-1)?.use !== "aletha/review") {
+    throw new DriveFailure(`${name}: expected review after evidence`);
+  }
+  const checklist = join(folder, ".agents/skills/review-task/references/checklist.md");
+  if (!readFileSync(checklist, "utf8").includes("## Trust boundary")) {
+    throw new DriveFailure(`${name}: missing independent review checklist`);
+  }
   if (
     !stop?.next?.includes(`${CLI} task block {issue} "<question, options, your recommendation>"`) ||
     !stop.handoff?.includes("Round {rounds}") ||
@@ -243,11 +251,11 @@ function driveReference(name) {
   });
   expectTaskSkills(name, folder, run);
   expect({
-    label: `${name}: the gate's skills and corrections rows are green in the work tree`,
-    args: ["gate", "run", "--only", "skills,corrections"],
+    label: `${name}: the gate's skills, corrections and review rows are green in the work tree`,
+    args: ["gate", "run", "--only", "skills,corrections,review"],
     ...run,
     exit: 0,
-    includes: ["✔ skills\n", "✔ corrections\n", "gate: GREEN\n"],
+    includes: ["✔ skills\n", "✔ corrections\n", "✔ review\n", "gate: GREEN\n"],
   });
   expect({
     label: `${name}: feature-map is red with its fix until the verify skill exists`,
@@ -264,7 +272,7 @@ function driveReference(name) {
     ...run,
     exit: 0,
     includes: [
-      `${CREATED.map((path) => `kept: ${path}\n`).join("")}init: 0 created, 0 updated, 7 kept\n`,
+      `${CREATED.map((path) => `kept: ${path}\n`).join("")}init: 0 created, 0 updated, 8 kept\n`,
     ],
   });
   if (name === "vite-react" && second.includes("ratchet update --init")) {
@@ -313,7 +321,7 @@ function driveUserLevel() {
       `hooks: cursor: stop hook in ${paths.cursor[0]}; per-edit feedback is not wired for cursor\n`,
       `hooks: codex: stop hook in ${paths.codex[0]}; per-edit feedback is not wired for codex\n`,
       `hooks: omp: stop and edit hook in ${paths.omp[0]}\n`,
-      "init: 15 created, 0 updated, 0 kept\n",
+      "init: 16 created, 0 updated, 0 kept\n",
       `claude: add ${JSON.stringify(home)} to sandbox.filesystem.allowWrite in ${paths.claude[0]}\n`,
       "open /hooks in Codex",
     ],
@@ -337,7 +345,7 @@ function driveUserLevel() {
     exit: 0,
     includes: [
       all.map((path) => `kept: ${path}\n`).join(""),
-      "init: 7 created, 0 updated, 8 kept\n",
+      "init: 8 created, 0 updated, 8 kept\n",
     ],
   });
   expect({

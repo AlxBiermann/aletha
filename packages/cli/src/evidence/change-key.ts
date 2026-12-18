@@ -118,13 +118,19 @@ export function mergeBase(root: string, ref: string): string {
  * and every untracked file, without the paths no key covers (`isKeyed`: `.aletha/evidence/` and
  * `.delos/receipts/`); renames count as delete and add. Sorted.
  */
-function branchFiles(root: string, base: string): string[] {
+function branchFiles(root: string, base: string, inTreeTracker: boolean): string[] {
   const plain = { pinned: false };
   const files = new Set([
     ...splitZ(git(root, ["diff", "--name-only", "--no-renames", "-z", base], plain)),
     ...splitZ(git(root, ["ls-files", "--others", "--exclude-standard", "-z"], plain)),
   ]);
-  return [...files].filter((path) => isKeyed(path)).sort();
+  // An in-tree local tracker writes status (including the parent's) and PR URLs after
+  // verification. Exclude only its numbered records, not task bodies or arbitrary siblings.
+  return [...files]
+    .filter(
+      (path) => isKeyed(path) && !(inTreeTracker && /^\.aletha\/tasks\/[1-9]\d*\.json$/.test(path)),
+    )
+    .sort();
 }
 
 /** `{ mode, oid }` of each of `paths` that `treeish` holds as a blob, symlink or submodule. */
@@ -252,11 +258,24 @@ function worktreeSides(root: string, paths: readonly string[]): Map<string, Chan
  * The change key of the branch checked out at `root`: each file it changes against its merge base
  * with `ref` (default `DEFAULT_BASE`, origin/main), as the working tree holds it (untracked files
  * included, whatever the index says), hashed by `changeKey` of `@aletha/core`. Equal to
- * `changeKey(root)` of Stage 0's `tools/lib/change-key.mjs`.
+ * `changeKey(root)` of Stage 0's `tools/lib/change-key.mjs` for its GitHub tracker.
  */
-export function branchChangeKey(root: string, ref: string = DEFAULT_BASE): string {
+export function branchChangeKey(
+  root: string,
+  ref: string = DEFAULT_BASE,
+  inTreeTracker = false,
+): string {
+  return branchChanges(root, ref, inTreeTracker).key();
+}
+
+/** Review can skip an empty or Markdown-only diff without reading blobs or listing paths twice. */
+export function branchChanges(root: string, ref: string, inTreeTracker: boolean) {
   const base = mergeBase(root, ref);
-  const paths = branchFiles(root, base);
+  const paths = branchFiles(root, base, inTreeTracker);
+  return { paths, key: () => keyForPaths(root, base, paths) };
+}
+
+function keyForPaths(root: string, base: string, paths: readonly string[]): string {
   const before = treeSides(root, base, paths);
   const after = worktreeSides(root, paths);
   const reader = {

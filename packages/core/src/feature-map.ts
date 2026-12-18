@@ -398,7 +398,18 @@ export function lintMarkdownContract<T>(text: string, contract: MarkdownContract
   const lines = splitLines(text);
   const fm = parseFrontmatter(lines);
   const findings = [...fm.findings, ...validateFrontmatter(fm, contract.frontmatter).findings];
+  const sections = scanSections(lines, fm.bodyStart, findings);
+  findings.push(...checkSections(sections, lines.length, contract));
+  findings.sort((a, b) => a.line - b.line);
+  return { fields: fm.data, keyLines: fm.keyLines, findings };
+}
 
+/** Fences hide placeholders throughout the file, but only the body can contain sections. */
+function scanSections(
+  lines: readonly string[],
+  bodyStart: number,
+  findings: FeatureMapFinding[],
+): Section[] {
   const sections: Section[] = [];
   let fence: string | null = null;
   for (let i = 0; i < lines.length; i++) {
@@ -411,43 +422,37 @@ export function lintMarkdownContract<T>(text: string, contract: MarkdownContract
     }
     if (fenceMark !== undefined) {
       fence = fenceMark;
-      if (i >= fm.bodyStart) markContent(sections);
+      if (i >= bodyStart) markContent(sections);
       continue;
     }
-    const inBody = i >= fm.bodyStart;
-    const heading = inBody ? H2.exec(line) : null;
-    if (heading) {
-      sections.push({ title: heading[1] ?? "", line: i + 1, hasContent: false });
-      continue;
-    }
-    if (inBody && line.trim() !== "") markContent(sections);
-    findings.push(...placeholders(line, i + 1, inBody ? sections : null));
+    scanTextLine(line, i + 1, i < bodyStart ? null : sections, findings);
   }
-
-  findings.push(...checkSections(sections, lines.length, contract));
-  return {
-    fields: fm.data,
-    keyLines: fm.keyLines,
-    findings: findings.sort((a, b) => a.line - b.line),
-  };
+  return sections;
 }
 
-/** Placeholders in one line outside inline code; `sections` is null in the frontmatter. */
-function placeholders(
-  line: string,
-  lineNumber: number,
-  sections: readonly Section[] | null,
-): FeatureMapFinding[] {
-  return [...line.replace(INLINE_CODE, "").matchAll(PLACEHOLDER)].map((match) => {
+/** An unfenced line: check only placeholders in the frontmatter (`sections` is null). */
+function scanTextLine(
+  text: string,
+  line: number,
+  sections: Section[] | null,
+  findings: FeatureMapFinding[],
+): void {
+  if (sections !== null) {
+    const heading = H2.exec(text);
+    if (heading) {
+      sections.push({ title: heading[1] ?? "", line, hasContent: false });
+      return;
+    }
+    if (text.trim() !== "") markContent(sections);
+  }
+  for (const match of text.replace(INLINE_CODE, "").matchAll(PLACEHOLDER)) {
     const message = `placeholder "${match[0]}"`;
-    return sections === null
-      ? { line: lineNumber, key: FRONTMATTER_KEY, message }
-      : {
-          line: lineNumber,
-          section: sections.at(-1)?.title ?? "(before the first section)",
-          message,
-        };
-  });
+    if (sections === null) findings.push({ line, key: FRONTMATTER_KEY, message });
+    else {
+      const section = sections.at(-1)?.title ?? "(before the first section)";
+      findings.push({ line, section, message });
+    }
+  }
 }
 
 function markContent(sections: Section[]): void {

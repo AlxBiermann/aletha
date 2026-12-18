@@ -23,7 +23,8 @@ status: verified
 - Body: exactly the four H2 sections of `features/README.md`, in order, none empty. A missing
   section is named (`missing section "## Gotchas"`) at the line where it was expected; unexpected,
   duplicate, and out-of-order sections are reported too.
-- Placeholders outside code: `TODO`, `TBD`, and angle-bracket markers, each at its line.
+- Placeholders outside code: `TODO`, `TBD`, and angle-bracket markers, each at its line. Before
+  the body they are reported under `frontmatter`; only body headings start sections.
 - Prints one `file:line message` line per finding and a count, exits 1 on any finding; prints
   `map lint ok: N file(s)` and exits 0 otherwise. No files found, or an unreadable directory: exit 1.
 

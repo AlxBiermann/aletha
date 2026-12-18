@@ -106,6 +106,7 @@ describe("parseGateConfig: autofix", () => {
       "aletha/skills",
       "aletha/codeowners",
       "aletha/evidence",
+      "aletha/review",
       "aletha/delos-receipt",
     ];
     const checks = uses.map((use, index) => ({ id: `b${String(index)}`, use, autofix: "true" }));
@@ -432,7 +433,7 @@ describe("parseGateConfig: built-in checks (use)", () => {
 
   it("refuses an unknown use, listing the known built-ins", () => {
     expect(issuesOf(config({ id: "x", use: "aletha/nope" }))).toEqual([
-      'checks.0.use: unknown built-in check "aletha/nope"; known: aletha/codeowners, aletha/corrections, aletha/delos-receipt, aletha/evidence, aletha/map-drift, aletha/map-lint, aletha/skills',
+      'checks.0.use: unknown built-in check "aletha/nope"; known: aletha/codeowners, aletha/corrections, aletha/delos-receipt, aletha/evidence, aletha/map-drift, aletha/map-lint, aletha/review, aletha/skills',
     ]);
     expect(issuesOf(config({ id: "x", use: "toString" }))[0]).toMatch(/^checks\.0\.use: unknown/);
   });
@@ -612,6 +613,7 @@ describe("planCheck: built-ins under a state root apart from the judged tree", (
     { id: "map-drift", use: "aletha/map-drift" },
     { id: "codeowners", use: "aletha/codeowners" },
     { id: "evidence", use: "aletha/evidence" },
+    { id: "review", use: "aletha/review" },
     { id: "delos", use: "aletha/delos-receipt" },
   );
   const cli = ["/usr/bin/node", "/cli.ts"];
@@ -623,6 +625,14 @@ describe("planCheck: built-ins under a state root apart from the judged tree", (
       return plan.command;
     });
 
+  const unchanged = [
+    `${prefix} 'map' 'drift' '--base' 'refs/remotes/origin/main'`,
+    `${prefix} 'gate' 'codeowners' '--check' '.github/CODEOWNERS'`,
+    `${prefix} 'evidence' 'check'`,
+    `${prefix} 'review' 'check'`,
+    `${prefix} 'receipt' 'check' '--min-isolation' 'none'`,
+  ];
+
   it("state root: map lint, corrections and skills read the local folder; the others do not", () => {
     const folder = "/home/u/.aletha/app-1a2b3c4d";
     expect(commands(folder)).toEqual([
@@ -630,10 +640,7 @@ describe("planCheck: built-ins under a state root apart from the judged tree", (
       `${prefix} 'map' 'lint' '--root' '${folder}' 'docs/features'`,
       `${prefix} 'correct' 'check' '--file' '${folder}/.aletha/corrections.jsonl'`,
       `${prefix} 'skills' 'lint'`,
-      `${prefix} 'map' 'drift' '--base' 'refs/remotes/origin/main'`,
-      `${prefix} 'gate' 'codeowners' '--check' '.github/CODEOWNERS'`,
-      `${prefix} 'evidence' 'check'`,
-      `${prefix} 'receipt' 'check' '--min-isolation' 'none'`,
+      ...unchanged,
     ]);
   });
 
@@ -643,56 +650,48 @@ describe("planCheck: built-ins under a state root apart from the judged tree", (
       `${prefix} 'map' 'lint' 'docs/features'`,
       `${prefix} 'correct' 'check' '--file' '.aletha/corrections.jsonl'`,
       `${prefix} 'skills' 'lint' '--root' '.'`,
-      `${prefix} 'map' 'drift' '--base' 'refs/remotes/origin/main'`,
-      `${prefix} 'gate' 'codeowners' '--check' '.github/CODEOWNERS'`,
-      `${prefix} 'evidence' 'check'`,
-      `${prefix} 'receipt' 'check' '--min-isolation' 'none'`,
+      ...unchanged,
     ]);
   });
 });
 
-describe("planCheck: built-in aletha/evidence", () => {
-  const [check, owned] = parsedChecks(
-    { id: "evidence", use: "aletha/evidence" },
-    { id: "owned", use: "aletha/evidence", fix: "node tools/evidence.mjs rerun" },
-  );
+describe.each(["evidence", "review"])("planCheck: built-in aletha/%s", (id) => {
+  const use = `aletha/${id}`;
+  const fix = "node tools/evidence.mjs rerun";
+  const [check, owned] = parsedChecks({ id, use }, { id: "owned", use, fix });
   if (!check || !owned) throw new Error("fixture checks missing");
   const cli = ["/usr/bin/node", "/judge/tools/vendor/aletha.mjs"];
+  const plan = planCheck(check, { cli, changedFiles: [] });
+  if (!("expect" in plan)) throw new Error("no result line");
+  const { line, missing, omit } = plan.expect;
 
-  it("aletha/evidence runs evidence check with the running CLI, in the static phase", () => {
+  it("runs check with the running CLI in the static phase, even under --changed", () => {
     expect(checkPhase(check)).toBe("static");
-    const plan = planCheck(check, { cli, changedFiles: [] });
-    if (!("expect" in plan)) throw new Error("no result line");
-    expect(plan.command).toBe(
-      "'/usr/bin/node' '/judge/tools/vendor/aletha.mjs' 'evidence' 'check'",
-    );
+    expect(plan.command).toBe(`'/usr/bin/node' '/judge/tools/vendor/aletha.mjs' '${id}' 'check'`);
     expect(plan.fix).toBe(
-      'aletha evidence run <P-id> "<claim>" -- <command>, or aletha evidence rerun',
+      id === "review"
+        ? "follow the review-task skill, then run aletha review check"
+        : 'aletha evidence run <P-id> "<claim>" -- <command>, or aletha evidence rerun',
     );
-    expect(plan.expect.missing).toBe(
-      "aletha evidence check exited 0 without its result line (^evidence ok: )",
-    );
-    expect(plan.expect.omit).toBeUndefined();
+    expect(missing).toBe(`aletha ${id} check exited 0 without its result line (^${id} ok: )`);
+    expect(omit).toBeUndefined();
+    expect(planCheck(owned, { cli })).toMatchObject({ fix });
+    const grouped = { id, use, group: "evidence" };
+    expect(parsedChecks(grouped)).toEqual([grouped]);
   });
 
-  it("aletha/evidence is green only with a line that starts with evidence ok", () => {
-    const plan = planCheck(check, { cli });
-    if (!("expect" in plan)) throw new Error("no result line");
-    const { line } = plan.expect;
-    expect(line.test("evidence ok: 3 run(s) of #7\n")).toBe(true);
-    expect(line.test('note\nevidence ok: branch "main" is not agent/<N>-…')).toBe(true);
-    expect(line.test("evidence ok: inside an evidence run")).toBe(true);
-    expect(line.test("the evidence ok: 3")).toBe(false);
-    expect(line.test(".aletha/evidence/7/evidence.json is missing")).toBe(false);
-  });
-
-  it("aletha/evidence: a row's own fix replaces the built-in's", () => {
-    expect(planCheck(owned, { cli })).toMatchObject({ fix: "node tools/evidence.mjs rerun" });
-  });
-
-  it("aletha/evidence takes the group evidence, the result it is made for", () => {
-    const [grouped] = parsedChecks({ id: "evidence", use: "aletha/evidence", group: "evidence" });
-    expect(grouped).toMatchObject({ use: "aletha/evidence", group: "evidence" });
+  it("requires the result at the start of a line", () => {
+    expect(line.test(`${id} ok:`)).toBe(false);
+    expect(line.test(`the ${id} ok: 3`)).toBe(false);
+    expect(line.test(`.aletha/evidence/7/${id}.json is missing`)).toBe(false);
+    if (id === "review") {
+      expect(line.test("review ok: approve by reviewer, 0 findings, current\n")).toBe(true);
+      expect(line.test("note\nreview ok: not required (no changes)")).toBe(true);
+    } else {
+      expect(line.test("evidence ok: 3 run(s) of #7\n")).toBe(true);
+      expect(line.test('note\nevidence ok: branch "main" is not agent/<N>-…')).toBe(true);
+      expect(line.test("evidence ok: inside an evidence run")).toBe(true);
+    }
   });
 });
 

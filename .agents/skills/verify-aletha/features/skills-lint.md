@@ -44,9 +44,9 @@ status: verified
 - Symlinks: paths are shown relative to the repository after resolving links, so `.claude/skills`
   (a link to `.agents/skills`) reports `.agents/skills/…`; a skill folder linking to a folder linted
   already is not linted twice; a directory, skill folder or `SKILL.md` whose link leads out of the
-  repository is refused and never read; a link that does not resolve is reported, also when it is
-  on the path to the default `.agents/skills` (`.agents` or `.agents/skills` itself). A `SKILL.md`
-  that is a folder is reported, not read.
+  repository is refused and never read. A dangling link or a link loop is reported even on the
+  path to the default `.agents/skills` (`.agents` or `.agents/skills` itself). A `SKILL.md` that
+  is a folder is reported, not read.
 
 ## How to get to it (user POV)
 

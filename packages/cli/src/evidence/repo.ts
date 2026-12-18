@@ -62,7 +62,8 @@ export function shortHead(root: string): string {
 function currentBranch(cwd: string, env: NodeJS.ProcessEnv): string {
   const headRef = env.GITHUB_HEAD_REF;
   if (env.GITHUB_ACTIONS === "true" && headRef) return headRef;
-  const result = spawnSync("git", ["symbolic-ref", "--quiet", "--short", "HEAD"], {
+  // --short disambiguates a same-named tag as heads/<branch>, hiding the task prefix.
+  const result = spawnSync("git", ["symbolic-ref", "--quiet", "HEAD"], {
     cwd,
     encoding: "utf8",
   });
@@ -72,7 +73,7 @@ function currentBranch(cwd: string, env: NodeJS.ProcessEnv): string {
   if (result.status !== 0) {
     throw new EvidenceFailure(`\`git symbolic-ref HEAD\` failed: ${result.stderr.trim()}`);
   }
-  return result.stdout.trim();
+  return result.stdout.trim().replace(/^refs\/heads\//, "");
 }
 
 /**
@@ -80,10 +81,15 @@ function currentBranch(cwd: string, env: NodeJS.ProcessEnv): string {
  * key is measured against (`base`, else `DEFAULT_BASE`); a missing or invalid policy is an
  * `EvidenceFailure` with each problem, naming the file as `shown`.
  */
-function policyOf(dir: string, shown = DEFAULT_POLICY_PATH): { prefix: string; base: string } {
+function policyOf(dir: string, shown = DEFAULT_POLICY_PATH) {
   const result = readPolicyFile(join(dir, DEFAULT_POLICY_PATH));
   if ("policy" in result) {
-    return { prefix: result.policy.branchPrefix, base: result.policy.base ?? DEFAULT_BASE };
+    const { branchPrefix, base, tracker } = result.policy;
+    return {
+      prefix: branchPrefix,
+      base: base ?? DEFAULT_BASE,
+      localTracker: tracker?.adapter === "local",
+    };
   }
   throw new EvidenceFailure(
     [
@@ -127,6 +133,8 @@ interface TicketBranch {
   readonly issue: number | null;
   readonly pattern: string;
   readonly base: string;
+  /** Only the local tracker kept inside this checkout writes task status into the work tree. */
+  readonly inTreeTracker: boolean;
 }
 
 /**
@@ -146,12 +154,22 @@ export function ticketBranch(
   const root = repoRoot(cwd);
   const state = stateOf(root, env);
   const shownIn = state === root ? undefined : state;
-  const { prefix, base } =
+  const { prefix, base, localTracker } =
     policyRoot === undefined
       ? policyOf(state, shownPath(DEFAULT_POLICY_PATH, shownIn))
       : policyOf(policyRoot, join(policyRoot, DEFAULT_POLICY_PATH));
   const issue = issueFromBranch(branch, prefix);
-  return { root, state, shownIn, branch, issue, pattern: branchPattern(prefix), base };
+  const inTreeTracker = state === root && localTracker;
+  return {
+    root,
+    state,
+    shownIn,
+    branch,
+    issue,
+    pattern: branchPattern(prefix),
+    base,
+    inTreeTracker,
+  };
 }
 
 function entryKind(path: string): "file" | "symlink" | "other" {

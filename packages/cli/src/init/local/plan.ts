@@ -67,6 +67,7 @@ export function planLocal(
     planSkill(folder, GENERATOR),
     planSkill(folder, "groom-task"),
     planSkill(folder, "work-task"),
+    planSkill(folder, "review-task"),
     planFile(folder, {
       path: POLICY_PATH,
       render: () => json(localPolicy({ base })),

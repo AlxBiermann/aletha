@@ -18,6 +18,7 @@ status: verified
   list below it is read (#606); the parser's findings (a glob with other text after its closing
   quote, one starting with a YAML indicator such as `*` (#594), or a ` # comment` inside a flow
   list (#606), among them, kept as written) are `map lint`'s to report, not `map drift`'s.
+  A valid double-quoted glob is matched after decoding its JSON escapes.
 - A map file drifts when a changed path matches one of its `covers` globs (`path.matchesGlob`) and
   the map file itself is not among the changed paths.
 - Per drifting map: the map file, each changed path that triggered it, and the fix hint "update the

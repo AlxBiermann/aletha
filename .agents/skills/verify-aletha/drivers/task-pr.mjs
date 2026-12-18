@@ -97,6 +97,9 @@ function checkCalls(calls, branch) {
     "1 proofs, all as expected",
     "name,count",
     "not on a clean checkout",
+    "## Review",
+    "Reviewer: `second agent`. Verdict: **changes-requested**.",
+    "| major | `report.csv:1` | `missing total` | `ticket:#9` |",
   ]) {
     check(create.body.includes(text), `draft is missing ${text}`);
   }
@@ -104,7 +107,9 @@ function checkCalls(calls, branch) {
   check(
     Object.keys(update).join() === "body" &&
       update.body.includes("revised criterion") &&
-      update.body.includes("name,total"),
+      update.body.includes("name,total") &&
+      update.body.includes("## Review") &&
+      update.body.includes("`fixed`"),
     "PATCH did not replace just the description with current evidence",
   );
   console.log(`draft description:\n${create.body}\nupdated description:\n${update.body}`);
@@ -137,8 +142,36 @@ export default async function drive() {
   copyFileSync(join(FIXTURES, policy), join(state, "policy.json"));
   writeFileSync(
     join(state, "gate.json"),
-    JSON.stringify({ schema: 1, checks: [{ id: "csv", run: "test -s report.csv" }] }),
+    JSON.stringify({
+      schema: 1,
+      checks: [
+        { id: "csv", run: "test -s report.csv" },
+        { id: "review", use: "aletha/review" },
+      ],
+    }),
   );
+  const review = async (resolution) => {
+    const changedHash = (await run(["review", "hash"], 0, "\n")).trim();
+    check(/^[a-f0-9]{64}$/.test(changedHash), "invalid change key");
+    const finding = {
+      severity: "major",
+      file: "report.csv",
+      line: 1,
+      summary: "missing total",
+      resolution,
+    };
+    writeFileSync(
+      join(state, "evidence/1/review.json"),
+      JSON.stringify({
+        schema: 1,
+        issue: 1,
+        reviewer: "second agent",
+        changedHash,
+        verdict: "changes-requested",
+        findings: [finding],
+      }),
+    );
+  };
   const file = join(dir, "task.md");
   writeFileSync(file, task);
   await run(["task", "new", file, "--status", "Ready"], 0, "#1");
@@ -158,6 +191,7 @@ export default async function drive() {
     const pr = ["task", "pr", ...args];
     await run(pr, 1, "not Done");
     await run(["evidence", "run", "P1", "check the header", "--", "cat report.csv"], 0, "P1");
+    await review("ticket:#9");
     await run(["task", "done"], 0, "verified: #1");
     await run(pr, 1, "GITHUB_TOKEN or GH_TOKEN");
     env.GH_TOKEN = token;
@@ -170,6 +204,8 @@ export default async function drive() {
     const next = commitAt(cwd, "rename header", date, { "report.csv": "name,total\n" });
     await run(pr, 1, "stale; run aletha task done again");
     check(tip() === head && calls.length === 2, "stale evidence escaped");
+    await run(["task", "done"], 1, "changedHash is stale");
+    await review("fixed");
     writeFileSync(join(state, "tasks/1.md"), task.replace("a header", "the total header"));
     await run(["task", "done", "--criteria-changed", "revised criterion"], 0, "verified: #1");
     await run(["task", "pr", "1", ...args, "--api-url", base], 0, `updated: ${url}`);
