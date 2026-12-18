@@ -205,3 +205,12 @@ more section below, with `- **Shown in:** #<ticket>`.
   `URL.parse` from percent-decoding and handle `URIError` only at the decoder. Keep each
   operation's original key path for the report.
 - **Shown in:** #1020
+
+## Keep decoding failures separate from signature failures
+
+- **Smell:** a catch treats any exception as a bad receipt or an unusable key. Reporting the
+  exception instead can quote the input.
+- **Recipe:** return `undefined` only for `SyntaxError` from `JSON.parse`, so even JSON `null`
+  reaches the schema. Handle OpenSSL errors only at `createPublicKey`, leaving the caller to
+  report the bad key before checking the signature. Rethrow unexpected errors.
+- **Shown in:** #1021

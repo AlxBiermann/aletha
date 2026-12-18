@@ -40,9 +40,6 @@
     "packages/cli/src/ratchet/ratchet.test.ts": {
       "max-lines": 1
     },
-    "packages/cli/src/receipt/crypto.ts": {
-      "aletha/no-swallowed-catch": 1
-    },
     "packages/cli/src/task/task.test.ts": {
       "max-lines": 1
     },
@@ -57,9 +54,6 @@
     },
     "packages/cli/src/verify-skill/target.ts": {
       "aletha/no-swallowed-catch": 2
-    },
-    "packages/core/src/delos-receipt.ts": {
-      "aletha/no-swallowed-catch": 1
     },
     "packages/core/src/evidence-rounds.ts": {
       "aletha/no-swallowed-catch": 1
