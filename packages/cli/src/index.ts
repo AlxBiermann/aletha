@@ -1,7 +1,11 @@
 export { createProgram } from "./program.ts";
 export { decide } from "./decide/index.ts";
-export { prepareEvidenceAudit } from "./evidence/index.ts";
+export { auditEvidence, prepareEvidenceAudit } from "./evidence/index.ts";
 export type {
+  EvidenceAdvisor,
+  EvidenceAuditCall,
+  EvidenceAuditInput,
+  EvidenceAuditReport,
   EvidenceAuditOptions,
   EvidenceAuditPreparation,
   EvidenceAuditSkipped,
