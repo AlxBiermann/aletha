@@ -106,6 +106,7 @@ export {
   WORKAROUND_TAGS,
   addedWorkaroundComments,
   collectCorrections,
+  collectCorrectionsWithUntagged,
   githubRepo,
   isRevertCommit,
   parseCommitLog,
@@ -117,7 +118,9 @@ export type {
   CollectResult,
   CollectScope,
   CommitHistory,
+  UntaggedCollectResult,
 } from "./correction-collect.ts";
+export type { UntaggedCandidate, UntaggedCommit, UntaggedIdentity } from "./correction-untagged.ts";
 export {
   CORRECTION_SNAPSHOT_PATH,
   CorrectionSnapshotError,
@@ -139,6 +142,7 @@ export {
   parseThreadsPage,
 } from "./correction-github-api.ts";
 export type { CorrectionPullsPage, PagedPull } from "./correction-github-api.ts";
+export * from "./correction-github-context.ts";
 export * from "./decision.ts";
 export { ElectronBoundariesError, electronBoundaries } from "./electron-boundaries.ts";
 export type { ElectronBoundaryRule, ElectronLayout } from "./electron-boundaries.ts";
