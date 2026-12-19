@@ -10,8 +10,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1130/P1.txt",
-      "sourceHash": "6944ab0a454847195f74b55e39991fe3ce323f8d485c902d3741b13bb8d8e1fa",
-      "changeHash": "a3166afae16c7335719b18efbe149c2da7e847a699aab0a35e0a01bf251ee902"
+      "sourceHash": "30dc7e356e42dbc0675e58d2c0838b49600dd4c4dde39a122690787dc64e4c90",
+      "changeHash": "e9637ca0c89f6a908908217aea83d1daa5591e231ff40a6b664bb320a81fd7bb"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1130/P2.txt",
-      "sourceHash": "6944ab0a454847195f74b55e39991fe3ce323f8d485c902d3741b13bb8d8e1fa",
-      "changeHash": "a3166afae16c7335719b18efbe149c2da7e847a699aab0a35e0a01bf251ee902"
+      "sourceHash": "30dc7e356e42dbc0675e58d2c0838b49600dd4c4dde39a122690787dc64e4c90",
+      "changeHash": "e9637ca0c89f6a908908217aea83d1daa5591e231ff40a6b664bb320a81fd7bb"
     },
     {
       "id": "P3",
@@ -32,19 +32,19 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1130/P3.txt",
-      "sourceHash": "6944ab0a454847195f74b55e39991fe3ce323f8d485c902d3741b13bb8d8e1fa",
-      "changeHash": "a3166afae16c7335719b18efbe149c2da7e847a699aab0a35e0a01bf251ee902"
+      "sourceHash": "30dc7e356e42dbc0675e58d2c0838b49600dd4c4dde39a122690787dc64e4c90",
+      "changeHash": "e9637ca0c89f6a908908217aea83d1daa5591e231ff40a6b664bb320a81fd7bb"
     },
     {
       "id": "P4",
-      "claim": "Unknown version, unknown field, wrong type, broken metadata, duplicate, dangling, cross-PR, ambiguous and non-human bindings are refused by key path without quoting text",
+      "claim": "Unknown version, unknown field, wrong type, broken metadata, duplicate, dangling, cross-PR, non-agent, ambiguous and non-human bindings are refused by key path without quoting text",
       "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/correction-github-context.test.ts -t 'reject invalid context'",
       "expectExit": 0,
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1130/P4.txt",
-      "sourceHash": "6944ab0a454847195f74b55e39991fe3ce323f8d485c902d3741b13bb8d8e1fa",
-      "changeHash": "a3166afae16c7335719b18efbe149c2da7e847a699aab0a35e0a01bf251ee902"
+      "sourceHash": "30dc7e356e42dbc0675e58d2c0838b49600dd4c4dde39a122690787dc64e4c90",
+      "changeHash": "e9637ca0c89f6a908908217aea83d1daa5591e231ff40a6b664bb320a81fd7bb"
     },
     {
       "id": "P5",
@@ -54,8 +54,8 @@
       "expectOutput": "drive correct: ok[\\s\\S]*drive correct-fetch: ok",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1130/P5.txt",
-      "sourceHash": "6944ab0a454847195f74b55e39991fe3ce323f8d485c902d3741b13bb8d8e1fa",
-      "changeHash": "a3166afae16c7335719b18efbe149c2da7e847a699aab0a35e0a01bf251ee902"
+      "sourceHash": "30dc7e356e42dbc0675e58d2c0838b49600dd4c4dde39a122690787dc64e4c90",
+      "changeHash": "e9637ca0c89f6a908908217aea83d1daa5591e231ff40a6b664bb320a81fd7bb"
     }
   ]
 }
