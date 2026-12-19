@@ -380,12 +380,15 @@ const unsafe = [
   ["the state inside an ID", `kev-${STATE}`],
   ["a piece of the state", "state-marker"],
   ["a piece of the state inside an ID", "kev-state-marker"],
+  ["a piece of the state between letters", "kev-xprivate-statex"],
+  ["seven characters of the state", "kev-privatex-1.0"],
   ["a question name", NAME],
   ["a question name inside an ID", `kev-${NAME}-2`],
   ["a question's text", TEXT],
   ["a piece of a question's text", "text-marker"],
   ["a piece of a question's text inside an ID", "kev-text-marker"],
   ["the start of a question's text with a suffix", "wording-text-v2"],
+  ["a piece of a question's text between letters", "kev-xwording-textx"],
   ["an option name", OPTION],
   ["an option name inside an ID", `kev-${OPTION}`],
   ["a cut-off option name inside an ID", "kev-choice-labe"],
@@ -410,6 +413,8 @@ const credentials = [
   ["a piece of the credential", "key-marker"],
   ["a piece of the credential inside an ID", "kev-key-marker"],
   ["the start of the credential with a suffix", "synthetic-key-v2"],
+  ["the start of the credential and a letter", "kev-syntheticq"],
+  ["a letter and the start of the credential", "qsynthetic-key"],
 ] as const;
 
 // What a caller could print: the public result is the only diagnostic, and nothing is written.
@@ -423,6 +428,23 @@ function silence() {
   ];
   return () => output.flatMap((spy) => spy.mock.calls as unknown[]);
 }
+
+describe("dispatch privacy: a hosted credential without separators", () => {
+  const key = "tsk0123456789abcdefABCDEF0123";
+  it.each([
+    ["its first character changed", `k${key.slice(1)}`],
+    ["its last character changed", `${key.slice(0, -1)}q`],
+    ["a piece of it after a letter", `kev-x${key.slice(3, 20)}`],
+  ])("reports unknown for a model that is the key with %s", async (_name, model) => {
+    const { seen, ask } = observing();
+    const fetcher = stub(json({ ...reply, model }));
+    await expect(ask(hosted, { TYPESAFE_API_KEY: key }, request, fetcher)).resolves.toEqual({
+      ...advice,
+      model,
+    });
+    expect(seen).toStrictEqual([unknown("typesafe")]);
+  });
+});
 
 const ECHO = `reply-echo-marker ${KEY} ${STATE} ${TEXT} https://private.invalid/reply-url-marker`;
 const THROWN = `thrown-error-marker ${KEY} ${STATE}`;
@@ -492,8 +514,10 @@ describe.each(paths)("dispatch privacy: %s", (provider, configured) => {
     },
   );
 
-  it("keeps the measurement of a model that shares only a short name with the request", async () => {
-    const model = "kev-other-1.0";
+  it.each([
+    ["a short option name", "kev-other-1.0"],
+    ["six characters of the state", "kev-privat-1.0"],
+  ])("keeps the measurement of a model that shares only %s", async (_name, model) => {
     const { seen, ask } = observing();
     await expect(ask(configured, env, request, stub(json({ ...reply, model })))).resolves.toEqual({
       ...advice,

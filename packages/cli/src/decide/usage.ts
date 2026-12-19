@@ -31,26 +31,10 @@ interface Sent {
   readonly request: Pick<DecisionRequest, "state" | "questions">;
 }
 
-// The shortest part of a model ID that is compared. Question and option names are often
-// shorter (`1`, `a`, `lint`) and would otherwise turn every measurement into an unknown.
-const MIN_PART = 7;
-
-/**
- * The whole ID, and from each segment the shortest run of segments with MIN_PART characters.
- * A longer run starts with one of these, so text that holds it holds the shorter one too.
- */
-function parts(model: string): string[] {
-  const segments = Array.from(model.matchAll(/[^-_.]+/g), (match) => ({
-    start: match.index,
-    end: match.index + match[0].length,
-  }));
-  const found = [model];
-  for (const [first, { start }] of segments.entries()) {
-    const last = segments.find((run, at) => at >= first && run.end - start >= MIN_PART);
-    if (last) found.push(model.slice(start, last.end));
-  }
-  return found;
-}
+// How many consecutive characters a model ID may share with the sent text before it counts as
+// a copy. Question and option names are often shorter (`1`, `a`, `lint`), and comparing those
+// would turn every measurement into an unknown.
+const COPIED = 7;
 
 /** The caller's own text: credentials, state, names and wording, not the wire's field names. */
 function* texts({ headers, request }: Sent): Generator<string> {
@@ -69,14 +53,16 @@ function* texts({ headers, request }: Sent): Generator<string> {
 }
 
 /**
- * A well-shaped model ID can still repeat what the caller sent, alone or between other
- * segments. Any occurrence counts, so a real ID that the text quotes reads as unknown too.
- * Call it only with an ID #1124 accepts: that bounds the parts.
+ * A well-shaped model ID can still repeat what the caller sent: as a whole, or with any
+ * COPIED characters in a row, wherever they start. A real ID that the text happens to quote
+ * reads as unknown too. Call it only with an ID #1124 accepts: that bounds the windows.
  */
 function echoed(model: string, sent: Sent): boolean {
-  const found = parts(model);
+  const windows = Array.from({ length: Math.max(1, model.length - COPIED + 1) }, (_, at) =>
+    model.slice(at, at + COPIED),
+  );
   for (const text of texts(sent)) {
-    if (found.some((part) => text.includes(part))) return true;
+    if (windows.some((window) => text.includes(window))) return true;
   }
   return false;
 }
