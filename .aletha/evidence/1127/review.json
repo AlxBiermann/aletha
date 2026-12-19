@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "issue": 1127,
+  "reviewer": "omp task Review1127, Review1127Round2, Review1127Round3, Review1127Round4, Review1127Round5",
+  "changedHash": "f5018b64494650022a220b8f00e5332df7224e19d10ddeb729618d538fbc2c0b",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/cli/src/decide/systemone.ts",
+      "line": 43,
+      "summary": "The screen in `measured` only rejects a model ID that occurs inside the sent text or contains the whole key or state, so a well-shaped marker from the key, state or question text with a prefix or suffix (`kev-key-marker`, `synthetic-key-v2`, `kev-acme-payroll-migration`, `falcon7-1`, `kev-secretq`) stays measured and reaches the observer; also reject a model that contains an ID-shaped token taken from the credential, state, question names, instructions, option names or criteria, with a minimum length so short names stay exempt, and add P4 cases with a prefix or suffix.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/1127/summary.md",
+      "line": 22,
+      "summary": "The risk note says the screen finds verbatim text only and misses only encoded text, while verbatim fragments with a prefix or suffix also pass, and the Limits bullet of `docs/architecture/usage.md` understates it the same way; correct both once the screen is fixed, or state the real limit.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/features/decide-doctor.md",
+      "line": 20,
+      "summary": "The new map claim that nothing is observed, staged or recorded as token usage has no case in `drivers/decide-doctor.mjs`; add a driver assertion or reduce the claim to what a test proves.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/decide/usage.ts",
+      "line": 42,
+      "summary": "`parts()` only compares runs that start and end on segment boundaries, so a 7+ character piece of the key, state or question text with extra letters attached inside the same segment (`kev-syntheticq`, a key with its first character changed) stays measured; reject when any 7-character stretch of the model, at any position, occurs in the sent text, and add P4 cases.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/1127/summary.md",
+      "line": 24,
+      "summary": "The line says the parts rule fixes the prefix/suffix finding and the Limits bullet of `docs/architecture/usage.md` lists only short, re-cased and encoded text as ways around it, without copied text with letters attached inside a segment; correct both lines once the screen is fixed, or name the remaining gap.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/decide/usage.ts",
+      "line": 60,
+      "summary": "`echoed` only finds a copy where 7 characters in a row match exactly, so a model built from the state or question text with spaces replaced by `-` or `_` stays measured whenever every word is shorter than 7 characters (`acme-corp-q3-plan` for `acme corp q3 plan`); compare both the model and each sent text with every non-alphanumeric run dropped, add P4 cases for dashes, underscores and dropped spaces, and update the summary and the Limits bullet.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/decide/usage.test.ts",
+      "line": 378,
+      "summary": "No test covers a model shorter than 7 characters that is a whole sent text: with `Math.max(1, …)` removed from `echoed` all tests still pass; add a P4 case where a short model equal to a sent name reads unknown.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/decide/usage.test.ts",
+      "line": 385,
+      "summary": "P4 never checks that the sent text is lower-cased, only the model, so the summary's `whatever the case` claim has no proof on the sent-text side; add a case whose sent text has capitals in every 7-character window.",
+      "resolution": "fixed"
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "issue": 1127,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Both provider paths send the unobserved wire; one batch with both Choice orders is one measurement even when it abstains, the same bytes sent again at the same instant get a second ID, and the observer sees the answering model with the exact counts",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/decide/usage.test.ts -t 'reported dispatch'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1127/P1.txt",
+      "sourceHash": "de50d3248e78664cc54a1f3dc54587e421149830a9e8c1643f2c11e7de10983f",
+      "changeHash": "f5018b64494650022a220b8f00e5332df7224e19d10ddeb729618d538fbc2c0b"
+    },
+    {
+      "id": "P2",
+      "claim": "A skip before a POST gives no request and no observation; each transport or reply failure gives one unknown; a mismatched answer is skipped as advice and still measured",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/decide/usage.test.ts -t 'dispatch versus skip'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1127/P2.txt",
+      "sourceHash": "de50d3248e78664cc54a1f3dc54587e421149830a9e8c1643f2c11e7de10983f",
+      "changeHash": "f5018b64494650022a220b8f00e5332df7224e19d10ddeb729618d538fbc2c0b"
+    },
+    {
+      "id": "P3",
+      "claim": "With fake time, 429 then 529 then success gives three distinct observations and one count; exhaustion, a late reply after the deadline and a failing observer keep attempts, result and one finalization per dispatch",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/decide/usage.test.ts -t 'dispatch races'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1127/P3.txt",
+      "sourceHash": "de50d3248e78664cc54a1f3dc54587e421149830a9e8c1643f2c11e7de10983f",
+      "changeHash": "f5018b64494650022a220b8f00e5332df7224e19d10ddeb729618d538fbc2c0b"
+    },
+    {
+      "id": "P4",
+      "claim": "A model holding a credential, the state, a question marker, a URL, a delimiter or a control character reads as unknown, alone or inside a longer ID; serialized observations and diagnostics match a strict allowlist after rejected replies and thrown errors",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/decide/usage.test.ts -t 'dispatch privacy'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1127/P4.txt",
+      "sourceHash": "de50d3248e78664cc54a1f3dc54587e421149830a9e8c1643f2c11e7de10983f",
+      "changeHash": "f5018b64494650022a220b8f00e5332df7224e19d10ddeb729618d538fbc2c0b"
+    },
+    {
+      "id": "P5",
+      "claim": "The isolation fixtures still allow an ordinary caller and reject gate, map and ratchet paths through shared entries",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/decide/boundaries.test.ts -t 'decision isolation'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1127/P5.txt",
+      "sourceHash": "de50d3248e78664cc54a1f3dc54587e421149830a9e8c1643f2c11e7de10983f",
+      "changeHash": "f5018b64494650022a220b8f00e5332df7224e19d10ddeb729618d538fbc2c0b"
+    }
+  ]
+}
