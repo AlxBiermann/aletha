@@ -1,0 +1,82 @@
+{
+  "schema": 1,
+  "issue": 1078,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Both adapter contracts send exact requests, match answers and discard a bad batch",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/decide/contract.test.ts --reporter=verbose -t 'adapter contract'",
+      "expectExit": 0,
+      "expectOutput": "(?=[\\s\\S]*adapter contract local)(?=[\\s\\S]*adapter contract typesafe)[\\s\\S]*Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1078/P1.txt",
+      "sourceHash": "dce867d26dd6df552852940014bdeecc897e381d9e9d7fbfdc07fd83a3027edc",
+      "changeHash": "19a1eea5446a3985b7b0fc89545d4af91e73305b760f8c326e42b96574cd62d6"
+    },
+    {
+      "id": "P2",
+      "claim": "Missing access and invalid input skip before IO; only hosted reads and sends the key",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/decide/contract.test.ts -t 'access boundary'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1078/P2.txt",
+      "sourceHash": "dce867d26dd6df552852940014bdeecc897e381d9e9d7fbfdc07fd83a3027edc",
+      "changeHash": "19a1eea5446a3985b7b0fc89545d4af91e73305b760f8c326e42b96574cd62d6"
+    },
+    {
+      "id": "P3",
+      "claim": "Real local requests bypass proxies and omit auth; both providers stop at redirects",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/decide/transport.test.ts -t 'destination boundary'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1078/P3.txt",
+      "sourceHash": "dce867d26dd6df552852940014bdeecc897e381d9e9d7fbfdc07fd83a3027edc",
+      "changeHash": "19a1eea5446a3985b7b0fc89545d4af91e73305b760f8c326e42b96574cd62d6"
+    },
+    {
+      "id": "P4",
+      "claim": "Retry only 429 and 529 with backoff and one ten-second deadline through body reads",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/decide/transport.test.ts -t 'retry and timeout'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1078/P4.txt",
+      "sourceHash": "dce867d26dd6df552852940014bdeecc897e381d9e9d7fbfdc07fd83a3027edc",
+      "changeHash": "19a1eea5446a3985b7b0fc89545d4af91e73305b760f8c326e42b96574cd62d6"
+    },
+    {
+      "id": "P5",
+      "claim": "Network, JSON, body and HTTP failures return only safe skip reasons",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/decide/transport.test.ts -t 'safe failure'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1078/P5.txt",
+      "sourceHash": "dce867d26dd6df552852940014bdeecc897e381d9e9d7fbfdc07fd83a3027edc",
+      "changeHash": "19a1eea5446a3985b7b0fc89545d4af91e73305b760f8c326e42b96574cd62d6"
+    },
+    {
+      "id": "P6",
+      "claim": "Real depcruise allows an ordinary caller and rejects direct and transitive decision imports",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/decide/boundaries.test.ts -t 'decision isolation'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1078/P6.txt",
+      "sourceHash": "dce867d26dd6df552852940014bdeecc897e381d9e9d7fbfdc07fd83a3027edc",
+      "changeHash": "19a1eea5446a3985b7b0fc89545d4af91e73305b760f8c326e42b96574cd62d6"
+    },
+    {
+      "id": "P7",
+      "claim": "The static gate passes with the isolated client and current security review",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1078/P7.txt",
+      "sourceHash": "f18e51632c475fefe63ef6fe0a341c921eb4ee78a461deea216ee51b523e0d97",
+      "changeHash": "19a1eea5446a3985b7b0fc89545d4af91e73305b760f8c326e42b96574cd62d6"
+    }
+  ]
+}

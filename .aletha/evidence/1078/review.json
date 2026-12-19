@@ -1,0 +1,86 @@
+{
+  "schema": 1,
+  "issue": 1078,
+  "reviewer": "omp task Review1078",
+  "changedHash": "19a1eea5446a3985b7b0fc89545d4af91e73305b760f8c326e42b96574cd62d6",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "blocker",
+      "file": ".dependency-cruiser.cjs",
+      "line": 102,
+      "summary": "A gate import of an exports-only workspace helper re-exporting the CLI entry ran successfully while depcruise exited 0; enable exports-field resolution with Node import conditions and add a linked workspace fixture, which I verified triggers decision-isolation with that configuration.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "blocker",
+      "file": ".dependency-cruiser.cjs",
+      "line": 102,
+      "summary": "A helper using await import((\"../decide/index.ts\")) or await import(\"../decide/index.ts\" as const) reaches decide at runtime but produces no depcruise edge; reject or normalize opaque dynamic-import syntax in protected dependency chains and add rejecting fixtures.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "blocker",
+      "file": "packages/cli/src/decide/systemone.ts",
+      "line": 26,
+      "summary": "An otherwise valid hosted reply echoing the synthetic Authorization header as its model returned the credential to the caller; reject replies containing the hosted credential in returned text and cover this with a successful-status echo test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/decide/local.ts",
+      "line": 20,
+      "summary": "A loopback HTTP 101 response crashed Node with an uncaught null-body TypeError in onComplete, and malformed 099 similarly crashed onData; reject non-final or invalid statuses through the dispatcher error path before forwarding body events and add a loopback regression case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/decide/systemone.ts",
+      "line": 45,
+      "summary": "Node fetch automatically replayed the hosted-style string POST after HTTP 421 and returned the second response as success in a loopback reproduction; use a fresh non-replayable request body per explicit attempt and assert one request and a terminal skip for 421.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "blocker",
+      "file": ".dependency-cruiser.cjs",
+      "line": 16,
+      "summary": "A helper calling createRequire(import.meta.url)(\"@aletha/cli\") or an aliased createRequire loader executes decide while depcruise exits 0; reject untracked module loaders in protected dependency chains and add both rejecting fixtures.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "blocker",
+      "file": ".dependency-cruiser.cjs",
+      "line": 19,
+      "summary": "A helper re-exporting from \"../%64ecide/index.ts\" reaches decide in Node while depcruise exits 0; reject or normalize encoded local module specifiers in static imports, re-exports and dynamic imports before trusting graph resolution.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "blocker",
+      "file": ".dependency-cruiser.cjs",
+      "line": 27,
+      "summary": "The Stage 0 exception accepts a protected test that calls stage0(\"tools/a.mjs\") then aliases stage0 and loads the decision entry through the alias; remove the variable-target exception or validate every reference to the loader rather than matching direct calls in source text.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "blocker",
+      "file": ".dependency-cruiser.cjs",
+      "line": 35,
+      "summary": "A normal helper re-exporting from .private.ts containing a computed decision import executes successfully with zero depcruise violations because globSync skips dotfiles; include hidden source files and directories in the opaque-import scan and add a rejecting fixture.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "blocker",
+      "file": ".dependency-cruiser.cjs",
+      "line": 75,
+      "summary": "A gate helper re-exporting from tools/bridge.mjs whose computed import loads the CLI entry executed decide while depcruise exited 0; scan all reachable repository source files for opaque imports or reject dependencies outside the scanned tree and add a rejecting fixture.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "blocker",
+      "file": ".dependency-cruiser.cjs",
+      "line": 211,
+      "summary": "With a linked helper exposing advice under module-sync or node-addons and a harmless default entry, Node 24 executed decide while depcruise exited 0; include both native Node conditions in resolution and add separate conditional-export rejection fixtures.",
+      "resolution": "fixed"
+    }
+  ]
+}
