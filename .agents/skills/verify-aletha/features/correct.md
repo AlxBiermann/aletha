@@ -270,8 +270,10 @@ exits 1 naming `ALETHA_HOME`, and `git status --porcelain` stays empty after eve
   and every evidence root are left out before any text is read. The reader is lexical and
   conservative (`commentReader` in `packages/core/src/correction-untagged.ts`): only file
   suffixes with a known comment syntax, a marker after whitespace and outside quotes (none after
-  a quote the line leaves open), whitespace after a line marker, and block lines only below an
-  added opener. `collect` does not call it, so no command changes; inline synthetic diffs in
+  a quote the line leaves open), whitespace after a line marker, block lines only below an added
+  opener, and nothing below an added line that opens a multi-line string, heredoc, YAML block
+  scalar or Markdown fence; one opened on an unchanged line it cannot see.
+  `collect` does not call it, so no command changes; inline synthetic diffs in
   `packages/core/src/correction-untagged.test.ts` cover it, and the `correct` drive ran again
   unchanged.
 - Tests of a killed check wait on the process through a FIFO, not a timer; see the

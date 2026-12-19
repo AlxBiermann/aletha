@@ -291,6 +291,32 @@ describe("exclude non comment data", () => {
     expect(texts("Makefile", ["# no suffix"])).toEqual([]);
   });
 
+  it("exclude non comment data: lines below an open string, heredoc, block scalar or fence give nothing", () => {
+    const marker = "SYNTHETIC-MARKER";
+    expect(
+      texts("a.py", ["# before", 'HELP = """', `# ${marker} usage`, '"""', "# after"]),
+    ).toEqual(["before"]);
+    expect(
+      texts("src/q.ts", [
+        `const q = \`/* ${marker}`,
+        "DELETE FROM users WHERE id = $1; // inside the template",
+        "`; // after",
+      ]),
+    ).toEqual([]);
+    expect(texts("run.sh", ["cat <<'EOF' # heredoc remark", `# ${marker}`, "EOF"])).toEqual([
+      "heredoc remark",
+    ]);
+    expect(texts("ci.yml", ["run: | # scalar remark", `  echo x # ${marker}`])).toEqual([
+      "scalar remark",
+    ]);
+    expect(texts("doc.md", ["```html", `<!-- ${marker} -->`, "```"])).toEqual([]);
+    expect(texts("doc.md", ["~~~", `<!-- ${marker} -->`, "~~~"])).toEqual([]);
+    // HTML closes `<!-->` and `<!--->` at once: the next line is markup, not comment text.
+    expect(texts("a.html", ["<!--->", `<script>${marker}()</script>`])).toEqual([]);
+    expect(texts("a.html", ["<!-->", `<p>${marker}</p>`])).toEqual([]);
+    expect(texts("doc.md", ["It's a sentence <!-- md remark -->"])).toEqual(["md remark"]);
+  });
+
   it("exclude non comment data: a marker in adjoining code stays out of the text, a neighbouring comment stays in", () => {
     const marker = "SYNTHETIC-MARKER";
     const lines = [

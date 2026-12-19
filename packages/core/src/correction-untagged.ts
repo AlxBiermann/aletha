@@ -32,17 +32,33 @@ export interface UntaggedCommit {
   readonly candidates: readonly UntaggedCandidate[];
 }
 
-/** The comment syntax of one kind of file: line markers, block delimiters and string quotes. */
+/**
+ * The comment syntax of one kind of file: line markers, block delimiters (with the offset after
+ * the opener's start where its close may begin: HTML closes `<!-->` and `<!--->`), string quotes,
+ * and `verbatim`, code that makes the lines below it text of their own (a heredoc, a YAML block
+ * scalar, a `~~~` fence).
+ */
 interface Syntax {
   readonly lines: readonly string[];
-  readonly blocks: readonly (readonly [open: string, close: string])[];
+  readonly blocks: readonly (readonly [open: string, close: string, closeFrom: number])[];
   readonly quotes: string;
+  readonly verbatim?: RegExp;
 }
 
-const SLASH: Syntax = { lines: ["//"], blocks: [["/*", "*/"]], quotes: "\"'`" };
-const CSS: Syntax = { lines: [], blocks: [["/*", "*/"]], quotes: "\"'" };
-const HASH: Syntax = { lines: ["#"], blocks: [], quotes: "\"'`" };
-const MARKUP: Syntax = { lines: [], blocks: [["<!--", "-->"]], quotes: '"`' };
+const SLASH: Syntax = { lines: ["//"], blocks: [["/*", "*/", 2]], quotes: "\"'`" };
+const CSS: Syntax = { lines: [], blocks: [["/*", "*/", 2]], quotes: "\"'" };
+const HASH: Syntax = {
+  lines: ["#"],
+  blocks: [],
+  quotes: "\"'`",
+  verbatim: /<<[-~]?\s*['"]?[A-Za-z_]|(?:^|\s)[|>][-+0-9]*\s*$/,
+};
+const MARKUP: Syntax = {
+  lines: [],
+  blocks: [["<!--", "-->", 2]],
+  quotes: '"`',
+  verbatim: /^\s*~~~/,
+};
 const DASH: Syntax = { lines: ["--"], blocks: [], quotes: "\"'" };
 const SEMI: Syntax = { lines: [";"], blocks: [], quotes: '"' };
 const INI: Syntax = { lines: ["#", ";"], blocks: [], quotes: '"' };
@@ -72,12 +88,17 @@ function syntaxOf(path: string): Syntax | null {
 }
 
 /** A comment's text on one line, and the close delimiter of a block it leaves open. */
-interface Projected {
+interface Comment {
   readonly body: string | null;
   readonly open: string | null;
 }
 
-const NONE: Projected = { body: null, open: null };
+/** A line's comment, and whether it leaves a string or other verbatim text open below it. */
+interface Projected extends Comment {
+  readonly verbatim: boolean;
+}
+
+const NONE: Comment = { body: null, open: null };
 
 /** `from` past further copies of the marker's last character (`///`, `/**`, `<!---`). */
 function pastRun(text: string, from: number, marker: string): number {
@@ -94,7 +115,7 @@ function beforeClose(body: string, close: string): string {
 }
 
 /** The comment starting at `at`, or `null` when no marker of `syntax` starts there. */
-function commentAt(text: string, at: number, syntax: Syntax): Projected | null {
+function commentAt(text: string, at: number, syntax: Syntax): Comment | null {
   for (const marker of syntax.lines) {
     if (!text.startsWith(marker, at)) continue;
     const from = pastRun(text, at + marker.length, marker);
@@ -103,20 +124,26 @@ function commentAt(text: string, at: number, syntax: Syntax): Projected | null {
       ? { body: text.slice(from), open: null }
       : NONE;
   }
-  for (const [open, close] of syntax.blocks) {
+  for (const [open, close, closeFrom] of syntax.blocks) {
     if (!text.startsWith(open, at)) continue;
     const from = pastRun(text, at + open.length, open);
-    const end = text.indexOf(close, at + open.length);
+    const end = text.indexOf(close, at + closeFrom);
     if (end === -1) return { body: text.slice(from), open: close };
     return { body: end < from ? "" : beforeClose(text.slice(from, end), close), open: null };
   }
   return null;
 }
 
+/** Whether `code` opens a heredoc, block scalar or fence, whose lines below are no code. */
+function opensVerbatim(code: string, syntax: Syntax): boolean {
+  return syntax.verbatim?.test(code) ?? false;
+}
+
 /**
  * The first comment of a line outside a block: a marker outside quotes that starts the line or
- * follows whitespace. A quote left open (`it's`, a Rust lifetime, a regex holding a quote) hides
- * every marker after it, so the line gives nothing.
+ * follows whitespace. A quote left open (`it's`, a Rust lifetime, a regex holding a quote, a
+ * multi-line string) hides every marker after it, so the line gives nothing, and the line is
+ * `verbatim`, as is one whose code before the comment opens a heredoc, block scalar or fence.
  */
 function lineComment(text: string, syntax: Syntax): Projected {
   let quote: string | null = null;
@@ -129,10 +156,11 @@ function lineComment(text: string, syntax: Syntax): Projected {
       quote = char;
     } else if (at === 0 || /\s/.test(text.charAt(at - 1))) {
       const comment = commentAt(text, at, syntax);
-      if (comment !== null) return comment;
+      if (comment === null) continue;
+      return { ...comment, verbatim: opensVerbatim(text.slice(0, at), syntax) };
     }
   }
-  return NONE;
+  return { ...NONE, verbatim: quote !== null || opensVerbatim(text, syntax) };
 }
 
 /** A line inside a block comment: its text up to the close, without a leading `*` continuation. */
@@ -140,7 +168,7 @@ function blockLine(text: string, close: string): Projected {
   const end = text.indexOf(close);
   const raw = end === -1 ? text : beforeClose(text.slice(0, end), close);
   const body = close === "*/" ? raw.replace(/^\s*\*+/, "") : raw;
-  return { body, open: end === -1 ? close : null };
+  return { body, open: end === -1 ? close : null, verbatim: false };
 }
 
 /**
@@ -152,21 +180,30 @@ function blockLine(text: string, close: string): Projected {
  * - a line marker needs whitespace after it, and every marker the line start or whitespace before it;
  * - a marker inside quotes, or after a quote the line leaves open, is code;
  * - a block comment's later lines count only while its opener is an added line directly above
- *   them: a line added inside an older block, or inside a multi-line string, gives nothing;
- * - text after a block's close on the same line is dropped, even another comment.
+ *   them; text after a block's close on the same line is dropped, even another comment;
+ * - below a line that leaves a quote open (a multi-line string, a template literal, a backtick
+ *   fence) or opens a heredoc, a YAML block scalar or a `~~~` fence, no further line of the run of
+ *   added lines gives anything, even after that text ends.
+ * What no lexer sees from the added lines alone stays undetected, and its `#`, `//` or `<!--`
+ * lines count as comments: a string, fence, heredoc or block scalar opened on an unchanged line,
+ * an indented Markdown code block, a single-quoted HTML attribute, an embedded language
+ * (`<script>` in HTML, SQL in a string).
  */
 export function commentReader(): (path: string, line: number, text: string) => string | null {
   let previous = { path: "", line: 0 };
   let open: string | null = null;
+  let verbatim = false;
   return (path, line, text) => {
-    if (path !== previous.path || line !== previous.line + 1) open = null;
+    if (path !== previous.path || line !== previous.line + 1) {
+      open = null;
+      verbatim = false;
+    }
     previous = { path, line };
     const syntax = syntaxOf(path);
-    if (syntax === null) return null;
-    const { body, open: stillOpen } =
-      open === null ? lineComment(text, syntax) : blockLine(text, open);
-    open = stillOpen;
-    const comment = body?.trim() ?? "";
+    if (syntax === null || verbatim) return null;
+    const projected = open === null ? lineComment(text, syntax) : blockLine(text, open);
+    ({ open, verbatim } = projected);
+    const comment = projected.body?.trim() ?? "";
     return /[\p{L}\p{N}]/u.test(comment) ? comment : null;
   };
 }
