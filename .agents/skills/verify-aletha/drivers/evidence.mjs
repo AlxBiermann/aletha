@@ -195,6 +195,54 @@ function driveEvidenceCapture(repo) {
   });
 }
 
+/** Exercise the on-disk contract independently of the serializer, only in the fixture copy. */
+function driveMixedUsage(repo) {
+  const path = ".aletha/evidence/1/usage.jsonl";
+  const file = join(repo, path);
+  const at = "2026-12-01T10:00:00Z";
+  const session = { schema: 1, session: "s", harness: "omp", at, models: [] };
+  const unknown = {
+    schema: 2,
+    callId: "12345678-9abc-4def-8123-456789abcdef",
+    issue: 1,
+    at,
+    provider: "local",
+    measurement: "unknown",
+  };
+  const measured = {
+    ...unknown,
+    callId: "12345678-9abc-4def-8123-456789abcdee",
+    measurement: "measured",
+    model: "kev-1",
+    input: 6,
+    output: 1,
+  };
+  function write(call) {
+    const lines = [session, unknown, call].map((line) => JSON.stringify(line));
+    writeFileSync(file, `${lines.join("\n")}\n`);
+  }
+  write(measured);
+  expectCheck(repo, "check accepts sessions, measured calls and unknown usage", 0, [
+    "evidence ok: 3 run(s) of #1",
+  ]);
+  for (const [label, patch, message] of [
+    ["foreign ticket", { issue: 2 }, "advisory usage belongs to another ticket"],
+    ["malformed count", { output: "private-marker" }, "invalid advisory usage"],
+  ]) {
+    write({ ...measured, ...patch });
+    expectExact({
+      label: `check refuses ${label} without reflecting the line`,
+      args: ["evidence", "check"],
+      cwd: repo,
+      exit: 1,
+      out:
+        `evidence check: the evidence bundle is invalid:\n  ${path}: line 3: ${message}\n` +
+        "fix or remove the named entries, then capture again\n",
+    });
+  }
+  rmSync(file);
+}
+
 /** After the branch changes a file: every run is stale until `rerun` captures it again. */
 function driveEvidenceStale(repo) {
   commitChange(repo, ["src/app.js"]);
@@ -753,6 +801,7 @@ function driveCopies() {
       `${RECORD} is missing; capture each proof criterion: aletha evidence run <P-id>`,
     ]);
     driveEvidenceCapture(repo);
+    driveMixedUsage(repo);
     driveEvidenceStale(repo);
     driveEvidenceStrays(repo);
     driveEvidenceMerges(repo, `${prefix}1-probe`);

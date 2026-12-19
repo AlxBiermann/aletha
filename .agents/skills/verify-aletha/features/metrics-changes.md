@@ -15,7 +15,7 @@ covers:
   - "fixtures/metrics/github/**"
   - "fixtures/metrics/usage/**"
   - "fixtures/metrics/rounds/**"
-last_verified: 2026-12-18
+last_verified: 2026-12-19
 status: verified
 ---
 
@@ -50,7 +50,9 @@ status: verified
   sessions first appear, each session's in the order of its last line), `cost_usd` the reported
   costs summed and rounded half up to four decimals, empty when one model of one session has
   none. No usage file, or an invalid or larger (over 16 MiB) one only: all three empty. A later
-  commit that modifies the same bundle counts the file's sessions again.
+  commit that modifies the same bundle counts the file's sessions again. Mixed usage files
+  validate advisory calls against the bundle's ticket, not the PR number; a foreign call voids
+  that file. Only session snapshots contribute to these totals.
 - `stop_red_rounds`, `test_red_runs`, `handoff` (#864): from the rounds files (`rounds.jsonl`)
   of the passing bundles the commit added or modified, read at the commit, summed over every
   line of every file: stop lines with verdict `red` or `handoff`; lines of either source whose
