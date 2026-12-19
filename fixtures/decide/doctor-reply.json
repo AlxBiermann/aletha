@@ -1,0 +1,5 @@
+{
+  "model": "kev-1.0",
+  "answers": { "skyBlue": { "type": "noul", "noul": 0.9 } },
+  "usage": { "input_tokens": 9, "output_tokens": 2 }
+}

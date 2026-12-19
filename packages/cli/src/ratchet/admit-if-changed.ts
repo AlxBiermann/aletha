@@ -1,11 +1,10 @@
-import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { lstatSync, readFileSync, readlinkSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
-import { gitEnv } from "@aletha/core";
+import { UPGRADE_PATH } from "@aletha/core";
 import type { LintReport } from "@aletha/core";
-import { git, resolveCommit } from "./base.ts";
-import type { Admission } from "./base.ts";
+import { git, gitBytes, resolveCommit } from "./base.ts";
+import type { Admission, BaseRef } from "./base.ts";
 import { RatchetFailure } from "./failure.ts";
 
 const OPTION = "--admit-new-rules-if-changed";
@@ -80,8 +79,8 @@ export function refuseAdmitIfChanged(usage: IfChangedUsage): void {
 }
 
 /** The merge base of `HEAD` and `ref`'s commit, or `null` when they have none. */
-function mergeBase(ref: string): string | null {
-  const result = git(["merge-base", "HEAD", resolveCommit(ref)]);
+function mergeBase({ ref, commit, read }: BaseRef): string | null {
+  const result = git(["merge-base", "HEAD", commit ?? resolveCommit(ref)], read);
   if (result.ok) return result.stdout.trim();
   if (result.status === 1 && result.stderr === "") return null;
   throw new RatchetFailure([
@@ -90,8 +89,8 @@ function mergeBase(ref: string): string | null {
 }
 
 /** The stdout of git `args`; a refusal naming `path` when git fails. */
-function gitOut(args: readonly string[], path: string): string {
-  const result = git(args);
+function gitOut(args: readonly string[], path: string, read: BaseRef["read"]): string {
+  const result = git(args, read);
   if (!result.ok) {
     throw new RatchetFailure([
       `ratchet: cannot compare ${path} with the merge base: ${result.stderr}`,
@@ -101,9 +100,9 @@ function gitOut(args: readonly string[], path: string): string {
 }
 
 /** Whether `git diff --quiet` with `args` finds a difference (exit 1); any other failure refuses. */
-function diffFinds(args: readonly string[], path: string): boolean {
-  const result = git([...QUIET_DIFF, ...args]);
-  if (result.status === 1) return true;
+function diffFinds(args: readonly string[], path: string, read: BaseRef["read"]): boolean {
+  const result = git([...QUIET_DIFF, ...args], read);
+  if (result.status === 1 && (read === undefined || result.stderr === "")) return true;
   if (result.ok) return false;
   throw new RatchetFailure([
     `ratchet: cannot compare ${path} with the merge base: ${result.stderr}`,
@@ -117,17 +116,29 @@ function blobId(content: Buffer, oid: string): string {
   return hash.update(content).digest("hex");
 }
 
+/** A disabled smudge driver can make a fresh checkout look edited. Never infer admission from it. */
+function refuseFiltered(file: string, read: BaseRef["read"]): void {
+  const options = read?.options;
+  if (!options?.some((key) => key.endsWith(".smudge=") || key.endsWith(".process="))) return;
+  const attribute = gitOut(["check-attr", "-z", "filter", "--", file], file, read).split("\0")[2];
+  if (
+    attribute === undefined ||
+    options.includes(`filter.${attribute}.smudge=`) ||
+    options.includes(`filter.${attribute}.process=`)
+  ) {
+    throw new RatchetFailure([
+      `ratchet: cannot establish a change to ${file} without an external checkout filter; use an unfiltered checkout`,
+    ]);
+  }
+}
+
 /**
  * The bytes a checkout of the index entry of `file` (relative to the working directory) writes:
  * `git cat-file --filters`, so end-of-line conversion, `ident` and filter drivers apply as they
  * would in a fresh clone of this tree.
  */
-function checkoutBytes(file: string, path: string): Buffer {
-  const result = spawnSync("git", ["cat-file", "--filters", `:./${file}`], {
-    env: gitEnv(process.env),
-    maxBuffer: 256 * 1024 * 1024,
-  });
-  if (result.error) throw new RatchetFailure([`ratchet: cannot run git: ${result.error.message}`]);
+function checkoutBytes(file: string, path: string, read: BaseRef["read"]): Buffer {
+  const result = gitBytes(["cat-file", "--filters", `:./${file}`], read);
   if (result.status !== 0) {
     const stderr = result.stderr.toString().trim();
     throw new RatchetFailure([`ratchet: cannot compare ${path} with the merge base: ${stderr}`]);
@@ -143,7 +154,12 @@ function checkoutBytes(file: string, path: string): Buffer {
  * checkout's conversion (`core.autocrlf`, `eol`) makes an unchanged file count. A submodule is
  * judged through the trees and the index only.
  */
-function fileDiffers(file: string, entry: { mode: string; oid: string }, path: string): boolean {
+function fileDiffers(
+  file: string,
+  entry: { mode: string; oid: string },
+  path: string,
+  read: BaseRef["read"],
+): boolean {
   const { mode, oid } = entry;
   if (mode === SUBMODULE) return false;
   const stat = lstatSync(file, { throwIfNoEntry: false });
@@ -153,19 +169,25 @@ function fileDiffers(file: string, entry: { mode: string; oid: string }, path: s
   }
   if (!stat.isFile()) return true;
   const content = readFileSync(file);
-  return blobId(content, oid) !== oid && !content.equals(checkoutBytes(file, path));
+  if (blobId(content, oid) === oid || content.equals(checkoutBytes(file, path, read))) return false;
+  refuseFiltered(file, read);
+  return true;
 }
 
 /** Whether a tracked file under `spec` differs in the working tree from the index (`fileDiffers`). */
-function workTreeDiffers(spec: string, path: string): boolean {
-  const listed = gitOut(["--literal-pathspecs", "ls-files", "-z", "--stage", "--", spec], path);
+function workTreeDiffers(spec: string, path: string, read: BaseRef["read"]): boolean {
+  const listed = gitOut(
+    ["--literal-pathspecs", "ls-files", "-z", "--stage", "--", spec],
+    path,
+    read,
+  );
   return listed
     .split("\0")
     .filter((entry) => entry !== "")
     .some((entry) => {
       const [meta = "", file = ""] = entry.split("\t");
       const [mode = "", oid = ""] = meta.split(" ");
-      return fileDiffers(file, { mode, oid }, path);
+      return fileDiffers(file, { mode, oid }, path, read);
     });
 }
 
@@ -175,13 +197,23 @@ function workTreeDiffers(spec: string, path: string): boolean {
  * (`workTreeDiffers`), or an untracked file git does not ignore. A path absent on both sides is
  * unchanged; present on one side only (added, deleted, renamed) changed.
  */
-function differs(commit: string, path: string): boolean {
+function differs(commit: string, path: string, read: BaseRef["read"]): boolean {
   const spec = pathspec(path) ?? path;
-  if (diffFinds([commit, "HEAD", "--", spec], path)) return true;
-  if (diffFinds(["--cached", "HEAD", "--", spec], path)) return true;
-  const others = ["--literal-pathspecs", "ls-files", "-z", "--others", "--exclude-standard"];
-  if (gitOut([...others, "--", spec], path) !== "") return true;
-  return workTreeDiffers(spec, path);
+  if (diffFinds([commit, "HEAD", "--", spec], path, read)) return true;
+  if (diffFinds(["--cached", "HEAD", "--", spec], path, read)) return true;
+  const others = ["--literal-pathspecs", "ls-files", "-z", "--others"];
+  // An ignored local approval is still a proposal edit, not an ordinary config change.
+  if (read === undefined || path !== UPGRADE_PATH) others.push("--exclude-standard");
+  if (gitOut([...others, "--", spec], path, read) !== "") return true;
+  return workTreeDiffers(spec, path, read);
+}
+
+/** A proposal edited on either side of a divergent history is not a new-rule admission. */
+function proposalChanged(base: BaseRef, ancestor: string): boolean {
+  const { commit, read } = base;
+  if (read === undefined || commit === undefined) return false;
+  if (differs(commit, UPGRADE_PATH, read)) return true;
+  return ancestor !== commit && differs(ancestor, UPGRADE_PATH, read);
 }
 
 /** What `check --base` admits and the lines that say why, printed before its base report. */
@@ -198,9 +230,10 @@ interface BaseAdmission {
  */
 export function baseAdmission(
   usage: IfChangedUsage,
-  ref: string,
+  base: BaseRef,
   added: LintReport | null,
 ): BaseAdmission {
+  const { ref, read } = base;
   const paths = usage.admitIfChanged;
   if (paths === undefined) return { admission: { newRules: usage.admit, added }, lines: [] };
   const listed = paths.length === 1 ? (paths[0] ?? "") : `one of ${paths.join(", ")}`;
@@ -209,12 +242,18 @@ export function baseAdmission(
     added,
     how: `is admitted only along with a change to ${listed}`,
   };
-  const commit = mergeBase(ref);
+  const commit = mergeBase(base);
   if (commit === null) {
     const line = `ratchet base: no merge base of HEAD and ${ref}: new rules are not admitted`;
     return { admission: refused, lines: [line] };
   }
-  const changed = paths.filter((path) => differs(commit, path));
+  if (proposalChanged(base, commit)) {
+    return {
+      admission: { ...refused, how: "must be admitted separately from proposal edits" },
+      lines: ["ratchet base: proposal edits admit no new rules"],
+    };
+  }
+  const changed = paths.filter((path) => differs(commit, path, read));
   if (changed.length === 0) return { admission: refused, lines: [] };
   const verb = changed.length === 1 ? "differs" : "differ";
   return {

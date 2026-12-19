@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "board": {
+    "repo": "example/app"
+  },
+  "branchPrefix": "agent/",
+  "wip": {
+    "maxInProgress": 1
+  },
+  "protectedPaths": [".aletha/policy.json"],
+  "autoMerge": {
+    "enabled": false,
+    "mode": "native",
+    "method": "squash"
+  },
+  "decisionModel": {
+    "provider": "local",
+    "model": "kev-latest",
+    "baseUrl": 42
+  }
+}

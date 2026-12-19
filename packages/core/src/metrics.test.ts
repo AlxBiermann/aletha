@@ -4,6 +4,7 @@ import {
   CHANGES_NOT_MEASURED,
   EVIDENCE_ROOT,
   MetricsError,
+  advisoryUsageLine,
   changeRows,
   changedBundles,
   changesCsv,
@@ -14,6 +15,7 @@ import {
   parseChangeLog,
   prNumber,
   revertTarget,
+  usageLine,
 } from "./index.ts";
 import type { BundleFiles, LoggedCommit } from "./index.ts";
 
@@ -287,6 +289,33 @@ describe("revertTarget", () => {
 });
 
 describe("changeRows", () => {
+  it("validates the usage file against its ticket, not the PR, before counting sessions", () => {
+    const commits = [
+      commit(0, "root"),
+      commit(1, "feat: a (#99)", "", [".aletha/evidence/7/evidence.json"]),
+    ];
+    const session = usageLine({
+      schema: 1,
+      harness: "omp",
+      session: "one",
+      at: at(1),
+      models: [{ model: "m", input: 3, output: 2, cacheRead: 0, cacheWrite: 0, cost: null }],
+    });
+    const tokens = (issue: number) => {
+      const call = advisoryUsageLine({
+        schema: 2,
+        callId: "12345678-9abc-4def-8123-456789abcdef",
+        provider: "local",
+        at: at(1),
+        measurement: "unknown",
+        issue,
+      });
+      return changeRows(commits, () => ({ ...bundle(7), usage: () => session + call }))[0]?.tokens;
+    };
+    expect(tokens(7)?.total).toBe(5);
+    expect(tokens(99)).toBeNull();
+  });
+
   it("skips the root, marks reverts, and re-lands a change whose revert was reverted", () => {
     const commits = [
       commit(0, "root"),

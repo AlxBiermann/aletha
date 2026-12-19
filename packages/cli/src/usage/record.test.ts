@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
+  appendFileSync,
   cpSync,
   existsSync,
   mkdirSync,
@@ -15,8 +16,9 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
-import { parseUsageFile, sessionUsage } from "@aletha/core";
+import { advisoryUsageLine, parseUsageFile, parseUsageRecords, sessionUsage } from "@aletha/core";
 import { afterEach, describe, expect, it } from "vitest";
+import { recordUsage } from "../hook/index.ts";
 import { initScratchGit } from "../testing/index.ts";
 import { recordSessions } from "./record.ts";
 import type { RecordSessionsOptions } from "./record.ts";
@@ -123,6 +125,65 @@ function record(root: string, home: string, options: Partial<RecordSessionsOptio
 
 const sessionsOf = (file: string) =>
   parseUsageFile(readFileSync(file, "utf8")).map(({ harness, session }) => `${harness}:${session}`);
+
+describe("mixed usage snapshots", () => {
+  const call = {
+    schema: 2,
+    callId: "12345678-9abc-4def-8123-456789abcdef",
+    issue: 7,
+    provider: "typesafe",
+    at: NOW.toISOString(),
+    measurement: "measured",
+    model: "jev-1.14.0",
+    input: 6,
+    output: 1,
+  } as const;
+
+  it("a scan after a stop preserves calls and appends only the changed session", SLOW, () => {
+    const root = repo();
+    const home = temp("aletha-home-");
+    const file = claudeSession(home, "s-claude", { cwd: root });
+    const path = join(root, BUNDLE_USAGE);
+    const stdin = JSON.stringify({ session_id: "s-claude", transcript_path: file });
+    const ticket = { issue: 7, local: false };
+    const stop = () => recordUsage({ harness: "claude", stdin, cwd: root, root, ticket, now: NOW });
+    expect(stop()).toBe("");
+    appendFileSync(path, advisoryUsageLine(call));
+    const before = readFileSync(path, "utf8");
+    expect(stop()).toBe("");
+    expect(record(root, home)).toMatchObject({ exitCode: 0, stderr: "" });
+    expect(readFileSync(path, "utf8")).toBe(before);
+    appendFileSync(
+      file,
+      '\n{"type":"assistant","message":{"id":"msg_9","model":"claude-opus-5-5","usage":{"input_tokens":11}}}\n',
+    );
+    expect(record(root, home)).toMatchObject({ exitCode: 0, stderr: "" });
+    const after = readFileSync(path, "utf8");
+    expect(after.startsWith(before)).toBe(true);
+    expect(after.trimEnd().split("\n")).toHaveLength(3);
+    const { sessions, calls } = parseUsageRecords(after, 7);
+    expect(calls).toEqual([call]);
+    expect(sessions.map((s) => [s.harness, s.session, s.models[0]?.input])).toEqual([
+      ["claude", "s-claude", 21],
+    ]);
+    expect(record(root, home).exitCode).toBe(0);
+    expect(readFileSync(path, "utf8")).toBe(after);
+  });
+
+  it("a scan refuses another ticket's mixed file without appending", SLOW, () => {
+    const root = repo();
+    const home = temp("aletha-home-");
+    ompSession(home, "folder", { cwd: root });
+    const before = advisoryUsageLine({ ...call, issue: 8 });
+    const path = write(join(root, BUNDLE_USAGE), before);
+    const result = record(root, home);
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toMatch(
+      /token usage not recorded: line 1: advisory usage belongs to another ticket\n$/,
+    );
+    expect(readFileSync(path, "utf8")).toBe(before);
+  });
+});
 
 describe("aletha usage record", () => {
   it("gets the usage of a session that never stopped into the merged bundle", SLOW, () => {

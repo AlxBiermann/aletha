@@ -2,6 +2,7 @@
 import { readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  BIN,
   DriveFailure,
   expectExact,
   expectRun,
@@ -9,6 +10,7 @@ import {
   gitAt,
   initGitRepo,
   makeTempDir,
+  node,
   withFixtures,
 } from "../scripts/drive.mjs";
 
@@ -966,6 +968,8 @@ function driveUpgrade(dir) {
       '"ruff/C901" 0 → 1',
     ],
   });
+  const planned = node([BIN, ...args], dir);
+  if (planned.code !== 0) throw new DriveFailure(`plan-upgrade: ${planned.stderr}`);
   writeFileSync(join(dir, "source.js"), "const mixed = true;\n");
   git(["add", "source.js"], dir);
   git(["commit", "-qm", "mixed change"], dir);
@@ -977,6 +981,67 @@ function driveUpgrade(dir) {
     includes: ["source.js: only edits to existing regular files"],
   });
   expectBaseline(dir, "plan-upgrade: neither invocation touched the baseline", baseline);
+  driveReviewed(dir, config, planned.stdout);
+}
+
+function driveReviewed(dir, config, proposal) {
+  const record = ".aletha/ratchet-upgrade.json";
+  git(["switch", "-q", "main"], dir);
+  writeFileSync(join(dir, record), proposal);
+  git(["add", record], dir);
+  git(["commit", "-qm", "approve the proposal alone"], dir);
+  git(["update-ref", BASE, "HEAD"], dir);
+  git(["switch", "-qc", "consume"], dir);
+  git(["restore", "--source=feature", "--", config], dir);
+  git(["rm", "-q", record], dir);
+  git(["commit", "-qam", "apply only the approved edit"], dir);
+  const first = ["--eslint-json", "admit-after.json"];
+  const second = ["--sarif", "sarif-three.json"];
+  const target = join(makeTempDir(), "target.json");
+  expectRun({
+    label: "reviewed-upgrade: prepare the expected joint baseline outside the checkout",
+    args: ["ratchet", "update", "--init", "--baseline", target, ...first, ...second],
+    cwd: dir,
+    exit: 0,
+    includes: [`wrote ${target}`],
+  });
+  const expected = readFileSync(target, "utf8");
+  writeFileSync(join(dir, BASELINE), expected);
+  git(["commit", "-qam", "install reviewed target"], dir);
+  const check = ["ratchet", "check", "--base", BASE, IF_CHANGED, config, "--reviewed-upgrade"];
+  for (const [mode, reports] of [
+    ["static+exec", first],
+    ["exec+static", second],
+  ]) {
+    expectRun({
+      label: `reviewed-upgrade: ${mode} validates its own fresh report and the joint baseline`,
+      args: [...check, mode, ...reports],
+      cwd: dir,
+      exit: 0,
+      includes: [
+        "Review the pinned upgrade",
+        "admitted src/a.js: complexity 1 → 2; added measurements: 11",
+        "admitted app/api.py: ruff/C901 0 → 1",
+      ],
+    });
+  }
+  expectRun({
+    label: "reviewed-upgrade: fewer findings than reviewed are not a match",
+    args: [...check, "exec+static", "--sarif", "sarif-two.json"],
+    cwd: dir,
+    exit: 1,
+    includes: ["exec reports differ from approval", "ruff/C901"],
+  });
+  writeFileSync(join(dir, config), "different edit\n");
+  git(["commit", "-qam", "substitute config"], dir);
+  expectRun({
+    label: "reviewed-upgrade: matching counts cannot authorize another config",
+    args: [...check, "static+exec", ...first],
+    cwd: dir,
+    exit: 1,
+    includes: [`${config}: expected the approved blob`],
+  });
+  expectBaseline(dir, "reviewed-upgrade: checks left the target intact", expected);
 }
 
 export default function drive() {

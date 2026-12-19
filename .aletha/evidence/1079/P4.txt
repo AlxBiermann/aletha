@@ -1,0 +1,19 @@
+## off
+$ aletha decide doctor
+decision model: not configured
+exit 0
+## answered
+$ aletha decide doctor
+decision model: local kev-latest: answered
+decision: skyBlue = yes (model: kev-1.0)
+exit 0
+stub saw one keyless POST /v1/systemone with the fixed probe
+
+## unavailable
+$ aletha decide doctor
+decision model: local kev-latest: HTTP 503
+fix: check the provider service and configured model, then retry aletha decide doctor
+exit 1
+stub saw one keyless POST /v1/systemone with the fixed probe
+
+drive decide-doctor: ok

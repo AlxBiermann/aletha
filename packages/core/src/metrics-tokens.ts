@@ -31,10 +31,15 @@ const COST_SCALE = 10 ** COST_DECIMALS;
 /** A reported cost is read in whole 1e-10 USD, which drops the float noise of its decimal text. */
 const REPORTED_SCALE = 10 ** 10;
 
-/** The sessions of a usage file's `text` (each its last line); none for a file that is invalid. */
-function sessions(text: string): UsageLine[] {
+interface UsageFile {
+  readonly issue: number;
+  readonly text: string;
+}
+
+/** The sessions of a usage file (each its last line); none for a file that is invalid. */
+function sessions({ issue, text }: UsageFile): UsageLine[] {
   try {
-    return parseUsageFile(text);
+    return parseUsageFile(text, issue);
   } catch (error) {
     if (error instanceof UsageFileError) return [];
     throw error;
@@ -46,8 +51,8 @@ function sessions(text: string): UsageLine[] {
  * (`parseUsageFile`), summed over every session of every file. Null when no file holds a session:
  * not measured, never zero. A file that `parseUsageFile` refuses counts as none.
  */
-export function changeTokens(texts: readonly string[]): ChangeTokens | null {
-  const lines = texts.flatMap(sessions);
+export function changeTokens(files: readonly UsageFile[]): ChangeTokens | null {
+  const lines = files.flatMap(sessions);
   if (lines.length === 0) return null;
   const byModel = new Map<string, number>();
   let costUnits: number | null = 0;
