@@ -1,0 +1,42 @@
+{
+  "agreement": {
+    "model": "kev-1.0",
+    "answers": {
+      "forward": {
+        "type": "choice",
+        "choice": "class:missing-evidence",
+        "confidence": 0.41,
+        "probabilities": { "class:missing-evidence": 0.94 }
+      },
+      "forwardFits": { "type": "noul", "noul": 0.93 },
+      "reverse": {
+        "type": "choice",
+        "choice": "class:missing-evidence",
+        "confidence": 0.36,
+        "probabilities": { "class:missing-evidence": 0.7 }
+      },
+      "reverseFits": { "type": "noul", "noul": 0.88 }
+    },
+    "usage": { "input_tokens": 4211, "output_tokens": 8 }
+  },
+  "disagreement": {
+    "model": "kev-1.0",
+    "answers": {
+      "forward": {
+        "type": "choice",
+        "choice": "class:missing-evidence",
+        "confidence": 0.93,
+        "probabilities": { "class:missing-evidence": 0.91 }
+      },
+      "forwardFits": { "type": "noul", "noul": 0.93 },
+      "reverse": {
+        "type": "choice",
+        "choice": "class:wrong-layer",
+        "confidence": 0.92,
+        "probabilities": { "class:wrong-layer": 0.9 }
+      },
+      "reverseFits": { "type": "noul", "noul": 0.88 }
+    },
+    "usage": { "input_tokens": 4211, "output_tokens": 8 }
+  }
+}
