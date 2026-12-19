@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 1059,
+  "hash": "64df795298b72c7aac99ad4aeac37822c1dae46fab84abe9ce0a10a33e8b1fb1",
+  "criteria": "- [ ] **P1** From the approved config-only commit the writer produces the exact joint target with measured ESLint values, SARIF counts and cleared history, both check roles pass and a committed rerun writes nothing: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/ratchet/apply-upgrade.test.ts -t \"writes the reviewed baseline\"` exits 0 and output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** Missing nonempty peer input, duplicate, malformed or failed log, outside path, rule-less finding, extra count and changed measurement leave the existing baseline byte-identical: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/ratchet/apply-upgrade.test.ts -t \"refuses incomplete or different reports\"` exits 0 and output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** Unapproved or stale transition, source change, altered baseline, symlink, conflicting flags and unsafe scratch destination cannot write any allowance or overwrite an unrelated file: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/ratchet/apply-upgrade.test.ts -t \"refuses an unsafe write\"` exits 0 and output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** The drive applies the reviewed change and rejects later growth: `node .agents/skills/verify-aletha/scripts/drive.mjs ratchet` exits 0 and output matches `--apply-upgrade`.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-19",
+  "changes": []
+}

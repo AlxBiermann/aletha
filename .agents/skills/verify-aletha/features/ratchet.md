@@ -84,8 +84,8 @@ status: verified
   moves the rule there, so a rule whose violations were all fixed stays known and can never be
   admitted as new again. `cleared` follows `counts`, sorted, and is written only when it is not
   empty, so a baseline without such a rule keeps the exact bytes it had before the key existed.
-- `ratchet update --admit-new-rules`: one of the two ways a count may rise (the other is
-  `--admit-from`, below). It also writes the counts of
+- `ratchet update --admit-new-rules`: admits only new rules (see `--admit-from` and
+  `--apply-upgrade` below for config changes). It also writes the counts of
   rules the baseline does not know, printing `admitted: <rule> <n> count(s) in <m> file(s)` per
   rule (sorted by rule id) before
   `ratchet update: wrote <path>, <k> count(s) lowered, <j> new rule(s) admitted, <v> violation(s) remain`.
@@ -120,7 +120,7 @@ status: verified
   regular file, or cannot be read (only a clean listing without the entry means "no baseline"),
   for a baseline path outside the repo, through a symlink below the git top level, or not spelled
   as on disk (a case-insensitive disk would read one file and look up another), and for a working
-  directory outside a git repo; a refusal keeps the count report in front. Only `--base` calls git.
+  directory outside a git repo; a refusal keeps the count report in front.
   A count above the base of a rule unknown to the base's baseline adds the line naming the flag,
   for example
   ``new rule(s) unknown to refs/remotes/origin/main's baseline: prefer-const; a rule just turned on is admitted only with `--admit-new-rules`, in a change the owner merges``.
@@ -249,6 +249,14 @@ status: verified
   commit, reason and admitted file/rule deltas. A proposal edit by itself, including cancellation,
   admits nothing; ordinary work keeps conditional new-rule admission. The check runs no tools,
   fetches nothing and writes nothing. See `docs/architecture/ratchet.md`.
+- `ratchet update --apply-upgrade refs/remotes/origin/main` (#1059) is the manual writer for
+  that transition, before committing the new baseline. Pass fresh `--eslint-json` and/or
+  `--sarif` reports from **every** tool of every configured phase in one invocation. It writes
+  only the tracked default baseline, atomically, naming the reason, additions, measurements and
+  reductions. A committed rerun at the exact target with identical findings prints `unchanged`.
+  Missing or extra findings, different measurements, unsafe paths, a changed baseline, another
+  admission mode, `--init` or `--measure` are refused. No tools run. A missing clean tool is
+  invisible; each trusted row must still regenerate its reports and check independently.
 
 ## How to get to it (user POV)
 
@@ -399,17 +407,24 @@ that is an empty array (`eslint json invalid: empty.json` and the `(root)` issue
 `/elsewhere/x.js` (the outside-the-working-directory refusal) is refused too, and none of them
 touches the baseline.
 
+In the sixth copy, `plan-upgrade` proposes a config-only change from ESLint and SARIF snapshots
+and rejects a source edit. After committing just the proposal on the base, the driver consumes
+the reviewed config and removes the proposal. `update --apply-upgrade` writes the exact result
+of an independent joint run and leaves it unchanged on a committed rerun. Both trusted
+`--reviewed-upgrade` roles pass; a missing finding and a substituted config fail. After the
+consumption lands, replay fails and later `ruff/C901` growth is red.
+
 ## Gotchas
 
 - Run `aletha` from the directory ESLint ran in. ESLint writes absolute paths under its own
   working directory with symlinks resolved (`/private/var/…` on macOS for a `/var/…` temp dir);
   the driver builds absolute paths from `realpathSync` for that reason.
 - The inputs must cover every file the baseline covers: pass every input the baseline was built
-  from (the ESLint report and each SARIF log) on every run. Lint a subset, or leave out an input,
-  and `check` passes trivially for the rest, and `update` drops their entries (stricter, never
-  looser).
+  from (the ESLint report and each SARIF log) on every run. Outside reviewed upgrades, lint a
+  subset or leave out an input and `check` passes trivially for the rest, while `update` drops
+  their entries (stricter, never looser).
 - A renamed file loses its entries: its violations count as new under the new name, and `update`
-  refuses. Fix them. Raising the baseline (a fresh `--init`, `--admit-new-rules`, `--admit-from`)
+  refuses. Fix them. Raising the baseline (`--init`, `--admit-new-rules`, `--admit-from`, `--apply-upgrade`)
   is an owner decision, not an agent's: ask with `node tools/ticket.mjs block`.
 - `--admit-new-rules` cannot tell a rule just turned on from one that was always on but never had
   a violation: the ratchet sees only ESLint messages, so such a rule also counts as new (once it
@@ -437,7 +452,7 @@ touches the baseline.
   lists the baseline in `.prettierignore`, as this one does since #543; `update` on an unchanged
   tree then changes no byte.
 - `--eslint-json` and `--baseline` are relative to the working directory, not to the repo's git
-  root; only `--base` calls git.
+  root; `--base` and `--apply-upgrade` call git.
 - Proofs never touch this repo's own `.aletha/baseline.json`; the tests pass `--baseline` inside
   their temp directory, the driver uses only paths in its temporary folders.
 - `packages/core/src/baseline.ts` also exports `keyPath` and `parseWith` for the SARIF parser

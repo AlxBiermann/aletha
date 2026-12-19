@@ -1006,8 +1006,28 @@ function driveReviewed(dir, config, proposal) {
     includes: [`wrote ${target}`],
   });
   const expected = readFileSync(target, "utf8");
-  writeFileSync(join(dir, BASELINE), expected);
+  const apply = ["ratchet", "update", "--apply-upgrade", BASE, ...first, ...second];
+  expectRun({
+    label: "apply-upgrade: write from both phases at the approved config-only commit",
+    args: apply,
+    cwd: dir,
+    exit: 0,
+    includes: [
+      "Review the pinned upgrade",
+      "admitted src/a.js: complexity 1 → 2; added measurements: 11",
+      "admitted app/api.py: ruff/C901 0 → 1",
+      `wrote ${BASELINE}`,
+    ],
+  });
+  expectBaseline(dir, "apply-upgrade: exact joint target", expected);
   git(["commit", "-qam", "install reviewed target"], dir);
+  expectRun({
+    label: "apply-upgrade: committed rerun changes nothing",
+    args: apply,
+    cwd: dir,
+    exit: 0,
+    includes: [`${BASELINE} unchanged`],
+  });
   const check = ["ratchet", "check", "--base", BASE, IF_CHANGED, config, "--reviewed-upgrade"];
   for (const [mode, reports] of [
     ["static+exec", first],
@@ -1042,6 +1062,24 @@ function driveReviewed(dir, config, proposal) {
     includes: [`${config}: expected the approved blob`],
   });
   expectBaseline(dir, "reviewed-upgrade: checks left the target intact", expected);
+  git(["restore", "--source=HEAD^", "--", config], dir);
+  git(["commit", "-qam", "restore approved config"], dir);
+  git(["update-ref", BASE, "HEAD"], dir);
+  expectRun({
+    label: "apply-upgrade: a consumed approval cannot be replayed",
+    args: apply,
+    cwd: dir,
+    exit: 1,
+    includes: ["expected an approved upgrade"],
+  });
+  expectRun({
+    label: "reviewed-upgrade: subsequent SARIF growth is red",
+    args: [...check, "exec+static", ...second, "sarif-two.json"],
+    cwd: dir,
+    exit: 1,
+    includes: ["app/main.py: ruff/C901 2 > 1 allowed"],
+  });
+  expectBaseline(dir, "apply-upgrade: later growth wrote nothing", expected);
 }
 
 export default function drive() {
