@@ -281,6 +281,18 @@ exits 1 naming `ALETHA_HOME`, and `git status --porcelain` stays empty after eve
   `collect` does not call it, so no command changes; inline synthetic diffs in
   `packages/core/src/correction-untagged.test.ts` cover it, and the `correct` drive ran again
   unchanged.
+- The screening request is core-only (#1131): `buildScreeningBatches`
+  (`packages/core/src/correction-screen-request.ts`) turns both projections, the queue and the
+  run's deterministic entries into one `{ state, questions }` batch per commit, then per pull
+  request, for the `decide` entry, and a local map from each opaque question name (`q1`, `q2`, …)
+  to the source it asks about: a review start's own `review comment` entry, or an untagged
+  comment's proposed row. `state` holds only each comment's text and a review start's own hunk.
+  Queued sources (any class), a source repeated with other text (a blank copy too) or in another
+  group, an untagged comment on a deterministic entry's source and a review start without
+  exactly one `review comment` entry never get a question; a group larger than
+  `SCREENING_REQUEST_MAX_BYTES` is bypassed whole. No command calls it; inline cases in
+  `packages/core/src/correction-screen-request.test.ts` cover it, and the `correct` drive ran
+  again unchanged.
 - Tests of a killed check wait on the process through a FIFO, not a timer; see the
   `correct-propose` feature's gotcha (#407).
 - History keeps the evidence root of its time: review records count and comments are skipped

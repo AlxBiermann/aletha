@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 1131,
+  "reviewer": "omp task Review1131",
+  "changedHash": "ea6852af4a174320a82586c0c7ff0893f2f77e6b93a348115acedcf47420ee63",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": ".agents/skills/verify-aletha/features/correct.md",
+      "line": 292,
+      "summary": "The new map entry wraps the inline code span `review comment` across lines 291–292, so the gate's prettier `format` step (static phase, P5) fails on this file; keep the code span on one line or run the gate's autofix command.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/correction-screen-request.ts",
+      "line": 118,
+      "summary": "`unambiguous` runs after `reviewMembers` drops blank body/hunk copies, so a review source repeated in another pull request with a blank copy keeps its other copy, which contradicts the doc comment, the summary and the feature map ('a source repeated … in another group is left out'); count copies over all raw candidates before the text filter, or narrow the claim.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/correction-screen-request.test.ts",
+      "line": 376,
+      "summary": "The 'tagged only' case is a commit with zero candidates, so it tests nothing the builder decides and repeats 'no group'/'empty pull request'; feed it the `collectCorrectionsWithUntagged` result of a tagged-only diff, or rename it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/correction-screen-request.test.ts",
+      "line": 365,
+      "summary": "The duplicate cases cover only untagged sources; add a review source repeated in two pull requests (and one with differing body/hunk) so a regression in cross-group review dedupe would be caught.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/correction-screen-request.ts",
+      "line": 158,
+      "summary": "The byte bound measures `{ state, questions }`, while `decide` POSTs the same object plus `\"model\":\"<model>\",` (systemone.ts:64), so a batch at the limit goes out slightly larger; the summary says so, and it is harmless because no transport limit exists, but the doc could name the exact gap or keep headroom.",
+      "resolution": "fixed"
+    }
+  ]
+}

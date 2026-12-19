@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 1131,
+  "hash": "d3aec463489aef0282109ca8ca1d9ea40b140e2945621f59b15db150943ceace",
+  "criteria": "- [ ] **P1** Two PRs and two commits, each with several candidates including identical text, produce four separately valid requests. Assert full serialized payloads, the exact two questions by kind and a unique stable association to every eligible source. `pnpm exec vitest run --config vitest.config.ts packages/core/src/correction-screen-request.test.ts -t \"one group one request\"` exits 0 and output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** Escapes, fake instructions, delimiters, Unicode and repeated text do not change the question set or hunk pairing. Distinct markers in every non-authorized field are absent from the entire wire object. `pnpm exec vitest run --config vitest.config.ts packages/core/src/correction-screen-request.test.ts -t \"screening payload boundary\"` exits 0 and output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** Known, dismissed, duplicate, tagged-only, missing-context and empty groups separately cause no request; mixed groups retain only eligible questions. An oversized member suppresses its whole group without affecting a neighboring group or changing a deterministic row. `pnpm exec vitest run --config vitest.config.ts packages/core/src/correction-screen-request.test.ts -t \"skip ineligible batches\"` exits 0 and output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** The existing correction drive still passes in scratch repositories. `node .agents/skills/verify-aletha/scripts/drive.mjs correct` exits 0 and output matches `drive correct: ok`.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-19",
+  "changes": []
+}
