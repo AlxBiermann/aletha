@@ -192,6 +192,16 @@ describe("refuses incomplete or different reports", () => {
 });
 
 describe("refuses an unsafe write", () => {
+  it("directs a writer in a subdirectory to the root, not to the check option", () => {
+    const { cwd } = scratch();
+    const before = read(cwd, BASELINE);
+    const result = run(join(cwd, ".aletha"), WRITE);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("at the repository root");
+    expect(result.stderr).not.toContain("--reviewed-upgrade");
+    expect(read(cwd, BASELINE)).toBe(before);
+  });
+
   it("never trusts an absent, retained, branch-only or stale approval", () => {
     const { cwd, proposal } = scratch();
     git(cwd, "update-ref", DEFAULT_BASE, "start");

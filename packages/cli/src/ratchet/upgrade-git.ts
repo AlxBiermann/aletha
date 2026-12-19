@@ -287,7 +287,7 @@ export function upgradeCandidate(ref: string, baselinePath: string) {
 /** Even the ordinary path must use A, not a second resolution after the proposal lookup. */
 export function reviewedBase() {
   if (readGit(["rev-parse", "--show-prefix"]).stdout !== "\n")
-    refuse("run --reviewed-upgrade at the repository root");
+    refuse("run this ratchet command at the repository root");
   const options = [...SAFE, ...statusOptions(".")];
   const commit = upgradeBase(DEFAULT_BASE);
   return { ref: DEFAULT_BASE, commit, read: { options, limit: 256 * 1024 * 1024 } };
