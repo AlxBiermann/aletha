@@ -16,6 +16,7 @@ import {
   readEvidenceSupport,
 } from "@aletha/core";
 import type {
+  EvidenceAuditIo,
   EvidenceAuditRequest,
   EvidenceAuditScore,
   EvidenceAuditSkip,
@@ -24,6 +25,8 @@ import type {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { decide } from "../decide/index.ts";
 import { initScratchGit } from "../testing/index.ts";
+import { auditEvidence } from "./audit.ts";
+import type { EvidenceAdvisor } from "./audit.ts";
 import { boundedMatcher, findSecretsInBytes } from "./audit-scan.ts";
 import { prepareEvidenceAudit } from "./audit-source.ts";
 
@@ -91,6 +94,9 @@ interface Resolved {
 interface Case {
   readonly pair: number;
   readonly arm: Arm;
+  /** The issue and proof id of the claim asked: local, never in the request. */
+  readonly issue: number;
+  readonly id: string;
   readonly request: EvidenceAuditRequest;
   readonly key: string;
 }
@@ -206,7 +212,10 @@ function resolveSource(source: Source, root: string): Resolved | Refusal {
   return { ref: source.ref, issue, run, text: transcript.toString("utf8"), files };
 }
 
-/** Every source resolved and every pair intact: known refs, no self-swap, one case per claim. */
+/**
+ * Every source resolved and every pair intact: known refs, no self-swap, a donor of another
+ * issue, one case per claim.
+ */
 function selection(manifest: Manifest, root: string): Map<string, Resolved> | Refusal {
   const sources = new Map<string, Resolved>();
   for (const source of manifest.sources) {
@@ -219,7 +228,9 @@ function selection(manifest: Manifest, root: string): Map<string, Resolved> | Re
   for (const { original, swapped } of manifest.pairs) {
     if (original === swapped) return { refused: "self-swap" };
     const claim = sources.get(original);
-    if (claim === undefined || !sources.has(swapped)) return { refused: "unknown source" };
+    const donor = sources.get(swapped);
+    if (claim === undefined || donor === undefined) return { refused: "unknown source" };
+    if (claim.issue === donor.issue) return { refused: "same issue" };
     if (claims.has(claim.run.claim)) return { refused: "duplicate case" };
     claims.add(claim.run.claim);
   }
@@ -232,7 +243,7 @@ function selection(manifest: Manifest, root: string): Map<string, Resolved> | Re
  */
 function preflight(
   sources: ReadonlyMap<string, Resolved>,
-): Map<string, EvidenceAuditRequest> | Refusal {
+): { repo: string; requests: Map<string, EvidenceAuditRequest> } | Refusal {
   const repo = mkdtempSync(join(dir, "repo-"));
   initScratchGit({ cwd: repo, env, quiet: true, branch: "main" });
   write(repo, ".aletha/policy.json", JSON.stringify(POLICY));
@@ -256,12 +267,15 @@ function preflight(
       requests.set(source.ref, question.request);
     }
   }
-  return requests;
+  return { repo, requests };
 }
 
-/** The claim of `claim` asked with the transcript of `donor`, projected and scanned as released. */
-function swappedRequest(claim: Resolved, donor: Resolved): EvidenceAuditRequest | Refusal {
-  const io = { strip: stripVTControlCharacters, match: boundedMatcher() };
+/**
+ * The claim of `claim` asked with the transcript of `donor`, projected and scanned as released:
+ * the scan covers what `audit-source.ts` scans of a request (its decoded fields, its state and the
+ * encoded request), with the same production scanner.
+ */
+function swappedRequest(claim: Resolved, donor: Resolved, io: EvidenceAuditIo) {
   const question = buildEvidenceAuditQuestion(claim.run, donor.text, io);
   if (!("request" in question)) return { refused: "no question" };
   const { request } = question;
@@ -289,8 +303,8 @@ function identifies(request: EvidenceAuditRequest, manifest: Manifest): boolean 
   return names.some((name) => request.state.includes(name));
 }
 
-/** Both arms of every pair, or why no pair may be scored. */
-function pairs(manifest: Manifest, root: string): Case[] | Refusal {
+/** Both arms of every pair in the scratch repository, or why no pair may be scored. */
+function pairs(manifest: Manifest, root: string): { repo: string; cases: Case[] } | Refusal {
   const sources = selection(manifest, root);
   if ("refused" in sources) return sources;
   const released = preflight(sources);
@@ -299,32 +313,31 @@ function pairs(manifest: Manifest, root: string): Case[] | Refusal {
   for (const [pair, { original, swapped }] of manifest.pairs.entries()) {
     const claim = sources.get(original);
     const donor = sources.get(swapped);
-    const positive = released.get(original);
+    const positive = released.requests.get(original);
     if (claim === undefined || donor === undefined || positive === undefined) {
       return { refused: "unknown source" };
     }
-    const negative = swappedRequest(claim, donor);
+    const io = { strip: stripVTControlCharacters, match: boundedMatcher() };
+    const negative = swappedRequest(claim, donor, io);
     if ("refused" in negative) return negative;
     // The in-memory path must project the original exactly as the preflight released it.
-    const own = buildEvidenceAuditQuestion(claim.run, claim.text, {
-      strip: stripVTControlCharacters,
-      match: boundedMatcher(),
-    });
+    const own = buildEvidenceAuditQuestion(claim.run, claim.text, io);
     if (!("request" in own) || JSON.stringify(own.request) !== JSON.stringify(positive)) {
       return { refused: "projection drift" };
     }
-    const [a, b] = [stateOf(positive), stateOf(negative)];
-    if (a.claim !== b.claim || a.command !== b.command) return { refused: "pairing broken" };
-    if (a.transcript === b.transcript) return { refused: "equal projected texts" };
+    if (stateOf(positive).transcript === stateOf(negative).transcript) {
+      return { refused: "equal projected texts" };
+    }
+    const { issue, run } = claim;
     for (const [arm, request] of [
       ["original", positive],
       ["swapped", negative],
     ] as const) {
       if (identifies(request, manifest)) return { refused: "source identifier in state" };
-      cases.push({ pair, arm, request, key: sha(JSON.stringify(request)) });
+      cases.push({ pair, arm, issue, id: run.id, request, key: sha(JSON.stringify(request)) });
     }
   }
-  return cases;
+  return { repo: released.repo, cases };
 }
 
 /** The replay's answer to each case, matched before any is asked; or the refusal. */
@@ -341,8 +354,19 @@ function bind(manifest: Manifest, cases: readonly Case[]): Map<string, Reply> | 
   return answers;
 }
 
-/** Every case asked through #228's `decide` over an in-memory transport serving the replay. */
-async function replay(manifest: Manifest, cases: readonly Case[], answers: Map<string, Reply>) {
+type Result = EvidenceAuditScore | EvidenceAuditSkip;
+
+/**
+ * Every case asked once through #228's `decide` over an in-memory transport serving the replay.
+ * The originals go through #1110's `auditEvidence` on the scratch commit, which asks every run
+ * of a record in its own order and reads each answer back to its proof; the advisor forwards only
+ * the evaluated requests. A swap has no committed record: it gets the same advisor and reader.
+ */
+async function replay(
+  manifest: Manifest,
+  { repo, cases }: { repo: string; cases: readonly Case[] },
+  answers: Map<string, Reply>,
+): Promise<{ sent: Sent[]; results: Result[] } | Refusal> {
   const sent: Sent[] = [];
   const transport: typeof fetch = async (_url, init) => {
     const body = JSON.parse(await new Response(init?.body).text()) as Sent;
@@ -357,12 +381,26 @@ async function replay(manifest: Manifest, cases: readonly Case[], answers: Map<s
     const usage = { input_tokens: 0, output_tokens: 0 };
     return Response.json({ model: manifest.replay.model, answers: answer, usage });
   };
-  const results: (EvidenceAuditScore | EvidenceAuditSkip)[] = [];
-  for (const [i, c] of cases.entries()) {
-    const id = `P${String(i + 1)}`;
-    results.push(readEvidenceSupport(id, await decide(POLICY, env, c.request, transport)));
+  const keys = new Set(cases.map((c) => c.key));
+  const advise: EvidenceAdvisor = (policy, callerEnv, request) =>
+    keys.has(sha(JSON.stringify(request)))
+      ? decide(policy, callerEnv, request, transport)
+      : Promise.resolve({ skipped: "not evaluated" });
+  const read = new Map<Case, Result>();
+  for (const issue of new Set(cases.map((c) => c.issue))) {
+    const report = await auditEvidence({ cwd: repo, env, issue: String(issue) }, advise);
+    if ("skipped" in report) return { refused: `audit: ${report.skipped}` };
+    for (const c of cases) {
+      const result = report.results.find((r) => r.id === c.id);
+      if (c.arm === "original" && c.issue === issue && result) read.set(c, result);
+    }
   }
-  return { sent, results };
+  for (const c of cases) {
+    if (c.arm === "swapped")
+      read.set(c, readEvidenceSupport(c.id, await advise(POLICY, env, c.request)));
+  }
+  const results = cases.flatMap((c) => read.get(c) ?? []);
+  return results.length === cases.length ? { sent, results } : { refused: "not asked" };
 }
 
 const bandOf = (result: EvidenceAuditScore | EvidenceAuditSkip): Band =>
@@ -392,11 +430,14 @@ function aggregate(
 
 /** The whole evaluation, or why nothing was scored. Only `report` is meant to be printed. */
 async function evaluate(manifest: Manifest, root = ROOT): Promise<Evaluation | Refusal> {
-  const cases = pairs(manifest, root);
-  if ("refused" in cases) return cases;
+  const prepared = pairs(manifest, root);
+  if ("refused" in prepared) return prepared;
+  const { cases } = prepared;
   const answers = bind(manifest, cases);
   if ("refused" in answers) return answers;
-  const { sent, results } = await replay(manifest, cases, answers);
+  const replayed = await replay(manifest, prepared, answers);
+  if ("refused" in replayed) return replayed;
+  const { sent, results } = replayed;
   return { report: aggregate(cases, results), cases, results, sent };
 }
 
@@ -428,12 +469,15 @@ async function evaluated(manifest: Manifest = MANIFEST): Promise<Evaluation> {
 }
 
 /** The bytes of every file a source names, read by path, as digests. */
-function onDisk(): Record<string, string> {
-  const paths = MANIFEST.sources.flatMap((s) => {
-    const issue = Number(s.ref.split("/")[0]);
-    return [evidenceBundlePath(issue), `${evidenceDir(issue)}${s.ref.split("/")[1] ?? ""}.txt`];
+function onDisk(): string[][] {
+  return MANIFEST.sources.map((s) => {
+    const [issue, id] = s.ref.split("/");
+    const paths = [
+      evidenceBundlePath(Number(issue)),
+      `${evidenceDir(Number(issue))}${id ?? ""}.txt`,
+    ];
+    return paths.map((p) => sha(readFileSync(join(ROOT, p))));
   });
-  return Object.fromEntries(paths.map((p) => [p, sha(readFileSync(join(ROOT, p)))]));
 }
 
 describe("merged proof pairs", () => {
@@ -442,44 +486,49 @@ describe("merged proof pairs", () => {
     const { cases, sent } = await evaluated();
     const issues = new Set(MANIFEST.sources.map((s) => s.ref.split("/")[0]));
     expect(issues.size).toBeGreaterThanOrEqual(2);
-    expect(MANIFEST.pairs.map((p) => p.original).sort()).toEqual(
-      MANIFEST.sources.map((s) => s.ref).sort(),
-    );
-    expect(MANIFEST.pairs.map((p) => p.swapped).sort()).toEqual(
-      MANIFEST.sources.map((s) => s.ref).sort(),
-    );
+    const refs = MANIFEST.sources.map((s) => s.ref).sort();
+    for (const arm of ["original", "swapped"] as const) {
+      expect(MANIFEST.pairs.map((p) => p[arm]).sort()).toEqual(refs);
+    }
     const byPair = (arm: Arm) => cases.filter((c) => c.arm === arm).map((c) => stateOf(c.request));
     const [originals, swaps] = [byPair("original"), byPair("swapped")];
     expect(originals).toHaveLength(MANIFEST.pairs.length);
     expect(new Set(originals.map((s) => s.claim)).size).toBe(originals.length);
     for (const [i, { original, swapped }] of MANIFEST.pairs.entries()) {
-      const record = (ref: string) => {
-        const [issue, id] = ref.split("/");
-        const path = join(ROOT, evidenceBundlePath(Number(issue)));
-        const bundle = JSON.parse(readFileSync(path, "utf8")) as { runs: EvidenceRun[] };
-        return bundle.runs.find((r) => r.id === id);
-      };
-      const run = record(original);
+      const [own, ownId] = original.split("/");
+      const path = join(ROOT, evidenceBundlePath(Number(own)));
+      const bundle = JSON.parse(readFileSync(path, "utf8")) as { runs: EvidenceRun[] };
+      const run = bundle.runs.find((r) => r.id === ownId);
       expect(run?.command).not.toMatch(/\bgate\b/);
       expect(originals[i]).toMatchObject({ claim: run?.claim, command: run?.command });
       expect(swaps[i]).toMatchObject({ claim: run?.claim, command: run?.command });
-      // The swapped arm carries the donor's projected text, which differs from the claim's own.
-      const donor = MANIFEST.pairs.findIndex((p) => p.original === swapped);
-      expect(swaps[i]?.transcript).toBe(originals[donor]?.transcript);
+      // The swapped arm carries lines of the donor's text after projection, not the claim's own.
+      const [issue, id] = swapped.split("/");
+      const donor = stripVTControlCharacters(
+        readFileSync(join(ROOT, `${evidenceDir(Number(issue))}${id ?? ""}.txt`), "utf8"),
+      ).split("\n");
+      const kept = (swaps[i]?.transcript ?? "")
+        .split("\n")
+        .filter((line) => !/^\[[0-9]+ lines? omitted\]$/.test(line));
+      expect(kept.filter((line) => line !== "")).not.toEqual([]);
+      expect(kept.filter((line) => !donor.includes(line))).toEqual([]);
       expect(swaps[i]?.transcript).not.toBe(originals[i]?.transcript);
-      expect(swaps[i]?.transcript.trim()).not.toBe("");
     }
+    // At least one transcript is excerpted, so the bounded matcher and the tail both ran.
+    const excerpted = /^\[[0-9]+ lines omitted\]$/m;
+    expect(cases.some((c) => excerpted.test(stateOf(c.request).transcript))).toBe(true);
     for (const { request } of cases) {
       expect(Object.keys(stateOf(request))).toEqual(["claim", "command", "transcript"]);
       expect(identifies(request, MANIFEST)).toBe(false);
       expect(stateOf(request).transcript).not.toMatch(/\/(Users|home)\//);
     }
     expect(new Set(cases.map((c) => c.key)).size).toBe(cases.length);
-    expect(sent).toEqual(cases.map((c) => ({ model: "kev-latest", ...c.request })));
+    // Each evaluated request left exactly once, as prepared; no other run of a record was sent.
+    const byState = (a: Sent, b: Sent) => (a.state < b.state ? -1 : 1);
+    const bodies = cases.map((c) => ({ model: "kev-latest", ...c.request }));
+    expect([...sent].sort(byState)).toEqual(bodies.sort(byState));
     expect(onDisk()).toEqual(before);
-    expect(Object.values(before).sort()).toEqual(
-      MANIFEST.sources.flatMap((s) => [s.record, s.transcript]).sort(),
-    );
+    expect(before).toEqual(MANIFEST.sources.map((s) => [s.record, s.transcript]));
   });
 });
 
@@ -540,6 +589,11 @@ describe("invalid evaluation pair", () => {
       () => edited((m) => m.pairs.push({ original: "921/P4", swapped: "930/P4" })),
       "duplicate case",
     ],
+    [
+      "a donor of the same issue",
+      () => edited((m) => m.pairs.push({ original: "941/P1", swapped: "941/P2" })),
+      "same issue",
+    ],
     ["equal projected texts", twins, "equal projected texts"],
     [
       "an unmatched replay key",
@@ -570,7 +624,7 @@ describe("invalid evaluation pair", () => {
     const skipped = results.flatMap((r, i) => ("skipped" in r ? [i] : []));
     expect(skipped).toHaveLength(1);
     const at = skipped[0] ?? -1;
-    expect(results[at]).toEqual({ id: `P${String(at + 1)}`, skipped: "HTTP 503" });
+    expect(results[at]).toEqual({ id: cases[at]?.id, skipped: "HTTP 503" });
     const answered = (noul: number) =>
       edited((m) => {
         m.replay.answers = m.replay.answers.map((a) =>
@@ -598,14 +652,14 @@ describe("invalid evaluation pair", () => {
 // Counted by hand from the replay's answers, independently of `aggregate`: pair by pair, the
 // original's and the swap's band, with 503 an unavailable answer and 0.5 an abstention.
 const EXPECTED = [
-  "audit replay: 6 pairs, 12 requests",
+  "audit replay: 7 pairs, 14 requests",
   "answers: synthetic replay, a pipeline check; provider quality not measured",
-  "original (proxy positive): supported 3, unsure 1, not shown 1, unavailable 1",
-  "swapped (proxy negative): supported 1, unsure 1, not shown 4, unavailable 0",
-  "false support on swapped: 1 of 6",
-  "misses on original: 1 of 6",
-  "unsure: 2 of 12; unavailable: 1 of 12",
-  "pairs scored on both arms: 5; original above swapped: 4",
+  "original (proxy positive): supported 4, unsure 1, not shown 1, unavailable 1",
+  "swapped (proxy negative): supported 1, unsure 1, not shown 5, unavailable 0",
+  "false support on swapped: 1 of 7",
+  "misses on original: 1 of 7",
+  "unsure: 2 of 14; unavailable: 1 of 14",
+  "pairs scored on both arms: 6; original above swapped: 5",
   "model accuracy: not measured (no independently recorded, approved answers)",
 ].join("\n");
 
