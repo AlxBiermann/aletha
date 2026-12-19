@@ -6,6 +6,7 @@ import {
   type DecisionResult,
   decisionRequestSchema,
   parseDecisionResponse,
+  parseDecisionUsage,
 } from "./index.ts";
 
 const noul: DecisionQuestion = { type: "noul", instructions: "Is the parcel late?" };
@@ -269,5 +270,47 @@ describe("rejects malformed answers", () => {
     expect(
       parseDecisionResponse(parsed, { ...reply, answers: { ...answers, ...edit } }),
     ).toBeUndefined();
+  });
+});
+
+describe("projects reported usage", () => {
+  const reported = { model: reply.model, input: 12345, output: 17 };
+
+  it("keeps the answering model and both counts, whatever was asked", () => {
+    expect(parseDecisionUsage(reply)).toStrictEqual(reported);
+    const unoffered = { ...reply, answers: { ...answers, route: { ...route, choice: "sea" } } };
+    expect(parseDecisionResponse(decisionRequestSchema.parse(request), unoffered)).toBeUndefined();
+    expect(parseDecisionUsage(unoffered)).toStrictEqual(reported);
+  });
+
+  it("keeps two reported zeros as counts", () => {
+    const zeros = { input_tokens: 0, output_tokens: 0 };
+    expect(parseDecisionUsage({ ...reply, usage: zeros })).toStrictEqual({
+      model: reply.model,
+      input: 0,
+      output: 0,
+    });
+  });
+
+  it.each([
+    ["null envelope", null],
+    ["missing model", { answers, usage }],
+    ["blank model", { ...reply, model: " " }],
+    ["no usage", { model: reply.model, answers }],
+    ["null usage", { ...reply, usage: null }],
+    ["missing input count", { ...reply, usage: { output_tokens: 17 } }],
+    ["missing output count", { ...reply, usage: { input_tokens: 12345 } }],
+    ["negative output", { ...reply, usage: { ...usage, output_tokens: -1 } }],
+    ["fractional input", { ...reply, usage: { ...usage, input_tokens: 0.5 } }],
+    ["unsafe output count", { ...reply, usage: { ...usage, output_tokens: 2 ** 53 } }],
+    ["string output count", { ...reply, usage: { ...usage, output_tokens: "17" } }],
+    ["null input count", { ...reply, usage: { ...usage, input_tokens: null } }],
+    ["extra usage field", { ...reply, usage: { ...usage, cache_read_tokens: 1 } }],
+    ["inherited counts", { ...reply, usage: Object.create(usage) as unknown }],
+    ["generated text", { ...reply, text: "advice" }],
+    ["malformed answer", { ...reply, answers: { ...answers, late: { ...late, noul: 2 } } }],
+    ["no answers", { ...reply, answers: {} }],
+  ])("reports nothing for %s", (_, invalid) => {
+    expect(parseDecisionUsage(invalid)).toBeUndefined();
   });
 });
