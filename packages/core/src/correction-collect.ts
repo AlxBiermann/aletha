@@ -1,5 +1,7 @@
-import { UNCLASSIFIED } from "./correction.ts";
+import { CORRECTIONS_PATH, UNCLASSIFIED } from "./correction.ts";
 import type { Correction } from "./correction.ts";
+import { commentReader } from "./correction-untagged.ts";
+import type { UntaggedCandidate, UntaggedCommit } from "./correction-untagged.ts";
 import { EVIDENCE_ROOTS } from "./evidence.ts";
 import { MUST_RESOLVE, ReviewError, parseReviewRecord, reviewRecordIssue } from "./review.ts";
 import type { ReviewFinding } from "./review.ts";
@@ -86,6 +88,11 @@ export interface CollectResult {
   readonly entries: Correction[];
   /** One `<path> at <sha7>: <first problem>` per added review record that does not parse. */
   readonly skipped: string[];
+}
+
+/** `CollectResult` plus, per commit with any, the added comment lines without a workaround tag. */
+export interface UntaggedCollectResult extends CollectResult {
+  readonly untagged: UntaggedCommit[];
 }
 
 /**
@@ -209,19 +216,24 @@ function scanAddedLines(diff: string, visit: VisitAddition): void {
   }
 }
 
+function taggedComment(path: string, line: number, text: string): AddedComment | null {
+  const match = TAGGED_COMMENT.exec(text);
+  const tag = match?.[1];
+  if (match === null || tag === undefined) return null;
+  const remark = text
+    .slice(match.index + match[0].length)
+    .replace(/\s*(?:\*\/|-->)\s*$/, "")
+    .replace(/^[\s:-]+/, "")
+    .trimEnd();
+  return { path, line, tag, remark };
+}
+
 /** Tagged comment lines added in `git diff-tree -p -U0 --src-prefix=a/ --dst-prefix=b/` output. */
 export function addedWorkaroundComments(diff: string): AddedComment[] {
   const comments: AddedComment[] = [];
   scanAddedLines(diff, (path, line, text) => {
-    const match = TAGGED_COMMENT.exec(text);
-    const tag = match?.[1];
-    if (match === null || tag === undefined) return;
-    const remark = text
-      .slice(match.index + match[0].length)
-      .replace(/\s*(?:\*\/|-->)\s*$/, "")
-      .replace(/^[\s:-]+/, "")
-      .trimEnd();
-    comments.push({ path, line, tag, remark });
+    const comment = taggedComment(path, line, text);
+    if (comment !== null) comments.push(comment);
   });
   return comments;
 }
@@ -267,6 +279,18 @@ function revertCorrection(commit: CollectedCommit, github: GithubRepo | null): C
   };
 }
 
+/** The GitHub blob URL of an added line at its commit, or `<sha>:<path>:<line>` without GitHub. */
+function lineSource(
+  commit: CollectedCommit,
+  { path, line }: Pick<AddedComment, "path" | "line">,
+  github: GithubRepo | null,
+): string {
+  const encoded = path.split("/").map(encodeURIComponent).join("/");
+  return github === null
+    ? `${commit.sha}:${path}:${String(line)}`
+    : `https://github.com/${github.owner}/${github.repo}/blob/${commit.sha}/${encoded}#L${String(line)}`;
+}
+
 /**
  * The `unclassified` queue entry for a workaround comment a commit added; `source` is the GitHub
  * blob URL of the line at that commit, or `<sha>:<path>:<line>` without GitHub; the note is
@@ -278,11 +302,7 @@ function workaroundCorrection(
   github: GithubRepo | null,
 ): Correction {
   const line = String(comment.line);
-  const path = comment.path.split("/").map(encodeURIComponent).join("/");
-  const source =
-    github === null
-      ? `${commit.sha}:${comment.path}:${line}`
-      : `https://github.com/${github.owner}/${github.repo}/blob/${commit.sha}/${path}#L${line}`;
+  const source = lineSource(commit, comment, github);
   return {
     date: commit.date,
     class: UNCLASSIFIED,
@@ -294,6 +314,31 @@ function workaroundCorrection(
         `${comment.tag} comment added`,
       ),
     rule: null,
+  };
+}
+
+/** An added comment line without a tag: its text, apart from its identity and proposed row. */
+function untaggedCandidate(
+  commit: CollectedCommit,
+  at: Pick<AddedComment, "path" | "line">,
+  text: string,
+  github: GithubRepo | null,
+): UntaggedCandidate {
+  const { sha, date } = commit;
+  const source = lineSource(commit, at, github);
+  const where = `${at.path}:${String(at.line)}`;
+  return {
+    text,
+    identity: { sha, date, path: at.path, line: at.line, source },
+    row: {
+      date,
+      class: UNCLASSIFIED,
+      source,
+      note:
+        SIGNAL_PREFIXES["workaround comment"] +
+        safeNote(`comment added in ${where}: ${text}`, "comment added"),
+      rule: null,
+    },
   };
 }
 
@@ -363,6 +408,39 @@ function collectReview(
   }
 }
 
+interface Walk {
+  readonly history: CommitHistory;
+  readonly scope: CollectScope;
+  readonly result: CollectResult;
+}
+
+/**
+ * One commit's entries into `walk.result`, from one read of its diff. With `untagged`, also its
+ * added comment lines without a tag, outside the default queue path too; a tagged line is never one.
+ */
+function collectCommit(
+  commit: CollectedCommit,
+  { history, scope, result }: Walk,
+  untagged: UntaggedCandidate[] | null,
+): void {
+  const roots = scope.roots ?? EVIDENCE_ROOTS;
+  if (isRevertCommit(commit)) result.entries.push(revertCorrection(commit, scope.github));
+  const project = untagged === null ? null : { into: untagged, read: commentReader() };
+  scanAddedLines(history.diff(commit.sha), (path, line, text) => {
+    if (scope.skipPaths.has(path) || roots.some((root) => path.startsWith(root))) return;
+    const tagged = taggedComment(path, line, text);
+    if (tagged !== null) result.entries.push(workaroundCorrection(commit, tagged, scope.github));
+    if (project === null || path === CORRECTIONS_PATH) return;
+    const comment = project.read(path, line, text);
+    if (tagged === null && comment !== null) {
+      project.into.push(untaggedCandidate(commit, { path, line }, comment, scope.github));
+    }
+  });
+  for (const review of history.addedReviews(commit.sha)) {
+    collectReview(commit, review, scope, result);
+  }
+}
+
 /**
  * Queue entries for `commits` (oldest first) whose committer date is `since` or later, all of
  * class `unclassified`: per revert commit one entry noted `revert: …`, then one entry noted
@@ -376,18 +454,32 @@ export function collectCorrections(
   history: CommitHistory,
   scope: CollectScope,
 ): CollectResult {
-  const roots = scope.roots ?? EVIDENCE_ROOTS;
-  const result: CollectResult = { entries: [], skipped: [] };
+  const walk: Walk = { history, scope, result: { entries: [], skipped: [] } };
+  for (const commit of commits) {
+    if (commit.date >= since) collectCommit(commit, walk, null);
+  }
+  return walk.result;
+}
+
+/**
+ * `collectCorrections` from the same walk and diff reads, plus the projection of each added
+ * comment line without a workaround tag (`commentReader` in `correction-untagged.ts` names its
+ * lexical limits), by commit; commits without one are left out. It never adds them to `entries`.
+ */
+export function collectCorrectionsWithUntagged(
+  commits: readonly CollectedCommit[],
+  since: string,
+  history: CommitHistory,
+  scope: CollectScope,
+): UntaggedCollectResult {
+  const result: UntaggedCollectResult = { entries: [], skipped: [], untagged: [] };
+  const walk: Walk = { history, scope, result };
   for (const commit of commits) {
     if (commit.date < since) continue;
-    if (isRevertCommit(commit)) result.entries.push(revertCorrection(commit, scope.github));
-    for (const comment of addedWorkaroundComments(history.diff(commit.sha))) {
-      const quoted = roots.some((root) => comment.path.startsWith(root));
-      if (quoted || scope.skipPaths.has(comment.path)) continue;
-      result.entries.push(workaroundCorrection(commit, comment, scope.github));
-    }
-    for (const review of history.addedReviews(commit.sha)) {
-      collectReview(commit, review, scope, result);
+    const candidates: UntaggedCandidate[] = [];
+    collectCommit(commit, walk, candidates);
+    if (candidates.length > 0) {
+      result.untagged.push({ sha: commit.sha, date: commit.date, candidates });
     }
   }
   return result;
