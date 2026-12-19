@@ -104,25 +104,27 @@ keep the app and smoke contract but use [native manifests](#fixtures-outside-jav
   over the Chrome DevTools Protocol instead (**Electron** below).
 - **CI job `fixtures`** (`.github/workflows/fixtures.yml`, protected): on `pull_request` and push
   to `main` when `fixtures/reference/**` or the workflow changes, weekly and by hand (runner image
-  drift). A `discover` job lists the folders (failing closed on a name that is not lower-case
-  kebab-case); `fixtures` runs one matrix job per folder with `fail-fast: false`: checkout without
-  persisted credentials, pnpm and Node pinned by the same SHAs as `gate.yml`, no dependency cache,
-  `install --frozen-lockfile --ignore-scripts` with the network (pnpm's lockfile verification
-  against its supply-chain policies runs there), then the smoke under `xvfb-run`; green only when
-  the last line is `smoke ok: <name>`; 10 minutes. It runs PR code (the fixture's packages and
+  drift). `discover` pairs each folder with its package manager (see [Discovery](#fixtures-outside-javascript)).
+  `fixtures` runs one matrix job per folder with `fail-fast: false`, checkout without persisted
+  credentials and pinned setup actions. JavaScript fixtures run `pnpm install --frozen-lockfile --ignore-scripts`
+  with the network (pnpm's lockfile verification against its supply-chain policies runs there),
+  then the smoke under `xvfb-run`. Python fixtures check the lock, install wheels with uv and run
+  `node smoke.mjs` directly. Both paths require exit 0 and `smoke ok: <name>` as the last line
+  within 10 minutes. The job runs PR code (the fixture's packages and
   `smoke.mjs`) and has nothing worth stealing: no secret, no cache, `contents: read` only, and no
   step gets the token. It is advisory, not a required check: a path-filtered workflow never
   reports on a PR that does not touch it, and a required check that never reports blocks the
   merge.
 - **CI job `audit`** (`.github/workflows/fixtures.yml`, #266): one matrix job `audit (<name>)` per
-  folder the `discover` job lists, so a new fixture is audited without an edit. It runs
-  `pnpm --dir "fixtures/reference/$FIXTURE" audit --audit-level high` against the fixture's own
-  lockfile, with the same triggers, pinned actions and read-only token (no step gets it) as
-  `fixtures`, no dependency step and no cache; 10 minutes. Since #357 a second schedule,
+  folder the `discover` job lists, with pinned actions and the same read-only permissions as
+  `fixtures`, no dependency install and no cache; 10 minutes. JavaScript fixtures run
+  `pnpm --dir "fixtures/reference/$FIXTURE" audit --audit-level high` against their own lockfile.
+  Python fixtures run `uv audit --locked --no-build` including development dependencies. A finding,
+  stale lockfile or service failure turns the Python job red. Since #357 a second schedule,
   `cron: "27 5 * * 0,2-6"`, covers the six days the weekly one (`17 5 * * 1`) does not: the audits
   run daily, the smokes (`fixtures`, skipped on that cron by `github.event.schedule`) weekly as
-  before; with three fixtures about 4 billed minutes a day. An advisory that does not apply is
-  ignored in that fixture's protected `pnpm-workspace.yaml` (`auditConfig.ignoreGhsas`). It fails
+  before. An npm advisory that does not apply is ignored in that fixture's protected
+  `pnpm-workspace.yaml` (`auditConfig.ignoreGhsas`). The pnpm audit fails
   closed with an `::error::` line naming the fixture: a high or critical advisory (non-zero exit
   after pnpm's `Severity:` line) is red with the counts, pnpm's table above naming each package,
   advisory and GHSA link; a non-zero exit without `Severity:` (registry or audit endpoint
@@ -332,11 +334,14 @@ detect JavaScript and plan an ESLint step, and would send the app through pnpm-o
 its toolchain was installed. Browser assets and the Node smoke need no npm dependencies. The
 root workspace still contains only `packages/*`. No agent hints belong in the app.
 
-- **Discovery.** Today `fixtures.yml` checks out and lists only `fixtures/reference/*/package.json`.
-  The Python job (#819) must add `fixtures/reference/*/pyproject.toml` to both the sparse checkout
-  and discovery, validate the same lower-case kebab-case folder names and route them to uv, not
-  pnpm. Each subsequent stack adds its own manifest and installer together. Until #819 there
-  is no Python matrix entry.
+- **Discovery.** `fixtures.yml` checks out `fixtures/reference/*/package.json` and
+  `fixtures/reference/*/pyproject.toml` with their lockfiles and the pnpm workspace file.
+  A lower-case kebab-case folder must hold one complete set: `package.json`, `pnpm-workspace.yaml`
+  and `pnpm-lock.yaml` select pnpm; `pyproject.toml` and `uv.lock` select uv. Mixed, incomplete
+  or missing sets fail discovery. Discovery reads all fixture folders from Git's index, so even
+  removing both Python project files cannot hide an app from the sparse checkout's checks.
+  Symlinks and submodules are refused under `fixtures/reference/`. Both matrices use the same list.
+  Each subsequent stack adds its own manifest and installer together.
 - **Ownership.** Add each stack's manifest and lockfile patterns to `.aletha/policy.json` and
   regenerate `.github/CODEOWNERS` with `node tools/gate/checks/codeowners.mjs --write`. For uv
   these are `fixtures/reference/*/pyproject.toml` and `fixtures/reference/*/uv.lock`. They decide
@@ -351,15 +356,15 @@ root workspace still contains only `packages/*`. No agent hints belong in the ap
 - **Clean replay versus install.** Offline `gate-exec` can check workspace exclusion, ownership,
   absence of agent files, the driver contract, the gate rows `init` generates from the native
   files and failure without prerequisites. It cannot verify `uv.lock` against `pyproject.toml`,
-  install or run Python. In #819 the networked, read-only `fixtures (python-web)` job checks
-  `uv lock --check`, runs `uv sync --frozen --no-install-workspace --no-build` and checks the
-  smoke's exit and last line. Use a fresh `UV_PROJECT_ENVIRONMENT` outside the checkout for
-  both install and smoke, never a `.venv` supplied by the pull request. As with the gate
-  toolchain, no workspace builds, source builds, credentials or shared cache.
-- **Audit.** Route `audit (python-web)` in #819 to the toolchain's own `uv audit --locked` in
-  the fixture. Include development groups, use the same read-only isolation and keep failures
-  visible, including an unavailable advisory service. Do not audit a dummy npm lockfile. Each
-  later stack names its native audit or explicitly excludes the fixture by name.
+  install or run Python. The networked, read-only `fixtures (python-web)` job checks
+  `uv lock --check --no-build` first because `--frozen` alone accepts a stale lockfile. It runs
+  `uv sync --frozen --no-install-workspace --no-build` and checks the smoke's exit and last line.
+  Setup probes Python outside the checkout. Install and smoke share a fresh `UV_PROJECT_ENVIRONMENT`
+  under the runner's temp directory, never a `.venv` supplied by the pull request. No workspace
+  builds, source builds, credentials or shared cache.
+- **Audit.** `audit (python-web)` runs `uv audit --locked --no-build` in the fixture with the
+  same isolation and its own fresh environment path. The default covers all dependency groups,
+  including `dev`. Each later stack names its native audit or explicitly excludes the fixture by name.
 
 **Local verification.** In a scratch copy, run the install above in
 `fixtures/reference/python-web/`, then `node smoke.mjs`. From the copy root run
