@@ -62,6 +62,7 @@ export {
 } from "./correction.ts";
 export type { Correction, Occurrence } from "./correction.ts";
 export * from "./correction-shortlist.ts";
+export * from "./correction-suggest.ts";
 export {
   CorrectionProposalError,
   PROPOSALS_DIR,

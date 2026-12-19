@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "issue": 1104,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Two independently guarded Choices reverse serialized options and preserve identity for numeric names, constructor, one class and 255 classes",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/correction-suggest.test.ts -t 'opposite wire orders'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1104/P1.txt",
+      "sourceHash": "ab36420b7d86c73bab83fdcd66e18e1cd9db0757653e2503c7dc4f3ef545674f",
+      "changeHash": "3872c58f7ea6aed33b201265a45bd565bca73c53524d22362e651cdcf8878fab"
+    },
+    {
+      "id": "P2",
+      "claim": "Refuse blank notes, omit empty and reserved queues and send only shortlisted names and notes, preserving duplicates and isolating instruction-shaped data",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/correction-suggest.test.ts -t 'suggestion text boundary'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1104/P2.txt",
+      "sourceHash": "ab36420b7d86c73bab83fdcd66e18e1cd9db0757653e2503c7dc4f3ef545674f",
+      "changeHash": "3872c58f7ea6aed33b201265a45bd565bca73c53524d22362e651cdcf8878fab"
+    },
+    {
+      "id": "P3",
+      "claim": "Reordered answers agreeing by class use the lower selected probability including 0.7 regardless of confidence",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/correction-suggest.test.ts -t 'same class both ways'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1104/P3.txt",
+      "sourceHash": "ab36420b7d86c73bab83fdcd66e18e1cd9db0757653e2503c7dc4f3ef545674f",
+      "changeHash": "3872c58f7ea6aed33b201265a45bd565bca73c53524d22362e651cdcf8878fab"
+    },
+    {
+      "id": "P4",
+      "claim": "Either order vetoes a weak selection or a no, unsure or exactly 0.7 companion",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/correction-suggest.test.ts -t 'either order vetoes'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1104/P4.txt",
+      "sourceHash": "ab36420b7d86c73bab83fdcd66e18e1cd9db0757653e2503c7dc4f3ef545674f",
+      "changeHash": "3872c58f7ea6aed33b201265a45bd565bca73c53524d22362e651cdcf8878fab"
+    },
+    {
+      "id": "P5",
+      "claim": "Disagreement abstains; failed or mismatched batches skip even beside a strong first answer",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/correction-suggest.test.ts -t 'no one-sided suggestion'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1104/P5.txt",
+      "sourceHash": "ab36420b7d86c73bab83fdcd66e18e1cd9db0757653e2503c7dc4f3ef545674f",
+      "changeHash": "3872c58f7ea6aed33b201265a45bd565bca73c53524d22362e651cdcf8878fab"
+    },
+    {
+      "id": "P6",
+      "claim": "Existing correction queue and report eligibility remain independent of advice",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs correct",
+      "expectExit": 0,
+      "expectOutput": "drive correct: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1104/P6.txt",
+      "sourceHash": "ab36420b7d86c73bab83fdcd66e18e1cd9db0757653e2503c7dc4f3ef545674f",
+      "changeHash": "3872c58f7ea6aed33b201265a45bd565bca73c53524d22362e651cdcf8878fab"
+    }
+  ]
+}
