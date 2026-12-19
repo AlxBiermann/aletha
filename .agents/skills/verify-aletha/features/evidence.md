@@ -185,6 +185,18 @@ status: verified
   index, a symlink or a later commit; any unsafe input, unsafe pattern, secret-shaped text (Stage
   0's families, kept equal by `audit-scan.test.ts`) or failed scan skips the whole result. The
   drive does not reach it; `audit-source.test.ts` pins every case on scratch histories.
+- Evidence audit offline evaluation (#1111, `docs/architecture/evidence.md`, "Evidence audit
+  offline evaluation"): `fixtures/evidence/audit-eval.json` references six merged proof runs of
+  this repository by issue, proof id and sha256, pairs each claim with its own transcript and
+  with another issue's, and replays synthetic answers keyed by the sha256 of each exact request.
+  `packages/cli/src/evidence/audit-eval.test.ts` reads the runs by path, releases the originals
+  through `prepareEvidenceAudit` on a scratch commit of their bytes, builds the swaps in memory
+  with the same projection and scan, asks each request once through `decide` over an in-memory
+  transport and prints only the aggregate (`audit replay: 6 pairs, …`, ending in
+  `model accuracy: not measured`). Recipe: `pnpm exec vitest run --config vitest.config.ts
+  packages/cli/src/evidence/audit-eval.test.ts`; a changed projection or source byte changes a
+  request's sha256, and the evaluation refuses (`unmatched replay key`, `digest mismatch`) until
+  the manifest is updated by hand. The drive does not reach it.
 - Local mode (#925, `docs/architecture/local-mode.md`): every command keeps its files under the
   state root (`stateRoot`, read in `ticketBranch`): the work tree when it holds
   `.aletha/policy.json` (then everything above holds byte for byte), else the repository's local

@@ -326,3 +326,34 @@ authorizeHosted?, extraScan? })` (`packages/cli/src/evidence/audit-source.ts`, e
   number is advice for ordering and review, never evidence of success (#232). The scan and the
   request are built by the CLI that runs: run a trusted, installed `aletha`, since a branch's own
   build decides what it scans and sends. This repository is opted out (no `decisionModel`).
+- **Evidence audit offline evaluation (#1111, K-3).** `fixtures/evidence/audit-eval.json` names
+  six merged proof runs of this repository by `<issue>/<P-id>` (#921, #922, #926, #930, #932,
+  #941: refusals and one acceptance with distinct, specific claims; no gate run, no transcript
+  with a home path), the sha256 of each record and transcript, six pairs and a replay; it holds no
+  transcript. `packages/cli/src/evidence/audit-eval.test.ts` reads the files by path from the
+  checkout (no history, branch, session or the PR under test), checks digests, the record by
+  `parseEvidenceBundle`, the proof id and its transcript binding, and commits their exact bytes
+  to a scratch repository whose base policy opts in to a loopback model, so `prepareEvidenceAudit`
+  (#1109: consent, scans, bounded matcher, #1108's projection) releases each **original**
+  request. The **swapped** arm keeps a pair's claim and command and takes another issue's
+  transcript in memory, through the same projection, matcher and secret scan; the in-memory
+  projection of the original must equal the released one. Each request goes once through #228's
+  `decide` to an in-memory transport and back through `readEvidenceSupport`. The replay answers
+  by the sha256 of the exact request, never by pair, arm or label. Missing source, digest
+  mismatch, unknown proof id, self-swap, duplicate case, equal projected texts and an unmatched or
+  unused replay key each refuse before any request; an unavailable answer stays unavailable,
+  never a success or a zero. **Result** (synthetic, a pipeline check):
+
+  |arm|supported|unsure|not shown|unavailable|
+  |---|---|---|---|---|
+  |original (proxy positive)|3|1|1|1|
+  |swapped (proxy negative)|1|1|4|0|
+
+  False support on swapped 1 of 6, misses on original 1 of 6, unsure 2 of 12, unavailable 1 of 12;
+  5 pairs scored on both arms, the original above its swap in 4. These numbers are the replay's
+  hand-written controls (a false support, a miss, an abstention at 0.5 and an HTTP 503) passed
+  through the real pipeline, twice, with fetch and TCP trapped and no key: they show the
+  pairing, binding and counting work. **Not measured:** model accuracy. No provider was asked and
+  no independently recorded, approved answers exist; an original pairing is a proxy positive, not
+  ground truth, and six pairs could not bound a rate anyway. A real measurement needs answers
+  recorded from a provider under the consent above, on transcripts cleared for disclosure.
