@@ -48,7 +48,7 @@ function, a bad assignment, an import of `reference_app.web` and an import of `f
 - Run the install and drive in a scratch copy or set `UV_PROJECT_ENVIRONMENT` to an absolute
   path outside this checkout for both. The driver uses that environment (default `.venv` under
   the fixture) without copying it. The generated rules step may fetch pinned ast-grep on first use.
-- Locked Ruff 0.17.8 reports `PLR0913` in text and `ruff/too-many-parameters` in the ratchet.
+- Locked Ruff 0.17.8 reports `PLR0913` in JSON and `ruff/too-many-parameters` in the ratchet.
   The driver checks both on the same probe.
 - `drive.mjs doctor` checks the driver contract without needing Python. Only the full local
   drive needs the install. Clean proof replay checks `init` and refusal without an install,

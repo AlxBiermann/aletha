@@ -202,9 +202,18 @@ function preset(environment) {
   gate("ratchet", 1, [`${probe}: ruff/too-many-parameters 1 > 0 allowed`, "gate: RED (ratchet)"]);
   command(
     "uv",
-    ["run", "--no-sync", "ruff", "check", "--config", ".aletha/ratchet/ruff.toml", probe],
+    [
+      "run",
+      "--no-sync",
+      "ruff",
+      "check",
+      "--config",
+      ".aletha/ratchet/ruff.toml",
+      "--output-format=json",
+      probe,
+    ],
     1,
-    ["PLR0913", "5 > 4"],
+    ['"code": "PLR0913"', "5 > 4"],
   );
   write('answer: int = "wrong"');
   gate("mypy", 1, [probe, "Incompatible types in assignment", "gate: RED (mypy)"]);
@@ -212,6 +221,7 @@ function preset(environment) {
     write(`import ${target}`);
     gate("import-linter", 1, [
       "Domain is independent of the web layer BROKEN",
+      `reference_app.domain is not allowed to import ${target}:`,
       `reference_app.domain.probe -> ${target}`,
       "gate: RED (import-linter)",
     ]);
