@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "issue": 1132,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Frozen provenance, digests, independent labels, exact grouping, disjoint whole-group hold-out and both source families verify; a changed label alone changes the score, never the requests or the replay",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/screen-replay.test.ts -t 'frozen screening corpus'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1132/P1.txt",
+      "sourceHash": "2a6a0381ab4f777ddce24f190b6799373003814966ae3b0bc0ec096a42f8e462",
+      "changeHash": "71a7eec6456cd48b7e1c8306c8647d5fae2ff4c252f97f3e57508e8aa81ae892"
+    },
+    {
+      "id": "P2",
+      "claim": "Altered projection, duplicate id, missing, extra, swapped and stale recording, another model, missing question and wrong answer type are each refused before decide or fetch is called, without a score",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/screen-replay.test.ts -t 'screening replay refusals'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1132/P2.txt",
+      "sourceHash": "2a6a0381ab4f777ddce24f190b6799373003814966ae3b0bc0ec096a42f8e462",
+      "changeHash": "71a7eec6456cd48b7e1c8306c8647d5fae2ff4c252f97f3e57508e8aa81ae892"
+    },
+    {
+      "id": "P3",
+      "claim": "Hand-counted controls give exact separate totals for a confident false negative, uncertain review, uncertain workaround, false positive and unavailable answer, move only at band boundaries, miss one in the failing trial; zero positives, proxy-only and synthetic-only data stay not measured",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/screen-replay.test.ts -t 'count missed corrections'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1132/P3.txt",
+      "sourceHash": "2a6a0381ab4f777ddce24f190b6799373003814966ae3b0bc0ec096a42f8e462",
+      "changeHash": "71a7eec6456cd48b7e1c8306c8647d5fae2ff4c252f97f3e57508e8aa81ae892"
+    },
+    {
+      "id": "P4",
+      "claim": "The frozen corpus replays twice offline to the same aggregate, printed as numeric counts by provenance with measured results apart (not measured) and no text or id; the synthetic loopback control saw only its expected keyless requests",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/screen-replay.test.ts --reporter=verbose -t 'frozen screening replay'",
+      "expectExit": 0,
+      "expectOutput": "screening replay: reviews=[0-9]+ lines=[1-9][0-9]*[\\s\\S]*clear-no misses=[0-9]+[\\s\\S]*Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1132/P4.txt",
+      "sourceHash": "2a6a0381ab4f777ddce24f190b6799373003814966ae3b0bc0ec096a42f8e462",
+      "changeHash": "71a7eec6456cd48b7e1c8306c8647d5fae2ff4c252f97f3e57508e8aa81ae892"
+    },
+    {
+      "id": "P5",
+      "claim": "The correct drive still passes in scratch repositories",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs correct",
+      "expectExit": 0,
+      "expectOutput": "drive correct: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1132/P5.txt",
+      "sourceHash": "2a6a0381ab4f777ddce24f190b6799373003814966ae3b0bc0ec096a42f8e462",
+      "changeHash": "71a7eec6456cd48b7e1c8306c8647d5fae2ff4c252f97f3e57508e8aa81ae892"
+    }
+  ]
+}
