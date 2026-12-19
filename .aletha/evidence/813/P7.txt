@@ -1,0 +1,29 @@
+stack: none (no package.json)
+package manager: none (no package.json)
+typescript: no
+build tools: uv (uv.lock)
+harness: none
+ci: none
+created: .agents/skills/create-verification-skill
+created: .aletha/policy.json
+created: .aletha/gate.json
+created: .aletha/corrections.jsonl
+created: .aletha/ratchet/ruff.toml
+created: AGENTS.md
+updated: .gitignore
+created: .aletha/installed.json
+init: 7 created, 1 updated, 0 kept
+next:
+1. Install ruff with `uv add --dev ruff` (init changes no manifest), then create the baseline and commit .aletha/baseline.json:
+   rm -rf .aletha/.cache/ratchet-ruff && mkdir -p .aletha/.cache/ratchet-ruff && ( uv run --no-sync ruff check --config .aletha/ratchet/ruff.toml --ignore-noqa --output-format sarif --output-file .aletha/.cache/ratchet-ruff/ruff.sarif --exit-zero . ) && rm -rf .aletha/.cache/ratchet-aletha-rules && mkdir -p .aletha/.cache/ratchet-aletha-rules && ( node ../../../packages/cli/src/bin.ts rules --out .aletha/.cache/ratchet-aletha-rules/aletha-rules.sarif ) && node ../../../packages/cli/src/bin.ts ratchet update --init --sarif .aletha/.cache/ratchet-ruff/*.sarif .aletha/.cache/ratchet-aletha-rules/*.sarif
+2. Run the `create-verification-skill` skill in your harness: it writes .agents/skills/verify-<app> and drives the app once. Then check the result:
+   node ../../../packages/cli/src/bin.ts verify lint .agents/skills/verify-<app> --require-verified
+3. No harness is wired, so nothing holds a session on a red gate. Wire one (claude, omp, cursor, codex):
+   node ../../../packages/cli/src/bin.ts init --harness <name>
+4. No GitHub Actions workflow was found, so none was written. The required checks aletha/guardrails, aletha/evidence and aletha/feature-map need this workflow as .github/workflows/aletha.yml:
+   node ../../../packages/cli/src/bin.ts gate workflow --cli 'node ../../../packages/cli/src/bin.ts' --root .
+5. Commit what init wrote:
+   git add .agents/skills/create-verification-skill .aletha/policy.json .aletha/gate.json .aletha/corrections.jsonl .aletha/ratchet/ruff.toml AGENTS.md .gitignore .aletha/installed.json && git commit -m "chore: set up aletha"
+6. Run the gate. Until the baseline and the verify skill exist, ratchet, feature-map and map-drift are red, each with its fix:
+   node ../../../packages/cli/src/bin.ts gate run
+true

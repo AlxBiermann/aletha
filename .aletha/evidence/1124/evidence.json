@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "issue": 1124,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Interleaved snapshots update in place, calls replay once, and zero differs from unknown",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/session-usage.test.ts -t 'mixed usage identities'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1124/P1.txt",
+      "sourceHash": "1b479d6bc6798520ed62348090e3fe7a7b38233c02a26441e9770945bce3836c",
+      "changeHash": "35d6eecd1ac61a9087cbbc09fa8c94aad70e4c17c1b790c2c86218fa97795bfc"
+    },
+    {
+      "id": "P2",
+      "claim": "Both read and write refuse malformed or private data; conflicting call IDs fail by line without payloads",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/session-usage.test.ts -t 'advisory usage rejection'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1124/P2.txt",
+      "sourceHash": "1b479d6bc6798520ed62348090e3fe7a7b38233c02a26441e9770945bce3836c",
+      "changeHash": "35d6eecd1ac61a9087cbbc09fa8c94aad70e4c17c1b790c2c86218fa97795bfc"
+    },
+    {
+      "id": "P3",
+      "claim": "Stop and scan retain calls, append only changed snapshots and refuse foreign calls",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/hook/usage.test.ts packages/cli/src/usage/record.test.ts -t 'mixed usage snapshots'",
+      "expectExit": 0,
+      "expectOutput": "Test Files +2 passed[\\s\\S]*Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1124/P3.txt",
+      "sourceHash": "1b479d6bc6798520ed62348090e3fe7a7b38233c02a26441e9770945bce3836c",
+      "changeHash": "35d6eecd1ac61a9087cbbc09fa8c94aad70e4c17c1b790c2c86218fa97795bfc"
+    },
+    {
+      "id": "P4",
+      "claim": "Source evidence accepts mixed calls, then separately rejects a foreign ticket and malformed count without payloads",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs evidence",
+      "expectExit": 0,
+      "expectOutput": "usage\\.jsonl: line [1-9][0-9]*[\\s\\S]*drive evidence: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1124/P4.txt",
+      "sourceHash": "1b479d6bc6798520ed62348090e3fe7a7b38233c02a26441e9770945bce3836c",
+      "changeHash": "35d6eecd1ac61a9087cbbc09fa8c94aad70e4c17c1b790c2c86218fa97795bfc"
+    },
+    {
+      "id": "P5",
+      "claim": "Legacy stop still preserves session counts and gate verdicts",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs hook-stop",
+      "expectExit": 0,
+      "expectOutput": "drive hook-stop: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1124/P5.txt",
+      "sourceHash": "1b479d6bc6798520ed62348090e3fe7a7b38233c02a26441e9770945bce3836c",
+      "changeHash": "35d6eecd1ac61a9087cbbc09fa8c94aad70e4c17c1b790c2c86218fa97795bfc"
+    },
+    {
+      "id": "P6",
+      "claim": "The static gate passes on the reviewed mixed usage reader",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1124/P6.txt",
+      "sourceHash": "f8815abe6a09031114274d02ac71d010bc70c4127b6aee12d6dbe0f000f9a2ea",
+      "changeHash": "35d6eecd1ac61a9087cbbc09fa8c94aad70e4c17c1b790c2c86218fa97795bfc"
+    }
+  ]
+}

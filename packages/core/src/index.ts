@@ -204,15 +204,8 @@ export { EDIT_HOOK_HARNESSES, InitHookError, STOP_HOOK_HARNESSES } from "./init-
 export { hasEditHook, planEditHook, planStopHook, planUserHook } from "./init-hooks.ts";
 export { stopHookPath, stopHookWired, userHookCommands } from "./init-hooks.ts";
 export type { StopHookHarness, StopHookPlan, StopHookRequest } from "./init-hooks.ts";
-export {
-  USAGE_HARNESSES,
-  UsageFileError,
-  parseUsageFile,
-  sessionUsage,
-  usageFileIssues,
-  usageLine,
-} from "./session-usage.ts";
-export type { ModelUsage, UsageHarness, UsageLine } from "./session-usage.ts";
+export type { AdvisoryUsage } from "./advisory-usage.ts";
+export * from "./session-usage.ts";
 export { findFeatureMapDrift, lintFeatureMap, readFeatureMapCovers } from "./feature-map.ts";
 export type {
   FeatureMapCoverage,

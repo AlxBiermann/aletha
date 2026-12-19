@@ -1,12 +1,14 @@
 ---
 covers:
   - "packages/core/src/evidence*"
+  - "packages/core/src/session-usage*"
+  - "packages/core/src/advisory-usage*"
   - "packages/core/src/change-key*"
   - "packages/cli/src/evidence/**"
   - "packages/core/src/policy.*"
   - "packages/cli/src/policy/**"
   - "fixtures/evidence/**"
-last_verified: 2026-12-18
+last_verified: 2026-12-19
 status: verified
 ---
 
@@ -217,7 +219,11 @@ reports every run stale, naming the branch's own change, `rerun` rewrites every 
 `rerun --check --refresh` is refused. Along the way it asserts `evidence check`: red on the
 ticket branch before any run (`evidence.json is missing`), red naming the record, `P3` and its
 capture after the failed output assertion, `evidence ok: 3 run(s) of #1` once every run passes,
-red with a `stale` line per run after the change to `src/app.js`, green again after `rerun`. Then
+red with a `stale` line per run after the change to `src/app.js`, green again after `rerun`.
+Before that edit, `evidence check` accepts a scratch `usage.jsonl` mixing a session with unknown
+and measured advisory calls. A foreign ticket and a malformed output count on the third line each
+exit 1 separately; the driver checks the entire message, including the path and `line 3`, with no
+call data. It removes the scratch file before continuing. Then
 (#915) it writes the receipt pair `.delos/receipts/1.json` and `1.bundle.json`: `evidence check`
 stays `evidence ok: 3 run(s) of #1`; with `.aletha/evidence/evil.mjs` and
 `.delos/receipts/evil.mjs` added it exits 1 naming each with its fix
@@ -332,9 +338,10 @@ tree's `git status --porcelain` stays empty and it gets no `.aletha/`. The temp 
 - The bundle folder may hold only `evidence.json`, `review.json`, `criteria.json` (the proof
   criteria `ticket.mjs start` froze), `summary.md` (the agent's summary for the owner that
   `ticket.mjs ship` puts at the top of the PR body; Stage 0 validates both, the CLI only allows
-  them), `usage.jsonl` (the token usage the stop hook appends, #635; the CLI refuses a file whose
-  lines `parseUsageFile` refuses, each named `.aletha/evidence/<N>/usage.jsonl: line <n>: …`;
-  Stage 0 admits it since #637), `rounds.jsonl` (gated stops and red pre-push runs, #863,
+  them), `usage.jsonl` (the stop hook's session snapshots and optional advisory calls; the CLI
+  validates both against the mixed contract and calls against ticket N, reporting problems as
+  `.aletha/evidence/<N>/usage.jsonl: line <n>: …` without repeating call data; Stage 0 admits the
+  file since #637 without reading its lines), `rounds.jsonl` (gated stops and red pre-push runs, #863,
   `docs/architecture/break-rate.md`; the CLI refuses a file whose lines `parseRoundsFile`
   refuses, each named `.aletha/evidence/<N>/rounds.jsonl: line <n>: …`; Stage 0 admits it
   since #870 without reading the lines) and the run transcripts, also for Stage 0; artifact files

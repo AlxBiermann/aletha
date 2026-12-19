@@ -16,7 +16,7 @@ covers:
   - "packages/core/src/metrics-tokens*"
   - "packages/core/src/metrics-rounds*"
   - "fixtures/metrics/rounds/**"
-last_verified: 2026-12-18
+last_verified: 2026-12-19
 status: verified
 ---
 
@@ -45,7 +45,8 @@ status: verified
   `ci_minutes_per_change` stay empty: not measured, except the flake-rate, lead-time and
   CI-minutes groups with `--github`.
 - The token columns come from git (#636): `token_changes`, the window's changes whose passing
-  bundles hold a usage file with a session (as `metrics changes` gives `tokens`);
+  bundles hold a valid usage file with a session (as `metrics changes` gives `tokens`; mixed
+  files must match the bundle ticket, and advisory calls alone do not count as sessions);
   `tokens_per_change`, their token sum over their number rounded to a whole number;
   `cost_per_change_usd`, their cost over their number with four decimals, empty when one of them
   has no cost. Both per-change columns are empty below `--min-sample` changes with tokens. Text

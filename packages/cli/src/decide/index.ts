@@ -6,6 +6,8 @@ import {
   type DecisionResult,
   type Policy,
 } from "@aletha/core";
+import { Command } from "commander";
+import { runDoctor } from "./doctor.ts";
 import { local } from "./local.ts";
 import { systemOne, type Provider } from "./systemone.ts";
 import { typesafe } from "./typesafe.ts";
@@ -49,4 +51,16 @@ export async function decide(
   } catch (error) {
     return { skipped: error instanceof PolicyError ? "invalid policy" : "unavailable" };
   }
+}
+
+/** Register the diagnostic without looking up policy or access until the action runs. */
+export function decideCommand(): Command {
+  const command = new Command("decide").description("inspect the optional decision model");
+  command
+    .command("doctor")
+    .description("test access with one fixed question, without sending repository content")
+    .action(async () => {
+      process.exitCode = await runDoctor(decide);
+    });
+  return command;
 }

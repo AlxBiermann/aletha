@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 1079,
+  "reviewer": "omp task Review1079",
+  "changedHash": "13e692ad3371655877484be8d404adac857c24a493b3b9dfb9276be8432d62ef",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "blocker",
+      "file": "packages/cli/src/decide/doctor.ts",
+      "line": 51,
+      "summary": "The model redactor prints credentials from valid WHATWG URLs such as `https:/user:synthetic-marker@localhost`; reject userinfo-bearing URL variants in both model fields and add a regression case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/decide/doctor.ts",
+      "line": 22,
+      "summary": "A dangling local-folder policy symlink with no work-tree policy incorrectly exits 0 as not configured; inspect the local entry before opting out and reject broken links just as for the work tree.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/decide/doctor.ts",
+      "line": 67,
+      "summary": "The invalid-policy fix directs users to `aletha policy check` in the current directory, which checks the wrong file from a subdirectory or in local mode; direct them to check the selected state root’s policy explicitly.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/drivers/decide-doctor.mjs",
+      "line": 58,
+      "summary": "Malformed POST JSON throws a raw SyntaxError instead of a case-labelled DriveFailure; catch the parse error and report the failed case without quoting the body.",
+      "resolution": "fixed"
+    }
+  ]
+}
