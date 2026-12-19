@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "issue": 1105,
+  "reviewer": "omp task Review1105R5",
+  "changedHash": "b32e2764d433fc9c39b32ed3023efdcf4d588b7c6e87d184ee52b843195d33d4",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/1105/summary.md",
+      "line": 25,
+      "summary": "The summary says `docs/site/corrections.html` still has the old \"only correct command that goes online\" wording and needs its own ticket, but no such ticket exists (open issues searched); file it with `node tools/ticket.mjs new` and a `#1105 (follow-up-of)` line, then put its number in Risks.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/features/correct-suggest.md",
+      "line": 2,
+      "summary": "`covers` leaves out `fixtures/decide/doctor-policy.json`, which the driver exports and loads, and `packages/cli/src/decide/**`, whose skip reasons and request format the drive checks, so a change to either would not mark this map as drifted; add both.",
+      "resolution": "wontfix: `fixtures/decide/doctor-policy.json` is now covered; `packages/cli/src/decide/**` is not, because the ticket's Scope gives this map's coverage as command, pure selection and agreement, and fixtures, `decide-doctor.md` covers the client, `suggest.test.ts` pins the lines the drive checks, and each open decide ticket would drift a map outside its Scope (written under Risks and deviations)"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/features/correct-suggest.md",
+      "line": 30,
+      "summary": "The map says a relative `ALETHA_HOME` exits 1 with `cannot locate policy`, but with a work-tree policy the command runs (reproduced: `skipped: no access`, exit 0, the same as `decide doctor`); limit the claim to the case where the work tree has no policy.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/drivers/correct-suggest.mjs",
+      "line": 219,
+      "summary": "The opt-out case's \"stub saw no request\" check would pass even if the command ignored the opt-out, because no policy names the stub; like the unit test, put the stub URL in the local folder's policy while the work-tree policy leaves out `decisionModel`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/correction-loop.md",
+      "line": 62,
+      "summary": "\"no other command, hook, skill or gate does\" (the summary's first paragraph repeats it) overlooks `aletha decide doctor`, which sends a fixed probe to the model; say \"no other `correct` command\" or \"no other command asks it for class advice\".",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/correct/index.ts",
+      "line": 98,
+      "summary": "The help says the note is \"sent, never printed\", but with an unquoted note (`--note shipped without proof`) commander's too-many-arguments error prints the extra words (\"without, proof\") on stderr; tell users to quote the note, or replace that error with one that prints no arguments.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/features/correct-suggest.md",
+      "line": 44,
+      "summary": "The map (and docs/architecture/correction-loop.md:79) says an unquoted note gets a refusal that counts the extra words and never repeats them, but if one of those words starts with a dash, commander refuses it first and prints it (`--note Shipped the --force-secret flag` prints `error: unknown option '--force-secret'`); narrow both texts to words that don't start with `-`, or state this limit.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/correct/suggest.ts",
+      "line": 155,
+      "summary": "The refusal says the extra arguments came \"after the options\", but `command.args` also counts arguments typed before them (`secret-a secret-b --note x` prints `2 unexpected argument(s) after the options`); word it without a position, e.g. `<n> argument(s) besides the options`, and update the map's copy of the message.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/correction-loop.md",
+      "line": 80,
+      "summary": "The text says any word starting with `-` is refused and named as an unknown option, but `--note Shipped - y`, `--note Shipped -1 y` and `--note Shipped -- -x y` each give only `correct suggest: 2 unexpected argument(s); nothing sent`, so say 'a word that commander takes for an option' here, in the map's similar sentence at line 45 of .agents/skills/verify-aletha/features/correct-suggest.md, and in the summary.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/correction-loop.md",
+      "line": 80,
+      "summary": "The new wording says any word that commander takes for an option is refused as an unknown option, but a word that matches one of the command's own options is not refused: `--note Fixed -h flag` prints the help and exits 0, and `--note Fixed --file flag` sends the note `Fixed` with `flag` as the queue file and gives `skipped: not configured` (exit 0); say \"a word that commander takes for an unknown option (such as `-x` or `--force`)\", and that `-h`/`--help`, `--file` and `--note` are read as those options, here, in the same sentence at line 45 of .agents/skills/verify-aletha/features/correct-suggest.md, and in line 9 of .aletha/evidence/1105/summary.md.",
+      "resolution": "fixed"
+    }
+  ]
+}

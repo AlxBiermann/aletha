@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "issue": 1105,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Missing policy and omitted provider skip before the queue; hosted without access skips with no access and zero fetches; tracked policy wins from a subdirectory, local state works alone, a relative --file changes only the queue",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/suggest.test.ts -t \"suggest opt-in and roots\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1105/P1.txt",
+      "sourceHash": "01c5736dc38dd094b4119cf5d16aebfd71dffa403749ca8eb4aefaa81bb76a0b",
+      "changeHash": "b32e2764d433fc9c39b32ed3023efdcf4d588b7c6e87d184ee52b843195d33d4"
+    },
+    {
+      "id": "P2",
+      "claim": "Missing note, blank note, invalid policy above a valid local one, malformed JSONL and an invalid class each exit 1 with zero requests; missing, empty and reserved-only queues print no class fits without a POST or a new file",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/suggest.test.ts -t \"suggest before dispatch\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1105/P2.txt",
+      "sourceHash": "01c5736dc38dd094b4119cf5d16aebfd71dffa403749ca8eb4aefaa81bb76a0b",
+      "changeHash": "b32e2764d433fc9c39b32ed3023efdcf4d588b7c6e87d184ee52b843195d33d4"
+    },
+    {
+      "id": "P3",
+      "claim": "A local alias answered by another model yields the exact consensus line and decision records; a veto and a confident disagreement abstain; each answered batch exposes the answering ID and input count once",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/suggest.test.ts -t \"suggest result and usage\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1105/P3.txt",
+      "sourceHash": "01c5736dc38dd094b4119cf5d16aebfd71dffa403749ca8eb4aefaa81bb76a0b",
+      "changeHash": "b32e2764d433fc9c39b32ed3023efdcf4d588b7c6e87d184ee52b843195d33d4"
+    },
+    {
+      "id": "P4",
+      "claim": "A timeout, an HTTP error echoing private text, malformed JSON and a missing reverse answer each give one sanitized skip without advice or usage; control characters and echoes cannot inject output lines",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/suggest.test.ts -t \"suggest safe skips\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1105/P4.txt",
+      "sourceHash": "01c5736dc38dd094b4119cf5d16aebfd71dffa403749ca8eb4aefaa81bb76a0b",
+      "changeHash": "b32e2764d433fc9c39b32ed3023efdcf4d588b7c6e87d184ee52b843195d33d4"
+    },
+    {
+      "id": "P5",
+      "claim": "Registration, help, correct check, report and add cause no suggestion traffic under an active loopback policy; after a suggestion, add without --class still fails and an explicit add writes only the caller's choice",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/suggest.test.ts -t \"suggest only on request\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1105/P5.txt",
+      "sourceHash": "01c5736dc38dd094b4119cf5d16aebfd71dffa403749ca8eb4aefaa81bb76a0b",
+      "changeHash": "b32e2764d433fc9c39b32ed3023efdcf4d588b7c6e87d184ee52b843195d33d4"
+    },
+    {
+      "id": "P6",
+      "claim": "The drive checks opt-out, agreement, confident disagreement and a 503: exact output and exits, unchanged files, one keyless POST /v1/systemone per dispatched example with reversed options, both companions and no metadata or pruned notes",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs correct-suggest",
+      "expectExit": 0,
+      "expectOutput": "skipped: not configured[\\s\\S]*missing-evidence p=0\\.7[\\s\\S]*no class fits[\\s\\S]*skipped: [^\\n]*503[\\s\\S]*drive correct-suggest: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1105/P6.txt",
+      "sourceHash": "01c5736dc38dd094b4119cf5d16aebfd71dffa403749ca8eb4aefaa81bb76a0b",
+      "changeHash": "b32e2764d433fc9c39b32ed3023efdcf4d588b7c6e87d184ee52b843195d33d4"
+    },
+    {
+      "id": "P7",
+      "claim": "The existing queue, GitHub stub and proposal drives still pass",
+      "command": "for f in correct correct-fetch correct-propose; do node .agents/skills/verify-aletha/scripts/drive.mjs \"$f\" || exit 1; done",
+      "expectExit": 0,
+      "expectOutput": "drive correct: ok[\\s\\S]*drive correct-fetch: ok[\\s\\S]*drive correct-propose: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1105/P7.txt",
+      "sourceHash": "01c5736dc38dd094b4119cf5d16aebfd71dffa403749ca8eb4aefaa81bb76a0b",
+      "changeHash": "b32e2764d433fc9c39b32ed3023efdcf4d588b7c6e87d184ee52b843195d33d4"
+    },
+    {
+      "id": "P8",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1105/P8.txt",
+      "sourceHash": "01c5736dc38dd094b4119cf5d16aebfd71dffa403749ca8eb4aefaa81bb76a0b",
+      "changeHash": "b32e2764d433fc9c39b32ed3023efdcf4d588b7c6e87d184ee52b843195d33d4"
+    }
+  ]
+}

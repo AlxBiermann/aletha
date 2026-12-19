@@ -115,9 +115,16 @@ status: verified
   listed, however many entries they have. While `unclassified` entries wait it ends with
   `triage: <n> entries are unclassified; give each a class or dismissed (.agents/skills/correct/references/triage.md)`
   (`1 entry is`). Nothing when there is neither. Exit 0.
-- `correct fetch` is the one `correct` command that goes online: it writes a git-ignored snapshot
+- `correct fetch` is the one `correct` command that calls GitHub: it writes a git-ignored snapshot
   of pull requests with their reviews and review threads from the GitHub API and touches no
   queue. Its own map: `correct-fetch.md`.
+- `correct suggest --note "<one sentence>"` (#1105) is the one `correct` command that asks the
+  optional decision model, and only when someone runs it: `add`, `check`, `collect`, `report`,
+  `propose`, `fetch`, help and registration never do, whatever the policy configures. It prints
+  advice (`<class> p=<p>`, `no class fits` or `skipped: <reason>`), reads the queue `report`
+  reads and writes nothing; `add` still takes the `--class` its caller chooses. A hosted provider
+  receives the note and the shortlisted class names with their notes, nothing else; a local one
+  keeps them on loopback. Its own map: `correct-suggest.md`.
 - `correct propose` validates a class proposal and runs its check in temporary copies of the cited
   commit (an ancestor of `HEAD`, or a pull request commit read from the bundle the proposal
   carries into a temporary repository) and of the working tree; it never writes the queue or the
@@ -244,10 +251,13 @@ exits 1 naming `ALETHA_HOME`, and `git status --porcelain` stays empty after eve
   The core-only `correctionShortlist` keeps both, but skips the old signal buckets `revert` and
   `workaround-comment` as well as `unclassified` and `dismissed`. Its selection and ordering are
   tested with inline queues in `packages/core/src/correction-shortlist.test.ts`, not by the CLI.
-- Class suggestions are core-only too. The same shortlisted classes must agree in both orders,
-  each with a positive companion and a high enough selected probability. Synthetic replies in
-  `packages/core/src/correction-suggest.test.ts` exercise this without a provider. The `correct`
-  drive still checks the queue and report independently; no advice changes either.
+- Building and reading a class suggestion is core-only too. The same shortlisted classes must
+  agree in both orders, each with a positive companion and a high enough selected probability.
+  Synthetic replies in `packages/core/src/correction-suggest.test.ts` exercise this without a
+  provider; the command around it, `correct suggest`, has its own drive (`correct-suggest`)
+  against a loopback stub. The `correct` drive still checks the queue and report independently:
+  it configures no decision model, and no advice changes either. #1105 added `suggest.ts` and the
+  subcommand to this map's files; the `correct` drive ran again unchanged.
 - Tests of a killed check wait on the process through a FIFO, not a timer; see the
   `correct-propose` feature's gotcha (#407).
 - History keeps the evidence root of its time: review records count and comments are skipped
