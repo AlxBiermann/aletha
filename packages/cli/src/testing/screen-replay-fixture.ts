@@ -1,10 +1,10 @@
 // Offline labelled replay of correction screening (#1132), for tests only: a frozen corpus of
 // this repository's comment text with hand labels, the production request builder (#1131), the
 // `decide` entry (#228) on an injected transport that answers each batch with the fixed recording
-// bound to its exact request, and counts per trial band of `readNoul`. Nothing here picks or
-// enables a threshold. This file imports neither `correct` nor `decide` (boundary
-// `decision-isolation`): the test passes `decide` in. Labels are read by `score` and
-// `measuredMisses` only, never by a replay or a recording.
+// bound to its exact request. Counting is `screen-replay-score.ts`; nothing here picks or enables
+// a threshold. This file imports neither `correct` nor `decide` (boundary `decision-isolation`):
+// the test passes `decide` in. Labels are only validated and digested here (`checkCorpus`,
+// `freeze`); no request, replay or recording reads them.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -264,8 +264,8 @@ function replyModel(reply: unknown): unknown {
 
 /** 200 with a reply, or one error status without that the client does not retry (429, 529). */
 function checkStatus({ status, reply }: Recording, at: string): void {
-  const failed = status >= 400 && status <= 599 && status !== 429 && status !== 529;
-  if (status === 200 ? reply === undefined : !failed || reply !== undefined) {
+  const failed = Number.isInteger(status) && status >= 400 && status <= 599 && status !== 429;
+  if (status === 200 ? reply === undefined : !failed || status === 529 || reply !== undefined) {
     throw new Error(`${at} has status ${String(status)}: only 200 with a reply or a final error`);
   }
 }

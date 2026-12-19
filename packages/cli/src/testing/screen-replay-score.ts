@@ -1,7 +1,7 @@
 // Counts of an offline screening replay (#1132), for tests only: per family, stratum, split and
 // trial band of `readNoul`, and clear-no misses as measured only where an approved recording
-// answered a labelled correction. A trial band is never a production cutoff. Labels are read here
-// and nowhere in `screen-replay-fixture.ts`.
+// answered a labelled correction. A trial band is never a production cutoff. Labels are
+// interpreted here only; `screen-replay-fixture.ts` just validates and digests them.
 import { readNoul } from "@aletha/core";
 import {
   checkCorpus,
