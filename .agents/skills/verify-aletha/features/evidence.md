@@ -169,6 +169,19 @@ status: verified
   response or a probability outside 0 to 1 is `{ id, skipped }` without a probability. A score is
   advice, never a verdict or waiver. The drive does not reach it;
   `packages/core/src/evidence-audit.test.ts` pins every case.
+- Evidence audit preparation, committed snapshot only (#1109,
+  `packages/cli/src/evidence/audit-source.ts`, `audit-git.ts`, `audit-scan.ts`; trust boundary in
+  `docs/architecture/evidence.md`, "Evidence audit inputs"): `prepareEvidenceAudit` of
+  `@aletha/cli` returns the questions above for the runs committed at the `HEAD` it resolved once,
+  with `issue`, `commit`, proof ids, `digest` and the base policy's `decisionModel` as
+  `destination` beside them (never in a request), or `{ skipped }` with a fixed reason. No command
+  calls it: no request is sent, no proof runs, and `run`, `rerun`, `check` and the gate are
+  unchanged. Only the policy at `refs/remotes/origin/main` opts in (protected, with a
+  `decisionModel`); proof runs, the gate, CI and the local tracker skip; a hosted provider needs
+  the caller's `authorizeHosted`. Inputs are git objects of that commit, never the work tree,
+  index, a symlink or a later commit; any unsafe input, unsafe pattern, secret-shaped text (Stage
+  0's families, kept equal by `audit-scan.test.ts`) or failed scan skips the whole result. The
+  drive does not reach it; `audit-source.test.ts` pins every case on scratch histories.
 - Local mode (#925, `docs/architecture/local-mode.md`): every command keeps its files under the
   state root (`stateRoot`, read in `ticketBranch`): the work tree when it holds
   `.aletha/policy.json` (then everything above holds byte for byte), else the repository's local

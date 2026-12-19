@@ -250,3 +250,40 @@
   the file. **Limit:** the agent can still rewrite the file by hand in a commit; the aim is that
   a change is visible in the PR, not that it is impossible. A branch without the file fails
   `coverage`, which names `start` to freeze it.
+- **Evidence audit inputs (#1109, H-3, K-3).** `prepareEvidenceAudit({ cwd, env, issue?,
+authorizeHosted?, extraScan? })` (`packages/cli/src/evidence/audit-source.ts`, exported by
+  `@aletha/cli`) prepares the questions of #1108 for a ticket's committed proof runs and sends
+  nothing: no command calls it yet, and it registers no command, runs no proof, fetches nothing
+  and imports no provider. It returns the questions with local metadata that never enters a
+  request (`issue`, `commit`, the proof ids, `digest`: sha256 over the exact bytes of
+  `evidence.json` and each transcript with path and size, and `destination`), or `{ skipped }`
+  with a fixed reason that never quotes an input or an error. **Trust.** Only the policy
+  committed at `refs/remotes/origin/main` counts (as in #875), never the branch's: it must parse,
+  cover `.aletha/policy.json` by `protectedPaths` and name a `decisionModel`, the only
+  destination; a branch that adds or swaps one changes nothing. The local tracker (task storage
+  in the repository), a proof run (`ALETHA_EVIDENCE_RUN`), the gate (`ALETHA_GATE_JUDGE`,
+  `ALETHA_GATE_ROOT`) and CI (`CI` other than `0` or `false`, `GITHUB_ACTIONS`) skip. A hosted
+  provider (`typesafe`) needs `authorizeHosted: true` from the caller for this call; a loopback
+  `local` provider, which has nothing to do with local mode, does not. No access lookup or
+  credential is read. **One commit.** `HEAD` is resolved once; the issue comes from the caller (a
+  positive safe decimal) or the base policy's `branchPrefix`. Every input is read as git objects
+  of that commit (`audit-git.ts`): trees listed by object id, each folder on the way a real tree,
+  each blob a regular file sized by its tree entry before one `git cat-file --batch` reads it, so
+  the work tree, the index, a dirty substitute, a symlink and a later commit never count. Git runs
+  with `PATH` and temp variables only, no system or global config, `--no-replace-objects` and
+  `GIT_NO_LAZY_FETCH`. The current root and folder rules apply (`unkeyedRootIssues`,
+  `parseEvidenceBundle`); `review.json`, summaries, usage, rounds, receipts and media are never
+  read. Caps: 1 MiB for the base policy, the record and each transcript, 16 MiB together. A
+  missing or oversize input, a symlink or other non-file at any level, a missing blob, invalid
+  UTF-8, a NUL byte or a refused bundle skips the whole result. **Scan before release.** The
+  record and transcript bytes are scanned whole as they were read, then the decoded claims and
+  commands, the control-stripped transcripts, each request's decoded state fields, its `state`
+  and the encoded request, with Stage 0's secret families and its latin1 and NUL handling
+  (`audit-scan.ts`, a copy kept equal by `audit-scan.test.ts` against `findSecretsInBytes`). Any
+  finding, or a scan that throws, releases nothing, also when only the last run is bad;
+  `extraScan` adds a scan and cannot replace this one. **Patterns.** A stored `expectOutput` is
+  refused before any search when it is longer than 1024 characters, does not compile or holds a
+  backreference; a search runs in its own V8 context for at most 100 ms over at most 1 MiB, and a
+  search that does not finish skips the result. **Limits.** A pattern scan finds known token
+  shapes only: a clean scan is no permission to disclose a transcript and no proof that it holds
+  no secret. The digest binds a later use to the bytes, not to anyone's approval.
