@@ -1,6 +1,6 @@
 ## Summary
 
-Use `fixtures/reference/python-web` to try Aletha on a FastAPI app with a working Python gate. It runs the same counter, todos and dark mode as the JavaScript fixtures, adds `GET /api/health`, and uses uv without triggering JavaScript detection. The [installed run](https://github.com/AlxBiermann/aletha/issues/813#issuecomment-7864953036) records the real Chromium session, clean baseline and rejected changes.
+Use `fixtures/reference/python-web` to try Aletha on a FastAPI app with a working Python gate. It runs the same counter, todos and dark mode as the JavaScript fixtures, adds `GET /api/health`, and uses uv without triggering JavaScript detection. The [installed run](https://github.com/AlxBiermann/aletha/issues/813#issuecomment-7864953036) and [repeat after merging main](https://github.com/AlxBiermann/aletha/issues/813#issuecomment-7865636515) record the real Chromium session, clean baseline and rejected changes.
 
 ## Changes
 

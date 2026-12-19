@@ -10,7 +10,7 @@
       "expectOutput": "under fixtures/: 0$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/813/P1.txt",
-      "sourceHash": "a9bb82e9050d11596ab4b1d8ed86909c10336f62861af8fd902b909ac592794c",
+      "sourceHash": "017d2b54eb01c65a448f1fefb72c86111e2e60a94a662bb1310713d1a997d716",
       "changeHash": "1335c72417e3b7f7e89d4af1867356fcf2932966b242960036a2a7b3d517437c"
     },
     {
@@ -21,7 +21,7 @@
       "expectOutput": "fixtures/reference/python-web/pyproject\\.toml[\\s\\S]*fixtures/reference/python-web/uv\\.lock",
       "exitCode": 1,
       "transcript": ".aletha/evidence/813/P2.txt",
-      "sourceHash": "a9bb82e9050d11596ab4b1d8ed86909c10336f62861af8fd902b909ac592794c",
+      "sourceHash": "017d2b54eb01c65a448f1fefb72c86111e2e60a94a662bb1310713d1a997d716",
       "changeHash": "1335c72417e3b7f7e89d4af1867356fcf2932966b242960036a2a7b3d517437c"
     },
     {
@@ -32,7 +32,7 @@
       "expectOutput": "no protected paths touched \\([1-9][0-9]* files checked\\)",
       "exitCode": 0,
       "transcript": ".aletha/evidence/813/P3.txt",
-      "sourceHash": "a9bb82e9050d11596ab4b1d8ed86909c10336f62861af8fd902b909ac592794c",
+      "sourceHash": "017d2b54eb01c65a448f1fefb72c86111e2e60a94a662bb1310713d1a997d716",
       "changeHash": "1335c72417e3b7f7e89d4af1867356fcf2932966b242960036a2a7b3d517437c"
     },
     {
@@ -43,7 +43,7 @@
       "expectOutput": "agent files: 0$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/813/P4.txt",
-      "sourceHash": "a9bb82e9050d11596ab4b1d8ed86909c10336f62861af8fd902b909ac592794c",
+      "sourceHash": "017d2b54eb01c65a448f1fefb72c86111e2e60a94a662bb1310713d1a997d716",
       "changeHash": "1335c72417e3b7f7e89d4af1867356fcf2932966b242960036a2a7b3d517437c"
     },
     {
@@ -54,7 +54,7 @@
       "expectOutput": "^smoke failed: python-web: .*uv sync",
       "exitCode": 1,
       "transcript": ".aletha/evidence/813/P5.txt",
-      "sourceHash": "a9bb82e9050d11596ab4b1d8ed86909c10336f62861af8fd902b909ac592794c",
+      "sourceHash": "017d2b54eb01c65a448f1fefb72c86111e2e60a94a662bb1310713d1a997d716",
       "changeHash": "1335c72417e3b7f7e89d4af1867356fcf2932966b242960036a2a7b3d517437c"
     },
     {
@@ -65,7 +65,7 @@
       "expectOutput": "^doctor: ready$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/813/P6.txt",
-      "sourceHash": "a9bb82e9050d11596ab4b1d8ed86909c10336f62861af8fd902b909ac592794c",
+      "sourceHash": "017d2b54eb01c65a448f1fefb72c86111e2e60a94a662bb1310713d1a997d716",
       "changeHash": "1335c72417e3b7f7e89d4af1867356fcf2932966b242960036a2a7b3d517437c"
     },
     {
@@ -76,7 +76,17 @@
       "expectOutput": "^true$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/813/P7.txt",
-      "sourceHash": "a9bb82e9050d11596ab4b1d8ed86909c10336f62861af8fd902b909ac592794c",
+      "sourceHash": "017d2b54eb01c65a448f1fefb72c86111e2e60a94a662bb1310713d1a997d716",
+      "changeHash": "1335c72417e3b7f7e89d4af1867356fcf2932966b242960036a2a7b3d517437c"
+    },
+    {
+      "id": "P8",
+      "claim": "The static gate passes on the merged fixture changes",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/813/P8.txt",
+      "sourceHash": "017d2b54eb01c65a448f1fefb72c86111e2e60a94a662bb1310713d1a997d716",
       "changeHash": "1335c72417e3b7f7e89d4af1867356fcf2932966b242960036a2a7b3d517437c"
     },
     {
@@ -87,7 +97,7 @@
       "expectOutput": "^✖ python-web doctor: uv unavailable; fixture not installed; .*uv sync --frozen",
       "exitCode": 1,
       "transcript": ".aletha/evidence/813/P9.txt",
-      "sourceHash": "a9bb82e9050d11596ab4b1d8ed86909c10336f62861af8fd902b909ac592794c",
+      "sourceHash": "017d2b54eb01c65a448f1fefb72c86111e2e60a94a662bb1310713d1a997d716",
       "changeHash": "1335c72417e3b7f7e89d4af1867356fcf2932966b242960036a2a7b3d517437c"
     }
   ]
