@@ -7,7 +7,7 @@ import {
   type DecisionUsage,
   type Policy,
 } from "@aletha/core";
-import { echoed, type Dispatches } from "./usage.ts";
+import type { Dispatches } from "./usage.ts";
 
 interface Target {
   readonly url: string;
@@ -39,14 +39,10 @@ function accepts({ target, request }: Call, model: string): boolean {
   );
 }
 
-/** A measurement needs no matching answer, but a model that is none of the caller's text. */
+/** A measurement needs no matching answer, but a model the advice would accept too. */
 function measured(call: Call, input: unknown): DecisionUsage | undefined {
   const reported = parseDecisionUsage(input);
-  if (!reported || !accepts(call, reported.model)) return undefined;
-  const { target, request } = call;
-  return echoed(reported.model, [target.headers, request.state, request.questions])
-    ? undefined
-    : reported;
+  return reported && accepts(call, reported.model) ? reported : undefined;
 }
 
 async function answer(call: Call, response: Response): Promise<Advice> {

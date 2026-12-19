@@ -57,7 +57,9 @@ export function decider(observer?: DispatchObserver): Decide {
         target,
         request: wire,
         fetcher: fetcher ?? globalThis.fetch,
-        usage: observer && dispatches(decisionModel.provider, observer),
+        usage:
+          observer &&
+          dispatches(decisionModel.provider, observer, { headers: target.headers, request: wire }),
       });
     } catch (error) {
       return { skipped: error instanceof PolicyError ? "invalid policy" : "unavailable" };

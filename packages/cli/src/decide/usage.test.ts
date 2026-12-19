@@ -8,9 +8,11 @@ import type { DispatchUsage } from "./usage.ts";
 const NOW = "2026-12-19T10:00:00.000Z";
 const KEY = "synthetic-key-marker";
 const STATE = "private-state-marker";
-const NAME = "question-name-marker";
-const TEXT = "question-text-marker";
-const OPTION = "option-name-marker";
+// Apart from `marker`, no two share a part long enough to be compared.
+const NAME = "asked-name-marker";
+const TEXT = "wording-text-marker";
+const OPTION = "choice-label-marker";
+const MEANING = "describes-pick-marker";
 const MODEL = "kev-1.0.3";
 const env = { TYPESAFE_API_KEY: KEY };
 const policy = initialPolicy({ repo: "private/repo-marker" });
@@ -29,8 +31,8 @@ const request = {
   state: STATE,
   questions: {
     [NAME]: { type: "noul", instructions: `Does any class fit? ${TEXT}` },
-    forward: { type: "choice", criteria: { [OPTION]: "first", other: null } },
-    reverse: { type: "choice", criteria: { other: null, [OPTION]: "first" } },
+    forward: { type: "choice", criteria: { [OPTION]: MEANING, other: null } },
+    reverse: { type: "choice", criteria: { other: null, [OPTION]: MEANING } },
   },
 } as const;
 const answers = {
@@ -377,10 +379,18 @@ const unsafe = [
   ["the state", STATE],
   ["the state inside an ID", `kev-${STATE}`],
   ["a piece of the state", "state-marker"],
+  ["a piece of the state inside an ID", "kev-state-marker"],
   ["a question name", NAME],
+  ["a question name inside an ID", `kev-${NAME}-2`],
   ["a question's text", TEXT],
   ["a piece of a question's text", "text-marker"],
+  ["a piece of a question's text inside an ID", "kev-text-marker"],
+  ["the start of a question's text with a suffix", "wording-text-v2"],
   ["an option name", OPTION],
+  ["an option name inside an ID", `kev-${OPTION}`],
+  ["a cut-off option name inside an ID", "kev-choice-labe"],
+  ["an option's description", MEANING],
+  ["a piece of an option's description inside an ID", "kev-pick-marker"],
   ["a URL", "https://private.invalid/kev-1"],
   ["a host and a path", "private.invalid/kev-1"],
   ["a ; delimiter", "kev-1;input=9"],
@@ -398,6 +408,8 @@ const credentials = [
   ["the credential", KEY],
   ["the credential inside an ID", `kev-${KEY}`],
   ["a piece of the credential", "key-marker"],
+  ["a piece of the credential inside an ID", "kev-key-marker"],
+  ["the start of the credential with a suffix", "synthetic-key-v2"],
 ] as const;
 
 // What a caller could print: the public result is the only diagnostic, and nothing is written.
@@ -479,6 +491,16 @@ describe.each(paths)("dispatch privacy: %s", (provider, configured) => {
       expect(JSON.stringify(seen)).not.toContain(JSON.stringify(model).slice(1, -1));
     },
   );
+
+  it("keeps the measurement of a model that shares only a short name with the request", async () => {
+    const model = "kev-other-1.0";
+    const { seen, ask } = observing();
+    await expect(ask(configured, env, request, stub(json({ ...reply, model })))).resolves.toEqual({
+      ...advice,
+      model,
+    });
+    expect(seen).toStrictEqual([{ ...measured(provider), model }]);
+  });
 
   it.each(rejected)("shows only allowed fields after %s", async (_name, respond, skipped) => {
     const written = silence();

@@ -3,6 +3,7 @@ import {
   advisoryUsageLine,
   UsageFileError,
   type AdvisoryUsage,
+  type DecisionRequest,
   type DecisionUsage,
 } from "@aletha/core";
 
@@ -24,14 +25,60 @@ export interface Dispatches {
   close(reported?: DecisionUsage): void;
 }
 
+/** What one decision sends that must not come back as a model ID. */
+interface Sent {
+  readonly headers: Record<string, string> | undefined;
+  readonly request: Pick<DecisionRequest, "state" | "questions">;
+}
+
+// The shortest part of a model ID that is compared. Question and option names are often
+// shorter (`1`, `a`, `lint`) and would otherwise turn every measurement into an unknown.
+const MIN_PART = 7;
+
 /**
- * A well-shaped model ID can still be a piece of what the caller sent: its key, its state or a
- * question's name or text. Any occurrence counts, so a real ID quoted there reads as unknown.
+ * The whole ID, and from each segment the shortest run of segments with MIN_PART characters.
+ * A longer run starts with one of these, so text that holds it holds the shorter one too.
  */
-export function echoed(model: string, sent: unknown): boolean {
-  if (typeof sent === "string") return sent.includes(model);
-  if (typeof sent !== "object" || sent === null) return false;
-  return Object.entries(sent).some(([name, value]) => name.includes(model) || echoed(model, value));
+function parts(model: string): string[] {
+  const segments = Array.from(model.matchAll(/[^-_.]+/g), (match) => ({
+    start: match.index,
+    end: match.index + match[0].length,
+  }));
+  const found = [model];
+  for (const [first, { start }] of segments.entries()) {
+    const last = segments.find((run, at) => at >= first && run.end - start >= MIN_PART);
+    if (last) found.push(model.slice(start, last.end));
+  }
+  return found;
+}
+
+/** The caller's own text: credentials, state, names and wording, not the wire's field names. */
+function* texts({ headers, request }: Sent): Generator<string> {
+  if (headers) yield* Object.values(headers);
+  yield request.state;
+  for (const [name, question] of Object.entries(request.questions)) {
+    yield name;
+    if (question.instructions) yield question.instructions;
+    const criteria: Record<string, string | null | undefined> | readonly string[] =
+      question.criteria ?? [];
+    for (const [option, text] of Object.entries<string | null | undefined>(criteria)) {
+      if (question.type === "choice") yield option;
+      if (text) yield text;
+    }
+  }
+}
+
+/**
+ * A well-shaped model ID can still repeat what the caller sent, alone or between other
+ * segments. Any occurrence counts, so a real ID that the text quotes reads as unknown too.
+ * Call it only with an ID #1124 accepts: that bounds the parts.
+ */
+function echoed(model: string, sent: Sent): boolean {
+  const found = parts(model);
+  for (const text of texts(sent)) {
+    if (found.some((part) => text.includes(part))) return true;
+  }
+  return false;
 }
 
 /** #1124 decides what a ticket may record. Any ticket number serves to ask it. */
@@ -57,6 +104,7 @@ function notify(observer: DispatchObserver, usage: DispatchUsage): void {
 export function dispatches(
   provider: DispatchUsage["provider"],
   observer: DispatchObserver,
+  sent: Sent,
 ): Dispatches {
   let pending: Pick<DispatchUsage, "callId" | "at" | "provider"> | undefined;
   return {
@@ -76,7 +124,9 @@ export function dispatches(
       };
       notify(
         observer,
-        measured && recordable(measured) ? measured : { ...dispatch, measurement: "unknown" },
+        measured && recordable(measured) && !echoed(measured.model, sent)
+          ? measured
+          : { ...dispatch, measurement: "unknown" },
       );
     },
   };
