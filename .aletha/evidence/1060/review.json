@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "issue": 1060,
+  "reviewer": "omp task Review1060",
+  "changedHash": "998a2cef7dd18dda4e834e0b3700e4141b579285dcb9c9eaf80c0618add35022",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "docs/architecture/ratchet.md",
+      "line": 469,
+      "summary": "The owner's byte-for-byte comparison reads reproduced.json, but the documented planner writes proposal.json; explicitly redirect the independent planner rerun to reproduced.json before invoking cmp.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/init/ratchet-upgrade.test.ts",
+      "line": 401,
+      "summary": "Inlining the fixture leaves two constants for the same Ruff config path in one file; reuse CONFIG from line 38 instead of declaring ruffConfig separately.",
+      "resolution": "fixed"
+    }
+  ]
+}
