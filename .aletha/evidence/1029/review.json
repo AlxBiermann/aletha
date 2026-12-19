@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "issue": 1029,
+  "reviewer": "omp task Review1029",
+  "changedHash": "9fe37772cb5746cb315fa1bcc601da0eeaa7233b72bfd4d9a585e20d93344dee",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": ".aletha/evidence/1029/summary.md",
+      "line": 3,
+      "summary": "The summary claims an unexpected launcher failure holds a fresh stop and releases a continuation, but every recorded refusal case also passes on the old launcher; add a targeted proof that injects an unexpected launcher exception and asserts exits 2 and 0 respectively with a redacted diagnostic, without changing the existing suites.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/hooks/stop.mjs",
+      "line": 7,
+      "summary": "The usage comment still limits exit 2 to fresh-stop usage errors; document that an unexpected launcher failure without a known continuation also exits 2.",
+      "resolution": "fixed"
+    }
+  ]
+}
