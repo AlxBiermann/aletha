@@ -33,6 +33,8 @@ The loop (PRD L-1, L-2) turns signals into enforced structure in four steps, all
    (`.agents/skills/correct/references/triage.md`): an existing class for the same kind of
    mistake, a new kebab-case class, or `dismissed` (not a correction). The line stays in the queue
    either way, so the next `collect` skips its `source` and a dismissed signal stays dismissed.
+   Where the repository configures a decision model, `aletha correct suggest` offers an existing
+   class as advice (see "Class advice" below); the choice stays with whoever triages.
 4. **Proposal.** `aletha correct report` prints `<class> <count>` for every class with at least
    two distinct occurrences and no `rule`, then `triage: <n> entries are unclassified; …` while
    any wait. The `correct` skill forms the class, chooses the level and writes the check into a
@@ -53,6 +55,57 @@ either.
 included, and `cli/src/correct/check.test.ts` requires each of them, in Stage 0's words, from the
 command. Since #593 the `corrections` row of `.aletha/gate.json` is the built-in
 `aletha/corrections` (#390), which runs the command, and Stage 0's check is gone.
+
+**Class advice (#1105).** `aletha correct suggest --note "<one sentence>" [--file <path>]` asks
+the optional decision model ([principles.md](principles.md), `decisionModel` in
+[init-policy.md](init-policy.md)) which existing class a new mistake belongs to. It is the only
+`correct` action that asks the model, and it asks only when someone runs it: no other command,
+hook, skill or gate does, and `correct fetch` stays the only one that calls GitHub. It reads the
+queue and writes nothing; `correct add` still takes the `--class` its caller chooses.
+
+- **Opt-in.** The policy is found as `decide doctor` finds it: the work tree's
+  `.aletha/policy.json` when one is there, else the one in the repository's local folder. An
+  unusable policy is refused (`correct suggest: invalid policy; nothing sent` and the
+  `policy check` to run), never passed over for the next location. No policy or no
+  `decisionModel` prints `skipped: not configured` and exits 0 before the queue is read.
+  `--file` selects a queue, never a policy.
+- **Queue.** The one `report` reads: under the state root, or `--file` relative to the working
+  directory. A missing or empty queue, or one that holds only `unclassified`, `dismissed` and the
+  old signal classes, prints `no class fits` without a request. An unreadable or invalid queue
+  exits 1 with `correct suggest: <file> is unreadable or invalid; nothing sent` and names
+  `aletha correct check` for the lines: the JSON parser's message quotes the line it could not
+  read, so the detail stays with `check`. A blank `--note` exits 1 too.
+- **What is sent.** One batch (`buildCorrectionSuggestion` in `core/src/correction-suggest.ts`):
+  the note, and for each shortlisted class (`correctionShortlist`: every reusable class, or the
+  255 that share most words with the note) its name with its notes, as the options of two Choices
+  in opposite orders and of their two companion questions. A hosted provider (`typesafe`)
+  receives exactly this text; a `local` provider keeps it on loopback. Nothing else leaves the
+  command: no source, date, rule or other key of a queue line, no row outside the shortlist, no
+  path, no file content. Sources are not fetched.
+- **One line.** Exit 0 and exactly one line on stdout: `<class> p=<p>` when both orders select
+  the same class, each with a companion that reads yes and a probability of at least 0.7
+  (`readCorrectionSuggestion`), `<p>` being the lower of the two probabilities as the model
+  reported it; `no class fits` when the model answered and a companion, a probability or the two
+  orders do not agree; `skipped: <reason>` when there is no usable answer (`no access` without
+  `TYPESAFE_API_KEY`, `timeout`, `network error`, `HTTP <status>`, `invalid JSON`,
+  `invalid response` for a reply that does not match the batch). A skip is never a partial
+  suggestion, and after any of the three lines the `correct` skill or a human classifies as
+  before.
+- **Decisions.** Under a printed class, stderr holds one line per answer it rests on:
+  `decision: <question> = <value> (model: <answering model>)` for `forward`, `forwardFits`,
+  `reverse` and `reverseFits`. An abstention prints none: every option in it is a recommendation
+  the command rejects. The answering model is the only free text of a reply, so it is shown only
+  as a plain model ID (letters, digits, `-`, `_`, a dot before version digits, at most 128
+  characters) that repeats nothing the command sent, else as `[redacted]`. The note, the queue's
+  notes, a raw error, an endpoint, a credential or a payload is never printed.
+- **Usage.** The action hands its caller the answering model and the input token count once per
+  answered batch, an abstention included, and nothing for a skip. It records nothing itself: no
+  ledger, no price, no multiplication by the four questions. The shared accounting of #1102
+  takes it from there.
+- **Limits.** It is advice: text in a note can argue for its own class, and a Choice leans
+  toward its first option, which is why both orders must agree. Only classes the queue already
+  has can be suggested, so `no class fits` is the expected line for a new kind of mistake. The
+  thresholds are the shared defaults of `core/src/decision.ts` and are not tuned here.
 
 **Local mode (#929).** Without `--file`, `correct add`, `check` and `report` use
 `.aletha/corrections.jsonl` under the state root (`stateRoot` of `cli/src/local`,
