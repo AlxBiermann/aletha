@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   buildScreeningBatches,
+  collectCorrectionsWithUntagged,
+  type CommitHistory,
   type Correction,
   decisionRequestSchema,
   parseDecisionResponse,
@@ -346,6 +348,29 @@ describe("skip ineligible batches", () => {
   const knownSource = lineSource(SHA_A, 10);
   const review = pull(7, [["Please revert this.", HUNK]]);
   const reviewSource = threadSource(7, 100);
+  const reviewOnce = reviewSignals([review]);
+  /** What `collectCorrectionsWithUntagged` gives for one commit adding `lines` to a new file. */
+  function collected(lines: readonly string[]): ScreeningInput {
+    const diff = [
+      "diff --git a/src/app.ts b/src/app.ts",
+      "new file mode 100644",
+      "--- /dev/null",
+      "+++ b/src/app.ts",
+      `@@ -0,0 +1,${String(lines.length)} @@`,
+      ...lines.map((line) => `+${line}`),
+    ].join("\n");
+    const history: CommitHistory = { diff: () => diff, addedReviews: () => [] };
+    const scope = { github: null, skipPaths: new Set<string>() };
+    const head = { sha: SHA_A, date: "2026-12-01", subject: "feat: x", body: "" };
+    const { entries, untagged } = collectCorrectionsWithUntagged(
+      [head],
+      "2026-12-01",
+      history,
+      scope,
+    );
+    if (entries.length !== 1) throw new Error("fixture: one tagged entry");
+    return input({ commits: untagged, signals: entries });
+  }
   const blocked: readonly (readonly [string, ScreeningInput, ScreeningInput])[] = [
     [
       "known",
@@ -373,12 +398,24 @@ describe("skip ineligible batches", () => {
       input({ commits: [known, known] }),
     ],
     [
+      "review in another pull request",
+      input({ pulls: [review, { ...pull(8, []), reviews: review.reviews }], signals: reviewOnce }),
+      input({ pulls: [review, pull(8, [])], signals: reviewOnce }),
+    ],
+    [
+      "review with other text",
+      input({ pulls: [review, pull(7, [["Other words.", HUNK]])], signals: reviewOnce }),
+      input({ pulls: [review, review], signals: reviewOnce }),
+    ],
+    [
+      "review with a blank copy",
+      input({ pulls: [review, pull(7, [["Please revert this.", " "]])], signals: reviewOnce }),
+      input({ pulls: [review], signals: reviewOnce }),
+    ],
+    [
       "tagged only",
-      input({
-        commits: [commit(SHA_A, [])],
-        signals: [row(knownSource, "workaround comment: FIXME")],
-      }),
-      input({ commits: [commit(SHA_A, ["untagged"], 20)], signals: [row(knownSource, "x")] }),
+      collected(["// FIXME: tagged only"]),
+      collected(["// FIXME: tagged", "// plain"]),
     ],
     [
       "untagged on a deterministic source",

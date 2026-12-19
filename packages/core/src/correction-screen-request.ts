@@ -16,7 +16,8 @@ export type ScreeningRequest = Omit<DecisionRequest, "model">;
 
 /**
  * The most UTF-8 bytes `JSON.stringify` of a batch's request may take. A larger batch is bypassed
- * whole, never cut down to the questions that fit. The model `decide` adds is not counted.
+ * whole, never cut down to the questions that fit. `decide` sends `"model":"<model>",` on top: the
+ * policy's model name plus 11 bytes, which this bound leaves out.
  */
 export const SCREENING_REQUEST_MAX_BYTES = 65_536;
 
@@ -73,65 +74,78 @@ const QUESTIONS = {
   },
 } as const;
 
-/** A candidate before batching: its group, its wire item without the id, and its binding. */
+/**
+ * A candidate before batching: its group, source, wire item without the id, and what its question
+ * would ask about, null when it cannot be asked (blank text, no single signal to bind, an untagged
+ * comment on a deterministic entry's source).
+ */
 interface Member {
   readonly group: ScreeningGroup;
   readonly key: string;
+  readonly source: string;
   readonly item: Readonly<Record<string, string>>;
-  readonly binding: ScreeningBinding;
+  readonly binding: ScreeningBinding | null;
 }
+
+type Askable = Member & { readonly binding: ScreeningBinding };
 
 function groupKey(group: ScreeningGroup): string {
   return group.kind === "review" ? `review ${String(group.pull)}` : `untagged ${group.commit}`;
 }
 
-function untaggedMembers({ sha, candidates }: UntaggedCommit): Member[] {
+function untaggedMembers(
+  { sha, candidates }: UntaggedCommit,
+  signals: ReadonlyMap<string, Correction[]>,
+): Member[] {
   const group = { kind: "untagged", commit: sha } as const;
-  return candidates.flatMap(({ text, identity, row }) => {
-    if (!usableText(text)) return [];
-    const binding = { kind: "untagged", source: row.source, identity, addition: row } as const;
-    return [{ group, key: groupKey(group), item: { comment: text }, binding }];
+  return candidates.map(({ text, identity, row }) => {
+    const { source } = row;
+    const askable = usableText(text) && !signals.has(source);
+    const binding = askable
+      ? ({ kind: "untagged", source, identity, addition: row } as const)
+      : null;
+    return { group, key: groupKey(group), source, item: { comment: text }, binding };
   });
 }
 
 /**
- * The review members of `pull` whose source names exactly one deterministic entry, and that one a
- * review comment signal; a missing or ambiguous one leaves the review out.
+ * The review members of `pull`; one is askable when its source names exactly one deterministic
+ * entry, a review comment signal, and its text and hunk are usable.
  */
 function reviewMembers(pull: PullCandidates, signals: ReadonlyMap<string, Correction[]>): Member[] {
   const group = { kind: "review", pull: pull.number } as const;
-  return pull.reviews.flatMap(({ source, body, diffHunk }) => {
+  return pull.reviews.map(({ source, body, diffHunk }) => {
     const found = signals.get(source) ?? [];
     const signal = found.length === 1 ? found[0] : undefined;
-    if (!signal?.note.startsWith(GITHUB_SIGNAL_PREFIXES["review comment"])) return [];
-    if (!usableText(body) || !usableText(diffHunk)) return [];
-    const binding = { kind: "review", source, signal } as const;
-    return [{ group, key: groupKey(group), item: { comment: body, diffHunk }, binding }];
+    const askable =
+      signal?.note.startsWith(GITHUB_SIGNAL_PREFIXES["review comment"]) === true &&
+      usableText(body) &&
+      usableText(diffHunk);
+    const binding = askable ? ({ kind: "review", source, signal } as const) : null;
+    return { group, key: groupKey(group), source, item: { comment: body, diffHunk }, binding };
   });
 }
 
 /**
- * `members` without those an untagged addition would collide with a deterministic entry on, and
- * without every copy of a source that appears with different groups or text. Copies equal in
- * both count once, at the first.
+ * The askable `members`, without every copy of a source that appears with different groups or
+ * text, blank or not. Copies equal in both count once, at the first.
  */
-function unambiguous(members: readonly Member[], signals: ReadonlyMap<string, Correction[]>) {
+function unambiguous(members: readonly Member[]): Askable[] {
   const copies = new Map<string, Set<string>>();
-  for (const { key, item, binding } of members) {
-    const seen = copies.get(binding.source) ?? new Set<string>();
-    copies.set(binding.source, seen.add(JSON.stringify([key, item])));
+  for (const { source, key, item } of members) {
+    copies.set(source, (copies.get(source) ?? new Set()).add(JSON.stringify([key, item])));
   }
   const kept = new Set<string>();
-  return members.filter(({ binding }) => {
-    if (binding.kind === "untagged" && signals.has(binding.source)) return false;
-    if (copies.get(binding.source)?.size !== 1 || kept.has(binding.source)) return false;
-    kept.add(binding.source);
-    return true;
+  return members.filter((member): member is Askable => {
+    const { source, binding } = member;
+    if (copies.get(source)?.size !== 1 || kept.has(source)) return false;
+    kept.add(source);
+    return binding !== null;
   });
 }
 
 /** `members` whose source the queue does not hold yet, under any class or evidence root. */
-function unqueued(members: readonly Member[], queued: readonly Correction[]): Member[] {
+function unqueued(members: readonly Askable[], queued: readonly Correction[]): Askable[] {
   const rows = members.map(({ binding }) =>
     binding.kind === "review" ? binding.signal : binding.addition,
   );
@@ -148,7 +162,7 @@ function question(kind: ScreeningGroup["kind"], id: string): DecisionQuestion {
 /** The batch of one group's members, or its bypass when the request is too large. */
 function batch(
   group: ScreeningGroup,
-  members: readonly Member[],
+  members: readonly Askable[],
 ): ScreeningBatch | ScreeningBypass {
   const named = members.map((member, index) => [`q${String(index + 1)}`, member] as const);
   const request: ScreeningRequest = {
@@ -176,7 +190,8 @@ function grouped<T>(entries: readonly T[], key: (entry: T) => string): Map<strin
  * order, one batch of its eligible candidates in their order, each asked one `noul` by an opaque
  * name (`q1`, `q2`, …) that names its item in `state`. `state` holds only each comment's text and,
  * for a review start, its own diff hunk. A candidate is eligible when its source is not queued
- * (dismissed and former classes too), appears once (equal copies in one group count once), and,
+ * (dismissed and former classes too), appears once among all candidates, blank ones included
+ * (equal copies in one group count once), and,
  * for an untagged comment, names no deterministic entry, for a review start exactly one review
  * comment entry, with usable text. A group without one gives no batch; a group whose request is
  * larger than `SCREENING_REQUEST_MAX_BYTES` is listed in `bypassed` instead. Inputs are not changed.
@@ -187,10 +202,10 @@ export function buildScreeningBatches({ queued, signals, commits, pulls }: Scree
 } {
   const bySource = grouped(signals, ({ source }) => source);
   const candidates = [
-    ...commits.flatMap(untaggedMembers),
+    ...commits.flatMap((commit) => untaggedMembers(commit, bySource)),
     ...pulls.flatMap((pull) => reviewMembers(pull, bySource)),
   ];
-  const eligible = unqueued(unambiguous(candidates, bySource), queued);
+  const eligible = unqueued(unambiguous(candidates), queued);
   const batches: ScreeningBatch[] = [];
   const bypassed: ScreeningBypass[] = [];
   for (const members of grouped(eligible, ({ key }) => key).values()) {
