@@ -3,7 +3,7 @@ covers:
   - "packages/cli/src/verify-skill/install*"
   - "packages/cli/src/verify-skill/template/create-verification-skill/**"
   - "packages/verify-*/src/**"
-last_verified: 2026-12-18
+last_verified: 2026-12-19
 status: verified
 ---
 
@@ -32,7 +32,15 @@ status: verified
   action only the browser's code answers). `references/electron.md` comes from
   `@aletha/verify-electron` (#882; `packages/verify-electron/`, the text the template held
   before, byte for byte: #374, what differs for Electron, which `launch` starts with a debugging
-  port and every driver attaches to). A verifier `verifierReferences` refuses (its
+  port and every driver attaches to). `references/angular.md` comes from `@aletha/verify-angular`
+  (#1146; `packages/verify-angular/`): it never was a template file, and holds what #820's run on
+  the Angular fixture measured without one (the Node.js version the CLI accepts,
+  `NG_CLI_ANALYTICS=false` for every `ng`, the repository's build and no assumed preview script,
+  the configured browser output served through the runner on `127.0.0.1` at port 0 with
+  JavaScript and CSS types, a read-only `doctor` that compares the oldest output with the
+  sources, the Angular and TypeScript configuration, the manifest and the lockfile, and which of
+  these were that fixture's). Every install gets all three, whatever the root holds: the
+  interview picks, no option or policy key filters. A verifier `verifierReferences` refuses (its
   reference also a template file, listed twice, or failing the schema) is refused with one
   `verify install: <problem>; nothing written` line per problem, exit 1, after the missing
   template and before the root is checked. `aletha init` and `aletha update` read the same list

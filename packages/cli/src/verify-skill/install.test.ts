@@ -1,5 +1,6 @@
 import {
   chmodSync,
+  cpSync,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -14,7 +15,10 @@ import { tmpdir, userInfo } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Verifier } from "@aletha/core";
-import { runCli } from "../testing/index.ts";
+import { verifier as angular } from "@aletha/verify-angular";
+import { verifier as electron } from "@aletha/verify-electron";
+import { verifier as next } from "@aletha/verify-next";
+import { GENERATOR_FILES, runCli } from "../testing/index.ts";
 import { GENERATOR, generatorTemplate, installSkill } from "./install.ts";
 import { VERIFIERS } from "./verifiers.ts";
 
@@ -265,6 +269,72 @@ describe("verifier references", () => {
     expect(generatorTemplate().map(({ path }) => path)).toEqual(
       [...filesOf(TEMPLATE), ...VERIFIERS.map(({ id }) => `references/${id}.md`)].sort(),
     );
+  });
+});
+
+describe("the Angular reference (#1146)", () => {
+  /** The generator's files below its folder, from the list `init` and `update` are held to. */
+  const expected = GENERATOR_FILES.map((path) => path.slice(TARGET.length + 1));
+  /** The packages' own entries, not the registry under test. */
+  const packages = new Map(
+    [angular, electron, next].map(({ id, reference }) => [`references/${id}.md`, reference]),
+  );
+
+  it("installs the same generator with Angular in empty and mixed roots", () => {
+    expect(existsSync(join(TEMPLATE, "references/angular.md"))).toBe(false);
+    const mixed = template({
+      "angular.json": "{}\n",
+      "package.json": `${JSON.stringify({ dependencies: { "@angular/core": "22.3.2", electron: "40.0.0" } })}\n`,
+      "pom.xml": "<project/>\n",
+    });
+    expect(aletha(mixed, "init", "detect").out).toMatch(
+      /^stack: electron, angular\b[\s\S]*^build tools: maven\b/m,
+    );
+    for (const root of [tempDir(), mixed]) {
+      const before = filesOf(root);
+      expect(aletha(REPO_ROOT, "verify", "install", "--root", root)).toEqual({
+        code: 0,
+        out: `installed: ${TARGET} (${String(expected.length)} files)\n`,
+      });
+      expect(filesOf(root)).toEqual([...expected.map((path) => `${TARGET}/${path}`), ...before]);
+      expect(readdirSync(join(root, TARGET, "references")).sort()).toEqual([
+        "angular.md",
+        "electron.md",
+        "next.md",
+        "no-driver.md",
+        "vue.md",
+        "web.md",
+      ]);
+      for (const path of expected) {
+        const reference = packages.get(path);
+        expect(readFileSync(join(root, TARGET, path)), path).toEqual(
+          reference === undefined
+            ? readFileSync(join(TEMPLATE, path))
+            : Buffer.from(reference, "utf8"),
+        );
+      }
+    }
+  });
+
+  it("refuses an Angular reference collision with the template and a doubled entry, writing nothing", () => {
+    const root = tempDir();
+    const collides = tempDir();
+    cpSync(TEMPLATE, collides, { recursive: true });
+    writeFileSync(join(collides, "references/angular.md"), "# Angular\n");
+    expect(installSkill(root, GENERATOR, { template: collides })).toEqual({
+      ok: false,
+      refusal:
+        "verifier angular: references/angular.md is also a file of the generator template; nothing written",
+    });
+    expect(readdirSync(root)).toEqual([]);
+
+    const twice = [angular, angular];
+    expect(() => generatorTemplate(twice)).toThrow(new Error("verifier angular is listed twice"));
+    expect(installSkill(root, GENERATOR, { verifiers: twice })).toEqual({
+      ok: false,
+      refusal: "verifier angular is listed twice; nothing written",
+    });
+    expect(readdirSync(root)).toEqual([]);
   });
 });
 
