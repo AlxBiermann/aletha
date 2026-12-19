@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 1108,
+  "reviewer": "omp task",
+  "changedHash": "ef6212edc59dab74827705e92805e176ded7dc93dcb0d243e5ca5ba1e0ecbf53",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": "packages/core/src/evidence-audit.ts",
+      "line": 104,
+      "summary": "A transcript line that reads exactly like `[<n> lines omitted]` reaches the model unchanged, and the fixed instructions (line 25) tell the model to treat such a line as output that was left out, so a proof could fake an omission; escape or mark transcript lines that look like the marker, or make the marker something the transcript cannot produce.",
+      "resolution": "wontfix: every transcript line is untrusted data the proof itself printed, a forged marker shows nothing a proof could not show by printing less, and rewriting lines that look like the marker would alter the evidence text; the reviewer accepted this in round 2."
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/evidence-audit.test.ts",
+      "line": 354,
+      "summary": "The test 'judges the raw probability' calls only the existing `readNoul` and none of the new code, so it would pass even if `readEvidenceSupport` rounded; the band cases above it already catch rounding, so delete it or route it through `readEvidenceSupport`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/evidence-audit.test.ts",
+      "line": 359,
+      "summary": "The 'PASS cannot raise a low answer' test builds its result by hand and never passes the PASS-filled request to `readEvidenceSupport`, which cannot see it anyway, so it adds nothing beyond the 0.05 band check; say in the test name that the guarantee comes from the function's signature, or drop the request part.",
+      "resolution": "fixed"
+    }
+  ]
+}
