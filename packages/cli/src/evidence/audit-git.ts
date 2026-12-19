@@ -122,7 +122,7 @@ function workTreeTop(cwd: string, env: NodeJS.ProcessEnv): string | null {
 /** Whether git found `top` and `gitDir` from `cwd` in a layout a branch can commit. */
 function bareLayout(top: string, gitDir: string, cwd: string): boolean {
   if (within(gitDir, top)) return gitDir !== `${top}/.git`;
-  return within(top, gitDir) || !within(realpathSync(cwd), top);
+  return within(top, gitDir) || !within(realpathSync.native(cwd), top);
 }
 
 /**
