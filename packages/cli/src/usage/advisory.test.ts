@@ -12,6 +12,7 @@ import {
   realpathSync,
   renameSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -461,6 +462,29 @@ describe("pending call refusals", () => {
     });
     expect(output).toMatchObject({ exitCode: 1, stderr: INVALID });
     expect(staged(root)).toHaveLength(1);
+  });
+
+  it("capture stores a call's metadata only, privately, under the binding's ticket", SLOW, () => {
+    const root = repo();
+    // What a producer hands over is not typed at run time.
+    const handed = (call: object) => call as AdvisoryCall;
+    const extra = handed({ ...FIRST, note: MARKER });
+    const endpoint = handed({ ...TWIN, model: `https://example.invalid/${MARKER}` });
+    expect(stage(root, extra, endpoint)).toEqual(["invalid", "invalid"]);
+    expect(existsSync(join(root, PENDING))).toBe(false);
+
+    // The caller names another ticket and schema: the binding's count.
+    expect(stage(root, handed({ ...FIRST, issue: 8, schema: 1 }))).toEqual(["staged"]);
+    const { file, dir } = slot(root, FIRST);
+    expect(basename(dir)).toMatch(/^[0-9a-f]{64}$/);
+    expect(readFileSync(file, "utf8")).toBe(
+      forged(`{"binding":"${basename(dir)}","usage":"commit"}`),
+    );
+    expect([file, dir, dirname(dir)].map((path) => statSync(path).mode & 0o777)).toEqual([
+      0o600, 0o700, 0o700,
+    ]);
+    expect(record(root).exitCode).toBe(0);
+    expect(callsIn(root)).toEqual([charged(FIRST)]);
   });
 
   it("a reused call ID with other data keeps the first data", SLOW, () => {
