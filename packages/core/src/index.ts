@@ -106,6 +106,7 @@ export {
   WORKAROUND_TAGS,
   addedWorkaroundComments,
   collectCorrections,
+  collectCorrectionsWithUntagged,
   githubRepo,
   isRevertCommit,
   parseCommitLog,
@@ -117,7 +118,9 @@ export type {
   CollectResult,
   CollectScope,
   CommitHistory,
+  UntaggedCollectResult,
 } from "./correction-collect.ts";
+export type { UntaggedCandidate, UntaggedCommit, UntaggedIdentity } from "./correction-untagged.ts";
 export {
   CORRECTION_SNAPSHOT_PATH,
   CorrectionSnapshotError,
