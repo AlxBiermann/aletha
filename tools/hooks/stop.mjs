@@ -4,7 +4,8 @@
 // harness's stdin unchanged, and prints the verdict in the harness's format. It judges nothing
 // itself; it only fails closed when the bundle gives no verdict.
 // Usage: node tools/hooks/stop.mjs --harness claude|omp  (hook JSON on stdin; exit 0, or 2 on a
-// usage error at a fresh stop; a SIGINT, SIGTERM or SIGHUP ends it by that signal, with no verdict)
+// usage error or unexpected launcher failure without a known continuation; a SIGINT, SIGTERM or
+// SIGHUP ends it by that signal, with no verdict)
 import fs from "node:fs";
 import { parseArgs } from "node:util";
 import { runBundle } from "../lib/bundle.mjs";
