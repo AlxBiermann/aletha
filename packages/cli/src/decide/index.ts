@@ -11,6 +11,7 @@ import { runDoctor } from "./doctor.ts";
 import { local } from "./local.ts";
 import { systemOne, type Provider } from "./systemone.ts";
 import { typesafe } from "./typesafe.ts";
+import { dispatches, type DispatchObserver } from "./usage.ts";
 
 const providers: Record<NonNullable<Policy["decisionModel"]>["provider"], Provider> = {
   local,
@@ -18,6 +19,12 @@ const providers: Record<NonNullable<Policy["decisionModel"]>["provider"], Provid
 };
 
 type Questions = Omit<DecisionRequest, "model">;
+type Decide = (
+  policy: Policy,
+  env: NodeJS.ProcessEnv,
+  request: Questions,
+  fetcher?: typeof fetch,
+) => Promise<DecisionResult | { skipped: string }>;
 
 // Adding the model must not silently overwrite an override, copy inherited text or invoke getters.
 function requestFor(model: string, input: Questions): DecisionRequest | undefined {
@@ -32,26 +39,36 @@ function requestFor(model: string, input: Questions): DecisionRequest | undefine
   }).data;
 }
 
-/** Optional advice only. Configuration, access, transport and reply failures never carry raw text. */
-export async function decide(
-  policy: Policy,
-  env: NodeJS.ProcessEnv,
-  request: Questions,
-  fetcher?: typeof fetch,
-): Promise<DecisionResult | { skipped: string }> {
-  try {
-    if (policy.decisionModel === undefined) return { skipped: "not configured" };
-    const { decisionModel } = parsePolicy(policy);
-    if (!decisionModel) return { skipped: "not configured" };
-    const target = providers[decisionModel.provider](decisionModel, env);
-    if (!target) return { skipped: "no access" };
-    const wire = requestFor(decisionModel.model, request);
-    if (!wire) return { skipped: "invalid request" };
-    return await systemOne(target, wire, fetcher ?? globalThis.fetch);
-  } catch (error) {
-    return { skipped: error instanceof PolicyError ? "invalid policy" : "unavailable" };
-  }
+/**
+ * `decide` with an observer for accounting. It hears of each POST that left once, with the
+ * usage the reply reported or as unknown, never of a skip before one, and cannot change advice.
+ */
+export function decider(observer?: DispatchObserver): Decide {
+  return async (policy, env, request, fetcher) => {
+    try {
+      if (policy.decisionModel === undefined) return { skipped: "not configured" };
+      const { decisionModel } = parsePolicy(policy);
+      if (!decisionModel) return { skipped: "not configured" };
+      const target = providers[decisionModel.provider](decisionModel, env);
+      if (!target) return { skipped: "no access" };
+      const wire = requestFor(decisionModel.model, request);
+      if (!wire) return { skipped: "invalid request" };
+      return await systemOne({
+        target,
+        request: wire,
+        fetcher: fetcher ?? globalThis.fetch,
+        usage:
+          observer &&
+          dispatches(decisionModel.provider, observer, { headers: target.headers, request: wire }),
+      });
+    } catch (error) {
+      return { skipped: error instanceof PolicyError ? "invalid policy" : "unavailable" };
+    }
+  };
 }
+
+/** Optional advice only. Configuration, access, transport and reply failures never carry raw text. */
+export const decide: Decide = decider();
 
 /** Register the diagnostic without looking up policy or access until the action runs. */
 export function decideCommand(): Command {
