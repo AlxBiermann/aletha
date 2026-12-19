@@ -17,7 +17,7 @@ none
 
 ## Risks and deviations
 
-- The observer is not a fifth parameter of `decide`: the ratchet allows four. `decide` is now `decider()`, a constant instead of a function declaration, with the same call signature; the doctor and the package entry use it unchanged.
+- The observer is not a fifth parameter of `decide`: the ratchet allows four. `decide` is now `decider()`, a constant instead of a function declaration, with the same call signature; the doctor, `correct suggest` and the package entry use it unchanged.
 - A real model ID, or 7 letters and digits in a row of one, that the sent text happens to hold reads as unknown, for example a local model called `local` and a state with `localhost` in it, or `llama-3-instruct` and a question that says `instructions`.
 - Fewer than 7 shared letters and digits are not a copy, since question and option names such as `1` or `a` would otherwise turn every measurement unknown. A model that wraps a private name that short in other characters (`kev-acme-1` for a customer `acme`) stays measured and would reach the observer.
 - Only letters and digits are compared, in lower case. A peer that abbreviates, reorders, transliterates or encodes private text into a well-shaped model ID is not detected.
@@ -25,6 +25,7 @@ none
 - The model rule is #1124's, asked through `advisoryUsageLine` with a placeholder ticket number, because core exports no model check of its own and `advisory-usage.ts` is outside this ticket's Scope.
 - `packages/core/src/index.ts` is in Scope but unchanged: it already re-exports everything in `decision.ts`.
 - No baseline count changed.
+- The merge of `main` (#1126, #1105) conflicted in `docs/architecture/usage.md`: `main`'s text is kept whole, and this ticket's bullet follows its `Rollout` line. A sixth review round covered the merge.
 - No real provider was called, as the ticket asks: every test uses inline replies and an injected transport, and the doctor drive a loopback stub.
 
 ## Untested until merge
