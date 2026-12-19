@@ -1,0 +1,27 @@
+## Summary
+
+Promote the CLI and ESLint plugin bundles so the readers that judge this repository accept advisory calls in `usage.jsonl` before any command starts writing them. After the merge, `ship`'s `usage record --allow-none` imports staged advisory calls once, and `evidence summary`, `evidence check` and `metrics changes` read files that mix harness sessions and advisory calls. Nothing writes advisory calls yet: no model is enabled, and policy, gates, hooks, workflows and the bundle's callers are unchanged.
+
+## Changes
+
+- Rebuild `tools/vendor/aletha.mjs` and `tools/vendor/eslint-plugin.mjs` with `pnpm promote` from the sources on `main` at 1dd1208b. The reviewed source delta covers every change since the last promote, 19ce1ea5 (#1071).
+- Advisory usage, the reason for this promote: the mixed usage file and its validation (#1124), distinct calls counted once in token reports (#1125), staged calls imported once by `usage record` (#1126), and per-dispatch usage from the decision client (#1127).
+- Decision models, with no model enabled: the provider in the product policy (#1073), System One questions and answers (#1074), Noul and Choice interpretation (#1076), the isolated `decide` client (#1078) and `aletha decide doctor` (#1079).
+- Corrections: the `correct suggest` shortlist, Choice order check, `--note` advice and offline replay (#1103, #1104, #1105, #1106), plus untagged comment text (#1129). Evidence audit question bounds (#1108). Local-task review records with `aletha review hash|check` (#938).
+- Ratchet and init: the config-only upgrade proposal, preapproved check and owner-reviewed update (#1057, #1058, #1059, #1060), the Java Checkstyle preset (#828), Angular and Vue presets in `aletha init` and the ratchet (#805, #817, #826, #829), and `baseline_violations` in `metrics summary` (#885).
+- Refactors with unchanged behaviour: G-3 baseline reductions (#1013, #1015, #1019, #1020, #1021, #1022, #1025, #1026) and maintenance-free scratch Git in tests (#1006). The ESLint plugin bundle gains the Angular template handling of `no-comments` (#805). The re-driven `eslint-plugin-bundle` map still produces identical messages.
+- New test `tools/lib/advisory-usage.test.mjs`. Using scratch repositories, it runs Stage 0's `readBundle` and the promoted CLI against legacy, mixed and rejected usage files. It also runs the real `usage record --allow-none` twice and then `metrics changes` on the merged result. Against the previous bundle, 9 of its 10 tests fail.
+
+## After merge
+
+none
+
+## Risks and deviations
+
+- CI judges this PR with the previous bundle on `main`. That bundle rejects advisory lines, so this PR's own `usage.jsonl` holds only harness sessions. All advisory data in the tests is synthetic and lives in temporary repositories.
+- The test writes staged calls in the format documented in `docs/architecture/usage.md`, since `tools/` may not import product code. If that format changes, this test fails until it is updated.
+- If product sources merge before this PR does, the bundle goes stale (#903). The agent then merges `main`, promotes again, refreshes the review and proofs, and ships again.
+
+## Untested until merge
+
+The first real advisory call that `ship` imports on this repository. Until a producer is enabled, only the synthetic scratch cases exercise that import.
