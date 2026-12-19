@@ -62,8 +62,7 @@ export interface PendingImport {
   readonly failed: readonly string[];
 }
 
-/** The usage cache under the state root (git ignores `.aletha/.cache/`) and the folder of staged calls in it. */
-const CACHE = ".aletha/.cache/usage";
+/** The folder of staged calls in the usage cache, which git ignores and the local usage file is in. */
 const PENDING = "pending";
 /** A staged call's file: its call ID. */
 const RECORD = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.json$/;
@@ -197,7 +196,7 @@ export function stagePending(context: WorkContext, call: AdvisoryCall): StageOut
   const binding = bindingOf(context);
   const text = `${bindingLine(binding, context.local ? "local" : "commit")}\n${line}`;
   try {
-    const cache = folder(context.state, CACHE, 0o777);
+    const cache = folder(context.state, dirname(localUsagePath(context.issue)), 0o777);
     const dir = cache === null ? null : folder(cache, `${PENDING}/${binding}`, 0o700);
     return dir === null ? "failed" : publish(dir, `${call.callId}.json`, text);
   } catch (error) {
@@ -382,7 +381,8 @@ function readStaged(dir: string, context: WorkContext, since: Date, report: Repo
  */
 export function importPending(context: WorkContext, since: Date): PendingImport {
   const report: Report = { stdout: [], warnings: [], failed: [] };
-  const path = `${CACHE}/${PENDING}/${bindingOf(context)}`;
+  const cache = dirname(localUsagePath(context.issue));
+  const path = `${cache}/${PENDING}/${bindingOf(context)}`;
   if (!existsSync(join(context.state, path))) return report;
   try {
     const dir = folder(context.state, path);
