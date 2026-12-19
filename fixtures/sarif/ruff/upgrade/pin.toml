@@ -1,0 +1,5 @@
+[lint]
+select = ["PLR0913"]
+
+[lint.pylint]
+max-args = 4
