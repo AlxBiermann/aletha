@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "issue": 1110,
+  "reviewer": "omp task Review1110",
+  "changedHash": "b045900052da45053dbb9229f1336374d84b319a9566a8460010e1f60fab2be1",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/evidence/audit.ts",
+      "line": 60,
+      "summary": "`MODEL_ID` and `shownModel` are copied word for word from `packages/cli/src/correct/suggest.ts:116-120`, so the redaction rule now lives in two places; move it into one module free of `decide` (for example next to `readNoul` in `@aletha/core`) and import it from both commands.",
+      "resolution": "wontfix: sharing it needs a module outside this ticket's Scope that neither command's imports route through decide; recorded under Risks and deviations in summary.md"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/evidence/audit.ts",
+      "line": 143,
+      "summary": "`runEvidenceAudit` returns only the exit code and drops `calls`, while `runCorrectSuggest` returns `{ exitCode, usage }`; return the calls as well so the shared accounting of #1102 can attach at the CLI action, as it can for `correct suggest`.",
+      "resolution": "wontfix: auditEvidence is the application boundary that returns the calls; the CLI action stays private"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/evidence/audit.ts",
+      "line": 143,
+      "summary": "Nothing imports the exported `runEvidenceAudit`, and nothing imports `TrustedEvidenceAudit` (`audit-source.ts:106`); drop the `export` on both (checklist item 15).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/evidence/audit.ts",
+      "line": 160,
+      "summary": "The help text says the command never asks in a proof run, the gate or CI, but leaves out local task storage, which the docs and the map list; add it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/features/evidence-audit.md",
+      "line": 68,
+      "summary": "The map says the child environment is `PATH`, the home, a git identity \"and nothing else\", but the driver's `envOf` also sets `ALETHA_HOME`, `GIT_CONFIG_NOSYSTEM`, `GIT_ALLOW_PROTOCOL` and `NO_COLOR`; list those or drop \"nothing else\".",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/evidence.md",
+      "line": 257,
+      "summary": "The reflowed #1109 bullet leaves one line at about 130 characters, unlike the wrapped text around it; re-wrap it to 100.",
+      "resolution": "fixed"
+    }
+  ]
+}
