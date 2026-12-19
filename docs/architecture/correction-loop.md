@@ -76,7 +76,8 @@ the queue and writes nothing; `correct add` still takes the `--class` its caller
   exits 1 with `correct suggest: <file> is unreadable or invalid; nothing sent` and names
   `aletha correct check` for the lines: the JSON parser's message quotes the line it could not
   read, so the detail stays with `check`. A blank `--note` exits 1 too, and so does a note that
-  is not quoted as one argument, with the count of the extra arguments and never their words.
+  is not quoted as one argument, with the count of the extra arguments and not their words (a
+  word that starts with `-` is refused, and named, as an unknown option).
 - **What is sent.** One batch (`buildCorrectionSuggestion` in `core/src/correction-suggest.ts`):
   the note, and for each shortlisted class (`correctionShortlist`: every reusable class, or the
   255 that share most words with the note) its name with its notes, as the options of two Choices

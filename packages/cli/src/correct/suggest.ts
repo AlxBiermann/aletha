@@ -152,7 +152,7 @@ async function ask(policy: Policy, request: CorrectionSuggestionRequest): Promis
 async function advise({ note, file }: SuggestOptions, excess: number): Promise<Advice> {
   if (excess > 0) {
     throw refusal(
-      `${String(excess)} unexpected argument(s) after the options`,
+      `${String(excess)} unexpected argument(s)`,
       'quote the note as one argument: --note "<one sentence>"',
     );
   }
@@ -171,7 +171,7 @@ async function advise({ note, file }: SuggestOptions, excess: number): Promise<A
  * (`<class> p=<p>`, `no class fits` or `skipped: <reason>`), the decision records of a printed
  * class on stderr; bad input, an unusable policy or queue is refused on stderr with exit 1 before
  * anything is sent. Reads only; the note is never printed, so `excess` is the count of arguments
- * left over after the options (an unquoted note), never their text.
+ * besides the options (an unquoted note), never their text.
  */
 export async function runCorrectSuggest(
   options: SuggestOptions,

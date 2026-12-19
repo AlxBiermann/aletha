@@ -336,7 +336,7 @@ describe("suggest before dispatch", () => {
     [
       "an unquoted note without repeating its words",
       ["--note", "Shipped", "private-note-marker", "unproven"],
-      'correct suggest: 2 unexpected argument(s) after the options; nothing sent\nfix: quote the note as one argument: --note "<one sentence>"\n',
+      'correct suggest: 2 unexpected argument(s); nothing sent\nfix: quote the note as one argument: --note "<one sentence>"\n',
     ],
   ])("refuses %s", SLOW, async (_name, args, err) => {
     const { tree, cwd, env } = repository();
