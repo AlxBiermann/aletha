@@ -1,0 +1,2 @@
+{"schema":1,"at":"2026-12-19T13:04:45.232Z","source":"stop","session":"01a28e58-7bff-773e-98f2-beb65d3ee42e","verdict":"red","red":["dead-code"]}
+{"schema":1,"at":"2026-12-19T13:11:28.011Z","source":"stop","session":"01a28e58-7bff-773e-98f2-beb65d3ee42e","verdict":"green","red":[]}
