@@ -67,6 +67,16 @@
       "transcript": ".aletha/evidence/1104/P6.txt",
       "sourceHash": "ab36420b7d86c73bab83fdcd66e18e1cd9db0757653e2503c7dc4f3ef545674f",
       "changeHash": "3872c58f7ea6aed33b201265a45bd565bca73c53524d22362e651cdcf8878fab"
+    },
+    {
+      "id": "P7",
+      "claim": "The static gate passes on the reviewed correction suggestion change",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1104/P7.txt",
+      "sourceHash": "db6fc6e68772166c43703544fd6b297f6f01f145d76afd0f9af8539135741c22",
+      "changeHash": "3872c58f7ea6aed33b201265a45bd565bca73c53524d22362e651cdcf8878fab"
     }
   ]
 }
