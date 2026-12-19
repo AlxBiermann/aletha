@@ -1,17 +1,17 @@
 ## local mode: update --init with external report two-violations and baseline
-$ aletha ratchet update --init --eslint-json /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-xhov3A/two-violations.json --baseline /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-xhov3A/local/.aletha/baseline.json   (cwd: temp copy)
-ratchet update --init: wrote /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-xhov3A/local/.aletha/baseline.json, 2 violation(s) in 2 file(s)
+$ aletha ratchet update --init --eslint-json /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-dWA4is/two-violations.json --baseline /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-dWA4is/local/.aletha/baseline.json   (cwd: temp copy)
+ratchet update --init: wrote /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-dWA4is/local/.aletha/baseline.json, 2 violation(s) in 2 file(s)
 exit 0
 ok
 
 ## local mode: check with external report two-violations and baseline
-$ aletha ratchet check --eslint-json /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-xhov3A/two-violations.json --baseline /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-xhov3A/local/.aletha/baseline.json   (cwd: temp copy)
-ratchet ok: 3 file(s) linted, 2 violation(s) within the baseline /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-xhov3A/local/.aletha/baseline.json
+$ aletha ratchet check --eslint-json /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-dWA4is/two-violations.json --baseline /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-dWA4is/local/.aletha/baseline.json   (cwd: temp copy)
+ratchet ok: 3 file(s) linted, 2 violation(s) within the baseline /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-dWA4is/local/.aletha/baseline.json
 exit 0
 ok
 
 ## local mode: check with external report three-violations and baseline
-$ aletha ratchet check --eslint-json /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-xhov3A/three-violations.json --baseline /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-xhov3A/local/.aletha/baseline.json   (cwd: temp copy)
+$ aletha ratchet check --eslint-json /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-dWA4is/three-violations.json --baseline /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-dWA4is/local/.aletha/baseline.json   (cwd: temp copy)
 src/c.ts: prefer-const 1 > 0 allowed
   src/c.ts:2:5 'total' is never reassigned. Use 'const' instead.
 ratchet check failed: 1 count(s) above the baseline, 0 message(s) without a rule id
@@ -21,14 +21,14 @@ exit 1
 ok
 
 ## local mode: update with external report one-violation and baseline
-$ aletha ratchet update --eslint-json /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-xhov3A/one-violation.json --baseline /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-xhov3A/local/.aletha/baseline.json   (cwd: temp copy)
+$ aletha ratchet update --eslint-json /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-dWA4is/one-violation.json --baseline /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-dWA4is/local/.aletha/baseline.json   (cwd: temp copy)
 lowered: src/a.ts: no-unused-vars 1 → 0
-ratchet update: wrote /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-xhov3A/local/.aletha/baseline.json, 1 count(s) lowered, 1 violation(s) remain
+ratchet update: wrote /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-dWA4is/local/.aletha/baseline.json, 1 count(s) lowered, 1 violation(s) remain
 exit 0
 ok
 
 ## local mode: check with external report two-violations and baseline
-$ aletha ratchet check --eslint-json /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-xhov3A/two-violations.json --baseline /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-xhov3A/local/.aletha/baseline.json   (cwd: temp copy)
+$ aletha ratchet check --eslint-json /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-dWA4is/two-violations.json --baseline /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-dWA4is/local/.aletha/baseline.json   (cwd: temp copy)
 src/a.ts: no-unused-vars 1 > 0 allowed
   src/a.ts:3:7 'unused' is assigned a value but never used.
 ratchet check failed: 1 count(s) above the baseline, 0 message(s) without a rule id
@@ -653,9 +653,9 @@ ok
 ## admit-from: no refusal touched the baseline
 ok
 
-## plan-upgrade: snapshot /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-MNKTbF/before.json
-$ aletha ratchet update --init --baseline /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-MNKTbF/before.json --eslint-json admit-before.json --sarif sarif-two.json   (cwd: temp copy)
-ratchet update --init: wrote /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-MNKTbF/before.json, 6 violation(s) in 5 file(s)
+## plan-upgrade: snapshot /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-zvbUq9/before.json
+$ aletha ratchet update --init --baseline /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-zvbUq9/before.json --eslint-json admit-before.json --sarif sarif-two.json   (cwd: temp copy)
+ratchet update --init: wrote /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-zvbUq9/before.json, 6 violation(s) in 5 file(s)
 exit 0
 ok
 
@@ -665,23 +665,23 @@ ratchet update --init: wrote .aletha/baseline.json, 6 violation(s) in 5 file(s)
 exit 0
 ok
 
-## plan-upgrade: snapshot /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-MNKTbF/static.json
-$ aletha ratchet update --init --baseline /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-MNKTbF/static.json --eslint-json admit-after.json   (cwd: temp copy)
-ratchet update --init: wrote /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-MNKTbF/static.json, 7 violation(s) in 4 file(s)
+## plan-upgrade: snapshot /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-zvbUq9/static.json
+$ aletha ratchet update --init --baseline /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-zvbUq9/static.json --eslint-json admit-after.json   (cwd: temp copy)
+ratchet update --init: wrote /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-zvbUq9/static.json, 7 violation(s) in 4 file(s)
 exit 0
 ok
 
-## plan-upgrade: snapshot /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-MNKTbF/exec.json
-$ aletha ratchet update --init --baseline /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-MNKTbF/exec.json --sarif sarif-three.json   (cwd: temp copy)
-ratchet update --init: wrote /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-MNKTbF/exec.json, 3 violation(s) in 3 file(s)
+## plan-upgrade: snapshot /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-zvbUq9/exec.json
+$ aletha ratchet update --init --baseline /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-zvbUq9/exec.json --sarif sarif-three.json   (cwd: temp copy)
+ratchet update --init: wrote /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-zvbUq9/exec.json, 3 violation(s) in 3 file(s)
 exit 0
 ok
 
 ## plan-upgrade: measured ESLint and wider SARIF counts for owner review
-$ aletha ratchet plan-upgrade --base refs/remotes/origin/main --before /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-MNKTbF/before.json --static /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-MNKTbF/static.json --exec /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-MNKTbF/exec.json --reason Review the pinned upgrade   (cwd: temp copy)
+$ aletha ratchet plan-upgrade --base refs/remotes/origin/main --before /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-zvbUq9/before.json --static /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-zvbUq9/static.json --exec /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-zvbUq9/exec.json --reason Review the pinned upgrade   (cwd: temp copy)
 {
   "schema": 1,
-  "from": "a12d3b455ceb6fe0be659d7e0d7a5daa817db5ce",
+  "from": "d4119cb5ec92ac362f1473632ee15c4eb9237378",
   "reason": "Review the pinned upgrade",
   "changes": [
     {
@@ -754,7 +754,7 @@ exit 0
 ok
 
 ## plan-upgrade: even one extra source file refuses the whole proposal
-$ aletha ratchet plan-upgrade --base refs/remotes/origin/main --before /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-MNKTbF/before.json --static /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-MNKTbF/static.json --exec /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-MNKTbF/exec.json --reason Review the pinned upgrade   (cwd: temp copy)
+$ aletha ratchet plan-upgrade --base refs/remotes/origin/main --before /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-zvbUq9/before.json --static /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-zvbUq9/static.json --exec /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-zvbUq9/exec.json --reason Review the pinned upgrade   (cwd: temp copy)
 ratchet plan-upgrade: source.js: only edits to existing regular files without mode changes qualify
 exit 1
 ok
@@ -763,14 +763,14 @@ ok
 ok
 
 ## reviewed-upgrade: prepare the expected joint baseline outside the checkout
-$ aletha ratchet update --init --baseline /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-MBv0ji/target.json --eslint-json admit-after.json --sarif sarif-three.json   (cwd: temp copy)
-ratchet update --init: wrote /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-MBv0ji/target.json, 10 violation(s) in 7 file(s)
+$ aletha ratchet update --init --baseline /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-0zntkQ/target.json --eslint-json admit-after.json --sarif sarif-three.json   (cwd: temp copy)
+ratchet update --init: wrote /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-0zntkQ/target.json, 10 violation(s) in 7 file(s)
 exit 0
 ok
 
 ## apply-upgrade: write from both phases at the approved config-only commit
 $ aletha ratchet update --apply-upgrade refs/remotes/origin/main --eslint-json admit-after.json --sarif sarif-three.json   (cwd: temp copy)
-ratchet base: reviewed upgrade at 68b22ebbc08143f3b60e2b68eadcd6f2d91d8bfd: Review the pinned upgrade
+ratchet base: reviewed upgrade at b755d4616850635712730635e52cd8683f9dc092: Review the pinned upgrade
 ratchet base: admitted app/api.py: ruff/C901 0 → 1
 ratchet base: admitted src/a.js: complexity 1 → 2; added measurements: 11
 ratchet base: admitted src/a.test.js: max-lines 0 → 1; added measurements: 812
@@ -784,7 +784,7 @@ ok
 
 ## apply-upgrade: committed rerun changes nothing
 $ aletha ratchet update --apply-upgrade refs/remotes/origin/main --eslint-json admit-after.json --sarif sarif-three.json   (cwd: temp copy)
-ratchet base: reviewed upgrade at 68b22ebbc08143f3b60e2b68eadcd6f2d91d8bfd: Review the pinned upgrade
+ratchet base: reviewed upgrade at b755d4616850635712730635e52cd8683f9dc092: Review the pinned upgrade
 ratchet base: admitted app/api.py: ruff/C901 0 → 1
 ratchet base: admitted src/a.js: complexity 1 → 2; added measurements: 11
 ratchet base: admitted src/a.test.js: max-lines 0 → 1; added measurements: 812
@@ -796,7 +796,7 @@ ok
 ## reviewed-upgrade: static+exec validates its own fresh report and the joint baseline
 $ aletha ratchet check --base refs/remotes/origin/main --admit-new-rules-if-changed eslint.config.ratchet.mjs --reviewed-upgrade static+exec --eslint-json admit-after.json   (cwd: temp copy)
 ratchet ok: 4 file(s) linted, 7 violation(s) within the baseline .aletha/baseline.json
-ratchet base: reviewed upgrade at 68b22ebbc08143f3b60e2b68eadcd6f2d91d8bfd: Review the pinned upgrade
+ratchet base: reviewed upgrade at b755d4616850635712730635e52cd8683f9dc092: Review the pinned upgrade
 ratchet base: admitted app/api.py: ruff/C901 0 → 1
 ratchet base: admitted src/a.js: complexity 1 → 2; added measurements: 11
 ratchet base: admitted src/a.test.js: max-lines 0 → 1; added measurements: 812
@@ -808,7 +808,7 @@ ok
 ## reviewed-upgrade: exec+static validates its own fresh report and the joint baseline
 $ aletha ratchet check --base refs/remotes/origin/main --admit-new-rules-if-changed eslint.config.ratchet.mjs --reviewed-upgrade exec+static --sarif sarif-three.json   (cwd: temp copy)
 ratchet ok: 3 file(s) linted, 3 violation(s) within the baseline .aletha/baseline.json
-ratchet base: reviewed upgrade at 68b22ebbc08143f3b60e2b68eadcd6f2d91d8bfd: Review the pinned upgrade
+ratchet base: reviewed upgrade at b755d4616850635712730635e52cd8683f9dc092: Review the pinned upgrade
 ratchet base: admitted app/api.py: ruff/C901 0 → 1
 ratchet base: admitted src/a.js: complexity 1 → 2; added measurements: 11
 ratchet base: admitted src/a.test.js: max-lines 0 → 1; added measurements: 812
