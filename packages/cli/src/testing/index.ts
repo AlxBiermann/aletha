@@ -11,6 +11,7 @@ import * as upgrade from "./ratchet-upgrade-fixture.ts";
 
 export { configureScratchGit, initScratchGit } from "../../../../fixtures/git/scratch.ts";
 export * as gatePlanFixture from "./gate-plan-fixture.ts";
+export { metricsHistory } from "./metrics-history.ts";
 
 /** Expected manifest order, independent of the file discovery used by init and update. */
 export const GENERATOR_FILES = [

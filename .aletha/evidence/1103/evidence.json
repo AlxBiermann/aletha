@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "issue": 1103,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Eligible classes retain every note, including same-incident examples, without metadata",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/correction-shortlist.test.ts -t 'eligible class examples'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1103/P1.txt",
+      "sourceHash": "8c2f1a8f53786a0c024f17116dbb079f14d9334b19dd15438b53690a67f63373",
+      "changeHash": "3be0c0f0e611185d7fb1cae5834045a403265414eaa4e7532b6df4371055a405"
+    },
+    {
+      "id": "P2",
+      "claim": "Empty and nonclass queues give no candidates; reserved and legacy notes are excluded from mixed queues",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/correction-shortlist.test.ts -t 'exclude nonclasses'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1103/P2.txt",
+      "sourceHash": "8c2f1a8f53786a0c024f17116dbb079f14d9334b19dd15438b53690a67f63373",
+      "changeHash": "3be0c0f0e611185d7fb1cae5834045a403265414eaa4e7532b6df4371055a405"
+    },
+    {
+      "id": "P3",
+      "claim": "Keep all 255 names; at 256 keep the best 255 and return identical names and notes after reversal",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/correction-shortlist.test.ts -t 'choice limit'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1103/P3.txt",
+      "sourceHash": "8c2f1a8f53786a0c024f17116dbb079f14d9334b19dd15438b53690a67f63373",
+      "changeHash": "3be0c0f0e611185d7fb1cae5834045a403265414eaa4e7532b6df4371055a405"
+    },
+    {
+      "id": "P4",
+      "claim": "Distinct Unicode words in names and notes decide the cutoff; ties ignore metadata and input order",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/correction-shortlist.test.ts -t 'shortlist ranking'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1103/P4.txt",
+      "sourceHash": "8c2f1a8f53786a0c024f17116dbb079f14d9334b19dd15438b53690a67f63373",
+      "changeHash": "3be0c0f0e611185d7fb1cae5834045a403265414eaa4e7532b6df4371055a405"
+    },
+    {
+      "id": "P5",
+      "claim": "Correct still rejects invalid queues, counts unclassified entries and excludes reserved states from reports",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs correct",
+      "expectExit": 0,
+      "expectOutput": "drive correct: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1103/P5.txt",
+      "sourceHash": "8c2f1a8f53786a0c024f17116dbb079f14d9334b19dd15438b53690a67f63373",
+      "changeHash": "3be0c0f0e611185d7fb1cae5834045a403265414eaa4e7532b6df4371055a405"
+    },
+    {
+      "id": "P6",
+      "claim": "The static gate passes",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1103/P6.txt",
+      "sourceHash": "8c2f1a8f53786a0c024f17116dbb079f14d9334b19dd15438b53690a67f63373",
+      "changeHash": "3be0c0f0e611185d7fb1cae5834045a403265414eaa4e7532b6df4371055a405"
+    }
+  ]
+}

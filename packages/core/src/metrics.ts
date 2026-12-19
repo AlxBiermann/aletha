@@ -1,3 +1,4 @@
+import type { AdvisoryUsage } from "./advisory-usage.ts";
 import { isRevertCommit } from "./correction-collect.ts";
 import {
   EVIDENCE_ROOTS,
@@ -394,7 +395,12 @@ function onlyMoved(
  * The evidence columns of `commit`: one `git ls-tree` and one blob read per bundle it changed
  * under a root of `roots`, except a bundle it only moved from another root.
  */
-function evidenceOf(commit: LoggedCommit, read: BundleReader, roots: readonly string[]) {
+function evidenceOf(
+  commit: LoggedCommit,
+  read: BundleReader,
+  roots: readonly string[],
+  seen: Map<string, AdvisoryUsage> | null,
+) {
   const removed = changedBundles(commit.removedPaths, roots);
   const changed = changedBundles(commit.changedPaths, roots).filter(
     (bundle) => !onlyMoved(commit, bundle, removed, read),
@@ -415,6 +421,7 @@ function evidenceOf(commit: LoggedCommit, read: BundleReader, roots: readonly st
         const text = files?.usage?.();
         return text == null ? [] : [{ issue, text }];
       }),
+      seen,
     ),
     rounds: changeRounds(passing.flatMap(({ files }) => files?.rounds?.() ?? [])),
   };
@@ -433,6 +440,7 @@ export function changeRows(
   const reverts = commits.map((commit) => isRevertCommit({ ...commit, date: commit.committedAt }));
   const targets = commits.map((_, i) => (reverts[i] === true ? revertTarget(commits, i) : null));
   const undoneBy = revertedBy(targets);
+  const seen = new Map<string, AdvisoryUsage>();
   const shaAt = (i: number | null | undefined) =>
     i === null || i === undefined ? null : (commits[i]?.sha ?? null);
   return commits.flatMap((commit, i) =>
@@ -444,7 +452,7 @@ export function changeRows(
             commit: commit.sha,
             pr: prNumber(commit.subject),
             kind: reverts[i] === true ? "revert" : "change",
-            ...evidenceOf(commit, read, roots),
+            ...evidenceOf(commit, read, roots, reverts[i] === true ? null : seen),
             revertedBy: shaAt(undoneBy[i]),
             reverts: shaAt(targets[i]),
           },

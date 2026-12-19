@@ -20,6 +20,7 @@ export const fixtures = [
   "metrics/history/4/P1.txt",
   "metrics/github/snapshot.json",
   "metrics/usage/usage.jsonl",
+  "metrics/usage/advisory.jsonl",
   "metrics/rounds/rounds.jsonl",
   "metrics/rounds/green.jsonl",
   "metrics/rounds/invalid.jsonl",
@@ -126,6 +127,21 @@ function driveTokens() {
       noBaseline("2026-11-02"),
       "",
     ].join("\n"),
+  });
+  const record = ".aletha/evidence/1/evidence.json";
+  const usage = ".aletha/evidence/1/usage.jsonl";
+  commitAt(repo, "feat: mixed (#41)", "2026-11-03T09:00:00Z", {
+    [record]: readFileSync(join(repo, record), "utf8").replaceAll("1".repeat(64), "2".repeat(64)),
+    [usage]:
+      readFileSync(join(repo, usage), "utf8") +
+      readFileSync(join(FIXTURES, "metrics/usage/advisory.jsonl"), "utf8"),
+  });
+  expectExact({
+    label: "one mixed change: sessions again, two new local calls, no replay or partial price",
+    args: ["metrics", "summary", "--until", "2026-11-03", "--window", "1", "--format", "csv"],
+    cwd: repo,
+    exit: 0,
+    out: `${HEADER}\n2026-11-03,1,1,0,0,0.0000,1,1.0000,0,0.0000,,,,,,,,,9579,1,,,,,,\n`,
   });
 }
 

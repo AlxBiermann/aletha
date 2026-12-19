@@ -6,6 +6,7 @@ import type { CiData } from "./metrics-ci.ts";
 import { changesLeadTime, nearestRank } from "./metrics-lead-time.ts";
 import { ROUNDS_DECIMALS, windowRounds, windowRoundsLine } from "./metrics-rounds.ts";
 import { COST_DECIMALS, windowTokens, windowTokensLine } from "./metrics-tokens.ts";
+import type { TokenCoverage } from "./metrics-tokens.ts";
 import { MetricsError, formatCsv } from "./metrics.ts";
 import type { ChangeLeadTime, ChangeRow, ChangesLeadTime } from "./metrics.ts";
 
@@ -50,9 +51,8 @@ export const SUMMARY_COLUMNS = [
 export type SummaryColumn = (typeof SUMMARY_COLUMNS)[number];
 
 /** One day of the summary: `date` (`YYYY-MM-DD`), every other column a number or null. */
-export type SummaryRow = { readonly date: string } & Readonly<
-  Record<Exclude<SummaryColumn, "date">, number | null>
->;
+export type SummaryRow = { readonly date: string } & TokenCoverage &
+  Readonly<Record<Exclude<SummaryColumn, "date">, number | null>>;
 
 /**
  * The JSON schemas of `aletha metrics summary --format json`: each schema number with the number
