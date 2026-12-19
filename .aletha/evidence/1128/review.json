@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "issue": 1128,
+  "reviewer": "omp task Review1128",
+  "changedHash": "765b6780756178216f9503728e0c29e07ae1041821c4304e394c60a37e3a975b",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/1128/summary.md",
+      "line": 22,
+      "summary": "The summary says the test stages calls 'in the format documented in docs/architecture/usage.md', but the test's `bindingOf` copies an exact hash input, `JSON.stringify([root, branch, \"<seconds> <commit>\", issue])`, that only `packages/cli/src/usage/advisory.ts` defines (usage.md just says 'sha256 of work tree, branch, branch instance and ticket'); say the binding digest follows the product's `bindingOf` (a change there fails the test loudly), or document the exact input in usage.md.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/promote.md",
+      "line": 117,
+      "summary": "The bundle-caller allow-list paragraph leaves out `review check`, which this promote first ships to the judge's bundle (#938 already added it to ALLOWED and BUILTIN_ARGS in tools/lib/bundle-callers.test.mjs), and also `hook start`; add both to the paragraph. This is a docs-only drift from before this PR, outside its frozen Scope and not blocking.",
+      "resolution": "wontfix: pre-existing docs drift outside this ticket's Scope (no product, caller or doc changes here); written under Risks and deviations in summary.md"
+    }
+  ]
+}

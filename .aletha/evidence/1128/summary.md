@@ -18,8 +18,9 @@ none
 
 ## Risks and deviations
 
-- CI judges this PR with the previous bundle on `main`. That bundle rejects advisory lines, so this PR's own `usage.jsonl` holds only harness sessions. All advisory data in the tests is synthetic and lives in temporary repositories.
-- The test writes staged calls in the format documented in `docs/architecture/usage.md`, since `tools/` may not import product code. If that format changes, this test fails until it is updated.
+- CI judges this PR with the previous bundle on `main`. That bundle rejects advisory lines, so this PR's own `usage.jsonl` holds harness sessions only, if any. All advisory data in the tests is synthetic and lives in temporary repositories.
+- `tools/` may not import product code, so the test writes staged calls itself. It uses the file layout from `docs/architecture/usage.md` and the binding digest computed by the product's `bindingOf` (`packages/cli/src/usage/advisory.ts`). If either changes, this test fails until it is updated.
+- Review noted older drift in `docs/architecture/promote.md`: its allow-list paragraph omits `review check` and `hook start`, both already allowed in `tools/lib/bundle-callers.test.mjs`. That file is outside this ticket's Scope and was left unchanged.
 - If product sources merge before this PR does, the bundle goes stale (#903). The agent then merges `main`, promotes again, refreshes the review and proofs, and ships again.
 
 ## Untested until merge
