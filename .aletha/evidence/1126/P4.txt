@@ -1,0 +1,45 @@
+staged 3 calls of fixtures/advisory-usage/pending.jsonl: staged, staged, staged
+files: git status ""; 3 staged
+ok
+
+## without a harness, the staged calls are imported and no session is counted
+$ aletha usage record --allow-none   (cwd: temp repo, HOME: empty temp folder)
+usage record: 0 sessions since 2026-12-01T00:00:00.000Z read into .aletha/evidence/7/usage.jsonl
+usage record: 3 advisory calls imported into .aletha/evidence/7/usage.jsonl
+usage record: no session of /private/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-BwPlLc since 2026-12-01T00:00:00.000Z
+exit 0
+files: git status "?? .aletha/evidence/7/usage.jsonl\n"; 0 staged
+ok
+
+staged 3 calls of fixtures/advisory-usage/pending.jsonl: staged, staged, staged
+files: git status "?? .aletha/evidence/7/usage.jsonl\n"; 3 staged
+ok
+
+## a second run adds nothing
+$ aletha usage record --allow-none   (cwd: temp repo, HOME: empty temp folder)
+usage record: 0 sessions since 2026-12-01T00:00:00.000Z read into .aletha/evidence/7/usage.jsonl
+usage record: no session of /private/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-BwPlLc since 2026-12-01T00:00:00.000Z
+exit 0
+files: git status "?? .aletha/evidence/7/usage.jsonl\n"; 0 staged
+ok
+
+staged 3 calls of fixtures/advisory-usage/pending.jsonl: staged, staged, staged
+## a local policy keeps the calls in the local usage file
+$ aletha usage record --allow-none   (cwd: temp repo, HOME: empty temp folder)
+usage record: 0 sessions since 2026-12-01T00:00:00.000Z read into .aletha/.cache/usage/7.jsonl
+usage record: 3 advisory calls imported into .aletha/.cache/usage/7.jsonl
+usage record: no session of /private/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-x2cyq4 since 2026-12-01T00:00:00.000Z
+exit 0
+files: git status ""; 0 staged
+ok
+
+staged 1 calls of fixtures/advisory-usage/pending.jsonl: staged
+staged 2 calls of fixtures/advisory-usage/pending.jsonl: unattached, unattached
+## off a ticket branch the command refuses
+$ aletha usage record --allow-none   (cwd: temp repo, HOME: empty temp folder)
+usage record: main is no ticket branch (bot/<N>-…)
+exit 1
+files: git status ""; 1 staged
+ok
+
+drive usage-record: ok

@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 1126,
+  "reviewer": "omp task Review1126",
+  "changedHash": "58226a175f5ca0798cb746d6ca9f407e7eb2ad6fea1256dccee21a92ac82be1b",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/1126/summary.md",
+      "line": 12,
+      "summary": "The summary says the valid calls of the same run are still recorded, but when a usage file is invalid, a symlink or cannot be appended to (including a broken local `.aletha/.cache/usage/<N>.jsonl` under commit policy, confirmed by probe), or the staging folder is a symlink, no call of the run is imported; qualify the sentence to say valid calls are recorded only when both usage files and the staging folder are usable.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/usage.md",
+      "line": 45,
+      "summary": "The Output bullet ends with 'valid calls and the sessions of the same run are recorded all the same' right after listing the usage-file and folder refusals, which leave every call staged; limit that clause to the per-file refusals (forged or conflicting calls).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/drivers/usage-record.mjs",
+      "line": 167,
+      "summary": "The 'a second run adds nothing' case runs with zero staged files, so its assertion already holds before the action and does not exercise the import's no-second-line check; before the second run, stage the fixture calls again or restore a copy of the pending folder, and update features/usage-record.md line 70 to match.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/usage/record.ts",
+      "line": 63,
+      "summary": "The branch instance `<seconds> <commit>` is the same for a branch deleted and created again at the same commit within one second, so a stale staged call follows it (confirmed by probe: it was imported); it is disclosed and still charges the same ticket, but a value that `git branch -D` removes (for example a nonce under the `branch.<name>` config) would close the gap.",
+      "resolution": "wontfix: a nonce would make the read-only capture write shared git config, where concurrent producers contend on its lock; the limit is documented in docs/architecture/usage.md and summary.md and charges the same ticket."
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/usage.md",
+      "line": 45,
+      "summary": "'the three refusals of a usage file or of the folder leave every call of the run staged' overstates the 'cannot be appended to' case: `append` in advisory.ts runs once per usage file, so a failed append leaves only that file's calls staged, and calls bound for the other usage file (for example a local-at-capture call under commit policy) are still imported; say that this refusal leaves the calls of that usage file staged, and make the same correction to the third sentence of .aletha/evidence/1126/summary.md line 12.",
+      "resolution": "fixed"
+    }
+  ]
+}
