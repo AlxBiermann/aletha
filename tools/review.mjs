@@ -87,33 +87,88 @@ function unknownKeys(value, keys, where) {
     .map((key) => `${where}: unknown key "${key}"`);
 }
 
+function severityError({ severity }, where) {
+  if (SEVERITIES.includes(severity)) return null;
+  return `${where}: "severity" ${JSON.stringify(severity)} must be one of ${SEVERITIES.join(", ")}`;
+}
+
+function lineError({ line }, where) {
+  if (line === null || (Number.isInteger(line) && line > 0)) return null;
+  return `${where}: "line" ${JSON.stringify(line)} must be a positive integer or null`;
+}
+
+/** The `resolution` error, or null: optional below major, and in `RESOLUTION`'s form when set. */
+function resolutionError({ severity, resolution }, where) {
+  const format = '"fixed", "ticket:#<n>", or "wontfix: <reason>"';
+  if (resolution === undefined) {
+    if (!MUST_RESOLVE.has(severity)) return null;
+    return `${where}: ${severity} finding has no "resolution"; it needs ${format}`;
+  }
+  if (typeof resolution === "string" && RESOLUTION.test(resolution)) return null;
+  return `${where}: "resolution" ${JSON.stringify(resolution)} must be ${format}`;
+}
+
+/** The checks of one finding in the order its errors are reported: each gives an error, a list or null. */
+const FINDING_CHECKS = [
+  (finding, where) => unknownKeys(finding, FINDING_KEYS, where),
+  severityError,
+  (finding, where) =>
+    isNonEmptyString(finding.file) ? null : `${where}: "file" must be a non-empty string`,
+  lineError,
+  (finding, where) =>
+    isNonEmptyString(finding.summary) ? null : `${where}: "summary" must be a non-empty string`,
+  resolutionError,
+];
+
 function validateFinding(finding, i, file) {
   const where = `${file}: findings[${i}]`;
   if (!isObject(finding)) return [`${where}: must be an object`];
-  const errors = unknownKeys(finding, FINDING_KEYS, where);
-  const { severity, line, resolution } = finding;
-  if (!SEVERITIES.includes(severity)) {
-    errors.push(
-      `${where}: "severity" ${JSON.stringify(severity)} must be one of ${SEVERITIES.join(", ")}`,
-    );
+  return FINDING_CHECKS.flatMap((check) => check(finding, where) ?? []);
+}
+
+/** The `changedHash` error, or null: 64 lowercase hex characters equal to the branch's key now. */
+function changedHashError({ changedHash }, { file, current }) {
+  if (typeof changedHash !== "string" || !HASH.test(changedHash)) {
+    return `${file}: "changedHash" must be 64 lowercase hex characters (node tools/review.mjs hash)`;
   }
-  if (!isNonEmptyString(finding.file)) errors.push(`${where}: "file" must be a non-empty string`);
-  if (line !== null && !(Number.isInteger(line) && line > 0)) {
-    errors.push(`${where}: "line" ${JSON.stringify(line)} must be a positive integer or null`);
+  if (changedHash === current) return null;
+  return `${file}: "changedHash" is stale: the branch's own change differs from the reviewed one (its edit, or a merge of main inside or within ${CONTEXT_LINES} lines of its hunks; now ${current}); send the reviewer the diff since the reviewed commit`;
+}
+
+function verdictError({ verdict }, { file }) {
+  if (VERDICTS.includes(verdict)) return null;
+  return `${file}: "verdict" ${JSON.stringify(verdict)} must be "approve" or "changes-requested"`;
+}
+
+/** Each finding's errors, then a "changes-requested" verdict without findings. */
+function findingsErrors({ findings, verdict }, { file }) {
+  if (!Array.isArray(findings)) {
+    return `${file}: "findings" must be an array (empty when the reviewer found nothing)`;
   }
-  if (!isNonEmptyString(finding.summary)) {
-    errors.push(`${where}: "summary" must be a non-empty string`);
-  }
-  const format = '"fixed", "ticket:#<n>", or "wontfix: <reason>"';
-  if (resolution === undefined) {
-    if (MUST_RESOLVE.has(severity)) {
-      errors.push(`${where}: ${severity} finding has no "resolution"; it needs ${format}`);
-    }
-  } else if (typeof resolution !== "string" || !RESOLUTION.test(resolution)) {
-    errors.push(`${where}: "resolution" ${JSON.stringify(resolution)} must be ${format}`);
+  const errors = findings.flatMap((finding, i) => validateFinding(finding, i, file));
+  if (verdict === "changes-requested" && findings.length === 0) {
+    errors.push(`${file}: verdict "changes-requested" without findings; copy every finding`);
   }
   return errors;
 }
+
+/** The checks of a review record in the order its errors are reported. */
+const REVIEW_CHECKS = [
+  (review, { file }) => unknownKeys(review, KEYS, file),
+  ({ schema }, { file }) =>
+    schema === 1 ? null : `${file}: "schema" is ${JSON.stringify(schema)}, expected 1`,
+  (review, { file, issue }) =>
+    review.issue === issue
+      ? null
+      : `${file}: "issue" is ${JSON.stringify(review.issue)}, expected ${issue}`,
+  ({ reviewer }, { file }) =>
+    isNonEmptyString(reviewer)
+      ? null
+      : `${file}: "reviewer" must name the harness and agent that reviewed`,
+  changedHashError,
+  verdictError,
+  findingsErrors,
+];
 
 /**
  * Error strings for the review record of `issue`, empty when it is complete and current. `review`
@@ -127,39 +182,8 @@ export function validateReview(review, { issue, current }) {
     ];
   }
   if (!isObject(review)) return [`${file}: must be a JSON object`];
-  const errors = unknownKeys(review, KEYS, file);
-  if (review.schema !== 1) {
-    errors.push(`${file}: "schema" is ${JSON.stringify(review.schema)}, expected 1`);
-  }
-  if (review.issue !== issue) {
-    errors.push(`${file}: "issue" is ${JSON.stringify(review.issue)}, expected ${issue}`);
-  }
-  if (!isNonEmptyString(review.reviewer)) {
-    errors.push(`${file}: "reviewer" must name the harness and agent that reviewed`);
-  }
-  if (typeof review.changedHash !== "string" || !HASH.test(review.changedHash)) {
-    errors.push(
-      `${file}: "changedHash" must be 64 lowercase hex characters (node tools/review.mjs hash)`,
-    );
-  } else if (review.changedHash !== current) {
-    errors.push(
-      `${file}: "changedHash" is stale: the branch's own change differs from the reviewed one (its edit, or a merge of main inside or within ${CONTEXT_LINES} lines of its hunks; now ${current}); send the reviewer the diff since the reviewed commit`,
-    );
-  }
-  if (!VERDICTS.includes(review.verdict)) {
-    errors.push(
-      `${file}: "verdict" ${JSON.stringify(review.verdict)} must be "approve" or "changes-requested"`,
-    );
-  }
-  if (!Array.isArray(review.findings)) {
-    errors.push(`${file}: "findings" must be an array (empty when the reviewer found nothing)`);
-  } else {
-    review.findings.forEach((finding, i) => errors.push(...validateFinding(finding, i, file)));
-    if (review.verdict === "changes-requested" && review.findings.length === 0) {
-      errors.push(`${file}: verdict "changes-requested" without findings; copy every finding`);
-    }
-  }
-  return errors;
+  const context = { file, issue, current };
+  return REVIEW_CHECKS.flatMap((check) => check(review, context) ?? []);
 }
 
 /** Reads `review.json` of `issue` under `root`: `{ review, errors }`, review null when missing. */

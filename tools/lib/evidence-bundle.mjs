@@ -152,42 +152,62 @@ function isNonEmptyString(value) {
   return typeof value === "string" && value.trim() !== "";
 }
 
+function isRecord(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** A run's `id` error, or null: it must look like P1 and be new in `seen`, which it joins. */
+function runIdError({ id }, { where, seen }) {
+  if (!isProofId(id)) return `${where}: "id" ${JSON.stringify(id)} must look like P1`;
+  if (seen.has(id)) return `${where}: duplicate id; each proof criterion has one run`;
+  seen.add(id);
+  return null;
+}
+
+function runStringError(key) {
+  return (entry, { where }) =>
+    isNonEmptyString(entry[key]) ? null : `${where}: "${key}" must be a non-empty string`;
+}
+
+function expectExitError({ expectExit }, { where }) {
+  if (Number.isInteger(expectExit) && expectExit >= 0 && expectExit <= 255) return null;
+  return `${where}: "expectExit" ${JSON.stringify(expectExit)} must be an integer 0-255`;
+}
+
+function exitCodeError({ exitCode }, { where }) {
+  if (Number.isSafeInteger(exitCode)) return null;
+  return `${where}: "exitCode" ${JSON.stringify(exitCode)} must be an integer`;
+}
+
+function transcriptError(entry, { where, issue }) {
+  const expected = transcriptPath(issue, String(entry.id));
+  if (entry.transcript === expected) return null;
+  return `${where}: transcript ${JSON.stringify(entry.transcript)} must be ${JSON.stringify(expected)}`;
+}
+
+function expectOutputError({ expectOutput }, { where }) {
+  const error = expectOutput === undefined ? null : patternError(expectOutput);
+  return error ? `${where}: "expectOutput" is not a regular expression (${error})` : null;
+}
+
+/** The checks of one run in the order its errors are reported: each gives an error, a list or null. */
+const RUN_CHECKS = [
+  runIdError,
+  runStringError("claim"),
+  runStringError("command"),
+  expectExitError,
+  exitCodeError,
+  transcriptError,
+  (entry, { where }) => hashErrors(entry, where),
+  expectOutputError,
+];
+
 function validateRun(entry, i, issue, seen) {
   const file = bundlePath(issue);
-  if (typeof entry !== "object" || entry === null || Array.isArray(entry)) {
-    return [`${file}: runs[${i}] must be an object`];
-  }
-  const errors = [];
+  if (!isRecord(entry)) return [`${file}: runs[${i}] must be an object`];
   const where = `${file}: ${isProofId(entry.id) ? entry.id : `runs[${i}]`}`;
-  if (!isProofId(entry.id)) {
-    errors.push(`${where}: "id" ${JSON.stringify(entry.id)} must look like P1`);
-  } else if (seen.has(entry.id)) {
-    errors.push(`${where}: duplicate id; each proof criterion has one run`);
-  } else {
-    seen.add(entry.id);
-  }
-  for (const key of ["claim", "command"]) {
-    if (!isNonEmptyString(entry[key])) errors.push(`${where}: "${key}" must be a non-empty string`);
-  }
-  const { expectExit, exitCode } = entry;
-  if (!Number.isInteger(expectExit) || expectExit < 0 || expectExit > 255) {
-    errors.push(`${where}: "expectExit" ${JSON.stringify(expectExit)} must be an integer 0-255`);
-  }
-  if (!Number.isSafeInteger(exitCode)) {
-    errors.push(`${where}: "exitCode" ${JSON.stringify(exitCode)} must be an integer`);
-  }
-  const expected = transcriptPath(issue, String(entry.id));
-  if (entry.transcript !== expected) {
-    errors.push(
-      `${where}: transcript ${JSON.stringify(entry.transcript)} must be ${JSON.stringify(expected)}`,
-    );
-  }
-  errors.push(...hashErrors(entry, where));
-  if (entry.expectOutput !== undefined) {
-    const error = patternError(entry.expectOutput);
-    if (error) errors.push(`${where}: "expectOutput" is not a regular expression (${error})`);
-  }
-  return errors;
+  const context = { where, issue, seen };
+  return RUN_CHECKS.flatMap((check) => check(entry, context) ?? []);
 }
 
 /**
@@ -283,6 +303,38 @@ function validateChange(change, i, file) {
   return errors;
 }
 
+/** The `criteria` text error, or null: non-empty, and the frozen `hash` is its sha256. */
+function criteriaTextError({ criteria, hash }, { file }) {
+  if (!isNonEmptyString(criteria)) {
+    return `${file}: "criteria" must be the non-empty normalised criteria text`;
+  }
+  if (hash === textHash(criteria)) return null;
+  return `${file}: "hash" is not the sha256 of "criteria"; the frozen record was edited`;
+}
+
+function frozenAtError({ frozenAt }, { file }) {
+  if (typeof frozenAt === "string" && DATE.test(frozenAt)) return null;
+  return `${file}: "frozenAt" ${JSON.stringify(frozenAt)} must be a YYYY-MM-DD date`;
+}
+
+function changesErrors({ changes }, { file }) {
+  if (!Array.isArray(changes)) return `${file}: "changes" must be an array`;
+  return changes.flatMap((change, i) => validateChange(change, i, file));
+}
+
+/** The checks of `criteria.json` in the order its errors are reported. */
+const CRITERIA_CHECKS = [
+  ({ schema }, { file }) =>
+    schema === 1 ? null : `${file}: "schema" is ${JSON.stringify(schema)}, expected 1`,
+  (record, { file, issue }) =>
+    record.issue === issue
+      ? null
+      : `${file}: "issue" is ${JSON.stringify(record.issue)}, expected ${issue}`,
+  criteriaTextError,
+  frozenAtError,
+  changesErrors,
+];
+
 /**
  * Error strings for a parsed `criteria.json` of `issue`; empty when it is well-formed: `schema` 1,
  * `issue`, a non-empty `criteria` text whose sha256 is `hash`, a `frozenAt` date, and `changes`,
@@ -290,30 +342,9 @@ function validateChange(change, i, file) {
  */
 export function validateCriteria(record, issue) {
   const file = criteriaPath(issue);
-  if (typeof record !== "object" || record === null || Array.isArray(record)) {
-    return [`${file}: must be a JSON object`];
-  }
-  const errors = [];
-  if (record.schema !== 1) {
-    errors.push(`${file}: "schema" is ${JSON.stringify(record.schema)}, expected 1`);
-  }
-  if (record.issue !== issue) {
-    errors.push(`${file}: "issue" is ${JSON.stringify(record.issue)}, expected ${issue}`);
-  }
-  if (!isNonEmptyString(record.criteria)) {
-    errors.push(`${file}: "criteria" must be the non-empty normalised criteria text`);
-  } else if (record.hash !== textHash(record.criteria)) {
-    errors.push(`${file}: "hash" is not the sha256 of "criteria"; the frozen record was edited`);
-  }
-  if (typeof record.frozenAt !== "string" || !DATE.test(record.frozenAt)) {
-    errors.push(`${file}: "frozenAt" ${JSON.stringify(record.frozenAt)} must be a YYYY-MM-DD date`);
-  }
-  if (!Array.isArray(record.changes)) {
-    errors.push(`${file}: "changes" must be an array`);
-  } else {
-    record.changes.forEach((change, i) => errors.push(...validateChange(change, i, file)));
-  }
-  return errors;
+  if (!isRecord(record)) return [`${file}: must be a JSON object`];
+  const context = { file, issue };
+  return CRITERIA_CHECKS.flatMap((check) => check(record, context) ?? []);
 }
 
 /**
