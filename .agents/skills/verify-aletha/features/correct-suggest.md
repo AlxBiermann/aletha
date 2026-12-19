@@ -2,6 +2,7 @@
 covers:
   - "packages/cli/src/correct/suggest*"
   - "packages/cli/src/correct/index.ts"
+  - "packages/cli/src/testing/suggest-replay-fixture.ts"
   - "packages/core/src/correction-shortlist.ts"
   - "packages/core/src/correction-suggest.ts"
   - "fixtures/corrections/suggest/**"
@@ -73,6 +74,20 @@ fits` and a skip print nothing on stderr: the options of an abstention are recom
 - Usage. `runCorrectSuggest` returns the answering model and the input token count once per
   answered batch, an abstention included, and none for a skip; the count is the reply's, not
   multiplied by the four questions. Nothing is recorded: no ledger, no price. #1102 connects it.
+- Offline evaluation (#1106), a test and not a command: `suggest-replay.test.ts` asks the action
+  once for every row of a frozen queue projection whose real class has at least two rows
+  (`unclassified`, `dismissed`, `revert` and `workaround-comment` are no real class; a class with
+  a `rule` is). The row is taken out by its position, its note is the `--note`, and every other
+  row is the scratch queue, so a singleton stays as a distractor and the held-out class keeps its
+  other examples. A loopback stub answers each request with one fixed reply that is bound to the
+  SHA-256 of the exact request body. The row's recorded class is read only afterwards, by the
+  scorer, which prints one line:
+  `<origin> replay: eligible=<n> exact=<n> wrong=<n> abstained=<n> skipped=<n> shortlist-misses=<n>`.
+  `exact` is the recorded class printed, `wrong` another class printed, `abstained` is
+  `no class fits`, `skipped` a `skipped:` line; the four add up to `eligible`.
+  `shortlist-misses` counts, besides their outcome, the folds whose request did not offer the
+  recorded class (pruned at 255). It changes no queue, policy, ledger, gate or command, and it
+  requires no accuracy.
 
 ## How to get to it (user POV)
 
@@ -117,6 +132,59 @@ reversed, both companions listing them, and none of: the pruned class `zz-pruned
 the notes of the ineligible rows, a source, a date, the rule, the extra key, the queue's file
 name or the repository's path.
 
+The offline evaluation is not part of the drive. Run it with
+
+    pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/suggest-replay.test.ts --reporter=verbose
+
+It reads two committed files, and `fixtures/decide/doctor-policy.json` as the base of the scratch
+policy, and nothing else of this repository: no `.aletha/corrections.jsonl`, no git object, no
+policy of this repository or of a user, no home and no service.
+
+- `fixtures/corrections/suggest/replay/queue.json` is the projection: `entries`, the class and
+  the note of every row in queue order, and as provenance `source` (the queue's path and the
+  commit it was read at), `rows`, `eligible` and `digest`, the SHA-256 of
+  `JSON.stringify(entries.map((row) => [row.class, row.note]))`. No source link, date or rule.
+  Taken once at `3ddc9d1f`: 29 rows, 23 classes, 12 eligible rows in 6 classes.
+- `fixtures/corrections/suggest/replay/answers.json` holds one recording per fold in fold order:
+  `request` (the body's digest), `status` and `reply`, the System One reply sent as it is. Its
+  `origin` is `synthetic` and its `method` says how: no model, each order selects the first
+  presented class that shares most distinct words with the note, with probability 1, and its
+  companion is 1 when a word is shared, else 0, all from the request text alone. A tie therefore
+  selects a different class in each order, which the command reads as `no class fits`.
+
+Each fold runs `runCorrectSuggest` in the test process, in a fresh repository
+(`initScratchGit`) under a home of its own whose policy is `fixtures/decide/doctor-policy.json`
+with the stub as `local` provider and the model name `offline-replay`; the rows get the date
+`2000-01-01`, the source `https://example.invalid/replay/<row>` and no rule. The helper is
+`packages/cli/src/testing/suggest-replay-fixture.ts` (`suggestReplay` of the testing entry). The
+test asserts that the frozen projection gives the same lines twice, that every request went to the
+stub and matched its recording, that no file of the scratch home changed, that the eligible count
+equals one counted in the test, and that the committed answers are exactly what the baseline
+gives again. Controls with hand-checkable rows cover the folds, the four outcomes with a
+shortlist miss, and the refusals: a stale projection digest, answers of another projection, a
+missing, an extra and a wrongly bound recording end the replay without a score, as does a file
+whose `schema` is not 1, and nothing is asked in a recording's place. On a snapshot of at most 255
+classes a shortlist miss fails the test: it would be a row the helper counts although the
+shortlist does not offer its class.
+
+To take a new snapshot, review every note first: a projection is committed text, so no secret,
+personal data or link may be in it (the test refuses `http` links and any key but `class` and
+`note`). Then write both files and format them:
+
+    rev=$(git log -1 --format=%H -- .aletha/corrections.jsonl)
+    git show "$rev:.aletha/corrections.jsonl" | node --input-type=module -e '
+    import { text } from "node:stream/consumers";
+    import { suggestReplay } from "./packages/cli/src/testing/index.ts";
+    const projection = suggestReplay.project(await text(process.stdin), process.argv[1]);
+    console.log(JSON.stringify(projection, null, 2));' "$rev" > fixtures/corrections/suggest/replay/queue.json
+    node --input-type=module -e '
+    import { readFileSync } from "node:fs";
+    import { runCorrectSuggest } from "./packages/cli/src/correct/suggest.ts";
+    import { suggestReplay } from "./packages/cli/src/testing/index.ts";
+    const queue = JSON.parse(readFileSync("fixtures/corrections/suggest/replay/queue.json", "utf8"));
+    console.log(JSON.stringify(await suggestReplay.synthesize(runCorrectSuggest, queue), null, 2));' > fixtures/corrections/suggest/replay/answers.json
+    pnpm exec prettier --write fixtures/corrections/suggest/replay
+
 ## Gotchas
 
 - The stub and the CLI are two processes: the driver and the tests start the CLI with an async
@@ -142,3 +210,23 @@ name or the repository's path.
   loopback rule belong to the map `decide-doctor.md`. A change there can still change a line of
   this drive (`skipped: HTTP 503`, the request's fields); `suggest.test.ts` pins the same lines
   and runs with the suite.
+- The replay's line starts with the answers' `origin`. `synthetic replay: …` measures a word
+  count, not a model: on the snapshot it reads
+  `eligible=12 exact=10 wrong=1 abstained=1 skipped=0 shortlist-misses=0`, which says that most
+  repeated notes share words with their class's other notes and nothing about what a model
+  would advise. With 23 classes nothing is pruned, so the snapshot cannot show a shortlist
+  miss; the control with 256 classes does.
+- Recordings of a real provider go through the same `replay` and `score`: an `answers.json` with
+  its own `origin`, the projection's digest and one recording per fold. Record them only with the
+  consent of whoever owns the notes, since a hosted provider receives them, and keep them out of
+  this fixture unless that is agreed; the test then prints `<origin> replay: …`.
+- The digests bind the body byte for byte: the policy's model name, the wording of the questions
+  in `packages/core/src/correction-suggest.ts`, the order of the options and every note. A
+  change to any of them ends the replay at the first fold it reaches with
+  `the request does not match its recording; nothing replaced`; regenerate `answers.json` with the
+  commands above and review the diff. Two rows with the same class and the same note give the
+  same request, so they hold two recordings with one digest.
+- The helper sits under `packages/cli/src/testing/`, not next to its test: `gate:dead-code`
+  judges a file under `correct/` that only tests reach as production code. It imports neither
+  `correct` nor `decide`, so the test passes `runCorrectSuggest` in; `gate:boundaries` keeps the
+  gate, ratchet and map tests that share the testing entry away from decision code.

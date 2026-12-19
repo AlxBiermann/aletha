@@ -257,7 +257,10 @@ exits 1 naming `ALETHA_HOME`, and `git status --porcelain` stays empty after eve
   provider; the command around it, `correct suggest`, has its own drive (`correct-suggest`)
   against a loopback stub. The `correct` drive still checks the queue and report independently:
   it configures no decision model, and no advice changes either. #1105 added `suggest.ts` and the
-  subcommand to this map's files; the `correct` drive ran again unchanged.
+  subcommand to this map's files; the `correct` drive ran again unchanged. #1106 added
+  `suggest-replay.test.ts`, the offline replay described in `correct-suggest.md`: it reads a
+  frozen projection under `fixtures/corrections/suggest/replay/`, never this repository's queue,
+  and changes no command, so the `correct` drive ran again unchanged.
 - Tests of a killed check wait on the process through a FIFO, not a timer; see the
   `correct-propose` feature's gotcha (#407).
 - History keeps the evidence root of its time: review records count and comments are skipped

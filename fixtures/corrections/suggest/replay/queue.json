@@ -1,0 +1,128 @@
+{
+  "schema": 1,
+  "source": {
+    "path": ".aletha/corrections.jsonl",
+    "revision": "3ddc9d1feaf7c3c33459754a04182749f6fad68c"
+  },
+  "digest": "sha256:097cdd6ce37eb81476024f61e16ff5f5924ac9f15c8854357375be4a49318cd5",
+  "rows": 29,
+  "eligible": 12,
+  "entries": [
+    {
+      "class": "decision-from-pr-side-input",
+      "note": "ship decided whether a PR needs a human merge from the PR's own .aletha/policy.json, so a PR could unprotect its own files."
+    },
+    {
+      "class": "state-advanced-before-verification",
+      "note": "ship armed auto-merge and set In review before checks passed and never undid either on refusal, so a red or protected PR could still auto-merge and drop out of the WIP limit."
+    },
+    {
+      "class": "guard-parses-shell-loosely",
+      "note": "The command guard read shell keywords, gh flags before subcommands, wrappers and GIT_CONFIG_* exports too loosely, so forbidden commands passed and unreadable hook input was allowed."
+    },
+    {
+      "class": "config-discovered-outside-protection",
+      "note": "Gate tools searched for their own config and Claude Code reads CLAUDE.md, so unprotected files (a nested eslint.config.js or .prettierrc, a CLAUDE.md, a path differing only by case) could change what the gate checks or what the agent is told."
+    },
+    {
+      "class": "instruction-surface-unprotected",
+      "note": "AGENTS.md, skill entry files and scripts, and pnpm-lock.yaml were not protected paths, so an auto-merged PR could change what every later agent session is told or which tools the gate runs."
+    },
+    {
+      "class": "subprocess-env-not-normalised",
+      "note": "Proof commands inherited the caller's environment, so vitest coloured its output only in CI (run 44183565319, PR #40) and GitHub tokens reached every proof command."
+    },
+    {
+      "class": "contract-read-by-several-parsers",
+      "note": "The evidence tool, the gate check and ticket coverage each parsed evidence.json with their own partial checks, so a run whose transcript pointed at another repo file passed the gate, extra files in the bundle folder went unnoticed, and invalid JSON crashed evidence.mjs and coverage."
+    },
+    {
+      "class": "twin-validators-drift",
+      "note": "The Stage 0 policy validator and core's zod schema enforced different constraints and their tests used inline policy copies, so Stage 0 accepted schema 99, negative board numbers and an arbitrary merge method that ship passes to gh pr merge."
+    },
+    {
+      "class": "state-advanced-before-verification",
+      "note": "On a protected PR ship printed awaiting human merge and left the ticket In review without waiting for the required checks, so a red gate there went unnoticed."
+    },
+    {
+      "class": "stderr-parsed-as-data",
+      "note": "run() joined stdout and stderr into one string that parsers split, so git warnings on stderr became changed file names, a dirty working tree, and unparsable gh JSON."
+    },
+    {
+      "class": "policy-value-hard-coded",
+      "note": "policy.branchPrefix was read only by ticket.mjs start while issueFromBranch, the stop hook, the evidence and review checks, evidence.mjs and ticket.mjs coverage/ship hard-coded agent/, so another prefix skipped the evidence check, opened the stop gate and made ship refuse its own branch."
+    },
+    {
+      "class": "judge-input-mutable-by-judged",
+      "note": "The proof criteria that coverage judges a ticket against were read live from the issue the judged agent may edit, and start trusted a main-red label anyone could set, so the judged agent could change the bar or skip Ready unseen."
+    },
+    {
+      "class": "temp-copy-writes-real-install",
+      "note": "A pnpm command in a temp copy whose node_modules linked the repo's ran pnpm's install-before-run, which re-pointed packages/cli/node_modules/@aletha/core into the copy; once the copy was deleted, lint, typecheck and tests of the real checkout were red and pnpm install did not repair it."
+    },
+    {
+      "class": "temp-copy-writes-real-install",
+      "note": "A reviewer ran pnpm in a copy it built by hand with links to the repo's node_modules, which re-pointed the real @aletha/core workspace link into that copy and broke the checkout again."
+    },
+    {
+      "class": "rerun-not-idempotent",
+      "note": "evidence.mjs rerun rewrote every transcript on each ship, so a with-copy temp path in #48's P4 transcript made a new chore(evidence) commit and a CI restart per ship although nothing changed."
+    },
+    {
+      "class": "rerun-not-idempotent",
+      "note": "On #10 vitest's Start at and Duration lines made every ship retry push a new evidence commit and restart CI; rerun now keeps a transcript whose source hash, exit code and output verdict are unchanged."
+    },
+    {
+      "class": "external-wait-too-short",
+      "note": "ship gave GitHub 60 s to start the required checks; on #10 they started after 85 s and 4 min, so ship exited 1 twice on a healthy PR; it now waits CHECK_START_LIMIT_MS (10 min) with a progress line per minute."
+    },
+    {
+      "class": "test-inherits-ambient-env",
+      "note": "tools/ticket/identity.test.mjs built its stub App actor from process.env and asserted absolute GIT_CONFIG_KEY_n indices, so the gate's test check failed inside an agent-session.mjs session whose environment already declares git config entries and a bot author; the stub actor now starts from an explicit environment without them."
+    },
+    {
+      "class": "untested-live-path",
+      "note": "Under the App identity ship armed auto-merge with --author-email set to the bot address, which GitHub refuses for a bot without a verified email, so the first unprotected ticket after the cutover (#172, PR #187) could not merge; the flag came from #125 and had only been run against stubs; fixed by removing the flag (#188)."
+    },
+    {
+      "class": "test-timeout-under-load",
+      "note": "With five tickets in progress on one machine (load average near 40), pnpm gate --only test failed twice in a row on #167 with different unrelated tests (tools/gate/checks/ratchet.test.mjs, packages/cli/src/evidence/evidence.test.ts, packages/cli/src/correct/correct.test.ts) hitting vitest's default 5000 ms timeout while spawning node and git; they pass when the load is lower."
+    },
+    {
+      "class": "signal-handler-installed-late",
+      "note": "aletha gate run installed its SIGINT/SIGTERM/SIGHUP handlers only after spawning a check, so a signal in that window ended the gate with the check still running; the SIGTERM test from #205 passed on its own PR, was filed as a load flake with a too-short 5 s wait (#210) without a reproduction, and turned main red two merges later at 5cae8c7; the handlers now go in before the spawn and a test raises SIGTERM inside the spawn."
+    },
+    {
+      "class": "decision-fused-with-spawns",
+      "note": "The rules of ticket.mjs start (which ticket may start, with which next step) and next (which ticket comes next, else what to groom) sat between gh and git calls in one 1738-line file, so no test pinned a refusal or the pick order without a stub gh; they are now the pure startRefusal and pickNext with a table test per outcome."
+    },
+    {
+      "class": "owner-action-without-command",
+      "note": "PR #600 waited for the owner's approval and merge, and the reply named only the GitHub button; the owner asked for a heads-up with a copyable gh pr review --approve && gh pr merge --squash line (ticket #605 makes ship print it)."
+    },
+    {
+      "class": "tree-scan-test-missed-before-ship",
+      "note": "A comment edit inside the BUILTINS table of gate-config.ts was run only against the ticket's own tests; tools/lib/bundle-callers.test.mjs, which pins that table by sha256, failed in ship's pre-push suite and cost a fix, a re-review and a second ship."
+    },
+    {
+      "class": "tree-scan-test-missed-before-ship",
+      "note": "A new test named the former evidence root as a literal path; tools/former-name.test.mjs, which scans every tracked file for the former name, failed in ship's pre-push suite and cost a fix, a re-review and a second ship."
+    },
+    {
+      "class": "proof-filter-matches-nothing",
+      "note": "A groomed proof filtered -t on the describe name and the test name joined with a blank, which matches no test under Vitest 5 (it joins them with \" > \"), so the proof passed zero tests until the filter was fixed."
+    },
+    {
+      "class": "duplicate-review-gate",
+      "note": "The reviewer ran an extra static gate in a scratch copy before evidence capture, so the gate rejected missing ticket evidence."
+    },
+    {
+      "class": "duplicate-review-gate",
+      "note": "The reviewer ran an extra static gate in a scratch copy outside the shared machine's queue while other tickets were in flight."
+    },
+    {
+      "class": "untested-live-path",
+      "note": "Real POM overrides beat Maven command-line properties for both Checkstyle and an attempted marker plugin, hiding skipped modules or redirecting output until tested on a configured reactor."
+    }
+  ]
+}

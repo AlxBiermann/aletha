@@ -1,0 +1,27 @@
+
+ RUN  v5.1.0 /Users/alexanderbiermann/Develop/trellis-worktrees/1106
+
+ ↓ |spawning| packages/cli/src/correct/suggest-replay.test.ts > hold out by row > drops everything but class and note from a projection
+ ↓ |spawning| packages/cli/src/correct/suggest-replay.test.ts > hold out by row > asks one fold per eligible row, each without its own row only
+ ↓ |spawning| packages/cli/src/correct/suggest-replay.test.ts > hold out by row > keeps a class pruned at the limit out of the request, whatever the scorer expects
+ ↓ |spawning| packages/cli/src/correct/suggest-replay.test.ts > score replay outcomes > counts an exact, a wrong, an abstained and a skipped fold, the shortlist miss apart
+ ↓ |spawning| packages/cli/src/correct/suggest-replay.test.ts > score replay outcomes > changes the score with the expected class alone, not the request or the prediction
+ ↓ |spawning| packages/cli/src/correct/suggest-replay.test.ts > reject broken replay > rejects a projection of another schema without a fallback or a partial score
+ ↓ |spawning| packages/cli/src/correct/suggest-replay.test.ts > reject broken replay > rejects answers of another schema without a fallback or a partial score
+ ↓ |spawning| packages/cli/src/correct/suggest-replay.test.ts > reject broken replay > rejects a stale projection digest without a fallback or a partial score
+ ↓ |spawning| packages/cli/src/correct/suggest-replay.test.ts > reject broken replay > rejects answers of another projection without a fallback or a partial score
+ ↓ |spawning| packages/cli/src/correct/suggest-replay.test.ts > reject broken replay > rejects a missing recording without a fallback or a partial score
+ ↓ |spawning| packages/cli/src/correct/suggest-replay.test.ts > reject broken replay > rejects an extra recording without a fallback or a partial score
+ ↓ |spawning| packages/cli/src/correct/suggest-replay.test.ts > reject broken replay > rejects a wrong request binding among the right number of recordings without a fallback or a partial score
+stdout | packages/cli/src/correct/suggest-replay.test.ts > repository queue replay > replays the frozen projection twice with the same result and prints the aggregate
+synthetic replay: eligible=12 exact=10 wrong=1 abstained=1 skipped=0 shortlist-misses=0
+
+ ✓ |spawning| packages/cli/src/correct/suggest-replay.test.ts > repository queue replay > replays the frozen projection twice with the same result and prints the aggregate 359ms
+ ✓ |spawning| packages/cli/src/correct/suggest-replay.test.ts > repository queue replay > holds classes, notes and provenance only, and no note in the answers 1ms
+ ✓ |spawning| packages/cli/src/correct/suggest-replay.test.ts > repository queue replay > keeps the synthetic answers reproducible from the request text alone 155ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed | 12 skipped (15)
+   Start at  17:31:09
+   Duration  679ms (tests 81%, import 12%, transform 6%)
+
