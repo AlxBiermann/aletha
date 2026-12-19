@@ -283,3 +283,14 @@ more section below, with `- **Shown in:** #<ticket>`.
   App settings a distinct error so the doctor reports no source only for those failures. Handle
   malformed JSON at the parser and report unexpected failures without quoting their messages.
 - **Shown in:** #1030
+
+## Wait for the state a test asserts, not for a turn of the event loop
+
+- **Smell:** `aletha/no-imperative-timers` in a test that awaits `setImmediate` after its stub was
+  called, guessing that one turn is enough for the code under test to finish. The stub's call
+  proves the request was made, not that the file was replaced.
+- **Recipe:** poll the state the next assertion reads: `await expect.poll(() => <read>)` with the
+  same matcher. It retries until the value matches and fails at its deadline with the last value
+  read. `expect` is already imported, so only the timer line goes. Keep the plain assertion after
+  it, the stub's call count and the cleanup; do not trigger the work by hand.
+- **Shown in:** #1031

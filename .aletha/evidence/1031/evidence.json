@@ -1,0 +1,81 @@
+{
+  "schema": 1,
+  "issue": 1031,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The complete renewal suite passes",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/identity/token-file.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1031/P1.txt",
+      "sourceHash": "32d859a110db39c3e9fe10d3d46cf29ec720ae746b3a9bf70cc7c774a590bed6",
+      "changeHash": "689d63bd4282b82c4528f7982e8f5f1b9074fc3341205321606777530c7ededb"
+    },
+    {
+      "id": "P2",
+      "claim": "Automatic renewal by itself, a failed renewal and a token inside the margin pass",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/identity/token-file.test.mjs -t \"renews by itself when the token reaches|a failed renewal keeps the last token|refuses a token inside the margin\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1031/P2.txt",
+      "sourceHash": "32d859a110db39c3e9fe10d3d46cf29ec720ae746b3a9bf70cc7c774a590bed6",
+      "changeHash": "689d63bd4282b82c4528f7982e8f5f1b9074fc3341205321606777530c7ededb"
+    },
+    {
+      "id": "P3",
+      "claim": "The only line removed from the test file is the setImmediate wait",
+      "command": "sh -c 'git diff --unified=0 origin/main -- tools/identity/token-file.test.mjs | grep -E \"^-[^-]\"'",
+      "expectExit": 0,
+      "expectOutput": "(?<![\\s\\S])-    await new Promise\\(\\(resolve\\) => setImmediate\\(resolve\\)\\);\\n?(?![\\s\\S])",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1031/P3.txt",
+      "sourceHash": "32d859a110db39c3e9fe10d3d46cf29ec720ae746b3a9bf70cc7c774a590bed6",
+      "changeHash": "689d63bd4282b82c4528f7982e8f5f1b9074fc3341205321606777530c7ededb"
+    },
+    {
+      "id": "P4",
+      "claim": "Production code and all other identity tests are unchanged from origin/main",
+      "command": "git diff --exit-code origin/main -- tools/identity \":(exclude)tools/identity/token-file.test.mjs\"",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1031/P4.txt",
+      "sourceHash": "32d859a110db39c3e9fe10d3d46cf29ec720ae746b3a9bf70cc7c774a590bed6",
+      "changeHash": "689d63bd4282b82c4528f7982e8f5f1b9074fc3341205321606777530c7ededb"
+    },
+    {
+      "id": "P5",
+      "claim": "The target is absent from baseline counts and measured values",
+      "command": "jq -e --argjson paths '[\"tools/identity/token-file.test.mjs\"]' '. as $b | all($paths[]; . as $p | ($b.counts | has($p) | not) and ($b.values | has($p) | not))' .aletha/baseline.json",
+      "expectExit": 0,
+      "expectOutput": "^true$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1031/P5.txt",
+      "sourceHash": "32d859a110db39c3e9fe10d3d46cf29ec720ae746b3a9bf70cc7c774a590bed6",
+      "changeHash": "689d63bd4282b82c4528f7982e8f5f1b9074fc3341205321606777530c7ededb"
+    },
+    {
+      "id": "P6",
+      "claim": "The added refactoring recipe cites #1031",
+      "command": "sh -c 'git diff --unified=0 origin/main -- .agents/skills/work-ticket/references/refactoring.md | grep -E \"^[+]- [*][*]Shown in:[*][*] #[0-9]+\"'",
+      "expectExit": 0,
+      "expectOutput": "^\\+- \\*\\*Shown in:\\*\\* #1031$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1031/P6.txt",
+      "sourceHash": "32d859a110db39c3e9fe10d3d46cf29ec720ae746b3a9bf70cc7c774a590bed6",
+      "changeHash": "689d63bd4282b82c4528f7982e8f5f1b9074fc3341205321606777530c7ededb"
+    },
+    {
+      "id": "P7",
+      "claim": "The static gate passes after the independent review and the merge of origin/main",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1031/P7.txt",
+      "sourceHash": "9805cac5f24260b418a1c82102ecbfdcd6776a895b50e09e87fc28f29435a46a",
+      "changeHash": "689d63bd4282b82c4528f7982e8f5f1b9074fc3341205321606777530c7ededb"
+    }
+  ]
+}
