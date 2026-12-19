@@ -44,7 +44,8 @@ the repository cannot show (a credential, which of two apps matters), and ask ev
   API? A repository can hold several; take the main one and note the others in the hand-over.
 - **Stack and package manager.** Framework and version, language, and the package manager the
   lockfile names. Every command you write uses that package manager.
-- **Install, build, start.** How the app is installed, built and started for verification. Prefer
+- **Install, build, start.** How the app is installed, built and started for verification. For a
+  root with a `pyproject.toml`, read `references/python.md` before you run its install. Prefer
   the repository's own scripts (package scripts, a Makefile, the README's quickstart) over a
   command you compose. Prefer the built app over a development server when both exist: it is what
   users get, and it does not recompile in the middle of a drive.

@@ -239,10 +239,14 @@ stay what they were.
   like the text of any other element (`- textbox "New task" [ref=e3]: Buy milk`), so
   `includes: ["Buy milk"]` holds as soon as the text is typed, before anything is added, and it
   cannot say in which order two rows stand. Where the feature promises that, read `out` of what
-  the snapshot call resolves to (`{ code, out }`), take the lines of the role with a regular
-  expression that skips the ref (`/^\s*- listitem \[ref=\w+\]: (.*)$/gm`), compare them with what
-  must be there, and fail with `ctx.fail`. A text that the snapshot quotes arrives with its
-  quotes: have the driver type plain words.
+  the snapshot call resolves to (`{ code, out }`), take every line of the role with a regular
+  expression that skips the ref and makes the text optional
+  (`/^\s*- listitem \[ref=\w+\](?:: (.*))?$/gm`, an absent text read as `""`), compare them all
+  with what must be there, and fail with `ctx.fail`. An element without text prints no colon:
+  measured, a todo app that added an empty row printed `- listitem [ref=e15]` above
+  `- listitem [ref=e16]: Buy milk`, and a pattern that requires `: ` skipped that row, so its
+  driver passed with the bug. A text that the snapshot quotes arrives with its quotes: have the
+  driver type plain words.
 - Assert the state before the action as well as after it, and what must be gone with `excludes`.
   A check that would also pass on the untouched page proves nothing.
 - A snapshot prints every text trimmed, and each run of blanks in it as one blank: a field filled

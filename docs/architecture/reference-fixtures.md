@@ -334,7 +334,11 @@ keep the app and smoke contract but use [native manifests](#fixtures-outside-jav
   which `SKILL.md` names for a root with a `pyproject.toml`, now covers the uv install, a
   `doctor` that reads the exit of the install's `--check`, a launch of the environment's
   interpreter instead of a syncing `uv run`, uvicorn's ready line, and a route the server answers
-  by itself as a feature; the skill was then generated again from step 1 by a fresh agent. Its
+  by itself as a feature. The second cold run's `todos` driver read list rows with the pattern
+  `references/web.md` gave, which skips a row without text, and passed with the app's guard
+  against empty todos removed; `web.md` now reads such a row as `""`. The committed skill is the
+  third cold run, generated again from step 1 by a fresh agent, and its `todos` fails without
+  that guard. Its
   `doctor` finds `uv` on the `PATH`, checks `.venv/bin/python` and `.venv/bin/uvicorn`, and runs
   `uv sync --frozen --no-install-workspace --no-build --check`; `launch` starts
   `.venv/bin/python -B -m uvicorn` on a free loopback port and reads the URL from Uvicorn's ready

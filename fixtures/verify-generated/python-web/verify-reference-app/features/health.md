@@ -1,33 +1,30 @@
 ---
 covers:
   - reference_app/web.py
-  - reference_app/domain/**
+  - reference_app/domain/__init__.py
 last_verified: 2026-12-19
 status: verified
 ---
 
-# Health check
+# Health
 
 ## Sub-features
 
-- `GET /api/health` answers the JSON `{"ok":true}` and nothing else.
+- `GET /api/health` answers with the JSON body `{"ok":true}` and nothing else.
 
 ## How to get to it (user POV)
 
-A monitor or a client calls the app's address plus `/api/health`; the page itself never calls it.
+A monitor or another client requests `/api/health` on the app's address; a person can open the
+same URL in a browser and sees `{"ok":true}`.
 
 ## Driving it with aletha verify
 
-The driver opens `app.url` plus `/api/health` in the browser, takes a snapshot, removes the refs
-and states from its lines and asserts that the page shows exactly one line,
-`- generic: "{\"ok\":true}"`, so that any other answer fails.
+The driver opens `app.url + "/api/health"` in the browser and asserts that the snapshot is one
+line of text whose content is exactly `"{\"ok\":true}"`, the way Chromium shows that JSON body.
 
 ## Gotchas
 
-- The browser shows a JSON body as one line of quoted text with its quotes escaped. A missing
-  route answers `{"detail":"Not Found"}`, which the browser shows the same way: the whole line is
-  compared, never a part of it.
-- The status code and the content type are not in the snapshot, so the driver cannot assert
-  them; `test_web.py` and `smoke.mjs` check them outside this skill.
-- The route is declared in `reference_app/web.py` before the static mount at `/`; a route added
-  after the mount would be answered by the static files instead.
+- The snapshot holds neither the status code nor the content type; the repository's own
+  `test_web.py` and `smoke.mjs` check `200` and `application/json`.
+- A missing route answers `404` with `{"detail":"Not Found"}`, which the browser shows the same
+  way as a body; the exact-line comparison is what tells the two apart.

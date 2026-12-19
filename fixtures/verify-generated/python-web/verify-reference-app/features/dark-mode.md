@@ -12,35 +12,30 @@ status: verified
 
 ## Sub-features
 
-- A fresh browser opens the page light: the checkbox "Dark mode" unchecked, background
-  `rgb(255, 255, 255)` and text `rgb(26, 26, 26)`.
-- Checking "Dark mode" turns the page dark: background `rgb(26, 26, 26)` and text
+- A fresh browser shows the light theme: the checkbox "Dark mode" is unchecked, the page's
+  background is `rgb(255, 255, 255)` and its text `rgb(26, 26, 26)`.
+- Checking "Dark mode" switches to the dark theme: background `rgb(26, 26, 26)`, text
   `rgb(240, 240, 240)`.
-- Dark mode stays on, checked and dark in both colours, when the page is loaded again.
-- Unchecking it turns the page light again in both colours, and it stays off when the page is
-  loaded again.
+- Dark mode stays on over a reload: the checkbox is still checked and the theme still dark.
+- Unchecking it switches back to the light theme, and that stays over a reload too.
 
 ## How to get to it (user POV)
 
-Open the app's address. The checkbox "Dark mode" is the last control on the page, below the
-todos.
+Open the app's start page. The checkbox "Dark mode" is at the bottom of the page; checking it
+turns the page dark, and the browser remembers the choice the next time the page loads.
 
 ## Driving it with aletha verify
 
-The driver opens `app.url` and asserts the unchecked box and both light colours, read with
-`style html background-color` and `style html color` and compared whole. It checks the box and
-asserts the checked state and both dark colours; clicks the counter to `Count: 1`, reloads,
-and asserts `Count: 0` (the page loaded again), the checked box and both dark colours; takes the
-screenshot `dark-mode-after-reload`. Then it unchecks the box, asserts both light colours,
-clicks the counter again, reloads, and asserts `Count: 0`, the unchecked box and both light
-colours, and no console error.
+The driver opens the start page and asserts the light theme (unchecked box, both colours of
+`html`). It checks the box and asserts the dark theme, saves the screenshot `dark-mode`, clicks
+the counter to `Count: 1`, reloads, asserts `Count: 0` (the page really loaded again) and the dark
+theme. It unchecks the box, asserts the light theme, clicks the counter, reloads, asserts
+`Count: 0` and the light theme again. It ends by asserting the console holds no error.
 
 ## Gotchas
 
-- The colours are set on the root element (`:root` and `:root.dark` in `styles.css`), so they are
-  read from `html`; `body` has no background of its own.
-- The setting is kept in the browser's `localStorage` under `dark-mode` (`on` or `off`), not on
-  the server. Only `reload` keeps it; a second `open` starts a browser with an empty profile and
-  shows the page light whatever was set.
-- The counter is in the driver only to prove that the reload happened: its count lives in memory
-  and starts over at 0.
+- The theme is set by `:root` and `:root.dark` in `styles.css`, so the colours are read with
+  `style html background-color` and `style html color`; `body` has no background of its own.
+- The setting is kept in `localStorage` under `dark-mode` (`on` or `off`). A second `open` starts
+  an empty browser profile and would lose it, so persistence is driven with `reload`.
+- Every theme assertion checks the checkbox state and both colours.

@@ -5,8 +5,8 @@
   "date": "2026-12-19",
   "aletha": "0.1.0",
   "files": {
-    "app.mjs": "fcb4bd2b02a31ab0cdf2d214e7be3088022a3f0fcc1a1778d1386a6b59a2c147",
-    "drivers/dark-mode.mjs": "066a0b65d58e674894d6b2bc39399c7a616d075eea2538d6c4b4048b5163d0c7",
-    "features/dark-mode.md": "2d4f7977cdf12acb7ebbbc312aa7f9cd47089283fd1a9fccb6606bddf211e819"
+    "app.mjs": "01f3a3ce17edd3c9c7cea98a6da18cbbe8b9f013eb530da9ad562aebb6ca826a",
+    "drivers/dark-mode.mjs": "26c0d98ad9ae3065e2ac3fa14d5740f356ef8a5a62f4ac29913c052a870a515e",
+    "features/dark-mode.md": "64d9bb3ff65eed2a75300bc7927168bcea5956002231e1c8e72fec55db1bfed7"
   }
 }

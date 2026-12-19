@@ -1,8 +1,8 @@
 # Python web apps
 
-Read this when the repository's root holds a `pyproject.toml`. It holds only what differs for a
-Python server; `web.md` holds how its page is driven. The measurements below were taken with
-uv 0.13.7, Python 3.13 and uvicorn 0.58 on a FastAPI app.
+Read this when the repository's root holds a `pyproject.toml`, before you run its install. It
+holds only what differs for a Python server; `web.md` holds how its page is driven. The
+measurements below were taken with uv 0.13.7, Python 3.13 and uvicorn 0.58 on a FastAPI app.
 
 ## Install
 
@@ -13,6 +13,11 @@ it uses, such as `--no-install-workspace` or `--no-build`; without one, `uv sync
 `--frozen` installs what `uv.lock` says and never rewrites it. Write that one command, flags
 included, in each place the skill names the install.
 
+Without `uv.lock` another tool manages the environment (Poetry, PDM, pip with a requirements
+file), and `uv sync --frozen` fails there with `Unable to find lockfile`. Take that tool's own
+install and its own read-only check of the environment for the uv commands below; `Launch` and
+`Features` hold as written.
+
 A server that serves its templates and static files from the checkout has no build: `doctor`
 then checks the environment and nothing else, and `Launch` says that a change is live at the
 next launch.
@@ -22,8 +27,8 @@ next launch.
 Check, in this order, each with `ctx.fail` naming the fix:
 
 1. `uv` is on the run's `PATH`: look for it in each folder of `process.env.PATH` with
-   `existsSync`. `ctx.run` of a command that is not there fails the run with an exit code and no
-   fix.
+   `existsSync`. `ctx.run` of a command that is not there fails the run with
+   `spawn uv ENOENT` and no fix.
 2. The environment holds what `launch` runs: `.venv/bin/python` and the server's own entry
    point, such as `.venv/bin/uvicorn`. Fix: the install.
 3. The environment matches the lockfile: the install with `--check` added changes nothing and
@@ -33,6 +38,7 @@ Check, in this order, each with `ctx.fail` naming the fix:
    that prints its exit code and read that line:
 
    ```js
+   const INSTALL = ["uv", "sync", "--frozen"]; // the repository's install, as an array
    const check = [...INSTALL, "--check"];
    const { out } = await ctx.run("sh", ["-c", '"$@"; echo "exit: $?"', "sh", ...check], {
      label: "the environment matches uv.lock",
@@ -59,8 +65,9 @@ needs; the reloader and more workers start further processes, and the reloader r
 server when a file of the checkout changes. With `--port 0` uvicorn prints the port it got, on
 standard error, after `Application startup complete.`:
 `Uvicorn running on http://127.0.0.1:<port> (Press CTRL+C to quit)`, so
-`ready: /Uvicorn running on (http:\/\/127\.0\.0\.1:\d+)/` gives the URL without a trailing
-slash. Other servers (gunicorn, hypercorn, `flask run`, `manage.py runserver`) print their own
+`ready: /Uvicorn running on (http:\/\/127\.0\.0\.1:[1-9]\d*)/` gives the URL without a trailing
+slash; `[1-9]` makes a server that prints the `0` it was given fail the start instead of
+returning a URL without a port. Other servers (gunicorn, hypercorn, `flask run`, `manage.py runserver`) print their own
 line: read it from the start block of the first drive. The runner stops the process group
 `ctx.start` began, the interpreter and every child it started.
 

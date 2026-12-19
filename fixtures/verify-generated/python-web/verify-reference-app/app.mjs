@@ -3,20 +3,18 @@
 import { existsSync } from "node:fs";
 import { delimiter, join } from "node:path";
 
-/** The install, as smoke.mjs at the root of the repository names it. */
+/** The repository's install, as `smoke.mjs` names it. */
 export const INSTALL = ["uv", "sync", "--frozen", "--no-install-workspace", "--no-build"];
 
 /** Read-only: checks that what the app needs is there and names the fix for anything missing. */
 export async function doctor(ctx) {
   const install = INSTALL.join(" ");
-  const path = (process.env.PATH ?? "").split(delimiter).filter(Boolean);
-  if (!path.some((dir) => existsSync(join(dir, "uv")))) {
-    ctx.fail("uv is not on PATH; install uv (https://docs.astral.sh/uv/), then run " + install);
-  }
-  for (const file of [".venv/bin/python", ".venv/bin/uvicorn"]) {
-    if (!existsSync(join(ctx.root, file))) {
-      ctx.fail(`${file} is missing, the environment is not installed; run ${install}`);
-    }
+  const onPath = (process.env.PATH ?? "")
+    .split(delimiter)
+    .some((dir) => dir && existsSync(join(dir, "uv")));
+  if (!onPath) ctx.fail("uv is not on PATH; install uv (https://docs.astral.sh/uv/), then run " + install);
+  for (const entry of [".venv/bin/python", ".venv/bin/uvicorn"]) {
+    if (!existsSync(join(ctx.root, entry))) ctx.fail(`${entry} is missing; run ${install}`);
   }
   const { out } = await ctx.run("sh", ["-c", '"$@"; echo "exit: $?"', "sh", ...INSTALL, "--check"], {
     label: "the environment matches uv.lock",
@@ -27,8 +25,8 @@ export async function doctor(ctx) {
 
 /**
  * Starts the app through the runner (`ctx.start`, which owns the process) and resolves to its URL
- * and the `stop()` of what it started. The same uvicorn command as smoke.mjs: one worker, no
- * reloader, port 0, no bytecode written into the checkout.
+ * and the `stop()` of what it started. Same command as `smoke.mjs`: one uvicorn worker, no
+ * reloader, a free port, no bytecode written into the checkout.
  */
 export async function launch(ctx) {
   const server = await ctx.start(
@@ -47,7 +45,7 @@ export async function launch(ctx) {
       "--no-use-colors",
       "--no-access-log",
     ],
-    { ready: /Uvicorn running on (http:\/\/127\.0\.0\.1:\d+)/, timeout: 30 },
+    { ready: /Uvicorn running on (http:\/\/127\.0\.0\.1:[1-9]\d*)/, timeout: 30 },
   );
   return { url: server.match[1], stop: server.stop };
 }
