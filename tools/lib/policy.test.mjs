@@ -52,6 +52,33 @@ describe("repo policy", () => {
   });
 });
 
+describe("decisionModel redaction", () => {
+  const policy = readCase("valid", "decision-model-hosted.json");
+  const hosted = policy.decisionModel;
+  const local = readCase("valid", "decision-model-local-ipv4.json").decisionModel;
+
+  it.each([
+    ["decisionModel", ["inert-value"]],
+    ["decisionModel.provider", { ...hosted, provider: "inert-provider" }],
+    ["decisionModel.model", { ...local, model: { token: "inert-token" } }],
+    ["decisionModel.apiKey", { ...hosted, apiKey: "inert-key" }],
+    ["decisionModel.headers", { ...local, headers: { authorization: "inert-header" } }],
+    ["decisionModel.auth", { ...local, auth: "inert-auth" }],
+    ["decisionModel.baseUrl", { ...local, baseUrl: "http://inert-user:inert-pass@localhost" }],
+    ["decisionModel.baseUrl", { ...hosted, baseUrl: "https://inert-user@localhost" }],
+    ["decisionModel.a\\u{a}\\u{1b}[31m", { ...hosted, "a\n\u001b[31m": "inert-value" }],
+  ])("names %s without exposing the value", (path, decisionModel) => {
+    try {
+      validatePolicy({ ...policy, decisionModel });
+    } catch (error) {
+      expect(error.message).toContain(`"${path}"`);
+      expect(error.message).not.toMatch(/inert-|[\n\r]/);
+      return;
+    }
+    throw new Error(`expected a refusal at ${path}`);
+  });
+});
+
 describe("autoMerge.override", () => {
   const off = readCase("valid", "auto-merge-off-without-override.json");
   const override = { grantedBy: "example", grantedAt: "2026-01-01", reason: "Fixture." };

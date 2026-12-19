@@ -1,0 +1,32 @@
+
+ RUN  v5.1.0 /Users/alexanderbiermann/Develop/trellis-worktrees/1078
+
+ ✓ |spawning| packages/cli/src/decide/contract.test.ts > adapter contract local > posts only policy model and explicit questions and returns matched usage and model 5ms
+ ✓ |spawning| packages/cli/src/decide/contract.test.ts > adapter contract local > discards all advice when one answer does not match 1ms
+ ✓ |spawning| packages/cli/src/decide/contract.test.ts > adapter contract typesafe > posts only policy model and explicit questions and returns matched usage and model 1ms
+ ✓ |spawning| packages/cli/src/decide/contract.test.ts > adapter contract typesafe > discards all advice when one answer does not match 0ms
+ ↓ |spawning| packages/cli/src/decide/contract.test.ts > access boundary > returns before any access or IO without configuration
+ ↓ |spawning| packages/cli/src/decide/contract.test.ts > access boundary > requires the caller's hosted credential (undefined)
+ ↓ |spawning| packages/cli/src/decide/contract.test.ts > access boundary > requires the caller's hosted credential ("")
+ ↓ |spawning| packages/cli/src/decide/contract.test.ts > access boundary > requires the caller's hosted credential (" \t\n")
+ ↓ |spawning| packages/cli/src/decide/contract.test.ts > access boundary > requires the caller's hosted credential ("")
+ ↓ |spawning| packages/cli/src/decide/contract.test.ts > access boundary > requires the caller's hosted credential ("marker\r\nCookie: synthetic")
+ ↓ |spawning| packages/cli/src/decide/contract.test.ts > access boundary > refuses an invalid request before IO: {"state":"explicit text","questions":{}}
+ ↓ |spawning| packages/cli/src/decide/contract.test.ts > access boundary > refuses an invalid request before IO: {"state":"explicit text","questions":{"available":{"type":"noul","instructions":"is there a match?"},"select":{"type":"choice","criteria":{"left":"first","right":null}},"level":{"type":"score","criteria":["low","high"]}},"model":"override"}
+ ↓ |spawning| packages/cli/src/decide/contract.test.ts > access boundary > refuses an invalid request before IO: {"state":"explicit text","questions":{"available":{"type":"noul","instructions":"is there a match?"},"select":{"type":"choice","criteria":{"left":"first","right":null}},"level":{"type":"score","criteria":["low","high"]}},"url":"https://elsewhere.invalid/"}
+ ↓ |spawning| packages/cli/src/decide/contract.test.ts > access boundary > refuses an invalid request before IO: {"state":"explicit text","questions":{"invalid":{"type":"noul","image":"private"}}}
+ ↓ |spawning| packages/cli/src/decide/contract.test.ts > access boundary > refuses an invalid request before IO: {"state":"explicit text","questions":{"invalid":{"type":"choice","criteria":{}}}}
+ ↓ |spawning| packages/cli/src/decide/contract.test.ts > access boundary > rejects invalid destinations or overrides before IO: {"provider":"local","model":"kev-latest","baseUrl":"http://outside.invalid"}
+ ↓ |spawning| packages/cli/src/decide/contract.test.ts > access boundary > rejects invalid destinations or overrides before IO: {"provider":"local","model":"kev-latest","baseUrl":"http://user:pass@127.0.0.1"}
+ ↓ |spawning| packages/cli/src/decide/contract.test.ts > access boundary > rejects invalid destinations or overrides before IO: {"provider":"local","model":"kev-latest","baseUrl":"http://127.1"}
+ ↓ |spawning| packages/cli/src/decide/contract.test.ts > access boundary > rejects invalid destinations or overrides before IO: {"provider":"local","model":"kev-latest","baseUrl":"http://localhost/other"}
+ ↓ |spawning| packages/cli/src/decide/contract.test.ts > access boundary > rejects invalid destinations or overrides before IO: {"provider":"typesafe","model":"jev-1.14.0","baseUrl":"https://outside.invalid"}
+ ↓ |spawning| packages/cli/src/decide/contract.test.ts > access boundary > rejects invalid destinations or overrides before IO: {"provider":"typesafe","model":"jev-preview"}
+ ↓ |spawning| packages/cli/src/decide/contract.test.ts > access boundary > never consults a hosted key for local requests
+ ↓ |spawning| packages/cli/src/decide/contract.test.ts > access boundary > sends the caller's marker only in the fixed-origin bearer header
+
+ Test Files  1 passed (1)
+      Tests  4 passed | 19 skipped (23)
+   Start at  15:16:34
+   Duration  249ms (import 52%, transform 44%, tests 3%, worker 1%)
+
