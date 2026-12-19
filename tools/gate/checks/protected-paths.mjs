@@ -32,6 +32,12 @@ export function outsideAgentPaths(file, agentPaths) {
   return firstMatch(file, agentPaths, { caseSensitive: true }) === null;
 }
 
+function humanMergePattern(file, protectedPaths, agentPaths) {
+  const pattern = firstMatch(file, protectedPaths);
+  if (pattern !== null || agentPaths === undefined) return pattern;
+  return outsideAgentPaths(file, agentPaths) ? OUTSIDE_AGENT_PATHS : null;
+}
+
 /**
  * The `files` that need a human merge under `policy`, in input order: a file matching a
  * `protectedPaths` pattern with its first such pattern; otherwise, when the policy has
@@ -42,11 +48,8 @@ export function humanMergeFiles(files, policy) {
   const { protectedPaths, agentPaths } = policy;
   const hits = [];
   for (const file of files) {
-    const pattern = firstMatch(file, protectedPaths);
+    const pattern = humanMergePattern(file, protectedPaths, agentPaths);
     if (pattern !== null) hits.push({ file, pattern });
-    else if (agentPaths !== undefined && outsideAgentPaths(file, agentPaths)) {
-      hits.push({ file, pattern: OUTSIDE_AGENT_PATHS });
-    }
   }
   return hits;
 }
@@ -117,6 +120,11 @@ function parseArgs(args) {
   return listFile === undefined ? null : { listFile, nul };
 }
 
+function printHits(hits) {
+  console.log("protected paths touched; this change needs a human merge:");
+  for (const { file, pattern } of hits) console.log(`${displayName(file)} ← ${pattern}`);
+}
+
 if (import.meta.main) {
   const parsed = parseArgs(process.argv.slice(2));
   if (parsed === null) {
@@ -129,8 +137,7 @@ if (import.meta.main) {
     if (hits.length === 0) {
       console.log(`no protected paths touched (${files.length} files checked)`);
     } else {
-      console.log("protected paths touched; this change needs a human merge:");
-      for (const { file, pattern } of hits) console.log(`${displayName(file)} ← ${pattern}`);
+      printHits(hits);
       process.exitCode = 1;
     }
   } catch (error) {

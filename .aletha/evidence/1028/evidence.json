@@ -1,0 +1,81 @@
+{
+  "schema": 1,
+  "issue": 1028,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The four unmodified enforcer, hook, protected-path and glob suites pass",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/gate/checks/agents-md.test.mjs tools/gate/checks/agents-md-hooks.test.mjs tools/gate/checks/protected-paths.test.mjs tools/lib/glob.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1028/P1.txt",
+      "sourceHash": "3d0112839622c72ff148f13db684ccfec350ef8681d5a8837da50abace67e8ca",
+      "changeHash": "618bdd25577eacbf3e30895bf249458edc14df24e0abacdcbbeff606b8fe3c3e"
+    },
+    {
+      "id": "P2",
+      "claim": "Unknown gates, oversized files, paths outside agentPaths and cross-segment wildcards are rejected",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/gate/checks/agents-md.test.mjs tools/gate/checks/protected-paths.test.mjs tools/lib/glob.test.mjs -t 'rejects an unknown gate|rejects a file over 120 lines|names a file outside agentPaths|within one path segment'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1028/P2.txt",
+      "sourceHash": "3d0112839622c72ff148f13db684ccfec350ef8681d5a8837da50abace67e8ca",
+      "changeHash": "618bdd25577eacbf3e30895bf249458edc14df24e0abacdcbbeff606b8fe3c3e"
+    },
+    {
+      "id": "P3",
+      "claim": "None of the four existing test files changed",
+      "command": "git diff --exit-code origin/main -- tools/gate/checks/agents-md.test.mjs tools/gate/checks/agents-md-hooks.test.mjs tools/gate/checks/protected-paths.test.mjs tools/lib/glob.test.mjs",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1028/P3.txt",
+      "sourceHash": "3d0112839622c72ff148f13db684ccfec350ef8681d5a8837da50abace67e8ca",
+      "changeHash": "618bdd25577eacbf3e30895bf249458edc14df24e0abacdcbbeff606b8fe3c3e"
+    },
+    {
+      "id": "P4",
+      "claim": "All three target paths are absent from both baseline counts and values",
+      "command": "jq -e --argjson paths '[\"tools/gate/checks/agents-md.mjs\",\"tools/gate/checks/protected-paths.mjs\",\"tools/lib/glob.mjs\"]' '. as $b | all($paths[]; . as $p | ($b.counts | has($p) | not) and ($b.values | has($p) | not))' .aletha/baseline.json",
+      "expectExit": 0,
+      "expectOutput": "^true$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1028/P4.txt",
+      "sourceHash": "3d0112839622c72ff148f13db684ccfec350ef8681d5a8837da50abace67e8ca",
+      "changeHash": "618bdd25577eacbf3e30895bf249458edc14df24e0abacdcbbeff606b8fe3c3e"
+    },
+    {
+      "id": "P5",
+      "claim": "The added refactoring recipe cites #1028",
+      "command": "sh -c 'git diff --unified=0 origin/main -- .agents/skills/work-ticket/references/refactoring.md | grep -E \"^[+]- [*][*]Shown in:[*][*] #[0-9]+\"'",
+      "expectExit": 0,
+      "expectOutput": "^\\+- \\*\\*Shown in:\\*\\* #1028$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1028/P5.txt",
+      "sourceHash": "3d0112839622c72ff148f13db684ccfec350ef8681d5a8837da50abace67e8ca",
+      "changeHash": "618bdd25577eacbf3e30895bf249458edc14df24e0abacdcbbeff606b8fe3c3e"
+    },
+    {
+      "id": "P6",
+      "claim": "The static gate passes on the reviewed change",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1028/P6.txt",
+      "sourceHash": "62184eac91eaa02e7d3c48937ec95dcbbeba6754caa2c4c41e60df84f6f12833",
+      "changeHash": "618bdd25577eacbf3e30895bf249458edc14df24e0abacdcbbeff606b8fe3c3e"
+    },
+    {
+      "id": "P7",
+      "claim": "Stage 0 and the CLI agree on protected paths, NUL lists, output and exit codes",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs gate-protected-paths",
+      "expectExit": 0,
+      "expectOutput": "^drive gate-protected-paths: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1028/P7.txt",
+      "sourceHash": "3d0112839622c72ff148f13db684ccfec350ef8681d5a8837da50abace67e8ca",
+      "changeHash": "618bdd25577eacbf3e30895bf249458edc14df24e0abacdcbbeff606b8fe3c3e"
+    }
+  ]
+}
