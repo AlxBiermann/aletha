@@ -103,7 +103,7 @@ export interface EvidenceAuditSkipped {
  * (`audit.ts`): `decide` takes that policy, and reading it again could read another one. Never
  * printed, sent or returned by the package.
  */
-export interface TrustedEvidenceAudit {
+interface TrustedEvidenceAudit {
   readonly preparation: EvidenceAuditPreparation;
   readonly policy: Policy;
 }

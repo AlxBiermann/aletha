@@ -65,8 +65,9 @@ output and limits: `docs/architecture/evidence.md`, "Evidence audit".
 Run `node .agents/skills/verify-aletha/scripts/drive.mjs evidence-audit`. It starts a `node:http`
 System One stub on `127.0.0.1` on a port the OS picks, closed at the end, and runs the real CLI
 asynchronously in fresh repositories (`initScratchGit`) under homes of their own, with an
-environment of `PATH`, the home, a git identity and nothing else: no `CI`, proof-run or gate
-marker of the proof that runs the drive. The base commit on `main` holds
+environment built from scratch: `PATH`, `HOME`, `ALETHA_HOME` under it, `GIT_CONFIG_NOSYSTEM`, an
+empty `GIT_ALLOW_PROTOCOL`, `NO_COLOR` and a git identity; no `CI`, proof-run or gate marker of
+the proof that runs the drive. The base commit on `main` holds
 `fixtures/decide/doctor-policy.json` with or without a `decisionModel` and is `origin/main`; the
 branch `feature/7-audit` commits the four runs of `fixtures/evidence/audit-replies.json` in the
 order P2, P4, P1, P3. The stub answers a request with the fixture's reply of the run whose claim

@@ -40,6 +40,9 @@ none
   never printed, sent or returned.
 - `decide`'s `not configured`, `no access` and `invalid policy` stop the whole audit with one
   `skipped:` line. They come before any request leaves, so no request is made.
+- The model ID screen for the `decision:` lines (`shownModel`) is a copy of the one in
+  `correct suggest`. Sharing it needs a module outside this ticket's Scope that neither command's
+  imports pull `decide` through, so it is not shared here.
 - Probabilities show with two decimals. The class uses the full number, so `0.7000000001` prints
   `supported p=0.70` and `0.7` prints `unsure p=0.70`.
 

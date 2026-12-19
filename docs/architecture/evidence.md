@@ -254,9 +254,10 @@
 authorizeHosted?, extraScan? })` (`packages/cli/src/evidence/audit-source.ts`, exported by
   `@aletha/cli`) prepares the questions of #1108 for a ticket's committed proof runs and sends
   nothing: only `aletha evidence audit` (below) sends what it released, and it registers no
-  command, runs no proof, fetches nothing and imports no provider. It returns the questions with local metadata that never enters a
-  request (`issue`, `commit`, the proof ids, `digest`: sha256 over the exact bytes of
-  `evidence.json` and each transcript with path and size, and `destination`), or `{ skipped }`
+  command, runs no proof, fetches nothing and imports no provider. It returns the questions with
+  local metadata that never enters a request (`issue`, `commit`, the proof ids, `digest`: sha256
+  over the exact bytes of `evidence.json` and each transcript with path and size, and
+  `destination`), or `{ skipped }`
   with a fixed reason that never quotes an input or an error. **Trust.** Only the policy
   committed at the ref `refs/remotes/origin/main` itself counts (as in #875; never a tag or branch
   of that name, `show-ref --verify`), never the branch's: it must parse,

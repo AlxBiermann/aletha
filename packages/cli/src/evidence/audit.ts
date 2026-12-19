@@ -140,7 +140,7 @@ function lineOf(result: EvidenceAuditScore | EvidenceAuditSkip): string {
  * or one `skipped: <reason>`; the decision behind each score on stderr. Exit 0 whatever the
  * advice: it changes no record, check or verdict.
  */
-export async function runEvidenceAudit(
+async function runEvidenceAudit(
   input: EvidenceAuditInput,
   advise: EvidenceAdvisor,
 ): Promise<number> {
@@ -158,11 +158,11 @@ const HELP = `
 Advice only: a score never passes or fails a proof, changes no file and exits 0.
 
 Asks only when the policy committed at the base names a decisionModel, never in a proof run, the
-gate or CI. Every input is read from the commit HEAD names: the committed record and transcripts,
-never the work tree. One request per proof run holds three data fields: the claim, the command
-and an excerpt of the control-stripped transcript (whole when short, else the lines the expected
-output matched and the last lines). A hosted provider (typesafe) receives them only with
---allow-hosted-transcripts on this call; a loopback local provider needs no flag.
+gate, CI or local task storage. Every input is read from the commit HEAD names: the committed
+record and transcripts, never the work tree. One request per proof run holds three data fields:
+the claim, the command and an excerpt of the control-stripped transcript (whole when short, else
+the lines the expected output matched and the last lines). A hosted provider (typesafe) receives
+them only with --allow-hosted-transcripts on this call; a loopback local provider needs no flag.
 
 Before anything is sent, the record, the transcripts and every request are scanned for known
 token shapes, and one finding sends nothing. A clean scan is no proof that a transcript holds no
