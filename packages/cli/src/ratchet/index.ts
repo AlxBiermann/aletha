@@ -1,4 +1,5 @@
-import { Command, InvalidArgumentError } from "commander";
+import { DEFAULT_BASE } from "@aletha/core";
+import { Command, InvalidArgumentError, Option } from "commander";
 import { DEFAULT_BASELINE_PATH } from "./base.ts";
 import { planUpgradeCommand } from "./plan-upgrade.ts";
 import { runRatchet } from "./ratchet.ts";
@@ -11,6 +12,12 @@ function reviewedMode(value: string, previous: string | undefined): string {
   return value;
 }
 
+function approvalRef(value: string, previous: string | undefined): string {
+  if (previous !== undefined) throw new InvalidArgumentError("give --apply-upgrade only once");
+  if (value !== DEFAULT_BASE) throw new InvalidArgumentError(`expected ${DEFAULT_BASE}`);
+  return value;
+}
+
 interface RatchetOptions {
   eslintJson?: string | undefined;
   sarif?: string[] | undefined;
@@ -20,6 +27,7 @@ interface RatchetOptions {
   admitNewRules?: true | undefined;
   admitNewRulesIfChanged?: string[] | undefined;
   reviewedUpgrade?: string | undefined;
+  applyUpgrade?: string | undefined;
   admitFrom?: string | undefined;
   measure?: true | undefined;
   files?: string[] | undefined;
@@ -93,13 +101,21 @@ export function ratchetCommand(): Command {
     "existing lint violations stay allowed but may only shrink (.aletha/baseline.json)",
   );
   registerCheck(ratchet);
-  withOptions(
+  const update = withOptions(
     ratchet
       .command("update")
       .description(
         "lower the baseline to the current counts and measured values; refuse if any grew",
       )
       .option("--init", "create the baseline from the current counts; refuse if it exists")
+      .addOption(
+        new Option(
+          "--apply-upgrade <ref>",
+          `write the approved target from ${DEFAULT_BASE} with fresh reports from all phases`,
+        )
+          .argParser(approvalRef)
+          .conflicts(["init", "measure", "admitNewRules", "admitFrom"]),
+      )
       .option(
         "--admit-new-rules",
         "also write the counts of rules the baseline does not know at all, naming each; refuse if there is none",
@@ -108,11 +124,24 @@ export function ratchetCommand(): Command {
         "--measure",
         "turn a counts-only (schema 1) baseline into schema 2: also record the measured value of every complexity, max-depth, max-params, max-lines-per-function and max-lines violation (--init always records them)",
       ),
-  ).action((options: RatchetOptions) => {
+  );
+  // Commander normally takes the last file. Never silently discard an input or override here.
+  const seen = new Set<string>();
+  let duplicate: string | undefined;
+  for (const name of ["eslint-json", "baseline"]) {
+    update.on(`option:${name}`, () => {
+      if (seen.has(name)) duplicate = name;
+      seen.add(name);
+    });
+  }
+  update.action((options: RatchetOptions) => {
+    const apply = options.applyUpgrade !== undefined;
+    if (apply && duplicate !== undefined)
+      update.error(`give --${duplicate} only once with --apply-upgrade`);
     const { eslintJson, sarif = [], baseline, init, admitNewRules, admitFrom, measure } = options;
     const action = init === true ? "init" : "update";
     const admit = admitNewRules === true;
-    const run = { eslintJson, sarif, baseline, admit, admitFrom, measure: measure === true };
+    const run = { eslintJson, sarif, baseline, admit, admitFrom, measure: measure === true, apply };
     process.exitCode = runRatchet(action, run);
   });
   ratchet.addCommand(planUpgradeCommand(DEFAULT_BASELINE_PATH));

@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "issue": 1059,
+  "reviewer": "omp task Review1059",
+  "changedHash": "fb1f76aadee28c40f0724f650315fb65f5f7e9b2e12a3bbf7ead9dcf5b9fa5f6",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/ratchet/upgrade-git.ts",
+      "line": 289,
+      "summary": "Running update --apply-upgrade from a subdirectory incorrectly directs the user to run --reviewed-upgrade; make the shared repository-root diagnostic mode-neutral or name the active option.",
+      "resolution": "fixed"
+    }
+  ]
+}
