@@ -138,30 +138,35 @@ enables nothing: no accuracy is required of it.
   the real `decide` sends it through an injected transport that answers with the recording
   bound to that group, its question names, the SHA-256 of the exact body and the answering
   model; answers are matched by question name (`parseDecisionResponse`). Nothing leaves the
-  process. A changed projection, a duplicate id, a missing, extra, swapped or stale recording, a
-  reply of another model, a missing question or a wrong answer type is refused before anything is
-  asked, without a partial score; nothing is fetched in a recording's place. Only the synthetic
-  groups also go once through the real `local` adapter to a stub on an ephemeral numeric
-  loopback port, which sees exactly their keyless requests and is closed afterwards.
+  process. A changed projection, a duplicate id, a commit or pull request split over groups or
+  under another name, a missing, extra, swapped or stale recording, a reply of another model, a
+  status the client retries, a missing question or a wrong answer type is refused before anything
+  is asked, without a partial score. A body that changes at send time, or a skip of a batch whose
+  recording answers it, ends the replay rather than counting as unavailable; nothing is fetched in
+  a recording's place. Only the synthetic groups also go once through the real `local` adapter
+  to a stub on an ephemeral numeric loopback port, which sees exactly their keyless requests and
+  is closed afterwards.
 - **Denominators.** Per family, stratum, split and trial band of `readNoul` (`0.30-0.70`,
   `0.10-0.90`, `0.05-0.95`), the replay counts items, labels, `yes`, `unsure`, `no`,
   `unavailable`, false positives (a non-correction answered yes) and `clear-no misses` (a
   labelled correction answered no, which would drop a review start or leave out a line: target
-  zero). Apart from those, a lines row counts `positives not added` (every labelled correction not
-  answered yes, unsure and unavailable included) and a reviews row `retained` and `excluded`. It
-  prints counts only: no text, path, commit, pull request or id.
+  zero), or `not measured` for misses in a row where no labelled correction was answered. Apart
+  from those, a lines row counts `positives not added` (every labelled correction not answered
+  yes, unsure and unavailable included) and a reviews row `retained` and `excluded`. It prints
+  counts only: no text, path, commit, pull request or id.
 - **Results.** The only recordings are synthetic: a keyword rule over each item's own text,
   marked `origin: "synthetic"`, which never measures a provider. The replay prints
   `screening replay: reviews=0 lines=62 proxies=16 synthetic=8 groups dev=14 held-out=8`, and
-  for every band `measured clear-no misses …: not measured`. Of the 62 real lines, 1 is a
-  labelled correction, 55 are not and 6 are ambiguous; the 4 held-out commits hold no
-  correction. Of the 16 proxies, 13 are corrections, 2 are not, 1 is ambiguous.
+  for every family, split and band `measured clear-no misses …: not measured`. Of the 62 real
+  lines, 1 is a labelled correction, 55 are not and 6 are ambiguous; the 4 held-out commits hold
+  no correction, so their rows print `clear-no misses=not measured`. Of the 16 proxies, 13 are
+  corrections, 2 are not, 1 is ambiguous.
 - **Limits.** Misses count as measured only for a recordings file with `origin: "recorded"` and
-  an `approval`, and at least one answered labelled correction in a true stratum; zero positives,
-  proxies only or synthetic data only give `not measured`, never zero. One positive line cannot
-  support a cutoff, the enriched commits do not show the repository's rates, and one labeller (the
-  implementing agent) labelled each item once. The threshold ticket still needs qualifying
-  recordings before any band is used.
+  an `approval`, and only per family and split with at least one answered labelled correction in
+  its true stratum; zero positives, proxies only or synthetic data only give `not measured`, never
+  zero. One positive line cannot support a cutoff, the enriched commits do not show the
+  repository's rates, and one labeller (the implementing agent) labelled each item once. The
+  threshold ticket still needs qualifying recordings before any band is used.
 
 **Local mode (#929).** Without `--file`, `correct add`, `check` and `report` use
 `.aletha/corrections.jsonl` under the state root (`stateRoot` of `cli/src/local`,

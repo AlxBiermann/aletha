@@ -8,15 +8,15 @@ import { createServer } from "node:http";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { decide } from "../decide/index.ts";
-import { screenReplay as screen } from "../testing/index.ts";
+import { screenReplay as screen, screenScore } from "../testing/index.ts";
 
 type Corpus = screen.Corpus;
 type Group = screen.Group;
 type Item = screen.Item;
 type Recordings = screen.Recordings;
-type Tally = screen.Tally;
-const { checkCorpus, digest, freeze, measuredMisses, replay, score, synthesize, TRIAL_BANDS } =
-  screen;
+type Tally = screenScore.Tally;
+const { checkCorpus, digest, freeze, replay, synthesize } = screen;
+const { measuredMisses, report, score, TRIAL_BANDS, UNMEASURED } = screenScore;
 
 const DIR = join(import.meta.dirname, "../../../../fixtures/corrections/screening");
 const CORPUS = JSON.parse(readFileSync(join(DIR, "labels.json"), "utf8")) as Corpus;
@@ -34,6 +34,42 @@ function destinations() {
 afterEach(() => {
   vi.restoreAllMocks();
 });
+
+interface Seen {
+  readonly method: string;
+  readonly url: string;
+  readonly keyless: boolean;
+  readonly body: string;
+}
+
+/**
+ * Runs `run` against a System One stub on an ephemeral numeric loopback port that answers a body
+ * with the reply `replies` holds under its digest, else HTTP 500; closed before this returns.
+ */
+async function onStub(replies: ReadonlyMap<string, string>, run: (base: string) => Promise<void>) {
+  const requests: Seen[] = [];
+  const stub = createServer((request, response) => {
+    let body = "";
+    request.setEncoding("utf8").on("data", (text: string) => (body += text));
+    request.on("end", () => {
+      const { method = "", url = "", headers } = request;
+      requests.push({ method, url, keyless: !("authorization" in headers), body });
+      const reply = replies.get(digest(body));
+      response.writeHead(reply === undefined ? 500 : 200).end(reply ?? "");
+    });
+  });
+  try {
+    await once(stub.listen(0, "127.0.0.1"), "listening");
+    const address = stub.address();
+    await run(`http://127.0.0.1:${String(typeof address === "object" && address?.port)}`);
+    return requests;
+  } finally {
+    const closed = once(stub, "close");
+    stub.close();
+    stub.closeAllConnections();
+    await closed;
+  }
+}
 
 /** `list[index]`, which the test knows is there. */
 function at<T>(list: readonly T[], index: number): T {
@@ -77,47 +113,6 @@ function total(rows: Map<string, Tally>, prefix: string, band: string): Partial<
     for (const [field, value] of Object.entries(tally)) sum[field] = (sum[field] ?? 0) + value;
   }
   return sum;
-}
-
-function row(key: string, tally: Tally, family: string, stratum: string): string {
-  const counts = `n=${String(tally.n)} corrections=${String(tally.correction)} non-corrections=${String(tally["not-correction"])} ambiguous=${String(tally.ambiguous)}`;
-  if (stratum === "proxy")
-    return `${key}: ${counts} unavailable=${String(tally.unavailable)} (not asked: no attached hunk)`;
-  const answers = `yes=${String(tally.yes)} unsure=${String(tally.unsure)} no=${String(tally.no)} unavailable=${String(tally.unavailable)}`;
-  const shown =
-    family === "lines"
-      ? `added=${String(tally.yes)} not-added=${String(tally.n - tally.yes)} positives not added=${String(tally.positivesNotAdded)}`
-      : `retained=${String(tally.n - tally.no)} excluded=${String(tally.no)}`;
-  return `${key}: ${counts} ${answers} ${shown} false-positives=${String(tally.falsePositives)} clear-no misses=${String(tally.clearNoMisses)}`;
-}
-
-/** The aggregate: counts by provenance, measured results apart, no text and no identifier. */
-function report(
-  corpus: Corpus,
-  recorded: Recordings,
-  observations: { id: string; p: number | null }[],
-) {
-  const count = (family: string, stratum: string) =>
-    itemsOf(corpus, (group) => group.family === family && group.stratum === stratum).length;
-  const held = corpus.groups.filter(({ split }) => split === "held-out").length;
-  const { inventory } = corpus.provenance;
-  const lines = [
-    `screening replay: reviews=${String(count("reviews", "true"))} lines=${String(count("lines", "true"))} proxies=${String(count("reviews", "proxy"))} synthetic=${String(count("reviews", "synthetic") + count("lines", "synthetic"))} groups dev=${String(corpus.groups.length - held)} held-out=${String(held)}`,
-    `inventory: merged pull requests=${String(inventory.mergedPulls)} review thread starts=${String(inventory.reviewThreadStarts)} review records=${String(inventory.reviewRecords)} untagged lines in history=${String(inventory.untaggedLines)}`,
-    `recordings: origin=${recorded.origin} model=${recorded.model}${recorded.origin === "recorded" ? "" : " (pipeline counts only, never a provider measurement)"}`,
-  ];
-  for (const [key, tally] of score(corpus, observations)) {
-    const [family = "", stratum = ""] = key.split(" ");
-    lines.push(row(key, tally, family, stratum));
-  }
-  if (count("reviews", "true") === 0) {
-    lines.push("reviews true: n=0 not measured (no GitHub review thread start in the corpus)");
-  }
-  for (const band of TRIAL_BANDS) {
-    const missed = measuredMisses(corpus, recorded, observations, band);
-    lines.push(`measured clear-no misses band=${band.name}: ${String(missed)}`);
-  }
-  return lines.join("\n");
 }
 
 describe("frozen screening corpus", () => {
@@ -207,12 +202,19 @@ describe("frozen screening corpus", () => {
     expect([yes?.label, no?.label]).toEqual(["correction", "not-correction"]);
     const cases = [
       // Answered 0.92: under the default band a confirmed correction turns into a false positive.
-      [yes?.id ?? "", "not-correction", { correction: -1, "not-correction": 1, falsePositives: 1 }],
+      [
+        yes?.id ?? "",
+        "not-correction",
+        { correction: -1, "not-correction": 1, falsePositives: 1, answeredCorrections: -1 },
+      ],
       // Answered 0.04: a non-correction turns into a correction left out by a clear no.
       [
         no?.id ?? "",
         "correction",
-        { correction: 1, "not-correction": -1, clearNoMisses: 1, positivesNotAdded: 1 },
+        {
+          ...{ correction: 1, "not-correction": -1, answeredCorrections: 1 },
+          ...{ clearNoMisses: 1, positivesNotAdded: 1 },
+        },
       ],
     ] as const;
     const base = total(score(CORPUS, before.observations), "lines true", DEFAULT_BAND.name);
@@ -241,6 +243,18 @@ describe("screening replay refusals", () => {
   const twin = CORPUS.groups.map((group, index) =>
     index === 0 ? { ...group, items: [...group.items, first] } : group,
   );
+  // One synthetic commit split over two groups, and a commit group under another name.
+  const halves = CORPUS.groups.flatMap((group) => {
+    if (group.id !== "synthetic:lines-1") return [group];
+    const [one, two] = group.items;
+    return [
+      { ...group, items: [one ?? first] },
+      { ...group, id: "synthetic:lines-1b", items: [two ?? first] },
+    ];
+  });
+  const misnamed = CORPUS.groups.map((group, index) =>
+    index === 0 ? { ...group, id: "commit:another" } : group,
+  );
   const cases: [string, () => Corpus, () => Recordings, string][] = [
     [
       "an altered projection under its old digest",
@@ -262,6 +276,18 @@ describe("screening replay refusals", () => {
       () => freeze(CORPUS.provenance, twin),
       () => RECORDED,
       "replay: duplicate id; nothing asked",
+    ],
+    [
+      "a commit split over two groups",
+      () => freeze(CORPUS.provenance, halves),
+      () => RECORDED,
+      "replay: a commit or pull request is split over groups; nothing asked",
+    ],
+    [
+      "a group named after another commit",
+      () => freeze(CORPUS.provenance, misnamed),
+      () => RECORDED,
+      "replay: a group id does not name its commit or pull request; nothing asked",
     ],
     [
       "a missing recording",
@@ -306,6 +332,12 @@ describe("screening replay refusals", () => {
       "replay: recording 2 of 16 names another model",
     ],
     [
+      "a status the client retries",
+      () => CORPUS,
+      () => rerecorded(RECORDED, 0, { status: 429, reply: undefined }),
+      "replay: recording 1 of 16 has status 429: only 200 with a reply or a final error",
+    ],
+    [
       "a missing question",
       () => CORPUS,
       () => answered(RECORDED, 1, { q1: { type: "noul", noul: 0.04 } }),
@@ -335,6 +367,42 @@ describe("screening replay refusals", () => {
       expect(fetched()).toEqual([]);
     },
   );
+
+  it("refuses a body that changes at send time instead of counting it unavailable", async () => {
+    const fetched = destinations();
+    // The same decide under another policy model: every body differs from its recording.
+    const altered: typeof decide = (policy, env, request, fetcher) => {
+      const model = { ...policy.decisionModel, model: "another-model" };
+      return decide(
+        { ...policy, decisionModel: model as typeof policy.decisionModel },
+        env,
+        request,
+        fetcher,
+      );
+    };
+    const asked = vi.fn(altered);
+    const result = await replay(asked, CORPUS, RECORDED).catch((error: unknown) => error);
+    expect(result).toMatchObject({ message: "replay: batch 1 sent another request than recorded" });
+    expect(asked).toHaveBeenCalledTimes(1);
+    expect(fetched()).toEqual([]);
+  });
+
+  it("refuses a skipped batch whose recording answers it instead of counting it unavailable", async () => {
+    const synthetic = freeze(
+      CORPUS.provenance,
+      CORPUS.groups.filter(({ stratum }) => stratum === "synthetic"),
+    );
+    const recorded = await synthesize(decide, synthetic, RECORDED.requestModel);
+    let result: unknown;
+    // A stub without replies answers HTTP 500, which decide reports as a skip.
+    const requests = await onStub(new Map(), async (base) => {
+      result = await replay(decide, synthetic, recorded, base).catch((error: unknown) => error);
+    });
+    expect(result).toMatchObject({
+      message: "replay: batch 1 was skipped (HTTP 500) although its recording answers it",
+    });
+    expect(requests).toHaveLength(1);
+  });
 
   it("refuses repository text on the loopback control before anything is asked", async () => {
     const fetched = destinations();
@@ -429,41 +497,53 @@ describe("count missed corrections", () => {
     expect(total(rows, "lines true", DEFAULT_BAND.name)).toEqual({
       ...counts,
       ...{ yes: 1, unsure: 3, no: 1, unavailable: 1 },
-      ...{ falsePositives: 1, clearNoMisses: 1, positivesNotAdded: 3 },
+      ...{ falsePositives: 1, clearNoMisses: 1, positivesNotAdded: 3, answeredCorrections: 2 },
     });
     // 0.3 and 0.7 are uncertain under 0.30-0.70 and decided just inside it.
     expect(total(rows, "lines true", "inside")).toEqual({
       ...counts,
       ...{ yes: 2, unsure: 1, no: 2, unavailable: 1 },
-      ...{ falsePositives: 2, clearNoMisses: 1, positivesNotAdded: 3 },
+      ...{ falsePositives: 2, clearNoMisses: 1, positivesNotAdded: 3, answeredCorrections: 2 },
     });
     // No clear no at all: no miss, but the unsure and unavailable corrections are still not added.
     expect(total(rows, "lines true", "wide")).toEqual({
       ...counts,
       ...{ yes: 0, unsure: 5, no: 0, unavailable: 1 },
-      ...{ falsePositives: 0, clearNoMisses: 0, positivesNotAdded: 3 },
+      ...{ falsePositives: 0, clearNoMisses: 0, positivesNotAdded: 3, answeredCorrections: 2 },
     });
     // The uncertain review start is retained (n - no), the clear no excluded.
     expect(total(rows, "reviews synthetic", DEFAULT_BAND.name)).toEqual({
       ...{ n: 2, correction: 1, "not-correction": 1, ambiguous: 0 },
       ...{ yes: 0, unsure: 1, no: 1, unavailable: 0 },
-      ...{ falsePositives: 0, clearNoMisses: 0, positivesNotAdded: 1 },
+      ...{ falsePositives: 0, clearNoMisses: 0, positivesNotAdded: 1, answeredCorrections: 1 },
     });
   });
 
   it("measures misses only from approved recordings of answered labelled corrections", async () => {
+    // c1 (the answered corrections) and c2 (only an unavailable one) fall in different splits.
+    const splitOf = (id: string) => CONTROL.groups.find((group) => group.id === id)?.split ?? "dev";
+    const [answeredSplit, failedSplit] = [splitOf("commit:c1"), splitOf("commit:c2")];
+    expect(answeredSplit).not.toBe(failedSplit);
+    const scope = { band: DEFAULT_BAND, family: "lines", split: answeredSplit } as const;
     const synthetic = await control();
-    expect(measuredMisses(CONTROL, synthetic.recorded, synthetic.observations, DEFAULT_BAND)).toBe(
+    expect(measuredMisses(CONTROL, synthetic.recorded, synthetic.observations, scope)).toBe(
       "not measured (origin synthetic: no approved independent recording)",
     );
     const unapproved = { ...synthetic.recorded, origin: "recorded" };
-    expect(measuredMisses(CONTROL, unapproved, synthetic.observations, DEFAULT_BAND)).toBe(
+    expect(measuredMisses(CONTROL, unapproved, synthetic.observations, scope)).toBe(
       "not measured (origin recorded: no approved independent recording)",
     );
     const { recorded, observations } = await control(APPROVAL);
-    expect(measuredMisses(CONTROL, recorded, observations, DEFAULT_BAND)).toBe(1);
-    expect(measuredMisses(CONTROL, recorded, observations, WIDE)).toBe(0);
-    const none = "not measured (no labelled correction answered in a true stratum)";
+    expect(measuredMisses(CONTROL, recorded, observations, scope)).toBe(1);
+    expect(measuredMisses(CONTROL, recorded, observations, { ...scope, band: WIDE })).toBe(0);
+    const none = UNMEASURED;
+    // The other split holds only an unavailable correction, the review family no true group.
+    expect(measuredMisses(CONTROL, recorded, observations, { ...scope, split: failedSplit })).toBe(
+      none,
+    );
+    expect(measuredMisses(CONTROL, recorded, observations, { ...scope, family: "reviews" })).toBe(
+      none,
+    );
     // Zero positives, and positives that were never answered, measure nothing.
     const ids = (...at: number[]) => at.map((n) => `c1:src/a.ts:${String(n)}`);
     for (const relabel of [[...ids(1, 2), "c2:src/a.ts:1"], ids(1, 2)]) {
@@ -471,28 +551,14 @@ describe("count missed corrections", () => {
         CONTROL,
         Object.fromEntries(relabel.map((id) => [id, { label: "not-correction" as const }])),
       );
-      expect(measuredMisses(corpus, recorded, observations, DEFAULT_BAND)).toBe(none);
+      expect(measuredMisses(corpus, recorded, observations, scope)).toBe(none);
     }
     // Proxy-only and synthetic-only data measure nothing either, whatever their recordings.
+    const finding = { id: "c5:.aletha/evidence/4/review.json#finding-1", text: "Wrong." } as const;
+    const group = { id: "pull:5", family: "reviews", stratum: "proxy", arm: "control" } as const;
+    const items = [{ ...finding, label: "correction" }] as const;
     const proxy = freeze({ inventory: {} }, [
-      {
-        ...{
-          id: "pull:5",
-          family: "reviews",
-          stratum: "proxy",
-          arm: "control",
-          commit: "c5",
-          pull: 5,
-          date: DATE,
-        },
-        items: [
-          {
-            id: "c5:.aletha/evidence/4/review.json#finding-1",
-            text: "Wrong.",
-            label: "correction",
-          },
-        ],
-      },
+      { ...group, commit: "c5", pull: 5, date: DATE, items },
     ]);
     const synth = freeze(
       { inventory: {} },
@@ -501,7 +567,12 @@ describe("count missed corrections", () => {
     for (const corpus of [proxy, synth]) {
       const approved = await recordedFor(corpus, APPROVAL);
       const replayed = await replay(decide, corpus, approved);
-      expect(measuredMisses(corpus, approved, replayed.observations, DEFAULT_BAND)).toBe(none);
+      for (const split of ["dev", "held-out"] as const) {
+        for (const family of ["lines", "reviews"] as const) {
+          const where = { band: DEFAULT_BAND, family, split };
+          expect(measuredMisses(corpus, approved, replayed.observations, where)).toBe(none);
+        }
+      }
     }
     const proxyRows = score(
       proxy,
@@ -534,15 +605,23 @@ describe("frozen screening replay", () => {
     expect(printed).toMatch(
       /^reviews proxy dev band=none: n=9 .* unavailable=9 \(not asked: no attached hunk\)$/m,
     );
-    for (const band of TRIAL_BANDS) {
-      expect(printed).toContain(
-        `measured clear-no misses band=${band.name}: not measured (origin synthetic: no approved independent recording)`,
+    const measured = printed.split("\n").filter((text) => text.startsWith("measured "));
+    expect(measured).toHaveLength(2 * 2 * TRIAL_BANDS.length);
+    for (const text of measured) {
+      expect(text).toMatch(
+        /^measured clear-no misses (lines|reviews) (dev|held-out) band=[\d.-]+: not measured \(origin synthetic: no approved independent recording\)$/,
       );
     }
     const rows = printed.split("\n").filter((text) => /band=[\d.-]+: n=/.test(text));
     // Three asked strata (lines true and synthetic, reviews synthetic), two splits each.
     expect(rows).toHaveLength(6 * TRIAL_BANDS.length);
-    expect(rows.every((text) => /clear-no misses=\d+$/.test(text))).toBe(true);
+    expect(rows.every((text) => /clear-no misses=(\d+|not measured \(.*\))$/.test(text))).toBe(
+      true,
+    );
+    // The held-out commits hold no labelled correction: no miss count, not a zero.
+    expect(printed).toMatch(
+      /^lines true held-out band=0\.30-0\.70: .* clear-no misses=not measured/m,
+    );
     // Counts only: no comment, hunk, path, commit, pull request, link or item id.
     for (const { text, hunk, path } of itemsOf(CORPUS, () => true)) {
       for (const secret of [text, hunk, path])
@@ -562,41 +641,23 @@ describe("frozen screening replay", () => {
       RECORDED.recordings.filter(({ group }) => group.startsWith("synthetic:")),
     );
     const offline = await replay(decide, synthetic, recorded);
-    const requests: { method: string; url: string; keyless: boolean; body: string }[] = [];
     const replies = new Map(
       recorded.recordings.map(({ request, reply }) => [request, JSON.stringify(reply)]),
     );
-    const stub = createServer((request, response) => {
-      let body = "";
-      request.setEncoding("utf8").on("data", (text: string) => (body += text));
-      request.on("end", () => {
-        const { method = "", url = "", headers } = request;
-        requests.push({ method, url, keyless: !("authorization" in headers), body });
-        const reply = replies.get(digest(body));
-        response.writeHead(reply === undefined ? 500 : 200).end(reply ?? "");
-      });
-    });
-    try {
-      await once(stub.listen(0, "127.0.0.1"), "listening");
-      const address = stub.address();
-      const base = `http://127.0.0.1:${String(typeof address === "object" && address?.port)}`;
-      const fetched = destinations();
-      const looped = await replay(decide, synthetic, recorded, base);
-      expect(looped.observations).toEqual(offline.observations);
-      expect(looped.observations.every(({ p }) => p !== null)).toBe(true);
-      const expected = offline.bodies.map((body) => ({
-        method: "POST",
-        url: "/v1/systemone",
-        keyless: true,
-        body,
-      }));
-      expect(requests).toEqual(expected);
+    const fetched = destinations();
+    let looped: Awaited<ReturnType<typeof replay>> | undefined;
+    const requests = await onStub(replies, async (base) => {
+      looped = await replay(decide, synthetic, recorded, base);
       expect(fetched()).toEqual(offline.bodies.map(() => `${base}/v1/systemone`));
-    } finally {
-      const closed = once(stub, "close");
-      stub.close();
-      stub.closeAllConnections();
-      await closed;
-    }
+    });
+    expect(looped?.observations).toEqual(offline.observations);
+    expect(looped?.observations.every(({ p }) => p !== null)).toBe(true);
+    const expected = offline.bodies.map((body) => ({
+      method: "POST",
+      url: "/v1/systemone",
+      keyless: true,
+      body,
+    }));
+    expect(requests).toEqual(expected);
   });
 });

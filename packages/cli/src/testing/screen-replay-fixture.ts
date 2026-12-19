@@ -14,7 +14,6 @@ import {
   GITHUB_SIGNAL_PREFIXES,
   parseDecisionResponse,
   parsePolicy,
-  readNoul,
   SIGNAL_PREFIXES,
   UNCLASSIFIED,
   type DecisionResult,
@@ -28,7 +27,6 @@ import {
 const SCHEMA = 1;
 const LABELS = ["correction", "not-correction", "ambiguous"] as const;
 type Label = (typeof LABELS)[number];
-type Verdict = "yes" | "unsure" | "no" | "unavailable";
 
 /** One comment: its local source form as id, the authorized text and, for a review, its hunk. */
 export interface Item {
@@ -99,7 +97,7 @@ export type Decide = (
 ) => Promise<DecisionResult | { skipped: string }>;
 
 /** One item's answer; `null` when none came (never asked, bypassed, skipped batch). No label. */
-interface Observation {
+export interface Observation {
   readonly id: string;
   readonly p: number | null;
 }
@@ -110,19 +108,6 @@ interface Batch {
   /** Item ids by question name, in wire order. */
   readonly names: ReadonlyMap<string, string>;
 }
-
-/** A trial band of `readNoul`, never a production cutoff. */
-export interface Band {
-  readonly name: string;
-  readonly noBelow: number;
-  readonly yesAbove: number;
-}
-
-export const TRIAL_BANDS: readonly Band[] = [
-  { name: "0.30-0.70", noBelow: 0.3, yesAbove: 0.7 },
-  { name: "0.10-0.90", noBelow: 0.1, yesAbove: 0.9 },
-  { name: "0.05-0.95", noBelow: 0.05, yesAbove: 0.95 },
-];
 
 const POLICY = join(import.meta.dirname, "../../../../fixtures/decide/doctor-policy.json");
 /** Never contacted: the offline replay injects its transport. */
@@ -192,12 +177,19 @@ function belongs({ family, stratum, commit, pull }: Group, { id, path, line }: I
   return new RegExp(`/pull/${String(pull)}#discussion_r\\d+$`).test(id);
 }
 
+/** A true or proxy group is named by its commit or pull request; a synthetic one says it is. */
+function named({ id, family, stratum, commit, pull }: Group): boolean {
+  if (stratum === "synthetic") return id.startsWith("synthetic:");
+  return id === (family === "lines" ? `commit:${commit}` : `pull:${String(pull)}`);
+}
+
 /** The groups of a stored corpus; refused when a digest, id, label, split or grouping fails. */
 export function checkCorpus(corpus: Corpus): readonly Group[] {
   const { schema, groups } = corpus;
   const pairs = labelPairs(groups);
   const ids = [...groups.map(({ id }) => id), ...pairs.map(([id]) => id)];
   const rule = splits(groups);
+  const sources = groups.map((g) => (g.family === "lines" ? g.commit : `#${String(g.pull)}`));
   const faults: [boolean, string][] = [
     [schema !== SCHEMA, "unknown corpus schema"],
     [digest(unlabelled(groups)) !== corpus.projection, "stale projection digest"],
@@ -205,6 +197,8 @@ export function checkCorpus(corpus: Corpus): readonly Group[] {
     [new Set(ids).size !== ids.length, "duplicate id"],
     [!pairs.every(([, label]) => LABELS.includes(label)), "unknown label"],
     [groups.some(({ id, split }) => rule.get(id) !== split), "a split breaks the hold-out rule"],
+    [!groups.every(named), "a group id does not name its commit or pull request"],
+    [new Set(sources).size !== sources.length, "a commit or pull request is split over groups"],
     [
       !groups.every((group) => group.items.every((item) => belongs(group, item))),
       "an item is outside its group",
@@ -268,6 +262,14 @@ function replyModel(reply: unknown): unknown {
   return typeof reply === "object" && reply !== null && "model" in reply ? reply.model : undefined;
 }
 
+/** 200 with a reply, or one error status without that the client does not retry (429, 529). */
+function checkStatus({ status, reply }: Recording, at: string): void {
+  const failed = status >= 400 && status <= 599 && status !== 429 && status !== 529;
+  if (status === 200 ? reply === undefined : !failed || reply !== undefined) {
+    throw new Error(`${at} has status ${String(status)}: only 200 with a reply or a final error`);
+  }
+}
+
 function checkRecording(recorded: Recordings, recording: Recording, batch: Batch, at: string) {
   if (recording.group !== batch.group) throw new Error(`${at} is for another group`);
   if (recording.questions.join() !== [...batch.names.keys()].join()) {
@@ -277,6 +279,7 @@ function checkRecording(recorded: Recordings, recording: Recording, batch: Batch
   if (recording.request !== digest(body)) throw new Error(`${at} was made for another request`);
   const { model, status, reply } = recording;
   if (model !== recorded.model) throw new Error(`${at} names another model`);
+  checkStatus(recording, at);
   if (status !== 200) return;
   if (replyModel(reply) !== model) throw new Error(`${at} names another model`);
   if (parseDecisionResponse(decisionRequestSchema.parse(JSON.parse(body)), reply) === undefined) {
@@ -312,17 +315,49 @@ function policyFor(model: string, baseUrl: string): Policy {
 /** The reply to batch `index`, given the body that `decide` sent for it. */
 type Answer = (index: number, body: string) => { status: number; body: string };
 
-/** Asks each batch through `decide`, through `answer` in process or, without it, over the network. */
-async function askAll(decide: Decide, batches: readonly Batch[], policy: Policy, answer?: Answer) {
+/** How `askAll` asks: through `answer` in process or, without it, over the network. */
+interface Ask {
+  readonly answer?: Answer | undefined;
+  /** When given, a skipped batch whose recording answers it ends the replay. */
+  readonly recorded?: Recordings;
+}
+
+/** `fetch` for batch `index` through `answer`; what `answer` throws lands in `state.fault`. */
+function transport(answer: Answer, index: number, state: { fault?: Error }): typeof fetch {
+  return async (_url, init) => {
+    try {
+      const replied = answer(index, await new Response(init?.body).text());
+      return new Response(replied.body === "" ? null : replied.body, { status: replied.status });
+    } catch (error) {
+      state.fault = error instanceof Error ? error : new Error("replay: the transport failed");
+      throw state.fault;
+    }
+  };
+}
+
+/** A skip is an unavailable answer only when the batch's recording, if any, records a failure. */
+function refuseSkip({ recorded }: Ask, index: number, reason: string): void {
+  if (recorded?.recordings[index]?.status !== 200) return;
+  throw new Error(
+    `replay: batch ${String(index + 1)} was skipped (${reason}) although its recording answers it`,
+  );
+}
+
+/**
+ * Asks each batch through `decide`. A fault of the transport, which `decide` reports as a skip,
+ * and a skip of a batch its recording answers end the replay: neither is an unavailable answer.
+ */
+async function askAll(decide: Decide, batches: readonly Batch[], policy: Policy, ask: Ask) {
   const p = new Map<string, number>();
   for (const [index, { request, names }] of batches.entries()) {
-    const fetcher: typeof fetch = async (_url, init) => {
-      const replied = answer?.(index, await new Response(init?.body).text());
-      if (replied === undefined) return new Response(null, { status: 599 });
-      return new Response(replied.body === "" ? null : replied.body, { status: replied.status });
-    };
-    const result = await decide(policy, {}, request, answer && fetcher);
-    if ("skipped" in result) continue;
+    const state: { fault?: Error } = {};
+    const fetcher = ask.answer && transport(ask.answer, index, state);
+    const result = await decide(policy, {}, request, fetcher);
+    if (state.fault !== undefined) throw state.fault;
+    if ("skipped" in result) {
+      refuseSkip(ask, index, result.skipped);
+      continue;
+    }
     for (const [name, id] of names) {
       const given = result.answers[name];
       if (given?.type === "noul") p.set(id, given.noul);
@@ -370,7 +405,7 @@ export async function replay(
   const bodies: string[] = [];
   const policy = policyFor(recorded.requestModel, loopback ?? UNUSED_URL);
   const offline = loopback === undefined ? bound(recorded, bodies) : undefined;
-  const p = await askAll(decide, batches, policy, offline);
+  const p = await askAll(decide, batches, policy, { answer: offline, recorded });
   if (offline !== undefined && bodies.length !== batches.length) {
     throw new Error("replay: a batch was not sent");
   }
@@ -396,96 +431,16 @@ function syntheticReply(body: string) {
 export async function synthesize(decide: Decide, corpus: Corpus, requestModel: string) {
   const batches = batchesOf(checkCorpus(corpus));
   const recordings: Recording[] = [];
-  await askAll(decide, batches, policyFor(requestModel, UNUSED_URL), (index, body) => {
+  const answer: Answer = (index, body) => {
     const reply = syntheticReply(body);
     const { group = "", names = new Map<string, string>() } = batches[index] ?? {};
     const questions = [...names.keys()];
     const request = digest(body);
     recordings.push({ group, questions, request, model: SYNTHETIC_MODEL, status: 200, reply });
     return { status: 200, body: JSON.stringify(reply) };
-  });
+  };
+  await askAll(decide, batches, policyFor(requestModel, UNUSED_URL), { answer });
   const { projection } = corpus;
   const [origin, model] = ["synthetic", SYNTHETIC_MODEL];
   return { schema: SCHEMA, origin, method: METHOD, model, requestModel, projection, recordings };
-}
-
-const FIELDS = [
-  "n",
-  "correction",
-  "not-correction",
-  "ambiguous",
-  "yes",
-  "unsure",
-  "no",
-  "unavailable",
-  "falsePositives",
-  "clearNoMisses",
-  "positivesNotAdded",
-] as const;
-/** `no` is what a review start's advice excludes; everything else it retains. */
-export type Tally = Record<(typeof FIELDS)[number], number>;
-
-function add(tally: Tally, label: Label, verdict: Verdict): void {
-  tally.n += 1;
-  tally[label] += 1;
-  tally[verdict] += 1;
-  if (label === "not-correction" && verdict === "yes") tally.falsePositives += 1;
-  if (label === "correction" && verdict === "no") tally.clearNoMisses += 1;
-  if (label === "correction" && verdict !== "yes") tally.positivesNotAdded += 1;
-}
-
-function verdict(p: number | null, band: Band | null): Verdict {
-  return p === null || band === null ? "unavailable" : readNoul(p, band.noBelow, band.yesAbove);
-}
-
-/** Each item's p, when `observations` cover the corpus exactly; else no partial score. */
-function covering(corpus: Corpus, observations: readonly Observation[]) {
-  const pairs = labelPairs(checkCorpus(corpus));
-  const p = new Map(observations.map(({ id, p: value }) => [id, value]));
-  if (p.size !== pairs.length || !pairs.every(([id]) => p.has(id))) {
-    throw new Error("replay: the observations do not cover the corpus; no partial score");
-  }
-  return p;
-}
-
-/**
- * Counts by `<family> <stratum> <split> band=<band>`, a proxy under `band=none`, all unavailable.
- * The observations must cover every item exactly: no partial score.
- */
-export function score(corpus: Corpus, observations: readonly Observation[], bands = TRIAL_BANDS) {
-  const p = covering(corpus, observations);
-  const rows = new Map<string, Tally>();
-  for (const { family, stratum, split, items } of corpus.groups) {
-    for (const band of stratum === "proxy" ? [null] : bands) {
-      const key = `${family} ${stratum} ${split} band=${band?.name ?? "none"}`;
-      const tally = rows.get(key) ?? (Object.fromEntries(FIELDS.map((f) => [f, 0])) as Tally);
-      rows.set(key, tally);
-      for (const { id, label } of items) add(tally, label, verdict(p.get(id) ?? null, band));
-    }
-  }
-  return new Map([...rows].sort(([a], [b]) => a.localeCompare(b)));
-}
-
-/**
- * Clear-no misses of labelled corrections in true strata, or why they are not measured: no
- * approved recording, or no labelled correction answered there.
- */
-export function measuredMisses(
-  corpus: Corpus,
-  recorded: Recordings,
-  observations: readonly Observation[],
-  band: Band,
-): number | string {
-  if (recorded.origin !== "recorded" || (recorded.approval?.trim() ?? "") === "") {
-    return `not measured (origin ${recorded.origin}: no approved independent recording)`;
-  }
-  const p = covering(corpus, observations);
-  const answered = corpus.groups
-    .filter(({ stratum }) => stratum === "true")
-    .flatMap(({ items }) =>
-      items.filter(({ id, label }) => label === "correction" && typeof p.get(id) === "number"),
-    );
-  if (answered.length === 0)
-    return "not measured (no labelled correction answered in a true stratum)";
-  return answered.filter(({ id }) => verdict(p.get(id) ?? null, band) === "no").length;
 }

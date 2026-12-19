@@ -4,6 +4,7 @@ covers:
   - "packages/core/src/review*"
   - "packages/cli/src/correct/**"
   - "packages/cli/src/testing/screen-replay-fixture.ts"
+  - "packages/cli/src/testing/screen-replay-score.ts"
   - "fixtures/corrections/screening/**"
 last_verified: 2026-12-20
 status: verified
@@ -299,8 +300,9 @@ exits 1 naming `ALETHA_HOME`, and `git status --porcelain` stays empty after eve
   prints `screening replay: reviews=0 lines=62 proxies=16 synthetic=8 groups dev=14 held-out=8`,
   the inventory, one count row per family, stratum, split and trial band of `readNoul`
   (`0.30-0.70`, `0.10-0.90`, `0.05-0.95`: trials, never a cutoff) and one
-  `measured clear-no misses band=<band>: …` line each, today `not measured`. It reads two
-  committed files and `fixtures/decide/doctor-policy.json`, nothing else of this repository:
+  `measured clear-no misses <family> <split> band=<band>: …` line per family, split and band,
+  today all `not measured`. It reads two committed files and `fixtures/decide/doctor-policy.json`,
+  nothing else of this repository:
   `fixtures/corrections/screening/labels.json` (hand-labelled groups: whole commits of untagged
   comment lines of this repository's history, whole pull requests of committed review findings
   as proxies, and hand-written synthetic groups, with the revision, inventory, sampling rules,
@@ -310,18 +312,26 @@ exits 1 naming `ALETHA_HOME`, and `git status --porcelain` stays empty after eve
   injected transport, so no text leaves the process; a proxy has no attached hunk and is never
   asked (counted unavailable under `band=none`). Only the synthetic groups also go once through
   the real `local` adapter to a stub on `127.0.0.1:0`, which must see exactly those keyless
-  requests. A row counts `n`, the three labels, `yes`/`unsure`/`no`/`unavailable`, false
-  positives (a non-correction answered yes) and `clear-no misses` (a labelled correction answered
-  no); a lines row adds `added`, `not-added` and `positives not added` (every correction not
-  answered yes, unsure and unavailable included), a reviews row `retained` and `excluded` (only a
-  clear no excludes). Misses count as measured only for an `origin: "recorded"` file with an
-  `approval` and at least one answered labelled correction in a true stratum. The helper is
-  `packages/cli/src/testing/screen-replay-fixture.ts` (`screenReplay` of the testing entry); it
-  imports neither `correct` nor `decide`, so the test passes `decide` in. To take a new corpus,
-  build the groups by the rules in its `provenance.sampling`, read and label every item from its
-  text alone (no secret, personal data or link but `example.invalid`; the test refuses home paths,
-  e-mail addresses and token shapes), then write it with `screenReplay.freeze(provenance, groups)`
-  and never edit a digest or split by hand. Then record again and format:
+  requests. A corpus whose digests, ids, labels, split or grouping (one group per commit or pull
+  request, named by it) fail, and recordings that do not bind every batch (missing, extra,
+  swapped, stale, another model, a retried or invalid status, a missing question, a wrong answer
+  type) are refused before `decide` runs; a body that changes at send time, or a skip of a batch
+  whose recording answers it, ends the replay instead of counting as unavailable. A row counts
+  `n`, the three labels, `yes`/`unsure`/`no`/`unavailable`, false positives (a non-correction
+  answered yes) and `clear-no misses` (a labelled correction answered no), or
+  `clear-no misses=not measured (no labelled correction answered)` in a row without one; a lines
+  row adds `added`, `not-added` and `positives not added` (every correction not answered yes,
+  unsure and unavailable included), a reviews row `retained` and `excluded` (only a clear no
+  excludes). Misses count as measured only for an `origin: "recorded"` file with an `approval` and
+  at least one answered labelled correction in the true stratum of that family and split. The
+  helpers are `packages/cli/src/testing/screen-replay-fixture.ts` (`screenReplay` of the testing
+  entry: corpus, recordings, replay) and `screen-replay-score.ts` (`screenScore`: bands, counts,
+  the printed report); they import neither `correct` nor `decide`, so the test passes `decide`
+  in. To take a new corpus, build the groups by the rules in its `provenance.sampling`, read and
+  label every item from its text alone (no secret, personal data or link but `example.invalid`;
+  the test refuses home paths, e-mail addresses and token shapes), then write it with
+  `screenReplay.freeze(provenance, groups)` and never edit a digest or split by hand. Then record
+  again and format:
 
       node --input-type=module -e '
       import { readFileSync } from "node:fs";
