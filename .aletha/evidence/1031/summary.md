@@ -14,7 +14,7 @@ none
 
 ## Risks and deviations
 
-No baseline drift. The target's one count went from 1 to 0; it had no measured value and no other entry changed. Because this was the rule's last count, `ratchet update` also listed `aletha/no-imperative-timers` under `cleared`, so a new occurrence of the rule anywhere now fails the ratchet. Checked once in a scratch copy, not kept as a proof: without the new wait the existing assertion reads the old 30-minute expiry and fails, so the wait observes the replaced file and not only the second mint.
+No baseline drift. The target's one count went from 1 to 0; it had no measured value and no other entry changed. Because this was the rule's last count, `ratchet update` also listed `aletha/no-imperative-timers` under `cleared`: the ratchet still knows the rule with no count left, so it cannot be admitted again as a new rule. Checked once in a scratch copy, not kept as a proof: without the new wait the existing assertion reads the old 30-minute expiry and fails, so the wait observes the replaced file and not only the second mint.
 
 ## Untested until merge
 

@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "issue": 1031,
+  "reviewer": "omp task Review1031",
+  "changedHash": "689d63bd4282b82c4528f7982e8f5f1b9074fc3341205321606777530c7ededb",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/1031/summary.md",
+      "line": 17,
+      "summary": "The summary says that because the rule is now listed under `cleared`, \"a new occurrence of the rule anywhere now fails the ratchet\", but a new occurrence in any file without a count already failed before this change; reword it to say that the rule stays known to the ratchet with no count left, so it can't be re-admitted as a new rule.",
+      "resolution": "fixed"
+    }
+  ]
+}
