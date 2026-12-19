@@ -55,7 +55,13 @@ function checkRequests(label, requests, expected) {
   if (request.method !== "POST" || request.path !== "/v1/systemone" || request.auth !== undefined) {
     throw new DriveFailure(`${label}: expected POST /v1/systemone without authorization`);
   }
-  if (!isDeepStrictEqual(JSON.parse(request.body), expected)) {
+  let body;
+  try {
+    body = JSON.parse(request.body);
+  } catch {
+    throw new DriveFailure(`${label}: the POST body was not valid JSON`);
+  }
+  if (!isDeepStrictEqual(body, expected)) {
     throw new DriveFailure(
       `${label}: expected only the configured model, fixed text and one question`,
     );

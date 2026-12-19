@@ -1,7 +1,7 @@
 import { lstatSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { onOneLine, readNoul, type DecisionResult, type Policy } from "@aletha/core";
-import { LocalError, stateRoot, workTreeTop } from "../local/index.ts";
+import { LocalError, localFolder, stateRoot, workTreeTop } from "../local/index.ts";
 import { DEFAULT_POLICY_PATH, readPolicyFile } from "../policy/index.ts";
 
 const probe = {
@@ -15,40 +15,56 @@ type Decide = (
   request: typeof probe,
 ) => Promise<DecisionResult | { skipped: string }>;
 
-function selectedPolicy(tree: string): Policy | undefined | "invalid policy" {
-  const root = stateRoot(tree);
-  // A dangling policy link is still a repository entry. Never probe a local fallback for it.
-  const entry = lstatSync(join(tree, DEFAULT_POLICY_PATH), { throwIfNoEntry: false });
-  if (root === tree && !entry) return undefined;
-  if (root !== tree && entry) return "invalid policy";
+type PolicyLocation = "work tree root" | "repository's local folder";
+
+function policyAt(root: string, location: PolicyLocation): Policy | PolicyLocation {
   const file = join(root, DEFAULT_POLICY_PATH);
-  if (!statSync(file).isFile()) return "invalid policy";
+  if (!statSync(file).isFile()) return location;
   const result = readPolicyFile(file);
-  return "policy" in result ? result.policy : "invalid policy";
+  return "policy" in result ? result.policy : location;
 }
 
-function probePolicy(): Policy | undefined | "invalid policy" | "cannot locate policy" {
-  let tree: string;
+function selectedPolicy(tree: string): Policy | undefined | PolicyLocation {
+  const root = stateRoot(tree);
+  let location: PolicyLocation = "work tree root";
+  try {
+    // stateRoot follows links. A broken policy link in either location is not an opt-out.
+    const entry = lstatSync(join(tree, DEFAULT_POLICY_PATH), { throwIfNoEntry: false });
+    if (entry && root !== tree) return location;
+    if (!entry) {
+      location = "repository's local folder";
+      if (root === tree) {
+        const file = join(localFolder(tree), DEFAULT_POLICY_PATH);
+        return lstatSync(file, { throwIfNoEntry: false }) ? location : undefined;
+      }
+    }
+    return policyAt(root, location);
+  } catch (error) {
+    if (error instanceof Error && "code" in error) return location;
+    throw error;
+  }
+}
+
+function probePolicy(): Policy | undefined | PolicyLocation | "cannot locate policy" {
+  let tree: string | undefined;
   try {
     tree = workTreeTop(process.cwd());
-  } catch (error) {
-    if (!(error instanceof LocalError)) throw error;
-    return lstatSync(DEFAULT_POLICY_PATH, { throwIfNoEntry: false })
-      ? "cannot locate policy"
-      : undefined;
-  }
-  try {
     return selectedPolicy(tree);
   } catch (error) {
-    if (error instanceof LocalError) return "cannot locate policy";
-    if (error instanceof Error && "code" in error) return "invalid policy";
+    if (error instanceof LocalError) {
+      if (!tree && !lstatSync(DEFAULT_POLICY_PATH, { throwIfNoEntry: false })) return undefined;
+      return "cannot locate policy";
+    }
+    if (error instanceof Error && "code" in error) return "cannot locate policy";
     throw error;
   }
 }
 
 // Model IDs are free text, including the ID returned by a local server.
 function displayModel(name: string): string {
-  if (/\/\/|authorization\s*:|\bbearer\s/i.test(name)) return "[redacted]";
+  // URL parsers also accept forms like https:/user:pass@host and backslashes.
+  const userinfo = name.includes("@") && /[:\\]|\/\//.test(name);
+  if (userinfo || /authorization\s*:|\bbearer\s/i.test(name)) return "[redacted]";
   return onOneLine(name);
 }
 
@@ -63,8 +79,11 @@ export async function runDoctor(decide: Decide): Promise<number> {
   if (policy === "cannot locate policy") {
     return refuse(policy, "run inside a Git work tree and use an absolute ALETHA_HOME if set");
   }
-  if (policy === "invalid policy") {
-    return refuse(policy, `check ${DEFAULT_POLICY_PATH} with aletha policy check`);
+  if (typeof policy === "string") {
+    return refuse(
+      "invalid policy",
+      `run aletha policy check ${DEFAULT_POLICY_PATH} from the ${policy}`,
+    );
   }
   if (!policy?.decisionModel) {
     console.log("decision model: not configured");

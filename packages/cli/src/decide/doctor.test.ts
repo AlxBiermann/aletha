@@ -129,20 +129,30 @@ describe("doctor policy", () => {
       expect(await run()).toEqual({
         code: 1,
         out: "",
-        err: "decision model: invalid policy\nfix: check .aletha/policy.json with aletha policy check\n",
+        err: "decision model: invalid policy\nfix: run aletha policy check .aletha/policy.json from the work tree root\n",
       });
       expect(fetcher).not.toHaveBeenCalled();
     },
   );
 
-  it("refuses an invalid local policy rather than opting out", async () => {
-    const { tree, env, fetcher, run } = diagnostic();
-    writePolicy(localFolder(tree, { env }), null);
-    const result = await run();
-    expect(result.code).toBe(1);
-    expect(result.err).toContain("invalid policy");
-    expect(fetcher).not.toHaveBeenCalled();
-  });
+  it.each(["invalid model", "dangling link"])(
+    "refuses a local folder's %s rather than opting out",
+    async (problem) => {
+      const { tree, env, fetcher, run } = diagnostic();
+      const folder = localFolder(tree, { env });
+      if (problem === "invalid model") writePolicy(folder, null);
+      else {
+        mkdirSync(join(folder, ".aletha"), { recursive: true });
+        symlinkSync("missing", join(folder, ".aletha/policy.json"));
+      }
+      expect(await run()).toEqual({
+        code: 1,
+        out: "",
+        err: "decision model: invalid policy\nfix: run aletha policy check .aletha/policy.json from the repository's local folder\n",
+      });
+      expect(fetcher).not.toHaveBeenCalled();
+    },
+  );
 });
 
 it("doctor without access names the hosted provider and how to set the missing key", async () => {
@@ -179,12 +189,14 @@ describe("doctor result", () => {
     expect(fetcher).toHaveBeenCalledOnce();
   });
 
-  it("does not display embedded credentials in either model field", async () => {
+  it.each([
+    ["https://user:private-marker@localhost", "Authorization: Bearer private-marker"],
+    ["https:/user:private-marker@localhost", "https:user:private-marker@localhost"],
+    ["http:\\user:private-marker@localhost", "https:/user:private-marker@localhost"],
+  ])("redacts credentials in configured and answering IDs: %s", async (model, answering) => {
     const { tree, run, fetcher } = diagnostic();
-    writePolicy(tree, { ...local, model: "https://user:private-marker@localhost" });
-    fetcher.mockResolvedValueOnce(
-      Response.json({ ...reply, model: "Authorization: Bearer private-marker" }),
-    );
+    writePolicy(tree, { ...local, model });
+    fetcher.mockResolvedValueOnce(Response.json({ ...reply, model: answering }));
     expect(await run()).toEqual({
       code: 0,
       out: "decision model: local [redacted]: answered\ndecision: skyBlue = yes (model: [redacted])\n",
