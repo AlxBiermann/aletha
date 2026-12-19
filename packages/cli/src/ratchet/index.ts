@@ -1,8 +1,15 @@
-import { Command } from "commander";
+import { Command, InvalidArgumentError } from "commander";
+import { DEFAULT_BASELINE_PATH } from "./base.ts";
 import { planUpgradeCommand } from "./plan-upgrade.ts";
 import { runRatchet } from "./ratchet.ts";
 
-const DEFAULT_BASELINE_PATH = ".aletha/baseline.json";
+function reviewedMode(value: string, previous: string | undefined): string {
+  if (previous !== undefined) throw new InvalidArgumentError("give --reviewed-upgrade only once");
+  if (!["static", "exec", "static+exec", "exec+static"].includes(value)) {
+    throw new InvalidArgumentError("expected static, exec, static+exec or exec+static");
+  }
+  return value;
+}
 
 interface RatchetOptions {
   eslintJson?: string | undefined;
@@ -12,6 +19,7 @@ interface RatchetOptions {
   base?: string | undefined;
   admitNewRules?: true | undefined;
   admitNewRulesIfChanged?: string[] | undefined;
+  reviewedUpgrade?: string | undefined;
   admitFrom?: string | undefined;
   measure?: true | undefined;
   files?: string[] | undefined;
@@ -38,16 +46,7 @@ function withOptions(command: Command): Command {
     );
 }
 
-/**
- * `aletha ratchet check|update [--eslint-json <file>] [--sarif <file…>] [--baseline <file>]
- * [--base <ref>] [--admit-new-rules] [--admit-from <file>] [--measure]`; `check` also takes
- * `--files <path…>` and `--admit-new-rules-if-changed <path…>`. At least one of `--eslint-json`
- * and `--sarif` is given.
- */
-export function ratchetCommand(): Command {
-  const ratchet = new Command("ratchet").description(
-    "existing lint violations stay allowed but may only shrink (.aletha/baseline.json)",
-  );
+function registerCheck(ratchet: Command): void {
   withOptions(
     ratchet
       .command("check")
@@ -67,6 +66,11 @@ export function ratchetCommand(): Command {
         "with --base: act as --admit-new-rules when one of these paths (from the working directory) differs from the merge base of HEAD and <ref>, working tree included; otherwise admit nothing",
       )
       .option(
+        "--reviewed-upgrade <mode>",
+        "with --base and --admit-new-rules-if-changed: check a protected config-only upgrade (static, exec, static+exec or exec+static; current row first)",
+        reviewedMode,
+      )
+      .option(
         "--files <paths...>",
         "judge only these files, each against its own baseline entries; only what is above it, no --base, no --sarif",
       ),
@@ -75,8 +79,20 @@ export function ratchetCommand(): Command {
     const admit = admitNewRules === true;
     const admitIfChanged = options.admitNewRulesIfChanged;
     const run = { eslintJson, sarif, baseline, base, admit, admitFrom, admitIfChanged, files };
-    process.exitCode = runRatchet("check", { ...run, measure: false });
+    process.exitCode = runRatchet("check", {
+      ...run,
+      reviewedUpgrade: options.reviewedUpgrade,
+      measure: false,
+    });
   });
+}
+
+/** At least one of `--eslint-json` and `--sarif` is required on both check and update. */
+export function ratchetCommand(): Command {
+  const ratchet = new Command("ratchet").description(
+    "existing lint violations stay allowed but may only shrink (.aletha/baseline.json)",
+  );
+  registerCheck(ratchet);
   withOptions(
     ratchet
       .command("update")

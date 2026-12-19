@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "issue": 1058,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Each row verifies its own exact reports and the joint measured target, itemizing known ESLint and SARIF increases",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/ratchet/reviewed-upgrade.test.ts -t 'accepts the exact reviewed transition'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1058/P1.txt",
+      "sourceHash": "bde408e0f74cd9e7509f5da60d39af740439c27bf26b4804db9eac7731b51d5e",
+      "changeHash": "5a1073bc1f331caac8d94dccb4975eaa2aebf5c2d8798e1e0c0a30932d8d6ab8"
+    },
+    {
+      "id": "P2",
+      "claim": "Refuses untrusted approvals, missing history or objects, unprotected edits, dirty trees, symlinks and substituted blobs",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/ratchet/reviewed-upgrade.test.ts -t 'refuses an untrusted transition'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1058/P2.txt",
+      "sourceHash": "bde408e0f74cd9e7509f5da60d39af740439c27bf26b4804db9eac7731b51d5e",
+      "changeHash": "5a1073bc1f331caac8d94dccb4975eaa2aebf5c2d8798e1e0c0a30932d8d6ab8"
+    },
+    {
+      "id": "P3",
+      "claim": "Refuses incorrect targets, reports, phases, measurements and conflicting flags with diagnostics",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/ratchet/reviewed-upgrade.test.ts -t 'refuses a mismatch'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1058/P3.txt",
+      "sourceHash": "bde408e0f74cd9e7509f5da60d39af740439c27bf26b4804db9eac7731b51d5e",
+      "changeHash": "5a1073bc1f331caac8d94dccb4975eaa2aebf5c2d8798e1e0c0a30932d8d6ab8"
+    },
+    {
+      "id": "P4",
+      "claim": "No opt-in, cancellation, local proposals and replay grant no known rise; ordinary admissions and bootstrap still work",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/ratchet/reviewed-upgrade.test.ts -t 'keeps ordinary ratcheting'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1058/P4.txt",
+      "sourceHash": "bde408e0f74cd9e7509f5da60d39af740439c27bf26b4804db9eac7731b51d5e",
+      "changeHash": "5a1073bc1f331caac8d94dccb4975eaa2aebf5c2d8798e1e0c0a30932d8d6ab8"
+    },
+    {
+      "id": "P5",
+      "claim": "The real CLI accepts both reviewed rows and refuses a smaller report and a substituted config",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs ratchet",
+      "expectExit": 0,
+      "expectOutput": "--reviewed-upgrade",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1058/P5.txt",
+      "sourceHash": "bde408e0f74cd9e7509f5da60d39af740439c27bf26b4804db9eac7731b51d5e",
+      "changeHash": "5a1073bc1f331caac8d94dccb4975eaa2aebf5c2d8798e1e0c0a30932d8d6ab8"
+    },
+    {
+      "id": "P6",
+      "claim": "The static gate passes on the reviewed change",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1058/P6.txt",
+      "sourceHash": "7ba32b35a11bdd56eb1635ea2d23eb42944c6f29e636931fb2e3e9dc76dffb1a",
+      "changeHash": "5a1073bc1f331caac8d94dccb4975eaa2aebf5c2d8798e1e0c0a30932d8d6ab8"
+    }
+  ]
+}
