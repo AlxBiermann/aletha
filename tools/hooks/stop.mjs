@@ -4,8 +4,7 @@
 // harness's stdin unchanged, and prints the verdict in the harness's format. It judges nothing
 // itself; it only fails closed when the bundle gives no verdict.
 // Usage: node tools/hooks/stop.mjs --harness claude|omp  (hook JSON on stdin; exit 0, or 2 on a
-// usage error or unexpected launcher failure without a known continuation; a SIGINT, SIGTERM or
-// SIGHUP ends it by that signal, with no verdict)
+// usage error at a fresh stop; a SIGINT, SIGTERM or SIGHUP ends it by that signal, with no verdict)
 import fs from "node:fs";
 import { parseArgs } from "node:util";
 import { runBundle } from "../lib/bundle.mjs";
@@ -174,7 +173,8 @@ async function main() {
   const stdin = readStdin();
   const result = await invoke(stdin).catch((error) => ({ problem: unexpected(error) }));
   if (result.problem !== undefined) {
-    // No verdict. Exit 2 holds a fresh stop in both harnesses; never trap a continuation.
+    // A usage error or unexpected launcher failure left no verdict. Exit 2 holds a fresh
+    // stop in both harnesses, but a known continuation must still be able to finish.
     process.stderr.write(`stop: ${result.problem}\n`);
     if (!stopHookActive(stdin)) process.exitCode = 2;
     return;
