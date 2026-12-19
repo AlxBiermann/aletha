@@ -55,6 +55,16 @@
       "transcript": ".aletha/evidence/1030/P5.txt",
       "sourceHash": "ea4ee5177d1c41fe87f1694448153ff50b1855f030efcee40332d0672df1cdf8",
       "changeHash": "830785bbb05704d3a0f896d429cbfe7f9d8306cb3c146cbdf0854e2272390abd"
+    },
+    {
+      "id": "P6",
+      "claim": "The static gate passes after independent review",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1030/P6.txt",
+      "sourceHash": "f44839900640c616650e22e0b1f844c60ec6341ac27c5d03eb36bd77532d1eb3",
+      "changeHash": "830785bbb05704d3a0f896d429cbfe7f9d8306cb3c146cbdf0854e2272390abd"
     }
   ]
 }
