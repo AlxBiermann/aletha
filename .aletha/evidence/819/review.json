@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "issue": 819,
+  "reviewer": "omp task Review819",
+  "changedHash": "5f23bb16890b1d98138bbc99fb0c70a453ae55021998b8b70479bf3b35408a62",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": ".github/workflows/fixtures.yml",
+      "line": 74,
+      "summary": "Discovery enumerates only sparse-checkout folders, so deleting both Python project files while retaining smoke.mjs silently drops python-web from both matrices; enumerate fixture directories from the Git index and reject missing project sets, with a regression case for this omission.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/819/summary.md",
+      "line": 3,
+      "summary": "The summary links a branch-filtered workflow listing rather than the PR's end-to-end CI run required by the ticket; replace it with the specific run URL once available.",
+      "resolution": "wontfix: The requested branch link stays current across pushes, whereas adding a run ID after ship would trigger another run and point at the previous head. The completion report will link the actual run."
+    }
+  ]
+}

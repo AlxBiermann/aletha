@@ -1,0 +1,10 @@
+$ node tools/gate/launch.mjs --only actions-pinned
+✖ actions-pinned
+
+✖ actions-pinned
+.github/workflows/fixtures.yml:121: astral-sh/setup-uv@v10 is not pinned to a commit SHA; pin <owner>/<repo>@<40-hex commit sha> # <tag>
+.github/workflows/fixtures.yml:197: astral-sh/setup-uv@v10 is not pinned to a commit SHA; pin <owner>/<repo>@<40-hex commit sha> # <tag>
+fix: pin each action by commit SHA with its tag in a trailing comment; the SHA: gh api repos/<owner>/<repo>/commits/<tag> --jq .sha
+
+gate: RED (actions-pinned)
+[ELIFECYCLE] Command failed with exit code 1.
