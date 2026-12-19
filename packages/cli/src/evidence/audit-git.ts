@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { realpathSync } from "node:fs";
 import { devNull } from "node:os";
 import { DEFAULT_BASE } from "@aletha/core";
 
@@ -103,18 +104,36 @@ function exactRef(git: AuditGit, ref: string): string | null {
   return oid !== null && OID.test(oid) ? oid : null;
 }
 
+/** Whether `path` is `folder` or lies inside it. */
+const within = (path: string, folder: string) => path === folder || path.startsWith(`${folder}/`);
+
 /**
- * The repository that holds `cwd`, `HEAD` resolved once: its branch (null when detached) and
- * that branch ref's commit, and the commit the ref `DEFAULT_BASE` itself names (null without
- * one); null outside a work tree or without a commit. Every later read takes these ids.
+ * The top folder of the work tree that holds `cwd`, or null outside one. A repository whose git
+ * folder and work tree nest other than as `<top>/.git`, or one found from a `cwd` outside the
+ * work tree it reports, is a bare layout the branch can commit (with `core.worktree`): null too,
+ * also on git before 2.38, which ignores `safe.bareRepository`.
  */
-export function resolveHead(cwd: string, env: NodeJS.ProcessEnv): Head | null {
+function workTreeTop(cwd: string, env: NodeJS.ProcessEnv): string | null {
   const found = text(auditGit(cwd, env), ["rev-parse", "--show-toplevel", "--absolute-git-dir"]);
   const [top = "", gitDir = ""] = found?.split("\n") ?? [];
-  // A repository whose git folder lies in its own work tree, other than `.git`, is one the branch
-  // can commit (a bare layout with `core.worktree`); git before 2.38 ignores `safe.bareRepository`.
-  const inside = gitDir === top || gitDir.startsWith(`${top}/`);
-  if (top === "" || (inside && gitDir !== `${top}/.git`)) return null;
+  return top === "" || gitDir === "" || bareLayout(top, gitDir, cwd) ? null : top;
+}
+
+/** Whether git found `top` and `gitDir` from `cwd` in a layout a branch can commit. */
+function bareLayout(top: string, gitDir: string, cwd: string): boolean {
+  if (within(gitDir, top)) return gitDir !== `${top}/.git`;
+  return within(top, gitDir) || !within(realpathSync(cwd), top);
+}
+
+/**
+ * The repository that holds `cwd` (`workTreeTop`), `HEAD` resolved once: its branch (null when
+ * detached) and that branch ref's commit, and the commit the ref `DEFAULT_BASE` itself names
+ * (null without one); null outside a work tree or without a commit. Every later read takes
+ * these ids.
+ */
+export function resolveHead(cwd: string, env: NodeJS.ProcessEnv): Head | null {
+  const top = workTreeTop(cwd, env);
+  if (top === null) return null;
   const git = auditGit(top, env);
   const ref = text(git, ["symbolic-ref", "--quiet", "HEAD"]);
   const commit = commitOf(git, ref === null ? "HEAD" : exactRef(git, ref));

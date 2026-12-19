@@ -272,15 +272,21 @@ describe("trusted opt in", () => {
     expect(prepare()).toEqual({ skipped: "no trusted base" });
   });
 
-  it("never takes a bare repository inside the work tree as the repository", () => {
+  it.each([
+    ["nested.git", "nested.git"],
+    ["nested.git/objects", "nested.git"],
+    ["nested.git/objects", "nested.git/objects"],
+    ["sibling", "nested.git"],
+  ])("never takes a committed bare layout as the repository: work tree %s, cwd %s", (tree, cwd) => {
     base();
     committed();
     git("clone", "-q", "--bare", ".", "nested.git");
     configureScratchGit({ cwd: dir, env: gitEnv, target: "nested.git", bare: true });
+    mkdirSync(join(dir, "sibling"));
     git("--git-dir=nested.git", "update-ref", "refs/remotes/origin/main", "main");
     git("--git-dir=nested.git", "config", "core.bare", "false");
-    git("--git-dir=nested.git", "config", "core.worktree", join(dir, "nested.git"));
-    expect(prepare({ cwd: join(dir, "nested.git") })).toEqual({ skipped: "no committed snapshot" });
+    git("--git-dir=nested.git", "config", "core.worktree", join(dir, tree));
+    expect(prepare({ cwd: join(dir, cwd) })).toEqual({ skipped: "no committed snapshot" });
   });
 
   it("takes no opt-in the branch adds", () => {

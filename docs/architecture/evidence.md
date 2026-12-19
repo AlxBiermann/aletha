@@ -276,7 +276,8 @@ authorizeHosted?, extraScan? })` (`packages/cli/src/evidence/audit-source.ts`, e
   `GIT_NO_LAZY_FETCH` and `GIT_ALLOW_PROTOCOL` empty (no transport at all, so a partial clone's
   missing object stays missing on any git version) and `-c safe.bareRepository=explicit` (a bare
   repository committed inside the work tree is never found as the repository; on any git version,
-  a repository whose git folder lies in its work tree other than at `.git` skips). Tree names that
+  a repository whose git folder and work tree nest other than as `<top>/.git`, or one found from
+  a `cwd` outside the work tree it reports, skips). Tree names that
   are not valid UTF-8 are unsafe. The current root and folder rules apply (`unkeyedRootIssues`,
   `parseEvidenceBundle`); `review.json`, summaries, usage, rounds, receipts and media are never
   read. Caps: 1 MiB for the base policy, the record and each transcript, 16 MiB together. A
