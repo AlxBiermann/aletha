@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "board": { "repo": "example/private-repo-marker" },
+  "branchPrefix": "feature/",
+  "wip": { "maxInProgress": 1 },
+  "protectedPaths": [".aletha/**"],
+  "codeOwner": "fixture-owner",
+  "agentPaths": ["src/**"],
+  "autoMerge": { "enabled": false, "mode": "native", "method": "squash" }
+}
