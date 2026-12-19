@@ -252,3 +252,14 @@ more section below, with `- **Shown in:** #<ticket>`.
   `JSON.parse` and check for a string field outside the catch. Let the callers decide whether to
   end the rows yesterday or restore a longer snapshot after a rate limit.
 - **Shown in:** #1036
+
+## Keep the reason for a match with the item being checked
+
+- **Smell:** a table scan counts lines while checking every token. A path scan decides which
+  pattern wins while collecting and printing hits. Moving the checks can lose a line number or
+  replace the first matching pattern with a generic refusal.
+- **Recipe:** pass the original line number to the row checker. Distinguish an empty enforcer
+  column from a valid token with no errors. For paths, recognise `**` only as a whole segment
+  and return the first protected pattern before consulting the case-sensitive allowlist. Collect
+  hits in input order and print them separately.
+- **Shown in:** #1028

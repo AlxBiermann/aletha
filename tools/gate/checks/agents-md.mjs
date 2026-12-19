@@ -48,6 +48,14 @@ export function workflowJobIds(yaml) {
   return jobs;
 }
 
+function ruleTableStart(lines, heading) {
+  for (let i = heading + 1; i < lines.length; i++) {
+    if (lines[i].trim().startsWith("|")) return i;
+    if (/^#{1,2} /.test(lines[i])) break;
+  }
+  return -1;
+}
+
 /**
  * Lints AGENTS.md. Inputs are plain data so the check needs no repo state:
  * - `checkIds`: the gate row ids a `gate:<id>` token may name
@@ -70,12 +78,8 @@ export function lintAgentsMd({ content, checkIds, workflowJobs, hooks, pathExist
     errors.push(`${AGENTS_FILE}: missing heading "${RULES_HEADING}" with the rule table`);
     return errors;
   }
-  let start = heading + 1;
-  while (start < lines.length && !lines[start].trim().startsWith("|")) {
-    if (/^#{1,2} /.test(lines[start])) break;
-    start++;
-  }
-  if (start >= lines.length || !lines[start].trim().startsWith("|")) {
+  const start = ruleTableStart(lines, heading);
+  if (start === -1) {
     errors.push(`${AGENTS_FILE}:${heading + 1}: no table under "${RULES_HEADING}"`);
     return errors;
   }
@@ -90,20 +94,23 @@ export function lintAgentsMd({ content, checkIds, workflowJobs, hooks, pathExist
     errors.push(`${AGENTS_FILE}:${start + 1}: rule table has no rows`);
   }
 
+  const context = { checkIds, workflowJobs, hooks, pathExists };
   for (let i = start + 2; i < end; i++) {
-    const where = `${AGENTS_FILE}:${i + 1}`;
-    const cells = splitRow(lines[i]);
-    const tokens = [...(cells[1] ?? "").matchAll(/`([^`]+)`/g)].map((match) => match[1]);
-    if (tokens.length === 0) {
-      errors.push(`${where}: column 2 needs at least one \`enforcer\` token (rule "${cells[0]}")`);
-      continue;
-    }
-    for (const token of tokens) {
-      const tokenProblems = tokenErrors(token, { checkIds, workflowJobs, hooks, pathExists });
-      errors.push(...tokenProblems.map((error) => `${where}: ${error}`));
-    }
+    lintRule(lines[i], `${AGENTS_FILE}:${i + 1}`, context, errors);
   }
   return errors;
+}
+
+function lintRule(line, where, context, errors) {
+  const [rule, enforcers = ""] = splitRow(line);
+  let hasToken = false;
+  for (const [, token] of enforcers.matchAll(/`([^`]+)`/g)) {
+    hasToken = true;
+    for (const error of tokenErrors(token, context)) errors.push(`${where}: ${error}`);
+  }
+  if (!hasToken) {
+    errors.push(`${where}: column 2 needs at least one \`enforcer\` token (rule "${rule}")`);
+  }
 }
 
 function tokenErrors(token, context) {

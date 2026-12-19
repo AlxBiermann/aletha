@@ -37,12 +37,6 @@
     "tools/evidence.test.mjs": {
       "max-lines": 1
     },
-    "tools/gate/checks/agents-md.mjs": {
-      "complexity": 1
-    },
-    "tools/gate/checks/protected-paths.mjs": {
-      "max-depth": 1
-    },
     "tools/gate/gate-json.test.mjs": {
       "max-lines": 1
     },
@@ -81,9 +75,6 @@
     },
     "tools/lib/evidence-bundle.mjs": {
       "complexity": 2
-    },
-    "tools/lib/glob.mjs": {
-      "complexity": 1
     },
     "tools/lib/sh.mjs": {
       "complexity": 1
@@ -169,12 +160,6 @@
     "tools/evidence.test.mjs": {
       "max-lines": [694]
     },
-    "tools/gate/checks/agents-md.mjs": {
-      "complexity": [17]
-    },
-    "tools/gate/checks/protected-paths.mjs": {
-      "max-depth": [4]
-    },
     "tools/gate/gate-json.test.mjs": {
       "max-lines": [624]
     },
@@ -186,9 +171,6 @@
     },
     "tools/lib/evidence-bundle.mjs": {
       "complexity": [16, 11]
-    },
-    "tools/lib/glob.mjs": {
-      "complexity": [11]
     },
     "tools/lib/sh.mjs": {
       "complexity": [11]

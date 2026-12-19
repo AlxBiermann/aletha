@@ -14,32 +14,34 @@ export const UNSUPPORTED_GLOB = /[{}[\]!]/;
 
 const compiled = new Map();
 
-function escape(char) {
+function segmentToken(char) {
+  if (char === "*") return "[^/]*";
+  if (char === "?") return "[^/]";
   return /[.+^${}()|[\]\\]/.test(char) ? `\\${char}` : char;
+}
+
+function isGlobstar(pattern, i) {
+  return (
+    pattern[i] === "*" &&
+    pattern[i + 1] === "*" &&
+    (i === 0 || pattern[i - 1] === "/") &&
+    (i + 2 === pattern.length || pattern[i + 2] === "/")
+  );
 }
 
 function compile(pattern, flags) {
   let source = "";
   for (let i = 0; i < pattern.length; i++) {
-    const char = pattern[i];
-    if (char === "*" && pattern[i + 1] === "*") {
-      const startsSegment = i === 0 || pattern[i - 1] === "/";
-      const next = pattern[i + 2];
-      if (startsSegment && next === "/") {
-        source += "(?:[^/]*/)*";
-        i += 2;
-        continue;
-      }
-      if (startsSegment && next === undefined) {
-        // Any character: `.` stops at the line terminators \n, \r, U+2028 and U+2029.
-        source += "[\\s\\S]*";
-        i += 1;
-        continue;
-      }
+    if (!isGlobstar(pattern, i)) {
+      source += segmentToken(pattern[i]);
+    } else if (i + 2 === pattern.length) {
+      // Any character: `.` stops at the line terminators \n, \r, U+2028 and U+2029.
+      source += "[\\s\\S]*";
+      break;
+    } else {
+      source += "(?:[^/]*/)*";
+      i += 2; // Consume the slash with ** so it can match zero directories.
     }
-    if (char === "*") source += "[^/]*";
-    else if (char === "?") source += "[^/]";
-    else source += escape(char);
   }
   return new RegExp(`^${source}$`, flags);
 }
