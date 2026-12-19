@@ -42,8 +42,9 @@ status: verified
   A missing `--note` is commander's `error: required option '--note <note>' not specified`; a
   blank one exits 1 with `correct suggest: --note is blank; nothing sent`, and a note that is not
   quoted as one argument with `correct suggest: <n> unexpected argument(s); nothing sent`, which
-  counts the extra words and does not repeat them. Only a word that starts with `-` is named:
-  commander refuses it first as an unknown option, like any other mistyped option.
+  counts the extra words and does not repeat them. Only a word that commander takes for an option
+  (`-x`, `--force`; not a lone `-`, a negative number or a word after `--`) is named: commander
+  refuses it first as an unknown option, like any other mistyped option.
 - Request. One `POST /v1/systemone` through the `decide` entry
   (`packages/cli/src/decide/index.ts`), with the body `model` (the configured name), `state`
   (`{"note":"<the note>"}` as JSON text) and `questions`: `forward` and `reverse`, two Choices
