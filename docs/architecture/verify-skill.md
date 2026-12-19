@@ -407,8 +407,13 @@ afterwards: the command does.
 
 **References by rule.** Knowledge about a stack or a surface lives only in `references/`, and
 `SKILL.md` names no fixed list of them. Framework references move into the verifier packages
-(#273, [Verifier packages](#verifier-packages-273)), while `web.md` and `no-driver.md` stay in the
-template: `references/web.md` for everything `aletha drive web` drives (a web UI, and a
+(#273, [Verifier packages](#verifier-packages-273)), while `web.md`, `no-driver.md` and the
+language reference `python.md` (#818) stay in the template: `references/python.md` for a root
+with a `pyproject.toml` (the uv install and its read-only check in `doctor`, a launch of the
+environment's interpreter, uvicorn's ready line, a route the server answers by itself as a
+feature), read before the install runs. It is no verifier package because a verifier's `id` is a
+stack `aletha init detect` prints, and for a Python root it prints `stack: none`. Then
+`references/web.md` for everything `aletha drive web` drives (a web UI, and a
 Chromium-based desktop app once a session is attached), `references/no-driver.md` for a surface
 it cannot drive (the skill is written, `launch` or each driver fails with the reason, the skill
 stays a draft),
