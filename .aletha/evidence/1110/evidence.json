@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "issue": 1110,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "the real CLI drive asserts off, hosted without consent, inferred issue, no issue, explicit issue off-branch, three scores, a failed reply and inherited refusals, with exact per-ID keyless request bodies",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs evidence-audit",
+      "expectExit": 0,
+      "expectOutput": "skipped[\\s\\S]*P1 supported p=0\\.94[\\s\\S]*P2 unsure p=0\\.55[\\s\\S]*P3 not shown p=0\\.12[\\s\\S]*drive evidence-audit: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1110/P1.txt",
+      "sourceHash": "a0f65f3b9b9a486155f97b33e92392915a85f7ae00a21fb1aa1780eb4c8bffd6",
+      "changeHash": "b045900052da45053dbb9229f1336374d84b319a9566a8460010e1f60fab2be1"
+    },
+    {
+      "id": "P2",
+      "claim": "every refusal exits 0 with one safe skip and zero dispatches; a consented hosted request equals the approved state",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence/audit.test.ts -t 'audit disclosure'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1110/P2.txt",
+      "sourceHash": "a0f65f3b9b9a486155f97b33e92392915a85f7ae00a21fb1aa1780eb4c8bffd6",
+      "changeHash": "b045900052da45053dbb9229f1336374d84b319a9566a8460010e1f60fab2be1"
+    },
+    {
+      "id": "P3",
+      "claim": "numeric order, per-proof safe skips without leaks, actual model, counts and raw probabilities",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence/audit.test.ts -t 'audit outcomes'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1110/P3.txt",
+      "sourceHash": "a0f65f3b9b9a486155f97b33e92392915a85f7ae00a21fb1aa1780eb4c8bffd6",
+      "changeHash": "b045900052da45053dbb9229f1336374d84b319a9566a8460010e1f60fab2be1"
+    },
+    {
+      "id": "P4",
+      "claim": "help, registration, summary and check never ask; no answer changes check or bundle bytes",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence/audit.test.ts -t 'advice only'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1110/P4.txt",
+      "sourceHash": "a0f65f3b9b9a486155f97b33e92392915a85f7ae00a21fb1aa1780eb4c8bffd6",
+      "changeHash": "b045900052da45053dbb9229f1336374d84b319a9566a8460010e1f60fab2be1"
+    },
+    {
+      "id": "P5",
+      "claim": "existing evidence capture, re-run and rejection cases still pass",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs evidence",
+      "expectExit": 0,
+      "expectOutput": "drive evidence: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1110/P5.txt",
+      "sourceHash": "a0f65f3b9b9a486155f97b33e92392915a85f7ae00a21fb1aa1780eb4c8bffd6",
+      "changeHash": "b045900052da45053dbb9229f1336374d84b319a9566a8460010e1f60fab2be1"
+    }
+  ]
+}
