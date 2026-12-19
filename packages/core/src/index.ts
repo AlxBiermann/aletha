@@ -143,6 +143,7 @@ export {
 } from "./correction-github-api.ts";
 export type { CorrectionPullsPage, PagedPull } from "./correction-github-api.ts";
 export * from "./correction-github-context.ts";
+export * from "./correction-screen-request.ts";
 export * from "./decision.ts";
 export { ElectronBoundariesError, electronBoundaries } from "./electron-boundaries.ts";
 export type { ElectronBoundaryRule, ElectronLayout } from "./electron-boundaries.ts";
