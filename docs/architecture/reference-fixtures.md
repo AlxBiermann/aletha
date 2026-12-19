@@ -5,6 +5,8 @@ three reference repos: Vite/React, Next.js and Electron (#13). Each lives in its
 `fixtures/reference/<name>/`; this section is the shape every one of them keeps, so a new stack
 only adds a folder. The Vite/React fixture came first (#161); Electron (#168) and Next.js (#166)
 followed.
+The workspace, install and CI details below describe the JavaScript fixtures. Other stacks
+keep the app and smoke contract but use [native manifests](#fixtures-outside-javascript).
 
 - **One app, three stacks.** Every fixture is the same small app titled `Aletha reference app`,
   so V-1's results compare across stacks: a counter button (`Count: <n>`); a todo list (labelled
@@ -321,3 +323,48 @@ followed.
   `pnpm --dir fixtures/reference/solid run build`, then
   `node packages/cli/src/bin.ts verify drive <feature> --skill fixtures/verify-generated/solid/verify-reference-app --root fixtures/reference/solid`.
   The drives run locally. CI checks the recorded passes without installing the fixture.
+
+## Fixtures outside JavaScript
+
+**One native project per fixture** (#813). Keep the language's manifest and lockfile, not a
+`package.json` wrapper, pnpm workspace or empty pnpm lockfile. A wrapper would make `aletha init`
+detect JavaScript and plan an ESLint step, and would send the app through pnpm-only CI before
+its toolchain was installed. Browser assets and the Node smoke need no npm dependencies. The
+root workspace still contains only `packages/*`. No agent hints belong in the app.
+
+- **Discovery.** Today `fixtures.yml` checks out and lists only `fixtures/reference/*/package.json`.
+  The Python job (#819) must add `fixtures/reference/*/pyproject.toml` to both the sparse checkout
+  and discovery, validate the same lower-case kebab-case folder names and route them to uv, not
+  pnpm. Each subsequent stack adds its own manifest and installer together. Until #819 there
+  is no Python matrix entry.
+- **Ownership.** Add each stack's manifest and lockfile patterns to `.aletha/policy.json` and
+  regenerate `.github/CODEOWNERS` with `node tools/gate/checks/codeowners.mjs --write`. For uv
+  these are `fixtures/reference/*/pyproject.toml` and `fixtures/reference/*/uv.lock`. They decide
+  what is installed. The rest of `python-web`, including `.python-version`, `mypy.ini`,
+  `.importlinter`, sources and smoke, stays on agent paths.
+- **Smoke.** Run `node smoke.mjs` directly in the fixture after the native install. Same Node
+  builtins, loopback, free port, HTML title, stack-specific check, bounded shutdown and final
+  `smoke ok: ` followed by the folder name as for JavaScript. No build for `python-web`:
+  FastAPI serves static files and `GET /api/health` returns `{"ok":true}`. The smoke runs the
+  environment's Python directly, reads the address from Uvicorn's ready line and waits for its
+  single worker to exit. No implicit sync or browser.
+- **Clean replay versus install.** Offline `gate-exec` can check workspace exclusion, ownership,
+  absence of agent files, the driver contract, the gate rows `init` generates from the native
+  files and failure without prerequisites. It cannot verify `uv.lock` against `pyproject.toml`,
+  install or run Python. In #819 the networked, read-only `fixtures (python-web)` job checks
+  `uv lock --check`, runs `uv sync --frozen --no-install-workspace --no-build` and checks the
+  smoke's exit and last line. Use a fresh `UV_PROJECT_ENVIRONMENT` outside the checkout for
+  both install and smoke, never a `.venv` supplied by the pull request. As with the gate
+  toolchain, no workspace builds, source builds, credentials or shared cache.
+- **Audit.** Route `audit (python-web)` in #819 to the toolchain's own `uv audit --locked` in
+  the fixture. Include development groups, use the same read-only isolation and keep failures
+  visible, including an unavailable advisory service. Do not audit a dummy npm lockfile. Each
+  later stack names its native audit or explicitly excludes the fixture by name.
+
+**Local verification.** In a scratch copy, run the install above in
+`fixtures/reference/python-web/`, then `node smoke.mjs`. From the copy root run
+`node .agents/skills/verify-aletha/scripts/drive.mjs reference-python-web` with Chromium
+installed. The driver checks the live app through `aletha drive web`, including dark mode over
+a reload, then initializes a fresh copy and runs the generated gate against a clean baseline
+and individual regressions. The [feature map](../../.agents/skills/verify-aletha/features/reference-python-web.md)
+describes the assertions. Record the full local run separately from offline proof replay.

@@ -1,0 +1,1 @@
+✖ python-web doctor: uv unavailable; fixture not installed; install uv and run uv sync --frozen --no-install-workspace --no-build in fixtures/reference/python-web

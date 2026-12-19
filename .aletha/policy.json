@@ -22,6 +22,8 @@
     "**/tsconfig*.json",
     "package.json",
     "fixtures/reference/*/package.json",
+    "fixtures/reference/*/pyproject.toml",
+    "fixtures/reference/*/uv.lock",
     "**/pnpm-workspace.yaml",
     "**/.gitattributes",
     ".nvmrc",

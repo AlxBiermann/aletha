@@ -1,0 +1,1 @@
+smoke failed: python-web: fixture not installed; run uv sync --frozen --no-install-workspace --no-build in fixtures/reference/python-web
