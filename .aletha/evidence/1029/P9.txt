@@ -1,0 +1,1 @@
+stop: usage: node tools/hooks/stop.mjs --harness claude|omp

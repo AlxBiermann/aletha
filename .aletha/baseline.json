@@ -43,15 +43,6 @@
     "tools/hooks/command-guard.test.mjs": {
       "max-lines": 1
     },
-    "tools/hooks/edit.mjs": {
-      "aletha/no-swallowed-catch": 2
-    },
-    "tools/hooks/start.mjs": {
-      "aletha/no-swallowed-catch": 2
-    },
-    "tools/hooks/stop.mjs": {
-      "aletha/no-swallowed-catch": 3
-    },
     "tools/identity/agent-session.mjs": {
       "aletha/no-swallowed-catch": 2
     },

@@ -263,3 +263,13 @@ more section below, with `- **Shown in:** #<ticket>`.
   and return the first protected pattern before consulting the case-sensitive allowlist. Collect
   hits in input order and print them separately.
 - **Shown in:** #1028
+
+## Separate hook input failures from the decision to stop
+
+- **Smell:** a catch around the whole argument reader turns a bug into a usage error. An empty
+  answer can mean either no edit feedback or permission to stop.
+- **Recipe:** handle read errors at the stdin read, usage codes at `parseArgs` and `SyntaxError`
+  at `JSON.parse`. Check the harness and verdict shapes afterwards. Let unexpected errors reach
+  the launcher without printing input. Keep edit and start advisory, but hold a fresh stop without
+  a verdict and release a known continuation.
+- **Shown in:** #1029

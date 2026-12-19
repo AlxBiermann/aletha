@@ -30,21 +30,35 @@ const MAX_CAUSE_LINES = 20;
 const RESTORE =
   `restore it with \`git checkout origin/main -- ${BUNDLE}\` ` +
   "(`pnpm promote --check` says whether it is the build of this checkout's source)";
+const READ_ERRORS = [
+  "ERR_ACCESS_DENIED",
+  "ERR_FS_EISDIR",
+  "ERR_FS_FILE_TOO_LARGE",
+  "ERR_STRING_TOO_LONG",
+];
+const USAGE_ERRORS = [
+  "ERR_PARSE_ARGS_INVALID_OPTION_VALUE",
+  "ERR_PARSE_ARGS_UNKNOWN_OPTION",
+  "ERR_PARSE_ARGS_UNEXPECTED_POSITIONAL",
+];
 
 function readStdin() {
   if (process.stdin.isTTY) return "";
   try {
     return fs.readFileSync(0, "utf8");
-  } catch {
-    return "";
+  } catch (error) {
+    if (error instanceof Error && ("syscall" in error || READ_ERRORS.includes(error.code)))
+      return "";
+    throw error;
   }
 }
 
 function parseJson(text) {
   try {
     return JSON.parse(text);
-  } catch {
-    return undefined;
+  } catch (error) {
+    if (error instanceof SyntaxError) return undefined;
+    throw error;
   }
 }
 
@@ -133,25 +147,39 @@ export function launch(harness, stdin, root = ROOT) {
 
 /** `--harness`, or null after a usage error. */
 function harnessArg() {
+  let args;
   try {
-    const { values } = parseArgs({ options: { harness: { type: "string" } } });
-    return HARNESSES.includes(values.harness) ? values.harness : null;
-  } catch {
-    return null;
+    args = parseArgs({ options: { harness: { type: "string" } } });
+  } catch (error) {
+    if (error instanceof Error && USAGE_ERRORS.includes(error.code)) return null;
+    throw error;
   }
+  const { harness } = args.values;
+  return HARNESSES.includes(harness) ? harness : null;
+}
+
+function unexpected(error) {
+  const kind = error instanceof Error ? error.name : "exception";
+  return `unexpected ${kind} in hook launcher`;
+}
+
+async function invoke(stdin) {
+  const harness = harnessArg();
+  if (harness === null) return { problem: USAGE };
+  return launch(harness, stdin);
 }
 
 async function main() {
   const stdin = readStdin();
-  const harness = harnessArg();
-  if (harness === null) {
-    // No format to answer in. Exit 2 holds a fresh stop in Claude Code (stderr as the reason) and
-    // in the omp extension (no verdict); a continuation goes, so an install error never traps.
-    process.stderr.write(`stop: ${USAGE}\n`);
+  const result = await invoke(stdin).catch((error) => ({ problem: unexpected(error) }));
+  if (result.problem !== undefined) {
+    // A usage error or unexpected launcher failure left no verdict. Exit 2 holds a fresh
+    // stop in both harnesses, but a known continuation must still be able to finish.
+    process.stderr.write(`stop: ${result.problem}\n`);
     if (!stopHookActive(stdin)) process.exitCode = 2;
     return;
   }
-  const { stdout, stderr, signal } = await launch(harness, stdin);
+  const { stdout, stderr, signal } = result;
   if (signal !== undefined) {
     raise(signal);
     return;
@@ -164,6 +192,8 @@ if (import.meta.main) {
   try {
     await main();
   } catch (error) {
-    process.stderr.write(`stop: ${error instanceof Error ? error.message : String(error)}\n`);
+    // Even the continuation marker could not be established. Never silently allow the stop.
+    process.stderr.write(`stop: ${unexpected(error)}\n`);
+    process.exitCode = 2;
   }
 }
