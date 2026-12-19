@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "issue": 1059,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The joint measured target preserves history, passes both check roles and is unchanged on a committed rerun",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/ratchet/apply-upgrade.test.ts -t 'writes the reviewed baseline'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1059/P1.txt",
+      "sourceHash": "3d0124bfee6c7483d3f65dc25687a5453a34ae3197863619fac65f4bf02a0619",
+      "changeHash": "b40a2e8178611d60a48c9855aa3161c0d39ce4be574fce12998ff46b567e9b29"
+    },
+    {
+      "id": "P2",
+      "claim": "Incomplete, duplicate, malformed, failed, out-of-tree, rule-less and mismatched reports leave the baseline intact",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/ratchet/apply-upgrade.test.ts -t 'refuses incomplete or different reports'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1059/P2.txt",
+      "sourceHash": "3d0124bfee6c7483d3f65dc25687a5453a34ae3197863619fac65f4bf02a0619",
+      "changeHash": "b40a2e8178611d60a48c9855aa3161c0d39ce4be574fce12998ff46b567e9b29"
+    },
+    {
+      "id": "P3",
+      "claim": "Unsafe transitions, conflicting flags, links, scratch collisions and denied writes leave the original and unrelated files untouched",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/ratchet/apply-upgrade.test.ts -t 'refuses an unsafe write'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1059/P3.txt",
+      "sourceHash": "3d0124bfee6c7483d3f65dc25687a5453a34ae3197863619fac65f4bf02a0619",
+      "changeHash": "b40a2e8178611d60a48c9855aa3161c0d39ce4be574fce12998ff46b567e9b29"
+    },
+    {
+      "id": "P4",
+      "claim": "The real CLI applies the approved upgrade, verifies both phases and rejects replay and later growth",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs ratchet",
+      "expectExit": 0,
+      "expectOutput": "--apply-upgrade",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1059/P4.txt",
+      "sourceHash": "3d0124bfee6c7483d3f65dc25687a5453a34ae3197863619fac65f4bf02a0619",
+      "changeHash": "b40a2e8178611d60a48c9855aa3161c0d39ce4be574fce12998ff46b567e9b29"
+    }
+  ]
+}
