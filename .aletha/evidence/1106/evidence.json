@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "issue": 1106,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A control with repeated classes, equal notes in distinct rows, a singleton and nonclasses gives one fold per eligible row; each submitted query and the remaining descriptions are inspected, and a class pruned at the limit cannot be forced back",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/suggest-replay.test.ts -t \"hold out by row\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1106/P1.txt",
+      "sourceHash": "f975029cd937af1e407b7a7321eb90f06a68401653cbc0cb4f0151b36cf78cd7",
+      "changeHash": "87035d0ea7e1a6405c535e8a2816fd07aa37dcbd7636b1faa9b87c201eb70c3c"
+    },
+    {
+      "id": "P2",
+      "claim": "Controls give one exact, one confident wrong, one order disagreement and one provider skip with the shortlist miss counted apart; the expected class alone changes the score",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/suggest-replay.test.ts -t \"score replay outcomes\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1106/P2.txt",
+      "sourceHash": "f975029cd937af1e407b7a7321eb90f06a68401653cbc0cb4f0151b36cf78cd7",
+      "changeHash": "87035d0ea7e1a6405c535e8a2816fd07aa37dcbd7636b1faa9b87c201eb70c3c"
+    },
+    {
+      "id": "P3",
+      "claim": "A stale projection digest, a missing, an extra and a wrongly bound recording are each rejected without a fallback or a partial score",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/suggest-replay.test.ts -t \"reject broken replay\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1106/P3.txt",
+      "sourceHash": "f975029cd937af1e407b7a7321eb90f06a68401653cbc0cb4f0151b36cf78cd7",
+      "changeHash": "87035d0ea7e1a6405c535e8a2816fd07aa37dcbd7636b1faa9b87c201eb70c3c"
+    },
+    {
+      "id": "P4",
+      "claim": "The frozen repository projection replays twice through the loopback stub with identical results and prints the synthetic aggregate",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/suggest-replay.test.ts --reporter=verbose -t \"repository queue replay\"",
+      "expectExit": 0,
+      "expectOutput": "synthetic replay: eligible=[1-9][0-9]* exact=[0-9]+ wrong=[0-9]+ abstained=[0-9]+ skipped=[0-9]+ shortlist-misses=[0-9]+[\\s\\S]*Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1106/P4.txt",
+      "sourceHash": "f975029cd937af1e407b7a7321eb90f06a68401653cbc0cb4f0151b36cf78cd7",
+      "changeHash": "87035d0ea7e1a6405c535e8a2816fd07aa37dcbd7636b1faa9b87c201eb70c3c"
+    },
+    {
+      "id": "P5",
+      "claim": "The correct and correct-suggest drives still pass in scratch repositories",
+      "command": "for f in correct correct-suggest; do node .agents/skills/verify-aletha/scripts/drive.mjs \"$f\" || exit 1; done",
+      "expectExit": 0,
+      "expectOutput": "drive correct: ok[\\s\\S]*drive correct-suggest: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1106/P5.txt",
+      "sourceHash": "f975029cd937af1e407b7a7321eb90f06a68401653cbc0cb4f0151b36cf78cd7",
+      "changeHash": "87035d0ea7e1a6405c535e8a2816fd07aa37dcbd7636b1faa9b87c201eb70c3c"
+    },
+    {
+      "id": "P6",
+      "claim": "The static phase of the gate is green on the branch merged with main",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1106/P6.txt",
+      "sourceHash": "bcf1e0f3a4339897022012f3d9ec2e55a830d9d13f5434f89155796a0afde118",
+      "changeHash": "87035d0ea7e1a6405c535e8a2816fd07aa37dcbd7636b1faa9b87c201eb70c3c"
+    }
+  ]
+}

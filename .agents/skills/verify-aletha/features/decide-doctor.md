@@ -17,6 +17,8 @@ status: verified
   no repository content. Help, policy validation and gates never ask the model.
 - A matched answer prints the configured provider and model, then one decision line with the
   question, value and answering model. A failed diagnostic exits 1 with a reason and a next step.
+- The output is exactly those lines. The token counts a reply reports, which #1127 lets a caller
+  of the decision client observe, are never printed by the doctor.
 
 ## How to get to it (user POV)
 

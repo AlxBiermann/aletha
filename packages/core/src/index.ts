@@ -169,6 +169,7 @@ export {
   upsertRun,
 } from "./evidence.ts";
 export type { EvidenceBundle, EvidenceRun, FolderEntry } from "./evidence.ts";
+export * from "./evidence-audit.ts";
 export {
   RoundsFileError,
   parseRoundsFile,
