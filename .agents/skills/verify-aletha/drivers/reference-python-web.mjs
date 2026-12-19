@@ -32,6 +32,7 @@ const env = {
       ([key]) => !/^(ALETHA_PLAYWRIGHT$|PWTEST_|PLAYWRIGHT_CLI_SESSION$|FORCE_COLOR$)/.test(key),
     ),
   ),
+  CI: "1",
   NO_COLOR: "1",
 };
 
@@ -66,7 +67,12 @@ function webSteps(origin) {
     const argv = ["drive", "web", ...args, "--session", SESSION];
     const label = stable(`aletha ${argv.join(" ")}`);
     console.log(`$ ${label}`);
-    const { stdout } = await run(process.execPath, [BIN, ...argv], { cwd: ROOT, env });
+    const { stdout } = await run(process.execPath, [BIN, ...argv], { cwd: ROOT, env }).catch(
+      (error) => {
+        const diagnostic = error.stderr?.trim() || error.stdout?.trim() || error.message;
+        throw new DriveFailure(`${label}: ${stable(diagnostic)}`);
+      },
+    );
     const out = stable(stdout);
     console.log(`${out}exit 0`);
     checkOutput(label, out, includes, excludes);
@@ -121,9 +127,11 @@ async function browser(origin) {
     await web(["reload"], ["ok: reload"]);
     await web(["snapshot"], [checked, 'button "Count: 0"'], ["listitem"]);
     await web(background, ["rgb(26, 26, 26)"]);
-  } finally {
-    await web(["close"], ["closed: session <session>"], ["was not open"]);
+  } catch (error) {
+    await web(["close"]).catch((cleanup) => console.error(`cleanup: ${cleanup.message}`));
+    throw error;
   }
+  await web(["close"], ["closed: session <session>"], ["was not open"]);
   const { stdout } = await run(join(ROOT, "node_modules/.bin/playwright"), ["cli", "list"], {
     cwd: ROOT,
     env,
@@ -146,11 +154,12 @@ function commands(cwd, environment) {
     console.log(`$ ${label}`);
     const result = spawnSync(program, args, options);
     if (result.error) throw result.error;
-    const out = result.stdout + result.stderr;
-    console.log(`${out}exit ${result.status}`);
+    process.stdout.write(result.stdout);
+    process.stderr.write(result.stderr);
+    console.log(`exit ${result.status}`);
     if (result.status !== exit) throw new DriveFailure(`${label}: expected exit ${exit}`);
-    checkOutput(label, out, includes);
-    return out;
+    checkOutput(label, result.stdout, includes);
+    return result.stdout;
   };
 }
 
@@ -242,6 +251,9 @@ export default async function drive() {
   try {
     await fixture.smoke(browser);
     console.log("uvicorn stopped");
+  } catch (error) {
+    if (error instanceof DriveFailure) throw error;
+    throw new DriveFailure(`python-web smoke: ${error.message}`);
   } finally {
     rmSync(join(ROOT, ".aletha/.cache/drive", SESSION), { recursive: true, force: true });
   }
