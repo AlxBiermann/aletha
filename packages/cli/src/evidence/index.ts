@@ -34,6 +34,13 @@ export type { WrittenRun } from "./bundle.ts";
 export { locked, rerunOne, commitRewritten };
 export type { TicketRepo };
 export { EvidenceFailure, judgeRoot, shownPath, ticketBranch } from "./repo.ts";
+// The evidence audit's read-only preparation (#1109); it depends on no provider and sends nothing.
+export { prepareEvidenceAudit } from "./audit-source.ts";
+export type {
+  EvidenceAuditOptions,
+  EvidenceAuditPreparation,
+  EvidenceAuditSkipped,
+} from "./audit-source.ts";
 
 const USAGE = `usage:
   aletha evidence run <P-id> "<claim>" [--expect-exit <n>] [--expect-output <regex>] -- <command…>

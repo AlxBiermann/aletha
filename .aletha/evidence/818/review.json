@@ -1,0 +1,86 @@
+{
+  "schema": 1,
+  "issue": 818,
+  "reviewer": "omp task Review818",
+  "changedHash": "66d2526d740d7c9dab49d18fa88aee80297a2f45133682b27f3f11c5dc06811c",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/references/web.md",
+      "line": 243,
+      "summary": "The pattern web.md teaches for reading list items, `/^\\s*- listitem \\[ref=\\w+\\]: (.*)$/gm`, skips any list item with no text, so the generated `fixtures/verify-generated/python-web/verify-reference-app/drivers/todos.mjs` (line 11) passes with the app's `if (!todo) return;` guard deleted, even though blank and empty submissions then add empty items; fix web.md to read every `- listitem` line with its text optional and compare them all, then regenerate the skill from step 1 as the ticket requires.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/references/python.md",
+      "line": 12,
+      "summary": "SKILL.md sends every root with a `pyproject.toml` to python.md, but python.md assumes uv throughout (the fallback install `uv sync --frozen`, the doctor's 'uv on PATH' and `--check` steps), and for a Poetry, PDM or pip project with no `uv.lock` that fallback fails with 'Unable to find lockfile'; limit the pointer and the uv sections to a root with `uv.lock`, or say what to do without one.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/verify-skill.md",
+      "line": 408,
+      "summary": "'References by rule' still says SKILL.md names no fixed list and that only web.md and no-driver.md stay in the template, but SKILL.md now names `references/python.md` on a file-based rule (`pyproject.toml`); add that rule and say why python.md lives in the template rather than in a verifier package.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/references/python.md",
+      "line": 24,
+      "summary": "'`ctx.run` of a command that is not there fails the run with an exit code' is wrong: a direct `ctx.run` of a missing command ends with '<cmd> did not run to its end: spawn uv ENOENT' and no exit code (only through `sh` is it exit 127); reword it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/references/python.md",
+      "line": 36,
+      "summary": "The doctor snippet spreads `INSTALL`, which nothing defines; the Next fixture's `app.mjs` defines `INSTALL` as a string, and spreading a string produces a command that always fails as 'outdated', so define `INSTALL` as an array in the snippet.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/references/python.md",
+      "line": 62,
+      "summary": "The ready pattern `:\\d+` also matches the `:0` that uvicorn printed for `--port 0` before PR #1890 (2023); use `[1-9]\\d*`, as the fixture's own `smoke.mjs` does, so an old uvicorn makes the start fail visibly rather than return a URL with port 0.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/SKILL.md",
+      "line": 67,
+      "summary": "Step 1 runs the install once in the checkout (line 67) before it sends the agent to the references (line 77), so python.md's advice to install with `--frozen` and the repository's flags is read only after that run; point to python.md's Install section before the install, or note it at the install bullet.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/818/summary.md",
+      "line": null,
+      "summary": "'so the next Python repository gets the same result' claims more than the proofs show: python.md covers uv and uvicorn measured on one FastAPI app; narrow it to 'the next uv-managed Python web app'.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/references/web.md",
+      "line": 244,
+      "summary": "web.md tells the agent to 'take every line of the role', but its pattern `/^\\s*- listitem \\[ref=\\w+\\](?:: (.*))?$/gm` silently skips three kinds of row: one with a state after the ref (`- listitem [ref=e5] [cursor=pointer]: Clickable`), one with children (`- listitem [ref=e6]:`) and one with a name (`- listitem \"named\" [ref=e8]: Titled`), so an 'adds nothing' check can still pass on such apps; count every `^\\s*- listitem\\b` line and fail when a row cannot be read, or allow the trailing states, the name and the child-only form.",
+      "resolution": "ticket:#1172"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/references/python.md",
+      "line": 19,
+      "summary": "For a project without `uv.lock`, python.md says '`Launch` and `Features` hold as written', but Launch names `.venv/bin/python` or `uv run --no-sync`, and Poetry keeps its environment outside the project by default; say to launch that tool's environment interpreter wherever the tool puts it.",
+      "resolution": "ticket:#1172"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/818/summary.md",
+      "line": null,
+      "summary": "'it reads list rows correctly on every web app' claims more than was measured: the new pattern reads rows with no text or plain text only (see the web.md finding); narrow it to 'reads a list row without text as \"\" instead of skipping it'.",
+      "resolution": "fixed"
+    }
+  ]
+}
