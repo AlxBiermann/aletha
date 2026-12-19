@@ -199,7 +199,7 @@ function preset(environment) {
   const probe = "reference_app/domain/probe.py";
   const write = (source) => writeFileSync(join(cwd, probe), `${source}\n`);
   write("def total(a: int, b: int, c: int, d: int, e: int) -> int:\n    return a + b + c + d + e");
-  gate("ratchet", 1, [`${probe}: ruff/too-many-arguments 1 > 0 allowed`, "gate: RED (ratchet)"]);
+  gate("ratchet", 1, [`${probe}: ruff/too-many-parameters 1 > 0 allowed`, "gate: RED (ratchet)"]);
   command(
     "uv",
     ["run", "--no-sync", "ruff", "check", "--config", ".aletha/ratchet/ruff.toml", probe],
