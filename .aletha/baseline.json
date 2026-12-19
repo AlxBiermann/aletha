@@ -43,23 +43,8 @@
     "tools/hooks/command-guard.test.mjs": {
       "max-lines": 1
     },
-    "tools/identity/agent-session.mjs": {
-      "aletha/no-swallowed-catch": 2
-    },
     "tools/identity/agent-session.test.mjs": {
       "max-lines": 1
-    },
-    "tools/identity/app-token.mjs": {
-      "aletha/no-swallowed-catch": 2
-    },
-    "tools/identity/container.mjs": {
-      "aletha/no-swallowed-catch": 1
-    },
-    "tools/identity/doctor.mjs": {
-      "aletha/no-swallowed-catch": 5
-    },
-    "tools/identity/session-check.mjs": {
-      "aletha/no-swallowed-catch": 1
     },
     "tools/identity/token-file.test.mjs": {
       "aletha/no-imperative-timers": 1

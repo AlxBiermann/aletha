@@ -15,6 +15,7 @@ import { constants, homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { loadPolicy } from "../lib/policy.mjs";
 import { ROOT } from "../lib/sh.mjs";
+import { assertFileError, probePath } from "./session-check.mjs";
 import { fileTokenSource } from "./token-file.mjs";
 
 /** Environment variable naming the App config file; proofs get a path that cannot exist. */
@@ -43,6 +44,9 @@ export const GITHUB_TOKEN_VARS = [
 
 class UsageError extends Error {}
 
+/** An unreadable or invalid App config is an absent source for the tier doctor. */
+export class AppConfigError extends Error {}
+
 function isObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
@@ -52,7 +56,7 @@ function isPositiveInteger(value) {
 }
 
 function configError(key, problem) {
-  return new Error(`App config: "${key}" ${problem}`);
+  return new AppConfigError(`App config: "${key}" ${problem}`);
 }
 
 /** An absolute path, or absent; the value is never echoed. */
@@ -80,8 +84,9 @@ export function parseAppConfig(text) {
   let value;
   try {
     value = JSON.parse(text);
-  } catch {
-    throw configError("(root)", "must be valid JSON");
+  } catch (error) {
+    if (error instanceof SyntaxError) throw configError("(root)", "must be valid JSON");
+    throw new Error("unexpected App config parse failure", { cause: error });
   }
   if (!isObject(value)) throw configError("(root)", "must be a JSON object");
   const unknown = Object.keys(value).find((key) => !CONFIG_KEYS.includes(key));
@@ -105,12 +110,16 @@ export function readAppConfig(path) {
   try {
     text = readFileSync(path, "utf8");
   } catch (error) {
+    assertFileError(error, path);
     if (error.code === "ENOENT" || error.code === "ENOTDIR") {
-      throw new Error(`no App config at ${path}; see docs/architecture/agent-identity.md`, {
-        cause: error,
-      });
+      throw new AppConfigError(
+        `no App config at ${path}; see docs/architecture/agent-identity.md`,
+        {
+          cause: error,
+        },
+      );
     }
-    throw new Error(`cannot read the App config at ${path} (${error.code ?? "error"})`, {
+    throw new AppConfigError(`cannot read the App config at ${path} (${error.code ?? "error"})`, {
       cause: error,
     });
   }
@@ -119,12 +128,10 @@ export function readAppConfig(path) {
 
 /** `path` with every existing ancestor resolved through symlinks. */
 function realish(path) {
-  try {
-    return realpathSync.native(path);
-  } catch {
-    const parent = dirname(path);
-    return parent === path ? path : join(realish(parent), basename(path));
-  }
+  const real = probePath(path, realpathSync.native);
+  if (real !== null) return real;
+  const parent = dirname(path);
+  return parent === path ? path : join(realish(parent), basename(path));
 }
 
 /** `file` relative to `root` when it lies inside it (symlinks resolved), otherwise null. */
@@ -195,16 +202,23 @@ export function appJwt({ appId, key, now }) {
   return `${input}.${sign("sha256", Buffer.from(input), key).toString("base64url")}`;
 }
 
+/** An empty or malformed response leaves the HTTP status to explain the failure. */
+function responseJson(text) {
+  if (text === "") return null;
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    if (error instanceof SyntaxError) return null;
+    throw error;
+  }
+}
+
 /** The default HTTP function: `fetch`, answering `{ status, json }` (`json` null if none). */
 async function fetchJson({ method, url, headers, body }) {
   const signal = AbortSignal.timeout(API_TIMEOUT_MS);
   const response = await fetch(url, { method, headers, body, signal });
   const text = await response.text();
-  try {
-    return { status: response.status, json: text === "" ? null : JSON.parse(text) };
-  } catch {
-    return { status: response.status, json: null };
-  }
+  return { status: response.status, json: responseJson(text) };
 }
 
 /** GitHub's error message in parentheses, unless it is long or quotes the credential. */

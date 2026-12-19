@@ -4,7 +4,7 @@
 // nothing themselves; the verdicts are pure. No probe reads a token, a key or a keychain item, and
 // no line names a credential's value: a stored `gh` login is reported by login and storage as
 // `gh auth status` prints them, a git helper or header by its config scope.
-import { existsSync, readFileSync } from "node:fs";
+import { accessSync, existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { run } from "../lib/sh.mjs";
 
@@ -29,6 +29,44 @@ const GITHUB_KEY_URL = /^https?:\/\/([^/@]*@)?github\.com(:\d+)?([/]|$)/i;
 /** gh's answer to `GET /user` with an installation token. */
 const INTEGRATION = /Resource not accessible by integration|HTTP 403/;
 const QUIET = { NO_COLOR: "1", CLICOLOR: "0", GH_PROMPT_DISABLED: "1", GH_NO_UPDATE_NOTIFIER: "1" };
+const FILE_ERRORS = [
+  "ERR_ACCESS_DENIED",
+  "ERR_FS_EISDIR",
+  "ERR_FS_FILE_TOO_LARGE",
+  "ERR_STRING_TOO_LONG",
+];
+
+/** Only file failures are recoverable. The launcher prints error messages, never their causes. */
+export function assertFileError(error, path) {
+  if (
+    error instanceof Error &&
+    "code" in error &&
+    ("syscall" in error ||
+      FILE_ERRORS.includes(error.code) ||
+      (error.code === "ERR_INVALID_ARG_VALUE" && path.includes("\0")))
+  )
+    return;
+  throw new Error("unexpected filesystem probe failure", { cause: error });
+}
+
+/** One filesystem operation. Only a failed probe returns null (accessSync succeeds with undefined). */
+export function probePath(path, operation, option) {
+  try {
+    return operation(path, option);
+  } catch (error) {
+    assertFileError(error, path);
+    return null;
+  }
+}
+
+export function realOrNull(path) {
+  return probePath(path, realpathSync);
+}
+
+export function accessibleFile(file, mode) {
+  if (probePath(file, accessSync, mode) === null) return false;
+  return probePath(file, statSync)?.isFile() ?? false;
+}
 
 /** The first line of `text`, cut to `LINE_LIMIT` characters. */
 export function firstLine(text) {
@@ -112,18 +150,11 @@ export function headerFinding({ urls, scopes, failed }) {
 export function netrcFinding({ env, home }) {
   const files = [env.NETRC, join(home, ".netrc"), join(home, "_netrc")].filter(Boolean);
   return (
-    files.find((file) => existsSync(file) && netrcNamesGithub(readOrNull(file) ?? "default")) ??
-    null
+    files.find(
+      (file) =>
+        existsSync(file) && netrcNamesGithub(probePath(file, readFileSync, "utf8") ?? "default"),
+    ) ?? null
   );
-}
-
-/** The text of `file`, or null when it cannot be read (then counted as naming github.com). */
-function readOrNull(file) {
-  try {
-    return readFileSync(file, "utf8");
-  } catch {
-    return null;
-  }
 }
 
 /** True when netrc `text` has a `default` entry or a `machine github.com` entry. Pure. */

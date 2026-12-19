@@ -18,7 +18,7 @@
 // `doctor` reports which tier a session really is in (doctor.mjs). Node builtins only.
 // See docs/architecture/agent-sessions.md.
 import { spawn } from "node:child_process";
-import { accessSync, chmodSync, existsSync, mkdirSync, realpathSync, statSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync } from "node:fs";
 import { constants as fsConstants } from "node:fs";
 import { constants, homedir } from "node:os";
 import { delimiter, isAbsolute, join, sep } from "node:path";
@@ -48,6 +48,7 @@ import {
   SESSION_ENV,
   TIER_LINE,
   TOKEN_VAR,
+  accessibleFile,
   checkReport,
   firstLine,
   githubHeaders,
@@ -55,6 +56,7 @@ import {
   observeOwner,
   observeSession,
   ownerVerdict,
+  realOrNull,
 } from "./session-check.mjs";
 import { RENEW_MARGIN_MS, startTokenFile } from "./token-file.mjs";
 
@@ -145,33 +147,17 @@ export function sessionEnv({ env, root, home, identity, gh, config, headerUrls, 
   return withGitConfig(base, gitEntries({ root, node, headerUrls }));
 }
 
-function realDir(dir) {
-  try {
-    return realpathSync(dir);
-  } catch {
-    return null;
-  }
-}
-
-function isExecutableFile(file) {
-  try {
-    accessSync(file, fsConstants.X_OK);
-    return statSync(file).isFile();
-  } catch {
-    return false;
-  }
-}
-
 /**
  * The first executable `gh` on `path` outside `binDir` (directories compared after resolving
  * symlinks; another checkout's wrapper directory is skipped too). Throws when there is none.
  */
 export function realGh(path, binDir) {
-  const own = realDir(binDir);
+  const own = realOrNull(binDir);
   for (const dir of (path ?? "").split(delimiter)) {
-    const real = isAbsolute(dir) ? realDir(dir) : null;
+    const real = isAbsolute(dir) ? realOrNull(dir) : null;
     if (real === null || real === own || real.endsWith(`${sep}${BIN_DIR}`)) continue;
-    if (isExecutableFile(join(dir, "gh"))) return join(dir, "gh");
+    const file = join(dir, "gh");
+    if (accessibleFile(file, fsConstants.X_OK)) return file;
   }
   throw new Error(
     `no gh on PATH outside ${binDir}; install the GitHub CLI (https://cli.github.com) and start again`,

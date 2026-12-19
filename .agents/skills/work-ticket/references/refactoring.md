@@ -273,3 +273,13 @@ more section below, with `- **Shown in:** #<ticket>`.
   the launcher without printing input. Keep edit and start advisory, but hold a fresh stop without
   a verdict and release a known continuation.
 - **Shown in:** #1029
+
+## Separate missing credentials from a failed probe
+
+- **Smell:** a catch around the whole check can mistake a bug for a missing credential. Printing
+  the failure can reveal file contents or an API reply.
+- **Recipe:** guard one filesystem operation at a time. Let PATH skip a missing executable, but
+  count an existing netrc file that cannot be read as a possible login. Give unreadable or invalid
+  App settings a distinct error so the doctor reports no source only for those failures. Handle
+  malformed JSON at the parser and report unexpected failures without quoting their messages.
+- **Shown in:** #1030
