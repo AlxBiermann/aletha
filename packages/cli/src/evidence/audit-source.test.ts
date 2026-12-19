@@ -13,7 +13,7 @@ import {
 import { devNull, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { initScratchGit } from "../testing/index.ts";
+import { configureScratchGit, initScratchGit } from "../testing/index.ts";
 import { prepareEvidenceAudit } from "./audit-source.ts";
 import type {
   EvidenceAuditOptions,
@@ -264,6 +264,25 @@ describe("trusted opt in", () => {
     expect(prepare({ authorizeHosted: true })).toEqual({ skipped });
   });
 
+  it("never takes a tag named like the base ref", () => {
+    base();
+    committed();
+    git("update-ref", "refs/tags/refs/remotes/origin/main", "main");
+    git("update-ref", "-d", "refs/remotes/origin/main");
+    expect(prepare()).toEqual({ skipped: "no trusted base" });
+  });
+
+  it("never takes a bare repository inside the work tree as the repository", () => {
+    base();
+    committed();
+    git("clone", "-q", "--bare", ".", "nested.git");
+    configureScratchGit({ cwd: dir, env: gitEnv, target: "nested.git", bare: true });
+    git("--git-dir=nested.git", "update-ref", "refs/remotes/origin/main", "main");
+    git("--git-dir=nested.git", "config", "core.bare", "false");
+    git("--git-dir=nested.git", "config", "core.worktree", join(dir, "nested.git"));
+    expect(prepare({ cwd: join(dir, "nested.git") })).toEqual({ skipped: "no committed snapshot" });
+  });
+
   it("takes no opt-in the branch adds", () => {
     base({ ...POLICY, decisionModel: undefined });
     write(".aletha/policy.json", JSON.stringify(POLICY));
@@ -364,6 +383,13 @@ describe("unsafe snapshot", () => {
     ["binary", [{ id: "P1", transcript: Buffer.from("a\0b\n") }]],
     ["oversize transcript", [{ id: "P1", transcript: "x".repeat(1_048_577) }]],
     ["oversize record", CLEAN, recordOf(CLEAN) + " ".repeat(1_048_577)],
+    [
+      "oversize together",
+      Array.from({ length: 17 }, (_, i) => ({
+        id: `P${String(i + 1)}`,
+        transcript: "y".repeat(1e6),
+      })),
+    ],
   ])("%s: unsafe evidence", (_, runs, record, extra) => {
     base();
     committed(runs, record, extra);
@@ -384,6 +410,25 @@ describe("unsafe snapshot", () => {
     symlinkSync(join(dir, "real/moved"), join(dir, path));
     commit("symlink");
     expect(prepare({ issue: 7 })).toEqual({ skipped: "unsafe evidence" });
+  });
+
+  it("a partial clone's missing blobs: never fetched", () => {
+    base();
+    committed();
+    git("config", "uploadpack.allowFilter", "true");
+    const clone = `${dir}-clone`;
+    const args = ["clone", "-q", "--filter=blob:none", "--no-checkout", "-b", BRANCH];
+    try {
+      const cloned = spawnSync("git", [...args, `file://${dir}`, clone], { env: gitEnv });
+      expect(cloned.status, String(cloned.stderr)).toBe(0);
+      configureScratchGit({ cwd: clone, env: gitEnv });
+      expect(prepare({ cwd: clone })).toEqual({ skipped: "no trusted policy" });
+      const env = { ...gitEnv, GIT_NO_LAZY_FETCH: "1" };
+      const probe = ["cat-file", "-e", "origin/main:.aletha/policy.json"];
+      expect(spawnSync("git", probe, { cwd: clone, env }).status).not.toBe(0);
+    } finally {
+      rmSync(clone, { recursive: true, force: true });
+    }
   });
 
   it("a missing blob: no fetch, no fallback to the work tree", () => {

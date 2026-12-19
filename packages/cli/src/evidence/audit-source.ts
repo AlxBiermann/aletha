@@ -15,6 +15,7 @@ import {
   unkeyedRootIssues,
 } from "@aletha/core";
 import type {
+  BoundedMatcher,
   EvidenceAuditQuestion,
   EvidenceAuditSkip,
   EvidenceBundle,
@@ -305,9 +306,16 @@ function released(record: StoredRecord, texts: readonly string[], scan: Scan) {
   ];
   const found = scan(decoded);
   if (found !== null) return found;
-  const io = { strip: stripVTControlCharacters, match: boundedMatcher() };
+  const bounded = boundedMatcher();
+  const searches = { refused: false };
+  const match: BoundedMatcher = (pattern, text) => {
+    const result = bounded(pattern, text);
+    searches.refused ||= result === "refused";
+    return result;
+  };
+  const io = { strip: stripVTControlCharacters, match };
   const questions = runs.map((run, i) => buildEvidenceAuditQuestion(run, texts[i] ?? "", io));
-  if (questions.some((q) => "skipped" in q && q.skipped === "matcher refused")) return SKIP.pattern;
+  if (searches.refused) return SKIP.pattern;
   return scan(outbound(questions)) ?? questions;
 }
 

@@ -6,7 +6,8 @@ import { DEFAULT_BASE } from "@aletha/core";
 // index or a ref read again. Each tree is listed by its object id, so no path is interpreted; each
 // blob is sized by its tree entry before it is read. Git runs without any inherited variable but
 // the ones that find it, without system or global config (`GIT_CONFIG_*` of the caller included),
-// without replace refs and without a lazy fetch of a partial clone's missing objects.
+// without replace refs, without any transport (so a partial clone's missing object is missing,
+// never fetched, on every git version) and without discovering a bare repository by itself.
 
 /** The environment names git keeps: where to find it, and where it may put temporary files. */
 const KEPT = ["PATH", "SYSTEMROOT", "TMPDIR", "TEMP", "TMP"] as const;
@@ -62,6 +63,7 @@ function auditGit(cwd: string, env: NodeJS.ProcessEnv): AuditGit {
       GIT_CONFIG_GLOBAL: devNull,
       GIT_NO_REPLACE_OBJECTS: "1",
       GIT_NO_LAZY_FETCH: "1",
+      GIT_ALLOW_PROTOCOL: "",
       GIT_TERMINAL_PROMPT: "0",
       GIT_OPTIONAL_LOCKS: "0",
       LC_ALL: "C",
@@ -71,7 +73,9 @@ function auditGit(cwd: string, env: NodeJS.ProcessEnv): AuditGit {
 
 /** Stdout of git with `args`, or null when it cannot run, fails or writes more than `cap`. */
 function run(git: AuditGit, args: readonly string[], cap: number, input?: string): Buffer | null {
-  const result = spawnSync("git", ["--no-replace-objects", ...args], {
+  // Command-line config: a repository's own config cannot turn the bare-repository check off.
+  const options = ["--no-replace-objects", "-c", "safe.bareRepository=explicit"];
+  const result = spawnSync("git", [...options, ...args], {
     cwd: git.cwd,
     env: git.env,
     input,
@@ -85,32 +89,46 @@ function text(git: AuditGit, args: readonly string[]): string | null {
   return run(git, args, TEXT_CAP)?.toString("utf8").trim() ?? null;
 }
 
-/** The commit `ref` names now, or null when it names none. */
-function commitOf(git: AuditGit, ref: string): string | null {
-  const oid = text(git, [
-    "rev-parse",
-    "--verify",
-    "--quiet",
-    "--end-of-options",
-    `${ref}^{commit}`,
-  ]);
+/** The commit `rev` (`HEAD` or an object id) names, or null when it names none. */
+function commitOf(git: AuditGit, rev: string | null): string | null {
+  if (rev === null) return null;
+  const args = ["rev-parse", "--verify", "--quiet", "--end-of-options", `${rev}^{commit}`];
+  const oid = text(git, args);
+  return oid !== null && OID.test(oid) ? oid : null;
+}
+
+/** The object the full ref `ref` itself names, or null: never a tag or branch of that name. */
+function exactRef(git: AuditGit, ref: string): string | null {
+  const oid = text(git, ["show-ref", "--verify", "--hash", ref]);
   return oid !== null && OID.test(oid) ? oid : null;
 }
 
 /**
- * The repository that holds `cwd`, `HEAD` resolved once to its commit and branch (null when
- * detached), and the commit `DEFAULT_BASE` names (null without one); null outside a work tree or
- * without a commit. Every later read takes these ids, never a ref again.
+ * The repository that holds `cwd`, `HEAD` resolved once: its branch (null when detached) and
+ * that branch ref's commit, and the commit the ref `DEFAULT_BASE` itself names (null without
+ * one); null outside a work tree or without a commit. Every later read takes these ids.
  */
 export function resolveHead(cwd: string, env: NodeJS.ProcessEnv): Head | null {
   const top = text(auditGit(cwd, env), ["rev-parse", "--show-toplevel"]);
   if (top === null || top === "") return null;
   const git = auditGit(top, env);
   const ref = text(git, ["symbolic-ref", "--quiet", "HEAD"]);
-  const commit = commitOf(git, "HEAD");
+  const commit = commitOf(git, ref === null ? "HEAD" : exactRef(git, ref));
   if (commit === null) return null;
   const branch = ref?.startsWith("refs/heads/") ? ref.slice("refs/heads/".length) : null;
-  return { git, commit, branch, base: commitOf(git, DEFAULT_BASE) };
+  return { git, commit, branch, base: commitOf(git, exactRef(git, DEFAULT_BASE)) };
+}
+
+const NAMES = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+
+/** A listing's bytes as text, or null when they are not valid UTF-8: no two names may alias. */
+function listingText(bytes: Buffer): string | null {
+  try {
+    return NAMES.decode(bytes);
+  } catch (error) {
+    if (error instanceof TypeError) return null;
+    throw error;
+  }
 }
 
 const ENTRY = /^(\d{6}) [a-z]+ ([0-9a-f]+) +(-|\d+)\t([^]+)$/;
@@ -129,9 +147,8 @@ function listTree(git: AuditGit, oid: string): TreeEntry[] | null {
   const cached = git.trees.get(oid);
   if (cached !== undefined) return cached;
   const out = run(git, ["ls-tree", "-z", "-l", oid], TREE_CAP);
-  const entries = out
-    ?.toString("utf8")
-    .split("\0")
+  const entries = (out === null ? null : listingText(out))
+    ?.split("\0")
     .filter((record) => record !== "")
     .map(treeEntry);
   const listed = entries?.every((entry) => entry !== null) ? entries : null;

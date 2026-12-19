@@ -258,20 +258,25 @@ authorizeHosted?, extraScan? })` (`packages/cli/src/evidence/audit-source.ts`, e
   request (`issue`, `commit`, the proof ids, `digest`: sha256 over the exact bytes of
   `evidence.json` and each transcript with path and size, and `destination`), or `{ skipped }`
   with a fixed reason that never quotes an input or an error. **Trust.** Only the policy
-  committed at `refs/remotes/origin/main` counts (as in #875), never the branch's: it must parse,
+  committed at the ref `refs/remotes/origin/main` itself counts (as in #875; never a tag or branch
+  of that name, `show-ref --verify`), never the branch's: it must parse,
   cover `.aletha/policy.json` by `protectedPaths` and name a `decisionModel`, the only
   destination; a branch that adds or swaps one changes nothing. The local tracker (task storage
   in the repository), a proof run (`ALETHA_EVIDENCE_RUN`), the gate (`ALETHA_GATE_JUDGE`,
   `ALETHA_GATE_ROOT`) and CI (`CI` other than `0` or `false`, `GITHUB_ACTIONS`) skip. A hosted
   provider (`typesafe`) needs `authorizeHosted: true` from the caller for this call; a loopback
   `local` provider, which has nothing to do with local mode, does not. No access lookup or
-  credential is read. **One commit.** `HEAD` is resolved once; the issue comes from the caller (a
-  positive safe decimal) or the base policy's `branchPrefix`. Every input is read as git objects
+  credential is read. **One commit.** `HEAD` is resolved once, to its branch and that branch ref's
+  commit; the issue comes from the caller (a positive safe decimal) or the base policy's
+  `branchPrefix`. Every input is read as git objects
   of that commit (`audit-git.ts`): trees listed by object id, each folder on the way a real tree,
   each blob a regular file sized by its tree entry before one `git cat-file --batch` reads it, so
   the work tree, the index, a dirty substitute, a symlink and a later commit never count. Git runs
-  with `PATH` and temp variables only, no system or global config, `--no-replace-objects` and
-  `GIT_NO_LAZY_FETCH`. The current root and folder rules apply (`unkeyedRootIssues`,
+  with `PATH` and temp variables only, no system or global config, `--no-replace-objects`,
+  `GIT_NO_LAZY_FETCH` and `GIT_ALLOW_PROTOCOL` empty (no transport at all, so a partial clone's
+  missing object stays missing on any git version) and `-c safe.bareRepository=explicit` (a bare
+  repository committed inside the work tree is never found as the repository). Tree names that
+  are not valid UTF-8 are unsafe. The current root and folder rules apply (`unkeyedRootIssues`,
   `parseEvidenceBundle`); `review.json`, summaries, usage, rounds, receipts and media are never
   read. Caps: 1 MiB for the base policy, the record and each transcript, 16 MiB together. A
   missing or oversize input, a symlink or other non-file at any level, a missing blob, invalid

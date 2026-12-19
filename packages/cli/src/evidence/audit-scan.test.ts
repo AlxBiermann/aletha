@@ -10,7 +10,10 @@ import { boundedMatcher, findSecretsInBytes, unsafePattern } from "./audit-scan.
 const REPO_ROOT = join(import.meta.dirname, "../../../..");
 const stage0 = (await import(
   pathToFileURL(join(REPO_ROOT, "tools/gate/checks/secrets.mjs")).href
-)) as { findSecretsInBytes: (buffer: Buffer) => unknown[] };
+)) as {
+  findSecretsInBytes: (buffer: Buffer) => unknown[];
+  SECRET_PATTERNS: readonly { family: string }[];
+};
 
 const alnum = (n: number) => "aZ0".repeat(n).slice(0, n);
 const upper = (n: number) => "K7".repeat(n).slice(0, n);
@@ -101,6 +104,13 @@ describe("secret scan parity", () => {
 
   it.each(Object.entries(NEAR_MISSES))("%s: no finding", (_, value) => {
     expect(findSecretsInBytes(Buffer.from(value))).toEqual([]);
+  });
+
+  it("has an example of every family Stage 0 knows, each found as that family", () => {
+    const found = Object.values(FAMILIES).flatMap((value) =>
+      findSecretsInBytes(Buffer.from(value)).map((f) => f.family),
+    );
+    expect(new Set(found)).toEqual(new Set(stage0.SECRET_PATTERNS.map((p) => p.family)));
   });
 
   it("names line, family and prefix only, as Stage 0, for several secrets in one text", () => {
