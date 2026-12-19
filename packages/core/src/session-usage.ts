@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { parseAdvisoryUsage } from "./advisory-usage.ts";
+import type { AdvisoryUsage } from "./advisory-usage.ts";
 import { EVIDENCE_ROOT, evidenceUsagePath } from "./evidence.ts";
 import { issueLines } from "./github-snapshot.ts";
 
@@ -38,8 +40,8 @@ export type ModelUsage = z.infer<typeof modelUsageSchema>;
 export type UsageLine = z.infer<typeof usageLineSchema>;
 
 /**
- * Invalid usage file or line; `issues` holds one problem each: `line <n>: <key>: <message>` from
- * `parseUsageFile`, `<key>: <message>` from `usageLine`.
+ * Invalid usage file or line. File problems start with `line <n>:`. Advisory errors use only
+ * constant descriptions: even a field name can hold private text.
  */
 export class UsageFileError extends Error {
   readonly issues: readonly string[];
@@ -245,35 +247,81 @@ export function usageLine(line: UsageLine): string {
   return `${JSON.stringify(result.data)}\n`;
 }
 
+const INVALID_CALL = "invalid advisory usage";
+
+/** One validated, canonical JSON line. No file I/O or call generation. */
+export function advisoryUsageLine(line: AdvisoryUsage): string {
+  const call = parseAdvisoryUsage(line);
+  if (!call) throw new UsageFileError([INVALID_CALL]);
+  return `${JSON.stringify(call)}\n`;
+}
+
+/** Preserve session diagnostics for legacy lines and incomplete headers without a payload. */
+function sessionCandidate(value: Json): boolean {
+  if ("callId" in value || "measurement" in value) return false;
+  return value.schema === 1 || Object.keys(value).every((key) => key === "schema" || key === "at");
+}
+
+function addCall(calls: Map<string, AdvisoryUsage>, value: unknown, issue?: number): string[] {
+  const call = parseAdvisoryUsage(value);
+  if (!call) return [INVALID_CALL];
+  if (issue !== undefined && call.issue !== issue)
+    return ["advisory usage belongs to another ticket"];
+  const first = calls.get(call.callId);
+  if (!first) calls.set(call.callId, call);
+  // Both objects came through the same strict schema, in schema key order.
+  else if (JSON.stringify(first) !== JSON.stringify(call)) return ["conflicting advisory call ID"];
+  return [];
+}
+
+function readLine(
+  raw: string,
+  latest: Map<string, UsageLine>,
+  calls: Map<string, AdvisoryUsage>,
+  issue?: number,
+): string[] {
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    return ["not JSON"];
+  }
+  if (isObject(value) && !sessionCandidate(value)) return addCall(calls, value, issue);
+  const result = usageLineSchema.safeParse(value);
+  if (!result.success) return issueLines(result.error.issues);
+  const line = result.data;
+  latest.set(`${line.harness}\0${line.session}`, line);
+  return [];
+}
+
+const MAX_PROBLEMS = 20;
+
 /**
- * The sessions of a usage file: per harness and session its last line, in the order of each
- * session's first line. The file is only ever appended to (a session that stops again appends its
- * new totals), so writers that stop at the same time never lose a line. Throws `UsageFileError`
- * naming each bad line by number: a line that is no JSON or does not match the line schema.
+ * Validate the entire append-only file, checking calls against the containing issue when known.
+ * First appearance orders both projections. Sessions update; calls can only replay unchanged.
  */
-export function parseUsageFile(text: string): UsageLine[] {
+export function parseUsageRecords(text: string, issue?: number) {
   const latest = new Map<string, UsageLine>();
+  const calls = new Map<string, AdvisoryUsage>();
   const issues: string[] = [];
-  text.split("\n").forEach((raw, index) => {
-    if (raw.trim() === "") return;
-    const where = `line ${String(index + 1)}`;
-    let value: unknown;
-    try {
-      value = JSON.parse(raw);
-    } catch (error) {
-      if (!(error instanceof SyntaxError)) throw error;
-      issues.push(`${where}: not JSON`);
-      return;
+  for (const [index, raw] of text.split("\n").entries()) {
+    if (raw.trim() === "") continue;
+    for (const problem of readLine(raw, latest, calls, issue)) {
+      const where = `line ${String(index + 1)}`;
+      if (issues.length === MAX_PROBLEMS) {
+        throw new UsageFileError([...issues, `${where}: further problems omitted`]);
+      }
+      issues.push(`${where}: ${problem}`);
     }
-    const result = usageLineSchema.safeParse(value);
-    if (!result.success) {
-      issues.push(...issueLines(result.error.issues).map((issue) => `${where}: ${issue}`));
-      return;
-    }
-    latest.set(`${result.data.harness}\0${result.data.session}`, result.data);
-  });
+  }
   if (issues.length > 0) throw new UsageFileError(issues);
-  return [...latest.values()];
+  return { sessions: [...latest.values()], calls: [...calls.values()] };
+}
+
+/** The latest snapshot per (harness, session), never advisory calls. A bad line voids the file. */
+export function parseUsageFile(text: string, issue?: number): UsageLine[] {
+  return parseUsageRecords(text, issue).sessions;
 }
 
 /**
@@ -282,7 +330,7 @@ export function parseUsageFile(text: string): UsageLine[] {
  */
 export function usageFileIssues(issue: number, text: string, root = EVIDENCE_ROOT): string[] {
   try {
-    parseUsageFile(text);
+    parseUsageRecords(text, issue);
     return [];
   } catch (error) {
     if (!(error instanceof UsageFileError)) throw error;

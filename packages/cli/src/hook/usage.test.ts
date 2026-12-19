@@ -11,7 +11,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { parseUsageFile } from "@aletha/core";
+import { advisoryUsageLine, parseUsageFile, parseUsageRecords } from "@aletha/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { initScratchGit } from "../testing/index.ts";
 import { stopHook } from "./stop.ts";
@@ -198,6 +198,72 @@ describe("recordUsage", () => {
       "hook stop: token usage not recorded: line 1: not JSON\n",
     );
     expect(lines(dir)).toEqual(["not json"]);
+  });
+});
+
+describe("mixed usage snapshots", () => {
+  const call = {
+    schema: 2,
+    callId: "12345678-9abc-4def-8123-456789abcdef",
+    issue: 7,
+    at: NOW.toISOString(),
+    provider: "local",
+    measurement: "unknown",
+  } as const;
+
+  it(
+    "a repeated stop appends only changed totals after a call without a trailing LF",
+    SLOW,
+    async () => {
+      const cwd = repo();
+      const file = sessionFile(CLAUDE);
+      const stdin = claudeStdin(file);
+      const stop = () =>
+        stopHook({ cwd, stdin, env: ENV, harness: "claude", config: "green.json" });
+      const allowed = { stdout: "", stderr: "" };
+      expect(await stop()).toEqual(allowed);
+      const path = join(cwd, BUNDLE_USAGE);
+      appendFileSync(path, advisoryUsageLine(call).trimEnd());
+      const before = readFileSync(path, "utf8");
+      expect(await stop()).toEqual(allowed);
+      expect(readFileSync(path, "utf8")).toBe(before);
+      appendFileSync(
+        file,
+        '\n{"type":"assistant","message":{"id":"msg_9","model":"claude-opus-5-5","usage":{"input_tokens":11}}}\n',
+      );
+      expect(await stop()).toEqual(allowed);
+      const after = readFileSync(path, "utf8");
+      expect(after.startsWith(`${before}\n`)).toBe(true);
+      expect(lines(cwd)).toHaveLength(3);
+      const { sessions, calls } = parseUsageRecords(after, 7);
+      expect(calls).toEqual([call]);
+      expect(sessions.map((s) => [s.harness, s.session, s.models[0]?.input])).toEqual([
+        ["claude", "s-claude", 21],
+      ]);
+    },
+  );
+
+  it("a foreign call prevents the append, not the green verdict", SLOW, async () => {
+    const cwd = repo("bot/7-probe", { usage: "local" });
+    const path = join(cwd, localUsagePath(7));
+    mkdirSync(dirname(path), { recursive: true });
+    const before = advisoryUsageLine({ ...call, issue: 8 });
+    writeFileSync(path, before);
+    expect(
+      await stopHook({
+        cwd,
+        stdin: claudeStdin(CLAUDE),
+        env: ENV,
+        harness: "claude",
+        config: "green.json",
+      }),
+    ).toEqual({
+      stdout: "",
+      stderr:
+        "hook stop: token usage not recorded: line 1: advisory usage belongs to another ticket\n",
+    });
+    expect(readFileSync(path, "utf8")).toBe(before);
+    expect(existsSync(join(cwd, BUNDLE_USAGE))).toBe(false);
   });
 });
 

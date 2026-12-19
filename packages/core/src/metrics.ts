@@ -410,7 +410,12 @@ function evidenceOf(commit: LoggedCommit, read: BundleReader, roots: readonly st
     evidence,
     evidenceIssues: passing.map(({ issue }) => issue),
     mediaEvidence: passing.some(({ media }) => media),
-    tokens: changeTokens(passing.flatMap(({ files }) => files?.usage?.() ?? [])),
+    tokens: changeTokens(
+      passing.flatMap(({ issue, files }) => {
+        const text = files?.usage?.();
+        return text == null ? [] : [{ issue, text }];
+      }),
+    ),
     rounds: changeRounds(passing.flatMap(({ files }) => files?.rounds?.() ?? [])),
   };
 }

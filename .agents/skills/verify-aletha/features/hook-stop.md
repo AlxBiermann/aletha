@@ -18,7 +18,7 @@ covers:
   - "fixtures/hook/repo/**"
   - "fixtures/hook/input/**"
   - "fixtures/usage/**"
-last_verified: 2026-12-17
+last_verified: 2026-12-19
 status: verified
 ---
 
@@ -134,7 +134,9 @@ local folder is unknown, so the stop goes through ungated` on stderr. Otherwise 
   that cannot be read or a broken usage file records nothing and adds one stderr line such as
   `hook stop: token usage not recorded: line 1: not JSON`, the verdict unchanged. The hook module
   exports this recording (`recordUsage`) for `aletha usage record` (#640), which records a ticket's
-  sessions the same way without a stop.
+  sessions the same way without a stop. Both check advisory calls against ticket N in either
+  location. Calls never replace a session snapshot or trigger an append. A foreign or malformed
+  call makes the file invalid; the stop still returns the gate's verdict.
 - Rounds (#865, `docs/architecture/break-rate.md`): every stop the gate judged on a ticket branch
   appends one line to `.aletha/evidence/<N>/rounds.jsonl` (`recordRound`,
   `packages/cli/src/hook/rounds.ts`), also with `"usage": "local"`:

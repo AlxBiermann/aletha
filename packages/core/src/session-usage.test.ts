@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { UsageFileError, parseUsageFile, sessionUsage, usageLine } from "./index.ts";
-import type { UsageLine } from "./index.ts";
+import {
+  UsageFileError,
+  advisoryUsageLine,
+  parseUsageFile,
+  parseUsageRecords,
+  sessionUsage,
+  usageLine,
+} from "./index.ts";
+import type { AdvisoryUsage, UsageLine } from "./index.ts";
 
 /** A Claude Code transcript: one message in two lines, a synthetic error, a broken line, two models. */
 const CLAUDE_TRANSCRIPT = [
@@ -171,6 +178,187 @@ describe("sessionUsage: omp session file", () => {
     ]);
     const own = fork.replace(',"parentSession":"s-omp"', "");
     expect(sessionUsage("omp", own)[0]?.input).toBe(203);
+  });
+});
+
+const dispatch = {
+  schema: 2,
+  callId: "12345678-9abc-4def-8123-456789abcdef",
+  issue: 7,
+  at: AT,
+  provider: "local",
+} as const;
+const measured = {
+  ...dispatch,
+  measurement: "measured",
+  model: "kev-1",
+  input: 6,
+  output: 1,
+} as const satisfies AdvisoryUsage;
+const unknown = {
+  ...dispatch,
+  callId: "12345678-9abc-4def-8123-456789abcdee",
+  measurement: "unknown",
+} as const satisfies AdvisoryUsage;
+
+describe("mixed usage identities", () => {
+  it("updates only the same harness/session and treats only the same call ID as a replay", () => {
+    const second = { ...measured, callId: "12345678-9abc-4def-8123-456789abcded" };
+    const zero = {
+      ...measured,
+      callId: "12345678-9abc-4def-8123-456789abcdec",
+      provider: "typesafe",
+      model: "jev-1.14.0",
+      input: 0,
+      output: 0,
+    } as const;
+    const replay = Object.fromEntries(Object.entries(measured).reverse());
+    const text = [
+      usageLine(line("same")),
+      advisoryUsageLine(measured),
+      usageLine(line("same", 3, "omp")),
+      advisoryUsageLine(unknown),
+      advisoryUsageLine(second),
+      usageLine(line("same", 9)),
+      advisoryUsageLine(measured),
+      advisoryUsageLine(zero),
+      JSON.stringify(replay),
+    ].join("");
+    const sessions = [line("same", 9), line("same", 3, "omp")];
+    expect(parseUsageRecords(text, 7)).toEqual({
+      sessions,
+      calls: [measured, unknown, second, zero],
+    });
+    expect(parseUsageFile(text)).toEqual(sessions);
+    expect(parseUsageFile(advisoryUsageLine(unknown), 7)).toEqual([]);
+  });
+});
+
+describe("advisory usage rejection", () => {
+  const marker = "private-marker";
+  const invalid: [string, object][] = [
+    ["unknown version", { schema: 3 }],
+    ["legacy version", { schema: 1 }],
+    ["fake harness", { harness: "advisory" }],
+    ["bad ID", { callId: marker }],
+    ["nil UUID", { callId: "00000000-0000-0000-0000-000000000000" }],
+    ["noncanonical UUID", { callId: measured.callId.toUpperCase() }],
+    ["zero issue", { issue: 0 }],
+    ["fractional issue", { issue: 1.5 }],
+    ["unsafe issue", { issue: 2 ** 53 }],
+    ["local time", { at: "2026-12-04T10:00:00+01:00" }],
+    ["invalid calendar date", { at: "2026-02-30T10:00:00Z" }],
+    ["unbounded precision", { at: `2026-12-04T10:00:00.${"1".repeat(100)}Z` }],
+    ["other provider", { provider: marker }],
+    ["unknown measurement tag", { measurement: marker }],
+    ["unknown with counts and model", { measurement: "unknown" }],
+    ["private key", { [marker]: "value" }],
+    ["private value", { state: marker }],
+    ["extra cost", { cost: 0 }],
+    ["extra cache field", { cacheRead: 0 }],
+    ["prototype key", { ["__proto__"]: marker }],
+    ["constructor key", { constructor: marker }],
+  ];
+
+  function rejects(value: object) {
+    expect(issuesOf(() => advisoryUsageLine(value as AdvisoryUsage))).toEqual([
+      "invalid advisory usage",
+    ]);
+    const text = `${usageLine(line("s"))}\n${JSON.stringify(value)}\n`;
+    expect(issuesOf(() => parseUsageRecords(text))).toEqual(["line 3: invalid advisory usage"]);
+    expect(issuesOf(() => parseUsageFile(text))).toEqual(["line 3: invalid advisory usage"]);
+  }
+
+  it("accepts the control on both sides of the boundary", () => {
+    expect(parseUsageRecords(advisoryUsageLine(measured), 7).calls).toEqual([measured]);
+  });
+
+  it.each(invalid)("rejects %s without reflecting input", (_, patch) => {
+    rejects({ ...measured, ...patch });
+  });
+
+  it.each(Object.keys(measured))("requires %s", (key) => {
+    const value = { ...measured };
+    Reflect.deleteProperty(value, key);
+    rejects(value);
+  });
+
+  for (const key of ["input", "output"]) {
+    it.each([-1, 0.1, 2 ** 53, "1", null])(`rejects invalid ${key} %s`, (value) => {
+      rejects({ ...measured, [key]: value });
+    });
+  }
+
+  it.each([
+    "",
+    "jev-latest",
+    "JEV-PREVIEW",
+    "kev-latest",
+    "x".repeat(129),
+    "do something",
+    "m\nnext",
+    "m\r",
+    "m\u2028next",
+    "m\u001b[0m",
+    "=sum",
+    "+formula",
+    "-formula",
+    "@formula",
+    "m,x",
+    "m=x",
+    "m;x",
+    "https://example.invalid",
+    "example.invalid",
+    "/tmp/file",
+    "a\\b",
+  ])("rejects unsafe model %#", (model) => {
+    rejects({ ...measured, model });
+  });
+
+  it.each([{ input: 0 }, { output: 0 }, { model: "kev-1" }, { reason: marker }])(
+    "forbids extra unknown-usage data %#",
+    (patch) => {
+      rejects({ ...unknown, ...patch });
+    },
+  );
+
+  it("rejects hidden and inherited fields before serialization", () => {
+    const hidden = Object.defineProperty({ ...measured }, marker, { value: 1 });
+    const inherited = Object.create(measured) as AdvisoryUsage;
+    for (const value of [hidden, inherited]) {
+      expect(issuesOf(() => advisoryUsageLine(value))).toEqual(["invalid advisory usage"]);
+    }
+  });
+
+  it.each([
+    { ...measured, output: 2 },
+    { ...measured, input: 7 },
+    { ...measured, model: marker },
+    { ...measured, issue: 8 },
+    { ...measured, provider: "typesafe" },
+    { ...measured, at: "2026-12-04T11:00:00Z" },
+    { ...dispatch, measurement: "unknown" },
+  ])("rejects conflicting reuse of the ID across intervening sessions %#", (changed) => {
+    const text = advisoryUsageLine(measured) + usageLine(line("s")) + JSON.stringify(changed);
+    expect(issuesOf(() => parseUsageRecords(text))).toEqual([
+      "line 3: conflicting advisory call ID",
+    ]);
+    expect(issuesOf(() => parseUsageFile(text))).toEqual(["line 3: conflicting advisory call ID"]);
+  });
+
+  it("checks membership even for an unknown measurement after a good snapshot", () => {
+    const text = usageLine(line("s")) + advisoryUsageLine(unknown);
+    expect(issuesOf(() => parseUsageFile(text, 8))).toEqual([
+      "line 2: advisory usage belongs to another ticket",
+    ]);
+  });
+
+  it("bounds diagnostics for large untrusted fields and repeated invalid lines", () => {
+    const raw = JSON.stringify({ ...measured, [marker.repeat(1000)]: marker });
+    const problems = issuesOf(() => parseUsageFile(`${raw}\n`.repeat(1000)));
+    expect(problems.join("\n")).not.toContain(marker);
+    expect(problems.join("\n").length).toBeLessThan(1024);
+    expect(problems.at(-1)).toMatch(/^line \d+: further problems omitted$/);
   });
 });
 

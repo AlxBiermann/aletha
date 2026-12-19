@@ -11,6 +11,8 @@ function line(session: string, models: readonly ModelUsage[], harness = "omp"): 
   return `${JSON.stringify({ schema: 1, session, harness, at, models })}\n`;
 }
 
+const files = (...texts: string[]) => texts.map((text, index) => ({ issue: index + 1, text }));
+
 describe("the tokens of a change", () => {
   it("token sums: every count, the last line per session, every session of every file", () => {
     const counts = { model: "opus", input: 1, output: 20, cacheRead: 300, cacheWrite: 4000 };
@@ -20,7 +22,7 @@ describe("the tokens of a change", () => {
       line("s2", [model("sonnet", 10, 0.1), model("opus", 5, 0.05)], "claude"),
     ].join("");
     const second = line("s3", [model("haiku", 7, 0.001)]);
-    expect(changeTokens([first, second])).toEqual({
+    expect(changeTokens(files(first, second))).toEqual({
       total: 4322 + 10 + 5 + 7,
       byModel: [
         { model: "opus", tokens: 4322 + 5 },
@@ -33,7 +35,7 @@ describe("the tokens of a change", () => {
 
   it("token cost is null when one model of one session has none", () => {
     const text = line("s1", [model("opus", 3, 0.2)]) + line("s2", [model("opus", 4, null)]);
-    expect(changeTokens([text])).toEqual({
+    expect(changeTokens(files(text))).toEqual({
       total: 7,
       byModel: [{ model: "opus", tokens: 7 }],
       cost: null,
@@ -42,25 +44,27 @@ describe("the tokens of a change", () => {
 
   it("no tokens without a session: no file, an empty one, an invalid one", () => {
     expect(changeTokens([])).toBeNull();
-    expect(changeTokens([""])).toBeNull();
-    expect(changeTokens(["not json\n"])).toBeNull();
-    expect(changeTokens(["not json\n", line("s1", [model("opus", 2, null)])])).toMatchObject({
+    expect(changeTokens(files(""))).toBeNull();
+    expect(changeTokens(files("not json\n"))).toBeNull();
+    expect(changeTokens(files("not json\n", line("s1", [model("opus", 2, null)])))).toMatchObject({
       total: 2,
     });
   });
 
   it("a session that used no model counts as zero tokens, not as none", () => {
-    expect(changeTokens([line("s1", [])])).toEqual({ total: 0, byModel: [], cost: 0 });
+    expect(changeTokens(files(line("s1", [])))).toEqual({ total: 0, byModel: [], cost: 0 });
   });
 
   it("token cost: summed without float noise, rounded half up to four decimals", () => {
     const cost = (...costs: number[]) =>
-      changeTokens([
-        line(
-          "s1",
-          costs.map((value, i) => model(`m${String(i)}`, 1, value)),
+      changeTokens(
+        files(
+          line(
+            "s1",
+            costs.map((value, i) => model(`m${String(i)}`, 1, value)),
+          ),
         ),
-      ])?.cost;
+      )?.cost;
     expect(cost(0.1, 0.2)).toBe(0.3);
     expect(cost(0.00015)).toBe(0.0002);
     expect(cost(0.00014999)).toBe(0.0001);
@@ -68,7 +72,9 @@ describe("the tokens of a change", () => {
   });
 
   it("token cells: model=tokens joined by ;, empty without tokens", () => {
-    const tokens = changeTokens([line("s1", [model("opus", 3, null), model("haiku", 1, null)])]);
+    const tokens = changeTokens(
+      files(line("s1", [model("opus", 3, null), model("haiku", 1, null)])),
+    );
     expect(tokensByModelCell(tokens)).toBe("opus=3;haiku=1");
     expect(tokensByModelCell(null)).toBe("");
   });

@@ -7,7 +7,7 @@ import {
   sessionUsage,
   usageLine,
 } from "@aletha/core";
-import type { ModelUsage, UsageHarness } from "@aletha/core";
+import type { UsageHarness } from "@aletha/core";
 import { hookObject } from "./codecs.ts";
 import type { Harness } from "./codecs.ts";
 
@@ -62,13 +62,14 @@ function sessionOf(stdin: string): { id: string; file: string; format: UsageHarn
   return null;
 }
 
-/** The models of the session's last line in the usage file at `file`, or null when it has none. */
-function lastModels(file: string, format: UsageHarness, session: string): ModelUsage[] | null {
-  if (!existsSync(file)) return null;
-  const line = parseUsageFile(readFileSync(file, "utf8")).find(
+/** Compare only this session, but refuse to append to an invalid or foreign usage file. */
+function previous(file: string, issue: number, format: UsageHarness, session: string) {
+  if (!existsSync(file)) return { models: undefined, separator: "" };
+  const text = readFileSync(file, "utf8");
+  const line = parseUsageFile(text, issue).find(
     (entry) => entry.harness === format && entry.session === session,
   );
-  return line?.models ?? null;
+  return { models: line?.models, separator: text !== "" && !text.endsWith("\n") ? "\n" : "" };
 }
 
 function message(error: unknown): string {
@@ -95,12 +96,13 @@ export function recordUsage(options: RecordUsageOptions): string {
     if (models.length === 0) return "";
     const path = ticket.local ? localUsagePath(ticket.issue) : evidenceUsagePath(ticket.issue);
     const file = join(root, path);
-    const last = lastModels(file, session.format, session.id);
-    if (JSON.stringify(last) === JSON.stringify(models)) return "";
+    const last = previous(file, ticket.issue, session.format, session.id);
+    if (JSON.stringify(last.models) === JSON.stringify(models)) return "";
     const at = (options.now ?? new Date()).toISOString();
     const harness = session.format;
     mkdirSync(dirname(file), { recursive: true });
-    appendFileSync(file, usageLine({ schema: 1, session: session.id, harness, at, models }));
+    const line = usageLine({ schema: 1, session: session.id, harness, at, models });
+    appendFileSync(file, last.separator + line);
     return "";
   } catch (error) {
     return `hook stop: token usage not recorded: ${message(error)}\n`;
