@@ -4,21 +4,24 @@
 // gh login by login and storage, files by path, the keychain by exit code, variables by name), and
 // judges the claim with a pure function: exit 1 when the session claims a tier it does not have.
 // See docs/architecture/agent-sessions.md.
-import { accessSync, constants, existsSync, readdirSync, realpathSync, statSync } from "node:fs";
+import { accessSync, constants, existsSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, join, sep } from "node:path";
 import { run } from "../lib/sh.mjs";
-import { appConfigPath, readAppConfig } from "./app-token.mjs";
+import { AppConfigError, appConfigPath, readAppConfig } from "./app-token.mjs";
 import {
   BIN_DIR,
   GITHUB_URL,
   SESSION_ENV,
   TOKEN_VAR,
+  accessibleFile,
   gitHelperFinding,
   githubHeaders,
   headerFinding,
   netrcFinding,
   probeGhLogin,
+  probePath,
+  realOrNull,
 } from "./session-check.mjs";
 
 /** The tiers, weakest first. */
@@ -34,31 +37,14 @@ const PROBE_TIMEOUT_MS = 30_000;
 const NOT_A_KEY = /^(known_hosts.*|config|authorized_keys.*|.*\.pub)$/;
 
 function readable(file) {
-  try {
-    accessSync(file, constants.R_OK);
-    return statSync(file).isFile();
-  } catch {
-    return false;
-  }
-}
-
-function realOrNull(path) {
-  try {
-    return realpathSync(path);
-  } catch {
-    return null;
-  }
+  return accessibleFile(file, constants.R_OK);
 }
 
 /** The first executable `gh` on `path`, or null. */
 function firstGh(path) {
   for (const dir of (path ?? "").split(delimiter).filter(Boolean)) {
-    try {
-      accessSync(join(dir, "gh"), constants.X_OK);
-      return join(dir, "gh");
-    } catch {
-      // not here
-    }
+    const file = join(dir, "gh");
+    if (probePath(file, accessSync, constants.X_OK) !== null) return file;
   }
   return null;
 }
@@ -74,14 +60,11 @@ function keychainFinding(platform) {
 
 /** Readable files in `~/.ssh` other than public keys, `known_hosts`, `config`; by name, never opened. */
 function sshKeyFinding(home) {
-  let names;
-  try {
-    names = readdirSync(join(home, ".ssh"));
-  } catch {
-    return null;
-  }
+  const dir = join(home, ".ssh");
+  const names = probePath(dir, readdirSync);
+  if (names === null) return null;
   const keys = names.filter((name) => !NOT_A_KEY.test(name));
-  const found = keys.filter((name) => readable(join(home, ".ssh", name)));
+  const found = keys.filter((name) => readable(join(dir, name)));
   return found.length > 0 ? found.sort().join(", ") : null;
 }
 
@@ -98,17 +81,20 @@ function dockerFinding(env, home) {
 
 /** The App's token source per the App config: `key` or `file` (each readable or not), or `none`. */
 function appSource(env) {
+  const file = appConfigPath(env);
+  let config;
   try {
-    const config = readAppConfig(appConfigPath(env));
-    const path = config.tokenFile ?? config.privateKeyFile;
-    return {
-      kind: config.tokenFile === undefined ? "key" : "file",
-      path,
-      readable: readable(path),
-    };
-  } catch {
-    return { kind: "none" };
+    config = readAppConfig(file);
+  } catch (error) {
+    if (error instanceof AppConfigError) return { kind: "none" };
+    throw error;
   }
+  const path = config.tokenFile ?? config.privateKeyFile;
+  return {
+    kind: config.tokenFile === undefined ? "key" : "file",
+    path,
+    readable: readable(path),
+  };
 }
 
 /** Whether the git common dir of `root` lies inside its working tree (a standalone clone). */
