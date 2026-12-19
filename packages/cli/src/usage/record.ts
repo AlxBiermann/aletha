@@ -6,13 +6,16 @@ import { evidenceUsagePath, issueFromBranch } from "@aletha/core";
 import { localUsagePath, recordUsage } from "../hook/index.ts";
 import { LocalError, stateRoot } from "../local/index.ts";
 import { DEFAULT_POLICY_PATH, readPolicyFile } from "../policy/index.ts";
+import { importPending, stagePending } from "./advisory.ts";
+import type { AdvisoryCall, PendingImport, StageOutcome } from "./advisory.ts";
 import { findSessions } from "./sessions.ts";
 import type { FoundSessions, SessionFile, SessionQuery } from "./sessions.ts";
 import { findSubagentSessions } from "./subagents.ts";
 
 // `aletha usage record` (#640): the token usage of a ticket's sessions recorded without a stop, so
 // that a command run right before the ticket's last commit (`ship`'s evidence commit) gets the
-// usage of the work since each session's last stop into it (docs/architecture/usage.md).
+// usage of the work since each session's last stop into it (docs/architecture/usage.md). The same
+// run imports the advisory calls its work context staged (#1126, `advisory.ts`).
 
 export interface RecordSessionsOptions {
   /** Where the command runs: inside the ticket's work tree. */
@@ -48,18 +51,38 @@ function git(args: readonly string[], cwd: string, env: NodeJS.ProcessEnv): stri
 }
 
 /**
- * When `branch` was created: the time of the oldest entry of its reflog (`git worktree add -b`,
- * `git switch -c`). Refused without a reflog, which would leave the window open to every older
- * session of the work tree.
+ * The oldest entry of the reflog of `branch` (`git worktree add -b`, `git switch -c`): when the
+ * branch was created, and as `instance` that time with the commit it was created at, which a
+ * branch of the same name created again does not share. Null without a reflog.
  */
-function branchCreated(root: string, branch: string, env: NodeJS.ProcessEnv): Date {
-  const reflog = ["reflog", "show", "--date=unix", "--format=%gd", `refs/heads/${branch}`];
+function firstEntry(root: string, branch: string, env: NodeJS.ProcessEnv) {
+  const reflog = ["reflog", "show", "--date=unix", "--format=%gd %H", `refs/heads/${branch}`];
   const oldest = git(reflog, root, env).split("\n").at(-1) ?? "";
-  const seconds = /@\{([0-9]+)\}$/.exec(oldest)?.[1];
-  if (seconds === undefined) {
-    throw new RecordRefusal(`branch ${branch} has no reflog to date its creation; pass --since`);
+  const [, seconds, commit] = /@\{([0-9]+)\} ([0-9a-f]+)$/.exec(oldest) ?? [];
+  if (seconds === undefined || commit === undefined) return null;
+  return { created: new Date(Number(seconds) * 1000), instance: `${seconds} ${commit}` };
+}
+
+/**
+ * Where the recording window starts and which instance of `branch` is checked out. Without
+ * `since` the window starts when the branch was created: refused without a reflog, which would
+ * leave the window open to every older session of the work tree. With `since`, a branch whose
+ * reflog git cannot read has no instance: nothing can have been staged for it.
+ */
+function windowOf(work: { root: string; branch: string }, env: NodeJS.ProcessEnv, since?: Date) {
+  if (since === undefined) {
+    const first = firstEntry(work.root, work.branch, env);
+    if (first !== null) return { since: first.created, instance: first.instance };
+    throw new RecordRefusal(
+      `branch ${work.branch} has no reflog to date its creation; pass --since`,
+    );
   }
-  return new Date(Number(seconds) * 1000);
+  try {
+    return { since, instance: firstEntry(work.root, work.branch, env)?.instance ?? null };
+  } catch (error) {
+    if (!(error instanceof RecordRefusal)) throw error;
+    return { since, instance: null };
+  }
 }
 
 /** The work trees of the repository at `root`: `git worktree list`, the main one first. */
@@ -127,11 +150,16 @@ function recordEach(
   });
 }
 
-/** The command's output once the sessions are found and recorded; `failed`: stderr lines. */
+/**
+ * The command's output once the sessions are found and recorded and the staged calls imported;
+ * `failed`: the stderr lines of sessions. An imported call is no session: it changes neither the
+ * count nor the warning of a run that found none.
+ */
 function outcome(
   found: FoundSessions,
   failed: readonly string[],
   where: { root: string; since: Date; path: string; allowNone: boolean },
+  calls: PendingImport,
 ): RecordSessionsOutput {
   const { sessions, notes } = found;
   const since = where.since.toISOString();
@@ -139,8 +167,52 @@ function outcome(
   const stdout = `usage record: ${count} since ${since} read into ${where.path}\n`;
   const none = sessions.length === 0 ? [`no session of ${where.root} since ${since}`] : [];
   const warnings = [...notes, ...none].map((note) => `usage record: ${note}\n`);
-  const ok = failed.length === 0 && (none.length === 0 || where.allowNone);
-  return { exitCode: ok ? 0 : 1, stdout, stderr: [...warnings, ...failed].join("") };
+  const refused = [...failed, ...calls.failed];
+  const ok = refused.length === 0 && (none.length === 0 || where.allowNone);
+  return {
+    exitCode: ok ? 0 : 1,
+    stdout: stdout + calls.stdout.join(""),
+    stderr: [...warnings, ...calls.warnings, ...refused].join(""),
+  };
+}
+
+/** The work tree around `cwd`, its state root and its checked-out ticket; refused off a ticket branch. */
+function workOf(cwd: string, env: NodeJS.ProcessEnv, home: string) {
+  const root = git(["rev-parse", "--show-toplevel"], cwd, env);
+  const state = stateOf(root, env, home);
+  return { root, state, ...ticketOf(root, state, env) };
+}
+
+/** A work context that calls can be staged for. */
+export interface AdvisoryBinding {
+  /** The ticket the staged calls are charged to. */
+  readonly issue: number;
+  /** Stages one dispatched call for that ticket; anything but `staged` staged nothing. */
+  readonly stage: (call: AdvisoryCall) => StageOutcome;
+}
+
+/**
+ * Binds advisory usage to the work context around `cwd` as it is now: the work tree, its state
+ * root and policy, and the checked-out ticket branch with its instance. Calls staged through the
+ * binding stay that ticket's whatever is checked out later; `aletha usage record` imports them
+ * when it runs in the same work tree on the same branch instance. Null when there is no such
+ * context (no git work tree, no usable policy, a detached HEAD, no ticket branch, no reflog):
+ * the call is unattached and nothing is written. Reads git and the policy, writes nothing.
+ */
+export function bindAdvisoryUsage(
+  options: Pick<RecordSessionsOptions, "cwd" | "env" | "home">,
+): AdvisoryBinding | null {
+  const env = options.env ?? process.env;
+  try {
+    const work = workOf(options.cwd, env, options.home ?? homedir());
+    const first = firstEntry(work.root, work.branch, env);
+    if (first === null) return null;
+    const context = { ...work, instance: first.instance };
+    return { issue: work.issue, stage: (call) => stagePending(context, call) };
+  } catch (error) {
+    if (!(error instanceof RecordRefusal)) throw error;
+    return null;
+  }
 }
 
 /**
@@ -149,24 +221,30 @@ function outcome(
  * `since` to the ticket's usage file, as the stop hook would at a stop of each (`recordUsage`): a
  * session whose totals equal its last line gets no new one. The policy and the usage file are the
  * state root's (`stateRoot`): in local mode the local folder's, named by their paths there. Files
- * the file system refuses are skipped with a stderr line. Exit 1 when it refuses (no ticket
- * branch, no usable policy, no reflog, a relative `ALETHA_HOME`), finds no session (unless
- * `allowNone`), or a session could not be recorded; the other sessions are recorded all the same.
+ * the file system refuses are skipped with a stderr line. Then it imports the advisory calls
+ * staged for this work tree's ticket branch (`importPending`), one stdout line per usage file
+ * that got calls. Exit 1 when it refuses (no ticket branch, no usable policy, no reflog, a
+ * relative `ALETHA_HOME`), finds no session (unless `allowNone`), or a session could not be
+ * recorded or a staged call not imported; the others are recorded all the same.
  */
 export function recordSessions(options: RecordSessionsOptions): RecordSessionsOutput {
   const env = options.env ?? process.env;
   const home = options.home ?? homedir();
   try {
-    const root = git(["rev-parse", "--show-toplevel"], options.cwd, env);
-    const state = stateOf(root, env, home);
-    const { issue, local, branch } = ticketOf(root, state, env);
-    const since = options.since ?? branchCreated(root, branch, env);
+    const work = workOf(options.cwd, env, home);
+    const { root, state, issue, local } = work;
+    const { since, instance } = windowOf(work, env, options.since);
     const found = findAll({ home, root, since, env });
     const ticket = { issue, local };
     const failed = recordEach(found.sessions, { root, state }, ticket, options.now ?? new Date());
+    const calls: PendingImport =
+      instance === null
+        ? { stdout: [], warnings: [], failed: [] }
+        : importPending({ ...work, instance }, since);
     const file = local ? localUsagePath(issue) : evidenceUsagePath(issue);
     const path = state === root ? file : join(state, file);
-    return outcome(found, failed, { root, since, path, allowNone: options.allowNone === true });
+    const where = { root, since, path, allowNone: options.allowNone === true };
+    return outcome(found, failed, where, calls);
   } catch (error) {
     if (!(error instanceof RecordRefusal)) throw error;
     return { exitCode: 1, stdout: "", stderr: `usage record: ${error.message}\n` };
