@@ -149,7 +149,13 @@ async function ask(policy: Policy, request: CorrectionSuggestionRequest): Promis
   };
 }
 
-async function advise(note: string, file: string | undefined): Promise<Advice> {
+async function advise({ note, file }: SuggestOptions, excess: number): Promise<Advice> {
+  if (excess > 0) {
+    throw refusal(
+      `${String(excess)} unexpected argument(s) after the options`,
+      'quote the note as one argument: --note "<one sentence>"',
+    );
+  }
   if (!/\S/.test(note)) {
     throw refusal("--note is blank", 'describe the mistake: --note "<one sentence>"');
   }
@@ -164,11 +170,15 @@ async function advise(note: string, file: string | undefined): Promise<Advice> {
  * `aletha correct suggest --note <sentence> [--file <path>]`: exactly one stdout line and exit 0
  * (`<class> p=<p>`, `no class fits` or `skipped: <reason>`), the decision records of a printed
  * class on stderr; bad input, an unusable policy or queue is refused on stderr with exit 1 before
- * anything is sent. Reads only; the note is never printed.
+ * anything is sent. Reads only; the note is never printed, so `excess` is the count of arguments
+ * left over after the options (an unquoted note), never their text.
  */
-export async function runCorrectSuggest({ note, file }: SuggestOptions): Promise<SuggestOutcome> {
+export async function runCorrectSuggest(
+  options: SuggestOptions,
+  excess = 0,
+): Promise<SuggestOutcome> {
   try {
-    const { line, decisions = [], usage } = await advise(note, file);
+    const { line, decisions = [], usage } = await advise(options, excess);
     for (const record of decisions) console.error(record);
     console.log(line);
     return { exitCode: 0, usage };

@@ -1,5 +1,5 @@
 // Driver of features/correct-suggest.md: `aletha correct suggest`. Contract: ../SKILL.md.
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
@@ -57,11 +57,24 @@ function offered() {
   }));
 }
 
-/** A fresh repository under its own home with the fixture queue and a policy, opted in by `url`. */
-function repository(url) {
+/** Writes the fixture queue and the policy into `root`, opted in when `url` is set. */
+function alethaFiles(root, url) {
+  mkdirSync(join(root, ".aletha"), { recursive: true });
+  const policy = JSON.parse(readFileSync(join(FIXTURES, POLICY), "utf8"));
+  if (url) policy.decisionModel = { provider: "local", model: ALIAS, baseUrl: url };
+  writeFileSync(join(root, ".aletha/policy.json"), JSON.stringify(policy));
+  copyFileSync(join(FIXTURES, QUEUE), join(root, ".aletha/corrections.jsonl"));
+}
+
+/**
+ * A fresh repository under its own home with the fixture queue and a policy opted in by `url`.
+ * Without `url` the work tree's policy names no model while the local folder's names `other`:
+ * only the work tree's opt-out keeps the stub unasked.
+ */
+function repository(url, other) {
   const home = makeTempDir();
   const cwd = join(home, "repo");
-  mkdirSync(join(cwd, ".aletha"), { recursive: true });
+  mkdirSync(cwd);
   const env = {
     PATH: ENV.PATH,
     HOME: home,
@@ -71,10 +84,18 @@ function repository(url) {
     NO_COLOR: "1",
   };
   initScratchGit({ cwd, env, branch: "main", quiet: true });
-  const policy = JSON.parse(readFileSync(join(FIXTURES, POLICY), "utf8"));
-  if (url) policy.decisionModel = { provider: "local", model: ALIAS, baseUrl: url };
-  writeFileSync(join(cwd, ".aletha/policy.json"), JSON.stringify(policy));
-  copyFileSync(join(FIXTURES, QUEUE), join(cwd, ".aletha/corrections.jsonl"));
+  if (!url) {
+    // Asked before the work tree has a policy: then the CLI names the folder it would use.
+    const named = spawnSync(process.execPath, [BIN, "local", "path"], {
+      cwd,
+      env,
+      encoding: "utf8",
+    });
+    const folder = /no local folder \((.+)\);/.exec(named.stderr)?.[1];
+    if (!folder) throw new DriveFailure(`aletha local path named no folder: ${named.stderr}`);
+    alethaFiles(folder, other);
+  }
+  alethaFiles(cwd, url);
   return { home, cwd, env };
 }
 
@@ -92,8 +113,8 @@ function files(dir, prefix = "") {
 }
 
 /** Runs the command in a fresh repository; exact stdout, stderr and exit, no file changed. */
-async function suggest(label, url, expected) {
-  const { home, cwd, env } = repository(url);
+async function suggest(label, url, expected, other) {
+  const { home, cwd, env } = repository(url, other);
   const before = files(home);
   console.log(`## ${label}\n$ aletha correct suggest --note "${NOTE}"`);
   const child = spawn(process.execPath, [BIN, "correct", "suggest", "--note", NOTE], { cwd, env });
@@ -212,9 +233,8 @@ export default async function drive() {
   await once(server, "listening");
   try {
     const url = `http://127.0.0.1:${server.address().port}`;
-    await suggest("off: the policy names no decision model", null, {
-      out: "skipped: not configured\n",
-    });
+    const off = "off: the work tree's policy names no model, its local folder's names the stub";
+    await suggest(off, null, { out: "skipped: not configured\n" }, url);
     if (requests.length !== 0) throw new DriveFailure("off: unexpected request");
     console.log("stub saw no request\n");
     let cwd = await suggest("both orders agree", url, {

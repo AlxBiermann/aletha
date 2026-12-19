@@ -5,6 +5,7 @@ covers:
   - "packages/core/src/correction-shortlist.ts"
   - "packages/core/src/correction-suggest.ts"
   - "fixtures/corrections/suggest/**"
+  - "fixtures/decide/doctor-policy.json"
 last_verified: 2026-12-19
 status: verified
 ---
@@ -27,9 +28,10 @@ status: verified
   (invalid JSON, a schema problem, a dangling link) exits 1 with
   `correct suggest: invalid policy; nothing sent` and
   `fix: run aletha policy check .aletha/policy.json from the <work tree root|repository's local folder>`;
-  the next location is never tried. A relative `ALETHA_HOME`, or a policy file outside any work
-  tree, exits 1 with `correct suggest: cannot locate policy; nothing sent`. `--file` selects a
-  queue only: a policy next to that file plays no part.
+  the next location is never tried. A relative `ALETHA_HOME` in a work tree without a policy of
+  its own, or a policy file outside any work tree, exits 1 with
+  `correct suggest: cannot locate policy; nothing sent`. `--file` selects a queue only: a policy
+  next to that file plays no part.
 - Queue. The one `report` reads: `.aletha/corrections.jsonl` under the state root, or `--file`
   relative to the working directory. A missing or empty queue, or one whose classes are all
   `unclassified`, `dismissed`, `revert` or `workaround-comment`, prints `no class fits` and exits 0
@@ -38,7 +40,10 @@ status: verified
   `fix: run aletha correct check (with the same --file, if any) and correct each line it names`;
   the lines themselves are left to `check`, because the JSON parser's message quotes the line.
   A missing `--note` is commander's `error: required option '--note <note>' not specified`; a
-  blank one exits 1 with `correct suggest: --note is blank; nothing sent`.
+  blank one exits 1 with `correct suggest: --note is blank; nothing sent`, and a note that is not
+  quoted as one argument with
+  `correct suggest: <n> unexpected argument(s) after the options; nothing sent`, which counts the
+  extra words and does not repeat them.
 - Request. One `POST /v1/systemone` through the `decide` entry
   (`packages/cli/src/decide/index.ts`), with the body `model` (the configured name), `state`
   (`{"note":"<the note>"}` as JSON text) and `questions`: `forward` and `reverse`, two Choices
@@ -94,7 +99,8 @@ selected options, and the stub adds probability 0 for every other option the req
 asserts stdout, stderr and the exit code exactly, and that no file under the home was written,
 changed or removed:
 
-- off, the policy without `decisionModel`: `skipped: not configured`, no request;
+- off, the work tree's policy without `decisionModel` while the policy in the repository's local
+  folder names the stub: `skipped: not configured`, no request;
 - agreement, both orders selecting `missing-evidence` at 0.94 and 0.7 with low confidence:
   `missing-evidence p=0.7` and the four `decision:` lines naming `kev-1.0`, not the alias
   `kev-latest`;
@@ -130,3 +136,7 @@ name or the repository's path.
   one drifts this map too: drive `correct-suggest` again. The pure selection and agreement rules
   live in `packages/core/src/correction-shortlist.ts` and `correction-suggest.ts` with their own
   tests; a change there changes what this drive's stub sees.
+- This map does not cover `packages/cli/src/decide/**`: the transport, its skip reasons and the
+  loopback rule belong to the map `decide-doctor.md`. A change there can still change a line of
+  this drive (`skipped: HTTP 503`, the request's fields); `suggest.test.ts` pins the same lines
+  and runs with the suite.

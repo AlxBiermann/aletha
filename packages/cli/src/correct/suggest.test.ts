@@ -333,6 +333,11 @@ describe("suggest before dispatch", () => {
       ["--note", " \t\n"],
       'correct suggest: --note is blank; nothing sent\nfix: describe the mistake: --note "<one sentence>"\n',
     ],
+    [
+      "an unquoted note without repeating its words",
+      ["--note", "Shipped", "private-note-marker", "unproven"],
+      'correct suggest: 2 unexpected argument(s) after the options; nothing sent\nfix: quote the note as one argument: --note "<one sentence>"\n',
+    ],
   ])("refuses %s", SLOW, async (_name, args, err) => {
     const { tree, cwd, env } = repository();
     const { seen, local } = await provider();

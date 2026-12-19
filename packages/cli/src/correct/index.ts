@@ -91,15 +91,22 @@ function fetchCommand(): Command {
  * the decision model, and only when run; registering it reads no policy and opens no connection.
  */
 function suggestCommand(): Command {
-  return new Command("suggest")
-    .description(
-      "print advice on the class of a new mistake, only when .aletha/policy.json (the work tree's, else the local folder's) names a decisionModel: one line and exit 0, `<class> p=<probability>` when the model picks the same queued class in both orders, `no class fits`, or `skipped: <reason>` (not configured, no access, a failed request); on stderr one `decision:` line per answer a printed class rests on. A hosted provider receives the note and the shortlisted class names with their notes, nothing else; a local provider keeps them on loopback. Reads the queue, writes nothing; `correct add` still takes the --class you choose",
-    )
-    .requiredOption("--note <note>", "one sentence about the new mistake; sent, never printed")
-    .option("--file <path>", `${FILE_HELP}; it selects the queue only, never the policy`)
-    .action(async (options: SuggestOptions) => {
-      process.exitCode = (await runCorrectSuggest(options)).exitCode;
-    });
+  return (
+    new Command("suggest")
+      .description(
+        "print advice on the class of a new mistake, only when .aletha/policy.json (the work tree's, else the local folder's) names a decisionModel: one line and exit 0, `<class> p=<probability>` when the model picks the same queued class in both orders, `no class fits`, or `skipped: <reason>` (not configured, no access, a failed request); on stderr one `decision:` line per answer a printed class rests on. A hosted provider receives the note and the shortlisted class names with their notes, nothing else; a local provider keeps them on loopback. Reads the queue, writes nothing; `correct add` still takes the --class you choose",
+      )
+      .requiredOption(
+        "--note <note>",
+        "one sentence about the new mistake, quoted as one argument; sent, never printed",
+      )
+      .option("--file <path>", `${FILE_HELP}; it selects the queue only, never the policy`)
+      // Commander's own refusal would print the words of an unquoted note.
+      .allowExcessArguments()
+      .action(async (options: SuggestOptions, command: Command) => {
+        process.exitCode = (await runCorrectSuggest(options, command.args.length)).exitCode;
+      })
+  );
 }
 
 /** `aletha correct check [--file <path>]`: the gate's queue rules as one command; never writes. */

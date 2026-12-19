@@ -59,9 +59,10 @@ command. Since #593 the `corrections` row of `.aletha/gate.json` is the built-in
 **Class advice (#1105).** `aletha correct suggest --note "<one sentence>" [--file <path>]` asks
 the optional decision model ([principles.md](principles.md), `decisionModel` in
 [init-policy.md](init-policy.md)) which existing class a new mistake belongs to. It is the only
-`correct` action that asks the model, and it asks only when someone runs it: no other command,
-hook, skill or gate does, and `correct fetch` stays the only one that calls GitHub. It reads the
-queue and writes nothing; `correct add` still takes the `--class` its caller chooses.
+`correct` action that asks the model, and it asks only when someone runs it: no other `correct`
+command, hook, skill or gate asks for class advice (`aletha decide doctor` sends its fixed probe
+and nothing of the queue), and `correct fetch` stays the only one that calls GitHub. It reads
+the queue and writes nothing; `correct add` still takes the `--class` its caller chooses.
 
 - **Opt-in.** The policy is found as `decide doctor` finds it: the work tree's
   `.aletha/policy.json` when one is there, else the one in the repository's local folder. An
@@ -74,7 +75,8 @@ queue and writes nothing; `correct add` still takes the `--class` its caller cho
   old signal classes, prints `no class fits` without a request. An unreadable or invalid queue
   exits 1 with `correct suggest: <file> is unreadable or invalid; nothing sent` and names
   `aletha correct check` for the lines: the JSON parser's message quotes the line it could not
-  read, so the detail stays with `check`. A blank `--note` exits 1 too.
+  read, so the detail stays with `check`. A blank `--note` exits 1 too, and so does a note that
+  is not quoted as one argument, with the count of the extra arguments and never their words.
 - **What is sent.** One batch (`buildCorrectionSuggestion` in `core/src/correction-suggest.ts`):
   the note, and for each shortlisted class (`correctionShortlist`: every reusable class, or the
   255 that share most words with the note) its name with its notes, as the options of two Choices
