@@ -188,5 +188,5 @@ Order: Angular first (#689; #274 already decided its verifier), then Vue/Nuxt (#
 
 ## Fixtures outside JavaScript
 
-[reference-fixtures.md](reference-fixtures.md) assumes a pnpm workspace per fixture. A fixture in
-another language grows a second shape, decided in the first stack-pack ticket that adds one.
+See [Fixtures outside JavaScript](reference-fixtures.md#fixtures-outside-javascript) for the
+native manifest, discovery, smoke, proof and audit contract shared by the stack packs.
