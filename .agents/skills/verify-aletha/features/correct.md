@@ -261,6 +261,26 @@ exits 1 naming `ALETHA_HOME`, and `git status --porcelain` stays empty after eve
   `suggest-replay.test.ts`, the offline replay described in `correct-suggest.md`: it reads a
   frozen projection under `fixtures/corrections/suggest/replay/`, never this repository's queue,
   and changes no command, so the `correct` drive ran again unchanged.
+- `collect --github` queues the same entries since #1130, which factored the selection of review
+  thread starts (`eligibleThreadStarts` in `correction-github.ts`) so the core-only screening
+  reader (`screeningCandidates`, map `correct-fetch.md`) pairs a thread's text with exactly the
+  `review comment` entries `snapshotCorrections` gives for the same `--since` and `branchPrefix`.
+  No command reads the screening snapshot yet; the `correct` drive ran again unchanged.
+- Untagged comment text is core-only (#1129): `collectCorrectionsWithUntagged` runs the same walk
+  as `collectCorrections`, with one read of each diff, and also returns, per commit, the added
+  comment lines without a tag: the comment's text only, apart from its identity (SHA, committer
+  date, path, new line, `source` as for a tagged line) and the `unclassified` row it would become
+  (`workaround comment: comment added in <path>:<line>: <text>`). It never adds them to `entries`;
+  a tagged line stays one entry and never a candidate. The default queue path, the selected queue
+  and every evidence root are left out before any text is read. The reader is lexical and
+  conservative (`commentReader` in `packages/core/src/correction-untagged.ts`): only file
+  suffixes with a known comment syntax, a marker after whitespace and outside quotes (none after
+  a quote the line leaves open), whitespace after a line marker, block lines only below an added
+  opener, and nothing below an added line that opens a multi-line string, heredoc, YAML block
+  scalar or Markdown fence; one opened on an unchanged line it cannot see.
+  `collect` does not call it, so no command changes; inline synthetic diffs in
+  `packages/core/src/correction-untagged.test.ts` cover it, and the `correct` drive ran again
+  unchanged.
 - Tests of a killed check wait on the process through a FIFO, not a timer; see the
   `correct-propose` feature's gotcha (#407).
 - History keeps the evidence root of its time: review records count and comments are skipped
