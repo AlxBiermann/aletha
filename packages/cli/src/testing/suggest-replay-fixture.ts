@@ -26,7 +26,8 @@ interface Row {
 
 /** `fixtures/corrections/suggest/replay/queue.json`: classes and notes in queue order. */
 export interface Projection {
-  readonly schema: 1;
+  /** `SCHEMA`; a file of another one is refused. */
+  readonly schema: number;
   /** Where the rows were taken from: provenance, never read by a replay. */
   readonly source: { readonly path: string; readonly revision: string };
   /** `digest` of the rows as `[[class, note], …]`. */
@@ -46,7 +47,7 @@ interface Recording {
 
 /** `fixtures/corrections/suggest/replay/answers.json`: one recording per fold, in fold order. */
 export interface Answers {
-  readonly schema: 1;
+  readonly schema: number;
   /** `synthetic` for the baseline of `synthesize`; a consented recording names its own. */
   readonly origin: string;
   readonly method: string;
@@ -84,6 +85,7 @@ interface Reply {
 /** The reply for the body of fold `fold` (0-based), or none: the fold then fails. */
 type Respond = (fold: number, body: string) => Reply | undefined;
 
+const SCHEMA = 1;
 const POLICY = join(import.meta.dirname, "../../../../fixtures/decide/doctor-policy.json");
 /** The policy's model name: part of every request body, so of every request digest. */
 const MODEL = "offline-replay";
@@ -120,7 +122,7 @@ export function project(queue: string, revision: string): Projection {
     note,
   }));
   return {
-    schema: 1,
+    schema: SCHEMA,
     source: { path: CORRECTIONS_PATH, revision },
     digest: rowsDigest(entries),
     rows: entries.length,
@@ -130,7 +132,9 @@ export function project(queue: string, revision: string): Projection {
 }
 
 /** The rows of a stored projection; one whose provenance no longer describes them is refused. */
-function checkedRows({ digest: stored, rows, eligible, entries }: Projection): readonly Row[] {
+function checkedRows(projection: Projection): readonly Row[] {
+  const { schema, digest: stored, rows, eligible, entries } = projection;
+  if (schema !== SCHEMA) throw new Error("replay: unknown projection schema");
   if (rowsDigest(entries) !== stored) {
     throw new Error("replay: stale projection digest: regenerate the projection and its answers");
   }
@@ -326,6 +330,7 @@ export async function replay(
 ): Promise<Replay> {
   const queues = folds(checkedRows(projection));
   const { answers } = recorded;
+  if (recorded.schema !== SCHEMA) throw new Error("replay: unknown answers schema");
   if (recorded.projection !== projection.digest) {
     throw new Error("replay: the answers were recorded for another projection digest");
   }
@@ -408,7 +413,7 @@ export async function synthesize(suggest: Suggest, projection: Projection): Prom
     return { status: 200, body: JSON.stringify(reply) };
   });
   return {
-    schema: 1,
+    schema: SCHEMA,
     origin: "synthetic",
     method: METHOD,
     projection: projection.digest,

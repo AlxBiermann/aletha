@@ -2,6 +2,7 @@
 covers:
   - "packages/cli/src/correct/suggest*"
   - "packages/cli/src/correct/index.ts"
+  - "packages/cli/src/testing/suggest-replay-fixture.ts"
   - "packages/core/src/correction-shortlist.ts"
   - "packages/core/src/correction-suggest.ts"
   - "fixtures/corrections/suggest/**"
@@ -135,8 +136,9 @@ The offline evaluation is not part of the drive. Run it with
 
     pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/suggest-replay.test.ts --reporter=verbose
 
-It reads two committed files and nothing else of this repository: no `.aletha/corrections.jsonl`,
-no git object, no policy, home or service.
+It reads two committed files, and `fixtures/decide/doctor-policy.json` as the base of the scratch
+policy, and nothing else of this repository: no `.aletha/corrections.jsonl`, no git object, no
+policy of this repository or of a user, no home and no service.
 
 - `fixtures/corrections/suggest/replay/queue.json` is the projection: `entries`, the class and
   the note of every row in queue order, and as provenance `source` (the queue's path and the
@@ -160,8 +162,10 @@ stub and matched its recording, that no file of the scratch home changed, that t
 equals one counted in the test, and that the committed answers are exactly what the baseline
 gives again. Controls with hand-checkable rows cover the folds, the four outcomes with a
 shortlist miss, and the refusals: a stale projection digest, answers of another projection, a
-missing, an extra and a wrongly bound recording end the replay without a score, and nothing is
-asked in a recording's place.
+missing, an extra and a wrongly bound recording end the replay without a score, as does a file
+whose `schema` is not 1, and nothing is asked in a recording's place. On a snapshot of at most 255
+classes a shortlist miss fails the test: it would be a row the helper counts although the
+shortlist does not offer its class.
 
 To take a new snapshot, review every note first: a projection is committed text, so no secret,
 personal data or link may be in it (the test refuses `http` links and any key but `class` and

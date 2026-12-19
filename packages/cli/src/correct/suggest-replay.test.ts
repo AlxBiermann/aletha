@@ -236,6 +236,20 @@ describe("reject broken replay", () => {
 
   it.each([
     [
+      "a projection of another schema",
+      () => ({ ...SMALL, schema: 2 }),
+      () => good,
+      "replay: unknown projection schema",
+      0,
+    ],
+    [
+      "answers of another schema",
+      () => SMALL,
+      () => ({ ...good, schema: 2 }),
+      "replay: unknown answers schema",
+      0,
+    ],
+    [
       "a stale projection digest",
       () => ({ ...SMALL, entries: [{ class: R, note: SEEDED }, ...SMALL.entries.slice(1)] }),
       () => good,
@@ -332,7 +346,9 @@ describe("repository queue replay", () => {
     expect(score(second.observations, expectedClasses(queue))).toEqual(total);
     expect(total.eligible).toBe(eligible);
     expect(total.exact + total.wrong + total.abstained + total.skipped).toBe(eligible);
-    expect(total.shortlistMisses).toBeLessThanOrEqual(eligible);
+    // Below the limit nothing is pruned: a miss would be a row counted here that the shortlist
+    // does not offer as a class.
+    expect(total.shortlistMisses).toBeLessThanOrEqual(new Set(real).size > 255 ? eligible : 0);
     expect(answers.origin).toBe("synthetic");
     console.log(report(answers.origin, total));
   });
