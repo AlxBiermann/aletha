@@ -22,6 +22,7 @@ none
 - CI judges this PR with the previous bundle on `main`. That bundle rejects advisory lines, so this PR's own `usage.jsonl` holds harness sessions only, if any. All advisory data in the tests is synthetic and lives in temporary repositories.
 - `tools/` may not import product code, so the test writes staged calls itself. It uses the file layout from `docs/architecture/usage.md` and the binding digest computed by the product's `bindingOf` (`packages/cli/src/usage/advisory.ts`). If either changes, this test fails until it is updated.
 - Review noted older drift in `docs/architecture/promote.md`: its allow-list paragraph omits `review check` and `hook start`, both already allowed in `tools/lib/bundle-callers.test.mjs`. That file is outside this ticket's Scope and was left unchanged.
+- This is the first promote that brings `node:vm` into the CLI bundle (`audit-scan.ts`: a fixed script, run with a 100 ms limit in an empty context), along with a new `git` spawn with a cleaned environment (`audit-git.ts`). The promote code guard cannot see either, so the source review checked them by hand. Both are reached only through `evidence audit` (#1109, #1110). That command is not on the bundle-caller allow-list and skips itself under the gate, proof runs and CI.
 - If product sources merge before this PR does, the bundle goes stale (#903). The agent then merges `main`, promotes again, refreshes the review and proofs, and ships again.
 
 ## Untested until merge

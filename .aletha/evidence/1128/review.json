@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "issue": 1128,
-  "reviewer": "omp task Review1128",
-  "changedHash": "765b6780756178216f9503728e0c29e07ae1041821c4304e394c60a37e3a975b",
+  "reviewer": "omp task Review1128, Rereview1128",
+  "changedHash": "4bee9f59e5be40fdb6448223db8337807f91f66234d6f6149f413ca22d8fd144",
   "verdict": "approve",
   "findings": [
     {
@@ -18,6 +18,13 @@
       "line": 117,
       "summary": "The bundle-caller allow-list paragraph leaves out `review check`, which this promote first ships to the judge's bundle (#938 already added it to ALLOWED and BUILTIN_ARGS in tools/lib/bundle-callers.test.mjs), and also `hook start`; add both to the paragraph. This is a docs-only drift from before this PR, outside its frozen Scope and not blocking.",
       "resolution": "wontfix: pre-existing docs drift outside this ticket's Scope (no product, caller or doc changes here); written under Risks and deviations in summary.md"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/1128/summary.md",
+      "line": 20,
+      "summary": "This promote puts `node:vm` into the vendored CLI bundle for the first time (`audit-scan.ts`): a fixed `new Script(...)` is compiled when the bundle loads and runs only inside `boundedMatcher`. It also adds a new `git` spawn with a cleaned-out environment (`audit-git.ts`). docs/architecture/promote.md hands both to this source review because the code guard cannot see them, and both are reachable only through `evidence audit`, which is not on the bundle-caller allow-list and skips under the gate, proof runs and CI; add one line under Risks and deviations saying so.",
+      "resolution": "fixed"
     }
   ]
 }
