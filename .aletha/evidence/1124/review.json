@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 1124,
+  "reviewer": "omp task Review1124, Review1124Fix",
+  "changedHash": "35d6eecd1ac61a9087cbbc09fa8c94aad70e4c17c1b790c2c86218fa97795bfc",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/core/src/session-usage.ts",
+      "line": 285,
+      "summary": "JSON.parse discards duplicate keys before validation, so a call containing `\"input\":\"private-marker\",\"input\":0` passes as an identical replay; reject duplicate advisory field names before projecting the parsed object and add a rejecting test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/core/src/session-usage.ts",
+      "line": 285,
+      "summary": "JSON.parse rounds invalid advisory numbers before validation, so `input: -1e-400` replays as zero and `issue: 7.0000000000000001` passes ticket 7; validate the original numeric tokens for exact safe integers and add rejecting cases.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/core/src/session-usage.ts",
+      "line": 262,
+      "summary": "A malformed call with schema 1 and missing callId and measurement falls through to legacy diagnostics that print private extra keys; recognize advisory-only fields such as provider or input before routing to legacy diagnostics and test that the marker stays hidden.",
+      "resolution": "fixed"
+    }
+  ]
+}
