@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 1058,
+  "reviewer": "omp task Review1058",
+  "changedHash": "5a1073bc1f331caac8d94dccb4975eaa2aebf5c2d8798e1e0c0a30932d8d6ab8",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "blocker",
+      "file": "packages/cli/src/ratchet/admit-if-changed.ts",
+      "line": 125,
+      "summary": "With a configured smudge filter, an unchanged freshly checked-out config admitted a new rule only under --reviewed-upgrade because the comparison disables the filter; fail closed when checkout equivalence cannot be established without running an external filter.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "blocker",
+      "file": "packages/cli/src/ratchet/upgrade-git.ts",
+      "line": 134,
+      "summary": "A same-length modification to the expanded $Id$ in an approved config passed the reviewed check because Git normalizes it before hashing; verify working bytes against the approved blob or its safe canonical checkout representation rather than trusting normalized hashes alone.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/ratchet/admit-if-changed.ts",
+      "line": 193,
+      "summary": "An ignored local .aletha/ratchet-upgrade.json combined with a config edit admitted a new rule because proposal detection excludes ignored files; explicitly detect the dedicated proposal path on disk even when Git ignores it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/ratchet/ratchet.ts",
+      "line": 268,
+      "summary": "Both successful mixed-phase checks recommend lowering the exact approved joint baseline solely because the other phase's findings are absent from this row; suppress the slack recommendation for verified transitions.",
+      "resolution": "fixed"
+    }
+  ]
+}

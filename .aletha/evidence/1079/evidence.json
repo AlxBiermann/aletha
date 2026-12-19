@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "issue": 1079,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Missing or omitted policy opts out; work tree takes precedence and invalid policies refuse before IO",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/decide/doctor.test.ts -t 'doctor policy'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1079/P1.txt",
+      "sourceHash": "094817827ebd0ca1087b44c950d24245f7c8793e75433cb3c8470dce9a6cb668",
+      "changeHash": "13e692ad3371655877484be8d404adac857c24a493b3b9dfb9276be8432d62ef"
+    },
+    {
+      "id": "P2",
+      "claim": "Hosted access without a key exits 1 with a safe fix and zero requests",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/decide/doctor.test.ts -t 'doctor without access'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1079/P2.txt",
+      "sourceHash": "094817827ebd0ca1087b44c950d24245f7c8793e75433cb3c8470dce9a6cb668",
+      "changeHash": "13e692ad3371655877484be8d404adac857c24a493b3b9dfb9276be8432d62ef"
+    },
+    {
+      "id": "P3",
+      "claim": "Matched answers prove access; timeout, redirect, mismatch and HTTP failures refuse with safe diagnostics",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/decide/doctor.test.ts -t 'doctor result'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1079/P3.txt",
+      "sourceHash": "094817827ebd0ca1087b44c950d24245f7c8793e75433cb3c8470dce9a6cb668",
+      "changeHash": "13e692ad3371655877484be8d404adac857c24a493b3b9dfb9276be8432d62ef"
+    },
+    {
+      "id": "P4",
+      "claim": "Real CLI opts out, posts one fixed keyless probe and refuses a separate 503 with a fix",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs decide-doctor",
+      "expectExit": 0,
+      "expectOutput": "decision model: not configured[\\s\\S]*503[\\s\\S]*drive decide-doctor: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1079/P4.txt",
+      "sourceHash": "094817827ebd0ca1087b44c950d24245f7c8793e75433cb3c8470dce9a6cb668",
+      "changeHash": "13e692ad3371655877484be8d404adac857c24a493b3b9dfb9276be8432d62ef"
+    },
+    {
+      "id": "P5",
+      "claim": "Registration, help, policy check and gate codeowners make no requests; only explicit doctor reaches the stub",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/decide/doctor.test.ts -t 'only doctor probes'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1079/P5.txt",
+      "sourceHash": "094817827ebd0ca1087b44c950d24245f7c8793e75433cb3c8470dce9a6cb668",
+      "changeHash": "13e692ad3371655877484be8d404adac857c24a493b3b9dfb9276be8432d62ef"
+    },
+    {
+      "id": "P6",
+      "claim": "Static gate passes on the reviewed decision diagnostic",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1079/P6.txt",
+      "sourceHash": "094817827ebd0ca1087b44c950d24245f7c8793e75433cb3c8470dce9a6cb668",
+      "changeHash": "13e692ad3371655877484be8d404adac857c24a493b3b9dfb9276be8432d62ef"
+    }
+  ]
+}

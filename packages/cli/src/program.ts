@@ -3,6 +3,7 @@ import { Command } from "commander";
 // reports this version without a package.json next to it.
 import packageJson from "../package.json" with { type: "json" };
 import { correctCommand } from "./correct/index.ts";
+import { decideCommand } from "./decide/index.ts";
 import { evidenceCommand } from "./evidence/index.ts";
 import { gateCommand } from "./gate/index.ts";
 import { hookCommand } from "./hook/index.ts";
@@ -30,6 +31,7 @@ export function createProgram(): Command {
     .version(version)
     .enablePositionalOptions()
     .addCommand(correctCommand())
+    .addCommand(decideCommand())
     .addCommand(driveCommand())
     .addCommand(evidenceCommand())
     .addCommand(gateCommand())

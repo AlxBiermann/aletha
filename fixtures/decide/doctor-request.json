@@ -1,0 +1,7 @@
+{
+  "model": "kev-latest",
+  "state": "The sky is blue.",
+  "questions": {
+    "skyBlue": { "type": "noul", "instructions": "Does the text say the sky is blue?" }
+  }
+}

@@ -3,7 +3,7 @@ covers:
   - "packages/core/src/baseline*"
   - "packages/core/src/sarif*"
   - "packages/cli/src/ratchet/**"
-last_verified: 2026-12-18
+last_verified: 2026-12-19
 status: verified
 ---
 
@@ -238,6 +238,17 @@ status: verified
   lists additions and measurements. Refusal: exit 1, stderr only. No file or index writes, tool
   runs, installations, fetches or approval. A clean tool leaves no findings: reproduce every
   invocation and inspect the whole diff, including manifest scripts.
+- `ratchet check --base refs/remotes/origin/main --admit-new-rules-if-changed <paths…> --reviewed-upgrade <mode>`
+  (#1058) is opt-in on the trusted row. `static` and `exec` select a single phase;
+  `static+exec` and `exec+static` require both snapshots, the running phase first. Each row
+  checks its own ordinary reports exactly, including every measurement, and the same canonical
+  tracked `.aletha/baseline.json`. The tip of the base must have added only the protected
+  proposal on its stated first parent; the clean descendant deletes it, installs precisely
+  the reviewed regular config and pin blobs allowed by the row and replaces the baseline.
+  No other edit, alternate baseline, admission mode or fallback. Success prints the approval
+  commit, reason and admitted file/rule deltas. A proposal edit by itself, including cancellation,
+  admits nothing; ordinary work keeps conditional new-rule admission. The check runs no tools,
+  fetches nothing and writes nothing. See `docs/architecture/ratchet.md`.
 
 ## How to get to it (user POV)
 
@@ -303,6 +314,10 @@ baseline equals the expected bytes, `no-unused-vars` under `cleared`) and under 
 In the sixth copy `plan-upgrade` uses the `admit-before`/`sarif-two` snapshots and the candidate's
 `admit-after`/`sarif-three` snapshots. It proposes the extra complexity value 11 and the new
 `ruff/C901` count, refuses a committed source addition and leaves the baseline byte-identical.
+It then commits the proposal alone on `main`, installs the expected joint baseline with just
+the approved config edit and proposal deletion, and drives `check --reviewed-upgrade` from
+both rows. Both itemize the increases. A smaller exec report and a substituted config with
+the right static report each fail; the target stays byte-identical.
 
 For local mode the driver also runs from a separate temp directory, with absolute paths for
 reports and a second baseline in the first copy. `update --init` creates it on two violations;
