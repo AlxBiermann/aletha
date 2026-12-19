@@ -1,0 +1,115 @@
+{
+  "schema": 1,
+  "issue": 1146,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The real Angular entry passes verifierReferences, yields only references/angular.md titled # Angular, and each section holds the measured analytics, build, doctor, serving and cleanup guidance",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/verify-angular/src/index.test.ts -t \"the Angular reference passes the verifier contract\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1146/P1.txt",
+      "sourceHash": "765dd9395a6d4df1d2dce3b85f40be0787628b2a1789da56e4179e5d4b8e9096",
+      "changeHash": "2d1c2dd13a9f4ceabe13c63ffd7e3103d6f7540de9c7f38ba461940665a99aa3"
+    },
+    {
+      "id": "P2",
+      "claim": "A real install into an empty root and into one with Electron, Angular and a Maven manifest writes the same generator: the independent path list, one Angular, Electron and Next reference beside web, no-driver and Vue, package bytes and template bytes, no template copy of Angular",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify-skill/install.test.ts -t \"Angular in empty and mixed roots\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1146/P2.txt",
+      "sourceHash": "765dd9395a6d4df1d2dce3b85f40be0787628b2a1789da56e4179e5d4b8e9096",
+      "changeHash": "2d1c2dd13a9f4ceabe13c63ffd7e3103d6f7540de9c7f38ba461940665a99aa3"
+    },
+    {
+      "id": "P3",
+      "claim": "A template that also holds references/angular.md is refused by installSkill with the real registry, naming the path, and the real Angular entry listed twice is refused by generatorTemplate and installSkill; nothing is written",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify-skill/install.test.ts -t \"Angular reference collision\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1146/P3.txt",
+      "sourceHash": "765dd9395a6d4df1d2dce3b85f40be0787628b2a1789da56e4179e5d4b8e9096",
+      "changeHash": "2d1c2dd13a9f4ceabe13c63ffd7e3103d6f7540de9c7f38ba461940665a99aa3"
+    },
+    {
+      "id": "P4",
+      "claim": "A Node import in packages/verify-angular alone trips the existing verifier-pure boundary",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'printf \"import \\\"node:fs\\\";\\n\" >> packages/verify-angular/src/index.ts && node_modules/.bin/depcruise --config .dependency-cruiser.cjs packages tools'",
+      "expectExit": 1,
+      "expectOutput": "verifier-pure: packages/verify-angular/src/index\\.ts",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/1146/P4.txt",
+      "sourceHash": "765dd9395a6d4df1d2dce3b85f40be0787628b2a1789da56e4179e5d4b8e9096",
+      "changeHash": "2d1c2dd13a9f4ceabe13c63ffd7e3103d6f7540de9c7f38ba461940665a99aa3"
+    },
+    {
+      "id": "P5",
+      "claim": "The generator installs byte for byte with the Angular reference, is counted and linted, and a second install keeps local edits",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs verify-install",
+      "expectExit": 0,
+      "expectOutput": "^drive verify-install: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1146/P5.txt",
+      "sourceHash": "765dd9395a6d4df1d2dce3b85f40be0787628b2a1789da56e4179e5d4b8e9096",
+      "changeHash": "2d1c2dd13a9f4ceabe13c63ffd7e3103d6f7540de9c7f38ba461940665a99aa3"
+    },
+    {
+      "id": "P6",
+      "claim": "init and update --check agree on the manifest entry of references/angular.md in a Cargo repository",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs update",
+      "expectExit": 0,
+      "expectOutput": "^current: \\.agents/skills/create-verification-skill/references/angular\\.md$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1146/P6.txt",
+      "sourceHash": "765dd9395a6d4df1d2dce3b85f40be0787628b2a1789da56e4179e5d4b8e9096",
+      "changeHash": "2d1c2dd13a9f4ceabe13c63ffd7e3103d6f7540de9c7f38ba461940665a99aa3"
+    },
+    {
+      "id": "P7",
+      "claim": "The release tarball installed offline writes the same generator bytes and manifest as the sources, the Angular reference included",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/package.test.mjs -t \"runs from the tarball installed offline and writes what the sources write\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1146/P7.txt",
+      "sourceHash": "765dd9395a6d4df1d2dce3b85f40be0787628b2a1789da56e4179e5d4b8e9096",
+      "changeHash": "2d1c2dd13a9f4ceabe13c63ffd7e3103d6f7540de9c7f38ba461940665a99aa3"
+    },
+    {
+      "id": "P8",
+      "claim": "The counter, dark-mode and todos records of #820 still validate offline",
+      "command": "node packages/cli/src/bin.ts verify lint fixtures/verify-generated/angular/verify-reference-app --require-verified",
+      "expectExit": 0,
+      "expectOutput": "^verify lint ok: verify-reference-app \\(3 feature\\(s\\), 3 verified\\)$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1146/P8.txt",
+      "sourceHash": "765dd9395a6d4df1d2dce3b85f40be0787628b2a1789da56e4179e5d4b8e9096",
+      "changeHash": "2d1c2dd13a9f4ceabe13c63ffd7e3103d6f7540de9c7f38ba461940665a99aa3"
+    },
+    {
+      "id": "P9",
+      "claim": "A task skill gets its own references only, with the real registry that now holds Angular",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify-skill/install.test.ts -t \"installs a task skill with its own references only\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1146/P9.txt",
+      "sourceHash": "765dd9395a6d4df1d2dce3b85f40be0787628b2a1789da56e4179e5d4b8e9096",
+      "changeHash": "2d1c2dd13a9f4ceabe13c63ffd7e3103d6f7540de9c7f38ba461940665a99aa3"
+    },
+    {
+      "id": "P10",
+      "claim": "The static gate is green on the merged tree",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1146/P10.txt",
+      "sourceHash": "7b1c0c5a4c452e38f297f363dd9d2b53e00a1c187e5839531196a6c5789e07a4",
+      "changeHash": "2d1c2dd13a9f4ceabe13c63ffd7e3103d6f7540de9c7f38ba461940665a99aa3"
+    }
+  ]
+}

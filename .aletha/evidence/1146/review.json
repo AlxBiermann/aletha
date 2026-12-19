@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "issue": 1146,
+  "reviewer": "omp task Review1146, Review1146Round2, Review1146Round3",
+  "changedHash": "2d1c2dd13a9f4ceabe13c63ffd7e3103d6f7540de9c7f38ba461940665a99aa3",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/verify-angular/src/reference.ts",
+      "line": 48,
+      "summary": "The reference says the measured app's 'only other script was `start` (`ng serve`)', but `fixtures/reference/angular/package.json` also has `smoke` (`node smoke.mjs`), which builds and serves `dist/browser/` and is where #820's generator found its serving recipe; reword it to name `smoke` and say it is the fixture's own check, not a preview server.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/verify-angular/src/reference.ts",
+      "line": 67,
+      "summary": "The reference states as fact that the bundles are module scripts, that a wrong MIME type leaves the page empty and that a stylesheet applies only as CSS, yet no record shows the built `index.html` or a wrong-type run, and the closing 'Measured on one app, no default' section does not list these points; add them there as not measured, which the summary already admits for the owner.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/verify-angular/src/reference.ts",
+      "line": 17,
+      "summary": "The reference tells the agent to compare `node --version` with 'what that release accepts' but not where to read that range (for example the `engines` field of the installed `@angular/cli` package, or running the build), so name the source or say that only the build's refusal was measured.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/verify-angular/src/reference.ts",
+      "line": 74,
+      "summary": "The code block presented as 'the server and `launch` of the measured skill' uses `join` and calls `doctor` but shows neither the `node:path` import nor `doctor`, so a copy fails on `join`; add the import or a comment that both come from the rest of `app.mjs`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/verify-angular/src/reference.ts",
+      "line": 17,
+      "summary": "The fix for round-1 finding 3 says the build's refusal is \"the only source\" of the accepted Node.js range, but the lockfile the same bullet says to read already records that range (`fixtures/reference/angular/pnpm-lock.yaml:121`, `'@angular/cli@22.3.0'` → `engines: {node: ^22.22.3 || ^24.15.0 || >=26.0.0}`), and it is the only source when the current Node.js is accepted and nothing is refused, which leaves the next bullet's \"minimum of its series\" without a source; point the bullet to `engines.node` of `@angular/cli` in the lockfile as the read-only source of the range, and keep the one build as the check that the running Node.js is accepted.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/verify-angular/src/reference.ts",
+      "line": 17,
+      "summary": "The new bullet says the `@angular/cli` entry in the lockfile records the release's `engines`, which holds for pnpm and npm lockfiles but not for `yarn.lock`, so on a Yarn repository the reader finds no range; add a fallback to the `engines` field of the installed `node_modules/@angular/cli/package.json`.",
+      "resolution": "wontfix: only pnpm's lockfile was measured and the bullet names `pnpm-lock.yaml`; no run read the installed package's `engines`, and the reference's last section already says the pnpm details are that app's."
+    }
+  ]
+}
