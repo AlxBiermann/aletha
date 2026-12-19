@@ -261,6 +261,11 @@ exits 1 naming `ALETHA_HOME`, and `git status --porcelain` stays empty after eve
   `suggest-replay.test.ts`, the offline replay described in `correct-suggest.md`: it reads a
   frozen projection under `fixtures/corrections/suggest/replay/`, never this repository's queue,
   and changes no command, so the `correct` drive ran again unchanged.
+- `collect --github` queues the same entries since #1130, which factored the selection of review
+  thread starts (`eligibleThreadStarts` in `correction-github.ts`) so the core-only screening
+  reader (`screeningCandidates`, map `correct-fetch.md`) pairs a thread's text with exactly the
+  `review comment` entries `snapshotCorrections` gives for the same `--since` and `branchPrefix`.
+  No command reads the screening snapshot yet; the `correct` drive ran again unchanged.
 - Untagged comment text is core-only (#1129): `collectCorrectionsWithUntagged` runs the same walk
   as `collectCorrections`, with one read of each diff, and also returns, per commit, the added
   comment lines without a tag: the comment's text only, apart from its identity (SHA, committer
@@ -276,6 +281,18 @@ exits 1 naming `ALETHA_HOME`, and `git status --porcelain` stays empty after eve
   `collect` does not call it, so no command changes; inline synthetic diffs in
   `packages/core/src/correction-untagged.test.ts` cover it, and the `correct` drive ran again
   unchanged.
+- The screening request is core-only (#1131): `buildScreeningBatches`
+  (`packages/core/src/correction-screen-request.ts`) turns both projections, the queue and the
+  run's deterministic entries into one `{ state, questions }` batch per commit, then per pull
+  request, for the `decide` entry, and a local map from each opaque question name (`q1`, `q2`, …)
+  to the source it asks about: a review start's own `review comment` entry, or an untagged
+  comment's proposed row. `state` holds only each comment's text and a review start's own hunk.
+  Queued sources (any class), a source repeated with other text (a blank copy too) or in another
+  group, an untagged comment on a deterministic entry's source and a review start without
+  exactly one `review comment` entry never get a question; a group larger than
+  `SCREENING_REQUEST_MAX_BYTES` is bypassed whole. No command calls it; inline cases in
+  `packages/core/src/correction-screen-request.test.ts` cover it, and the `correct` drive ran
+  again unchanged.
 - Tests of a killed check wait on the process through a FIFO, not a timer; see the
   `correct-propose` feature's gotcha (#407).
 - History keeps the evidence root of its time: review records count and comments are skipped

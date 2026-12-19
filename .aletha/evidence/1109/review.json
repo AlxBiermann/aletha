@@ -1,0 +1,114 @@
+{
+  "schema": 1,
+  "issue": 1109,
+  "reviewer": "omp task PlainReview, with omp security-reviewer SecurityReview",
+  "changedHash": "d24537432425db6253538150c46ddd34d39af64c9830d951ae74072899b5d86e",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/cli/src/evidence/audit-git.ts",
+      "line": 64,
+      "summary": "The git environment blocks lazy fetch only through GIT_NO_LAZY_FETCH (git 2.44+), so on the still-supported git 2.38–2.43 a missing base-policy blob in a blobless partial clone is fetched from the promisor remote, breaking the ticket's 'no implicit fetch'; add GIT_ALLOW_PROTOCOL: \"\" as packages/cli/src/ratchet/base.ts does (verified to refuse the promisor fetch on git 2.54) and drop the corresponding risk line from summary.md.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/evidence/audit-scan.test.ts",
+      "line": 19,
+      "summary": "The P4 parity test compares only hand-listed examples, so a family Stage 0 adds later goes unnoticed while the summary claims the copy 'finds exactly what Stage 0 finds'; assert that the set of families stage0.findSecretsInBytes reports over FAMILIES equals new Set(stage0.SECRET_PATTERNS.map(p => p.family)).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/evidence/audit-git.ts",
+      "line": 109,
+      "summary": "resolveHead reads HEAD twice (symbolic-ref, then rev-parse HEAD), so a checkout in between pairs the issue inferred from one branch with another branch's commit, contrary to 'resolve HEAD once'; resolve the commit from the ref symbolic-ref returned (or HEAD when detached).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/evidence/audit-source.test.ts",
+      "line": 366,
+      "summary": "No rejecting case covers the 16 MiB total cap (CAPS.total) for transcripts each under 1 MiB; add an 'oversize total' case that expects 'unsafe evidence'.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/evidence/audit-source.ts",
+      "line": 310,
+      "summary": "The released() check depends on core's literal skip text 'matcher refused', so a rename in evidence-audit.ts would quietly turn the whole-result refusal into a per-run skip; export the reason as a core constant and compare against it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/evidence/audit-source.ts",
+      "line": 125,
+      "summary": "The literal 'ALETHA_GATE_JUDGE' repeats GATE_JUDGE_ENV from packages/cli/src/evidence/repo.ts; export and reuse that constant.",
+      "resolution": "wontfix: repo.ts is outside the ticket's Scope; written under Risks and deviations in summary.md"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/evidence/audit-git.ts",
+      "line": 133,
+      "summary": "Tree listings are decoded with lossy toString('utf8'), while ratchet/base.ts decodes trusted git reads strictly because lossy decoding can alias paths; use a fatal TextDecoder and treat a listing that is not valid UTF-8 as unsafe.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/evidence/audit-git.ts",
+      "line": 64,
+      "summary": "No-fetch relies only on GIT_NO_LAZY_FETCH (git >= 2.44), so on older git a partial clone lazily fetches missing trees/blobs over the network via ssh/remote helpers, against the ticket's 'no implicit fetch, no external helpers'; refuse partial clones (config --get-regexp '^(extensions\\.partialclone|remote\\..*\\.promisor)$', as metrics/git.ts:63 and ratchet/upgrade-git.ts:80 do) with a skip and a scratch-repo test, and stop the summary/docs claiming no lazy fetch unconditionally.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/evidence/audit-git.ts",
+      "line": 113,
+      "summary": "commitOf(git, DEFAULT_BASE) uses rev-parse name lookup, so when refs/remotes/origin/main is missing a tag or branch named refs/remotes/origin/main (e.g. a fetched tag) becomes the trusted base and its policy picks the opt-in and destination; resolve the exact ref (show-ref --verify / for-each-ref, then peel) and add a 'never substitutes a tag' test like ratchet/reviewed-upgrade.test.ts:153-160.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/evidence/audit-scan.ts",
+      "line": 110,
+      "summary": "The bounded matcher turns only ERR_SCRIPT_EXECUTION_TIMEOUT into 'refused' and rethrows everything else, so a stored pattern that I expect to overflow V8's regexp backtrack stack (a RangeError the 100 ms limit does not stop) makes prepareEvidenceAudit throw instead of skipping with 'unsafe pattern'; treat any error from the search context (at least RangeError by name) as refused and add a test.",
+      "resolution": "wontfix: no such error reproduced (catastrophic shapes over 1 MiB all hit the time limit); a throw releases nothing and quotes no input; written under Risks and deviations in summary.md"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/evidence/audit-git.ts",
+      "line": 106,
+      "summary": "The repository is found from the caller's cwd with system/global config off, which also drops the user's safe.bareRepository protection, so a bare-repository layout committed on the branch (with core.worktree) can become the repository and supply HEAD, the base ref and the opt-in policy; pass -c safe.bareRepository=explicit (command-line config is protected) on every git call and check that rev-parse --git-dir belongs to --show-toplevel.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/evidence/audit-git.ts",
+      "line": 77,
+      "summary": "The embedded-bare-repository guard relies only on -c safe.bareRepository=explicit, which git < 2.38 (e.g. Ubuntu 22.04's 2.34) silently ignores, so there a bare repo committed on the branch with core.worktree set to itself can still become the repository and supply HEAD, the base ref and the opt-in policy, while the docs and summary say it never is; add a check that works on every git version after --show-toplevel (refuse when rev-parse --absolute-git-dir is the top folder or inside it other than <top>/.git) and keep the -c option.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/evidence/audit-git.ts",
+      "line": 116,
+      "summary": "The new folder check refuses a git folder inside the work tree but not a work tree inside the git folder, so on git < 2.38 a bare layout committed on the branch with core.worktree set to one of its own subfolders (e.g. 'objects') passes, and git finds that layout again from top on every later call, so HEAD, the base ref and the opt-in policy come from branch data; also refuse when top equals or lies inside gitDir (or pin GIT_DIR/GIT_WORK_TREE to the resolved pair for all later calls) and add a test with core.worktree set to a subfolder.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/evidence/audit-git.ts",
+      "line": 116,
+      "summary": "The new git-folder check skips a bare repository only when its core.worktree contains it; a committed bare folder whose core.worktree points at a sibling folder (e.g. ../elsewhere-rel) has its git folder outside the reported top, so on git before 2.38 it is still used as the repository from a cwd inside it, and the docs' 'on any git version' overstates this; also skip when the real path of cwd lies outside top, and add a test with core.worktree pointing at a sibling folder.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/evidence/audit-git.ts",
+      "line": 125,
+      "summary": "realpathSync(cwd) (the JS implementation) keeps the caller's letter case while git reports the top in its on-disk case, so on macOS's case-insensitive file system a valid repository reached as e.g. repo/sub instead of Repo/Sub fails the cwd-inside-top check and skips as 'no committed snapshot'; use realpathSync.native(cwd), which returns the on-disk case.",
+      "resolution": "fixed"
+    }
+  ]
+}

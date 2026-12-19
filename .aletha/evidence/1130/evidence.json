@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "issue": 1130,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The schema-1 queries never request text on any page; snapshot bytes and signals are identical; body, hunk, login and schema 2 each fail the schema-1 reader",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/correction-github-context.test.ts -t 'metadata stays private'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1130/P1.txt",
+      "sourceHash": "e75d42d9909e088ed1186ac9fb2fe179e18e5de5433e7f603711b00e192c5e2a",
+      "changeHash": "53c1508f08e592f80c35678066e68dc0de663bfc2662c36d140060947a249c3f"
+    },
+    {
+      "id": "P2",
+      "claim": "Opted-in first and continuation pages round-trip: exact queries, canonical bytes, source pairings, last pull wins, later date and prefix, unchanged signals",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/correction-github-context.test.ts -t 'context follows the thread'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1130/P2.txt",
+      "sourceHash": "e75d42d9909e088ed1186ac9fb2fe179e18e5de5433e7f603711b00e192c5e2a",
+      "changeHash": "53c1508f08e592f80c35678066e68dc0de663bfc2662c36d140060947a249c3f"
+    },
+    {
+      "id": "P3",
+      "claim": "Bot, PR author, deleted, pending, non-agent and earlier threads leave no text; missing body, hunk or blank text keep the signal without a candidate",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/correction-github-context.test.ts -t 'only eligible context'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1130/P3.txt",
+      "sourceHash": "e75d42d9909e088ed1186ac9fb2fe179e18e5de5433e7f603711b00e192c5e2a",
+      "changeHash": "53c1508f08e592f80c35678066e68dc0de663bfc2662c36d140060947a249c3f"
+    },
+    {
+      "id": "P4",
+      "claim": "Unknown version, unknown field, wrong type, broken metadata, duplicate, dangling, cross-PR, non-agent, ambiguous and non-human bindings are refused by key path without quoting text",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/correction-github-context.test.ts -t 'reject invalid context'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1130/P4.txt",
+      "sourceHash": "e75d42d9909e088ed1186ac9fb2fe179e18e5de5433e7f603711b00e192c5e2a",
+      "changeHash": "53c1508f08e592f80c35678066e68dc0de663bfc2662c36d140060947a249c3f"
+    },
+    {
+      "id": "P5",
+      "claim": "The correct and correct-fetch drives pass in scratch repositories",
+      "command": "sh -c 'for f in correct correct-fetch; do node .agents/skills/verify-aletha/scripts/drive.mjs \"$f\" || exit 1; done'",
+      "expectExit": 0,
+      "expectOutput": "drive correct: ok[\\s\\S]*drive correct-fetch: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1130/P5.txt",
+      "sourceHash": "e75d42d9909e088ed1186ac9fb2fe179e18e5de5433e7f603711b00e192c5e2a",
+      "changeHash": "53c1508f08e592f80c35678066e68dc0de663bfc2662c36d140060947a249c3f"
+    },
+    {
+      "id": "P6",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1130/P6.txt",
+      "sourceHash": "e75d42d9909e088ed1186ac9fb2fe179e18e5de5433e7f603711b00e192c5e2a",
+      "changeHash": "53c1508f08e592f80c35678066e68dc0de663bfc2662c36d140060947a249c3f"
+    }
+  ]
+}

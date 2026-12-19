@@ -325,6 +325,27 @@ keep the app and smoke contract but use [native manifests](#fixtures-outside-jav
   `pnpm --dir fixtures/reference/solid run build`, then
   `node packages/cli/src/bin.ts verify drive <feature> --skill fixtures/verify-generated/solid/verify-reference-app --root fixtures/reference/solid`.
   The drives run locally. CI checks the recorded passes without installing the fixture.
+- **Generated verify skill: Python** (#818).
+  `fixtures/verify-generated/python-web/verify-reference-app/` records four Chromium drives:
+  `counter`, `todos`, `dark-mode` and the stack's `health`, which opens `/api/health` and compares
+  the one JSON line the browser shows, so FastAPI's `{"detail":"Not Found"}` fails it. A cold run
+  of the generator as it was left `health` out as an API rather than the page, and its `doctor`
+  reported a missing `uv` as an outdated environment. The generator's `references/python.md`,
+  which `SKILL.md` names for a root with a `pyproject.toml`, now covers the uv install, a
+  `doctor` that reads the exit of the install's `--check`, a launch of the environment's
+  interpreter instead of a syncing `uv run`, uvicorn's ready line, and a route the server answers
+  by itself as a feature. The second cold run's `todos` driver read list rows with the pattern
+  `references/web.md` gave, which skips a row without text, and passed with the app's guard
+  against empty todos removed; `web.md` now reads such a row as `""`. The committed skill is the
+  third cold run, generated again from step 1 by a fresh agent, and its `todos` fails without
+  that guard. Its
+  `doctor` finds `uv` on the `PATH`, checks `.venv/bin/python` and `.venv/bin/uvicorn`, and runs
+  `uv sync --frozen --no-install-workspace --no-build --check`; `launch` starts
+  `.venv/bin/python -B -m uvicorn` on a free loopback port and reads the URL from Uvicorn's ready
+  line. To drive it here, copy the fixture's tracked files to `<copy>`, run
+  `uv sync --frozen --no-install-workspace --no-build` there, then
+  `node packages/cli/src/bin.ts verify drive <feature> --skill fixtures/verify-generated/python-web/verify-reference-app --root <copy>`.
+  The drives run locally. CI checks the recorded passes without installing the fixture.
 
 ## Fixtures outside JavaScript
 
