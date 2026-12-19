@@ -269,3 +269,37 @@ configs and roots. A clean tool, a missing tool and a stale clean result can loo
 the data. Inspect the entire diff, especially scripts in manifests. The proposal does not
 establish row eligibility or approve itself. Only a separate owner-reviewed proposal already
 merged alone on the protected default branch could serve as approval, never a PR's own copy.
+
+## Verify a reviewed upgrade (#1058)
+
+This is an opt-in check for **tracked** consumer repositories, not a generated default. Before
+planning, the owner enables it on the default branch and requires every configured row to pass.
+Keep the row's usual fresh report commands and flags and its literal admission paths. Add
+`--reviewed-upgrade <mode>` to `ratchet check --base refs/remotes/origin/main --admit-new-rules-if-changed <paths…>`.
+Use `static` or `exec` for a single row. With both rows, use `static+exec` on `static` and
+`exec+static` on `exec`. The first phase names the reports this invocation checks. Neither row
+reads the other row's reports or starts a linter. Do not pass an alternate baseline, `--files`,
+`--admit-new-rules` or `--admit-from`.
+
+- Merge only the creation of `.aletha/ratchet-upgrade.json` on S. This gives approval commit A,
+  whose first parent must be S. Both commits must explicitly owner-protect the proposal and
+  each approved edit. A branch's policy or proposal cannot grant permission. Another merge
+  invalidates the approval; abandon it by deleting the proposal alone and plan again.
+- Consume on a clean, fully checked-out descendant of A. The **whole** change from A must
+  delete the proposal, edit exactly the approved files without changing modes, and replace
+  `.aletha/baseline.json`. Every new config or pin blob must match the proposal and every path
+  must be listed in the trusted row. The `.aletha/ratchet` entry also covers exact preset
+  config names, not arbitrary children. No glob, other folder or gate edit qualifies.
+  Use a checkout without external Git filters. The check verifies raw bytes or Git's exact
+  built-in checkout conversion, not just content normalized by Git on the way into the index.
+  It refuses to infer ordinary admission from a difference that could be a smudge filter.
+- The committed and working baseline must equal the canonical schema-2 union, including
+  historical `cleared` rules. Each row independently checks the exact phase set and every
+  count and sorted measurement for its own phase, even decreases. The ordinary working
+  baseline check still applies. Rerun **all** tools of that phase with fresh reports: an
+  omitted clean tool is indistinguishable from no findings in the snapshot.
+- Success names A, the reason and each admitted increase. No check writes the target. An
+  incomplete consumption cannot fall back to ordinary admission. Proposal edits, including
+  local edits and cancellation, grant no new rules. Otherwise the ordinary comparison
+  (including bootstrap) still applies. After consumption the default branch no longer holds
+  an approval, so subsequent increases fail as before.
