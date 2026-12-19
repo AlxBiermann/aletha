@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 818,
+  "hash": "3103b4dd42f0ddc6f29387e2b785e53f5354a94fad5bad8b1db9e516357903d1",
+  "criteria": "- [ ] **P1** The generated skill is valid and every feature is verified: `node packages/cli/src/bin.ts verify lint fixtures/verify-generated/python-web/verify-* --require-verified` exits 0 and its output matches `^verify lint ok: verify-[a-z0-9-]+ \\(([4-6]) feature\\(s\\), \\1 verified\\)$`.\n- [ ] **P2** It found the app on its own: `! grep -rnE 'verify-aletha|reference-(vite-react|next|electron|python-web)|drive-(web|electron)|drive\\.mjs|verify-generated' fixtures/verify-generated/python-web` exits 0.\n- [ ] **P3** A change after the recorded run is refused: `node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'd=$(echo fixtures/verify-generated/python-web/verify-*); printf \"// changed\\n\" >> $d/app.mjs && node packages/cli/src/bin.ts verify lint $d --require-verified'` exits 1 and its output matches `status verified without a recorded passing run`.\n- [ ] **P4** The generator's template is still installed whole: `node .agents/skills/verify-aletha/scripts/drive.mjs verify-install` exits 0.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-19",
+  "changes": []
+}
