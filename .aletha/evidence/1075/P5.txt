@@ -1,0 +1,2 @@
+policy invalid: fixtures/policy/cases/invalid/decisionModel.baseUrl--remote.json
+  decisionModel.baseUrl: expected an HTTP(S) origin on 127.0.0.1, localhost or [::1]

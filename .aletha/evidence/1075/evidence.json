@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "issue": 1075,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Both policy readers preserve omitted, pinned hosted and loopback configurations",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/lib/policy.test.mjs packages/cli/src/policy/policy-cases.test.ts -t 'accepts decision-model-'",
+      "expectExit": 0,
+      "expectOutput": "Test Files +2 passed[\\s\\S]*Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1075/P1.txt",
+      "sourceHash": "9a5f05d9f3aa03cc1b622db3093c2094c9509a733500eb4b68234bc9d7090950",
+      "changeHash": "40727c1a6e6eaf16576e94772d81ee862554d3489bec32d287fb0e6ef806f246"
+    },
+    {
+      "id": "P2",
+      "claim": "Both readers reject individual decision model defects at their dotted keys",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/lib/policy.test.mjs packages/cli/src/policy/policy-cases.test.ts -t 'rejects decisionModel'",
+      "expectExit": 0,
+      "expectOutput": "Test Files +2 passed[\\s\\S]*Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1075/P2.txt",
+      "sourceHash": "9a5f05d9f3aa03cc1b622db3093c2094c9509a733500eb4b68234bc9d7090950",
+      "changeHash": "40727c1a6e6eaf16576e94772d81ee862554d3489bec32d287fb0e6ef806f246"
+    },
+    {
+      "id": "P3",
+      "claim": "Both readers reject malformed, forbidden and nonliteral loopback URLs at decisionModel.baseUrl",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/lib/policy.test.mjs packages/cli/src/policy/policy-cases.test.ts -t 'rejects decisionModel.baseUrl--'",
+      "expectExit": 0,
+      "expectOutput": "Test Files +2 passed[\\s\\S]*Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1075/P3.txt",
+      "sourceHash": "9a5f05d9f3aa03cc1b622db3093c2094c9509a733500eb4b68234bc9d7090950",
+      "changeHash": "40727c1a6e6eaf16576e94772d81ee862554d3489bec32d287fb0e6ef806f246"
+    },
+    {
+      "id": "P4",
+      "claim": "Stage 0 names the rejected key without exposing credentials or URL userinfo",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/lib/policy.test.mjs -t 'decisionModel redaction'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1075/P4.txt",
+      "sourceHash": "9a5f05d9f3aa03cc1b622db3093c2094c9509a733500eb4b68234bc9d7090950",
+      "changeHash": "40727c1a6e6eaf16576e94772d81ee862554d3489bec32d287fb0e6ef806f246"
+    },
+    {
+      "id": "P5",
+      "claim": "The product CLI rejects the shared remote-host policy on decisionModel.baseUrl",
+      "command": "node packages/cli/src/bin.ts policy check fixtures/policy/cases/invalid/decisionModel.baseUrl--remote.json",
+      "expectExit": 1,
+      "expectOutput": "decisionModel\\.baseUrl: ",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/1075/P5.txt",
+      "sourceHash": "9a5f05d9f3aa03cc1b622db3093c2094c9509a733500eb4b68234bc9d7090950",
+      "changeHash": "40727c1a6e6eaf16576e94772d81ee862554d3489bec32d287fb0e6ef806f246"
+    },
+    {
+      "id": "P6",
+      "claim": "The static gate passes on the reviewed policy change",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1075/P6.txt",
+      "sourceHash": "bd9e0c87b10a22220fc1d950a423394cd5933a3bc4fdb64751d6efdf5e8c6b83",
+      "changeHash": "40727c1a6e6eaf16576e94772d81ee862554d3489bec32d287fb0e6ef806f246"
+    }
+  ]
+}
