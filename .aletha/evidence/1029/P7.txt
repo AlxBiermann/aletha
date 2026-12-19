@@ -1,0 +1,6 @@
+edit fresh 0 edit: unexpected TypeError in hook launcher
+edit continued 0 edit: unexpected TypeError in hook launcher
+start fresh 0 start: unexpected TypeError in hook launcher
+start continued 0 start: unexpected TypeError in hook launcher
+stop fresh 2 stop: unexpected TypeError in hook launcher
+stop continued 0 stop: unexpected TypeError in hook launcher

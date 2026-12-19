@@ -1,0 +1,111 @@
+## claude: an edit of a file with a finding hands the report to the agent as additionalContext
+$ printf '{"hook_event_name":"PostToolUse","tool_name":"Edit","tool_input":{"file_path":"src/todo.txt"},"tool_response":{"type":"update"}}' | aletha hook edit --harness claude   (cwd: temp copy)
+{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"aletha: format and lint on the files you just edited\n✖ no-todo\n\n✖ no-todo\nsrc/todo.txt: a TODO\nfix: resolve the TODO or file it as a ticket\n\ngate: RED (no-todo)"}}
+exit 0
+ok
+
+## claude: an edit of a clean file says nothing
+$ printf '{"hook_event_name":"PostToolUse","tool_name":"Write","tool_input":{"file_path":"src/clean.txt"},"tool_response":{"type":"update"}}' | aletha hook edit --harness claude   (cwd: temp copy)
+exit 0
+ok
+
+## claude: a failed edit runs nothing
+$ printf '{"hook_event_name":"PostToolUse","tool_name":"Edit","tool_input":{"file_path":"src/todo.txt"},"tool_response":"Error: old_string not found"}' | aletha hook edit --harness claude   (cwd: temp copy)
+exit 0
+ok
+
+## omp: an edit of both files reports the one with a finding as additionalContext
+$ printf '{"toolName":"edit","input":{"path":"src/todo.txt","paths":["src/clean.txt"]},"isError":false}' | aletha hook edit --harness omp   (cwd: temp copy)
+{"additionalContext":"aletha: format and lint on the files you just edited\n✖ no-todo\n\n✖ no-todo\nsrc/todo.txt: a TODO\nfix: resolve the TODO or file it as a ticket\n\ngate: RED (no-todo)"}
+exit 0
+ok
+
+## omp: an edit that failed says nothing
+$ printf '{"toolName":"edit","input":{"path":"src/todo.txt"},"isError":true}' | aletha hook edit --harness omp   (cwd: temp copy)
+{}
+exit 0
+ok
+
+## omp: a hashline edit without derived paths names its file in the payload's header
+$ printf '{"toolName":"edit","input":{"input":"[src/todo.txt#1A2B]\nPUT 1.=1:\n+a TODO here\n"},"isError":false}' | aletha hook edit --harness omp   (cwd: temp copy)
+{"additionalContext":"aletha: format and lint on the files you just edited\n✖ no-todo\n\n✖ no-todo\nsrc/todo.txt: a TODO\nfix: resolve the TODO or file it as a ticket\n\ngate: RED (no-todo)"}
+exit 0
+ok
+
+## omp: a relative header path resolves against the session's cwd, a subdirectory
+$ printf '{"toolName":"edit","input":{"input":"[todo.txt#1A2B]\nPUT 1.=1:\n+a TODO here\n"},"isError":false,"cwd":"/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-JXGSOT/src"}' | aletha hook edit --harness omp   (cwd: temp copy)
+{"additionalContext":"aletha: format and lint on the files you just edited\n✖ no-todo\n\n✖ no-todo\nsrc/todo.txt: a TODO\nfix: resolve the TODO or file it as a ticket\n\ngate: RED (no-todo)"}
+exit 0
+ok
+
+## omp: stdin that is no JSON says nothing to the agent and names the cause on stderr
+$ printf 'nope' | aletha hook edit --harness omp   (cwd: temp copy)
+{}
+aletha hook edit: stdin is no JSON; nothing run
+exit 0
+ok
+
+## omp: a config without an edit row says nothing and names no fault
+$ printf '{"toolName":"write","input":{"path":"src/todo.txt"},"isError":false}' | aletha hook edit --harness omp   (cwd: temp copy)
+{}
+exit 0
+ok
+
+## claude: a missing config says nothing to the agent and names the cause on stderr
+$ printf '{"hook_event_name":"PostToolUse","tool_name":"Edit","tool_input":{"file_path":"src/todo.txt"},"tool_response":{"type":"update"}}' | aletha hook edit --harness claude   (cwd: temp copy)
+aletha hook edit: gate: no config at .aletha/gate.json; create it or pass --config
+exit 0
+ok
+
+local folder: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-83cKt0/home/aletha-verify-lwwR9w-069f0f79
+
+## --local, omp: the local folder's edit row reports the work tree's file
+$ printf '{"toolName":"edit","input":{"path":"src/todo.txt"},"isError":false}' | aletha hook edit --harness omp --local   (cwd: temp copy)
+{"additionalContext":"aletha: format and lint on the files you just edited\n✖ no-todo\n\n✖ no-todo\nsrc/todo.txt: a TODO\nfix: resolve the TODO or file it as a ticket\n\ngate: RED (no-todo)"}
+exit 0
+ok
+
+## --local, claude: an edit of a clean file says nothing
+$ printf '{"hook_event_name":"PostToolUse","tool_name":"Write","tool_input":{"file_path":"src/clean.txt"},"tool_response":{"type":"update"}}' | aletha hook edit --harness claude --local   (cwd: temp copy)
+exit 0
+ok
+
+git status --porcelain: empty
+ok
+
+## --local with --config
+error: option '--local' cannot be used with option '--config <path>'
+exit 1
+ok
+
+## --local outside a git work tree: silent, even for stdin that is no JSON
+$ printf 'nope' | aletha hook edit --harness omp --local   (cwd: temp copy)
+{}
+exit 0
+ok
+
+## --local in a repository without a local folder: silent
+$ printf '{"toolName":"edit","input":{"path":"todo.txt"},"isError":false}' | aletha hook edit --harness omp --local   (cwd: temp copy)
+{}
+exit 0
+ok
+
+git status --porcelain: empty
+ok
+
+## tracked Aletha files, without --local: the edit row reports
+$ printf '{"toolName":"edit","input":{"path":"src/todo.txt"},"isError":false}' | aletha hook edit --harness omp   (cwd: temp copy)
+{"additionalContext":"aletha: format and lint on the files you just edited\n✖ no-todo\n\n✖ no-todo\nsrc/todo.txt: a TODO\nfix: resolve the TODO or file it as a ticket\n\ngate: RED (no-todo)"}
+exit 0
+ok
+
+## tracked Aletha files, with --local: silent, the project-level hook reports
+$ printf '{"toolName":"edit","input":{"path":"src/todo.txt"},"isError":false}' | aletha hook edit --harness omp --local   (cwd: temp copy)
+{}
+exit 0
+ok
+
+git status --porcelain: empty
+ok
+
+drive hook-edit: ok

@@ -4,5 +4,11 @@
   "hash": "e282e0aecdbada19d183ed8b4b952d1a24b3fddf81b99b91ddcea76dfcb58f98",
   "criteria": "- [ ] **P1** The existing suites pass unchanged: `pnpm exec vitest run --config vitest.config.ts tools/hooks/edit.test.mjs tools/hooks/start.test.mjs tools/hooks/stop.test.mjs` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** Exercise the refusal and boundary cases explicitly: `pnpm exec vitest run --config vitest.config.ts tools/hooks/edit.test.mjs tools/hooks/start.test.mjs tools/hooks/stop.test.mjs -t \"bundle is missing or fails|reports a missing or failing bundle|holds a fresh stop\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** The test files are unmodified: `git diff --exit-code origin/main -- tools/hooks/edit.test.mjs tools/hooks/start.test.mjs tools/hooks/stop.test.mjs` exits 0.\n- [ ] **P4** No target remains in the baseline: `jq -e --argjson paths '[\"tools/hooks/edit.mjs\",\"tools/hooks/start.mjs\",\"tools/hooks/stop.mjs\"]' '. as $b | all($paths[]; . as $p | ($b.counts | has($p) | not) and ($b.values | has($p) | not))' .aletha/baseline.json` exits 0 and prints `true`.\n- [ ] **P5** A new recipe cites the ticket: `sh -c 'git diff --unified=0 origin/main -- .agents/skills/work-ticket/references/refactoring.md | grep -E \"^[+]- [*][*]Shown in:[*][*] #[0-9]+\"'` exits 0.\n- [ ] **P6** `pnpm gate --phase static` exits 0.",
   "frozenAt": "2026-12-19",
-  "changes": []
+  "changes": [
+    {
+      "at": "2026-12-19",
+      "hash": "859021581e23f77ad4cd6aa62875b061fdf2b1f75ebdf40924ee30389db75318",
+      "reason": "Review added P7 to prove an unexpected parser failure is redacted, holds only a fresh stop, and does not block edit or start. P1 through P6 are unchanged."
+    }
+  ]
 }
