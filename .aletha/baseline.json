@@ -46,9 +46,6 @@
     "tools/identity/agent-session.test.mjs": {
       "max-lines": 1
     },
-    "tools/identity/token-file.test.mjs": {
-      "aletha/no-imperative-timers": 1
-    },
     "tools/lib/evidence-bundle.mjs": {
       "complexity": 2
     },
@@ -177,6 +174,7 @@
     }
   },
   "cleared": [
+    "aletha/no-imperative-timers",
     "max-lines-per-function",
     "max-params"
   ]

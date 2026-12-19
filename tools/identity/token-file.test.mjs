@@ -129,8 +129,10 @@ describe("token file", () => {
     const stderr = collector();
     const file = await startTokenFile({ tokens, stderr, parent: scratch, clock: () => NOW });
     await renewed;
-    await new Promise((resolve) => setImmediate(resolve));
     const tokenPath = join(file.dir, TOKEN_FILE);
+    await expect
+      .poll(() => parseTokenFile(readFileSync(tokenPath, "utf8")).expiresAt)
+      .toBe(NOW + HOUR);
     expect(parseTokenFile(readFileSync(tokenPath, "utf8")).expiresAt).toBe(NOW + HOUR);
     file.stop();
     await file.running;
