@@ -69,14 +69,16 @@ above, and `parseCorrectionSnapshot` still refuses a `body`, a `diffHunk`, a `lo
   later thread page or outside a later partial `since`, is dropped. `contexts` follow snapshot
   order (pull number, then thread), keys in that order, two-space indent, a final newline.
 
-- **Reading**: `parseCorrectionScreening` reads schema 1 (no contexts) and schema 2. Schema 2 is
-  strict; each context binds by `source` to exactly one link of the snapshot, which must be a
-  thread start of pull request `pull`, by a `human`, on or after the snapshot's `since`, each
-  once, in snapshot order. Dangling, ambiguous (a URL matching several links), cross-PR,
-  non-human, early, repeated, unordered and blank contexts are refused with key paths
-  (`contexts.<i>.<key>: <message>`), never quoting a text. `screeningCandidates(screening, since,
-branchPrefix)` applies the policy and date again: `signals` are exactly `snapshotCorrections`'
-  entries, and `pulls` the review candidates per pull request in snapshot order
+- **Reading**: `parseCorrectionScreening(input, branchPrefix)` reads schema 1 (no contexts) and
+  schema 2 under the collecting policy's `branchPrefix`. Schema 2 is strict; each context binds
+  by `source` to exactly one link of the snapshot, which must be a thread start of pull request
+  `pull`, an agent one (`headRefName` starts with `branchPrefix`), by a `human`, on or after the
+  snapshot's `since`, each once, in snapshot order. Dangling, ambiguous (a URL matching several
+  links), cross-PR, non-agent, non-human, early, repeated, unordered and blank contexts are
+  refused with key paths (`contexts.<i>.<key>: <message>`), never quoting a text.
+  `screeningCandidates(screening, since, branchPrefix)` applies the policy and date again:
+  `signals` are exactly `snapshotCorrections`' entries, and `pulls` the review candidates per
+  pull request in snapshot order
   (`{ source, date, path, line, body, diffHunk }`), matched by pull request and `source`, never by
   position or text. Without contexts every signal still collects and `pulls` is empty; changes
   requested, closed pull requests, review findings and the queue's fields are unchanged.

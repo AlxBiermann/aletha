@@ -277,7 +277,7 @@ describe("metadata stays private", () => {
     const old = snapshotCorrections(parseCorrectionSnapshot(JSON.parse(bytes)), SINCE, PREFIX);
     expect(old.length).toBe(6);
     expect(screeningCandidates(screening, SINCE, PREFIX).signals).toEqual(old);
-    const plain = parseCorrectionScreening(JSON.parse(bytes));
+    const plain = parseCorrectionScreening(JSON.parse(bytes), PREFIX);
     expect(plain.contexts).toEqual([]);
     expect(screeningCandidates(plain, SINCE, PREFIX)).toEqual({ signals: old, pulls: [] });
   });
@@ -302,6 +302,9 @@ describe("metadata stays private", () => {
     expect(issuesOf(() => parseCorrectionSnapshot(screening))).toEqual(
       expect.arrayContaining(["snapshot: unknown key", "contexts: unknown key"]),
     );
+    expect(issuesOf(() => parseCorrectionSnapshot({ ...snapshot, schema: 2 }))).toEqual([
+      "schema: Invalid input: expected 1",
+    ]);
   });
 });
 
@@ -333,7 +336,7 @@ describe("context follows the thread", () => {
       [8, "discussion_r4002", "Same words", HUNK_2],
       [8, "discussion_r4003", "Body of 4003", HUNK_3],
     ]);
-    const parsed = parseCorrectionScreening(json);
+    const parsed = parseCorrectionScreening(json, PREFIX);
     const bytes = serializeCorrectionScreening(parsed);
     expect(bytes).toBe(`${JSON.stringify(json, null, 2)}\n`);
     const reordered = { ...parsed, contexts: [...parsed.contexts].reverse() };
@@ -342,7 +345,7 @@ describe("context follows the thread", () => {
   });
 
   it("reapplies the collecting date and branch prefix on read", () => {
-    const screening = parseCorrectionScreening(roundTripJson());
+    const screening = parseCorrectionScreening(roundTripJson(), PREFIX);
     const read = screeningCandidates(screening, SINCE, PREFIX);
     expect(read.signals).toEqual(snapshotCorrections(screening.snapshot, SINCE, PREFIX));
     expect(read.signals.map((entry) => entry.note.split(":")[0])).toEqual([
@@ -485,13 +488,13 @@ type Envelope = {
 function refused(change: (envelope: Envelope) => void): readonly string[] {
   const envelope = roundTripJson() as Envelope;
   change(envelope);
-  return issuesOf(() => parseCorrectionScreening(envelope));
+  return issuesOf(() => parseCorrectionScreening(envelope, PREFIX));
 }
 
 describe("reject invalid context", () => {
   it("refuses an unknown version", () => {
     expect(refused((e) => (e.schema = 3))).toEqual(["schema: must be 1 or 2"]);
-    expect(issuesOf(() => parseCorrectionScreening({ repo: "acme/widgets" }))).toEqual([
+    expect(issuesOf(() => parseCorrectionScreening({ repo: "acme/widgets" }, PREFIX))).toEqual([
       "schema: must be 1 or 2",
     ]);
   });
@@ -536,6 +539,15 @@ describe("reject invalid context", () => {
     expect(refused((e) => (at(e.contexts, 1).pull = 7))).toEqual([
       "contexts.1.pull: must be the pull request of its thread",
     ]);
+  });
+
+  it("refuses a binding on a pull request outside the branch prefix", () => {
+    expect(refused((e) => (at(e.snapshot.pulls, 1).headRefName = "smoke/8"))).toEqual(
+      [1, 2, 3].map(
+        (i) => `contexts.${String(i)}.pull: must be an agent pull request (branchPrefix)`,
+      ),
+    );
+    expect(issuesOf(() => parseCorrectionScreening(roundTripJson(), "bot/"))).toHaveLength(4);
   });
 
   it("refuses an ambiguous, a non-human, an early and an unordered binding", () => {

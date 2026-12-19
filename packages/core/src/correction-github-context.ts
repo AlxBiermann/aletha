@@ -17,6 +17,7 @@ import {
 } from "./correction-github.ts";
 import type {
   CollectedSignals,
+  CorrectionPull,
   CorrectionSnapshot,
   CorrectionThread,
 } from "./correction-github.ts";
@@ -61,8 +62,14 @@ export interface CorrectionScreening {
 
 /** What a link of the snapshot names: its pull request and, for a thread start, the thread. */
 interface Referent {
-  readonly pull: number;
+  readonly pull: CorrectionPull;
   readonly thread: { readonly at: number; readonly start: CorrectionThread } | null;
+}
+
+/** The collecting policy and date a context must be eligible under. */
+interface Collecting {
+  readonly since: string;
+  readonly branchPrefix: string;
 }
 
 /** Every link of `snapshot` with what it names; a thread start also by its snapshot position. */
@@ -72,10 +79,9 @@ function referents(snapshot: CorrectionSnapshot): Map<string, Referent[]> {
     links.set(url, [...(links.get(url) ?? []), referent]);
   let at = 0;
   for (const pull of snapshot.pulls) {
-    add(pull.url, { pull: pull.number, thread: null });
-    for (const review of pull.reviews) add(review.url, { pull: pull.number, thread: null });
-    for (const start of pull.threads)
-      add(start.url, { pull: pull.number, thread: { at: at++, start } });
+    add(pull.url, { pull, thread: null });
+    for (const review of pull.reviews) add(review.url, { pull, thread: null });
+    for (const start of pull.threads) add(start.url, { pull, thread: { at: at++, start } });
   }
   return links;
 }
@@ -86,13 +92,13 @@ function positionOf(links: Map<string, Referent[]>, source: string): number {
 }
 
 /**
- * Why `context` binds to no eligible thread start of `found` (`since`: the snapshot's), or repeats
+ * Why `context` binds to no thread start of `found` eligible under `collecting`, or repeats
  * context `first`; null when it binds once.
  */
 function bindingIssue(
   context: ReviewContext,
   found: readonly Referent[],
-  since: string,
+  collecting: Collecting,
   first: number | undefined,
 ): readonly ["pull" | "source", string] | null {
   const [referent] = found;
@@ -100,9 +106,14 @@ function bindingIssue(
   if (found.length > 1) return ["source", `is ambiguous: ${String(found.length)} links match`];
   if (referent.thread === null)
     return ["source", "must link a review thread, not a review or pull"];
-  if (referent.pull !== context.pull) return ["pull", "must be the pull request of its thread"];
+  if (referent.pull.number !== context.pull) {
+    return ["pull", "must be the pull request of its thread"];
+  }
+  if (!referent.pull.headRefName.startsWith(collecting.branchPrefix)) {
+    return ["pull", "must be an agent pull request (branchPrefix)"];
+  }
   if (referent.thread.start.author !== "human") return ["source", "must link a human's thread"];
-  if (referent.thread.start.createdAt.slice(0, 10) < since) {
+  if (referent.thread.start.createdAt.slice(0, 10) < collecting.since) {
     return ["source", "must link a thread started on or after since"];
   }
   return first === undefined ? null : ["source", `repeats contexts.${String(first)}`];
@@ -110,17 +121,19 @@ function bindingIssue(
 
 /**
  * The `contexts.<i>.<key>: <message>` lines for contexts that bind to no single eligible thread
- * start (dangling, ambiguous, cross-PR, not by a human, before `since`) or repeat one; when each
- * binds once, a line when they are not in snapshot order.
+ * start (dangling, ambiguous, cross-PR, not on an agent pull request, not by a human, before the
+ * snapshot's `since`) or repeat one; when each binds once, a line when they are not in snapshot
+ * order.
  */
-function bindingIssues({ snapshot, contexts }: CorrectionScreening): string[] {
+function bindingIssues({ snapshot, contexts }: CorrectionScreening, branchPrefix: string) {
   const links = referents(snapshot);
+  const collecting = { since: snapshot.since, branchPrefix };
   const seen = new Map<string, number>();
   const issues: string[] = [];
   const positions: number[] = [];
   for (const [i, context] of contexts.entries()) {
     const found = links.get(context.source) ?? [];
-    const issue = bindingIssue(context, found, snapshot.since, seen.get(context.source));
+    const issue = bindingIssue(context, found, collecting, seen.get(context.source));
     if (issue !== null) issues.push(`contexts.${String(i)}.${issue[0]}: ${issue[1]}`);
     if (!seen.has(context.source)) seen.set(context.source, i);
     positions.push(positionOf(links, context.source));
@@ -131,19 +144,22 @@ function bindingIssues({ snapshot, contexts }: CorrectionScreening): string[] {
 }
 
 /**
- * Reads a screening snapshot of either version: schema 1 (the metadata snapshot, checked by
- * `parseCorrectionSnapshot`; no contexts) or schema 2 (`{ schema, snapshot, contexts }`, strict,
- * each context bound to exactly one thread start of its pull request that a human started on or
- * after the snapshot's `since`, each once, in snapshot order). Throws a `CorrectionSnapshotError`
- * whose lines name key paths, never a text.
+ * Reads a screening snapshot of either version under the collecting policy's `branchPrefix`:
+ * schema 1 (the metadata snapshot, checked by `parseCorrectionSnapshot`; no contexts) or schema 2
+ * (`{ schema, snapshot, contexts }`, strict, each context bound to exactly one thread start of its
+ * pull request, an agent one, that a human started on or after the snapshot's `since`, each once,
+ * in snapshot order). Throws a `CorrectionSnapshotError` whose lines name key paths, never a text.
  */
-export function parseCorrectionScreening(input: unknown): CorrectionScreening {
+export function parseCorrectionScreening(
+  input: unknown,
+  branchPrefix: string,
+): CorrectionScreening {
   const version = versionSchema.safeParse(input);
   if (!version.success) throw new CorrectionSnapshotError(issueLines(version.error.issues));
   if (version.data.schema === 1) return { snapshot: parseCorrectionSnapshot(input), contexts: [] };
   const result = envelopeSchema.safeParse(input);
   if (!result.success) throw new CorrectionSnapshotError(issueLines(result.error.issues));
-  const issues = bindingIssues(result.data);
+  const issues = bindingIssues(result.data, branchPrefix);
   if (issues.length > 0) throw new CorrectionSnapshotError(issues);
   return { snapshot: result.data.snapshot, contexts: result.data.contexts };
 }
@@ -190,7 +206,8 @@ export function buildCorrectionScreening(
       ];
     },
   );
-  return parseCorrectionScreening(JSON.parse(serializeCorrectionScreening({ snapshot, contexts })));
+  const text = serializeCorrectionScreening({ snapshot, contexts });
+  return parseCorrectionScreening(JSON.parse(text), branchPrefix);
 }
 
 /** A review thread start with its context: where it is, and what its first comment says. */
