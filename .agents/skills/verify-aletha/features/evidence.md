@@ -149,6 +149,26 @@ status: verified
   most 50 MiB (raw bytes before base64; the page is about a third larger). Each refusal is exit 1
   and one line `evidence page: <run> <kind> <path> <cause>; <fix>` (the total names the largest
   file); the first in run and stored order wins.
+- Evidence audit, pure part only (#1108, `packages/core/src/evidence-audit.ts`): no command reads
+  it yet, nothing is sent, and no stored run, gate or review verdict changes.
+  `buildEvidenceAuditQuestion(run, transcript, { strip, match })` gives `{ id, request }`: one Noul
+  question named `demonstrated` with fixed instructions, and a `state` that is JSON of exactly
+  `claim`, `command` and `transcript`, all untrusted data; the run's id, pattern, hashes, paths,
+  artifacts and every other run stay out. Budgets are fixed (`EVIDENCE_AUDIT_LIMITS`):
+  `JSON.stringify(request)` takes at most 16384 UTF-8 bytes (the model name comes on top), and a
+  transcript is kept whole only with at most 40 lines. Otherwise the excerpt of the
+  control-stripped text holds, in source order and each line once, the lines of the first
+  `expectOutput` match (flag `m`, as `runFailure`, across lines too) and the longest run of last
+  lines, at most 40, that fits; `[<n> lines omitted]` (`[1 line omitted]`) stands for each gap.
+  Claim, command and lines are never cut. The pattern is evaluated only by the injected `match`
+  (the IO boundary bounds it), only when lines are left out. No question, as `{ id, skipped }`:
+  `claim does not fit`, `command does not fit`, `matcher refused` (also for a match outside the
+  text), `matched lines do not fit`, `last line does not fit`. `readEvidenceSupport(id, result)`
+  reads the matched answer by `readNoul`: `supported` strictly above 0.7, `not shown` strictly
+  below 0.3, else `unsure`, with the id and the unrounded probability; a skipped call, an invalid
+  response or a probability outside 0 to 1 is `{ id, skipped }` without a probability. A score is
+  advice, never a verdict or waiver. The drive does not reach it;
+  `packages/core/src/evidence-audit.test.ts` pins every case.
 - Local mode (#925, `docs/architecture/local-mode.md`): every command keeps its files under the
   state root (`stateRoot`, read in `ticketBranch`): the work tree when it holds
   `.aletha/policy.json` (then everything above holds byte for byte), else the repository's local
