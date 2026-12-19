@@ -92,7 +92,8 @@ const pullSchema = z
     path: ["state"],
   });
 
-const snapshotSchema = z.strictObject({
+/** The schema-1 snapshot; the screening envelope (`correction-github-context.ts`) nests it unchanged. */
+export const snapshotSchema = z.strictObject({
   schema: z.literal(CORRECTION_SNAPSHOT_SCHEMA),
   repo: z.string().regex(REPO_NAME, "must be <owner>/<name>"),
   since: z.string().refine(isIsoDate, "must be a YYYY-MM-DD date"),
@@ -144,6 +145,19 @@ export interface CollectedSignals {
   readonly pulls: readonly CollectedPull[];
 }
 
+/** The serialized shape of `data`: keys in schema order, pulls by number, reviews and threads by time. */
+export function canonicalSnapshot(
+  data: Omit<CollectedSignals, "pulls"> & { readonly pulls: readonly CorrectionPull[] },
+) {
+  return {
+    schema: CORRECTION_SNAPSHOT_SCHEMA,
+    repo: data.repo,
+    since: data.since,
+    fetchedAt: data.fetchedAt,
+    pulls: [...data.pulls].sort((a, b) => a.number - b.number).map(canonicalPull),
+  };
+}
+
 function canonicalPull(pull: CorrectionPull) {
   return {
     number: pull.number,
@@ -177,14 +191,21 @@ function canonicalPull(pull: CorrectionPull) {
 export function serializeCorrectionSnapshot(
   data: Omit<CollectedSignals, "pulls"> & { readonly pulls: readonly CorrectionPull[] },
 ): string {
-  const canonical = {
-    schema: CORRECTION_SNAPSHOT_SCHEMA,
-    repo: data.repo,
-    since: data.since,
-    fetchedAt: data.fetchedAt,
-    pulls: [...data.pulls].sort((a, b) => a.number - b.number).map(canonicalPull),
-  };
-  return `${JSON.stringify(canonical, null, 2)}\n`;
+  return `${JSON.stringify(canonicalSnapshot(data), null, 2)}\n`;
+}
+
+/** The pulls of `data` updated from `since` (00:00Z) on, each number once: the last collected wins. */
+export function latestPulls<P extends CollectedPull>(data: {
+  readonly since: string;
+  readonly pulls: readonly P[];
+}): P[] {
+  const from = Date.parse(`${data.since}T00:00:00Z`);
+  const pulls = new Map(
+    data.pulls
+      .filter((pull) => Date.parse(pull.updatedAt) >= from)
+      .map((pull) => [pull.number, pull]),
+  );
+  return [...pulls.values()];
 }
 
 /**
@@ -193,13 +214,7 @@ export function serializeCorrectionSnapshot(
  * when the data breaks it.
  */
 export function buildCorrectionSnapshot(data: CollectedSignals): CorrectionSnapshot {
-  const from = Date.parse(`${data.since}T00:00:00Z`);
-  const pulls = new Map(
-    data.pulls
-      .filter((pull) => Date.parse(pull.updatedAt) >= from)
-      .map((pull) => [pull.number, pull]),
-  );
-  const text = serializeCorrectionSnapshot({ ...data, pulls: [...pulls.values()] });
+  const text = serializeCorrectionSnapshot({ ...data, pulls: latestPulls(data) });
   return parseCorrectionSnapshot(JSON.parse(text));
 }
 
@@ -214,10 +229,20 @@ export const GITHUB_SIGNAL_PREFIXES = {
   "review comment": "review comment: ",
 } as const;
 
+/** The UTC date of the instant `at`: the date a signal is cut and queued by. */
+const dayOf = (at: string): string => at.slice(0, 10);
+
 /** The `unclassified` entry for a signal at the UTC instant `at`, linked by `source`. */
 function signal(at: string, source: string, note: string): Correction {
-  return { date: at.slice(0, 10), class: UNCLASSIFIED, source, note, rule: null };
+  return { date: dayOf(at), class: UNCLASSIFIED, source, note, rule: null };
 }
+
+/** An agent pull request: its head branch starts with the policy's `branchPrefix`. */
+const agentPull = (branchPrefix: string) => (pull: CorrectionPull) =>
+  pull.headRefName.startsWith(branchPrefix);
+
+/** A review thread start that is a signal: a human started it. */
+const humanStart = (thread: CorrectionThread): boolean => thread.author === "human";
 
 /**
  * The signals of one agent pull request: its reviews requesting changes by a human, its review
@@ -230,13 +255,11 @@ function pullSignals(pull: CorrectionPull): Correction[] {
     .map((review) =>
       signal(review.submittedAt, review.url, GITHUB_SIGNAL_PREFIXES["changes requested"] + on),
     );
-  const comments = pull.threads
-    .filter((thread) => thread.author === "human")
-    .map((thread) => {
-      const where = thread.line === null ? thread.path : `${thread.path}:${String(thread.line)}`;
-      const note = `${GITHUB_SIGNAL_PREFIXES["review comment"]}${on} at ${where}`;
-      return signal(thread.createdAt, thread.url, note);
-    });
+  const comments = pull.threads.filter(humanStart).map((thread) => {
+    const where = thread.line === null ? thread.path : `${thread.path}:${String(thread.line)}`;
+    const note = `${GITHUB_SIGNAL_PREFIXES["review comment"]}${on} at ${where}`;
+    return signal(thread.createdAt, thread.url, note);
+  });
   const closed =
     pull.state === "closed" && pull.closedAt !== null
       ? [
@@ -267,7 +290,26 @@ export function snapshotCorrections(
   branchPrefix: string,
 ): Correction[] {
   return snapshot.pulls
-    .filter((pull) => pull.headRefName.startsWith(branchPrefix))
+    .filter(agentPull(branchPrefix))
     .flatMap(pullSignals)
     .filter((entry) => entry.date >= since);
+}
+
+/**
+ * The review thread starts `snapshotCorrections` queues as `review comment` signals for the same
+ * `since` and `branchPrefix`, with their pull requests, in snapshot order: each thread a human
+ * started on an agent pull request, dated `since` or later.
+ */
+export function eligibleThreadStarts(
+  snapshot: CorrectionSnapshot,
+  since: string,
+  branchPrefix: string,
+): { readonly pull: CorrectionPull; readonly thread: CorrectionThread }[] {
+  return snapshot.pulls
+    .filter(agentPull(branchPrefix))
+    .flatMap((pull) =>
+      pull.threads
+        .filter((thread) => humanStart(thread) && dayOf(thread.createdAt) >= since)
+        .map((thread) => ({ pull, thread })),
+    );
 }
