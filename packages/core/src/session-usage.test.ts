@@ -353,6 +353,42 @@ describe("advisory usage rejection", () => {
     ]);
   });
 
+  it.each([
+    ['"input":6', '"input":"private-marker","input":6'],
+    ['"input":6', '"inpu\\u0074":4,"input":6'],
+    ['"output":1', '"output":{"private-marker":true},"output":1'],
+    ['"input":6', '"input":6.0000000000000001'],
+    ['"output":1', '"output":1.0000000000000001'],
+    ['"issue":7', '"issue":7.0000000000000001'],
+    ['"schema":2', '"schema":2.0000000000000001'],
+  ])("rejects lossy JSON before a replay can hide the difference %#", (original, changed) => {
+    const good = advisoryUsageLine(measured);
+    const bad = good.replace(original, changed);
+    expect(issuesOf(() => parseUsageRecords(good + bad, 7))).toEqual([
+      "line 2: invalid advisory usage",
+    ]);
+  });
+
+  it("does not mistake an underflowing negative count for a reported zero", () => {
+    const good = advisoryUsageLine({ ...measured, input: 0 });
+    const bad = good.replace('"input":0', '"input":-1e-400');
+    expect(issuesOf(() => parseUsageFile(good + bad, 7))).toEqual([
+      "line 2: invalid advisory usage",
+    ]);
+  });
+
+  it("accepts a single escaped field name and whitespace around integer values", () => {
+    const text = advisoryUsageLine(measured).replace('"input":6', '"inpu\\u0074" :  6 ');
+    expect(parseUsageRecords(text, 7).calls).toEqual([measured]);
+  });
+
+  it.each(["provider", "input", "output", "issue", "model"])(
+    "keeps malformed schema-1 calls with %s out of reflective diagnostics",
+    (key) => {
+      rejects({ schema: 1, [key]: measured[key as keyof typeof measured], [marker]: "value" });
+    },
+  );
+
   it("bounds diagnostics for large untrusted fields and repeated invalid lines", () => {
     const raw = JSON.stringify({ ...measured, [marker.repeat(1000)]: marker });
     const problems = issuesOf(() => parseUsageFile(`${raw}\n`.repeat(1000)));

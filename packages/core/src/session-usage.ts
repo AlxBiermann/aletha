@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { parseAdvisoryUsage } from "./advisory-usage.ts";
+import { hasCallFields, parseAdvisoryUsage } from "./advisory-usage.ts";
 import type { AdvisoryUsage } from "./advisory-usage.ts";
 import { EVIDENCE_ROOT, evidenceUsagePath } from "./evidence.ts";
 import { issueLines } from "./github-snapshot.ts";
@@ -258,12 +258,17 @@ export function advisoryUsageLine(line: AdvisoryUsage): string {
 
 /** Preserve session diagnostics for legacy lines and incomplete headers without a payload. */
 function sessionCandidate(value: Json): boolean {
-  if ("callId" in value || "measurement" in value) return false;
-  return value.schema === 1 || Object.keys(value).every((key) => key === "schema" || key === "at");
+  if (value.schema === 1) return !hasCallFields(value);
+  return Object.keys(value).every((key) => key === "schema" || key === "at");
 }
 
-function addCall(calls: Map<string, AdvisoryUsage>, value: unknown, issue?: number): string[] {
-  const call = parseAdvisoryUsage(value);
+function addCall(
+  calls: Map<string, AdvisoryUsage>,
+  value: unknown,
+  raw: string,
+  issue?: number,
+): string[] {
+  const call = parseAdvisoryUsage(value, raw);
   if (!call) return [INVALID_CALL];
   if (issue !== undefined && call.issue !== issue)
     return ["advisory usage belongs to another ticket"];
@@ -287,7 +292,7 @@ function readLine(
     if (!(error instanceof SyntaxError)) throw error;
     return ["not JSON"];
   }
-  if (isObject(value) && !sessionCandidate(value)) return addCall(calls, value, issue);
+  if (isObject(value) && !sessionCandidate(value)) return addCall(calls, value, raw, issue);
   const result = usageLineSchema.safeParse(value);
   if (!result.success) return issueLines(result.error.issues);
   const line = result.data;
