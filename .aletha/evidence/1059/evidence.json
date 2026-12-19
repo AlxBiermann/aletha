@@ -45,6 +45,16 @@
       "transcript": ".aletha/evidence/1059/P4.txt",
       "sourceHash": "9a44083bb7faf42fc244a920aca6368b500297570f6ab0c496a7dcebf27006cd",
       "changeHash": "fb1f76aadee28c40f0724f650315fb65f5f7e9b2e12a3bbf7ead9dcf5b9fa5f6"
+    },
+    {
+      "id": "P5",
+      "claim": "All static checks pass with the reviewed writer and evidence",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1059/P5.txt",
+      "sourceHash": "de509abd0e1f8682bea3786bf98203f7c2e24b65e81751eb54a2d22ee695064c",
+      "changeHash": "fb1f76aadee28c40f0724f650315fb65f5f7e9b2e12a3bbf7ead9dcf5b9fa5f6"
     }
   ]
 }
