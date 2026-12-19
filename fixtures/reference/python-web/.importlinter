@@ -1,0 +1,12 @@
+[importlinter]
+root_package = reference_app
+include_external_packages = True
+
+[importlinter:contract:domain]
+name = Domain is independent of the web layer
+type = forbidden
+source_modules =
+    reference_app.domain
+forbidden_modules =
+    reference_app.web
+    fastapi

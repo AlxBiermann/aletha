@@ -28,6 +28,8 @@
 **/tsconfig*.json @AlxBiermann
 /package.json @AlxBiermann
 /fixtures/reference/*/package.json @AlxBiermann
+/fixtures/reference/*/pyproject.toml @AlxBiermann
+/fixtures/reference/*/uv.lock @AlxBiermann
 **/pnpm-workspace.yaml @AlxBiermann
 **/.gitattributes @AlxBiermann
 /.nvmrc @AlxBiermann
