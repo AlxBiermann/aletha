@@ -290,6 +290,9 @@ reads the other row's reports or starts a linter. Do not pass an alternate basel
   `.aletha/baseline.json`. Every new config or pin blob must match the proposal and every path
   must be listed in the trusted row. The `.aletha/ratchet` entry also covers exact preset
   config names, not arbitrary children. No glob, other folder or gate edit qualifies.
+  Use a checkout without external Git filters. The check verifies raw bytes or Git's exact
+  built-in checkout conversion, not just content normalized by Git on the way into the index.
+  It refuses to infer ordinary admission from a difference that could be a smudge filter.
 - The committed and working baseline must equal the canonical schema-2 union, including
   historical `cleared` rules. Each row independently checks the exact phase set and every
   count and sorted measurement for its own phase, even decreases. The ordinary working

@@ -106,6 +106,7 @@ describe("accepts the exact reviewed transition", () => {
       expect(out).toContain("admitted app/api.py: ruff/C901 0 → 1");
       expect(out).toContain("admitted src/c.js: no-var 0 → 1");
       expect(out).toContain("ratchet base ok:");
+      expect(out).not.toContain("run `aletha ratchet update`");
     }
     expect(read(cwd, BASELINE)).toBe(target);
     expect(target).toContain('"cleared": [\n    "golangci-lint/funlen",\n    "retired"');
@@ -277,6 +278,20 @@ describe("refuses an untrusted transition", () => {
     refuse(cwd, /clean/);
   });
 
+  it("accepts Git's exact ident expansion but not an edit that cleaning would discard", () => {
+    const { cwd } = consumer();
+    writeFileSync(join(cwd, ".git/info/attributes"), `${CONFIG} ident\n`);
+    rmSync(join(cwd, CONFIG));
+    git(cwd, "restore", "--", CONFIG);
+    const oid = git(cwd, "rev-parse", `HEAD:${CONFIG}`);
+    const expanded = read(cwd, CONFIG);
+    expect(expanded).toContain(`$Id: ${oid} $`);
+    expect(accept(cwd, check())).toContain("reviewed upgrade at");
+    writeFileSync(join(cwd, CONFIG), expanded.replace(oid, "f".repeat(oid.length)));
+    expect(git(cwd, "status", "--porcelain")).toBe("");
+    refuse(cwd, /expected clean content/);
+  });
+
   it("requires every approved edit in the trusted row, never a glob or parent folder", () => {
     const { cwd } = consumer();
     for (const path of [".aletha", ".aletha/ratchet/*", ".aletha/gate.json", "other.toml"]) {
@@ -437,6 +452,39 @@ describe("keeps ordinary ratcheting", () => {
     refuse(cwd, /proposal edits admit no new rules/, args);
     commit(cwd, "branch-only proposal");
     refuse(cwd, /proposal edits admit no new rules/, args);
+  });
+
+  it("does not mistake a smudged checkout for a config change or execute its external filter", () => {
+    const { cwd } = scratch();
+    git(cwd, "switch", "-qc", "filtered", "start");
+    git(cwd, "update-ref", DEFAULT_BASE, "start");
+    git(cwd, "config", "filter.probe.smudge", "touch .git/ran; echo smudged; cat");
+    rmSync(join(cwd, CONFIG));
+    git(cwd, "restore", "--", CONFIG);
+    expect(read(cwd, CONFIG)).toBe("smudged\nold\n");
+    const reports = newRuleReport(cwd);
+    accept(cwd, ["update", ...reports, "--admit-new-rules"]);
+    refuse(cwd, /prefer-const 1 > 0 allowed on/, [
+      "check",
+      ...reports,
+      ...BASE,
+      IF_CHANGED,
+      CONFIG,
+    ]);
+    rmSync(join(cwd, ".git/ran"));
+    refuse(cwd, /external checkout filter/, check("static", reports));
+    expect(existsSync(join(cwd, ".git/ran"))).toBe(false);
+  });
+
+  it("blocks ordinary admission even when the local proposal is ignored", () => {
+    const { cwd, proposal } = scratch();
+    git(cwd, "switch", "-q", "candidate");
+    git(cwd, "update-ref", DEFAULT_BASE, "start");
+    writeFileSync(join(cwd, ".git/info/exclude"), `${UPGRADE_PATH}\n`);
+    writeFileSync(join(cwd, UPGRADE_PATH), proposal);
+    const reports = newRuleReport(cwd);
+    accept(cwd, ["update", ...reports, "--admit-new-rules"]);
+    refuse(cwd, /proposal edits admit no new rules/, check("static", reports));
   });
 
   it("allows cancellation alone but never falls back to new-rule admission for a mixed deletion", () => {

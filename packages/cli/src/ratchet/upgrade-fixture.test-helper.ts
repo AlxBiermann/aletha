@@ -83,7 +83,7 @@ function prepare(root: string) {
   git(cwd, "tag", "start");
   git(cwd, "update-ref", DEFAULT_BASE, "HEAD");
   git(cwd, "switch", "-qc", "candidate");
-  for (const path of FILES) writeFileSync(join(cwd, path), `new ${path}\n`);
+  for (const path of FILES) writeFileSync(join(cwd, path), `new ${path}\n$Id$\n`);
   commit(cwd, "pinned candidate");
   const first = join(root, "static.json");
   const second = join(root, "exec.json");

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { lstatSync, readdirSync, readlinkSync } from "node:fs";
+import { lstatSync, readFileSync, readdirSync, readlinkSync } from "node:fs";
 import { join } from "node:path";
 import {
   DEFAULT_BASE,
@@ -11,7 +11,7 @@ import {
   unownedProtectedFiles,
 } from "@aletha/core";
 import { DEFAULT_POLICY_PATH } from "../policy/index.ts";
-import { DEFAULT_BASELINE_PATH, baseBlob, git, resolveCommit } from "./base.ts";
+import { DEFAULT_BASELINE_PATH, baseBlob, git, gitBytes, resolveCommit } from "./base.ts";
 import { RatchetFailure, parseBaselineText } from "./failure.ts";
 
 const SAFE = [
@@ -127,20 +127,34 @@ function quotePath(path: string): string {
   return `"${escaped}"`;
 }
 
+/** Only safe built-in checkout conversions (e.g. EOL and ident), never an external driver. */
+function checkCheckout(dir: string, options: readonly string[], file: string, oid: string): void {
+  const checkout = gitBytes(["-C", dir, "cat-file", "--filters", `--path=${file}`, oid], {
+    options: [...SAFE, ...options],
+    limit: 256 * 1024 * 1024,
+  });
+  if (checkout.status !== 0 || checkout.stderr.length !== 0) {
+    refuse(`cannot read the safe checkout of ${file}: ${checkout.stderr.toString().trim()}`);
+  }
+  if (!checkout.stdout.equals(readFileSync(join(dir, file)))) {
+    refuse(`${file}: expected clean content matching the blob or its checkout`);
+  }
+}
+
 /**
- * Status can reuse a cached stat even after a same-size edit with a restored timestamp.
- * Rehash in one read-only batch, retaining Git's EOL handling but not external filters.
+ * Status can reuse a cached stat, and cleaning before hashing can discard real edits (ident).
+ * Hash raw bytes in one batch; only converted files need a separate exact checkout comparison.
  * --stdin-paths reads one C-quoted name per line, not shell arguments.
  */
 function checkContents(dir: string, options: readonly string[], files: Map<string, string>): void {
   if (files.size === 0) return;
   const input = [...files.keys()].map(quotePath).join("\n");
-  const args = ["-C", dir, ...options, "hash-object", "--stdin-paths"];
+  const args = ["-C", dir, ...options, "hash-object", "--no-filters", "--stdin-paths"];
   const hashes = readGit(args, { input }).stdout.split("\n");
   if (hashes.pop() !== "" || hashes.length !== files.size) refuse("incomplete Git file hashes");
   let index = 0;
   for (const [file, oid] of files) {
-    if (hashes[index++] !== oid) refuse(`${file}: expected clean content matching the index`);
+    if (hashes[index++] !== oid) checkCheckout(dir, options, file, oid);
   }
 }
 

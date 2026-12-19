@@ -116,6 +116,22 @@ function blobId(content: Buffer, oid: string): string {
   return hash.update(content).digest("hex");
 }
 
+/** A disabled smudge driver can make a fresh checkout look edited. Never infer admission from it. */
+function refuseFiltered(file: string, read: BaseRef["read"]): void {
+  const options = read?.options;
+  if (!options?.some((key) => key.endsWith(".smudge=") || key.endsWith(".process="))) return;
+  const attribute = gitOut(["check-attr", "-z", "filter", "--", file], file, read).split("\0")[2];
+  if (
+    attribute === undefined ||
+    options.includes(`filter.${attribute}.smudge=`) ||
+    options.includes(`filter.${attribute}.process=`)
+  ) {
+    throw new RatchetFailure([
+      `ratchet: cannot establish a change to ${file} without an external checkout filter; use an unfiltered checkout`,
+    ]);
+  }
+}
+
 /**
  * The bytes a checkout of the index entry of `file` (relative to the working directory) writes:
  * `git cat-file --filters`, so end-of-line conversion, `ident` and filter drivers apply as they
@@ -153,7 +169,9 @@ function fileDiffers(
   }
   if (!stat.isFile()) return true;
   const content = readFileSync(file);
-  return blobId(content, oid) !== oid && !content.equals(checkoutBytes(file, path, read));
+  if (blobId(content, oid) === oid || content.equals(checkoutBytes(file, path, read))) return false;
+  refuseFiltered(file, read);
+  return true;
 }
 
 /** Whether a tracked file under `spec` differs in the working tree from the index (`fileDiffers`). */
@@ -183,7 +201,9 @@ function differs(commit: string, path: string, read: BaseRef["read"]): boolean {
   const spec = pathspec(path) ?? path;
   if (diffFinds([commit, "HEAD", "--", spec], path, read)) return true;
   if (diffFinds(["--cached", "HEAD", "--", spec], path, read)) return true;
-  const others = ["--literal-pathspecs", "ls-files", "-z", "--others", "--exclude-standard"];
+  const others = ["--literal-pathspecs", "ls-files", "-z", "--others"];
+  // An ignored local approval is still a proposal edit, not an ordinary config change.
+  if (read === undefined || path !== UPGRADE_PATH) others.push("--exclude-standard");
   if (gitOut([...others, "--", spec], path, read) !== "") return true;
   return workTreeDiffers(spec, path, read);
 }

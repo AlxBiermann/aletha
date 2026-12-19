@@ -88,14 +88,14 @@ function admitted(
     );
   }
   lines.push(`ratchet base ok: ${DEFAULT_BASELINE_PATH} matches the reviewed target`);
-  return { failed: false, lines };
+  return { failed: false, reviewed: true, lines };
 }
 
 /** Use the ordinary base judge unless consuming the proposal. Its own edits never admit rules. */
 function ordinary(run: ReviewedUsage, branch: Baseline, base: BaseRef) {
   const { admission, lines } = baseAdmission(run, base, null);
   const report = compareWithBase(run.baseline, branch, base, admission);
-  return { failed: report.failed, lines: [...lines, ...report.lines] };
+  return { failed: report.failed, reviewed: false, lines: [...lines, ...report.lines] };
 }
 
 export function checkReviewed(

@@ -141,7 +141,7 @@ function compareBase(
     const base = { ref: run.base };
     const { admission, lines } = baseAdmission(run, base, added);
     const report = compareWithBase(run.baseline, branch, base, admission);
-    return { failed: report.failed, lines: [...lines, ...report.lines] };
+    return { failed: report.failed, reviewed: false, lines: [...lines, ...report.lines] };
   } catch (error) {
     if (error instanceof RatchetFailure) throw new RatchetFailure([...counted, ...error.lines]);
     throw error;
@@ -266,7 +266,8 @@ function check(run: RatchetRun): void {
   if (based?.failed === true) throw new RatchetFailure([...counted, ...based.lines]);
   if (counted.length > 0) throw new RatchetFailure(counted);
   if (baseline.values === null) console.log(schemaNotice(run.baseline));
-  console.log(checkSummary(linted, run.baseline, shrunk.length + sized.shrunk.length));
+  const slack = based?.reviewed === true ? 0 : shrunk.length + sized.shrunk.length;
+  console.log(checkSummary(linted, run.baseline, slack));
   for (const line of based?.lines ?? []) console.log(line);
 }
 
