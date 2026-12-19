@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "issue": 1030,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The four existing identity suites pass unchanged",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/identity/agent-session.test.mjs tools/identity/app-token.test.mjs tools/identity/container.test.mjs tools/identity/doctor.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1030/P1.txt",
+      "sourceHash": "ea4ee5177d1c41fe87f1694448153ff50b1855f030efcee40332d0672df1cdf8",
+      "changeHash": "830785bbb05704d3a0f896d429cbfe7f9d8306cb3c146cbdf0854e2272390abd"
+    },
+    {
+      "id": "P2",
+      "claim": "Wrapper-only PATH, malformed settings, linked worktrees and false tier claims are refused",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/identity/agent-session.test.mjs tools/identity/app-token.test.mjs tools/identity/container.test.mjs tools/identity/doctor.test.mjs -t \"refuses when only the wrapper|rejects text that is not JSON|refuses a linked worktree|exits 1 on a claim\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1030/P2.txt",
+      "sourceHash": "ea4ee5177d1c41fe87f1694448153ff50b1855f030efcee40332d0672df1cdf8",
+      "changeHash": "830785bbb05704d3a0f896d429cbfe7f9d8306cb3c146cbdf0854e2272390abd"
+    },
+    {
+      "id": "P3",
+      "claim": "The four identity test files are unchanged from origin/main",
+      "command": "git diff --exit-code origin/main -- tools/identity/agent-session.test.mjs tools/identity/app-token.test.mjs tools/identity/container.test.mjs tools/identity/doctor.test.mjs",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1030/P3.txt",
+      "sourceHash": "ea4ee5177d1c41fe87f1694448153ff50b1855f030efcee40332d0672df1cdf8",
+      "changeHash": "830785bbb05704d3a0f896d429cbfe7f9d8306cb3c146cbdf0854e2272390abd"
+    },
+    {
+      "id": "P4",
+      "claim": "No target remains in baseline counts or measured values",
+      "command": "jq -e --argjson paths '[\"tools/identity/agent-session.mjs\",\"tools/identity/app-token.mjs\",\"tools/identity/container.mjs\",\"tools/identity/doctor.mjs\",\"tools/identity/session-check.mjs\"]' '. as $b | all($paths[]; . as $p | ($b.counts | has($p) | not) and ($b.values | has($p) | not))' .aletha/baseline.json",
+      "expectExit": 0,
+      "expectOutput": "^true$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1030/P4.txt",
+      "sourceHash": "ea4ee5177d1c41fe87f1694448153ff50b1855f030efcee40332d0672df1cdf8",
+      "changeHash": "830785bbb05704d3a0f896d429cbfe7f9d8306cb3c146cbdf0854e2272390abd"
+    },
+    {
+      "id": "P5",
+      "claim": "The added refactoring recipe cites ticket 1030",
+      "command": "sh -c 'git diff --unified=0 origin/main -- .agents/skills/work-ticket/references/refactoring.md | grep -E \"^[+]- [*][*]Shown in:[*][*] #[0-9]+\"'",
+      "expectExit": 0,
+      "expectOutput": "^[+]- [*][*]Shown in:[*][*] #1030$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1030/P5.txt",
+      "sourceHash": "ea4ee5177d1c41fe87f1694448153ff50b1855f030efcee40332d0672df1cdf8",
+      "changeHash": "830785bbb05704d3a0f896d429cbfe7f9d8306cb3c146cbdf0854e2272390abd"
+    }
+  ]
+}
