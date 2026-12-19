@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "issue": 1125,
+  "reviewer": "omp task Review1125",
+  "changedHash": "de1e7d1a4752dc4c619392514b0b9737cc4abe635179266a7719e751e09a83ff",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/core/src/metrics-tokens.ts",
+      "line": 211,
+      "summary": "A window containing only valid replayed calls incorrectly says no change has a valid usage file; distinguish replay-only coverage from absent or invalid usage while preserving legacy text.",
+      "resolution": "fixed"
+    }
+  ]
+}

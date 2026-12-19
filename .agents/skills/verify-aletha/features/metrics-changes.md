@@ -8,6 +8,7 @@ covers:
   - "packages/core/src/metrics-ci*"
   - "packages/core/src/metrics-lead-time*"
   - "packages/cli/src/metrics/changes*"
+  - "packages/cli/src/testing/metrics-history.ts"
   - "packages/cli/src/metrics/snapshot.ts"
   - "packages/cli/src/metrics/git.ts"
   - "packages/cli/src/metrics/index.ts"
@@ -50,9 +51,13 @@ status: verified
   sessions first appear, each session's in the order of its last line), `cost_usd` the reported
   costs summed and rounded half up to four decimals, empty when one model of one session has
   none. No usage file, or an invalid or larger (over 16 MiB) one only: all three empty. A later
-  commit that modifies the same bundle counts the file's sessions again. Mixed usage files
-  validate advisory calls against the bundle's ticket, not the PR number; a foreign call voids
-  that file. Only session snapshots contribute to these totals.
+  commit that modifies the same bundle counts the file's sessions again.
+- Advisory calls (#1125) must match the bundle ticket, not the PR. The first change with a
+  valid import counts each ID once, even across cumulative files and re-lands. A foreign or
+  conflicting call voids that file without reserving any new IDs. Measured calls add input plus
+  output to the actual model, appending new models after session models. Unknown calls mark the
+  text incomplete, or not measured if there are no counts. No advisory call supplies a price,
+  even local: an affected change and the report total have no USD.
 - `stop_red_rounds`, `test_red_runs`, `handoff` (#864): from the rounds files (`rounds.jsonl`)
   of the passing bundles the commit added or modified, read at the commit, summed over every
   line of every file: stop lines with verdict `red` or `handoff`; lines of either source whose
@@ -120,8 +125,11 @@ CI runner minutes.
 
 ## Driving it with the CLI harness
 
-Run `node .agents/skills/verify-aletha/scripts/drive.mjs metrics-changes`. It makes an empty
-temp repo and commits, with fixed dates and identity, a root; `feat: a (#1)` with the passing
+Run `node .agents/skills/verify-aletha/scripts/drive.mjs metrics-changes`. In an isolated history
+it checks the full text and CSV for PR #41 with ticket 1's sessions and
+`fixtures/metrics/usage/advisory.jsonl`: two calls and one replay give `9579` tokens,
+`kev-1=14`, and no USD. It then makes an empty temp repo and commits, with fixed dates and
+identity, a root; `feat: a (#1)` with the passing
 bundle `fixtures/metrics/history/1/` (two runs, one expecting exit 1), the usage file
 `fixtures/metrics/usage/usage.jsonl` (sessions `s1`, written twice, and `s2`) and the rounds file
 `fixtures/metrics/rounds/rounds.jsonl` (a red stop with `lint` and `test`, a red pre-push run of

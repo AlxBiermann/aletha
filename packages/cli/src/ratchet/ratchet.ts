@@ -1,12 +1,4 @@
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  realpathSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import {
   admitNewRules,
@@ -26,6 +18,7 @@ import type {
 import { baseAdmission, refuseAdmitIfChanged } from "./admit-if-changed.ts";
 import { judgeGrown, readAdded, refuseAdmitFrom, updateAdmitted } from "./admit.ts";
 import type { UpdateAdmitted } from "./admit.ts";
+import { applyUpgrade } from "./apply-upgrade.ts";
 import { compareWithBase } from "./base.ts";
 import { RatchetFailure, errorText, newRuleNote, parseBaselineText } from "./failure.ts";
 import { inputNames, readLinted, toRepoPath } from "./inputs.ts";
@@ -34,6 +27,7 @@ import { located, messageLines } from "./messages.ts";
 import { checkReviewed, refuseReviewedUsage } from "./reviewed-upgrade.ts";
 import { FIX_VALUE, schemaNotice, sizeChanges, valueLines } from "./values.ts";
 import type { Offenders } from "./values.ts";
+import { writeBaseline } from "./write-baseline.ts";
 
 const FIX_GROWN = "fix: fix the new violation at its cause; the baseline only shrinks";
 const ADMIT_HOW = "enters it only with `aletha ratchet update --admit-new-rules`";
@@ -51,6 +45,7 @@ export interface RatchetRun extends RatchetInputs {
   /** `check --base --admit-new-rules-if-changed`: admit new rules only when one of these changed. */
   readonly admitIfChanged?: readonly string[] | undefined;
   readonly reviewedUpgrade?: string | undefined;
+  readonly apply?: boolean;
   readonly measure: boolean;
   /** `check --files`: judge only these files, each against its own baseline entries. */
   readonly files?: readonly string[] | undefined;
@@ -304,17 +299,6 @@ function admissible(
   return split.admitted;
 }
 
-/** Writes `text` to `path` through a temp file and a rename, so no reader sees half a baseline. */
-function writeBaseline(path: string, text: string): void {
-  const temp = `${path}.${String(process.pid)}.tmp`;
-  try {
-    writeFileSync(temp, text);
-    renameSync(temp, path);
-  } finally {
-    rmSync(temp, { force: true });
-  }
-}
-
 /** What `update` wrote: the lowered counts and values, and whether schema 1 became schema 2. */
 interface Written {
   readonly counts: readonly CountChange[];
@@ -475,6 +459,7 @@ export function runRatchet(action: "check" | "update" | "init", run: RatchetRun)
     refuseUsage(action, run);
     if (action === "check" && run.files !== undefined) checkFiles(run, run.files);
     else if (action === "check") check(run);
+    else if (run.apply === true) applyUpgrade(run);
     else if (action === "update") update(run);
     else init(run);
     return 0;

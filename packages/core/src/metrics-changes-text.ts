@@ -1,7 +1,7 @@
 import { CHANGES_NOT_MEASURED, NO_JOB_DATA, changesTotals, githubCells } from "./metrics.ts";
 import type { ChangeRow, ChangesGithub, ChangesLeadTime } from "./metrics.ts";
 import { changesRoundsLine, roundsText } from "./metrics-rounds.ts";
-import { tokensLine } from "./metrics-tokens.ts";
+import { INCOMPLETE_TEXT, USAGE_GAPS, tokensLine } from "./metrics-tokens.ts";
 
 // K-2 metrics, the text output of `aletha metrics changes` over the rows of `metrics.ts`. Pure; the
 // definitions are in `docs/architecture/metrics.md`.
@@ -9,12 +9,21 @@ import { tokensLine } from "./metrics-tokens.ts";
 /** The columns a GitHub snapshot fills, in the order text appends them to a line. */
 const GITHUB_TEXT_COLUMNS = ["ci_runs", "ci_flaky_runs", "lead_time_hours", "ci_minutes"] as const;
 
+function tokenText(tokens: ChangeRow["tokens"]): string {
+  if (!tokens) return "";
+  if (tokens.total === null) {
+    const why = tokens.advisory === "replay" ? USAGE_GAPS.replay : USAGE_GAPS.incomplete;
+    return ` tokens=not measured (${why})`;
+  }
+  return ` tokens=${String(tokens.total)}${tokens.advisory === "incomplete" ? INCOMPLETE_TEXT : ""}`;
+}
+
 /**
  * The text line of `row`; its `tokens=` when it has tokens, `red_rounds=` and `test_red=` when it
  * has rounds; with `github`, its CI counts and lead time (`-` when not measured).
  */
 function changeLine(row: ChangeRow, github: ChangesGithub | null): string {
-  const line = `${row.mergedAt} ${row.commit.slice(0, 7)} ${row.pr === null ? "-" : `#${String(row.pr)}`} ${row.kind} evidence=${row.evidence} media=${row.mediaEvidence ? "yes" : "no"} reverted_by=${row.revertedBy === null ? "-" : row.revertedBy.slice(0, 7)}${row.tokens ? ` tokens=${String(row.tokens.total)}` : ""}${roundsText(row.rounds)}`;
+  const line = `${row.mergedAt} ${row.commit.slice(0, 7)} ${row.pr === null ? "-" : `#${String(row.pr)}`} ${row.kind} evidence=${row.evidence} media=${row.mediaEvidence ? "yes" : "no"} reverted_by=${row.revertedBy === null ? "-" : row.revertedBy.slice(0, 7)}${tokenText(row.tokens)}${roundsText(row.rounds)}`;
   if (github === null) return line;
   const cells = githubCells(row, github);
   const appended = GITHUB_TEXT_COLUMNS.map((column) => {

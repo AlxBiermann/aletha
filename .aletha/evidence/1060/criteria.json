@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 1060,
+  "hash": "674214eb1e4bbbd456aa9ead18e194da812fb658eb8f685a923b36dfaf63223a",
+  "criteria": "- [ ] **P1** A real ESLint threshold tightening for an already-known measured rule is red under the original judge, then green with precisely the reviewed counts and values using the documented sequence: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/ratchet-upgrade.test.ts -t \"reviewed ESLint threshold\"` exits 0 and output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** Ruff's newly covered nested package enters only with the approved config, root build output stays excluded, and a protected tool-pin case uses unchanged sources: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/ratchet-upgrade.test.ts -t \"reviewed SARIF upgrade\"` exits 0 and output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** With mixed inputs each phase verifies its own output against the shared baseline, static never starts exec, and failed or missing reports cannot use stale cached results: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/ratchet-upgrade.test.ts -t \"reviewed upgrade across phases\"` exits 0 and output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** A PR changing its own gate/approval, smuggling in source, padding the baseline or reusing the spent approval stays red under the base judge; ordinary subsequent code growth remains red: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/ratchet-upgrade.test.ts -t \"base judge refuses\"` exits 0 and output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-19",
+  "changes": []
+}

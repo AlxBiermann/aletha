@@ -46,6 +46,22 @@ the CSVs as artifacts ([Daily metrics run](metrics-daily-run.md)).
   `tokens: <k> of <n> changes, <sum> tokens, <cost> USD` (or why the cost or every token count is
   missing). A usage file holds every session of its ticket so far, so a later commit that
   modifies the same bundle (a second PR for the ticket, a re-land) counts those sessions again.
+- **Advisory calls** (#1125): in the same usage files, the ticket on each call must match the
+  containing folder, not the PR. The first `kind: change` that contributes a valid call owns its
+  ID for this report, in first-parent order (ascending ticket order within a commit). The PR
+  column stays empty when the subject has none. Neither timestamps nor models identify calls.
+  An identical import, including one in a cumulative file or a re-land, adds nothing. A new ID
+  counts even with identical usage. A wrong ticket, malformed line or conflicting reuse of an ID
+  voids the whole importing file, not earlier charges; none of that file's new IDs is reserved.
+  Reverts keep the session rule but do not claim calls. Files outside passing changed bundles,
+  including local cache files, never participate.
+  Each measured call adds reported input plus output to `tokens` and the actual model's bucket;
+  new models follow the session models in first-call order. Two reported zeros count as zero.
+  Unknown usage after dispatch adds no count: text flags the known sum as incomplete, or says
+  not measured when nothing is known (empty token cells). No advisory call supplies a price,
+  including a local call, so any newly attributed call leaves `cost_usd` empty and prevents a
+  USD total. A replay alone does not affect a later change's cost. With only replays, text
+  reports that the calls were already counted; the token and cost cells stay empty.
 - **Rounds** ([Break rate](break-rate.md), #864): from the rounds files (`rounds.jsonl`, up to
   16 MiB each) of the passing bundles the commit adds or modifies, read at the commit, summed
   over every line of every file. `stop_red_rounds`: the stop lines with verdict `red` or
@@ -59,7 +75,7 @@ the CSVs as artifacts ([Daily metrics run](metrics-daily-run.md)).
   `rounds: <k> of <n> changes, <r> red stop rounds, <t> red test runs, <h> hand-overs` (`kind`
   `change` only), or `not measured: rounds (no change has a valid rounds file in a passing bundle)`.
   A rounds file holds every round of its ticket so far, so a later commit that modifies the same
-  bundle counts those rounds again, as for tokens.
+  bundle counts those rounds again, as for session tokens.
 
 CSV contract (RFC 4180: comma separator, LF line ends, a field quoted only when it holds a comma, a
 quote or a line break; header first, rows in merge order). Columns are never renamed, reordered
@@ -146,6 +162,11 @@ number with four decimals, empty when one of them has no cost. Both per-change c
 below `--min-sample` changes with tokens; the text reads
 `tokens per change <n>, cost per change <c> USD (<k> of <n> changes)`, the reason when empty, or
 `not measured: tokens (no change in the window has a valid usage file in a passing bundle)`.
+Advisory IDs are attributed **before** selecting windows, even when the first import predates all
+requested days. A change with only unknown calls is not in `token_changes`; a known count, even
+zero, qualifies once. Text flags incomplete windows, including below the minimum sample. Any
+newly attributed call in the window, even one with unknown usage alongside priced changes, makes
+`cost_per_change_usd` unavailable (empty CSV, JSON `null`). No columns or schema numbers change.
 The break-rate columns come from git too ([Break rate](break-rate.md), #868), from the rounds
 of the window's changes (`kind` `change`, "Rounds" above): `rounds_changes`, the changes whose
 `stop_red_rounds` cell is filled; `break_changes`, those of them with `test_red_runs` ≥ 1, the

@@ -219,66 +219,321 @@
     build tools' lint presets, ruff on a uv, Poetry or pip root
     ([init-gate.md](init-gate.md#lint-presets-of-the-build-tools)).
 
-## Propose a pinned upgrade (#1057)
+## Owner-approved upgrades in a tracked repository
+
+**Why the ordinary upgrade is red.** The generated consumer gate (#784/#785) admits new
+rule IDs only, not a new occurrence of a rule it already knows, even one in `cleared`.
+Tightening `max-params` from 4 to 3 can turn `[5]` into `[5, 4]` on untouched code.
+`ratchet update --admit-from` can write that locally for ESLint, but it does not change
+the default branch's `check --base` command and cannot be combined with SARIF. Restoring
+old configs into a live tree risks overwriting work and executing old code with **new**
+tools. Never reset or delete the baseline, suppress findings, point the base at the PR,
+skip checks or merge red. Fix the findings instead if you cannot meet the conditions below.
+
+### One-time owner setup, before widening
+
+This path is manual, not `init --local`, and not a change to generated defaults.
+
+1. In a separate protected change, install an Aletha build with `plan-upgrade`,
+   `check --reviewed-upgrade` and `update --apply-upgrade` on the default branch and on
+   the runners. Pin the judge and the `ratchet check` executable, not just the launcher:
+   row commands run **in the PR root**. For example, with a locked install in the base
+   checkout, use `"$ALETHA_GATE_JUDGE/node_modules/.bin/aletha" ratchet check` in each
+   full row, not a PR-resolved `npx` or `PATH` lookup. In the examples `aletha` means
+   that same trusted build, available by absolute path outside the candidate.
+2. In protected `.aletha/gate.json`, keep every linter, its phase, report cleanup, exit
+   handling, `--base refs/remotes/origin/main` and the complete literal
+   `--admit-new-rules-if-changed` list. Append just these options to the full `check`
+   commands. Leave `edit` / `check --files` alone.
+
+   | Rows present | `ratchet` (static)               | `ratchet-exec` (exec)            |
+   | ------------ | -------------------------------- | -------------------------------- |
+   | static only  | `--reviewed-upgrade static`      | —                                |
+   | exec only    | —                                | `--reviewed-upgrade exec`        |
+   | both         | `--reviewed-upgrade static+exec` | `--reviewed-upgrade exec+static` |
+
+3. Add the literal `.aletha/ratchet-upgrade.json` to `protectedPaths` in the base
+   `.aletha/policy.json`: `.aletha/ratchet/**` does **not** cover it. Keep every eligible
+   config, manifest, lockfile and pin owner-protected, as well as policy, gate, workflow,
+   install inputs and owner rules. With `codeOwner` and `agentPaths` configured, regenerate
+   `aletha gate codeowners > .github/CODEOWNERS` and check
+   `aletha gate codeowners --check .github/CODEOWNERS`. A policy match is not enforcement:
+   verify effective ownership on the host, require owner approval on the latest diff,
+   dismiss stale reviews and require up-to-date passing checks with no bypass.
+4. The [generated PR workflow](gate-workflow.md) runs **static only**. If there are exec
+   inputs, first require a separate unprivileged exec job on the same head and base, with
+   no secrets or write token, on an isolated runner. Never move builds into the static
+   judge or publisher. Run each job from its own trusted checkout of the default tip
+   against a complete clean checkout of the PR head with the correct remote-tracking ref:
+
+   ```sh
+   # Static judge
+   aletha gate run --root ../pr --phase static
+   # Separate required job if exec inputs exist
+   aletha gate run --root ../pr --phase exec
+   ```
+
+   The gate config comes from the caller, not `../pr`. Protect the tools it executes:
+   even a static linter may load a PR config. Stop if review or either required job
+   cannot be enforced. Local hooks do not close this gap.
+
+### Prepare a candidate on unchanged sources
+
+Start at synchronized default tip **S**, after setup. First resolve any old slack in a
+separate green PR with the normal all-tool `ratchet update`; for a schema-1 baseline run
+that command with `--measure`. Commit the lowered or migrated baseline, merge and fetch
+again. S must have a regular schema-2 `.aletha/baseline.json` and no proposal.
+
+Example: widen Ruff coverage (#904). Use full, non-shallow checkouts without external Git
+filters and fresh directories outside the project. Run the following from the repository
+root in a shell that stops on failure. Keep the candidate private for reproduction, not
+a red PR to merge.
+
+```sh
+set -eu
+base=refs/remotes/origin/main
+git fetch origin
+S=$(git rev-parse "$base")
+scratch=$(mktemp -d)
+scratch=$(cd "$scratch" && pwd -P)
+git worktree add --detach "$scratch/old" "$S"
+git worktree add --detach "$scratch/render" "$S"
+git worktree add -b lint-candidate "$scratch/new" "$S"
+config=.aletha/ratchet/ruff.toml
+if (cd "$scratch/render" && aletha update --check) >"$scratch/status"; then
+  cat "$scratch/status"
+else
+  test "$?" -eq 1
+  cat "$scratch/status"
+  grep -q '^update: behind:' "$scratch/status"
+fi
+```
+
+`update --check` exits 1 when behind. Inspect its report; continue only for expected
+template drift, never a failed read or refusal. In the disposable rendering only:
+
+```sh
+(cd "$scratch/render" && aletha update && git diff -- "$config")
+# For a replaced template. If changed locally, reconcile the shown diff instead.
+cp "$scratch/render/$config" "$scratch/new/$config"
+git -C "$scratch/new" diff
+git -C "$scratch/new" add -- "$config"
+git -C "$scratch/new" commit -m 'Anchor Ruff output exclusions at the root'
+git diff --binary "$S" lint-candidate >"$scratch/candidate.patch"
+```
+
+If `changed locally` was printed, `update` showed a diff rather than overwriting the
+file: reconcile just those exclusion changes in the candidate before committing.
+Check the new `exclude` no longer drops `dist` at every depth, and `extend-exclude` uses
+`./build`, `./dist`, `./out`, etc. Keep `node_modules` excluded everywhere. Do **not**
+bring over `.aletha/installed.json`, gate, workflow, hooks or other template changes.
+Reconcile those separately with `aletha update --check` and `aletha update`, reviewing
+the diffs and preserving the manual gate edits. If required checks demand incompatible
+changes together, stop; don't relax them.
+
+For a threshold or pin upgrade substitute only the corresponding existing files above.
+In each root independently install its pinned environment, including transitive dependencies
+and converters. Audit manifests and locks **before** installation. For example, use
+`npm ci --ignore-scripts` with its lock, a fresh external Python venv per root with
+`python -I -m pip install --only-binary :all: -r requirements.txt` for reviewed wheel
+pins, and the locked Rust toolchain plus `cargo install --locked clippy-sarif@0.8.0`
+for that converter. Record actual versions, command lines, targets, exits and reports.
+Never share an install, reports or build output between runs.
+
+### Fresh snapshots and proposal (#1057)
 
 `aletha ratchet plan-upgrade` prints review data. It grants no allowance, changes no file or
 index, runs no linter or repository code, installs nothing and never fetches. Neither a lockfile
 diff nor running the old config with new binaries proves what changed. A regular new rule alone
 still uses `--admit-new-rules` and the gate's conditional admission.
 
-1. Before the base commit S, the owner opts in by protecting `.aletha/ratchet-upgrade.json`
-   (outside `.aletha/ratchet/`) and each file to edit in `protectedPaths`. S must have a regular
-   schema-2 `.aletha/baseline.json` and no proposal. Migrate schema 1 with `--measure` or lower
-   old slack separately. Use complete clean checkouts and fresh files outside them.
-2. At S run **all** old tools with S's pinned versions and configs, in S's root. From that same
-   root run `aletha ratchet update --init --baseline "$scratch/before.json" <report flags>`,
-   with a previously unused path and the normal `--eslint-json` and/or `--sarif` flags. A scratch
-   snapshot is the result, not a raw report to move between roots. Its counts and every sorted
-   measurement must equal S's, ignoring only S's historical `cleared`.
-3. Commit just the intended edits on a descendant of S. Use existing regular files with unchanged
-   modes: `eslint.config.ratchet.mjs`, root `package.json`, a root JS package-manager lockfile or
-   an exact preset config or pin (`LINT_PRESET_ROWS`, including secondary steps). Not any file
-   under the admission folder, not policy, gate, installed record, baseline or source. In the
-   candidate root repeat step 2 with the new pins and configs, **once per phase** with all that
-   phase's tools, into unused `static.json` and `exec.json` paths. Never substitute an empty run
-   for a failed, partial, missing or stale report. Stop if a tool failed.
-4. In the clean candidate root, with the local remote-tracking ref pointing at S, run:
+Use only existing regular files with unchanged modes: `eslint.config.ratchet.mjs`, root
+`package.json`, a root JS package-manager lockfile or an exact preset config or pin
+(`LINT_PRESET_ROWS`, including secondary steps). Every edit must be eligible in **each**
+trusted row. The admission directory isn't a wildcard for arbitrary files.
 
-   ```sh
-   aletha ratchet plan-upgrade --base refs/remotes/origin/main \
-     --before "$scratch/before.json" --static "$scratch/static.json" \
-     --exec "$scratch/exec.json" --reason "Explain the increase" >"$scratch/proposal.json"
-   ```
+Here is a mixed example with ESLint, pip Ruff, Aletha's own rules and locked Cargo.
+Use the exact commands of your rows, including secondary analyzers and **every** report
+of a multi-log step. Omit only tools you do not have. These functions are for isolated,
+unprivileged reproduction and the local writer, not a combined CI job. Use a fresh
+report directory every time; no missing, failed, stale, empty or partial substitute.
 
-   Omit only a phase the candidate does not have. At least one is required. Each option and
-   scratch file is used once. Snapshots have schema 2 without `cleared`; the two phases cannot
-   share a rule id, even across files. The policy, baseline, each snapshot and the entire
-   proposal are each limited to 4 MiB (4,194,304 UTF-8 bytes). Refusals exit 1 with diagnostics
-   on stderr and no JSON. Success lists the added file/rule counts and extra measurements on
-   stderr. Stdout is one schema-1 document: `from` (S's full commit id), nonblank `reason`,
-   sorted `changes` (path and new `blob` id), and the supplied `static` and/or `exec` snapshots.
-   No commands or report paths.
+```sh
+install_tools() {
+  npm ci --ignore-scripts
+  python -I -m venv "$1/venv"
+  export PATH="$1/venv/bin:$1/bin:$PATH"
+  python -I -m pip install --only-binary :all: -r requirements.txt
+  cargo install --root "$1" --locked clippy-sarif@0.8.0
+  export CARGO_TARGET_DIR="$1/target"
+  node_modules/.bin/eslint --version
+  python -I -m ruff --version
+  cargo clippy --version
+  clippy-sarif --version
+}
+reports() {
+  d=$1
+  mkdir "$d"
+  node_modules/.bin/eslint --config eslint.config.ratchet.mjs --format json \
+    --output-file "$d/eslint.json" . || [ "$?" -eq 1 ]
+  test -s "$d/eslint.json"
+  python -I -m ruff check --config .aletha/ratchet/ruff.toml --ignore-noqa \
+    --output-format sarif --output-file "$d/ruff.sarif" --exit-zero .
+  aletha rules --out "$d/aletha-rules.sarif"
+  CLIPPY_CONF_DIR=.aletha/ratchet cargo clippy --locked --workspace --all-targets \
+    --message-format=json -- --cap-lints warn --force-warn clippy::cognitive_complexity \
+    --force-warn clippy::too_many_arguments --force-warn clippy::too_many_lines \
+    --force-warn clippy::excessive_nesting >"$d/clippy.json"
+  clippy-sarif --input "$d/clippy.json" --output "$d/clippy.sarif"
+}
+all_inputs() {
+  aletha ratchet update "$@" --eslint-json "$d/eslint.json" \
+    --sarif "$d/ruff.sarif" "$d/aletha-rules.sarif" "$d/clippy.sarif"
+}
+
+# In old's pinned environment
+(
+  cd "$scratch/old"
+  install_tools "$scratch/old-tools"
+  reports "$scratch/old-reports"
+  all_inputs --init --baseline "$scratch/before.json"
+)
+# Switch to new's independent pinned environment
+(
+  cd "$scratch/new"
+  install_tools "$scratch/new-tools"
+  reports "$scratch/new-reports"
+  aletha ratchet update --init --baseline "$scratch/static.json" \
+    --eslint-json "$d/eslint.json" --sarif "$d/ruff.sarif" "$d/aletha-rules.sarif"
+  aletha ratchet update --init --baseline "$scratch/exec.json" --sarif "$d/clippy.sarif"
+)
+```
+
+Run with `set -e` as above, not as a pipeline or conditional that masks failures. Only
+ESLint's findings exit 1 is acceptable here. For a pip-only project with Aletha rules,
+use `--sarif "$d/ruff.sarif" "$d/aletha-rules.sarif"` for both the old and static
+snapshots and the final writer, with no exec snapshot. For ESLint alone use only
+`--eslint-json "$d/eslint.json"`. Build each snapshot where its reports were produced:
+absolute report paths refer to that tree. Old counts and sorted measurements must match
+S exactly, ignoring only historical `cleared`.
+
+In the clean candidate root, with `refs/remotes/origin/main` still at S:
+
+```sh
+(
+  cd "$scratch/new"
+  test "$(git rev-parse "$base")" = "$S"
+  aletha ratchet plan-upgrade --base refs/remotes/origin/main \
+    --before "$scratch/before.json" --static "$scratch/static.json" \
+    --exec "$scratch/exec.json" --reason "Lint tracked Python packages below src" \
+    >"$scratch/proposal.json"
+)
+```
+
+Omit only a phase the candidate does not have. At least one is required. Each option and
+scratch file is used once. Snapshots have schema 2 without `cleared`; the two phases cannot
+share a rule id, even across files. The policy, baseline, each snapshot and the entire
+proposal are each limited to 4 MiB (4,194,304 UTF-8 bytes). Refusals exit 1 with diagnostics
+on stderr and no JSON. Success lists the added file/rule counts and extra measurements on
+stderr. Stdout is one schema-1 document: `from` (S's full commit id), nonblank `reason`,
+sorted `changes` (path and new `blob` id), and the supplied `static` and/or `exec` snapshots.
+No commands or report paths.
 
 The exact next baseline is the snapshot union, lowering discarded counts and retaining known
 rules with no remaining findings under `cleared`. A known rule, including a cleared one, must
 rise in some file. A growing measured count must retain all old values, duplicates included;
 only the extra measurements enter. Otherwise compare descending values by position as usual.
 
-**Owner review:** reproduce the complete old and new invocations with the intended binaries,
-configs and roots. A clean tool, a missing tool and a stale clean result can look identical in
-the data. Inspect the entire diff, especially scripts in manifests. The proposal does not
-establish row eligibility or approve itself. Only a separate owner-reviewed proposal already
-merged alone on the protected default branch could serve as approval, never a PR's own copy.
+### PR 1: approval only
 
-## Verify a reviewed upgrade (#1058)
+```sh
+git worktree add -b approve-lint "$scratch/approval" "$S"
+(
+  cd "$scratch/approval"
+  cp "$scratch/proposal.json" .aletha/ratchet-upgrade.json
+  git add -- .aletha/ratchet-upgrade.json
+  git commit -m 'Propose the pinned lint upgrade'
+  git diff --name-status "$S" HEAD
+)
+```
 
-This is an opt-in check for **tracked** consumer repositories, not a generated default. Before
-planning, the owner enables it on the default branch and requires every configured row to pass.
-Keep the row's usual fresh report commands and flags and its literal admission paths. Add
-`--reviewed-upgrade <mode>` to `ratchet check --base refs/remotes/origin/main --admit-new-rules-if-changed <paths…>`.
-Use `static` or `exec` for a single row. With both rows, use `static+exec` on `static` and
-`exec+static` on `exec`. The first phase names the reports this invocation checks. Neither row
-reads the other row's reports or starts a linter. Do not pass an alternate baseline, `--files`,
+Open the PR with just that addition. Attach the exact candidate patch, version and install
+records, commands, complete before/after reports and snapshots for independent inspection,
+not as tracked files. The owner checks the entire patch (especially manifest scripts,
+lockfile changes and tool coverage), rebuilds both environments independently on S and
+S plus the patch, and reruns the snapshots in a fresh scratch directory. From the
+PR checkout, run the planner in the independently rebuilt candidate with the same
+reason and compare the result **byte for byte** with the proposed blob:
+
+```sh
+(
+  cd "$scratch/new"
+  aletha ratchet plan-upgrade --base refs/remotes/origin/main \
+    --before "$scratch/before.json" --static "$scratch/static.json" \
+    --exec "$scratch/exec.json" --reason "Lint tracked Python packages below src" \
+    >"$scratch/reproduced.json"
+)
+git show HEAD:.aletha/ratchet-upgrade.json >"$scratch/submitted.json"
+cmp "$scratch/reproduced.json" "$scratch/submitted.json"
+```
+
+The proposal proves neither tool identity nor review. A clean tool, a missing tool and
+a stale clean result can look identical. Require effective owner approval and green
+checks on S before merging. The resulting default tip **A** must have S as first parent
+and only this addition in its diff.
+
+### PR 2: spend the approval and write the reviewed baseline (#1059)
+
+Fetch A. Commit the exact candidate edits and deletion of the proposal **before**
+writing. Leave `.aletha/baseline.json` at A until the writer replaces it. Use a fresh
+install of the reviewed new pins and all reports together:
+
+```sh
+git fetch origin
+A=$(git rev-parse "$base")
+test "$(git rev-parse "$A^1")" = "$S"
+git diff --name-status "$S" "$A"
+git worktree add -b apply-lint "$scratch/apply" "$A"
+(
+  cd "$scratch/apply"
+  git apply --index "$scratch/candidate.patch"
+  git rm -- .aletha/ratchet-upgrade.json
+  git commit -m 'Apply the reviewed lint inputs and remove approval'
+  install_tools "$scratch/apply-tools"
+  reports "$scratch/apply-reports"
+  all_inputs --apply-upgrade refs/remotes/origin/main
+  git add -- .aletha/baseline.json
+  git commit -m 'Record the reviewed baseline'
+  git diff --name-status "$A" HEAD
+  git status --porcelain
+)
+```
+
+Here `all_inputs` runs `aletha ratchet update --apply-upgrade refs/remotes/origin/main`
+with ESLint JSON and **all** static and exec SARIF logs. Do not mix in unrelated edits.
+
+Omit only inputs your project does not use. Do not combine this with `--init`, `--measure`,
+another admission mode, an alternate baseline or a different ref. The writer checks the
+protected transition below and requires exact counts and sorted measurements across the
+reviewed phases. It lists the reason, the additions with their measurements and the reductions.
+Only then can the canonical schema-2 baseline replace A's in one rename. Disappearing rules
+join historical `cleared` entries. Commit that file on the same branch before running the gate.
+Do not hand-edit it. A clean committed rerun at that target checks the reports again and writes
+nothing; any different finding still fails.
+
+This command starts no linters, installs nothing, fetches nothing and does not stage or commit.
+It sees reports, not invocations: an omitted clean tool is indistinguishable from no findings,
+and a matching union cannot prove which phase produced a finding. **Before merge, each trusted
+row must independently rerun its usual fresh-report command and check its own phase** as below.
+The trusted rows decide the allowed paths and enabled phases, not the writer. This manual path
+does not change `aletha update` or generated gates.
+
+### Verify both PRs and handle a moving base (#1058)
+
+Require all checks and owner review again on PR 2 before merging. Run the read-only rows
+from A against the **clean, committed** PR checkout, in the separate jobs above. Each
+`--reviewed-upgrade` mode names the current phase first. `ratchet check` itself starts no
+linter and reads only that phase's reports. Do not pass an alternate baseline, `--files`,
 `--admit-new-rules` or `--admit-from`.
 
 - Merge only the creation of `.aletha/ratchet-upgrade.json` on S. This gives approval commit A,
@@ -303,3 +558,33 @@ reads the other row's reports or starts a linter. Do not pass an alternate basel
   local edits and cancellation, grant no new rules. Otherwise the ordinary comparison
   (including bootstrap) still applies. After consumption the default branch no longer holds
   an approval, so subsequent increases fail as before.
+
+If `main` moves before approval, discard the plan and repeat from the new S. If it moves
+after approval, **do not** rebase the consumption and reuse the document. To cancel,
+start at the latest default tip and submit a green owner-reviewed PR with just
+`git rm -- .aletha/ratchet-upgrade.json` and `git commit -m 'Cancel lint upgrade'`.
+This works even for a stale document. After that merge fetch the new base and redo both
+runs, the proposal and both reviews. Never edit `from` or copy a spent approval back.
+
+### What the offline consumer tests cover
+
+`packages/cli/src/init/ratchet-upgrade.test.ts` uses separate Git checkouts and the
+product `aletha gate run --root` with `--only ratchet` or `--only ratchet,ratchet-exec`
+and an explicit phase to isolate the rows under test. These are **not** reduced CI
+requirements. The CLI and ESLint plugin run from source (manifests `0.1.0`, #1059 at
+`ab9759301d90d6f975d44dc8f61ffc5453ac9e03`, not a claim about a published release).
+The live ESLint run uses the workspace lock (10.15.0 here); `aletha rules` uses the
+installed ast-grep 0.51.3. The tests replay the following real reports offline, not
+the corresponding installations, compilations or host approvals:
+
+- Ruff 0.17.6 before and after #904 on identical `probe.py` and `package.py` copies:
+  tracked `src/build/package.py` gains one `ruff/too-many-arguments`; `build/lib/package.py`
+  stays out. `probe-grown.py` is a different program and is not an upgrade input.
+- With a fixed PLR0913 config and unchanged module and notebook, only `requirements.txt`
+  changes, Ruff 0.5.7 to 0.6.0. The notebook starts contributing `ruff/PLR0913`.
+  [Recording commands and log treatment](../../fixtures/sarif/ruff/upgrade/README.md).
+- The mixed project also replays `fixtures/sarif/clippy/base.sarif` (Clippy 0.1.96,
+  Rust 1.96.1, clippy-sarif 0.8.0, `probe.rs` as `src/lib.rs`; generation in
+  `packages/cli/src/init/lint-presets.test.ts`). The exec marker observes the replay
+  step, not a live Rust build. Each phase must supply fresh reports even when the
+  other phase passed.
