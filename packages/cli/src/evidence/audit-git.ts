@@ -109,8 +109,12 @@ function exactRef(git: AuditGit, ref: string): string | null {
  * one); null outside a work tree or without a commit. Every later read takes these ids.
  */
 export function resolveHead(cwd: string, env: NodeJS.ProcessEnv): Head | null {
-  const top = text(auditGit(cwd, env), ["rev-parse", "--show-toplevel"]);
-  if (top === null || top === "") return null;
+  const found = text(auditGit(cwd, env), ["rev-parse", "--show-toplevel", "--absolute-git-dir"]);
+  const [top = "", gitDir = ""] = found?.split("\n") ?? [];
+  // A repository whose git folder lies in its own work tree, other than `.git`, is one the branch
+  // can commit (a bare layout with `core.worktree`); git before 2.38 ignores `safe.bareRepository`.
+  const inside = gitDir === top || gitDir.startsWith(`${top}/`);
+  if (top === "" || (inside && gitDir !== `${top}/.git`)) return null;
   const git = auditGit(top, env);
   const ref = text(git, ["symbolic-ref", "--quiet", "HEAD"]);
   const commit = commitOf(git, ref === null ? "HEAD" : exactRef(git, ref));
