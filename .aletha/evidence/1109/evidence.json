@@ -1,0 +1,82 @@
+{
+  "schema": 1,
+  "issue": 1109,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "From a subdirectory a custom prefix selects the same committed runs as an explicit issue off-branch; staged, unstaged, moved-HEAD and symlink substitutes change nothing; a transcript edit outside the excerpt changes the digest; no stored command runs",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence/audit-source.test.ts -t \"committed snapshot\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1109/P1.txt",
+      "sourceHash": "0fc82214ea533f29d6381178fe903ca740a1684ca71c2e133d9e3cd37b118699",
+      "changeHash": "d24537432425db6253538150c46ddd34d39af64c9830d951ae74072899b5d86e"
+    },
+    {
+      "id": "P2",
+      "claim": "Missing or invalid base policy, unprotected policy, branch-only opt-in, provider substitution, absent hosted consent, local task mode, gate, proof and CI each skip; authorized hosted and loopback controls prepare without provider IO",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence/audit-source.test.ts -t \"trusted opt in\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1109/P2.txt",
+      "sourceHash": "0fc82214ea533f29d6381178fe903ca740a1684ca71c2e133d9e3cd37b118699",
+      "changeHash": "d24537432425db6253538150c46ddd34d39af64c9830d951ae74072899b5d86e"
+    },
+    {
+      "id": "P3",
+      "claim": "Invalid or uninferable issue, missing record, malformed JSON, issue mismatch, duplicate proof, foreign path, stray entry, symlink at each level, missing blob, invalid UTF-8, oversize and unsafe pattern each yield a whole safe skip without fetch or work-tree fallback",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence/audit-source.test.ts -t \"unsafe snapshot\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1109/P3.txt",
+      "sourceHash": "0fc82214ea533f29d6381178fe903ca740a1684ca71c2e133d9e3cd37b118699",
+      "changeHash": "d24537432425db6253538150c46ddd34d39af64c9830d951ae74072899b5d86e"
+    },
+    {
+      "id": "P4",
+      "claim": "Every Stage 0 family, NUL-interleaved and invalid-byte neighbors and benign near misses give the same findings as Stage 0's findSecretsInBytes",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence/audit-scan.test.ts -t \"secret scan parity\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1109/P4.txt",
+      "sourceHash": "0fc82214ea533f29d6381178fe903ca740a1684ca71c2e133d9e3cd37b118699",
+      "changeHash": "d24537432425db6253538150c46ddd34d39af64c9830d951ae74072899b5d86e"
+    },
+    {
+      "id": "P5",
+      "claim": "A secret in a claim, command, JSON escape, discarded middle, final proof or stripped join, and a failing scan, each suppress the whole result without the marker; a clean twin releases only scanned requests",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence/audit-source.test.ts -t \"scan before release\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1109/P5.txt",
+      "sourceHash": "0fc82214ea533f29d6381178fe903ca740a1684ca71c2e133d9e3cd37b118699",
+      "changeHash": "d24537432425db6253538150c46ddd34d39af64c9830d951ae74072899b5d86e"
+    },
+    {
+      "id": "P6",
+      "claim": "Existing evidence verification remains intact",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs evidence",
+      "expectExit": 0,
+      "expectOutput": "drive evidence: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1109/P6.txt",
+      "sourceHash": "0fc82214ea533f29d6381178fe903ca740a1684ca71c2e133d9e3cd37b118699",
+      "changeHash": "d24537432425db6253538150c46ddd34d39af64c9830d951ae74072899b5d86e"
+    },
+    {
+      "id": "P7",
+      "claim": "The static gate passes",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1109/P7.txt",
+      "sourceHash": "9990190696589a0d23b8faa24a8f146a4490220b5ffcd5de3574b660a1bde5be",
+      "changeHash": "d24537432425db6253538150c46ddd34d39af64c9830d951ae74072899b5d86e"
+    }
+  ]
+}
