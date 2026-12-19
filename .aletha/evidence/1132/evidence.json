@@ -56,6 +56,17 @@
       "transcript": ".aletha/evidence/1132/P5.txt",
       "sourceHash": "85d41f1d89c2cccdbe4b44dfd7837bd2c5d4047d90dcd356974ce28e712a9e5f",
       "changeHash": "353b53315aa1113a5b4f2dcbfeae52ca5cbc2671d6135e51d6f83ed888756431"
+    },
+    {
+      "id": "P6",
+      "claim": "The static gate is green on the branch merged with main",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1132/P6.txt",
+      "sourceHash": "85d41f1d89c2cccdbe4b44dfd7837bd2c5d4047d90dcd356974ce28e712a9e5f",
+      "changeHash": "353b53315aa1113a5b4f2dcbfeae52ca5cbc2671d6135e51d6f83ed888756431"
     }
   ]
 }
