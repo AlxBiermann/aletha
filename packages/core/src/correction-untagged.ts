@@ -87,18 +87,22 @@ function syntaxOf(path: string): Syntax | null {
   return dot <= 0 ? null : (SYNTAX_BY_SUFFIX.get(name.slice(dot + 1).toLowerCase()) ?? null);
 }
 
-/** A comment's text on one line, and the close delimiter of a block it leaves open. */
-interface Comment {
+/** A line's comment text, and the close delimiter of a block comment it leaves open. */
+interface Projected {
   readonly body: string | null;
   readonly open: string | null;
-}
-
-/** A line's comment, and whether it leaves a string or other verbatim text open below it. */
-interface Projected extends Comment {
+  /** Whether it leaves a string or other text open whose lines below are no code. */
   readonly verbatim: boolean;
 }
 
-const NONE: Comment = { body: null, open: null };
+/** A comment a marker starts, and the code after its close when it closes on the same line. */
+interface Comment {
+  readonly body: string | null;
+  readonly open: string | null;
+  readonly rest: string | null;
+}
+
+const NONE: Comment = { body: null, open: null, rest: null };
 
 /** `from` past further copies of the marker's last character (`///`, `/**`, `<!---`). */
 function pastRun(text: string, from: number, marker: string): number {
@@ -121,15 +125,16 @@ function commentAt(text: string, at: number, syntax: Syntax): Comment | null {
     const from = pastRun(text, at + marker.length, marker);
     // `//x`, `--i`, `;(…)`, `#!`: no space after the marker, so not safely a comment.
     return from === text.length || /\s/.test(text.charAt(from))
-      ? { body: text.slice(from), open: null }
+      ? { body: text.slice(from), open: null, rest: null }
       : NONE;
   }
   for (const [open, close, closeFrom] of syntax.blocks) {
     if (!text.startsWith(open, at)) continue;
     const from = pastRun(text, at + open.length, open);
     const end = text.indexOf(close, at + closeFrom);
-    if (end === -1) return { body: text.slice(from), open: close };
-    return { body: end < from ? "" : beforeClose(text.slice(from, end), close), open: null };
+    if (end === -1) return { body: text.slice(from), open: close, rest: null };
+    const body = end < from ? "" : beforeClose(text.slice(from, end), close);
+    return { body, open: null, rest: text.slice(end + close.length) };
   }
   return null;
 }
@@ -140,10 +145,27 @@ function opensVerbatim(code: string, syntax: Syntax): boolean {
 }
 
 /**
+ * The body of a block comment closed on its line, with what the code after the close, `rest`,
+ * leaves open: a string (a template literal opened after the close), another block comment.
+ */
+function closedOnLine(body: string, rest: string, syntax: Syntax): Projected {
+  const after = lineComment(rest, syntax);
+  return { body, open: after.open, verbatim: after.verbatim };
+}
+
+/** A comment found after `codeBefore`, with what the code before and after it leaves open. */
+function settle({ body, open, rest }: Comment, codeBefore: string, syntax: Syntax): Projected {
+  const line =
+    rest === null ? { body, open, verbatim: false } : closedOnLine(body ?? "", rest, syntax);
+  return { ...line, verbatim: line.verbatim || opensVerbatim(codeBefore, syntax) };
+}
+
+/**
  * The first comment of a line outside a block: a marker outside quotes that starts the line or
  * follows whitespace. A quote left open (`it's`, a Rust lifetime, a regex holding a quote, a
  * multi-line string) hides every marker after it, so the line gives nothing, and the line is
- * `verbatim`, as is one whose code before the comment opens a heredoc, block scalar or fence.
+ * `verbatim`, as is one whose code before the comment, or after a block's close on the line,
+ * opens a heredoc, block scalar, fence or string.
  */
 function lineComment(text: string, syntax: Syntax): Projected {
   let quote: string | null = null;
@@ -156,19 +178,22 @@ function lineComment(text: string, syntax: Syntax): Projected {
       quote = char;
     } else if (at === 0 || /\s/.test(text.charAt(at - 1))) {
       const comment = commentAt(text, at, syntax);
-      if (comment === null) continue;
-      return { ...comment, verbatim: opensVerbatim(text.slice(0, at), syntax) };
+      if (comment !== null) return settle(comment, text.slice(0, at), syntax);
     }
   }
-  return { ...NONE, verbatim: quote !== null || opensVerbatim(text, syntax) };
+  return { body: null, open: null, verbatim: quote !== null || opensVerbatim(text, syntax) };
 }
 
-/** A line inside a block comment: its text up to the close, without a leading `*` continuation. */
-function blockLine(text: string, close: string): Projected {
+/**
+ * A line inside a block comment: its text up to the close, without a leading `*` continuation,
+ * and what the code after the close leaves open.
+ */
+function blockLine(text: string, close: string, syntax: Syntax): Projected {
   const end = text.indexOf(close);
   const raw = end === -1 ? text : beforeClose(text.slice(0, end), close);
   const body = close === "*/" ? raw.replace(/^\s*\*+/, "") : raw;
-  return { body, open: end === -1 ? close : null, verbatim: false };
+  if (end === -1) return { body, open: close, verbatim: false };
+  return closedOnLine(body, text.slice(end + close.length), syntax);
 }
 
 /**
@@ -201,7 +226,7 @@ export function commentReader(): (path: string, line: number, text: string) => s
     previous = { path, line };
     const syntax = syntaxOf(path);
     if (syntax === null || verbatim) return null;
-    const projected = open === null ? lineComment(text, syntax) : blockLine(text, open);
+    const projected = open === null ? lineComment(text, syntax) : blockLine(text, open, syntax);
     ({ open, verbatim } = projected);
     const comment = projected.body?.trim() ?? "";
     return /[\p{L}\p{N}]/u.test(comment) ? comment : null;

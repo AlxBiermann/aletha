@@ -303,6 +303,15 @@ describe("exclude non comment data", () => {
         "`; // after",
       ]),
     ).toEqual([]);
+    // Code after a block comment's close on the same line can open a string too.
+    const template = [`// ${marker} in template`, "DELETE FROM users; // raw code", "`;"];
+    expect(texts("src/q.ts", ["const q = /* sql */ `", ...template])).toEqual(["sql"]);
+    expect(texts("src/q.ts", ["/* doc */ const s = `", ...template])).toEqual(["doc"]);
+    expect(texts("src/q.ts", ["/*", " * a", " * b */ const s = `", ...template])).toEqual([
+      "a",
+      "b",
+    ]);
+    expect(texts("src/q.ts", ["/* a */ x(); /* b", "still b */ y();"])).toEqual(["a", "still b"]);
     expect(texts("run.sh", ["cat <<'EOF' # heredoc remark", `# ${marker}`, "EOF"])).toEqual([
       "heredoc remark",
     ]);
