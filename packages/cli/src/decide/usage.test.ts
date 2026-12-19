@@ -30,7 +30,7 @@ const paths = [
 const request = {
   state: STATE,
   questions: {
-    [NAME]: { type: "noul", instructions: `Does any class fit? ${TEXT}` },
+    [NAME]: { type: "noul", instructions: `Does Any Class Fit? ${TEXT}` },
     forward: { type: "choice", criteria: { [OPTION]: MEANING, other: null } },
     reverse: { type: "choice", criteria: { other: null, [OPTION]: MEANING } },
   },
