@@ -129,16 +129,28 @@ export {
 } from "./correction-github.ts";
 export type { CollectedPull, CorrectionSnapshot } from "./correction-github.ts";
 export {
+  CORRECTION_CONTEXT_PULLS_QUERY,
+  CORRECTION_CONTEXT_THREADS_QUERY,
   CORRECTION_PULLS_QUERY,
   CORRECTION_REVIEWS_QUERY,
   CORRECTION_THREADS_QUERY,
   completeFrom,
   pageEndsBefore,
+  parseContextThreadsPage,
+  parseCorrectionContextPullsPage,
   parseCorrectionPullsPage,
   parseReviewsPage,
   parseThreadsPage,
 } from "./correction-github-api.ts";
-export type { CorrectionPullsPage, PagedPull } from "./correction-github-api.ts";
+export type {
+  CollectedContextPull,
+  CorrectionContextPullsPage,
+  CorrectionPullsPage,
+  PagedContextPull,
+  PagedPull,
+  ReviewText,
+} from "./correction-github-api.ts";
+export * from "./correction-github-context.ts";
 export * from "./decision.ts";
 export { ElectronBoundariesError, electronBoundaries } from "./electron-boundaries.ts";
 export type { ElectronBoundaryRule, ElectronLayout } from "./electron-boundaries.ts";

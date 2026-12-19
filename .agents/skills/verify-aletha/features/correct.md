@@ -261,6 +261,11 @@ exits 1 naming `ALETHA_HOME`, and `git status --porcelain` stays empty after eve
   `suggest-replay.test.ts`, the offline replay described in `correct-suggest.md`: it reads a
   frozen projection under `fixtures/corrections/suggest/replay/`, never this repository's queue,
   and changes no command, so the `correct` drive ran again unchanged.
+- `collect --github` queues the same entries since #1130, which factored the selection of review
+  thread starts (`eligibleThreadStarts` in `correction-github.ts`) so the core-only screening
+  reader (`screeningCandidates`, map `correct-fetch.md`) pairs a thread's text with exactly the
+  `review comment` entries `snapshotCorrections` gives for the same `--since` and `branchPrefix`.
+  No command reads the screening snapshot yet; the `correct` drive ran again unchanged.
 - Tests of a killed check wait on the process through a FIFO, not a timer; see the
   `correct-propose` feature's gotcha (#407).
 - History keeps the evidence root of its time: review records count and comments are skipped
