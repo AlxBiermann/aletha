@@ -5,7 +5,7 @@ covers:
   - "packages/cli/src/correct/index.ts"
   - "packages/cli/src/github/snapshot-fetch*"
   - "fixtures/corrections/api/**"
-last_verified: 2026-12-17
+last_verified: 2026-12-19
 status: verified
 ---
 
@@ -14,13 +14,19 @@ status: verified
 ## Sub-features
 
 - `aletha correct fetch [--repo <owner/name>] --since <YYYY-MM-DD> [--out <file>] [--api-url <url>]`
-  is the only `correct` command that goes online. It writes one snapshot file of the pull requests
+  is the only `correct` command that calls GitHub. It writes one snapshot file of the pull requests
   of a GitHub repository updated from `--since` (00:00 UTC) on, in every state, with their
   reviews and the starts of their review threads; `correct collect --github` (#298) reads that
   file offline. `--repo` defaults to the `origin` remote's GitHub repository, `--out` to
   `.aletha/.cache/corrections/github.json` at the repository root (git ignores
   `.aletha/.cache/`), `--api-url` to `https://api.github.com`. It is not the metrics snapshot:
   other pull requests, refreshed when the correction loop runs, its own schema.
+- GitHub traffic and decision traffic are two boundaries. `fetch` sends a GitHub token to the
+  GitHub API and nothing to a decision model, whatever `decisionModel` the policy names;
+  `correct suggest` (#1105, map `correct-suggest.md`) asks the decision model through the
+  `decide` entry and never reads a GitHub token or calls GitHub. The help of `fetch` names both
+  halves: the only `correct` command that calls GitHub, and `correct suggest` as the only one
+  that asks the decision model.
 - The network boundary is the one of `metrics fetch`, through the client in
   `packages/cli/src/github/`: the token comes from `GITHUB_TOKEN`, else `GH_TOKEN`, and goes only
   into the `Authorization` header of requests to the origin of `--api-url`; never `gh`, never
@@ -111,8 +117,9 @@ and leaves the snapshot byte-identical; finally the defaults in a temp repo with
   also older ones.
 - `packages/cli/src/correct/index.ts` registers every `correct` subcommand, so a change to
   another one's options or help text (as #293's `collect` description, #299's `propose`, the
-  `--timeout`, `--transcripts` and `--no-run` options #301 gave `propose`, or #388's `check`)
-  drifts this map too: drive `correct-fetch` again and note it here; the snapshot never holds
+  `--timeout`, `--transcripts` and `--no-run` options #301 gave `propose`, #388's `check`, or
+  #1105's `suggest`, which also moved `fetch`'s registration into a function of its own and
+  reworded its description) drifts this map too: drive `correct-fetch` again and note it here; the snapshot never holds
   review records, which `collect` reads from `.aletha/evidence/<N>/review.json` in git history.
 - `packages/core/src/correction-github.ts` also holds what `collect --github` (#298) makes of a
   snapshot (`snapshotCorrections`, `GITHUB_SIGNAL_PREFIXES`; map `correct.md`): a change there
