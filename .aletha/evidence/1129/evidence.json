@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "issue": 1129,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Multiple hunks, a quoted path, header-like additions, trailing and block/HTML comments give exact text-only candidates in commit and line order with both source forms and queue-valid rows, adding nothing",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/correction-untagged.test.ts -t 'untagged text and identity'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1129/P1.txt",
+      "sourceHash": "b6645d7ca5d7db893a3720c835177dda56e4b5a857733965f463263d4900e944",
+      "changeHash": "803ed7ce5b40b3279e82bf01fd78a1563455f2f5cf8ce7d23e308de64dcd2c4f"
+    },
+    {
+      "id": "P2",
+      "claim": "Each of the four tags and a mixed-marker line yield only their entry and no candidate; entries and skipped diagnostics are equal with projection off and on for a revert, tagged lines and valid and broken review records",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/correction-untagged.test.ts -t 'deterministic signals stay out'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1129/P2.txt",
+      "sourceHash": "b6645d7ca5d7db893a3720c835177dda56e4b5a857733965f463263d4900e944",
+      "changeHash": "803ed7ce5b40b3279e82bf01fd78a1563455f2f5cf8ce7d23e308de64dcd2c4f"
+    },
+    {
+      "id": "P3",
+      "claim": "Unchanged, removed, renamed, empty, earlier, both queues, current and former evidence roots, quoted markers, URLs, operators, open strings and ambiguous code give no candidate; an adjoining synthetic marker never reaches the text while a neighbouring comment survives",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/correction-untagged.test.ts -t 'exclude non comment data'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1129/P3.txt",
+      "sourceHash": "b6645d7ca5d7db893a3720c835177dda56e4b5a857733965f463263d4900e944",
+      "changeHash": "803ed7ce5b40b3279e82bf01fd78a1563455f2f5cf8ce7d23e308de64dcd2c4f"
+    },
+    {
+      "id": "P4",
+      "claim": "Existing tagged diff and history behaviour stays green",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/correction-collect.test.ts -t 'addedWorkaroundComments|collectCorrections'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1129/P4.txt",
+      "sourceHash": "b6645d7ca5d7db893a3720c835177dda56e4b5a857733965f463263d4900e944",
+      "changeHash": "803ed7ce5b40b3279e82bf01fd78a1563455f2f5cf8ce7d23e308de64dcd2c4f"
+    },
+    {
+      "id": "P5",
+      "claim": "The correct drive still passes in scratch repositories",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs correct",
+      "expectExit": 0,
+      "expectOutput": "drive correct: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1129/P5.txt",
+      "sourceHash": "b6645d7ca5d7db893a3720c835177dda56e4b5a857733965f463263d4900e944",
+      "changeHash": "803ed7ce5b40b3279e82bf01fd78a1563455f2f5cf8ce7d23e308de64dcd2c4f"
+    },
+    {
+      "id": "P6",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1129/P6.txt",
+      "sourceHash": "b6645d7ca5d7db893a3720c835177dda56e4b5a857733965f463263d4900e944",
+      "changeHash": "803ed7ce5b40b3279e82bf01fd78a1563455f2f5cf8ce7d23e308de64dcd2c4f"
+    }
+  ]
+}

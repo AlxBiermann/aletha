@@ -26,6 +26,20 @@ import type { CollectedContextPull } from "./correction-github-api.ts";
 import type { Correction } from "./correction.ts";
 import { issueLines } from "./github-snapshot.ts";
 
+// The screening read model in one place: the core entry re-exports this module whole.
+export {
+  CORRECTION_CONTEXT_PULLS_QUERY,
+  CORRECTION_CONTEXT_THREADS_QUERY,
+  parseContextThreadsPage,
+  parseCorrectionContextPullsPage,
+} from "./correction-github-api.ts";
+export type {
+  CollectedContextPull,
+  CorrectionContextPullsPage,
+  PagedContextPull,
+  ReviewText,
+} from "./correction-github-api.ts";
+
 /** The `schema` version of the screening snapshot. */
 const CORRECTION_SCREENING_SCHEMA = 2;
 
