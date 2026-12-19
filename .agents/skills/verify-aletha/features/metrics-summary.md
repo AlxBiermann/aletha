@@ -6,7 +6,7 @@ covers:
   - "packages/core/src/metrics-ci*"
   - "packages/core/src/metrics-lead-time*"
   - "packages/cli/src/metrics/summary*"
-  - "packages/cli/src/metrics/history-fixture.ts"
+  - "packages/cli/src/testing/metrics-history.ts"
   - "packages/cli/src/metrics/baseline.ts"
   - "packages/cli/src/metrics/snapshot.ts"
   - "packages/cli/src/metrics/index.ts"

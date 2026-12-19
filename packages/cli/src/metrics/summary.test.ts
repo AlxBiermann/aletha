@@ -2,21 +2,14 @@ import { spawnSync } from "node:child_process";
 import { constants, cpSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it } from "vitest";
 import { SUMMARY_DECIMALS } from "@aletha/core";
 import type { SummaryColumn, SummaryInput, SummaryRow } from "@aletha/core";
-import { configureScratchGit, initScratchGit, runCli } from "../testing/index.ts";
-import {
-  ENV,
-  advisory,
-  bundle,
-  commit,
-  csvCells,
-  git,
-  tempDir,
-  usage,
-  withUsage,
-} from "./history-fixture.ts";
+import { configureScratchGit, initScratchGit, metricsHistory, runCli } from "../testing/index.ts";
+
+const { ENV, advisory, bundle, cleanup, commit, csvCells, git, tempDir, usage, withUsage } =
+  metricsHistory();
+afterEach(cleanup);
 
 const READER = new URL("./summary.ts", import.meta.url).href;
 const HEADER =

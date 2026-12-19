@@ -3,11 +3,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EVIDENCE_ROOT } from "@aletha/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { configureScratchGit, runCli } from "../testing/index.ts";
-import {
+import { configureScratchGit, metricsHistory, runCli } from "../testing/index.ts";
+import { readChanges } from "./changes.ts";
+import { readBundleAt } from "./git.ts";
+
+const {
   ENV,
   advisory,
   bundle,
+  cleanup,
   commit,
   csvCells,
   git,
@@ -15,9 +19,8 @@ import {
   tempRepo,
   usage,
   withUsage,
-} from "./history-fixture.ts";
-import { readChanges } from "./changes.ts";
-import { readBundleAt } from "./git.ts";
+} = metricsHistory();
+afterEach(cleanup);
 
 const HEADER =
   "merged_at,commit,pr,kind,evidence,evidence_issues,media_evidence,reverted_by,started_at,opened_at,lead_time_hours,ci_runs,ci_flaky_runs,ci_minutes,tokens,tokens_by_model,cost_usd,stop_red_rounds,test_red_runs,handoff";
