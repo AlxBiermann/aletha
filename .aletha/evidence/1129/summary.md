@@ -17,7 +17,7 @@ none
 ## Risks and deviations
 
 - The reader leaves out comments it cannot bound from the added lines alone: a line added inside an existing block comment (no added opener directly above), `//note` without a space, comments in files whose suffix it does not know (for example `Dockerfile`, `.txt`, `.php`), and every later line of a run of adjacent added lines below a line that leaves a quote open or opens a heredoc, YAML block scalar or Markdown fence. That includes lines that only look so: a lone apostrophe (`&'static str` in Rust, `Don't` in a plain YAML value) or a `<<` operator (Ruby `class << self`, `arr << x`) blocks the rest of its run.
-- What it cannot see from the added lines can still come back as candidate text: a `#`, `//` or `<!--` line inside a string, fence, heredoc or block scalar that was opened on an unchanged line, an indented Markdown code block, a single-quoted HTML attribute, or an embedded language such as `<script>` in HTML. Nothing queues a candidate; a later screen decides.
+- What it cannot see from the added lines can still come back as candidate text: a `#`, `//` or HTML comment line inside a string, fence, heredoc or block scalar that was opened on an unchanged line, an indented Markdown code block, a single-quoted HTML attribute, or an embedded language such as a script element in HTML. Nothing queues a candidate; a later screen decides.
 - The lines below a tagged block-comment opener (` * more text`) are ordinary comment lines, so they become candidates while the tagged line itself stays its one entry.
 
 ## Untested until merge
