@@ -14,9 +14,10 @@ The Angular CLI checks the Node.js version before it does anything else, so on a
 refuses no \`ng\` command runs and no build appears. \`@angular/cli\` 22.3.0 refuses Node.js older
 than 22.22.3 or 24.15.0. Measured: it refused 24.14.1, and built with 24.23.0.
 
-- Read the version of \`@angular/cli\` from the lockfile and compare \`node --version\` with what
-  that release accepts before the first build. A newer Node.js of the same series is the fix,
-  never another CLI version: the lockfile decides that.
+- Read the version of \`@angular/cli\` from the lockfile and \`node --version\`, then run the build
+  once before you write anything: a refused version shows there, and that refusal is the only
+  source of the range that was measured. A newer Node.js of the same series is the fix, never
+  another CLI version: the lockfile decides that.
 - Write the version into \`Launch\` as a minimum of its series next to the package manager's
   version (\`Node 24.15 or later in the 24 series and pnpm 11.25.0\`), not as the one version the
   build happened to run with.
@@ -45,9 +46,12 @@ part of \`launch\`: \`doctor\` checks that it is there and current and names the
 the fix.
 
 Do not assume a preview script. The measured app had none, and the Angular CLI has no command
-that serves a finished build: the only other script was \`start\` (\`ng serve\`), the development
-server, whose default configuration in \`angular.json\` was \`development\`, without optimisation
-and with source maps. A driver written against it asserts a build no user gets.
+that serves a finished build. Its \`start\` script was \`ng serve\`, the development server, whose
+default configuration in \`angular.json\` was \`development\`, without optimisation and with source
+maps: a driver written against it asserts a build no user gets. Its third script was the
+repository's own smoke check, which builds and then serves the browser output from a few lines
+of Node.js. It is no preview server, since it stops when its check is done, but where a
+repository has such a script, read the serving recipe from it.
 
 ## Serve the configured browser output
 
@@ -71,6 +75,9 @@ and with source maps. A driver written against it asserts a build no user gets.
 The server and \`launch\` of the measured skill:
 
 \`\`\`js
+import { join } from "node:path";
+
+// doctor(ctx) is the function the next section describes, in the same file.
 const browser = "dist/browser";
 
 const serve = \`
@@ -155,6 +162,10 @@ names what is missing or stale and the command that fixes it.
   projects or a library has more inputs: read them from \`angular.json\`.
 - What the CLI does when neither \`angular.json\` nor the variable turns analytics off was not
   measured.
+- No run served a wrong content type. That the build's \`index.html\` loads its bundles as module
+  scripts, and what a browser does with a script or a stylesheet of another type, is how browsers
+  work and was not measured: read the built \`index.html\`, and \`console error\` when a page stays
+  empty.
 - The build took under two seconds and a drive about three, the browser's start included. Three
   features passed with a \`snapshot\` directly after each \`click\`, \`press\` and \`reload\`: a
   counter, a list with a validation alert, and a setting in \`localStorage\` whose colours \`style\`
