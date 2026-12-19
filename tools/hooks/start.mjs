@@ -23,13 +23,26 @@ const USAGE = "usage: node tools/hooks/start.mjs --harness claude|omp";
  * format, as the stop launcher does.
  */
 const COMMAND = `node ${BUNDLE} hook start --harness omp`;
+const READ_ERRORS = [
+  "ERR_ACCESS_DENIED",
+  "ERR_FS_EISDIR",
+  "ERR_FS_FILE_TOO_LARGE",
+  "ERR_STRING_TOO_LONG",
+];
+const USAGE_ERRORS = [
+  "ERR_PARSE_ARGS_INVALID_OPTION_VALUE",
+  "ERR_PARSE_ARGS_UNKNOWN_OPTION",
+  "ERR_PARSE_ARGS_UNEXPECTED_POSITIONAL",
+];
 
 function readStdin() {
   if (process.stdin.isTTY) return "";
   try {
     return fs.readFileSync(0, "utf8");
-  } catch {
-    return "";
+  } catch (error) {
+    if (error instanceof Error && ("syscall" in error || READ_ERRORS.includes(error.code)))
+      return "";
+    throw error;
   }
 }
 
@@ -73,12 +86,14 @@ export function launch(stdin, root = ROOT) {
 
 /** Whether `--harness` names a harness; false after a usage error. */
 function harnessArg() {
+  let args;
   try {
-    const { values } = parseArgs({ options: { harness: { type: "string" } } });
-    return HARNESSES.includes(values.harness);
-  } catch {
-    return false;
+    args = parseArgs({ options: { harness: { type: "string" } } });
+  } catch (error) {
+    if (error instanceof Error && USAGE_ERRORS.includes(error.code)) return false;
+    throw error;
   }
+  return HARNESSES.includes(args.values.harness);
 }
 
 async function main() {
@@ -99,6 +114,7 @@ if (import.meta.main) {
   try {
     await main();
   } catch (error) {
-    process.stderr.write(`start: ${error instanceof Error ? error.message : String(error)}\n`);
+    const kind = error instanceof Error ? error.name : "exception";
+    process.stderr.write(`start: unexpected ${kind} in hook launcher\n`);
   }
 }
