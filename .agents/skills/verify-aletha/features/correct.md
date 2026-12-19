@@ -3,7 +3,7 @@ covers:
   - "packages/core/src/correction*"
   - "packages/core/src/review*"
   - "packages/cli/src/correct/**"
-last_verified: 2026-12-18
+last_verified: 2026-12-19
 status: verified
 ---
 
@@ -240,6 +240,14 @@ exits 1 naming `ALETHA_HOME`, and `git status --porcelain` stays empty after eve
   `collect` cannot do this, since it never queues a `source` twice.
 - Proofs never touch this repo's own `.aletha/corrections.jsonl`; tests use `--file` in temp
   directories or temp repos, the driver the default path inside its temp copies.
+- `report` is not a list of reusable class names: it omits singletons and classes with a rule.
+  The core-only `correctionShortlist` keeps both, but skips the old signal buckets `revert` and
+  `workaround-comment` as well as `unclassified` and `dismissed`. Its selection and ordering are
+  tested with inline queues in `packages/core/src/correction-shortlist.test.ts`, not by the CLI.
+- Class suggestions are core-only too. The same shortlisted classes must agree in both orders,
+  each with a positive companion and a high enough selected probability. Synthetic replies in
+  `packages/core/src/correction-suggest.test.ts` exercise this without a provider. The `correct`
+  drive still checks the queue and report independently; no advice changes either.
 - Tests of a killed check wait on the process through a FIFO, not a timer; see the
   `correct-propose` feature's gotcha (#407).
 - History keeps the evidence root of its time: review records count and comments are skipped

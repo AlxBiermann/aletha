@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "issue": 1125,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Two tickets, a pinned ref, replay, revert and re-land keep first-change attribution across repeated reports",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/metrics/changes.test.ts -t 'advisory attribution'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1125/P1.txt",
+      "sourceHash": "5c7e9b8a594910cd099a9586b7c776ab052b85e9dd513549a432151ceba477fc",
+      "changeHash": "de1e7d1a4752dc4c619392514b0b9737cc4abe635179266a7719e751e09a83ff"
+    },
+    {
+      "id": "P2",
+      "claim": "Foreign, conflicting, malformed, oversized, cache-only and failing imports cannot claim valid calls; unknown usage differs from zero",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/metrics/changes.test.ts -t 'advisory exclusions'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1125/P2.txt",
+      "sourceHash": "5c7e9b8a594910cd099a9586b7c776ab052b85e9dd513549a432151ceba477fc",
+      "changeHash": "de1e7d1a4752dc4c619392514b0b9737cc4abe635179266a7719e751e09a83ff"
+    },
+    {
+      "id": "P3",
+      "claim": "Exact legacy and mixed changes text and CSV: 9579 tokens, kev-1=14 and no partial price",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs metrics-changes",
+      "expectExit": 0,
+      "expectOutput": "9579,[^\\n]*kev-1=14,,[\\s\\S]*drive metrics-changes: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1125/P3.txt",
+      "sourceHash": "5c7e9b8a594910cd099a9586b7c776ab052b85e9dd513549a432151ceba477fc",
+      "changeHash": "de1e7d1a4752dc4c619392514b0b9737cc4abe635179266a7719e751e09a83ff"
+    },
+    {
+      "id": "P4",
+      "claim": "Daily windows exclude old replays and unmeasured changes from the sample, suppress partial USD and retain schemas 1 to 4",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/metrics/summary.test.ts -t 'advisory windows'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1125/P4.txt",
+      "sourceHash": "5c7e9b8a594910cd099a9586b7c776ab052b85e9dd513549a432151ceba477fc",
+      "changeHash": "de1e7d1a4752dc4c619392514b0b9737cc4abe635179266a7719e751e09a83ff"
+    },
+    {
+      "id": "P5",
+      "claim": "Exact daily rows preserve legacy costs and show 9579 tokens for one mixed change without USD",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs metrics-summary",
+      "expectExit": 0,
+      "expectOutput": "9579,1,,[\\s\\S]*drive metrics-summary: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1125/P5.txt",
+      "sourceHash": "5c7e9b8a594910cd099a9586b7c776ab052b85e9dd513549a432151ceba477fc",
+      "changeHash": "de1e7d1a4752dc4c619392514b0b9737cc4abe635179266a7719e751e09a83ff"
+    },
+    {
+      "id": "P6",
+      "claim": "Static gate passes on the reviewed change",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1125/P6.txt",
+      "sourceHash": "08e59353b93f1122354826d4b6438a9fca70a7f3a9ace9d55f756e0bbea8f6bc",
+      "changeHash": "de1e7d1a4752dc4c619392514b0b9737cc4abe635179266a7719e751e09a83ff"
+    }
+  ]
+}

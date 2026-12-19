@@ -7,9 +7,11 @@
 // what a module read when it was loaded (an environment variable) and what a command leaves
 // behind (a timer, an open handle, module state) live on into the next call of the same test file.
 import { MessageChannel, SHARE_ENV, Worker, receiveMessageOnPort } from "node:worker_threads";
+import * as upgrade from "./ratchet-upgrade-fixture.ts";
 
 export { configureScratchGit, initScratchGit } from "../../../../fixtures/git/scratch.ts";
 export * as gatePlanFixture from "./gate-plan-fixture.ts";
+export { metricsHistory } from "./metrics-history.ts";
 
 /** Expected manifest order, independent of the file discovery used by init and update. */
 export const GENERATOR_FILES = [
@@ -107,3 +109,17 @@ export function createCli(program: URL): Cli {
 
 /** `aletha <args>` from this checkout's sources: `packages/cli/src/program.ts`. */
 export const runCli: Cli = createCli(new URL("../program.ts", import.meta.url));
+
+/** Only the two upgrade suites build a repository and install its cleanup hooks. */
+export function ratchetUpgradeFixture(hooks: upgrade.Hooks) {
+  const { setup, ...fixture } = upgrade;
+  function run(cwd: string, args: string[], extra: NodeJS.ProcessEnv = {}) {
+    return runCli(["ratchet", ...args], { cwd, env: { ...fixture.ENV, ...extra } });
+  }
+  function accept(cwd: string, args: string[], env?: NodeJS.ProcessEnv) {
+    const result = run(cwd, args, env);
+    hooks.expect(result.status, result.output).toBe(0);
+    return result.stdout;
+  }
+  return { ...fixture, run, accept, ...setup(accept, hooks) };
+}
