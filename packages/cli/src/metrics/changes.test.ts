@@ -73,6 +73,7 @@ it("advisory attribution: first changed bundle per ID, not ticket, PR, model or 
   git(dir, ["revert", "--no-edit", "HEAD"], "2026-11-05T09:00:00Z");
   commit(dir, "re-import (#43)", "2026-11-06T09:00:00Z", withUsage(7, cumulative, "again"));
   commit(dir, "no PR", "2026-11-07T09:00:00Z", withUsage(7, advisory(7, 4), "new"));
+  commit(dir, "replay (#44)", "2026-11-08T09:00:00Z", withUsage(7, first, "replay"));
   const expected = [
     ["41", "change", "7 8", "237", "opus=111;kev-1=126", ""],
     ["42", "change", "7", "118", "opus=111;kev-1=7", ""],
@@ -80,7 +81,9 @@ it("advisory attribution: first changed bundle per ID, not ticket, PR, model or 
     ["", "revert", "7", "111", "opus=111", "0.5000"],
     ["43", "change", "7", "111", "opus=111", "0.5000"],
     ["", "change", "7", "7", "kev-1=7", ""],
+    ["44", "change", "7", "", "", ""],
   ];
+  expect(metrics(dir).stdout).toContain("tokens=not measured (advisory calls already counted)");
   expect(tokenRows(dir)).toEqual(expected);
   expect(tokenRows(dir, "--ref", early)).toEqual(expected.slice(0, 1));
   expect(tokenRows(dir)).toEqual(expected);

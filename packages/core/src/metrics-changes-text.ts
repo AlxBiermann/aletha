@@ -1,7 +1,7 @@
 import { CHANGES_NOT_MEASURED, NO_JOB_DATA, changesTotals, githubCells } from "./metrics.ts";
 import type { ChangeRow, ChangesGithub, ChangesLeadTime } from "./metrics.ts";
 import { changesRoundsLine, roundsText } from "./metrics-rounds.ts";
-import { INCOMPLETE_TEXT, tokensLine } from "./metrics-tokens.ts";
+import { INCOMPLETE_TEXT, USAGE_GAPS, tokensLine } from "./metrics-tokens.ts";
 
 // K-2 metrics, the text output of `aletha metrics changes` over the rows of `metrics.ts`. Pure; the
 // definitions are in `docs/architecture/metrics.md`.
@@ -11,7 +11,10 @@ const GITHUB_TEXT_COLUMNS = ["ci_runs", "ci_flaky_runs", "lead_time_hours", "ci_
 
 function tokenText(tokens: ChangeRow["tokens"]): string {
   if (!tokens) return "";
-  if (tokens.total === null) return " tokens=not measured (unknown advisory usage)";
+  if (tokens.total === null) {
+    const why = tokens.advisory === "replay" ? USAGE_GAPS.replay : USAGE_GAPS.incomplete;
+    return ` tokens=not measured (${why})`;
+  }
   return ` tokens=${String(tokens.total)}${tokens.advisory === "incomplete" ? INCOMPLETE_TEXT : ""}`;
 }
 

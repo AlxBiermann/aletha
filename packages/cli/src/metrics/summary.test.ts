@@ -101,7 +101,8 @@ it("advisory windows: attribute before windowing, count only measured changes an
   add(10, priced + call);
   add(11, advisory(7, 2, null));
   add(12, advisory(7, 3, 0, 0));
-  const args = ["--until", "2026-11-12", "--window", "1", "--days", "5"];
+  add(13, call);
+  const args = ["--until", "2026-11-13", "--window", "1", "--days", "6"];
   const cells = (options: string[]) =>
     csvCells(summary(dir, [...options, "--format", "csv"]).stdout).map((row) => row.slice(18, 21));
   expect(cells(args)).toEqual([
@@ -110,6 +111,7 @@ it("advisory windows: attribute before windowing, count only measured changes an
     ["200", "1", "0.5000"],
     ["", "0", ""],
     ["0", "1", ""],
+    ["", "0", ""],
   ]);
   const text = summary(dir, args)
     .stdout.split("\n")
@@ -120,6 +122,7 @@ it("advisory windows: attribute before windowing, count only measured changes an
     "  tokens per change 200, cost per change 0.5000 USD (1 of 1 changes)",
     "  not measured: tokens (unknown advisory usage)",
     "  tokens per change 0, cost not measured (a change without one) (1 of 1 changes)",
+    "  not measured: tokens (advisory calls already counted)",
   ]);
   for (const [index, size] of [19, 21, 25, 26].entries()) {
     const schema = index + 1;
@@ -128,10 +131,10 @@ it("advisory windows: attribute before windowing, count only measured changes an
     expect(json.rows.map((r) => Object.keys(r))).toEqual(
       json.rows.map(() => HEADER.split(",").slice(0, size)),
     );
-    expect(json.rows.map((r) => r.tokens_per_change)).toEqual([200, 207, 200, null, 0]);
+    expect(json.rows.map((r) => r.tokens_per_change)).toEqual([200, 207, 200, null, 0, null]);
     if (schema === 1) continue;
-    expect(json.rows.map((r) => r.token_changes)).toEqual([1, 1, 1, 0, 1]);
-    expect(json.rows.map((r) => r.cost_per_change_usd)).toEqual([0.5, null, 0.5, null, null]);
+    expect(json.rows.map((r) => r.token_changes)).toEqual([1, 1, 1, 0, 1, 0]);
+    expect(json.rows.map((r) => r.cost_per_change_usd)).toEqual([0.5, null, 0.5, null, null, null]);
   }
   const mixed = ["--until", "2026-11-11", "--window", "3", "--min-sample", "2"];
   expect(cells(mixed)).toEqual([["204", "2", ""]]);

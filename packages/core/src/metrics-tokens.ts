@@ -16,14 +16,14 @@ export interface ModelTokens {
 
 /** A change's known tokens, and the cost only when all of its usage is priced. */
 export interface ChangeTokens {
-  /** Null for unknown calls alone; zero is a measurement. */
+  /** Null for unknown calls or replays alone; zero is a measurement. */
   readonly total: number | null;
   /** Session models in their existing order, then new advisory models in first-call order. */
   readonly byModel: readonly ModelTokens[];
   /** USD rounded half up to `COST_DECIMALS`. Advisory calls never supply a price. */
   readonly cost: number | null;
-  /** Only newly attributed calls; incomplete when any dispatch lacks reported counts. */
-  readonly advisory?: "measured" | "incomplete";
+  /** A replay alone adds neither an observation nor an unpriced dispatch. */
+  readonly advisory?: "measured" | "incomplete" | "replay";
 }
 
 /** USD with 4 decimals, as the `cost_usd` and `cost_per_change_usd` cells print it. */
@@ -55,19 +55,23 @@ function conflicts(call: AdvisoryUsage, seen: ReadonlyMap<string, AdvisoryUsage>
 /** Validate the whole import before claiming any ID. Reverts retain only the session projection. */
 function usageForChange(files: readonly UsageFile[], seen: Map<string, AdvisoryUsage> | null) {
   const calls: AdvisoryUsage[] = [];
+  let replay = false;
   const sessions = files.flatMap((file) => {
     const usage = records(file);
     if (!usage) return [];
     if (!seen) return usage.sessions;
     if (usage.calls.some((call) => conflicts(call, seen))) return [];
     for (const call of usage.calls) {
-      if (seen.has(call.callId)) continue;
+      if (seen.has(call.callId)) {
+        replay = true;
+        continue;
+      }
       seen.set(call.callId, call);
       calls.push(call);
     }
     return usage.sessions;
   });
-  return { sessions, calls };
+  return { sessions, calls, replay };
 }
 
 function sessionTotals(sessions: readonly UsageLine[], priced: boolean) {
@@ -93,8 +97,10 @@ export function changeTokens(
   files: readonly UsageFile[],
   seen: Map<string, AdvisoryUsage> | null = new Map(),
 ): ChangeTokens | null {
-  const { sessions, calls } = usageForChange(files, seen);
-  if (sessions.length + calls.length === 0) return null;
+  const { sessions, calls, replay } = usageForChange(files, seen);
+  if (sessions.length + calls.length === 0) {
+    return replay ? { total: null, byModel: [], cost: null, advisory: "replay" } : null;
+  }
   const { byModel, cost } = sessionTotals(sessions, calls.length === 0);
   let advisory: "measured" | "incomplete" = "measured";
   for (const call of calls) {
@@ -125,24 +131,34 @@ export function tokenCells(tokens: ChangeTokens | null) {
   };
 }
 
+export const USAGE_GAPS = {
+  incomplete: "unknown advisory usage",
+  replay: "advisory calls already counted",
+};
+type UsageGap = keyof typeof USAGE_GAPS;
+
 /** The measured among `tokens`, their token sum, and their cost in 1e-4 USD (null if one lacks it). */
 function measuredTokens(tokens: readonly (ChangeTokens | null)[]) {
   let n = 0;
   let sum = 0;
   let costUnits: number | null = 0;
   let advisory = false;
-  let incomplete = false;
+  let gap: UsageGap | undefined;
   for (const entry of tokens) {
     if (!entry) continue;
+    if (entry.advisory === "replay") {
+      gap ??= "replay";
+      continue;
+    }
     if (entry.advisory) advisory = true;
-    if (entry.advisory === "incomplete") incomplete = true;
+    if (entry.advisory === "incomplete") gap = "incomplete";
     if (entry.cost === null) costUnits = null;
     else if (costUnits !== null) costUnits += Math.round(entry.cost * COST_SCALE);
     if (entry.total === null) continue;
     n++;
     sum += entry.total;
   }
-  return { n, sum, costUnits, advisory, incomplete };
+  return { n, sum, costUnits, advisory, gap };
 }
 
 /**
@@ -150,24 +166,24 @@ function measuredTokens(tokens: readonly (ChangeTokens | null)[]) {
  * `change`): how many have tokens, their token sum, and the cost when each of them has one.
  */
 export function tokensLine(tokens: readonly (ChangeTokens | null)[]): string {
-  const { n, sum, costUnits, advisory, incomplete } = measuredTokens(tokens);
+  const { n, sum, costUnits, advisory, gap } = measuredTokens(tokens);
   const head = `tokens: ${String(n)} of ${String(tokens.length)} changes`;
-  if (n === 0 && incomplete) return `${head} (not measured: unknown advisory usage)`;
+  if (n === 0 && gap) return `${head} (not measured: ${USAGE_GAPS[gap]})`;
   if (n === 0) return `${head} (none has a valid usage file in a passing bundle)`;
   const why = advisory ? "advisory calls have no price" : "a session without one";
   const cost =
     costUnits === null
       ? `cost not measured (${why})`
       : `${(costUnits / COST_SCALE).toFixed(COST_DECIMALS)} USD`;
-  return `${head}, ${String(sum)} tokens${incomplete ? INCOMPLETE_TEXT : ""}, ${cost}`;
+  return `${head}, ${String(sum)} tokens${gap === "incomplete" ? INCOMPLETE_TEXT : ""}, ${cost}`;
 }
 
-export const INCOMPLETE_TEXT = " (incomplete: unknown advisory usage)";
+export const INCOMPLETE_TEXT = ` (incomplete: ${USAGE_GAPS.incomplete})`;
 
 // Presentation metadata travels with the row, never as a CSV or JSON column.
-const INCOMPLETE = Symbol("incomplete advisory usage");
+const GAP = Symbol("usage gap");
 export interface TokenCoverage {
-  readonly [INCOMPLETE]?: boolean;
+  readonly [GAP]?: UsageGap;
 }
 
 /** The token columns of a summary window (`metrics summary`, #636). */
@@ -185,10 +201,10 @@ export function windowTokens(
   tokens: readonly (ChangeTokens | null)[],
   minSample: number,
 ): WindowTokens & TokenCoverage {
-  const { n, sum, costUnits, incomplete } = measuredTokens(tokens);
+  const { n, sum, costUnits, gap } = measuredTokens(tokens);
   const enough = n >= Math.max(1, minSample);
   return {
-    ...(incomplete && { [INCOMPLETE]: true }),
+    ...(gap && { [GAP]: gap }),
     token_changes: n,
     tokens_per_change: enough ? halfUp(sum, n) : null,
     cost_per_change_usd: enough && costUnits !== null ? halfUp(costUnits, n) / COST_SCALE : null,
@@ -206,8 +222,9 @@ export function windowTokensLine(
   minSample: number,
 ): string {
   const n = tokens.token_changes ?? 0;
-  const note = tokens[INCOMPLETE] ? INCOMPLETE_TEXT : "";
-  if (n === 0 && note) return "  not measured: tokens (unknown advisory usage)";
+  const gap = tokens[GAP];
+  const note = gap === "incomplete" ? INCOMPLETE_TEXT : "";
+  if (n === 0 && gap) return `  not measured: tokens (${USAGE_GAPS[gap]})`;
   if (n === 0) {
     return "  not measured: tokens (no change in the window has a valid usage file in a passing bundle)";
   }

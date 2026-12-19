@@ -120,7 +120,14 @@ describe("advisory accounting", () => {
     expect(changeTokens(files("", session + foreign), seen)).toBeNull();
     const changed = JSON.stringify({ ...call, provider: "local" });
     expect(changeTokens(files(session + changed), seen)).toBeNull();
-    expect(changeTokens(files(first), seen)).toBeNull();
+    const replay = changeTokens(files(first), seen);
+    expect(replay?.total).toBeNull();
+    expect(tokensLine([replay])).toBe(
+      "tokens: 0 of 1 changes (not measured: advisory calls already counted)",
+    );
+    expect(tokensLine([replay, changeTokens(files(session))])).toBe(
+      "tokens: 1 of 2 changes, 1 tokens, 0.5000 USD",
+    );
   });
 
   it("an unknown dispatch with no counts blocks a priced total but is not in the denominator", () => {

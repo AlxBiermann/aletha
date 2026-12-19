@@ -60,7 +60,8 @@ the CSVs as artifacts ([Daily metrics run](metrics-daily-run.md)).
   Unknown usage after dispatch adds no count: text flags the known sum as incomplete, or says
   not measured when nothing is known (empty token cells). No advisory call supplies a price,
   including a local call, so any newly attributed call leaves `cost_usd` empty and prevents a
-  USD total. A replay alone does not affect a later change's cost.
+  USD total. A replay alone does not affect a later change's cost. With only replays, text
+  reports that the calls were already counted; the token and cost cells stay empty.
 - **Rounds** ([Break rate](break-rate.md), #864): from the rounds files (`rounds.jsonl`, up to
   16 MiB each) of the passing bundles the commit adds or modifies, read at the commit, summed
   over every line of every file. `stop_red_rounds`: the stop lines with verdict `red` or

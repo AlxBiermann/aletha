@@ -49,7 +49,8 @@ status: verified
   bundles supply session totals or newly measured advisory calls, including reported zeros.
   Calls count on their first eligible change across the full history, not once per window.
   Unknown calls alone do not count towards the sample; they mark the text incomplete or
-  unmeasured. Any new advisory call in the window, even local or unknown, rules out USD.
+  unmeasured. Replay-only windows say the calls were already counted. Any new advisory call in
+  the window, even local or unknown, rules out USD.
   `tokens_per_change`, their token sum over their number rounded to a whole number;
   `cost_per_change_usd`, their cost over their number with four decimals, empty when one of them
   has no cost. Both per-change columns are empty below `--min-sample` changes with tokens. Text
