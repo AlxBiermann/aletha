@@ -1,91 +1,26 @@
 import { spawnSync } from "node:child_process";
-import {
-  constants,
-  cpSync,
-  mkdirSync,
-  mkdtempSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { constants, cpSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { afterAll, afterEach, describe, expect, it } from "vitest";
+import { join } from "node:path";
+import { afterAll, describe, expect, it } from "vitest";
 import { SUMMARY_DECIMALS } from "@aletha/core";
 import type { SummaryColumn, SummaryInput, SummaryRow } from "@aletha/core";
 import { configureScratchGit, initScratchGit, runCli } from "../testing/index.ts";
+import {
+  ENV,
+  advisory,
+  bundle,
+  commit,
+  csvCells,
+  git,
+  tempDir,
+  usage,
+  withUsage,
+} from "./history-fixture.ts";
 
 const READER = new URL("./summary.ts", import.meta.url).href;
 const HEADER =
   "date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change,token_changes,cost_per_change_usd,rounds_changes,break_changes,break_rate,red_rounds_per_change,baseline_violations";
-
-const temps: string[] = [];
-afterEach(() => {
-  for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true });
-});
-
-/** A fresh temp dir (symlinks resolved). */
-function tempDir(): string {
-  const dir = realpathSync(mkdtempSync(join(tmpdir(), "aletha-summary-")));
-  temps.push(dir);
-  return dir;
-}
-
-/**
- * Environment for git and the CLI: no inherited `GIT_*`, no user or system git config, a fixed
- * identity, and no repository discovery above the temp dirs.
- */
-const ENV: NodeJS.ProcessEnv = {
-  ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_"))),
-  GIT_CONFIG_GLOBAL: "/dev/null",
-  GIT_CONFIG_NOSYSTEM: "1",
-  GIT_CEILING_DIRECTORIES: dirname(realpathSync(tmpdir())),
-  GIT_AUTHOR_NAME: "aletha-test",
-  GIT_AUTHOR_EMAIL: "aletha-test@example.invalid",
-  GIT_COMMITTER_NAME: "aletha-test",
-  GIT_COMMITTER_EMAIL: "aletha-test@example.invalid",
-};
-
-/** Runs git in `cwd` at `date` (author and committer); returns trimmed stdout. */
-function git(cwd: string, args: readonly string[], date = "2026-11-01T10:00:00Z") {
-  const result = spawnSync("git", ["-c", "commit.gpgsign=false", ...args], {
-    cwd,
-    encoding: "utf8",
-    env: { ...ENV, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date },
-  });
-  if (result.status !== 0) throw new Error(`git ${args.join(" ")}: ${result.stderr}`);
-  return result.stdout.trim();
-}
-
-/** Writes `files` in `dir`, commits them all at `date`, returns the SHA. */
-function commit(dir: string, message: string, date: string, files: Record<string, string> = {}) {
-  for (const [path, content] of Object.entries(files)) {
-    mkdirSync(dirname(join(dir, path)), { recursive: true });
-    writeFileSync(join(dir, path), content);
-  }
-  git(dir, ["add", "-A"]);
-  git(dir, ["commit", "-q", "--allow-empty", "-m", message], date);
-  return git(dir, ["rev-parse", "HEAD"]);
-}
-
-/** The files of a passing bundle for `issue` with one run. */
-function bundle(issue: number) {
-  const dir = `.aletha/evidence/${String(issue)}/`;
-  const run = {
-    id: "P1",
-    claim: "it works",
-    command: "true",
-    expectExit: 0,
-    exitCode: 0,
-    transcript: `${dir}P1.txt`,
-    sourceHash: "b".repeat(64),
-  };
-  const json = { schema: 1, issue, runs: [run] };
-  return {
-    [`${dir}evidence.json`]: `${JSON.stringify(json, null, 2)}\n`,
-    [`${dir}P1.txt`]: "$ true\n",
-  };
-}
 
 /** Builds `history()`'s repository in `dir`. */
 function buildHistory(dir: string): void {
@@ -152,6 +87,66 @@ process.stdout.write(JSON.stringify(readSummary("main", ${JSON.stringify(input)}
 
 const RANGE = ["--until", "2026-11-08", "--window", "5", "--days", "5"];
 const DAY = ["--until", "2026-11-08", "--window", "1", "--days", "1"];
+
+it("advisory windows: attribute before windowing, count only measured changes and never infer USD", () => {
+  const dir = history();
+  const priced = usage("s", 90, 0.5);
+  const call = advisory(7, 1);
+  const add = (day: number, text: string) => {
+    const date = `2026-11-${String(day).padStart(2, "0")}`;
+    commit(dir, `import (#${String(day + 30)})`, `${date}T09:00:00Z`, withUsage(7, text, date));
+  };
+  add(8, priced);
+  add(9, priced + call);
+  add(10, priced + call);
+  add(11, advisory(7, 2, null));
+  add(12, advisory(7, 3, 0, 0));
+  const args = ["--until", "2026-11-12", "--window", "1", "--days", "5"];
+  const cells = (options: string[]) =>
+    csvCells(summary(dir, [...options, "--format", "csv"]).stdout).map((row) => row.slice(18, 21));
+  expect(cells(args)).toEqual([
+    ["200", "1", "0.5000"],
+    ["207", "1", ""],
+    ["200", "1", "0.5000"],
+    ["", "0", ""],
+    ["0", "1", ""],
+  ]);
+  const text = summary(dir, args)
+    .stdout.split("\n")
+    .filter((line) => line.includes("tokens"));
+  expect(text).toEqual([
+    "  tokens per change 200, cost per change 0.5000 USD (1 of 1 changes)",
+    "  tokens per change 207, cost not measured (a change without one) (1 of 1 changes)",
+    "  tokens per change 200, cost per change 0.5000 USD (1 of 1 changes)",
+    "  not measured: tokens (unknown advisory usage)",
+    "  tokens per change 0, cost not measured (a change without one) (1 of 1 changes)",
+  ]);
+  for (const [index, size] of [19, 21, 25, 26].entries()) {
+    const schema = index + 1;
+    const json = summaryJson(dir, [...args, "--schema", String(schema)]);
+    expect(json.schema).toBe(schema);
+    expect(json.rows.map((r) => Object.keys(r))).toEqual(
+      json.rows.map(() => HEADER.split(",").slice(0, size)),
+    );
+    expect(json.rows.map((r) => r.tokens_per_change)).toEqual([200, 207, 200, null, 0]);
+    if (schema === 1) continue;
+    expect(json.rows.map((r) => r.token_changes)).toEqual([1, 1, 1, 0, 1]);
+    expect(json.rows.map((r) => r.cost_per_change_usd)).toEqual([0.5, null, 0.5, null, null]);
+  }
+  const mixed = ["--until", "2026-11-11", "--window", "3", "--min-sample", "2"];
+  expect(cells(mixed)).toEqual([["204", "2", ""]]);
+  expect(summary(dir, mixed).stdout).toContain(
+    "tokens per change 204 (incomplete: unknown advisory usage)",
+  );
+  expect(cells([...mixed, "--min-sample", "3"])).toEqual([["", "2", ""]]);
+  const unknown = ["--until", "2026-11-11", "--window", "2"];
+  expect(summaryJson(dir, unknown).rows[0]).toMatchObject({
+    changes: 2,
+    token_changes: 1,
+    tokens_per_change: 200,
+    cost_per_change_usd: null,
+  });
+});
 
 describe("aletha metrics summary", () => {
   it("prints the rolling window per day: revert from its day on, re-land, unresolved revert", () => {
@@ -475,14 +470,6 @@ function writeSnapshot(extra: Record<string, unknown> = {}): string {
   writeFileSync(file, `${JSON.stringify(document, null, 2)}\n`);
   return file;
 }
-
-/** The CSV rows of `stdout` without the header, each split into cells. */
-const csvCells = (stdout: string) =>
-  stdout
-    .trimEnd()
-    .split("\n")
-    .slice(1)
-    .map((line) => line.split(","));
 
 describe("aletha metrics summary --github", () => {
   const range = ["--until", "2026-11-04", "--window", "2", "--days", "3"];

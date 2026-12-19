@@ -6,6 +6,7 @@ covers:
   - "packages/core/src/metrics-ci*"
   - "packages/core/src/metrics-lead-time*"
   - "packages/cli/src/metrics/summary*"
+  - "packages/cli/src/metrics/history-fixture.ts"
   - "packages/cli/src/metrics/baseline.ts"
   - "packages/cli/src/metrics/snapshot.ts"
   - "packages/cli/src/metrics/index.ts"
@@ -45,8 +46,10 @@ status: verified
   `ci_minutes_per_change` stay empty: not measured, except the flake-rate, lead-time and
   CI-minutes groups with `--github`.
 - The token columns come from git (#636): `token_changes`, the window's changes whose passing
-  bundles hold a valid usage file with a session (as `metrics changes` gives `tokens`; mixed
-  files must match the bundle ticket, and advisory calls alone do not count as sessions);
+  bundles supply session totals or newly measured advisory calls, including reported zeros.
+  Calls count on their first eligible change across the full history, not once per window.
+  Unknown calls alone do not count towards the sample; they mark the text incomplete or
+  unmeasured. Any new advisory call in the window, even local or unknown, rules out USD.
   `tokens_per_change`, their token sum over their number rounded to a whole number;
   `cost_per_change_usd`, their cost over their number with four decimals, empty when one of them
   has no cost. Both per-change columns are empty below `--min-sample` changes with tokens. Text
@@ -157,8 +160,10 @@ Run `node .agents/skills/verify-aletha/scripts/drive.mjs metrics-summary`. It fi
 in a temp repo of its own: two changes on 11-02 whose passing bundles (`fixtures/metrics/history/1/`
 and `/4/`) each hold a copy of `fixtures/metrics/usage/usage.jsonl`. It asserts the CSV row with
 `9565,2,0.2110` before the four empty break-rate cells and, with `--min-sample 3`, the line
-`tokens per change - (2 of 2 changes: below the minimum sample of 3 changes)`. Then, in another
-temp repo, the break rate: on 11-02 `feat: 1 (#1)` whose passing bundle holds
+`tokens per change - (2 of 2 changes: below the minimum sample of 3 changes)`. On 11-03 PR #41
+updates ticket 1's bundle, adding `fixtures/metrics/usage/advisory.jsonl` to the sessions: the
+one-day CSV row has `9579,1,` (two new calls, one replay, no USD). Then, in another temp repo,
+the break rate: on 11-02 `feat: 1 (#1)` whose passing bundle holds
 `fixtures/metrics/rounds/rounds.jsonl` (2 red stop rounds, 2 red test runs), `feat: 4 (#4)` with
 `green.jsonl` (0 and 0) and `feat: c (#3)` without a bundle; on 11-03 `feat: d (#1)` modifies
 bundle 1, its record and its rounds file, now `invalid.jsonl`: the change keeps its evidence, but

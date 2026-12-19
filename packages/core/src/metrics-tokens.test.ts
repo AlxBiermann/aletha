@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { AdvisoryUsage } from "./advisory-usage.ts";
 import { changeTokens, tokensByModelCell, tokensLine, windowTokens } from "./metrics-tokens.ts";
 import type { ModelUsage } from "./session-usage.ts";
 
@@ -77,6 +78,76 @@ describe("the tokens of a change", () => {
     );
     expect(tokensByModelCell(tokens)).toBe("opus=3;haiku=1");
     expect(tokensByModelCell(null)).toBe("");
+  });
+});
+
+describe("advisory accounting", () => {
+  const call = {
+    schema: 2,
+    callId: "12345678-9abc-4def-8123-456789abcdef",
+    issue: 1,
+    provider: "typesafe",
+    at: "2026-12-05T10:00:00Z",
+    measurement: "measured",
+    model: "kev-1",
+    input: 6,
+    output: 1,
+  };
+  const first = `${JSON.stringify(call)}\n`;
+  const session = line("s1", [model("opus", 1, 0.5)]);
+
+  it("orders all sessions first, then merges calls with existing models and keeps distinct IDs", () => {
+    const other = { ...call, callId: "12345678-9abc-4def-8123-456789abcdee", model: "opus" };
+    const next = line("s2", [model("haiku", 3, 0.25)]);
+    expect(changeTokens(files(first + session + JSON.stringify(other), next))).toEqual({
+      total: 18,
+      byModel: [
+        { model: "opus", tokens: 8 },
+        { model: "haiku", tokens: 3 },
+        { model: "kev-1", tokens: 7 },
+      ],
+      cost: null,
+      advisory: "measured",
+    });
+  });
+
+  it("accepts reordered keys on replay but rejects reuse under another ticket or provider", () => {
+    const seen = new Map<string, AdvisoryUsage>();
+    const reordered = Object.fromEntries(Object.entries(call).reverse());
+    expect(changeTokens(files(first), seen)?.total).toBe(7);
+    expect(changeTokens(files(session + JSON.stringify(reordered)), seen)?.cost).toBe(0.5);
+    const foreign = JSON.stringify({ ...call, issue: 2 });
+    expect(changeTokens(files("", session + foreign), seen)).toBeNull();
+    const changed = JSON.stringify({ ...call, provider: "local" });
+    expect(changeTokens(files(session + changed), seen)).toBeNull();
+    expect(changeTokens(files(first), seen)).toBeNull();
+  });
+
+  it("an unknown dispatch with no counts blocks a priced total but is not in the denominator", () => {
+    const unknown = JSON.stringify({
+      schema: 2,
+      callId: call.callId,
+      issue: 1,
+      provider: "local",
+      at: call.at,
+      measurement: "unknown",
+    });
+    const seen = new Map<string, AdvisoryUsage>();
+    const missing = changeTokens(files(unknown), seen);
+    expect(tokensLine([missing])).toBe(
+      "tokens: 0 of 1 changes (not measured: unknown advisory usage)",
+    );
+    expect(changeTokens(files(first), seen)).toBeNull();
+    const priced = changeTokens(files(session + unknown), seen);
+    expect(priced?.cost).toBe(0.5);
+    expect(tokensLine([missing, priced])).toBe(
+      "tokens: 1 of 2 changes, 1 tokens (incomplete: unknown advisory usage), cost not measured (advisory calls have no price)",
+    );
+    expect(windowTokens([missing, priced], 1)).toMatchObject({
+      token_changes: 1,
+      tokens_per_change: 1,
+      cost_per_change_usd: null,
+    });
   });
 });
 

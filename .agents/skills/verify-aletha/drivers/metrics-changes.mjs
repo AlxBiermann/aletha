@@ -24,6 +24,7 @@ export const fixtures = [
   "metrics/github/invalid-first-commit.json",
   "metrics/github/invalid-job.json",
   "metrics/usage/usage.jsonl",
+  "metrics/usage/advisory.jsonl",
   "metrics/rounds/rounds.jsonl",
   "metrics/rounds/invalid.jsonl",
   "metrics/rounds/green.jsonl",
@@ -111,6 +112,7 @@ function buildHistory(repo) {
 }
 
 export default function drive() {
+  driveMixedUsage();
   const repo = makeTempDir();
   const { a, b, c, d, e, f, g, h } = buildHistory(repo);
   const s = (sha) => sha.slice(0, 7);
@@ -198,6 +200,39 @@ export default function drive() {
   });
   driveGithub(repo, { a, b, c, d, e, f, g, h });
   driveRounds();
+}
+
+function driveMixedUsage() {
+  const repo = makeTempDir();
+  initRepo(repo, [OWNER_MARKER]);
+  commitAt(repo, "chore: root", "2026-11-01T09:00:00Z", { "README.md": "widgets\n" });
+  addBundle(repo, 1);
+  const sessions = readFileSync(join(FIXTURES, "metrics/usage/usage.jsonl"), "utf8");
+  const calls = readFileSync(join(FIXTURES, "metrics/usage/advisory.jsonl"), "utf8");
+  const sha = commitAt(repo, "feat: mixed (#41)", "2026-11-02T09:00:00Z", {
+    ".aletha/evidence/1/usage.jsonl": sessions + calls,
+  });
+  expectExact({
+    label: "mixed usage: two local calls, one replay, actual model and no partial price",
+    args: ["metrics", "changes", "--format", "csv"],
+    cwd: repo,
+    exit: 0,
+    out: `${HEADER}\n2026-11-02T09:00:00Z,${sha},41,change,yes,1,no,,,,,,,,9579,opus=9400;haiku=15;sonnet=150;kev-1=14,,,,\n`,
+  });
+  expectExact({
+    label: "mixed usage text: the same tokens, without a USD total",
+    args: ["metrics", "changes"],
+    cwd: repo,
+    exit: 0,
+    out: [
+      `2026-11-02T09:00:00Z ${sha.slice(0, 7)} #41 change evidence=yes media=no reverted_by=- tokens=9579`,
+      "1 changes, 1 with evidence, 0 with media evidence, 0 reverted, 0 unresolved reverts",
+      "tokens: 1 of 1 changes, 9579 tokens, cost not measured (advisory calls have no price)",
+      "not measured: rounds (no change has a valid rounds file in a passing bundle)",
+      NOT_MEASURED,
+      "",
+    ].join("\n"),
+  });
 }
 
 /**

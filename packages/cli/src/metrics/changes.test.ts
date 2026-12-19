@@ -1,105 +1,26 @@
-import { spawnSync } from "node:child_process";
-import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { chmodSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { EVIDENCE_ROOT } from "@aletha/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { configureScratchGit, initScratchGit, runCli } from "../testing/index.ts";
+import { configureScratchGit, runCli } from "../testing/index.ts";
+import {
+  ENV,
+  advisory,
+  bundle,
+  commit,
+  csvCells,
+  git,
+  tempDir,
+  tempRepo,
+  usage,
+  withUsage,
+} from "./history-fixture.ts";
 import { readChanges } from "./changes.ts";
 import { readBundleAt } from "./git.ts";
 
 const HEADER =
   "merged_at,commit,pr,kind,evidence,evidence_issues,media_evidence,reverted_by,started_at,opened_at,lead_time_hours,ci_runs,ci_flaky_runs,ci_minutes,tokens,tokens_by_model,cost_usd,stop_red_rounds,test_red_runs,handoff";
-
-const temps: string[] = [];
-afterEach(() => {
-  for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true });
-});
-
-/** A fresh temp dir (symlinks resolved). */
-function tempDir(): string {
-  const dir = realpathSync(mkdtempSync(join(tmpdir(), "aletha-metrics-")));
-  temps.push(dir);
-  return dir;
-}
-
-/**
- * Environment for git and the CLI: no inherited `GIT_*`, no user or system git config, a fixed
- * identity, and no repository discovery above the temp dirs.
- */
-const ENV: NodeJS.ProcessEnv = {
-  ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_"))),
-  GIT_CONFIG_GLOBAL: "/dev/null",
-  GIT_CONFIG_NOSYSTEM: "1",
-  GIT_CEILING_DIRECTORIES: dirname(realpathSync(tmpdir())),
-  GIT_AUTHOR_NAME: "aletha-test",
-  GIT_AUTHOR_EMAIL: "aletha-test@example.invalid",
-  GIT_COMMITTER_NAME: "aletha-test",
-  GIT_COMMITTER_EMAIL: "aletha-test@example.invalid",
-};
-
-/** Runs git in `cwd` at `date` (author and committer); returns trimmed stdout. */
-function git(cwd: string, args: readonly string[], date = "2026-11-01T10:00:00Z", input?: string) {
-  const result = spawnSync("git", ["-c", "commit.gpgsign=false", ...args], {
-    cwd,
-    encoding: "utf8",
-    input,
-    env: { ...ENV, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date },
-  });
-  if (result.status !== 0) throw new Error(`git ${args.join(" ")}: ${result.stderr}`);
-  return result.stdout.trim();
-}
-
-function tempRepo(): string {
-  const dir = tempDir();
-  initScratchGit({ cwd: dir, env: ENV, quiet: true, branch: "main" });
-  return dir;
-}
-
-/** Writes `files` in `dir`, commits them all at `date`, returns the SHA. */
-function commit(dir: string, message: string, date: string, files: Record<string, string> = {}) {
-  for (const [path, content] of Object.entries(files)) {
-    mkdirSync(dirname(join(dir, path)), { recursive: true });
-    writeFileSync(join(dir, path), content);
-  }
-  git(dir, ["add", "-A"]);
-  git(dir, ["commit", "-q", "--allow-empty", "-m", message], date);
-  return git(dir, ["rev-parse", "HEAD"]);
-}
-
-/** The files of a bundle for `issue` with one run; `extra` adds files to its folder. */
-function bundle(issue: number, run: Record<string, unknown> = {}, extra: string[] = []) {
-  const dir = `.aletha/evidence/${String(issue)}/`;
-  const json = {
-    schema: 1,
-    issue,
-    runs: [
-      {
-        id: "P1",
-        claim: "it works",
-        command: "true",
-        expectExit: 0,
-        exitCode: 0,
-        transcript: `${dir}P1.txt`,
-        sourceHash: "b".repeat(64),
-        ...run,
-      },
-    ],
-  };
-  return {
-    [`${dir}evidence.json`]: `${JSON.stringify(json, null, 2)}\n`,
-    [`${dir}P1.txt`]: "$ true\n",
-    ...Object.fromEntries(extra.map((name) => [`${dir}${name}`, "x\n"])),
-  };
-}
 
 function metrics(cwd: string, args: readonly string[] = []) {
   const result = runCli(["metrics", "changes", ...args], { cwd, env: ENV });
@@ -120,17 +41,6 @@ function squashHistory(dir: string) {
   return { a, b, revert, reland };
 }
 
-/** One usage file line: session `session`, one model with `input` tokens plus 110 more. */
-function usage(session: string, input: number, cost: number | null, model = "opus") {
-  return `${JSON.stringify({
-    schema: 1,
-    session,
-    harness: "omp",
-    at: "2026-11-01T08:00:00.000Z",
-    models: [{ model, input, output: 10, cacheRead: 100, cacheWrite: 0, cost }],
-  })}\n`;
-}
-
 /** One rounds file line: a stop with `verdict`, or with `verdict` null a red run before a push. */
 function round(verdict: "green" | "red" | "handoff" | null, red: string[] = []) {
   const at = "2026-11-01T08:00:00Z";
@@ -140,6 +50,103 @@ function round(verdict: "green" | "red" | "handoff" | null, red: string[] = []) 
       : { schema: 1, at, source: "stop", session: "s1", verdict, red };
   return `${JSON.stringify(line)}\n`;
 }
+
+function tokenRows(dir: string, ...args: string[]) {
+  const { code, stdout, stderr } = metrics(dir, ["--format", "csv", ...args]);
+  expect([code, stderr]).toEqual([0, ""]);
+  expect(stdout).not.toContain("private-marker");
+  return csvCells(stdout).map((cells) => [...cells.slice(2, 4), cells[5], ...cells.slice(14, 17)]);
+}
+
+it("advisory attribution: first changed bundle per ID, not ticket, PR, model or date", () => {
+  const dir = tempRepo();
+  const first = advisory(7, 1);
+  const session = usage("s1", 1, 0.5);
+  commit(dir, "root", "2026-11-01T09:00:00Z");
+  const early = commit(dir, "both tickets (#41)", "2026-11-02T09:00:00Z", {
+    ...withUsage(7, first + session + first, "first"),
+    ...withUsage(8, usage("s2", 2, 0.6, "kev-1") + advisory(8, 2), "second"),
+  });
+  const cumulative = session + first + advisory(7, 3);
+  const next = commit(dir, "more (#42)", "2026-11-03T09:00:00Z", withUsage(7, cumulative, "more"));
+  git(dir, ["revert", "--no-edit", next], "2026-11-04T09:00:00Z");
+  git(dir, ["revert", "--no-edit", "HEAD"], "2026-11-05T09:00:00Z");
+  commit(dir, "re-import (#43)", "2026-11-06T09:00:00Z", withUsage(7, cumulative, "again"));
+  commit(dir, "no PR", "2026-11-07T09:00:00Z", withUsage(7, advisory(7, 4), "new"));
+  const expected = [
+    ["41", "change", "7 8", "237", "opus=111;kev-1=126", ""],
+    ["42", "change", "7", "118", "opus=111;kev-1=7", ""],
+    ["", "revert", "7", "111", "opus=111", "0.5000"],
+    ["", "revert", "7", "111", "opus=111", "0.5000"],
+    ["43", "change", "7", "111", "opus=111", "0.5000"],
+    ["", "change", "7", "7", "kev-1=7", ""],
+  ];
+  expect(tokenRows(dir)).toEqual(expected);
+  expect(tokenRows(dir, "--ref", early)).toEqual(expected.slice(0, 1));
+  expect(tokenRows(dir)).toEqual(expected);
+});
+
+describe("advisory exclusions", () => {
+  const call = advisory(7, 1);
+  it.each([
+    ["wrong ticket", advisory(41, 1)],
+    ["conflicting ID", call + advisory(7, 1, 999)],
+    ["malformed", call + "private-marker\n"],
+    ["oversized", call],
+    ["failing bundle", call],
+  ])("ignores %s without claiming later usage", (name, text) => {
+    const dir = tempRepo();
+    commit(dir, "root", "2026-11-01T09:00:00Z");
+    const failing = name === "failing bundle";
+    const file = name === "oversized" ? text.padEnd(16 * 1024 * 1024 + 1) : text;
+    commit(dir, "bad (#41)", "2026-11-02T09:00:00Z", {
+      ...withUsage(7, file, "bad", failing ? 1 : 0),
+      ".aletha/.cache/usage/7/usage.jsonl": call + advisory(7, 2),
+    });
+    commit(dir, "valid (#42)", "2026-11-03T09:00:00Z", withUsage(7, call, "good"));
+    expect(tokenRows(dir)).toEqual([
+      ["41", "change", failing ? "" : "7", "", "", ""],
+      ["42", "change", "7", "7", "kev-1=7", ""],
+    ]);
+  });
+
+  it("rejects a conflicting later file atomically, retaining the original charge", () => {
+    const dir = tempRepo();
+    const fresh = advisory(7, 2);
+    commit(dir, "root", "2026-11-01T09:00:00Z");
+    commit(dir, "first (#41)", "2026-11-02T09:00:00Z", withUsage(7, call, "first"));
+    const conflict = fresh + usage("s", 90, 1) + advisory(7, 1, 999);
+    commit(dir, "bad (#42)", "2026-11-03T09:00:00Z", withUsage(7, conflict, "bad"));
+    commit(dir, "fixed (#43)", "2026-11-04T09:00:00Z", withUsage(7, call + fresh, "fixed"));
+    expect(tokenRows(dir)).toEqual([
+      ["41", "change", "7", "7", "kev-1=7", ""],
+      ["42", "change", "7", "", "", ""],
+      ["43", "change", "7", "7", "kev-1=7", ""],
+    ]);
+  });
+
+  it("distinguishes unknown, zero and known counts with missing usage", () => {
+    const dir = tempRepo();
+    commit(dir, "root", "2026-11-01T09:00:00Z");
+    commit(dir, "unknown (#41)", "2026-11-02T09:00:00Z", withUsage(7, advisory(7, 1, null), "a"));
+    commit(dir, "zero (#42)", "2026-11-03T09:00:00Z", withUsage(7, advisory(7, 2, 0, 0), "b"));
+    const mixed = usage("s", 1, 1) + advisory(7, 3) + advisory(7, 4, null);
+    commit(dir, "mixed (#43)", "2026-11-04T09:00:00Z", withUsage(7, mixed, "c"));
+    expect(tokenRows(dir)).toEqual([
+      ["41", "change", "7", "", "", ""],
+      ["42", "change", "7", "0", "kev-1=0", ""],
+      ["43", "change", "7", "118", "opus=111;kev-1=7", ""],
+    ]);
+    const text = metrics(dir).stdout;
+    expect(text).toContain("tokens=not measured (unknown advisory usage)");
+    expect(text).toContain("tokens=0\n");
+    expect(text).toContain("tokens=118 (incomplete: unknown advisory usage)");
+    expect(text).toContain(
+      "tokens: 2 of 3 changes, 118 tokens (incomplete: unknown advisory usage)",
+    );
+    expect(text).not.toMatch(/USD|12345678-9abc/);
+  });
+});
 
 describe("aletha metrics changes", () => {
   it("prints a squash history as CSV, re-landing a reverted revert", () => {
@@ -596,19 +603,7 @@ describe("former evidence root", () => {
   });
 
   /** The files of a passing bundle of `issue` under `root`, its transcript under that root too. */
-  function bundleUnder(root: string, issue: number) {
-    const dir = `${root}${String(issue)}/`;
-    const run = { id: "P1", claim: "it works", command: "true", expectExit: 0, exitCode: 0 };
-    const json = {
-      schema: 1,
-      issue,
-      runs: [{ ...run, transcript: `${dir}P1.txt`, sourceHash: "b".repeat(64) }],
-    };
-    return {
-      [`${dir}evidence.json`]: `${JSON.stringify(json, null, 2)}\n`,
-      [`${dir}P1.txt`]: "$ true\n",
-    };
-  }
+  const bundleUnder = (root: string, issue: number) => bundle(issue, {}, [], root);
 
   it("former evidence root: each merge keeps its own bundle across a commit that moves the root", () => {
     const dir = tempRepo();
