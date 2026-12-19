@@ -390,17 +390,19 @@ async function replay(
   for (const issue of new Set(cases.map((c) => c.issue))) {
     const report = await auditEvidence({ cwd: repo, env, issue: String(issue) }, advise);
     if ("skipped" in report) return { refused: `audit: ${report.skipped}` };
-    for (const c of cases) {
+    for (const c of cases.filter((k) => k.arm === "original" && k.issue === issue)) {
       const result = report.results.find((r) => r.id === c.id);
-      if (c.arm === "original" && c.issue === issue && result) read.set(c, result);
+      // An original asked with any request but its case's is refused, never read as unavailable.
+      if (!result || ("skipped" in result && result.skipped === "not evaluated")) {
+        return { refused: "not asked" };
+      }
+      read.set(c, result);
     }
   }
-  for (const c of cases) {
-    if (c.arm === "swapped")
-      read.set(c, readEvidenceSupport(c.id, await advise(POLICY, env, c.request)));
+  for (const c of cases.filter((k) => k.arm === "swapped")) {
+    read.set(c, readEvidenceSupport(c.id, await advise(POLICY, env, c.request)));
   }
-  const results = cases.flatMap((c) => read.get(c) ?? []);
-  return results.length === cases.length ? { sent, results } : { refused: "not asked" };
+  return { sent, results: cases.flatMap((c) => read.get(c) ?? []) };
 }
 
 const bandOf = (result: EvidenceAuditScore | EvidenceAuditSkip): Band =>

@@ -338,10 +338,11 @@ authorizeHosted?, extraScan? })` (`packages/cli/src/evidence/audit-source.ts`, e
   **original** request. The **swapped** arm keeps a pair's claim and command and takes the
   transcript of a proof of another issue in memory, through the same projection, bounded matcher
   and secret scan; the in-memory projection of every original must equal the released one. The
-  drive's transcript is excerpted (its expected-output match and its last 40 lines), as original
-  and as donor, so the matcher runs on both arms. The originals are asked through #1110's
-  `auditEvidence` on that commit, which asks a record's runs in id order and reads each answer
-  back to its proof; its advisor forwards only the evaluated requests to #228's `decide`. A swap
+  drive's transcript is excerpted as original and as donor (the lines the asked claim's
+  expected-output pattern matches, if any, and the last 40), so the matcher runs on both arms.
+  The originals are asked through #1110's `auditEvidence` on that commit, which asks a record's
+  runs in id order and reads each answer back to its proof; its advisor forwards only the
+  evaluated requests to #228's `decide`, and an original answered as not evaluated refuses. A swap
   has no committed record: it gets the same advisor and `readEvidenceSupport`. Each request
   reaches an in-memory transport once; the replay answers by the sha256 of the exact request,
   never by pair, arm or label. Missing source, digest mismatch, unknown proof id, self-swap, a
