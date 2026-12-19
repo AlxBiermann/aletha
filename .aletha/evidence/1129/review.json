@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "issue": 1129,
+  "reviewer": "omp task/Review1129",
+  "changedHash": "d5c510eb9cbdf5f164480a357e2ebd4050229202f24b78bcfc2d906ce0e1a0ca",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/core/src/correction-untagged.ts",
+      "line": 121,
+      "summary": "`lineComment` forgets quote state at the end of each line, so a multi-line string added in the same commit is read as comments: a Python `\"\"\"` string with `# SYNTHETIC-MARKER usage` on the next line, and a TS template literal holding `/* SYNTHETIC-MARKER` with `DELETE FROM users WHERE id = $1;` below it, all come back as candidate text and row notes (reproduced through `collectCorrectionsWithUntagged`); this breaks the ticket's \"comment text only\", \"no raw code\", \"quoted marker lookalikes\" and P3 \"marker in adjoining code never appears\" rules. Fix: when an added line leaves a quote open, give nothing for the directly following added lines of that file until the quote closes, and add a rejecting case to the P3 \"exclude non comment data\" test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/correction-untagged.ts",
+      "line": 109,
+      "summary": "In `<!--->` the search for `-->` starts after the opener, so it misses the close that overlaps the opener; the block counts as still open and the next added line (for example `<script>token = load();</script>`) comes back as comment text. Fix: treat a `-->` that overlaps the opener's run (`<!--->`, which HTML closes) as the close, or give nothing for that line.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/correction-untagged.ts",
+      "line": 155,
+      "summary": "The documented lexical limits say a line inside a multi-line string gives nothing, which is false (see the major finding). The doc also leaves out other content the reader takes for comments: a `<!--` line inside a Markdown code fence, `#` lines in shell heredocs, and `#` text in YAML block scalars. Fix: correct the doc comment once the reader is fixed, and list the cases that stay lexically undetectable.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/1129/summary.md",
+      "line": 19,
+      "summary": "Two claims under Risks are wrong. \"These are misses, never wrong text\" is false: string content from multi-line strings, Markdown fences, heredocs and YAML block scalars, and the line after `<!--->`, comes back as candidate text. \"An apostrophe in a markdown sentence\" is not a miss: `MARKUP` quotes exclude `'`, and `It's a sentence <!-- md remark -->` yields `md remark`. Fix: correct the risks paragraph to match the reader's real behaviour after the fix.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/core/src/correction-untagged.ts",
+      "line": 160,
+      "summary": "The round-1 fix misses one case: when a line's first comment is a block that closes on the same line, `lineComment` returns at once and never reads the code after the close, and `blockLine` (line 167) always returns `verbatim: false`. So `const q = /* sql */ \\``, `/* doc */ const s = \\`` and ` * b */ const s = \\`` open a template literal the reader misses, and the lines below come back as candidate text, raw code included (reproduced: `SYNTHETIC in template`, `DELETE FROM users;`). Fix: after a block closes, on a line or in `blockLine`, read the rest of the line for quotes and verbatim openers, set `verbatim` from that, and add these lines as rejecting cases to the P3 \"lines below an open string\u2026\" test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/1129/summary.md",
+      "line": 19,
+      "summary": "The first Risks bullet says only the text after a lone apostrophe or a Rust lifetime used once is lost, but such a line now blocks every later line of its run of added lines. Reproduced misses: `&'static str` in Rust and `Don't` in a plain YAML value. Ruby `class << self` and `arr << x` also count as heredoc openers. Fix: say that these lines block the rest of the run.",
+      "resolution": "fixed"
+    }
+  ]
+}
