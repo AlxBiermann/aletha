@@ -108,7 +108,10 @@ function resolutionError({ severity, resolution }, where) {
   return `${where}: "resolution" ${JSON.stringify(resolution)} must be ${format}`;
 }
 
-/** The checks of one finding in the order its errors are reported: each gives an error, a list or null. */
+/**
+ * The checks of one finding in the order its errors are reported: each gives an error, a list or
+ * null.
+ */
 const FINDING_CHECKS = [
   (finding, where) => unknownKeys(finding, FINDING_KEYS, where),
   severityError,

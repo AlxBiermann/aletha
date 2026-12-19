@@ -190,7 +190,9 @@ function expectOutputError({ expectOutput }, { where }) {
   return error ? `${where}: "expectOutput" is not a regular expression (${error})` : null;
 }
 
-/** The checks of one run in the order its errors are reported: each gives an error, a list or null. */
+/**
+ * The checks of one run in the order its errors are reported: each gives an error, a list or null.
+ */
 const RUN_CHECKS = [
   runIdError,
   runStringError("claim"),
