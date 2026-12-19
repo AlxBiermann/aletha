@@ -1,0 +1,94 @@
+{
+  "schema": 1,
+  "issue": 813,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Root workspace excludes fixtures",
+      "command": "pnpm ls -r --depth -1 --json | node -e 'const p = JSON.parse(require(\"node:fs\").readFileSync(0, \"utf8\")); const f = p.filter((x) => x.path.includes(\"/fixtures/\")).length; console.log(\"projects: \" + p.length + \", under fixtures/: \" + f); process.exit(f === 0 && p.length > 1 ? 0 : 1)'",
+      "expectExit": 0,
+      "expectOutput": "under fixtures/: 0$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/813/P1.txt",
+      "sourceHash": "a9bb82e9050d11596ab4b1d8ed86909c10336f62861af8fd902b909ac592794c",
+      "changeHash": "1335c72417e3b7f7e89d4af1867356fcf2932966b242960036a2a7b3d517437c"
+    },
+    {
+      "id": "P2",
+      "claim": "Both native dependency files require owner review",
+      "command": "node tools/gate/checks/protected-paths.mjs --files-from <(git ls-files -co --exclude-standard fixtures/reference/python-web)",
+      "expectExit": 1,
+      "expectOutput": "fixtures/reference/python-web/pyproject\\.toml[\\s\\S]*fixtures/reference/python-web/uv\\.lock",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/813/P2.txt",
+      "sourceHash": "a9bb82e9050d11596ab4b1d8ed86909c10336f62861af8fd902b909ac592794c",
+      "changeHash": "1335c72417e3b7f7e89d4af1867356fcf2932966b242960036a2a7b3d517437c"
+    },
+    {
+      "id": "P3",
+      "claim": "All other Python fixture files are agent paths",
+      "command": "node tools/gate/checks/protected-paths.mjs --files-from <(git ls-files -co --exclude-standard fixtures/reference/python-web | grep -vE '/(package\\.json|pnpm-lock\\.yaml|pnpm-workspace\\.yaml|pyproject\\.toml|uv\\.lock)$')",
+      "expectExit": 0,
+      "expectOutput": "no protected paths touched \\([1-9][0-9]* files checked\\)",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/813/P3.txt",
+      "sourceHash": "a9bb82e9050d11596ab4b1d8ed86909c10336f62861af8fd902b909ac592794c",
+      "changeHash": "1335c72417e3b7f7e89d4af1867356fcf2932966b242960036a2a7b3d517437c"
+    },
+    {
+      "id": "P4",
+      "claim": "The tracked reference app has no agent hints",
+      "command": "git ls-files fixtures/reference/python-web | node -e 'const f = require(\"node:fs\").readFileSync(0, \"utf8\").split(\"\\n\").filter(Boolean); const bad = f.filter((p) => /\\/(AGENTS|CLAUDE)\\.md$|\\/\\.agents\\/|\\/\\.aletha\\//.test(p)); console.log(\"files: \" + f.length + \", agent files: \" + bad.length); process.exit(f.length > 0 && bad.length === 0 ? 0 : 1)'",
+      "expectExit": 0,
+      "expectOutput": "agent files: 0$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/813/P4.txt",
+      "sourceHash": "a9bb82e9050d11596ab4b1d8ed86909c10336f62861af8fd902b909ac592794c",
+      "changeHash": "1335c72417e3b7f7e89d4af1867356fcf2932966b242960036a2a7b3d517437c"
+    },
+    {
+      "id": "P5",
+      "claim": "Uninstalled smoke fails with the uv remedy",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'unset UV_PROJECT_ENVIRONMENT; node fixtures/reference/python-web/smoke.mjs'",
+      "expectExit": 1,
+      "expectOutput": "^smoke failed: python-web: .*uv sync",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/813/P5.txt",
+      "sourceHash": "a9bb82e9050d11596ab4b1d8ed86909c10336f62861af8fd902b909ac592794c",
+      "changeHash": "1335c72417e3b7f7e89d4af1867356fcf2932966b242960036a2a7b3d517437c"
+    },
+    {
+      "id": "P6",
+      "claim": "Driver contract and feature map pass doctor",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs doctor",
+      "expectExit": 0,
+      "expectOutput": "^doctor: ready$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/813/P6.txt",
+      "sourceHash": "a9bb82e9050d11596ab4b1d8ed86909c10336f62861af8fd902b909ac592794c",
+      "changeHash": "1335c72417e3b7f7e89d4af1867356fcf2932966b242960036a2a7b3d517437c"
+    },
+    {
+      "id": "P7",
+      "claim": "Init without uv generates native Python rows and no ESLint",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'mkdir -p .proof-bin && ln -s \"$(command -v git)\" .proof-bin/git && cd fixtures/reference/python-web && test ! -e package.json && PATH=\"$PWD/../../../.proof-bin\" \"$(command -v node)\" ../../../packages/cli/src/bin.ts init --repo acme/python-web --cli \"node ../../../packages/cli/src/bin.ts\" && jq -e \".checks | map({key:.id,value:.run}) | from_entries | (.ratchet | contains(\\\"uv run --no-sync ruff check\\\") and contains(\\\"rules --out\\\") and contains(\\\"ratchet check --sarif\\\") and (contains(\\\"eslint\\\") | not)) and .mypy == \\\"uv run --no-sync mypy --no-incremental .\\\" and .[\\\"import-linter\\\"] == \\\"uv run --no-sync lint-imports --config .importlinter --no-cache\\\"\" .aletha/gate.json'",
+      "expectExit": 0,
+      "expectOutput": "^true$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/813/P7.txt",
+      "sourceHash": "a9bb82e9050d11596ab4b1d8ed86909c10336f62861af8fd902b909ac592794c",
+      "changeHash": "1335c72417e3b7f7e89d4af1867356fcf2932966b242960036a2a7b3d517437c"
+    },
+    {
+      "id": "P9",
+      "claim": "Driver doctor names missing uv and install and gives the remedy",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'unset UV_PROJECT_ENVIRONMENT; PATH=/nonexistent \"$(command -v node)\" .agents/skills/verify-aletha/scripts/drive.mjs reference-python-web'",
+      "expectExit": 1,
+      "expectOutput": "^✖ python-web doctor: uv unavailable; fixture not installed; .*uv sync --frozen",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/813/P9.txt",
+      "sourceHash": "a9bb82e9050d11596ab4b1d8ed86909c10336f62861af8fd902b909ac592794c",
+      "changeHash": "1335c72417e3b7f7e89d4af1867356fcf2932966b242960036a2a7b3d517437c"
+    }
+  ]
+}
