@@ -15,8 +15,10 @@ import {
 } from "node:fs";
 import { join, resolve } from "node:path";
 import { DEFAULT_BASE, UPGRADE_PATH } from "@aletha/core";
-import { describe, expect, it } from "vitest";
-import {
+import { afterAll, afterEach, describe, expect, it } from "vitest";
+import { ratchetUpgradeFixture } from "../testing/index.ts";
+
+const {
   BASELINE,
   CONFIG,
   ENV,
@@ -34,7 +36,7 @@ import {
   read,
   run,
   scratch,
-} from "./upgrade-fixture.test-helper.ts";
+} = ratchetUpgradeFixture({ afterAll, afterEach, expect });
 
 const APPLY = ["update", "--apply-upgrade", DEFAULT_BASE];
 const REPORTS = [...STATIC, ...EXEC];

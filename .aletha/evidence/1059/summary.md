@@ -16,7 +16,7 @@ none
 ## Risks and deviations
 
 - Missing clean tools and stale clean reports look the same as no findings. Before merge each trusted phase must regenerate its own reports and run its own check. The writer does not choose allowed paths or phases.
-- Added `packages/cli/src/ratchet/reviewed-upgrade.test.ts` to Scope before moving its scratch setup into the planned shared helper. The merged check kept setup inline. All existing assertions remain.
+- The merged check kept its scratch setup inline. Added `packages/cli/src/ratchet/reviewed-upgrade.test.ts` to Scope for extraction, then moved the scoped helper to `packages/cli/src/testing/ratchet-upgrade-fixture.ts` through `packages/cli/src/testing/index.ts` because the gate treats helpers under `ratchet/` as production code. All existing assertions remain.
 
 ## Untested until merge
 

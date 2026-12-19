@@ -9,8 +9,10 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { DEFAULT_BASE, UPGRADE_MAX_BYTES, UPGRADE_PATH } from "@aletha/core";
-import { describe, expect, it } from "vitest";
-import {
+import { afterAll, afterEach, describe, expect, it } from "vitest";
+import { ratchetUpgradeFixture } from "../testing/index.ts";
+
+const {
   BASE,
   BASELINE,
   BEFORE,
@@ -36,7 +38,7 @@ import {
   read,
   run,
   scratch,
-} from "./upgrade-fixture.test-helper.ts";
+} = ratchetUpgradeFixture({ afterAll, afterEach, expect });
 
 function refuse(cwd: string, why: RegExp, args = check()) {
   const result = run(cwd, args);

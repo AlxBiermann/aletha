@@ -9,8 +9,11 @@ import {
   parseBaseline,
   serializeBaseline,
 } from "@aletha/core";
-import { afterAll, afterEach, expect } from "vitest";
-import { initScratchGit, runCli } from "../testing/index.ts";
+import type * as Vitest from "vitest";
+import { initScratchGit } from "../../../../fixtures/git/scratch.ts";
+
+type Accept = (cwd: string, args: string[], env?: NodeJS.ProcessEnv) => string;
+export type Hooks = Pick<typeof Vitest, "afterAll" | "afterEach" | "expect">;
 
 export const CONFIG = "eslint.config.ratchet.mjs";
 export const PRESET = ".aletha/ratchet/ruff.toml";
@@ -53,14 +56,8 @@ export function commit(cwd: string, message: string) {
   git(cwd, "add", "-A");
   git(cwd, "commit", "-qm", message);
 }
-export function run(cwd: string, args: string[], extra: NodeJS.ProcessEnv = {}) {
-  return runCli(["ratchet", ...args], { cwd, env: { ...ENV, ...extra } });
-}
 export function read(cwd: string, file: string) {
   return readFileSync(join(cwd, file), "utf8");
-}
-function snapshot(cwd: string, file: string, reports: string[]) {
-  accept(cwd, ["update", "--init", "--baseline", file, ...reports]);
 }
 function withHistory(file: string, cleared: string[]) {
   const { counts, values } = parseBaseline(JSON.parse(readFileSync(file, "utf8")));
@@ -68,8 +65,11 @@ function withHistory(file: string, cleared: string[]) {
 }
 
 /** Build S and a separate pinned candidate. The expected target is an independent all-tools run. */
-function prepare(root: string) {
+function prepare(root: string, accept: Accept) {
   const cwd = join(root, "template");
+  function snapshot(file: string, reports: string[]) {
+    accept(cwd, ["update", "--init", "--baseline", file, ...reports]);
+  }
   mkdirSync(join(cwd, ".aletha/ratchet"), { recursive: true });
   initScratchGit({ cwd, env: ENV, quiet: true, branch: "main" });
   const policy = initialPolicy({ repo: "example/repo" });
@@ -80,7 +80,7 @@ function prepare(root: string) {
   writeFileSync(join(cwd, ".gitignore"), "ignored\n");
   writeFileSync(join(cwd, ".gitattributes"), `${CONFIG} filter=probe diff=probe\n`);
   const before = join(root, "before.json");
-  snapshot(cwd, before, BEFORE);
+  snapshot(before, BEFORE);
   writeFileSync(join(cwd, BASELINE), withHistory(before, ["retired", "no-var"]));
   commit(cwd, "S");
   git(cwd, "tag", "start");
@@ -91,9 +91,9 @@ function prepare(root: string) {
   const first = join(root, "static.json");
   const second = join(root, "exec.json");
   const all = join(root, "all.json");
-  snapshot(cwd, first, STATIC);
-  snapshot(cwd, second, EXEC);
-  snapshot(cwd, all, [...STATIC, ...EXEC]);
+  snapshot(first, STATIC);
+  snapshot(second, EXEC);
+  snapshot(all, [...STATIC, ...EXEC]);
   const args = ["plan-upgrade", ...BASE, "--before", before, "--reason", REASON];
   const proposal = accept(cwd, [...args, "--static", first, "--exec", second]);
   const target = withHistory(all, ["retired", "golangci-lint/funlen"]);
@@ -108,31 +108,8 @@ function prepare(root: string) {
   return { cwd, target, proposal, args, all };
 }
 
-const root = mkdtempSync(join(tmpdir(), "aletha-upgrade-"));
-const copies: string[] = [];
-afterEach(() => {
-  for (const cwd of copies.splice(0)) rmSync(cwd, { recursive: true, force: true });
-});
-afterAll(() => {
-  rmSync(root, { recursive: true, force: true });
-});
-const template = prepare(root);
-
-/** Start each case at the config-only commit, before installing the target. */
-export function scratch() {
-  const cwd = mkdtempSync(join(root, "case-"));
-  copies.push(cwd);
-  cpSync(template.cwd, cwd, { recursive: true });
-  return { ...template, cwd };
-}
-
 export function check(mode = "static+exec", reports = STATIC, paths = PATHS) {
   return ["check", ...reports, ...BASE, IF_CHANGED, ...paths, REVIEWED, mode];
-}
-export function accept(cwd: string, args: string[], env?: NodeJS.ProcessEnv) {
-  const result = run(cwd, args, env);
-  expect(result.status, result.output).toBe(0);
-  return result.stdout;
 }
 export function consumeAgain(cwd: string) {
   git(cwd, "update-ref", DEFAULT_BASE, "HEAD");
@@ -147,22 +124,44 @@ export function approve(cwd: string, text: string | Buffer) {
   consumeAgain(cwd);
 }
 
-/** A trace of real Git invocations detects a second name lookup even when the ref stays put. */
-export function checkedOnce(cwd: string, args: string[]) {
-  const trace = join(cwd, ".git/trace");
-  const out = accept(cwd, args, {
-    GIT_TRACE2_EVENT: trace,
-    GIT_DIR: "/missing",
-    GIT_INDEX_FILE: "/missing",
+export function setup(accept: Accept, { afterEach, afterAll, expect }: Hooks) {
+  const root = mkdtempSync(join(tmpdir(), "aletha-upgrade-"));
+  const copies: string[] = [];
+  afterEach(() => {
+    for (const cwd of copies.splice(0)) rmSync(cwd, { recursive: true, force: true });
   });
-  const commands = readFileSync(trace, "utf8")
-    .trim()
-    .split("\n")
-    .map((line) => JSON.parse(line) as { event: string; argv?: string[] });
-  expect(
-    commands.filter(
-      ({ event, argv }) => event === "start" && argv?.some((arg) => arg.includes(DEFAULT_BASE)),
-    ),
-  ).toHaveLength(1);
-  return out;
+  afterAll(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+  const template = prepare(root, accept);
+
+  /** Start each case at the config-only commit, before installing the target. */
+  function scratch() {
+    const cwd = mkdtempSync(join(root, "case-"));
+    copies.push(cwd);
+    cpSync(template.cwd, cwd, { recursive: true });
+    return { ...template, cwd };
+  }
+
+  /** A trace of real Git invocations detects a second name lookup even when the ref stays put. */
+  function checkedOnce(cwd: string, args: string[]) {
+    const trace = join(cwd, ".git/trace");
+    const out = accept(cwd, args, {
+      GIT_TRACE2_EVENT: trace,
+      GIT_DIR: "/missing",
+      GIT_INDEX_FILE: "/missing",
+    });
+    const commands = readFileSync(trace, "utf8")
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line) as { event: string; argv?: string[] });
+    expect(
+      commands.filter(
+        ({ event, argv }) => event === "start" && argv?.some((arg) => arg.includes(DEFAULT_BASE)),
+      ),
+    ).toHaveLength(1);
+    return out;
+  }
+
+  return { scratch, checkedOnce };
 }
