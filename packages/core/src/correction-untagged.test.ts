@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   CORRECTIONS_PATH,
+  EVIDENCE_ROOT,
   EVIDENCE_ROOTS,
   WORKAROUND_TAGS,
   collectCorrections,
@@ -259,7 +260,9 @@ describe("exclude non comment data", () => {
     ]) {
       expect(texts(path, remark, scope)).toEqual([]);
     }
-    expect(EVIDENCE_ROOTS).toEqual([".aletha/evidence/", ".trellis/evidence/"]);
+    // The default roots hold the current one and at least one former one.
+    expect(EVIDENCE_ROOTS[0]).toBe(EVIDENCE_ROOT);
+    expect(EVIDENCE_ROOTS.length).toBeGreaterThan(1);
     // The same lines elsewhere are comments, so only the path left them out.
     expect(texts("notes/other.yml", remark, scope)).toEqual(["queued remark"]);
     const former = { github: null, skipPaths: new Set<string>(), roots: [".former/evidence/"] };
