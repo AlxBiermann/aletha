@@ -10,8 +10,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1060/P1.txt",
-      "sourceHash": "f5cbc7551909540eb70836cba56de72250596dc6c6010f91d8544a50754c00bd",
-      "changeHash": "bf9a7c221221a5c4b5a7939c24113d9755fd64d037d71e998bac4e32b6f0572d"
+      "sourceHash": "aa341ec00365c1900df260578199ae8f5178fffaf7453adb4738d19e2f3c06f8",
+      "changeHash": "998a2cef7dd18dda4e834e0b3700e4141b579285dcb9c9eaf80c0618add35022"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1060/P2.txt",
-      "sourceHash": "f5cbc7551909540eb70836cba56de72250596dc6c6010f91d8544a50754c00bd",
-      "changeHash": "bf9a7c221221a5c4b5a7939c24113d9755fd64d037d71e998bac4e32b6f0572d"
+      "sourceHash": "aa341ec00365c1900df260578199ae8f5178fffaf7453adb4738d19e2f3c06f8",
+      "changeHash": "998a2cef7dd18dda4e834e0b3700e4141b579285dcb9c9eaf80c0618add35022"
     },
     {
       "id": "P3",
@@ -32,8 +32,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1060/P3.txt",
-      "sourceHash": "f5cbc7551909540eb70836cba56de72250596dc6c6010f91d8544a50754c00bd",
-      "changeHash": "bf9a7c221221a5c4b5a7939c24113d9755fd64d037d71e998bac4e32b6f0572d"
+      "sourceHash": "aa341ec00365c1900df260578199ae8f5178fffaf7453adb4738d19e2f3c06f8",
+      "changeHash": "998a2cef7dd18dda4e834e0b3700e4141b579285dcb9c9eaf80c0618add35022"
     },
     {
       "id": "P4",
@@ -43,8 +43,18 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1060/P4.txt",
-      "sourceHash": "f5cbc7551909540eb70836cba56de72250596dc6c6010f91d8544a50754c00bd",
-      "changeHash": "bf9a7c221221a5c4b5a7939c24113d9755fd64d037d71e998bac4e32b6f0572d"
+      "sourceHash": "aa341ec00365c1900df260578199ae8f5178fffaf7453adb4738d19e2f3c06f8",
+      "changeHash": "998a2cef7dd18dda4e834e0b3700e4141b579285dcb9c9eaf80c0618add35022"
+    },
+    {
+      "id": "P5",
+      "claim": "The static gate passes with the reviewed consumer sequence",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1060/P5.txt",
+      "sourceHash": "aa341ec00365c1900df260578199ae8f5178fffaf7453adb4738d19e2f3c06f8",
+      "changeHash": "998a2cef7dd18dda4e834e0b3700e4141b579285dcb9c9eaf80c0618add35022"
     }
   ]
 }
