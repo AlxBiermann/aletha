@@ -66,8 +66,9 @@ files' bytes and the number of staged files:
 
 - default policy: after capture the work tree is clean with three staged files;
   `usage record --allow-none` exits 0 with `0 sessions`, `3 advisory calls imported` and the
-  no-session warning, the bundle's usage file is the only new path and holds the three lines; a
-  second run prints no import line and leaves the file byte for byte the same;
+  no-session warning, the bundle's usage file is the only new path and holds the three lines; the
+  same three calls staged again (three staged files) and a second run print no import line, leave
+  the file byte for byte the same and no staged file;
 - `"usage": "local"`: the three lines are in `.aletha/.cache/usage/7.jsonl`, no bundle file
   exists and `git status` is empty;
 - off a ticket branch: a call staged on the ticket branch, then on `main` two captures answer

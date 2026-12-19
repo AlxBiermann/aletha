@@ -164,6 +164,10 @@ function driveCommitted(calls) {
     stderr: none,
   });
   expectFiles({ label: "the bundle's usage file holds the three calls", ...after, staged: 0 });
+
+  // The producer hands the same calls over again: they are staged anew and must add no line.
+  expectStaged(stage(repo, calls), ["staged", "staged", "staged"], "capture of imported calls");
+  expectFiles({ label: "the imported calls are staged again", ...after, staged: 3 });
   expectRecord({ label: "a second run adds nothing", repo, exit: 0, stdout: read, stderr: none });
   expectFiles({ label: "the usage file is byte for byte the same", ...after, staged: 0 });
 }
