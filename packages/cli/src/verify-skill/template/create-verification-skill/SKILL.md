@@ -80,6 +80,9 @@ which holds whatever files the folder contains:
 - `references/web.md` for every surface `aletha drive web` drives: a web UI, and a desktop app
   built on Chromium once a session is attached to it.
 - `references/no-driver.md` for a surface it cannot drive, such as a terminal UI or a mobile app.
+- `references/python.md` in addition, when the repository's root holds a `pyproject.toml`: how a
+  Python environment is installed, checked by `doctor` and started, and why a route the server
+  answers by itself is a feature too.
 - `references/<framework>.md` in addition, when the folder holds one for the framework the
   interview found. The file is named after the framework in lower case; list the folder to see
   which exist. It holds only what differs for that framework; without one, the two above are all
