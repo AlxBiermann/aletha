@@ -7,6 +7,8 @@ import { runCorrectFetch } from "./fetch.ts";
 import type { CorrectFetchOptions } from "./fetch.ts";
 import { DEFAULT_TIMEOUT, runPropose } from "./propose.ts";
 import type { ProposeOptions } from "./propose.ts";
+import { runCorrectSuggest } from "./suggest.ts";
+import type { SuggestOptions } from "./suggest.ts";
 
 const FILE_HELP =
   "queue file (default: .aletha/corrections.jsonl under the state root: the git repository root, or the local folder in local mode)";
@@ -15,12 +17,12 @@ const SINCE_HELP =
 const GITHUB_HELP = `snapshot of \`aletha correct fetch\` (it writes ${CORRECTION_SNAPSHOT_PATH} by default); agent PRs are those on the policy's branchPrefix`;
 
 /**
- * `aletha correct add|check|collect|report|propose [--file <path>]` and `aletha correct fetch [--repo
- * <owner/name>] --since <date> [--out <file>] [--api-url <url>]`.
+ * `aletha correct add|check|collect|report|propose|suggest [--file <path>]` and `aletha correct
+ * fetch [--repo <owner/name>] --since <date> [--out <file>] [--api-url <url>]`.
  */
 export function correctCommand(): Command {
   const correct = new Command("correct").description(
-    "the correction queue .aletha/corrections.jsonl: record mistakes, collect them, find classes; fetch GitHub review signals",
+    "the correction queue .aletha/corrections.jsonl: record mistakes, collect them, find classes, ask for class advice; fetch GitHub review signals",
   );
   correct
     .command("add")
@@ -57,10 +59,16 @@ export function correctCommand(): Command {
       process.exitCode = runCorrect("report", options);
     });
   correct.addCommand(proposeCommand());
-  correct
-    .command("fetch")
+  correct.addCommand(suggestCommand());
+  correct.addCommand(fetchCommand());
+  return correct;
+}
+
+/** `aletha correct fetch [--repo <owner/name>] --since <date> [--out <file>] [--api-url <url>]`. */
+function fetchCommand(): Command {
+  return new Command("fetch")
     .description(
-      "write a snapshot of pull requests with their reviews and review threads (links and metadata, no text, no logins) from the GitHub API (token: GITHUB_TOKEN or GH_TOKEN); the only correct command that goes online",
+      "write a snapshot of pull requests with their reviews and review threads (links and metadata, no text, no logins) from the GitHub API (token: GITHUB_TOKEN or GH_TOKEN); the only correct command that calls GitHub (only `correct suggest` asks the decision model)",
     )
     .option("--repo <owner/name>", "GitHub repository (default: the origin remote's)")
     .requiredOption("--since <YYYY-MM-DD>", "first UTC day: pull requests updated from then on")
@@ -76,7 +84,29 @@ export function correctCommand(): Command {
     .action(async (options: CorrectFetchOptions) => {
       process.exitCode = await runCorrectFetch(options);
     });
-  return correct;
+}
+
+/**
+ * `aletha correct suggest --note <sentence> [--file <path>]`: the only `correct` action that asks
+ * the decision model, and only when run; registering it reads no policy and opens no connection.
+ */
+function suggestCommand(): Command {
+  return (
+    new Command("suggest")
+      .description(
+        "print advice on the class of a new mistake, only when .aletha/policy.json (the work tree's, else the local folder's) names a decisionModel: one line and exit 0, `<class> p=<probability>` when the model picks the same queued class in both orders, `no class fits`, or `skipped: <reason>` (not configured, no access, a failed request); on stderr one `decision:` line per answer a printed class rests on. A hosted provider receives the note and the shortlisted class names with their notes, nothing else; a local provider keeps them on loopback. Reads the queue, writes nothing; `correct add` still takes the --class you choose",
+      )
+      .requiredOption(
+        "--note <note>",
+        "one sentence about the new mistake, quoted as one argument; sent, never printed",
+      )
+      .option("--file <path>", `${FILE_HELP}; it selects the queue only, never the policy`)
+      // Commander's own refusal would print the words of an unquoted note.
+      .allowExcessArguments()
+      .action(async (options: SuggestOptions, command: Command) => {
+        process.exitCode = (await runCorrectSuggest(options, command.args.length)).exitCode;
+      })
+  );
 }
 
 /** `aletha correct check [--file <path>]`: the gate's queue rules as one command; never writes. */
