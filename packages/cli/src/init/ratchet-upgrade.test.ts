@@ -398,7 +398,6 @@ it("reviewed ESLint threshold: local admission is red at the original judge, the
   expect(git(cwd, "status", "--porcelain")).toBe("");
 });
 
-const ruffConfig = ".aletha/ratchet/ruff.toml";
 const probe = {
   "probe.py": {
     "ruff/complex-structure": 1,
@@ -417,18 +416,18 @@ describe("reviewed SARIF upgrade", () => {
   it("replays Ruff 0.17.6 before and after anchoring exclusions on the same tracked tree", () => {
     const repo = project("coverage");
     expect(baseline(repo.judge)).toEqual({ schema: 2, counts: probe, values: {} });
-    const { candidate } = proposalOnly(repo, ruffConfig);
+    const { candidate } = proposalOnly(repo, CONFIG);
     for (const path of ["src/build/package.py", "build/lib/package.py", "probe.py"]) {
       expect(git(candidate, "ls-files", "--error-unmatch", path)).toBe(path);
     }
     red(repo, candidate, "src/build/package.py: ruff/too-many-arguments 1 > 0 allowed");
-    const { cwd } = reviewed(repo, ruffConfig);
+    const { cwd } = reviewed(repo, CONFIG);
     expect(baseline(cwd)).toEqual({ schema: 2, counts: { ...probe, ...nested }, values: {} });
     green(repo, cwd);
     const changed = checkout(repo, "wrong-config", "consume");
-    put(changed, ruffConfig, read(repo.judge, ruffConfig));
+    put(changed, CONFIG, read(repo.judge, CONFIG));
     commit(changed, "omit the approved config");
-    red(repo, changed, `${ruffConfig}: expected the approved blob`);
+    red(repo, changed, `${CONFIG}: expected the approved blob`);
   });
 
   it("replays the protected pip pin alone: Ruff 0.5.7 to 0.6.0 adds notebook coverage", () => {
@@ -451,13 +450,13 @@ describe("reviewed SARIF upgrade", () => {
 
 it("reviewed upgrade across phases: exact independent reports, never a cached or cross-phase substitute", () => {
   const repo = project("mixed");
-  const { proposal } = proposalOnly(repo, ruffConfig);
+  const { proposal } = proposalOnly(repo, CONFIG);
   const clippy = { "src/lib.rs": { "clippy/clippy::too_many_arguments": 2 } };
   expect(JSON.parse(proposal)).toMatchObject({
     static: { counts: { ...original.counts, ...probe, ...nested }, values: original.values },
     exec: { counts: clippy, values: {} },
   });
-  const { cwd } = reviewed(repo, ruffConfig);
+  const { cwd } = reviewed(repo, CONFIG);
   expect(baseline(cwd)).toMatchObject({
     counts: { ...original.counts, ...probe, ...nested, ...clippy },
     values: original.values,
