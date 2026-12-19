@@ -9,7 +9,7 @@ import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 import { run } from "../lib/sh.mjs";
-import { GITHUB_URL, firstLine } from "./session-check.mjs";
+import { GITHUB_URL, firstLine, probePath } from "./session-check.mjs";
 import { CONTAINER_CONFIG_FILE, CONTAINER_TOKEN_DIR } from "./token-file.mjs";
 
 /** The image's Dockerfile, relative to the checkout. */
@@ -118,11 +118,7 @@ function within(a, b) {
 
 /** `path` resolved through symlinks in the case the disk stores (`realpath(3)`), or null. */
 function canonical(path) {
-  try {
-    return realpathSync.native(resolve(path));
-  } catch {
-    return null;
-  }
+  return probePath(resolve(path), realpathSync.native);
 }
 
 /**
