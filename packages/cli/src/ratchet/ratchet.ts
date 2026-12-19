@@ -31,6 +31,7 @@ import { RatchetFailure, errorText, newRuleNote, parseBaselineText } from "./fai
 import { inputNames, readLinted, toRepoPath } from "./inputs.ts";
 import type { Linted, RatchetInputs } from "./inputs.ts";
 import { located, messageLines } from "./messages.ts";
+import { checkReviewed, refuseReviewedUsage } from "./reviewed-upgrade.ts";
 import { FIX_VALUE, schemaNotice, sizeChanges, valueLines } from "./values.ts";
 import type { Offenders } from "./values.ts";
 
@@ -49,6 +50,7 @@ export interface RatchetRun extends RatchetInputs {
   readonly admitFrom?: string | undefined;
   /** `check --base --admit-new-rules-if-changed`: admit new rules only when one of these changed. */
   readonly admitIfChanged?: readonly string[] | undefined;
+  readonly reviewedUpgrade?: string | undefined;
   readonly measure: boolean;
   /** `check --files`: judge only these files, each against its own baseline entries. */
   readonly files?: readonly string[] | undefined;
@@ -128,14 +130,17 @@ function countedReport(linted: Linted, baseline: Baseline, offenders: Offenders)
  */
 function compareBase(
   run: RatchetRun,
-  branch: Baseline,
+  branch: Baseline & { readonly text: string },
   counted: readonly string[],
-  added: LintReport | null,
+  { linted, added }: { linted: Linted; added: LintReport | null },
 ) {
   if (run.base === undefined) return null;
   try {
-    const { admission, lines } = baseAdmission(run, run.base, added);
-    const report = compareWithBase(run.baseline, branch, run.base, admission);
+    if (run.reviewedUpgrade !== undefined)
+      return checkReviewed(run, branch, linted, run.reviewedUpgrade);
+    const base = { ref: run.base };
+    const { admission, lines } = baseAdmission(run, base, added);
+    const report = compareWithBase(run.baseline, branch, base, admission);
     return { failed: report.failed, lines: [...lines, ...report.lines] };
   } catch (error) {
     if (error instanceof RatchetFailure) throw new RatchetFailure([...counted, ...error.lines]);
@@ -257,7 +262,7 @@ function check(run: RatchetRun): void {
   const { grown, shrunk } = compareCounts(linted.counts, baseline.counts);
   const sized = sizeChanges(linted.values, baseline.values);
   const counted = countedReport(linted, baseline, { counts: grown, values: sized.grown });
-  const based = compareBase(run, baseline, counted, added);
+  const based = compareBase(run, baseline, counted, { linted, added });
   if (based?.failed === true) throw new RatchetFailure([...counted, ...based.lines]);
   if (counted.length > 0) throw new RatchetFailure(counted);
   if (baseline.values === null) console.log(schemaNotice(run.baseline));
@@ -441,6 +446,7 @@ function refuseInputs({ eslintJson, sarif, base, admit, files }: RatchetRun): vo
  */
 function refuseUsage(action: "check" | "update" | "init", run: RatchetRun): void {
   refuseAdmitIfChanged(run);
+  if (run.reviewedUpgrade !== undefined) refuseReviewedUsage(run);
   refuseInputs(run);
   refuseAdmitFrom(action, run);
   const { base, admit, measure } = run;

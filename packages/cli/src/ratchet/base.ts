@@ -16,21 +16,26 @@ const FIX_FORGOTTEN =
   "`aletha ratchet update` puts it";
 const REGULAR_FILE = ["100644", "100755"];
 
+export const DEFAULT_BASELINE_PATH = ".aletha/baseline.json";
+
+interface GitRead {
+  readonly limit: number;
+  readonly input?: string | undefined;
+  readonly options?: readonly string[];
+}
+
+/** Reviewed checks pin a ref and keep the same read-only Git settings on ordinary comparisons. */
+export interface BaseRef {
+  readonly ref: string;
+  readonly commit?: string;
+  readonly read?: GitRead;
+}
+
 /**
- * Runs git in the working directory, without the variables that point it at another repository,
- * index or work tree (`gitEnv`); `{ ok, status, stdout, stderr }`, or a refusal if git cannot run.
- * A bounded upgrade read also forbids fetching, replacing objects and writing optional state;
- * decode it strictly so lossy UTF-8 conversion cannot alias paths or change trusted JSON.
+ * A bounded upgrade read also forbids fetching, replacing objects and writing optional state.
+ * Keep checkout bytes intact even when the file is binary.
  */
-export function git(
-  args: readonly string[],
-  bounded?: { limit: number; input?: string | undefined },
-): {
-  ok: boolean;
-  status: number | null;
-  stdout: string;
-  stderr: string;
-} {
+export function gitBytes(args: readonly string[], bounded?: GitRead) {
   const env = gitEnv(process.env);
   if (bounded !== undefined) {
     // GIT_CONFIG redirects `git config` alone, hiding filters that `git status` would run.
@@ -40,12 +45,19 @@ export function git(
     env.GIT_OPTIONAL_LOCKS = "0";
     env.GIT_NO_REPLACE_OBJECTS = "1";
   }
-  const result = spawnSync("git", args, {
+  const command = bounded?.options === undefined ? args : [...bounded.options, ...args];
+  const result = spawnSync("git", command, {
     env,
     input: bounded?.input,
     maxBuffer: bounded?.limit ?? 256 * 1024 * 1024,
   });
   if (result.error) throw new RatchetFailure([`ratchet: cannot run git: ${result.error.message}`]);
+  return result;
+}
+
+/** Decode trusted reads strictly: lossy UTF-8 conversion could alias paths or change JSON. */
+export function git(args: readonly string[], bounded?: GitRead) {
+  const result = gitBytes(args, bounded);
   const { status } = result;
   const stdout =
     bounded === undefined
@@ -77,8 +89,8 @@ function belowRoot(baselinePath: string, root: string): string[] | null {
  * case-insensitive file system would otherwise read one file and look up another at the base)
  * and none may be a symlink (which would point the comparison at a different file).
  */
-function repoRelative(baselinePath: string): string {
-  const top = git(["rev-parse", "--show-toplevel"]);
+function repoRelative(baselinePath: string, read?: GitRead): string {
+  const top = git(["rev-parse", "--show-toplevel"], read);
   if (!top.ok) throw new RatchetFailure([`ratchet: --base needs a git repository: ${top.stderr}`]);
   const root = realpathSync(top.stdout.trim());
   const parts = belowRoot(baselinePath, root);
@@ -227,17 +239,16 @@ function judgeBase(
 export function compareWithBase(
   baselinePath: string,
   branch: Baseline,
-  ref: string,
+  { ref, commit, read }: BaseRef,
   admission: Admission,
 ): BaseReport {
-  const path = repoRelative(baselinePath);
-  const commit = resolveCommit(ref);
+  const path = repoRelative(baselinePath, read);
   const spec = `${ref}:${path}`;
-  const oid = baseBlob(commit, path, spec);
+  const oid = baseBlob(commit ?? resolveCommit(ref), path, spec, (args) => git(args, read));
   if (oid === null) {
     return { failed: false, lines: [`ratchet base: no baseline at ${spec}, nothing to compare`] };
   }
-  const blob = git(["cat-file", "blob", oid]);
+  const blob = git(["cat-file", "blob", oid], read);
   if (!blob.ok) throw new RatchetFailure([`ratchet: cannot read ${spec}: ${blob.stderr}`]);
   const base = parseBaselineText(blob.stdout, `base baseline invalid: ${spec}`);
   const where = { path: baselinePath, ref, spec };

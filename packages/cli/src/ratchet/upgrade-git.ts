@@ -5,12 +5,13 @@ import {
   DEFAULT_BASE,
   UPGRADE_MAX_BYTES,
   UPGRADE_PATH,
+  parseBaselineUpgrade,
   parsePolicy,
   protectedFiles,
   unownedProtectedFiles,
 } from "@aletha/core";
 import { DEFAULT_POLICY_PATH } from "../policy/index.ts";
-import { baseBlob, git, resolveCommit } from "./base.ts";
+import { DEFAULT_BASELINE_PATH, baseBlob, git, resolveCommit } from "./base.ts";
 import { RatchetFailure, parseBaselineText } from "./failure.ts";
 
 const SAFE = [
@@ -79,7 +80,7 @@ function statusOptions(dir: string): string[] {
     if (/^(extensions\.partialclone|remote\..*\.promisor)$/.test(key)) {
       refuse("use a full clone; reading a partial clone may fetch objects");
     }
-    if (/^filter\..*\.(clean|process|required)$/s.test(key)) {
+    if (/^filter\..*\.(clean|smudge|process|required)$/s.test(key)) {
       if (key.includes("=")) refuse("cannot safely disable a filter with '=' in its name");
       options.push("-c", `${key}=${key.endsWith(".required") ? "false" : ""}`);
     }
@@ -211,7 +212,7 @@ function editedBlob(header: string, path: string): string {
 }
 
 /** Raw -z supplies one header and one literal path per entry when rename folding is off. */
-function changedBlobs(from: string, head: string) {
+function treeDiff(from: string, head: string) {
   const diff = readGit([
     "--literal-pathspecs",
     "diff-tree",
@@ -230,21 +231,35 @@ function changedBlobs(from: string, head: string) {
   ]);
   const entries = diff.stdout.split("\0");
   if (entries.pop() !== "" || entries.length % 2 !== 0) refuse("incomplete Git diff");
-  const changes = [];
+  const headers = new Map<string, string>();
   for (let i = 0; i < entries.length; i += 2) {
     const path = entries[i + 1] ?? "";
-    changes.push({ path, blob: editedBlob(entries[i] ?? "", path) });
+    if (!path || headers.has(path)) refuse("ambiguous Git diff");
+    headers.set(path, entries[i] ?? "");
+  }
+  return headers;
+}
+
+function changedBlobs(from: string, head: string) {
+  const changes = [];
+  for (const [path, header] of treeDiff(from, head)) {
+    changes.push({ path, blob: editedBlob(header, path) });
   }
   if (changes.length === 0) refuse("no config or pin edits relative to the base");
   return changes.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
 }
 
 /** Resolve the exact remote-tracking ref once; neither tags nor branch-local policy can stand in. */
-export function upgradeCandidate(ref: string, baselinePath: string) {
+function upgradeBase(ref: string): string {
   if (ref !== DEFAULT_BASE) refuse(`use --base ${DEFAULT_BASE}`);
-  const head = cleanHead(".", [DEFAULT_POLICY_PATH, baselinePath, UPGRADE_PATH]);
   const from = readGit(["show-ref", "--verify", "--hash", ref]).stdout.trim();
   if (resolveCommit(from, readGit) !== from) refuse(`${ref} must point directly to a commit`);
+  return from;
+}
+
+export function upgradeCandidate(ref: string, baselinePath: string) {
+  const head = cleanHead(".", [DEFAULT_POLICY_PATH, baselinePath, UPGRADE_PATH]);
+  const from = upgradeBase(ref);
   readGit(["merge-base", "--is-ancestor", from, head]);
   const changes = changedBlobs(from, head);
   const paths = [UPGRADE_PATH, ...changes.map(({ path }) => path)];
@@ -253,4 +268,71 @@ export function upgradeCandidate(ref: string, baselinePath: string) {
     refuse(`${UPGRADE_PATH} already exists at the base`);
   const base = parseBaselineText(blobText(from, baselinePath), `invalid base ${baselinePath}`);
   return { from, changes, base };
+}
+
+/** Even the ordinary path must use A, not a second resolution after the proposal lookup. */
+export function reviewedBase() {
+  if (readGit(["rev-parse", "--show-prefix"]).stdout !== "\n")
+    refuse("run --reviewed-upgrade at the repository root");
+  const options = [...SAFE, ...statusOptions(".")];
+  const commit = upgradeBase(DEFAULT_BASE);
+  return { ref: DEFAULT_BASE, commit, read: { options, limit: 256 * 1024 * 1024 } };
+}
+
+function approval(commit: string) {
+  const base = parseBaselineText(blobText(commit, DEFAULT_BASELINE_PATH), "invalid base baseline");
+  const proposal = parseBaselineUpgrade(blobText(commit, UPGRADE_PATH), base);
+  const { from, changes } = proposal;
+  const parent = readGit(["rev-parse", "--verify", `${commit}^1`]).stdout.trim();
+  if (parent !== from)
+    refuse("stale proposal: from must be the immediate first parent of the base");
+  const diff = treeDiff(from, commit);
+  if (diff.size !== 1 || !diff.get(UPGRADE_PATH)?.endsWith(" A")) {
+    refuse(`approval must add only ${UPGRADE_PATH} to its parent`);
+  }
+  const paths = [UPGRADE_PATH, ...changes.map(({ path }) => path)];
+  checkProtection(from, paths);
+  checkProtection(commit, paths);
+  return proposal;
+}
+
+/**
+ * A deletion alone cancels even a stale proposal. Otherwise verify the complete transition.
+ * Return the committed baseline only when replaced: before writing it must still be A's;
+ * a gate must instead require the replacement and compare it with the canonical target.
+ */
+export function reviewedTransition(commit: string) {
+  if (baseBlob(commit, UPGRADE_PATH, UPGRADE_PATH, readGit) === null) return null;
+  const head = resolveCommit("HEAD", readGit);
+  if (baseBlob(head, UPGRADE_PATH, UPGRADE_PATH, readGit) !== null) return null;
+  const diff = treeDiff(commit, head);
+  if (!diff.get(UPGRADE_PATH)?.endsWith(" D")) refuse(`expected deletion of ${UPGRADE_PATH}`);
+  diff.delete(UPGRADE_PATH);
+  if (diff.size === 0) return null;
+
+  const paths = [DEFAULT_POLICY_PATH, DEFAULT_BASELINE_PATH, UPGRADE_PATH];
+  if (cleanHead(".", paths) !== head) refuse("HEAD changed during the comparison");
+  if (lstatSync(UPGRADE_PATH, { throwIfNoEntry: false })) refuse(`remove ${UPGRADE_PATH}`);
+  readGit(["merge-base", "--is-ancestor", commit, head]);
+  const proposal = approval(commit);
+  const replacement = checkedReplacement(diff, head, proposal.changes);
+  return { proposal, replacement };
+}
+
+function checkedReplacement(
+  diff: Map<string, string>,
+  head: string,
+  changes: readonly { path: string; blob: string }[],
+) {
+  for (const { path, blob } of changes) {
+    const header = diff.get(path);
+    if (!header || editedBlob(header, path) !== blob) refuse(`${path}: expected the approved blob`);
+    diff.delete(path);
+  }
+  const baseline = diff.get(DEFAULT_BASELINE_PATH);
+  diff.delete(DEFAULT_BASELINE_PATH);
+  if (diff.size !== 0) refuse(`unexpected edit: ${JSON.stringify(diff.keys().next().value)}`);
+  if (baseline === undefined) return null;
+  editedBlob(baseline, DEFAULT_BASELINE_PATH);
+  return blobText(head, DEFAULT_BASELINE_PATH);
 }
