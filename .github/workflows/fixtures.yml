@@ -2,7 +2,7 @@ name: fixtures
 
 # Reference fixtures (docs/architecture/reference-fixtures.md): every folder
 # fixtures/reference/<name>/ installs from its own lockfile, builds and starts on a clean runner
-# (job `fixtures`), and that lockfile is checked against the npm advisory database (job `audit`).
+# (job `fixtures`), and its package manager audits that lockfile (job `audit`).
 # Advisory, not a required check: the path filter means it never reports on a PR that does not
 # touch a fixture or this file, and a required check that never reports blocks the merge.
 on:
@@ -48,28 +48,58 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /fixtures/reference/*/package.json
-      # A JSON array of folder names; fails closed on a name that is not lower-case kebab-case, so
-      # nothing odd reaches the matrix.
+            /fixtures/reference/*/pnpm-workspace.yaml
+            /fixtures/reference/*/pnpm-lock.yaml
+            /fixtures/reference/*/pyproject.toml
+            /fixtures/reference/*/uv.lock
+      # Sparse checkout can hide both a symlink and a fixture missing all its project files.
+      # Get the complete folder list and file modes from the index, not a filesystem glob.
+      # Use the runner's isolated Python, never a module or interpreter from the checkout.
       - name: List the fixtures
         id: list
-        shell: bash
+        shell: python3 -I {0}
         run: |
-          set -euo pipefail
-          names=()
-          for manifest in fixtures/reference/*/package.json; do
-            [ -e "$manifest" ] || continue
-            name=$(basename "$(dirname "$manifest")")
-            if ! [[ "$name" =~ ^[a-z0-9][a-z0-9-]*$ ]]; then
-              echo "::error::fixture folder '$name' is not lower-case kebab-case"
-              exit 1
-            fi
-            names+=("\"$name\"")
-          done
-          list="[$(IFS=,; echo "${names[*]-}")]"
-          echo "fixtures: $list"
-          echo "fixtures=$list" >> "$GITHUB_OUTPUT"
+          import json, os, re, subprocess, sys
+          from pathlib import Path
+
+          index = subprocess.check_output(["git", "ls-files", "--stage", "-z", "--", "fixtures"])
+          folders = set()
+          for entry in index.split(b"\0"):
+              if not entry:
+                  continue
+              metadata, path = os.fsdecode(entry).split("\t", 1)
+              if path in ("fixtures", "fixtures/reference"):
+                  sys.exit("::error::fixtures/reference must be a real directory")
+              if not path.startswith("fixtures/reference/"):
+                  continue
+              if not metadata.startswith("100"):
+                  sys.exit("::error::reference fixtures cannot contain symlinks or submodules")
+              name, separator, _ = path.removeprefix("fixtures/reference/").partition("/")
+              if separator:
+                  folders.add(name)
+
+          projects = {
+              "pnpm": {"package.json", "pnpm-workspace.yaml", "pnpm-lock.yaml"},
+              "uv": {"pyproject.toml", "uv.lock"},
+          }
+          fixtures = []
+          for name in sorted(folders):
+              if not re.fullmatch("[a-z0-9]+(-[a-z0-9]+)*", name):
+                  sys.exit("::error::fixture folder is not lower-case kebab-case")
+              folder = Path("fixtures/reference", name)
+              files = {path.name for path in folder.glob("*")}
+              tools = [tool for tool, required in projects.items() if required & files]
+              if len(tools) != 1 or not all((folder / f).is_file() for f in projects[tools[0]]):
+                  sys.exit(f"::error::{name} needs exactly one complete fixture project")
+              fixtures.append({"fixture": name, "tool": tools[0]})
+
+          result = json.dumps(fixtures)
+          print("fixtures:", result)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print("fixtures=" + result, file=output)
 
   fixtures:
+    name: fixtures (${{ matrix.fixture }})
     needs: discover
     # An empty matrix is an error; no fixture means nothing to check. Not on the audit-only days.
     if: needs.discover.outputs.fixtures != '[]' && github.event.schedule != '27 5 * * 0,2-6'
@@ -78,51 +108,73 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        fixture: ${{ fromJSON(needs.discover.outputs.fixtures) }}
+        include: ${{ fromJSON(needs.discover.outputs.fixtures) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      # pnpm's version from the root package.json; every fixture names the same `packageManager`.
+      # pnpm's version from the root package.json; every JS fixture names the same `packageManager`.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: matrix.tool == 'pnpm'
+      # setup-uv probes Python in its working directory. Keep it away from PR-supplied .venvs.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        if: matrix.tool == 'uv'
+        with:
+          working-directory: ${{ runner.temp }}
+          github-token: ""
+          enable-cache: false
+          add-problem-matchers: false
       # No dependency cache: an entry a PR run saved could plant code in a later run's store.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
-      # Each fixture is its own pnpm workspace root (its own pnpm-workspace.yaml), so this installs
+          package-manager-cache: false
+          token: ""
+      # Each JS fixture is its own pnpm workspace root (its own pnpm-workspace.yaml), so this installs
       # the fixture and nothing of the root workspace. No lifecycle scripts: none of the pinned
       # packages needs one, native parts come as optional platform packages.
       - name: Install
+        if: matrix.tool == 'pnpm'
         env:
           FIXTURE: ${{ matrix.fixture }}
         run: pnpm --dir "fixtures/reference/$FIXTURE" install --frozen-lockfile --ignore-scripts
       # For the Electron fixture to come: Ubuntu 24.04 and later restrict unprivileged user
       # namespaces, which Electron's sandbox needs. Idempotent.
       - name: Allow unprivileged user namespaces
+        if: matrix.tool == 'pnpm'
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       # Fail closed: green only when the smoke's last line is `smoke ok: <fixture>`.
       - name: Smoke
         shell: bash
         env:
           FIXTURE: ${{ matrix.fixture }}
+          TOOL: ${{ matrix.tool }}
           CI: "1"
           NEXT_TELEMETRY_DISABLED: "1"
         run: |
-          set -o pipefail
-          xvfb-run -a pnpm --dir "fixtures/reference/$FIXTURE" run smoke 2>&1 | tee "$RUNNER_TEMP/smoke.txt"
-          last=$(tail -n 1 "$RUNNER_TEMP/smoke.txt")
-          if [ "$last" != "smoke ok: $FIXTURE" ]; then
-            echo "::error::the smoke of $FIXTURE did not end with 'smoke ok: $FIXTURE' (got: '$last')"
+          set -euo pipefail
+          if [[ "$TOOL" == uv ]]; then
+            cd "fixtures/reference/$FIXTURE"
+            # --frozen alone would accept a stale lock. Neither check nor install may build code.
+            tmp=$(mktemp -d "$RUNNER_TEMP/uv.XXXXXXXX")
+            export UV_PROJECT_ENVIRONMENT="$tmp/venv" UV_NO_CACHE=1 UV_NO_CONFIG=1
+            uv lock --check --no-build
+            uv sync --frozen --no-install-workspace --no-build
+            smoke=(node smoke.mjs)
+          else
+            smoke=(xvfb-run -a pnpm --dir "fixtures/reference/$FIXTURE" run smoke)
+          fi
+          "${smoke[@]}" 2>&1 | tee "$RUNNER_TEMP/smoke.txt"
+          if ! tail -n 1 "$RUNNER_TEMP/smoke.txt" | grep -aFxq "smoke ok: $FIXTURE"; then
+            echo "::error::the smoke of $FIXTURE did not end with 'smoke ok: $FIXTURE'"
             exit 1
           fi
 
-  # Dependency audit of each fixture's own lockfile, as `audit` in audit.yml does for the root
-  # lockfile: nothing is fetched into node_modules and no step gets the token. Each fixture is its
-  # own workspace root, so an advisory that does not apply is ignored in that fixture's protected
-  # pnpm-workspace.yaml (`auditConfig.ignoreGhsas`), never on the command line. Not part of
-  # main-red: a fixture is never shipped, and its advisory should not stop the board.
+  # Audit each fixture's own lockfile without installing dependencies. Not part of main-red:
+  # a fixture is never shipped, and its advisory should not stop the board.
   audit:
+    name: audit (${{ matrix.fixture }})
     needs: discover
     # An empty matrix is an error; no fixture means nothing to check.
     if: needs.discover.outputs.fixtures != '[]'
@@ -133,21 +185,47 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        fixture: ${{ fromJSON(needs.discover.outputs.fixtures) }}
+        include: ${{ fromJSON(needs.discover.outputs.fixtures) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: matrix.tool == 'pnpm'
+      # setup-uv probes Python in its working directory. Keep it away from PR-supplied .venvs.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        if: matrix.tool == 'uv'
+        with:
+          working-directory: ${{ runner.temp }}
+          github-token: ""
+          enable-cache: false
+          add-problem-matchers: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: matrix.tool == 'pnpm'
         with:
           node-version-file: .nvmrc
+          package-manager-cache: false
+          token: ""
+      # uv audits all dependency groups (including dev) by default. Propagate both findings
+      # and errors contacting the advisory service.
+      - name: uv audit
+        if: matrix.tool == 'uv'
+        shell: bash
+        env:
+          FIXTURE: ${{ matrix.fixture }}
+        run: |
+          set -euo pipefail
+          cd "fixtures/reference/$FIXTURE"
+          tmp=$(mktemp -d "$RUNNER_TEMP/uv.XXXXXXXX")
+          export UV_PROJECT_ENVIRONMENT="$tmp/venv" UV_NO_CACHE=1 UV_NO_CONFIG=1
+          uv audit --locked --no-build
       # Fail closed, and tell a finding from no report: red with the severity counts when pnpm
       # exits non-zero after its `Severity:` line (its table above names package, advisory and
       # GHSA link); red without a finding when it exits non-zero without one (registry or audit
       # endpoint unreachable); red when it exits 0 without a summary line.
       - name: pnpm audit
+        if: matrix.tool == 'pnpm'
         shell: bash
         env:
           FIXTURE: ${{ matrix.fixture }}

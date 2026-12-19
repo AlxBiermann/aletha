@@ -1,0 +1,1 @@
+::error::python-web needs exactly one complete fixture project

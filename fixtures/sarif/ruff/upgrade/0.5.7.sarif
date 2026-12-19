@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "runs": [
+    {
+      "results": [
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///private/tmp/aletha-ruff-upgrade-1060/pin/package.py"
+                },
+                "region": {
+                  "endColumn": 16,
+                  "endLine": 4,
+                  "startColumn": 5,
+                  "startLine": 4
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "TooManyArguments"
+          },
+          "ruleId": "PLR0913"
+        }
+      ],
+      "tool": {
+        "driver": {
+          "informationUri": "https://github.com/astral-sh/ruff",
+          "name": "ruff",
+          "rules": [
+            {
+              "fullDescription": {
+                "text": "## What it does\nChecks for function definitions that include too many arguments.\n\nBy default, this rule allows up to five arguments, as configured by the\n[`lint.pylint.max-args`] option.\n\n## Why is this bad?\nFunctions with many arguments are harder to understand, maintain, and call.\nConsider refactoring functions with many arguments into smaller functions\nwith fewer arguments, or using objects to group related arguments.\n\n## Example\n```python\ndef calculate_position(x_pos, y_pos, z_pos, x_vel, y_vel, z_vel, time):\n    new_x = x_pos + x_vel * time\n    new_y = y_pos + y_vel * time\n    new_z = z_pos + z_vel * time\n    return new_x, new_y, new_z\n```\n\nUse instead:\n```python\nfrom typing import NamedTuple\n\n\nclass Vector(NamedTuple):\n    x: float\n    y: float\n    z: float\n\n\ndef calculate_position(pos: Vector, vel: Vector, time: float) -> Vector:\n    return Vector(*(p + v * time for p, v in zip(pos, vel)))\n```\n\n## Options\n- `lint.pylint.max-args`\n"
+              },
+              "help": {
+                "text": "Too many arguments in function definition ({c_args} > {max_args})"
+              },
+              "helpUri": "https://docs.astral.sh/ruff/rules/too-many-arguments",
+              "id": "PLR0913",
+              "properties": {
+                "id": "PLR0913",
+                "kind": "Pylint",
+                "name": "too-many-arguments",
+                "problem.severity": "error"
+              },
+              "shortDescription": {
+                "text": "Too many arguments in function definition ({c_args} > {max_args})"
+              }
+            }
+          ],
+          "version": "0.5.7"
+        }
+      }
+    }
+  ],
+  "version": "2.1.0"
+}

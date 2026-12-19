@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "issue": 819,
+  "hash": "7632eb620b0b73dc88701c0a8d508037191e12a8b297cd90ed1e72636f9d984d",
+  "criteria": "- [ ] **P1** The uv setup is pinned by the same commit as the gate workflow's: `grep -cE 'astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10\\.4\\.2' .github/workflows/fixtures.yml` exits 0 and its output matches `^[1-9]$`.\n- [ ] **P2** Every action of the workflow stays pinned: `pnpm gate --only actions-pinned` exits 0.\n- [ ] **P3** An unpinned uv setup is refused: `node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'sed -i.bak -E \"s/setup-uv@[0-9a-f]{40}/setup-uv@v10/\" .github/workflows/fixtures.yml && pnpm gate --only actions-pinned'` exits 1.\n- [ ] **P4** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-19",
+  "changes": [
+    {
+      "at": "2026-12-19",
+      "hash": "dae5acdf4a3df5e01d7b1c9f574a9feca662e18de63e2950d8b919ab75e9f67d",
+      "reason": "P3 uses a Git copy and requires the setup-uv rejection, not a missing-repository failure. P5 reproduces the review finding: deleting both Python project files must fail discovery even when sparse checkout hides the folder."
+    }
+  ]
+}

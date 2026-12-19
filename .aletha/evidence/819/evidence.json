@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "issue": 819,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The two uv setups use the gate toolchain commit",
+      "command": "grep -cE 'astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10\\.4\\.2' .github/workflows/fixtures.yml",
+      "expectExit": 0,
+      "expectOutput": "^[1-9]$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/819/P1.txt",
+      "sourceHash": "396df91576fb6500da98316afa9b23a02f774e32436258bad3d9f8092e8a726b",
+      "changeHash": "5f23bb16890b1d98138bbc99fb0c70a453ae55021998b8b70479bf3b35408a62"
+    },
+    {
+      "id": "P2",
+      "claim": "Every action is pinned to a commit",
+      "command": "pnpm gate --only actions-pinned",
+      "expectExit": 0,
+      "expectOutput": "^✔ actions-pinned$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/819/P2.txt",
+      "sourceHash": "396df91576fb6500da98316afa9b23a02f774e32436258bad3d9f8092e8a726b",
+      "changeHash": "5f23bb16890b1d98138bbc99fb0c70a453ae55021998b8b70479bf3b35408a62"
+    },
+    {
+      "id": "P3",
+      "claim": "The gate rejects a mutable setup-uv tag in the fixture workflow",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'sed -i.bak -E \"s/setup-uv@[0-9a-f]{40}/setup-uv@v10/\" .github/workflows/fixtures.yml && pnpm gate --only actions-pinned'",
+      "expectExit": 1,
+      "expectOutput": "fixtures\\.yml:[0-9]+: astral-sh/setup-uv@v10 is not pinned to a commit SHA",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/819/P3.txt",
+      "sourceHash": "396df91576fb6500da98316afa9b23a02f774e32436258bad3d9f8092e8a726b",
+      "changeHash": "5f23bb16890b1d98138bbc99fb0c70a453ae55021998b8b70479bf3b35408a62"
+    },
+    {
+      "id": "P4",
+      "claim": "The static gate passes on the reviewed workflow",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/819/P4.txt",
+      "sourceHash": "89fb1694cecd6ea04c887f0459089ce65025946ef82f0faabe1f4f33373c1c23",
+      "changeHash": "5f23bb16890b1d98138bbc99fb0c70a453ae55021998b8b70479bf3b35408a62"
+    },
+    {
+      "id": "P5",
+      "claim": "Removing both Python project files does not hide the remaining app from discovery",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'node --input-type=module -e \"import {readFileSync,writeFileSync} from '\\''node:fs'\\''; import {parseWorkflowYaml} from '\\''./tools/ci/workflow-yaml.mjs'\\''; const {steps}=parseWorkflowYaml(readFileSync('\\''.github/workflows/fixtures.yml'\\'','\\''utf8'\\'')).jobs.discover; writeFileSync('\\''sparse'\\'',steps[0].with['\\''sparse-checkout'\\'']); writeFileSync('\\''list.py'\\'',steps.find(s=>s.id==='\\''list'\\'').run)\" && git rm -q fixtures/reference/python-web/{pyproject.toml,uv.lock} && git sparse-checkout set --no-cone --stdin < sparse && test ! -e fixtures/reference/python-web && GITHUB_OUTPUT=output python3 -I list.py'",
+      "expectExit": 1,
+      "expectOutput": "python-web needs exactly one complete fixture project",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/819/P5.txt",
+      "sourceHash": "396df91576fb6500da98316afa9b23a02f774e32436258bad3d9f8092e8a726b",
+      "changeHash": "5f23bb16890b1d98138bbc99fb0c70a453ae55021998b8b70479bf3b35408a62"
+    }
+  ]
+}
