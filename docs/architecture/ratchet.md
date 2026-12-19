@@ -461,10 +461,18 @@ Open the PR with just that addition. Attach the exact candidate patch, version a
 records, commands, complete before/after reports and snapshots for independent inspection,
 not as tracked files. The owner checks the entire patch (especially manifest scripts,
 lockfile changes and tool coverage), rebuilds both environments independently on S and
-S plus the patch, reruns the snapshots and planner with the same reason, and compares
-the output **byte for byte** with the proposed blob, for example in the PR checkout:
+S plus the patch, and reruns the snapshots in a fresh scratch directory. From the
+PR checkout, run the planner in the independently rebuilt candidate with the same
+reason and compare the result **byte for byte** with the proposed blob:
 
 ```sh
+(
+  cd "$scratch/new"
+  aletha ratchet plan-upgrade --base refs/remotes/origin/main \
+    --before "$scratch/before.json" --static "$scratch/static.json" \
+    --exec "$scratch/exec.json" --reason "Lint tracked Python packages below src" \
+    >"$scratch/reproduced.json"
+)
 git show HEAD:.aletha/ratchet-upgrade.json >"$scratch/submitted.json"
 cmp "$scratch/reproduced.json" "$scratch/submitted.json"
 ```
