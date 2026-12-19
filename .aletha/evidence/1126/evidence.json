@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "issue": 1126,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Two equal measurements under different IDs and an unknown call are imported once next to a fixture session; a replay after an interrupted cleanup leaves the usage file's bytes unchanged; concurrent producers lose no call",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/usage/advisory.test.ts -t \"pending call identity\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1126/P1.txt",
+      "sourceHash": "b0e95b745a66fb4473f5691d84150a0c3c5e6d5186b1530cc8981c4fb3eea30b",
+      "changeHash": "58226a175f5ca0798cb746d6ca9f407e7eb2ad6fea1256dccee21a92ac82be1b"
+    },
+    {
+      "id": "P2",
+      "claim": "Another prefix and a subdirectory bind; a detached HEAD, another ticket, another work tree, a branch created again and a call before the window charge nothing; local at capture, at import and a local state root leave tracked evidence untouched",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/usage/advisory.test.ts -t \"pending call ownership\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1126/P2.txt",
+      "sourceHash": "b0e95b745a66fb4473f5691d84150a0c3c5e6d5186b1530cc8981c4fb3eea30b",
+      "changeHash": "58226a175f5ca0798cb746d6ca9f407e7eb2ad6fea1256dccee21a92ac82be1b"
+    },
+    {
+      "id": "P3",
+      "claim": "A bad count, another ticket's number, a reused ID with other data, an extra private key and symlinks at source and destination append no bad line, leak no marker, change no outside file and keep valid input; a failed append keeps the call for a retry",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/usage/advisory.test.ts -t \"pending call refusals\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1126/P3.txt",
+      "sourceHash": "b0e95b745a66fb4473f5691d84150a0c3c5e6d5186b1530cc8981c4fb3eea30b",
+      "changeHash": "58226a175f5ca0798cb746d6ca9f407e7eb2ad6fea1256dccee21a92ac82be1b"
+    },
+    {
+      "id": "P4",
+      "claim": "The real CLI imports staged calls on a ticket branch with no harness installed, reports zero sessions and adds nothing on a second run; a local policy keeps them in the cache; off a ticket branch it refuses, by exit code, diagnostic and exact files",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs usage-record",
+      "expectExit": 0,
+      "expectOutput": "usage record: 0 sessions[\\s\\S]*drive usage-record: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1126/P4.txt",
+      "sourceHash": "b0e95b745a66fb4473f5691d84150a0c3c5e6d5186b1530cc8981c4fb3eea30b",
+      "changeHash": "58226a175f5ca0798cb746d6ca9f407e7eb2ad6fea1256dccee21a92ac82be1b"
+    },
+    {
+      "id": "P5",
+      "claim": "The legacy session and subagent scans still pass",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/usage/record.test.ts packages/cli/src/usage/subagents.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Test Files +2 passed[\\s\\S]*Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1126/P5.txt",
+      "sourceHash": "b0e95b745a66fb4473f5691d84150a0c3c5e6d5186b1530cc8981c4fb3eea30b",
+      "changeHash": "58226a175f5ca0798cb746d6ca9f407e7eb2ad6fea1256dccee21a92ac82be1b"
+    },
+    {
+      "id": "P6",
+      "claim": "The static gate is green on the branch with the review and the proofs recorded",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1126/P6.txt",
+      "sourceHash": "b0e95b745a66fb4473f5691d84150a0c3c5e6d5186b1530cc8981c4fb3eea30b",
+      "changeHash": "58226a175f5ca0798cb746d6ca9f407e7eb2ad6fea1256dccee21a92ac82be1b"
+    }
+  ]
+}
