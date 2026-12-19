@@ -221,10 +221,18 @@ function preset(environment) {
     write(`import ${target}`);
     gate("import-linter", 1, [
       "Domain is independent of the web layer BROKEN",
-      `reference_app.domain is not allowed to import ${target}:`,
-      `reference_app.domain.probe -> ${target}`,
       "gate: RED (import-linter)",
     ]);
+    // The gate caps output at 40 lines. The indirect FastAPI edge can push the direct one past it.
+    command(
+      "uv",
+      ["run", "--no-sync", "lint-imports", "--config", ".importlinter", "--no-cache"],
+      1,
+      [
+        `reference_app.domain is not allowed to import ${target}:`,
+        `reference_app.domain.probe -> ${target}`,
+      ],
+    );
   }
 }
 
