@@ -66,6 +66,16 @@
       "transcript": ".aletha/evidence/1031/P6.txt",
       "sourceHash": "32d859a110db39c3e9fe10d3d46cf29ec720ae746b3a9bf70cc7c774a590bed6",
       "changeHash": "689d63bd4282b82c4528f7982e8f5f1b9074fc3341205321606777530c7ededb"
+    },
+    {
+      "id": "P7",
+      "claim": "The static gate passes after the independent review and the merge of origin/main",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1031/P7.txt",
+      "sourceHash": "9805cac5f24260b418a1c82102ecbfdcd6776a895b50e09e87fc28f29435a46a",
+      "changeHash": "689d63bd4282b82c4528f7982e8f5f1b9074fc3341205321606777530c7ededb"
     }
   ]
 }
