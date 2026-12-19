@@ -270,6 +270,36 @@ the data. Inspect the entire diff, especially scripts in manifests. The proposal
 establish row eligibility or approve itself. Only a separate owner-reviewed proposal already
 merged alone on the protected default branch could serve as approval, never a PR's own copy.
 
+## Write the reviewed baseline (#1059)
+
+Start a branch at approval commit A after the owner has merged **only** the proposal on S.
+Use a full, clean checkout with `refs/remotes/origin/main` still at A. Commit the reviewed config
+and pin edits and deletion of `.aletha/ratchet-upgrade.json`, nothing else. Leave the tracked
+`.aletha/baseline.json` exactly as it was at A. From the repository root, run all the usual lint
+commands with the new pins into fresh regular files outside the checkout. Stop if any tool
+failed. Pass **every phase's reports together** to one command, for example:
+
+```sh
+aletha ratchet update --apply-upgrade refs/remotes/origin/main \
+  --eslint-json "$scratch/eslint.json" --sarif "$scratch/ruff.sarif" "$scratch/go.sarif"
+```
+
+Omit only inputs your project does not use. Do not combine this with `--init`, `--measure`,
+another admission mode, an alternate baseline or a different ref. The writer checks the
+protected transition below and requires exact counts and sorted measurements across the
+reviewed phases. It lists the reason, the additions with their measurements and the reductions.
+Only then can the canonical schema-2 baseline replace A's in one rename. Disappearing rules
+join historical `cleared` entries. Commit that file on the same branch before running the gate.
+Do not hand-edit it. A clean committed rerun at that target checks the reports again and writes
+nothing; any different finding still fails.
+
+This command starts no linters, installs nothing, fetches nothing and does not stage or commit.
+It sees reports, not invocations: an omitted clean tool is indistinguishable from no findings,
+and a matching union cannot prove which phase produced a finding. **Before merge, each trusted
+row must independently rerun its usual fresh-report command and check its own phase** as below.
+The trusted rows decide the allowed paths and enabled phases, not the writer. This manual path
+does not change `aletha update` or generated gates.
+
 ## Verify a reviewed upgrade (#1058)
 
 This is an opt-in check for **tracked** consumer repositories, not a generated default. Before

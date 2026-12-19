@@ -294,7 +294,8 @@ export function reviewedBase() {
 }
 
 function approval(commit: string) {
-  const base = parseBaselineText(blobText(commit, DEFAULT_BASELINE_PATH), "invalid base baseline");
+  const original = blobText(commit, DEFAULT_BASELINE_PATH);
+  const base = parseBaselineText(original, "invalid base baseline");
   const proposal = parseBaselineUpgrade(blobText(commit, UPGRADE_PATH), base);
   const { from, changes } = proposal;
   const parent = readGit(["rev-parse", "--verify", `${commit}^1`]).stdout.trim();
@@ -307,7 +308,7 @@ function approval(commit: string) {
   const paths = [UPGRADE_PATH, ...changes.map(({ path }) => path)];
   checkProtection(from, paths);
   checkProtection(commit, paths);
-  return proposal;
+  return { proposal, base, original };
 }
 
 /**
@@ -328,9 +329,9 @@ export function reviewedTransition(commit: string) {
   if (cleanHead(".", paths) !== head) refuse("HEAD changed during the comparison");
   if (lstatSync(UPGRADE_PATH, { throwIfNoEntry: false })) refuse(`remove ${UPGRADE_PATH}`);
   readGit(["merge-base", "--is-ancestor", commit, head]);
-  const proposal = approval(commit);
-  const replacement = checkedReplacement(diff, head, proposal.changes);
-  return { proposal, replacement };
+  const approved = approval(commit);
+  const replacement = checkedReplacement(diff, head, approved.proposal.changes);
+  return { ...approved, replacement };
 }
 
 function checkedReplacement(

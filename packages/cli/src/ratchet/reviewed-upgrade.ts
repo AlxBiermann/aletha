@@ -5,7 +5,6 @@ import {
   compareCounts,
   onOneLine,
   serializeBaseline,
-  valueChanges,
 } from "@aletha/core";
 import type { Baseline, CountChange, LintReport } from "@aletha/core";
 import { baseAdmission } from "./admit-if-changed.ts";
@@ -13,6 +12,7 @@ import type { BaseRef } from "./base.ts";
 import { DEFAULT_BASELINE_PATH, compareWithBase } from "./base.ts";
 import { RatchetFailure, errorText } from "./failure.ts";
 import { reviewedBase, reviewedTransition } from "./upgrade-git.ts";
+import { sizeChanges } from "./values.ts";
 
 interface ReviewedUsage {
   readonly base?: string | undefined;
@@ -35,11 +35,16 @@ export function refuseReviewedUsage(run: ReviewedUsage): void {
   if (run.base !== DEFAULT_BASE || run.admitIfChanged === undefined) {
     refuse(`requires --base ${DEFAULT_BASE} and --admit-new-rules-if-changed <paths...>`);
   }
-  if (run.baseline !== DEFAULT_BASELINE_PATH) refuse(`use the default ${DEFAULT_BASELINE_PATH}`);
-  for (const path of [".aletha", run.baseline]) {
+  requireReviewedPath(run.baseline, refuse);
+}
+
+/** Ordinary checks can bootstrap a missing baseline, but must never read through a link. */
+export function requireReviewedPath(baseline: string, fail: (message: string) => never): void {
+  if (baseline !== DEFAULT_BASELINE_PATH) fail(`use the default ${DEFAULT_BASELINE_PATH}`);
+  for (const path of [".aletha", baseline]) {
     const stat = lstatSync(path, { throwIfNoEntry: false });
-    if (stat && (path === run.baseline ? !stat.isFile() : !stat.isDirectory())) {
-      refuse(`expected the regular tracked ${DEFAULT_BASELINE_PATH}, without symlinks`);
+    if (stat && (path === baseline ? !stat.isFile() : !stat.isDirectory())) {
+      fail(`expected the regular tracked ${DEFAULT_BASELINE_PATH}, without symlinks`);
     }
   }
 }
@@ -63,18 +68,23 @@ function checkPhase(proposal: Snapshots, mode: string, linted: LintReport): void
   }
   const phase = phases[0] === "static" ? "static" : "exec";
   const expected = proposal[phase] ?? refuse(`missing ${phase} snapshot`);
-  const counts = compareCounts(linted.counts, expected.counts);
-  const values = valueChanges(linted.values, expected.values);
-  const mismatch = counts.grown[0] ?? counts.shrunk[0] ?? values.grown[0] ?? values.shrunk[0];
-  if (mismatch !== undefined) {
-    const { file, rule } = mismatch;
+  const mismatch = reportMismatch(linted, expected);
+  if (mismatch !== null) {
     refuse(
-      `${phase} reports differ from approval at ${onOneLine(file)}: ${onOneLine(rule)}; rerun every ${phase} tool with the reviewed pins`,
+      `${phase} reports differ from approval at ${mismatch}; rerun every ${phase} tool with the reviewed pins`,
     );
   }
 }
 
-function admitted(
+/** The check compares a single phase, the writer the entire reviewed union. */
+export function reportMismatch(linted: LintReport, expected: Pick<Baseline, "counts" | "values">) {
+  const counts = compareCounts(linted.counts, expected.counts);
+  const values = sizeChanges(linted.values, expected.values);
+  const mismatch = counts.grown[0] ?? counts.shrunk[0] ?? values.grown[0] ?? values.shrunk[0];
+  return mismatch === undefined ? null : `${onOneLine(mismatch.file)}: ${onOneLine(mismatch.rule)}`;
+}
+
+export function reviewedLines(
   commit: string,
   reason: string,
   additions: readonly (CountChange & { measurements: readonly number[] })[],
@@ -87,8 +97,7 @@ function admitted(
       `ratchet base: admitted ${onOneLine(file)}: ${onOneLine(rule)} ${String(allowed)} → ${String(current)}${extra}`,
     );
   }
-  lines.push(`ratchet base ok: ${DEFAULT_BASELINE_PATH} matches the reviewed target`);
-  return { failed: false, reviewed: true, lines };
+  return lines;
 }
 
 /** Use the ordinary base judge unless consuming the proposal. Its own edits never admit rules. */
@@ -117,7 +126,9 @@ export function checkReviewed(
       );
     }
     checkPhase(proposal, mode, linted);
-    return admitted(base.commit, proposal.reason, proposal.additions);
+    const lines = reviewedLines(base.commit, proposal.reason, proposal.additions);
+    lines.push(`ratchet base ok: ${DEFAULT_BASELINE_PATH} matches the reviewed target`);
+    return { failed: false, reviewed: true, lines };
   } catch (error) {
     if (error instanceof RatchetFailure) throw error;
     refuse(
