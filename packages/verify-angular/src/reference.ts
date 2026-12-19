@@ -14,10 +14,11 @@ The Angular CLI checks the Node.js version before it does anything else, so on a
 refuses no \`ng\` command runs and no build appears. \`@angular/cli\` 22.3.0 refuses Node.js older
 than 22.22.3 or 24.15.0. Measured: it refused 24.14.1, and built with 24.23.0.
 
-- Read the version of \`@angular/cli\` from the lockfile and \`node --version\`, then run the build
-  once before you write anything: a refused version shows there, and that refusal is the only
-  source of the range that was measured. A newer Node.js of the same series is the fix, never
-  another CLI version: the lockfile decides that.
+- Read the range from the lockfile before the first build: its entry of \`@angular/cli\` records
+  the \`engines\` of the release (in \`pnpm-lock.yaml\` for 22.3.0:
+  \`node: ^22.22.3 || ^24.15.0 || >=26.0.0\`). Compare \`node --version\` with it, then run the build
+  once to see that the running Node.js is accepted. A newer Node.js of the same series is the
+  fix, never another CLI version: the lockfile decides that.
 - Write the version into \`Launch\` as a minimum of its series next to the package manager's
   version (\`Node 24.15 or later in the 24 series and pnpm 11.25.0\`), not as the one version the
   build happened to run with.
