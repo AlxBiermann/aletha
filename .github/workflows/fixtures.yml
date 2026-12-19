@@ -52,7 +52,8 @@ jobs:
             /fixtures/reference/*/pnpm-lock.yaml
             /fixtures/reference/*/pyproject.toml
             /fixtures/reference/*/uv.lock
-      # Read Git modes too: sparse checkout alone can hide a symlink in place of a directory.
+      # Sparse checkout can hide both a symlink and a fixture missing all its project files.
+      # Get the complete folder list and file modes from the index, not a filesystem glob.
       # Use the runner's isolated Python, never a module or interpreter from the checkout.
       - name: List the fixtures
         id: list
@@ -62,26 +63,35 @@ jobs:
           from pathlib import Path
 
           index = subprocess.check_output(["git", "ls-files", "--stage", "-z", "--", "fixtures"])
+          folders = set()
           for entry in index.split(b"\0"):
-              if not entry or entry.startswith(b"100"):
+              if not entry:
                   continue
-              path = entry.split(b"\t", 1)[1]
-              if path in (b"fixtures", b"fixtures/reference") or path.startswith(b"fixtures/reference/"):
+              metadata, path = os.fsdecode(entry).split("\t", 1)
+              if path in ("fixtures", "fixtures/reference"):
+                  sys.exit("::error::fixtures/reference must be a real directory")
+              if not path.startswith("fixtures/reference/"):
+                  continue
+              if not metadata.startswith("100"):
                   sys.exit("::error::reference fixtures cannot contain symlinks or submodules")
+              name, separator, _ = path.removeprefix("fixtures/reference/").partition("/")
+              if separator:
+                  folders.add(name)
 
           projects = {
               "pnpm": {"package.json", "pnpm-workspace.yaml", "pnpm-lock.yaml"},
               "uv": {"pyproject.toml", "uv.lock"},
           }
           fixtures = []
-          for folder in sorted(Path("fixtures/reference").glob("*")):
-              if not re.fullmatch("[a-z0-9]+(-[a-z0-9]+)*", folder.name):
+          for name in sorted(folders):
+              if not re.fullmatch("[a-z0-9]+(-[a-z0-9]+)*", name):
                   sys.exit("::error::fixture folder is not lower-case kebab-case")
-              files = {path.name for path in folder.iterdir()}
+              folder = Path("fixtures/reference", name)
+              files = {path.name for path in folder.glob("*")}
               tools = [tool for tool, required in projects.items() if required & files]
               if len(tools) != 1 or not all((folder / f).is_file() for f in projects[tools[0]]):
-                  sys.exit(f"::error::{folder.name} needs exactly one complete fixture project")
-              fixtures.append({"fixture": folder.name, "tool": tools[0]})
+                  sys.exit(f"::error::{name} needs exactly one complete fixture project")
+              fixtures.append({"fixture": name, "tool": tools[0]})
 
           result = json.dumps(fixtures)
           print("fixtures:", result)

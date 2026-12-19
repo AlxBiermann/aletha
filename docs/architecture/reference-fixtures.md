@@ -337,9 +337,10 @@ root workspace still contains only `packages/*`. No agent hints belong in the ap
 - **Discovery.** `fixtures.yml` checks out `fixtures/reference/*/package.json` and
   `fixtures/reference/*/pyproject.toml` with their lockfiles and the pnpm workspace file.
   A lower-case kebab-case folder must hold one complete set: `package.json`, `pnpm-workspace.yaml`
-  and `pnpm-lock.yaml` select pnpm; `pyproject.toml` and `uv.lock` select uv. Mixed or incomplete
-  sets fail discovery. Git modes expose symlinks and submodules even where the sparse checkout
-  hides them; neither is allowed under `fixtures/reference/`. Both matrices use that same list.
+  and `pnpm-lock.yaml` select pnpm; `pyproject.toml` and `uv.lock` select uv. Mixed, incomplete
+  or missing sets fail discovery. Discovery reads all fixture folders from Git's index, so even
+  removing both Python project files cannot hide an app from the sparse checkout's checks.
+  Symlinks and submodules are refused under `fixtures/reference/`. Both matrices use the same list.
   Each subsequent stack adds its own manifest and installer together.
 - **Ownership.** Add each stack's manifest and lockfile patterns to `.aletha/policy.json` and
   regenerate `.github/CODEOWNERS` with `node tools/gate/checks/codeowners.mjs --write`. For uv
