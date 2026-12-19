@@ -22,6 +22,8 @@ import { checkBundle } from "./check.ts";
 import { executeProof } from "./proof.ts";
 import { branchChangeKey, mergeBase } from "./change-key.ts";
 import { rewriteReason } from "./rewrite.ts";
+import { auditCommand } from "./audit.ts";
+import type { EvidenceAdvisor } from "./audit.ts";
 import { EvidenceFailure, shortHead, shownPath, sourceHash, ticketBranch } from "./repo.ts";
 
 export { appendRound } from "./rounds.ts";
@@ -41,6 +43,14 @@ export type {
   EvidenceAuditPreparation,
   EvidenceAuditSkipped,
 } from "./audit-source.ts";
+// The evidence audit (#1110): the advisor comes from program.ts, never from an import here.
+export { auditEvidence } from "./audit.ts";
+export type {
+  EvidenceAdvisor,
+  EvidenceAuditCall,
+  EvidenceAuditInput,
+  EvidenceAuditReport,
+} from "./audit.ts";
 
 const USAGE = `usage:
   aletha evidence run <P-id> "<claim>" [--expect-exit <n>] [--expect-output <regex>] -- <command…>
@@ -48,7 +58,8 @@ const USAGE = `usage:
   aletha evidence check
   aletha evidence summary
   aletha evidence artifacts <P-id>
-  aletha evidence page`;
+  aletha evidence page
+  aletha evidence audit [<issue>] [--allow-hosted-transcripts]`;
 
 /** The refusal off a ticket branch; `pattern` is `<branchPrefix><N>-…`. */
 function noBranch(pattern: string): string {
@@ -305,11 +316,11 @@ function exitCodeOf(name: string, action: () => number): number {
 }
 
 /**
- * `aletha evidence run|check|rerun|summary|artifacts|page`. `run` takes its arguments verbatim (`passThroughOptions`),
+ * `aletha evidence run|check|rerun|summary|artifacts|page|audit`. `run` takes its arguments verbatim (`passThroughOptions`),
  * so `--` and the command's own flags reach `parseRunArgs`; that needs positional options on every
- * ancestor command.
+ * ancestor command. `audit` asks `advise`, which only program.ts supplies.
  */
-export function evidenceCommand(): Command {
+export function evidenceCommand(advise: EvidenceAdvisor): Command {
   const evidence = new Command("evidence")
     .description(
       "capture and re-run proof runs in .aletha/evidence/<N>/ of a ticket branch (<N> after policy.branchPrefix), under the state root: the work tree, or its local folder in local mode",
@@ -367,5 +378,5 @@ export function evidenceCommand(): Command {
     .action(() => {
       process.exitCode = exitCodeOf("page", buildEvidencePage);
     });
-  return evidence;
+  return evidence.addCommand(auditCommand(advise));
 }

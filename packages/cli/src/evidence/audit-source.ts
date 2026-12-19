@@ -98,6 +98,16 @@ export interface EvidenceAuditSkipped {
   readonly skipped: string;
 }
 
+/**
+ * A preparation with the base policy it was checked against, for the audit's own dispatch
+ * (`audit.ts`): `decide` takes that policy, and reading it again could read another one. Never
+ * printed, sent or returned by the package.
+ */
+export interface TrustedEvidenceAudit {
+  readonly preparation: EvidenceAuditPreparation;
+  readonly policy: Policy;
+}
+
 /** A scan that could not finish: nothing is released. */
 class ScanIncomplete extends Error {}
 
@@ -350,6 +360,14 @@ function prepared(head: Head, issue: number, scan: Scan) {
 export function prepareEvidenceAudit(
   options: EvidenceAuditOptions,
 ): EvidenceAuditPreparation | EvidenceAuditSkipped {
+  const result = prepareTrustedEvidenceAudit(options);
+  return "skipped" in result ? result : result.preparation;
+}
+
+/** `prepareEvidenceAudit` with the checked base policy beside the preparation. */
+export function prepareTrustedEvidenceAudit(
+  options: EvidenceAuditOptions,
+): TrustedEvidenceAudit | EvidenceAuditSkipped {
   const context = contextSkip(options.env);
   if (context !== null) return { skipped: context };
   const head = resolveHead(options.cwd, options.env);
@@ -361,7 +379,8 @@ export function prepareEvidenceAudit(
   try {
     const result = prepared(head, issue, scanner(options.extraScan));
     if (typeof result === "string") return { skipped: result };
-    return { issue, commit: head.commit, ...result, destination: opted.to };
+    const preparation = { issue, commit: head.commit, ...result, destination: opted.to };
+    return { preparation, policy: opted.policy };
   } catch (error) {
     if (error instanceof ScanIncomplete) return { skipped: SKIP.incomplete };
     throw error;

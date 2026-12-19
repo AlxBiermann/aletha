@@ -253,8 +253,8 @@
 - **Evidence audit inputs (#1109, H-3, K-3).** `prepareEvidenceAudit({ cwd, env, issue?,
 authorizeHosted?, extraScan? })` (`packages/cli/src/evidence/audit-source.ts`, exported by
   `@aletha/cli`) prepares the questions of #1108 for a ticket's committed proof runs and sends
-  nothing: no command calls it yet, and it registers no command, runs no proof, fetches nothing
-  and imports no provider. It returns the questions with local metadata that never enters a
+  nothing: only `aletha evidence audit` (below) sends what it released, and it registers no
+  command, runs no proof, fetches nothing and imports no provider. It returns the questions with local metadata that never enters a
   request (`issue`, `commit`, the proof ids, `digest`: sha256 over the exact bytes of
   `evidence.json` and each transcript with path and size, and `destination`), or `{ skipped }`
   with a fixed reason that never quotes an input or an error. **Trust.** Only the policy
@@ -294,3 +294,34 @@ authorizeHosted?, extraScan? })` (`packages/cli/src/evidence/audit-source.ts`, e
   search that does not finish skips the result. **Limits.** A pattern scan finds known token
   shapes only: a clean scan is no permission to disclose a transcript and no proof that it holds
   no secret. The digest binds a later use to the bytes, not to anyone's approval.
+- **Evidence audit (#1110, H-3, K-3).** `aletha evidence audit [<issue>]
+[--allow-hosted-transcripts]` (`packages/cli/src/evidence/audit.ts`) asks, advice only, whether
+  each committed transcript demonstrates its claim. **Invocation.** Only an explicit call: no
+  gate row, hook, workflow, `ship`, proof or other command asks, and the inputs above skip in a
+  proof run, the gate, CI and local task mode. The advisor is #228's `decide`, injected where
+  `program.ts` composes the commands; `evidence/index.ts`, which the gate imports, gets it as an
+  argument, so `gate:boundaries` keeps decision code out of the gate's, ratchet's and map's
+  reach. The preparation hands the checked base policy to the action internally
+  (`prepareTrustedEvidenceAudit`), so nothing is read again between release and dispatch; the
+  policy is never printed, sent or returned. **Consent.** The opt-in is the base policy's
+  `decisionModel`. A hosted provider receives the three data fields of each question (the claim,
+  the command and the transcript excerpt of #1108) only when the caller passes
+  `--allow-hosted-transcripts` on that call; configuration, credentials, the record or automation
+  never imply it. A loopback `local` provider needs no flag. **Dispatch.** One request per proof,
+  sequentially in numeric id order, each with `decide`'s deadline; a stored command never runs.
+  Each answer is read back to the proof its request was about (#1108's `readEvidenceSupport`); a
+  timeout, an HTTP error, a malformed reply or a wrong answer name skips that proof only, never a
+  default score. `not configured`, `no access` and `invalid policy` from `decide` skip the whole
+  audit before any request leaves. **Output.** Exit 0 for every outcome; one stdout line per proof,
+  `<P-id> supported|unsure|not shown p=<p>` (classified on the full probability, shown to two
+  places) or `<P-id> skipped: <reason>`, or one `skipped: <reason>` when nothing is asked; on
+  stderr one `decision:` line per score with the answering model, `[redacted]` unless a plain ID
+  that repeats nothing sent. No reply, error text, state or key is printed. `auditEvidence` of
+  `@aletha/cli` returns the same results with unrounded probabilities, tied to the commit and
+  digest, and one entry per answered call (an `unsure` too) with the answering model and its
+  input tokens, for #1102: no ledger, no price. A score changes no record, check, review, merge
+  decision, level or protection. **Limits.** The scan finds known token shapes only, so a clean
+  scan is no permission to disclose; the excerpt may leave out the lines that matter; a model's
+  number is advice for ordering and review, never evidence of success (#232). The scan and the
+  request are built by the CLI that runs: run a trusted, installed `aletha`, since a branch's own
+  build decides what it scans and sends. This repository is opted out (no `decisionModel`).

@@ -3,7 +3,7 @@ import { Command } from "commander";
 // reports this version without a package.json next to it.
 import packageJson from "../package.json" with { type: "json" };
 import { correctCommand } from "./correct/index.ts";
-import { decideCommand } from "./decide/index.ts";
+import { decide, decideCommand } from "./decide/index.ts";
 import { evidenceCommand } from "./evidence/index.ts";
 import { gateCommand } from "./gate/index.ts";
 import { hookCommand } from "./hook/index.ts";
@@ -23,7 +23,10 @@ import { usageCommand } from "./usage/index.ts";
 import { verifyCommand } from "./verify-skill/index.ts";
 import { driveCommand } from "./verify/index.ts";
 
-/** Builds the `aletha` command tree. Options are positional, so `evidence run` gets `--` as is. */
+/**
+ * Builds the `aletha` command tree. Options are positional, so `evidence run` gets `--` as is.
+ * `evidence audit` gets `decide` here, so no module the gate imports reaches decision code.
+ */
 export function createProgram(): Command {
   const { version } = packageJson;
   return new Command("aletha")
@@ -33,7 +36,7 @@ export function createProgram(): Command {
     .addCommand(correctCommand())
     .addCommand(decideCommand())
     .addCommand(driveCommand())
-    .addCommand(evidenceCommand())
+    .addCommand(evidenceCommand(decide))
     .addCommand(gateCommand())
     .addCommand(hookCommand())
     .addCommand(initCommand())
