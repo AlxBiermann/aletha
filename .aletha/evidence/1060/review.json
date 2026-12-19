@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "issue": 1060,
+  "reviewer": "omp task Review1060",
+  "changedHash": "bf9a7c221221a5c4b5a7939c24113d9755fd64d037d71e998bac4e32b6f0572d",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "docs/architecture/ratchet.md",
+      "line": 469,
+      "summary": "The owner's byte-for-byte comparison reads reproduced.json, but the documented planner writes proposal.json; explicitly redirect the independent planner rerun to reproduced.json before invoking cmp.",
+      "resolution": "fixed"
+    }
+  ]
+}

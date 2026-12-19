@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "issue": 1060,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The original judge rejects a local increase; the reviewed ESLint threshold admits exactly [5, 4]",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/ratchet-upgrade.test.ts -t 'reviewed ESLint threshold'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1060/P1.txt",
+      "sourceHash": "f5cbc7551909540eb70836cba56de72250596dc6c6010f91d8544a50754c00bd",
+      "changeHash": "bf9a7c221221a5c4b5a7939c24113d9755fd64d037d71e998bac4e32b6f0572d"
+    },
+    {
+      "id": "P2",
+      "claim": "Ruff admits tracked nested packages but not root output; a pin alone adds notebook coverage on unchanged sources",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/ratchet-upgrade.test.ts -t 'reviewed SARIF upgrade'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1060/P2.txt",
+      "sourceHash": "f5cbc7551909540eb70836cba56de72250596dc6c6010f91d8544a50754c00bd",
+      "changeHash": "bf9a7c221221a5c4b5a7939c24113d9755fd64d037d71e998bac4e32b6f0572d"
+    },
+    {
+      "id": "P3",
+      "claim": "Static never starts exec; each phase rejects wrong or missing output despite cached reports",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/ratchet-upgrade.test.ts -t 'reviewed upgrade across phases'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1060/P3.txt",
+      "sourceHash": "f5cbc7551909540eb70836cba56de72250596dc6c6010f91d8544a50754c00bd",
+      "changeHash": "bf9a7c221221a5c4b5a7939c24113d9755fd64d037d71e998bac4e32b6f0572d"
+    },
+    {
+      "id": "P4",
+      "claim": "The base rejects self-approval, gate edits, hidden source, padding, a spent proposal and later code growth",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/ratchet-upgrade.test.ts -t 'base judge refuses'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1060/P4.txt",
+      "sourceHash": "f5cbc7551909540eb70836cba56de72250596dc6c6010f91d8544a50754c00bd",
+      "changeHash": "bf9a7c221221a5c4b5a7939c24113d9755fd64d037d71e998bac4e32b6f0572d"
+    }
+  ]
+}
