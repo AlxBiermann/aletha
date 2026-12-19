@@ -14,9 +14,9 @@ lines synthetic held-out band=0.30-0.70: n=2 corrections=1 non-corrections=0 amb
 lines true dev band=0.05-0.95: n=45 corrections=1 non-corrections=39 ambiguous=5 yes=0 unsure=13 no=32 unavailable=0 added=0 not-added=45 positives not added=1 false-positives=0 clear-no misses=0
 lines true dev band=0.10-0.90: n=45 corrections=1 non-corrections=39 ambiguous=5 yes=1 unsure=12 no=32 unavailable=0 added=1 not-added=44 positives not added=0 false-positives=0 clear-no misses=0
 lines true dev band=0.30-0.70: n=45 corrections=1 non-corrections=39 ambiguous=5 yes=1 unsure=12 no=32 unavailable=0 added=1 not-added=44 positives not added=0 false-positives=0 clear-no misses=0
-lines true held-out band=0.05-0.95: n=17 corrections=0 non-corrections=16 ambiguous=1 yes=0 unsure=1 no=16 unavailable=0 added=0 not-added=17 positives not added=0 false-positives=0 clear-no misses=0
-lines true held-out band=0.10-0.90: n=17 corrections=0 non-corrections=16 ambiguous=1 yes=1 unsure=0 no=16 unavailable=0 added=1 not-added=16 positives not added=0 false-positives=0 clear-no misses=0
-lines true held-out band=0.30-0.70: n=17 corrections=0 non-corrections=16 ambiguous=1 yes=1 unsure=0 no=16 unavailable=0 added=1 not-added=16 positives not added=0 false-positives=0 clear-no misses=0
+lines true held-out band=0.05-0.95: n=17 corrections=0 non-corrections=16 ambiguous=1 yes=0 unsure=1 no=16 unavailable=0 added=0 not-added=17 positives not added=0 false-positives=0 clear-no misses=not measured (no labelled correction answered)
+lines true held-out band=0.10-0.90: n=17 corrections=0 non-corrections=16 ambiguous=1 yes=1 unsure=0 no=16 unavailable=0 added=1 not-added=16 positives not added=0 false-positives=0 clear-no misses=not measured (no labelled correction answered)
+lines true held-out band=0.30-0.70: n=17 corrections=0 non-corrections=16 ambiguous=1 yes=1 unsure=0 no=16 unavailable=0 added=1 not-added=16 positives not added=0 false-positives=0 clear-no misses=not measured (no labelled correction answered)
 reviews proxy dev band=none: n=9 corrections=7 non-corrections=2 ambiguous=0 unavailable=9 (not asked: no attached hunk)
 reviews proxy held-out band=none: n=7 corrections=6 non-corrections=0 ambiguous=1 unavailable=7 (not asked: no attached hunk)
 reviews synthetic dev band=0.05-0.95: n=2 corrections=1 non-corrections=1 ambiguous=0 yes=0 unsure=2 no=0 unavailable=0 retained=2 excluded=0 false-positives=0 clear-no misses=0
@@ -26,9 +26,18 @@ reviews synthetic held-out band=0.05-0.95: n=2 corrections=1 non-corrections=1 a
 reviews synthetic held-out band=0.10-0.90: n=2 corrections=1 non-corrections=1 ambiguous=0 yes=0 unsure=2 no=0 unavailable=0 retained=2 excluded=0 false-positives=0 clear-no misses=0
 reviews synthetic held-out band=0.30-0.70: n=2 corrections=1 non-corrections=1 ambiguous=0 yes=1 unsure=1 no=0 unavailable=0 retained=2 excluded=0 false-positives=0 clear-no misses=0
 reviews true: n=0 not measured (no GitHub review thread start in the corpus)
-measured clear-no misses band=0.30-0.70: not measured (origin synthetic: no approved independent recording)
-measured clear-no misses band=0.10-0.90: not measured (origin synthetic: no approved independent recording)
-measured clear-no misses band=0.05-0.95: not measured (origin synthetic: no approved independent recording)
+measured clear-no misses lines dev band=0.30-0.70: not measured (origin synthetic: no approved independent recording)
+measured clear-no misses lines dev band=0.10-0.90: not measured (origin synthetic: no approved independent recording)
+measured clear-no misses lines dev band=0.05-0.95: not measured (origin synthetic: no approved independent recording)
+measured clear-no misses lines held-out band=0.30-0.70: not measured (origin synthetic: no approved independent recording)
+measured clear-no misses lines held-out band=0.10-0.90: not measured (origin synthetic: no approved independent recording)
+measured clear-no misses lines held-out band=0.05-0.95: not measured (origin synthetic: no approved independent recording)
+measured clear-no misses reviews dev band=0.30-0.70: not measured (origin synthetic: no approved independent recording)
+measured clear-no misses reviews dev band=0.10-0.90: not measured (origin synthetic: no approved independent recording)
+measured clear-no misses reviews dev band=0.05-0.95: not measured (origin synthetic: no approved independent recording)
+measured clear-no misses reviews held-out band=0.30-0.70: not measured (origin synthetic: no approved independent recording)
+measured clear-no misses reviews held-out band=0.10-0.90: not measured (origin synthetic: no approved independent recording)
+measured clear-no misses reviews held-out band=0.05-0.95: not measured (origin synthetic: no approved independent recording)
 
  ↓ |spawning| packages/cli/src/correct/screen-replay.test.ts > frozen screening corpus > verifies provenance, digests, labels and the whole-group hold-out of both source families
  ↓ |spawning| packages/cli/src/correct/screen-replay.test.ts > frozen screening corpus > builds each batch from exactly one commit or pull request, never from a proxy
@@ -37,23 +46,28 @@ measured clear-no misses band=0.05-0.95: not measured (origin synthetic: no appr
  ↓ |spawning| packages/cli/src/correct/screen-replay.test.ts > screening replay refusals > refuses an altered projection under its old digest before anything is asked and without a score
  ↓ |spawning| packages/cli/src/correct/screen-replay.test.ts > screening replay refusals > refuses an altered projection frozen again before anything is asked and without a score
  ↓ |spawning| packages/cli/src/correct/screen-replay.test.ts > screening replay refusals > refuses a duplicate id before anything is asked and without a score
+ ↓ |spawning| packages/cli/src/correct/screen-replay.test.ts > screening replay refusals > refuses a commit split over two groups before anything is asked and without a score
+ ↓ |spawning| packages/cli/src/correct/screen-replay.test.ts > screening replay refusals > refuses a group named after another commit before anything is asked and without a score
  ↓ |spawning| packages/cli/src/correct/screen-replay.test.ts > screening replay refusals > refuses a missing recording before anything is asked and without a score
  ↓ |spawning| packages/cli/src/correct/screen-replay.test.ts > screening replay refusals > refuses an extra recording before anything is asked and without a score
  ↓ |spawning| packages/cli/src/correct/screen-replay.test.ts > screening replay refusals > refuses two swapped recordings before anything is asked and without a score
  ↓ |spawning| packages/cli/src/correct/screen-replay.test.ts > screening replay refusals > refuses a stale recording before anything is asked and without a score
  ↓ |spawning| packages/cli/src/correct/screen-replay.test.ts > screening replay refusals > refuses a reply of another model before anything is asked and without a score
  ↓ |spawning| packages/cli/src/correct/screen-replay.test.ts > screening replay refusals > refuses a recording of another model before anything is asked and without a score
+ ↓ |spawning| packages/cli/src/correct/screen-replay.test.ts > screening replay refusals > refuses a status the client retries before anything is asked and without a score
  ↓ |spawning| packages/cli/src/correct/screen-replay.test.ts > screening replay refusals > refuses a missing question before anything is asked and without a score
  ↓ |spawning| packages/cli/src/correct/screen-replay.test.ts > screening replay refusals > refuses a wrong answer type before anything is asked and without a score
+ ↓ |spawning| packages/cli/src/correct/screen-replay.test.ts > screening replay refusals > refuses a body that changes at send time instead of counting it unavailable
+ ↓ |spawning| packages/cli/src/correct/screen-replay.test.ts > screening replay refusals > refuses a skipped batch whose recording answers it instead of counting it unavailable
  ↓ |spawning| packages/cli/src/correct/screen-replay.test.ts > screening replay refusals > refuses repository text on the loopback control before anything is asked
  ↓ |spawning| packages/cli/src/correct/screen-replay.test.ts > screening replay refusals > refuses observations that leave out an item: no partial score
  ↓ |spawning| packages/cli/src/correct/screen-replay.test.ts > count missed corrections > counts each outcome apart and moves only at the band boundaries
  ↓ |spawning| packages/cli/src/correct/screen-replay.test.ts > count missed corrections > measures misses only from approved recordings of answered labelled corrections
- ✓ |spawning| packages/cli/src/correct/screen-replay.test.ts > frozen screening replay > replays the frozen corpus twice to the same aggregate, printed by provenance only 40ms
- ✓ |spawning| packages/cli/src/correct/screen-replay.test.ts > frozen screening replay > sends the synthetic controls' expected requests, keyless, to a loopback stub through the local adapter 44ms
+ ✓ |spawning| packages/cli/src/correct/screen-replay.test.ts > frozen screening replay > replays the frozen corpus twice to the same aggregate, printed by provenance only 20ms
+ ✓ |spawning| packages/cli/src/correct/screen-replay.test.ts > frozen screening replay > sends the synthetic controls' expected requests, keyless, to a loopback stub through the local adapter 19ms
 
  Test Files  1 passed (1)
-      Tests  2 passed | 19 skipped (21)
-   Start at  00:37:40
-   Duration  632ms (import 46%, transform 35%, tests 17%, worker 1%)
+      Tests  2 passed | 24 skipped (26)
+   Start at  00:52:06
+   Duration  268ms (import 48%, transform 33%, tests 18%, worker 1%)
 
