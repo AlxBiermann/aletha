@@ -252,10 +252,28 @@ function rolldownVersion(root) {
   return existsSync(manifest) ? JSON.parse(readFileSync(manifest, "utf8")).version : null;
 }
 
+/**
+ * The codes of a path lookup that cannot resolve the path: missing, not a directory, a link loop,
+ * no access, too long, or a name no file can have (a NUL byte, as in a bundler's virtual module).
+ */
+const UNRESOLVED = new Set([
+  "ENOENT",
+  "ENOTDIR",
+  "ELOOP",
+  "EACCES",
+  "ENAMETOOLONG",
+  "ERR_INVALID_ARG_VALUE",
+]);
+
+/**
+ * `path` with its links resolved, or `path` itself when its lookup fails with a code of
+ * `UNRESOLVED`; any other failure propagates.
+ */
 function real(path) {
   try {
     return realpathSync(path);
-  } catch {
+  } catch (error) {
+    if (!UNRESOLVED.has(error.code)) throw error;
     return path;
   }
 }
