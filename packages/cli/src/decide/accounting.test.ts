@@ -329,34 +329,51 @@ describe("bound advisory context", () => {
     "target mismatch",
     "workspace decide",
     "changed ticket mid-flight",
-  ] as const)("%s leaves the unrelated ticket empty", async (situation) => {
+  ] as const)(
+    "%s, then ticket 8 checked out mid-flight, leaves ticket 8 empty",
+    async (situation) => {
+      const { home, tree, env } = ticketRepo();
+      if (situation === "detached HEAD") git(tree, env, "switch", "-q", "--detach");
+      if (situation === "ordinary branch") git(tree, env, "switch", "-qc", "topic");
+      if (situation === "workspace decide") git(tree, env, "switch", "-q", UNRELATED);
+      const ticket = situation === "target mismatch" ? { ticket: 8 } : {};
+      const call = invocation({ cwd: tree, env, home, ...ticket });
+      const held: ((response: Response) => void)[] = [];
+      const fetcher = vi.fn<typeof fetch>().mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            held.push(resolve);
+          }),
+      );
+      const asked = situation === "workspace decide" ? decide : call.decide;
+      const first = asked(local(), {}, probe, fetcher);
+      // The first reply is still awaited: a second decision of the same invocation starts on 8.
+      git(tree, env, "switch", "-q", UNRELATED);
+      const second = asked(local(), {}, probe, fetcher);
+      for (const release of held) release(Response.json(reply));
+      const advice = expect.objectContaining({ model: MODEL, answers: answered }) as unknown;
+      expect(await Promise.all([first, second])).toEqual([advice, advice]);
+      expect(fetcher).toHaveBeenCalledTimes(2);
+      const moved = situation === "changed ticket mid-flight";
+      expect(staged(tree).map(({ call: { issue } }) => issue)).toEqual(moved ? [7, 7] : []);
+      if (situation !== "workspace decide")
+        expect(call.accounting()).toBe(moved ? "staged" : "unattached");
+      expect(record(tree, env).stdout).not.toContain("advisory");
+      expect(existsSync(join(tree, ".aletha/evidence/8"))).toBe(false);
+      git(tree, env, "switch", "-q", TICKET);
+      expect(record(tree, env).stdout.includes("2 advisory calls imported")).toBe(moved);
+    },
+  );
+
+  it.each([
+    [7, "staged", 1],
+    [0, "unattached", 0],
+    [7.5, "unattached", 0],
+  ] as const)("an explicit ticket %s on ticket branch 7 is %s", async (ticket, status, count) => {
     const { home, tree, env } = ticketRepo();
-    if (situation === "detached HEAD") git(tree, env, "switch", "-q", "--detach");
-    if (situation === "ordinary branch") git(tree, env, "switch", "-qc", "topic");
-    if (situation === "workspace decide") git(tree, env, "switch", "-q", UNRELATED);
-    const ticket = situation === "target mismatch" ? { ticket: 8 } : {};
-    const call = invocation({ cwd: tree, env, home, ...ticket });
-    let release: (response: Response) => void = () => undefined;
-    const fetcher = vi.fn<typeof fetch>().mockReturnValue(
-      new Promise((resolve) => {
-        release = resolve;
-      }),
-    );
-    const asked = situation === "workspace decide" ? decide : call.decide;
-    const advice = asked(local(), {}, probe, fetcher);
-    if (situation === "changed ticket mid-flight") git(tree, env, "switch", "-q", UNRELATED);
-    release(Response.json(reply));
-    expect(await advice).toMatchObject({ model: MODEL, answers: answered });
-    expect(fetcher).toHaveBeenCalledOnce();
-    const moved = situation === "changed ticket mid-flight";
-    expect(staged(tree).map(({ call: { issue } }) => issue)).toEqual(moved ? [7] : []);
-    if (situation !== "workspace decide")
-      expect(call.accounting()).toBe(moved ? "staged" : "unattached");
-    git(tree, env, "switch", "-q", UNRELATED);
-    expect(record(tree, env).stdout).not.toContain("advisory");
-    expect(existsSync(join(tree, ".aletha/evidence/8"))).toBe(false);
-    git(tree, env, "switch", "-q", TICKET);
-    expect(record(tree, env).stdout.includes("1 advisory call imported")).toBe(moved);
+    const call = invocation({ cwd: tree, env, home, ticket });
+    await call.decide(local(), {}, probe, stub());
+    expect([call.accounting(), staged(tree).length]).toEqual([status, count]);
   });
 
   it("a caller's GIT_DIR of another ticket's repository leaves both unattached", async () => {

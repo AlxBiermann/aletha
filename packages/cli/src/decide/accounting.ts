@@ -35,48 +35,62 @@ export interface Accounting {
   readonly status: () => AccountingStatus;
 }
 
-/** The ticket context of the work tree around `cwd`, or null: unattached, nothing is staged. */
-function bind(context: InvocationContext): AdvisoryBinding | null {
-  const { cwd, ticket } = context;
-  if (ticket !== undefined && !(Number.isSafeInteger(ticket) && ticket > 0)) return null;
+/** A ticket context to stage for, or why there is none; final for the invocation once read. */
+type Bound = AdvisoryBinding | "unattached" | "failed";
+
+/**
+ * The ticket context of the work tree around `cwd`: `unattached` when there is none, `failed`
+ * when the file system or the OS refused to tell (nothing is staged).
+ */
+function workContext({ cwd, env: callerEnv, home }: InvocationContext): Bound {
   // Git variables of the caller (a hook's `GIT_DIR`) would bind another repository than the work
   // tree the command resolved; `workTreeTop` drops them for the same reason.
   const env = Object.fromEntries(
-    Object.entries(context.env).filter(([key]) => !key.startsWith("GIT_")),
+    Object.entries(callerEnv).filter(([key]) => !key.startsWith("GIT_")),
   );
-  let top: string;
   try {
-    top = workTreeTop(cwd, { env });
+    const top = workTreeTop(cwd, { env });
+    return bindAdvisoryUsage({ cwd: top, env, ...(home && { home }) }) ?? "unattached";
   } catch (error) {
-    if (error instanceof LocalError) return null;
+    if (error instanceof LocalError) return "unattached";
+    // A folder gone between git's answer and its real path, a home the OS cannot name.
+    if (error instanceof Error && "code" in error) return "failed";
     throw error;
   }
-  const binding = bindAdvisoryUsage({ cwd: top, env, ...(context.home && { home: context.home }) });
-  if (binding === null || (ticket !== undefined && binding.issue !== ticket)) return null;
-  return binding;
+}
+
+/** The work context, `unattached` when an explicit ticket is invalid or not the checked-out one. */
+function bind(context: InvocationContext): Bound {
+  const { ticket } = context;
+  if (ticket !== undefined && !(Number.isSafeInteger(ticket) && ticket > 0)) return "unattached";
+  const bound = workContext(context);
+  if (typeof bound === "string" || ticket === undefined || bound.issue === ticket) return bound;
+  return "unattached";
 }
 
 /**
  * The accounting of one invocation in `context`. Nothing is read before `observer()` runs, and
- * nothing is written before a dispatch settles. A staging refusal or failure only sets `failed`:
- * the decision client never awaits the observer and never sees its outcome.
+ * nothing is written before a dispatch settles. The context is read once: an unattached
+ * invocation stays unattached, whatever is checked out later, and a bound one keeps its ticket. A
+ * staging refusal or failure only sets `failed`: the decision client never awaits the observer
+ * and never sees its outcome.
  */
 export function accounting(context: InvocationContext): Accounting {
-  let binding: AdvisoryBinding | null | undefined;
+  let bound: Bound | undefined;
   let status: AccountingStatus = "idle";
   const observe: DispatchObserver = (usage) => {
-    if (binding === null || binding === undefined) {
-      status = "unattached";
+    if (bound === undefined || typeof bound === "string") {
+      status = bound ?? "unattached";
       return;
     }
     const before = status;
     // A throw of `stage` leaves this, and the observer's caller discards the throw.
     status = "failed";
-    if (binding.stage(usage) === "staged" && before !== "failed") status = "staged";
+    if (bound.stage(usage) === "staged" && before !== "failed") status = "staged";
   };
   return {
     observer() {
-      binding ??= bind(context);
+      bound ??= bind(context);
       return observe;
     },
     status: () => status,

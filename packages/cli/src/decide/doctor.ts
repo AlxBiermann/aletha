@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { onOneLine, readNoul, type DecisionResult, type Policy } from "@aletha/core";
 import { LocalError, localFolder, stateRoot, workTreeTop } from "../local/index.ts";
 import { DEFAULT_POLICY_PATH, readPolicyFile } from "../policy/index.ts";
+import type { AccountingStatus } from "./accounting.ts";
 
 const probe = {
   state: "The sky is blue.",
@@ -16,7 +17,7 @@ interface Invocation {
     env: NodeJS.ProcessEnv,
     request: typeof probe,
   ) => Promise<DecisionResult | { skipped: string }>;
-  readonly accounting: () => string;
+  readonly accounting: () => AccountingStatus;
 }
 
 type PolicyLocation = "work tree root" | "repository's local folder";

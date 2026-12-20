@@ -1,6 +1,6 @@
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
@@ -60,9 +60,20 @@ function ticketRepo(decisionModel) {
   return { cwd, env };
 }
 
-async function run(label, decisionModel, exit, expected) {
+/** How many calls are staged under the work tree: none when the folder is missing or no folder. */
+function stagedCalls(cwd) {
+  const root = join(cwd, PENDING);
+  if (!existsSync(root) || !statSync(root).isDirectory()) return 0;
+  return readdirSync(root).reduce(
+    (count, binding) => count + readdirSync(join(root, binding)).length,
+    0,
+  );
+}
+
+/** `aletha decide doctor` in a fresh ticket repo; `prepare(cwd, env)` first, naming what it did. */
+async function run(label, decisionModel, exit, expected, prepare = () => `on ${BRANCH}`) {
   const { cwd, env } = ticketRepo(decisionModel);
-  console.log(`## ${label}\n$ aletha decide doctor   (on ${BRANCH})`);
+  console.log(`## ${label}\n$ aletha decide doctor   (${prepare(cwd, env)})`);
   const child = spawn(process.execPath, [BIN, "decide", "doctor"], { cwd, env });
   let out = "";
   let err = "";
@@ -82,15 +93,17 @@ async function run(label, decisionModel, exit, expected) {
 }
 
 /**
- * Imports what the run staged with `usage record --allow-none`, the one importer, and checks that
- * ticket 7's usage file then holds exactly `expected` (calls without ID and time), nothing else.
+ * Imports what the run staged with `usage record --allow-none` on ticket branch 7, the one
+ * importer, and checks that ticket 7's usage file then holds exactly `expected` (calls without ID
+ * and time), nothing else, and that the import sent no request.
  */
-function recorded(label, { cwd, env }, expected) {
-  const staged = existsSync(join(cwd, PENDING));
-  if (staged !== expected.length > 0) {
-    throw new DriveFailure(`${label}: expected ${expected.length > 0 ? "a" : "no"} staged call`);
+function recorded(label, { cwd, env }, expected, requests) {
+  const sent = requests.length;
+  if (stagedCalls(cwd) !== expected.length) {
+    throw new DriveFailure(`${label}: expected ${expected.length} staged calls`);
   }
-  console.log("$ aletha usage record --allow-none");
+  gitIn(cwd, env, ["switch", "-q", BRANCH]);
+  console.log(`$ aletha usage record --allow-none   (on ${BRANCH})`);
   const result = spawnSync(process.execPath, [BIN, "usage", "record", "--allow-none"], {
     cwd,
     env,
@@ -115,6 +128,7 @@ function recorded(label, { cwd, env }, expected) {
       `${label}: expected exit 0 and ${LEDGER} to hold ${JSON.stringify(expected)}`,
     );
   }
+  if (requests.length !== sent) throw new DriveFailure(`${label}: usage record sent a request`);
   console.log("");
 }
 
@@ -169,7 +183,7 @@ export default async function drive() {
     const local = { provider: "local", model: "kev-latest", baseUrl: url };
     const off = await run("off", null, 0, "decision model: not configured\n");
     if (requests.length !== 0) throw new DriveFailure("off: unexpected request");
-    recorded("off", off, []);
+    recorded("off", off, [], requests);
     const hosted = { provider: "typesafe", model: "jev-1.14.0" };
     const keyless = await run(
       "no access",
@@ -178,16 +192,34 @@ export default async function drive() {
       "decision model: typesafe jev-1.14.0: no access\nfix: set TYPESAFE_API_KEY and retry aletha decide doctor\n",
     );
     if (requests.length !== 0) throw new DriveFailure("no access: unexpected request");
-    recorded("no access", keyless, []);
-    const answered = await run(
-      "answered",
-      local,
-      0,
-      "decision model: local kev-latest: answered\ndecision: skyBlue = yes (model: kev-1.0)\n",
-    );
+    recorded("no access", keyless, [], requests);
+    const lines =
+      "decision model: local kev-latest: answered\ndecision: skyBlue = yes (model: kev-1.0)\n";
+    const answered = await run("answered", local, 0, lines);
     checkRequests("answered", requests, expected);
     const measured = { measurement: "measured", model: "kev-1.0", input: 9, output: 2 };
-    recorded("answered", answered, [{ ...call, ...measured }]);
+    recorded("answered", answered, [{ ...call, ...measured }], requests);
+    requests.length = 0;
+    const offTicket = await run("off a ticket branch", local, 0, lines, (cwd, env) => {
+      gitIn(cwd, env, ["switch", "-qc", "topic"]);
+      return "on topic, an ordinary branch";
+    });
+    checkRequests("off a ticket branch", requests, expected);
+    recorded("off a ticket branch", offTicket, [], requests);
+    requests.length = 0;
+    const unstaged = await run(
+      "staging refused",
+      local,
+      0,
+      `${lines}decision model: usage not staged\n`,
+      (cwd) => {
+        mkdirSync(join(cwd, ".aletha/.cache/usage"), { recursive: true });
+        writeFileSync(join(cwd, PENDING), "not a folder\n");
+        return `on ${BRANCH}, ${PENDING} a file`;
+      },
+    );
+    checkRequests("staging refused", requests, expected);
+    recorded("staging refused", unstaged, [], requests);
     requests.length = 0;
     status = 503;
     const unavailable = await run(
@@ -197,8 +229,7 @@ export default async function drive() {
       "decision model: local kev-latest: HTTP 503\nfix: check the provider service and configured model, then retry aletha decide doctor\n",
     );
     checkRequests("unavailable", requests, expected);
-    recorded("unavailable", unavailable, [{ ...call, measurement: "unknown" }]);
-    if (requests.length !== 1) throw new DriveFailure("usage record: unexpected request");
+    recorded("unavailable", unavailable, [{ ...call, measurement: "unknown" }], requests);
   } finally {
     const closed = once(server, "close");
     server.close();

@@ -47,10 +47,14 @@ the driver starts from `fixtures/decide/doctor-policy.json`, checks the off line
 a hosted model without a key (exit 1, no access), then supplies a loopback server on an
 OS-assigned port. It compares each POST with `doctor-request.json`, checks the path and absence of
 authorization, and serves `doctor-reply.json` for success (exit 0) or an HTTP 503 for refusal
-(exit 1 with a fix). After each run it runs `aletha usage record --allow-none` and checks ticket
-7's `.aletha/evidence/7/usage.jsonl`: absent after off and no access (nothing staged, no
-request), one measured call (`kev-1.0`, 9 in, 2 out) after the answer, one unknown call after the
-503, and no request from the import.
+(exit 1 with a fix). Two more answered runs change the setting: one on the ordinary branch
+`topic`, one with `.aletha/.cache/usage/pending` made a file, which adds only the stderr line
+`decision model: usage not staged` to the same exit and lines. After each run it counts the
+staged calls, then runs `aletha usage record --allow-none` on the ticket branch and checks ticket
+7's `.aletha/evidence/7/usage.jsonl`: absent after off, no access, the ordinary branch and the
+refused staging (nothing staged, and no request for the first two), one measured call
+(`kev-1.0`, 9 in, 2 out) after the answer, one unknown call after the 503, and no request from
+any import.
 
 ## Gotchas
 
