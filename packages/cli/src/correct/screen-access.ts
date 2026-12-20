@@ -64,6 +64,10 @@ const REFUSED = {
     `the decisionModel committed on ${MAIN} differs from the one on ${DEFAULT_BASE}`,
     `bring main up to date with origin/main, whose history collect reads, then capture again`,
   ],
+  noMain: [
+    `no valid ${DEFAULT_POLICY_PATH} committed on ${MAIN}`,
+    `bring main up to date with origin/main, whose history collect reads, then capture again`,
+  ],
   api: [
     "--api-url is not the GitHub API of the origin remote",
     "leave out --api-url: a capture asks https://api.github.com (a loopback stub only for tests)",
@@ -230,9 +234,8 @@ function trustedPolicy(top: string, git: Git): Policy | ScreenRefusal {
   const refused = optInRefusal(base);
   if (refused !== null || typeof base === "string") return refused ?? refusal(REFUSED.policy);
   const main = committedPolicy(git, MAIN);
-  if (typeof main === "string" || !sameModel(main.decisionModel, base.decisionModel)) {
-    return refusal(REFUSED.main);
-  }
+  if (typeof main === "string") return refusal(REFUSED.noMain);
+  if (!sameModel(main.decisionModel, base.decisionModel)) return refusal(REFUSED.main);
   const worked = readPolicyFile(policyFile);
   if (!("policy" in worked)) return refusal(REFUSED.invalid);
   return sameModel(worked.policy.decisionModel, base.decisionModel)

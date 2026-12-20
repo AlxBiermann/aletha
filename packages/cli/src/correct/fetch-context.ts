@@ -123,15 +123,16 @@ function destination(access: ScreenAccess, out: string, cwd: string): Destinatio
   return { path, shown: out, create, folder };
 }
 
-/** `text` in a new owner-only temp file `temp`, synced; its inode. */
-function writeTemp(temp: string, text: string): number {
+/** `text` in a new owner-only temp file `temp`, synced; its device and inode. */
+function writeTemp(temp: string, text: string): string {
   const flags = constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW;
   const fd = openSync(temp, flags, 0o600);
   try {
     fchmodSync(fd, 0o600);
     writeFileSync(fd, text);
     fsyncSync(fd);
-    return fstatSync(fd).ino;
+    const { dev, ino } = fstatSync(fd);
+    return `${String(dev)}:${String(ino)}`;
   } finally {
     closeSync(fd);
   }
@@ -148,18 +149,20 @@ function syncFolder(path: string): void {
 }
 
 /**
- * Links the temp file `temp` holding `text` to `dest`, never over anything, only while the
- * destination's folder is still the one checked before the fetch: a folder swapped for a link
- * meanwhile is refused before the write, and a link made through one is removed again.
+ * Links the temp file `temp` holding `text` to `dest`, never over anything, while the
+ * destination's folder is the one checked before the fetch: a swap detected right before the
+ * write is refused, and one detected after the link removes that link (same device and inode).
+ * Node has no `openat`, so a swap undone between the two checks goes unseen.
  */
 function linkInto(dest: Destination, temp: string, text: string): void {
   const folder = dirname(dest.path);
   const moved = () => refuse(`the folder of ${dest.shown} changed while fetching; nothing written`);
   if (realpathSync(folder) !== dest.folder) moved();
-  const ino = writeTemp(temp, text);
+  const written = writeTemp(temp, text);
   linkSync(temp, dest.path);
   if (realpathSync(folder) !== dest.folder) {
-    if (lstatSync(dest.path, { throwIfNoEntry: false })?.ino === ino) rmSync(dest.path);
+    const linked = lstatSync(dest.path, { throwIfNoEntry: false });
+    if (`${String(linked?.dev)}:${String(linked?.ino)}` === written) rmSync(dest.path);
     moved();
   }
   syncFolder(folder);

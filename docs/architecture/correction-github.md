@@ -120,8 +120,9 @@ and token boundary byte for byte. The capture asks no decision model; it only fe
   destination, opened exclusively without following links, synced, then hard-linked to the
   destination, which fails if anything appeared there, and removed: the file appears whole or
   not at all and is never replaced. The folder is checked again by its real path right before
-  the write and after the link: a folder swapped for a link during the fetch is refused, and a
-  link made through it is removed. The folder is synced after the link. Folders it makes are
+  the write and after the link: a swap seen right before the write is refused, and one seen
+  after the link removes that link (by device and inode); a swap undone between the two checks
+  goes unseen, as Node has no `openat`. The folder is synced after the link. Folders it makes are
   owner-only. A failed write names the error code only and leaves no temp file; only a process
   killed between the write and the cleanup can leave an owner-only `.<name>.<hex>.tmp` beside
   the destination. The default `github.json` is never touched.
