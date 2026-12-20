@@ -356,6 +356,14 @@ exits 1 naming `ALETHA_HOME`, and `git status --porcelain` stays empty after eve
   `replay: recording <i> of <n> was made for another request` until `replay.json` is recorded
   again. The `correct` drive does not touch any of this and ran again unchanged.
 
+- The normalized session input is core-only (#1145): `parseTranscriptSession` and
+  `transcriptCandidates` (`packages/core/src/correction-transcript.ts`) read one explicit,
+  already normalized session (schema 1, a harness name, a UUID v4 pseudonym, 1 to 512 turns) and
+  yield one candidate per human turn with only the immediately preceding agent turn's text, and a
+  local `transcript:<harness>:<session>:turn:<turn>` source. Format, limits and privacy boundary:
+  `docs/architecture/correction-loop.md`. No command reads a session or calls either; inline
+  synthetic sessions in `packages/core/src/correction-transcript.test.ts` cover it, and the
+  `correct` drive ran again unchanged.
 - Tests of a killed check wait on the process through a FIFO, not a timer; see the
   `correct-propose` feature's gotcha (#407).
 - History keeps the evidence root of its time: review records count and comments are skipped
