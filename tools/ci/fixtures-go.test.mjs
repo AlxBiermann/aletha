@@ -19,7 +19,7 @@ const MOD = `${GO}/go.mod`;
 const SUM = `${GO}/go.sum`;
 const files = {
   [MOD]: "module example.com/app\n\ngo 1.26.0\n\ntool example.com/lint/cmd/lint\n",
-  [SUM]: "",
+  [SUM]: "example.com/lint v1.0.0 h1:archive\nexample.com/lint v1.0.0/go.mod h1:manifest\n",
   [`${GO}/cmd/web/main.go`]: "package main\n",
   [`${GO}/smoke.mjs`]: "",
 };
@@ -97,7 +97,19 @@ const go = {
 const ambient = { GOWORK: "/other/go.work", GOTOOLCHAIN: "auto", GOENV: "/other/goenv" };
 const clean = "No vulnerabilities found.";
 
-function smoke({ download = "exit 0", output = "smoke ok: go-web", status = 0 } = {}) {
+const moduleInfo = {
+  Path: "example.com/lint",
+  Version: "v1.0.0",
+  Sum: "h1:archive",
+  GoModSum: "h1:manifest",
+};
+const downloaded = (info) => `echo '${JSON.stringify(info)}'`;
+
+function smoke({
+  download = downloaded(moduleInfo),
+  output = "smoke ok: go-web",
+  status = 0,
+} = {}) {
   return runFixtureStep(
     go,
     step("fixtures", "Smoke").run,
@@ -180,7 +192,7 @@ describe("Go jobs", () => {
     const result = smoke();
     const { code, out, calls, workspace } = result;
     expect(code, out).toBe(0);
-    expect(calls.map(([cmd]) => cmd)).toEqual(["go mod download", "node smoke.mjs"]);
+    expect(calls.map(([cmd]) => cmd)).toEqual(["go mod download -json", "node smoke.mjs"]);
     expectIsolation(result, "go.");
     for (const call of calls) {
       expect(call[1]).toBe(join(workspace, GO));
@@ -198,7 +210,26 @@ describe("Go jobs", () => {
     const { code, out, calls } = smoke({ download });
     expect(code, out).toBe(status);
     expect(out).toContain(message);
-    expect(calls.map(([cmd]) => cmd)).toEqual(["go mod download"]);
+    expect(calls.map(([cmd]) => cmd)).toEqual(["go mod download -json"]);
+  });
+
+  it.each([
+    [
+      { ...moduleInfo, Sum: "h1:missing" },
+      "missing go.sum entry: example.com/lint v1.0.0 h1:missing",
+    ],
+    [
+      { ...moduleInfo, GoModSum: "h1:other" },
+      "missing go.sum entry: example.com/lint v1.0.0/go.mod h1:other",
+    ],
+    [{ Error: "could not download" }, "could not download"],
+  ])("rejects a bad download even when Go leaves both files intact: %j", (info, message) => {
+    const { code, out, calls } = smoke({
+      download: `${downloaded(moduleInfo)}\n${downloaded(info)}`,
+    });
+    expect(code, out).not.toBe(0);
+    expect(out).toContain(message);
+    expect(calls.map(([cmd]) => cmd)).toEqual(["go mod download -json"]);
   });
 
   it.each([

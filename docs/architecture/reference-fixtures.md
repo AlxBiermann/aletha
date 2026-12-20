@@ -129,10 +129,11 @@ keep the app and smoke contract but use [native manifests](#fixtures-outside-jav
   both regular files, and no nested Go module. Both jobs use the gate workflow's pinned
   `actions/setup-go` with the fixture's `go.mod`, no cache and an empty token. They disable
   workspaces, automatic toolchain switching and user Go configuration, and start with empty
-  module and build caches under the runner's temp directory. The smoke step runs `go mod download`
+  module and build caches under the runner's temp directory. The smoke step runs `go mod download -json`
   in the fixture, then `node smoke.mjs` with those same caches and `-mod=readonly` (no vendoring).
-  Even with that flag, download can fill in missing checksums, so the step compares both module
-  files byte for byte with their pre-download copies and stops before smoke on any change.
+  Download can fill in a missing checksum or succeed without writing it. Before smoke, the step
+  requires every downloaded module's archive and `go.mod` checksums in the original `go.sum`
+  and compares both module files byte for byte with their pre-download copies.
   All paths require exit 0 and `smoke ok: <name>` as the last line
   within 10 minutes. The job runs PR code (the fixture's packages and
   `smoke.mjs`) and has nothing worth stealing: no secret, no cache, `contents: read` only, and no

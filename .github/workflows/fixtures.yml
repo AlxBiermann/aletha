@@ -263,10 +263,17 @@ jobs:
             tmp=$(mktemp -d "$RUNNER_TEMP/go.XXXXXXXX")
             export GOMODCACHE="$tmp/modules" GOCACHE="$tmp/build"
             export GOWORK=off GOTOOLCHAIN=local GOENV=off GOAUTH=off GOFLAGS=-mod=readonly
-            # Even with -mod=readonly, download can add a missing checksum. Compare bytes
-            # before running any PR code, independent of Git filters and attributes.
+            # Depending on Go's version, download can either fill a missing checksum or
+            # succeed without writing it. Require both hashes for each download AND unchanged
+            # files, independent of Git filters and attributes.
             cp go.mod go.sum "$tmp/"
-            go mod download
+            go mod download -json | jq -n --rawfile sums "$tmp/go.sum" '
+              ($sums | split("\n") | INDEX(.)) as $known
+              | inputs
+              | if .Error then error(.Error) else . end
+              | ("\(.Path) \(.Version) \(.Sum)", "\(.Path) \(.Version)/go.mod \(.GoModSum)")
+              | select($known[.] == null)
+              | error("missing go.sum entry: " + .)'
             for file in go.mod go.sum; do
               if [[ ! -f "$file" || -L "$file" ]] || ! cmp -s "$tmp/$file" "$file"; then
                 echo "::error::go mod download changed $file in $FIXTURE; commit the complete module files"
