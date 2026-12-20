@@ -154,7 +154,7 @@ export function runFixtureStep({ fixture, files, variables }, script, setup, env
   const result = spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", script], {
     cwd: workspace,
     env: {
-      PATH: [bin, dirname(process.execPath), process.env.PATH ?? ""].join(delimiter),
+      PATH: [bin, process.env.PATH ?? ""].join(delimiter),
       HOME: root,
       RUNNER_TEMP: runnerTemp,
       GITHUB_WORKSPACE: workspace,
