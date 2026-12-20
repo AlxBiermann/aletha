@@ -2,7 +2,7 @@ name: fixtures
 
 # Reference fixtures (docs/architecture/reference-fixtures.md): every folder
 # fixtures/reference/<name>/ installs from its own lockfile, builds and starts on a clean runner
-# (job `fixtures`), and its package manager audits that lockfile (job `audit`).
+# (job `fixtures`), and its dependencies are checked for vulnerabilities (job `audit`).
 # Advisory, not a required check: the path filter means it never reports on a PR that does not
 # touch a fixture or this file, and a required check that never reports blocks the merge.
 on:
