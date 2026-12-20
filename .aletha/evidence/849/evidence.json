@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "issue": 849,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Both Go jobs use the setup-go commit pinned by the gate workflow",
+      "command": "grep -cE 'actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7\\.1\\.0' .github/workflows/fixtures.yml",
+      "expectExit": 0,
+      "expectOutput": "^[1-9]$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/849/P1.txt",
+      "sourceHash": "f5740b7a9ab89a7e0d71f662e5dbeb06cf0f51ce6b11cd2ed90113e9853a9e5e",
+      "changeHash": "f34215e68f35ea6fb7a1fb4d5980ebd69550998bbf2d9396f988737a47459677"
+    },
+    {
+      "id": "P2",
+      "claim": "Every action stays pinned",
+      "command": "pnpm gate --only actions-pinned",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/849/P2.txt",
+      "sourceHash": "f5740b7a9ab89a7e0d71f662e5dbeb06cf0f51ce6b11cd2ed90113e9853a9e5e",
+      "changeHash": "f34215e68f35ea6fb7a1fb4d5980ebd69550998bbf2d9396f988737a47459677"
+    },
+    {
+      "id": "P3",
+      "claim": "Replacing the Go action SHA with a tag fails actions-pinned",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'sed -i.bak -E \"s/setup-go@[0-9a-f]{40}/setup-go@v1/\" .github/workflows/fixtures.yml && pnpm gate --only actions-pinned'",
+      "expectExit": 1,
+      "expectOutput": "actions/setup-go@v1 is not pinned to a commit SHA",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/849/P3.txt",
+      "sourceHash": "f5740b7a9ab89a7e0d71f662e5dbeb06cf0f51ce6b11cd2ed90113e9853a9e5e",
+      "changeHash": "f34215e68f35ea6fb7a1fb4d5980ebd69550998bbf2d9396f988737a47459677"
+    },
+    {
+      "id": "P4",
+      "claim": "The static gate passes with all scope, evidence and review checks",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/849/P4.txt",
+      "sourceHash": "f5740b7a9ab89a7e0d71f662e5dbeb06cf0f51ce6b11cd2ed90113e9853a9e5e",
+      "changeHash": "f34215e68f35ea6fb7a1fb4d5980ebd69550998bbf2d9396f988737a47459677"
+    },
+    {
+      "id": "P5",
+      "claim": "Sparse Git discovery lists all four stacks and rejects incomplete, mixed, missing and linked projects",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ci/fixtures-go.test.mjs -t 'Go discovery'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/849/P5.txt",
+      "sourceHash": "f5740b7a9ab89a7e0d71f662e5dbeb06cf0f51ce6b11cd2ed90113e9853a9e5e",
+      "changeHash": "f34215e68f35ea6fb7a1fb4d5980ebd69550998bbf2d9396f988737a47459677"
+    },
+    {
+      "id": "P6",
+      "claim": "Go jobs enforce immutable download before smoke, the final line, isolated caches and distinct finding and audit failures",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ci/fixtures-go.test.mjs -t 'Go jobs'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/849/P6.txt",
+      "sourceHash": "f5740b7a9ab89a7e0d71f662e5dbeb06cf0f51ce6b11cd2ed90113e9853a9e5e",
+      "changeHash": "f34215e68f35ea6fb7a1fb4d5980ebd69550998bbf2d9396f988737a47459677"
+    }
+  ]
+}
