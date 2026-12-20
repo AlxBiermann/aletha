@@ -33,6 +33,24 @@ const RELATED_ACTIVE = ["In progress", "In review"];
 const PR_SCOPES = ["verify", "guardrails", "loop", "gates", "cockpit", "factory", "process"];
 const CONVENTIONAL_TITLE = /^[a-z]+(\([a-z0-9-]+\))?!?: /;
 
+const NO_HEADING = Object.freeze({ h2: null, h1: false });
+
+/** `{ h2, h1 }` of a line outside fenced code: the name of a `## ` heading, a `# ` heading. */
+function headingOf(line) {
+  const h2 = /^## (?!#)(.+?)\s*$/.exec(line)?.[1] ?? null;
+  return { h2, h1: h2 === null && /^# /.test(line) };
+}
+
+/**
+ * The fence open after a line with fence `marker` (undefined: none): the marker opens a fence when
+ * none is open, and closes the open one when it has its character and at least its length.
+ */
+function nextFence(fence, marker) {
+  if (marker === undefined) return fence;
+  if (fence === null) return marker;
+  return marker[0] === fence[0] && marker.length >= fence.length ? null : fence;
+}
+
 /**
  * Lines of a markdown body as `{ line, h2, h1 }`: `h2` is the name of a `## ` heading, `h1` marks a
  * `# ` heading; lines inside fenced code are never headings.
@@ -42,16 +60,8 @@ function markdownLines(body) {
   let fence = null;
   for (const line of body.replace(/\r\n?/g, "\n").split("\n")) {
     const marker = /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
-    let h2 = null;
-    let h1 = false;
-    if (fence === null && marker === undefined) {
-      h2 = /^## (?!#)(.+?)\s*$/.exec(line)?.[1] ?? null;
-      h1 = h2 === null && /^# /.test(line);
-    }
-    if (marker !== undefined) {
-      if (fence === null) fence = marker;
-      else if (marker[0] === fence[0] && marker.length >= fence.length) fence = null;
-    }
+    const { h2, h1 } = fence === null && marker === undefined ? headingOf(line) : NO_HEADING;
+    fence = nextFence(fence, marker);
     lines.push({ line, h2, h1 });
   }
   return lines;
@@ -123,6 +133,34 @@ function relatedErrors(related) {
   return errors;
 }
 
+/** Errors for each repeated section a ticket names, once per name. */
+function duplicateErrors(duplicates) {
+  return [...new Set(duplicates)]
+    .filter((name) => SECTIONS.includes(name) || name === "Related")
+    .map((name) => `section "## ${name}" appears more than once`);
+}
+
+/** Errors for each required section that is missing or empty. */
+function presenceErrors(sections) {
+  return SECTIONS.flatMap((name) => {
+    const text = sections.get(name);
+    if (text === undefined) return [`missing section "## ${name}"`];
+    return text === "" ? [`section "## ${name}" is empty`] : [];
+  });
+}
+
+/** Errors of a `## Blocked by` section's text; an absent or empty section has none here. */
+function blockedByErrors(blocked) {
+  if (!blocked || blocked === "none" || BLOCKED_BY.test(blocked)) return [];
+  return [`"## Blocked by" must be "none" or one line like "#12, #13"; got "${blocked}"`];
+}
+
+/** Errors of a `## Playbook` section's text; an absent or empty section has none here. */
+function playbookErrors(playbook) {
+  if (!playbook || PLAYBOOKS.includes(playbook)) return [];
+  return [`"## Playbook" must be one of ${PLAYBOOKS.join(", ")}; got "${playbook}"`];
+}
+
 /**
  * Lint errors for an agent-workable ticket body; empty means valid. `legacyScope`: the issue was
  * filed before the Scope grammar reached `main` (#158), so its `## Scope` only has to be present
@@ -131,37 +169,18 @@ function relatedErrors(related) {
  */
 export function lintTicketBody(body, { legacyScope = false, topLevel } = {}) {
   const { sections, duplicates } = parseSections(body);
-  const errors = [];
-  for (const name of new Set(duplicates)) {
-    if (SECTIONS.includes(name) || name === "Related") {
-      errors.push(`section "## ${name}" appears more than once`);
-    }
-  }
-  for (const name of SECTIONS) {
-    const text = sections.get(name);
-    if (text === undefined) errors.push(`missing section "## ${name}"`);
-    else if (text === "") errors.push(`section "## ${name}" is empty`);
-  }
-
   const proof = sections.get("Proof criteria");
-  if (proof) errors.push(...proofErrors(proof));
-
   const scope = sections.get("Scope");
-  if (scope && !legacyScope) errors.push(...parseScope(scope, { topLevel }).errors);
-
-  const blocked = sections.get("Blocked by");
-  if (blocked && blocked !== "none" && !BLOCKED_BY.test(blocked)) {
-    errors.push(`"## Blocked by" must be "none" or one line like "#12, #13"; got "${blocked}"`);
-  }
-
-  const playbook = sections.get("Playbook");
-  if (playbook && !PLAYBOOKS.includes(playbook)) {
-    errors.push(`"## Playbook" must be one of ${PLAYBOOKS.join(", ")}; got "${playbook}"`);
-  }
-
   const related = sections.get("Related");
-  if (related !== undefined) errors.push(...relatedErrors(related));
-  return errors;
+  return [
+    ...duplicateErrors(duplicates),
+    ...presenceErrors(sections),
+    ...(proof ? proofErrors(proof) : []),
+    ...(scope && !legacyScope ? parseScope(scope, { topLevel }).errors : []),
+    ...blockedByErrors(sections.get("Blocked by")),
+    ...playbookErrors(sections.get("Playbook")),
+    ...(related === undefined ? [] : relatedErrors(related)),
+  ];
 }
 
 /** References under the optional `## Related` section: `[{ number, kind, why }]`. */

@@ -55,9 +55,6 @@
     "tools/setup/github.test.mjs": {
       "max-lines": 1
     },
-    "tools/ticket/body.mjs": {
-      "complexity": 2
-    },
     "tools/ticket/checks.mjs": {
       "aletha/no-swallowed-catch": 1
     },
@@ -70,10 +67,6 @@
     "tools/ticket/commands/ship.mjs": {
       "aletha/no-swallowed-catch": 1
     },
-    "tools/ticket/github.mjs": {
-      "aletha/no-swallowed-catch": 1,
-      "max-depth": 1
-    },
     "tools/ticket/identity.test.mjs": {
       "max-lines": 1
     },
@@ -85,9 +78,6 @@
     },
     "tools/ticket/summary.test.mjs": {
       "max-lines": 1
-    },
-    "tools/ticket/tracker/github-project.mjs": {
-      "aletha/no-swallowed-catch": 1
     }
   },
   "values": {
@@ -142,14 +132,8 @@
     "tools/setup/github.test.mjs": {
       "max-lines": [925]
     },
-    "tools/ticket/body.mjs": {
-      "complexity": [18, 12]
-    },
     "tools/ticket/commands/scenarios.test.mjs": {
       "max-lines": [845]
-    },
-    "tools/ticket/github.mjs": {
-      "max-depth": [4]
     },
     "tools/ticket/identity.test.mjs": {
       "max-lines": [676]
@@ -163,6 +147,7 @@
   },
   "cleared": [
     "aletha/no-imperative-timers",
+    "max-depth",
     "max-lines-per-function",
     "max-params"
   ]
