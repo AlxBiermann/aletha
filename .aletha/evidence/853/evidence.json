@@ -35,6 +35,16 @@
       "changeHash": "ab5583b5d86300e436c2f5e010d6414523f6c12fc183baa479dcd02e895071f3"
     },
     {
+      "id": "P4",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/853/P4.txt",
+      "sourceHash": "6ef249bcf4ce5eddd65951904c2d15f1ff22c735ad9ad44e6e93d086725e176f",
+      "changeHash": "ab5583b5d86300e436c2f5e010d6414523f6c12fc183baa479dcd02e895071f3"
+    },
+    {
       "id": "P5",
       "claim": "The real discovery script and sparse patterns list complete Cargo, JS and Python projects and refuse missing lock, missing toolchain, mixed projects, a tracked app without project files and symlink substitutions",
       "command": "pnpm exec vitest run --config vitest.config.ts tools/ci/fixtures-cargo.test.mjs -t 'Cargo discovery'",
