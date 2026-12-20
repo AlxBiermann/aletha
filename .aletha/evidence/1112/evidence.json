@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "issue": 1112,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Through the package entry, a changeRows table of several PRs with two bundles on one PR moves its single weak proof from outside the draw prefix to first; exact prefix, full permutation and untouched inputs asserted",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/post-merge-sample.test.ts -t 'weakest proof first'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1112/P1.txt",
+      "sourceHash": "5c4b8f705ff6dcf94f88f50c1962c2216c08143d9a54beb25a225d03d846d549",
+      "changeHash": "c772af9ea10a5911172bf25e0af690e92e60339aaaab38c6aff81b0e7af749d2"
+    },
+    {
+      "id": "P2",
+      "claim": "Raw probabilities that print alike sort correctly, exact ties stay stable, an unscored middle slot stays put, a skipped proof cannot hide another's warning, and absent or wholly skipped advice gives the exact draw",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/post-merge-sample.test.ts -t 'ordinary draw fallback'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1112/P2.txt",
+      "sourceHash": "5c4b8f705ff6dcf94f88f50c1962c2216c08143d9a54beb25a225d03d846d549",
+      "changeHash": "c772af9ea10a5911172bf25e0af690e92e60339aaaab38c6aff81b0e7af749d2"
+    },
+    {
+      "id": "P3",
+      "claim": "Another issue, an unknown proof, a changed transcript under the same change key, conflicting duplicates, non-finite, out-of-range and malformed values cannot redirect the sample; identical bytes after a squash stay usable",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/post-merge-sample.test.ts -t 'reject unrelated scores'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1112/P3.txt",
+      "sourceHash": "5c4b8f705ff6dcf94f88f50c1962c2216c08143d9a54beb25a225d03d846d549",
+      "changeHash": "c772af9ea10a5911172bf25e0af690e92e60339aaaab38c6aff81b0e7af749d2"
+    },
+    {
+      "id": "P4",
+      "claim": "An isolated caller passes auditEvidence reports from an in-memory replay through squash merges to the selector and gets the low-first order with no further dispatch; a switched-off caller keeps the draw with no request or write",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence/post-merge-sample.test.ts -t 'audit to sample'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1112/P4.txt",
+      "sourceHash": "5c4b8f705ff6dcf94f88f50c1962c2216c08143d9a54beb25a225d03d846d549",
+      "changeHash": "c772af9ea10a5911172bf25e0af690e92e60339aaaab38c6aff81b0e7af749d2"
+    },
+    {
+      "id": "P5",
+      "claim": "The existing evidence drive still passes",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs evidence",
+      "expectExit": 0,
+      "expectOutput": "drive evidence: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1112/P5.txt",
+      "sourceHash": "5c4b8f705ff6dcf94f88f50c1962c2216c08143d9a54beb25a225d03d846d549",
+      "changeHash": "c772af9ea10a5911172bf25e0af690e92e60339aaaab38c6aff81b0e7af749d2"
+    },
+    {
+      "id": "P6",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1112/P6.txt",
+      "sourceHash": "5c4b8f705ff6dcf94f88f50c1962c2216c08143d9a54beb25a225d03d846d549",
+      "changeHash": "c772af9ea10a5911172bf25e0af690e92e60339aaaab38c6aff81b0e7af749d2"
+    }
+  ]
+}
