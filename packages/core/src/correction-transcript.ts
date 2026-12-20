@@ -32,6 +32,12 @@ const PSEUDONYM = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a
 /** A UTF-16 code unit that is not part of a surrogate pair, so no Unicode scalar value. */
 const LONE_SURROGATE = /\p{Cs}/u;
 
+/** Text with nothing to read: only whitespace, control and invisible format characters. */
+const BLANK = /^[\p{White_Space}\p{Cc}\p{Cf}]*$/u;
+
+/** A JSON string literal, or a colon outside one. */
+const STRING_OR_COLON = /"(?:[^"\\]|\\.)*"|:/gu;
+
 /** The single-character escapes of `JSON.stringify`: `\b`, `\t`, `\n`, `\f`, `\r`, `"`, `\`. */
 const SHORT_ESCAPES = new Set([0x08, 0x09, 0x0a, 0x0c, 0x0d, 0x22, 0x5c]);
 
@@ -57,7 +63,7 @@ function bytesOf(text: string, width: (code: number) => number, start = 0): numb
 
 const textSchema = z
   .string()
-  .refine((text) => text.trim() !== "", "must not be blank")
+  .refine((text) => !BLANK.test(text), "must not be blank")
   .refine((text) => !text.includes("\0"), "must not contain NUL")
   .refine((text) => !LONE_SURROGATE.test(text), "must not contain a lone surrogate")
   .refine(
@@ -131,6 +137,17 @@ function orderIssues(turns: readonly TranscriptTurn[]): string[] {
   });
 }
 
+/**
+ * Whether valid JSON `input` repeats a key of an object, which `JSON.parse` drops but the last
+ * of. Every value of a session but `turns` is flat, so each colon outside a string is one member:
+ * four for the envelope and four per turn.
+ */
+function repeatsKey(input: string, { turns }: TranscriptSession): boolean {
+  let members = 0;
+  for (const [token] of input.matchAll(STRING_OR_COLON)) if (token === ":") members++;
+  return members !== 4 + 4 * turns.length;
+}
+
 function parsedJson(input: string): unknown {
   try {
     return JSON.parse(input) as unknown;
@@ -142,8 +159,9 @@ function parsedJson(input: string): unknown {
 /**
  * Reads one normalized session from its JSON text, all or nothing: schema 1, exactly the keys
  * `schema`, `harness`, `session` and `turns`, each turn exactly `turn`, `date`, `role` and
- * `text`, turn numbers strictly increasing, within the limits above. Throws a
- * `TranscriptSessionError` on the first stage that fails (size, JSON, schema, order).
+ * `text`, each once, turn numbers strictly increasing, within the limits above. Throws a
+ * `TranscriptSessionError` on the first stage that fails (size, JSON, schema, turn order,
+ * repeated key).
  */
 export function parseTranscriptSession(input: string): TranscriptSession {
   if (input.length > TRANSCRIPT_MAX_BYTES || bytesOf(input, utf8Width) > TRANSCRIPT_MAX_BYTES) {
@@ -155,6 +173,9 @@ export function parseTranscriptSession(input: string): TranscriptSession {
   if (!result.success) throw new TranscriptSessionError(issueLines(result.error.issues));
   const issues = orderIssues(result.data.turns);
   if (issues.length > 0) throw new TranscriptSessionError(issues);
+  if (repeatsKey(input, result.data)) {
+    throw new TranscriptSessionError(["(root): must not repeat a key"]);
+  }
   return result.data;
 }
 

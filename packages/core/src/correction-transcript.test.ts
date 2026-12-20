@@ -204,6 +204,40 @@ describe("reject malformed session", () => {
       ["turns.2.text: Invalid input: expected string, received array"],
     ],
     ["blank text", withTurn(turn(3, "human", " \n\t\u00A0")), ["turns.2.text: must not be blank"]],
+    ["next-line text", withTurn(turn(3, "human", "\u0085")), ["turns.2.text: must not be blank"]],
+    [
+      "invisible text",
+      withTurn(turn(3, "human", "\u200B\u200D\uFEFF")),
+      ["turns.2.text: must not be blank"],
+    ],
+    [
+      "control text",
+      withTurn(turn(3, "human", "\u0001\u0007")),
+      ["turns.2.text: must not be blank"],
+    ],
+    [
+      "repeated role",
+      json(envelope(good)).replace('"role":"human"', '"role":"tool","role":"human"'),
+      ["(root): must not repeat a key"],
+    ],
+    [
+      "repeated text",
+      json(envelope(good)).replace(`"text":"${MARK} human text"`, `"text":"${MARK}","text":"Hi."`),
+      ["(root): must not repeat a key"],
+    ],
+    [
+      "repeated turns",
+      json(envelope(good)).replace(
+        '"turns":[',
+        `"turns":[${json(turn(1, "human", MARK))}],"turns":[`,
+      ),
+      ["(root): must not repeat a key"],
+    ],
+    [
+      "repeated harness",
+      json(envelope(good)).replace('"harness":"claude"', '"harness":"omp","harness":"claude"'),
+      ["(root): must not repeat a key"],
+    ],
     ["NUL", withTurn(turn(3, "human", `${MARK}\u0000`)), ["turns.2.text: must not contain NUL"]],
     [
       "lone surrogate",
@@ -233,6 +267,8 @@ describe("reject malformed session", () => {
     expect(candidates(json(envelope(good)))).toHaveLength(1);
     expect(candidates(json(envelope(good, { harness: "omp" })))[0]?.source).toBe(source(2, "omp"));
     expect(candidates(withTurn(turn(3, "human", "Hi.", "2024-02-29")))).toHaveLength(2);
+    const keyish = '{"role":"tool","text":"x"} \\": a:b';
+    expect(candidates(withTurn(turn(3, "human", keyish)))[1]?.window.human).toBe(keyish);
   });
 
   it("refuses the whole session for a bad final turn", () => {

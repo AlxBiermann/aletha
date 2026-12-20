@@ -182,8 +182,10 @@ skill calls either yet, nothing locates a session, and no transcript is stored.
   native file name) and `turns`. Each turn has exactly `turn` (a positive safe integer, strictly
   increasing in source order; numbers count the source's records, so the turns left out by
   normalization leave gaps), `date` (a real UTC calendar date `YYYY-MM-DD`), `role` (`human` or
-  `agent`) and `text` (not blank, no NUL, no lone surrogate). No other key at either level: no
-  tool or system record, attachment, link to load, participant or nested object.
+  `agent`) and `text` (not blank, that is not only whitespace, control or invisible format
+  characters; no NUL, no lone surrogate). No other key at either level and none twice (where
+  `JSON.parse` would keep only the last): no tool or system record, attachment, link to load,
+  participant or nested object.
 - **Limits.** The whole input takes at most 1 MiB (`TRANSCRIPT_MAX_BYTES`, 1,048,576 UTF-8
   bytes), counted before it is parsed; the CLI that reads a file will stop reading at that cap.
   1 to 512 turns (`TRANSCRIPT_MAX_TURNS`). Each text takes at most 2,048 UTF-8 bytes
@@ -191,7 +193,7 @@ skill calls either yet, nothing locates a session, and no transcript is stored.
   measured on the parsed text, so `\u00e9` in the file counts as the two bytes of `é`.
 - **All or nothing.** Any fault refuses the whole input with a `TranscriptSessionError`: one
   `<key.path>: <message>` line per problem (`(root)` for the whole input), from the first stage
-  that fails: size, JSON, schema, turn order. Nothing is clipped and no candidate is returned for
+  that fails: size, JSON, schema, turn order, repeated key. Nothing is clipped and no candidate is returned for
   a partly valid session. Lines name schema keys, indexes and limits only: never a text, an
   unknown key's name, a value or the JSON parser's excerpt of the input.
 - **Candidates.** One per human turn, in order: `window.human` is its text and `window.agent`
