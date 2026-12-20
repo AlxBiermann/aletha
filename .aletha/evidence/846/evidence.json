@@ -80,6 +80,16 @@
       "changeHash": "24d18e9480ba41dac6fa373150b45808592e66b4b86941f6935fd65602d4b2e0"
     },
     {
+      "id": "P8",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/846/P8.txt",
+      "sourceHash": "1520fc0d6287a39ecbd0795ee42261426127f6dc8b4e078c756c24eee8627648",
+      "changeHash": "644e85f3c9e08b276dcb84a89ff72c4375f710bfbfaf5365944cf523c8ed740a"
+    },
+    {
       "id": "P9",
       "claim": "The real driver refuses a missing cargo and a missing build and names cargo build --locked",
       "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'env -u CARGO_TARGET_DIR PATH=/nonexistent \"$(command -v node)\" .agents/skills/verify-aletha/scripts/drive.mjs reference-rust-web'",
