@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "issue": 1032,
+  "reviewer": "omp task Review1032",
+  "changedHash": "ec7ddf6372942a5578edda624f2bb42a9c7975e39bbf7ccee65dce613ad6928c",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": "tools/lib/evidence-bundle.mjs",
+      "line": 155,
+      "summary": "The new `isRecord` helper repeats `isObject` in tools/review.mjs, while `validateBundle` (line 233) and `validateChange` (line 290) in the same file still write the check out inline; use `isRecord` at those two places too so the file has one way of doing it.",
+      "resolution": "wontfix: validateBundle and validateChange are outside the four validation sites this ticket refactors; the reviewer accepted it in round 2"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/review.mjs",
+      "line": 111,
+      "summary": "The comment above `FINDING_CHECKS` is 107 characters wide, and the one above `RUN_CHECKS` at tools/lib/evidence-bundle.mjs:193 is 103, while the repo wraps comments at 100 (`.prettierrc.json` printWidth, which Prettier does not apply to comments); wrap each over two lines.",
+      "resolution": "fixed"
+    }
+  ]
+}
