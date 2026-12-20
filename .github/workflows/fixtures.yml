@@ -52,6 +52,9 @@ jobs:
             /fixtures/reference/*/pnpm-lock.yaml
             /fixtures/reference/*/pyproject.toml
             /fixtures/reference/*/uv.lock
+            /fixtures/reference/*/Cargo.toml
+            /fixtures/reference/*/Cargo.lock
+            /fixtures/reference/*/rust-toolchain.toml
       # Sparse checkout can hide both a symlink and a fixture missing all its project files.
       # Get the complete folder list and file modes from the index, not a filesystem glob.
       # Use the runner's isolated Python, never a module or interpreter from the checkout.
@@ -59,28 +62,62 @@ jobs:
         id: list
         shell: python3 -I {0}
         run: |
-          import json, os, re, subprocess, sys
+          import json, os, re, subprocess, sys, tomllib
           from pathlib import Path
 
-          index = subprocess.check_output(["git", "ls-files", "--stage", "-z", "--", "fixtures"])
-          folders = set()
+          index = subprocess.check_output(
+              ["git", "ls-files", "--stage", "-z", "--", ".cargo", "fixtures"]
+          )
+          folders = {}
+          # Cargo reads the .cargo/ config of its working folder and of every folder above it.
+          cargo_config_above = False
           for entry in index.split(b"\0"):
               if not entry:
                   continue
               metadata, path = os.fsdecode(entry).split("\t", 1)
+              if path.startswith((".cargo/", "fixtures/.cargo/")):
+                  cargo_config_above = True
               if path in ("fixtures", "fixtures/reference"):
                   sys.exit("::error::fixtures/reference must be a real directory")
               if not path.startswith("fixtures/reference/"):
                   continue
               if not metadata.startswith("100"):
                   sys.exit("::error::reference fixtures cannot contain symlinks or submodules")
-              name, separator, _ = path.removeprefix("fixtures/reference/").partition("/")
+              name, separator, rest = path.removeprefix("fixtures/reference/").partition("/")
               if separator:
-                  folders.add(name)
+                  folders.setdefault(name, set()).add(rest)
+
+          # A Cargo fixture's toolchain is the one its rust-toolchain.toml pins, with clippy: an
+          # exact release, no custom toolchain `path`. rustup prefers a legacy `rust-toolchain`
+          # file, and Cargo config could swap crates or the compiler: both are refused.
+          def pinned_toolchain(file):
+              try:
+                  data = tomllib.loads(file.read_text(encoding="utf-8"))
+              except ValueError:
+                  return False
+              table = data.get("toolchain")
+              if data.keys() != {"toolchain"} or not isinstance(table, dict):
+                  return False
+              lists = [table.get(key, []) for key in ("components", "targets")]
+              return (
+                  table.keys() <= {"channel", "components", "profile", "targets"}
+                  and re.fullmatch("[0-9]+\\.[0-9]+\\.[0-9]+", str(table.get("channel")))
+                  and all(isinstance(l, list) and all(isinstance(v, str) for v in l) for l in lists)
+                  and "clippy" in lists[0]
+                  and table.get("profile", "minimal") in ("minimal", "default", "complete")
+              )
+
+          def check_cargo(name, folder, tracked):
+              parts = [path.split("/") for path in tracked]
+              if cargo_config_above or any(".cargo" in p[:-1] or p[-1] == "rust-toolchain" for p in parts):
+                  sys.exit(f"::error::{name}: no rust-toolchain file and no .cargo folder in or above a Cargo fixture")
+              if not pinned_toolchain(folder / "rust-toolchain.toml"):
+                  sys.exit(f"::error::{name}: rust-toolchain.toml must hold only [toolchain] with an exact channel X.Y.Z, components with clippy, and no path")
 
           projects = {
               "pnpm": {"package.json", "pnpm-workspace.yaml", "pnpm-lock.yaml"},
               "uv": {"pyproject.toml", "uv.lock"},
+              "cargo": {"Cargo.toml", "Cargo.lock", "rust-toolchain.toml"},
           }
           fixtures = []
           for name in sorted(folders):
@@ -91,6 +128,8 @@ jobs:
               tools = [tool for tool, required in projects.items() if required & files]
               if len(tools) != 1 or not all((folder / f).is_file() for f in projects[tools[0]]):
                   sys.exit(f"::error::{name} needs exactly one complete fixture project")
+              if tools[0] == "cargo":
+                  check_cargo(name, folder, folders[name])
               fixtures.append({"fixture": name, "tool": tools[0]})
 
           result = json.dumps(fixtures)
@@ -125,6 +164,16 @@ jobs:
           github-token: ""
           enable-cache: false
           add-problem-matchers: false
+      # The toolchain the fixture's rust-toolchain.toml pins (discover checked it), with clippy:
+      # without a `toolchain` input the action runs `rustup toolchain install` in rust-src-dir,
+      # which reads that file, and sets no override. No cache; no problem matcher, which would
+      # annotate the pull request from later steps' output.
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+        if: matrix.tool == 'cargo'
+        with:
+          rust-src-dir: fixtures/reference/${{ matrix.fixture }}
+          cache: false
+          matcher: false
       # No dependency cache: an entry a PR run saved could plant code in a later run's store.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -161,6 +210,21 @@ jobs:
             export UV_PROJECT_ENVIRONMENT="$tmp/venv" UV_NO_CACHE=1 UV_NO_CONFIG=1
             uv lock --check --no-build
             uv sync --frozen --no-install-workspace --no-build
+            smoke=(node smoke.mjs)
+          elif [[ "$TOOL" == cargo ]]; then
+            cd "fixtures/reference/$FIXTURE"
+            # Cargo's home (registry, crates, config) and build output start empty, outside the
+            # checkout: no shared cache, no target/ of the pull request. smoke.mjs finds the build
+            # through CARGO_TARGET_DIR.
+            tmp=$(mktemp -d "$RUNNER_TEMP/cargo.XXXXXXXX")
+            export CARGO_HOME="$tmp/home" CARGO_TARGET_DIR="$tmp/target"
+            channel=$(python3 -I -c 'import tomllib; print(tomllib.load(open("rust-toolchain.toml", "rb"))["toolchain"]["channel"])')
+            if [[ "$(rustc --version)" != "rustc $channel "* ]]; then
+              echo "::error::rustc is not the $channel that rust-toolchain.toml of $FIXTURE pins"
+              exit 1
+            fi
+            cargo clippy --version
+            cargo build --locked
             smoke=(node smoke.mjs)
           else
             smoke=(xvfb-run -a pnpm --dir "fixtures/reference/$FIXTURE" run smoke)
@@ -220,6 +284,66 @@ jobs:
           tmp=$(mktemp -d "$RUNNER_TEMP/uv.XXXXXXXX")
           export UV_PROJECT_ENVIRONMENT="$tmp/venv" UV_NO_CACHE=1 UV_NO_CONFIG=1
           uv audit --locked --no-build
+      # cargo-audit's release binary, pinned by version and checksum. No Rust toolchain: neither
+      # the fixture's rust-toolchain.toml nor any Cargo config of the checkout takes part.
+      - name: Install cargo-audit
+        if: matrix.tool == 'cargo'
+        shell: bash
+        env:
+          URL: https://github.com/rustsec/rustsec/releases/download/cargo-audit%2Fv0.23.0/cargo-audit-x86_64-unknown-linux-musl-v0.23.0.tgz
+          SHA256: 4f01c74ed84b2dffd0b1d37012a62cdf2a92c96e25bdf8eec7fcc0d4d3eb7811
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/cargo-audit"
+          cd "$RUNNER_TEMP/cargo-audit"
+          curl --proto '=https' --tlsv1.2 -fsSL --retry 3 -o cargo-audit.tgz "$URL"
+          actual=$(sha256sum cargo-audit.tgz | cut -d ' ' -f 1)
+          if [[ "$actual" != "$SHA256" ]]; then
+            echo "::error::cargo-audit.tgz has sha256 $actual, not the pinned $SHA256"
+            exit 1
+          fi
+          tar -xzf cargo-audit.tgz --strip-components 1 cargo-audit-x86_64-unknown-linux-musl-v0.23.0/cargo-audit
+          ./cargo-audit --version
+      # From a fresh folder outside the checkout, with --file: cargo-audit reads the .cargo/audit.toml
+      # of its working folder (which can ignore advisories) and so never the fixture's. Its own
+      # Cargo home starts empty: the advisory database is fetched fresh. Red on a vulnerability
+      # (warnings such as unmaintained or yanked stay notes); red without a report: database or
+      # crates.io index unreachable, a stale database, a broken lockfile or cargo-audit failing.
+      - name: cargo audit
+        if: matrix.tool == 'cargo'
+        shell: bash
+        env:
+          FIXTURE: ${{ matrix.fixture }}
+        run: |
+          set -uo pipefail
+          lock="$GITHUB_WORKSPACE/fixtures/reference/$FIXTURE/Cargo.lock"
+          work=$(mktemp -d "$RUNNER_TEMP/cargo-audit.XXXXXXXX")
+          cd "$work"
+          status=0
+          CARGO_HOME="$work/home" "$RUNNER_TEMP/cargo-audit/cargo-audit" audit --file "$lock" --json > report.json || status=$?
+          python3 -I - "$FIXTURE" "$status" report.json <<'EOF'
+          import json, sys
+
+          fixture, status, path = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+          try:
+              with open(path, encoding="utf-8") as file:
+                  report = json.load(file)["vulnerabilities"]
+              found = report["found"]
+              lines = [
+                  f"{v['advisory']['id']} {v['package']['name']} {v['package']['version']}: {v['advisory']['title']}"
+                  for v in report["list"]
+              ]
+          except (OSError, ValueError, KeyError, TypeError):
+              found = None
+          if found is True and lines:
+              print("\n".join(lines))
+              print(f"::error::fixture {fixture}: cargo audit reports {len(lines)} vulnerabilities; the lines above name each advisory, crate and version")
+              sys.exit(1)
+          if status != 0 or found is not False:
+              print(f"::error::fixture {fixture}: cargo audit exited {status} without a report, so no finding: the advisory database or the crates.io index did not answer, or cargo-audit failed (its message is above)")
+              sys.exit(1)
+          print(f"fixture {fixture}: cargo audit found no vulnerability")
+          EOF
       # Fail closed, and tell a finding from no report: red with the severity counts when pnpm
       # exits non-zero after its `Severity:` line (its table above names package, advisory and
       # GHSA link); red without a finding when it exits non-zero without one (registry or audit

@@ -109,7 +109,19 @@ keep the app and smoke contract but use [native manifests](#fixtures-outside-jav
   credentials and pinned setup actions. JavaScript fixtures run `pnpm install --frozen-lockfile --ignore-scripts`
   with the network (pnpm's lockfile verification against its supply-chain policies runs there),
   then the smoke under `xvfb-run`. Python fixtures check the lock, install wheels with uv and run
-  `node smoke.mjs` directly. Both paths require exit 0 and `smoke ok: <name>` as the last line
+  `node smoke.mjs` directly. Cargo fixtures (#853) are a folder with `Cargo.toml`, `Cargo.lock`
+  and `rust-toolchain.toml`; `discover` refuses one whose toolchain file is not a single
+  `[toolchain]` table with an exact `channel` (`X.Y.Z`) and `clippy` in `components` (no `path`),
+  one with a legacy `rust-toolchain` file, and a `.cargo/` folder in it, under `fixtures/` or at
+  the root, since rustup and Cargo would read those in place of the protected files. The job sets
+  up the toolchain with `actions-rust-lang/setup-rust-toolchain` pinned by the SHA the gate
+  workflow's `cargo` row uses, `rust-src-dir` the fixture (so `rustup toolchain install` reads its
+  `rust-toolchain.toml` and no override is set), no `toolchain` input, `cache: false`,
+  `matcher: false`. In the fixture it exports a fresh `CARGO_HOME` and `CARGO_TARGET_DIR` under
+  the runner's temp directory (no shared registry or cache, no `target/` of the pull request;
+  the smoke finds the build through `CARGO_TARGET_DIR`), requires `rustc --version` to name the
+  pinned channel and `cargo clippy` to be there, runs `cargo build --locked`, then
+  `node smoke.mjs`. All paths require exit 0 and `smoke ok: <name>` as the last line
   within 10 minutes. The job runs PR code (the fixture's packages and
   `smoke.mjs`) and has nothing worth stealing: no secret, no cache, `contents: read` only, and no
   step gets the token. It is advisory, not a required check: a path-filtered workflow never
@@ -120,7 +132,15 @@ keep the app and smoke contract but use [native manifests](#fixtures-outside-jav
   `fixtures`, no dependency install and no cache; 10 minutes. JavaScript fixtures run
   `pnpm --dir "fixtures/reference/$FIXTURE" audit --audit-level high` against their own lockfile.
   Python fixtures run `uv audit --locked --no-build` including development dependencies. A finding,
-  stale lockfile or service failure turns the Python job red. Since #357 a second schedule,
+  stale lockfile or service failure turns the Python job red. Cargo fixtures get no Rust toolchain:
+  the job downloads cargo-audit 0.23.0's `x86_64-unknown-linux-musl` release and refuses it unless
+  its sha256 is the pinned one, then runs `cargo-audit audit --file <fixture>/Cargo.lock --json`
+  from a fresh folder under the runner's temp directory with its own empty `CARGO_HOME`. Outside
+  the checkout, no `.cargo/audit.toml` or `deny.toml` of the pull request can ignore an advisory,
+  and the advisory database is fetched fresh. A vulnerability is red with one line per advisory
+  (id, crate, version, title); cargo-audit's warnings (unmaintained, unsound, yanked) are not. A
+  run without a report (database or crates.io index unreachable, stale database, unreadable
+  lockfile, any other exit without the JSON report) is red and says there is no finding. Since #357 a second schedule,
   `cron: "27 5 * * 0,2-6"`, covers the six days the weekly one (`17 5 * * 1`) does not: the audits
   run daily, the smokes (`fixtures`, skipped on that cron by `github.event.schedule`) weekly as
   before. An npm advisory that does not apply is ignored in that fixture's protected
