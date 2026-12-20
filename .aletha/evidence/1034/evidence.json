@@ -1,0 +1,69 @@
+{
+  "schema": 1,
+  "issue": 1034,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The existing suites pass unchanged",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/checks.test.mjs tools/ticket/commands/ship-gate.test.mjs tools/ticket/commands/scenarios.test.mjs tools/ticket/keep-current.test.mjs tools/ticket/keep-current-run.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1034/P1.txt",
+      "sourceHash": "7a5e13e9ee408fccdbd49dec0e2e6a45599697a04808844d463350a552c5d6a4",
+      "changeHash": "885a438be0c5e99333c69ce03d5b18f5e5100e3145a2b613590590e8f7a2e9a2"
+    },
+    {
+      "id": "P2",
+      "claim": "The refusal and boundary cases pass explicitly",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/checks.test.mjs tools/ticket/commands/scenarios.test.mjs tools/ticket/keep-current-run.test.mjs -t 'refuses a red report|the watch fails and the list shows a failed check|a failed reviews read'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1034/P2.txt",
+      "sourceHash": "7a5e13e9ee408fccdbd49dec0e2e6a45599697a04808844d463350a552c5d6a4",
+      "changeHash": "885a438be0c5e99333c69ce03d5b18f5e5100e3145a2b613590590e8f7a2e9a2"
+    },
+    {
+      "id": "P3",
+      "claim": "The test files are unmodified",
+      "command": "git diff --exit-code origin/main -- tools/ticket/checks.test.mjs tools/ticket/commands/ship-gate.test.mjs tools/ticket/commands/scenarios.test.mjs tools/ticket/keep-current.test.mjs tools/ticket/keep-current-run.test.mjs",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1034/P3.txt",
+      "sourceHash": "7a5e13e9ee408fccdbd49dec0e2e6a45599697a04808844d463350a552c5d6a4",
+      "changeHash": "885a438be0c5e99333c69ce03d5b18f5e5100e3145a2b613590590e8f7a2e9a2"
+    },
+    {
+      "id": "P4",
+      "claim": "No target remains in the baseline",
+      "command": "jq -e --argjson paths '[\"tools/ticket/checks.mjs\",\"tools/ticket/commands/ship-merge.mjs\",\"tools/ticket/commands/ship.mjs\",\"tools/ticket/keep-current.mjs\"]' '. as $b | all($paths[]; . as $p | ($b.counts | has($p) | not) and ($b.values | has($p) | not))' .aletha/baseline.json",
+      "expectExit": 0,
+      "expectOutput": "true",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1034/P4.txt",
+      "sourceHash": "7a5e13e9ee408fccdbd49dec0e2e6a45599697a04808844d463350a552c5d6a4",
+      "changeHash": "885a438be0c5e99333c69ce03d5b18f5e5100e3145a2b613590590e8f7a2e9a2"
+    },
+    {
+      "id": "P5",
+      "claim": "A new recipe cites the ticket",
+      "command": "sh -c 'git diff --unified=0 origin/main -- .agents/skills/work-ticket/references/refactoring.md | grep -E \"^[+]- [*][*]Shown in:[*][*] #[0-9]+\"'",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1034/P5.txt",
+      "sourceHash": "7a5e13e9ee408fccdbd49dec0e2e6a45599697a04808844d463350a552c5d6a4",
+      "changeHash": "885a438be0c5e99333c69ce03d5b18f5e5100e3145a2b613590590e8f7a2e9a2"
+    },
+    {
+      "id": "P6",
+      "claim": "The static gate passes",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1034/P6.txt",
+      "sourceHash": "7a5e13e9ee408fccdbd49dec0e2e6a45599697a04808844d463350a552c5d6a4",
+      "changeHash": "885a438be0c5e99333c69ce03d5b18f5e5100e3145a2b613590590e8f7a2e9a2"
+    }
+  ]
+}
