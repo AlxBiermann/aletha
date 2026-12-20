@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 1128,
+  "hash": "8c05ecd2426d5918ebb2cd48a174b4ed8beab56c051954975390eb15758c671f",
+  "criteria": "- [ ] **P1** Stage 0 accepts the regular mixed file, still rejects a directory or link in its place and separately rejects a stray sidecar. The promoted CLI's `evidence summary` accepts the legacy and mixed controls, including unknown usage; a bad count, wrong ticket and private extra field separately fail with the right file and line and no private echo. `pnpm exec vitest run --config vitest.config.ts tools/lib/advisory-usage.test.mjs -t \"promoted usage readers\"` exits 0 and matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** Execute the real vendored `usage record --allow-none` twice in a temporary ticket worktree. It imports the staged ID once, preserves existing harness totals, and the promoted `metrics changes` reads the resulting committed passing bundle with exact tokens and empty USD. Independently prove local policy keeps the call out of the committed bundle and a foreign ticket cannot be imported. `pnpm exec vitest run --config vitest.config.ts tools/lib/advisory-usage.test.mjs -t \"promoted usage recording\"` exits 0 and matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** Existing allowed bundle callers and rejection fixtures remain effective. `pnpm exec vitest run --config vitest.config.ts tools/lib/bundle-callers.test.mjs` exits 0 and matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** Both committed bundles are reproducible from the reviewed sources. `pnpm promote --check` exits 0.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-19",
+  "changes": []
+}
