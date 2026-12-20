@@ -178,8 +178,9 @@ enables nothing: no accuracy is required of it.
 one explicit, already normalized session, never a harness's native log: adapters for Claude Code,
 Cursor, Codex and omp stay with #32, and the usage readers of #634 and #640 hold no conversation
 text. `parseTranscriptSession` (`core/src/correction-transcript.ts`, exported by `@aletha/core`)
-reads its JSON text, and `transcriptCandidates` projects it. No command, hook, gate, policy or
-skill calls either yet, nothing locates a session, and no transcript is stored.
+reads its JSON text, and `transcriptCandidates` projects it. Only the private session input
+below (#1149) calls them, for the one file its caller names; no command, hook, gate, policy or
+skill does yet, nothing searches for a session, and no transcript is stored.
 
 - **Format.** Schema 1, one JSON object with exactly `schema`, `harness` (`claude`, `cursor`,
   `codex`, `omp`), `session` (an opaque pseudonym, a lowercase UUID v4: never a path, login or
@@ -191,7 +192,7 @@ skill calls either yet, nothing locates a session, and no transcript is stored.
   `JSON.parse` would keep only the last): no tool or system record, attachment, link to load,
   participant or nested object.
 - **Limits.** The whole input takes at most 1 MiB (`TRANSCRIPT_MAX_BYTES`, 1,048,576 UTF-8
-  bytes), counted before it is parsed; the CLI that reads a file will stop reading at that cap.
+  bytes), counted before it is parsed; the private session input stops reading a file at that cap.
   1 to 512 turns (`TRANSCRIPT_MAX_TURNS`). Each text takes at most 2,048 UTF-8 bytes
   (`TRANSCRIPT_TEXT_MAX_BYTES`) as `JSON.stringify` encodes it, quotes and escapes included,
   measured on the parsed text, so `\u00e9` in the file counts as the two bytes of `é`.
@@ -223,6 +224,66 @@ A synthetic example (turns 2 and 3 left out by its producer) and its two candida
     { source: "transcript:omp:0f8e2c4a-7b1d-4e3f-9a2b-5c6d7e8f9a0b:turn:5", date: "2026-12-02",
       window: { human: "Use the shared helper instead.",
                 agent: "Added a cache with a TTL of 60 seconds." } }
+
+**Private session input (#1149).** `prepareTranscriptInput` (`cli/src/correct/transcript-input.ts`,
+exported by the CLI package entry) prepares one normalized session for local-only analysis by
+a trusted loopback model. It is read only and sends nothing: no command, hook, gate or skill calls
+it yet (dispatch is #1150, the command #1151), and it makes or looks up no client or credential.
+`cli/src/correct/transcript-input.test.ts` covers it with scratch repositories, scrubbed
+environments, empty homes and synthetic sessions, under file, environment and network traps.
+
+- **Consent and selection.** Each call passes `consent: true` (exactly `true`; any other value is
+  no consent) and `session`: the basename of one file in `.aletha/.cache/corrections/`, ending in
+  `.json`, of letters, digits, `.`, `_` and `-`, starting with a letter or digit, at most 128
+  characters. There is no default and no listing of the folder; a path separator, URL, `~`, `-`
+  (stdin), absolute path or traversal is refused before anything is read. Nothing a session names
+  is opened.
+- **Trust before any private read.** Before the queue or the cache is looked at, in this order:
+  no proof run, gate or CI; a git work tree holding its own `.aletha/policy.json` (else local task
+  mode); a valid policy committed on `refs/remotes/origin/main` that lists itself in
+  `protectedPaths`, is not `tracker.adapter: "local"` and whose `decisionModel.provider` is
+  `local`; the same `decisionModel` on `refs/heads/main` and in a valid work-tree policy; an
+  `origin` remote naming the policy's `board.repo`. These are the checks of the private
+  review-context capture (`trustedRepository` in `cli/src/correct/screen-access.ts`) without its
+  `--repo`, `--api-url` and model-access steps. An absent or hosted provider is refused with
+  `L-4 runs locally: set decisionModel.provider to "local"` before, and instead of, any access
+  check: no hosted key is looked up, no probe is sent, access is no consent, and a missing ref is
+  not fetched. An invalid base policy whose `decisionModel` names another provider or none gets
+  the same refusal. A local provider is not local task mode (H-4), which is refused, also when
+  only the work tree's policy sets `tracker.adapter: "local"`. The work tree's policy is read only
+  as a regular file with one name of at most 1,048,576 bytes in a `.aletha/` folder that is no
+  link, checked before it is opened and again as opened without following a link, so never
+  through an alias of the queue or a session. Git runs without system or global config and with
+  `core.fsmonitor=false`, so no file system monitor the repository names runs. No caller-given
+  base, model or endpoint exists.
+- **Loopback.** `baseUrl` follows the policy grammar of #228 (`parsePolicy`): literally
+  `127.0.0.1`, `localhost` or `[::1]` over HTTP(S), an optional nonzero port, nothing else. A
+  remote, lookalike or alternate host, credentials, a path, a query or port 0 makes the committed
+  policy invalid, so the run is refused without contacting it.
+- **Queue.** The standard queue `.aletha/corrections.jsonl` under the state root (the work tree,
+  which holds the policy), read once with the shared reader; a missing queue is empty. A `.aletha/`
+  or queue that is a link, a queue with a second name or that is not a regular file, a queue that
+  changes while read and an unreadable or invalid queue each refuse the whole run; the detail of
+  an invalid line stays with `aletha correct check`.
+- **Session file.** Each folder from the work tree down to `.aletha/.cache/corrections/` a folder,
+  not a link; the file untracked in any letter case (on a case-insensitive file system another
+  case names the same file) and git-ignored; not a link, a regular file with one name (so no alias
+  of the queue), owned by the user with no permission for group or others (`chmod 600` gives
+  that); opened once without following a link and checked again as the object opened (same
+  device and inode, still private); read up to 1,048,576 bytes (`TRANSCRIPT_MAX_BYTES`): one
+  byte more refuses it without reading further; unchanged while read; strict UTF-8; one valid
+  normalized session, all or nothing.
+- **Snapshot.** One deeply frozen object in memory only: `worktree`, the checked base `policy`,
+  `queue` (`revision`, `sha256:` of the queue text as read, and `entries`) and `candidates`
+  (`transcriptCandidates`), bound together. The session text is not copied, cached, written,
+  deleted or opened again: a later change to the file changes nothing prepared.
+- **Refusals.** `{ refused, fix }`: fixed texts that name only fixed locations and the fix, never
+  the session's name, path, text or IDs, a policy value or an error message. A refusal releases
+  nothing.
+- **Operator responsibility.** The policy trusts whatever answers on its loopback `baseUrl`:
+  running that service and trusting it is the local operator's job, since nothing checks who
+  listens on the port. The session file stays on disk until its owner removes it
+  (`rm .aletha/.cache/corrections/<name>.json`); preparing never deletes it.
 
 **Local mode (#929).** Without `--file`, `correct add`, `check` and `report` use
 `.aletha/corrections.jsonl` under the state root (`stateRoot` of `cli/src/local`,

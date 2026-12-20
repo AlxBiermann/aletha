@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "issue": 1035,
+  "reviewer": "omp task Review1035",
+  "changedHash": "fa1deab682f01fa340d6e529f9a50f1497bc86c07455737407e7d8795a4b94a1",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/1035/summary.md",
+      "line": 32,
+      "summary": "The risk note says a source path whose lookup failed 'was then refused as a foreign load anyway, so no bundle that was accepted before is refused now', but `sourcesOf` only decides whether a line from `ADMITTED_IMPORT`/`ADMITTED_CODE` is admitted, so before, a failed lookup (say `EIO`) on any other source changed nothing and the bundle passed, while now `promote` stops with that error; reword it to say a lookup failure outside `UNRESOLVED` now ends `promote` with the raw error before anything is written, where before it could only change whether an admitted line was admitted.",
+      "resolution": "fixed"
+    }
+  ]
+}

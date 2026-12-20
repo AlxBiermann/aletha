@@ -10,5 +10,13 @@ export type {
   EvidenceAuditPreparation,
   EvidenceAuditSkipped,
 } from "./evidence/index.ts";
+export { prepareTranscriptInput } from "./correct/index.ts";
+export type {
+  LocalPolicy,
+  TranscriptInput,
+  TranscriptInputOptions,
+  TranscriptInputRefusal,
+  TranscriptQueue,
+} from "./correct/index.ts";
 export { bindAdvisoryUsage } from "./usage/index.ts";
 export type { AdvisoryBinding, AdvisoryCall, StageOutcome } from "./usage/index.ts";

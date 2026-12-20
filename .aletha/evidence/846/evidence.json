@@ -1,0 +1,104 @@
+{
+  "schema": 1,
+  "issue": 846,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The root pnpm workspace does not contain the Rust fixture",
+      "command": "pnpm ls -r --depth -1 --json | node -e 'const p = JSON.parse(require(\"node:fs\").readFileSync(0, \"utf8\")); const f = p.filter((x) => x.path.includes(\"/fixtures/\")).length; console.log(\"projects: \" + p.length + \", under fixtures/: \" + f); process.exit(f === 0 && p.length > 1 ? 0 : 1)'",
+      "expectExit": 0,
+      "expectOutput": "under fixtures/: 0$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/846/P1.txt",
+      "sourceHash": "d30202c81becd87450c8cca47c6be74263cbf02e5c6958561884d8f344d85ac9",
+      "changeHash": "644e85f3c9e08b276dcb84a89ff72c4375f710bfbfaf5365944cf523c8ed740a"
+    },
+    {
+      "id": "P2",
+      "claim": "The fixture's root and crate manifests, lockfile and toolchain file need the owner",
+      "command": "node tools/gate/checks/protected-paths.mjs --files-from <(git ls-files -co --exclude-standard fixtures/reference/rust-web)",
+      "expectExit": 1,
+      "expectOutput": "fixtures/reference/rust-web/Cargo\\.lock ← fixtures/reference/\\*/Cargo\\.lock[\\s\\S]*fixtures/reference/rust-web/Cargo\\.toml ← fixtures/reference/\\*/\\*\\*/Cargo\\.toml[\\s\\S]*fixtures/reference/rust-web/crates/reference-domain/Cargo\\.toml ←[\\s\\S]*fixtures/reference/rust-web/crates/reference-web/Cargo\\.toml ←[\\s\\S]*fixtures/reference/rust-web/rust-toolchain\\.toml ← fixtures/reference/\\*/rust-toolchain\\.toml",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/846/P2.txt",
+      "sourceHash": "d30202c81becd87450c8cca47c6be74263cbf02e5c6958561884d8f344d85ac9",
+      "changeHash": "644e85f3c9e08b276dcb84a89ff72c4375f710bfbfaf5365944cf523c8ed740a"
+    },
+    {
+      "id": "P3",
+      "claim": "No other file of the Rust fixture is protected",
+      "command": "node tools/gate/checks/protected-paths.mjs --files-from <(git ls-files -co --exclude-standard fixtures/reference/rust-web | grep -vE '/(package\\.json|pnpm-lock\\.yaml|pnpm-workspace\\.yaml)$|^fixtures/reference/rust-web/(Cargo\\.toml|Cargo\\.lock|crates/[^/]+/Cargo\\.toml|rust-toolchain\\.toml)$')",
+      "expectExit": 0,
+      "expectOutput": "no protected paths touched \\([1-9][0-9]* files checked\\)",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/846/P3.txt",
+      "sourceHash": "d30202c81becd87450c8cca47c6be74263cbf02e5c6958561884d8f344d85ac9",
+      "changeHash": "644e85f3c9e08b276dcb84a89ff72c4375f710bfbfaf5365944cf523c8ed740a"
+    },
+    {
+      "id": "P4",
+      "claim": "The Rust fixture carries no agent hints",
+      "command": "git ls-files fixtures/reference/rust-web | node -e 'const f = require(\"node:fs\").readFileSync(0, \"utf8\").split(\"\\n\").filter(Boolean); const bad = f.filter((p) => /\\/(AGENTS|CLAUDE)\\.md$|\\/\\.agents\\/|\\/\\.aletha\\//.test(p)); console.log(\"files: \" + f.length + \", agent files: \" + bad.length); process.exit(f.length > 0 && bad.length === 0 ? 0 : 1)'",
+      "expectExit": 0,
+      "expectOutput": "agent files: 0$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/846/P4.txt",
+      "sourceHash": "d30202c81becd87450c8cca47c6be74263cbf02e5c6958561884d8f344d85ac9",
+      "changeHash": "644e85f3c9e08b276dcb84a89ff72c4375f710bfbfaf5365944cf523c8ed740a"
+    },
+    {
+      "id": "P5",
+      "claim": "Without the fixture's build the smoke fails closed and names cargo build --locked, also with a build elsewhere in CARGO_TARGET_DIR",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'env -u CARGO_TARGET_DIR node fixtures/reference/rust-web/smoke.mjs'",
+      "expectExit": 1,
+      "expectOutput": "^smoke failed: rust-web: fixture not built; run cargo build --locked",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/846/P5.txt",
+      "sourceHash": "d30202c81becd87450c8cca47c6be74263cbf02e5c6958561884d8f344d85ac9",
+      "changeHash": "644e85f3c9e08b276dcb84a89ff72c4375f710bfbfaf5365944cf523c8ed740a"
+    },
+    {
+      "id": "P6",
+      "claim": "The new driver keeps the driver contract and has its feature map",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs doctor",
+      "expectExit": 0,
+      "expectOutput": "^doctor: ready$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/846/P6.txt",
+      "sourceHash": "131dc4bdb3e50b424b569a3a142725004c42029399e9a5f06da53c505952d552",
+      "changeHash": "644e85f3c9e08b276dcb84a89ff72c4375f710bfbfaf5365944cf523c8ed740a"
+    },
+    {
+      "id": "P7",
+      "claim": "Without a toolchain, init on the actual workspace generates locked Cargo, Clippy ratchet and deny rows and no ESLint",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'mkdir -p .proof-bin && ln -s \"$(command -v git)\" .proof-bin/git && cd fixtures/reference/rust-web && test ! -e package.json && PATH=\"$PWD/../../../.proof-bin\" \"$(command -v node)\" ../../../packages/cli/src/bin.ts init --repo acme/rust-web --cli \"node ../../../packages/cli/src/bin.ts\" && jq -e \".checks | map({key:.id,value:.run}) | from_entries | .[\\\"cargo-test\\\"] == \\\"cargo test --locked\\\" and .[\\\"cargo-deny\\\"] == \\\"cargo deny --locked --config deny.toml check\\\" and (.[\\\"ratchet-exec\\\"] | contains(\\\"cargo clippy --locked --workspace\\\") and contains(\\\"ratchet check --sarif\\\") and (contains(\\\"eslint\\\") | not))\" .aletha/gate.json'",
+      "expectExit": 0,
+      "expectOutput": "^true$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/846/P7.txt",
+      "sourceHash": "d30202c81becd87450c8cca47c6be74263cbf02e5c6958561884d8f344d85ac9",
+      "changeHash": "644e85f3c9e08b276dcb84a89ff72c4375f710bfbfaf5365944cf523c8ed740a"
+    },
+    {
+      "id": "P8",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/846/P8.txt",
+      "sourceHash": "d30202c81becd87450c8cca47c6be74263cbf02e5c6958561884d8f344d85ac9",
+      "changeHash": "644e85f3c9e08b276dcb84a89ff72c4375f710bfbfaf5365944cf523c8ed740a"
+    },
+    {
+      "id": "P9",
+      "claim": "The real driver refuses a missing cargo and a missing build and names cargo build --locked",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'env -u CARGO_TARGET_DIR PATH=/nonexistent \"$(command -v node)\" .agents/skills/verify-aletha/scripts/drive.mjs reference-rust-web'",
+      "expectExit": 1,
+      "expectOutput": "^✖ rust-web doctor: cargo unavailable; fixture not built; .*cargo build --locked",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/846/P9.txt",
+      "sourceHash": "d30202c81becd87450c8cca47c6be74263cbf02e5c6958561884d8f344d85ac9",
+      "changeHash": "644e85f3c9e08b276dcb84a89ff72c4375f710bfbfaf5365944cf523c8ed740a"
+    }
+  ]
+}
