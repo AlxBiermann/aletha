@@ -31,11 +31,12 @@ const noComments = {
 	create(context) {
 		const { sourceCode } = context;
 		return { Program() {
+			const template = "templateNodes" in sourceCode.ast;
 			const firstToken = sourceCode.ast.tokens[0]?.range[0] ?? Infinity;
 			for (const comment of sourceCode.getAllComments()) {
 				const isShebang = comment.type === "Shebang";
 				const beforeFirstToken = sourceCode.getRange(comment)[1] <= firstToken;
-				if (isShebang || isTypeScriptDirective(comment, beforeFirstToken)) continue;
+				if (isShebang || !template && isTypeScriptDirective(comment, beforeFirstToken)) continue;
 				context.report({
 					loc: sourceCode.getLoc(comment),
 					messageId: "comment"
