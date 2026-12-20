@@ -1,0 +1,121 @@
+{
+  "schema": 1,
+  "issue": 1149,
+  "reviewer": "omp task Review1149",
+  "changedHash": "181a989ed1150ea15db8adedf2735a681a090bda13a66c7366e366e4cf9bc891",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "blocker",
+      "file": "packages/cli/src/correct/transcript-input.ts",
+      "line": 152,
+      "summary": "The truthiness check accepts consent: \"false\" and releases a private snapshot; require options.consent === true and test nonboolean inputs.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "blocker",
+      "file": "packages/cli/src/correct/screen-access.ts",
+      "line": 322,
+      "summary": "Trimming Git's worktree path lets an untrusted repository whose name ends in a space select its trusted sibling's session instead; remove only Git's terminating newline and preserve the exact path.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "blocker",
+      "file": "packages/cli/src/correct/screen-access.ts",
+      "line": 289,
+      "summary": "The worktree policy reader follows aliases into the private cache or queue before origin validation, so reject linked parents, nonregular files and multiply linked policies and validate the opened policy object before reading it for L-4.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "blocker",
+      "file": "packages/cli/src/correct/transcript-file.ts",
+      "line": 80,
+      "summary": "The case-sensitive literal Git pathspec accepts a tracked session under a differently cased basename on a case-insensitive filesystem; reject case aliases with a literal icase pathspec and add a regression case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/correct/screen-access.ts",
+      "line": 290,
+      "summary": "A worktree policy switching tracker.adapter to local while retaining the trusted model still releases a snapshot even though localTracker uses that policy; reject this active local task mode for L-4 without changing capture semantics.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/correct/screen-access.ts",
+      "line": 173,
+      "summary": "The supposedly non-sending Git runner invokes a repository-configured core.fsmonitor hook during the session tracking check, allowing writes or other external activity; disable fsmonitor explicitly and test with a harmless marker hook.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/correct/screen-access.ts",
+      "line": 322,
+      "summary": "Trust preflight leaks raw failures including ELOOP with the absolute policy path, missing-Git stdout TypeErrors and oversized protected-glob SyntaxErrors containing policy values; check spawn status before consuming stdout and translate these expected failures into fixed refusals.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/correct/transcript-input.test.ts",
+      "line": 354,
+      "summary": "The omitted-provider test removes decisionModel entirely, while a decisionModel object missing provider actually receives the generic invalid-policy refusal; cover that distinct input and return the required exact nonlocal diagnostic without accepting invalid policy.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/correct/transcript-input.test.ts",
+      "line": 285,
+      "summary": "The process.env proxy wraps the real environment and returns real credentials and home paths if a regression reads them; proxy an isolated scrubbed environment instead and explicitly trap forbidden accesses.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/correct/transcript-input.test.ts",
+      "line": 327,
+      "summary": "The P3 refusal helper accepts arbitrary extra fields including leaked candidates, and the P4 path set conceals repeated opens; assert the complete refusal shape and count session opens separately from metadata accesses.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/correction-loop.md",
+      "line": 235,
+      "summary": "The documented basename grammar omits the alphanumeric-first requirement and 128-character limit enforced by NAME; document both restrictions and distinguish the recommended chmod 600 from the actual owner-only permission check.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/correct/transcript-file.ts",
+      "line": 65,
+      "summary": "The basename regex coerces nonstring selections, so an array containing a valid private filename is returned verbatim instead of a refusal and some objects throw; reject nonstrings before testing the regex and add rejecting cases.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/correct/screen-access.ts",
+      "line": 199,
+      "summary": "spawnSync can throw synchronously for a NUL-containing cwd or retained environment value, exposing that value in a raw TypeError; translate these argument-validation failures into the fixed Git refusal and test both paths.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/correct/screen-access.ts",
+      "line": 281,
+      "summary": "An existing hard link from the worktree policy to the session is still opened before origin validation because nlink is checked only after open; reject nonregular or multiply linked entries using the existing lstat result before opening, retain fstat checks, and assert zero opens for the alias.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/correct/transcript-input.ts",
+      "line": 94,
+      "summary": "The new tracker refusal hard-codes refs/remotes/origin/main instead of using the existing DEFAULT_BASE constant; interpolate the shared constant.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/1149/summary.md",
+      "line": 8,
+      "summary": "The claim that nothing changes for users contradicts the stricter existing capture preflight and omits its new worktree-policy size cap; qualify the statement and record the cap under Risks and deviations.",
+      "resolution": "fixed"
+    }
+  ]
+}
