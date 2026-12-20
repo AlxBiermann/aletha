@@ -24,6 +24,7 @@ import {
   gitOk,
   issueComments,
   mergePr,
+  parseJsonOrUndefined,
   readLiveRuleset,
   tail,
   ticketAuthor,
@@ -52,14 +53,7 @@ import { launchGate, rerunEvidence, shipEvidence } from "./ship-evidence.mjs";
 function reviewDecision(repo, pr) {
   const view = gh(["pr", "view", String(pr), "-R", repo, "--json", "reviewDecision"]);
   if (view.code !== 0) return null;
-  let parsed;
-  try {
-    parsed = JSON.parse(view.stdout);
-  } catch (error) {
-    if (error instanceof SyntaxError) return null;
-    throw error;
-  }
-  return parsed?.reviewDecision ?? null;
+  return parseJsonOrUndefined(view.stdout)?.reviewDecision ?? null;
 }
 
 /** `finishMerged`'s git calls and output in the checkout these tools run in. */

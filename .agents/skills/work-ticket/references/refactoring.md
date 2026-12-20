@@ -327,11 +327,11 @@ more section below, with `- **Shown in:** #<ticket>`.
 - **Smell:** a `catch` around a parse and its use returns the cautious answer for every error: a
   check list that is no JSON, an unknown review decision, a hook that is not executable, a
   change key that a trial merge did not keep. A bug in the code reads like one of those inputs.
-- **Recipe:** put only `JSON.parse` in the `try` and return the cautious value for a
-  `SyntaxError`; check the shape outside the catch and give the old answer for the shapes that
-  used to throw. Mark a record that is no JSON with a value of its own (a `Symbol`), so that
-  `null` stays JSON and `undefined` stays missing. Probe a path through `probePath` of
-  `tools/identity/session-check.mjs`. When a helper outside the ticket throws a plain `Error` for
-  its git failures, count only that exact class as the failure and let subclasses such as
-  `TypeError` pass.
+- **Recipe:** parse with `parseJsonOrUndefined` of `tools/ticket/github.mjs` (#1033), which
+  catches only a `SyntaxError`, and give the cautious value for `undefined`; check the shape
+  afterwards and give the old answer for the shapes that used to throw. Mark a missing record with
+  a value of its own (a `Symbol`), so that `undefined` stays "no JSON" and `null` stays JSON.
+  Probe a path through `probePath` of `tools/identity/session-check.mjs`. When a helper outside
+  the ticket throws a plain `Error` for its git failures, count only that exact class as the
+  failure and let subclasses such as `TypeError` pass.
 - **Shown in:** #1034

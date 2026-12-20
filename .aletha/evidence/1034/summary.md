@@ -10,19 +10,20 @@ unchanged.
 
 ## Changes
 
-- `tools/ticket/checks.mjs`: the check list is parsed in its own function. Only a `SyntaxError`,
-  JSON that is not a list, or a list holding `null` gives the same `output that is not JSON: …`
-  error as before.
+- The three JSON reads go through `parseJsonOrUndefined` of `tools/ticket/github.mjs`, the shared
+  parser #1033 added, which catches only a `SyntaxError`.
+- `tools/ticket/checks.mjs`: only a `SyntaxError`, JSON that is not a list, or a list holding
+  `null` gives the same `output that is not JSON: …` error as before.
 - `tools/ticket/commands/ship-merge.mjs`: only a `SyntaxError` makes the PR's review decision
   unknown (`null`); JSON `null` still reads as unknown.
 - `tools/ticket/commands/ship.mjs`: the pre-push hook is probed through the existing
   `probePath` of `tools/identity/session-check.mjs`. A path the filesystem cannot access still
   counts as not executable; any other failure propagates.
-- `tools/ticket/keep-current.mjs`: a record at the PR head that is not JSON is a distinct value,
-  not an exception. A bundle that is not JSON or has no `runs` list still means the key is not
-  kept, without a trial merge. Only the plain `Error` that the trial merge's git helpers
-  (`tools/lib/change-key.mjs`, `source-hash.mjs`) throw still counts as not kept. A `TypeError` or
-  any other subclass propagates.
+- `tools/ticket/keep-current.mjs`: a record missing at the PR head is a distinct value (a
+  `Symbol`), so `undefined` means no JSON. A bundle that is not JSON or has no `runs` list still
+  means the key is not kept, without a trial merge. Only the plain `Error` that the trial merge's
+  git helpers (`tools/lib/change-key.mjs`, `source-hash.mjs`) throw still counts as not kept. A
+  `TypeError` or any other subclass propagates.
 - `.aletha/baseline.json`: `node tools/gate/checks/ratchet.mjs update` removed only the five
   counts for these four files.
 - `.agents/skills/work-ticket/references/refactoring.md` gets one recipe citing #1034.

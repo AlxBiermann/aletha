@@ -5,7 +5,15 @@
 // A read that fails without an answer is no failed check (#190): it is repeated within the wait's
 // deadline (`readFailureDecision`), and at the deadline `ship` stops with the PR left as it is.
 // The reads go through `ghRead`, so a token refresh without an answer is such a failed read (#220).
-import { ArmedRefusal, Refusal, gh, ghRead, parseGhJson, tail } from "./github.mjs";
+import {
+  ArmedRefusal,
+  Refusal,
+  gh,
+  ghRead,
+  parseGhJson,
+  parseJsonOrUndefined,
+  tail,
+} from "./github.mjs";
 import { PROTECTED_CHECK, protectedCheckConclusion } from "./plan.mjs";
 import {
   CHECKS_GREEN,
@@ -83,24 +91,12 @@ function listChecks({ repo, pr, required }) {
   const result = ghRead(required ? [...args, "--required"] : args);
   if (result.code !== 0 && NO_CHECKS.test(result.out)) return { checks: [], buckets: [] };
   if (result.code !== 0) return { error: errorLine(result) };
-  const checks = parsedChecks(result.stdout);
-  if (checks === null) return { error: `output that is not JSON: ${tail(result.stdout, 1)}` };
-  return { checks, buckets: checks.map((check) => check.bucket) };
-}
-
-/**
- * The check list `stdout` holds, or null when it is no JSON (a `SyntaxError`), not a list, or a
- * list holding null: none tells which checks ran. Any other failure is a bug and passes.
- */
-function parsedChecks(stdout) {
-  let checks;
-  try {
-    checks = JSON.parse(stdout);
-  } catch (error) {
-    if (error instanceof SyntaxError) return null;
-    throw error;
+  // No JSON (undefined), not a list, or a list holding null: none tells which checks ran.
+  const checks = parseJsonOrUndefined(result.stdout);
+  if (!Array.isArray(checks) || checks.includes(null)) {
+    return { error: `output that is not JSON: ${tail(result.stdout, 1)}` };
   }
-  return Array.isArray(checks) && !checks.includes(null) ? checks : null;
+  return { checks, buckets: checks.map((check) => check.bucket) };
 }
 
 /** Names and logs of the `checks` that are neither green nor pending. */

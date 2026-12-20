@@ -24,6 +24,7 @@ import {
   git,
   openIssues,
   parseGhJson,
+  parseJsonOrUndefined,
   readLiveRuleset,
   tail,
   trustedMainRed,
@@ -257,22 +258,16 @@ function diffFiles(ops, from, to) {
     .filter(Boolean);
 }
 
-/** `NOT_JSON` for a blob that is no JSON: unlike `null`, which is JSON. */
-const NOT_JSON = Symbol("not JSON");
+/** `MISSING` for a file that is not in a tree: unlike `undefined`, which means no JSON. */
+const MISSING = Symbol("missing");
 
 /**
- * A JSON file of `head`'s tree: its value, `undefined` when it is missing, `NOT_JSON` when it is
- * no JSON (a `SyntaxError`). Any other failure is a bug and passes.
+ * A JSON file of `head`'s tree: `MISSING` when it is not there, else its value
+ * (`parseJsonOrUndefined`: undefined when it is no JSON).
  */
 function blobValue(ops, head, path) {
   const result = ops.git(["cat-file", "blob", `${head}:${path}`]);
-  if (result.code !== 0) return undefined;
-  try {
-    return JSON.parse(result.stdout);
-  } catch (error) {
-    if (error instanceof SyntaxError) return NOT_JSON;
-    throw error;
-  }
+  return result.code === 0 ? parseJsonOrUndefined(result.stdout) : MISSING;
 }
 
 /**
@@ -285,12 +280,11 @@ function blobValue(ops, head, path) {
  */
 function recordedKeysAt(ops, head, issue) {
   const bundle = blobValue(ops, head, bundlePath(issue));
-  if (bundle === NOT_JSON) return null;
-  const runs = bundle === undefined ? [] : bundle?.runs;
+  const runs = bundle === MISSING ? [] : bundle?.runs;
   if (!Array.isArray(runs)) return null;
   const keys = runs.map((run) => run?.changeHash);
   const review = blobValue(ops, head, reviewPath(issue));
-  if (review !== NOT_JSON) keys.push(review?.changedHash);
+  if (review !== MISSING) keys.push(review?.changedHash);
   return keys.filter((key) => typeof key === "string");
 }
 
