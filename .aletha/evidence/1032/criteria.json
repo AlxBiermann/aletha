@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 1032,
+  "hash": "6864701ab4b951e683311dbc5662d01e5750db62708c451c1e592c3ef627ebcc",
+  "criteria": "- [ ] **P1** The existing suites pass unchanged: `pnpm exec vitest run --config vitest.config.ts tools/lib/evidence-bundle.test.mjs tools/review.test.mjs tools/lib/bundle-callers.test.mjs` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** Exercise the refusal and boundary cases explicitly: `pnpm exec vitest run --config vitest.config.ts tools/lib/evidence-bundle.test.mjs tools/review.test.mjs -t \"rejects the bundle of another issue|rejects a missing record on a code change\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** The test files are unmodified: `git diff --exit-code origin/main -- tools/lib/evidence-bundle.test.mjs tools/review.test.mjs tools/lib/bundle-callers.test.mjs` exits 0.\n- [ ] **P4** No target remains in the baseline: `jq -e --argjson paths '[\"tools/lib/evidence-bundle.mjs\",\"tools/review.mjs\"]' '. as $b | all($paths[]; . as $p | ($b.counts | has($p) | not) and ($b.values | has($p) | not))' .aletha/baseline.json` exits 0 and prints `true`.\n- [ ] **P5** A new recipe cites the ticket: `sh -c 'git diff --unified=0 origin/main -- .agents/skills/work-ticket/references/refactoring.md | grep -E \"^[+]- [*][*]Shown in:[*][*] #[0-9]+\"'` exits 0.\n- [ ] **P6** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-19",
+  "changes": []
+}
