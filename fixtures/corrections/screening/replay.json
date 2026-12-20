@@ -1,0 +1,546 @@
+{
+  "schema": 1,
+  "origin": "synthetic",
+  "method": "No model. Each question's p comes from its own state item alone: with a diff hunk (review) 0.9 for a word of wrong|drops|fails|forever|must|bug|breaks|claims, else 0.5 for could|consider|maybe|might|nit, else 0.1; without (line) 0.92 for workaround|temporary|hack|for now|off until|until #<n>|known wrong, else 0.5 for until|yet|later|maybe, else 0.04.",
+  "model": "synthetic-keyword-v1",
+  "requestModel": "offline-replay",
+  "projection": "sha256:d901de5bf038eed6b662a39cfd093105cddc6673ccd91caeb2243354f7f4d9e1",
+  "recordings": [
+    {
+      "group": "commit:47db922f06c34fa9810bd0bc2d32db54c3056c1b",
+      "questions": ["q1", "q2", "q3", "q4", "q5", "q6"],
+      "request": "sha256:b9c762353bf2583a070581389173755a14adc9b86ab1cad451e05db4effcc50c",
+      "model": "synthetic-keyword-v1",
+      "status": 200,
+      "reply": {
+        "model": "synthetic-keyword-v1",
+        "answers": {
+          "q1": {
+            "type": "noul",
+            "noul": 0.5
+          },
+          "q2": {
+            "type": "noul",
+            "noul": 0.5
+          },
+          "q3": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "q4": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "q5": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "q6": {
+            "type": "noul",
+            "noul": 0.04
+          }
+        },
+        "usage": {
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      }
+    },
+    {
+      "group": "commit:a099e28ee5630649f1899d03fe1dcbe46fa4a0c0",
+      "questions": ["q1", "q2"],
+      "request": "sha256:24cf4bd79624bef6c2c988f935f89cdd58f59adb58543b7076f79d9253a2ff68",
+      "model": "synthetic-keyword-v1",
+      "status": 200,
+      "reply": {
+        "model": "synthetic-keyword-v1",
+        "answers": {
+          "q1": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "q2": {
+            "type": "noul",
+            "noul": 0.04
+          }
+        },
+        "usage": {
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      }
+    },
+    {
+      "group": "commit:42ed8bcf07d19e35119de003e2298e1faaeb3a40",
+      "questions": ["q1", "q2", "q3", "q4"],
+      "request": "sha256:4bb6defff12aa54a2d6f5e50813266768c51a39100fd86f400cafde3574c76aa",
+      "model": "synthetic-keyword-v1",
+      "status": 200,
+      "reply": {
+        "model": "synthetic-keyword-v1",
+        "answers": {
+          "q1": {
+            "type": "noul",
+            "noul": 0.5
+          },
+          "q2": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "q3": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "q4": {
+            "type": "noul",
+            "noul": 0.5
+          }
+        },
+        "usage": {
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      }
+    },
+    {
+      "group": "commit:cbb0a2989a528d49f3d04fc7e6997fc2f418a064",
+      "questions": ["q1", "q2"],
+      "request": "sha256:79acc08273b4ca5c6bffbdc7b7cf1ebe9f01cf692c24ce73cb57446e75b8acde",
+      "model": "synthetic-keyword-v1",
+      "status": 200,
+      "reply": {
+        "model": "synthetic-keyword-v1",
+        "answers": {
+          "q1": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "q2": {
+            "type": "noul",
+            "noul": 0.04
+          }
+        },
+        "usage": {
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      }
+    },
+    {
+      "group": "commit:1224f53c7266166002eedb13ad19b949b4597881",
+      "questions": ["q1", "q2", "q3"],
+      "request": "sha256:0483ea723ee908a7c8b0d13d608dd588b14bdcea8b6d7132a8bfac2be769141b",
+      "model": "synthetic-keyword-v1",
+      "status": 200,
+      "reply": {
+        "model": "synthetic-keyword-v1",
+        "answers": {
+          "q1": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "q2": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "q3": {
+            "type": "noul",
+            "noul": 0.5
+          }
+        },
+        "usage": {
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      }
+    },
+    {
+      "group": "commit:9cff0fdda5824e524d7d896e2bbe34b7fd0d7ef4",
+      "questions": ["q1", "q2", "q3"],
+      "request": "sha256:d4b3a47769c528d1783ae3447ece6fbf92cdfd2f55499dabe97a39020b809c0a",
+      "model": "synthetic-keyword-v1",
+      "status": 200,
+      "reply": {
+        "model": "synthetic-keyword-v1",
+        "answers": {
+          "q1": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "q2": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "q3": {
+            "type": "noul",
+            "noul": 0.04
+          }
+        },
+        "usage": {
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      }
+    },
+    {
+      "group": "commit:562fee7327314146f3919bab11cf9616cc37185a",
+      "questions": ["q1", "q2", "q3"],
+      "request": "sha256:44ef549b8f499677eedaafa35493606aacfb2cd1b8d7bf9c790b7433ce86fa2e",
+      "model": "synthetic-keyword-v1",
+      "status": 200,
+      "reply": {
+        "model": "synthetic-keyword-v1",
+        "answers": {
+          "q1": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "q2": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "q3": {
+            "type": "noul",
+            "noul": 0.04
+          }
+        },
+        "usage": {
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      }
+    },
+    {
+      "group": "commit:49b2f3205e3106ae995da54eb2da1977a380e4c1",
+      "questions": ["q1", "q2", "q3"],
+      "request": "sha256:cd184a1a74103c0b4b262bf9722f7f50541aac1e4dd1b8530ccc8f59018acad8",
+      "model": "synthetic-keyword-v1",
+      "status": 200,
+      "reply": {
+        "model": "synthetic-keyword-v1",
+        "answers": {
+          "q1": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "q2": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "q3": {
+            "type": "noul",
+            "noul": 0.5
+          }
+        },
+        "usage": {
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      }
+    },
+    {
+      "group": "commit:b3b10804a7ff86ab7a4fc72af9b5a38109dffca9",
+      "questions": ["q1", "q2", "q3", "q4", "q5", "q6", "q7", "q8", "q9"],
+      "request": "sha256:0667fdafa716388ca4e7fa53842a59d240d61b7f0e165117551ac9acfc4466ac",
+      "model": "synthetic-keyword-v1",
+      "status": 200,
+      "reply": {
+        "model": "synthetic-keyword-v1",
+        "answers": {
+          "q1": {
+            "type": "noul",
+            "noul": 0.92
+          },
+          "q2": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "q3": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "q4": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "q5": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "q6": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "q7": {
+            "type": "noul",
+            "noul": 0.5
+          },
+          "q8": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "q9": {
+            "type": "noul",
+            "noul": 0.5
+          }
+        },
+        "usage": {
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      }
+    },
+    {
+      "group": "commit:8523b803b13128212f09c37e33bd59c95603e03b",
+      "questions": ["q1", "q2", "q3", "q4", "q5", "q6", "q7", "q8", "q9", "q10"],
+      "request": "sha256:c4745e4b2665f65ebb72e641343f7f66deb56f1d13033ec85ede03e86bd67ea2",
+      "model": "synthetic-keyword-v1",
+      "status": 200,
+      "reply": {
+        "model": "synthetic-keyword-v1",
+        "answers": {
+          "q1": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "q2": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "q3": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "q4": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "q5": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "q6": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "q7": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "q8": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "q9": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "q10": {
+            "type": "noul",
+            "noul": 0.92
+          }
+        },
+        "usage": {
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      }
+    },
+    {
+      "group": "commit:485ad07445110c4ea4c8a86be1038e4e0ea34af5",
+      "questions": ["q1", "q2", "q3", "q4", "q5", "q6", "q7", "q8", "q9", "q10", "q11", "q12"],
+      "request": "sha256:3c2334f48fecdb3cd8bf9d610361dc2a9b490bc0a2b0ea0e11fe1eb2a9e0f71b",
+      "model": "synthetic-keyword-v1",
+      "status": 200,
+      "reply": {
+        "model": "synthetic-keyword-v1",
+        "answers": {
+          "q1": {
+            "type": "noul",
+            "noul": 0.5
+          },
+          "q2": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "q3": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "q4": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "q5": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "q6": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "q7": {
+            "type": "noul",
+            "noul": 0.5
+          },
+          "q8": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "q9": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "q10": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "q11": {
+            "type": "noul",
+            "noul": 0.5
+          },
+          "q12": {
+            "type": "noul",
+            "noul": 0.04
+          }
+        },
+        "usage": {
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      }
+    },
+    {
+      "group": "commit:bc17db75fc0bb9a6c37cd7eea09f830294264790",
+      "questions": ["q1", "q2", "q3", "q4", "q5"],
+      "request": "sha256:44ece24eb31cc336999be24501695023d1d2837dcefde08ae3e3e1940a11c6dd",
+      "model": "synthetic-keyword-v1",
+      "status": 200,
+      "reply": {
+        "model": "synthetic-keyword-v1",
+        "answers": {
+          "q1": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "q2": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "q3": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "q4": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "q5": {
+            "type": "noul",
+            "noul": 0.5
+          }
+        },
+        "usage": {
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      }
+    },
+    {
+      "group": "synthetic:lines-1",
+      "questions": ["q1", "q2"],
+      "request": "sha256:3799d15513550d7b8cb3969ac6f6173424650dea5701c0ace42439fdf611d49a",
+      "model": "synthetic-keyword-v1",
+      "status": 200,
+      "reply": {
+        "model": "synthetic-keyword-v1",
+        "answers": {
+          "q1": {
+            "type": "noul",
+            "noul": 0.92
+          },
+          "q2": {
+            "type": "noul",
+            "noul": 0.04
+          }
+        },
+        "usage": {
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      }
+    },
+    {
+      "group": "synthetic:lines-2",
+      "questions": ["q1", "q2"],
+      "request": "sha256:608dfa8f9909041837b9ed11bced67c2f53c2231cc15f4d0d7e58d892655610e",
+      "model": "synthetic-keyword-v1",
+      "status": 200,
+      "reply": {
+        "model": "synthetic-keyword-v1",
+        "answers": {
+          "q1": {
+            "type": "noul",
+            "noul": 0.92
+          },
+          "q2": {
+            "type": "noul",
+            "noul": 0.5
+          }
+        },
+        "usage": {
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      }
+    },
+    {
+      "group": "synthetic:review-1",
+      "questions": ["q1", "q2"],
+      "request": "sha256:9fd47f70ff36c41053b74a089324f31880003b3fc25da2a2c9e927ad68bf0c18",
+      "model": "synthetic-keyword-v1",
+      "status": 200,
+      "reply": {
+        "model": "synthetic-keyword-v1",
+        "answers": {
+          "q1": {
+            "type": "noul",
+            "noul": 0.9
+          },
+          "q2": {
+            "type": "noul",
+            "noul": 0.1
+          }
+        },
+        "usage": {
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      }
+    },
+    {
+      "group": "synthetic:review-2",
+      "questions": ["q1", "q2"],
+      "request": "sha256:34b9a57e076d303c7e21629da6fab796407d028bc667e53f1e88b166cbe1769f",
+      "model": "synthetic-keyword-v1",
+      "status": 200,
+      "reply": {
+        "model": "synthetic-keyword-v1",
+        "answers": {
+          "q1": {
+            "type": "noul",
+            "noul": 0.5
+          },
+          "q2": {
+            "type": "noul",
+            "noul": 0.9
+          }
+        },
+        "usage": {
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      }
+    }
+  ]
+}

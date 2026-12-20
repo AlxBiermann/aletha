@@ -1,0 +1,137 @@
+{
+  "schema": 1,
+  "description": "Offline evaluation of the evidence audit pipeline (#1111): references to merged proof runs of this repository, read by path from a clean checkout, never copied here. Each pair asks about the claim and command of `original` twice: once with its own transcript, once with the transcript of `swapped`, a different issue's unrelated proof. The labels are proxies: a merged pairing is no ground truth that its transcript demonstrates its claim.",
+  "labels": {
+    "original": "proxy positive",
+    "swapped": "proxy negative"
+  },
+  "sources": [
+    {
+      "ref": "921/P4",
+      "record": "c9970291dd6f8c746e1205c2f0ee6b50afb1204fe243acb580308ccedade12a4",
+      "transcript": "2cca0b807f50aca2373acd6c9edeba819161b6b29c9a3cc1009bd04b199f6f32"
+    },
+    {
+      "ref": "922/P3",
+      "record": "a83386c38f486505eabe05d46d98bb2192f7f88fabe9fcba8a8a2e9628404bc8",
+      "transcript": "66379f70f48aaca423ea80170c88b2b4eb6545e50dc1c6285126678c7d13c865"
+    },
+    {
+      "ref": "941/P1",
+      "record": "2d66159497326cba467dd5695adcf078eae6b240285ff5c7e8dda09a200d95d4",
+      "transcript": "4758354de66a779169710bfe92c2781a16e2f9b538c4ef8b3564292804f21fc5"
+    },
+    {
+      "ref": "932/P4",
+      "record": "3f24d02407d2b738c9966fda4e7fb0d907793061cac655eb784fa394bcc8a86a",
+      "transcript": "bc9fd1b4e90d67863cab190355040a001db7e8fad85a2d393a47fb2ec9cf6f99"
+    },
+    {
+      "ref": "926/P3",
+      "record": "08672c51067fb056f8277f5fa0fe3e84a1d38571a4af83b8c835a28aa99d89c3",
+      "transcript": "5d41ae6a7ea6815e144f82611e91a7ffa40b9cbe0cd2e3c78ac3755b3dfdad81"
+    },
+    {
+      "ref": "930/P4",
+      "record": "189f5e491fa37e18763f988a56414e940b83b018c2c035600be23edc5b0d2316",
+      "transcript": "7806872ff4469e335ade8df0a05ba06a91854591e08a6e0f6d4ad96fd7746023"
+    },
+    {
+      "ref": "941/P2",
+      "record": "2d66159497326cba467dd5695adcf078eae6b240285ff5c7e8dda09a200d95d4",
+      "transcript": "356f02d125289bb1523f7aa6e46c44b9bb2db501b1312d7b2e8fe5e74487c981"
+    }
+  ],
+  "pairs": [
+    {
+      "original": "921/P4",
+      "swapped": "922/P3"
+    },
+    {
+      "original": "922/P3",
+      "swapped": "941/P1"
+    },
+    {
+      "original": "941/P1",
+      "swapped": "932/P4"
+    },
+    {
+      "original": "932/P4",
+      "swapped": "926/P3"
+    },
+    {
+      "original": "926/P3",
+      "swapped": "930/P4"
+    },
+    {
+      "original": "930/P4",
+      "swapped": "941/P2"
+    },
+    {
+      "original": "941/P2",
+      "swapped": "921/P4"
+    }
+  ],
+  "replay": {
+    "provenance": "Synthetic, written by hand for #1111 on 2026-12-20 to exercise the pipeline: no provider, model or person judged any transcript, so these numbers measure no model. Each answer is keyed by the sha256 of the exact request the production projection prepared (`JSON.stringify` of its state and questions), never by a pair, an arm or a label; a status is a reply without an answer.",
+    "model": "replay-synthetic-1",
+    "answers": [
+      {
+        "request": "154148d30bb841d2d4dd10c8a33248e78db2c934796a6db1c0c1b8b2f42580cf",
+        "noul": 0.55
+      },
+      {
+        "request": "1addbb86793e5a09b94076506fccd28fd0d7e0aaa3a019b612749169e4c06669",
+        "noul": 0.97
+      },
+      {
+        "request": "241d8ab4a7cd93b7209ebb046829f4428a93db4b6f4d37c8822abbace251c09d",
+        "noul": 0.12
+      },
+      {
+        "request": "2ac79056116259ad793d8edbe64e96ecc49d9419967d704465bd4b3f0db22687",
+        "status": 503
+      },
+      {
+        "request": "2c62dddd02f8abba27b730ca2ee88279f14db841ed6dd839bda5566ac6f5ef8a",
+        "noul": 0.12
+      },
+      {
+        "request": "473b48e58efe9512c07d3004ea6c5be02cf1366de2072649cd9af2ee0675e637",
+        "noul": 0.93
+      },
+      {
+        "request": "682906d515ece4f00aa16c05c0ecadb9a0ff4927337a7c9833de5e3278d913cd",
+        "noul": 0.81
+      },
+      {
+        "request": "8a6fb3761c44772cc7ac9f4a86c1f86888278dbd21de694114c6ab7846ee8ce2",
+        "noul": 0.88
+      },
+      {
+        "request": "99f7baa44f064e8d5c513e95ed7455b54446e238681b26f317e24654c662688a",
+        "noul": 0.91
+      },
+      {
+        "request": "cf2c25304c27a99c74e1463ebed1c3f8be467aaa269e0926ad8b541bc43bd060",
+        "noul": 0.03
+      },
+      {
+        "request": "da73fca28b30f0d008d8b0a7dcbac8416b26aa68994a27757870c7ce82624991",
+        "noul": 0.08
+      },
+      {
+        "request": "e18b42e52169bc286663e46645b6bc4e8aae981fa68d9d65eb5f81a6ef65c44c",
+        "noul": 0.2
+      },
+      {
+        "request": "f27930ecb78fe4dd4191edac1ad56e1536db49f66d9a2df4f1362edb3c4fac9b",
+        "noul": 0.05
+      },
+      {
+        "request": "f4eb3fc88e63d909da605ac7e01c948da420bab823b9e992602f3193fa602d62",
+        "noul": 0.5
+      }
+    ]
+  }
+}

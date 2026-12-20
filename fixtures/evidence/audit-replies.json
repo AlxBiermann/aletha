@@ -1,0 +1,54 @@
+{
+  "description": "Synthetic proof runs and System One replies for the evidence-audit drive: no model answered them. The stub matches a request to its run by the claim in its state and answers with the reply of that run's id.",
+  "model": "kev-latest",
+  "runs": [
+    {
+      "id": "P2",
+      "claim": "the parser keeps a trailing comment",
+      "command": "node parse.mjs keep-comment",
+      "expectOutput": "kept 1 comment",
+      "transcript": "parsing fixture.txt\nkept 1 comment\n"
+    },
+    {
+      "id": "P4",
+      "claim": "the export writes one file per sheet",
+      "command": "node export.mjs sheets",
+      "transcript": "wrote sheet-1.csv\nwrote sheet-2.csv\n"
+    },
+    {
+      "id": "P1",
+      "claim": "the cache returns the stored value",
+      "command": "node cache.mjs get",
+      "expectOutput": "hit: 42",
+      "transcript": "hit: 42\n"
+    },
+    {
+      "id": "P3",
+      "claim": "the retry stops after three attempts",
+      "command": "node retry.mjs",
+      "transcript": "attempt 1 failed\n"
+    }
+  ],
+  "replies": {
+    "P1": {
+      "model": "kev-1.0",
+      "answers": { "demonstrated": { "type": "noul", "noul": 0.94 } },
+      "usage": { "input_tokens": 311, "output_tokens": 4 }
+    },
+    "P2": {
+      "model": "kev-1.0",
+      "answers": { "demonstrated": { "type": "noul", "noul": 0.55 } },
+      "usage": { "input_tokens": 327, "output_tokens": 4 }
+    },
+    "P3": {
+      "model": "kev-1.0",
+      "answers": { "demonstrated": { "type": "noul", "noul": 0.12 } },
+      "usage": { "input_tokens": 305, "output_tokens": 4 }
+    },
+    "P4": {
+      "model": "kev-1.0",
+      "answers": { "supported": { "type": "noul", "noul": 0.99 } },
+      "usage": { "input_tokens": 318, "output_tokens": 4 }
+    }
+  }
+}

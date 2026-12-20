@@ -1,0 +1,61 @@
+## off: the base policy names no model
+$ aletha evidence audit
+skipped: not configured
+exit 0
+stub saw no request
+
+## a hosted provider without --allow-hosted-transcripts
+$ aletha evidence audit
+skipped: hosted provider not authorized
+exit 0
+stub saw no request
+
+## inferred issue: the ticket branch names #7
+$ aletha evidence audit
+P1 supported p=0.94
+P2 unsure p=0.55
+P3 not shown p=0.12
+P4 skipped: invalid response
+decision: P1 demonstrated = yes (model: kev-1.0)
+decision: P2 demonstrated = unsure (model: kev-1.0)
+decision: P3 demonstrated = no (model: kev-1.0)
+exit 0
+stub saw 4 keyless POST /v1/systemone, in the order P1, P2, P3, P4, each exactly that proof's model, claim, command, transcript and question
+
+## off a ticket branch without an issue
+$ aletha evidence audit
+skipped: no issue
+exit 0
+stub saw no request
+
+## explicit issue off a ticket branch
+$ aletha evidence audit 7
+P1 supported p=0.94
+P2 unsure p=0.55
+P3 not shown p=0.12
+P4 skipped: invalid response
+decision: P1 demonstrated = yes (model: kev-1.0)
+decision: P2 demonstrated = unsure (model: kev-1.0)
+decision: P3 demonstrated = no (model: kev-1.0)
+exit 0
+stub saw 4 keyless POST /v1/systemone, in the order P1, P2, P3, P4, each exactly that proof's model, claim, command, transcript and question
+
+## CI inherited
+$ aletha evidence audit 7
+skipped: in CI
+exit 0
+stub saw no request
+
+## ALETHA_EVIDENCE_RUN inherited
+$ aletha evidence audit 7
+skipped: inside a proof run
+exit 0
+stub saw no request
+
+## ALETHA_GATE_ROOT inherited
+$ aletha evidence audit 7
+skipped: inside the gate
+exit 0
+stub saw no request
+
+drive evidence-audit: ok

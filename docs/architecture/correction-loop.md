@@ -111,6 +111,65 @@ the queue and writes nothing; `correct add` still takes the `--class` its caller
   has can be suggested, so `no class fits` is the expected line for a new kind of mistake. The
   thresholds are the shared defaults of `core/src/decision.ts` and are not tuned here.
 
+**Screening evaluation (#1132).** Before any screening cutoff is chosen (#230), an offline
+replay measures what the screening request of #1131 would do with fixed answers. It is a test,
+`cli/src/correct/screen-replay.test.ts`, never a command, hook or gate row, and it selects and
+enables nothing: no accuracy is required of it.
+
+- **Corpus.** `fixtures/corrections/screening/labels.json` freezes, at one revision of `main`,
+  whole groups as they would be collected: the untagged added comment lines of 12 commits of this
+  repository (8 commits drawn by a hash order among those with 2 to 6 such lines, 4 more
+  enriched for words such as `until #<n>` or `workaround`), the committed review findings of 6
+  merged pull requests (a record quoting the repository's former name is skipped, since
+  `tools/former-name.test.mjs` refuses it outside evidence records), and 4 hand-written synthetic
+  groups. Each item keeps only its authorized text (and a synthetic review start its hunk), its
+  local source form and a label given by hand from the text alone before any answer existed:
+  `correction`, `not-correction` or `ambiguous`, never derived from a tag, a severity, a
+  resolution, an answer or the queue.
+  Within each family and stratum a fixed hash order holds out every third group, whole. The file
+  records revision, sampling rules, split rule, labelling rule, a digest of the groups without
+  labels (all a request is built from) and one of the labels, so a label can change without
+  changing a request.
+- **Strata.** The inventory at implementation found 486 merged pull requests with 0 review
+  thread starts on GitHub (as at grooming: 0 of 461), 463 committed review records, and 22,245
+  untagged comment lines in 442 of 488 commits. So the review family has no true stratum: the
+  findings of agent reviewers are kept apart as proxies, with no attached hunk, and are never
+  asked, since the production request needs a hunk; they count as unavailable. Synthetic groups
+  exercise the review path and the controls, and are counted apart.
+- **Replay.** `buildScreeningBatches` builds one batch per asked group from an empty queue, and
+  the real `decide` sends it through an injected transport that answers with the recording
+  bound to that group, its question names, the SHA-256 of the exact body and the answering
+  model; answers are matched by question name (`parseDecisionResponse`). Nothing leaves the
+  process. A changed projection, a duplicate id, a commit or pull request split over groups or
+  under another name, a missing, extra, swapped or stale recording, a reply of another model, a
+  status the client retries, a missing question or a wrong answer type is refused before anything
+  is asked, without a partial score. A body that changes at send time, or a skip of a batch whose
+  recording answers it, ends the replay rather than counting as unavailable; nothing is fetched in
+  a recording's place. Only the synthetic groups also go once through the real `local` adapter
+  to a stub on an ephemeral numeric loopback port, which sees exactly their keyless requests and
+  is closed afterwards.
+- **Denominators.** Per family, stratum, split and trial band of `readNoul` (`0.30-0.70`,
+  `0.10-0.90`, `0.05-0.95`), the replay counts items, labels, `yes`, `unsure`, `no`,
+  `unavailable`, false positives (a non-correction answered yes) and `clear-no misses` (a
+  labelled correction answered no, which would drop a review start or leave out a line: target
+  zero), or `not measured` for misses in a row where no labelled correction was answered. Apart
+  from those, a lines row counts `positives not added` (every labelled correction not answered
+  yes, unsure and unavailable included) and a reviews row `retained` and `excluded`. It prints
+  counts only: no text, path, commit, pull request or id.
+- **Results.** The only recordings are synthetic: a keyword rule over each item's own text,
+  marked `origin: "synthetic"`, which never measures a provider. The replay prints
+  `screening replay: reviews=0 lines=62 proxies=17 synthetic=8 groups dev=14 held-out=8`, and
+  for every family, split and band `measured clear-no misses …: not measured`. Of the 62 real
+  lines, 1 is a labelled correction, 55 are not and 6 are ambiguous; the 4 held-out commits hold
+  no correction, so their rows print `clear-no misses=not measured`. Of the 17 proxies, 14 are
+  corrections, 2 are not, 1 is ambiguous.
+- **Limits.** Misses count as measured only for a recordings file with `origin: "recorded"` and
+  an `approval`, and only per family and split with at least one answered labelled correction in
+  its true stratum; zero positives, proxies only or synthetic data only give `not measured`, never
+  zero. One positive line cannot support a cutoff, the enriched commits do not show the
+  repository's rates, and one labeller (the implementing agent) labelled each item once. The
+  threshold ticket still needs qualifying recordings before any band is used.
+
 **Local mode (#929).** Without `--file`, `correct add`, `check` and `report` use
 `.aletha/corrections.jsonl` under the state root (`stateRoot` of `cli/src/local`,
 [local-mode.md](local-mode.md#the-state-root)): the work tree when it holds `.aletha/policy.json`,

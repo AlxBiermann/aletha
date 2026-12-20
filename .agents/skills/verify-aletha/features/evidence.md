@@ -8,7 +8,7 @@ covers:
   - "packages/core/src/policy.*"
   - "packages/cli/src/policy/**"
   - "fixtures/evidence/**"
-last_verified: 2026-12-19
+last_verified: 2026-12-20
 status: verified
 ---
 
@@ -149,8 +149,9 @@ status: verified
   most 50 MiB (raw bytes before base64; the page is about a third larger). Each refusal is exit 1
   and one line `evidence page: <run> <kind> <path> <cause>; <fix>` (the total names the largest
   file); the first in run and stored order wins.
-- Evidence audit, pure part only (#1108, `packages/core/src/evidence-audit.ts`): no command reads
-  it yet, nothing is sent, and no stored run, gate or review verdict changes.
+- Evidence audit, pure part (#1108, `packages/core/src/evidence-audit.ts`): only
+  `aletha evidence audit` (map `evidence-audit.md`) reads it, and no stored run, gate or review
+  verdict changes.
   `buildEvidenceAuditQuestion(run, transcript, { strip, match })` gives `{ id, request }`: one Noul
   question named `demonstrated` with fixed instructions, and a `state` that is JSON of exactly
   `claim`, `command` and `transcript`, all untrusted data; the run's id, pattern, hashes, paths,
@@ -169,6 +170,34 @@ status: verified
   response or a probability outside 0 to 1 is `{ id, skipped }` without a probability. A score is
   advice, never a verdict or waiver. The drive does not reach it;
   `packages/core/src/evidence-audit.test.ts` pins every case.
+- Evidence audit preparation, committed snapshot only (#1109,
+  `packages/cli/src/evidence/audit-source.ts`, `audit-git.ts`, `audit-scan.ts`; trust boundary in
+  `docs/architecture/evidence.md`, "Evidence audit inputs"): `prepareEvidenceAudit` of
+  `@aletha/cli` returns the questions above for the runs committed at the `HEAD` it resolved once,
+  with `issue`, `commit`, proof ids, `digest` and the base policy's `decisionModel` as
+  `destination` beside them (never in a request), or `{ skipped }` with a fixed reason. It sends
+  nothing itself; only `aletha evidence audit` (map `evidence-audit.md`, its own drive) sends what
+  it released, with the checked base policy that `prepareTrustedEvidenceAudit` hands over
+  internally. No proof runs, and `run`, `rerun`, `check` and the gate are unchanged. Only the
+  policy at `refs/remotes/origin/main` opts in (protected, with a
+  `decisionModel`); proof runs, the gate, CI and the local tracker skip; a hosted provider needs
+  the caller's `authorizeHosted`. Inputs are git objects of that commit, never the work tree,
+  index, a symlink or a later commit; any unsafe input, unsafe pattern, secret-shaped text (Stage
+  0's families, kept equal by `audit-scan.test.ts`) or failed scan skips the whole result. The
+  drive does not reach it; `audit-source.test.ts` pins every case on scratch histories.
+- Evidence audit offline evaluation (#1111, `docs/architecture/evidence.md`, "Evidence audit
+  offline evaluation"): `fixtures/evidence/audit-eval.json` references seven merged proof runs
+  of this repository by issue, proof id and sha256, pairs each claim with its own transcript and
+  with one of another issue, and replays synthetic answers keyed by the sha256 of each exact
+  request. `packages/cli/src/evidence/audit-eval.test.ts` reads the runs by path, releases the
+  originals through `prepareEvidenceAudit` on a scratch commit of their bytes and asks them
+  through `auditEvidence`, builds the swaps in memory with the same projection, matcher and scan,
+  sends each request once through `decide` to an in-memory transport and prints only the
+  aggregate (`audit replay: 7 pairs, …`, ending in `model accuracy: not measured`). Recipe:
+  `pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence/audit-eval.test.ts`.
+  A changed projection or source byte changes a request's sha256, and the evaluation refuses
+  (`unmatched replay key`, `digest mismatch`) until the manifest is updated by hand. The drive
+  does not reach it.
 - Local mode (#925, `docs/architecture/local-mode.md`): every command keeps its files under the
   state root (`stateRoot`, read in `ticketBranch`): the work tree when it holds
   `.aletha/policy.json` (then everything above holds byte for byte), else the repository's local
@@ -218,7 +247,9 @@ browser from the file system.
 
 ## Driving it with the CLI harness
 
-Run `node .agents/skills/verify-aletha/scripts/drive.mjs evidence`. It copies
+`aletha evidence audit` has a drive of its own, `drive.mjs evidence-audit` (map
+`evidence-audit.md`); this one does not call it. Run
+`node .agents/skills/verify-aletha/scripts/drive.mjs evidence`. It copies
 `fixtures/evidence/repo/` three times and makes each copy a git repo. The fixture's policy has
 `branchPrefix: "bot/"`, which must differ from this repo's; the driver reads both prefixes from the
 policy files. In the first copy, with `origin/main` at its base commit and on branch

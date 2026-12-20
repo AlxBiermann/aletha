@@ -250,3 +250,117 @@
   the file. **Limit:** the agent can still rewrite the file by hand in a commit; the aim is that
   a change is visible in the PR, not that it is impossible. A branch without the file fails
   `coverage`, which names `start` to freeze it.
+- **Evidence audit inputs (#1109, H-3, K-3).** `prepareEvidenceAudit({ cwd, env, issue?,
+authorizeHosted?, extraScan? })` (`packages/cli/src/evidence/audit-source.ts`, exported by
+  `@aletha/cli`) prepares the questions of #1108 for a ticket's committed proof runs and sends
+  nothing: only `aletha evidence audit` (below) sends what it released, and it registers no
+  command, runs no proof, fetches nothing and imports no provider. It returns the questions with
+  local metadata that never enters a request (`issue`, `commit`, the proof ids, `digest`: sha256
+  over the exact bytes of `evidence.json` and each transcript with path and size, and
+  `destination`), or `{ skipped }`
+  with a fixed reason that never quotes an input or an error. **Trust.** Only the policy
+  committed at the ref `refs/remotes/origin/main` itself counts (as in #875; never a tag or branch
+  of that name, `show-ref --verify`), never the branch's: it must parse,
+  cover `.aletha/policy.json` by `protectedPaths` and name a `decisionModel`, the only
+  destination; a branch that adds or swaps one changes nothing. The local tracker (task storage
+  in the repository), a proof run (`ALETHA_EVIDENCE_RUN`), the gate (`ALETHA_GATE_JUDGE`,
+  `ALETHA_GATE_ROOT`) and CI (`CI` other than `0` or `false`, `GITHUB_ACTIONS`) skip. A hosted
+  provider (`typesafe`) needs `authorizeHosted: true` from the caller for this call; a loopback
+  `local` provider, which has nothing to do with local mode, does not. No access lookup or
+  credential is read. **One commit.** `HEAD` is resolved once, to its branch and that branch ref's
+  commit; the issue comes from the caller (a positive safe decimal) or the base policy's
+  `branchPrefix`. Every input is read as git objects
+  of that commit (`audit-git.ts`): trees listed by object id, each folder on the way a real tree,
+  each blob a regular file sized by its tree entry before one `git cat-file --batch` reads it, so
+  the work tree, the index, a dirty substitute, a symlink and a later commit never count. Git runs
+  with `PATH` and temp variables only, no system or global config, `--no-replace-objects`,
+  `GIT_NO_LAZY_FETCH` and `GIT_ALLOW_PROTOCOL` empty (no transport at all, so a partial clone's
+  missing object stays missing on any git version) and `-c safe.bareRepository=explicit` (a bare
+  repository committed inside the work tree is never found as the repository; on any git version,
+  a repository whose git folder and work tree nest other than as `<top>/.git`, or one found from
+  a `cwd` outside the work tree it reports, skips). Tree names that
+  are not valid UTF-8 are unsafe. The current root and folder rules apply (`unkeyedRootIssues`,
+  `parseEvidenceBundle`); `review.json`, summaries, usage, rounds, receipts and media are never
+  read. Caps: 1 MiB for the base policy, the record and each transcript, 16 MiB together. A
+  missing or oversize input, a symlink or other non-file at any level, a missing blob, invalid
+  UTF-8, a NUL byte or a refused bundle skips the whole result. **Scan before release.** The
+  record and transcript bytes are scanned whole as they were read, then the decoded claims and
+  commands, the control-stripped transcripts, each request's decoded state fields, its `state`
+  and the encoded request, with Stage 0's secret families and its latin1 and NUL handling
+  (`audit-scan.ts`, a copy kept equal by `audit-scan.test.ts` against `findSecretsInBytes`). Any
+  finding, or a scan that throws, releases nothing, also when only the last run is bad;
+  `extraScan` adds a scan and cannot replace this one. **Patterns.** A stored `expectOutput` is
+  refused before any search when it is longer than 1024 characters, does not compile or holds a
+  backreference; a search runs in its own V8 context for at most 100 ms over at most 1 MiB, and a
+  search that does not finish skips the result. **Limits.** A pattern scan finds known token
+  shapes only: a clean scan is no permission to disclose a transcript and no proof that it holds
+  no secret. The digest binds a later use to the bytes, not to anyone's approval.
+- **Evidence audit (#1110, H-3, K-3).** `aletha evidence audit [<issue>]
+[--allow-hosted-transcripts]` (`packages/cli/src/evidence/audit.ts`) asks, advice only, whether
+  each committed transcript demonstrates its claim. **Invocation.** Only an explicit call: no
+  gate row, hook, workflow, `ship`, proof or other command asks, and the inputs above skip in a
+  proof run, the gate, CI and local task mode. The advisor is #228's `decide`, injected where
+  `program.ts` composes the commands; `evidence/index.ts`, which the gate imports, gets it as an
+  argument, so `gate:boundaries` keeps decision code out of the gate's, ratchet's and map's
+  reach. The preparation hands the checked base policy to the action internally
+  (`prepareTrustedEvidenceAudit`), so nothing is read again between release and dispatch; the
+  policy is never printed, sent or returned. **Consent.** The opt-in is the base policy's
+  `decisionModel`. A hosted provider receives the three data fields of each question (the claim,
+  the command and the transcript excerpt of #1108) only when the caller passes
+  `--allow-hosted-transcripts` on that call; configuration, credentials, the record or automation
+  never imply it. A loopback `local` provider needs no flag. **Dispatch.** One request per proof,
+  sequentially in numeric id order, each with `decide`'s deadline; a stored command never runs.
+  Each answer is read back to the proof its request was about (#1108's `readEvidenceSupport`); a
+  timeout, an HTTP error, a malformed reply or a wrong answer name skips that proof only, never a
+  default score. `not configured`, `no access` and `invalid policy` from `decide` skip the whole
+  audit before any request leaves. **Output.** Exit 0 for every outcome; one stdout line per proof,
+  `<P-id> supported|unsure|not shown p=<p>` (classified on the full probability, shown to two
+  places) or `<P-id> skipped: <reason>`, or one `skipped: <reason>` when nothing is asked; on
+  stderr one `decision:` line per score with the answering model, `[redacted]` unless a plain ID
+  that repeats nothing sent. No reply, error text, state or key is printed. `auditEvidence` of
+  `@aletha/cli` returns the same results with unrounded probabilities, tied to the commit and
+  digest, and one entry per answered call (an `unsure` too) with the answering model and its
+  input tokens, for #1102: no ledger, no price. A score changes no record, check, review, merge
+  decision, level or protection. **Limits.** The scan finds known token shapes only, so a clean
+  scan is no permission to disclose; the excerpt may leave out the lines that matter; a model's
+  number is advice for ordering and review, never evidence of success (#232). The scan and the
+  request are built by the CLI that runs: run a trusted, installed `aletha`, since a branch's own
+  build decides what it scans and sends. This repository is opted out (no `decisionModel`).
+- **Evidence audit offline evaluation (#1111, K-3).** `fixtures/evidence/audit-eval.json` names
+  seven merged proof runs of this repository by `<issue>/<P-id>` (#921, #922, #926, #930, #932
+  and two of #941: refusals, an acceptance and a 131-line drive, with distinct, specific claims;
+  no gate run, no transcript with a home path), the sha256 of each record and transcript, seven
+  pairs and a replay; it holds no transcript. `packages/cli/src/evidence/audit-eval.test.ts`
+  reads the files by path from the checkout (no history, branch, session or the PR under test),
+  checks digests, the record by `parseEvidenceBundle`, the proof id and its transcript binding,
+  and commits their exact bytes to a scratch repository whose base policy opts in to a loopback
+  model, so `prepareEvidenceAudit` (#1109: consent, scans, #1108's projection) releases each
+  **original** request. The **swapped** arm keeps a pair's claim and command and takes the
+  transcript of a proof of another issue in memory, through the same projection, bounded matcher
+  and secret scan; the in-memory projection of every original must equal the released one. The
+  drive's transcript is excerpted as original and as donor (the lines the asked claim's
+  expected-output pattern matches, if any, and the last 40), so the matcher runs on both arms.
+  The originals are asked through #1110's `auditEvidence` on that commit, which asks a record's
+  runs in id order and reads each answer back to its proof; its advisor forwards only the
+  evaluated requests to #228's `decide`, and an original answered as not evaluated refuses. A swap
+  has no committed record: it gets the same advisor and `readEvidenceSupport`. Each request
+  reaches an in-memory transport once; the replay answers by the sha256 of the exact request,
+  never by pair, arm or label. Missing source, digest mismatch, unknown proof id, self-swap, a
+  donor of the same issue, duplicate case, equal projected texts and an unmatched or unused
+  replay key each refuse before any request; an unavailable answer stays unavailable, never a
+  success or a zero. **Result** (synthetic, a pipeline check):
+
+  | arm                       | supported | unsure | not shown | unavailable |
+  | ------------------------- | --------- | ------ | --------- | ----------- |
+  | original (proxy positive) | 4         | 1      | 1         | 1           |
+  | swapped (proxy negative)  | 1         | 1      | 5         | 0           |
+
+  False support on swapped 1 of 7, misses on original 1 of 7, unsure 2 of 14, unavailable 1 of
+  14; 6 pairs scored on both arms, the original above its swap in 5. These numbers are the
+  replay's hand-written controls (a false support, a miss, an abstention at 0.5 and an HTTP 503)
+  passed through the real pipeline, twice, with fetch and TCP trapped and no key: they show the
+  pairing, binding and counting work. **Not measured:** model accuracy. No provider was asked
+  and no independently recorded, approved answers exist; an original pairing is a proxy
+  positive, not ground truth, and seven pairs could not bound a rate anyway. A real measurement
+  needs answers recorded from a provider under the consent above, on transcripts cleared for
+  disclosure.

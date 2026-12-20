@@ -3,7 +3,10 @@ covers:
   - "packages/core/src/correction*"
   - "packages/core/src/review*"
   - "packages/cli/src/correct/**"
-last_verified: 2026-12-19
+  - "packages/cli/src/testing/screen-replay-fixture.ts"
+  - "packages/cli/src/testing/screen-replay-score.ts"
+  - "fixtures/corrections/screening/**"
+last_verified: 2026-12-20
 status: verified
 ---
 
@@ -261,6 +264,89 @@ exits 1 naming `ALETHA_HOME`, and `git status --porcelain` stays empty after eve
   `suggest-replay.test.ts`, the offline replay described in `correct-suggest.md`: it reads a
   frozen projection under `fixtures/corrections/suggest/replay/`, never this repository's queue,
   and changes no command, so the `correct` drive ran again unchanged.
+- `collect --github` queues the same entries since #1130, which factored the selection of review
+  thread starts (`eligibleThreadStarts` in `correction-github.ts`) so the core-only screening
+  reader (`screeningCandidates`, map `correct-fetch.md`) pairs a thread's text with exactly the
+  `review comment` entries `snapshotCorrections` gives for the same `--since` and `branchPrefix`.
+  No command reads the screening snapshot yet; the `correct` drive ran again unchanged.
+- Untagged comment text is core-only (#1129): `collectCorrectionsWithUntagged` runs the same walk
+  as `collectCorrections`, with one read of each diff, and also returns, per commit, the added
+  comment lines without a tag: the comment's text only, apart from its identity (SHA, committer
+  date, path, new line, `source` as for a tagged line) and the `unclassified` row it would become
+  (`workaround comment: comment added in <path>:<line>: <text>`). It never adds them to `entries`;
+  a tagged line stays one entry and never a candidate. The default queue path, the selected queue
+  and every evidence root are left out before any text is read. The reader is lexical and
+  conservative (`commentReader` in `packages/core/src/correction-untagged.ts`): only file
+  suffixes with a known comment syntax, a marker after whitespace and outside quotes (none after
+  a quote the line leaves open), whitespace after a line marker, block lines only below an added
+  opener, and nothing below an added line that opens a multi-line string, heredoc, YAML block
+  scalar or Markdown fence; one opened on an unchanged line it cannot see.
+  `collect` does not call it, so no command changes; inline synthetic diffs in
+  `packages/core/src/correction-untagged.test.ts` cover it, and the `correct` drive ran again
+  unchanged.
+- The screening request is core-only (#1131): `buildScreeningBatches`
+  (`packages/core/src/correction-screen-request.ts`) turns both projections, the queue and the
+  run's deterministic entries into one `{ state, questions }` batch per commit, then per pull
+  request, for the `decide` entry, and a local map from each opaque question name (`q1`, `q2`, …)
+  to the source it asks about: a review start's own `review comment` entry, or an untagged
+  comment's proposed row. `state` holds only each comment's text and a review start's own hunk.
+  Queued sources (any class), a source repeated with other text (a blank copy too) or in another
+  group, an untagged comment on a deterministic entry's source and a review start without
+  exactly one `review comment` entry never get a question; a group larger than
+  `SCREENING_REQUEST_MAX_BYTES` is bypassed whole. No command calls it; inline cases in
+  `packages/core/src/correction-screen-request.test.ts` cover it, and the `correct` drive ran
+  again unchanged.
+- The screening evaluation is offline and test-only (#1132): `pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/screen-replay.test.ts --reporter=verbose`
+  prints `screening replay: reviews=0 lines=62 proxies=17 synthetic=8 groups dev=14 held-out=8`,
+  the inventory, one count row per family, stratum, split and trial band of `readNoul`
+  (`0.30-0.70`, `0.10-0.90`, `0.05-0.95`: trials, never a cutoff) and one
+  `measured clear-no misses <family> <split> band=<band>: …` line per family, split and band,
+  today all `not measured`. It reads two committed files and `fixtures/decide/doctor-policy.json`,
+  nothing else of this repository:
+  `fixtures/corrections/screening/labels.json` (hand-labelled groups: whole commits of untagged
+  comment lines of this repository's history, whole pull requests of committed review findings
+  as proxies, and hand-written synthetic groups, with the revision, inventory, sampling rules,
+  split rule and both digests) and `replay.json` (one synthetic recording per batch, bound to the
+  group, its question names, the SHA-256 of the exact body `decide` sends and the answering
+  model). The batches come from `buildScreeningBatches` and go through the real `decide` with an
+  injected transport, so no text leaves the process; a proxy has no attached hunk and is never
+  asked (counted unavailable under `band=none`). Only the synthetic groups also go once through
+  the real `local` adapter to a stub on `127.0.0.1:0`, which must see exactly those keyless
+  requests. A corpus whose digests, ids, labels, split or grouping (one group per commit or pull
+  request, named by it) fail, and recordings that do not bind every batch (missing, extra,
+  swapped, stale, another model, a retried or invalid status, a missing question, a wrong answer
+  type) are refused before `decide` runs; a body that changes at send time, or a skip of a batch
+  whose recording answers it, ends the replay instead of counting as unavailable. A row counts
+  `n`, the three labels, `yes`/`unsure`/`no`/`unavailable`, false positives (a non-correction
+  answered yes) and `clear-no misses` (a labelled correction answered no), or
+  `clear-no misses=not measured (no labelled correction answered)` in a row without one; a lines
+  row adds `added`, `not-added` and `positives not added` (every correction not answered yes,
+  unsure and unavailable included), a reviews row `retained` and `excluded` (only a clear no
+  excludes). Misses count as measured only for an `origin: "recorded"` file with an `approval` and
+  at least one answered labelled correction in the true stratum of that family and split. The
+  helpers are `packages/cli/src/testing/screen-replay-fixture.ts` (`screenReplay` of the testing
+  entry: corpus, recordings, replay) and `screen-replay-score.ts` (`screenScore`: bands, counts,
+  the printed report); they import neither `correct` nor `decide`, so the test passes `decide`
+  in. To take a new corpus, build the groups by the rules in its `provenance.sampling`, read and
+  label every item from its text alone (no secret, personal data or link but `example.invalid`;
+  the test refuses home paths, e-mail addresses and token shapes), then write it with
+  `screenReplay.freeze(provenance, groups)` and never edit a digest or split by hand. Then record
+  again and format:
+
+      node --input-type=module -e '
+      import { readFileSync } from "node:fs";
+      import { decide } from "./packages/cli/src/decide/index.ts";
+      import { screenReplay } from "./packages/cli/src/testing/index.ts";
+      const corpus = JSON.parse(readFileSync("fixtures/corrections/screening/labels.json", "utf8"));
+      const recorded = await screenReplay.synthesize(decide, corpus, "offline-replay");
+      console.log(JSON.stringify(recorded, null, 2));' > fixtures/corrections/screening/replay.json
+      pnpm exec prettier --write fixtures/corrections/screening
+
+  A change to the question wording of `correction-screen-request.ts`, to the batching or to the
+  policy's model name changes a body, so the replay refuses with
+  `replay: recording <i> of <n> was made for another request` until `replay.json` is recorded
+  again. The `correct` drive does not touch any of this and ran again unchanged.
+
 - Tests of a killed check wait on the process through a FIFO, not a timer; see the
   `correct-propose` feature's gotcha (#407).
 - History keeps the evidence root of its time: review records count and comments are skipped
