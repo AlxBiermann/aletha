@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 1145,
+  "reviewer": "omp task",
+  "changedHash": "a903906f4bfb2cbfdb56eb485cdbcf99207c899215b03b31249a4bd4d4622ce1",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/core/src/correction-transcript.ts",
+      "line": 134,
+      "summary": "JSON.parse silently keeps the last of duplicate member names, so inputs like {\"role\":\"tool\",\"role\":\"human\"}, a doubled \"turns\" array or a doubled \"text\" are accepted with the earlier values dropped, violating the 'exactly these keys' and 'no silent clipping/partial success' contract; reject duplicates after parsing (e.g. count colons outside strings against 4 + 4*turns.length as advisory-usage.ts exactWire does) with a fixed '(root): duplicate key' line, and add a rejecting test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/correction-transcript.ts",
+      "line": 60,
+      "summary": "The blank check uses String.prototype.trim, so texts of only U+0085 (Unicode White_Space), zero-width U+200B or control characters like U+0001 pass as nonblank; test against /^[\\p{White_Space}\\p{Cc}\\p{Cf}]*$/u instead and add one such case to the blank test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/1145/summary.md",
+      "line": null,
+      "summary": "The summary says any fault throws TranscriptSessionError, but duplicate keys are silently accepted; the claim becomes true once the duplicate-key refusal is added, otherwise the summary and docs must state that the last duplicate wins.",
+      "resolution": "fixed"
+    }
+  ]
+}
