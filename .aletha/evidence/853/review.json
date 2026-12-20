@@ -23,7 +23,8 @@
       "severity": "minor",
       "file": ".aletha/evidence/853/summary.md",
       "line": 30,
-      "summary": "The ticket asks to 'Link its CI proof for all existing fixtures', but the summary only says the PR's own `fixtures` run checks the JS and Python jobs and gives no link; link that run, or say where it is linked."
+      "summary": "The ticket asks to 'Link its CI proof for all existing fixtures', but the summary only says the PR's own `fixtures` run checks the JS and Python jobs and gives no link; link that run, or say where it is linked.",
+      "resolution": "fixed"
     },
     {
       "severity": "minor",

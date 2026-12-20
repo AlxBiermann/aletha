@@ -28,4 +28,4 @@ none
 
 ## Untested until merge
 
-The Cargo branches of both jobs on a GitHub runner. They run only once #846 adds `fixtures/reference/rust-web/`, and that PR links the first `fixtures (rust-web)` and `audit (rust-web)` runs. This PR's own `fixtures` run checks the JavaScript and Python jobs with the new discovery script.
+The Cargo branches of both jobs on a GitHub runner. They run only once #846 adds `fixtures/reference/rust-web/`, and that PR links the first `fixtures (rust-web)` and `audit (rust-web)` runs. This PR's own `fixtures` run checks the JavaScript and Python jobs with the new discovery script: [run 50607372921](https://github.com/AlxBiermann/aletha/actions/runs/50607372921) on `7f96e424` was green for `discover` and for `fixtures` and `audit` of all seven existing fixtures (angular, electron, next, python-web, solid, vite-react, vue), and `workflow-lint` (zizmor) was green. Later commits change only `.aletha/evidence/853/`.
