@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "issue": 1133,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "An explicit keyless doctor probe from a subdirectory on a nondefault prefix stages one measured call, usage record imports it once, and the committed bundle of PR 42 reports one exact mixed total in metrics changes and the daily summary, with exactly one request",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/decide/accounting.test.ts -t 'doctor to PR'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1133/P1.txt",
+      "sourceHash": "fda8ba02fcff402aa2cfbc905b516b6ab7acde0880a09ea16959306eadb7fe22",
+      "changeHash": "c102961d44f494dcdbf30795428bf2758e52595faa5304147cd1dc8134f61764"
+    },
+    {
+      "id": "P2",
+      "claim": "A batch stages one ID, separate invocations distinct IDs; detached HEAD, ordinary branch, target mismatch, mid-flight ticket change and the workspace decide leave the unrelated ticket empty, also for a second decision after the switch; explicit tickets match or stay unattached; a local policy stays local through import",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/decide/accounting.test.ts -t 'bound advisory context'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1133/P2.txt",
+      "sourceHash": "fda8ba02fcff402aa2cfbc905b516b6ab7acde0880a09ea16959306eadb7fe22",
+      "changeHash": "c102961d44f494dcdbf30795428bf2758e52595faa5304147cd1dc8134f61764"
+    },
+    {
+      "id": "P3",
+      "claim": "A forced staging failure keeps the doctor's result, sends once and adds only a fixed diagnostic; a refused work context reads as failed; pending data, the imported file and diagnostics hold allowlisted fields and no private markers",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/decide/accounting.test.ts -t 'accounting privacy'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1133/P3.txt",
+      "sourceHash": "fda8ba02fcff402aa2cfbc905b516b6ab7acde0880a09ea16959306eadb7fe22",
+      "changeHash": "c102961d44f494dcdbf30795428bf2758e52595faa5304147cd1dc8134f61764"
+    },
+    {
+      "id": "P4",
+      "claim": "The real decide-doctor drive: off and no access create no usage or requests; an ordinary branch and a refused staging leave nothing to import; a matched probe and a 503 import as measured and unknown with unchanged exits",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs decide-doctor",
+      "expectExit": 0,
+      "expectOutput": "drive decide-doctor: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1133/P4.txt",
+      "sourceHash": "fda8ba02fcff402aa2cfbc905b516b6ab7acde0880a09ea16959306eadb7fe22",
+      "changeHash": "c102961d44f494dcdbf30795428bf2758e52595faa5304147cd1dc8134f61764"
+    },
+    {
+      "id": "P5",
+      "claim": "The dependency rule still rejects direct and transitive paths from gate, ratchet and map to decide",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/decide/boundaries.test.ts -t 'decision isolation'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1133/P5.txt",
+      "sourceHash": "fda8ba02fcff402aa2cfbc905b516b6ab7acde0880a09ea16959306eadb7fe22",
+      "changeHash": "c102961d44f494dcdbf30795428bf2758e52595faa5304147cd1dc8134f61764"
+    },
+    {
+      "id": "P6",
+      "claim": "The whole static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1133/P6.txt",
+      "sourceHash": "d8639efe3cd727f8597b6f321776122b0975ed65b6ae1583aa5e7dc641eb9f0b",
+      "changeHash": "c102961d44f494dcdbf30795428bf2758e52595faa5304147cd1dc8134f61764"
+    }
+  ]
+}

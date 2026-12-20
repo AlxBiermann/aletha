@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "issue": 1133,
+  "reviewer": "omp task Review1133",
+  "changedHash": "c102961d44f494dcdbf30795428bf2758e52595faa5304147cd1dc8134f61764",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/cli/src/decide/accounting.ts",
+      "line": 79,
+      "summary": "`binding ??= bind(context)` binds again whenever the earlier result was null, and `observe` reads `binding` only when the reply settles. So a call dispatched while unattached (ordinary branch, detached HEAD, mismatched ticket) is staged for a ticket checked out later, and a later decision of the same invocation binds a new ticket. Fix: keep a separate `bound` flag so a null binding is final, give each decision the binding it saw at `observer()` time, and add rejecting tests for both cases to the 'bound advisory context' suite.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/1133/summary.md",
+      "line": 9,
+      "summary": "Three claims are false until the binding fix lands: unattached calls are never written or imported later, a branch switch while waiting does not move the call (summary), and later decisions reuse the binding (docs/architecture/usage.md:60). Fix the code, then keep the wording.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/decide/index.ts",
+      "line": 126,
+      "summary": "`account.observer()`, which runs `bind`, is called outside the decision client's try/catch. Any error from `workTreeTop` or `bindAdvisoryUsage` other than the two expected refusal types makes `decide` reject and crash the command, instead of falling back to a safe accounting status. Fix: catch it inside `accounting.observer()` and treat it as unattached or `failed`, so `decide` keeps its never-throws contract.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/decide/accounting.test.ts",
+      "line": 337,
+      "summary": "No test passes a matching explicit `ticket` (`ticket: 7` on branch 7) and expects staging. An implementation that leaves every explicit ticket unattached would still pass P2. Fix: add that accepting case, plus one for a non-integer or zero `ticket`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/drivers/decide-doctor.mjs",
+      "line": null,
+      "summary": "The feature map (features/decide-doctor.md:27-33) claims a staging failure adds `decision model: usage not staged` with exit and output unchanged, and that nothing is written off a ticket branch or on a detached HEAD, but the driver has no case for either (checklist item 10). Fix: add a case where the pending path is a file (expect the extra stderr line and one POST) and a case on an ordinary branch or detached HEAD (expect no pending folder).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/usage.md",
+      "line": 19,
+      "summary": "The edited Rollout bullet still says 'Metrics still project sessions only … Advisory totals follow separately, then promotion … before any CLI caller stages calls'. P1 shows `metrics changes` already counting `kev-1.0=11`, and the bullet's previous sentence says `decide doctor` now stages. Fix: drop or restate the stale sentences.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/decide/doctor.ts",
+      "line": 19,
+      "summary": "The local `Invocation` types `accounting` as `() => string`, so renaming the `failed` status would silently drop the diagnostic. Fix: import the `AccountingStatus` type from `./accounting.ts`; that import does not create a cycle.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/drivers/decide-doctor.mjs",
+      "line": null,
+      "summary": "The 'usage record: unexpected request' check runs only after the 503 case. `requests.length = 0` after the answered case discards any request its `usage record` made. Fix: check `requests.length` after each `recorded(...)` call.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/1133/evidence.json",
+      "line": null,
+      "summary": "P1–P5 and evidence.json were written at 10:29, before fix commit 9d63f6c7 (10:38). P4.txt still shows the old four-case drive, without the 'off a ticket branch' and 'staging refused' cases, and the P2 transcript predates the new rejecting cases. Fix: re-record the evidence at HEAD before ship.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/decide/accounting.test.ts",
+      "line": null,
+      "summary": "The new `failed` result in `workContext` (accounting.ts: an Error with a `code` while naming the work context) has no test, although docs/architecture/usage.md now promises the status `failed` for it. Fix: add one case that mocks `bindAdvisoryUsage` (or `workTreeTop`) to throw a coded error and expects `failed`, nothing staged, and the advice unchanged.",
+      "resolution": "fixed"
+    }
+  ]
+}

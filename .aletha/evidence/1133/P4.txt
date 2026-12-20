@@ -1,0 +1,65 @@
+## off
+$ aletha decide doctor   (on feature/7-doctor-probe)
+decision model: not configured
+exit 0
+$ aletha usage record --allow-none   (on feature/7-doctor-probe)
+(no advisory call imported)
+exit 0
+
+## no access
+$ aletha decide doctor   (on feature/7-doctor-probe)
+decision model: typesafe jev-1.14.0: no access
+fix: set TYPESAFE_API_KEY and retry aletha decide doctor
+exit 1
+$ aletha usage record --allow-none   (on feature/7-doctor-probe)
+(no advisory call imported)
+exit 0
+
+## answered
+$ aletha decide doctor   (on feature/7-doctor-probe)
+decision model: local kev-latest: answered
+decision: skyBlue = yes (model: kev-1.0)
+exit 0
+stub saw one keyless POST /v1/systemone with the fixed probe
+
+$ aletha usage record --allow-none   (on feature/7-doctor-probe)
+usage record: 1 advisory call imported into .aletha/evidence/7/usage.jsonl
+exit 0
+{"callId":"<uuid>","at":"<dispatch time>","schema":2,"issue":7,"provider":"local","measurement":"measured","model":"kev-1.0","input":9,"output":2}
+
+## off a ticket branch
+$ aletha decide doctor   (on topic, an ordinary branch)
+decision model: local kev-latest: answered
+decision: skyBlue = yes (model: kev-1.0)
+exit 0
+stub saw one keyless POST /v1/systemone with the fixed probe
+
+$ aletha usage record --allow-none   (on feature/7-doctor-probe)
+(no advisory call imported)
+exit 0
+
+## staging refused
+$ aletha decide doctor   (on feature/7-doctor-probe, .aletha/.cache/usage/pending a file)
+decision model: local kev-latest: answered
+decision: skyBlue = yes (model: kev-1.0)
+decision model: usage not staged
+exit 0
+stub saw one keyless POST /v1/systemone with the fixed probe
+
+$ aletha usage record --allow-none   (on feature/7-doctor-probe)
+(no advisory call imported)
+exit 0
+
+## unavailable
+$ aletha decide doctor   (on feature/7-doctor-probe)
+decision model: local kev-latest: HTTP 503
+fix: check the provider service and configured model, then retry aletha decide doctor
+exit 1
+stub saw one keyless POST /v1/systemone with the fixed probe
+
+$ aletha usage record --allow-none   (on feature/7-doctor-probe)
+usage record: 1 advisory call imported into .aletha/evidence/7/usage.jsonl
+exit 0
+{"callId":"<uuid>","at":"<dispatch time>","schema":2,"issue":7,"provider":"local","measurement":"unknown"}
+
+drive decide-doctor: ok

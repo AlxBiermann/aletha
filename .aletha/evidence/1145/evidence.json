@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "issue": 1145,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Each harness pairs every human turn with only its immediate agent predecessor; agent-only sessions yield none",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/correction-transcript.test.ts -t \"normalized human windows\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1145/P1.txt",
+      "sourceHash": "53ae04bb32c80d7aa9295136172965c69febf20486f4cf67e033149ec12c761f",
+      "changeHash": "a903906f4bfb2cbfdb56eb485cdbcf99207c899215b03b31249a4bd4d4622ce1"
+    },
+    {
+      "id": "P2",
+      "claim": "Malformed sessions, repeated keys included, are refused whole, with no private marker in any diagnostic",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/correction-transcript.test.ts -t \"reject malformed session\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1145/P2.txt",
+      "sourceHash": "53ae04bb32c80d7aa9295136172965c69febf20486f4cf67e033149ec12c761f",
+      "changeHash": "a903906f4bfb2cbfdb56eb485cdbcf99207c899215b03b31249a4bd4d4622ce1"
+    },
+    {
+      "id": "P3",
+      "claim": "Bad turn IDs are refused; sources keep producer numbers and change only with harness, session or turn",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/correction-transcript.test.ts -t \"stable transcript identity\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1145/P3.txt",
+      "sourceHash": "53ae04bb32c80d7aa9295136172965c69febf20486f4cf67e033149ec12c761f",
+      "changeHash": "a903906f4bfb2cbfdb56eb485cdbcf99207c899215b03b31249a4bd4d4622ce1"
+    },
+    {
+      "id": "P4",
+      "claim": "Byte, turn-count and encoded-text limits accept the boundary and refuse one over; an empty turn list is refused",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/correction-transcript.test.ts -t \"normalized input bounds\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1145/P4.txt",
+      "sourceHash": "53ae04bb32c80d7aa9295136172965c69febf20486f4cf67e033149ec12c761f",
+      "changeHash": "a903906f4bfb2cbfdb56eb485cdbcf99207c899215b03b31249a4bd4d4622ce1"
+    },
+    {
+      "id": "P5",
+      "claim": "Queue, triage and collection still work in scratch repositories",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs correct",
+      "expectExit": 0,
+      "expectOutput": "drive correct: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1145/P5.txt",
+      "sourceHash": "53ae04bb32c80d7aa9295136172965c69febf20486f4cf67e033149ec12c761f",
+      "changeHash": "a903906f4bfb2cbfdb56eb485cdbcf99207c899215b03b31249a4bd4d4622ce1"
+    },
+    {
+      "id": "P6",
+      "claim": "The static gate is green on the branch",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1145/P6.txt",
+      "sourceHash": "53ae04bb32c80d7aa9295136172965c69febf20486f4cf67e033149ec12c761f",
+      "changeHash": "a903906f4bfb2cbfdb56eb485cdbcf99207c899215b03b31249a4bd4d4622ce1"
+    }
+  ]
+}
