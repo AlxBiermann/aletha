@@ -25,10 +25,10 @@ exit 0
 staged calls: 4; files and evidence check unchanged
 stub saw 4 keyless POST /v1/systemone, in the order P1, P2, P3, P4, each exactly that proof's model, claim, command, transcript and question
 
-{"schema":2,"callId":"<uuid>","issue":7,"at":"<dispatch time>","provider":"local","measurement":"measured","model":"kev-1.0","input":318,"output":4}
-{"schema":2,"callId":"<uuid>","issue":7,"at":"<dispatch time>","provider":"local","measurement":"measured","model":"kev-1.0","input":327,"output":4}
 {"schema":2,"callId":"<uuid>","issue":7,"at":"<dispatch time>","provider":"local","measurement":"measured","model":"kev-1.0","input":305,"output":4}
+{"schema":2,"callId":"<uuid>","issue":7,"at":"<dispatch time>","provider":"local","measurement":"measured","model":"kev-1.0","input":318,"output":4}
 {"schema":2,"callId":"<uuid>","issue":7,"at":"<dispatch time>","provider":"local","measurement":"measured","model":"kev-1.0","input":311,"output":4}
+{"schema":2,"callId":"<uuid>","issue":7,"at":"<dispatch time>","provider":"local","measurement":"measured","model":"kev-1.0","input":327,"output":4}
 4 staged calls: exact fields, distinct IDs, no request, reply or stub text
 
 $ aletha usage record --allow-none   (on feature/7-audit)
