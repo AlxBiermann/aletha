@@ -19,7 +19,9 @@ timeout and signal notes, promote refusals and the bundles stay as they were.
   propagates.
 - `.aletha/baseline.json`: `node tools/gate/checks/ratchet.mjs update` removed only
   `tools/lib/sh.mjs` (`complexity` 1, values `[11]`) and `tools/promote.mjs`
-  (`aletha/no-swallowed-catch` 1); no other count or value changed.
+  (`aletha/no-swallowed-catch` 1). Since main's earlier G-3 tickets, `tools/lib/sh.mjs` held the
+  last `complexity` count, so `complexity` moves to `cleared` and stays known; no other count,
+  value or cleared rule changed.
 - `.agents/skills/work-ticket/references/refactoring.md`: the new recipe "Classify how a child
   ended apart from what it printed" follows "Resolve only the links that matter to the caller".
 
@@ -35,7 +37,9 @@ none
   and `promote --check` reports the same fresh sizes and hashes as with `main`'s `promote.mjs`.
 - `settle` was changed with `run` so the two runners share one assembler; its results are
   unchanged.
-- Baseline drift: none beyond the two removed entries.
+- Baseline drift: none beyond the two removed entries and `complexity` joining `cleared`. CI's
+  `ratchet` refused the merged PR head because a plain merge had dropped `complexity`; the repair
+  restored `main`'s baseline and ran `node tools/gate/checks/ratchet.mjs update` on it.
 
 ## Untested until merge
 

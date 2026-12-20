@@ -138,6 +138,7 @@
   },
   "cleared": [
     "aletha/no-imperative-timers",
+    "complexity",
     "max-depth",
     "max-lines-per-function",
     "max-params"
