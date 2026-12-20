@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "issue": 1132,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Frozen provenance, digests, independent labels, exact one-group-per-commit-or-pull-request grouping, disjoint whole-group hold-out and both source families verify; a changed label alone changes the score, never the requests or the replay",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/screen-replay.test.ts -t 'frozen screening corpus'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1132/P1.txt",
+      "sourceHash": "8abbdc552bcd826754ce2109770b1b84bee607f89c2ac1dcead98846473c5cc4",
+      "changeHash": "b703e228a5f32337d14841f6c9a3f2e4ad3e4d4b4c3b1c5c5eecbd184845ea88"
+    },
+    {
+      "id": "P2",
+      "claim": "Altered projection, duplicate id, split or misnamed group, missing, extra, swapped and stale recording, another model, a retried status, missing question and wrong answer type are refused before decide or fetch runs; a body changed at send time or a skipped answered batch ends the replay; never a partial score",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/screen-replay.test.ts -t 'screening replay refusals'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1132/P2.txt",
+      "sourceHash": "8abbdc552bcd826754ce2109770b1b84bee607f89c2ac1dcead98846473c5cc4",
+      "changeHash": "b703e228a5f32337d14841f6c9a3f2e4ad3e4d4b4c3b1c5c5eecbd184845ea88"
+    },
+    {
+      "id": "P3",
+      "claim": "Hand-counted controls give exact separate totals for a confident false negative, uncertain review, uncertain workaround, false positive and unavailable answer, move only at band boundaries, miss one in the failing trial; zero positives, unanswered positives, proxy-only and synthetic-only data stay not measured per family and split",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/screen-replay.test.ts -t 'count missed corrections'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1132/P3.txt",
+      "sourceHash": "8abbdc552bcd826754ce2109770b1b84bee607f89c2ac1dcead98846473c5cc4",
+      "changeHash": "b703e228a5f32337d14841f6c9a3f2e4ad3e4d4b4c3b1c5c5eecbd184845ea88"
+    },
+    {
+      "id": "P4",
+      "claim": "The frozen corpus replays twice offline to the same aggregate, printed as numeric counts by provenance with measured results apart (not measured per family, split and band) and no text or id; the synthetic loopback control saw only its expected keyless requests",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/screen-replay.test.ts --reporter=verbose -t 'frozen screening replay'",
+      "expectExit": 0,
+      "expectOutput": "screening replay: reviews=[0-9]+ lines=[1-9][0-9]*[\\s\\S]*clear-no misses=[0-9]+[\\s\\S]*Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1132/P4.txt",
+      "sourceHash": "8abbdc552bcd826754ce2109770b1b84bee607f89c2ac1dcead98846473c5cc4",
+      "changeHash": "b703e228a5f32337d14841f6c9a3f2e4ad3e4d4b4c3b1c5c5eecbd184845ea88"
+    },
+    {
+      "id": "P5",
+      "claim": "The correct drive still passes in scratch repositories",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs correct",
+      "expectExit": 0,
+      "expectOutput": "drive correct: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1132/P5.txt",
+      "sourceHash": "8abbdc552bcd826754ce2109770b1b84bee607f89c2ac1dcead98846473c5cc4",
+      "changeHash": "b703e228a5f32337d14841f6c9a3f2e4ad3e4d4b4c3b1c5c5eecbd184845ea88"
+    },
+    {
+      "id": "P6",
+      "claim": "The static gate is green on the branch merged with main",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1132/P6.txt",
+      "sourceHash": "8abbdc552bcd826754ce2109770b1b84bee607f89c2ac1dcead98846473c5cc4",
+      "changeHash": "b703e228a5f32337d14841f6c9a3f2e4ad3e4d4b4c3b1c5c5eecbd184845ea88"
+    }
+  ]
+}
