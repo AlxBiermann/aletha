@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "issue": 1149,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Withheld opt-in or selection, absent, omitted-provider, hosted, invalid, unprotected, branch-only, changed or main-differing policy, changed origin and a missing trusted ref each refuse exactly, before any queue or session access, with no credential read, contact or write",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/transcript-input.test.ts -t 'before private session access'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1149/P1.txt",
+      "sourceHash": "b33bcb0720a9643614f1106ad6a31d8ce8dd878b6f7714c3ebce07d478fc319a",
+      "changeHash": "4e6e3a9740029bcdea92da8969d325ee7eb1f93db031bc884838ba88231f7740"
+    },
+    {
+      "id": "P2",
+      "claim": "Gate, proof, CI and both local task modes stop before private reads; literal 127.0.0.1, localhost and [::1] are accepted and every remote, lookalike, alternate, credentialed, pathed, queried or port-zero base URL is refused, with no contact",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/transcript-input.test.ts -t 'isolated transcript contexts'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1149/P2.txt",
+      "sourceHash": "b33bcb0720a9643614f1106ad6a31d8ce8dd878b6f7714c3ebce07d478fc319a",
+      "changeHash": "4e6e3a9740029bcdea92da8969d325ee7eb1f93db031bc884838ba88231f7740"
+    },
+    {
+      "id": "P3",
+      "claim": "Unsafe names, tracked, unignored, shared, missing, directory, pipe, linked, hard-linked and swapped files, an oversized stream and invalid UTF-8 are refused with no candidate, marker, path or residue; exactly the cap is read",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/transcript-input.test.ts -t 'refuse unsafe session files'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1149/P3.txt",
+      "sourceHash": "b33bcb0720a9643614f1106ad6a31d8ce8dd878b6f7714c3ebce07d478fc319a",
+      "changeHash": "4e6e3a9740029bcdea92da8969d325ee7eb1f93db031bc884838ba88231f7740"
+    },
+    {
+      "id": "P4",
+      "claim": "From a subdirectory only the authorized session is read into one frozen snapshot that later edits cannot change; a missing queue is empty; a bad final turn, a malformed final queue line and each queue alias refuse the whole run without writes",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/transcript-input.test.ts -t 'one session snapshot'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1149/P4.txt",
+      "sourceHash": "b33bcb0720a9643614f1106ad6a31d8ce8dd878b6f7714c3ebce07d478fc319a",
+      "changeHash": "4e6e3a9740029bcdea92da8969d325ee7eb1f93db031bc884838ba88231f7740"
+    },
+    {
+      "id": "P5",
+      "claim": "The correct, correct-fetch, correct-propose and correct-suggest drives still pass in isolated scratch repositories",
+      "command": "sh -c 'for f in correct correct-fetch correct-propose correct-suggest; do node .agents/skills/verify-aletha/scripts/drive.mjs \"$f\" || exit 1; done'",
+      "expectExit": 0,
+      "expectOutput": "drive correct: ok[\\s\\S]*drive correct-fetch: ok[\\s\\S]*drive correct-propose: ok[\\s\\S]*drive correct-suggest: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1149/P5.txt",
+      "sourceHash": "b33bcb0720a9643614f1106ad6a31d8ce8dd878b6f7714c3ebce07d478fc319a",
+      "changeHash": "4e6e3a9740029bcdea92da8969d325ee7eb1f93db031bc884838ba88231f7740"
+    }
+  ]
+}
