@@ -58,10 +58,14 @@ export interface TranscriptRun {
   readonly model: string;
 }
 
-/** The screening step of one candidate; the candidate stays local and binds the answer. */
+/**
+ * The screening step of one candidate. The candidate stays local and binds the answer; the run
+ * it was built in binds the class step to the same pre-run queue and model.
+ */
 export interface TranscriptScreen {
   readonly candidate: TranscriptCandidate;
   readonly step: TranscriptStep;
+  readonly run: TranscriptRun;
 }
 
 /** A clear yes: its row for the queue and the class step for the human text. */
@@ -118,14 +122,15 @@ function screenRequest({ window }: TranscriptCandidate): TranscriptRequest {
  */
 export function transcriptScreens(
   candidates: readonly TranscriptCandidate[],
-  { queued, model }: TranscriptRun,
+  run: TranscriptRun,
 ): TranscriptScreen[] {
+  const { queued, model } = run;
   const byRow = new Map(candidates.map((candidate) => [signalRow(candidate), candidate] as const));
   return newCorrections(queued, [...byRow.keys()]).flatMap((row) => {
     const candidate = byRow.get(row);
     return candidate === undefined
       ? []
-      : [{ candidate, step: bounded(model, screenRequest(candidate)) }];
+      : [{ candidate, step: bounded(model, screenRequest(candidate)), run }];
   });
 }
 
@@ -143,24 +148,23 @@ function screenAnswer(result: DecisionResult | Skip | undefined): number | Skip 
  * Reads what `decide` returned for `screen`'s request (undefined when the reply did not match
  * it). Only a probability strictly above 0.7 (`readNoul`) is a yes, and only a yes yields a
  * signal: the `unclassified` row with the candidate's source and date and `TRANSCRIPT_NOTE`, and
- * the class step that asks #1104's batch for the human text alone against `run.queued`. An
- * unsent screen is unavailable, whatever `result` says.
+ * the class step that asks #1104's batch for the human text alone against the screen's pre-run
+ * queue, bounded with its model. An unsent screen is unavailable, whatever `result` says.
  */
 export function readTranscriptScreen(
-  screen: TranscriptScreen,
+  { candidate, step, run }: TranscriptScreen,
   result: DecisionResult | Skip | undefined,
-  { queued, model }: TranscriptRun,
 ): TranscriptScreenOutcome {
-  if ("skipped" in screen.step) return { verdict: "unavailable", reason: screen.step.skipped };
+  if ("skipped" in step) return { verdict: "unavailable", reason: step.skipped };
   const answer = screenAnswer(result);
   if (typeof answer !== "number") return { verdict: "unavailable", reason: answer.skipped };
   const verdict = readNoul(answer);
   if (verdict !== "yes") return { verdict };
-  const { candidate } = screen;
+  const { queued, model } = run;
   const request = buildCorrectionSuggestion(candidate.window.human, queued);
-  const step =
+  const classStep =
     request === undefined ? ({ skipped: "no classes" } as const) : bounded(model, request);
-  return { verdict, signal: { row: signalRow(candidate), step } };
+  return { verdict, signal: { row: signalRow(candidate), step: classStep } };
 }
 
 /**

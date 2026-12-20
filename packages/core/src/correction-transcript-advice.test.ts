@@ -84,8 +84,8 @@ function only(screens: TranscriptScreen[]): TranscriptScreen {
   return screen;
 }
 
-function signalOf(screen: TranscriptScreen, p: number, context: TranscriptRun): TranscriptSignal {
-  const outcome = readTranscriptScreen(screen, reply(screen.step, noul(p), context.model), context);
+function signalOf(screen: TranscriptScreen, p: number): TranscriptSignal {
+  const outcome = readTranscriptScreen(screen, reply(screen.step, noul(p), screen.run.model));
   if (outcome.verdict !== "yes") throw new Error(`expected yes, got ${outcome.verdict}`);
   return outcome.signal;
 }
@@ -167,8 +167,8 @@ describe("one private Noul per human turn", () => {
     if (first === undefined || second === undefined) throw new Error("expected two screens");
     expect(wire(first.step)).toBe(wire(second.step));
     expect(first.candidate.source).not.toBe(second.candidate.source);
-    const yes = readTranscriptScreen(second, reply(second.step, noul(0.9)), run());
-    const no = readTranscriptScreen(first, reply(first.step, noul(0.1)), run());
+    const yes = readTranscriptScreen(second, reply(second.step, noul(0.9)));
+    const no = readTranscriptScreen(first, reply(first.step, noul(0.1)));
     expect(no).toEqual({ verdict: "no" });
     expect(second.candidate.source).toBe(`transcript:omp:${OTHER_SESSION}:turn:2`);
     expect(yes.verdict === "yes" && yes.signal.row).toEqual(rowFor(second.candidate));
@@ -184,6 +184,10 @@ describe("one private Noul per human turn", () => {
     ];
     const screens = transcriptScreens(all, run(queued));
     expect(screens.map(({ candidate }) => candidate.source)).toEqual([seven]);
+    const text = wire(only(screens).step);
+    for (const { source, note, class: name } of queued) {
+      for (const absent of [source, note, name]) expect(text).not.toContain(absent);
+    }
     const known = all.slice(0, 3);
     expect(transcriptScreens(known, run(queued))).toEqual([]);
     expect(transcriptScreens([], run(queued))).toEqual([]);
@@ -215,7 +219,7 @@ describe("strict transcript yes", () => {
     { p: 0.7 + Number.EPSILON, verdict: "yes" },
     { p: 1, verdict: "yes" },
   ])("reads $p as $verdict; only a yes yields a row and a class request", ({ p, verdict }) => {
-    const outcome = readTranscriptScreen(screen, reply(screen.step, noul(p)), run(CLASSES));
+    const outcome = readTranscriptScreen(screen, reply(screen.step, noul(p)));
     expect(outcome.verdict).toBe(verdict);
     if (outcome.verdict !== "yes") {
       expect(outcome).toEqual({ verdict });
@@ -235,7 +239,7 @@ describe("strict transcript yes", () => {
     { label: "failed", result: undefined, reason: "invalid response" },
     { label: "skipped", result: { skipped: "no access" }, reason: "no access" },
   ])("keeps an unavailable ($label) screen apart, with no row", ({ result, reason }) => {
-    expect(readTranscriptScreen(screen, result, run(CLASSES))).toEqual({
+    expect(readTranscriptScreen(screen, result)).toEqual({
       verdict: "unavailable",
       reason,
     });
@@ -251,7 +255,7 @@ describe("strict transcript yes", () => {
   ])("rejects a $label reply as unavailable", ({ answers }) => {
     const matched = reply(screen.step, answers);
     expect(matched).toBeUndefined();
-    expect(readTranscriptScreen(screen, matched, run(CLASSES))).toEqual({
+    expect(readTranscriptScreen(screen, matched)).toEqual({
       verdict: "unavailable",
       reason: "invalid response",
     });
@@ -263,7 +267,7 @@ describe("strict transcript yes", () => {
     { label: "wrong-type", answers: { correction: choice } },
   ])("rejects an unmatched $label result handed in directly", ({ answers }) => {
     const result = { model: "answering-model", answers, inputTokens: 1 } as DecisionResult;
-    expect(readTranscriptScreen(screen, result, run(CLASSES))).toEqual({
+    expect(readTranscriptScreen(screen, result)).toEqual({
       verdict: "unavailable",
       reason: "invalid response",
     });
@@ -300,7 +304,7 @@ function expectRowOnly(advice: TranscriptClassAdvice, reason: string) {
 
 describe("transcript class consent", () => {
   const screen = only(transcriptScreens([CORRECTED], run(CLASSES)));
-  const signal = signalOf(screen, 0.9, run(CLASSES));
+  const signal = signalOf(screen, 0.9);
 
   it("asks #1104's exact batch with both orders and companions, for the human text alone", () => {
     const request = sent(signal.step);
@@ -347,7 +351,7 @@ describe("transcript class consent", () => {
     const reserved = CLASSES.filter(({ class: name }) =>
       ["unclassified", "dismissed"].includes(name),
     );
-    const lone = signalOf(only(transcriptScreens([CORRECTED], run(reserved))), 1, run(reserved));
+    const lone = signalOf(only(transcriptScreens([CORRECTED], run(reserved))), 1);
     expect(lone.step).toEqual({ skipped: "no classes" });
     expectRowOnly(readTranscriptClass(lone, undefined), "no classes");
   });
@@ -415,29 +419,25 @@ describe("bounded transcript questions", () => {
       bytes: TRANSCRIPT_REQUEST_MAX_BYTES + 1,
     });
     const yes = { model: "answering-model", answers: noul(1), inputTokens: 1 } as DecisionResult;
-    expect(readTranscriptScreen(over, yes, run([], `${exact}x`))).toEqual({
+    expect(readTranscriptScreen(over, yes)).toEqual({
       verdict: "unavailable",
       reason: "too large",
     });
   });
 
   it("sends a class batch of exactly the limit; one byte more leaves the signal for triage", () => {
-    const probe = signalOf(only(transcriptScreens([tight], run(queued, "m"))), 1, run(queued, "m"));
+    const probe = signalOf(only(transcriptScreens([tight], run(queued, "m"))), 1);
     expect(probe.step).toEqual({
       request: sent(probe.step),
       bytes: encoder.encode(wire(probe.step, "m")).length,
     });
     const exact = modelAt(probe.step, 0);
     const screen = only(transcriptScreens([tight], run(queued, exact)));
-    const atLimit = signalOf(screen, 1, run(queued, exact)).step;
+    const atLimit = signalOf(screen, 1).step;
     expect(atLimit).toEqual({ request: sent(probe.step), bytes: TRANSCRIPT_REQUEST_MAX_BYTES });
     expect(encoder.encode(wire(atLimit, exact)).length).toBe(TRANSCRIPT_REQUEST_MAX_BYTES);
     const longer = `${exact}x`;
-    const over = signalOf(
-      only(transcriptScreens([tight], run(queued, longer))),
-      1,
-      run(queued, longer),
-    );
+    const over = signalOf(only(transcriptScreens([tight], run(queued, longer))), 1);
     expect(over.step).toEqual({ skipped: "too large", bytes: TRANSCRIPT_REQUEST_MAX_BYTES + 1 });
     expect(readTranscriptClass(over, undefined)).toEqual({
       row: rowFor(tight),
@@ -447,15 +447,11 @@ describe("bounded transcript questions", () => {
   });
 
   it("lets no request over the limit escape, around either boundary", () => {
-    const probe = signalOf(only(transcriptScreens([tight], run(queued, "m"))), 1, run(queued, "m"));
+    const probe = signalOf(only(transcriptScreens([tight], run(queued, "m"))), 1);
     for (let extra = -3; extra <= 3; extra++) {
       const context = run(queued, modelAt(probe.step, extra));
       const screen = only(transcriptScreens([tight], context));
-      const outcome = readTranscriptScreen(
-        screen,
-        reply(screen.step, noul(1), context.model),
-        context,
-      );
+      const outcome = readTranscriptScreen(screen, reply(screen.step, noul(1), context.model));
       if (outcome.verdict !== "yes") throw new Error(`expected yes, got ${outcome.verdict}`);
       const steps = [screen.step, outcome.signal.step];
       for (const step of steps) {
