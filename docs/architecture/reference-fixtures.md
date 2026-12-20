@@ -125,7 +125,15 @@ keep the app and smoke contract but use [native manifests](#fixtures-outside-jav
   the runner's temp directory (no shared registry or cache, no `target/` of the pull request;
   the smoke finds the build through `CARGO_TARGET_DIR`), requires `rustc --version` to name the
   pinned channel and `cargo clippy` to be there, runs `cargo build --locked`, then
-  `node smoke.mjs`. All paths require exit 0 and `smoke ok: <name>` as the last line
+  `node smoke.mjs`. Go fixtures (#849) have a `go.mod` with a Go version and a `go.sum`,
+  both regular files, and no nested Go module. Both jobs use the gate workflow's pinned
+  `actions/setup-go` with the fixture's `go.mod`, no cache and an empty token. They disable
+  workspaces, automatic toolchain switching and user Go configuration, and start with empty
+  module and build caches under the runner's temp directory. The smoke step runs `go mod download`
+  in the fixture, then `node smoke.mjs` with those same caches and `-mod=readonly` (no vendoring).
+  Even with that flag, download can fill in missing checksums, so the step compares both module
+  files byte for byte with their pre-download copies and stops before smoke on any change.
+  All paths require exit 0 and `smoke ok: <name>` as the last line
   within 10 minutes. The job runs PR code (the fixture's packages and
   `smoke.mjs`) and has nothing worth stealing: no secret, no cache, `contents: read` only, and no
   step gets the token. It is advisory, not a required check: a path-filtered workflow never
@@ -133,7 +141,7 @@ keep the app and smoke contract but use [native manifests](#fixtures-outside-jav
   merge.
 - **CI job `audit`** (`.github/workflows/fixtures.yml`, #266): one matrix job `audit (<name>)` per
   folder the `discover` job lists, with pinned actions and the same read-only permissions as
-  `fixtures`, no dependency install and no cache; 10 minutes. JavaScript fixtures run
+  `fixtures`, no shared cache; 10 minutes. JavaScript fixtures run
   `pnpm --dir "fixtures/reference/$FIXTURE" audit --audit-level high` against their own lockfile.
   Python fixtures run `uv audit --locked --no-build` including development dependencies. A finding,
   stale lockfile or service failure turns the Python job red. Cargo fixtures get no Rust toolchain:
@@ -144,7 +152,17 @@ keep the app and smoke contract but use [native manifests](#fixtures-outside-jav
   and the advisory database is fetched fresh. A vulnerability is red with one line per advisory
   (id, crate, version, title); cargo-audit's warnings (unmaintained, unsound, yanked) are not. A
   run without a report (database or crates.io index unreachable, stale database, unreadable
-  lockfile, any other exit without the JSON report) is red and says there is no finding. Since #357 a second schedule,
+  lockfile, any other exit without the JSON report) is red and says there is no finding.
+  For Go, `go.sum` can include unused versions. Instead, the job installs
+  `golang.org/x/vuln/cmd/govulncheck@v1.11.0` (requires Go 1.26 or later) in a fresh directory
+  outside the checkout. It runs that binary with `-C <fixture> -scan=package ./... tool`:
+  the packages the app and its declared tools import, including transitive dependencies, not
+  just vulnerable functions the app calls. This can download modules but runs neither the app
+  nor its tools. Read-only module mode ignores vendored code; the job refuses `replace` and
+  `ignore` directives so a local replacement or excluded folder cannot escape the audit.
+  Exit 3 reports findings. Other failures, including an unavailable scanner or database, and
+  exit 0 without a clean report are red without claiming a finding.
+  Since #357 a second schedule,
   `cron: "27 5 * * 0,2-6"`, covers the six days the weekly one (`17 5 * * 1`) does not: the audits
   run daily, the smokes (`fixtures`, skipped on that cron by `github.event.schedule`) weekly as
   before. An npm advisory that does not apply is ignored in that fixture's protected
