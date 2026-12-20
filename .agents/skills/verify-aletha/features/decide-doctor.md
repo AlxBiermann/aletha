@@ -24,20 +24,37 @@ status: verified
   not use it and still probes; the private review-context capture of `correct fetch` does.
 - The output is exactly those lines. The token counts a reply reports, which #1127 lets a caller
   of the decision client observe, are never printed by the doctor.
+- The doctor is the first command on the bound invocation (#1133, `invocation` in
+  `decide/index.ts`): on a ticket branch (`branchPrefix` + `<N>-…`) the probe's POST is staged
+  for ticket N, measured with the answering model and both counts, or unknown after an HTTP error;
+  `aletha usage record` alone imports it into the ticket's usage file. Off, no access and any
+  other skip before a POST stage nothing; off a ticket branch (or on a detached HEAD) nothing is
+  written. A probe that could not be staged keeps its exit code and lines and adds one stderr line,
+  `decision model: usage not staged`; nothing is sent again.
 
 ## How to get to it (user POV)
 
 Run `aletha decide doctor` anywhere inside a Git work tree. For a hosted model, set
 `TYPESAFE_API_KEY` in your environment. A local model needs no key and must serve System One
-on loopback. The command does not write policy or affect a gate verdict.
+on loopback. The command does not write policy, evidence or a usage file and does not affect a
+gate verdict; on a ticket branch run `aletha usage record` (as `ship` does) to record the probe.
 
 ## Driving it with the CLI harness
 
 Run `node .agents/skills/verify-aletha/scripts/drive.mjs decide-doctor`. In fresh Git repositories
-with isolated homes, the driver starts from `fixtures/decide/doctor-policy.json`, checks the off
-line and exit 0, then supplies a loopback server on an OS-assigned port. It compares each POST
-with `doctor-request.json`, checks the path and absence of authorization, and serves
-`doctor-reply.json` for success (exit 0) or an HTTP 503 for refusal (exit 1 with a fix).
+with isolated homes, each committed on `main` and then on ticket branch `feature/7-doctor-probe`,
+the driver starts from `fixtures/decide/doctor-policy.json`, checks the off line and exit 0, then
+a hosted model without a key (exit 1, no access), then supplies a loopback server on an
+OS-assigned port. It compares each POST with `doctor-request.json`, checks the path and absence of
+authorization, and serves `doctor-reply.json` for success (exit 0) or an HTTP 503 for refusal
+(exit 1 with a fix). Two more answered runs change the setting: one on the ordinary branch
+`topic`, one with `.aletha/.cache/usage/pending` made a file, which adds only the stderr line
+`decision model: usage not staged` to the same exit and lines. After each run it counts the
+staged calls, then runs `aletha usage record --allow-none` on the ticket branch and checks ticket
+7's `.aletha/evidence/7/usage.jsonl`: absent after off, no access, the ordinary branch and the
+refused staging (nothing staged, and no request for the first two), one measured call
+(`kev-1.0`, 9 in, 2 out) after the answer, one unknown call after the 503, and no request from
+any import.
 
 ## Gotchas
 

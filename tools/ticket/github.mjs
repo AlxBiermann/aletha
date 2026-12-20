@@ -305,15 +305,7 @@ export function fetchRelated(board, refs) {
         "--json",
         "title,author,state,closedByPullRequestsReferences",
       ]);
-      let mergedPrUrl = null;
-      if (issue.state === "CLOSED") {
-        for (const pr of issue.closedByPullRequestsReferences ?? []) {
-          if (ghJson(["pr", "view", pr.url, "--json", "state"]).state === "MERGED") {
-            mergedPrUrl = pr.url;
-            break;
-          }
-        }
-      }
+      const mergedPrUrl = firstMergedPr(issue);
       const status = board.item(ref.number)?.status ?? null;
       const { title, author, state } = issue;
       return { ...ref, title, author, state, status, mergedPrUrl };
@@ -322,6 +314,29 @@ export function fetchRelated(board, refs) {
       return { ...ref, error: tail(error.message, 1) };
     }
   });
+}
+
+/**
+ * The URL of the first of a closed issue's closing PRs that merged, or null (an open issue, or
+ * none merged); PRs after the first merged one are not looked up.
+ */
+function firstMergedPr(issue) {
+  if (issue.state !== "CLOSED") return null;
+  const prs = issue.closedByPullRequestsReferences ?? [];
+  const merged = prs.find(
+    (pr) => ghJson(["pr", "view", pr.url, "--json", "state"]).state === "MERGED",
+  );
+  return merged?.url ?? null;
+}
+
+/** `JSON.parse(text)`, or undefined when `text` is not JSON; any other failure is thrown. */
+export function parseJsonOrUndefined(text) {
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    return undefined;
+  }
 }
 
 /**
@@ -423,13 +438,9 @@ export function checkBuckets(repo, pr, required) {
   if (required) args.push("--required");
   const result = gh(args);
   if (result.code !== 0 && /no (required )?checks reported/i.test(result.out)) return [];
-  if (result.code === 0) {
-    try {
-      return JSON.parse(result.stdout).map((check) => check.bucket);
-    } catch {
-      // refused below with gh's output
-    }
-  }
+  const checks = result.code === 0 ? parseJsonOrUndefined(result.stdout) : undefined;
+  // Output that is not JSON, not a list, or lists a null check is refused below with gh's output.
+  if (Array.isArray(checks) && !checks.includes(null)) return checks.map((check) => check.bucket);
   throw new Refusal(
     `gh ${args.join(" ")} failed or returned no JSON:\n${tail(result.out, 20)}`,
     "check `gh auth status` and the message above, then run the command again",

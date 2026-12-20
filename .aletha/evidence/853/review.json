@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "issue": 853,
+  "reviewer": "omp task Review853",
+  "changedHash": "ab5583b5d86300e436c2f5e010d6414523f6c12fc183baa479dcd02e895071f3",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": ".github/workflows/fixtures.yml",
+      "line": 78,
+      "summary": "The Cargo config check only catches paths that start with `.cargo/` or `fixtures/.cargo/`, so a tracked symlink at `.cargo` or `fixtures/.cargo` (index entry 120000, no trailing slash) passes discovery, and Cargo then reads the config it points to (a scratch repo listed `rust-web` as cargo, then `cargo build --locked` ran the `rustc-wrapper` from that config); flag any entry whose path is `.cargo`, `fixtures/.cargo` or starts with either plus `/`, and add symlink cases to the 'Cargo discovery' tests.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": ".github/workflows/fixtures.yml",
+      "line": 110,
+      "summary": "Discovery never checks that the fixture is its own Cargo workspace root: with a `[package]`-only fixture `Cargo.toml` and a root `Cargo.toml` listing it as a member, `cargo build --locked` in the fixture builds against the root `Cargo.lock` (confirmed by `cargo locate-project --workspace` and a build), while `audit (<name>)` checks the fixture's unused `Cargo.lock`, so the audit passes on a lockfile the build never uses; require a `[workspace]` table and no `package.workspace` in the fixture's `Cargo.toml` (it is already in the sparse checkout), or refuse a tracked `Cargo.toml`/`Cargo.lock` at the root, in `fixtures/` and in `fixtures/reference/`, and add a rejecting test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/853/summary.md",
+      "line": 30,
+      "summary": "The ticket asks to 'Link its CI proof for all existing fixtures', but the summary only says the PR's own `fixtures` run checks the JS and Python jobs and gives no link; link that run, or say where it is linked.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/853/summary.md",
+      "line": null,
+      "summary": "The summary and the `CI job fixtures` paragraph in `docs/architecture/reference-fixtures.md` say a `.cargo/` folder at the root or under `fixtures/` is refused, which the symlink case shows is not yet true; keep the wording once the workflow fix lands, and say the action runs `rustup show active-toolchain || rustup toolchain install`, not just `rustup toolchain install`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ci/fixtures-cargo.test.mjs",
+      "line": 400,
+      "summary": "Nothing checks that the smoke turns red when `cargo clippy --version` fails (the fake `cargo` exits 0 for everything except `build`), and no discovery case puts a directory or a submodule where a Cargo project file should be; add one case for each.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/reference-fixtures.md",
+      "line": 119,
+      "summary": "The reworded 'CI job `fixtures`' bullet now has very short lines ('checks, never one of a workspace above. The job sets' and 'workflow's `cargo` row uses, `rust-src-dir` the fixture (so its'); re-flow the paragraph to the 100-column width used elsewhere.",
+      "resolution": "wontfix: line wrapping only; Prettier accepts it and the rendered text is the same"
+    }
+  ]
+}
