@@ -251,10 +251,11 @@ environments, empty homes and synthetic sessions, under file, environment and ne
   not fetched. An invalid base policy whose `decisionModel` names another provider or none gets
   the same refusal. A local provider is not local task mode (H-4), which is refused, also when
   only the work tree's policy sets `tracker.adapter: "local"`. The work tree's policy is read only
-  as a regular file with one name in a `.aletha/` folder that is no link, opened without following
-  a link, so never through an alias of the queue or a session. Git runs without system or global
-  config and with `core.fsmonitor=false`, so no file system monitor the repository names runs. No
-  caller-given base, model or endpoint exists.
+  as a regular file with one name of at most 1,048,576 bytes in a `.aletha/` folder that is no
+  link, checked before it is opened and again as opened without following a link, so never
+  through an alias of the queue or a session. Git runs without system or global config and with
+  `core.fsmonitor=false`, so no file system monitor the repository names runs. No caller-given
+  base, model or endpoint exists.
 - **Loopback.** `baseUrl` follows the policy grammar of #228 (`parsePolicy`): literally
   `127.0.0.1`, `localhost` or `[::1]` over HTTP(S), an optional nonzero port, nothing else. A
   remote, lookalike or alternate host, credentials, a path, a query or port 0 makes the committed

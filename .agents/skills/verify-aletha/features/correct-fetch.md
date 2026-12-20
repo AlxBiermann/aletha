@@ -187,7 +187,9 @@ asked.
   only and words its fixes with `prepare`. The capture keeps its order, texts, `--repo`,
   `--api-url` and `decisionAccess` steps; `packages/cli/src/correct/index.ts` only re-exports
   `prepareTranscriptInput`. Both now read the work tree's policy only as a regular file with one
-  name in a `.aletha/` folder that is no link, opened without following a link (else the
-  existing `is not valid` refusal); run git with `core.fsmonitor=false`; keep a work-tree path
-  that ends in a space; and refuse a protected glob too large to match as unprotected. The
-  `fetch-context.test.ts` cases and the `correct-fetch` drive ran again unchanged.
+  name and at most 1,048,576 bytes in a `.aletha/` folder that is no link, opened without
+  following a link (else the existing `is not valid` refusal); run git with
+  `core.fsmonitor=false` and refuse a NUL in the folder or `PATH` as no work tree; keep a
+  work-tree path that ends in a space; and refuse a protected glob too large to match as
+  unprotected. The `fetch-context.test.ts` cases and the `correct-fetch` drive ran again
+  unchanged.

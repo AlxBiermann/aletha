@@ -7,7 +7,7 @@
 import { createHash } from "node:crypto";
 import { lstatSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { CORRECTIONS_PATH, transcriptCandidates } from "@aletha/core";
+import { CORRECTIONS_PATH, DEFAULT_BASE, transcriptCandidates } from "@aletha/core";
 import type { Correction, Policy, TranscriptCandidate } from "@aletha/core";
 import { DEFAULT_POLICY_PATH } from "../policy/index.ts";
 import { CorrectFailure, queueIn, readQueue } from "./queue.ts";
@@ -91,7 +91,7 @@ const REFUSED = {
   },
   tracker: {
     refused: `local task mode: tracker.adapter is "local" in the work tree's ${DEFAULT_POLICY_PATH}`,
-    fix: `prepare with the policy main has: git restore --source refs/remotes/origin/main ${DEFAULT_POLICY_PATH}`,
+    fix: `prepare with the policy main has: git restore --source ${DEFAULT_BASE} ${DEFAULT_POLICY_PATH}`,
   },
   alias: {
     refused: `${CORRECTIONS_PATH} is a link, has more than one name or is not a regular file`,

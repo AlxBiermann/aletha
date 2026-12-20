@@ -93,6 +93,7 @@ const no = (refused: string, fix = OPT_IN) => ({ refused, fix });
 const NONLOCAL = no('L-4 runs locally: set decisionModel.provider to "local"');
 const NO_POLICY = no(`no valid .aletha/policy.json committed on ${BASE}`);
 const NAME_FIX = `name one session file in ${CACHE}/ by its basename, ending in .json`;
+const BAD_NAME = no("the session is not named by one basename ending in .json", NAME_FIX);
 const SHELL = "prepare from an ordinary shell";
 const RESTORE = `prepare with the policy main has: git restore --source ${BASE} ${POLICY_PATH}`;
 const INVALID_TREE = no(
@@ -364,26 +365,23 @@ describe("before private session access", () => {
     "no explicit consent to read a private session",
     `consent for this run only, naming one session file in ${CACHE}/`,
   );
-  const huge = [`${"x".repeat(100_000)}${MARKER}`, POLICY_PATH];
-  const noProvider = { model: "kev-latest", baseUrl: BASE_URL };
+  const huge = { ...WITH_LOCAL, protectedPaths: [`${"x".repeat(1e5)}${MARKER}`, POLICY_PATH] };
+  const providerless = { ...POLICY, decisionModel: { model: "kev-latest", baseUrl: BASE_URL } };
+  const asObject = { toString: () => SESSION } as never;
   const cases: Record<string, [Setup, object, Partial<TranscriptInputOptions>?]> = {
     "withheld opt-in": [{}, consent, { consent: false }],
     "opt-in given as text": [{}, consent, { consent: "true" as unknown as boolean }],
     "opt-in given as a number": [{}, consent, { consent: 1 as unknown as boolean }],
     "withheld selection": [{}, no("no session named", NAME_FIX), { session: undefined }],
+    "selection given as a list": [{}, BAD_NAME, { session: [SESSION] as unknown as string }],
+    "selection given as an object": [{}, BAD_NAME, { session: asObject }],
     "absent policy": [{ main: null, tree: WITH_LOCAL }, NO_POLICY],
     "omitted provider": [{ main: POLICY }, NONLOCAL],
-    "decisionModel without provider": [
-      { main: { ...POLICY, decisionModel: noProvider } },
-      NONLOCAL,
-    ],
+    "decisionModel without provider": [{ main: providerless }, NONLOCAL],
     "hosted provider": [{ main: { ...POLICY, decisionModel: HOSTED } }, NONLOCAL],
     "invalid policy": [{ main: "{ not json" }, NO_POLICY],
     "unprotected policy": [{ main: { ...WITH_LOCAL, protectedPaths: ["src/**"] } }, unprotected],
-    "protected glob too large to match": [
-      { main: { ...WITH_LOCAL, protectedPaths: huge } },
-      unprotected,
-    ],
+    "protected glob too large to match": [{ main: huge }, unprotected],
     "unreadable work-tree policy": [{ tree: "{" }, INVALID_TREE],
     "looping policy folder": [{ script: "rm -r .aletha && ln -s .aletha .aletha" }, INVALID_TREE],
     "branch-only opt-in": [{ main: POLICY, branch: WITH_LOCAL }, NONLOCAL],
@@ -425,7 +423,8 @@ describe("before private session access", () => {
     ["a link", `rm ${POLICY_PATH} && ln -s .cache/corrections/${SESSION} ${POLICY_PATH}`],
     ["a hard link", `rm ${POLICY_PATH} && ln $S ${POLICY_PATH}`],
   ])("a work-tree policy that is %s to the session is refused unread", (_name, script) => {
-    expect(refusedEarly(repo({ script }), INVALID_TREE).bytes).toEqual([]);
+    const run = refusedEarly(repo({ script }), INVALID_TREE);
+    expect([run.opens, run.bytes]).toEqual([[], []]);
   });
 
   it("a repository named as a trusted one but for a trailing space is not that one", () => {
@@ -443,21 +442,24 @@ describe("isolated transcript contexts", () => {
   const url = (host: string, rest = "/") => `http://${host}:${String(PORT)}${rest}`;
   const gate = no("inside the gate", `${SHELL}, never from a gate check`);
   const ci = no("in CI", `${SHELL} on your machine, never in CI`);
-  const contexts: Record<string, [Record<string, string>, object]> = {
+  const noGit = no("not in a git work tree", "run it inside the repository's work tree");
+  const contexts: Record<string, [Record<string, string>, object, object?]> = {
     gate: [{ ALETHA_GATE_JUDGE: "/judge" }, gate],
     "gate root": [{ ALETHA_GATE_ROOT: "/root" }, gate],
     proof: [{ ALETHA_EVIDENCE_RUN: "1" }, no("inside a proof run", `${SHELL}, never from a proof`)],
     CI: [{ CI: "1" }, ci],
     "GitHub Actions": [{ GITHUB_ACTIONS: "true" }, ci],
-    "no git": [
-      { PATH: "/nonexistent" },
-      no("not in a git work tree", "run it inside the repository's work tree"),
-    ],
+    "no git": [{ PATH: "/nonexistent" }, noGit],
+    "a NUL in a variable": [{ PATH: `/usr/bin\0${MARKER}` }, noGit],
+    "a NUL in the folder": [{}, noGit, { cwd: `/tmp/\0${MARKER}` }],
   };
 
-  it.each(Object.entries(contexts))("%s stops before private reads", (_name, [extra, expected]) => {
-    refusedEarly(repo(), expected, {}, extra);
-  });
+  it.each(Object.entries(contexts))(
+    "%s stops before private reads",
+    (_name, [extra, expected, options]) => {
+      refusedEarly(repo(), expected, options, extra);
+    },
+  );
 
   it("local task mode stops before private reads, the local folder unread", () => {
     const dir = repo({ tree: null });
@@ -509,8 +511,7 @@ describe("isolated transcript contexts", () => {
 describe("refuse unsafe session files", () => {
   const names = `https://example.com/${SESSION}|/tmp/${SESSION}|../${SESSION}|corrections/${SESSION}|-|~/${SESSION}|.${SESSION}|session-7f3a91.txt|${SESSION}.txt|session 7f3a91.json|${"s".repeat(124)}.json`;
   it.each(names.split("|"))("a session named %j is refused", (session) => {
-    const refused = "the session is not named by one basename ending in .json";
-    refusedEarly(repo(), no(refused, NAME_FIX), { session });
+    refusedEarly(repo(), BAD_NAME, { session });
   });
 
   const at = (dir: string, name = SESSION) => join(dir, CACHE, name);
@@ -547,12 +548,8 @@ describe("refuse unsafe session files", () => {
       trap.on = true;
     };
     const run = prepare(dir);
-    expect(run.result).toEqual(
-      no(
-        "the session file changed while it was opened or read",
-        "run again once nothing writes the session file",
-      ),
-    );
+    const changed = "the session file changed while it was opened or read";
+    expect(run.result).toEqual(no(changed, "run again once nothing writes the session file"));
     expect(run.privateBytes).toBe(0);
   });
 

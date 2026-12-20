@@ -5,7 +5,8 @@ private, already normalized session file only with explicit consent and a truste
 CLI package now exports `prepareTranscriptInput`. Before any private read, it runs the trusted
 opt-in checks of the private review capture and accepts only `decisionModel.provider: "local"`.
 Then it reads the standard queue and the named session into a frozen in-memory snapshot. No
-command, hook, gate or skill calls it yet, so nothing changes for a user of the repo today.
+command, hook, gate or skill calls it yet. The only visible change is a stricter preflight for
+`correct fetch --with-review-context`, listed under Risks and deviations.
 
 ## Changes
 
@@ -41,9 +42,10 @@ none
 ## Risks and deviations
 
 - The shared checks became stricter for `correct fetch --with-review-context` too. A work-tree policy
-  that is a link or has another name is refused as `is not valid`. A git `core.fsmonitor` no longer
-  runs. A work-tree path ending in a space is kept, and an unmatchable huge protected glob counts as
-  unprotected.
+  that is a link, has another name or exceeds 1,048,576 bytes is refused as `is not valid`. A git
+  `core.fsmonitor` no longer runs. A work-tree path ending in a space is kept, and an unmatchable
+  huge protected glob counts as unprotected. A NUL in the folder or in `PATH` is refused as not in
+  a git work tree.
 - Node has no `openat`. A folder on the path swapped between link checks and open is detected only
   if the opened file's identity changes. The session itself is checked as opened.
 - The loopback service is trusted; the local operator runs it. The session file stays until its

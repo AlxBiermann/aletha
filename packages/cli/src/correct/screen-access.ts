@@ -6,7 +6,9 @@
 // `trustedRepository` is the part without GitHub target or model access, shared with the private
 // session input of L-4 (#1149, `transcript-input.ts`), which opts in with a local model only.
 import { spawnSync } from "node:child_process";
+import type { SpawnSyncReturns } from "node:child_process";
 import { closeSync, constants, fstatSync, lstatSync, openSync, readSync } from "node:fs";
+import type { Stats } from "node:fs";
 import { devNull } from "node:os";
 import { dirname, join } from "node:path";
 import {
@@ -196,13 +198,20 @@ function gitIn(cwd: string, env: Env): Git {
   };
   return (args) => {
     const options = ["--no-replace-objects", "-c", "safe.bareRepository=explicit"];
-    const result = spawnSync("git", [...options, "-c", "core.fsmonitor=false", ...args], {
-      cwd,
-      env: gitEnv,
-      encoding: "utf8",
-      maxBuffer: 2 * POLICY_CAP,
-      stdio: ["ignore", "pipe", "ignore"],
-    });
+    let result: SpawnSyncReturns<string>;
+    try {
+      result = spawnSync("git", [...options, "-c", "core.fsmonitor=false", ...args], {
+        cwd,
+        env: gitEnv,
+        encoding: "utf8",
+        maxBuffer: 2 * POLICY_CAP,
+        stdio: ["ignore", "pipe", "ignore"],
+      });
+    } catch (error) {
+      // Node refuses a folder or variable holding a NUL before running git; its message quotes it.
+      if (!(error as NodeJS.ErrnoException).code?.startsWith("ERR_INVALID_ARG")) throw error;
+      return { status: null, stdout: "" };
+    }
     const ran = result.error === undefined;
     return { status: ran ? result.status : null, stdout: ran ? result.stdout : "" };
   };
@@ -270,18 +279,23 @@ function committedPolicy(git: Git, ref: string): Committed | "no ref" {
   return { raw, policy: policyOf(raw) };
 }
 
+/** Whether `entry` is a regular file with one name, so no alias of another file. */
+const plainFile = (entry: Stats): boolean => entry.isFile() && entry.nlink === 1;
+
 /**
- * The work tree's policy, read only as `.aletha/policy.json` in a folder that is no link, opened
- * without following a link as a regular file with one name within `POLICY_CAP`, so never through
- * an alias of another file; null when it is not that or no valid policy.
+ * The work tree's policy, read only as `.aletha/policy.json` in a folder that is no link, never
+ * opened unless `entry` (its `lstat`) is a regular file with one name, then opened without
+ * following a link as that same file within `POLICY_CAP`, so never through an alias of another
+ * file; null when it is not that or no valid policy.
  */
-function workTreePolicy(top: string): Policy | null {
+function workTreePolicy(top: string, entry: Stats): Policy | null {
   const folder = lstatSync(join(top, dirname(DEFAULT_POLICY_PATH)), { throwIfNoEntry: false });
-  if (folder?.isDirectory() !== true) return null;
+  if (folder?.isDirectory() !== true || !plainFile(entry)) return null;
   const fd = openNoFollow(join(top, DEFAULT_POLICY_PATH));
   try {
-    const entry = fstatSync(fd);
-    const bytes = entry.isFile() && entry.nlink === 1 ? boundedRead(fd, POLICY_CAP) : null;
+    const opened = fstatSync(fd);
+    const same = plainFile(opened) && opened.dev === entry.dev && opened.ino === entry.ino;
+    const bytes = same ? boundedRead(fd, POLICY_CAP) : null;
     return bytes === null ? null : policyOf(jsonOf(bytes.toString("utf8")));
   } finally {
     closeSync(fd);
@@ -379,7 +393,7 @@ function trustedPolicy<P extends Policy>(
   const main = committedPolicy(git, MAIN);
   if (main === "no ref" || main.policy === null) return refusal(texts.noMain);
   if (!sameModel(main.policy.decisionModel, base.decisionModel)) return refusal(texts.main);
-  const workTree = unlessFailed(() => workTreePolicy(top));
+  const workTree = unlessFailed(() => workTreePolicy(top, present));
   if (workTree === null) return refusal(texts.invalid);
   const same = sameModel(workTree.decisionModel, base.decisionModel);
   return same ? { policy: base, workTree } : refusal(texts.changed);

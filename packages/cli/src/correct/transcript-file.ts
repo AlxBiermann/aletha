@@ -60,9 +60,9 @@ const refusal = ([refused, fix]: Reason): ScreenRefusal => ({ refused, fix });
 const UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 /** `name` when it names a session, a basename ending in `.json`; else why not. */
-export function sessionName(name: string | undefined): string | ScreenRefusal {
+export function sessionName(name: unknown): string | ScreenRefusal {
   if (name === undefined || name === "") return refusal(REFUSED.unnamed);
-  return NAME.test(name) ? name : refusal(REFUSED.name);
+  return typeof name === "string" && NAME.test(name) ? name : refusal(REFUSED.name);
 }
 
 /** Whether each folder from `top` down to the private cache is a folder, not a link. */
