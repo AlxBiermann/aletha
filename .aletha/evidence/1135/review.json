@@ -1,0 +1,86 @@
+{
+  "schema": 1,
+  "issue": 1135,
+  "reviewer": "omp task Review1135",
+  "changedHash": "3a82251b70b18e969b249aea27cd5e6289420ce225fa164283d08c19ba983ae4",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/cli/src/correct/github.ts",
+      "line": 51,
+      "summary": "maskedIssue splits at the first \": \", so an unknown key containing \": \" (reproduced: key \"note: MARKER-9 private review text\" printed as \"<key>: MARKER-9 private review text: unknown key\", also under contexts.0) leaks its text to stderr; fix: mask from the structured zod issue (have core return unknown keys separately, or split at the known message suffix such as lastIndexOf(\": unknown key\")) and add a P3 case with a colon-bearing key.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/correct/fetch-context.ts",
+      "line": 211,
+      "summary": "The capture binds owner/name to the policy's board.repo and origin but keeps the caller's --api-url, so any https host (e.g. GitHub Enterprise) yields a same-named foreign repository's review text under this repo's opt-in, which collect --github then accepts by name; fix: refuse any --api-url other than the origin's API (https://api.github.com, plus loopback only for stubs) before the token is read, and add a rejecting test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/correct/fetch-context.ts",
+      "line": 214,
+      "summary": "The destination is checked before the network fetch and not again at publication; swapping .aletha/.cache/corrections for a symlink during the fetch (reproduced) published review-context.json into non-ignored src/ while printing 'private (owner-only, git-ignored)'; fix: repeat the destination checks immediately before writeLinked and compare the parent folder's dev/ino with the ones recorded at check time, unlinking on mismatch.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/correct/fetch.ts",
+      "line": 224,
+      "summary": "When a rate limit writes a partial capture, the output lacks the 'is private … remove it once screened: rm <file>' line the docs promise; fix: let the capture Publisher add that line to the rate-limit refusal when it wrote a file, and assert it in the rate-limit test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/correct/screen-access.ts",
+      "line": 135,
+      "summary": "The opt-in is read from refs/remotes/origin/main, while the ticket asks for the policy 'matching committed main (the history collect reads)', which is refs/heads/main, and the summary does not flag this; fix: also require the refs/heads/main policy to carry the same decisionModel, or record the deviation in summary.md and the architecture doc.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/correct/screen-access.ts",
+      "line": 115,
+      "summary": "contextRefusal, gitIn and basePolicy copy evidence/audit-source.ts contextSkip/basePolicy and audit-git.ts auditGit (checklist 14), so the CI/gate/proof markers and the hardened git can drift apart; fix: move the shared marker check, hardened git and base-policy read into one module that both callers import.",
+      "resolution": "wontfix: sharing needs changes to packages/cli/src/evidence/*, outside this ticket's Scope (cli-module-entry forbids importing audit-git.ts directly); recorded under Risks and deviations in summary.md"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/features/correct-fetch.md",
+      "line": 4,
+      "summary": "The correct-fetch map describes the capture's opt-in but its covers list omits packages/cli/src/correct/screen-access.ts, so a change there does not drift this map or re-drive it; fix: add that path to covers.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/correct/screen-access.ts",
+      "line": 188,
+      "summary": "An unreadable or invalid work-tree policy is reported as 'the work tree's decisionModel differs from the one on main', which misdirects the fix; fix: give an invalid work-tree policy its own fixed refusal text.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/correct/fetch-context.ts",
+      "line": 156,
+      "summary": "A run killed between writing the temp file and the finally rmSync leaves an owner-only '.<name>.<hex>.tmp' holding review text, and the link is not made durable by fsyncing the folder; fix: mention the possible leftover temp file in the docs' lifecycle (or clean stale .tmp files of the destination on the next capture) and fsync the folder after linkSync.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/correct/fetch-context.ts",
+      "line": null,
+      "summary": "linkInto checks the folder's real path only before writing the temp file and after linkSync, so swapping the folder for a link right after the first check and back before the second leaves the temp file and the linked capture in the other folder (narrow, same-user race; Node has no openat), and the inode comparison ignores the device number; fix: compare dev and ino, and word the docs as 'a swap detected at the recheck' rather than promising every link through a swapped folder is removed.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/correct/screen-access.ts",
+      "line": null,
+      "summary": "A missing refs/heads/main or a policy there that cannot be read is reported as 'the decisionModel committed on refs/heads/main differs from the one on refs/remotes/origin/main', which misnames the cause; fix: refuse a missing or invalid policy on refs/heads/main with its own fixed reason.",
+      "resolution": "fixed"
+    }
+  ]
+}
