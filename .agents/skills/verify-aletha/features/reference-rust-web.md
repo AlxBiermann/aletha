@@ -14,7 +14,8 @@ status: verified
   are compiled into the binary; any other path answers `404`.
 - `GET /api/health` answers `200`, `application/json`, `{"ok":true}` from the server.
 - A Cargo workspace of two crates: `reference-web` (axum, the routes, the static files) and
-  `reference-domain` (the health and todo rules, no dependency). Its own `deny.toml` and a
+  `reference-domain` (the health rule and a tested mirror of the page's todo rule, no
+  dependency; `app.js` enforces the rule, the server keeps no todos). Its own `deny.toml` and a
   `rust-toolchain.toml` with clippy activate the Rust preset after `aletha init`; the workspace is
   the boundary, so an axum import in `reference-domain` does not compile. No JavaScript manifest
   or Aletha files.
@@ -30,7 +31,8 @@ without a browser and ends with `smoke ok: rust-web`.
 
 ## Driving it with the CLI harness
 
-After that build, `cargo install --locked cargo-deny clippy-sarif` and
+After that build, `cargo install --locked cargo-deny@0.20.2 clippy-sarif@0.8.0` (the versions of
+the recorded drive; no file of the repository pins them) and
 `pnpm exec playwright install --only-shell --no-remove chromium`, run
 `node .agents/skills/verify-aletha/scripts/drive.mjs reference-rust-web` from the repo root. The
 driver's doctor checks `cargo`, `cargo clippy`, `cargo deny` and `clippy-sarif` and the built

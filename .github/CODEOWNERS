@@ -33,6 +33,8 @@
 /fixtures/reference/*/**/Cargo.toml @AlxBiermann
 /fixtures/reference/*/Cargo.lock @AlxBiermann
 /fixtures/reference/*/rust-toolchain.toml @AlxBiermann
+/fixtures/reference/*/rust-toolchain @AlxBiermann
+/fixtures/**/.cargo/** @AlxBiermann
 **/pnpm-workspace.yaml @AlxBiermann
 **/.gitattributes @AlxBiermann
 /.nvmrc @AlxBiermann

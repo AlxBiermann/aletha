@@ -59,7 +59,7 @@ function doctor({ built, build }) {
   }
   if (problems.length) {
     throw new DriveFailure(
-      `rust-web doctor: ${problems.join("; ")}; install Rust with rustup, cargo-deny and clippy-sarif (cargo install --locked), then run ${build} in fixtures/reference/rust-web`,
+      `rust-web doctor: ${problems.join("; ")}; install Rust with rustup and cargo install --locked cargo-deny@0.20.2 clippy-sarif@0.8.0, then run ${build} in fixtures/reference/rust-web`,
     );
   }
   console.log(`rust-web doctor: ${Object.values(tools).join(", ")}`);

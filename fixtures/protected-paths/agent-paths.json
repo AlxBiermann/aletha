@@ -322,6 +322,21 @@
       "why": "a Rust reference fixture's toolchain pin: what rustup installs (#846)"
     },
     {
+      "file": "fixtures/reference/rust-web/rust-toolchain",
+      "needs": "fixtures/reference/*/rust-toolchain",
+      "why": "rustup reads a legacy toolchain file before rust-toolchain.toml (#846)"
+    },
+    {
+      "file": "fixtures/reference/rust-web/.cargo/config.toml",
+      "needs": "fixtures/**/.cargo/**",
+      "why": "Cargo's config in a fixture: aliases, rustc wrapper, source replacement (#846)"
+    },
+    {
+      "file": "fixtures/.cargo/config.toml",
+      "needs": "fixtures/**/.cargo/**",
+      "why": "Cargo reads its config from every folder above a fixture too (#846)"
+    },
+    {
       "file": "fixtures/reference/rust-web/crates/reference-web/src/main.rs",
       "needs": null,
       "why": "the Rust reference app's source stays an agent path (#846)"

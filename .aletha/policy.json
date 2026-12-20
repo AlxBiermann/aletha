@@ -27,6 +27,8 @@
     "fixtures/reference/*/**/Cargo.toml",
     "fixtures/reference/*/Cargo.lock",
     "fixtures/reference/*/rust-toolchain.toml",
+    "fixtures/reference/*/rust-toolchain",
+    "fixtures/**/.cargo/**",
     "**/pnpm-workspace.yaml",
     "**/.gitattributes",
     ".nvmrc",
