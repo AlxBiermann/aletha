@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "issue": 1147,
+  "reviewer": "omp task Review1147",
+  "changedHash": "9a6b46374cf0f276a1af82fc1442f485b67fb79178b6c20f5e4e1cd471a38f9d",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": "packages/core/src/correction-transcript-advice.test.ts",
+      "line": 184,
+      "summary": "P1 names the queue among the markers that must be absent, but the only screen that checks for missing markers runs with an empty queue, and the 'already holds' test never looks at the remaining screen's request; assert that the request for `seven` contains none of the queued notes ('not a correction', 'a fixed delay where backoff was asked', 'awaiting triage').",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/correction-transcript-advice.ts",
+      "line": 152,
+      "summary": "`readTranscriptScreen` takes the `TranscriptRun` a second time, so a caller can build the class step against a different queue or model than the screen used, which also breaks the 8,192-byte bound; keep the run (or at least the model and the pre-run queue) on the `TranscriptScreen` that `transcriptScreens` returns and drop the third parameter.",
+      "resolution": "fixed"
+    }
+  ]
+}
