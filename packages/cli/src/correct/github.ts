@@ -1,10 +1,13 @@
 // The `--github <snapshot>` input of `aletha correct collect`: reads the snapshot of `correct
 // fetch` and the agent branch prefix of the policy, and checks both before git history is read.
+// A private capture (`fetch --with-review-context`, schema 2) is read as metadata only: its
+// texts are checked by the strict envelope reader and never queued, printed or sent.
 // Offline; refusals are returned as lines, so `correct.ts` decides how to fail.
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import {
   CorrectionSnapshotError,
+  parseCorrectionScreening,
   parseCorrectionSnapshot,
   snapshotCorrections,
 } from "@aletha/core";
@@ -39,8 +42,51 @@ class Refusal extends Error {
   }
 }
 
-/** The snapshot `file` (from the cwd) checked by `parseCorrectionSnapshot`. */
-function readSnapshot(file: string, since: string): CorrectionSnapshot {
+/** A key a valid snapshot or envelope can hold: any other is named `<key>`, never quoted. */
+const KNOWN_KEY =
+  /^(?:\d+|schema|snapshot|contexts|pull|source|body|diffHunk|repo|since|fetchedAt|pulls|number|url|headRefName|state|createdAt|closedAt|mergedAt|reviews|submittedAt|author|threads|path|line)$/;
+
+/** An envelope issue `<path>: <message>` with every unknown key of its path as `<key>`. */
+function maskedIssue(issue: string): string {
+  const at = issue.indexOf(": ");
+  const path = issue.slice(0, at).split(".");
+  const masked = path.map((key) => (KNOWN_KEY.test(key) || key === "(root)" ? key : "<key>"));
+  return `${masked.join(".")}${issue.slice(at)}`;
+}
+
+/** Whether `input` claims to be a private capture: a JSON object with `schema` 2. */
+const isEnvelope = (input: unknown) =>
+  typeof input === "object" && input !== null && "schema" in input && input.schema === 2;
+
+/**
+ * The snapshot of a screening envelope, checked by the strict reader under `branchPrefix`, or
+ * the refusal naming key paths (unknown keys masked), never a text.
+ */
+function envelopeSnapshot(input: unknown, file: string, since: string, branchPrefix: string) {
+  try {
+    return parseCorrectionScreening(input, branchPrefix).snapshot;
+  } catch (error) {
+    if (!(error instanceof CorrectionSnapshotError)) throw error;
+    throw new Refusal([
+      `${COMMAND}: --github ${file} is not a valid snapshot; nothing written:`,
+      ...error.issues.map((issue) => `  ${maskedIssue(issue)}`),
+      `fix: capture it again with \`aletha correct fetch --with-review-context --since ${since} --out <a new file>\``,
+    ]);
+  }
+}
+
+/** The JSON parser's reason without the excerpt of the text it quotes: only where it stopped. */
+function syntaxReason(error: unknown): string {
+  if (!(error instanceof SyntaxError)) return String(error);
+  const position = /\bposition \d+/.exec(error.message)?.[0];
+  return `SyntaxError: not valid JSON${position === undefined ? "" : ` at ${position}`}`;
+}
+
+/**
+ * The snapshot `file` (from the cwd): schema 1 checked by `parseCorrectionSnapshot`, a schema-2
+ * envelope by `parseCorrectionScreening` under the policy of `root`, whose texts are dropped.
+ */
+function readSnapshot(file: string, since: string, root: string): CorrectionSnapshot {
   let text: string;
   try {
     text = readFileSync(resolve(file), "utf8");
@@ -57,10 +103,11 @@ function readSnapshot(file: string, since: string): CorrectionSnapshot {
     input = JSON.parse(text);
   } catch (error) {
     throw new Refusal([
-      `${COMMAND}: --github ${file} is not JSON: ${String(error)}; nothing written`,
+      `${COMMAND}: --github ${file} is not JSON: ${syntaxReason(error)}; nothing written`,
       `fix: write it again with \`aletha correct fetch --since ${since} --out ${file}\``,
     ]);
   }
+  if (isEnvelope(input)) return envelopeSnapshot(input, file, since, agentBranchPrefix(root));
   try {
     return parseCorrectionSnapshot(input);
   } catch (error) {
@@ -123,7 +170,7 @@ export function readGithubSignals(
   origin: OriginRepo | null,
 ): GithubSignals | GithubRefusal {
   try {
-    const snapshot = readSnapshot(file, since);
+    const snapshot = readSnapshot(file, since, root);
     const line = checkSnapshot(snapshot, since, origin);
     const entries = snapshotCorrections(snapshot, since, agentBranchPrefix(root));
     return { line, entries };
