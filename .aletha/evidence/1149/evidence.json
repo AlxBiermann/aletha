@@ -56,6 +56,16 @@
       "transcript": ".aletha/evidence/1149/P5.txt",
       "sourceHash": "5104bbe739f9e81ee3a10747d198e04c2126a3b6507146cf24d31f25435df0d8",
       "changeHash": "181a989ed1150ea15db8adedf2735a681a090bda13a66c7366e366e4cf9bc891"
+    },
+    {
+      "id": "P6",
+      "claim": "The whole static gate passes on the branch",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1149/P6.txt",
+      "sourceHash": "5104bbe739f9e81ee3a10747d198e04c2126a3b6507146cf24d31f25435df0d8",
+      "changeHash": "181a989ed1150ea15db8adedf2735a681a090bda13a66c7366e366e4cf9bc891"
     }
   ]
 }
