@@ -61,31 +61,55 @@ function agree<V>(agreed: Agreed<V>, key: string, value: V, same: (a: V, b: V) =
   }
 }
 
-/** A snapshot's identity: a positive issue and a digest. */
-const bound = ({ issue, digest }: { issue: number; digest: string }) =>
-  Number.isSafeInteger(issue) && issue > 0 && typeof digest === "string" && digest !== "";
+// The inputs are read as unknown: a malformed one counts as none rather than throwing.
+
+/** The fields of an object; none of anything else. */
+const fieldsOf = (value: unknown): Record<string, unknown> =>
+  typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
+
+const isIssue = (value: unknown): value is number =>
+  Number.isSafeInteger(value) && (value as number) > 0;
+
+const isText = (value: unknown): value is string => typeof value === "string" && value !== "";
+
+/** A result's proof id and probability when it is a score from 0 to 1; undefined otherwise. */
+function scoreOf(result: unknown): { id: string; probability: number } | undefined {
+  const fields = fieldsOf(result);
+  const { id, probability } = fields;
+  if ("skipped" in fields || !isText(id) || typeof probability !== "number") return undefined;
+  // False for NaN and both infinities too.
+  return probability >= 0 && probability <= 1 ? { id, probability } : undefined;
+}
 
 /** The probability of each proof of each audited snapshot, keyed `<issue>\0<digest>\0<id>`. */
-function scoresOf(audits: readonly AuditedSnapshot[]): Map<string, number> {
+function scoresOf(audits: readonly unknown[]): Map<string, number> {
   const agreed: Agreed<number> = { values: new Map(), conflicts: new Set() };
-  for (const audit of audits.filter(bound)) {
-    for (const result of audit.results) {
-      if ("skipped" in result || typeof result.id !== "string") continue;
-      const { probability } = result;
-      // `Number.isFinite` takes no string for a number, as `>=` would.
-      if (!(Number.isFinite(probability) && probability >= 0 && probability <= 1)) continue;
-      const key = `${String(audit.issue)}\0${audit.digest}\0${result.id}`;
-      agree(agreed, key, probability, (a, b) => a === b);
+  for (const audit of audits) {
+    const { issue, digest, results } = fieldsOf(audit);
+    if (!isIssue(issue) || !isText(digest) || !Array.isArray(results)) continue;
+    for (const result of results as readonly unknown[]) {
+      const score = scoreOf(result);
+      if (score === undefined) continue;
+      const key = `${String(issue)}\0${digest}\0${score.id}`;
+      agree(agreed, key, score.probability, (a, b) => a === b);
     }
   }
   return agreed.values;
 }
 
+/** A bundle with a commit, a positive issue, a digest and an array of proof ids; else undefined. */
+function bundleOf(value: unknown): MergedBundle | undefined {
+  const { commit, issue, digest, proofs } = fieldsOf(value);
+  const ids: readonly unknown[] = Array.isArray(proofs) ? proofs : [];
+  if (!isText(commit) || !isIssue(issue) || !isText(digest) || ids !== proofs) return undefined;
+  return ids.every(isText) ? { commit, issue, digest, proofs: ids } : undefined;
+}
+
 /** Each bundle by merged commit and issue; one named twice with other bytes or proofs by neither. */
-function bundlesOf(bundles: readonly MergedBundle[]): Map<string, MergedBundle> {
+function bundlesOf(bundles: readonly unknown[]): Map<string, MergedBundle> {
   const agreed: Agreed<MergedBundle> = { values: new Map(), conflicts: new Set() };
-  for (const bundle of bundles.filter(bound)) {
-    if (typeof bundle.commit !== "string") continue;
+  for (const bundle of bundles.map(bundleOf)) {
+    if (bundle === undefined) continue;
     agree(
       agreed,
       `${bundle.commit}\0${String(bundle.issue)}`,

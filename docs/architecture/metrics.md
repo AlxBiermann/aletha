@@ -218,11 +218,13 @@ is excluded, approved, merged or reverted, and no review requirement, gate or pr
   twice with different values, count as none.
 - **Support**: the lowest probability over every proof of every bound bundle of the change,
   compared unrounded, never a mean, band, display value or proof count. A skipped proof, a
-  malformed result and a probability that is not a finite number from 0 to 1 count as none, so
-  they neither raise nor lower a change and do not hide another proof's low score.
+  malformed audit, result or bundle (also one that is no object or lacks its array) and a
+  probability that is not a finite number from 0 to 1 count as none, so they neither raise nor
+  lower a change and do not hide another proof's low score.
 - **Order**: the scored changes take the slots the scored changes held, by increasing support,
   equal supports in draw order; an unscored change keeps its slot. The sample is taken after
-  ordering, so a weak proof outside the draw's prefix moves into it.
+  ordering, so a weak change moves ahead of every scored change with higher support, and into the
+  sample when one of them held a slot of the prefix; a prefix of unscored changes stays as drawn.
 - **Fallback**: without one usable score (no audit, every proof skipped, the audit switched off
   or nothing bound) `order` is the draw itself and `sample` its prefix.
 

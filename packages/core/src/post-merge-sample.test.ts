@@ -231,6 +231,9 @@ describe("orderPostMergeSample: reject unrelated scores", () => {
     ["a missing proof id", [raw({ support: "not shown", probability: 0.1 })]],
     ["a malformed issue", [{ ...weak, issue: Number.NaN }]],
     ["an empty digest", [{ ...weak, digest: "" }]],
+    ["a result that is no object", [{ ...weak, results: malformed([null, "P1 0.1"]) }]],
+    ["an audit without results", malformed([{ issue: 15, digest: digest(15) }])],
+    ["an audit that is no object", malformed([null, "audit"])],
   ];
 
   it.each(cases)("cannot redirect the sample with %s", (_, audits) => {
@@ -248,6 +251,16 @@ describe("orderPostMergeSample: reject unrelated scores", () => {
     expect(order({ bundles: again, audits: [...background, weak] }).order).toEqual(moved);
   });
 
+  it("cannot redirect the sample by a bundle that is malformed", () => {
+    const others = BUNDLES.filter((b) => b.issue !== 15);
+    const own = { commit: byPr(104).commit, issue: 15, digest: digest(15) };
+    const audits = [...background, weak];
+    for (const bad of [{ ...own }, { ...own, proofs: "P1" }, { ...own, proofs: [1] }, null]) {
+      const bundles = [...others, ...malformed<MergedBundle>([bad])];
+      expect(order({ bundles, audits }).order).toEqual(unmoved);
+    }
+  });
+
   it("cannot score a bundle the merged change does not hold", () => {
     const elsewhere = { commit: byPr(101).commit, issue: 15, digest: digest(15), proofs: ["P1"] };
     const bundles = [...BUNDLES.filter((b) => b.issue !== 15), elsewhere];
@@ -259,6 +272,11 @@ describe("orderPostMergeSample: reject unrelated scores", () => {
     expect(weak.commit).not.toBe(byPr(104).commit);
     expect(order({ audits: [...background, weak] }).order).toEqual(moved);
   });
+
+  /** `values` as the types say they are not: what an untyped caller could hand over. */
+  function malformed<T>(values: unknown[]): T[] {
+    return values as T[];
+  }
 
   /** An audit of #104's snapshot with one result as given, unchecked by the types. */
   function raw(result: Record<string, unknown>): AuditedSnapshot {

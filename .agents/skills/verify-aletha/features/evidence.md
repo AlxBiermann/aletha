@@ -4,6 +4,7 @@ covers:
   - "packages/core/src/session-usage*"
   - "packages/core/src/advisory-usage*"
   - "packages/core/src/change-key*"
+  - "packages/core/src/post-merge-sample*"
   - "packages/cli/src/evidence/**"
   - "packages/core/src/policy.*"
   - "packages/cli/src/policy/**"
