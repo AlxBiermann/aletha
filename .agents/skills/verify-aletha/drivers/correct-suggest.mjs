@@ -2,7 +2,14 @@
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
-import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  writeFileSync,
+} from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
@@ -192,11 +199,13 @@ async function suggest(label, url, expected, requests, other) {
     const sent = requests.length;
     console.log("$ aletha usage record --allow-none");
     const result = await cli(repo, "usage", "record", "--allow-none");
+    const ledger = join(repo.cwd, BUNDLE, "usage.jsonl");
     if (
       result.code !== 0 ||
       requests.length !== sent ||
+      !lstatSync(ledger, { throwIfNoEntry: false })?.isFile() ||
       files(repo.home).some((path) => path.startsWith(PENDING)) ||
-      readFileSync(join(repo.cwd, BUNDLE, "usage.jsonl"), "utf8") !== line
+      readFileSync(ledger, "utf8") !== line
     ) {
       throw new DriveFailure(`${label}: expected one unchanged call imported offline`);
     }
