@@ -45,10 +45,24 @@ const probe = {
 } as const;
 const { bundle } = metricsHistory();
 
+// A refusal of the file system while the work context is read: off unless a test turns it on.
+const refusal = vi.hoisted(() => ({ on: false }));
+vi.mock(import("../usage/index.ts"), async (importOriginal) => {
+  const real = await importOriginal();
+  return {
+    ...real,
+    bindAdvisoryUsage: (...args: Parameters<typeof real.bindAdvisoryUsage>) => {
+      if (!refusal.on) return real.bindAdvisoryUsage(...args);
+      throw Object.assign(new Error("private-error-marker"), { code: "EACCES" });
+    },
+  };
+});
+
 const scratch: string[] = [];
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  refusal.on = false;
   for (const dir of scratch.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
@@ -457,6 +471,20 @@ describe("accounting privacy", () => {
     expect(failed).toEqual({ ...kept, err: "decision model: usage not staged\n" });
     expect(once).toHaveBeenCalledOnce();
     expect(readFileSync(join(broken.tree, PENDING), "utf8")).toBe("not a folder\n");
+  });
+
+  it("a refused work context keeps the advice, stages nothing and reads as failed", async () => {
+    const { home, tree, env } = ticketRepo();
+    const fetcher = stub();
+    const control = await invocation({ cwd: tree, env, home }).decide(local(), {}, probe, stub());
+    refusal.on = true;
+    const call = invocation({ cwd: tree, env, home });
+    expect(await call.decide(local(), {}, probe, fetcher)).toEqual(control);
+    expect([call.accounting(), fetcher.mock.calls.length, staged(tree).length]).toEqual([
+      "failed",
+      1,
+      1,
+    ]);
   });
 
   it("pending data, the imported file and diagnostics hold allowlisted fields and no private text", async () => {
