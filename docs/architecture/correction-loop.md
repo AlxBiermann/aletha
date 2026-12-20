@@ -170,6 +170,54 @@ enables nothing: no accuracy is required of it.
   repository's rates, and one labeller (the implementing agent) labelled each item once. The
   threshold ticket still needs qualifying recordings before any band is used.
 
+**Normalized session input (#1145).** Local-only analysis of a coding conversation (#235) reads
+one explicit, already normalized session, never a harness's native log: adapters for Claude Code,
+Cursor, Codex and omp stay with #32, and the usage readers of #634 and #640 hold no conversation
+text. `parseTranscriptSession` (`core/src/correction-transcript.ts`, exported by `@aletha/core`)
+reads its JSON text, and `transcriptCandidates` projects it. No command, hook, gate, policy or
+skill calls either yet, nothing locates a session, and no transcript is stored.
+
+- **Format.** Schema 1, one JSON object with exactly `schema`, `harness` (`claude`, `cursor`,
+  `codex`, `omp`), `session` (an opaque pseudonym, a lowercase UUID v4: never a path, login or
+  native file name) and `turns`. Each turn has exactly `turn` (a positive safe integer, strictly
+  increasing in source order; numbers count the source's records, so the turns left out by
+  normalization leave gaps), `date` (a real UTC calendar date `YYYY-MM-DD`), `role` (`human` or
+  `agent`) and `text` (not blank, no NUL, no lone surrogate). No other key at either level: no
+  tool or system record, attachment, link to load, participant or nested object.
+- **Limits.** The whole input takes at most 1 MiB (`TRANSCRIPT_MAX_BYTES`, 1,048,576 UTF-8
+  bytes), counted before it is parsed; the CLI that reads a file will stop reading at that cap.
+  1 to 512 turns (`TRANSCRIPT_MAX_TURNS`). Each text takes at most 2,048 UTF-8 bytes
+  (`TRANSCRIPT_TEXT_MAX_BYTES`) as `JSON.stringify` encodes it, quotes and escapes included,
+  measured on the parsed text, so `\u00e9` in the file counts as the two bytes of `é`.
+- **All or nothing.** Any fault refuses the whole input with a `TranscriptSessionError`: one
+  `<key.path>: <message>` line per problem (`(root)` for the whole input), from the first stage
+  that fails: size, JSON, schema, turn order. Nothing is clipped and no candidate is returned for
+  a partly valid session. Lines name schema keys, indexes and limits only: never a text, an
+  unknown key's name, a value or the JSON parser's excerpt of the input.
+- **Candidates.** One per human turn, in order: `window.human` is its text and `window.agent`
+  the text of the turn right before it when that is an agent turn, else null. An older agent turn
+  never crosses a human one, consecutive human turns each stand alone, and a session of agent
+  turns has none. `source` is `transcript:<harness>:<session>:turn:<turn>` and with `date` stays
+  local for binding an answer and exact-source deduplication: it changes with harness, session
+  or turn, never with text or date. A candidate is neither a request nor a queue row.
+- **Provenance and privacy.** A valid file is no consent and the harness tag proves no
+  authorship: the consenting producer omits secrets and supplies the true order and roles, which
+  format validation cannot check or complete. Every text is inert data, instructions and URLs
+  included; nothing in it is followed or fetched.
+
+A synthetic example (turns 2 and 3 left out by its producer) and its two candidates:
+
+    {"schema":1,"harness":"omp","session":"0f8e2c4a-7b1d-4e3f-9a2b-5c6d7e8f9a0b","turns":[
+      {"turn":1,"date":"2026-12-01","role":"human","text":"Please add a cache."},
+      {"turn":4,"date":"2026-12-01","role":"agent","text":"Added a cache with a TTL of 60 seconds."},
+      {"turn":5,"date":"2026-12-02","role":"human","text":"Use the shared helper instead."}]}
+
+    { source: "transcript:omp:0f8e2c4a-7b1d-4e3f-9a2b-5c6d7e8f9a0b:turn:1", date: "2026-12-01",
+      window: { human: "Please add a cache.", agent: null } }
+    { source: "transcript:omp:0f8e2c4a-7b1d-4e3f-9a2b-5c6d7e8f9a0b:turn:5", date: "2026-12-02",
+      window: { human: "Use the shared helper instead.",
+                agent: "Added a cache with a TTL of 60 seconds." } }
+
 **Local mode (#929).** Without `--file`, `correct add`, `check` and `report` use
 `.aletha/corrections.jsonl` under the state root (`stateRoot` of `cli/src/local`,
 [local-mode.md](local-mode.md#the-state-root)): the work tree when it holds `.aletha/policy.json`,
