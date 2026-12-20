@@ -17,7 +17,8 @@ variant (#230) without touching K-2's contract. `collect --github` (#298) reads 
   with each pull request's first 100 reviews and review threads (a thread by its first comment),
   until a page's last pull request was updated before `--since`; a kept pull request with more
   gets its further pages of 100 by its own cursor (`pullRequest(number:)`). This repository on
-  2026-11-23, since 2026-11-17: 2 calls. No body, title or other text is requested.
+  2026-11-23, since 2026-11-17: 2 calls. No body, title or other text is requested: a plain
+  `correct fetch` (schema 1) never asks for text, whatever `decisionModel` the policy names.
 - **Snapshot**, schema 1, validated on read by `parseCorrectionSnapshot` (strict, key paths):
 
       { schema: 1, repo, since, fetchedAt,
@@ -40,12 +41,12 @@ variant (#230) without touching K-2's contract. `collect --github` (#298) reads 
   range still missing; otherwise nothing is written. Every write goes to a temp file first, then
   is renamed, so a reader never sees a half-written file.
 
-## Screening snapshot (schema 2): a data contract, no command yet
+## Screening snapshot (schema 2): the data contract
 
 L-1 (#1130; core: `packages/core/src/correction-github-context.ts`, queries and mapping in
-`correction-github-api.ts`) prepares review text for #230 as a pure read model. No CLI option,
-file write, GitHub or adviser call uses it yet; `correct fetch` and `collect --github` are as
-above, and `parseCorrectionSnapshot` still refuses a `body`, a `diffHunk`, a `login` and
+`correction-github-api.ts`) prepares review text for #230 as a pure read model. Only the explicit
+capture below writes it, and `collect --github` reads it as metadata only; no adviser call uses
+it yet. `parseCorrectionSnapshot` still refuses a `body`, a `diffHunk`, a `login` and
 `schema: 2`.
 
 - **Queries**: only the explicitly selected `CORRECTION_CONTEXT_PULLS_QUERY` and
@@ -82,6 +83,59 @@ above, and `parseCorrectionSnapshot` still refuses a `body`, a `diffHunk`, a `lo
   (`{ source, date, path, line, body, diffHunk }`), matched by pull request and `source`, never by
   position or text. Without contexts every signal still collects and `pulls` is empty; changes
   requested, closed pull requests, review findings and the queue's fields are unchanged.
+
+## Private review-context capture
+
+`aletha correct fetch --with-review-context --since <date> --out <new file> [--api-url <url>]`
+(#1135; CLI: `packages/cli/src/correct/fetch-context.ts`, the opt-in in `screen-access.ts`) is
+the only writer of the screening snapshot. Plain `correct fetch` keeps its queries, file, output
+and token boundary byte for byte. The capture asks no decision model; it only fetches.
+
+- **Opt-in**, checked in this order before any request, each refusal exiting 1 with
+  `correct fetch: --with-review-context refused: <reason>; nothing requested` and a `fix:` line:
+  no proof run (`ALETHA_EVIDENCE_RUN`), gate (`ALETHA_GATE_JUDGE`, `ALETHA_GATE_ROOT`) or CI
+  (`GITHUB_ACTIONS`, a set `CI` other than `0`/`false`); a git work tree with its own
+  `.aletha/policy.json` (otherwise local task mode); a valid policy committed on
+  `refs/remotes/origin/main` (read as git objects with a hardened git: no global or system
+  config, replace refs, lazy fetch or transport) that lists itself in `protectedPaths`, has no
+  `tracker.adapter: "local"` and names a `decisionModel`; the same `decisionModel` committed on
+  `refs/heads/main` (the history `collect` reads) and in a valid work-tree policy, so a branch can
+  neither add nor change the opt-in; an `origin` remote and `--repo` (if given) naming the
+  policy's `board.repo`, and `--api-url` that origin's API (`https://api.github.com`; a loopback
+  host only for a local stub), so no other server answers for a same-named repository; and
+  access to the model by `decisionAccess` of the `decide` entry. That check runs `decide`'s own steps up to the provider's target and returns
+  only the provider or the skip reason (`not configured`, `invalid policy`, `no access`): no
+  client, URL, header or credential, no request, no accounting event (#1127). A hosted provider
+  needs the caller's `TYPESAFE_API_KEY`; a `local` one on loopback reads no hosted key. The
+  `local` provider is not local task mode.
+- **Destination**: `--out` is required and checked before any request: no `..` segment, under
+  `.aletha/.cache/corrections/` of the repository, not `github.json` (in any case), no link or
+  file on the way, not tracked, git-ignored, and nothing there yet (no file, link or folder).
+- **Calls**: the metadata fetch's paging, pending, author and rate-limit rules with the opt-in
+  queries of #1130 through the same client and token boundary. GitHub's own message of a failed
+  request is withheld (it may quote the text asked for); the refusal names the access needed on
+  401 and 403 and points to a plain fetch, which asks for no text, to see the message. A rate
+  limit writes only the complete days and their eligible contexts, as the metadata fetch does.
+- **Publication**: the envelope goes into an owner-only (`0600`) temp file beside the
+  destination, opened exclusively without following links, synced, then hard-linked to the
+  destination, which fails if anything appeared there, and removed: the file appears whole or
+  not at all and is never replaced. The folder is checked again by its real path right before
+  the write and after the link: a swap seen right before the write is refused, and one seen
+  after the link removes that link (by device and inode); a swap undone between the two checks
+  goes unseen, as Node has no `openat`. The folder is synced after the link. Folders it makes are
+  owner-only. A failed write names the error code only and leaves no temp file; only a process
+  killed between the write and the cleanup can leave an owner-only `.<name>.<hex>.tmp` beside
+  the destination. The default `github.json` is never touched.
+- **Lifecycle**: the file holds the snapshot plus, per eligible human thread start, its first
+  comment's text and diff hunk; it stays until you remove it (`rm <file>`; the output says so).
+  `collect --github <file>` reads it as metadata: the strict envelope reader under the policy's
+  `branchPrefix`, then the same repository and date checks and exactly the entries and output of
+  the schema-1 snapshot inside, without any request. A refusal names key paths (unknown keys as
+  `<key>`, also a key holding `: ` or `.`), never a text; a file that is not JSON names only the
+  position (also for schema 1,
+  whose parser excerpt could quote the file). Passing the file to a collection that asks the
+  decision model (#1136, #1137) can disclose the eligible text and hunks to the configured
+  provider.
 
 ## Collecting the snapshot
 

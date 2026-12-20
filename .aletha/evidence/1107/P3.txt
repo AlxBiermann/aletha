@@ -1,0 +1,5 @@
+Reuse an existing `class` for the same kind of mistake. The line may ride along in your current PR.
+`references/triage.md`.
+For each class it prints, choose the highest level that can hold the rule: architecture (one
+`node packages/cli/src/bin.ts correct propose .aletha/proposals/<class>.json`, and file one Ready
+ticket (label `correction`) whose first proof criterion is that command: `references/proposals.md`.

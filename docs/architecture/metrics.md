@@ -193,3 +193,41 @@ text prints `baseline violations <n>` or
 A ticket that fills a group
 sets its columns in `summaryRows`, its decimals in `SUMMARY_DECIMALS`, and its text line in place
 of the `not measured:` line (`SNAPSHOT_LINES` for a group a snapshot fills).
+
+## Post-merge sample order (K-3)
+
+`orderPostMergeSample({ draw, size, bundles, audits })` (core:
+`packages/core/src/post-merge-sample.ts`, pure, #1112) is K-3's ordering of the post-merge review
+sample: not a queue, a sampling policy, a UI or a command. The caller keeps its eligibility rule
+and its uniform draw; the operation returns `{ sample, order }`, where `order` is every change of
+`draw` once and `sample` its first `size` (a non-negative integer, else a `RangeError`). Nothing
+is excluded, approved, merged or reverted, and no review requirement, gate or protection changes.
+
+- **Inputs**: `draw`, merged changes as `metrics changes` identifies them (`commit`, `pr`,
+  `evidence_issues` of a `ChangeRow`), in draw order. `audits`, reports exactly as
+  `auditEvidence` (#1110) returns them: `issue`, `digest` and the unrounded per-proof
+  `results`; their `commit` and `calls` are not read. `bundles`, one per passing bundle of a
+  drawn change as read at its merged commit: `{ commit, issue, digest, proofs }`, the `digest` and
+  proof ids `prepareEvidenceAudit` gives with `HEAD` at that commit, which sends nothing. No
+  input is changed; nothing is read, fetched or asked again.
+- **Binding**: a score counts for a change only through a bundle of its `evidence_issues` whose
+  merged bytes are the audited bytes: same issue, same #1109 digest (record and transcripts,
+  path, size and content), a proof id of that record. A PR number, issue, change key or the
+  commit an audit read is not enough; a squash that keeps the bytes keeps the scores, a changed
+  transcript loses them. A bundle named twice with other bytes or proofs, and a proof scored
+  twice with different values, count as none.
+- **Support**: the lowest probability over every proof of every bound bundle of the change,
+  compared unrounded, never a mean, band, display value or proof count. A skipped proof, a
+  malformed audit, result or bundle (also one that is no object or lacks its array) and a
+  probability that is not a finite number from 0 to 1 count as none, so they neither raise nor
+  lower a change and do not hide another proof's low score.
+- **Order**: the scored changes take the slots the scored changes held, by increasing support,
+  equal supports in draw order; an unscored change keeps its slot. The sample is taken after
+  ordering, so a weak change moves ahead of every scored change with higher support, and into the
+  sample when one of them held a slot of the prefix; a prefix of unscored changes stays as drawn.
+- **Fallback**: without one usable score (no audit, every proof skipped, the audit switched off
+  or nothing bound) `order` is the draw itself and `sample` its prefix.
+
+`packages/core/src/post-merge-sample.test.ts` pins the cases on `changeRows` data;
+`packages/cli/src/evidence/post-merge-sample.test.ts` feeds the audit of a scratch history,
+replayed in memory, through squash merges and `aletha metrics changes` into the order.
