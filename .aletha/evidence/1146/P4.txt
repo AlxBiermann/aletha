@@ -1,0 +1,5 @@
+
+  error verifier-pure: packages/verify-angular/src/index.ts → fs
+
+x 1 dependency violations (1 errors, 0 warnings). 721 modules, 3856 dependencies cruised.
+
