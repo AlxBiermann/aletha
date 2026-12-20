@@ -411,6 +411,34 @@ root workspace still contains only `packages/*`. No agent hints belong in the ap
   same isolation and its own fresh environment path. The default covers all dependency groups,
   including `dev`. Each later stack names its native audit or explicitly excludes the fixture by name.
 
+**Rust** (#846). `fixtures/reference/rust-web/` is a Cargo workspace of two crates, axum 0.8.9 on
+tokio 1.54.2 (each pinned with `=`, 42 packages in `Cargo.lock`), Rust 1.96.1 with clippy in
+`rust-toolchain.toml`. `reference-web` holds the routes and compiles `index.html`, `app.js` and
+`styles.css` into the binary (`include_str!`), so no other path is served; `GET /api/health`
+answers `{"ok":true}` from `reference-domain`, which has no dependency and also holds the todo
+rule as a tested mirror of the page's (`app.js` enforces it; the server keeps no todos). That
+workspace is the boundary: an axum import in `reference-domain` does not
+compile. `deny.toml` allows the licences of the locked crates (Apache-2.0, BSD-3-Clause, MIT,
+Unicode-3.0), denies yanked crates, duplicate versions, wildcards and unknown sources. The sources
+hold no comment, because the Rust preset's `rust/no-comments` rule counts each one. The owner
+reviews every `Cargo.toml` at any depth of a fixture, its `Cargo.lock`, its `rust-toolchain.toml`
+and a legacy `rust-toolchain` (rustup reads that one first), and any `.cargo/` folder under
+`fixtures/` (Cargo reads its config from the fixture and every folder above it: aliases can
+replace `cargo clippy` and `cargo deny`, and it names the rustc wrapper and source replacement)
+(`.aletha/policy.json`); `deny.toml`, sources and `smoke.mjs` stay agent
+paths. The app binds `127.0.0.1:0` and prints `reference-web listening on <address>`. The smoke
+needs `cargo build --locked` first (it reads `CARGO_TARGET_DIR`, default `target/`, which the
+fixture's `.gitignore` names), then starts `cargo run --locked --quiet -p reference-web`, which
+replaces itself with the server, so its child is the server. Build with `CARGO_TARGET_DIR` outside
+this checkout: the root `format` and `lint` would read a `target/` inside it. The
+`reference-rust-web` driver drives the page and `/api/health` in Chromium, then runs `init` in a
+fresh copy, makes the baseline and shows `cargo-test`, `ratchet-exec` (clippy through
+clippy-sarif) and `cargo-deny` green, then `ratchet-exec` red on a function with five parameters
+and `cargo-test` red on the axum import ([feature map](../../.agents/skills/verify-aletha/features/reference-rust-web.md)).
+Besides the toolchain it needs `cargo-deny` and `clippy-sarif`, which no file of the repository
+pins (`cargo install --locked cargo-deny@0.20.2 clippy-sarif@0.8.0` ran the recorded drive), and
+the network for cargo-deny's advisory database.
+
 **Local verification.** In a scratch copy, run the install above in
 `fixtures/reference/python-web/`, then `node smoke.mjs`. From the copy root run
 `node .agents/skills/verify-aletha/scripts/drive.mjs reference-python-web` with Chromium

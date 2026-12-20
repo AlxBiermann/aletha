@@ -1,0 +1,6 @@
+protected paths touched; this change needs a human merge:
+fixtures/reference/rust-web/Cargo.lock ← fixtures/reference/*/Cargo.lock
+fixtures/reference/rust-web/Cargo.toml ← fixtures/reference/*/**/Cargo.toml
+fixtures/reference/rust-web/crates/reference-domain/Cargo.toml ← fixtures/reference/*/**/Cargo.toml
+fixtures/reference/rust-web/crates/reference-web/Cargo.toml ← fixtures/reference/*/**/Cargo.toml
+fixtures/reference/rust-web/rust-toolchain.toml ← fixtures/reference/*/rust-toolchain.toml
