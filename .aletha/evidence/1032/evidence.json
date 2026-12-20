@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "issue": 1032,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The existing bundle, review and caller suites pass unchanged",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/lib/evidence-bundle.test.mjs tools/review.test.mjs tools/lib/bundle-callers.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1032/P1.txt",
+      "sourceHash": "d48ade14c65bbc37a1574c229f83678923c83fe2ef049f27d4ea266db0fede37",
+      "changeHash": "ec7ddf6372942a5578edda624f2bb42a9c7975e39bbf7ccee65dce613ad6928c"
+    },
+    {
+      "id": "P2",
+      "claim": "The other-issue bundle and missing-record refusals still hold",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/lib/evidence-bundle.test.mjs tools/review.test.mjs -t 'rejects the bundle of another issue|rejects a missing record on a code change'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1032/P2.txt",
+      "sourceHash": "d48ade14c65bbc37a1574c229f83678923c83fe2ef049f27d4ea266db0fede37",
+      "changeHash": "ec7ddf6372942a5578edda624f2bb42a9c7975e39bbf7ccee65dce613ad6928c"
+    },
+    {
+      "id": "P3",
+      "claim": "The three test files are unmodified against origin/main",
+      "command": "git diff --exit-code origin/main -- tools/lib/evidence-bundle.test.mjs tools/review.test.mjs tools/lib/bundle-callers.test.mjs",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1032/P3.txt",
+      "sourceHash": "d48ade14c65bbc37a1574c229f83678923c83fe2ef049f27d4ea266db0fede37",
+      "changeHash": "ec7ddf6372942a5578edda624f2bb42a9c7975e39bbf7ccee65dce613ad6928c"
+    },
+    {
+      "id": "P4",
+      "claim": "Neither target file remains in the baseline counts or values",
+      "command": "jq -e --argjson paths '[\"tools/lib/evidence-bundle.mjs\",\"tools/review.mjs\"]' '. as $b | all($paths[]; . as $p | ($b.counts | has($p) | not) and ($b.values | has($p) | not))' .aletha/baseline.json",
+      "expectExit": 0,
+      "expectOutput": "^true$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1032/P4.txt",
+      "sourceHash": "d48ade14c65bbc37a1574c229f83678923c83fe2ef049f27d4ea266db0fede37",
+      "changeHash": "ec7ddf6372942a5578edda624f2bb42a9c7975e39bbf7ccee65dce613ad6928c"
+    },
+    {
+      "id": "P5",
+      "claim": "A new recipe in refactoring.md cites the ticket",
+      "command": "sh -c 'git diff --unified=0 origin/main -- .agents/skills/work-ticket/references/refactoring.md | grep -E \"^[+]- [*][*]Shown in:[*][*] #[0-9]+\"'",
+      "expectExit": 0,
+      "expectOutput": "^\\+- \\*\\*Shown in:\\*\\* #1032$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1032/P5.txt",
+      "sourceHash": "d48ade14c65bbc37a1574c229f83678923c83fe2ef049f27d4ea266db0fede37",
+      "changeHash": "ec7ddf6372942a5578edda624f2bb42a9c7975e39bbf7ccee65dce613ad6928c"
+    },
+    {
+      "id": "P6",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1032/P6.txt",
+      "sourceHash": "d48ade14c65bbc37a1574c229f83678923c83fe2ef049f27d4ea266db0fede37",
+      "changeHash": "ec7ddf6372942a5578edda624f2bb42a9c7975e39bbf7ccee65dce613ad6928c"
+    }
+  ]
+}

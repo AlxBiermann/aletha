@@ -309,3 +309,18 @@ more section below, with `- **Shown in:** #<ticket>`.
   read. `expect` is already imported, so only the timer line goes. Keep the plain assertion after
   it, the stub's call count and the cleanup; do not trigger the work by hand.
 - **Shown in:** #1031
+
+## Run a validator's field checks from an ordered table
+
+- **Smell:** `complexity` 11 to 16 in a record validator that tests each field in turn and pushes
+  its message, with an `else if` for a second rule on the same field (a duplicate proof id, a
+  `changedHash` that is well-formed but stale) and a loop over nested records, e.g. `validateRun`
+  and `validateCriteria` in `tools/lib/evidence-bundle.mjs`, `validateFinding` and
+  `validateReview` in `tools/review.mjs`.
+- **Recipe:** keep the missing and not-an-object refusals as early returns in the validator. Give
+  each field one check `(record, context) => error | list | null` whose early returns replace the
+  `else if`, and list the checks in the order of the old `if`s (`RUN_CHECKS`, `REVIEW_CHECKS`);
+  the validator is `CHECKS.flatMap((check) => check(record, context) ?? [])`, so the messages and
+  their order stay byte for byte. A check over nested records returns their errors as a list, and
+  a cross-record rule (a verdict without findings) stays in that check, after them.
+- **Shown in:** #1032

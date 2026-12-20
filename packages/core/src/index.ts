@@ -355,6 +355,7 @@ export {
   unownedProtectedFiles,
 } from "./policy-paths.ts";
 export type { ProtectedFile } from "./policy-paths.ts";
+export * from "./post-merge-sample.ts";
 export {
   ReviewError,
   parseReviewRecord,

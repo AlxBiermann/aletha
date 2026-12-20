@@ -1,0 +1,29 @@
+## off: the work tree's policy names no model, its local folder's names the stub
+$ aletha correct suggest --note "Shipped the change without capturing a proof run."
+skipped: not configured
+exit 0
+stub saw no request
+
+## both orders agree
+$ aletha correct suggest --note "Shipped the change without capturing a proof run."
+missing-evidence p=0.7
+decision: forward = missing-evidence (model: kev-1.0)
+decision: forwardFits = yes (model: kev-1.0)
+decision: reverse = missing-evidence (model: kev-1.0)
+decision: reverseFits = yes (model: kev-1.0)
+exit 0
+stub saw one keyless POST /v1/systemone: the note, 255 classes in both orders, two companions; no metadata, no pruned or ineligible row
+
+## the orders disagree, each confidently
+$ aletha correct suggest --note "Shipped the change without capturing a proof run."
+no class fits
+exit 0
+stub saw one keyless POST /v1/systemone: the note, 255 classes in both orders, two companions; no metadata, no pruned or ineligible row
+
+## the provider answers 503
+$ aletha correct suggest --note "Shipped the change without capturing a proof run."
+skipped: HTTP 503
+exit 0
+stub saw one keyless POST /v1/systemone: the note, 255 classes in both orders, two companions; no metadata, no pruned or ineligible row
+
+drive correct-suggest: ok

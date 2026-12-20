@@ -46,12 +46,6 @@
     "tools/identity/agent-session.test.mjs": {
       "max-lines": 1
     },
-    "tools/lib/evidence-bundle.mjs": {
-      "complexity": 2
-    },
-    "tools/review.mjs": {
-      "complexity": 2
-    },
     "tools/setup/github.test.mjs": {
       "max-lines": 1
     },
@@ -135,12 +129,6 @@
     },
     "tools/identity/agent-session.test.mjs": {
       "max-lines": [661]
-    },
-    "tools/lib/evidence-bundle.mjs": {
-      "complexity": [16, 11]
-    },
-    "tools/review.mjs": {
-      "complexity": [13, 12]
     },
     "tools/setup/github.test.mjs": {
       "max-lines": [925]
