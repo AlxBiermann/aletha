@@ -599,11 +599,11 @@ describe("frozen screening replay", () => {
     // Injected offline: nothing went to any address.
     expect(fetched()).toEqual([]);
     expect(printed).toMatch(
-      /^screening replay: reviews=0 lines=62 proxies=16 synthetic=8 groups dev=14 held-out=8$/m,
+      /^screening replay: reviews=0 lines=62 proxies=17 synthetic=8 groups dev=14 held-out=8$/m,
     );
     expect(printed).toMatch(/^reviews true: n=0 not measured/m);
     expect(printed).toMatch(
-      /^reviews proxy dev band=none: n=9 .* unavailable=9 \(not asked: no attached hunk\)$/m,
+      /^reviews proxy dev band=none: n=12 .* unavailable=12 \(not asked: no attached hunk\)$/m,
     );
     const measured = printed.split("\n").filter((text) => text.startsWith("measured "));
     expect(measured).toHaveLength(2 * 2 * TRIAL_BANDS.length);

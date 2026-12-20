@@ -4,7 +4,7 @@
   "method": "No model. Each question's p comes from its own state item alone: with a diff hunk (review) 0.9 for a word of wrong|drops|fails|forever|must|bug|breaks|claims, else 0.5 for could|consider|maybe|might|nit, else 0.1; without (line) 0.92 for workaround|temporary|hack|for now|off until|until #<n>|known wrong, else 0.5 for until|yet|later|maybe, else 0.04.",
   "model": "synthetic-keyword-v1",
   "requestModel": "offline-replay",
-  "projection": "sha256:e0b3a2951877a7557978bbdd34a600ab9bc8bdd33650bdf1ff27b064012f078e",
+  "projection": "sha256:d901de5bf038eed6b662a39cfd093105cddc6673ccd91caeb2243354f7f4d9e1",
   "recordings": [
     {
       "group": "commit:47db922f06c34fa9810bd0bc2d32db54c3056c1b",

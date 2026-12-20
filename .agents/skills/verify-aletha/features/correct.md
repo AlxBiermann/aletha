@@ -297,7 +297,7 @@ exits 1 naming `ALETHA_HOME`, and `git status --porcelain` stays empty after eve
   `packages/core/src/correction-screen-request.test.ts` cover it, and the `correct` drive ran
   again unchanged.
 - The screening evaluation is offline and test-only (#1132): `pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/screen-replay.test.ts --reporter=verbose`
-  prints `screening replay: reviews=0 lines=62 proxies=16 synthetic=8 groups dev=14 held-out=8`,
+  prints `screening replay: reviews=0 lines=62 proxies=17 synthetic=8 groups dev=14 held-out=8`,
   the inventory, one count row per family, stratum, split and trial band of `readNoul`
   (`0.30-0.70`, `0.10-0.90`, `0.05-0.95`: trials, never a cutoff) and one
   `measured clear-no misses <family> <split> band=<band>: …` line per family, split and band,

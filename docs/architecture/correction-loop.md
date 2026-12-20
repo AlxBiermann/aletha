@@ -120,10 +120,12 @@ enables nothing: no accuracy is required of it.
   whole groups as they would be collected: the untagged added comment lines of 12 commits of this
   repository (8 commits drawn by a hash order among those with 2 to 6 such lines, 4 more
   enriched for words such as `until #<n>` or `workaround`), the committed review findings of 6
-  merged pull requests, and 4 hand-written synthetic groups. Each item keeps only its
-  authorized text (and a synthetic review start its hunk), its local source form and a label
-  given by hand from the text alone before any answer existed: `correction`, `not-correction`
-  or `ambiguous`, never derived from a tag, a severity, a resolution, an answer or the queue.
+  merged pull requests (a record quoting the repository's former name is skipped, since
+  `tools/former-name.test.mjs` refuses it outside evidence records), and 4 hand-written synthetic
+  groups. Each item keeps only its authorized text (and a synthetic review start its hunk), its
+  local source form and a label given by hand from the text alone before any answer existed:
+  `correction`, `not-correction` or `ambiguous`, never derived from a tag, a severity, a
+  resolution, an answer or the queue.
   Within each family and stratum a fixed hash order holds out every third group, whole. The file
   records revision, sampling rules, split rule, labelling rule, a digest of the groups without
   labels (all a request is built from) and one of the labels, so a label can change without
@@ -156,10 +158,10 @@ enables nothing: no accuracy is required of it.
   counts only: no text, path, commit, pull request or id.
 - **Results.** The only recordings are synthetic: a keyword rule over each item's own text,
   marked `origin: "synthetic"`, which never measures a provider. The replay prints
-  `screening replay: reviews=0 lines=62 proxies=16 synthetic=8 groups dev=14 held-out=8`, and
+  `screening replay: reviews=0 lines=62 proxies=17 synthetic=8 groups dev=14 held-out=8`, and
   for every family, split and band `measured clear-no misses …: not measured`. Of the 62 real
   lines, 1 is a labelled correction, 55 are not and 6 are ambiguous; the 4 held-out commits hold
-  no correction, so their rows print `clear-no misses=not measured`. Of the 16 proxies, 13 are
+  no correction, so their rows print `clear-no misses=not measured`. Of the 17 proxies, 14 are
   corrections, 2 are not, 1 is ambiguous.
 - **Limits.** Misses count as measured only for a recordings file with `origin: "recorded"` and
   an `approval`, and only per family and split with at least one answered labelled correction in

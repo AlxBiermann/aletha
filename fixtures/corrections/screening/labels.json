@@ -16,15 +16,15 @@
     "sampling": {
       "lines true random": "commits with 2 to 6 untagged lines, ordered by sha256 of 'screening:<sha>'; the first 8, every line of each.",
       "lines true marker": "commits not taken above with at most 12 untagged lines of which one matches /\\b(off until|until #\\d+|not yet|workaround|temporar\\w*|for now)\\b/i, same order; the first 5 (only 4 qualify), every line of each. Enriched for positives: its rates are not the repository's.",
-      "reviews proxy": "review records with 1 to 4 findings, ordered by sha256 of 'screening:<issue>'; the first 6, every finding's summary, grouped by the pull request whose squash commit added the record. A proxy: an agent reviewer's finding, not a GitHub review thread start, with no attached hunk, so never asked.",
+      "reviews proxy": "review records with 1 to 4 findings none of which quotes the former name (tools/former-name.test.mjs refuses it outside evidence records), ordered by sha256 of 'screening:<issue>'; the first 6, every finding's summary, grouped by the pull request whose squash commit added the record. A proxy: an agent reviewer's finding, not a GitHub review thread start, with no attached hunk, so never asked.",
       "reviews true": "none: the inventory found no review thread start on any merged pull request.",
       "synthetic": "hand-written for #1132, two review starts with an invented hunk in each of two synthetic pull requests and two comment lines in each of two synthetic commits; pipeline controls only."
     },
     "split": "within each family and stratum, groups ordered by sha256 of their id; the 2nd, 5th, 8th … is held out, whole",
     "labelling": "Each item labelled by hand by the agent of #1132 from its text alone, before any recording existed, never from a tag, severity, resolution, model answer or queue: correction when a line says its code is a temporary fix, a workaround or a known-wrong shortcut, or when a review comment asks for a change because the work is wrong; not-correction otherwise; ambiguous when the text alone cannot tell (a continuation line, a pending-ticket note, a request to document)."
   },
-  "projection": "sha256:e0b3a2951877a7557978bbdd34a600ab9bc8bdd33650bdf1ff27b064012f078e",
-  "labels": "sha256:45bd39aeb24987c6876910640b635ec44ebe91c12153bde294aa3af39c2a164b",
+  "projection": "sha256:d901de5bf038eed6b662a39cfd093105cddc6673ccd91caeb2243354f7f4d9e1",
+  "labels": "sha256:61ee04da4271738c97d0e9f8f7f5ac139bd978ca6799d2367372d38528ed42ed",
   "groups": [
     {
       "id": "commit:47db922f06c34fa9810bd0bc2d32db54c3056c1b",
@@ -649,7 +649,7 @@
           "label": "correction"
         }
       ],
-      "split": "held-out"
+      "split": "dev"
     },
     {
       "id": "pull:897",
@@ -671,29 +671,7 @@
           "label": "not-correction"
         }
       ],
-      "split": "dev"
-    },
-    {
-      "id": "pull:749",
-      "family": "reviews",
-      "stratum": "proxy",
-      "arm": "review-records",
-      "commit": "97f3dc46c931f4fda940f8e9fc6cd5b507c82d15",
-      "pull": 749,
-      "date": "2026-12-08",
-      "items": [
-        {
-          "id": "97f3dc46c931f4fda940f8e9fc6cd5b507c82d15:.aletha/evidence/735/review.json#finding-1",
-          "text": "strangerLine prints the stranger-controlled issue title into the agent's stdout, which leaves a small prompt-injection channel that #673 aims to close (the same concern #738 has for Related titles); print only `#<N>` and the author, or treat it as a follow-up under #738, since the ticket text asked for `<title>`.",
-          "label": "correction"
-        },
-        {
-          "id": "97f3dc46c931f4fda940f8e9fc6cd5b507c82d15:.aletha/evidence/735/review.json#finding-2",
-          "text": "The summary names the App `trellis-ai-workflow-agent`, but live gh output shows the slug is `aletha-ai-workflow-agent`; fix the example spellings.",
-          "label": "correction"
-        }
-      ],
-      "split": "dev"
+      "split": "held-out"
     },
     {
       "id": "pull:577",
@@ -725,7 +703,7 @@
           "label": "correction"
         }
       ],
-      "split": "held-out"
+      "split": "dev"
     },
     {
       "id": "pull:1100",
@@ -743,6 +721,33 @@
         }
       ],
       "split": "dev"
+    },
+    {
+      "id": "pull:522",
+      "family": "reviews",
+      "stratum": "proxy",
+      "arm": "review-records",
+      "commit": "b6f5cb30b7b72491cdb22d08d120cb90da5f518b",
+      "pull": 522,
+      "date": "2026-11-26",
+      "items": [
+        {
+          "id": "b6f5cb30b7b72491cdb22d08d120cb90da5f518b:.aletha/evidence/519/review.json#finding-1",
+          "text": "P3's expectOutput asserts only the omp `import type … \"@oh-my-pi/pi-coding-agent\"` line, so the `import tseslint from \"typescript-eslint\";` line in the claim \"with the plain template lines\" is printed but never checked; the claim needs a regex that requires both lines (a criteria change through `ship --criteria-changed`), or a claim that names only the omp line.",
+          "label": "correction"
+        },
+        {
+          "id": "b6f5cb30b7b72491cdb22d08d120cb90da5f518b:.aletha/evidence/519/review.json#finding-2",
+          "text": "The opening paragraph lists \"the omp hook module that `aletha init` writes holds its type import as plain text (#503)\" as a product change, but the written module is byte for byte the same as before (P3, and Changes says \"The old bundle wrote the same text too\"); say instead that the generator source now holds the line as text and the output does not change.",
+          "label": "correction"
+        },
+        {
+          "id": "b6f5cb30b7b72491cdb22d08d120cb90da5f518b:.aletha/evidence/519/review.json#finding-3",
+          "text": "The run.ts entry of the module diff does not name two of the differing lines, the reworded `closeSession` doc comment and `clock: SYSTEM_CLOCK` → `clock` in the call scope; add both so every differing line is named, as the ticket asks.",
+          "label": "correction"
+        }
+      ],
+      "split": "held-out"
     },
     {
       "id": "synthetic:review-1",
