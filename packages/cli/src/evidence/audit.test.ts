@@ -1,25 +1,37 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { devNull, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { format } from "node:util";
 import type { Command } from "commander";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { decide } from "../decide/index.ts";
+import { decide, invocation } from "../decide/index.ts";
 import { createProgram } from "../program.ts";
-import { initScratchGit } from "../testing/index.ts";
+import { initScratchGit, runCli } from "../testing/index.ts";
 import { auditEvidence } from "./audit.ts";
-import type { EvidenceAdvisor } from "./audit.ts";
+import type { EvidenceAdvisor, EvidenceInvocation } from "./audit.ts";
 import { prepareEvidenceAudit } from "./audit-source.ts";
 import { evidenceCommand } from "./index.ts";
 
 // `aletha evidence audit` (#1110) in this process on scratch histories, with every request
 // intercepted by an injected transport before any IO: no service, socket, credential or key.
-// Secret-shaped markers are built at run time.
+// The command asks through #1133's real bound invocation (#1139), staging under the scratch
+// work tree's ignored usage cache. Secret-shaped markers are built at run time.
 
 const PREFIX = "feat/";
 const BRANCH = `${PREFIX}7-audit`;
 const MARK = `${["gh", "p_"].join("")}${"Q7".repeat(18)}`;
+const PENDING = ".aletha/.cache/usage/pending";
+const LEDGER = ".aletha/evidence/7/usage.jsonl";
 const LEAK = "private-reply-marker";
 const KEY = "synthetic-test-key";
 const LOOPBACK = { provider: "local", model: "kev-latest", baseUrl: "http://127.0.0.1:9" };
@@ -77,6 +89,7 @@ function commit(message: string): void {
 /** Commits `policy` on main as `origin/main`, then branches off to the ticket branch. */
 function base(policy: object = POLICY): void {
   write(".aletha/policy.json", JSON.stringify(policy));
+  write(".gitignore", ".aletha/.cache/\n");
   write("src/a.ts", "export const a = 1;\n");
   commit("base");
   git("update-ref", "refs/remotes/origin/main", "HEAD");
@@ -117,7 +130,10 @@ function reply(noul: number, model = "kev-1.0", name = "demonstrated", tokens = 
   return Response.json({ model, answers, usage: { input_tokens: tokens, output_tokens: 2 } });
 }
 
-/** An injected transport: each request's answer by its claim; everything sent is kept. */
+/**
+ * An injected transport: each request's answer by its claim; everything sent is kept. `advise`
+ * is the command's bound invocation over it, `advisor` the plain `decide` over it.
+ */
 function transport(answers: Record<string, () => Answer>) {
   const sent: Sent[] = [];
   const fetcher = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
@@ -127,9 +143,37 @@ function transport(answers: Record<string, () => Answer>) {
     const { claim } = JSON.parse(body.state) as { claim: string };
     return (answers[claim] ?? (() => Response.json({})))();
   });
-  const advise: EvidenceAdvisor = (policy, callerEnv, request) =>
+  const advisor: EvidenceAdvisor = (policy, callerEnv, request) =>
     decide(policy, callerEnv, request, fetcher);
-  return { sent, fetcher, advise };
+  const advise: EvidenceInvocation = (context) => {
+    const call = invocation({ ...context, home: dir });
+    return {
+      decide: (policy, callerEnv, request) => call.decide(policy, callerEnv, request, fetcher),
+      accounting: call.accounting,
+    };
+  };
+  return { sent, fetcher, advise, advisor };
+}
+
+/** Every call staged under the work tree: its file's text and its usage line, parsed. */
+function staged() {
+  const root = join(dir, PENDING);
+  if (!existsSync(root)) return [];
+  return readdirSync(root).flatMap((binding) =>
+    readdirSync(join(root, binding)).map((name) => {
+      const text = readFileSync(join(root, binding, name), "utf8");
+      return { text, call: JSON.parse(text.split("\n")[1] ?? "") as Record<string, unknown> };
+    }),
+  );
+}
+
+/** `usage record --allow-none`, the one importer, then the advisory calls in ticket 7's file. */
+function record() {
+  const run = runCli(["usage", "record", "--allow-none"], { cwd: dir, env });
+  expect(run.status, run.stderr).toBe(0);
+  const text = existsSync(join(dir, LEDGER)) ? readFileSync(join(dir, LEDGER), "utf8") : "";
+  const lines = text.split("\n").filter(Boolean);
+  return { stdout: run.stdout, text, calls: lines.map((l) => JSON.parse(l) as object) };
 }
 
 /** Every fetch of this process, before the client can reach a socket. */
@@ -168,7 +212,7 @@ async function cli(program: () => Command, args: string[], callerEnv = env) {
   }
 }
 
-const audit = (advise: EvidenceAdvisor, args: string[] = [], callerEnv = env) =>
+const audit = (advise: EvidenceInvocation, args: string[] = [], callerEnv = env) =>
   cli(() => evidenceCommand(advise), ["audit", ...args], callerEnv);
 
 describe("audit disclosure", () => {
@@ -324,7 +368,7 @@ describe("audit outcomes", () => {
     base();
     committed(["P1", "P2", "P3", "P4", "P5"]);
     const probabilities = [0.7000000001, 0.7, 0.5, 0.3, 0.2999999999];
-    const { advise } = transport(
+    const { advise, advisor } = transport(
       Object.fromEntries(
         probabilities.map((p, i) => [
           `claim P${String(i + 1)}`,
@@ -332,7 +376,7 @@ describe("audit outcomes", () => {
         ]),
       ),
     );
-    const report = await auditEvidence({ cwd: dir, env }, advise);
+    const report = await auditEvidence({ cwd: dir, env }, advisor);
     if ("skipped" in report) throw new Error(report.skipped);
     expect(report.commit).toBe(git("rev-parse", "HEAD"));
     const approved = prepareEvidenceAudit({ cwd: dir, env });
@@ -362,9 +406,9 @@ describe("audit outcomes", () => {
   it("shows an answering model that repeats the request as redacted, and keeps it raw in the report", async () => {
     base();
     committed(["P1"]);
-    const { advise } = transport({ "claim P1": () => reply(0.9, "claim P1") });
+    const { advise, advisor } = transport({ "claim P1": () => reply(0.9, "claim P1") });
     expect((await audit(advise)).err).toBe("decision: P1 demonstrated = yes (model: [redacted])\n");
-    const report = await auditEvidence({ cwd: dir, env }, advise);
+    const report = await auditEvidence({ cwd: dir, env }, advisor);
     expect("calls" in report && report.calls).toEqual([
       { id: "P1", model: "claim P1", inputTokens: 300 },
     ]);
@@ -385,7 +429,7 @@ describe("advice only", () => {
     base();
     committed();
     const fetcher = trapFetch();
-    const advise = vi.fn<EvidenceAdvisor>();
+    const advise = vi.fn<EvidenceInvocation>();
     const program = createProgram();
     const evidence = program.commands.find((c) => c.name() === "evidence");
     const auditHelp = evidence?.commands.find((c) => c.name() === "audit");
@@ -424,5 +468,123 @@ describe("advice only", () => {
     expect(advice).toMatchObject({ code: 0, out: "P1 supported p=0.99\nP2 not shown p=0.01\n" });
     expect(sent).toHaveLength(2);
     expect({ check: await check(), files: snapshot() }).toEqual(before);
+  });
+});
+
+const MEASURED = { schema: 2, issue: 7, provider: "local", measurement: "measured", output: 2 };
+const TRACE = (...decisions: string[]) => decisions.map((d) => `decision: ${d}\n`).join("");
+
+describe("audit call accounting", () => {
+  it("stages one distinct call per dispatch, measured or unknown, and imports each once", async () => {
+    base();
+    committed(["P1", "P2", "P3", "P4"]);
+    const { advise, sent } = transport({
+      "claim P1": () => reply(0.9, "kev-1.0", "demonstrated", 301),
+      "claim P2": () => reply(0.5, "kev-1.1", "demonstrated", 302),
+      "claim P3": () => reply(0.1, "kev-1.2", "demonstrated", 303),
+      "claim P4": () => new Response(LEAK, { status: 500 }),
+    });
+    expect(await audit(advise)).toEqual({
+      code: 0,
+      out: "P1 supported p=0.90\nP2 unsure p=0.50\nP3 not shown p=0.10\nP4 skipped: HTTP 500\n",
+      err: TRACE(
+        "P1 demonstrated = yes (model: kev-1.0)",
+        "P2 demonstrated = unsure (model: kev-1.1)",
+        "P3 demonstrated = no (model: kev-1.2)",
+      ),
+    });
+    const calls = staged();
+    const ids = calls.map(({ call }) => call.callId);
+    expect(new Set(ids).size).toBe(4);
+    const rest = calls.map(({ call }) =>
+      Object.fromEntries(Object.entries(call).filter(([key]) => key !== "callId" && key !== "at")),
+    );
+    expect(rest.sort((a, b) => Number(a.input ?? 999) - Number(b.input ?? 999))).toEqual([
+      { ...MEASURED, model: "kev-1.0", input: 301 },
+      { ...MEASURED, model: "kev-1.1", input: 302 },
+      { ...MEASURED, model: "kev-1.2", input: 303 },
+      { schema: 2, issue: 7, provider: "local", measurement: "unknown" },
+    ]);
+    const approved = prepareEvidenceAudit({ cwd: dir, env });
+    if ("skipped" in approved) throw new Error(approved.skipped);
+    for (const { text } of calls) {
+      expect(Object.keys(JSON.parse(text.split("\n")[0] ?? "") as object)).toEqual([
+        "binding",
+        "usage",
+      ]);
+      for (const marker of ["claim", "echo", "ok P", "P1", "P4", LEAK, approved.digest, "latest"]) {
+        expect(text).not.toContain(marker);
+      }
+    }
+    const first = record();
+    expect(first.stdout).toContain("usage record: 4 advisory calls imported");
+    expect(first.calls).toHaveLength(4);
+    expect(first.calls).toEqual(expect.arrayContaining(calls.map(({ call }) => call)));
+    const second = record();
+    expect(second.stdout).not.toContain("advisory");
+    expect(second.text).toBe(first.text);
+    expect(staged()).toEqual([]);
+    expect(sent).toHaveLength(4);
+  });
+
+  it("a refused staging keeps the advice and exit, adds one fixed line and sends nothing again", async () => {
+    base();
+    committed(["P1"]);
+    write(PENDING, "not a folder\n");
+    const { advise, sent } = transport({ "claim P1": () => reply(0.9) });
+    expect(await audit(advise)).toEqual({
+      code: 0,
+      out: "P1 supported p=0.90\n",
+      err: `${TRACE("P1 demonstrated = yes (model: kev-1.0)")}evidence audit: usage not staged\n`,
+    });
+    expect(sent).toHaveLength(1);
+  });
+});
+
+describe("audit usage ownership", () => {
+  it("charges the matching ticket only: never another issue's branch, a detached HEAD or a later switch", async () => {
+    base();
+    committed();
+    const { advise, sent } = transport({
+      "claim P1": () => reply(0.9),
+      "claim P2": () => reply(0.1),
+    });
+    const lines = "P1 supported p=0.90\nP2 not shown p=0.10\n";
+    expect((await audit(advise)).out).toBe(lines);
+    const control = staged().map(({ call }) => call);
+    expect(control).toHaveLength(2);
+    git("checkout", "-qb", `${PREFIX}8-other`);
+    expect(await audit(advise, ["7"])).toMatchObject({ code: 0, out: lines });
+    expect(record().calls).toEqual([]);
+    expect(existsSync(join(dir, ".aletha/evidence/8"))).toBe(false);
+    git("checkout", "-q", "--detach");
+    expect(await audit(advise, ["7"])).toMatchObject({ code: 0, out: lines });
+    expect(sent).toHaveLength(6);
+    expect(staged()).toHaveLength(2);
+    git("checkout", "-q", BRANCH);
+    const imported = record().calls;
+    expect(imported).toHaveLength(2);
+    expect(imported).toEqual(expect.arrayContaining(control));
+    expect(record().calls).toEqual(imported);
+  });
+
+  it.each([
+    ["missing consent", HOSTED, false, { TYPESAFE_API_KEY: KEY }, "hosted provider not authorized"],
+    ["a failed final scan", LOOPBACK, true, {}, "secret-shaped text"],
+    ["the gate", LOOPBACK, false, { ALETHA_GATE_JUDGE: "/judge" }, "inside the gate"],
+    ["a proof run", LOOPBACK, false, { ALETHA_EVIDENCE_RUN: "1" }, "inside a proof run"],
+    ["CI", LOOPBACK, false, { CI: "true" }, "in CI"],
+  ] as const)("%s: neither dispatch nor usage", async (_name, model, unsafe, extra, reason) => {
+    base({ ...POLICY, decisionModel: model });
+    evidence(["P1", "P2"], (id) => (unsafe && id === "P2" ? `token ${MARK}\n` : `ok ${id}\n`));
+    commit("evidence");
+    const { advise, fetcher } = transport({});
+    const bound = vi.fn(advise);
+    const result = await audit(bound, [], { ...env, ...extra });
+    expect(result).toEqual({ code: 0, out: `skipped: ${reason}\n`, err: "" });
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(bound).not.toHaveBeenCalled();
+    expect(staged()).toEqual([]);
+    expect(record().calls).toEqual([]);
   });
 });

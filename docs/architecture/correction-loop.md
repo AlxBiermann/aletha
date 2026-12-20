@@ -62,7 +62,8 @@ the optional decision model ([principles.md](principles.md), `decisionModel` in
 `correct` action that asks the model, and it asks only when someone runs it: no other `correct`
 command, hook, skill or gate asks for class advice (`aletha decide doctor` sends its fixed probe
 and nothing of the queue), and `correct fetch` stays the only one that calls GitHub. It reads
-the queue and writes nothing; `correct add` still takes the `--class` its caller chooses.
+the queue without changing it or the evidence bundle; `correct add` still takes the `--class`
+its caller chooses.
 
 - **Opt-in.** The policy is found as `decide doctor` finds it: the work tree's
   `.aletha/policy.json` when one is there, else the one in the repository's local folder. An
@@ -102,10 +103,13 @@ the queue and writes nothing; `correct add` still takes the `--class` its caller
   as a plain model ID (letters, digits, `-`, `_`, a dot before version digits, at most 128
   characters) that repeats nothing the command sent, else as `[redacted]`. The note, the queue's
   notes, a raw error, an endpoint, a credential or a payload is never printed.
-- **Usage.** The action hands its caller the answering model and the input token count once per
-  answered batch, an abstention included, and nothing for a skip. It records nothing itself: no
-  ledger, no price, no multiplication by the four questions. The shared accounting of #1102
-  takes it from there.
+- **Usage (#1138).** The [bound invocation](usage.md#explicit-cli-callers-1133) privately stages
+  one call per POST for the checked-out work ticket, never for a ticket named in the note or
+  selected by `--file`. The four questions travel together: agreement, disagreement and veto each
+  count once, with the answering model and its reported input and output tokens. A dispatch without
+  reliable usage counts as unknown, not zero. Nothing is staged before dispatch or off a ticket
+  branch. A staging failure adds only `correct suggest: usage not staged` on stderr, without a
+  retry or a change to the advice. Only `aletha usage record` imports these calls.
 - **Limits.** It is advice: text in a note can argue for its own class, and a Choice leans
   toward its first option, which is why both orders must agree. Only classes the queue already
   has can be suggested, so `no class fits` is the expected line for a new kind of mistake. The

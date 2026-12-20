@@ -23,7 +23,7 @@ import { executeProof } from "./proof.ts";
 import { branchChangeKey, mergeBase } from "./change-key.ts";
 import { rewriteReason } from "./rewrite.ts";
 import { auditCommand } from "./audit.ts";
-import type { EvidenceAdvisor } from "./audit.ts";
+import type { EvidenceInvocation } from "./audit.ts";
 import { EvidenceFailure, shortHead, shownPath, sourceHash, ticketBranch } from "./repo.ts";
 
 export { appendRound } from "./rounds.ts";
@@ -43,7 +43,8 @@ export type {
   EvidenceAuditPreparation,
   EvidenceAuditSkipped,
 } from "./audit-source.ts";
-// The evidence audit (#1110): the advisor comes from program.ts, never from an import here.
+// The evidence audit (#1110): the bound invocation (#1133, #1139) comes from program.ts, never
+// from an import here.
 export { auditEvidence } from "./audit.ts";
 export type {
   EvidenceAdvisor,
@@ -318,9 +319,9 @@ function exitCodeOf(name: string, action: () => number): number {
 /**
  * `aletha evidence run|check|rerun|summary|artifacts|page|audit`. `run` takes its arguments verbatim (`passThroughOptions`),
  * so `--` and the command's own flags reach `parseRunArgs`; that needs positional options on every
- * ancestor command. `audit` asks `advise`, which only program.ts supplies.
+ * ancestor command. `audit` asks through `invoke`, the bound invocation only program.ts supplies.
  */
-export function evidenceCommand(advise: EvidenceAdvisor): Command {
+export function evidenceCommand(invoke: EvidenceInvocation): Command {
   const evidence = new Command("evidence")
     .description(
       "capture and re-run proof runs in .aletha/evidence/<N>/ of a ticket branch (<N> after policy.branchPrefix), under the state root: the work tree, or its local folder in local mode",
@@ -378,5 +379,5 @@ export function evidenceCommand(advise: EvidenceAdvisor): Command {
     .action(() => {
       process.exitCode = exitCodeOf("page", buildEvidencePage);
     });
-  return evidence.addCommand(auditCommand(advise));
+  return evidence.addCommand(auditCommand(invoke));
 }

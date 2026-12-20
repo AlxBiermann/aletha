@@ -160,6 +160,8 @@ asked.
   #1105's `suggest`, which also moved `fetch`'s registration into a function of its own and
   reworded its description) drifts this map too: drive `correct-fetch` again and note it here; the snapshot never holds
   review records, which `collect` reads from `.aletha/evidence/<N>/review.json` in git history.
+  #1138 updated `suggest` help to mention private usage staging. The `correct-fetch` drive ran
+  again unchanged: even a capture with a configured model makes no decision request.
 - `packages/core/src/correction-github.ts` also holds what `collect --github` (#298) makes of a
   snapshot (`snapshotCorrections`, `GITHUB_SIGNAL_PREFIXES`; map `correct.md`): a change there
   drifts this map without changing the snapshot; drive `correct-fetch` again. #298 added both and
