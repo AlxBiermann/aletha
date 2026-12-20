@@ -24,6 +24,7 @@ export const fixtures = [
   "corrections/api/threads-8-page-2.json",
   "corrections/api/expected-snapshot.json",
   "corrections/api/context-pages.json",
+  "corrections/github/.aletha/policy.json",
 ];
 
 /** A dummy token: never a real one, recognizable in any output or file it leaks into. */
@@ -217,6 +218,8 @@ function expectSnapshot(file) {
 }
 
 const CONTEXT_OUT = ".aletha/.cache/corrections/review-context.json";
+/** The policy of `collect --github`'s fixture: `acme/widgets`, its agent branch prefix. */
+const POLICY_FIXTURE = "corrections/github/.aletha/policy.json";
 const CAPTURE_ARGS = ["correct", "fetch", "--with-review-context", "--since", "2026-11-01"];
 
 /**
@@ -227,15 +230,11 @@ const CAPTURE_ARGS = ["correct", "fetch", "--with-review-context", "--since", "2
 function optedInRepo(adviser) {
   const repo = makeTempDir();
   initRepo(repo, [OWNER_MARKER]);
-  const decisionModel = { provider: "local", model: "kev-latest", baseUrl: adviser };
+  const base = JSON.parse(readFileSync(join(FIXTURES, POLICY_FIXTURE), "utf8"));
   const policy = {
-    schema: 1,
-    board: { repo: "acme/widgets" },
-    branchPrefix: "agent/",
-    wip: { maxInProgress: 1 },
-    protectedPaths: [".aletha/policy.json"],
-    autoMerge: { enabled: false, mode: "native", method: "squash" },
-    decisionModel,
+    ...base,
+    protectedPaths: [...base.protectedPaths, ".aletha/policy.json"],
+    decisionModel: { provider: "local", model: "kev-latest", baseUrl: adviser },
   };
   writeFileSync(join(repo, ".gitignore"), ".aletha/.cache/\n");
   mkdirSync(join(repo, ".aletha/.cache/corrections"), { recursive: true });

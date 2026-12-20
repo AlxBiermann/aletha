@@ -114,8 +114,8 @@ status: verified
   envelope reader of #1130 under the policy's `branchPrefix` (so for such a file the policy is
   read first), then the same checks, entries and output as the schema-1 snapshot inside it; its
   texts are never queued, printed or sent. Its refusals name key paths with unknown keys as
-  `<key>`, and invalid JSON (of either version) is named `SyntaxError: not valid JSON[ at
-  position <n>]`, never with the parser's excerpt of the file.
+  `<key>`, and invalid JSON (of either version) is named `SyntaxError: not valid JSON` plus the
+  position where the parser names one, never with the parser's excerpt of the file.
 - `correct report` prints `<class> <count>` for every class with at least two distinct
   occurrences and no entry with a `rule`, most occurrences first, then by name. The count is of
   occurrences, not entries: sources of one issue or pull request (any comment or review on it),
