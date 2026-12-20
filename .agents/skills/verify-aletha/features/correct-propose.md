@@ -4,7 +4,7 @@ covers:
   - "packages/core/src/correction.ts"
   - "packages/cli/src/correct/propose*"
   - "packages/cli/src/correct/index.ts"
-last_verified: 2026-12-19
+last_verified: 2026-12-20
 status: verified
 ---
 
@@ -219,3 +219,6 @@ exactly `missing-evidence 2` and the triage line.
 - The SIGTERM-during-git test puts a `git` on `PATH` that sends SIGTERM to its parent and then
   runs the real git, triggered by a subcommand word (`unbundle`, `archive`): the signal arrives
   while git runs, by event, with no sleep or timer (#417).
+- `packages/cli/src/correct/index.ts` registers every `correct` subcommand: #1135 gave `fetch`
+  the `--with-review-context` option and its help; `propose` is unchanged and the
+  `correct-propose` drive ran again unchanged.

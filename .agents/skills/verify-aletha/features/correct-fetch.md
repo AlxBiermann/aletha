@@ -2,10 +2,11 @@
 covers:
   - "packages/core/src/correction-github*"
   - "packages/cli/src/correct/fetch*"
+  - "packages/cli/src/correct/screen-access.ts"
   - "packages/cli/src/correct/index.ts"
   - "packages/cli/src/github/snapshot-fetch*"
   - "fixtures/corrections/api/**"
-last_verified: 2026-12-19
+last_verified: 2026-12-20
 status: verified
 ---
 
@@ -57,6 +58,32 @@ status: verified
   fetches of the same data differ only in `fetchedAt`. Written to a temp file and renamed.
 - Output: `fetched <p> pull requests (<r> reviews, <t> review threads) of <repo> since <date>: <file>`
   and `<n> API calls`.
+- `--with-review-context --out <new file>` (#1135, `packages/cli/src/correct/fetch-context.ts`)
+  is the explicit private capture: the same paging and rate limits with the opt-in queries of
+  #1130, which also ask each thread's first comment for `body` and `diffHunk`, written as the
+  schema-2 envelope (`docs/architecture/correction-github.md`, "Private review-context
+  capture"). Without the flag nothing changes: the same three queries byte for byte, the same
+  file and output, even with a `decisionModel` and a hosted key in the environment.
+  - Opt-in, before any request (`screen-access.ts`): no proof run, gate or CI marker; a work
+    tree with its own policy (else local task mode); a valid policy committed on
+    `refs/remotes/origin/main` that protects itself, is not `tracker.adapter: "local"` and names
+    a `decisionModel`; the same `decisionModel` on `refs/heads/main` and in a valid work-tree
+    policy; `origin` and `--repo` naming the policy's `board.repo`, `--api-url`
+    `https://api.github.com` (or a loopback stub); access by `decisionAccess` of the `decide`
+    entry, which sends nothing and, for `local`, reads no hosted key. Refusal:
+    `correct fetch: --with-review-context refused: <reason>; nothing requested` and `fix: …`.
+  - Destination, before any request: `--out` required, no `..` segment, under
+    `.aletha/.cache/corrections/`, not `github.json`, no link or file on the way, untracked,
+    git-ignored, nothing there yet: `correct fetch: --out <file> <why>; nothing requested`.
+  - Published owner-only (`0600`) through an exclusive temp file hard-linked into place, never
+    over anything, after checking again that its folder is the one checked before the fetch; a
+    failed write names the error code and leaves no temp file; `github.json` stays as it was.
+    Output: `fetched … with <k> review contexts of <repo> since <date>: <file>`, a line that the
+    file is private and how to remove it (also after a partial write at a rate limit),
+    `<n> API calls`.
+  - GitHub's message of a failed request is withheld (it may quote the text): one fixed line,
+    the access needed on 401 and 403, and a `fix:` pointing to a plain fetch. A rate limit
+    writes the complete days and their contexts and asks for a new `--out`.
 - Refusals, exit 1, before any request: an impossible or future `--since`, a `--repo` that is not
   `<owner>/<name>` (or none and no GitHub `origin`), an `--api-url` that is not https or plain
   http on `127.0.0.1`, `localhost` or `[::1]` (`refusing to send a token over plain http …`), no
@@ -96,6 +123,18 @@ the fixture's logins in output or file; that a 401 exits 1 with its message and 
 and leaves the snapshot byte-identical; finally the defaults in a temp repo with a GitHub
 `origin` and that this repository git-ignores the default path.
 
+Then the capture, from `fixtures/corrections/api/context-pages.json` (synthetic replies only), in
+a temp repo that opts in on `refs/remotes/origin/main` with a `local` decision model whose
+loopback URL is a second stub, and in an isolated child environment (PATH, a fresh HOME and
+state folder, the dummy token; no CI, gate or proof marker, no hosted key): the exact output, the
+three requests (page 1, the second thread page of #12, page 2) each asking the first comment for
+exactly `body diffHunk` and no other text, a `0600` file holding exactly the fixture's
+`expected-contexts` and no excluded text, token or login, `github.json` untouched and no temp
+file. `collect --github` of the capture prints and queues exactly what its schema-1 snapshot
+gives, without text. The same capture with `CI=1` is refused before any request, and a GitHub
+error that quotes review text is withheld and leaves no file. The decision-model stub is never
+asked.
+
 ## Gotchas
 
 - Proofs never see a token and have no network: the driver uses the local stub, the unit tests
@@ -125,6 +164,14 @@ and leaves the snapshot byte-identical; finally the defaults in a temp repo with
   snapshot (`snapshotCorrections`, `GITHUB_SIGNAL_PREFIXES`; map `correct.md`): a change there
   drifts this map without changing the snapshot; drive `correct-fetch` again. #298 added both and
   the `--github` option of `collect`; `fetch` and its schema stayed as they were.
+- The unit tests of the capture (`packages/cli/src/correct/fetch-context.test.ts`) run in
+  scratch repositories with an injected `fetch` and a trapped global `fetch` (no System One
+  call): `-t "capture consent"` (every refusal of the opt-in, the unchanged default fetch, no
+  hosted-key read for `local`), `-t "private context pages"` (two pages, collect as metadata,
+  rate limits) and `-t "refuse unsafe context output"` (each unsafe destination, a failed
+  write, a folder swapped for a link during the fetch, withheld GitHub messages, malformed
+  envelopes in `collect`). A capture's `--api-url` must be `https://api.github.com`, the API of
+  the github.com `origin`, or a loopback stub; a plain fetch keeps any `--api-url`.
 - #1130 added the screening snapshot (schema 2, `correction-github-context.ts`): opt-in queries
   `CORRECTION_CONTEXT_PULLS_QUERY` and `CORRECTION_CONTEXT_THREADS_QUERY` that add the first
   comment's `body` and `diffHunk`, and a strict envelope around the unchanged schema-1 snapshot
