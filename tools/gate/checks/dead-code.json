@@ -203,6 +203,11 @@
       "reason": "reads workflow files for the workflow tests"
     },
     {
+      "glob": "tools/ci/fixtures-workflow.mjs",
+      "kind": "support",
+      "reason": "runs the fixtures workflow discovery and job scripts for the native fixture tests"
+    },
+    {
       "glob": "tools/ticket/tracker/stub-gh.mjs",
       "kind": "public",
       "reason": "stub gh of the tracker tests: the gh script it writes imports runStub from it by URL"
