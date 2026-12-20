@@ -65,7 +65,7 @@
       "expectOutput": "^doctor: ready$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/846/P6.txt",
-      "sourceHash": "d30202c81becd87450c8cca47c6be74263cbf02e5c6958561884d8f344d85ac9",
+      "sourceHash": "131dc4bdb3e50b424b569a3a142725004c42029399e9a5f06da53c505952d552",
       "changeHash": "644e85f3c9e08b276dcb84a89ff72c4375f710bfbfaf5365944cf523c8ed740a"
     },
     {
