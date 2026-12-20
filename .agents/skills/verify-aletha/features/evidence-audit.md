@@ -15,9 +15,8 @@ status: verified
   model, once per committed proof run of a ticket, whether the run's transcript demonstrates its
   claim. Advice only: it exits 0 for every outcome, writes no file but the staged usage below,
   and changes no record, transcript, review record, check, merge decision, level or protection.
-  No other command, hook,
-  gate row, `ship` or workflow asks it; `run`, `rerun`, `check`, `summary` and help never reach
-  the provider, whatever the policy says.
+  No other command, hook, gate row, `ship` or workflow asks it; `run`, `rerun`, `check`,
+  `summary` and help never reach the provider, whatever the policy says.
 - Inputs: exactly what `prepareEvidenceAudit` (#1109, map `evidence.md`) released from the commit
   `HEAD` named when the call began, scanned before release; the issue is the argument (a positive
   decimal) or the one of the ticket branch under the base policy's `branchPrefix`. Nothing is
@@ -29,10 +28,9 @@ status: verified
   `Authorization` header. Proof runs, the gate, CI and the local tracker skip.
 - Requests: one `POST /v1/systemone` per proof, in numeric id order (P2 before P10), through #228's
   `decide` as #1133's bound `invocation`, which program.ts injects: `model` (the configured name),
-  `state`
-  (`{"claim","command","transcript"}` as JSON text; the excerpt of #1108) and the one Noul
-  question `demonstrated` with fixed instructions. The proof id, pattern, hashes and paths stay
-  out; each answer is read back to the proof its request was about.
+  `state` (`{"claim","command","transcript"}` as JSON text; the excerpt of #1108) and the one
+  Noul question `demonstrated` with fixed instructions. The proof id, pattern, hashes and paths
+  stay out; each answer is read back to the proof its request was about.
 - Output: one stdout line per proof, `<P-id> supported|unsure|not shown p=<p>` (classified on the
   full probability, above 0.7 and below 0.3; shown to two places) or
   `<P-id> skipped: <reason>` (`timeout`, `HTTP <status>`, `invalid JSON`, `invalid response`, or
@@ -106,8 +104,8 @@ calls staged, and that `aletha evidence check` says the same before and after:
 transport and the real bound invocation: per dispatch one staged call, an HTTP 500 as `unknown`,
 imported once by two `usage record` runs; a refused staging (one fixed stderr line, no resend);
 ticket 8's branch, a detached HEAD and a later switch back never charging; each missing access,
-consent, model and issue, uncommitted evidence, an unsafe last
-transcript, local task mode and every inherited context with zero dispatches; a consented hosted
+consent, model and issue, uncommitted evidence, an unsafe last transcript, local task mode and
+every inherited context with zero dispatches; a consented hosted
 request equal to the approved preparation; a branch that swaps the model; timeouts, HTTP errors,
 malformed replies and wrong answer names; boundary probabilities; and that help, registration,
 `summary` and `check` never ask, and that no answer changes what `check` says or the bundle's

@@ -182,7 +182,8 @@ async function runEvidenceAudit(
 }
 
 const HELP = `
-Advice only: a score never passes or fails a proof, changes no file and exits 0.
+Advice only: a score never passes or fails a proof, changes no evidence or tracked file and
+exits 0.
 
 Asks only when the policy committed at the base names a decisionModel, never in a proof run, the
 gate, CI or local task storage. Every input is read from the commit HEAD names: the committed
@@ -196,9 +197,10 @@ token shapes, and one finding sends nothing. A clean scan is no proof that a tra
 secret: read what you send. Run a trusted, installed aletha, not a branch's own build: the
 branch's code decides what this command scans and sends.
 
-Each request sent is staged for the audited ticket when its branch is checked out, as the time,
-the provider, the answering model and token counts only; aletha usage record imports it. Another
-issue's branch, an ordinary branch or a detached HEAD gets the same advice, counted for no ticket.
+Each request sent is staged under .aletha/.cache/ for the audited ticket when its branch is
+checked out: a random call ID, the time, the provider, and the answering model and token counts,
+or "unknown" when the reply reported none; aletha usage record imports it. Another issue's
+branch, an ordinary branch or a detached HEAD gets the same advice, counted for no ticket.
 
 Output: "<P-id> supported|unsure|not shown p=<p>" or "<P-id> skipped: <reason>" per proof, or
 one "skipped: <reason>" when nothing is asked.`;
