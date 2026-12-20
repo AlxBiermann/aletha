@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "issue": 1147,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "One private Noul per new human turn: exact question and two-text window, nothing else; known sources ask nothing",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/correction-transcript-advice.test.ts -t 'one private Noul'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1147/P1.txt",
+      "sourceHash": "146202c2a00acc95f905eb7989e30d93fdc4317479624aed9ba673f4fdca0205",
+      "changeHash": "9a6b46374cf0f276a1af82fc1442f485b67fb79178b6c20f5e4e1cd471a38f9d"
+    },
+    {
+      "id": "P2",
+      "claim": "Only a reply strictly above 0.7 yields a row and a class request; no, unsure, unavailable and malformed replies yield none",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/correction-transcript-advice.test.ts -t 'strict transcript yes'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1147/P2.txt",
+      "sourceHash": "146202c2a00acc95f905eb7989e30d93fdc4317479624aed9ba673f4fdca0205",
+      "changeHash": "9a6b46374cf0f276a1af82fc1442f485b67fb79178b6c20f5e4e1cd471a38f9d"
+    },
+    {
+      "id": "P3",
+      "claim": "The clear yes asks the exact #1104 batch for the human text alone; every abstention keeps the same unclassified row",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/correction-transcript-advice.test.ts -t 'transcript class consent'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1147/P3.txt",
+      "sourceHash": "146202c2a00acc95f905eb7989e30d93fdc4317479624aed9ba673f4fdca0205",
+      "changeHash": "9a6b46374cf0f276a1af82fc1442f485b67fb79178b6c20f5e4e1cd471a38f9d"
+    },
+    {
+      "id": "P4",
+      "claim": "Each step sends exactly 8,192 wire bytes and refuses one more; oversized screen yields no row, oversized class batch keeps it",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/correction-transcript-advice.test.ts -t 'bounded transcript questions'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1147/P4.txt",
+      "sourceHash": "146202c2a00acc95f905eb7989e30d93fdc4317479624aed9ba673f4fdca0205",
+      "changeHash": "9a6b46374cf0f276a1af82fc1442f485b67fb79178b6c20f5e4e1cd471a38f9d"
+    },
+    {
+      "id": "P5",
+      "claim": "Existing queue, triage and collection behavior still works in scratch repositories",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs correct",
+      "expectExit": 0,
+      "expectOutput": "drive correct: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1147/P5.txt",
+      "sourceHash": "146202c2a00acc95f905eb7989e30d93fdc4317479624aed9ba673f4fdca0205",
+      "changeHash": "9a6b46374cf0f276a1af82fc1442f485b67fb79178b6c20f5e4e1cd471a38f9d"
+    },
+    {
+      "id": "P6",
+      "claim": "The static gate passes",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1147/P6.txt",
+      "sourceHash": "ec442c1f01baf23714300a131613029e06268485889d8f2bb321a253c1cf9c7a",
+      "changeHash": "9a6b46374cf0f276a1af82fc1442f485b67fb79178b6c20f5e4e1cd471a38f9d"
+    }
+  ]
+}
