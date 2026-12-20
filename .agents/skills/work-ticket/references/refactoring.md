@@ -310,6 +310,18 @@ more section below, with `- **Shown in:** #<ticket>`.
   a cross-record rule (a verdict without findings) stays in that check, after them.
 - **Shown in:** #1032
 
+## Keep a refusal on bad tracker output when narrowing its parse
+
+- **Smell:** a catch around `JSON.parse(out).map(…)` or a GraphQL reply treats every failure as
+  bad output, and a lint function carries one `if` per section. The catch also hides a bug in
+  the code that reads the parsed value.
+- **Recipe:** share one parser that returns `undefined` only for a `SyntaxError` and rethrows
+  the rest. Check the shape outside it and refuse whatever the old `.map` would have thrown on (not
+  a list, a `null` entry), so bad output still names the call. Give each section check its own
+  function returning a list of errors and concatenate them in the old order. Find the first merged
+  pull request with an early return and `find`, which stops at the same place as the old `break`.
+- **Shown in:** #1033
+
 ## Keep the fail-closed answer for failures that cannot establish it
 
 - **Smell:** a `catch` around a parse and its use returns the cautious answer for every error: a
