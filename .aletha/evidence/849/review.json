@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "issue": 849,
+  "reviewer": "omp task Review849",
+  "changedHash": "cd5cd99460bcd69249ff33b402900dca91ff7ce65e73af9fb1d301151f60aa67",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": ".github/workflows/fixtures.yml",
+      "line": 5,
+      "summary": "The header still says every package manager audits its lockfile, but Go scans imported packages rather than go.sum; describe the audit as checking fixture dependencies.",
+      "resolution": "fixed"
+    }
+  ]
+}
