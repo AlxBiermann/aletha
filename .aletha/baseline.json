@@ -58,17 +58,8 @@
     "tools/ticket/body.mjs": {
       "complexity": 2
     },
-    "tools/ticket/checks.mjs": {
-      "aletha/no-swallowed-catch": 1
-    },
     "tools/ticket/commands/scenarios.test.mjs": {
       "max-lines": 1
-    },
-    "tools/ticket/commands/ship-merge.mjs": {
-      "aletha/no-swallowed-catch": 1
-    },
-    "tools/ticket/commands/ship.mjs": {
-      "aletha/no-swallowed-catch": 1
     },
     "tools/ticket/github.mjs": {
       "aletha/no-swallowed-catch": 1,
@@ -79,9 +70,6 @@
     },
     "tools/ticket/keep-current-run.test.mjs": {
       "max-lines": 1
-    },
-    "tools/ticket/keep-current.mjs": {
-      "aletha/no-swallowed-catch": 2
     },
     "tools/ticket/summary.test.mjs": {
       "max-lines": 1

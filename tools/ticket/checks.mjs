@@ -83,12 +83,24 @@ function listChecks({ repo, pr, required }) {
   const result = ghRead(required ? [...args, "--required"] : args);
   if (result.code !== 0 && NO_CHECKS.test(result.out)) return { checks: [], buckets: [] };
   if (result.code !== 0) return { error: errorLine(result) };
+  const checks = parsedChecks(result.stdout);
+  if (checks === null) return { error: `output that is not JSON: ${tail(result.stdout, 1)}` };
+  return { checks, buckets: checks.map((check) => check.bucket) };
+}
+
+/**
+ * The check list `stdout` holds, or null when it is no JSON (a `SyntaxError`) or no list of
+ * records: neither tells which checks ran. Any other failure is a bug and passes.
+ */
+function parsedChecks(stdout) {
+  let checks;
   try {
-    const checks = JSON.parse(result.stdout);
-    return { checks, buckets: checks.map((check) => check.bucket) };
-  } catch {
-    return { error: `output that is not JSON: ${tail(result.stdout, 1)}` };
+    checks = JSON.parse(stdout);
+  } catch (error) {
+    if (error instanceof SyntaxError) return null;
+    throw error;
   }
+  return Array.isArray(checks) && !checks.includes(null) ? checks : null;
 }
 
 /** Names and logs of the `checks` that are neither green nor pending. */
