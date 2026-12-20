@@ -275,6 +275,11 @@ describe("verifier references", () => {
 describe("the Angular reference (#1146)", () => {
   /** The generator's files below its folder, from the list `init` and `update` are held to. */
   const expected = GENERATOR_FILES.map((path) => path.slice(TARGET.length + 1));
+  /** The names its `references/` holds, from the same list: a second one by hand went stale (#1174). */
+  const references = expected
+    .filter((path) => path.startsWith("references/"))
+    .map((path) => path.slice("references/".length))
+    .sort();
   /** The packages' own entries, not the registry under test. */
   const packages = new Map(
     [angular, electron, next].map(({ id, reference }) => [`references/${id}.md`, reference]),
@@ -282,6 +287,8 @@ describe("the Angular reference (#1146)", () => {
 
   it("installs the same generator with Angular in empty and mixed roots", () => {
     expect(existsSync(join(TEMPLATE, "references/angular.md"))).toBe(false);
+    expect(references).toContain("angular.md");
+    expect(expected).toEqual(expect.arrayContaining([...packages.keys()]));
     const mixed = template({
       "angular.json": "{}\n",
       "package.json": `${JSON.stringify({ dependencies: { "@angular/core": "22.3.2", electron: "40.0.0" } })}\n`,
@@ -297,14 +304,7 @@ describe("the Angular reference (#1146)", () => {
         out: `installed: ${TARGET} (${String(expected.length)} files)\n`,
       });
       expect(filesOf(root)).toEqual([...expected.map((path) => `${TARGET}/${path}`), ...before]);
-      expect(readdirSync(join(root, TARGET, "references")).sort()).toEqual([
-        "angular.md",
-        "electron.md",
-        "next.md",
-        "no-driver.md",
-        "vue.md",
-        "web.md",
-      ]);
+      expect(readdirSync(join(root, TARGET, "references")).sort()).toEqual(references);
       for (const path of expected) {
         const reference = packages.get(path);
         expect(readFileSync(join(root, TARGET, path)), path).toEqual(
