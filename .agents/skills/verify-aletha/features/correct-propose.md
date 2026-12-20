@@ -222,3 +222,5 @@ exactly `missing-evidence 2` and the triage line.
 - `packages/cli/src/correct/index.ts` registers every `correct` subcommand: #1135 gave `fetch`
   the `--with-review-context` option and its help; `propose` is unchanged and the
   `correct-propose` drive ran again unchanged.
+  #1138 changed `suggest` help to describe private usage staging; `propose` still asks no model
+  and the same drive ran again.

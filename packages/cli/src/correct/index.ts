@@ -117,7 +117,7 @@ function suggestCommand(): Command {
   return (
     new Command("suggest")
       .description(
-        "print advice on the class of a new mistake, only when .aletha/policy.json (the work tree's, else the local folder's) names a decisionModel: one line and exit 0, `<class> p=<probability>` when the model picks the same queued class in both orders, `no class fits`, or `skipped: <reason>` (not configured, no access, a failed request); on stderr one `decision:` line per answer a printed class rests on. A hosted provider receives the note and the shortlisted class names with their notes, nothing else; a local provider keeps them on loopback. Reads the queue, writes nothing; `correct add` still takes the --class you choose",
+        "print advice on the class of a new mistake, only when .aletha/policy.json (the work tree's, else the local folder's) names a decisionModel: one line and exit 0, `<class> p=<probability>` when the model picks the same queued class in both orders, `no class fits`, or `skipped: <reason>` (not configured, no access, a failed request); on stderr one `decision:` line per answer a printed class rests on. A hosted provider receives the note and the shortlisted class names with their notes, nothing else; a local provider keeps them on loopback. Leaves the queue and evidence unchanged. On a ticket branch, privately stages usage per request for `usage record`; `correct add` still takes the --class you choose",
       )
       .requiredOption(
         "--note <note>",
