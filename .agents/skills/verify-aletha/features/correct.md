@@ -109,7 +109,13 @@ status: verified
   approvals, plain comments, dismissed reviews and other pull requests give nothing. Output
   starts with `github snapshot: <repo> from <since>, fetched <fetchedAt>` (`; not compared: no GitHub origin remote`
   without one), and the summary adds `, <c> closed agent PR, <q> changes requested, <m> review comment`
-  inside the parentheses; without `--github` nothing in the output changes.
+  inside the parentheses; without `--github` nothing in the output changes. A private capture
+  of `correct fetch --with-review-context` (schema 2, #1135) is read as metadata only: the strict
+  envelope reader of #1130 under the policy's `branchPrefix` (so for such a file the policy is
+  read first), then the same checks, entries and output as the schema-1 snapshot inside it; its
+  texts are never queued, printed or sent. Its refusals name key paths with unknown keys as
+  `<key>`, and invalid JSON (of either version) is named `SyntaxError: not valid JSON` plus the
+  position where the parser names one, never with the parser's excerpt of the file.
 - `correct report` prints `<class> <count>` for every class with at least two distinct
   occurrences and no entry with a `rule`, most occurrences first, then by name. The count is of
   occurrences, not entries: sources of one issue or pull request (any comment or review on it),
@@ -120,7 +126,8 @@ status: verified
   (`1 entry is`). Nothing when there is neither. Exit 0.
 - `correct fetch` is the one `correct` command that calls GitHub: it writes a git-ignored snapshot
   of pull requests with their reviews and review threads from the GitHub API and touches no
-  queue. Its own map: `correct-fetch.md`.
+  queue; `--with-review-context` (#1135, `fetch-context.ts`, opt-in in `screen-access.ts`) is its
+  explicit private capture of review text. Its own map: `correct-fetch.md`.
 - `correct suggest --note "<one sentence>"` (#1105) is the one `correct` command that asks the
   optional decision model, and only when someone runs it: `add`, `check`, `collect`, `report`,
   `propose`, `fetch`, help and registration never do, whatever the policy configures. It prints
@@ -268,7 +275,9 @@ exits 1 naming `ALETHA_HOME`, and `git status --porcelain` stays empty after eve
   thread starts (`eligibleThreadStarts` in `correction-github.ts`) so the core-only screening
   reader (`screeningCandidates`, map `correct-fetch.md`) pairs a thread's text with exactly the
   `review comment` entries `snapshotCorrections` gives for the same `--since` and `branchPrefix`.
-  No command reads the screening snapshot yet; the `correct` drive ran again unchanged.
+  #1135 made `collect --github` read that envelope as metadata (above) and added the capture's
+  files to this map's tree; the `correct` drive ran again unchanged, and the `correct-fetch`
+  drive collects a capture next to its schema-1 snapshot and compares both.
 - Untagged comment text is core-only (#1129): `collectCorrectionsWithUntagged` runs the same walk
   as `collectCorrections`, with one read of each diff, and also returns, per commit, the added
   comment lines without a tag: the comment's text only, apart from its identity (SHA, committer

@@ -1,0 +1,71 @@
+## fetch: page 1 (#8 open with reviews and threads, #9 merged, #7 closed without merge), the second thread page of #8, page 2 (#3, updated before --since: dropped)
+$ GITHUB_TOKEN=<dummy> aletha correct fetch --repo acme/widgets --since 2026-11-01 --out snapshot.json --api-url <stub>   (cwd: temp dir)
+fetched 3 pull requests (2 reviews, 4 review threads) of acme/widgets since 2026-11-01: snapshot.json
+3 API calls
+exit 0
+stub saw: POST /graphql, POST /graphql, POST /graphql
+ok
+
+queries: page 1, the second thread page of #8 by its own cursor, page 2 (it ends before --since, so no page 3 and no call for #3's threads); no query asks for a body or a title
+
+the snapshot equals fixtures/corrections/api/expected-snapshot.json but for fetchedAt; no token, none of the 8 logins of the responses
+
+## 401: the error and the access it needs; the snapshot stays as it was
+$ GITHUB_TOKEN=<dummy> aletha correct fetch --repo acme/widgets --since 2026-11-01 --out snapshot.json --api-url <stub>   (cwd: temp dir)
+correct fetch: POST /graphql: 401 Bad credentials
+correct fetch: the token needs read access to Pull requests and Contents (in a workflow: `permissions: { contents: read, pull-requests: read }`)
+exit 1
+stub saw: POST /graphql
+ok
+
+401: snapshot.json is byte-identical
+
+## defaults: the repository of the origin remote, the snapshot under .aletha/.cache/
+$ GITHUB_TOKEN=<dummy> aletha correct fetch --since 2026-11-01 --api-url <stub>   (cwd: temp dir)
+fetched 3 pull requests (2 reviews, 4 review threads) of acme/widgets since 2026-11-01: .aletha/.cache/corrections/github.json
+3 API calls
+exit 0
+stub saw: POST /graphql, POST /graphql, POST /graphql
+ok
+
+the snapshot equals fixtures/corrections/api/expected-snapshot.json but for fetchedAt; no token, none of the 8 logins of the responses
+
+.aletha/.cache/corrections/github.json is git-ignored in this repository
+
+## capture: opted in on origin/main with a local model, an ordinary shell
+$ GITHUB_TOKEN=<dummy> aletha correct fetch --with-review-context --since 2026-11-01 --out .aletha/.cache/corrections/review-context.json --api-url <stub>
+fetched 3 pull requests (1 reviews, 8 review threads) with 3 review contexts of acme/widgets since 2026-11-01: .aletha/.cache/corrections/review-context.json
+.aletha/.cache/corrections/review-context.json is private (owner-only, git-ignored) and holds review text: remove it once screened: rm .aletha/.cache/corrections/review-context.json
+3 API calls
+exit 0
+capture queries: page 1, the second thread page of #12, page 2; each thread's first comment adds only body and diffHunk
+
+.aletha/.cache/corrections/review-context.json: mode 600, schema 2, exactly the 3 contexts of fixtures/corrections/api/context-pages.json; no excluded text, token or login; github.json untouched; no temp file
+
+## collect --github .aletha/.cache/corrections/review-context.json: metadata only
+github snapshot: acme/widgets from 2026-11-01, fetched 2026-12-20T08:36:30Z
++ unclassified https://github.com/acme/widgets/pull/10#discussion_r6202
++ unclassified https://github.com/acme/widgets/pull/10#discussion_r6203
++ unclassified https://github.com/acme/widgets/pull/10
++ unclassified https://github.com/acme/widgets/pull/12#pullrequestreview-5001
++ unclassified https://github.com/acme/widgets/pull/12#discussion_r6001
++ unclassified https://github.com/acme/widgets/pull/12#discussion_r6005
+correct collect: 6 entries added to capture.jsonl (0 revert, 0 workaround comment, 0 review finding, 1 closed agent PR, 1 changes requested, 4 review comment), 0 already queued; main since 2026-11-01
+exit 0
+same output and queue as the schema-1 snapshot inside it; no text queued
+ok
+
+## refusal: the same capture in CI asks nothing
+$ GITHUB_TOKEN=<dummy> aletha correct fetch --with-review-context --since 2026-11-01 --out .aletha/.cache/corrections/again.json --api-url <stub>
+correct fetch: --with-review-context refused: in CI; nothing requested
+fix: capture from an ordinary shell on your machine, never in CI
+exit 1
+## refusal: a GitHub error that quotes review text is withheld
+$ GITHUB_TOKEN=<dummy> aletha correct fetch --with-review-context --since 2026-11-01 --out .aletha/.cache/corrections/again.json --api-url <stub>
+correct fetch: a GitHub request of the private capture failed; its message is withheld, as it may quote review text; nothing written
+fix: see GitHub's message with a metadata fetch, which asks for no text: aletha correct fetch --since 2026-11-01 --out <another file>
+exit 1
+refusals: no request in CI, no file, no quoted text; the loopback decision model was never asked
+ok
+
+drive correct-fetch: ok

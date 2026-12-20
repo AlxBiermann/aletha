@@ -7,7 +7,7 @@ covers:
   - "packages/core/src/correction-suggest.ts"
   - "fixtures/corrections/suggest/**"
   - "fixtures/decide/doctor-policy.json"
-last_verified: 2026-12-19
+last_verified: 2026-12-20
 status: verified
 ---
 
@@ -226,6 +226,10 @@ personal data or link may be in it (the test refuses `http` links and any key bu
   `the request does not match its recording; nothing replaced`; regenerate `answers.json` with the
   commands above and review the diff. Two rows with the same class and the same note give the
   same request, so they hold two recordings with one digest.
+- `packages/cli/src/correct/index.ts` registers every `correct` subcommand: #1135 gave `fetch`
+  the `--with-review-context` option and its help, and `decide` the non-sending
+  `decisionAccess` check, which the capture uses and `suggest` does not; `suggest` asks exactly
+  as before and the `correct-suggest` drive ran again unchanged.
 - The helper sits under `packages/cli/src/testing/`, not next to its test: `gate:dead-code`
   judges a file under `correct/` that only tests reach as production code. It imports neither
   `correct` nor `decide`, so the test passes `runCorrectSuggest` in; `gate:boundaries` keeps the
