@@ -364,6 +364,20 @@ exits 1 naming `ALETHA_HOME`, and `git status --porcelain` stays empty after eve
   `docs/architecture/correction-loop.md`. No command reads a session or calls either; inline
   synthetic sessions in `packages/core/src/correction-transcript.test.ts` cover it, and the
   `correct` drive ran again unchanged.
+- Transcript advice is core-only too (#1147): `transcriptScreens`, `readTranscriptScreen` and
+  `readTranscriptClass` (`packages/core/src/correction-transcript-advice.ts`) take the validated
+  candidates, skip every source the queue holds under any class, and ask per human turn one `noul`,
+  `Does the human correct the agent's work in this message?`, whose state is only
+  `{"human":…,"agent":…}` (the agent text or null). Only a reply strictly above 0.7 yields a row,
+  `unclassified` with the candidate's source and date, `rule: null` and the fixed note
+  `transcript: possible human correction; review locally`; no, unsure and unavailable yield none.
+  For that row the human text alone goes into `buildCorrectionSuggestion` against the queue as
+  read before the run, and a class both orders agree on is a proposal to show, never the row's
+  class. Every complete request, model and escapes included, takes at most
+  `TRANSCRIPT_REQUEST_MAX_BYTES` (8,192 UTF-8 bytes); a larger one is not sent: an unsent screen
+  yields no row, an unsent class batch keeps the row. No command calls them; synthetic cases in
+  `packages/core/src/correction-transcript-advice.test.ts` cover it, and the `correct` drive ran
+  again unchanged.
 - Tests of a killed check wait on the process through a FIFO, not a timer; see the
   `correct-propose` feature's gotcha (#407).
 - History keeps the evidence root of its time: review records count and comments are skipped
