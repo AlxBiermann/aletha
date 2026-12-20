@@ -12,6 +12,8 @@ import * as upgrade from "./ratchet-upgrade-fixture.ts";
 export { configureScratchGit, initScratchGit } from "../../../../fixtures/git/scratch.ts";
 export * as gatePlanFixture from "./gate-plan-fixture.ts";
 export { metricsHistory } from "./metrics-history.ts";
+export * as screenReplay from "./screen-replay-fixture.ts";
+export * as screenScore from "./screen-replay-score.ts";
 export * as suggestReplay from "./suggest-replay-fixture.ts";
 
 /** Expected manifest order, independent of the file discovery used by init and update. */
@@ -20,6 +22,7 @@ export const GENERATOR_FILES = [
   ".agents/skills/create-verification-skill/references/electron.md",
   ".agents/skills/create-verification-skill/references/next.md",
   ".agents/skills/create-verification-skill/references/no-driver.md",
+  ".agents/skills/create-verification-skill/references/python.md",
   ".agents/skills/create-verification-skill/references/vue.md",
   ".agents/skills/create-verification-skill/references/web.md",
 ] as const;

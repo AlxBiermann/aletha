@@ -40,6 +40,49 @@ variant (#230) without touching K-2's contract. `collect --github` (#298) reads 
   range still missing; otherwise nothing is written. Every write goes to a temp file first, then
   is renamed, so a reader never sees a half-written file.
 
+## Screening snapshot (schema 2): a data contract, no command yet
+
+L-1 (#1130; core: `packages/core/src/correction-github-context.ts`, queries and mapping in
+`correction-github-api.ts`) prepares review text for #230 as a pure read model. No CLI option,
+file write, GitHub or adviser call uses it yet; `correct fetch` and `collect --github` are as
+above, and `parseCorrectionSnapshot` still refuses a `body`, a `diffHunk`, a `login` and
+`schema: 2`.
+
+- **Queries**: only the explicitly selected `CORRECTION_CONTEXT_PULLS_QUERY` and
+  `CORRECTION_CONTEXT_THREADS_QUERY` add `body diffHunk` to a thread's first comment
+  (`comments(first: 1)`); they are the schema-1 queries otherwise, with the same paging, and
+  reviews continue with `CORRECTION_REVIEWS_QUERY`. Never a pull request's title or body, a
+  review's body, a reply, the files or the whole diff. `parseCorrectionContextPullsPage` and
+  `parseContextThreadsPage` give what the schema-1 mappers give plus `texts`
+  (`{ source, body, diffHunk }`, keyed by the comment's URL) for submitted threads a `human`
+  started; a missing, null or blank body or hunk gives no text and keeps the thread.
+- **Envelope**, built by `buildCorrectionScreening(collected, branchPrefix)` and written by
+  `serializeCorrectionScreening`:
+
+      { schema: 2,
+        snapshot: <the schema-1 snapshot, unchanged>,
+        contexts: [{ pull, source, body, diffHunk }] }
+
+  A context exists only for a thread start `snapshotCorrections` queues for the collecting
+  `since` and `branchPrefix` (a human's thread on an agent pull request, dated `since` or later),
+  taken from the pull request collected last (pages may repeat it); every other text, also of a
+  later thread page or outside a later partial `since`, is dropped. `contexts` follow snapshot
+  order (pull number, then thread), keys in that order, two-space indent, a final newline.
+
+- **Reading**: `parseCorrectionScreening(input, branchPrefix)` reads schema 1 (no contexts) and
+  schema 2 under the collecting policy's `branchPrefix`. Schema 2 is strict; each context binds
+  by `source` to exactly one link of the snapshot, which must be a thread start of pull request
+  `pull`, an agent one (`headRefName` starts with `branchPrefix`), by a `human`, on or after the
+  snapshot's `since`, each once, in snapshot order. Dangling, ambiguous (a URL matching several
+  links), cross-PR, non-agent, non-human, early, repeated, unordered and blank contexts are
+  refused with key paths (`contexts.<i>.<key>: <message>`), never quoting a text.
+  `screeningCandidates(screening, since, branchPrefix)` applies the policy and date again:
+  `signals` are exactly `snapshotCorrections`' entries, and `pulls` the review candidates per
+  pull request in snapshot order
+  (`{ source, date, path, line, body, diffHunk }`), matched by pull request and `source`, never by
+  position or text. Without contexts every signal still collects and `pulls` is empty; changes
+  requested, closed pull requests, review findings and the queue's fields are unchanged.
+
 ## Collecting the snapshot
 
 `aletha correct collect --since <date> --github <snapshot>` (#298; core:

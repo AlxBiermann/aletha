@@ -125,3 +125,11 @@ and leaves the snapshot byte-identical; finally the defaults in a temp repo with
   snapshot (`snapshotCorrections`, `GITHUB_SIGNAL_PREFIXES`; map `correct.md`): a change there
   drifts this map without changing the snapshot; drive `correct-fetch` again. #298 added both and
   the `--github` option of `collect`; `fetch` and its schema stayed as they were.
+- #1130 added the screening snapshot (schema 2, `correction-github-context.ts`): opt-in queries
+  `CORRECTION_CONTEXT_PULLS_QUERY` and `CORRECTION_CONTEXT_THREADS_QUERY` that add the first
+  comment's `body` and `diffHunk`, and a strict envelope around the unchanged schema-1 snapshot
+  (`docs/architecture/correction-github.md`). It is a data contract only: `fetch` still sends
+  the three metadata queries byte for byte, its snapshot holds no text and no login, and
+  `parseCorrectionSnapshot` refuses a `body`, a `diffHunk`, a `login` and `schema: 2`. Its unit
+  tests (`packages/core/src/correction-github-context.test.ts`) run on synthetic in-memory pages;
+  the `correct-fetch` drive ran again unchanged.
