@@ -186,5 +186,8 @@ asked.
   and shares them with the private session input of L-4, which opts in with a local provider
   only and words its fixes with `prepare`. The capture keeps its order, texts, `--repo`,
   `--api-url` and `decisionAccess` steps; `packages/cli/src/correct/index.ts` only re-exports
-  `prepareTranscriptInput`. The `fetch-context.test.ts` cases and the `correct-fetch` drive ran
-  again unchanged.
+  `prepareTranscriptInput`. Both now read the work tree's policy only as a regular file with one
+  name in a `.aletha/` folder that is no link, opened without following a link (else the
+  existing `is not valid` refusal); run git with `core.fsmonitor=false`; keep a work-tree path
+  that ends in a space; and refuse a protected glob too large to match as unprotected. The
+  `fetch-context.test.ts` cases and the `correct-fetch` drive ran again unchanged.

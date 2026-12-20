@@ -232,11 +232,12 @@ it yet (dispatch is #1150, the command #1151), and it makes or looks up no clien
 `cli/src/correct/transcript-input.test.ts` covers it with scratch repositories, scrubbed
 environments, empty homes and synthetic sessions, under file, environment and network traps.
 
-- **Consent and selection.** Each call passes `consent: true` and `session`: the basename of one
-  file in `.aletha/.cache/corrections/`, ending in `.json` (letters, digits, `.`, `_`, `-`, not
-  starting with a dot). There is no default and no listing of the folder; a path separator, URL,
-  `~`, `-` (stdin), absolute path or traversal is refused before anything is read. Nothing a
-  session names is opened.
+- **Consent and selection.** Each call passes `consent: true` (exactly `true`; any other value is
+  no consent) and `session`: the basename of one file in `.aletha/.cache/corrections/`, ending in
+  `.json`, of letters, digits, `.`, `_` and `-`, starting with a letter or digit, at most 128
+  characters. There is no default and no listing of the folder; a path separator, URL, `~`, `-`
+  (stdin), absolute path or traversal is refused before anything is read. Nothing a session names
+  is opened.
 - **Trust before any private read.** Before the queue or the cache is looked at, in this order:
   no proof run, gate or CI; a git work tree holding its own `.aletha/policy.json` (else local task
   mode); a valid policy committed on `refs/remotes/origin/main` that lists itself in
@@ -247,8 +248,13 @@ environments, empty homes and synthetic sessions, under file, environment and ne
   `--repo`, `--api-url` and model-access steps. An absent or hosted provider is refused with
   `L-4 runs locally: set decisionModel.provider to "local"` before, and instead of, any access
   check: no hosted key is looked up, no probe is sent, access is no consent, and a missing ref is
-  not fetched. A local provider is not local task mode (H-4), which is refused. No caller-given
-  base, model or endpoint exists.
+  not fetched. An invalid base policy whose `decisionModel` names another provider or none gets
+  the same refusal. A local provider is not local task mode (H-4), which is refused, also when
+  only the work tree's policy sets `tracker.adapter: "local"`. The work tree's policy is read only
+  as a regular file with one name in a `.aletha/` folder that is no link, opened without following
+  a link, so never through an alias of the queue or a session. Git runs without system or global
+  config and with `core.fsmonitor=false`, so no file system monitor the repository names runs. No
+  caller-given base, model or endpoint exists.
 - **Loopback.** `baseUrl` follows the policy grammar of #228 (`parsePolicy`): literally
   `127.0.0.1`, `localhost` or `[::1]` over HTTP(S), an optional nonzero port, nothing else. A
   remote, lookalike or alternate host, credentials, a path, a query or port 0 makes the committed
@@ -259,12 +265,13 @@ environments, empty homes and synthetic sessions, under file, environment and ne
   changes while read and an unreadable or invalid queue each refuse the whole run; the detail of
   an invalid line stays with `aletha correct check`.
 - **Session file.** Each folder from the work tree down to `.aletha/.cache/corrections/` a folder,
-  not a link; the file untracked and git-ignored; not a link, a regular file with one name (so no
-  alias of the queue), owned by the user and owner-only (`chmod 600`); opened once without
-  following a link and checked again as the object opened (same device and inode, still
-  private); read up to 1,048,576 bytes (`TRANSCRIPT_MAX_BYTES`): one byte more refuses it without
-  reading further; unchanged while read; strict UTF-8; one valid normalized session, all or
-  nothing.
+  not a link; the file untracked in any letter case (on a case-insensitive file system another
+  case names the same file) and git-ignored; not a link, a regular file with one name (so no alias
+  of the queue), owned by the user with no permission for group or others (`chmod 600` gives
+  that); opened once without following a link and checked again as the object opened (same
+  device and inode, still private); read up to 1,048,576 bytes (`TRANSCRIPT_MAX_BYTES`): one
+  byte more refuses it without reading further; unchanged while read; strict UTF-8; one valid
+  normalized session, all or nothing.
 - **Snapshot.** One deeply frozen object in memory only: `worktree`, the checked base `policy`,
   `queue` (`revision`, `sha256:` of the queue text as read, and `entries`) and `candidates`
   (`transcriptCandidates`), bound together. The session text is not copied, cached, written,

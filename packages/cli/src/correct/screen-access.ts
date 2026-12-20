@@ -6,9 +6,9 @@
 // `trustedRepository` is the part without GitHub target or model access, shared with the private
 // session input of L-4 (#1149, `transcript-input.ts`), which opts in with a local model only.
 import { spawnSync } from "node:child_process";
-import { lstatSync } from "node:fs";
+import { closeSync, constants, fstatSync, lstatSync, openSync, readSync } from "node:fs";
 import { devNull } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import {
   DEFAULT_API_URL,
   DEFAULT_BASE,
@@ -20,7 +20,7 @@ import {
 import type { Policy } from "@aletha/core";
 import { decisionAccess } from "../decide/index.ts";
 import { EVIDENCE_RUN_ENV } from "../evidence/index.ts";
-import { DEFAULT_POLICY_PATH, readPolicyFile } from "../policy/index.ts";
+import { DEFAULT_POLICY_PATH } from "../policy/index.ts";
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -58,6 +58,11 @@ export interface TrustPurpose<P extends Policy> {
   readonly optIn: string;
   /** The base policy as this caller's opt-in, by its `decisionModel`; or why it is none. */
   readonly opts: (base: Policy) => P | ScreenRefusal;
+  /**
+   * Why a base policy file that is no valid policy does not opt in, judged by its JSON value
+   * (undefined when it is none); null leaves the refusal of an invalid policy.
+   */
+  readonly invalid?: (raw: unknown) => ScreenRefusal | null;
 }
 
 /** Why a trusted run is refused before anything private is read or requested, and how to go on. */
@@ -139,6 +144,26 @@ const TARGET = {
 /** One git call: its exit status (null: it could not run) and stdout. */
 export type Git = (args: readonly string[]) => { readonly status: number | null; stdout: string };
 
+/** Whether `error` is a failed file system call, which carries an error code (and a path). */
+export const fsFailure = (error: unknown): boolean =>
+  error instanceof Error && typeof (error as NodeJS.ErrnoException).code === "string";
+
+/** At most `cap` bytes of `fd` up to its end; null once one more is there, read no further. */
+export function boundedRead(fd: number, cap: number): Buffer | null {
+  const buffer = Buffer.alloc(cap + 1);
+  let size = 0;
+  let read = -1;
+  while (read !== 0 && size <= cap) {
+    read = readSync(fd, buffer, size, buffer.length - size, null);
+    size += read;
+  }
+  return size > cap ? null : buffer.subarray(0, size);
+}
+
+/** Opens `path` to read, never through a final link and never waiting on a pipe. */
+export const openNoFollow = (path: string): number =>
+  openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+
 /** What a capture may use: the repository, its git, and what the trusted policy says. */
 export interface ScreenAccess {
   readonly top: string;
@@ -150,7 +175,7 @@ export interface ScreenAccess {
 
 /**
  * Git in `cwd` without any inherited variable but the ones that find it, without system or global
- * config, replace refs, lazy fetches or transports.
+ * config, replace refs, lazy fetches, transports or a file system monitor the repository names.
  */
 function gitIn(cwd: string, env: Env): Git {
   const kept: Record<string, string> = {};
@@ -171,14 +196,15 @@ function gitIn(cwd: string, env: Env): Git {
   };
   return (args) => {
     const options = ["--no-replace-objects", "-c", "safe.bareRepository=explicit"];
-    const result = spawnSync("git", [...options, ...args], {
+    const result = spawnSync("git", [...options, "-c", "core.fsmonitor=false", ...args], {
       cwd,
       env: gitEnv,
       encoding: "utf8",
       maxBuffer: 2 * POLICY_CAP,
       stdio: ["ignore", "pipe", "ignore"],
     });
-    return { status: result.error === undefined ? result.status : null, stdout: result.stdout };
+    const ran = result.error === undefined;
+    return { status: ran ? result.status : null, stdout: ran ? result.stdout : "" };
   };
 }
 
@@ -203,22 +229,72 @@ function policyBlob(git: Git, commit: string): string | null {
   return entry && Number(size) <= POLICY_CAP ? blob : null;
 }
 
+/** The JSON value of `text`, undefined when it is none. */
+function jsonOf(text: string): unknown {
+  try {
+    return JSON.parse(text) as unknown;
+  } catch (error) {
+    if (error instanceof SyntaxError) return undefined;
+    throw error;
+  }
+}
+
+/** `raw` as a valid policy; null when it is none. */
+function policyOf(raw: unknown): Policy | null {
+  try {
+    return parsePolicy(raw);
+  } catch (error) {
+    if (error instanceof PolicyError) return null;
+    throw error;
+  }
+}
+
+/** A committed policy file: its JSON value (undefined: none) and that as a policy (null: none). */
+interface Committed {
+  readonly raw: unknown;
+  readonly policy: Policy | null;
+}
+
 /**
  * The policy committed on the full ref `ref`, read as git objects: `"no ref"` when the ref names
- * no commit, `"no policy"` when that commit holds no valid policy as a regular file.
+ * no commit; a null `policy` when that commit holds no valid policy as a regular file.
  */
-function committedPolicy(git: Git, ref: string): Policy | "no ref" | "no policy" {
+function committedPolicy(git: Git, ref: string): Committed | "no ref" {
   const found = git(["show-ref", "--verify", "--hash", ref]);
   const commit = found.stdout.trim();
   if (found.status !== 0 || !OID.test(commit)) return "no ref";
   const blob = policyBlob(git, commit);
   const text = blob === null ? null : git(["cat-file", "blob", blob]);
-  if (text?.status !== 0) return "no policy";
+  if (text?.status !== 0) return { raw: undefined, policy: null };
+  const raw = jsonOf(text.stdout);
+  return { raw, policy: policyOf(raw) };
+}
+
+/**
+ * The work tree's policy, read only as `.aletha/policy.json` in a folder that is no link, opened
+ * without following a link as a regular file with one name within `POLICY_CAP`, so never through
+ * an alias of another file; null when it is not that or no valid policy.
+ */
+function workTreePolicy(top: string): Policy | null {
+  const folder = lstatSync(join(top, dirname(DEFAULT_POLICY_PATH)), { throwIfNoEntry: false });
+  if (folder?.isDirectory() !== true) return null;
+  const fd = openNoFollow(join(top, DEFAULT_POLICY_PATH));
   try {
-    return parsePolicy(JSON.parse(text.stdout));
+    const entry = fstatSync(fd);
+    const bytes = entry.isFile() && entry.nlink === 1 ? boundedRead(fd, POLICY_CAP) : null;
+    return bytes === null ? null : policyOf(jsonOf(bytes.toString("utf8")));
+  } finally {
+    closeSync(fd);
+  }
+}
+
+/** `read()`, or null when a file system call of it fails. */
+function unlessFailed<T>(read: () => T): T | null {
+  try {
+    return read();
   } catch (error) {
-    if (error instanceof PolicyError || error instanceof SyntaxError) return "no policy";
-    throw error;
+    if (!fsFailure(error)) throw error;
+    return null;
   }
 }
 
@@ -255,19 +331,36 @@ function originRepo(git: Git, policy: Policy): string | null {
   return repo !== "" && named.toLowerCase() === repo.toLowerCase() ? named : null;
 }
 
+/** Whether `policy` lists its own file in `protectedPaths`; a pattern too large to match does not. */
+function protectsItself(policy: Policy): boolean {
+  try {
+    return protectedFiles([DEFAULT_POLICY_PATH], policy.protectedPaths).length > 0;
+  } catch (error) {
+    if (error instanceof SyntaxError || error instanceof RangeError) return false;
+    throw error;
+  }
+}
+
 /** The policy on `DEFAULT_BASE` as the opt-in of `purpose`; or why it is none. */
 function optedIn<P extends Policy>(
-  base: Policy | "no ref" | "no policy",
+  base: Committed | "no ref",
   purpose: TrustPurpose<P>,
   texts: Refusals,
 ): P | ScreenRefusal {
   if (base === "no ref") return refusal(texts.base);
-  if (base === "no policy") return refusal(texts.policy);
-  if (protectedFiles([DEFAULT_POLICY_PATH], base.protectedPaths).length === 0) {
-    return refusal(texts.unprotected);
-  }
-  if (base.tracker?.adapter === "local") return refusal(texts.tracker);
-  return purpose.opts(base);
+  const { raw, policy } = base;
+  if (policy === null) return purpose.invalid?.(raw) ?? refusal(texts.policy);
+  if (!protectsItself(policy)) return refusal(texts.unprotected);
+  if (policy.tracker?.adapter === "local") return refusal(texts.tracker);
+  return purpose.opts(policy);
+}
+
+/** The checked base policy and the work tree's own. */
+interface TrustedPolicies<P extends Policy> {
+  /** The policy committed on `DEFAULT_BASE`, checked to opt in to the caller's purpose. */
+  readonly policy: P;
+  /** The work tree's policy, read without following an alias, with the same `decisionModel`. */
+  readonly workTree: Policy;
 }
 
 /** The trusted base policy of the work tree `top`, checked to opt in; or why it does not. */
@@ -276,27 +369,26 @@ function trustedPolicy<P extends Policy>(
   git: Git,
   purpose: TrustPurpose<P>,
   texts: Refusals,
-): P | ScreenRefusal {
+): TrustedPolicies<P> | ScreenRefusal {
   const policyFile = join(top, DEFAULT_POLICY_PATH);
-  if (lstatSync(policyFile, { throwIfNoEntry: false }) === undefined) {
-    return refusal(texts.local);
-  }
+  const present = unlessFailed(() => lstatSync(policyFile, { throwIfNoEntry: false }));
+  if (present === null) return refusal(texts.invalid);
+  if (present === undefined) return refusal(texts.local);
   const base = optedIn(committedPolicy(git, DEFAULT_BASE), purpose, texts);
   if ("refused" in base) return base;
   const main = committedPolicy(git, MAIN);
-  if (typeof main === "string") return refusal(texts.noMain);
-  if (!sameModel(main.decisionModel, base.decisionModel)) return refusal(texts.main);
-  const worked = readPolicyFile(policyFile);
-  if (!("policy" in worked)) return refusal(texts.invalid);
-  return sameModel(worked.policy.decisionModel, base.decisionModel) ? base : refusal(texts.changed);
+  if (main === "no ref" || main.policy === null) return refusal(texts.noMain);
+  if (!sameModel(main.policy.decisionModel, base.decisionModel)) return refusal(texts.main);
+  const workTree = unlessFailed(() => workTreePolicy(top));
+  if (workTree === null) return refusal(texts.invalid);
+  const same = sameModel(workTree.decisionModel, base.decisionModel);
+  return same ? { policy: base, workTree } : refusal(texts.changed);
 }
 
-/** What a trusted run may rely on: its work tree, git there, the checked base policy, origin. */
-export interface TrustedRepository<P extends Policy> {
+/** What a trusted run may rely on: its work tree, git there, the checked policies, origin. */
+export interface TrustedRepository<P extends Policy> extends TrustedPolicies<P> {
   readonly top: string;
   readonly git: Git;
-  /** The policy committed on `DEFAULT_BASE`, checked to opt in to the caller's purpose. */
-  readonly policy: P;
   /** `<owner>/<name>` of the policy's `board.repo` as the `origin` remote names it. */
   readonly repo: string;
 }
@@ -319,13 +411,14 @@ export function trustedRepository<P extends Policy>(
   const context = contextRefusal(env, texts);
   if (context !== null) return context;
   const found = gitIn(cwd, env)(["rev-parse", "--show-toplevel"]);
-  const top = found.stdout.trim();
+  // Only git's line end goes: a folder name may end in a space, and a trimmed one is another.
+  const top = found.stdout.endsWith("\n") ? found.stdout.slice(0, -1) : found.stdout;
   if (found.status !== 0 || top === "") return refusal(texts.tree);
   const git = gitIn(top, env);
-  const policy = trustedPolicy(top, git, purpose, texts);
-  if ("refused" in policy) return policy;
-  const repo = originRepo(git, policy);
-  return repo === null ? refusal(texts.origin) : { top, git, policy, repo };
+  const policies = trustedPolicy(top, git, purpose, texts);
+  if ("refused" in policies) return policies;
+  const repo = originRepo(git, policies.policy);
+  return repo === null ? refusal(texts.origin) : { top, git, repo, ...policies };
 }
 
 /**

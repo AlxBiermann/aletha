@@ -11,7 +11,7 @@ import { CORRECTIONS_PATH, transcriptCandidates } from "@aletha/core";
 import type { Correction, Policy, TranscriptCandidate } from "@aletha/core";
 import { DEFAULT_POLICY_PATH } from "../policy/index.ts";
 import { CorrectFailure, queueIn, readQueue } from "./queue.ts";
-import { trustedRepository } from "./screen-access.ts";
+import { fsFailure, trustedRepository } from "./screen-access.ts";
 import type { ScreenRefusal, TrustPurpose } from "./screen-access.ts";
 import { SESSION_FOLDER, readSession, sessionName } from "./transcript-file.ts";
 
@@ -25,8 +25,8 @@ export interface TranscriptInputOptions {
   readonly cwd: string;
   /** The caller's environment: what says CI, gate or proof run, and where git is. Nothing else. */
   readonly env: Readonly<Record<string, string | undefined>>;
-  /** Explicit consent, for this call only, to read the one session `session` names. */
-  readonly consent: boolean;
+  /** Explicit consent, for this call only, to read the one session `session` names: `true`. */
+  readonly consent?: boolean | undefined;
   /** The session file's basename in `.aletha/.cache/corrections/`, ending in `.json`. */
   readonly session?: string | undefined;
 }
@@ -54,17 +54,32 @@ export type TranscriptInputRefusal = ScreenRefusal;
 
 const OPT_IN = `opt in on main: a reviewed change to ${DEFAULT_POLICY_PATH} that names a local decisionModel on a loopback baseUrl and lists the file in protectedPaths`;
 
+const NONLOCAL = {
+  refused: 'L-4 runs locally: set decisionModel.provider to "local"',
+  fix: OPT_IN,
+};
+
 const isLocal = (policy: Policy): policy is LocalPolicy =>
   policy.decisionModel?.provider === "local";
 
-/** L-4's opt-in: a local decision model only, never a hosted one, whatever access it has. */
+/** The member `key` of `value` when that is an object, else undefined. */
+const member = (value: unknown, key: string): unknown =>
+  typeof value === "object" && value !== null ? (value as Record<string, unknown>)[key] : undefined;
+
+/**
+ * L-4's opt-in: a local decision model only, never a hosted one, whatever access it has. A base
+ * policy file that is invalid but names a `decisionModel` with another or no provider gets the
+ * same nonlocal refusal; it stays refused either way.
+ */
 const LOCAL: TrustPurpose<LocalPolicy> = {
   verb: "prepare",
   optIn: OPT_IN,
-  opts: (base) =>
-    isLocal(base)
-      ? base
-      : { refused: 'L-4 runs locally: set decisionModel.provider to "local"', fix: OPT_IN },
+  opts: (base) => (isLocal(base) ? base : NONLOCAL),
+  invalid: (raw) => {
+    const model = member(raw, "decisionModel");
+    const other = typeof model === "object" && model !== null;
+    return other && member(model, "provider") !== "local" ? NONLOCAL : null;
+  },
 };
 
 const QUEUE_FIX = `keep ${CORRECTIONS_PATH} a regular file with one name in the work tree's own ${dirname(CORRECTIONS_PATH)}/ folder`;
@@ -73,6 +88,10 @@ const REFUSED = {
   consent: {
     refused: "no explicit consent to read a private session",
     fix: `consent for this run only, naming one session file in ${SESSION_FOLDER}/`,
+  },
+  tracker: {
+    refused: `local task mode: tracker.adapter is "local" in the work tree's ${DEFAULT_POLICY_PATH}`,
+    fix: `prepare with the policy main has: git restore --source refs/remotes/origin/main ${DEFAULT_POLICY_PATH}`,
   },
   alias: {
     refused: `${CORRECTIONS_PATH} is a link, has more than one name or is not a regular file`,
@@ -122,8 +141,7 @@ function queueSnapshot(top: string): TranscriptQueue | ScreenRefusal {
   try {
     return readStandardQueue(top);
   } catch (error) {
-    const code = error instanceof Error ? (error as NodeJS.ErrnoException).code : undefined;
-    if (code === undefined) throw error;
+    if (!fsFailure(error)) throw error;
     return REFUSED.queue;
   }
 }
@@ -139,21 +157,23 @@ function frozen<T>(value: T): T {
 
 /**
  * Prepares one private session for local-only analysis, or says why not, in this order: explicit
- * `consent`; one `session` basename ending in `.json`; `trustedRepository`, whose base policy
- * must name a local decision model (the nonlocal refusal comes before any other model check,
- * and no access, key or endpoint is tried); the standard queue, no alias, valid; the session in
- * the private cache, checked by `readSession`. Releases one deeply frozen snapshot binding the
- * work tree, that policy, the queue's revision and entries, and the session's candidates; a
- * refusal releases nothing.
+ * `consent` (exactly `true`); one `session` basename ending in `.json`; `trustedRepository`,
+ * whose base policy must name a local decision model (the nonlocal refusal comes before any
+ * other model check, and no access, key or endpoint is tried); no local tracker in the work
+ * tree's policy either; the standard queue, no alias, valid; the session in the private cache,
+ * checked by `readSession`. Releases one deeply frozen snapshot binding the work tree, that
+ * policy, the queue's revision and entries, and the session's candidates; a refusal releases
+ * nothing.
  */
 export function prepareTranscriptInput(
   options: TranscriptInputOptions,
 ): TranscriptInput | TranscriptInputRefusal {
-  if (!options.consent) return REFUSED.consent;
+  if (options.consent !== true) return REFUSED.consent;
   const name = sessionName(options.session);
   if (typeof name !== "string") return name;
   const trusted = trustedRepository(options.cwd, options.env, LOCAL);
   if ("refused" in trusted) return trusted;
+  if (trusted.workTree.tracker?.adapter === "local") return REFUSED.tracker;
   const queue = queueSnapshot(trusted.top);
   if ("refused" in queue) return queue;
   const session = readSession(trusted.top, trusted.git, name);

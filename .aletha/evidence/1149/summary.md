@@ -1,40 +1,38 @@
 ## Summary
 
-The ticket asked for the read-only step that comes before local-only conversation analysis (L-4):
-read one private, already normalized session file only with explicit consent and a trusted local
-model. The CLI package now exports `prepareTranscriptInput`. Before it reads anything private, it
-checks the same trusted opt-in on `origin/main` as the private review capture and accepts only
-`decisionModel.provider: "local"`. Then it reads the standard queue and the one named session into
-a frozen in-memory snapshot. No command, hook, gate or skill calls it yet, so nothing changes
-for a user of the repo today.
+The ticket asked for the read-only step before local-only conversation analysis (L-4): read one
+private, already normalized session file only with explicit consent and a trusted local model. The
+CLI package now exports `prepareTranscriptInput`. Before any private read, it runs the trusted
+opt-in checks of the private review capture and accepts only `decisionModel.provider: "local"`.
+Then it reads the standard queue and the named session into a frozen in-memory snapshot. No
+command, hook, gate or skill calls it yet, so nothing changes for a user of the repo today.
 
 ## Changes
 
-- Each call needs `consent: true` and one session basename ending in `.json` in
-  `.aletha/.cache/corrections/`. There is no default or folder listing, and paths, URLs, `~`, `-`
-  and traversal are refused.
-- Trust checks run before the queue or cache is opened: no proof run, gate or CI, and no local
-  task mode. The policy on `origin/main` must protect itself, the same `decisionModel` must be on
-  `main` and in the work tree, and `origin` must be the policy's repository. A missing or hosted
-  provider gets `L-4 runs locally: set decisionModel.provider to "local"`, with no key lookup,
-  probe or fetch.
-- The loopback rule is the policy grammar of #228: literal `127.0.0.1`, `localhost` or `[::1]`.
-  Any other host, credentials, a path, a query or port 0 makes the policy invalid, and nothing is
-  contacted.
-- The session file must be untracked, git-ignored, owned by you with mode 600, a regular file
-  with one name and no link on its path. It is opened once without following links and checked
-  again as opened. Reading stops after 1,048,576 bytes, decodes strict UTF-8 and parses the whole
-  session.
-- The standard queue is read with the shared reader; a missing queue counts as empty. A linked or
+- Each call needs `consent: true` (exactly `true`) and one session basename ending in `.json` in
+  `.aletha/.cache/corrections/`. There is no default or folder listing; paths, URLs, `~`, `-` and
+  traversal are refused.
+- Trust checks run before the queue or cache is opened: no proof run, gate or CI, and no local task
+  mode, not even a local tracker set only in the work tree. The policy on `origin/main` must
+  protect itself, `main` and the work tree must have the same `decisionModel`, and `origin` must be
+  the policy's repository.
+- A missing or hosted provider, including an invalid policy with no provider, gets `L-4 runs
+  locally: set decisionModel.provider to "local"`. Nothing looks up a key, sends a probe or
+  fetches.
+- Loopback follows #228's policy grammar: literal `127.0.0.1`, `localhost` or `[::1]`. Any other
+  host, credentials, a path, a query or port 0 makes the policy invalid; nothing is contacted.
+- The session must be untracked in every letter case, git-ignored, owned by you with no group or
+  other permissions, and a regular file with one name and no link on its path. It is opened once
+  without following links and checked again as opened. Reading stops after 1,048,576 bytes,
+  requires strict UTF-8 and parses the whole session.
+- The standard queue is read with the shared reader, and a missing queue is empty. A linked or
   hard-linked queue, an invalid line, or a bad session refuses the whole run.
 - The snapshot is deeply frozen: work tree, checked policy, queue revision (`sha256:`) and entries,
-  and the candidates. It holds no client or credential, and refusals use fixed texts that never
-  quote names, paths, IDs, policy values or errors.
-- `screen-access.ts` now has the shared `trustedRepository`. The capture's refusal order and texts
-  are unchanged, and its tests and drive still pass.
-- `docs/architecture/correction-loop.md` documents the lifecycle, trust assumptions and the
-  operator's job: trust the loopback service and remove the file. The four covering feature maps
-  record their unchanged re-drives.
+  and candidates. It holds no client or credential. Refusals use fixed texts that never quote
+  names, paths, IDs, policy values or errors.
+- `screen-access.ts` now shares `trustedRepository`. The capture keeps its refusal order and texts;
+  its tests and `correct-fetch` drive pass. The correction-loop doc describes lifecycle, trust and
+  operator duties; the four covering maps record unchanged re-drives.
 
 ## After merge
 
@@ -42,14 +40,19 @@ none
 
 ## Risks and deviations
 
-- Node has no `openat`. A folder on the path that is swapped between the link checks and the open
-  is not detected unless the opened file also changes identity. The file itself is checked as the
-  opened object.
-- Whatever listens on the loopback port is trusted: the operator runs that service. The session
-  file stays until its owner removes it; preparing never deletes it.
-- The queue is read with the shared reader, which follows a link. The preparation refuses a link
-  or second name with `lstat` before reading and compares identity afterwards, so a swap during
-  the read is refused rather than prevented.
+- The shared checks became stricter for `correct fetch --with-review-context` too. A work-tree policy
+  that is a link or has another name is refused as `is not valid`. A git `core.fsmonitor` no longer
+  runs. A work-tree path ending in a space is kept, and an unmatchable huge protected glob counts as
+  unprotected.
+- Node has no `openat`. A folder on the path swapped between link checks and open is detected only
+  if the opened file's identity changes. The session itself is checked as opened.
+- The loopback service is trusted; the local operator runs it. The session file stays until its
+  owner removes it, because preparing never deletes it.
+- The shared queue reader follows links. Preparation refuses a link or second name with `lstat`
+  before reading, then compares identity afterwards, so a swap during the read is refused rather
+  than prevented.
+- On a case-sensitive file system, a session whose name differs only in case from a tracked file is
+  also refused as tracked.
 
 ## Untested until merge
 

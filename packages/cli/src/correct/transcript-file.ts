@@ -4,7 +4,7 @@
 // parsed whole. Nothing here writes, copies, deletes or opens it again, or opens anything it
 // names; no refusal quotes its name, path, text or an error message.
 // docs/architecture/correction-loop.md, "Private session input".
-import { closeSync, constants, fstatSync, lstatSync, openSync, readSync } from "node:fs";
+import { closeSync, fstatSync, lstatSync } from "node:fs";
 import type { Stats } from "node:fs";
 import { dirname, join } from "node:path";
 import {
@@ -14,6 +14,7 @@ import {
   parseTranscriptSession,
 } from "@aletha/core";
 import type { TranscriptSession } from "@aletha/core";
+import { boundedRead, fsFailure, openNoFollow } from "./screen-access.ts";
 import type { Git, ScreenRefusal } from "./screen-access.ts";
 
 /** The private corrections cache, relative to the work tree; git ignores `.aletha/.cache/`. */
@@ -74,10 +75,13 @@ function realFolders(top: string): boolean {
   return true;
 }
 
-/** Why `rel` is no private place: a folder on the way, tracked by git or not ignored. */
+/**
+ * Why `rel` is no private place: a folder on the way, tracked by git in any case (on a
+ * case-insensitive file system another case names the same file) or not ignored.
+ */
 function placeRefusal(top: string, git: Git, rel: string): Reason | null {
   if (!realFolders(top)) return REFUSED.folder;
-  if (git(["ls-files", "--error-unmatch", "--", `:(literal)${rel}`]).status !== 1) {
+  if (git(["ls-files", "--error-unmatch", "--", `:(literal,icase)${rel}`]).status !== 1) {
     return REFUSED.tracked;
   }
   return git(["check-ignore", "-q", "--no-index", "--", rel]).status === 0 ? null : REFUSED.ignored;
@@ -93,30 +97,18 @@ function fileRefusal(entry: Stats | undefined): Reason | null {
   return own ? null : REFUSED.shared;
 }
 
-/** At most `TRANSCRIPT_MAX_BYTES` bytes of `fd` up to its end; null once one more is there. */
-function bounded(fd: number): Buffer | null {
-  const buffer = Buffer.alloc(TRANSCRIPT_MAX_BYTES + 1);
-  let size = 0;
-  let read = -1;
-  while (read !== 0 && size <= TRANSCRIPT_MAX_BYTES) {
-    read = readSync(fd, buffer, size, buffer.length - size, null);
-    size += read;
-  }
-  return size > TRANSCRIPT_MAX_BYTES ? null : buffer.subarray(0, size);
-}
-
 /**
  * The bytes of `path`, opened once without following a link and checked to be the object
  * `entry` describes, the same private regular file, unchanged while it was read.
  */
 function openedBytes(path: string, entry: Stats): Buffer | Reason {
-  const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  const fd = openNoFollow(path);
   try {
     const opened = fstatSync(fd);
     if (opened.dev !== entry.dev || opened.ino !== entry.ino) return REFUSED.changed;
     const refused = fileRefusal(opened);
     if (refused !== null) return refused;
-    const bytes = bounded(fd);
+    const bytes = boundedRead(fd, TRANSCRIPT_MAX_BYTES);
     if (bytes === null) return REFUSED.size;
     const after = fstatSync(fd);
     const same = after.size === bytes.length && after.mtimeMs === opened.mtimeMs;
@@ -167,8 +159,7 @@ export function readSession(
     const bytes = openedBytes(path, entry);
     return Buffer.isBuffer(bytes) ? parsed(bytes) : refusal(bytes);
   } catch (error) {
-    const code = error instanceof Error ? (error as NodeJS.ErrnoException).code : undefined;
-    if (code === undefined) throw error;
+    if (!fsFailure(error)) throw error;
     return refusal(REFUSED.unreadable);
   }
 }

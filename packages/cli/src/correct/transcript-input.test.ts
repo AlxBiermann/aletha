@@ -15,7 +15,7 @@ import {
 } from "node:fs";
 import { createServer } from "node:net";
 import type { AddressInfo } from "node:net";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import {
   TRANSCRIPT_MAX_BYTES,
@@ -29,12 +29,14 @@ import { initScratchGit } from "../testing/index.ts";
 import { prepareTranscriptInput } from "./index.ts";
 import type { TranscriptInput, TranscriptInputOptions, TranscriptInputRefusal } from "./index.ts";
 
-/** Access traps: every path the code under test looks at or writes, and the bytes it reads. */
+/** Access traps: every path the code under test looks at, opens or writes, and what it reads. */
 const trap = vi.hoisted(() => ({
   on: false,
   touched: [] as string[],
+  opens: [] as string[],
   writes: [] as string[],
-  bytesRead: 0,
+  fds: new Map<number, string>(),
+  bytes: [] as [string, number][],
   beforeOpen: undefined as ((path: string) => void) | undefined,
 }));
 
@@ -60,16 +62,18 @@ vi.mock(import("node:fs"), async (importOriginal) => {
       "writes",
     ),
     openSync: ((path, flags, mode) => {
-      if (trap.on) {
-        trap.touched.push(shown(path));
-        if (typeof flags !== "number" || (flags & writing) !== 0) trap.writes.push(shown(path));
-        trap.beforeOpen?.(shown(path));
-      }
-      return fs.openSync(path, flags, mode);
+      if (!trap.on) return fs.openSync(path, flags, mode);
+      trap.touched.push(shown(path));
+      trap.opens.push(shown(path));
+      if (typeof flags !== "number" || (flags & writing) !== 0) trap.writes.push(shown(path));
+      trap.beforeOpen?.(shown(path));
+      const fd = fs.openSync(path, flags, mode);
+      trap.fds.set(fd, shown(path));
+      return fd;
     }) as typeof fs.openSync,
-    readSync: ((...args: Parameters<typeof fs.readSync>) => {
-      const read = fs.readSync(...args);
-      if (trap.on) trap.bytesRead += read;
+    readSync: ((fd: number, ...rest: [NodeJS.ArrayBufferView, number, number, null]) => {
+      const read = fs.readSync(fd, ...rest);
+      if (trap.on) trap.bytes.push([trap.fds.get(fd) ?? "(unknown)", read]);
       return read;
     }) as typeof fs.readSync,
   };
@@ -85,21 +89,26 @@ const SESSION_ID = "0f8e2c4a-7b1d-4e3f-9a2b-5c6d7e8f9a0b";
 const BASE = "refs/remotes/origin/main";
 const OPT_IN =
   "opt in on main: a reviewed change to .aletha/policy.json that names a local decisionModel on a loopback baseUrl and lists the file in protectedPaths";
-const NONLOCAL = {
-  refused: 'L-4 runs locally: set decisionModel.provider to "local"',
-  fix: OPT_IN,
-};
-const NO_POLICY = { refused: `no valid .aletha/policy.json committed on ${BASE}`, fix: OPT_IN };
+const no = (refused: string, fix = OPT_IN) => ({ refused, fix });
+const NONLOCAL = no('L-4 runs locally: set decisionModel.provider to "local"');
+const NO_POLICY = no(`no valid .aletha/policy.json committed on ${BASE}`);
 const NAME_FIX = `name one session file in ${CACHE}/ by its basename, ending in .json`;
 const SHELL = "prepare from an ordinary shell";
-const no = (refused: string, fix = OPT_IN) => ({ refused, fix });
-/** The only variables the preparation may read of the environment it is given. */
-const ALLOWED = new Set(
-  "PATH SYSTEMROOT TMPDIR TEMP TMP ALETHA_EVIDENCE_RUN ALETHA_GATE_JUDGE ALETHA_GATE_ROOT CI GITHUB_ACTIONS".split(
-    " ",
-  ),
+const RESTORE = `prepare with the policy main has: git restore --source ${BASE} ${POLICY_PATH}`;
+const INVALID_TREE = no(
+  `the work tree's ${POLICY_PATH} is not valid`,
+  `check it from the work tree root: aletha policy check ${POLICY_PATH}`,
 );
-const CREDENTIAL = /KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL/i;
+const LOCAL_MODE = no(
+  `local task mode: the work tree has no ${POLICY_PATH}`,
+  "prepare only in a tracked setup whose policy is committed on main",
+);
+/** The only variables the preparation may read of the environment it is given. */
+const ALLOWED_NAMES =
+  "PATH SYSTEMROOT TMPDIR TEMP TMP ALETHA_EVIDENCE_RUN ALETHA_GATE_JUDGE ALETHA_GATE_ROOT CI GITHUB_ACTIONS";
+const ALLOWED = new Set(ALLOWED_NAMES.split(" "));
+/** What a preparation never looks up in its process environment: credentials and homes. */
+const FORBIDDEN = /KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL|HOME|USERPROFILE/i;
 
 const contacts: string[] = [];
 const server = createServer((socket) => {
@@ -110,11 +119,8 @@ await new Promise<void>((resolve) => {
   server.listen(0, "127.0.0.1", resolve);
 });
 const PORT = (server.address() as AddressInfo).port;
-const LOCAL = {
-  provider: "local",
-  model: "kev-latest",
-  baseUrl: `http://127.0.0.1:${String(PORT)}/`,
-};
+const BASE_URL = `http://127.0.0.1:${String(PORT)}/`;
+const LOCAL = { provider: "local", model: "kev-latest", baseUrl: BASE_URL };
 const HOSTED = { provider: "typesafe", model: "jev-1.14.0" };
 const POLICY = {
   schema: 1,
@@ -175,9 +181,13 @@ const GIT_ENV: NodeJS.ProcessEnv = {
   GIT_COMMITTER_EMAIL: "t@example.invalid",
 };
 
-/** `script` in `dir`; `$C` is the private cache, `$S` the session in it, `$Q` the queue. */
+/**
+ * `script` in `dir`; `$C` is the private cache, `$S` the session in it, `$V` the session's name in
+ * other letter case, `$Q` the queue.
+ */
 function sh(dir: string, script: string): void {
-  const env = { ...GIT_ENV, C: CACHE, S: `${CACHE}/${SESSION}`, Q: QUEUE_PATH };
+  const names = { C: CACHE, S: `${CACHE}/${SESSION}`, V: SESSION.toUpperCase(), Q: QUEUE_PATH };
+  const env = { ...GIT_ENV, ...names };
   const result = spawnSync("sh", ["-c", script], { cwd: dir, env, encoding: "utf8" });
   if (result.status !== 0) throw new Error(`${script}: ${result.stderr}`);
 }
@@ -209,6 +219,8 @@ interface Setup {
   readonly queue?: string | null;
   /** Without `refs/remotes/origin/main`. */
   readonly noRef?: true;
+  /** Run by `sh` once the session is in place. */
+  readonly script?: string;
 }
 
 /** A scratch repository opted in on `origin/main`, with an owner-only private session. */
@@ -235,6 +247,7 @@ function repo(setup: Setup = {}): string {
   if (setup.tree === null) rmSync(join(dir, POLICY_PATH));
   else if (setup.tree !== undefined) write(dir, POLICY_PATH, json(setup.tree));
   putSession(dir);
+  if (setup.script !== undefined) sh(dir, setup.script);
   return dir;
 }
 
@@ -257,11 +270,17 @@ function tree(dir: string, at = ""): string[] {
     });
 }
 
+const isPrivate = (path: string) => path.includes("/.cache/") || path.endsWith(QUEUE_PATH);
+
 interface Run {
   readonly result: TranscriptInput | TranscriptInputRefusal;
   readonly touched: readonly string[];
+  readonly opens: readonly string[];
   readonly writes: readonly string[];
-  readonly bytesRead: number;
+  /** Each `readSync` as the path its descriptor was opened with and the bytes it returned. */
+  readonly bytes: readonly (readonly [string, number])[];
+  /** The bytes read from the private cache. */
+  readonly privateBytes: number;
   readonly envReads: ReadonlySet<string>;
   readonly processReads: ReadonlySet<string>;
 }
@@ -281,12 +300,14 @@ function prepare(cwd: string, options: Partial<TranscriptInputOptions> = {}, ext
   const scrubbed = { PATH: process.env.PATH, HOME: home, ALETHA_HOME: home, ...extra };
   const env = recording(scrubbed, envReads);
   const real = process.env;
-  Object.assign(trap, { on: true, touched: [], writes: [], bytesRead: 0 });
-  process.env = recording(real, processReads);
+  Object.assign(trap, { on: true, touched: [], opens: [], writes: [], bytes: [] });
+  process.env = recording({ PATH: real.PATH }, processReads);
   try {
     const call = { cwd, env, consent: true, session: SESSION, ...options };
     const result = prepareTranscriptInput(call);
-    return { result, ...trap, envReads, processReads };
+    const { touched, opens, writes, bytes } = trap;
+    const privateBytes = bytes.reduce((sum, [path, n]) => sum + (isPrivate(path) ? n : 0), 0);
+    return { result, touched, opens, writes, bytes, privateBytes, envReads, processReads };
   } finally {
     process.env = real;
     trap.on = false;
@@ -294,14 +315,14 @@ function prepare(cwd: string, options: Partial<TranscriptInputOptions> = {}, ext
   }
 }
 
-const isPrivate = (path: string) => path.includes("/.cache/") || path.endsWith(QUEUE_PATH);
-
-/** Nothing written, no credential looked up, no input, value or path quoted in a refusal. */
+/** Nothing written, no credential or home looked up, no input, value or path in a refusal. */
 function quiet(run: Run, dir: string, before: readonly string[]): void {
   expect(run.writes).toEqual([]);
   expect(tree(dir)).toEqual(before);
+  const home = (path: string) => path.startsWith(homedir()) && !path.startsWith(tmpdir());
+  expect(run.touched.filter(home)).toEqual([]);
   expect([...run.envReads].filter((name) => !ALLOWED.has(name))).toEqual([]);
-  expect([...run.processReads].filter((name) => CREDENTIAL.test(name))).toEqual([]);
+  expect([...run.processReads].filter((name) => FORBIDDEN.test(name))).toEqual([]);
   if (!("refused" in run.result)) return;
   const shown = `${run.result.refused}\n${run.result.fix}`;
   for (const secret of [MARKER, "7f3a91", SESSION_ID, dir, tmpdir(), "kev-", `:${String(PORT)}`]) {
@@ -315,15 +336,16 @@ function refusedEarly(dir: string, expected: object, options = {}, extra = {}): 
   const run = prepare(dir, options, extra);
   expect(run.result).toEqual(expected);
   expect(run.touched.filter(isPrivate)).toEqual([]);
-  expect(run.bytesRead).toBe(0);
+  expect(run.privateBytes).toBe(0);
   quiet(run, dir, before);
   return run;
 }
 
-/** Refused with the reason `refused` and nothing released or written. */
+/** Refused with the reason `refused`, a refusal and nothing else, and nothing written. */
 function refusedAs(dir: string, refused: string): Run {
   const before = tree(dir);
   const run = prepare(dir);
+  expect(Object.keys(run.result).sort()).toEqual(["fix", "refused"]);
   expect(run.result).toMatchObject({ refused });
   quiet(run, dir, before);
   return run;
@@ -335,36 +357,35 @@ function prepared(run: Run): TranscriptInput {
 }
 
 describe("before private session access", () => {
-  const changed = no(
-    `the work tree's decisionModel differs from the one on ${BASE}`,
-    `prepare with the policy main has: git restore --source ${BASE} ${POLICY_PATH}`,
-  );
+  const changed = no(`the work tree's decisionModel differs from the one on ${BASE}`, RESTORE);
   const model = (change: object) => ({ ...WITH_LOCAL, decisionModel: { ...LOCAL, ...change } });
+  const unprotected = no(`${POLICY_PATH} is not in protectedPaths on ${BASE}`);
+  const consent = no(
+    "no explicit consent to read a private session",
+    `consent for this run only, naming one session file in ${CACHE}/`,
+  );
+  const huge = [`${"x".repeat(100_000)}${MARKER}`, POLICY_PATH];
+  const noProvider = { model: "kev-latest", baseUrl: BASE_URL };
   const cases: Record<string, [Setup, object, Partial<TranscriptInputOptions>?]> = {
-    "withheld opt-in": [
-      {},
-      no(
-        "no explicit consent to read a private session",
-        `consent for this run only, naming one session file in ${CACHE}/`,
-      ),
-      { consent: false },
-    ],
+    "withheld opt-in": [{}, consent, { consent: false }],
+    "opt-in given as text": [{}, consent, { consent: "true" as unknown as boolean }],
+    "opt-in given as a number": [{}, consent, { consent: 1 as unknown as boolean }],
     "withheld selection": [{}, no("no session named", NAME_FIX), { session: undefined }],
     "absent policy": [{ main: null, tree: WITH_LOCAL }, NO_POLICY],
     "omitted provider": [{ main: POLICY }, NONLOCAL],
+    "decisionModel without provider": [
+      { main: { ...POLICY, decisionModel: noProvider } },
+      NONLOCAL,
+    ],
     "hosted provider": [{ main: { ...POLICY, decisionModel: HOSTED } }, NONLOCAL],
     "invalid policy": [{ main: "{ not json" }, NO_POLICY],
-    "unprotected policy": [
-      { main: { ...WITH_LOCAL, protectedPaths: ["src/**"] } },
-      no(`${POLICY_PATH} is not in protectedPaths on ${BASE}`),
+    "unprotected policy": [{ main: { ...WITH_LOCAL, protectedPaths: ["src/**"] } }, unprotected],
+    "protected glob too large to match": [
+      { main: { ...WITH_LOCAL, protectedPaths: huge } },
+      unprotected,
     ],
-    "unreadable work-tree policy": [
-      { tree: "{" },
-      no(
-        `the work tree's ${POLICY_PATH} is not valid`,
-        `check it from the work tree root: aletha policy check ${POLICY_PATH}`,
-      ),
-    ],
+    "unreadable work-tree policy": [{ tree: "{" }, INVALID_TREE],
+    "looping policy folder": [{ script: "rm -r .aletha && ln -s .aletha .aletha" }, INVALID_TREE],
     "branch-only opt-in": [{ main: POLICY, branch: WITH_LOCAL }, NONLOCAL],
     "changed model": [{ tree: model({ model: "kev-other" }) }, changed],
     "changed endpoint": [{ tree: model({ baseUrl: "http://localhost:9/" }) }, changed],
@@ -399,6 +420,23 @@ describe("before private session access", () => {
   it.each(Object.entries(cases))("%s is refused", (_name, [setup, expected, options = {}]) => {
     refusedEarly(repo(setup), expected, options);
   });
+
+  it.each([
+    ["a link", `rm ${POLICY_PATH} && ln -s .cache/corrections/${SESSION} ${POLICY_PATH}`],
+    ["a hard link", `rm ${POLICY_PATH} && ln $S ${POLICY_PATH}`],
+  ])("a work-tree policy that is %s to the session is refused unread", (_name, script) => {
+    expect(refusedEarly(repo({ script }), INVALID_TREE).bytes).toEqual([]);
+  });
+
+  it("a repository named as a trusted one but for a trailing space is not that one", () => {
+    const dir = repo();
+    const twin = `${dir} `;
+    temps.push(twin);
+    mkdirSync(twin);
+    initScratchGit({ cwd: twin, env: GIT_ENV, quiet: true, branch: "main" });
+    const run = refusedEarly(twin, LOCAL_MODE);
+    expect(run.touched.filter((path) => path.startsWith(`${dir}/`))).toEqual([]);
+  });
 });
 
 describe("isolated transcript contexts", () => {
@@ -411,6 +449,10 @@ describe("isolated transcript contexts", () => {
     proof: [{ ALETHA_EVIDENCE_RUN: "1" }, no("inside a proof run", `${SHELL}, never from a proof`)],
     CI: [{ CI: "1" }, ci],
     "GitHub Actions": [{ GITHUB_ACTIONS: "true" }, ci],
+    "no git": [
+      { PATH: "/nonexistent" },
+      no("not in a git work tree", "run it inside the repository's work tree"),
+    ],
   };
 
   it.each(Object.entries(contexts))("%s stops before private reads", (_name, [extra, expected]) => {
@@ -423,27 +465,28 @@ describe("isolated transcript contexts", () => {
     const folder = localFolder(dir, { env: { ...GIT_ENV, ALETHA_HOME: home } });
     write(folder, POLICY_PATH, JSON.stringify(WITH_LOCAL));
     write(folder, QUEUE_PATH, QUEUE);
-    const expected = no(
-      `local task mode: the work tree has no ${POLICY_PATH}`,
-      "prepare only in a tracked setup whose policy is committed on main",
-    );
-    const run = refusedEarly(dir, expected, {}, { ALETHA_HOME: home });
+    const run = refusedEarly(dir, LOCAL_MODE, {}, { ALETHA_HOME: home });
     expect(run.touched.filter((path) => path.startsWith(home))).toEqual([]);
   });
 
-  it("a local tracker on main is local task mode, not a local provider", () => {
-    const main = { ...WITH_LOCAL, tracker: { adapter: "local" } };
-    refusedEarly(repo({ main }), no('local task mode: tracker.adapter is "local" on main'));
+  const localTracker = { ...WITH_LOCAL, tracker: { adapter: "local" } };
+  it.each([
+    ["on main", { main: localTracker }, no('local task mode: tracker.adapter is "local" on main')],
+    [
+      "in the work tree",
+      { tree: localTracker },
+      no(`local task mode: tracker.adapter is "local" in the work tree's ${POLICY_PATH}`, RESTORE),
+    ],
+  ])("a local tracker %s is local task mode, not a local provider", (_where, setup, expected) => {
+    refusedEarly(repo(setup), expected);
   });
 
-  it.each([url("127.0.0.1"), url("localhost", ""), url("[::1]")])(
-    "a plain trusted control accepts literal %s without contact",
-    (baseUrl) => {
-      const main = { ...POLICY, decisionModel: { ...LOCAL, baseUrl } };
-      const run = prepare(repo({ main }), {}, { CI: "false" });
-      expect(prepared(run).policy.decisionModel).toEqual({ ...LOCAL, baseUrl });
-    },
-  );
+  const literal = [url("127.0.0.1"), url("localhost", ""), url("[::1]")];
+  it.each(literal)("a plain trusted control accepts literal %s without contact", (baseUrl) => {
+    const main = { ...POLICY, decisionModel: { ...LOCAL, baseUrl } };
+    const run = prepare(repo({ main }), {}, { CI: "false" });
+    expect(prepared(run).policy.decisionModel).toEqual({ ...LOCAL, baseUrl });
+  });
 
   it.each([
     ["remote DNS", url("remote.example")],
@@ -464,18 +507,8 @@ describe("isolated transcript contexts", () => {
 });
 
 describe("refuse unsafe session files", () => {
-  it.each([
-    "https://example.com/session-7f3a91.json",
-    "/tmp/session-7f3a91.json",
-    "../session-7f3a91.json",
-    `corrections/${SESSION}`,
-    "session-7f3a91.txt",
-    "session-7f3a91.json.txt",
-    "-",
-    "~/session-7f3a91.json",
-    ".session-7f3a91.json",
-    "session 7f3a91.json",
-  ])("a session named %j is refused", (session) => {
+  const names = `https://example.com/${SESSION}|/tmp/${SESSION}|../${SESSION}|corrections/${SESSION}|-|~/${SESSION}|.${SESSION}|session-7f3a91.txt|${SESSION}.txt|session 7f3a91.json|${"s".repeat(124)}.json`;
+  it.each(names.split("|"))("a session named %j is refused", (session) => {
     const refused = "the session is not named by one basename ending in .json";
     refusedEarly(repo(), no(refused, NAME_FIX), { session });
   });
@@ -484,6 +517,11 @@ describe("refuse unsafe session files", () => {
   const folder = `${CACHE}/ is missing, a link or has a link on its way`;
   it.each([
     ["tracked", "the session file is tracked by git", "git add -f $S && git commit -qm tracked"],
+    [
+      "tracked in another case",
+      "the session file is tracked by git",
+      "mv $S $C/U && mv $C/U $C/$V && git add -f $C/$V && git commit -qm t && { [ -e $S ] || cp -p $C/$V $S; }",
+    ],
     ["not ignored", "the session file is not git-ignored", ": > .gitignore"],
     ["shared mode", "the session file is not owner-only", "chmod 640 $S"],
     ["missing", "the session file is missing", "rm $S"],
@@ -515,7 +553,7 @@ describe("refuse unsafe session files", () => {
         "run again once nothing writes the session file",
       ),
     );
-    expect(run.bytesRead).toBe(0);
+    expect(run.privateBytes).toBe(0);
   });
 
   it("an oversized stream stops one byte past the cap, with no candidate", () => {
@@ -523,7 +561,7 @@ describe("refuse unsafe session files", () => {
     putSession(dir, `${sessionText()}${" ".repeat(TRANSCRIPT_MAX_BYTES)}`);
     const max = String(TRANSCRIPT_MAX_BYTES);
     const run = refusedAs(dir, `the session file takes more than ${max} bytes`);
-    expect(run.bytesRead).toBe(TRANSCRIPT_MAX_BYTES + 1);
+    expect(run.privateBytes).toBe(TRANSCRIPT_MAX_BYTES + 1);
   });
 
   it("exactly the cap is read whole", () => {
@@ -531,18 +569,14 @@ describe("refuse unsafe session files", () => {
     putSession(dir, sessionText().padEnd(TRANSCRIPT_MAX_BYTES, " "));
     const run = prepare(dir);
     expect(prepared(run).candidates).toHaveLength(2);
-    expect(run.bytesRead).toBe(TRANSCRIPT_MAX_BYTES);
+    expect(run.privateBytes).toBe(TRANSCRIPT_MAX_BYTES);
   });
 
   it("invalid UTF-8 is refused with no candidate", () => {
     const dir = repo();
-    const text = sessionText();
-    const cut = text.indexOf(MARKER);
-    const bad = Buffer.from([0xc3, 0x28]);
-    putSession(
-      dir,
-      Buffer.concat([Buffer.from(text.slice(0, cut)), bad, Buffer.from(text.slice(cut))]),
-    );
+    const bytes = Buffer.from(sessionText());
+    bytes[bytes.indexOf(MARKER)] = 0xff;
+    putSession(dir, bytes);
     refusedAs(dir, "the session file is not valid UTF-8");
   });
 });
@@ -564,9 +598,19 @@ describe("one session snapshot", () => {
       queue: queueOf(QUEUE),
       candidates: transcriptCandidates(parseTranscriptSession(sessionText())),
     });
-    const inCache = run.touched.filter((path) => path.startsWith(`${join(dir, CACHE)}/`));
-    expect(new Set(inCache)).toEqual(new Set([join(dir, CACHE, SESSION)]));
+    const inCache = (path: string) => path.startsWith(`${join(dir, CACHE)}/`);
+    expect(new Set(run.touched.filter(inCache))).toEqual(new Set([join(dir, CACHE, SESSION)]));
+    expect(run.opens.filter(inCache)).toEqual([join(dir, CACHE, SESSION)]);
     quiet(run, dir, before);
+  });
+
+  it("a file system monitor the repository configures never runs", () => {
+    const marker = join(tempDir(), "ran");
+    const dir = repo();
+    write(dir, "monitor.sh", `#!/bin/sh\ntouch '${marker}'\n`, 0o755);
+    sh(dir, `git config core.fsmonitor '${join(dir, "monitor.sh")}'`);
+    expect(prepared(prepare(dir)).candidates).toHaveLength(2);
+    expect(readdirSync(dirname(marker))).toEqual([]);
   });
 
   it("a later change to the session cannot change the frozen windows", () => {
@@ -588,15 +632,12 @@ describe("one session snapshot", () => {
 
   it("a bad final session turn refuses the whole run", () => {
     const dir = repo();
-    putSession(
-      dir,
-      sessionText([...TURNS, { turn: 6, date: "2026-12-02", role: "tool", text: MARKER }]),
-    );
+    const bad = { turn: 6, date: "2026-12-02", role: "tool", text: MARKER };
+    putSession(dir, sessionText([...TURNS, bad]));
     const run = refusedAs(dir, "the session file is not a valid normalized session");
-    expect(run.result).toHaveProperty(
-      "fix",
-      'write it in the format of docs/architecture/correction-loop.md, "Normalized session input"',
-    );
+    const fix =
+      'write it in the format of docs/architecture/correction-loop.md, "Normalized session input"';
+    expect(run.result).toHaveProperty("fix", fix);
   });
 
   const alias = no(
