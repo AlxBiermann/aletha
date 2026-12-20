@@ -75,7 +75,8 @@ jobs:
               if not entry:
                   continue
               metadata, path = os.fsdecode(entry).split("\t", 1)
-              if path.startswith((".cargo/", "fixtures/.cargo/")):
+              # A symlink named .cargo is one index entry without a trailing slash.
+              if re.match("(fixtures/)?\\.cargo(/|$)", path):
                   cargo_config_above = True
               if path in ("fixtures", "fixtures/reference"):
                   sys.exit("::error::fixtures/reference must be a real directory")
@@ -89,12 +90,21 @@ jobs:
 
           # A Cargo fixture's toolchain is the one its rust-toolchain.toml pins, with clippy: an
           # exact release, no custom toolchain `path`. rustup prefers a legacy `rust-toolchain`
-          # file, and Cargo config could swap crates or the compiler: both are refused.
-          def pinned_toolchain(file):
+          # file, and Cargo config could swap crates or the compiler: both are refused. The
+          # fixture is its own workspace root, so build and audit use its Cargo.lock, not one above.
+          def toml(file):
               try:
-                  data = tomllib.loads(file.read_text(encoding="utf-8"))
+                  return tomllib.loads(file.read_text(encoding="utf-8"))
               except ValueError:
-                  return False
+                  return {}
+
+          def own_workspace(file):
+              data = toml(file)
+              package = data.get("package", {})
+              return isinstance(data.get("workspace"), dict) and isinstance(package, dict) and "workspace" not in package
+
+          def pinned_toolchain(file):
+              data = toml(file)
               table = data.get("toolchain")
               if data.keys() != {"toolchain"} or not isinstance(table, dict):
                   return False
@@ -111,6 +121,8 @@ jobs:
               parts = [path.split("/") for path in tracked]
               if cargo_config_above or any(".cargo" in p[:-1] or p[-1] == "rust-toolchain" for p in parts):
                   sys.exit(f"::error::{name}: no rust-toolchain file and no .cargo folder in or above a Cargo fixture")
+              if not own_workspace(folder / "Cargo.toml"):
+                  sys.exit(f"::error::{name}: Cargo.toml must have a [workspace] table and no package.workspace, so the fixture is its own workspace root")
               if not pinned_toolchain(folder / "rust-toolchain.toml"):
                   sys.exit(f"::error::{name}: rust-toolchain.toml must hold only [toolchain] with an exact channel X.Y.Z, components with clippy, and no path")
 
@@ -165,9 +177,9 @@ jobs:
           enable-cache: false
           add-problem-matchers: false
       # The toolchain the fixture's rust-toolchain.toml pins (discover checked it), with clippy:
-      # without a `toolchain` input the action runs `rustup toolchain install` in rust-src-dir,
-      # which reads that file, and sets no override. No cache; no problem matcher, which would
-      # annotate the pull request from later steps' output.
+      # without a `toolchain` input the action runs `rustup show active-toolchain || rustup
+      # toolchain install` in rust-src-dir, which reads that file, and sets no override. No
+      # cache; no problem matcher, which would annotate the pull request from later output.
       - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
         if: matrix.tool == 'cargo'
         with:

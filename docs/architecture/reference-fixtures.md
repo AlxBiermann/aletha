@@ -112,10 +112,14 @@ keep the app and smoke contract but use [native manifests](#fixtures-outside-jav
   `node smoke.mjs` directly. Cargo fixtures (#853) are a folder with `Cargo.toml`, `Cargo.lock`
   and `rust-toolchain.toml`; `discover` refuses one whose toolchain file is not a single
   `[toolchain]` table with an exact `channel` (`X.Y.Z`) and `clippy` in `components` (no `path`),
-  one with a legacy `rust-toolchain` file, and a `.cargo/` folder in it, under `fixtures/` or at
-  the root, since rustup and Cargo would read those in place of the protected files. The job sets
+  one with a legacy `rust-toolchain` file, and a `.cargo/` folder in it, or a `.cargo` folder or
+  symlink under `fixtures/` or at the root, since rustup and Cargo would read those in place of
+  the protected files. Its `Cargo.toml` must have a `[workspace]` table and no
+  `package.workspace`: as its own workspace root, the build uses the `Cargo.lock` the audit
+  checks, never one of a workspace above. The job sets
   up the toolchain with `actions-rust-lang/setup-rust-toolchain` pinned by the SHA the gate
-  workflow's `cargo` row uses, `rust-src-dir` the fixture (so `rustup toolchain install` reads its
+  workflow's `cargo` row uses, `rust-src-dir` the fixture (so its
+  `rustup show active-toolchain || rustup toolchain install` reads the fixture's
   `rust-toolchain.toml` and no override is set), no `toolchain` input, `cache: false`,
   `matcher: false`. In the fixture it exports a fresh `CARGO_HOME` and `CARGO_TARGET_DIR` under
   the runner's temp directory (no shared registry or cache, no `target/` of the pull request;

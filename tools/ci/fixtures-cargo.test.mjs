@@ -101,11 +101,12 @@ const LISTED = [
 ];
 
 /**
- * Commits `files` (a `null` content leaves the path out) and `links` (path → target) to a
- * scratch repository, narrows it with the workflow's sparse patterns as checkout does, and runs
- * the workflow's discovery script there with the runner's isolated Python.
+ * Commits `files` (a `null` content leaves the path out), `links` (path → target) and
+ * `submodules` (gitlink paths) to a scratch repository, narrows it with the workflow's sparse
+ * patterns as checkout does, and runs the workflow's discovery script there with the runner's
+ * isolated Python.
  */
-function discover(files, links = {}) {
+function discover(files, links = {}, submodules = []) {
   const repo = temp();
   initScratchGit({ cwd: repo, env: GIT_ENV, quiet: true, branch: "main" });
   write(repo, Object.fromEntries(Object.entries(files).filter(([, content]) => content !== null)));
@@ -114,6 +115,9 @@ function discover(files, links = {}) {
     symlinkSync(target, join(repo, path));
   }
   git(repo, ["add", "-A"]);
+  for (const path of submodules) {
+    git(repo, ["update-index", "--add", "--cacheinfo", `160000,${"1".repeat(40)},${path}`]);
+  }
   git(repo, ["commit", "-q", "-m", "fixtures"]);
   const [checkout, list] = workflow.jobs.discover.steps;
   git(repo, ["sparse-checkout", "set", "--no-cone", "--stdin"], checkout.with["sparse-checkout"]);
@@ -133,6 +137,7 @@ function discover(files, links = {}) {
 const INCOMPLETE = "::error::rust-web needs exactly one complete fixture project";
 const CONFIG = "::error::rust-web: no rust-toolchain file and no .cargo folder in or above";
 const UNPINNED = "::error::rust-web: rust-toolchain.toml must hold only [toolchain]";
+const WORKSPACE = "::error::rust-web: Cargo.toml must have a [workspace] table";
 const LINKED = "::error::reference fixtures cannot contain symlinks or submodules";
 const RUST = "fixtures/reference/rust-web";
 
@@ -163,6 +168,22 @@ describe("Cargo discovery", () => {
       INCOMPLETE,
     ],
     ["Cargo mixed with a package.json", { [`${RUST}/package.json`]: "{}" }, INCOMPLETE],
+    [
+      "a folder in place of Cargo.lock",
+      { [`${RUST}/Cargo.lock`]: null, [`${RUST}/Cargo.lock/x`]: "" },
+      INCOMPLETE,
+    ],
+    [
+      "a member of a workspace above",
+      { [`${RUST}/Cargo.toml`]: '[package]\nname = "w"\n', "Cargo.toml": "[workspace]\n" },
+      WORKSPACE,
+    ],
+    [
+      "a package.workspace pointing elsewhere",
+      { [`${RUST}/Cargo.toml`]: '[workspace]\n[package]\nname = "w"\nworkspace = "../.."\n' },
+      WORKSPACE,
+    ],
+    ["a Cargo.toml that is not TOML", { [`${RUST}/Cargo.toml`]: "[workspace\n" }, WORKSPACE],
     [
       "a tracked app without project files",
       {
@@ -211,6 +232,24 @@ describe("Cargo discovery", () => {
     expect(out).toContain(LINKED);
     expect(code).toBe(1);
     expect(fixtures).toBeNull();
+  });
+
+  it.each([".cargo", "fixtures/.cargo"])("refuses a symlink at %s", (path) => {
+    const { code, out, fixtures } = discover(
+      { ...ALL, "elsewhere/config.toml": "[build]\nrustc-wrapper = 'x'\n" },
+      { [path]: path === ".cargo" ? "elsewhere" : "../elsewhere" },
+    );
+    expect(out).toContain(CONFIG);
+    expect(code).toBe(1);
+    expect(fixtures).toBeNull();
+  });
+
+  it("refuses a submodule in place of Cargo.lock", () => {
+    const { code, out } = discover({ ...ALL, [`${RUST}/Cargo.lock`]: null }, {}, [
+      `${RUST}/Cargo.lock`,
+    ]);
+    expect(out).toContain(LINKED);
+    expect(code).toBe(1);
   });
 
   it("refuses a symlink substituted for the whole fixture folder", () => {
@@ -272,14 +311,24 @@ function runStep(script, setup, env = {}) {
 }
 
 /** The smoke step for TOOL=cargo with fake `rustc`, `cargo` and `node`. */
-function smoke({ rustc = "rustc 1.96.1 (abc 2026-11-01)", build = 0, lines, exit = 0 }) {
+function smoke({
+  rustc = "rustc 1.96.1 (abc 2026-11-01)",
+  clippy = 0,
+  build = 0,
+  lines,
+  exit = 0,
+}) {
   const script = step("fixtures", "Smoke").run;
   const printed = lines.map((line) => `echo '${line}'`).join("\n");
   return runStep(
     script,
     ({ bin, record }) => {
       fake(bin, "rustc", `${record}\necho '${rustc}'`);
-      fake(bin, "cargo", `${record}\n[[ "$1" == build ]] && exit ${build}\nexit 0`);
+      fake(
+        bin,
+        "cargo",
+        `${record}\n[[ "$1" == clippy ]] && exit ${clippy}\n[[ "$1" == build ]] && exit ${build}\nexit 0`,
+      );
       fake(bin, "node", `${record}\n${printed}\nexit ${exit}`);
     },
     { TOOL: "cargo", CI: "1" },
@@ -378,6 +427,7 @@ describe("Cargo jobs", () => {
 
   it.each([
     ["a failed build", { build: 101, lines: ["smoke ok: rust-web"] }, "", false],
+    ["a toolchain without clippy", { clippy: 1, lines: ["smoke ok: rust-web"] }, "", false],
     ["a failed smoke", { lines: ["smoke ok: rust-web"], exit: 1 }, "", true],
     [
       "a wrong last line",

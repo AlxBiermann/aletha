@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "issue": 853,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The setup is pinned by the same commit as the gate workflow's",
+      "command": "grep -cE 'actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2\\.0\\.1' .github/workflows/fixtures.yml",
+      "expectExit": 0,
+      "expectOutput": "^[1-9]$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/853/P1.txt",
+      "sourceHash": "3c1713359cff920bfdb6e2236c238e0b5b5fe6bf14cb3c8b943d2443786956f3",
+      "changeHash": "99cf8e72b109ace1ef82dd59f4782e67eb4d1f0963b71d3ca19c772793789b9d"
+    },
+    {
+      "id": "P2",
+      "claim": "Every action of the workflow stays pinned",
+      "command": "pnpm gate --only actions-pinned",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/853/P2.txt",
+      "sourceHash": "3c1713359cff920bfdb6e2236c238e0b5b5fe6bf14cb3c8b943d2443786956f3",
+      "changeHash": "99cf8e72b109ace1ef82dd59f4782e67eb4d1f0963b71d3ca19c772793789b9d"
+    },
+    {
+      "id": "P3",
+      "claim": "An unpinned setup is refused",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'sed -i.bak -E \"s/setup-rust-toolchain@[0-9a-f]{40}/setup-rust-toolchain@v1/\" .github/workflows/fixtures.yml && pnpm gate --only actions-pinned'",
+      "expectExit": 1,
+      "expectOutput": "actions-rust-lang/setup-rust-toolchain@v1 is not pinned to a commit SHA",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/853/P3.txt",
+      "sourceHash": "3c1713359cff920bfdb6e2236c238e0b5b5fe6bf14cb3c8b943d2443786956f3",
+      "changeHash": "99cf8e72b109ace1ef82dd59f4782e67eb4d1f0963b71d3ca19c772793789b9d"
+    },
+    {
+      "id": "P5",
+      "claim": "The real discovery script and sparse patterns list complete Cargo, JS and Python projects and refuse missing lock, missing toolchain, mixed projects, a tracked app without project files and symlink substitutions",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ci/fixtures-cargo.test.mjs -t 'Cargo discovery'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/853/P5.txt",
+      "sourceHash": "3c1713359cff920bfdb6e2236c238e0b5b5fe6bf14cb3c8b943d2443786956f3",
+      "changeHash": "99cf8e72b109ace1ef82dd59f4782e67eb4d1f0963b71d3ca19c772793789b9d"
+    },
+    {
+      "id": "P6",
+      "claim": "The actual workflow commands, offline: locked build precedes smoke and the final line decides; failed build, failed smoke, wrong last line, advisory finding and unavailable audit are red",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ci/fixtures-cargo.test.mjs -t 'Cargo jobs'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/853/P6.txt",
+      "sourceHash": "3c1713359cff920bfdb6e2236c238e0b5b5fe6bf14cb3c8b943d2443786956f3",
+      "changeHash": "99cf8e72b109ace1ef82dd59f4782e67eb4d1f0963b71d3ca19c772793789b9d"
+    }
+  ]
+}
