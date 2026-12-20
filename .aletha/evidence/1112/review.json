@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 1112,
+  "reviewer": "omp task Review1112",
+  "changedHash": "c772af9ea10a5911172bf25e0af690e92e60339aaaab38c6aff81b0e7af749d2",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/core/src/post-merge-sample.ts",
+      "line": 73,
+      "summary": "Malformed audit or bundle input throws a TypeError instead of counting as no score, although metrics.md line 221 and summary.md say a malformed result counts as none: a `null` or string entry in `results`, a missing `results`, a `null` audit, or a bundle without a `proofs` array (line 93 `a.proofs.join`) all throw. Fix: skip any audit or result that is not an object and any `results` or `proofs` that is not an array (with one rejecting test each), or narrow the docs and summary to well-formed objects with bad values.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/metrics.md",
+      "line": 225,
+      "summary": "'a weak proof outside the draw's prefix moves into it' claims more than the code does: a scored change only moves among slots that scored changes held, so if the prefix holds only unscored changes the weak proof stays outside the sample. Fix: say it moves ahead of every scored change with higher support and so enters the prefix only when such a change holds a prefix slot.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/features/evidence.md",
+      "line": 2,
+      "summary": "The map now describes the `orderPostMergeSample` consumer, but no feature map's `covers` list includes `packages/core/src/post-merge-sample*`, so a later change to the selector names no map. Fix: add that glob to `covers`.",
+      "resolution": "fixed"
+    }
+  ]
+}
