@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "issue": 1111,
+  "reviewer": "omp task Review1111",
+  "changedHash": "dd87657c7923df3adb641aa90226cda1f870fbaca96017f89da9940cc76a21b7",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "blocker",
+      "file": "docs/architecture/evidence.md",
+      "line": 347,
+      "summary": "The new result table is not Prettier-formatted (unpadded cells), so the gate's `format` check and P5 (`pnpm gate --phase static`) fail, though this file passes on main; run `prettier --write` on the file (padded table) and capture the evidence again.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "blocker",
+      "file": ".agents/skills/verify-aletha/features/evidence.md",
+      "line": 196,
+      "summary": "The recipe's inline code span `pnpm exec vitest run … audit-eval.test.ts` is wrapped across lines 196-197, which Prettier rewrites (the continuation line is moved to column 0), so `format`/P5 fails; keep the command on one line or move it to its own line so the file passes `prettier --check`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/evidence/audit-eval.test.ts",
+      "line": 345,
+      "summary": "`replay` copies #1110's dispatch loop (`decide` + `readEvidenceSupport`) instead of calling `auditEvidence`, so #1110's ordering, unsent-skip abort and skipped-question handling are never exercised; ask the original arm through `auditEvidence(..., (p, e, r) => decide(p, e, r, transport))` and compare it with the in-memory path, or state the deviation in the summary and docs.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/evidence.md",
+      "line": 339,
+      "summary": "The docs (and summary/feature map) say both arms go through the 'bounded matcher', but every selected transcript has at most 9 lines (under `tailLines` 40), so the projection sends each one whole and never calls the matcher; drop the matcher claim, or add a transcript over 40 lines so excerpting and matching actually run.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/evidence/audit-eval.test.ts",
+      "line": 269,
+      "summary": "`swappedRequest` copies `outbound()` from audit-source.ts with no check that the two stay equal (only the projection has one), and the 'pairing broken' check at line 317 can never be reached because the claim always comes from `claim.run`; add a drift check for the scan inputs or note the copy, and remove the unreachable check or make it test something real.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/evidence/audit-eval.test.ts",
+      "line": 220,
+      "summary": "`selection` only rejects a pair that names the same proof twice, while the docs promise 'another issue's transcript'; also refuse a donor from the same issue as the original, or reword the docs.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/1111/P3.txt",
+      "line": null,
+      "summary": "P1–P4 and evidence.json are from 00:42, before 7d402c40; P3 still shows `audit replay: 6 pairs, 12 requests` and P1/P2 show 13 tests instead of 14, so they do not prove the current branch; capture P1–P4 again (and run P5) before ship.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/evidence/audit-eval.test.ts",
+      "line": 384,
+      "summary": "If `auditEvidence` ever asked an original with a request that is not a case key, the advisor's `not evaluated` skip would be counted as an unavailable answer inside `evaluate` instead of a refusal (only the outer `sent` and EXPECTED assertions would catch it); make `replay` refuse when an original's result is `not evaluated`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/evidence.md",
+      "line": 341,
+      "summary": "'The drive's transcript is excerpted (its expected-output match and its last 40 lines), as original and as donor' is imprecise for the donor arm, where the pattern is the receiving claim's (#922 P3's, which matches nothing in the drive) and only the last 40 lines are kept; say 'the claim's expected-output match, if any, and the last 40 lines'.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/1111/P3.txt",
+      "line": null,
+      "summary": "P1–P4 and evidence.json still date from before 7d402c40 (P3 shows `audit replay: 6 pairs, 12 requests`, P1/P2 show 13 tests), so they do not prove HEAD 9704a61e; capture them again, as planned, before ship.",
+      "resolution": "fixed"
+    }
+  ]
+}

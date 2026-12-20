@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 1111,
+  "hash": "c3b86678c9ac0ee9f90b548b623d9750dfcf1762fb27c2bd8c6f3acc6553705b",
+  "criteria": "- [ ] **P1** The manifest resolves real, distinct merged records. Each positive has exactly one negative with unchanged claim/command and a different proof's text surviving projection; requests omit source labels and no evidence files change. `pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence/audit-eval.test.ts -t \"merged proof pairs\"` exits 0 and matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** Missing source, digest mismatch, incorrect ID, self-swap, duplicate, equal projected texts and an unmatched replay key independently refuse a scored comparison. A skipped answer cannot count as a success or a zero probability. `pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence/audit-eval.test.ts -t \"invalid evaluation pair\"` exits 0 and matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** Replay twice with network access trapped and no key. Assert identical aggregate output against independently counted cases including a false support, a miss, an abstention and a skip; private markers never print. `pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence/audit-eval.test.ts -t \"offline audit report\"` exits 0 and matches `audit replay: [1-9][0-9]* pairs[\\s\\S]*Tests +[1-9][0-9]* passed`.\n- [ ] **P4** Existing verification still passes on scratch fixtures. `node .agents/skills/verify-aletha/scripts/drive.mjs evidence` exits 0 and matches `drive evidence: ok`.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-19",
+  "changes": []
+}
