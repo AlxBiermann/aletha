@@ -89,8 +89,8 @@ function listChecks({ repo, pr, required }) {
 }
 
 /**
- * The check list `stdout` holds, or null when it is no JSON (a `SyntaxError`) or no list of
- * records: neither tells which checks ran. Any other failure is a bug and passes.
+ * The check list `stdout` holds, or null when it is no JSON (a `SyntaxError`), not a list, or a
+ * list holding null: none tells which checks ran. Any other failure is a bug and passes.
  */
 function parsedChecks(stdout) {
   let checks;
