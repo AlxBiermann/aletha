@@ -8,7 +8,7 @@ This adds Go discovery, smoke and dependency auditing to `fixtures` before #844 
 - Both Go jobs use the gate workflow’s `actions/setup-go` pin, the fixture’s `go.mod`, no token and no shared cache. They disable ambient Go configuration, workspaces and automatic toolchain switching.
 - `go mod download -json` must leave both files unchanged and report archive and manifest hashes already in `go.sum`. Only then can `node smoke.mjs` run. It must exit zero with `smoke ok: ` and the fixture name on the last line.
 - The audit installs [govulncheck v1.11.0](https://proxy.golang.org/golang.org/x/vuln/@v/v1.11.0.mod) outside the checkout. The `./... tool` scan includes transitive imports of the [tools declared in go.mod](https://go.dev/doc/go1.24#tools). It reports findings separately from a missing scanner, failed package load or unavailable database. Both outcomes fail.
-- The Go and Cargo tests share the same scratch Git, matrix and shell harness. All Cargo assertions remain. The three complete workflow test files passed 125 tests, including 14 Go discovery cases and 24 Go job cases.
+- The Go and Cargo tests share the same scratch Git, matrix and shell harness. All Cargo assertions remain. After dropping an unnecessary reference to the real Node binary from the harness, the three complete workflow test files and `tools/lib/bundle-callers.test.mjs` passed all 139 tests, including 14 Go discovery cases and 24 Go job cases. The bundle caller safeguard is unchanged.
 
 ## After merge
 
