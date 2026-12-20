@@ -7,6 +7,7 @@ import {
   ambientGh as gh,
   ambientGhJson as ghJson,
   ambientGhOk as ghOk,
+  parseJsonOrUndefined,
   tail,
 } from "../github.mjs";
 
@@ -59,12 +60,7 @@ function graphql(query, variables) {
     args.push(typeof value === "number" ? "-F" : "-f", `${name}=${value}`);
   }
   const result = gh(args);
-  let parsed;
-  try {
-    parsed = JSON.parse(result.stdout);
-  } catch {
-    parsed = null;
-  }
+  const parsed = parseJsonOrUndefined(result.stdout);
   if (result.code !== 0 || !parsed?.data) {
     throw new Refusal(
       `GitHub GraphQL query failed (${JSON.stringify(variables)}):\n${tail(result.out, 20)}`,

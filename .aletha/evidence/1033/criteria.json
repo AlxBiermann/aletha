@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 1033,
+  "hash": "f1134906ffeeeb012c66003cfc01af00ba5cdf5f2d486154e160b0b8d685377f",
+  "criteria": "- [ ] **P1** The existing suites pass unchanged: `pnpm exec vitest run --config vitest.config.ts tools/ticket/body.test.mjs tools/ticket/github.test.mjs tools/ticket/tracker/contract.test.mjs tools/ticket/commands/new.test.mjs` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** Exercise the refusal and boundary cases explicitly: `pnpm exec vitest run --config vitest.config.ts tools/ticket/body.test.mjs tools/ticket/github.test.mjs tools/ticket/tracker/contract.test.mjs -t \"rejects a duplicate proof id|rejects a stranger|refuses an unknown status|reports a failed lookup\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** The test files are unmodified: `git diff --exit-code origin/main -- tools/ticket/body.test.mjs tools/ticket/github.test.mjs tools/ticket/tracker/contract.test.mjs tools/ticket/commands/new.test.mjs` exits 0.\n- [ ] **P4** No target remains in the baseline: `jq -e --argjson paths '[\"tools/ticket/body.mjs\",\"tools/ticket/github.mjs\",\"tools/ticket/tracker/github-project.mjs\"]' '. as $b | all($paths[]; . as $p | ($b.counts | has($p) | not) and ($b.values | has($p) | not))' .aletha/baseline.json` exits 0 and prints `true`.\n- [ ] **P5** A new recipe cites the ticket: `sh -c 'git diff --unified=0 origin/main -- .agents/skills/work-ticket/references/refactoring.md | grep -E \"^[+]- [*][*]Shown in:[*][*] #[0-9]+\"'` exits 0.\n- [ ] **P6** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-20",
+  "changes": []
+}

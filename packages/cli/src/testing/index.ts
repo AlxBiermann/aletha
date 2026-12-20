@@ -19,6 +19,7 @@ export * as suggestReplay from "./suggest-replay-fixture.ts";
 /** Expected manifest order, independent of the file discovery used by init and update. */
 export const GENERATOR_FILES = [
   ".agents/skills/create-verification-skill/SKILL.md",
+  ".agents/skills/create-verification-skill/references/angular.md",
   ".agents/skills/create-verification-skill/references/electron.md",
   ".agents/skills/create-verification-skill/references/next.md",
   ".agents/skills/create-verification-skill/references/no-driver.md",
