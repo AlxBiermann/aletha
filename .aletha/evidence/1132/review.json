@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "issue": 1132,
+  "reviewer": "omp task Review1132",
+  "changedHash": "b703e228a5f32337d14841f6c9a3f2e4ad3e4d4b4c3b1c5c5eecbd184845ea88",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/cli/src/testing/screen-replay-fixture.ts",
+      "line": 335,
+      "summary": "The in-flight guard in `bound` ('any other body ends the replay') is swallowed by decide's catch-all, so askAll (line 325) scores every item as unavailable instead of refusing (reproduced: a decide that sends a different body gives 86 null observations and a full score); record the fault in `bound` and rethrow after `decide` returns, refuse any skipped result whose recording is a 200, and add a refusal test for a body that differs at send time.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/testing/screen-replay-fixture.ts",
+      "line": 280,
+      "summary": "For a recording with a status other than 200, checkRecording returns before the model/reply checks and accepts any status (an invalid status becomes an unavailable answer via a Response RangeError; 429/529 cause about 3 s of real backoff, then the misleading 'a batch was not sent'); accept only 200 or a single non-retried 4xx/5xx and refuse anything else up front.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/testing/screen-replay-fixture.ts",
+      "line": 196,
+      "summary": "checkCorpus does not tie a group's id to its commit/pull or require each commit/pull to be in only one group, so one commit split over two groups (one dev, one held-out) passes (reproduced) and is sent as one batch bound to only one of them, contradicting its 'refused when … grouping fails' contract; refuse a group id other than `commit:<sha>`/`pull:<n>` for a true or proxy group, and a repeated commit or pull.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/correct/screen-replay.test.ts",
+      "line": 91,
+      "summary": "Every asked row prints `clear-no misses=<n>` even when it has no answered labelled correction (e.g. `lines true held-out … corrections=0 … clear-no misses=0`), and measuredMisses (screen-replay-fixture.ts:473) adds up both families and both splits, so a held-out split with no positives would be hidden; print `not measured` in rows with no answered correction and report measured misses per family and split.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/testing/screen-replay-fixture.ts",
+      "line": 1,
+      "summary": "The file headers are stale after the split: this one still claims counts per trial band and that only score/measuredMisses read labels, and screen-replay-score.ts (line 3) says labels are read 'nowhere in screen-replay-fixture.ts' although checkCorpus/freeze check and digest them; reword both headers (labels are validated and digested in the fixture, interpreted only in the score file).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/1132/evidence.json",
+      "line": null,
+      "summary": "P1-P5 runs still carry changeHash 71a7eec6… and P4.txt shows the old pooled 'measured clear-no misses band=…' report that the code no longer prints; capture P1-P5 again at the new HEAD before ship.",
+      "resolution": "fixed"
+    }
+  ]
+}

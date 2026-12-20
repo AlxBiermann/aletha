@@ -106,6 +106,7 @@ export {
   WORKAROUND_TAGS,
   addedWorkaroundComments,
   collectCorrections,
+  collectCorrectionsWithUntagged,
   githubRepo,
   isRevertCommit,
   parseCommitLog,
@@ -117,7 +118,9 @@ export type {
   CollectResult,
   CollectScope,
   CommitHistory,
+  UntaggedCollectResult,
 } from "./correction-collect.ts";
+export type { UntaggedCandidate, UntaggedCommit, UntaggedIdentity } from "./correction-untagged.ts";
 export {
   CORRECTION_SNAPSHOT_PATH,
   CorrectionSnapshotError,
@@ -139,6 +142,8 @@ export {
   parseThreadsPage,
 } from "./correction-github-api.ts";
 export type { CorrectionPullsPage, PagedPull } from "./correction-github-api.ts";
+export * from "./correction-github-context.ts";
+export * from "./correction-screen-request.ts";
 export * from "./decision.ts";
 export { ElectronBoundariesError, electronBoundaries } from "./electron-boundaries.ts";
 export type { ElectronBoundaryRule, ElectronLayout } from "./electron-boundaries.ts";
@@ -169,6 +174,7 @@ export {
   upsertRun,
 } from "./evidence.ts";
 export type { EvidenceBundle, EvidenceRun, FolderEntry } from "./evidence.ts";
+export * from "./evidence-audit.ts";
 export {
   RoundsFileError,
   parseRoundsFile,

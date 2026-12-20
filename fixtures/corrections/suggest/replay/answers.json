@@ -1,0 +1,980 @@
+{
+  "schema": 1,
+  "origin": "synthetic",
+  "method": "No model. Each order selects the first presented class sharing most distinct words with the note (probability 1, every other class 0); its companion is 1 when a word is shared, else 0. Computed from the request text alone.",
+  "projection": "sha256:097cdd6ce37eb81476024f61e16ff5f5924ac9f15c8854357375be4a49318cd5",
+  "answers": [
+    {
+      "request": "sha256:14ec4874d843edb9fb8ff8a064d97863aaf7c476e9ecd1ee0fb77f96154695df",
+      "status": 200,
+      "reply": {
+        "model": "synthetic-word-overlap",
+        "answers": {
+          "forward": {
+            "type": "choice",
+            "choice": "class:state-advanced-before-verification",
+            "confidence": 1,
+            "probabilities": {
+              "class:config-discovered-outside-protection": 0,
+              "class:contract-read-by-several-parsers": 0,
+              "class:decision-from-pr-side-input": 0,
+              "class:decision-fused-with-spawns": 0,
+              "class:duplicate-review-gate": 0,
+              "class:external-wait-too-short": 0,
+              "class:guard-parses-shell-loosely": 0,
+              "class:instruction-surface-unprotected": 0,
+              "class:judge-input-mutable-by-judged": 0,
+              "class:owner-action-without-command": 0,
+              "class:policy-value-hard-coded": 0,
+              "class:proof-filter-matches-nothing": 0,
+              "class:rerun-not-idempotent": 0,
+              "class:signal-handler-installed-late": 0,
+              "class:state-advanced-before-verification": 1,
+              "class:stderr-parsed-as-data": 0,
+              "class:subprocess-env-not-normalised": 0,
+              "class:temp-copy-writes-real-install": 0,
+              "class:test-inherits-ambient-env": 0,
+              "class:test-timeout-under-load": 0,
+              "class:tree-scan-test-missed-before-ship": 0,
+              "class:twin-validators-drift": 0,
+              "class:untested-live-path": 0
+            }
+          },
+          "forwardFits": {
+            "type": "noul",
+            "noul": 1
+          },
+          "reverse": {
+            "type": "choice",
+            "choice": "class:state-advanced-before-verification",
+            "confidence": 1,
+            "probabilities": {
+              "class:untested-live-path": 0,
+              "class:twin-validators-drift": 0,
+              "class:tree-scan-test-missed-before-ship": 0,
+              "class:test-timeout-under-load": 0,
+              "class:test-inherits-ambient-env": 0,
+              "class:temp-copy-writes-real-install": 0,
+              "class:subprocess-env-not-normalised": 0,
+              "class:stderr-parsed-as-data": 0,
+              "class:state-advanced-before-verification": 1,
+              "class:signal-handler-installed-late": 0,
+              "class:rerun-not-idempotent": 0,
+              "class:proof-filter-matches-nothing": 0,
+              "class:policy-value-hard-coded": 0,
+              "class:owner-action-without-command": 0,
+              "class:judge-input-mutable-by-judged": 0,
+              "class:instruction-surface-unprotected": 0,
+              "class:guard-parses-shell-loosely": 0,
+              "class:external-wait-too-short": 0,
+              "class:duplicate-review-gate": 0,
+              "class:decision-fused-with-spawns": 0,
+              "class:decision-from-pr-side-input": 0,
+              "class:contract-read-by-several-parsers": 0,
+              "class:config-discovered-outside-protection": 0
+            }
+          },
+          "reverseFits": {
+            "type": "noul",
+            "noul": 1
+          }
+        },
+        "usage": {
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      }
+    },
+    {
+      "request": "sha256:f9bd9434fed99a4b06a79e522225084356a980f644fed0f53ab6c51616326b61",
+      "status": 200,
+      "reply": {
+        "model": "synthetic-word-overlap",
+        "answers": {
+          "forward": {
+            "type": "choice",
+            "choice": "class:state-advanced-before-verification",
+            "confidence": 1,
+            "probabilities": {
+              "class:config-discovered-outside-protection": 0,
+              "class:contract-read-by-several-parsers": 0,
+              "class:decision-from-pr-side-input": 0,
+              "class:decision-fused-with-spawns": 0,
+              "class:duplicate-review-gate": 0,
+              "class:external-wait-too-short": 0,
+              "class:guard-parses-shell-loosely": 0,
+              "class:instruction-surface-unprotected": 0,
+              "class:judge-input-mutable-by-judged": 0,
+              "class:owner-action-without-command": 0,
+              "class:policy-value-hard-coded": 0,
+              "class:proof-filter-matches-nothing": 0,
+              "class:rerun-not-idempotent": 0,
+              "class:signal-handler-installed-late": 0,
+              "class:state-advanced-before-verification": 1,
+              "class:stderr-parsed-as-data": 0,
+              "class:subprocess-env-not-normalised": 0,
+              "class:temp-copy-writes-real-install": 0,
+              "class:test-inherits-ambient-env": 0,
+              "class:test-timeout-under-load": 0,
+              "class:tree-scan-test-missed-before-ship": 0,
+              "class:twin-validators-drift": 0,
+              "class:untested-live-path": 0
+            }
+          },
+          "forwardFits": {
+            "type": "noul",
+            "noul": 1
+          },
+          "reverse": {
+            "type": "choice",
+            "choice": "class:state-advanced-before-verification",
+            "confidence": 1,
+            "probabilities": {
+              "class:untested-live-path": 0,
+              "class:twin-validators-drift": 0,
+              "class:tree-scan-test-missed-before-ship": 0,
+              "class:test-timeout-under-load": 0,
+              "class:test-inherits-ambient-env": 0,
+              "class:temp-copy-writes-real-install": 0,
+              "class:subprocess-env-not-normalised": 0,
+              "class:stderr-parsed-as-data": 0,
+              "class:state-advanced-before-verification": 1,
+              "class:signal-handler-installed-late": 0,
+              "class:rerun-not-idempotent": 0,
+              "class:proof-filter-matches-nothing": 0,
+              "class:policy-value-hard-coded": 0,
+              "class:owner-action-without-command": 0,
+              "class:judge-input-mutable-by-judged": 0,
+              "class:instruction-surface-unprotected": 0,
+              "class:guard-parses-shell-loosely": 0,
+              "class:external-wait-too-short": 0,
+              "class:duplicate-review-gate": 0,
+              "class:decision-fused-with-spawns": 0,
+              "class:decision-from-pr-side-input": 0,
+              "class:contract-read-by-several-parsers": 0,
+              "class:config-discovered-outside-protection": 0
+            }
+          },
+          "reverseFits": {
+            "type": "noul",
+            "noul": 1
+          }
+        },
+        "usage": {
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      }
+    },
+    {
+      "request": "sha256:5e893f8ef1278172c1dfb0285c13a91b6b818c8ce059e0218b83180e3bbf0bad",
+      "status": 200,
+      "reply": {
+        "model": "synthetic-word-overlap",
+        "answers": {
+          "forward": {
+            "type": "choice",
+            "choice": "class:temp-copy-writes-real-install",
+            "confidence": 1,
+            "probabilities": {
+              "class:config-discovered-outside-protection": 0,
+              "class:contract-read-by-several-parsers": 0,
+              "class:decision-from-pr-side-input": 0,
+              "class:decision-fused-with-spawns": 0,
+              "class:duplicate-review-gate": 0,
+              "class:external-wait-too-short": 0,
+              "class:guard-parses-shell-loosely": 0,
+              "class:instruction-surface-unprotected": 0,
+              "class:judge-input-mutable-by-judged": 0,
+              "class:owner-action-without-command": 0,
+              "class:policy-value-hard-coded": 0,
+              "class:proof-filter-matches-nothing": 0,
+              "class:rerun-not-idempotent": 0,
+              "class:signal-handler-installed-late": 0,
+              "class:state-advanced-before-verification": 0,
+              "class:stderr-parsed-as-data": 0,
+              "class:subprocess-env-not-normalised": 0,
+              "class:temp-copy-writes-real-install": 1,
+              "class:test-inherits-ambient-env": 0,
+              "class:test-timeout-under-load": 0,
+              "class:tree-scan-test-missed-before-ship": 0,
+              "class:twin-validators-drift": 0,
+              "class:untested-live-path": 0
+            }
+          },
+          "forwardFits": {
+            "type": "noul",
+            "noul": 1
+          },
+          "reverse": {
+            "type": "choice",
+            "choice": "class:temp-copy-writes-real-install",
+            "confidence": 1,
+            "probabilities": {
+              "class:untested-live-path": 0,
+              "class:twin-validators-drift": 0,
+              "class:tree-scan-test-missed-before-ship": 0,
+              "class:test-timeout-under-load": 0,
+              "class:test-inherits-ambient-env": 0,
+              "class:temp-copy-writes-real-install": 1,
+              "class:subprocess-env-not-normalised": 0,
+              "class:stderr-parsed-as-data": 0,
+              "class:state-advanced-before-verification": 0,
+              "class:signal-handler-installed-late": 0,
+              "class:rerun-not-idempotent": 0,
+              "class:proof-filter-matches-nothing": 0,
+              "class:policy-value-hard-coded": 0,
+              "class:owner-action-without-command": 0,
+              "class:judge-input-mutable-by-judged": 0,
+              "class:instruction-surface-unprotected": 0,
+              "class:guard-parses-shell-loosely": 0,
+              "class:external-wait-too-short": 0,
+              "class:duplicate-review-gate": 0,
+              "class:decision-fused-with-spawns": 0,
+              "class:decision-from-pr-side-input": 0,
+              "class:contract-read-by-several-parsers": 0,
+              "class:config-discovered-outside-protection": 0
+            }
+          },
+          "reverseFits": {
+            "type": "noul",
+            "noul": 1
+          }
+        },
+        "usage": {
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      }
+    },
+    {
+      "request": "sha256:2062f0f39f7ec1a3694cfcfafd6863563e2e92082d56c81872f72adfaa0678f0",
+      "status": 200,
+      "reply": {
+        "model": "synthetic-word-overlap",
+        "answers": {
+          "forward": {
+            "type": "choice",
+            "choice": "class:temp-copy-writes-real-install",
+            "confidence": 1,
+            "probabilities": {
+              "class:config-discovered-outside-protection": 0,
+              "class:contract-read-by-several-parsers": 0,
+              "class:decision-from-pr-side-input": 0,
+              "class:decision-fused-with-spawns": 0,
+              "class:duplicate-review-gate": 0,
+              "class:external-wait-too-short": 0,
+              "class:guard-parses-shell-loosely": 0,
+              "class:instruction-surface-unprotected": 0,
+              "class:judge-input-mutable-by-judged": 0,
+              "class:owner-action-without-command": 0,
+              "class:policy-value-hard-coded": 0,
+              "class:proof-filter-matches-nothing": 0,
+              "class:rerun-not-idempotent": 0,
+              "class:signal-handler-installed-late": 0,
+              "class:state-advanced-before-verification": 0,
+              "class:stderr-parsed-as-data": 0,
+              "class:subprocess-env-not-normalised": 0,
+              "class:temp-copy-writes-real-install": 1,
+              "class:test-inherits-ambient-env": 0,
+              "class:test-timeout-under-load": 0,
+              "class:tree-scan-test-missed-before-ship": 0,
+              "class:twin-validators-drift": 0,
+              "class:untested-live-path": 0
+            }
+          },
+          "forwardFits": {
+            "type": "noul",
+            "noul": 1
+          },
+          "reverse": {
+            "type": "choice",
+            "choice": "class:temp-copy-writes-real-install",
+            "confidence": 1,
+            "probabilities": {
+              "class:untested-live-path": 0,
+              "class:twin-validators-drift": 0,
+              "class:tree-scan-test-missed-before-ship": 0,
+              "class:test-timeout-under-load": 0,
+              "class:test-inherits-ambient-env": 0,
+              "class:temp-copy-writes-real-install": 1,
+              "class:subprocess-env-not-normalised": 0,
+              "class:stderr-parsed-as-data": 0,
+              "class:state-advanced-before-verification": 0,
+              "class:signal-handler-installed-late": 0,
+              "class:rerun-not-idempotent": 0,
+              "class:proof-filter-matches-nothing": 0,
+              "class:policy-value-hard-coded": 0,
+              "class:owner-action-without-command": 0,
+              "class:judge-input-mutable-by-judged": 0,
+              "class:instruction-surface-unprotected": 0,
+              "class:guard-parses-shell-loosely": 0,
+              "class:external-wait-too-short": 0,
+              "class:duplicate-review-gate": 0,
+              "class:decision-fused-with-spawns": 0,
+              "class:decision-from-pr-side-input": 0,
+              "class:contract-read-by-several-parsers": 0,
+              "class:config-discovered-outside-protection": 0
+            }
+          },
+          "reverseFits": {
+            "type": "noul",
+            "noul": 1
+          }
+        },
+        "usage": {
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      }
+    },
+    {
+      "request": "sha256:a065e3b5148385819bd4be2106866f60ef49a34172d410b6400e2b9760869905",
+      "status": 200,
+      "reply": {
+        "model": "synthetic-word-overlap",
+        "answers": {
+          "forward": {
+            "type": "choice",
+            "choice": "class:rerun-not-idempotent",
+            "confidence": 1,
+            "probabilities": {
+              "class:config-discovered-outside-protection": 0,
+              "class:contract-read-by-several-parsers": 0,
+              "class:decision-from-pr-side-input": 0,
+              "class:decision-fused-with-spawns": 0,
+              "class:duplicate-review-gate": 0,
+              "class:external-wait-too-short": 0,
+              "class:guard-parses-shell-loosely": 0,
+              "class:instruction-surface-unprotected": 0,
+              "class:judge-input-mutable-by-judged": 0,
+              "class:owner-action-without-command": 0,
+              "class:policy-value-hard-coded": 0,
+              "class:proof-filter-matches-nothing": 0,
+              "class:rerun-not-idempotent": 1,
+              "class:signal-handler-installed-late": 0,
+              "class:state-advanced-before-verification": 0,
+              "class:stderr-parsed-as-data": 0,
+              "class:subprocess-env-not-normalised": 0,
+              "class:temp-copy-writes-real-install": 0,
+              "class:test-inherits-ambient-env": 0,
+              "class:test-timeout-under-load": 0,
+              "class:tree-scan-test-missed-before-ship": 0,
+              "class:twin-validators-drift": 0,
+              "class:untested-live-path": 0
+            }
+          },
+          "forwardFits": {
+            "type": "noul",
+            "noul": 1
+          },
+          "reverse": {
+            "type": "choice",
+            "choice": "class:rerun-not-idempotent",
+            "confidence": 1,
+            "probabilities": {
+              "class:untested-live-path": 0,
+              "class:twin-validators-drift": 0,
+              "class:tree-scan-test-missed-before-ship": 0,
+              "class:test-timeout-under-load": 0,
+              "class:test-inherits-ambient-env": 0,
+              "class:temp-copy-writes-real-install": 0,
+              "class:subprocess-env-not-normalised": 0,
+              "class:stderr-parsed-as-data": 0,
+              "class:state-advanced-before-verification": 0,
+              "class:signal-handler-installed-late": 0,
+              "class:rerun-not-idempotent": 1,
+              "class:proof-filter-matches-nothing": 0,
+              "class:policy-value-hard-coded": 0,
+              "class:owner-action-without-command": 0,
+              "class:judge-input-mutable-by-judged": 0,
+              "class:instruction-surface-unprotected": 0,
+              "class:guard-parses-shell-loosely": 0,
+              "class:external-wait-too-short": 0,
+              "class:duplicate-review-gate": 0,
+              "class:decision-fused-with-spawns": 0,
+              "class:decision-from-pr-side-input": 0,
+              "class:contract-read-by-several-parsers": 0,
+              "class:config-discovered-outside-protection": 0
+            }
+          },
+          "reverseFits": {
+            "type": "noul",
+            "noul": 1
+          }
+        },
+        "usage": {
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      }
+    },
+    {
+      "request": "sha256:d237d80dc36d9c0a3dbbc17971f5f92f9fe110c0dcd0df03f9072a96ccd146b0",
+      "status": 200,
+      "reply": {
+        "model": "synthetic-word-overlap",
+        "answers": {
+          "forward": {
+            "type": "choice",
+            "choice": "class:rerun-not-idempotent",
+            "confidence": 1,
+            "probabilities": {
+              "class:config-discovered-outside-protection": 0,
+              "class:contract-read-by-several-parsers": 0,
+              "class:decision-from-pr-side-input": 0,
+              "class:decision-fused-with-spawns": 0,
+              "class:duplicate-review-gate": 0,
+              "class:external-wait-too-short": 0,
+              "class:guard-parses-shell-loosely": 0,
+              "class:instruction-surface-unprotected": 0,
+              "class:judge-input-mutable-by-judged": 0,
+              "class:owner-action-without-command": 0,
+              "class:policy-value-hard-coded": 0,
+              "class:proof-filter-matches-nothing": 0,
+              "class:rerun-not-idempotent": 1,
+              "class:signal-handler-installed-late": 0,
+              "class:state-advanced-before-verification": 0,
+              "class:stderr-parsed-as-data": 0,
+              "class:subprocess-env-not-normalised": 0,
+              "class:temp-copy-writes-real-install": 0,
+              "class:test-inherits-ambient-env": 0,
+              "class:test-timeout-under-load": 0,
+              "class:tree-scan-test-missed-before-ship": 0,
+              "class:twin-validators-drift": 0,
+              "class:untested-live-path": 0
+            }
+          },
+          "forwardFits": {
+            "type": "noul",
+            "noul": 1
+          },
+          "reverse": {
+            "type": "choice",
+            "choice": "class:rerun-not-idempotent",
+            "confidence": 1,
+            "probabilities": {
+              "class:untested-live-path": 0,
+              "class:twin-validators-drift": 0,
+              "class:tree-scan-test-missed-before-ship": 0,
+              "class:test-timeout-under-load": 0,
+              "class:test-inherits-ambient-env": 0,
+              "class:temp-copy-writes-real-install": 0,
+              "class:subprocess-env-not-normalised": 0,
+              "class:stderr-parsed-as-data": 0,
+              "class:state-advanced-before-verification": 0,
+              "class:signal-handler-installed-late": 0,
+              "class:rerun-not-idempotent": 1,
+              "class:proof-filter-matches-nothing": 0,
+              "class:policy-value-hard-coded": 0,
+              "class:owner-action-without-command": 0,
+              "class:judge-input-mutable-by-judged": 0,
+              "class:instruction-surface-unprotected": 0,
+              "class:guard-parses-shell-loosely": 0,
+              "class:external-wait-too-short": 0,
+              "class:duplicate-review-gate": 0,
+              "class:decision-fused-with-spawns": 0,
+              "class:decision-from-pr-side-input": 0,
+              "class:contract-read-by-several-parsers": 0,
+              "class:config-discovered-outside-protection": 0
+            }
+          },
+          "reverseFits": {
+            "type": "noul",
+            "noul": 1
+          }
+        },
+        "usage": {
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      }
+    },
+    {
+      "request": "sha256:a39c7d68349dc30f92fa2a98587d841b2ac31db8f6a34d5dae386750d137694a",
+      "status": 200,
+      "reply": {
+        "model": "synthetic-word-overlap",
+        "answers": {
+          "forward": {
+            "type": "choice",
+            "choice": "class:state-advanced-before-verification",
+            "confidence": 1,
+            "probabilities": {
+              "class:config-discovered-outside-protection": 0,
+              "class:contract-read-by-several-parsers": 0,
+              "class:decision-from-pr-side-input": 0,
+              "class:decision-fused-with-spawns": 0,
+              "class:duplicate-review-gate": 0,
+              "class:external-wait-too-short": 0,
+              "class:guard-parses-shell-loosely": 0,
+              "class:instruction-surface-unprotected": 0,
+              "class:judge-input-mutable-by-judged": 0,
+              "class:owner-action-without-command": 0,
+              "class:policy-value-hard-coded": 0,
+              "class:proof-filter-matches-nothing": 0,
+              "class:rerun-not-idempotent": 0,
+              "class:signal-handler-installed-late": 0,
+              "class:state-advanced-before-verification": 1,
+              "class:stderr-parsed-as-data": 0,
+              "class:subprocess-env-not-normalised": 0,
+              "class:temp-copy-writes-real-install": 0,
+              "class:test-inherits-ambient-env": 0,
+              "class:test-timeout-under-load": 0,
+              "class:tree-scan-test-missed-before-ship": 0,
+              "class:twin-validators-drift": 0,
+              "class:untested-live-path": 0
+            }
+          },
+          "forwardFits": {
+            "type": "noul",
+            "noul": 1
+          },
+          "reverse": {
+            "type": "choice",
+            "choice": "class:state-advanced-before-verification",
+            "confidence": 1,
+            "probabilities": {
+              "class:untested-live-path": 0,
+              "class:twin-validators-drift": 0,
+              "class:tree-scan-test-missed-before-ship": 0,
+              "class:test-timeout-under-load": 0,
+              "class:test-inherits-ambient-env": 0,
+              "class:temp-copy-writes-real-install": 0,
+              "class:subprocess-env-not-normalised": 0,
+              "class:stderr-parsed-as-data": 0,
+              "class:state-advanced-before-verification": 1,
+              "class:signal-handler-installed-late": 0,
+              "class:rerun-not-idempotent": 0,
+              "class:proof-filter-matches-nothing": 0,
+              "class:policy-value-hard-coded": 0,
+              "class:owner-action-without-command": 0,
+              "class:judge-input-mutable-by-judged": 0,
+              "class:instruction-surface-unprotected": 0,
+              "class:guard-parses-shell-loosely": 0,
+              "class:external-wait-too-short": 0,
+              "class:duplicate-review-gate": 0,
+              "class:decision-fused-with-spawns": 0,
+              "class:decision-from-pr-side-input": 0,
+              "class:contract-read-by-several-parsers": 0,
+              "class:config-discovered-outside-protection": 0
+            }
+          },
+          "reverseFits": {
+            "type": "noul",
+            "noul": 1
+          }
+        },
+        "usage": {
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      }
+    },
+    {
+      "request": "sha256:11a06328060229d43b2325544e92e60f5e48f832ff2a40c186e0e2fa595c0456",
+      "status": 200,
+      "reply": {
+        "model": "synthetic-word-overlap",
+        "answers": {
+          "forward": {
+            "type": "choice",
+            "choice": "class:tree-scan-test-missed-before-ship",
+            "confidence": 1,
+            "probabilities": {
+              "class:config-discovered-outside-protection": 0,
+              "class:contract-read-by-several-parsers": 0,
+              "class:decision-from-pr-side-input": 0,
+              "class:decision-fused-with-spawns": 0,
+              "class:duplicate-review-gate": 0,
+              "class:external-wait-too-short": 0,
+              "class:guard-parses-shell-loosely": 0,
+              "class:instruction-surface-unprotected": 0,
+              "class:judge-input-mutable-by-judged": 0,
+              "class:owner-action-without-command": 0,
+              "class:policy-value-hard-coded": 0,
+              "class:proof-filter-matches-nothing": 0,
+              "class:rerun-not-idempotent": 0,
+              "class:signal-handler-installed-late": 0,
+              "class:state-advanced-before-verification": 0,
+              "class:stderr-parsed-as-data": 0,
+              "class:subprocess-env-not-normalised": 0,
+              "class:temp-copy-writes-real-install": 0,
+              "class:test-inherits-ambient-env": 0,
+              "class:test-timeout-under-load": 0,
+              "class:tree-scan-test-missed-before-ship": 1,
+              "class:twin-validators-drift": 0,
+              "class:untested-live-path": 0
+            }
+          },
+          "forwardFits": {
+            "type": "noul",
+            "noul": 1
+          },
+          "reverse": {
+            "type": "choice",
+            "choice": "class:tree-scan-test-missed-before-ship",
+            "confidence": 1,
+            "probabilities": {
+              "class:untested-live-path": 0,
+              "class:twin-validators-drift": 0,
+              "class:tree-scan-test-missed-before-ship": 1,
+              "class:test-timeout-under-load": 0,
+              "class:test-inherits-ambient-env": 0,
+              "class:temp-copy-writes-real-install": 0,
+              "class:subprocess-env-not-normalised": 0,
+              "class:stderr-parsed-as-data": 0,
+              "class:state-advanced-before-verification": 0,
+              "class:signal-handler-installed-late": 0,
+              "class:rerun-not-idempotent": 0,
+              "class:proof-filter-matches-nothing": 0,
+              "class:policy-value-hard-coded": 0,
+              "class:owner-action-without-command": 0,
+              "class:judge-input-mutable-by-judged": 0,
+              "class:instruction-surface-unprotected": 0,
+              "class:guard-parses-shell-loosely": 0,
+              "class:external-wait-too-short": 0,
+              "class:duplicate-review-gate": 0,
+              "class:decision-fused-with-spawns": 0,
+              "class:decision-from-pr-side-input": 0,
+              "class:contract-read-by-several-parsers": 0,
+              "class:config-discovered-outside-protection": 0
+            }
+          },
+          "reverseFits": {
+            "type": "noul",
+            "noul": 1
+          }
+        },
+        "usage": {
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      }
+    },
+    {
+      "request": "sha256:180637d9eacb4e8221677d776c793499636ff892e4a72b951ebc42550655ff29",
+      "status": 200,
+      "reply": {
+        "model": "synthetic-word-overlap",
+        "answers": {
+          "forward": {
+            "type": "choice",
+            "choice": "class:tree-scan-test-missed-before-ship",
+            "confidence": 1,
+            "probabilities": {
+              "class:config-discovered-outside-protection": 0,
+              "class:contract-read-by-several-parsers": 0,
+              "class:decision-from-pr-side-input": 0,
+              "class:decision-fused-with-spawns": 0,
+              "class:duplicate-review-gate": 0,
+              "class:external-wait-too-short": 0,
+              "class:guard-parses-shell-loosely": 0,
+              "class:instruction-surface-unprotected": 0,
+              "class:judge-input-mutable-by-judged": 0,
+              "class:owner-action-without-command": 0,
+              "class:policy-value-hard-coded": 0,
+              "class:proof-filter-matches-nothing": 0,
+              "class:rerun-not-idempotent": 0,
+              "class:signal-handler-installed-late": 0,
+              "class:state-advanced-before-verification": 0,
+              "class:stderr-parsed-as-data": 0,
+              "class:subprocess-env-not-normalised": 0,
+              "class:temp-copy-writes-real-install": 0,
+              "class:test-inherits-ambient-env": 0,
+              "class:test-timeout-under-load": 0,
+              "class:tree-scan-test-missed-before-ship": 1,
+              "class:twin-validators-drift": 0,
+              "class:untested-live-path": 0
+            }
+          },
+          "forwardFits": {
+            "type": "noul",
+            "noul": 1
+          },
+          "reverse": {
+            "type": "choice",
+            "choice": "class:tree-scan-test-missed-before-ship",
+            "confidence": 1,
+            "probabilities": {
+              "class:untested-live-path": 0,
+              "class:twin-validators-drift": 0,
+              "class:tree-scan-test-missed-before-ship": 1,
+              "class:test-timeout-under-load": 0,
+              "class:test-inherits-ambient-env": 0,
+              "class:temp-copy-writes-real-install": 0,
+              "class:subprocess-env-not-normalised": 0,
+              "class:stderr-parsed-as-data": 0,
+              "class:state-advanced-before-verification": 0,
+              "class:signal-handler-installed-late": 0,
+              "class:rerun-not-idempotent": 0,
+              "class:proof-filter-matches-nothing": 0,
+              "class:policy-value-hard-coded": 0,
+              "class:owner-action-without-command": 0,
+              "class:judge-input-mutable-by-judged": 0,
+              "class:instruction-surface-unprotected": 0,
+              "class:guard-parses-shell-loosely": 0,
+              "class:external-wait-too-short": 0,
+              "class:duplicate-review-gate": 0,
+              "class:decision-fused-with-spawns": 0,
+              "class:decision-from-pr-side-input": 0,
+              "class:contract-read-by-several-parsers": 0,
+              "class:config-discovered-outside-protection": 0
+            }
+          },
+          "reverseFits": {
+            "type": "noul",
+            "noul": 1
+          }
+        },
+        "usage": {
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      }
+    },
+    {
+      "request": "sha256:300642a15b526dfc7aa3d85b360a7cb798162da0f78e2e16b15b64264f521646",
+      "status": 200,
+      "reply": {
+        "model": "synthetic-word-overlap",
+        "answers": {
+          "forward": {
+            "type": "choice",
+            "choice": "class:duplicate-review-gate",
+            "confidence": 1,
+            "probabilities": {
+              "class:config-discovered-outside-protection": 0,
+              "class:contract-read-by-several-parsers": 0,
+              "class:decision-from-pr-side-input": 0,
+              "class:decision-fused-with-spawns": 0,
+              "class:duplicate-review-gate": 1,
+              "class:external-wait-too-short": 0,
+              "class:guard-parses-shell-loosely": 0,
+              "class:instruction-surface-unprotected": 0,
+              "class:judge-input-mutable-by-judged": 0,
+              "class:owner-action-without-command": 0,
+              "class:policy-value-hard-coded": 0,
+              "class:proof-filter-matches-nothing": 0,
+              "class:rerun-not-idempotent": 0,
+              "class:signal-handler-installed-late": 0,
+              "class:state-advanced-before-verification": 0,
+              "class:stderr-parsed-as-data": 0,
+              "class:subprocess-env-not-normalised": 0,
+              "class:temp-copy-writes-real-install": 0,
+              "class:test-inherits-ambient-env": 0,
+              "class:test-timeout-under-load": 0,
+              "class:tree-scan-test-missed-before-ship": 0,
+              "class:twin-validators-drift": 0,
+              "class:untested-live-path": 0
+            }
+          },
+          "forwardFits": {
+            "type": "noul",
+            "noul": 1
+          },
+          "reverse": {
+            "type": "choice",
+            "choice": "class:duplicate-review-gate",
+            "confidence": 1,
+            "probabilities": {
+              "class:untested-live-path": 0,
+              "class:twin-validators-drift": 0,
+              "class:tree-scan-test-missed-before-ship": 0,
+              "class:test-timeout-under-load": 0,
+              "class:test-inherits-ambient-env": 0,
+              "class:temp-copy-writes-real-install": 0,
+              "class:subprocess-env-not-normalised": 0,
+              "class:stderr-parsed-as-data": 0,
+              "class:state-advanced-before-verification": 0,
+              "class:signal-handler-installed-late": 0,
+              "class:rerun-not-idempotent": 0,
+              "class:proof-filter-matches-nothing": 0,
+              "class:policy-value-hard-coded": 0,
+              "class:owner-action-without-command": 0,
+              "class:judge-input-mutable-by-judged": 0,
+              "class:instruction-surface-unprotected": 0,
+              "class:guard-parses-shell-loosely": 0,
+              "class:external-wait-too-short": 0,
+              "class:duplicate-review-gate": 1,
+              "class:decision-fused-with-spawns": 0,
+              "class:decision-from-pr-side-input": 0,
+              "class:contract-read-by-several-parsers": 0,
+              "class:config-discovered-outside-protection": 0
+            }
+          },
+          "reverseFits": {
+            "type": "noul",
+            "noul": 1
+          }
+        },
+        "usage": {
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      }
+    },
+    {
+      "request": "sha256:b57c1dc415f6c957b1dd8e884e43bb14ac2aba66523e83892e81558baef7a9be",
+      "status": 200,
+      "reply": {
+        "model": "synthetic-word-overlap",
+        "answers": {
+          "forward": {
+            "type": "choice",
+            "choice": "class:duplicate-review-gate",
+            "confidence": 1,
+            "probabilities": {
+              "class:config-discovered-outside-protection": 0,
+              "class:contract-read-by-several-parsers": 0,
+              "class:decision-from-pr-side-input": 0,
+              "class:decision-fused-with-spawns": 0,
+              "class:duplicate-review-gate": 1,
+              "class:external-wait-too-short": 0,
+              "class:guard-parses-shell-loosely": 0,
+              "class:instruction-surface-unprotected": 0,
+              "class:judge-input-mutable-by-judged": 0,
+              "class:owner-action-without-command": 0,
+              "class:policy-value-hard-coded": 0,
+              "class:proof-filter-matches-nothing": 0,
+              "class:rerun-not-idempotent": 0,
+              "class:signal-handler-installed-late": 0,
+              "class:state-advanced-before-verification": 0,
+              "class:stderr-parsed-as-data": 0,
+              "class:subprocess-env-not-normalised": 0,
+              "class:temp-copy-writes-real-install": 0,
+              "class:test-inherits-ambient-env": 0,
+              "class:test-timeout-under-load": 0,
+              "class:tree-scan-test-missed-before-ship": 0,
+              "class:twin-validators-drift": 0,
+              "class:untested-live-path": 0
+            }
+          },
+          "forwardFits": {
+            "type": "noul",
+            "noul": 1
+          },
+          "reverse": {
+            "type": "choice",
+            "choice": "class:duplicate-review-gate",
+            "confidence": 1,
+            "probabilities": {
+              "class:untested-live-path": 0,
+              "class:twin-validators-drift": 0,
+              "class:tree-scan-test-missed-before-ship": 0,
+              "class:test-timeout-under-load": 0,
+              "class:test-inherits-ambient-env": 0,
+              "class:temp-copy-writes-real-install": 0,
+              "class:subprocess-env-not-normalised": 0,
+              "class:stderr-parsed-as-data": 0,
+              "class:state-advanced-before-verification": 0,
+              "class:signal-handler-installed-late": 0,
+              "class:rerun-not-idempotent": 0,
+              "class:proof-filter-matches-nothing": 0,
+              "class:policy-value-hard-coded": 0,
+              "class:owner-action-without-command": 0,
+              "class:judge-input-mutable-by-judged": 0,
+              "class:instruction-surface-unprotected": 0,
+              "class:guard-parses-shell-loosely": 0,
+              "class:external-wait-too-short": 0,
+              "class:duplicate-review-gate": 1,
+              "class:decision-fused-with-spawns": 0,
+              "class:decision-from-pr-side-input": 0,
+              "class:contract-read-by-several-parsers": 0,
+              "class:config-discovered-outside-protection": 0
+            }
+          },
+          "reverseFits": {
+            "type": "noul",
+            "noul": 1
+          }
+        },
+        "usage": {
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      }
+    },
+    {
+      "request": "sha256:ecd92e3e630caf79f84cc973da8a35e87fcc9d172d0769820c175761cbec1089",
+      "status": 200,
+      "reply": {
+        "model": "synthetic-word-overlap",
+        "answers": {
+          "forward": {
+            "type": "choice",
+            "choice": "class:owner-action-without-command",
+            "confidence": 1,
+            "probabilities": {
+              "class:config-discovered-outside-protection": 0,
+              "class:contract-read-by-several-parsers": 0,
+              "class:decision-from-pr-side-input": 0,
+              "class:decision-fused-with-spawns": 0,
+              "class:duplicate-review-gate": 0,
+              "class:external-wait-too-short": 0,
+              "class:guard-parses-shell-loosely": 0,
+              "class:instruction-surface-unprotected": 0,
+              "class:judge-input-mutable-by-judged": 0,
+              "class:owner-action-without-command": 1,
+              "class:policy-value-hard-coded": 0,
+              "class:proof-filter-matches-nothing": 0,
+              "class:rerun-not-idempotent": 0,
+              "class:signal-handler-installed-late": 0,
+              "class:state-advanced-before-verification": 0,
+              "class:stderr-parsed-as-data": 0,
+              "class:subprocess-env-not-normalised": 0,
+              "class:temp-copy-writes-real-install": 0,
+              "class:test-inherits-ambient-env": 0,
+              "class:test-timeout-under-load": 0,
+              "class:tree-scan-test-missed-before-ship": 0,
+              "class:twin-validators-drift": 0,
+              "class:untested-live-path": 0
+            }
+          },
+          "forwardFits": {
+            "type": "noul",
+            "noul": 1
+          },
+          "reverse": {
+            "type": "choice",
+            "choice": "class:temp-copy-writes-real-install",
+            "confidence": 1,
+            "probabilities": {
+              "class:untested-live-path": 0,
+              "class:twin-validators-drift": 0,
+              "class:tree-scan-test-missed-before-ship": 0,
+              "class:test-timeout-under-load": 0,
+              "class:test-inherits-ambient-env": 0,
+              "class:temp-copy-writes-real-install": 1,
+              "class:subprocess-env-not-normalised": 0,
+              "class:stderr-parsed-as-data": 0,
+              "class:state-advanced-before-verification": 0,
+              "class:signal-handler-installed-late": 0,
+              "class:rerun-not-idempotent": 0,
+              "class:proof-filter-matches-nothing": 0,
+              "class:policy-value-hard-coded": 0,
+              "class:owner-action-without-command": 0,
+              "class:judge-input-mutable-by-judged": 0,
+              "class:instruction-surface-unprotected": 0,
+              "class:guard-parses-shell-loosely": 0,
+              "class:external-wait-too-short": 0,
+              "class:duplicate-review-gate": 0,
+              "class:decision-fused-with-spawns": 0,
+              "class:decision-from-pr-side-input": 0,
+              "class:contract-read-by-several-parsers": 0,
+              "class:config-discovered-outside-protection": 0
+            }
+          },
+          "reverseFits": {
+            "type": "noul",
+            "noul": 1
+          }
+        },
+        "usage": {
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      }
+    }
+  ]
+}

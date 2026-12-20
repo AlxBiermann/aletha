@@ -33,6 +33,8 @@ The loop (PRD L-1, L-2) turns signals into enforced structure in four steps, all
    (`.agents/skills/correct/references/triage.md`): an existing class for the same kind of
    mistake, a new kebab-case class, or `dismissed` (not a correction). The line stays in the queue
    either way, so the next `collect` skips its `source` and a dismissed signal stays dismissed.
+   Where the repository configures a decision model, `aletha correct suggest` offers an existing
+   class as advice (see "Class advice" below); the choice stays with whoever triages.
 4. **Proposal.** `aletha correct report` prints `<class> <count>` for every class with at least
    two distinct occurrences and no `rule`, then `triage: <n> entries are unclassified; …` while
    any wait. The `correct` skill forms the class, chooses the level and writes the check into a
@@ -53,6 +55,120 @@ either.
 included, and `cli/src/correct/check.test.ts` requires each of them, in Stage 0's words, from the
 command. Since #593 the `corrections` row of `.aletha/gate.json` is the built-in
 `aletha/corrections` (#390), which runs the command, and Stage 0's check is gone.
+
+**Class advice (#1105).** `aletha correct suggest --note "<one sentence>" [--file <path>]` asks
+the optional decision model ([principles.md](principles.md), `decisionModel` in
+[init-policy.md](init-policy.md)) which existing class a new mistake belongs to. It is the only
+`correct` action that asks the model, and it asks only when someone runs it: no other `correct`
+command, hook, skill or gate asks for class advice (`aletha decide doctor` sends its fixed probe
+and nothing of the queue), and `correct fetch` stays the only one that calls GitHub. It reads
+the queue and writes nothing; `correct add` still takes the `--class` its caller chooses.
+
+- **Opt-in.** The policy is found as `decide doctor` finds it: the work tree's
+  `.aletha/policy.json` when one is there, else the one in the repository's local folder. An
+  unusable policy is refused (`correct suggest: invalid policy; nothing sent` and the
+  `policy check` to run), never passed over for the next location. No policy or no
+  `decisionModel` prints `skipped: not configured` and exits 0 before the queue is read.
+  `--file` selects a queue, never a policy.
+- **Queue.** The one `report` reads: under the state root, or `--file` relative to the working
+  directory. A missing or empty queue, or one that holds only `unclassified`, `dismissed` and the
+  old signal classes, prints `no class fits` without a request. An unreadable or invalid queue
+  exits 1 with `correct suggest: <file> is unreadable or invalid; nothing sent` and names
+  `aletha correct check` for the lines: the JSON parser's message quotes the line it could not
+  read, so the detail stays with `check`. A blank `--note` exits 1 too, and so does a note that
+  is not quoted as one argument, with the count of the extra arguments and not their words.
+  Commander reads a word that looks like an option before the command runs: an unknown one (`-x`,
+  `--force`) is refused and named, and `-h`, `--file` or `--note` is taken as that option.
+- **What is sent.** One batch (`buildCorrectionSuggestion` in `core/src/correction-suggest.ts`):
+  the note, and for each shortlisted class (`correctionShortlist`: every reusable class, or the
+  255 that share most words with the note) its name with its notes, as the options of two Choices
+  in opposite orders and of their two companion questions. A hosted provider (`typesafe`)
+  receives exactly this text; a `local` provider keeps it on loopback. Nothing else leaves the
+  command: no source, date, rule or other key of a queue line, no row outside the shortlist, no
+  path, no file content. Sources are not fetched.
+- **One line.** Exit 0 and exactly one line on stdout: `<class> p=<p>` when both orders select
+  the same class, each with a companion that reads yes and a probability of at least 0.7
+  (`readCorrectionSuggestion`), `<p>` being the lower of the two probabilities as the model
+  reported it; `no class fits` when the model answered and a companion, a probability or the two
+  orders do not agree; `skipped: <reason>` when there is no usable answer (`no access` without
+  `TYPESAFE_API_KEY`, `timeout`, `network error`, `HTTP <status>`, `invalid JSON`,
+  `invalid response` for a reply that does not match the batch). A skip is never a partial
+  suggestion, and after any of the three lines the `correct` skill or a human classifies as
+  before.
+- **Decisions.** Under a printed class, stderr holds one line per answer it rests on:
+  `decision: <question> = <value> (model: <answering model>)` for `forward`, `forwardFits`,
+  `reverse` and `reverseFits`. An abstention prints none: every option in it is a recommendation
+  the command rejects. The answering model is the only free text of a reply, so it is shown only
+  as a plain model ID (letters, digits, `-`, `_`, a dot before version digits, at most 128
+  characters) that repeats nothing the command sent, else as `[redacted]`. The note, the queue's
+  notes, a raw error, an endpoint, a credential or a payload is never printed.
+- **Usage.** The action hands its caller the answering model and the input token count once per
+  answered batch, an abstention included, and nothing for a skip. It records nothing itself: no
+  ledger, no price, no multiplication by the four questions. The shared accounting of #1102
+  takes it from there.
+- **Limits.** It is advice: text in a note can argue for its own class, and a Choice leans
+  toward its first option, which is why both orders must agree. Only classes the queue already
+  has can be suggested, so `no class fits` is the expected line for a new kind of mistake. The
+  thresholds are the shared defaults of `core/src/decision.ts` and are not tuned here.
+
+**Screening evaluation (#1132).** Before any screening cutoff is chosen (#230), an offline
+replay measures what the screening request of #1131 would do with fixed answers. It is a test,
+`cli/src/correct/screen-replay.test.ts`, never a command, hook or gate row, and it selects and
+enables nothing: no accuracy is required of it.
+
+- **Corpus.** `fixtures/corrections/screening/labels.json` freezes, at one revision of `main`,
+  whole groups as they would be collected: the untagged added comment lines of 12 commits of this
+  repository (8 commits drawn by a hash order among those with 2 to 6 such lines, 4 more
+  enriched for words such as `until #<n>` or `workaround`), the committed review findings of 6
+  merged pull requests (a record quoting the repository's former name is skipped, since
+  `tools/former-name.test.mjs` refuses it outside evidence records), and 4 hand-written synthetic
+  groups. Each item keeps only its authorized text (and a synthetic review start its hunk), its
+  local source form and a label given by hand from the text alone before any answer existed:
+  `correction`, `not-correction` or `ambiguous`, never derived from a tag, a severity, a
+  resolution, an answer or the queue.
+  Within each family and stratum a fixed hash order holds out every third group, whole. The file
+  records revision, sampling rules, split rule, labelling rule, a digest of the groups without
+  labels (all a request is built from) and one of the labels, so a label can change without
+  changing a request.
+- **Strata.** The inventory at implementation found 486 merged pull requests with 0 review
+  thread starts on GitHub (as at grooming: 0 of 461), 463 committed review records, and 22,245
+  untagged comment lines in 442 of 488 commits. So the review family has no true stratum: the
+  findings of agent reviewers are kept apart as proxies, with no attached hunk, and are never
+  asked, since the production request needs a hunk; they count as unavailable. Synthetic groups
+  exercise the review path and the controls, and are counted apart.
+- **Replay.** `buildScreeningBatches` builds one batch per asked group from an empty queue, and
+  the real `decide` sends it through an injected transport that answers with the recording
+  bound to that group, its question names, the SHA-256 of the exact body and the answering
+  model; answers are matched by question name (`parseDecisionResponse`). Nothing leaves the
+  process. A changed projection, a duplicate id, a commit or pull request split over groups or
+  under another name, a missing, extra, swapped or stale recording, a reply of another model, a
+  status the client retries, a missing question or a wrong answer type is refused before anything
+  is asked, without a partial score. A body that changes at send time, or a skip of a batch whose
+  recording answers it, ends the replay rather than counting as unavailable; nothing is fetched in
+  a recording's place. Only the synthetic groups also go once through the real `local` adapter
+  to a stub on an ephemeral numeric loopback port, which sees exactly their keyless requests and
+  is closed afterwards.
+- **Denominators.** Per family, stratum, split and trial band of `readNoul` (`0.30-0.70`,
+  `0.10-0.90`, `0.05-0.95`), the replay counts items, labels, `yes`, `unsure`, `no`,
+  `unavailable`, false positives (a non-correction answered yes) and `clear-no misses` (a
+  labelled correction answered no, which would drop a review start or leave out a line: target
+  zero), or `not measured` for misses in a row where no labelled correction was answered. Apart
+  from those, a lines row counts `positives not added` (every labelled correction not answered
+  yes, unsure and unavailable included) and a reviews row `retained` and `excluded`. It prints
+  counts only: no text, path, commit, pull request or id.
+- **Results.** The only recordings are synthetic: a keyword rule over each item's own text,
+  marked `origin: "synthetic"`, which never measures a provider. The replay prints
+  `screening replay: reviews=0 lines=62 proxies=17 synthetic=8 groups dev=14 held-out=8`, and
+  for every family, split and band `measured clear-no misses …: not measured`. Of the 62 real
+  lines, 1 is a labelled correction, 55 are not and 6 are ambiguous; the 4 held-out commits hold
+  no correction, so their rows print `clear-no misses=not measured`. Of the 17 proxies, 14 are
+  corrections, 2 are not, 1 is ambiguous.
+- **Limits.** Misses count as measured only for a recordings file with `origin: "recorded"` and
+  an `approval`, and only per family and split with at least one answered labelled correction in
+  its true stratum; zero positives, proxies only or synthetic data only give `not measured`, never
+  zero. One positive line cannot support a cutoff, the enriched commits do not show the
+  repository's rates, and one labeller (the implementing agent) labelled each item once. The
+  threshold ticket still needs qualifying recordings before any band is used.
 
 **Local mode (#929).** Without `--file`, `correct add`, `check` and `report` use
 `.aletha/corrections.jsonl` under the state root (`stateRoot` of `cli/src/local`,

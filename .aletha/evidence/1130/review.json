@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "issue": 1130,
+  "reviewer": "omp task Review1130",
+  "changedHash": "53c1508f08e592f80c35678066e68dc0de663bfc2662c36d140060947a249c3f",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/core/src/correction-github-context.ts",
+      "line": 92,
+      "summary": "parseCorrectionScreening accepts a context bound to a human thread on a pull request whose headRefName is outside the policy's branchPrefix (repro: headRefName \"smoke/8\" with one context parses, and only screeningCandidates drops it later), so the strict reader does not reject this kind of ineligible reference that the ticket names; pass branchPrefix to the screening reader, refuse such contexts by key path, and add a rejecting test in \"reject invalid context\" and the rule to docs/architecture/correction-github.md:74.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/correction-github-context.test.ts",
+      "line": 302,
+      "summary": "The P1 'schema 2 fails the schema-1 reader' case feeds parseCorrectionSnapshot the whole envelope, and its asserted 'snapshot: unknown key'/'contexts: unknown key' lines appear even when schema is 1, so the test would still pass if the schema-1 reader accepted version 2; add a separate assertion that a valid schema-1 snapshot with only schema set to 2 gives exactly ['schema: Invalid input: expected 1'].",
+      "resolution": "fixed"
+    }
+  ]
+}

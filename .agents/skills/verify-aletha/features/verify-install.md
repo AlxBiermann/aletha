@@ -19,10 +19,18 @@ status: verified
   parent folders are created; other skills in `.agents/skills/` stay as they are.
 - The files are the regular files of the template folder
   `packages/cli/src/verify-skill/template/create-verification-skill/`, copied byte for byte:
-  `SKILL.md`, `references/web.md`, `references/no-driver.md`, `references/vue.md` and every
-  reference file a later ticket adds there. The Vue reference (#832) covers Vite's preview lock
-  and how to repair a missing dependency link or stale install marker with pnpm 11. Dotfiles and
-  links in the template are not copied.
+  `SKILL.md`, `references/web.md`, `references/no-driver.md`, `references/vue.md`,
+  `references/python.md` and every reference file a later ticket adds there. The Vue reference
+  (#832) covers Vite's preview lock and how to repair a missing dependency link or stale install
+  marker with pnpm 11. The Python reference (#818), which `SKILL.md` names for a root with a
+  `pyproject.toml`, covers a uv install named with its flags, a `doctor` that finds `uv` on the
+  `PATH`, checks the executables `launch` runs and reads the exit of the install's `--check`
+  (never modification times of `.venv`), a launch of the environment's interpreter instead of a
+  syncing `uv run`, uvicorn on port 0 with one process and its ready line, and a route the server
+  answers by itself (a health check) as a feature driven with `open` and a `snapshot` of the JSON
+  line; `SKILL.md` sends the agent there before the install runs. Since #818 `references/web.md`
+  reads list rows with the text optional, so a row without text (`- listitem [ref=e15]`) is
+  compared as `""` instead of skipped. Dotfiles and links in the template are not copied.
 - The references come from two places (#879): the template folder, and the verifier packages
   the CLI bundles (`VERIFIERS` in `packages/cli/src/verify-skill/verifiers.ts`), each verifier's
   `reference` written as `references/<id>.md` in UTF-8 and counted in the `installed:` line.

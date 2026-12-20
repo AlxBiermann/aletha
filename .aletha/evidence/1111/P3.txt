@@ -1,0 +1,18 @@
+
+ RUN  v5.1.0 /Users/alexanderbiermann/Develop/trellis-worktrees/1111
+
+audit replay: 7 pairs, 14 requests
+answers: synthetic replay, a pipeline check; provider quality not measured
+original (proxy positive): supported 4, unsure 1, not shown 1, unavailable 1
+swapped (proxy negative): supported 1, unsure 1, not shown 5, unavailable 0
+false support on swapped: 1 of 7
+misses on original: 1 of 7
+unsure: 2 of 14; unavailable: 1 of 14
+pairs scored on both arms: 6; original above swapped: 5
+model accuracy: not measured (no independently recorded, approved answers)
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 13 skipped (14)
+   Start at  00:58:01
+   Duration  4.91s (tests 93%, import 4%, transform 3%)
+

@@ -85,16 +85,35 @@ const answer = wireObject.pipe(
 );
 export type DecisionAnswer = z.infer<typeof answer>;
 
-const response = wireObject
-  .pipe(
-    z.strictObject({
-      model: nonblank,
-      answers: named(answer),
-      usage: wireObject.pipe(z.strictObject({ input_tokens: tokens, output_tokens: tokens })),
-    }),
-  )
-  .transform(({ model, answers, usage }) => ({ model, answers, inputTokens: usage.input_tokens }));
+const reply = wireObject.pipe(
+  z.strictObject({
+    model: nonblank,
+    answers: named(answer),
+    usage: wireObject.pipe(z.strictObject({ input_tokens: tokens, output_tokens: tokens })),
+  }),
+);
+const response = reply.transform(({ model, answers, usage }) => ({
+  model,
+  answers,
+  inputTokens: usage.input_tokens,
+}));
 export type DecisionResult = z.infer<typeof response>;
+
+const reported = reply.transform(({ model, usage }) => ({
+  model,
+  input: usage.input_tokens,
+  output: usage.output_tokens,
+}));
+/** The answering model and both reported counts of one reply. Never an answer. */
+export type DecisionUsage = z.infer<typeof reported>;
+
+/**
+ * What a reply reports about itself under the same strict wire contract as advice, whether
+ * or not its answers match a request. The model is still the peer's free text.
+ */
+export function parseDecisionUsage(input: unknown): DecisionUsage | undefined {
+  return reported.safeParse(input).data;
+}
 
 // For a score's ordered criteria the array's own enumerable keys are exactly "0" … "n-1".
 function sameNames(expected: object, actual: object): boolean {

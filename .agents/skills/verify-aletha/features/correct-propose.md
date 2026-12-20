@@ -4,7 +4,7 @@ covers:
   - "packages/core/src/correction.ts"
   - "packages/cli/src/correct/propose*"
   - "packages/cli/src/correct/index.ts"
-last_verified: 2026-12-17
+last_verified: 2026-12-19
 status: verified
 ---
 
@@ -207,8 +207,9 @@ exactly `missing-evidence 2` and the triage line.
 - A shell's own "not found" text differs (dash on Linux, bash on macOS); the driver's exit-127
   case sends it to `/dev/null` to keep the output exact on both.
 - `packages/cli/src/correct/index.ts` registers every `correct` subcommand: a change to another
-  one's options (as #298's `collect --github`, or the `check` subcommand #388 added) drifts this
-  map; drive `correct-propose` again. The entries `collect --github` queues link to a pull request
+  one's options (as #298's `collect --github`, the `check` subcommand #388 added, or the `suggest`
+  subcommand of #1105, after which this drive ran again unchanged: `propose` asks no decision
+  model) drifts this map; drive `correct-propose` again. The entries `collect --github` queues link to a pull request
   (`…/pull/<n>`, `…#pullrequestreview-…`, `…#discussion_r…`), so on github.com all GitHub signals
   of one pull request are one occurrence; links of a GitHub Enterprise Server snapshot are each an
   occurrence of their own.

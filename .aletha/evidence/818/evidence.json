@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "issue": 818,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The generated Python skill is valid and all four features have current recorded passes",
+      "command": "node packages/cli/src/bin.ts verify lint fixtures/verify-generated/python-web/verify-* --require-verified",
+      "expectExit": 0,
+      "expectOutput": "^verify lint ok: verify-[a-z0-9-]+ \\(([4-6]) feature\\(s\\), \\1 verified\\)$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/818/P1.txt",
+      "sourceHash": "27c7ff3c8b0030746332ea7f3057ee2f227358f3b0db613cf916dcf4484f4064",
+      "changeHash": "66d2526d740d7c9dab49d18fa88aee80297a2f45133682b27f3f11c5dc06811c"
+    },
+    {
+      "id": "P2",
+      "claim": "The generated Python skill names no Aletha driver, other fixture or generated folder",
+      "command": "! grep -rnE 'verify-aletha|reference-(vite-react|next|electron|python-web)|drive-(web|electron)|drive\\.mjs|verify-generated' fixtures/verify-generated/python-web",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/818/P2.txt",
+      "sourceHash": "27c7ff3c8b0030746332ea7f3057ee2f227358f3b0db613cf916dcf4484f4064",
+      "changeHash": "66d2526d740d7c9dab49d18fa88aee80297a2f45133682b27f3f11c5dc06811c"
+    },
+    {
+      "id": "P3",
+      "claim": "A change to app.mjs after the recorded runs is refused",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'd=$(echo fixtures/verify-generated/python-web/verify-*); printf \"// changed\\n\" >> $d/app.mjs && node packages/cli/src/bin.ts verify lint $d --require-verified'",
+      "expectExit": 1,
+      "expectOutput": "status verified without a recorded passing run",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/818/P3.txt",
+      "sourceHash": "27c7ff3c8b0030746332ea7f3057ee2f227358f3b0db613cf916dcf4484f4064",
+      "changeHash": "66d2526d740d7c9dab49d18fa88aee80297a2f45133682b27f3f11c5dc06811c"
+    },
+    {
+      "id": "P4",
+      "claim": "The generator template, references/python.md included, installs whole",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs verify-install",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/818/P4.txt",
+      "sourceHash": "27c7ff3c8b0030746332ea7f3057ee2f227358f3b0db613cf916dcf4484f4064",
+      "changeHash": "66d2526d740d7c9dab49d18fa88aee80297a2f45133682b27f3f11c5dc06811c"
+    },
+    {
+      "id": "P5",
+      "claim": "The static gate passes",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/818/P5.txt",
+      "sourceHash": "4ac58f1cf9f321b2de79f026bff7ba281a3f59f06ab0f16477c92d25fa4424ca",
+      "changeHash": "66d2526d740d7c9dab49d18fa88aee80297a2f45133682b27f3f11c5dc06811c"
+    }
+  ]
+}

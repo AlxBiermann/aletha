@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 1106,
+  "reviewer": "omp task Review1106",
+  "changedHash": "87035d0ea7e1a6405c535e8a2816fd07aa37dcbd7636b1faa9b87c201eb70c3c",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/features/correct-suggest.md",
+      "line": 2,
+      "summary": "The map's `covers` list leaves out `packages/cli/src/testing/suggest-replay-fixture.ts`, which holds the baseline method, eligibility rule and digests this map documents, so the map-drift check will not flag the map when only the helper changes; add the path to `covers`, as `metrics-changes.md` does for `metrics-history.ts`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/features/correct-suggest.md",
+      "line": 138,
+      "summary": "The map says the evaluation \"reads two committed files and nothing else of this repository … no policy\", but the helper also reads `fixtures/decide/doctor-policy.json` as the base of the scratch policy (helper line 87; the map itself says so at line 154); name it as a third file and say \"no user policy\".",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/testing/suggest-replay-fixture.ts",
+      "line": 94,
+      "summary": "`LEGACY` copies the legacy signal buckets that `packages/core/src/correction-shortlist.ts:44` hard-codes, so a new bucket in core would make the replay count rows whose class the shortlist drops, and no test would notice; use one shared predicate from core, or add a control that compares the helper's eligibility with what `correctionShortlist` offers.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/testing/suggest-replay-fixture.ts",
+      "line": 133,
+      "summary": "`checkedRows` and `replay` (line 329) never check the `schema` of the projection or the answers, so a file of a later schema is replayed instead of refused; reject anything but `schema: 1`.",
+      "resolution": "fixed"
+    }
+  ]
+}
