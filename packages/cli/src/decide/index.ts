@@ -7,6 +7,7 @@ import {
   type Policy,
 } from "@aletha/core";
 import { Command } from "commander";
+import { accounting, type AccountingStatus, type InvocationContext } from "./accounting.ts";
 import { runDoctor } from "./doctor.ts";
 import { local } from "./local.ts";
 import { systemOne, type Provider } from "./systemone.ts";
@@ -102,6 +103,31 @@ export function decider(observer?: DispatchObserver): Decide {
 /** Optional advice only. Configuration, access, transport and reply failures never carry raw text. */
 export const decide: Decide = decider();
 
+/** `decide` for one explicit command, with the accounting of its dispatches. */
+export interface Invocation {
+  readonly decide: Decide;
+  readonly accounting: () => AccountingStatus;
+}
+
+/**
+ * The one way an explicit CLI command (`decide doctor`, screening, suggestions, audits) asks the
+ * model and accounts for it: `decide` with the same parameters and result, whose dispatches are
+ * staged for the ticket of the work context `context` names (`usage record` imports them). The
+ * context is bound once, at the first decision that would send, before its POST; a decision that
+ * skips first (`decisionAccess`) reads and writes nothing. Create one per command run, in its
+ * action; nothing is bound or registered on import, and `decide` itself never stages.
+ */
+export function invocation(context: InvocationContext): Invocation {
+  const account = accounting(context);
+  return {
+    decide: (policy, env, request, fetcher) =>
+      "skipped" in decisionAccess(policy, env)
+        ? decide(policy, env, request, fetcher)
+        : decider(account.observer())(policy, env, request, fetcher),
+    accounting: account.status,
+  };
+}
+
 /** Register the diagnostic without looking up policy or access until the action runs. */
 export function decideCommand(): Command {
   const command = new Command("decide").description("inspect the optional decision model");
@@ -109,7 +135,7 @@ export function decideCommand(): Command {
     .command("doctor")
     .description("test access with one fixed question, without sending repository content")
     .action(async () => {
-      process.exitCode = await runDoctor(decide);
+      process.exitCode = await runDoctor(invocation({ cwd: process.cwd(), env: process.env }));
     });
   return command;
 }

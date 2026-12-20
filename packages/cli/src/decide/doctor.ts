@@ -3,17 +3,22 @@ import { join } from "node:path";
 import { onOneLine, readNoul, type DecisionResult, type Policy } from "@aletha/core";
 import { LocalError, localFolder, stateRoot, workTreeTop } from "../local/index.ts";
 import { DEFAULT_POLICY_PATH, readPolicyFile } from "../policy/index.ts";
+import type { AccountingStatus } from "./accounting.ts";
 
 const probe = {
   state: "The sky is blue.",
   questions: { skyBlue: { type: "noul", instructions: "Does the text say the sky is blue?" } },
 } as const;
 
-type Decide = (
-  policy: Policy,
-  env: NodeJS.ProcessEnv,
-  request: typeof probe,
-) => Promise<DecisionResult | { skipped: string }>;
+/** The bound invocation of `decide/index.ts`: the probe's dispatch is staged for the work ticket. */
+interface Invocation {
+  readonly decide: (
+    policy: Policy,
+    env: NodeJS.ProcessEnv,
+    request: typeof probe,
+  ) => Promise<DecisionResult | { skipped: string }>;
+  readonly accounting: () => AccountingStatus;
+}
 
 type PolicyLocation = "work tree root" | "repository's local folder";
 
@@ -73,8 +78,18 @@ function refuse(reason: string, fix: string): number {
   return 1;
 }
 
-/** Test access, not whether the answer is favorable. Only the explicit doctor can fail here. */
-export async function runDoctor(decide: Decide): Promise<number> {
+/**
+ * Test access, not whether the answer is favorable. Only the explicit doctor can fail here. A
+ * probe whose usage could not be staged adds one fixed stderr line; the exit code and every other
+ * line stay as they are, and nothing is sent again.
+ */
+export async function runDoctor(call: Invocation): Promise<number> {
+  const code = await diagnose(call);
+  if (call.accounting() === "failed") console.error("decision model: usage not staged");
+  return code;
+}
+
+async function diagnose({ decide }: Invocation): Promise<number> {
   const policy = probePolicy();
   if (policy === "cannot locate policy") {
     return refuse(policy, "run inside a Git work tree and use an absolute ALETHA_HOME if set");
