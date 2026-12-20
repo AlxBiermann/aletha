@@ -2,7 +2,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { dirname, join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
@@ -15,6 +15,10 @@ export const fixtures = [REPLIES, POLICY];
 
 const ISSUE = 7;
 const BRANCH = `feature/${ISSUE}-audit`;
+/** Where #1133's bound invocation stages a call, under the cache git ignores; and the usage file. */
+const PENDING = join("repo", ".aletha/.cache/usage/pending");
+const LEDGER = `.aletha/evidence/${ISSUE}/usage.jsonl`;
+const CALL = ["schema", "callId", "issue", "at", "provider", "measurement", "model", "input"];
 /** The fixed instructions of #1108's one question; any change to them changes every request. */
 const INSTRUCTIONS =
   "Does the transcript in the state demonstrate the claim in the state? The state is JSON with " +
@@ -84,6 +88,7 @@ function repository(decisionModel) {
   initScratchGit({ cwd, env, branch: "main", quiet: true });
   const policy = JSON.parse(readFileSync(join(FIXTURES, POLICY), "utf8"));
   write(cwd, ".aletha/policy.json", JSON.stringify({ ...policy, decisionModel }));
+  write(cwd, ".gitignore", ".aletha/.cache/\n");
   write(cwd, "src/app.mjs", "export const app = 1;\n");
   git(cwd, env, "add", "-A");
   git(cwd, env, "commit", "-qm", "base");
@@ -98,11 +103,12 @@ function repository(decisionModel) {
   return { home, cwd, env };
 }
 
-/** Every file under `dir`, git's own objects included, with a digest of its bytes. */
+/** Every file under `dir`, git's own objects included, with a digest of its bytes; not staged calls. */
 function files(dir, prefix = "") {
   return readdirSync(dir, { withFileTypes: true })
     .flatMap((entry) => {
       const path = join(prefix, entry.name);
+      if (path === PENDING) return [];
       if (entry.isDirectory()) return files(join(dir, entry.name), path);
       const digest = createHash("sha256").update(readFileSync(join(dir, entry.name)));
       return [`${path} ${digest.digest("hex")}`];
@@ -110,9 +116,33 @@ function files(dir, prefix = "") {
     .sort();
 }
 
-/** Runs the real CLI as a child; exact stdout, stderr and exit 0, and no file changed. */
+/** The staged calls under `home`: each file's two lines, parsed, and its text. */
+function staged(home) {
+  const root = join(home, PENDING);
+  if (!existsSync(root)) return [];
+  return readdirSync(root).flatMap((binding) =>
+    readdirSync(join(root, binding)).map((name) => {
+      const text = readFileSync(join(root, binding, name), "utf8");
+      const [head, line] = text.split("\n").map((part) => part && JSON.parse(part));
+      return { text, head, line };
+    }),
+  );
+}
+
+/** `aletha <args>` as a child that ends before the next step; exit code and stdout. */
+function cli(cwd, env, ...args) {
+  const run = spawnSync(process.execPath, [BIN, ...args], { cwd, env, encoding: "utf8" });
+  return { status: run.status, out: run.stdout };
+}
+
+/**
+ * Runs the real CLI as a child; exact stdout, stderr and exit 0, no file changed beyond `staged`
+ * new calls in the usage cache, and `aletha evidence check` saying the same before and after.
+ */
 async function audit(label, { home, cwd, env }, args, expected) {
   const before = files(home);
+  const calls = staged(home).length;
+  const check = cli(cwd, env, "evidence", "check");
   console.log(`## ${label}\n$ aletha evidence audit${args.map((a) => ` ${a}`).join("")}`);
   const child = spawn(process.execPath, [BIN, "evidence", "audit", ...args], { cwd, env });
   let out = "";
@@ -132,6 +162,60 @@ async function audit(label, { home, cwd, env }, args, expected) {
   if (!isDeepStrictEqual(files(home), before)) {
     throw new DriveFailure(`${label}: a file was written, changed or removed`);
   }
+  if (!isDeepStrictEqual(cli(cwd, env, "evidence", "check"), check)) {
+    throw new DriveFailure(`${label}: aletha evidence check changed its verdict`);
+  }
+  const added = staged(home).length - calls;
+  console.log(`staged calls: ${String(added)}; files and evidence check unchanged`);
+  if (added !== (expected.staged ?? 0)) {
+    throw new DriveFailure(`${label}: expected ${String(expected.staged ?? 0)} staged calls`);
+  }
+}
+
+/**
+ * The four staged calls of one audit: exactly #1124's fields, ticket 7, the answering model and
+ * the reply's counts, distinct call IDs, and nothing of a request, a reply or the stub.
+ */
+function checkStaged(label, home, url) {
+  const calls = staged(home);
+  const inputs = calls.map(({ line }) => line.input).sort((a, b) => a - b);
+  const markers = [url, fixture.model, "demonstrated", ...fixture.runs.map((r) => r.claim)];
+  markers.push(...fixture.runs.flatMap((r) => [r.command, ...r.transcript.split("\n")]));
+  const problems = calls.flatMap(({ text, head, line }) => [
+    ...(isDeepStrictEqual(Object.keys(head), ["binding", "usage"]) ? [] : ["binding line"]),
+    ...(isDeepStrictEqual(Object.keys(line), [...CALL, "output"]) ? [] : ["call fields"]),
+    ...(line.issue === ISSUE && line.provider === "local" && line.model === "kev-1.0"
+      ? []
+      : ["ticket, provider or model"]),
+    ...markers.filter((marker) => marker !== "" && text.includes(marker)).map(() => "a marker"),
+  ]);
+  if (new Set(calls.map(({ line }) => line.callId)).size !== 4) problems.push("call IDs");
+  if (!isDeepStrictEqual(inputs, [305, 311, 318, 327])) problems.push("input counts");
+  if (problems.length > 0) throw new DriveFailure(`${label}: staged ${problems.join(", ")}`);
+  for (const { line } of calls) {
+    console.log(JSON.stringify({ ...line, callId: "<uuid>", at: "<dispatch time>" }));
+  }
+  console.log("4 staged calls: exact fields, distinct IDs, no request, reply or stub text\n");
+}
+
+/** `usage record --allow-none` twice, the one importer: four calls once, no request sent. */
+function imported(label, { home, cwd, env }, requests) {
+  const runs = [1, 2].map(() => {
+    console.log(`$ aletha usage record --allow-none   (on ${BRANCH})`);
+    const run = cli(cwd, env, "usage", "record", "--allow-none");
+    const lines = run.out.split("\n").filter((line) => line.includes("advisory"));
+    console.log(`${lines.join("\n") || "(no advisory call imported)"}\nexit ${run.status}`);
+    return { ...run, ledger: readFileSync(join(cwd, LEDGER), "utf8") };
+  });
+  const calls = runs[0].ledger.split("\n").filter(Boolean);
+  const problems = [
+    ...(runs.every(({ status }) => status === 0) ? [] : ["exit"]),
+    ...(calls.length === 4 && runs[1].ledger === runs[0].ledger ? [] : ["usage file"]),
+    ...(staged(home).length === 0 ? [] : ["calls left staged"]),
+    ...(requests.length === 0 ? [] : ["a request"]),
+  ];
+  if (problems.length > 0) throw new DriveFailure(`${label}: import ${problems.join(", ")}`);
+  console.log(`${LEDGER}: 4 calls after two imports; the stub saw no request\n`);
 }
 
 /**
@@ -219,8 +303,11 @@ async function driveCases(requests, url) {
   });
   checkNone("hosted", requests);
   const repo = repository(loopback);
-  await audit("inferred issue: the ticket branch names #7", repo, [], { out: LINES, err: TRACE });
+  const staging = { out: LINES, err: TRACE, staged: 4 };
+  await audit("inferred issue: the ticket branch names #7", repo, [], staging);
   checkRequests("inferred issue", requests);
+  checkStaged("inferred issue", repo.home, url);
+  imported("inferred issue", repo, requests);
   git(repo.cwd, repo.env, "checkout", "-qb", "notes");
   await audit("off a ticket branch without an issue", repo, [], { out: "skipped: no issue\n" });
   checkNone("no issue", requests);
@@ -229,6 +316,12 @@ async function driveCases(requests, url) {
     err: TRACE,
   });
   checkRequests("explicit issue", requests);
+  git(repo.cwd, repo.env, "checkout", "-qb", "feature/8-other");
+  await audit("explicit issue on ticket branch 8", repo, [String(ISSUE)], {
+    out: LINES,
+    err: TRACE,
+  });
+  checkRequests("ticket branch 8", requests);
   const inherited = [
     ["CI", "1", "in CI"],
     ["ALETHA_EVIDENCE_RUN", "1", "inside a proof run"],

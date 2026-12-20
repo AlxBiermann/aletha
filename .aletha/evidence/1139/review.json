@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 1139,
+  "reviewer": "omp task Review1139",
+  "changedHash": "5b2bddfd4d684a37c58afd2348bc9f85a1b8a5262285265ccdebe3dba08996a8",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "docs/architecture/evidence.md",
+      "line": 302,
+      "summary": "The \"Evidence audit\" section still calls the advisor plain \"#228's `decide`\" and lists stderr as only `decision:` lines (319). It says nothing of per-request staging, unattached runs off the ticket branch or the `evidence audit: usage not staged` line. Add this file to Scope and describe the bound invocation, the staging and the stderr line, or open a follow-up ticket for it.",
+      "resolution": "wontfix: outside the ticket's Scope; written under Risks and deviations in summary.md"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/evidence/audit.ts",
+      "line": 185,
+      "summary": "The help still opens with \"changes no file\", while the command now writes staged usage under `.aletha/.cache/`. Reword it to \"changes no evidence file\" or \"writes only staged usage\".",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/evidence/audit.ts",
+      "line": 199,
+      "summary": "The new help paragraph says only time, provider, model and token counts are staged. It leaves out the random call ID, and that a call with no measurement is staged as `unknown` with no model or counts. Name both.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/features/evidence-audit.md",
+      "line": 18,
+      "summary": "The edit left orphan short lines (`No other command, hook,` here and `` `state` `` at line 32). Reflow both paragraphs.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/1139/summary.md",
+      "line": null,
+      "summary": "The deviation about `docs/architecture/evidence.md` mentions only the advisor wording. The doc's \"Evidence audit\" section also says nothing of per-request usage staging and lists stderr as only `decision:` lines (lines 316-325), without `evidence audit: usage not staged`. Name both gaps in that bullet so the owner sees what the doc no longer covers.",
+      "resolution": "fixed"
+    }
+  ]
+}

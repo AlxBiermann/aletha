@@ -179,7 +179,8 @@ status: verified
   `destination` beside them (never in a request), or `{ skipped }` with a fixed reason. It sends
   nothing itself; only `aletha evidence audit` (map `evidence-audit.md`, its own drive) sends what
   it released, with the checked base policy that `prepareTrustedEvidenceAudit` hands over
-  internally. No proof runs, and `run`, `rerun`, `check` and the gate are unchanged. Only the
+  internally, and stages the usage of each request for the prepared `issue` (#1139), never the
+  bundle. No proof runs, and `run`, `rerun`, `check` and the gate are unchanged. Only the
   policy at `refs/remotes/origin/main` opts in (protected, with a
   `decisionModel`); proof runs, the gate, CI and the local tracker skip; a hosted provider needs
   the caller's `authorizeHosted`. Inputs are git objects of that commit, never the work tree,

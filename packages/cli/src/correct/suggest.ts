@@ -10,7 +10,7 @@ import type {
   DecisionResult,
   Policy,
 } from "@aletha/core";
-import { decide } from "../decide/index.ts";
+import { invocation } from "../decide/index.ts";
 import { LocalError, localFolder, workTreeTop } from "../local/index.ts";
 import { DEFAULT_POLICY_PATH, readPolicyFile } from "../policy/index.ts";
 import { CorrectFailure, queueAt, readQueue } from "./queue.ts";
@@ -31,10 +31,7 @@ interface SuggestUsage {
 
 export interface SuggestOutcome {
   readonly exitCode: number;
-  /**
-   * Once per answered batch, an abstention included, for the shared accounting of #1102; a skip
-   * has none. Unscreened: the model is the peer's text, so a recorder validates it first.
-   */
+  /** Answer metadata, not an accounting record: the peer's model text is unscreened. */
   readonly usage: SuggestUsage | undefined;
 }
 
@@ -135,7 +132,9 @@ function decisionRecords(
 
 /** The one batch with both orders, and what its reply allows this command to say. */
 async function ask(policy: Policy, request: CorrectionSuggestionRequest): Promise<Advice> {
-  const result = await decide(policy, process.env, request);
+  const call = invocation({ cwd: process.cwd(), env: process.env });
+  const result = await call.decide(policy, process.env, request);
+  if (call.accounting() === "failed") console.error(`${COMMAND}: usage not staged`);
   if ("skipped" in result) return { line: `skipped: ${result.skipped}` };
   const suggestion = readCorrectionSuggestion(result);
   const usage = { model: result.model, inputTokens: result.inputTokens };
@@ -170,8 +169,8 @@ async function advise({ note, file }: SuggestOptions, excess: number): Promise<A
  * `aletha correct suggest --note <sentence> [--file <path>]`: exactly one stdout line and exit 0
  * (`<class> p=<p>`, `no class fits` or `skipped: <reason>`), the decision records of a printed
  * class on stderr; bad input, an unusable policy or queue is refused on stderr with exit 1 before
- * anything is sent. Reads only; the note is never printed, so `excess` is the count of arguments
- * besides the options (an unquoted note), never their text.
+ * anything is sent. Only private usage staging can write. The note is never printed, so `excess`
+ * is the count of arguments besides the options (an unquoted note), never their text.
  */
 export async function runCorrectSuggest(
   options: SuggestOptions,
