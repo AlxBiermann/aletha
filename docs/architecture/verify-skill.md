@@ -420,8 +420,9 @@ stays a draft),
 and `references/<framework>.md` when the folder holds one for the framework the interview found.
 How a session is attached to a desktop app is in that framework's reference; while the folder
 holds none for it, the app is a surface without a driver. A framework reference comes from a
-verifier package (see below): #373's `references/next.md` from `@aletha/verify-next` (#880) and
-#374's `references/electron.md` from `@aletha/verify-electron` (#882). `verify install` copies
+verifier package (see below): #373's `references/next.md` from `@aletha/verify-next` (#880),
+#374's `references/electron.md` from `@aletha/verify-electron` (#882) and `references/angular.md`
+from `@aletha/verify-angular` (#1146). `verify install` copies
 whatever the template folder holds and adds each verifier's reference: its tests and the
 `verify-install` drive take the file count from the folder and `VERIFIERS`.
 
@@ -470,7 +471,16 @@ picks the one for the stack it found (principle 1: judgment in the skill). So th
 key, and no npm package of its own: every verifier ships inside `aletha`. The contract is
 internal; third-party verifiers would need a published contract package and loading from the
 user's dependencies, and publishing is the owner's call. Vite/React has no package, since
-`references/web.md` covers it. The first packages are Next.js (#880) and Electron (#882).
+`references/web.md` covers it. The first packages are Next.js (#880) and Electron (#882), each
+taking over a reference the template held. Angular (#1146, `packages/verify-angular/`) is the
+first whose reference never was a template file: #820 generated the Angular fixture's skill
+without one, and the package holds what that run measured (the Node.js version the CLI accepts,
+analytics off for every `ng`, the repository's build, serving the configured browser output on
+`127.0.0.1` at port 0, what a read-only `doctor` compares, and which of it was that fixture's and
+no default of Angular). Every install gets every bundled reference, whatever the root holds: the
+tests install into an empty root and into one with Electron, Angular and a Maven manifest and
+compare both with `GENERATOR_FILES` (`cli/src/testing/index.ts`), a list written out by hand and
+not derived from `VERIFIERS`, which `init`, `update` and the `update` drive are held to as well.
 
 ## What the later tickets build on
 
