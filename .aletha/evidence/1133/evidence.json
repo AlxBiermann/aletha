@@ -10,41 +10,41 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1133/P1.txt",
-      "sourceHash": "7ed7d8218e73d6eea773b582fd120a690aa40819d7d4b9fa7e8da3289058ef36",
-      "changeHash": "8856b6583d49108a90d5710c5dd7bb447e0005046af8aa6159b7544a936cd18a"
+      "sourceHash": "fda8ba02fcff402aa2cfbc905b516b6ab7acde0880a09ea16959306eadb7fe22",
+      "changeHash": "c102961d44f494dcdbf30795428bf2758e52595faa5304147cd1dc8134f61764"
     },
     {
       "id": "P2",
-      "claim": "A batch stages one ID, separate invocations distinct IDs; detached HEAD, ordinary branch, target mismatch, mid-flight ticket change and the workspace decide leave the unrelated ticket empty; a local policy stays local through import",
+      "claim": "A batch stages one ID, separate invocations distinct IDs; detached HEAD, ordinary branch, target mismatch, mid-flight ticket change and the workspace decide leave the unrelated ticket empty, also for a second decision after the switch; explicit tickets match or stay unattached; a local policy stays local through import",
       "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/decide/accounting.test.ts -t 'bound advisory context'",
       "expectExit": 0,
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1133/P2.txt",
-      "sourceHash": "7ed7d8218e73d6eea773b582fd120a690aa40819d7d4b9fa7e8da3289058ef36",
-      "changeHash": "8856b6583d49108a90d5710c5dd7bb447e0005046af8aa6159b7544a936cd18a"
+      "sourceHash": "fda8ba02fcff402aa2cfbc905b516b6ab7acde0880a09ea16959306eadb7fe22",
+      "changeHash": "c102961d44f494dcdbf30795428bf2758e52595faa5304147cd1dc8134f61764"
     },
     {
       "id": "P3",
-      "claim": "A forced staging failure keeps the doctor's result, sends once and adds only a fixed diagnostic; pending data, the imported file and diagnostics hold allowlisted fields and no private markers",
+      "claim": "A forced staging failure keeps the doctor's result, sends once and adds only a fixed diagnostic; a refused work context reads as failed; pending data, the imported file and diagnostics hold allowlisted fields and no private markers",
       "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/decide/accounting.test.ts -t 'accounting privacy'",
       "expectExit": 0,
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1133/P3.txt",
-      "sourceHash": "7ed7d8218e73d6eea773b582fd120a690aa40819d7d4b9fa7e8da3289058ef36",
-      "changeHash": "8856b6583d49108a90d5710c5dd7bb447e0005046af8aa6159b7544a936cd18a"
+      "sourceHash": "fda8ba02fcff402aa2cfbc905b516b6ab7acde0880a09ea16959306eadb7fe22",
+      "changeHash": "c102961d44f494dcdbf30795428bf2758e52595faa5304147cd1dc8134f61764"
     },
     {
       "id": "P4",
-      "claim": "The real decide-doctor drive: off and no access create no usage or requests; a matched probe and a 503 import as measured and unknown with unchanged exits",
+      "claim": "The real decide-doctor drive: off and no access create no usage or requests; an ordinary branch and a refused staging leave nothing to import; a matched probe and a 503 import as measured and unknown with unchanged exits",
       "command": "node .agents/skills/verify-aletha/scripts/drive.mjs decide-doctor",
       "expectExit": 0,
       "expectOutput": "drive decide-doctor: ok",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1133/P4.txt",
-      "sourceHash": "7ed7d8218e73d6eea773b582fd120a690aa40819d7d4b9fa7e8da3289058ef36",
-      "changeHash": "8856b6583d49108a90d5710c5dd7bb447e0005046af8aa6159b7544a936cd18a"
+      "sourceHash": "fda8ba02fcff402aa2cfbc905b516b6ab7acde0880a09ea16959306eadb7fe22",
+      "changeHash": "c102961d44f494dcdbf30795428bf2758e52595faa5304147cd1dc8134f61764"
     },
     {
       "id": "P5",
@@ -54,8 +54,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1133/P5.txt",
-      "sourceHash": "7ed7d8218e73d6eea773b582fd120a690aa40819d7d4b9fa7e8da3289058ef36",
-      "changeHash": "8856b6583d49108a90d5710c5dd7bb447e0005046af8aa6159b7544a936cd18a"
+      "sourceHash": "fda8ba02fcff402aa2cfbc905b516b6ab7acde0880a09ea16959306eadb7fe22",
+      "changeHash": "c102961d44f494dcdbf30795428bf2758e52595faa5304147cd1dc8134f61764"
     }
   ]
 }
