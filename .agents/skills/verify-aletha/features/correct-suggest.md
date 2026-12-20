@@ -241,7 +241,9 @@ personal data or link may be in it (the test refuses `http` links and any key bu
 - `packages/cli/src/correct/index.ts` registers every `correct` subcommand: #1135 gave `fetch`
   the `--with-review-context` option and its help, and `decide` the non-sending
   `decisionAccess` check, which the capture uses and `suggest` does not; `suggest` asks exactly
-  as before and the `correct-suggest` drive ran again unchanged.
+  as before and the `correct-suggest` drive ran again unchanged. #1149 added the re-export of
+  `prepareTranscriptInput`, which registers no subcommand and asks no model; the
+  `correct-suggest` drive ran again unchanged.
 - The helper sits under `packages/cli/src/testing/`, not next to its test: `gate:dead-code`
   judges a file under `correct/` that only tests reach as production code. It imports neither
   `correct` nor `decide`, so the test passes `runCorrectSuggest` in; `gate:boundaries` keeps the

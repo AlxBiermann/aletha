@@ -3,6 +3,8 @@
 // the gate, CI or local task mode, and only with access to its decision model, which the shared
 // non-sending check of the `decide` entry decides. Reads git objects and the work tree's policy;
 // sends nothing. docs/architecture/correction-github.md, "Private review-context capture".
+// `trustedRepository` is the part without GitHub target or model access, shared with the private
+// session input of L-4 (#1149, `transcript-input.ts`), which opts in with a local model only.
 import { spawnSync } from "node:child_process";
 import { lstatSync } from "node:fs";
 import { devNull } from "node:os";
@@ -37,44 +39,96 @@ const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
 const OPT_IN = `opt in on main: a reviewed change to ${DEFAULT_POLICY_PATH} that names a decisionModel and lists the file in protectedPaths`;
 
-/** Why a capture is refused before anything is requested, and how to go on; fixed texts. */
-const REFUSED = {
-  proof: ["inside a proof run", "capture from an ordinary shell, never from a proof"],
-  gate: ["inside the gate", "capture from an ordinary shell, never from a gate check"],
-  ci: ["in CI", "capture from an ordinary shell on your machine, never in CI"],
-  tree: ["not in a git work tree", "run it inside the repository's work tree"],
-  local: [
-    `local task mode: the work tree has no ${DEFAULT_POLICY_PATH}`,
-    "capture only in a tracked setup whose policy is committed on main",
-  ],
-  base: [`no ${DEFAULT_BASE}`, "fetch main first: git fetch origin main"],
-  policy: [`no valid ${DEFAULT_POLICY_PATH} committed on ${DEFAULT_BASE}`, OPT_IN],
-  unprotected: [`${DEFAULT_POLICY_PATH} is not in protectedPaths on ${DEFAULT_BASE}`, OPT_IN],
-  tracker: ['local task mode: tracker.adapter is "local" on main', OPT_IN],
-  model: [`no decisionModel in ${DEFAULT_POLICY_PATH} on ${DEFAULT_BASE}`, OPT_IN],
-  changed: [
-    `the work tree's decisionModel differs from the one on ${DEFAULT_BASE}`,
-    `capture with the policy main has: git restore --source ${DEFAULT_BASE} ${DEFAULT_POLICY_PATH}`,
-  ],
-  invalid: [
-    `the work tree's ${DEFAULT_POLICY_PATH} is not valid`,
-    `check it from the work tree root: aletha policy check ${DEFAULT_POLICY_PATH}`,
-  ],
-  main: [
-    `the decisionModel committed on ${MAIN} differs from the one on ${DEFAULT_BASE}`,
-    `bring main up to date with origin/main, whose history collect reads, then capture again`,
-  ],
-  noMain: [
-    `no valid ${DEFAULT_POLICY_PATH} committed on ${MAIN}`,
-    `bring main up to date with origin/main, whose history collect reads, then capture again`,
-  ],
+/** A refusal: the reason and the fix, both fixed texts that quote no input. */
+export interface ScreenRefusal {
+  readonly refused: string;
+  readonly fix: string;
+}
+
+/** A refusal's reason and fix. */
+type Reason = readonly [string, string];
+
+const refusal = ([refused, fix]: Reason): ScreenRefusal => ({ refused, fix });
+
+/** What a caller of `trustedRepository` runs, and what its opt-in needs of the base policy. */
+export interface TrustPurpose<P extends Policy> {
+  /** How each fix names the caller's run: `capture`, `prepare`. */
+  readonly verb: string;
+  /** The fix of a base policy that does not opt in: what a reviewed change on main must say. */
+  readonly optIn: string;
+  /** The base policy as this caller's opt-in, by its `decisionModel`; or why it is none. */
+  readonly opts: (base: Policy) => P | ScreenRefusal;
+}
+
+/** Why a trusted run is refused before anything private is read or requested, and how to go on. */
+type Refusals = Readonly<
+  Record<
+    | "proof"
+    | "gate"
+    | "ci"
+    | "tree"
+    | "local"
+    | "base"
+    | "policy"
+    | "unprotected"
+    | "tracker"
+    | "changed"
+    | "invalid"
+    | "main"
+    | "noMain"
+    | "origin",
+    Reason
+  >
+>;
+
+/** The refusals of a run of `verb`; a base policy that does not opt in is fixed by `optIn`. */
+function refusals({ verb, optIn }: TrustPurpose<Policy>): Refusals {
+  const again = `bring main up to date with origin/main, whose history collect reads, then ${verb} again`;
+  return {
+    proof: ["inside a proof run", `${verb} from an ordinary shell, never from a proof`],
+    gate: ["inside the gate", `${verb} from an ordinary shell, never from a gate check`],
+    ci: ["in CI", `${verb} from an ordinary shell on your machine, never in CI`],
+    tree: ["not in a git work tree", "run it inside the repository's work tree"],
+    local: [
+      `local task mode: the work tree has no ${DEFAULT_POLICY_PATH}`,
+      `${verb} only in a tracked setup whose policy is committed on main`,
+    ],
+    base: [`no ${DEFAULT_BASE}`, "fetch main first: git fetch origin main"],
+    policy: [`no valid ${DEFAULT_POLICY_PATH} committed on ${DEFAULT_BASE}`, optIn],
+    unprotected: [`${DEFAULT_POLICY_PATH} is not in protectedPaths on ${DEFAULT_BASE}`, optIn],
+    tracker: ['local task mode: tracker.adapter is "local" on main', optIn],
+    changed: [
+      `the work tree's decisionModel differs from the one on ${DEFAULT_BASE}`,
+      `${verb} with the policy main has: git restore --source ${DEFAULT_BASE} ${DEFAULT_POLICY_PATH}`,
+    ],
+    invalid: [
+      `the work tree's ${DEFAULT_POLICY_PATH} is not valid`,
+      `check it from the work tree root: aletha policy check ${DEFAULT_POLICY_PATH}`,
+    ],
+    main: [`the decisionModel committed on ${MAIN} differs from the one on ${DEFAULT_BASE}`, again],
+    noMain: [`no valid ${DEFAULT_POLICY_PATH} committed on ${MAIN}`, again],
+    origin: [
+      "the origin remote is not the GitHub repository of the policy's board.repo",
+      `${verb} in a clone of that repository`,
+    ],
+  };
+}
+
+/** The capture's opt-in: any `decisionModel`; access to it is checked last, by `decide`. */
+const CAPTURE: TrustPurpose<Policy> = {
+  verb: "capture",
+  optIn: OPT_IN,
+  opts: (base) =>
+    base.decisionModel === undefined
+      ? refusal([`no decisionModel in ${DEFAULT_POLICY_PATH} on ${DEFAULT_BASE}`, OPT_IN])
+      : base,
+};
+
+/** The capture's own refusals of the GitHub target it is asked for. */
+const TARGET = {
   api: [
     "--api-url is not the GitHub API of the origin remote",
     "leave out --api-url: a capture asks https://api.github.com (a loopback stub only for tests)",
-  ],
-  origin: [
-    "the origin remote is not the GitHub repository of the policy's board.repo",
-    "capture in a clone of that repository",
   ],
   repo: [
     "--repo is not the repository of the policy's board.repo",
@@ -93,14 +147,6 @@ export interface ScreenAccess {
   readonly repo: string;
   readonly branchPrefix: string;
 }
-
-/** A refusal: the reason and the fix, both fixed texts that quote no input. */
-export interface ScreenRefusal {
-  readonly refused: string;
-  readonly fix: string;
-}
-
-const refusal = ([refused, fix]: readonly [string, string]): ScreenRefusal => ({ refused, fix });
 
 /**
  * Git in `cwd` without any inherited variable but the ones that find it, without system or global
@@ -138,13 +184,13 @@ function gitIn(cwd: string, env: Env): Git {
 
 const set = (value: string | undefined): boolean => value !== undefined && value !== "";
 
-/** Why `env` is no place for a capture: a proof run, the gate or CI; null for an ordinary shell. */
-function contextRefusal(env: Env): ScreenRefusal | null {
-  if (set(env[EVIDENCE_RUN_ENV])) return refusal(REFUSED.proof);
-  if (set(env.ALETHA_GATE_JUDGE) || set(env.ALETHA_GATE_ROOT)) return refusal(REFUSED.gate);
+/** Why `env` is no place for a private run: a proof run, the gate or CI; null for an ordinary shell. */
+function contextRefusal(env: Env, texts: Refusals): ScreenRefusal | null {
+  if (set(env[EVIDENCE_RUN_ENV])) return refusal(texts.proof);
+  if (set(env.ALETHA_GATE_JUDGE) || set(env.ALETHA_GATE_ROOT)) return refusal(texts.gate);
   const ci = env.CI?.toLowerCase();
   if (set(env.GITHUB_ACTIONS) || (set(ci) && ci !== "0" && ci !== "false")) {
-    return refusal(REFUSED.ci);
+    return refusal(texts.ci);
   }
   return null;
 }
@@ -198,57 +244,93 @@ function originApi(apiUrl: string): boolean {
 }
 
 /**
- * The trusted policy's repository when `origin` and `--repo` (if given) both name it, compared
- * case-insensitively as GitHub does, and `--api-url` is that origin's API.
+ * `<owner>/<name>` as `origin` names it when that is the policy's `board.repo`, compared
+ * case-insensitively as GitHub does; null otherwise.
  */
-function boundRepo(git: Git, policy: Policy, asked: CaptureTarget): string | ScreenRefusal {
+function originRepo(git: Git, policy: Policy): string | null {
   const repo = policy.board?.repo ?? "";
   const url = git(["config", "--get", "remote.origin.url"]);
   const origin = url.status === 0 ? githubRepo(url.stdout.trim()) : null;
   const named = origin === null ? "" : `${origin.owner}/${origin.repo}`;
-  if (repo === "" || named.toLowerCase() !== repo.toLowerCase()) return refusal(REFUSED.origin);
-  if (asked.repo !== undefined && asked.repo.toLowerCase() !== repo.toLowerCase()) {
-    return refusal(REFUSED.repo);
-  }
-  return originApi(asked.apiUrl) ? named : refusal(REFUSED.api);
+  return repo !== "" && named.toLowerCase() === repo.toLowerCase() ? named : null;
 }
 
-/** Why the policy on `DEFAULT_BASE` does not opt in; null when it does. */
-function optInRefusal(base: Policy | "no ref" | "no policy"): ScreenRefusal | null {
-  if (base === "no ref") return refusal(REFUSED.base);
-  if (base === "no policy") return refusal(REFUSED.policy);
+/** The policy on `DEFAULT_BASE` as the opt-in of `purpose`; or why it is none. */
+function optedIn<P extends Policy>(
+  base: Policy | "no ref" | "no policy",
+  purpose: TrustPurpose<P>,
+  texts: Refusals,
+): P | ScreenRefusal {
+  if (base === "no ref") return refusal(texts.base);
+  if (base === "no policy") return refusal(texts.policy);
   if (protectedFiles([DEFAULT_POLICY_PATH], base.protectedPaths).length === 0) {
-    return refusal(REFUSED.unprotected);
+    return refusal(texts.unprotected);
   }
-  if (base.tracker?.adapter === "local") return refusal(REFUSED.tracker);
-  return base.decisionModel === undefined ? refusal(REFUSED.model) : null;
+  if (base.tracker?.adapter === "local") return refusal(texts.tracker);
+  return purpose.opts(base);
 }
 
 /** The trusted base policy of the work tree `top`, checked to opt in; or why it does not. */
-function trustedPolicy(top: string, git: Git): Policy | ScreenRefusal {
+function trustedPolicy<P extends Policy>(
+  top: string,
+  git: Git,
+  purpose: TrustPurpose<P>,
+  texts: Refusals,
+): P | ScreenRefusal {
   const policyFile = join(top, DEFAULT_POLICY_PATH);
   if (lstatSync(policyFile, { throwIfNoEntry: false }) === undefined) {
-    return refusal(REFUSED.local);
+    return refusal(texts.local);
   }
-  const base = committedPolicy(git, DEFAULT_BASE);
-  const refused = optInRefusal(base);
-  if (refused !== null || typeof base === "string") return refused ?? refusal(REFUSED.policy);
+  const base = optedIn(committedPolicy(git, DEFAULT_BASE), purpose, texts);
+  if ("refused" in base) return base;
   const main = committedPolicy(git, MAIN);
-  if (typeof main === "string") return refusal(REFUSED.noMain);
-  if (!sameModel(main.decisionModel, base.decisionModel)) return refusal(REFUSED.main);
+  if (typeof main === "string") return refusal(texts.noMain);
+  if (!sameModel(main.decisionModel, base.decisionModel)) return refusal(texts.main);
   const worked = readPolicyFile(policyFile);
-  if (!("policy" in worked)) return refusal(REFUSED.invalid);
-  return sameModel(worked.policy.decisionModel, base.decisionModel)
-    ? base
-    : refusal(REFUSED.changed);
+  if (!("policy" in worked)) return refusal(texts.invalid);
+  return sameModel(worked.policy.decisionModel, base.decisionModel) ? base : refusal(texts.changed);
+}
+
+/** What a trusted run may rely on: its work tree, git there, the checked base policy, origin. */
+export interface TrustedRepository<P extends Policy> {
+  readonly top: string;
+  readonly git: Git;
+  /** The policy committed on `DEFAULT_BASE`, checked to opt in to the caller's purpose. */
+  readonly policy: P;
+  /** `<owner>/<name>` of the policy's `board.repo` as the `origin` remote names it. */
+  readonly repo: string;
+}
+
+/**
+ * Whether a private run of `purpose` may start from `cwd` in `env`, checked in this order before
+ * anything private is read or requested: no proof run, gate or CI; a git work tree with its own
+ * policy (else local task mode); a valid policy committed on `DEFAULT_BASE` that protects itself,
+ * is not local task mode and whose `decisionModel` opts in to `purpose`; the same
+ * `decisionModel` on `refs/heads/main`, whose history `collect` reads, and in a valid work-tree
+ * policy; an `origin` naming the policy's `board.repo`. Reads git objects, the repository's own
+ * git config and the work tree's policy; no hosted key, no credential, no network.
+ */
+export function trustedRepository<P extends Policy>(
+  cwd: string,
+  env: Env,
+  purpose: TrustPurpose<P>,
+): TrustedRepository<P> | ScreenRefusal {
+  const texts = refusals(purpose);
+  const context = contextRefusal(env, texts);
+  if (context !== null) return context;
+  const found = gitIn(cwd, env)(["rev-parse", "--show-toplevel"]);
+  const top = found.stdout.trim();
+  if (found.status !== 0 || top === "") return refusal(texts.tree);
+  const git = gitIn(top, env);
+  const policy = trustedPolicy(top, git, purpose, texts);
+  if ("refused" in policy) return policy;
+  const repo = originRepo(git, policy);
+  return repo === null ? refusal(texts.origin) : { top, git, policy, repo };
 }
 
 /**
  * Whether a capture may run from `cwd` in `env`, checked in this order before anything is
- * requested: no proof run, gate or CI; a git work tree with its own policy (else local task
- * mode); a valid policy committed on `DEFAULT_BASE` that protects itself, is not local task mode
- * and names a `decisionModel`; the same `decisionModel` on `refs/heads/main`, whose history
- * `collect` reads, and in a valid work-tree policy; `origin` and `--repo` naming the policy's
+ * requested: `trustedRepository` with any `decisionModel`; `--repo` naming the policy's
  * `board.repo` and `--api-url` that origin's API (or a loopback stub); and access to the model
  * by `decisionAccess`, which sends nothing, records nothing and, for a local provider, reads no
  * hosted key.
@@ -258,16 +340,13 @@ export function screenAccess(
   cwd: string,
   env: Env,
 ): ScreenAccess | ScreenRefusal {
-  const context = contextRefusal(env);
-  if (context !== null) return context;
-  const found = gitIn(cwd, env)(["rev-parse", "--show-toplevel"]);
-  const top = found.stdout.trim();
-  if (found.status !== 0 || top === "") return refusal(REFUSED.tree);
-  const git = gitIn(top, env);
-  const policy = trustedPolicy(top, git);
-  if ("refused" in policy) return policy;
-  const repo = boundRepo(git, policy, asked);
-  if (typeof repo !== "string") return repo;
+  const trusted = trustedRepository(cwd, env, CAPTURE);
+  if ("refused" in trusted) return trusted;
+  const { top, git, policy, repo } = trusted;
+  if (asked.repo !== undefined && asked.repo.toLowerCase() !== repo.toLowerCase()) {
+    return refusal(TARGET.repo);
+  }
+  if (!originApi(asked.apiUrl)) return refusal(TARGET.api);
   const access = decisionAccess(policy, env);
   if ("skipped" in access) {
     return {
