@@ -103,6 +103,10 @@ interface RepoOptions {
   readonly origin?: string;
   readonly ignore?: string;
   readonly tracked?: string;
+  /** A policy committed on the local `main` after `origin/main`. */
+  readonly local?: object;
+  /** The work tree's policy text after all commits. */
+  readonly tree?: string;
 }
 
 /** A scratch repository with `refs/remotes/origin/main` and an `origin` on GitHub. */
@@ -124,6 +128,11 @@ function repo(options: RepoOptions = {}): string {
     write(dir, ".aletha/policy.json", JSON.stringify(options.branch));
     git(dir, "commit", "-q", "-am", "opt in on the branch only");
   }
+  if (options.local !== undefined) {
+    write(dir, ".aletha/policy.json", JSON.stringify(options.local));
+    git(dir, "commit", "-q", "-am", "main moves without origin");
+  }
+  if (options.tree !== undefined) write(dir, ".aletha/policy.json", options.tree);
   return dir;
 }
 
@@ -159,7 +168,7 @@ function watched(env: Record<string, string>) {
 async function run(
   dir: string,
   handler: Handler,
-  options: { repo?: string; out?: string | null; plain?: true } = {},
+  options: { repo?: string; apiUrl?: string; out?: string | null; plain?: true } = {},
   env: CorrectFetchContext["env"] = { PATH: process.env.PATH, GITHUB_TOKEN: TOKEN },
 ) {
   const seen: Seen[] = [];
@@ -179,10 +188,10 @@ async function run(
     log: (line: string) => out.push(line),
     error: (line: string) => err.push(line),
   };
-  const { repo: asked, out: file = OUT } = options;
+  const { repo: asked, out: file = OUT, apiUrl = "https://api.github.com" } = options;
   const all: CorrectFetchOptions = {
     since: "2026-11-01",
-    apiUrl: "https://api.github.com",
+    apiUrl,
     ...(asked === undefined ? {} : { repo: asked }),
     ...(file === null ? {} : { out: file }),
   };
@@ -223,131 +232,114 @@ describe("capture consent", () => {
   });
 
   const base = "correct fetch: --with-review-context refused:";
-  const optIn =
-    "fix: opt in on main: a reviewed change to .aletha/policy.json that names a decisionModel and lists the file in protectedPaths";
+  const ON_MAIN = "on refs/remotes/origin/main";
+  const OPT_IN =
+    "opt in on main: a reviewed change to .aletha/policy.json that names a decisionModel and lists the file in protectedPaths";
+  const NO_MODEL = `no decisionModel in .aletha/policy.json ${ON_MAIN}`;
   const env = { PATH: process.env.PATH, GITHUB_TOKEN: TOKEN, TYPESAFE_API_KEY: KEY };
-  it.each<[string, RepoOptions, { repo?: string }, Record<string, string>, string[]]>([
-    [
-      "absent opt-in",
-      { main: POLICY },
-      {},
-      {},
-      [
-        `${base} no decisionModel in .aletha/policy.json on refs/remotes/origin/main; nothing requested`,
-        optIn,
-      ],
-    ],
-    [
-      "branch-only opt-in",
+  const ordinary = "capture from an ordinary shell";
+  /** `[setup, options, extra env, reason, fix]` of each refusal. */
+  type Refusal = [RepoOptions, { repo?: string; apiUrl?: string }, object, string, string];
+  const refusals: Record<string, Refusal> = {
+    "absent opt-in": [{ main: POLICY }, {}, {}, NO_MODEL, OPT_IN],
+    "branch-only opt-in": [
       { main: POLICY, branch: { ...POLICY, decisionModel: HOSTED } },
       {},
       {},
-      [
-        `${base} no decisionModel in .aletha/policy.json on refs/remotes/origin/main; nothing requested`,
-        optIn,
-      ],
+      NO_MODEL,
+      OPT_IN,
     ],
-    [
-      "changed destination",
+    "changed destination": [
       { main: { ...POLICY, decisionModel: HOSTED }, branch: WITH_LOCAL },
       {},
       {},
-      [
-        `${base} the work tree's decisionModel differs from the one on refs/remotes/origin/main; nothing requested`,
-        "fix: capture with the policy main has: git restore --source refs/remotes/origin/main .aletha/policy.json",
-      ],
+      `the work tree's decisionModel differs from the one ${ON_MAIN}`,
+      "capture with the policy main has: git restore --source refs/remotes/origin/main .aletha/policy.json",
     ],
-    [
-      "wrong repository by --repo",
+    "a local main without the opt-in": [
+      { local: POLICY },
+      {},
+      {},
+      `the decisionModel committed on refs/heads/main differs from the one ${ON_MAIN}`,
+      "bring main up to date with origin/main, whose history collect reads, then capture again",
+    ],
+    "an invalid work-tree policy": [
+      { tree: "{" },
+      {},
+      {},
+      "the work tree's .aletha/policy.json is not valid",
+      "check it from the work tree root: aletha policy check .aletha/policy.json",
+    ],
+    "wrong repository by --repo": [
       {},
       { repo: "acme/gadgets" },
       {},
-      [
-        `${base} --repo is not the repository of the policy's board.repo; nothing requested`,
-        "fix: leave out --repo: a capture is always of the policy's own repository",
-      ],
+      "--repo is not the repository of the policy's board.repo",
+      "leave out --repo: a capture is always of the policy's own repository",
     ],
-    [
-      "wrong repository by origin",
+    "wrong repository by origin": [
       { origin: "https://github.com/acme/gadgets.git" },
       {},
       {},
-      [
-        `${base} the origin remote is not the GitHub repository of the policy's board.repo; nothing requested`,
-        "fix: capture in a clone of that repository",
-      ],
+      "the origin remote is not the GitHub repository of the policy's board.repo",
+      "capture in a clone of that repository",
     ],
-    [
-      "missing hosted access",
+    "another API host": [
+      {},
+      { apiUrl: "https://ghe.example/api/v3" },
+      {},
+      "--api-url is not the GitHub API of the origin remote",
+      "leave out --api-url: a capture asks https://api.github.com (a loopback stub only for tests)",
+    ],
+    "missing hosted access": [
       { main: { ...POLICY, decisionModel: HOSTED } },
       {},
       { TYPESAFE_API_KEY: "" },
-      [
-        `${base} decision model: no access; nothing requested`,
-        "fix: check access with aletha decide doctor",
-      ],
+      "decision model: no access",
+      "check access with aletha decide doctor",
     ],
-    [
-      "local task mode by tracker",
+    "local task mode by tracker": [
       { main: { ...WITH_LOCAL, board: undefined, tracker: { adapter: "local" } } },
       {},
       {},
-      [`${base} local task mode: tracker.adapter is "local" on main; nothing requested`, optIn],
+      'local task mode: tracker.adapter is "local" on main',
+      OPT_IN,
     ],
-    [
-      "local task mode without a work-tree policy",
+    "local task mode without a work-tree policy": [
       { branch: null },
       {},
       {},
-      [
-        `${base} local task mode: the work tree has no .aletha/policy.json; nothing requested`,
-        "fix: capture only in a tracked setup whose policy is committed on main",
-      ],
+      "local task mode: the work tree has no .aletha/policy.json",
+      "capture only in a tracked setup whose policy is committed on main",
     ],
-    [
-      "unprotected policy",
+    "unprotected policy": [
       { main: { ...WITH_LOCAL, protectedPaths: ["src/**"] } },
       {},
       {},
-      [
-        `${base} .aletha/policy.json is not in protectedPaths on refs/remotes/origin/main; nothing requested`,
-        optIn,
-      ],
+      `.aletha/policy.json is not in protectedPaths ${ON_MAIN}`,
+      OPT_IN,
     ],
-    [
-      "gate marker",
+    "gate marker": [
       {},
       {},
       { ALETHA_GATE_ROOT: "/x" },
-      [
-        `${base} inside the gate; nothing requested`,
-        "fix: capture from an ordinary shell, never from a gate check",
-      ],
+      "inside the gate",
+      `${ordinary}, never from a gate check`,
     ],
-    [
-      "proof marker",
+    "proof marker": [
       {},
       {},
       { ALETHA_EVIDENCE_RUN: "1" },
-      [
-        `${base} inside a proof run; nothing requested`,
-        "fix: capture from an ordinary shell, never from a proof",
-      ],
+      "inside a proof run",
+      `${ordinary}, never from a proof`,
     ],
-    [
-      "CI marker",
-      {},
-      {},
-      { CI: "1" },
-      [
-        `${base} in CI; nothing requested`,
-        "fix: capture from an ordinary shell on your machine, never in CI",
-      ],
-    ],
-  ])("refuses %s before any request", async (_name, setup, options, extra, lines) => {
+    "CI marker": [{}, {}, { CI: "1" }, "in CI", `${ordinary} on your machine, never in CI`],
+  };
+  it.each(Object.entries(refusals))("refuses %s before any request", async (_name, row) => {
+    const [setup, options, extra, reason, fix] = row;
     const dir = repo(setup);
     const result = await run(dir, contextPages, options, { ...env, ...extra });
-    expect(result.err).toEqual(lines);
+    expect(result.err).toEqual([`${base} ${reason}; nothing requested`, `fix: ${fix}`]);
     expect(result).toMatchObject({ code: 1, out: [], seen: [] });
     expect(cache(dir)).toEqual([]);
   });
@@ -461,6 +453,7 @@ describe("private context pages", () => {
     expect(result.err).toEqual([
       "correct fetch: POST /graphql: 429 rate limit reached after 3 API calls; it resets at 2026-11-23T12:01:00.000Z; not retried",
       `correct fetch: wrote ${OUT} for pull requests updated from 2026-11-16 to 2026-11-23 only (1 pull requests (1 reviews, 4 review threads) with 2 review contexts); run the same command again with a new --out after 2026-11-23T12:01:00.000Z for the range from 2026-11-01`,
+      `correct fetch: ${OUT} is private (owner-only, git-ignored) and holds review text: remove it once screened: rm ${OUT}`,
     ]);
     const captured = envelope(dir);
     expect(captured.snapshot.since).toBe("2026-11-16");
@@ -566,6 +559,22 @@ describe("refuse unsafe context output", () => {
     expect(cache(dir)).toEqual([]);
   });
 
+  it("refuses a folder swapped for a link during the fetch and writes nothing through it", async () => {
+    const dir = repo();
+    mkdirSync(join(dir, CACHE), { recursive: true });
+    const result = await run(dir, (request) => {
+      if (request.variables.cursor === "Y3R4LXBhZ2UtMg") {
+        rmSync(join(dir, CACHE), { recursive: true });
+        symlinkSync(join(dir, "src"), join(dir, CACHE));
+      }
+      return contextPages(request);
+    });
+    expect(result.err).toEqual([
+      `correct fetch: the folder of ${OUT} changed while fetching; nothing written`,
+    ]);
+    expect(readdirSync(join(dir, "src"))).toEqual(["app.txt"]);
+  });
+
   it.each([
     ["a GraphQL error", json({ errors: [{ message: "MARKER-7 echoes CONTEXT-ONE" }] }), []],
     ["an HTTP error", json({ message: "MARKER-7 echoes CONTEXT-ONE" }, 502), []],
@@ -589,8 +598,10 @@ describe("refuse unsafe context output", () => {
     expect((await run(dir, contextPages)).code).toBe(0);
     const good = envelope(dir);
     const marker = "MARKER-9 private text";
+    const colon = `note: ${marker}`;
     const cases = {
       "key.json": { ...good, contexts: [{ ...good.contexts[0], [marker]: marker }] },
+      "colon.json": { ...good, [colon]: 1, contexts: [{ ...good.contexts[0], [colon]: 1 }] },
       "dangling.json": {
         ...good,
         contexts: [{ ...good.contexts[0], source: marker, body: marker }],

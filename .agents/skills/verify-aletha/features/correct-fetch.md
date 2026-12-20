@@ -2,6 +2,7 @@
 covers:
   - "packages/core/src/correction-github*"
   - "packages/cli/src/correct/fetch*"
+  - "packages/cli/src/correct/screen-access.ts"
   - "packages/cli/src/correct/index.ts"
   - "packages/cli/src/github/snapshot-fetch*"
   - "fixtures/corrections/api/**"
@@ -66,17 +67,20 @@ status: verified
   - Opt-in, before any request (`screen-access.ts`): no proof run, gate or CI marker; a work
     tree with its own policy (else local task mode); a valid policy committed on
     `refs/remotes/origin/main` that protects itself, is not `tracker.adapter: "local"` and names
-    a `decisionModel`; the same `decisionModel` in the work tree; `origin` and `--repo` naming
-    the policy's `board.repo`; access by `decisionAccess` of the `decide` entry, which sends
-    nothing and, for `local`, reads no hosted key. Refusal:
+    a `decisionModel`; the same `decisionModel` on `refs/heads/main` and in a valid work-tree
+    policy; `origin` and `--repo` naming the policy's `board.repo`, `--api-url`
+    `https://api.github.com` (or a loopback stub); access by `decisionAccess` of the `decide`
+    entry, which sends nothing and, for `local`, reads no hosted key. Refusal:
     `correct fetch: --with-review-context refused: <reason>; nothing requested` and `fix: …`.
   - Destination, before any request: `--out` required, no `..` segment, under
     `.aletha/.cache/corrections/`, not `github.json`, no link or file on the way, untracked,
     git-ignored, nothing there yet: `correct fetch: --out <file> <why>; nothing requested`.
   - Published owner-only (`0600`) through an exclusive temp file hard-linked into place, never
-    over anything; a failed write names the error code and leaves no temp file; `github.json`
-    stays as it was. Output: `fetched … with <k> review contexts of <repo> since <date>: <file>`,
-    a line that the file is private and how to remove it, `<n> API calls`.
+    over anything, after checking again that its folder is the one checked before the fetch; a
+    failed write names the error code and leaves no temp file; `github.json` stays as it was.
+    Output: `fetched … with <k> review contexts of <repo> since <date>: <file>`, a line that the
+    file is private and how to remove it (also after a partial write at a rate limit),
+    `<n> API calls`.
   - GitHub's message of a failed request is withheld (it may quote the text): one fixed line,
     the access needed on 401 and 403, and a `fix:` pointing to a plain fetch. A rate limit
     writes the complete days and their contexts and asks for a new `--out`.
@@ -165,9 +169,9 @@ asked.
   call): `-t "capture consent"` (every refusal of the opt-in, the unchanged default fetch, no
   hosted-key read for `local`), `-t "private context pages"` (two pages, collect as metadata,
   rate limits) and `-t "refuse unsafe context output"` (each unsafe destination, a failed
-  write, withheld GitHub messages, malformed envelopes in `collect`). `--api-url` stays the
-  caller's, as for a plain fetch: the token boundary is unchanged, and what comes back is only
-  ever written to the private file.
+  write, a folder swapped for a link during the fetch, withheld GitHub messages, malformed
+  envelopes in `collect`). A capture's `--api-url` must be `https://api.github.com`, the API of
+  the github.com `origin`, or a loopback stub; a plain fetch keeps any `--api-url`.
 - #1130 added the screening snapshot (schema 2, `correction-github-context.ts`): opt-in queries
   `CORRECTION_CONTEXT_PULLS_QUERY` and `CORRECTION_CONTEXT_THREADS_QUERY` that add the first
   comment's `body` and `diffHunk`, and a strict envelope around the unchanged schema-1 snapshot

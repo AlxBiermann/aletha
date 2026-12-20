@@ -10,11 +10,13 @@ import {
   closeSync,
   constants,
   fchmodSync,
+  fstatSync,
   fsyncSync,
   linkSync,
   lstatSync,
   mkdirSync,
   openSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -55,11 +57,12 @@ const CONTEXT: FetchMode = {
   threadsPage: parseContextThreadsPage,
 };
 
-/** The checked new file: its absolute path, as given, and the folders to make for it. */
+/** The checked new file: its absolute path, as given, the folders to make, its folder's real path. */
 interface Destination {
   readonly path: string;
   readonly shown: string;
   readonly create: readonly string[];
+  readonly folder: string;
 }
 
 /** A refusal before anything is requested: `line`, then how to go on. */
@@ -116,36 +119,67 @@ function destination(access: ScreenAccess, out: string, cwd: string): Destinatio
   const entry = lstatSync(path, { throwIfNoEntry: false });
   if (entry?.isSymbolicLink() === true) unsafe(out, "is a symbolic link");
   if (entry !== undefined) unsafe(out, "exists; a capture never replaces a file");
-  return { path, shown: out, create };
+  const folder = join(realpathSync(access.top), dirname(rel));
+  return { path, shown: out, create, folder };
 }
 
-/** `text` in a new owner-only temp file `temp`, synced, then linked to `path`, never over it. */
-function writeLinked(temp: string, path: string, text: string): void {
+/** `text` in a new owner-only temp file `temp`, synced; its inode. */
+function writeTemp(temp: string, text: string): number {
   const flags = constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW;
   const fd = openSync(temp, flags, 0o600);
   try {
     fchmodSync(fd, 0o600);
     writeFileSync(fd, text);
     fsyncSync(fd);
+    return fstatSync(fd).ino;
   } finally {
     closeSync(fd);
   }
-  linkSync(temp, path);
+}
+
+/** Syncs the folder `path`, so a link made in it survives a crash. */
+function syncFolder(path: string): void {
+  const fd = openSync(path, constants.O_RDONLY);
+  try {
+    fsyncSync(fd);
+  } finally {
+    closeSync(fd);
+  }
+}
+
+/**
+ * Links the temp file `temp` holding `text` to `dest`, never over anything, only while the
+ * destination's folder is still the one checked before the fetch: a folder swapped for a link
+ * meanwhile is refused before the write, and a link made through one is removed again.
+ */
+function linkInto(dest: Destination, temp: string, text: string): void {
+  const folder = dirname(dest.path);
+  const moved = () => refuse(`the folder of ${dest.shown} changed while fetching; nothing written`);
+  if (realpathSync(folder) !== dest.folder) moved();
+  const ino = writeTemp(temp, text);
+  linkSync(temp, dest.path);
+  if (realpathSync(folder) !== dest.folder) {
+    if (lstatSync(dest.path, { throwIfNoEntry: false })?.ino === ino) rmSync(dest.path);
+    moved();
+  }
+  syncFolder(folder);
 }
 
 /**
  * Publishes `text` at `dest` whole or not at all: missing folders are made owner-only, the text
  * goes to an owner-only temp file beside it, which is hard-linked to the destination (failing if
  * anything is there by then) and removed. A failure leaves no temp file and no destination; it
- * names the error's code, never a path or text.
+ * names the error's code, never a path or text. Only a process killed in between can leave the
+ * owner-only temp file `.<name>.<hex>.tmp` beside the destination.
  */
 function publish(dest: Destination, text: string): void {
   const folder = dirname(dest.path);
   const temp = join(folder, `.${basename(dest.path)}.${randomBytes(8).toString("hex")}.tmp`);
   try {
     for (const dir of dest.create) mkdirSync(dir, { mode: 0o700 });
-    writeLinked(temp, dest.path, text);
+    linkInto(dest, temp, text);
   } catch (error) {
+    if (error instanceof FetchFailure) throw error;
     const code = (error as NodeJS.ErrnoException).code ?? "an error";
     const why =
       code === "EEXIST"
@@ -175,6 +209,7 @@ function contextPublisher(
     shown: dest.shown,
     unwritten: `${dest.shown} was not made`,
     again: "run the same command again with a new --out",
+    notice: `${dest.shown} is private (owner-only, git-ignored) and holds review text: remove it once screened: rm ${dest.shown}`,
   };
 }
 
@@ -204,7 +239,7 @@ async function capture(options: CorrectFetchOptions, context: CorrectFetchContex
   if (out === undefined) {
     refuse(`--with-review-context needs --out <a new file under ${CACHE}/>; nothing requested`);
   }
-  const access = screenAccess(options.repo, context.cwd, context.env);
+  const access = screenAccess(options, context.cwd, context.env);
   if ("refused" in access) {
     refuseFirst(`--with-review-context refused: ${access.refused}`, access.fix);
   }
@@ -218,9 +253,7 @@ async function capture(options: CorrectFetchOptions, context: CorrectFetchContex
     run.sent = api.calls;
   });
   context.log(`fetched ${written} of ${access.repo} since ${plan.since}: ${dest.shown}`);
-  context.log(
-    `${dest.shown} is private (owner-only, git-ignored) and holds review text: remove it once screened: rm ${dest.shown}`,
-  );
+  context.log(publisher.notice ?? "");
   context.log(`${String(run.sent)} API calls`);
 }
 

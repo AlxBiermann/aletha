@@ -98,10 +98,12 @@ and token boundary byte for byte. The capture asks no decision model; it only fe
   `.aletha/policy.json` (otherwise local task mode); a valid policy committed on
   `refs/remotes/origin/main` (read as git objects with a hardened git: no global or system
   config, replace refs, lazy fetch or transport) that lists itself in `protectedPaths`, has no
-  `tracker.adapter: "local"` and names a `decisionModel`; the same `decisionModel` in the work
-  tree, so a branch can neither add nor change the opt-in; an `origin` remote and `--repo` (if
-  given) naming the policy's `board.repo`; and access to the model by `decisionAccess` of the
-  `decide` entry. That check runs `decide`'s own steps up to the provider's target and returns
+  `tracker.adapter: "local"` and names a `decisionModel`; the same `decisionModel` committed on
+  `refs/heads/main` (the history `collect` reads) and in a valid work-tree policy, so a branch can
+  neither add nor change the opt-in; an `origin` remote and `--repo` (if given) naming the
+  policy's `board.repo`, and `--api-url` that origin's API (`https://api.github.com`; a loopback
+  host only for a local stub), so no other server answers for a same-named repository; and
+  access to the model by `decisionAccess` of the `decide` entry. That check runs `decide`'s own steps up to the provider's target and returns
   only the provider or the skip reason (`not configured`, `invalid policy`, `no access`): no
   client, URL, header or credential, no request, no accounting event (#1127). A hosted provider
   needs the caller's `TYPESAFE_API_KEY`; a `local` one on loopback reads no hosted key. The
@@ -117,14 +119,19 @@ and token boundary byte for byte. The capture asks no decision model; it only fe
 - **Publication**: the envelope goes into an owner-only (`0600`) temp file beside the
   destination, opened exclusively without following links, synced, then hard-linked to the
   destination, which fails if anything appeared there, and removed: the file appears whole or
-  not at all and is never replaced. Folders it makes are owner-only. A failed write names the
-  error code only and leaves no temp file. The default `github.json` is never touched.
+  not at all and is never replaced. The folder is checked again by its real path right before
+  the write and after the link: a folder swapped for a link during the fetch is refused, and a
+  link made through it is removed. The folder is synced after the link. Folders it makes are
+  owner-only. A failed write names the error code only and leaves no temp file; only a process
+  killed between the write and the cleanup can leave an owner-only `.<name>.<hex>.tmp` beside
+  the destination. The default `github.json` is never touched.
 - **Lifecycle**: the file holds the snapshot plus, per eligible human thread start, its first
   comment's text and diff hunk; it stays until you remove it (`rm <file>`; the output says so).
   `collect --github <file>` reads it as metadata: the strict envelope reader under the policy's
   `branchPrefix`, then the same repository and date checks and exactly the entries and output of
   the schema-1 snapshot inside, without any request. A refusal names key paths (unknown keys as
-  `<key>`), never a text; a file that is not JSON names only the position (also for schema 1,
+  `<key>`, also a key holding `: ` or `.`), never a text; a file that is not JSON names only the
+  position (also for schema 1,
   whose parser excerpt could quote the file). Passing the file to a collection that asks the
   decision model (#1136, #1137) can disclose the eligible text and hunks to the configured
   provider.

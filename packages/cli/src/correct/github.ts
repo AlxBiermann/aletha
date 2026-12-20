@@ -46,12 +46,26 @@ class Refusal extends Error {
 const KNOWN_KEY =
   /^(?:\d+|schema|snapshot|contexts|pull|source|body|diffHunk|repo|since|fetchedAt|pulls|number|url|headRefName|state|createdAt|closedAt|mergedAt|reviews|submittedAt|author|threads|path|line)$/;
 
-/** An envelope issue `<path>: <message>` with every unknown key of its path as `<key>`. */
+const UNKNOWN_KEY = ": unknown key";
+
+/** `path` up to its first segment that is no known key, which ends it as `<key>`. */
+function maskedPath(path: string): string {
+  const parts = path.split(".");
+  const at = parts.findIndex((key) => !KNOWN_KEY.test(key) && key !== "(root)");
+  return at === -1 ? path : [...parts.slice(0, at), "<key>"].join(".");
+}
+
+/**
+ * An envelope issue `<path>: <message>` that quotes no key the file chose: an unknown key's path
+ * is everything before the final `: unknown key`, so a key holding `: ` or `.` stays inside it;
+ * any other issue whose path is not all known keys keeps only its masked path.
+ */
 function maskedIssue(issue: string): string {
-  const at = issue.indexOf(": ");
-  const path = issue.slice(0, at).split(".");
-  const masked = path.map((key) => (KNOWN_KEY.test(key) || key === "(root)" ? key : "<key>"));
-  return `${masked.join(".")}${issue.slice(at)}`;
+  if (issue.endsWith(UNKNOWN_KEY)) {
+    return `${maskedPath(issue.slice(0, -UNKNOWN_KEY.length))}${UNKNOWN_KEY}`;
+  }
+  const path = issue.slice(0, issue.indexOf(": "));
+  return maskedPath(path) === path ? issue : `${maskedPath(path)}: invalid`;
 }
 
 /** Whether `input` claims to be a private capture: a JSON object with `schema` 2. */

@@ -129,6 +129,8 @@ export interface Publisher {
   readonly unwritten: string;
   /** How to go on after a rate limit: `run the same command again`. */
   readonly again: string;
+  /** What to know about the written file, said after each write; none for the metadata file. */
+  readonly notice?: string;
 }
 
 /** `paged` with every further page of its reviews and threads, each by its own cursor. */
@@ -243,6 +245,7 @@ function stopAtRateLimit(
   refuse(
     first,
     `wrote ${publisher.shown} for pull requests updated from ${from} to ${today} only (${written}); ${publisher.again} after ${after} for the range from ${plan.since}`,
+    ...(publisher.notice === undefined ? [] : [publisher.notice]),
   );
 }
 

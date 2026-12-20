@@ -19,9 +19,10 @@ const GITHUB_HELP = `snapshot of \`aletha correct fetch\` (it writes ${CORRECTIO
 const CONTEXT_HELP = `
 --with-review-context is an explicit, private capture. Only when .aletha/policy.json committed on
 origin/main names a decisionModel you can reach (aletha decide doctor), protects itself and
-matches the work tree's, and only for the policy's own repository; never in CI, the gate, a proof
-run or local task mode. It also asks GitHub, for each review thread a human started on an agent
-pull request, its first comment's text and the diff hunk it is attached to, and writes them with
+matches main's and the work tree's, and only for the policy's own repository through
+https://api.github.com; never in CI, the gate, a proof run or local task mode. It also asks
+GitHub, for each review thread a human started on an agent pull request, its first comment's
+text and the diff hunk it is attached to, and writes them with
 the snapshot (schema 2) into the new file --out names: it must not exist yet, be under
 .aletha/.cache/corrections/ (not github.json), be git-ignored and untracked. The file is
 owner-only; the default snapshot is left untouched. collect --github reads it as metadata only.
