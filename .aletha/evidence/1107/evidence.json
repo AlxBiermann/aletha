@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "issue": 1107,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The optional command is in the recording step, with opt-in, caller choice and manual fallback in the same line",
+      "command": "awk '/^## Record, every time$/ {r=1; next} /^## / {r=0} r && /correct suggest/ {print}' .agents/skills/correct/SKILL.md",
+      "expectExit": 0,
+      "expectOutput": "Only with .*decisionModel.* configured and caller access, you may ask .*node packages/cli/src/bin\\.ts correct suggest --note \"<one sentence>\" \\[--file <path>\\].* for a hint; check the queue and choose .*--class.* yourself, continuing manually on a skip or no match\\.",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1107/P1.txt",
+      "sourceHash": "48e8838bb5c8667a26cf8e9d6cc24d2cbacee13e9406e7f5209d2c7a6809451d",
+      "changeHash": "6cfe513954ce338caf313bcca4704e16537c5c04fdb791171c3efa63b01c6b44"
+    },
+    {
+      "id": "P2",
+      "claim": "No second invocation appears in collection, triage or enforcement",
+      "command": "grep -c 'correct suggest' .agents/skills/correct/SKILL.md",
+      "expectExit": 0,
+      "expectOutput": "^1$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1107/P2.txt",
+      "sourceHash": "48e8838bb5c8667a26cf8e9d6cc24d2cbacee13e9406e7f5209d2c7a6809451d",
+      "changeHash": "6cfe513954ce338caf313bcca4704e16537c5c04fdb791171c3efa63b01c6b44"
+    },
+    {
+      "id": "P3",
+      "claim": "Existing reuse, weekly triage and enforcement instructions still lead to an independently proved proposal",
+      "command": "grep -E 'Reuse an existing|references/triage[.]md|choose the highest level|correct propose|references/proposals[.]md' .agents/skills/correct/SKILL.md",
+      "expectExit": 0,
+      "expectOutput": "Reuse an existing[\\s\\S]*references/triage\\.md[\\s\\S]*choose the highest level[\\s\\S]*correct propose[\\s\\S]*references/proposals\\.md",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1107/P3.txt",
+      "sourceHash": "48e8838bb5c8667a26cf8e9d6cc24d2cbacee13e9406e7f5209d2c7a6809451d",
+      "changeHash": "6cfe513954ce338caf313bcca4704e16537c5c04fdb791171c3efa63b01c6b44"
+    },
+    {
+      "id": "P4",
+      "claim": "correct suggest skips without configuration, proposes on agreement and abstains on disagreement, using only offline fixtures and a loopback stub",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs correct-suggest",
+      "expectExit": 0,
+      "expectOutput": "skipped: not configured[\\s\\S]*missing-evidence p=0\\.7[\\s\\S]*no class fits[\\s\\S]*drive correct-suggest: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1107/P4.txt",
+      "sourceHash": "48e8838bb5c8667a26cf8e9d6cc24d2cbacee13e9406e7f5209d2c7a6809451d",
+      "changeHash": "6cfe513954ce338caf313bcca4704e16537c5c04fdb791171c3efa63b01c6b44"
+    },
+    {
+      "id": "P5",
+      "claim": "A caller cannot drop --class from correct add after reading a suggestion",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/suggest.test.ts -t 'suggest only on request'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1107/P5.txt",
+      "sourceHash": "48e8838bb5c8667a26cf8e9d6cc24d2cbacee13e9406e7f5209d2c7a6809451d",
+      "changeHash": "6cfe513954ce338caf313bcca4704e16537c5c04fdb791171c3efa63b01c6b44"
+    },
+    {
+      "id": "P6",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1107/P6.txt",
+      "sourceHash": "48e8838bb5c8667a26cf8e9d6cc24d2cbacee13e9406e7f5209d2c7a6809451d",
+      "changeHash": "6cfe513954ce338caf313bcca4704e16537c5c04fdb791171c3efa63b01c6b44"
+    }
+  ]
+}

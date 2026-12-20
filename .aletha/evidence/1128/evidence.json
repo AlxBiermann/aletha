@@ -1,0 +1,59 @@
+{
+  "schema": 1,
+  "issue": 1128,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Stage 0 admits the regular mixed usage file and refuses a directory, link or sidecar; the promoted evidence summary accepts legacy and mixed files and refuses a bad count, wrong ticket and private field by file and line without echo",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/lib/advisory-usage.test.mjs -t 'promoted usage readers'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1128/P1.txt",
+      "sourceHash": "7525de4311a196c9866eff7246bf401a05c19dfdfa0c4e9aaa66cfcda27c5eb7",
+      "changeHash": "4bee9f59e5be40fdb6448223db8337807f91f66234d6f6149f413ca22d8fd144"
+    },
+    {
+      "id": "P2",
+      "claim": "The vendored usage record --allow-none imports the staged calls once beside existing harness totals, metrics changes reads the merged bundle with exact tokens and empty USD, a local policy keeps the call out of the bundle and a foreign ticket is never imported",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/lib/advisory-usage.test.mjs -t 'promoted usage recording'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1128/P2.txt",
+      "sourceHash": "7525de4311a196c9866eff7246bf401a05c19dfdfa0c4e9aaa66cfcda27c5eb7",
+      "changeHash": "4bee9f59e5be40fdb6448223db8337807f91f66234d6f6149f413ca22d8fd144"
+    },
+    {
+      "id": "P3",
+      "claim": "Existing allowed bundle callers and rejection fixtures remain effective",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/lib/bundle-callers.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1128/P3.txt",
+      "sourceHash": "7525de4311a196c9866eff7246bf401a05c19dfdfa0c4e9aaa66cfcda27c5eb7",
+      "changeHash": "4bee9f59e5be40fdb6448223db8337807f91f66234d6f6149f413ca22d8fd144"
+    },
+    {
+      "id": "P4",
+      "claim": "Both committed bundles are reproducible from the reviewed sources",
+      "command": "pnpm promote --check",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1128/P4.txt",
+      "sourceHash": "7525de4311a196c9866eff7246bf401a05c19dfdfa0c4e9aaa66cfcda27c5eb7",
+      "changeHash": "4bee9f59e5be40fdb6448223db8337807f91f66234d6f6149f413ca22d8fd144"
+    },
+    {
+      "id": "P5",
+      "claim": "The static gate passes",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1128/P5.txt",
+      "sourceHash": "7525de4311a196c9866eff7246bf401a05c19dfdfa0c4e9aaa66cfcda27c5eb7",
+      "changeHash": "4bee9f59e5be40fdb6448223db8337807f91f66234d6f6149f413ca22d8fd144"
+    }
+  ]
+}

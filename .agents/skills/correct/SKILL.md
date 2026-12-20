@@ -13,6 +13,8 @@ Append one line to `.aletha/corrections.jsonl`:
 
 Reuse an existing `class` for the same kind of mistake. The line may ride along in your current PR.
 
+Only with `decisionModel` configured and caller access, you may ask `node packages/cli/src/bin.ts correct suggest --note "<one sentence>" [--file <path>]` for a hint; check the queue and choose `--class` yourself, continuing manually on a skip or no match.
+
 ## Collect and triage, weekly
 
 Once a week the owner files a chore ticket for this; nothing runs it on a schedule. Its PR changes
