@@ -160,6 +160,8 @@ asked.
   #1105's `suggest`, which also moved `fetch`'s registration into a function of its own and
   reworded its description) drifts this map too: drive `correct-fetch` again and note it here; the snapshot never holds
   review records, which `collect` reads from `.aletha/evidence/<N>/review.json` in git history.
+  #1138 updated `suggest` help to mention private usage staging. The `correct-fetch` drive ran
+  again unchanged: even a capture with a configured model makes no decision request.
 - `packages/core/src/correction-github.ts` also holds what `collect --github` (#298) makes of a
   snapshot (`snapshotCorrections`, `GITHUB_SIGNAL_PREFIXES`; map `correct.md`): a change there
   drifts this map without changing the snapshot; drive `correct-fetch` again. #298 added both and
@@ -180,3 +182,14 @@ asked.
   `parseCorrectionSnapshot` refuses a `body`, a `diffHunk`, a `login` and `schema: 2`. Its unit
   tests (`packages/core/src/correction-github-context.test.ts`) run on synthetic in-memory pages;
   the `correct-fetch` drive ran again unchanged.
+- #1149 split `screen-access.ts`: `trustedRepository` holds the checks up to the `origin` remote
+  and shares them with the private session input of L-4, which opts in with a local provider
+  only and words its fixes with `prepare`. The capture keeps its order, texts, `--repo`,
+  `--api-url` and `decisionAccess` steps; `packages/cli/src/correct/index.ts` only re-exports
+  `prepareTranscriptInput`. Both now read the work tree's policy only as a regular file with one
+  name and at most 1,048,576 bytes in a `.aletha/` folder that is no link, opened without
+  following a link (else the existing `is not valid` refusal); run git with
+  `core.fsmonitor=false` and refuse a NUL in the folder or `PATH` as no work tree; keep a
+  work-tree path that ends in a space; and refuse a protected glob too large to match as
+  unprotected. The `fetch-context.test.ts` cases and the `correct-fetch` drive ran again
+  unchanged.

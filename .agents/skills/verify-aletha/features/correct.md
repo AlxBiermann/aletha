@@ -132,9 +132,11 @@ status: verified
   optional decision model, and only when someone runs it: `add`, `check`, `collect`, `report`,
   `propose`, `fetch`, help and registration never do, whatever the policy configures. It prints
   advice (`<class> p=<p>`, `no class fits` or `skipped: <reason>`), reads the queue `report`
-  reads and writes nothing; `add` still takes the `--class` its caller chooses. A hosted provider
-  receives the note and the shortlisted class names with their notes, nothing else; a local one
-  keeps them on loopback. Its own map: `correct-suggest.md`.
+  reads and leaves the queue and evidence unchanged; `add` still takes the `--class` its caller
+  chooses. A hosted provider receives the note and the shortlisted class names with their notes,
+  nothing else; a local one keeps them on loopback. On a ticket branch the command privately
+  stages one usage record per POST for `usage record` (#1138), even on disagreement or veto.
+  Its own map: `correct-suggest.md`. The offline `correct` drive ran again unchanged.
 - `correct propose` validates a class proposal and runs its check in temporary copies of the cited
   commit (an ancestor of `HEAD`, or a pull request commit read from the bundle the proposal
   carries into a temporary repository) and of the working tree; it never writes the queue or the
@@ -378,6 +380,18 @@ exits 1 naming `ALETHA_HOME`, and `git status --porcelain` stays empty after eve
   yields no row, an unsent class batch keeps the row. No command calls them; synthetic cases in
   `packages/core/src/correction-transcript-advice.test.ts` cover it, and the `correct` drive ran
   again unchanged.
+- The private session input is a read-only preparation without a command (#1149):
+  `prepareTranscriptInput` (`packages/cli/src/correct/transcript-input.ts`, exported by
+  `packages/cli/src/index.ts`) takes explicit consent and one session basename ending in `.json`
+  in `.aletha/.cache/corrections/`; checks the trusted opt-in of `screen-access.ts` with a local
+  provider only (else `L-4 runs locally: set decisionModel.provider to "local"`) before any
+  private read; reads the standard queue (no alias, missing as empty) with the shared reader;
+  opens the untracked, ignored, owner-only session once (`transcript-file.ts`) within 1,048,576
+  bytes; and releases one frozen snapshot of work tree, policy, queue revision and entries, and
+  candidates. Lifecycle and trust: `docs/architecture/correction-loop.md`, "Private session
+  input". Nothing calls it; scratch repositories in
+  `packages/cli/src/correct/transcript-input.test.ts` cover it under file, environment and
+  network traps, and the `correct` drive ran again unchanged.
 - Tests of a killed check wait on the process through a FIFO, not a timer; see the
   `correct-propose` feature's gotcha (#407).
 - History keeps the evidence root of its time: review records count and comments are skipped

@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import {
   existsSync,
@@ -13,11 +13,12 @@ import { createServer } from "node:http";
 import type { Server } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { text } from "node:stream/consumers";
 import { pathToFileURL } from "node:url";
 import { format } from "node:util";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { localFolder } from "../local/index.ts";
-import { initScratchGit } from "../testing/index.ts";
+import { initScratchGit, metricsHistory, runCli } from "../testing/index.ts";
 import { runCorrectSuggest } from "./suggest.ts";
 import type { SuggestOptions } from "./suggest.ts";
 
@@ -28,12 +29,18 @@ const BASE = JSON.parse(
   readFileSync(join(SRC, "../../../fixtures/decide/doctor-policy.json"), "utf8"),
 ) as object;
 const QUEUE = ".aletha/corrections.jsonl";
+const QUESTIONS = ["forward", "forwardFits", "reverse", "reverseFits"];
 const NOTE = "Shipped the fix without a proof run; private-note-marker.";
 const ME = "class:missing-evidence";
 const WL = "class:wrong-layer";
 const USAGE = { model: "kev-1.0", inputTokens: 4211 };
+const LOCAL = { provider: "local", model: "kev-latest", baseUrl: "http://127.0.0.1:8009" };
+const PENDING = ".aletha/.cache/usage/pending";
+const PRIVATE =
+  /marker|127\.0\.0\.1|https?:|systemone|forward|reverse|missing-evidence|wrong-layer/i;
 const OFF = { code: 0, out: "skipped: not configured\n", err: "" };
 const NO_FIT = { exitCode: 0, usage: undefined, out: "no class fits\n", err: "" };
+const REFUSED = { exitCode: 1, usage: undefined, out: "" };
 const BAD_QUEUE =
   "correct suggest: .aletha/corrections.jsonl is unreadable or invalid; nothing sent\nfix: run aletha correct check (with the same --file, if any) and correct each line it names\n";
 
@@ -71,7 +78,7 @@ afterEach(async () => {
 });
 
 /** A fresh repository, its subdirectory and its local folder under a home of their own. */
-function repository() {
+function repository(branch = "main") {
   const home = mkdtempSync(join(tmpdir(), "aletha-suggest-"));
   scratch.add(home);
   const env = {
@@ -83,7 +90,7 @@ function repository() {
   const tree = join(home, "repo");
   const cwd = join(tree, "nested");
   mkdirSync(cwd, { recursive: true });
-  initScratchGit({ cwd: tree, env, branch: "main", quiet: true });
+  initScratchGit({ cwd: tree, env, branch, quiet: true });
   return { home, tree, cwd, env, folder: localFolder(tree, { env }) };
 }
 
@@ -120,7 +127,7 @@ interface Shape {
   readonly model?: string;
 }
 
-/** A matched reply: low confidence, the selected options at 0.94 and exactly 0.7. */
+/** Low confidence even at 0.94 and exactly 0.7, except for the confident disagreement. */
 function reply(asked: Wire, shape: Shape = {}) {
   const forward = shape.forward ?? options(asked, "forward")[0] ?? "";
   function choice(order: "forward" | "reverse", selected: string, p: number) {
@@ -128,7 +135,7 @@ function reply(asked: Wire, shape: Shape = {}) {
     return {
       type: "choice",
       choice: selected,
-      confidence: 0.2,
+      confidence: shape.reverse ? 0.95 : 0.2,
       probabilities: Object.fromEntries(probabilities) as Record<string, number>,
     };
   }
@@ -137,7 +144,7 @@ function reply(asked: Wire, shape: Shape = {}) {
     answers: {
       forward: choice("forward", forward, 0.94),
       forwardFits: { type: "noul", noul: 0.9 },
-      reverse: choice("reverse", shape.reverse ?? forward, 0.7),
+      reverse: choice("reverse", shape.reverse ?? forward, shape.reverse ? 0.9 : 0.7),
       reverseFits: { type: "noul", noul: shape.reverseFits ?? 0.8 },
     },
     usage: { input_tokens: USAGE.inputTokens, output_tokens: 8 },
@@ -166,8 +173,8 @@ async function provider(shape: Shape = {}) {
       body: "",
     };
     seen.push(request);
-    req.setEncoding("utf8").on("data", (text: string) => {
-      request.body += text;
+    req.setEncoding("utf8").on("data", (chunk: string) => {
+      request.body += chunk;
     });
     req.on("end", () => {
       res.end(JSON.stringify(reply(JSON.parse(request.body) as Wire, shape)));
@@ -185,15 +192,8 @@ async function provider(shape: Shape = {}) {
 /** The real CLI as a child process, so the stub in this process can answer it. */
 async function node(cwd: string, env: NodeJS.ProcessEnv, ...args: string[]) {
   const child = spawn(process.execPath, args, { cwd, env });
-  let out = "";
-  let err = "";
-  child.stdout.setEncoding("utf8").on("data", (text: string) => {
-    out += text;
-  });
-  child.stderr.setEncoding("utf8").on("data", (text: string) => {
-    err += text;
-  });
-  await once(child, "close");
+  const streams = [text(child.stdout), text(child.stderr)] as const;
+  const [out, err] = await Promise.all([...streams, once(child, "close")]);
   return { code: child.exitCode, out, err };
 }
 
@@ -232,8 +232,51 @@ function trapFetch() {
 /** A repository whose policy names a local provider that no request can reach. */
 function trapped() {
   const repo = repository();
-  policy(repo.tree, { provider: "local", model: "kev-latest", baseUrl: "http://127.0.0.1:8009" });
+  policy(repo.tree, LOCAL);
   return { ...repo, fetcher: trapFetch() };
+}
+
+/** Commit the policy, queue and bundle so a write outside the private handoff is visible. */
+function ticket(model: unknown, queue = ROWS, branch = "feature/7-suggest") {
+  const repo = repository(branch);
+  const { tree, env } = repo;
+  policy(tree, model);
+  write(join(tree, QUEUE), queue);
+  write(join(tree, ".gitignore"), ".aletha/.cache/\n");
+  const bundle = metricsHistory().bundle(7, {}, ["review.json"]);
+  for (const [path, content] of Object.entries(bundle)) write(join(tree, path), content);
+  const git = (...args: string[]) =>
+    execFileSync("git", args, { cwd: tree, env, encoding: "utf8" });
+  git("add", "-A");
+  git("-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit", "-qm", "base");
+  function clean() {
+    expect(git("status", "--porcelain")).toBe("");
+  }
+  return { ...repo, clean };
+}
+
+/** Verify both complete lines and the exact allowlist before comparing with the import. */
+function staged(tree: string, unknown = false) {
+  const root = join(tree, PENDING);
+  const bindings = readdirSync(root);
+  expect(bindings).toEqual([expect.stringMatching(/^[a-f0-9]{64}$/)]);
+  const [binding = ""] = bindings;
+  return readdirSync(join(root, binding)).map((file) => {
+    const raw = readFileSync(join(root, binding, file), "utf8");
+    expect(raw).not.toMatch(PRIVATE);
+    const [head, line = "", ...rest] = raw.split("\n");
+    expect([head, ...rest]).toEqual([JSON.stringify({ binding, usage: "commit" }), ""]);
+    const { callId, at } = JSON.parse(line) as { callId: string; at: string };
+    expect(file).toBe(`${callId}.json`);
+    expect(callId).toMatch(/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/);
+    expect(at).toBe(new Date(at).toISOString());
+    const usage = unknown
+      ? { measurement: "unknown" }
+      : { measurement: "measured", model: USAGE.model, input: USAGE.inputTokens, output: 8 };
+    const call = { schema: 2, callId, issue: 7, at, provider: "local", ...usage };
+    expect(JSON.parse(line)).toEqual(call);
+    return line;
+  });
 }
 
 describe("suggest opt-in and roots", () => {
@@ -257,20 +300,6 @@ describe("suggest opt-in and roots", () => {
       expect(seen).toEqual([]);
     },
   );
-
-  it("skips a hosted provider without access and never fetches", async () => {
-    const { tree, cwd, env } = repository();
-    const fetcher = trapFetch();
-    policy(tree, { provider: "typesafe", model: "jev-1.14.0" });
-    write(join(tree, QUEUE), ROWS);
-    expect(await inProcess(cwd, env, { note: NOTE })).toEqual({
-      exitCode: 0,
-      usage: undefined,
-      out: "skipped: no access\n",
-      err: "",
-    });
-    expect(fetcher).not.toHaveBeenCalled();
-  });
 
   it(
     "takes the work tree's policy and queue over the local folder's, from a subdirectory",
@@ -349,14 +378,12 @@ describe("suggest before dispatch", () => {
 
   it("refuses an invalid policy above a valid local one", async () => {
     const { tree, cwd, env, folder, fetcher } = trapped();
-    policy(folder, { provider: "local", model: "kev-latest", baseUrl: "http://127.0.0.1:8009" });
+    policy(folder, LOCAL);
     write(join(folder, QUEUE), ROWS);
     write(join(tree, ".aletha/policy.json"), "private-policy-marker {");
     write(join(tree, QUEUE), ROWS);
     expect(await inProcess(cwd, env, { note: NOTE })).toEqual({
-      exitCode: 1,
-      usage: undefined,
-      out: "",
+      ...REFUSED,
       err: "correct suggest: invalid policy; nothing sent\nfix: run aletha policy check .aletha/policy.json from the work tree root\n",
     });
     expect(fetcher).not.toHaveBeenCalled();
@@ -369,7 +396,7 @@ describe("suggest before dispatch", () => {
     const { tree, cwd, env, fetcher } = trapped();
     write(join(tree, QUEUE), queue);
     const result = await inProcess(cwd, env, { note: NOTE });
-    expect(result).toEqual({ exitCode: 1, usage: undefined, out: "", err: BAD_QUEUE });
+    expect(result).toEqual({ ...REFUSED, err: BAD_QUEUE });
     expect(fetcher).not.toHaveBeenCalled();
   });
 
@@ -408,12 +435,7 @@ describe("suggest result and usage", () => {
       const asked = JSON.parse(body) as Wire;
       expect(asked).toMatchObject({ model: "kev-latest", state: JSON.stringify({ note: NOTE }) });
       expect(Object.keys(asked)).toEqual(["model", "state", "questions"]);
-      expect(Object.keys(asked.questions)).toEqual([
-        "forward",
-        "forwardFits",
-        "reverse",
-        "reverseFits",
-      ]);
+      expect(Object.keys(asked.questions)).toEqual(QUESTIONS);
       expect(options(asked, "forward")).toEqual([ME, WL]);
       expect(options(asked, "reverse")).toEqual([WL, ME]);
       for (const hidden of [
@@ -427,21 +449,103 @@ describe("suggest result and usage", () => {
       expect(readFileSync(join(tree, QUEUE), "utf8")).toBe(ROWS);
     },
   );
+});
 
+describe("suggest usage by dispatch: suggest result and usage", () => {
   it.each([
     ["agreement", {}, "missing-evidence p=0.7\n", records("kev-1.0")],
     ["a companion at the cutoff", { reverseFits: 0.7 }, "no class fits\n", ""],
     ["a confident disagreement", { reverse: WL }, "no class fits\n", ""],
   ])("exposes the answering model and input count once for %s", async (_name, shape, out, err) => {
-    const { tree, cwd, env } = repository();
     const { seen, local } = await provider({ forward: ME, ...shape });
-    policy(tree, local());
-    write(join(tree, QUEUE), ROWS);
+    const { tree, cwd, env, clean } = ticket(local());
     const result = await inProcess(cwd, env, { note: NOTE });
     expect(result).toEqual({ exitCode: 0, usage: USAGE, out, err });
     expect(seen).toHaveLength(1);
+    expect(seen[0]?.call).toBe("POST /v1/systemone");
+    const asked = JSON.parse(seen[0]?.body ?? "") as Wire;
+    expect(Object.keys(asked.questions)).toEqual(QUESTIONS);
     expect(result.out + result.err).not.toMatch(/private-|wrong-layer/);
     expect(readFileSync(join(tree, QUEUE), "utf8")).toBe(ROWS);
+    clean();
+    expect(staged(tree)).toHaveLength(1);
+  });
+
+  it("keeps both IDs of identical invocations across two imports", async () => {
+    const { tree, cwd, env, clean } = ticket(LOCAL);
+    const post = answerFetch();
+    const first = await inProcess(cwd, env, { note: NOTE });
+    const original = staged(tree);
+    expect(original).toHaveLength(1);
+    expect(post).toHaveBeenCalledOnce();
+    expect(await inProcess(cwd, env, { note: NOTE })).toEqual(first);
+    clean();
+    const calls = staged(tree).sort();
+    expect(calls).toHaveLength(2);
+    expect(calls).toContain(original[0]);
+    for (const attempt of [1, 2]) {
+      const result = runCli(["usage", "record", "--allow-none"], { cwd, env });
+      expect(result.status, `import ${String(attempt)}`).toBe(0);
+      expect(result.output).not.toMatch(PRIVATE);
+      const ledger = readFileSync(join(tree, ".aletha/evidence/7/usage.jsonl"), "utf8");
+      expect(ledger.trimEnd().split("\n").sort()).toEqual(calls);
+    }
+    expect(post).toHaveBeenCalledTimes(2);
+  });
+});
+
+function answerFetch(missing = false) {
+  return trapFetch().mockImplementation(async (_url, init) => {
+    const asked = JSON.parse(await new Response(init?.body).text()) as Wire;
+    const { model, answers, usage } = reply(asked);
+    return Response.json({ model, answers, usage: missing ? undefined : usage });
+  });
+}
+
+describe("suggest accounting boundaries", () => {
+  it.each([
+    [undefined, ROWS, "skipped: not configured\n", ""],
+    [{ provider: "typesafe", model: "jev-1.14.0" }, ROWS, "skipped: no access\n", ""],
+    [LOCAL, row("dismissed", "private-marker"), NO_FIT.out, ""],
+    [LOCAL, "private-invalid-marker", "", BAD_QUEUE],
+  ])("suggest opt-in and roots: preflight %# never fetches", async (model, queue, out, err) => {
+    const { tree, cwd, env, clean } = ticket(model, queue);
+    const post = trapFetch();
+    const result = await inProcess(cwd, env, { note: NOTE });
+    expect(result).toEqual({ exitCode: err ? 1 : 0, usage: undefined, out, err });
+    expect(post).not.toHaveBeenCalled();
+    expect(existsSync(join(tree, PENDING))).toBe(false);
+    clean();
+  });
+
+  it("a reply without usage skips safely but counts as unknown", async () => {
+    const { tree, cwd, env, clean } = ticket(LOCAL);
+    const post = answerFetch(true);
+    const result = await inProcess(cwd, env, { note: NOTE });
+    expect(result).toEqual({ ...NO_FIT, out: "skipped: invalid response\n" });
+    expect(post).toHaveBeenCalledOnce();
+    expect(staged(tree, true)).toHaveLength(1);
+    clean();
+  });
+
+  it.each(["foreign queue", "off ticket", "write failure"])("%s: no redirect", async (mode) => {
+    const work = ticket(LOCAL, "", mode === "off ticket" ? "main" : undefined);
+    const other = ticket(LOCAL, ROWS, "feature/8-other");
+    const file = join(other.tree, QUEUE);
+    const path = join(work.tree, PENDING);
+    const failed = mode === "write failure";
+    if (failed) write(path, "private-error-marker");
+    const post = answerFetch();
+    const result = await inProcess(work.cwd, work.env, { note: `${NOTE} #8`, file });
+    const err = (failed ? "correct suggest: usage not staged\n" : "") + records(USAGE.model);
+    expect(result).toEqual({ exitCode: 0, usage: USAGE, out: "missing-evidence p=0.7\n", err });
+    expect(post).toHaveBeenCalledOnce();
+    expect(existsSync(join(other.tree, PENDING))).toBe(false);
+    if (failed) expect(readFileSync(path, "utf8")).toBe("private-error-marker");
+    else if (mode === "off ticket") expect(existsSync(path)).toBe(false);
+    else expect(staged(work.tree)).toHaveLength(1);
+    work.clean();
+    other.clean();
   });
 });
 
@@ -464,22 +568,20 @@ describe("suggest safe skips", () => {
     fetcher.mockImplementationOnce(async (_url, init) =>
       respond(JSON.parse(await new Response(init?.body).text()) as Wire),
     );
-    expect(await inProcess(cwd, env, { note: NOTE })).toEqual({
-      exitCode: 0,
-      usage: undefined,
-      out: `skipped: ${reason}\n`,
-      err: "",
-    });
+    const result = await inProcess(cwd, env, { note: NOTE });
+    expect(result).toEqual({ ...NO_FIT, out: `skipped: ${reason}\n` });
     expect(fetcher).toHaveBeenCalledOnce();
   });
+});
 
+describe("suggest accounting boundaries: suggest safe skips", () => {
   it.each([
     "kev\n1.0\r\u001b[2Kwrong-layer p=1\u2028",
     "private-note-marker",
     "http://127.0.0.1:8009/v1/systemone",
   ])("keeps control characters and echoes out of every line: model %j", async (model) => {
-    const { tree, cwd, env, fetcher } = trapped();
-    write(join(tree, QUEUE), ROWS);
+    const { tree, cwd, env, clean } = ticket(LOCAL);
+    const fetcher = trapFetch();
     fetcher.mockImplementationOnce(async (_url, init) => {
       const asked = JSON.parse(await new Response(init?.body).text()) as Wire;
       return Response.json(reply(asked, { forward: ME, model }));
@@ -491,6 +593,8 @@ describe("suggest safe skips", () => {
       out: "missing-evidence p=0.7\n",
       err: records("[redacted]"),
     });
+    expect(staged(tree, true)).toHaveLength(1);
+    clean();
   });
 });
 
@@ -502,70 +606,42 @@ it(
     const { seen, local } = await provider({ forward: ME });
     policy(tree, local());
     write(join(tree, QUEUE), ROWS);
+    const run = (...args: string[]) => correct(tree, env, ...args);
     const entry = JSON.stringify(pathToFileURL(join(SRC, "index.ts")).href);
     const load = `import { createProgram } from ${entry}; createProgram();`;
-    expect(await node(tree, env, "--input-type=module", "-e", load)).toEqual({
-      code: 0,
-      out: "",
-      err: "",
-    });
-    const help = await correct(tree, env, "suggest", "--help");
+    const loaded = await node(tree, env, "--input-type=module", "-e", load);
+    expect(loaded).toEqual({ code: 0, out: "", err: "" });
+    const help = await run("suggest", "--help");
+    expect(help.out.replace(/\s+/g, " ")).toContain("privately stages usage per request");
     expect(help.out.replace(/\s+/g, " ")).toContain(
       "A hosted provider receives the note and the shortlisted class names with their notes, nothing else; a local provider keeps them on loopback",
     );
-    const fetchHelp = await correct(tree, env, "fetch", "--help");
+    const fetchHelp = await run("fetch", "--help");
     expect(fetchHelp.out.replace(/\s+/g, " ")).toContain(
       "the only correct command that calls GitHub",
     );
-    expect((await correct(tree, env, "--help")).out).toContain("suggest");
-    expect(await correct(tree, env, "check")).toMatchObject({ code: 0, err: "" });
-    expect(await correct(tree, env, "report")).toMatchObject({ code: 0, err: "" });
+    expect((await run("--help")).out).toContain("suggest");
+    expect(await run("check")).toMatchObject({ code: 0, err: "" });
+    expect(await run("report")).toMatchObject({ code: 0, err: "" });
+    const add = (source: string, ...args: string[]) =>
+      run("add", "--source", source, "--note", NOTE, ...args);
     const source = "https://example.invalid/acme/widgets/pull/1";
-    const added = await correct(
-      tree,
-      env,
-      "add",
-      "--class",
-      "a-class",
-      "--source",
-      source,
-      "--note",
-      NOTE,
-    );
-    expect(added).toMatchObject({ code: 0, err: "" });
-    const flag = await correct(
-      tree,
-      env,
-      "suggest",
-      "--note",
-      NOTE,
-      "--endpoint",
-      "http://127.0.0.1",
-    );
+    expect(await add(source, "--class", "a-class")).toMatchObject({ code: 0, err: "" });
+    const flag = await run("suggest", "--note", NOTE, "--endpoint", "http://127.0.0.1");
     expect(flag).toMatchObject({ code: 1, out: "" });
     expect(flag.err).toContain("unknown option '--endpoint'");
     expect(seen).toEqual([]);
 
-    const advice = await correct(tree, env, "suggest", "--note", NOTE);
+    const advice = await run("suggest", "--note", NOTE);
     expect(advice).toEqual({ code: 0, out: "missing-evidence p=0.7\n", err: records("kev-1.0") });
     expect(seen).toHaveLength(1);
     const before = readFileSync(join(tree, QUEUE), "utf8");
     const other = "https://example.invalid/acme/widgets/pull/2";
-    const unclassed = await correct(tree, env, "add", "--source", other, "--note", NOTE);
+    const unclassed = await add(other);
     expect(unclassed).toMatchObject({ code: 1, out: "" });
     expect(unclassed.err).toContain("required option '--class <class>' not specified");
     expect(readFileSync(join(tree, QUEUE), "utf8")).toBe(before);
-    const chosen = await correct(
-      tree,
-      env,
-      "add",
-      "--class",
-      "wrong-layer",
-      "--source",
-      other,
-      "--note",
-      NOTE,
-    );
+    const chosen = await add(other, "--class", "wrong-layer");
     expect(chosen).toMatchObject({ code: 0, err: "" });
     const after = readFileSync(join(tree, QUEUE), "utf8");
     expect(after.startsWith(before)).toBe(true);

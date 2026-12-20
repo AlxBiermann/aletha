@@ -20,8 +20,8 @@ status: verified
   command that asks the optional decision model, and only when it runs: registering the command,
   its help, `correct add`, `check`, `collect`, `report`, `propose` and `fetch` ask nothing,
   whatever the policy configures. It has no endpoint, model or key option; an unknown option
-  exits 1 before anything is read. It reads the queue and writes nothing; `correct add` still
-  needs the `--class` its caller chooses.
+  exits 1 before anything is read. It leaves the queue and evidence unchanged; `correct add`
+  still needs the `--class` its caller chooses.
 - Opt-in. The policy is found as `decide doctor` finds it: `.aletha/policy.json` of the work tree
   when one is there, else of the repository's local folder, from any subdirectory. No policy, or
   one without `decisionModel`, prints `skipped: not configured` and exits 0 before the queue is
@@ -67,13 +67,18 @@ status: verified
 - Decisions. Under a printed class, stderr has four lines,
   `decision: <question> = <value> (model: <answering model>)` for `forward`, `forwardFits`,
   `reverse` and `reverseFits`, with the model that answered, not the configured alias. `no class
-fits` and a skip print nothing on stderr: the options of an abstention are recommendations the
+fits` and a skip print no decisions: the options of an abstention are recommendations the
   command rejects. The answering model is shown only as a plain model ID that repeats nothing the
   command sent, else as `[redacted]`. The note, the queue's notes, raw errors, endpoints,
   credentials and payloads are never printed.
-- Usage. `runCorrectSuggest` returns the answering model and the input token count once per
-  answered batch, an abstention included, and none for a skip; the count is the reply's, not
-  multiplied by the four questions. Nothing is recorded: no ledger, no price. #1102 connects it.
+- Usage (#1138). The shared `invocation` stages one call per POST in the private usage cache
+  of the checked-out work ticket, never a ticket named by `--file` or the note. All four
+  questions go together. Agreement, a companion veto and disagreement each keep the answering
+  model and the reported input and output counts. A dispatch without reliable usage is
+  `unknown`; no dispatch or no ticket means no record. If staging fails, the only addition is
+  `correct suggest: usage not staged` on stderr. No retry for accounting. Only `usage record`
+  imports calls; a second import does not count them again. `runCorrectSuggest` still returns
+  the answering model and input count on an answered batch and none on a skip.
 - Offline evaluation (#1106), a test and not a command: `suggest-replay.test.ts` asks the action
   once for every row of a frozen queue projection whose real class has at least two rows
   (`unclassified`, `dismissed`, `revert` and `workaround-comment` are no real class; a class with
@@ -113,8 +118,10 @@ reusable classes (two `missing-evidence` rows, `wrong-layer`, `zz-pruned`, 253 `
 fillers), one row each of `unclassified`, `dismissed` and `revert`, a `rule`, an extra key and
 marked sources. The replies are `fixtures/corrections/suggest/replies.json`; it names only the
 selected options, and the stub adds probability 0 for every other option the request asked. It
-asserts stdout, stderr and the exit code exactly, and that no file under the home was written,
-changed or removed:
+asserts stdout, stderr and the exit code exactly. Each repository is on ticket 7 with its
+queue, policy, evidence and review committed. Before any import the drive compares every file
+under the home outside Git with its original digest: only the expected private pending call
+may be new, and nothing may change or disappear:
 
 - off, the work tree's policy without `decisionModel` while the policy in the repository's local
   folder names the stub: `skipped: not configured`, no request;
@@ -131,6 +138,11 @@ state, the 255 shortlisted classes with their notes as forward options, the same
 reversed, both companions listing them, and none of: the pruned class `zz-pruned` and its note,
 the notes of the ineligible rows, a source, a date, the rule, the extra key, the queue's file
 name or the repository's path.
+
+Then it runs `aletha usage record --allow-none` separately. It checks that the stub sees no
+new request, the pending file is retired and the usage file holds exactly its call: one
+`kev-1.0` measurement (4,211 input and 8 output tokens) on agreement or disagreement, one
+unknown on HTTP 503. With no model there is no staged file and no request.
 
 The offline evaluation is not part of the drive. Run it with
 
@@ -229,7 +241,9 @@ personal data or link may be in it (the test refuses `http` links and any key bu
 - `packages/cli/src/correct/index.ts` registers every `correct` subcommand: #1135 gave `fetch`
   the `--with-review-context` option and its help, and `decide` the non-sending
   `decisionAccess` check, which the capture uses and `suggest` does not; `suggest` asks exactly
-  as before and the `correct-suggest` drive ran again unchanged.
+  as before and the `correct-suggest` drive ran again unchanged. #1149 added the re-export of
+  `prepareTranscriptInput`, which registers no subcommand and asks no model; the
+  `correct-suggest` drive ran again unchanged.
 - The helper sits under `packages/cli/src/testing/`, not next to its test: `gate:dead-code`
   judges a file under `correct/` that only tests reach as production code. It imports neither
   `correct` nor `decide`, so the test passes `runCorrectSuggest` in; `gate:boundaries` keeps the
