@@ -16,6 +16,9 @@ export const fixtures = [QUEUE, REPLIES, POLICY];
 
 const NOTE = "Shipped the change without capturing a proof run.";
 const ALIAS = "kev-latest";
+const BUNDLE = ".aletha/evidence/7";
+const PENDING = "repo/.aletha/.cache/usage/pending/";
+const MEASURED = { measurement: "measured", model: "kev-1.0", input: 4211, output: 8 };
 /** Classes that are queue states or old signal kinds, never the class of a mistake. */
 const INELIGIBLE = ["unclassified", "dismissed", "revert", "workaround-comment"];
 /** The one class of the fixture that shares no word with NOTE and sorts last: the 256th. */
@@ -83,7 +86,7 @@ function repository(url, other) {
     GIT_ALLOW_PROTOCOL: "",
     NO_COLOR: "1",
   };
-  initScratchGit({ cwd, env, branch: "main", quiet: true });
+  initScratchGit({ cwd, env, branch: "feature/7-suggest", quiet: true });
   if (!url) {
     // Asked before the work tree has a policy: then the CLI names the folder it would use.
     const named = spawnSync(process.execPath, [BIN, "local", "path"], {
@@ -96,6 +99,24 @@ function repository(url, other) {
     alethaFiles(folder, other);
   }
   alethaFiles(cwd, url);
+  writeFileSync(join(cwd, ".gitignore"), ".aletha/.cache/\n");
+  mkdirSync(join(cwd, BUNDLE), { recursive: true });
+  for (const name of ["evidence", "review"]) {
+    writeFileSync(join(cwd, BUNDLE, `${name}.json`), `{"marker":"private-${name}"}\n`);
+  }
+  const identity = [
+    "-c",
+    `user.name=${ENV.GIT_AUTHOR_NAME}`,
+    "-c",
+    `user.email=${ENV.GIT_AUTHOR_EMAIL}`,
+  ];
+  for (const args of [
+    ["add", "-A"],
+    ["commit", "-qm", "base"],
+  ]) {
+    const run = spawnSync("git", [...identity, ...args], { cwd, env, encoding: "utf8" });
+    if (run.status !== 0) throw new DriveFailure(`git ${args[0]}: ${run.stderr}`);
+  }
   return { home, cwd, env };
 }
 
@@ -112,12 +133,9 @@ function files(dir, prefix = "") {
     .sort();
 }
 
-/** Runs the command in a fresh repository; exact stdout, stderr and exit, no file changed. */
-async function suggest(label, url, expected, other) {
-  const { home, cwd, env } = repository(url, other);
-  const before = files(home);
-  console.log(`## ${label}\n$ aletha correct suggest --note "${NOTE}"`);
-  const child = spawn(process.execPath, [BIN, "correct", "suggest", "--note", NOTE], { cwd, env });
+/** Leave the loopback server free to see any request, including an unexpected one at import. */
+async function cli({ cwd, env }, ...args) {
+  const child = spawn(process.execPath, [BIN, ...args], { cwd, env });
   let out = "";
   let err = "";
   child.stdout.setEncoding("utf8").on("data", (text) => {
@@ -127,15 +145,64 @@ async function suggest(label, url, expected, other) {
     err += text;
   });
   await once(child, "close");
+  return { out, err, code: child.exitCode };
+}
+
+/** The complete private handoff: one binding line and one call, with only ID and time variable. */
+function staged(home, file, usage) {
+  const path = file.split(" ")[0];
+  const match = /^([0-9a-f]{64})\/([0-9a-f-]{36})\.json$/.exec(path.slice(PENDING.length));
+  if (!match) throw new DriveFailure("unexpected pending path");
+  const [, binding, callId] = match;
+  const raw = readFileSync(join(home, path), "utf8");
+  const at = /"at":"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z)"/.exec(raw)?.[1];
+  const call = { schema: 2, callId, issue: 7, at, provider: "local", ...usage };
+  const line = `${JSON.stringify(call)}\n`;
+  if (!at || raw !== `${JSON.stringify({ binding, usage: "commit" })}\n${line}`) {
+    throw new DriveFailure("expected only the ticket binding and one dispatch with its usage");
+  }
+  return line;
+}
+
+/** Nothing but the private handoff may change before the separate, offline import. */
+async function suggest(label, url, expected, requests, other) {
+  const repo = repository(url, other);
+  const before = files(repo.home);
+  console.log(`## ${label}\n$ aletha correct suggest --note "${NOTE}"`);
+  const { out, err, code } = await cli(repo, "correct", "suggest", "--note", NOTE);
   process.stdout.write(out + err);
-  console.log(`exit ${child.exitCode}`);
-  if (child.exitCode !== 0 || out !== expected.out || err !== (expected.err ?? "")) {
+  console.log(`exit ${code}`);
+  if (code !== 0 || out !== expected.out || err !== (expected.err ?? "")) {
     throw new DriveFailure(`${label}: expected exit 0 and ${JSON.stringify(expected)}`);
   }
-  if (!isDeepStrictEqual(files(home), before)) {
-    throw new DriveFailure(`${label}: a file was written, changed or removed`);
+  const after = files(repo.home);
+  const pending = after.filter((path) => path.startsWith(PENDING));
+  if (
+    pending.length !== (url ? 1 : 0) ||
+    !isDeepStrictEqual(
+      after.filter((path) => !path.startsWith(PENDING)),
+      before,
+    )
+  ) {
+    throw new DriveFailure(`${label}: unexpected file change or pending count`);
   }
-  return cwd;
+  console.log(`${pending.length} pending; queue, policy and bundle unchanged`);
+  if (url) {
+    const line = staged(repo.home, pending[0], expected.usage);
+    const sent = requests.length;
+    console.log("$ aletha usage record --allow-none");
+    const result = await cli(repo, "usage", "record", "--allow-none");
+    if (
+      result.code !== 0 ||
+      requests.length !== sent ||
+      files(repo.home).some((path) => path.startsWith(PENDING)) ||
+      readFileSync(join(repo.cwd, BUNDLE, "usage.jsonl"), "utf8") !== line
+    ) {
+      throw new DriveFailure(`${label}: expected one unchanged call imported offline`);
+    }
+    console.log(`exit 0; imported one ${JSON.stringify(expected.usage)}; no new request`);
+  }
+  return repo.cwd;
 }
 
 function problemsOf(request, cwd, options) {
@@ -234,19 +301,35 @@ export default async function drive() {
   try {
     const url = `http://127.0.0.1:${server.address().port}`;
     const off = "off: the work tree's policy names no model, its local folder's names the stub";
-    await suggest(off, null, { out: "skipped: not configured\n" }, url);
+    await suggest(off, null, { out: "skipped: not configured\n" }, requests, url);
     if (requests.length !== 0) throw new DriveFailure("off: unexpected request");
     console.log("stub saw no request\n");
-    let cwd = await suggest("both orders agree", url, {
-      out: "missing-evidence p=0.7\n",
-      err: RECORDS,
-    });
+    let cwd = await suggest(
+      "both orders agree",
+      url,
+      {
+        out: "missing-evidence p=0.7\n",
+        err: RECORDS,
+        usage: MEASURED,
+      },
+      requests,
+    );
     checkRequest("both orders agree", requests, cwd, options);
     reply = "disagreement";
-    cwd = await suggest("the orders disagree, each confidently", url, { out: "no class fits\n" });
+    cwd = await suggest(
+      "the orders disagree, each confidently",
+      url,
+      { out: "no class fits\n", usage: MEASURED },
+      requests,
+    );
     checkRequest("the orders disagree", requests, cwd, options);
     reply = null;
-    cwd = await suggest("the provider answers 503", url, { out: "skipped: HTTP 503\n" });
+    cwd = await suggest(
+      "the provider answers 503",
+      url,
+      { out: "skipped: HTTP 503\n", usage: { measurement: "unknown" } },
+      requests,
+    );
     checkRequest("the provider answers 503", requests, cwd, options);
   } finally {
     const closed = once(server, "close");

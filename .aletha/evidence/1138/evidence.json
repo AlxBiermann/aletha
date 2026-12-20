@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "issue": 1138,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Each agreement, veto and disagreement stages one measured call; two identical invocations retain two IDs through repeated import",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/suggest.test.ts -t 'suggest usage by dispatch'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1138/P1.txt",
+      "sourceHash": "296e8caff4898af984eef769ae84dc7f1a51cdccb6d85eb97f8e642bd81e3fa7",
+      "changeHash": "c2bd8f472787479d1cf8c20d3c2d6f1b1440b7e43f65e14babf9c6f68b691518"
+    },
+    {
+      "id": "P2",
+      "claim": "Preflight is inert, missing usage is unknown, and queue selection, off-ticket calls and failed writes cannot leak or redirect charges",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/suggest.test.ts -t 'suggest accounting boundaries'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1138/P2.txt",
+      "sourceHash": "296e8caff4898af984eef769ae84dc7f1a51cdccb6d85eb97f8e642bd81e3fa7",
+      "changeHash": "c2bd8f472787479d1cf8c20d3c2d6f1b1440b7e43f65e14babf9c6f68b691518"
+    },
+    {
+      "id": "P3",
+      "claim": "The keyless loopback batch leaves queue and bundle unchanged and imports one measured or unknown call without another request",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs correct-suggest",
+      "expectExit": 0,
+      "expectOutput": "no class fits[\\s\\S]*drive correct-suggest: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1138/P3.txt",
+      "sourceHash": "296e8caff4898af984eef769ae84dc7f1a51cdccb6d85eb97f8e642bd81e3fa7",
+      "changeHash": "c2bd8f472787479d1cf8c20d3c2d6f1b1440b7e43f65e14babf9c6f68b691518"
+    },
+    {
+      "id": "P4",
+      "claim": "Ordinary correction commands run offline and preserve rejection behavior",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs correct",
+      "expectExit": 0,
+      "expectOutput": "drive correct: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1138/P4.txt",
+      "sourceHash": "296e8caff4898af984eef769ae84dc7f1a51cdccb6d85eb97f8e642bd81e3fa7",
+      "changeHash": "c2bd8f472787479d1cf8c20d3c2d6f1b1440b7e43f65e14babf9c6f68b691518"
+    }
+  ]
+}

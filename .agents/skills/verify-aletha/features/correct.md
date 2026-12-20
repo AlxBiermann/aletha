@@ -132,9 +132,11 @@ status: verified
   optional decision model, and only when someone runs it: `add`, `check`, `collect`, `report`,
   `propose`, `fetch`, help and registration never do, whatever the policy configures. It prints
   advice (`<class> p=<p>`, `no class fits` or `skipped: <reason>`), reads the queue `report`
-  reads and writes nothing; `add` still takes the `--class` its caller chooses. A hosted provider
-  receives the note and the shortlisted class names with their notes, nothing else; a local one
-  keeps them on loopback. Its own map: `correct-suggest.md`.
+  reads and leaves the queue and evidence unchanged; `add` still takes the `--class` its caller
+  chooses. A hosted provider receives the note and the shortlisted class names with their notes,
+  nothing else; a local one keeps them on loopback. On a ticket branch the command privately
+  stages one usage record per POST for `usage record` (#1138), even on disagreement or veto.
+  Its own map: `correct-suggest.md`. The offline `correct` drive ran again unchanged.
 - `correct propose` validates a class proposal and runs its check in temporary copies of the cited
   commit (an ancestor of `HEAD`, or a pull request commit read from the bundle the proposal
   carries into a temporary repository) and of the working tree; it never writes the queue or the
