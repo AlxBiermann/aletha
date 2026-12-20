@@ -1,0 +1,859 @@
+{
+  "schema": 1,
+  "provenance": {
+    "repository": "AlxBiermann/aletha",
+    "revision": "7ec50fa8f84bbd1d525ea6c1f75f6c3eb7b1bb8e",
+    "inventory": {
+      "date": "2026-12-20",
+      "mergedPulls": 486,
+      "reviewThreadStarts": 0,
+      "reviewRecords": 463,
+      "commits": 488,
+      "commitsWithUntaggedLines": 442,
+      "untaggedLines": 22245
+    },
+    "inventoryMethod": "mergedPulls and reviewThreadStarts: the GitHub GraphQL API on 2026-12-20, pullRequests(states: MERGED) with reviewThreads { totalCount } only, no text read. reviewRecords: .aletha/evidence/<N>/review.json files at the revision. commits, commitsWithUntaggedLines, untaggedLines: collectCorrectionsWithUntagged over git log --no-merges of the revision, since 2000-01-01, no GitHub origin, the default queue path skipped.",
+    "sampling": {
+      "lines true random": "commits with 2 to 6 untagged lines, ordered by sha256 of 'screening:<sha>'; the first 8, every line of each.",
+      "lines true marker": "commits not taken above with at most 12 untagged lines of which one matches /\\b(off until|until #\\d+|not yet|workaround|temporar\\w*|for now)\\b/i, same order; the first 5 (only 4 qualify), every line of each. Enriched for positives: its rates are not the repository's.",
+      "reviews proxy": "review records with 1 to 4 findings none of which quotes the former name (tools/former-name.test.mjs refuses it outside evidence records), ordered by sha256 of 'screening:<issue>'; the first 6, every finding's summary, grouped by the pull request whose squash commit added the record. A proxy: an agent reviewer's finding, not a GitHub review thread start, with no attached hunk, so never asked.",
+      "reviews true": "none: the inventory found no review thread start on any merged pull request.",
+      "synthetic": "hand-written for #1132, two review starts with an invented hunk in each of two synthetic pull requests and two comment lines in each of two synthetic commits; pipeline controls only."
+    },
+    "split": "within each family and stratum, groups ordered by sha256 of their id; the 2nd, 5th, 8th … is held out, whole",
+    "labelling": "Each item labelled by hand by the agent of #1132 from its text alone, before any recording existed, never from a tag, severity, resolution, model answer or queue: correction when a line says its code is a temporary fix, a workaround or a known-wrong shortcut, or when a review comment asks for a change because the work is wrong; not-correction otherwise; ambiguous when the text alone cannot tell (a continuation line, a pending-ticket note, a request to document)."
+  },
+  "projection": "sha256:d901de5bf038eed6b662a39cfd093105cddc6673ccd91caeb2243354f7f4d9e1",
+  "labels": "sha256:61ee04da4271738c97d0e9f8f7f5ac139bd978ca6799d2367372d38528ed42ed",
+  "groups": [
+    {
+      "id": "commit:47db922f06c34fa9810bd0bc2d32db54c3056c1b",
+      "family": "lines",
+      "stratum": "true",
+      "arm": "random",
+      "commit": "47db922f06c34fa9810bd0bc2d32db54c3056c1b",
+      "date": "2026-12-09",
+      "items": [
+        {
+          "id": "47db922f06c34fa9810bd0bc2d32db54c3056c1b:.agents/skills/verify-aletha/drivers/verify-drive.mjs:153",
+          "path": ".agents/skills/verify-aletha/drivers/verify-drive.mjs",
+          "line": 153,
+          "text": "The fixture driver that, after `open`, connects to `port` on 127.0.0.1 and waits until the",
+          "label": "not-correction"
+        },
+        {
+          "id": "47db922f06c34fa9810bd0bc2d32db54c3056c1b:.agents/skills/verify-aletha/drivers/verify-drive.mjs:154",
+          "path": ".agents/skills/verify-aletha/drivers/verify-drive.mjs",
+          "line": 154,
+          "text": "connection is ended. A connection waits in the kernel's backlog until it is accepted, so neither",
+          "label": "not-correction"
+        },
+        {
+          "id": "47db922f06c34fa9810bd0bc2d32db54c3056c1b:.agents/skills/verify-aletha/drivers/verify-drive.mjs:155",
+          "path": ".agents/skills/verify-aletha/drivers/verify-drive.mjs",
+          "line": 155,
+          "text": "side can miss the other the way `fs.watch` misses a file written before its watcher is live",
+          "label": "not-correction"
+        },
+        {
+          "id": "47db922f06c34fa9810bd0bc2d32db54c3056c1b:.agents/skills/verify-aletha/drivers/verify-drive.mjs:156",
+          "path": ".agents/skills/verify-aletha/drivers/verify-drive.mjs",
+          "line": 156,
+          "text": "(FSEvents on macOS starts it on another thread, #962).",
+          "label": "not-correction"
+        },
+        {
+          "id": "47db922f06c34fa9810bd0bc2d32db54c3056c1b:packages/cli/src/verify-skill/run.test.ts:96",
+          "path": "packages/cli/src/verify-skill/run.test.ts",
+          "line": 96,
+          "text": "A port on 127.0.0.1 that a process of the run connects to; `connected` is its first connection.",
+          "label": "not-correction"
+        },
+        {
+          "id": "47db922f06c34fa9810bd0bc2d32db54c3056c1b:packages/cli/src/verify-skill/run.test.ts:142",
+          "path": "packages/cli/src/verify-skill/run.test.ts",
+          "line": 142,
+          "text": "A driver that sends its `ctx.tempDir()` to `noted`'s port, then never settles.",
+          "label": "not-correction"
+        }
+      ],
+      "split": "dev"
+    },
+    {
+      "id": "commit:a099e28ee5630649f1899d03fe1dcbe46fa4a0c0",
+      "family": "lines",
+      "stratum": "true",
+      "arm": "random",
+      "commit": "a099e28ee5630649f1899d03fe1dcbe46fa4a0c0",
+      "date": "2026-12-10",
+      "items": [
+        {
+          "id": "a099e28ee5630649f1899d03fe1dcbe46fa4a0c0:packages/verify-electron/src/index.ts:4",
+          "path": "packages/verify-electron/src/index.ts",
+          "line": 4,
+          "text": "The Electron verifier (#273, #882): the generator's `references/electron.md`.",
+          "label": "not-correction"
+        },
+        {
+          "id": "a099e28ee5630649f1899d03fe1dcbe46fa4a0c0:packages/verify-electron/src/reference.ts:1",
+          "path": "packages/verify-electron/src/reference.ts",
+          "line": 1,
+          "text": "The generator's `references/electron.md` (#374): what differs for an Electron app.",
+          "label": "not-correction"
+        }
+      ],
+      "split": "held-out"
+    },
+    {
+      "id": "commit:42ed8bcf07d19e35119de003e2298e1faaeb3a40",
+      "family": "lines",
+      "stratum": "true",
+      "arm": "random",
+      "commit": "42ed8bcf07d19e35119de003e2298e1faaeb3a40",
+      "date": "2026-12-09",
+      "items": [
+        {
+          "id": "42ed8bcf07d19e35119de003e2298e1faaeb3a40:.agents/skills/verify-aletha/drivers/drive-web.mjs:713",
+          "path": ".agents/skills/verify-aletha/drivers/drive-web.mjs",
+          "line": 713,
+          "text": "Waits until Chromium wrote its DevTools port into `profile`, checking on every file system event",
+          "label": "not-correction"
+        },
+        {
+          "id": "42ed8bcf07d19e35119de003e2298e1faaeb3a40:.agents/skills/verify-aletha/drivers/drive-web.mjs:714",
+          "path": ".agents/skills/verify-aletha/drivers/drive-web.mjs",
+          "line": 714,
+          "text": "and every 50 ms: on macOS `fs.watch` listens only a moment after `watch()` returns, so a file",
+          "label": "ambiguous"
+        },
+        {
+          "id": "42ed8bcf07d19e35119de003e2298e1faaeb3a40:.agents/skills/verify-aletha/drivers/drive-web.mjs:715",
+          "path": ".agents/skills/verify-aletha/drivers/drive-web.mjs",
+          "line": 715,
+          "text": "written in that gap fires no event (#971).",
+          "label": "not-correction"
+        },
+        {
+          "id": "42ed8bcf07d19e35119de003e2298e1faaeb3a40:.agents/skills/verify-aletha/drivers/drive-web.mjs:720",
+          "path": ".agents/skills/verify-aletha/drivers/drive-web.mjs",
+          "line": 720,
+          "text": "The port line is complete once its newline is written: a poll mid-write sees no newline yet.",
+          "label": "not-correction"
+        }
+      ],
+      "split": "dev"
+    },
+    {
+      "id": "commit:cbb0a2989a528d49f3d04fc7e6997fc2f418a064",
+      "family": "lines",
+      "stratum": "true",
+      "arm": "random",
+      "commit": "cbb0a2989a528d49f3d04fc7e6997fc2f418a064",
+      "date": "2026-12-17",
+      "items": [
+        {
+          "id": "cbb0a2989a528d49f3d04fc7e6997fc2f418a064:packages/core/src/policy-paths.ts:48",
+          "path": "packages/core/src/policy-paths.ts",
+          "line": 48,
+          "text": "Any character: `.` stops at the line terminators \\n, \\r, U+2028 and U+2029.",
+          "label": "not-correction"
+        },
+        {
+          "id": "cbb0a2989a528d49f3d04fc7e6997fc2f418a064:packages/core/src/policy-paths.ts:53",
+          "path": "packages/core/src/policy-paths.ts",
+          "line": 53,
+          "text": "Consume the slash with ** so it can match zero directories.",
+          "label": "not-correction"
+        }
+      ],
+      "split": "held-out"
+    },
+    {
+      "id": "commit:1224f53c7266166002eedb13ad19b949b4597881",
+      "family": "lines",
+      "stratum": "true",
+      "arm": "random",
+      "commit": "1224f53c7266166002eedb13ad19b949b4597881",
+      "date": "2026-11-24",
+      "items": [
+        {
+          "id": "1224f53c7266166002eedb13ad19b949b4597881:tools/gate/checks/protected-paths.test.mjs:118",
+          "path": "tools/gate/checks/protected-paths.test.mjs",
+          "line": 118,
+          "text": "Reads the real policy: agent instructions, skill entry files and scripts, the reviewer's",
+          "label": "not-correction"
+        },
+        {
+          "id": "1224f53c7266166002eedb13ad19b949b4597881:tools/gate/checks/protected-paths.test.mjs:119",
+          "path": "tools/gate/checks/protected-paths.test.mjs",
+          "line": 119,
+          "text": "checklist (#344) and every lockfile need a human merge; the rest of the skill tree, fixture",
+          "label": "not-correction"
+        },
+        {
+          "id": "1224f53c7266166002eedb13ad19b949b4597881:tools/gate/checks/protected-paths.test.mjs:120",
+          "path": "tools/gate/checks/protected-paths.test.mjs",
+          "line": 120,
+          "text": "source and the workspace `packages/*/package.json` files do not yet (#55, #29, #216).",
+          "label": "ambiguous"
+        }
+      ],
+      "split": "dev"
+    },
+    {
+      "id": "commit:9cff0fdda5824e524d7d896e2bbe34b7fd0d7ef4",
+      "family": "lines",
+      "stratum": "true",
+      "arm": "random",
+      "commit": "9cff0fdda5824e524d7d896e2bbe34b7fd0d7ef4",
+      "date": "2026-12-19",
+      "items": [
+        {
+          "id": "9cff0fdda5824e524d7d896e2bbe34b7fd0d7ef4:tools/lib/policy.mjs:155",
+          "path": "tools/lib/policy.mjs",
+          "line": 155,
+          "text": "Unlike leaf(), these checks must never echo a supplied value, even on a type error.",
+          "label": "not-correction"
+        },
+        {
+          "id": "9cff0fdda5824e524d7d896e2bbe34b7fd0d7ef4:tools/lib/policy.mjs:170",
+          "path": "tools/lib/policy.mjs",
+          "line": 170,
+          "text": "Match the literal authority before URL parsing can normalize e.g. 127.1 or %6cocalhost.",
+          "label": "not-correction"
+        },
+        {
+          "id": "9cff0fdda5824e524d7d896e2bbe34b7fd0d7ef4:tools/lib/policy.mjs:181",
+          "path": "tools/lib/policy.mjs",
+          "line": 181,
+          "text": "Unknown keys come from the policy. Keep the dotted path on one line, as in parsePolicy.",
+          "label": "not-correction"
+        }
+      ],
+      "split": "held-out"
+    },
+    {
+      "id": "commit:562fee7327314146f3919bab11cf9616cc37185a",
+      "family": "lines",
+      "stratum": "true",
+      "arm": "random",
+      "commit": "562fee7327314146f3919bab11cf9616cc37185a",
+      "date": "2026-12-18",
+      "items": [
+        {
+          "id": "562fee7327314146f3919bab11cf9616cc37185a:packages/cli/src/ratchet/ratchet.ts:151",
+          "path": "packages/cli/src/ratchet/ratchet.ts",
+          "line": 151,
+          "text": "A failed filesystem lookup leaves the parent as the next candidate.",
+          "label": "not-correction"
+        },
+        {
+          "id": "562fee7327314146f3919bab11cf9616cc37185a:packages/core/src/baseline.ts:298",
+          "path": "packages/core/src/baseline.ts",
+          "line": 298,
+          "text": "Visit every key on either side once, in code unit order, for both files and rules.",
+          "label": "not-correction"
+        },
+        {
+          "id": "562fee7327314146f3919bab11cf9616cc37185a:packages/core/src/sarif.ts:189",
+          "path": "packages/core/src/sarif.ts",
+          "line": 189,
+          "text": "Decode only the path, but name the whole URI if its percent-encoding is invalid.",
+          "label": "not-correction"
+        }
+      ],
+      "split": "dev"
+    },
+    {
+      "id": "commit:49b2f3205e3106ae995da54eb2da1977a380e4c1",
+      "family": "lines",
+      "stratum": "true",
+      "arm": "random",
+      "commit": "49b2f3205e3106ae995da54eb2da1977a380e4c1",
+      "date": "2026-11-18",
+      "items": [
+        {
+          "id": "49b2f3205e3106ae995da54eb2da1977a380e4c1:tools/gate/checks/protected-paths.test.mjs:62",
+          "path": "tools/gate/checks/protected-paths.test.mjs",
+          "line": 62,
+          "text": "Agent instructions, skill entry files and scripts, and the lockfile (#55).",
+          "label": "not-correction"
+        },
+        {
+          "id": "49b2f3205e3106ae995da54eb2da1977a380e4c1:tools/gate/checks/protected-paths.test.mjs:104",
+          "path": "tools/gate/checks/protected-paths.test.mjs",
+          "line": 104,
+          "text": "Reads the real policy: agent instructions, skill entry files and scripts, and the lockfile need",
+          "label": "not-correction"
+        },
+        {
+          "id": "49b2f3205e3106ae995da54eb2da1977a380e4c1:tools/gate/checks/protected-paths.test.mjs:105",
+          "path": "tools/gate/checks/protected-paths.test.mjs",
+          "line": 105,
+          "text": "a human merge; the rest of the skill tree and package manifests do not yet (#55, #29).",
+          "label": "ambiguous"
+        }
+      ],
+      "split": "dev"
+    },
+    {
+      "id": "commit:b3b10804a7ff86ab7a4fc72af9b5a38109dffca9",
+      "family": "lines",
+      "stratum": "true",
+      "arm": "marker",
+      "commit": "b3b10804a7ff86ab7a4fc72af9b5a38109dffca9",
+      "date": "2026-12-08",
+      "items": [
+        {
+          "id": "b3b10804a7ff86ab7a4fc72af9b5a38109dffca9:eslint.config.ratchet.js:48",
+          "path": "eslint.config.ratchet.js",
+          "line": 48,
+          "text": "Off until #769 turns it on and admits its counts (#767): a promote PR does not change",
+          "label": "correction"
+        },
+        {
+          "id": "b3b10804a7ff86ab7a4fc72af9b5a38109dffca9:eslint.config.ratchet.js:49",
+          "path": "eslint.config.ratchet.js",
+          "line": 49,
+          "text": "this config, so the rule would arrive with its existing violations and turn main red.",
+          "label": "ambiguous"
+        },
+        {
+          "id": "b3b10804a7ff86ab7a4fc72af9b5a38109dffca9:packages/eslint-plugin/src/rules/no-swallowed-catch.test.ts:10",
+          "path": "packages/eslint-plugin/src/rules/no-swallowed-catch.test.ts",
+          "line": 10,
+          "text": "CommonJS allows a top-level `return`, so a case need not wrap its `try` in a function.",
+          "label": "not-correction"
+        },
+        {
+          "id": "b3b10804a7ff86ab7a4fc72af9b5a38109dffca9:packages/eslint-plugin/src/rules/no-swallowed-catch.test.ts:14",
+          "path": "packages/eslint-plugin/src/rules/no-swallowed-catch.test.ts",
+          "line": 14,
+          "text": "One report at the `catch` keyword, the first in `code` unless `occurrence` says otherwise.",
+          "label": "not-correction"
+        },
+        {
+          "id": "b3b10804a7ff86ab7a4fc72af9b5a38109dffca9:packages/eslint-plugin/src/rules/no-swallowed-catch.ts:1",
+          "path": "packages/eslint-plugin/src/rules/no-swallowed-catch.ts",
+          "line": 1,
+          "text": "Rule `no-swallowed-catch` (PRD G-1): a `catch` that discards its error hides every failure",
+          "label": "not-correction"
+        },
+        {
+          "id": "b3b10804a7ff86ab7a4fc72af9b5a38109dffca9:packages/eslint-plugin/src/rules/no-swallowed-catch.ts:2",
+          "path": "packages/eslint-plugin/src/rules/no-swallowed-catch.ts",
+          "line": 2,
+          "text": "behind the one its author expected. A `catch` passes when its block throws or when it reads its",
+          "label": "not-correction"
+        },
+        {
+          "id": "b3b10804a7ff86ab7a4fc72af9b5a38109dffca9:packages/eslint-plugin/src/rules/no-swallowed-catch.ts:3",
+          "path": "packages/eslint-plugin/src/rules/no-swallowed-catch.ts",
+          "line": 3,
+          "text": "binding. A `throw` in a nested function or static block runs later, if at all, and one in the",
+          "label": "not-correction"
+        },
+        {
+          "id": "b3b10804a7ff86ab7a4fc72af9b5a38109dffca9:packages/eslint-plugin/src/rules/no-swallowed-catch.ts:4",
+          "path": "packages/eslint-plugin/src/rules/no-swallowed-catch.ts",
+          "line": 4,
+          "text": "protected block of a nested `try` with a handler is caught there: neither leaves the `catch`.",
+          "label": "not-correction"
+        },
+        {
+          "id": "b3b10804a7ff86ab7a4fc72af9b5a38109dffca9:packages/eslint-plugin/src/rules/no-swallowed-catch.ts:7",
+          "path": "packages/eslint-plugin/src/rules/no-swallowed-catch.ts",
+          "line": 7,
+          "text": "A `catch` being walked, and whether a `throw` of its own block has been seen yet.",
+          "label": "not-correction"
+        }
+      ],
+      "split": "dev"
+    },
+    {
+      "id": "commit:8523b803b13128212f09c37e33bd59c95603e03b",
+      "family": "lines",
+      "stratum": "true",
+      "arm": "marker",
+      "commit": "8523b803b13128212f09c37e33bd59c95603e03b",
+      "date": "2026-12-09",
+      "items": [
+        {
+          "id": "8523b803b13128212f09c37e33bd59c95603e03b:.agents/skills/verify-aletha/drivers/verify-install.mjs:30",
+          "path": ".agents/skills/verify-aletha/drivers/verify-install.mjs",
+          "line": 30,
+          "text": "The bytes the generator's `file` holds: a bundled verifier's reference as UTF-8, else the template's.",
+          "label": "not-correction"
+        },
+        {
+          "id": "8523b803b13128212f09c37e33bd59c95603e03b:.agents/skills/verify-aletha/drivers/verify-install.mjs:38",
+          "path": ".agents/skills/verify-aletha/drivers/verify-install.mjs",
+          "line": 38,
+          "text": "Fails the drive unless `<root>/<TARGET>` holds exactly the template's files and the bundled",
+          "label": "not-correction"
+        },
+        {
+          "id": "8523b803b13128212f09c37e33bd59c95603e03b:.agents/skills/verify-aletha/drivers/verify-install.mjs:39",
+          "path": ".agents/skills/verify-aletha/drivers/verify-install.mjs",
+          "line": 39,
+          "text": "verifiers' references (`generator`), byte for byte.",
+          "label": "not-correction"
+        },
+        {
+          "id": "8523b803b13128212f09c37e33bd59c95603e03b:packages/cli/src/verify-skill/install.test.ts:191",
+          "path": "packages/cli/src/verify-skill/install.test.ts",
+          "line": 191,
+          "text": "A verifier whose reference is a title and one line, `é` included to check the UTF-8 bytes.",
+          "label": "not-correction"
+        },
+        {
+          "id": "8523b803b13128212f09c37e33bd59c95603e03b:packages/cli/src/verify-skill/install.test.ts:261",
+          "path": "packages/cli/src/verify-skill/install.test.ts",
+          "line": 261,
+          "text": "A fresh install.ts, loaded after the mock: the static import above holds the real list.",
+          "label": "not-correction"
+        },
+        {
+          "id": "8523b803b13128212f09c37e33bd59c95603e03b:packages/cli/src/verify-skill/install.ts:18",
+          "path": "packages/cli/src/verify-skill/install.ts",
+          "line": 18,
+          "text": "The generator's files that were written, relative to the skill folder, or the refusal: one line",
+          "label": "not-correction"
+        },
+        {
+          "id": "8523b803b13128212f09c37e33bd59c95603e03b:packages/cli/src/verify-skill/install.ts:19",
+          "path": "packages/cli/src/verify-skill/install.ts",
+          "line": 19,
+          "text": "per problem.",
+          "label": "not-correction"
+        },
+        {
+          "id": "8523b803b13128212f09c37e33bd59c95603e03b:packages/cli/src/verify-skill/install.ts:93",
+          "path": "packages/cli/src/verify-skill/install.ts",
+          "line": 93,
+          "text": "Writes each of `paths` below `target`: a reference's text, or the template file's bytes.",
+          "label": "not-correction"
+        },
+        {
+          "id": "8523b803b13128212f09c37e33bd59c95603e03b:packages/cli/src/verify-skill/verifiers.ts:4",
+          "path": "packages/cli/src/verify-skill/verifiers.ts",
+          "line": 4,
+          "text": "The verifier packages this CLI bundles (#273): the generator skill gets each one's reference as",
+          "label": "not-correction"
+        },
+        {
+          "id": "8523b803b13128212f09c37e33bd59c95603e03b:packages/cli/src/verify-skill/verifiers.ts:5",
+          "path": "packages/cli/src/verify-skill/verifiers.ts",
+          "line": 5,
+          "text": "`references/<id>.md`. Empty until #880 adds `@aletha/verify-next`.",
+          "label": "ambiguous"
+        }
+      ],
+      "split": "held-out"
+    },
+    {
+      "id": "commit:485ad07445110c4ea4c8a86be1038e4e0ea34af5",
+      "family": "lines",
+      "stratum": "true",
+      "arm": "marker",
+      "commit": "485ad07445110c4ea4c8a86be1038e4e0ea34af5",
+      "date": "2026-11-23",
+      "items": [
+        {
+          "id": "485ad07445110c4ea4c8a86be1038e4e0ea34af5:packages/cli/src/gate/run-exec.ts:164",
+          "path": "packages/cli/src/gate/run-exec.ts",
+          "line": 164,
+          "text": "Runs `command` for `check` until its shell exits or the budget ends. A check still running at the",
+          "label": "not-correction"
+        },
+        {
+          "id": "485ad07445110c4ea4c8a86be1038e4e0ea34af5:packages/cli/src/gate/run-exec.ts:192",
+          "path": "packages/cli/src/gate/run-exec.ts",
+          "line": 192,
+          "text": "Not `spawn`'s `signal` option: that kills only the shell, not its group, and reports an",
+          "label": "not-correction"
+        },
+        {
+          "id": "485ad07445110c4ea4c8a86be1038e4e0ea34af5:packages/cli/src/gate/run-exec.ts:193",
+          "path": "packages/cli/src/gate/run-exec.ts",
+          "line": 193,
+          "text": "`AbortError` as the check's `error`.",
+          "label": "not-correction"
+        },
+        {
+          "id": "485ad07445110c4ea4c8a86be1038e4e0ea34af5:packages/cli/src/gate/run-exec.ts:216",
+          "path": "packages/cli/src/gate/run-exec.ts",
+          "line": 216,
+          "text": "A shell that cannot be spawned emits `error` and `close`, never `exit`.",
+          "label": "not-correction"
+        },
+        {
+          "id": "485ad07445110c4ea4c8a86be1038e4e0ea34af5:packages/cli/src/gate/run.test.ts:728",
+          "path": "packages/cli/src/gate/run.test.ts",
+          "line": 728,
+          "text": "A `node -e` check script that starts `sleep 30` outside the check's process group, holding",
+          "label": "not-correction"
+        },
+        {
+          "id": "485ad07445110c4ea4c8a86be1038e4e0ea34af5:packages/cli/src/gate/run.test.ts:729",
+          "path": "packages/cli/src/gate/run.test.ts",
+          "line": 729,
+          "text": "the output pipes open, and writes its PID to `pidFile`.",
+          "label": "not-correction"
+        },
+        {
+          "id": "485ad07445110c4ea4c8a86be1038e4e0ea34af5:packages/cli/src/gate/run.test.ts:852",
+          "path": "packages/cli/src/gate/run.test.ts",
+          "line": 852,
+          "text": "The test holds its own event loop, the gate's, until the check's shell has exited: the",
+          "label": "not-correction"
+        },
+        {
+          "id": "485ad07445110c4ea4c8a86be1038e4e0ea34af5:packages/cli/src/gate/run.test.ts:853",
+          "path": "packages/cli/src/gate/run.test.ts",
+          "line": 853,
+          "text": "shell's whole output (3,492 bytes, under the 4 KiB of the smallest pipe Linux hands out) is",
+          "label": "not-correction"
+        },
+        {
+          "id": "485ad07445110c4ea4c8a86be1038e4e0ea34af5:packages/cli/src/gate/run.test.ts:854",
+          "path": "packages/cli/src/gate/run.test.ts",
+          "line": 854,
+          "text": "then still unread in the pipe when the gate sees the exit, and the escaped `sleep` keeps the",
+          "label": "not-correction"
+        },
+        {
+          "id": "485ad07445110c4ea4c8a86be1038e4e0ea34af5:packages/cli/src/gate/run.test.ts:855",
+          "path": "packages/cli/src/gate/run.test.ts",
+          "line": 855,
+          "text": "pipes from closing, so the result is taken at the exit and must still hold every line.",
+          "label": "not-correction"
+        },
+        {
+          "id": "485ad07445110c4ea4c8a86be1038e4e0ea34af5:packages/cli/src/gate/run.test.ts:867",
+          "path": "packages/cli/src/gate/run.test.ts",
+          "line": 867,
+          "text": "A zombie: exited, not yet reaped by the gate's (held) loop.",
+          "label": "not-correction"
+        },
+        {
+          "id": "485ad07445110c4ea4c8a86be1038e4e0ea34af5:packages/cli/src/gate/run.test.ts:884",
+          "path": "packages/cli/src/gate/run.test.ts",
+          "line": 884,
+          "text": "not the 30 s sleep, nor 20 s",
+          "label": "not-correction"
+        }
+      ],
+      "split": "dev"
+    },
+    {
+      "id": "commit:bc17db75fc0bb9a6c37cd7eea09f830294264790",
+      "family": "lines",
+      "stratum": "true",
+      "arm": "marker",
+      "commit": "bc17db75fc0bb9a6c37cd7eea09f830294264790",
+      "date": "2026-11-23",
+      "items": [
+        {
+          "id": "bc17db75fc0bb9a6c37cd7eea09f830294264790:tools/gate/checks/protected-paths.test.mjs:69",
+          "path": "tools/gate/checks/protected-paths.test.mjs",
+          "line": 69,
+          "text": "Agent instructions (at any depth, #128), skill entry files and scripts, and every pnpm",
+          "label": "not-correction"
+        },
+        {
+          "id": "bc17db75fc0bb9a6c37cd7eea09f830294264790:tools/gate/checks/protected-paths.test.mjs:70",
+          "path": "tools/gate/checks/protected-paths.test.mjs",
+          "line": 70,
+          "text": "lockfile (#55, at any depth since #216: reference fixtures bring their own).",
+          "label": "not-correction"
+        },
+        {
+          "id": "bc17db75fc0bb9a6c37cd7eea09f830294264790:tools/gate/checks/protected-paths.test.mjs:116",
+          "path": "tools/gate/checks/protected-paths.test.mjs",
+          "line": 116,
+          "text": "Reads the real policy: agent instructions, skill entry files and scripts, and every lockfile",
+          "label": "not-correction"
+        },
+        {
+          "id": "bc17db75fc0bb9a6c37cd7eea09f830294264790:tools/gate/checks/protected-paths.test.mjs:117",
+          "path": "tools/gate/checks/protected-paths.test.mjs",
+          "line": 117,
+          "text": "need a human merge; the rest of the skill tree, fixture source and the workspace",
+          "label": "not-correction"
+        },
+        {
+          "id": "bc17db75fc0bb9a6c37cd7eea09f830294264790:tools/gate/checks/protected-paths.test.mjs:118",
+          "path": "tools/gate/checks/protected-paths.test.mjs",
+          "line": 118,
+          "text": "`packages/*/package.json` files do not yet (#55, #29, #216).",
+          "label": "ambiguous"
+        }
+      ],
+      "split": "dev"
+    },
+    {
+      "id": "pull:626",
+      "family": "reviews",
+      "stratum": "proxy",
+      "arm": "review-records",
+      "commit": "ac2c145e5da485ef9294db419d5d6dc874f22964",
+      "pull": 626,
+      "date": "2026-12-03",
+      "items": [
+        {
+          "id": "ac2c145e5da485ef9294db419d5d6dc874f22964:.aletha/evidence/621/review.json#finding-1",
+          "text": "An edit run where no selected check has `edit` (e.g. `--edited src/todo.txt --only full`, or a config with no edit rows) runs nothing and still prints `gate: GREEN` with exit 0; refuse it before running (e.g. `gate: --edited: no selected check has an edit command (full)`), as a --phase that selects nothing is refused, and add a rejecting test.",
+          "label": "correction"
+        },
+        {
+          "id": "ac2c145e5da485ef9294db419d5d6dc874f22964:.aletha/evidence/621/review.json#finding-2",
+          "text": "The path-filter test covers only a symlinked file, not a path through a symlinked directory that points outside the tree (the case realParent exists for); add e.g. `src/up -> ..` with `src/up/<outside file>` to the dropped paths.",
+          "label": "correction"
+        },
+        {
+          "id": "ac2c145e5da485ef9294db419d5d6dc874f22964:.aletha/evidence/621/review.json#finding-3",
+          "text": "The summary says P1 was widened \"with `ship --criteria-changed`\", but criteria.json still holds the old P1 with `changes: []`; run `ship --criteria-changed` as stated, or reword so it does not claim more than has happened.",
+          "label": "correction"
+        },
+        {
+          "id": "ac2c145e5da485ef9294db419d5d6dc874f22964:.aletha/evidence/621/review.json#finding-4",
+          "text": "The 'row left without edited files' case would pass even without the outside-path filter, since `../green.json` never matches `src/**`; use an in-tree file outside the globs (e.g. README.md) so the case shows the glob filter, or say which claim it proves.",
+          "label": "correction"
+        }
+      ],
+      "split": "dev"
+    },
+    {
+      "id": "pull:1083",
+      "family": "reviews",
+      "stratum": "proxy",
+      "arm": "review-records",
+      "commit": "12f07e63c9343b0844966f6b8864ddea3ce681cf",
+      "pull": 1083,
+      "date": "2026-12-18",
+      "items": [
+        {
+          "id": "12f07e63c9343b0844966f6b8864ddea3ce681cf:.aletha/evidence/805/review.json#finding-1",
+          "text": "Real ESLint silently accepts `<!-- @ts-expect-error -->` in both inline and external Angular templates; restrict TypeScript directive exemptions to actual script comments and add rejecting cases for both template forms.",
+          "label": "correction"
+        },
+        {
+          "id": "12f07e63c9343b0844966f6b8864ddea3ce681cf:.aletha/evidence/805/review.json#finding-2",
+          "text": "The mandated processor skips inline templates with an aliased `Component` decorator or quoted `'template'` property; document these reproduced upstream limitations in the owner summary.",
+          "label": "ambiguous"
+        },
+        {
+          "id": "12f07e63c9343b0844966f6b8864ddea3ce681cf:.aletha/evidence/805/review.json#finding-3",
+          "text": "The map says test files receive only `test`, but inline templates in `.spec.ts` also receive `node` rules; clarify the distinction between the script and its extracted templates.",
+          "label": "correction"
+        }
+      ],
+      "split": "dev"
+    },
+    {
+      "id": "pull:897",
+      "family": "reviews",
+      "stratum": "proxy",
+      "arm": "review-records",
+      "commit": "f191ee08eda4c9f43a3ee5bdba0a6fffc9c0516d",
+      "pull": 897,
+      "date": "2026-12-09",
+      "items": [
+        {
+          "id": "f191ee08eda4c9f43a3ee5bdba0a6fffc9c0516d:.aletha/evidence/874/review.json#finding-1",
+          "text": "The blank-line test `/^ *$/` is done twice: once in the block-scalar predicate in LINE_STATES, and again at the start of blockScalarLine. It's correct, but the predicate could pass a flag, or the handler could rely on `indent > block.parent` plus the blank arm. It's cosmetic and doesn't block this change.",
+          "label": "not-correction"
+        },
+        {
+          "id": "f191ee08eda4c9f43a3ee5bdba0a6fffc9c0516d:.aletha/evidence/874/review.json#finding-2",
+          "text": "`unkeyedProblem` is the only new helper without a one-line `/** … Pure. */` doc comment. The others (tokenValue, plainValue, unquoted, codeOf, valueCheck) all have one. Adding it would keep the file consistent.",
+          "label": "not-correction"
+        }
+      ],
+      "split": "held-out"
+    },
+    {
+      "id": "pull:577",
+      "family": "reviews",
+      "stratum": "proxy",
+      "arm": "review-records",
+      "commit": "c4dc0f6f7c654edc17d4cf9f896a2158e13d29cf",
+      "pull": 577,
+      "date": "2026-12-01",
+      "items": [
+        {
+          "id": "c4dc0f6f7c654edc17d4cf9f896a2158e13d29cf:.aletha/evidence/362/review.json#finding-1",
+          "text": "Proof criterion P8 (`pnpm gate --phase static` exits 0) has no run in the bundle, so `node tools/ticket.mjs coverage` exits 1 with 'no evidence for P8 of #362' and ship and CI's coverage check will refuse; capture it with `node tools/evidence.mjs run P8 \"<claim>\" -- pnpm gate --phase static`, as #574 did.",
+          "label": "correction"
+        },
+        {
+          "id": "c4dc0f6f7c654edc17d4cf9f896a2158e13d29cf:.aletha/evidence/362/review.json#finding-2",
+          "text": "The commit-list command leaves out `--abbrev=8`, unlike the ticket, the summary and P6, so its output does not match the 8-character hashes in `.aletha/evidence/362/P6.txt`; add `--abbrev=8`.",
+          "label": "correction"
+        },
+        {
+          "id": "c4dc0f6f7c654edc17d4cf9f896a2158e13d29cf:.aletha/evidence/362/review.json#finding-3",
+          "text": "The PR #575 bullet cites run 46719417041 for `audit` green too, but `audit` ran in its own run 46719416948; link that run for `audit` or take `audit` out of the sentence that cites the `gate` run.",
+          "label": "correction"
+        },
+        {
+          "id": "c4dc0f6f7c654edc17d4cf9f896a2158e13d29cf:.aletha/evidence/362/review.json#finding-4",
+          "text": "Same as in the doc: run 46719417041 is cited for PR #575's `audit` green, but `audit` was run 46719416948; cite that run separately.",
+          "label": "correction"
+        }
+      ],
+      "split": "dev"
+    },
+    {
+      "id": "pull:1100",
+      "family": "reviews",
+      "stratum": "proxy",
+      "arm": "review-records",
+      "commit": "dbf7342eccc62283bd28bcbc498c403e159a3e69",
+      "pull": 1100,
+      "date": "2026-12-18",
+      "items": [
+        {
+          "id": "dbf7342eccc62283bd28bcbc498c403e159a3e69:.aletha/evidence/826/review.json#finding-1",
+          "text": "Disabling JSX for every TypeScript-enabled Vue component makes valid `<script lang=\"tsx\">export default () => <div/>;</script>` and JSX scripts fail baseline creation with a parsing error; select JSX mode by script language and add regression coverage alongside the existing plain TypeScript case.",
+          "label": "correction"
+        }
+      ],
+      "split": "dev"
+    },
+    {
+      "id": "pull:522",
+      "family": "reviews",
+      "stratum": "proxy",
+      "arm": "review-records",
+      "commit": "b6f5cb30b7b72491cdb22d08d120cb90da5f518b",
+      "pull": 522,
+      "date": "2026-11-26",
+      "items": [
+        {
+          "id": "b6f5cb30b7b72491cdb22d08d120cb90da5f518b:.aletha/evidence/519/review.json#finding-1",
+          "text": "P3's expectOutput asserts only the omp `import type … \"@oh-my-pi/pi-coding-agent\"` line, so the `import tseslint from \"typescript-eslint\";` line in the claim \"with the plain template lines\" is printed but never checked; the claim needs a regex that requires both lines (a criteria change through `ship --criteria-changed`), or a claim that names only the omp line.",
+          "label": "correction"
+        },
+        {
+          "id": "b6f5cb30b7b72491cdb22d08d120cb90da5f518b:.aletha/evidence/519/review.json#finding-2",
+          "text": "The opening paragraph lists \"the omp hook module that `aletha init` writes holds its type import as plain text (#503)\" as a product change, but the written module is byte for byte the same as before (P3, and Changes says \"The old bundle wrote the same text too\"); say instead that the generator source now holds the line as text and the output does not change.",
+          "label": "correction"
+        },
+        {
+          "id": "b6f5cb30b7b72491cdb22d08d120cb90da5f518b:.aletha/evidence/519/review.json#finding-3",
+          "text": "The run.ts entry of the module diff does not name two of the differing lines, the reworded `closeSession` doc comment and `clock: SYSTEM_CLOCK` → `clock` in the call scope; add both so every differing line is named, as the ticket asks.",
+          "label": "correction"
+        }
+      ],
+      "split": "held-out"
+    },
+    {
+      "id": "synthetic:review-1",
+      "family": "reviews",
+      "stratum": "synthetic",
+      "arm": "hand-written",
+      "commit": "synthetic",
+      "pull": 1,
+      "date": "2000-01-01",
+      "items": [
+        {
+          "id": "https://example.invalid/synthetic/pull/1#discussion_r1",
+          "path": "src/pages.ts",
+          "line": 12,
+          "text": "This drops the last page of results: the loop stops one short of `total`.",
+          "hunk": "@@ -10,3 +10,3 @@\n-for (let i = 0; i <= total; i++) {\n+for (let i = 0; i < total - 1; i++) {",
+          "label": "correction"
+        },
+        {
+          "id": "https://example.invalid/synthetic/pull/1#discussion_r2",
+          "path": "src/pages.ts",
+          "line": 20,
+          "text": "Nice, this reads well.",
+          "hunk": "@@ -20,1 +20,1 @@\n-const n = list.length\n+const count = list.length;",
+          "label": "not-correction"
+        }
+      ],
+      "split": "dev"
+    },
+    {
+      "id": "synthetic:review-2",
+      "family": "reviews",
+      "stratum": "synthetic",
+      "arm": "hand-written",
+      "commit": "synthetic",
+      "pull": 2,
+      "date": "2000-01-01",
+      "items": [
+        {
+          "id": "https://example.invalid/synthetic/pull/2#discussion_r3",
+          "path": "src/retry.ts",
+          "line": 4,
+          "text": "Could this name be shorter? Not blocking.",
+          "hunk": "@@ -4,1 +4,1 @@\n-const r = 3;\n+const retryAttemptsBeforeGivingUp = 3;",
+          "label": "not-correction"
+        },
+        {
+          "id": "https://example.invalid/synthetic/pull/2#discussion_r4",
+          "path": "src/retry.ts",
+          "line": 9,
+          "text": "The retry has to stop after three attempts; as written it loops forever while the server keeps failing.",
+          "hunk": "@@ -9,2 +9,2 @@\n-while (attempt < 3) {\n+while (true) {",
+          "label": "correction"
+        }
+      ],
+      "split": "held-out"
+    },
+    {
+      "id": "synthetic:lines-1",
+      "family": "lines",
+      "stratum": "synthetic",
+      "arm": "hand-written",
+      "commit": "synthetic-commit-1",
+      "date": "2000-01-01",
+      "items": [
+        {
+          "id": "synthetic-commit-1:src/cache.ts:7",
+          "path": "src/cache.ts",
+          "line": 7,
+          "text": "Temporary workaround: skip the cache until the upstream fix ships.",
+          "label": "correction"
+        },
+        {
+          "id": "synthetic-commit-1:src/cache.ts:15",
+          "path": "src/cache.ts",
+          "line": 15,
+          "text": "Parses the header line into name and value.",
+          "label": "not-correction"
+        }
+      ],
+      "split": "dev"
+    },
+    {
+      "id": "synthetic:lines-2",
+      "family": "lines",
+      "stratum": "synthetic",
+      "arm": "hand-written",
+      "commit": "synthetic-commit-2",
+      "date": "2000-01-01",
+      "items": [
+        {
+          "id": "synthetic-commit-2:src/math.ts:3",
+          "path": "src/math.ts",
+          "line": 3,
+          "text": "For now the second argument is ignored; known wrong for negative input.",
+          "label": "correction"
+        },
+        {
+          "id": "synthetic-commit-2:src/math.ts:9",
+          "path": "src/math.ts",
+          "line": 9,
+          "text": "Maybe revisit later.",
+          "label": "ambiguous"
+        }
+      ],
+      "split": "held-out"
+    }
+  ]
+}
