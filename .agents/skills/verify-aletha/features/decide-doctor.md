@@ -2,7 +2,7 @@
 covers:
   - "packages/cli/src/decide/**"
   - "packages/core/src/decision.ts"
-last_verified: 2026-12-19
+last_verified: 2026-12-20
 status: verified
 ---
 
@@ -17,6 +17,11 @@ status: verified
   no repository content. Help, policy validation and gates never ask the model.
 - A matched answer prints the configured provider and model, then one decision line with the
   question, value and answering model. A failed diagnostic exits 1 with a reason and a next step.
+- `decisionAccess(policy, env)` (#1135) is the entry's non-sending check: `decide`'s own steps up
+  to the provider's target, returning the provider or the reason it would skip
+  (`not configured`, `invalid policy`, `no access`), never a client, URL, header or credential,
+  without a request or an accounting event; a `local` model reads no hosted key. The doctor does
+  not use it and still probes; the private review-context capture of `correct fetch` does.
 - The output is exactly those lines. The token counts a reply reports, which #1127 lets a caller
   of the decision client observe, are never printed by the doctor.
 
@@ -37,4 +42,7 @@ with `doctor-request.json`, checks the path and absence of authorization, and se
 ## Gotchas
 
 `no` and `unsure` both prove access. The name in the decision line can differ from a configured
-alias. A redirect is a refusal, not permission to try a different endpoint.
+alias. A redirect is a refusal, not permission to try a different endpoint. `decide/contract.test.ts`
+(`-t "access boundary"`) holds `decisionAccess` to `decide`'s verdict on the same policies and
+keys; #1135 factored both through one resolution and the `decide-doctor` drive ran again
+unchanged.

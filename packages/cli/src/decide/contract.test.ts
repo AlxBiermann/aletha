@@ -1,6 +1,22 @@
 import { initialPolicy, type DecisionRequest, type Policy } from "@aletha/core";
+import type { Command } from "commander";
 import { describe, expect, it, vi } from "vitest";
 import { decide } from "../index.ts";
+import { createProgram } from "../program.ts";
+import { decisionAccess } from "./index.ts";
+
+// Counts every use of the shared check by any module, so help and registration can show none.
+const accessUses = vi.hoisted(() => ({ count: 0 }));
+vi.mock(import("./index.ts"), async (importOriginal) => {
+  const real = await importOriginal();
+  return {
+    ...real,
+    decisionAccess: (...args: Parameters<typeof real.decisionAccess>) => {
+      accessUses.count += 1;
+      return real.decisionAccess(...args);
+    },
+  };
+});
 
 const policy = initialPolicy({ repo: "private/repo-marker" });
 const hosted = { provider: "typesafe", model: "jev-1.14.0" } as const;
@@ -140,6 +156,68 @@ describe("access boundary", () => {
       skipped: "invalid policy",
     });
     expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, Policy, NodeJS.ProcessEnv]>([
+    ["no model", policy, env],
+    ["hosted with the caller's key", configured, env],
+    ["hosted without a key", configured, {}],
+    ["hosted with a blank key", configured, { TYPESAFE_API_KEY: " \t" }],
+    ["hosted with a header in the key", configured, { TYPESAFE_API_KEY: "a\r\nCookie: b" }],
+    ["local on loopback", { ...policy, decisionModel: local }, {}],
+    [
+      "local elsewhere",
+      { ...policy, decisionModel: { ...local, baseUrl: "http://x.invalid" } },
+      env,
+    ],
+    [
+      "a moving hosted alias",
+      { ...policy, decisionModel: { ...hosted, model: "jev-latest" } },
+      env,
+    ],
+  ])("the non-sending check agrees with decide: %s", async (_name, input, caller) => {
+    const network = vi.fn<typeof fetch>();
+    vi.stubGlobal("fetch", network);
+    try {
+      const access = decisionAccess(input, caller);
+      expect(network).not.toHaveBeenCalled();
+      const fetcher = stub();
+      const advice = await decide(input, caller, request, fetcher);
+      const sent = fetcher.mock.calls.length > 0;
+      const skipped = "skipped" in advice ? { skipped: advice.skipped } : undefined;
+      expect(sent).toBe(skipped === undefined);
+      expect(access).toEqual(skipped ?? { provider: input.decisionModel?.provider });
+      const shown = JSON.stringify(access);
+      for (const secret of [env.TYPESAFE_API_KEY, "systemone", "127.0.0.1", "Bearer"]) {
+        expect(shown).not.toContain(secret);
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("the non-sending check reads no hosted key for a local model", () => {
+    const { read, trapped } = keyTrap();
+    expect(decisionAccess({ ...policy, decisionModel: local }, trapped)).toEqual({
+      provider: "local",
+    });
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it("registration and help never invoke the non-sending check", () => {
+    const before = accessUses.count;
+    const help: string[] = [];
+    const show = (command: Command) => {
+      command.configureOutput({ writeOut: (text) => help.push(text) });
+      command.outputHelp();
+      command.commands.forEach(show);
+    };
+    show(createProgram());
+    expect(help.join("")).toContain("--with-review-context");
+    expect(help.join("")).toContain("disclose that text and those hunks");
+    expect(accessUses.count).toBe(before);
+    decisionAccess(policy, {});
+    expect(accessUses.count).toBe(before + 1);
   });
 
   it("never consults a hosted key for local requests", async () => {

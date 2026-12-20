@@ -1,0 +1,82 @@
+{
+  "schema": 1,
+  "issue": 1135,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Default fetch under an active model asks for no body or hunk and keeps the exact schema-1 result; explicit capture is refused for absent, branch-only and changed opt-in, wrong repository, missing hosted access, local task mode, gate, proof and CI before any request; local capture reads no hosted key; no System One call",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/fetch-context.test.ts -t 'capture consent'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1135/P1.txt",
+      "sourceHash": "2352535abb801a74b15fd3cdf0790bee6db8df3c685b67a658b873c979e60b44",
+      "changeHash": "3a82251b70b18e969b249aea27cd5e6289420ce225fa164283d08c19ba983ae4"
+    },
+    {
+      "id": "P2",
+      "claim": "A human thread start and its hunk on each of two pages land with exact fields in a separate owner-only file, excluded text absent, the default file unchanged; collect reads the envelope as exactly its schema-1 entries and output without any request; a rate limit keeps only complete days",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/fetch-context.test.ts -t 'private context pages'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1135/P2.txt",
+      "sourceHash": "2352535abb801a74b15fd3cdf0790bee6db8df3c685b67a658b873c979e60b44",
+      "changeHash": "3a82251b70b18e969b249aea27cd5e6289420ce225fa164283d08c19ba983ae4"
+    },
+    {
+      "id": "P3",
+      "claim": "An omitted output, the default path, a non-ignored, tracked, outside or traversing path, a link in a parent, a final symlink, an existing file and a failed write each refuse without residue or clobbering; malformed envelopes and echoed GitHub errors never reveal the injected marker",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/fetch-context.test.ts -t 'refuse unsafe context output'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1135/P3.txt",
+      "sourceHash": "2352535abb801a74b15fd3cdf0790bee6db8df3c685b67a658b873c979e60b44",
+      "changeHash": "3a82251b70b18e969b249aea27cd5e6289420ce225fa164283d08c19ba983ae4"
+    },
+    {
+      "id": "P4",
+      "claim": "The shared non-sending check agrees with decide's real provider access on every case, exposes no secret, reads no hosted key for a local model, and registration and help never invoke it",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/decide/contract.test.ts -t 'access boundary'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1135/P4.txt",
+      "sourceHash": "2352535abb801a74b15fd3cdf0790bee6db8df3c685b67a658b873c979e60b44",
+      "changeHash": "3a82251b70b18e969b249aea27cd5e6289420ce225fa164283d08c19ba983ae4"
+    },
+    {
+      "id": "P5",
+      "claim": "Against a loopback GitHub stub: ordinary fetch with its exact queries, then an opted-in private capture in an isolated child with exact queries, a 0600 file of exactly the fixture's contexts, metadata-only collect, safe refusal in CI and a withheld echoed error; the loopback decision model is never asked",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs correct-fetch",
+      "expectExit": 0,
+      "expectOutput": "drive correct-fetch: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1135/P5.txt",
+      "sourceHash": "2352535abb801a74b15fd3cdf0790bee6db8df3c685b67a658b873c979e60b44",
+      "changeHash": "3a82251b70b18e969b249aea27cd5e6289420ce225fa164283d08c19ba983ae4"
+    },
+    {
+      "id": "P6",
+      "claim": "The covering correct, correct-propose and decide-doctor drives still pass in scratch repositories",
+      "command": "sh -c 'for f in correct correct-propose decide-doctor; do node .agents/skills/verify-aletha/scripts/drive.mjs \"$f\" || exit 1; done'",
+      "expectExit": 0,
+      "expectOutput": "drive correct: ok[\\s\\S]*drive correct-propose: ok[\\s\\S]*drive decide-doctor: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1135/P6.txt",
+      "sourceHash": "2352535abb801a74b15fd3cdf0790bee6db8df3c685b67a658b873c979e60b44",
+      "changeHash": "3a82251b70b18e969b249aea27cd5e6289420ce225fa164283d08c19ba983ae4"
+    },
+    {
+      "id": "P7",
+      "claim": "The whole static gate passes on the branch",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1135/P7.txt",
+      "sourceHash": "59b7b29ae1e01f9893c85b863a024a6041fdd296b2df5fa256cbf5dc65ebd578",
+      "changeHash": "3a82251b70b18e969b249aea27cd5e6289420ce225fa164283d08c19ba983ae4"
+    }
+  ]
+}

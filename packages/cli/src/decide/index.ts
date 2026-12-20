@@ -19,6 +19,7 @@ const providers: Record<NonNullable<Policy["decisionModel"]>["provider"], Provid
 };
 
 type Questions = Omit<DecisionRequest, "model">;
+type DecisionModel = NonNullable<Policy["decisionModel"]>;
 type Decide = (
   policy: Policy,
   env: NodeJS.ProcessEnv,
@@ -39,6 +40,39 @@ function requestFor(model: string, input: Questions): DecisionRequest | undefine
   }).data;
 }
 
+/** The checked model and its provider's target, or why `decide` skips; throws `PolicyError`. */
+function resolved(policy: Policy, env: NodeJS.ProcessEnv) {
+  if (policy.decisionModel === undefined) return { skipped: "not configured" };
+  const { decisionModel } = parsePolicy(policy);
+  if (!decisionModel) return { skipped: "not configured" };
+  const target = providers[decisionModel.provider](decisionModel, env);
+  if (!target) return { skipped: "no access" };
+  return { decisionModel, target };
+}
+
+const failed = (error: unknown) => ({
+  skipped: error instanceof PolicyError ? "invalid policy" : "unavailable",
+});
+
+/**
+ * Whether `decide` would send for `policy` in `env`, by its own steps, without sending: the
+ * provider of the checked policy, or the reason it would skip (`not configured`, `invalid
+ * policy`, `no access`). Never a client, URL, header or credential, and no accounting event.
+ */
+export function decisionAccess(
+  policy: Policy,
+  env: NodeJS.ProcessEnv,
+): { readonly provider: DecisionModel["provider"] } | { readonly skipped: string } {
+  try {
+    const access = resolved(policy, env);
+    return access.skipped === undefined
+      ? { provider: access.decisionModel.provider }
+      : { skipped: access.skipped };
+  } catch (error) {
+    return failed(error);
+  }
+}
+
 /**
  * `decide` with an observer for accounting. It hears of each POST that left once, with the
  * usage the reply reported or as unknown, never of a skip before one, and cannot change advice.
@@ -46,11 +80,9 @@ function requestFor(model: string, input: Questions): DecisionRequest | undefine
 export function decider(observer?: DispatchObserver): Decide {
   return async (policy, env, request, fetcher) => {
     try {
-      if (policy.decisionModel === undefined) return { skipped: "not configured" };
-      const { decisionModel } = parsePolicy(policy);
-      if (!decisionModel) return { skipped: "not configured" };
-      const target = providers[decisionModel.provider](decisionModel, env);
-      if (!target) return { skipped: "no access" };
+      const access = resolved(policy, env);
+      if (access.skipped !== undefined) return { skipped: access.skipped };
+      const { decisionModel, target } = access;
       const wire = requestFor(decisionModel.model, request);
       if (!wire) return { skipped: "invalid request" };
       return await systemOne({
@@ -62,7 +94,7 @@ export function decider(observer?: DispatchObserver): Decide {
           dispatches(decisionModel.provider, observer, { headers: target.headers, request: wire }),
       });
     } catch (error) {
-      return { skipped: error instanceof PolicyError ? "invalid policy" : "unavailable" };
+      return failed(error);
     }
   };
 }
