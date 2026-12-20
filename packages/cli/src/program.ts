@@ -3,7 +3,7 @@ import { Command } from "commander";
 // reports this version without a package.json next to it.
 import packageJson from "../package.json" with { type: "json" };
 import { correctCommand } from "./correct/index.ts";
-import { decide, decideCommand } from "./decide/index.ts";
+import { decideCommand, invocation } from "./decide/index.ts";
 import { evidenceCommand } from "./evidence/index.ts";
 import { gateCommand } from "./gate/index.ts";
 import { hookCommand } from "./hook/index.ts";
@@ -25,7 +25,8 @@ import { driveCommand } from "./verify/index.ts";
 
 /**
  * Builds the `aletha` command tree. Options are positional, so `evidence run` gets `--` as is.
- * `evidence audit` gets `decide` here, so no module the gate imports reaches decision code.
+ * `evidence audit` gets the bound `invocation` here, created per audit for the prepared issue
+ * (#1139), so no module the gate imports reaches decision code.
  */
 export function createProgram(): Command {
   const { version } = packageJson;
@@ -36,7 +37,7 @@ export function createProgram(): Command {
     .addCommand(correctCommand())
     .addCommand(decideCommand())
     .addCommand(driveCommand())
-    .addCommand(evidenceCommand(decide))
+    .addCommand(evidenceCommand(invocation))
     .addCommand(gateCommand())
     .addCommand(hookCommand())
     .addCommand(initCommand())

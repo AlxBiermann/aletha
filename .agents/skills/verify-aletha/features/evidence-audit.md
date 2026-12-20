@@ -13,8 +13,9 @@ status: verified
 
 - `aletha evidence audit [<issue>] [--allow-hosted-transcripts]` asks the policy's decision
   model, once per committed proof run of a ticket, whether the run's transcript demonstrates its
-  claim. Advice only: it exits 0 for every outcome, writes no file, and changes no record,
-  transcript, review record, check, merge decision, level or protection. No other command, hook,
+  claim. Advice only: it exits 0 for every outcome, writes no file but the staged usage below,
+  and changes no record, transcript, review record, check, merge decision, level or protection.
+  No other command, hook,
   gate row, `ship` or workflow asks it; `run`, `rerun`, `check`, `summary` and help never reach
   the provider, whatever the policy says.
 - Inputs: exactly what `prepareEvidenceAudit` (#1109, map `evidence.md`) released from the commit
@@ -27,7 +28,8 @@ status: verified
   record, `CI`) implies it. A loopback `local` provider needs no flag and gets no
   `Authorization` header. Proof runs, the gate, CI and the local tracker skip.
 - Requests: one `POST /v1/systemone` per proof, in numeric id order (P2 before P10), through #228's
-  `decide`, which program.ts injects: `model` (the configured name), `state`
+  `decide` as #1133's bound `invocation`, which program.ts injects: `model` (the configured name),
+  `state`
   (`{"claim","command","transcript"}` as JSON text; the excerpt of #1108) and the one Noul
   question `demonstrated` with fixed instructions. The proof id, pattern, hashes and paths stay
   out; each answer is read back to the proof its request was about.
@@ -41,11 +43,20 @@ status: verified
   quotes a reply, an error, the state or a key.
 - Diagnostics: per score, stderr has `decision: <P-id> demonstrated = yes|unsure|no (model: <id>)`
   with the model that answered, not the configured alias; a model ID that is not a plain ID or
-  repeats the request shows as `[redacted]`.
+  repeats the request shows as `[redacted]`. One more fixed line,
+  `evidence audit: usage not staged`, when a dispatch could not be staged; stdout and exit stay.
+- Usage (#1139, `docs/architecture/usage.md`, "Explicit CLI callers"): the invocation is created
+  once the snapshot is prepared, with the prepared issue as its explicit `ticket`; a skip before
+  that (consent, scan, gate, proof run, CI, …) creates none. Each request that left, answered,
+  abstained, unsure or failed, is staged once under `.aletha/.cache/usage/pending/` with a fresh
+  call ID: `measured` with the answering model and both counts, or `unknown`. Only when that
+  ticket's branch is checked out; another ticket's branch, an ordinary branch or a detached HEAD
+  gets the same advice and stages nothing. `aletha usage record` alone imports it into the
+  ticket's `usage.jsonl`, once.
 - Application result: `auditEvidence(input, advise)` of `@aletha/cli` returns the issue, the
   commit, the digest of the record and transcripts, the results in numeric order with unrounded
   probabilities, and `calls`, one per answered call (an `unsure` included) with the answering
-  model and its input tokens. Nothing is recorded: no ledger, no price (#1102 connects it).
+  model and its input tokens. It stages nothing: only the command's invocation accounts.
 
 ## How to get to it (user POV)
 
@@ -72,21 +83,30 @@ the proof that runs the drive. The base commit on `main` holds
 branch `feature/7-audit` commits the four runs of `fixtures/evidence/audit-replies.json` in the
 order P2, P4, P1, P3. The stub answers a request with the fixture's reply of the run whose claim
 the state holds: 0.94, 0.55 and 0.12 from `kev-1.0` for P1 to P3, an answer under a wrong name for
-P4. Each case asserts stdout, stderr and exit 0 exactly, and that no file under the home, git's
-included, changed:
+P4. Each case asserts stdout, stderr and exit 0 exactly, that no file under the home, git's
+included, changed but the staged calls (the base commit ignores `.aletha/.cache/`), the number of
+calls staged, and that `aletha evidence check` says the same before and after:
 
 - off, the base policy without a model: `skipped: not configured`, no request;
 - a hosted provider without the flag: `skipped: hosted provider not authorized`, no request;
 - inferred issue on the ticket branch: the three scores and `P4 skipped: invalid response`, the
   three `decision:` lines naming `kev-1.0`, and exactly four keyless `POST /v1/systemone` in the
   order P1 to P4, each body exactly that run's model, claim, command, transcript and question;
+  four staged calls with exactly #1124's fields, ticket 7, `kev-1.0`, the reply's input counts
+  and distinct IDs, holding no claim, command, transcript line, question name, configured model
+  or stub URL; then `usage record --allow-none` twice: four calls in `.aletha/evidence/7/usage.jsonl`
+  once, nothing left staged, no request;
 - off a ticket branch (`notes`) without an issue: `skipped: no issue`, no request;
-- the explicit issue `7` on that branch: the same lines and the same four requests;
+- the explicit issue `7` on that branch and on ticket branch `feature/8-other`: the same lines and
+  the same four requests, nothing staged;
 - `CI`, `ALETHA_EVIDENCE_RUN` and `ALETHA_GATE_ROOT` set as a parent would pass them:
   `skipped: in CI`, `inside a proof run`, `inside the gate`, no request.
 
 `packages/cli/src/evidence/audit.test.ts` covers the rest in this process with an injected
-transport: each missing access, consent, model and issue, uncommitted evidence, an unsafe last
+transport and the real bound invocation: per dispatch one staged call, an HTTP 500 as `unknown`,
+imported once by two `usage record` runs; a refused staging (one fixed stderr line, no resend);
+ticket 8's branch, a detached HEAD and a later switch back never charging; each missing access,
+consent, model and issue, uncommitted evidence, an unsafe last
 transcript, local task mode and every inherited context with zero dispatches; a consented hosted
 request equal to the approved preparation; a branch that swaps the model; timeouts, HTTP errors,
 malformed replies and wrong answer names; boundary probabilities; and that help, registration,
@@ -104,6 +124,8 @@ bytes.
 - The proof that runs this drive is itself a proof run with `CI=1`: the CLI only asks because the
   driver gives it an environment of its own, and the inherited markers are driven as their own
   cases.
-- `evidence/index.ts` gets the advisor as an argument from program.ts and imports nothing of
-  `decide`: the gate imports that module, and `gate:boundaries` keeps decision code out of its
-  reach.
+- `evidence/index.ts` gets the bound invocation as an argument from program.ts, typed in
+  `audit.ts`, and imports nothing of `decide`: the gate imports that module, and
+  `gate:boundaries` keeps decision code out of its reach.
+- A staged call lands in the work tree's `.aletha/.cache/`; a scratch repository without that
+  ignore line shows it in `git status`.

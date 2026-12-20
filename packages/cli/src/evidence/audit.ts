@@ -1,7 +1,8 @@
 // `aletha evidence audit` (#1110): advice about a ticket's committed proof runs, never a verdict.
-// The questions are #1109's preparation, the answers read by #1108; the advisor is #228's
-// `decide`, injected by program.ts so that nothing here, and nothing the gate imports from this
-// module, reaches decision code (docs/architecture/evidence.md, "Evidence audit").
+// The questions are #1109's preparation, the answers read by #1108; the command's advisor is
+// #1133's bound invocation of #228's `decide`, injected by program.ts so that nothing here, and
+// nothing the gate imports from this module, reaches decision code (docs/architecture/evidence.md,
+// "Evidence audit"; docs/architecture/usage.md, "Explicit CLI callers").
 import { readEvidenceSupport, readNoul } from "@aletha/core";
 import type {
   DecisionResult,
@@ -20,6 +21,20 @@ export type EvidenceAdvisor = (
   env: NodeJS.ProcessEnv,
   request: EvidenceAuditRequest,
 ) => Promise<DecisionResult | { readonly skipped: string }>;
+
+/** What became of an invocation's dispatches, as #1133's `accounting()` reports it. */
+type EvidenceAccounting = "idle" | "staged" | "unattached" | "failed";
+
+/**
+ * #1133's `invocation` as program.ts injects it: one per audit, created once the snapshot is
+ * prepared, for the issue that snapshot is of. Each dispatch of its `decide` is staged for that
+ * ticket when it is the one checked out, else left unattached; `usage record` imports it.
+ */
+export type EvidenceInvocation = (context: {
+  readonly cwd: string;
+  readonly env: NodeJS.ProcessEnv;
+  readonly ticket: number;
+}) => { readonly decide: EvidenceAdvisor; readonly accounting: () => EvidenceAccounting };
 
 export interface EvidenceAuditInput {
   /** Where to look for the repository. */
@@ -70,9 +85,12 @@ interface Audit {
   readonly trace: readonly string[];
 }
 
+/** The advisor of one audit of the prepared `ticket`, from the caller's `cwd` and `env`. */
+type AdvisorOf = (ticket: number) => EvidenceAdvisor;
+
 async function audit(
   input: EvidenceAuditInput,
-  advise: EvidenceAdvisor,
+  advisorOf: AdvisorOf,
 ): Promise<Audit | EvidenceAuditSkipped> {
   const { cwd, env, issue, authorizeHosted } = input;
   const trusted = prepareTrustedEvidenceAudit({
@@ -83,6 +101,8 @@ async function audit(
   });
   if ("skipped" in trusted) return trusted;
   const { preparation, policy } = trusted;
+  // Bound to the issue the snapshot was prepared for, never to a question, a reply or the provider.
+  const advise = advisorOf(preparation.issue);
   // Proof ids are `P<n>` (`parseEvidenceBundle`): P2 before P10.
   const questions = [...preparation.questions].sort(
     (a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1)),
@@ -125,7 +145,7 @@ export async function auditEvidence(
   input: EvidenceAuditInput,
   advise: EvidenceAdvisor,
 ): Promise<EvidenceAuditReport | EvidenceAuditSkipped> {
-  const result = await audit(input, advise);
+  const result = await audit(input, () => advise);
   return "skipped" in result ? result : result.report;
 }
 
@@ -137,19 +157,26 @@ function lineOf(result: EvidenceAuditScore | EvidenceAuditSkip): string {
 
 /**
  * `aletha evidence audit [<issue>] [--allow-hosted-transcripts]`: one stdout line per proof run,
- * or one `skipped: <reason>`; the decision behind each score on stderr. Exit 0 whatever the
- * advice: it changes no record, check or verdict.
+ * or one `skipped: <reason>`; the decision behind each score on stderr, and one fixed stderr line
+ * when a dispatch could not be staged. Exit 0 whatever the advice or its accounting: it changes no
+ * record, check or verdict. A skip before the snapshot is prepared creates no invocation.
  */
 async function runEvidenceAudit(
   input: EvidenceAuditInput,
-  advise: EvidenceAdvisor,
+  invoke: EvidenceInvocation,
 ): Promise<number> {
-  const result = await audit(input, advise);
+  let accounting: (() => EvidenceAccounting) | undefined;
+  const result = await audit(input, (ticket) => {
+    const call = invoke({ cwd: input.cwd, env: input.env, ticket });
+    accounting = call.accounting;
+    return call.decide;
+  });
   if ("skipped" in result) {
     console.log(`skipped: ${result.skipped}`);
     return 0;
   }
   for (const line of result.trace) console.error(line);
+  if (accounting?.() === "failed") console.error("evidence audit: usage not staged");
   for (const proof of result.report.results) console.log(lineOf(proof));
   return 0;
 }
@@ -169,11 +196,15 @@ token shapes, and one finding sends nothing. A clean scan is no proof that a tra
 secret: read what you send. Run a trusted, installed aletha, not a branch's own build: the
 branch's code decides what this command scans and sends.
 
+Each request sent is staged for the audited ticket when its branch is checked out, as the time,
+the provider, the answering model and token counts only; aletha usage record imports it. Another
+issue's branch, an ordinary branch or a detached HEAD gets the same advice, counted for no ticket.
+
 Output: "<P-id> supported|unsure|not shown p=<p>" or "<P-id> skipped: <reason>" per proof, or
 one "skipped: <reason>" when nothing is asked.`;
 
-/** The `audit` subcommand of `evidence`, over the advisor program.ts injects. */
-export function auditCommand(advise: EvidenceAdvisor): Command {
+/** The `audit` subcommand of `evidence`, over the invocation program.ts injects. */
+export function auditCommand(invoke: EvidenceInvocation): Command {
   return new Command("audit")
     .description(
       "ask the policy's decision model whether each committed proof transcript demonstrates its claim; advice only",
@@ -192,7 +223,7 @@ export function auditCommand(advise: EvidenceAdvisor): Command {
           issue,
           authorizeHosted: options.allowHostedTranscripts === true,
         },
-        advise,
+        invoke,
       );
     });
 }
