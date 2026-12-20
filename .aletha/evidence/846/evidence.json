@@ -10,8 +10,8 @@
       "expectOutput": "under fixtures/: 0$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/846/P1.txt",
-      "sourceHash": "c9a92e707f1ae93cfb7aa0fef5b60603be2a096572496163cfee6d372202a17c",
-      "changeHash": "24d18e9480ba41dac6fa373150b45808592e66b4b86941f6935fd65602d4b2e0"
+      "sourceHash": "d30202c81becd87450c8cca47c6be74263cbf02e5c6958561884d8f344d85ac9",
+      "changeHash": "644e85f3c9e08b276dcb84a89ff72c4375f710bfbfaf5365944cf523c8ed740a"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "fixtures/reference/rust-web/Cargo\\.lock ← fixtures/reference/\\*/Cargo\\.lock[\\s\\S]*fixtures/reference/rust-web/Cargo\\.toml ← fixtures/reference/\\*/\\*\\*/Cargo\\.toml[\\s\\S]*fixtures/reference/rust-web/crates/reference-domain/Cargo\\.toml ←[\\s\\S]*fixtures/reference/rust-web/crates/reference-web/Cargo\\.toml ←[\\s\\S]*fixtures/reference/rust-web/rust-toolchain\\.toml ← fixtures/reference/\\*/rust-toolchain\\.toml",
       "exitCode": 1,
       "transcript": ".aletha/evidence/846/P2.txt",
-      "sourceHash": "c9a92e707f1ae93cfb7aa0fef5b60603be2a096572496163cfee6d372202a17c",
-      "changeHash": "24d18e9480ba41dac6fa373150b45808592e66b4b86941f6935fd65602d4b2e0"
+      "sourceHash": "d30202c81becd87450c8cca47c6be74263cbf02e5c6958561884d8f344d85ac9",
+      "changeHash": "644e85f3c9e08b276dcb84a89ff72c4375f710bfbfaf5365944cf523c8ed740a"
     },
     {
       "id": "P3",
@@ -32,8 +32,8 @@
       "expectOutput": "no protected paths touched \\([1-9][0-9]* files checked\\)",
       "exitCode": 0,
       "transcript": ".aletha/evidence/846/P3.txt",
-      "sourceHash": "c9a92e707f1ae93cfb7aa0fef5b60603be2a096572496163cfee6d372202a17c",
-      "changeHash": "24d18e9480ba41dac6fa373150b45808592e66b4b86941f6935fd65602d4b2e0"
+      "sourceHash": "d30202c81becd87450c8cca47c6be74263cbf02e5c6958561884d8f344d85ac9",
+      "changeHash": "644e85f3c9e08b276dcb84a89ff72c4375f710bfbfaf5365944cf523c8ed740a"
     },
     {
       "id": "P4",
@@ -43,8 +43,8 @@
       "expectOutput": "agent files: 0$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/846/P4.txt",
-      "sourceHash": "c9a92e707f1ae93cfb7aa0fef5b60603be2a096572496163cfee6d372202a17c",
-      "changeHash": "24d18e9480ba41dac6fa373150b45808592e66b4b86941f6935fd65602d4b2e0"
+      "sourceHash": "d30202c81becd87450c8cca47c6be74263cbf02e5c6958561884d8f344d85ac9",
+      "changeHash": "644e85f3c9e08b276dcb84a89ff72c4375f710bfbfaf5365944cf523c8ed740a"
     },
     {
       "id": "P5",
@@ -54,7 +54,7 @@
       "expectOutput": "^smoke failed: rust-web: fixture not built; run cargo build --locked",
       "exitCode": 1,
       "transcript": ".aletha/evidence/846/P5.txt",
-      "sourceHash": "1520fc0d6287a39ecbd0795ee42261426127f6dc8b4e078c756c24eee8627648",
+      "sourceHash": "d30202c81becd87450c8cca47c6be74263cbf02e5c6958561884d8f344d85ac9",
       "changeHash": "644e85f3c9e08b276dcb84a89ff72c4375f710bfbfaf5365944cf523c8ed740a"
     },
     {
@@ -65,8 +65,8 @@
       "expectOutput": "^doctor: ready$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/846/P6.txt",
-      "sourceHash": "c9a92e707f1ae93cfb7aa0fef5b60603be2a096572496163cfee6d372202a17c",
-      "changeHash": "24d18e9480ba41dac6fa373150b45808592e66b4b86941f6935fd65602d4b2e0"
+      "sourceHash": "d30202c81becd87450c8cca47c6be74263cbf02e5c6958561884d8f344d85ac9",
+      "changeHash": "644e85f3c9e08b276dcb84a89ff72c4375f710bfbfaf5365944cf523c8ed740a"
     },
     {
       "id": "P7",
@@ -76,8 +76,8 @@
       "expectOutput": "^true$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/846/P7.txt",
-      "sourceHash": "c9a92e707f1ae93cfb7aa0fef5b60603be2a096572496163cfee6d372202a17c",
-      "changeHash": "24d18e9480ba41dac6fa373150b45808592e66b4b86941f6935fd65602d4b2e0"
+      "sourceHash": "d30202c81becd87450c8cca47c6be74263cbf02e5c6958561884d8f344d85ac9",
+      "changeHash": "644e85f3c9e08b276dcb84a89ff72c4375f710bfbfaf5365944cf523c8ed740a"
     },
     {
       "id": "P8",
@@ -97,7 +97,7 @@
       "expectOutput": "^✖ rust-web doctor: cargo unavailable; fixture not built; .*cargo build --locked",
       "exitCode": 1,
       "transcript": ".aletha/evidence/846/P9.txt",
-      "sourceHash": "1520fc0d6287a39ecbd0795ee42261426127f6dc8b4e078c756c24eee8627648",
+      "sourceHash": "d30202c81becd87450c8cca47c6be74263cbf02e5c6958561884d8f344d85ac9",
       "changeHash": "644e85f3c9e08b276dcb84a89ff72c4375f710bfbfaf5365944cf523c8ed740a"
     }
   ]

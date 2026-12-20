@@ -1,6 +1,6 @@
 ## Summary
 
-Use `fixtures/reference/rust-web` to try Aletha on an axum app with a working Rust gate. It is a Cargo workspace of two crates that serves the same counter, todos and dark mode as the other fixtures, adds `GET /api/health`, and holds a `deny.toml` and a `rust-toolchain.toml` with clippy, so `aletha init` generates the `cargo-test`, `ratchet-exec` (clippy) and `cargo-deny` rows instead of ESLint. The [installed run](https://github.com/AlxBiermann/aletha/issues/846#issuecomment-7883524577) records the build, smoke, real Chromium session, clean baseline, green rows and both rejected changes.
+Use `fixtures/reference/rust-web` to try Aletha on an axum app with a working Rust gate. It is a Cargo workspace of two crates that serves the same counter, todos and dark mode as the other fixtures, adds `GET /api/health`, and holds a `deny.toml` and a `rust-toolchain.toml` with clippy, so `aletha init` generates the `cargo-test`, `ratchet-exec` (clippy) and `cargo-deny` rows instead of ESLint. The [installed run](https://github.com/AlxBiermann/aletha/issues/846#issuecomment-7883524577) and its [repeat after merging main with #853](https://github.com/AlxBiermann/aletha/issues/846#issuecomment-7885233789) record the build, smoke, real Chromium session, clean baseline, green rows and both rejected changes.
 
 ## Changes
 
@@ -17,7 +17,7 @@ none
 
 ## Risks and deviations
 
-- The `fixtures` workflow's discovery refuses a folder without a pnpm or uv project, so this PR ships only after #853 adds the Cargo route, `fixtures (rust-web)` and `audit (rust-web)`; this PR changes no workflow.
+- The `fixtures` workflow's Cargo route, `fixtures (rust-web)` and `audit (rust-web)` came with #853, merged into this branch before ship; this PR changes no workflow.
 - P5 and P9 now run with `env -u CARGO_TARGET_DIR`: a caller's `CARGO_TARGET_DIR` that names a build elsewhere made the smoke pass and the doctor skip `fixture not built` during capture. The ticket's criteria say so; `ship` records the change.
 - The review added two protected patterns beyond the ticket's three: `fixtures/reference/*/rust-toolchain` (rustup reads it before `rust-toolchain.toml`) and `fixtures/**/.cargo/**` (Cargo config can alias `cargo clippy` and `cargo deny`); Scope names them.
 - Clean `gate-exec` has no Rust toolchain or network. P7 runs the real `init` without one and checks the generated rows and no ESLint; P9 checks that the driver refuses a missing `cargo` and build. They do not replace the installed run linked above.
