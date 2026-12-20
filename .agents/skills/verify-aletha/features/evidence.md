@@ -198,6 +198,15 @@ status: verified
   A changed projection or source byte changes a request's sha256, and the evaluation refuses
   (`unmatched replay key`, `digest mismatch`) until the manifest is updated by hand. The drive
   does not reach it.
+- Evidence audit consumer, K-3's post-merge sample order (#1112, `docs/architecture/metrics.md`,
+  "Post-merge sample order"): `orderPostMergeSample` of `@aletha/core` takes `auditEvidence`'s
+  reports as returned and orders a caller's draw of merged changes by each change's lowest
+  unrounded probability, bound to a bundle of its `evidence_issues` only by issue, the #1109
+  `digest` read at the merged commit (`prepareEvidenceAudit`, which sends nothing) and a proof id
+  of that record. It asks, reads and writes nothing, and without a usable score returns the draw.
+  `packages/cli/src/evidence/post-merge-sample.test.ts` audits a scratch history with an
+  in-memory replay, squash-merges it and orders `aletha metrics changes` output with no further
+  request; a switched-off policy keeps the draw. The drive does not reach it.
 - Local mode (#925, `docs/architecture/local-mode.md`): every command keeps its files under the
   state root (`stateRoot`, read in `ticketBranch`): the work tree when it holds
   `.aletha/policy.json` (then everything above holds byte for byte), else the repository's local
