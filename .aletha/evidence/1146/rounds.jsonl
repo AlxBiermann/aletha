@@ -1,3 +1,8 @@
 {"schema":1,"at":"2026-12-19T15:17:47.425Z","source":"stop","session":"01a28ecf-15ab-774b-b4c4-c71f028555b6","verdict":"red","red":["ratchet","evidence"]}
 {"schema":1,"at":"2026-12-19T15:19:28.868Z","source":"stop","session":"01a28ecf-15ab-774b-b4c4-c71f028555b6","verdict":"red","red":["ratchet"]}
 {"schema":1,"at":"2026-12-19T15:20:33.811Z","source":"stop","session":"01a28ecf-15ab-774b-b4c4-c71f028555b6","verdict":"green","red":[]}
+{"schema":1,"at":"2026-12-19T15:34:42.448Z","source":"stop","session":"01a28ecf-15ab-774b-b4c4-c71f028555b6","verdict":"green","red":[]}
+{"schema":1,"at":"2026-12-20T08:29:43.570Z","source":"stop","session":"01a28ecf-15ab-774b-b4c4-c71f028555b6","verdict":"red","red":["evidence"]}
+{"schema":1,"at":"2026-12-20T08:31:35.042Z","source":"stop","session":"01a28ecf-15ab-774b-b4c4-c71f028555b6","verdict":"red","red":["evidence"]}
+{"schema":1,"at":"2026-12-20T08:32:55.615Z","source":"stop","session":"01a28ecf-15ab-774b-b4c4-c71f028555b6","verdict":"handoff","red":["evidence"]}
+{"schema":1,"at":"2026-12-20T08:34:19.968Z","source":"stop","session":"01a28ecf-15ab-774b-b4c4-c71f028555b6","verdict":"red","red":["evidence"]}

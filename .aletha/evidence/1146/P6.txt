@@ -39,6 +39,7 @@ current: .agents/skills/create-verification-skill/references/angular.md
 current: .agents/skills/create-verification-skill/references/electron.md
 current: .agents/skills/create-verification-skill/references/next.md
 current: .agents/skills/create-verification-skill/references/no-driver.md
+current: .agents/skills/create-verification-skill/references/python.md
 current: .agents/skills/create-verification-skill/references/vue.md
 current: .agents/skills/create-verification-skill/references/web.md
 current: .claude/settings.json
@@ -48,7 +49,7 @@ current: .aletha/ratchet/clippy.toml
 current: .github/workflows/aletha.yml
 current: AGENTS.md
 not updated: .agents/skills/verify-crate: written by the create-verification-skill skill for this repository, not copied from a template; to regenerate it run that skill, then npx --yes aletha@0.0.0 verify lint .agents/skills/verify-crate --require-verified
-update: 13 current, 0 will be replaced, 0 changed locally, 0 deleted locally, 0 will be created
+update: 14 current, 0 will be replaced, 0 changed locally, 0 deleted locally, 0 will be created
 update: nothing is behind
 exit 0
 ok
@@ -60,6 +61,7 @@ current: .agents/skills/create-verification-skill/references/angular.md
 current: .agents/skills/create-verification-skill/references/electron.md
 current: .agents/skills/create-verification-skill/references/next.md
 current: .agents/skills/create-verification-skill/references/no-driver.md
+current: .agents/skills/create-verification-skill/references/python.md
 current: .agents/skills/create-verification-skill/references/vue.md
 current: .agents/skills/create-verification-skill/references/web.md
 current: .claude/settings.json
@@ -69,7 +71,7 @@ current: .aletha/ratchet/clippy.toml
 current: .github/workflows/aletha.yml
 changed locally: AGENTS.md
 not updated: .agents/skills/verify-crate: written by the create-verification-skill skill for this repository, not copied from a template; to regenerate it run that skill, then npx --yes aletha@0.0.0 verify lint .agents/skills/verify-crate --require-verified
-update: 12 current, 0 will be replaced, 1 changed locally, 0 deleted locally, 0 will be created
+update: 13 current, 0 will be replaced, 1 changed locally, 0 deleted locally, 0 will be created
 update: nothing is behind
 exit 0
 ok
@@ -81,6 +83,7 @@ current: .agents/skills/create-verification-skill/references/angular.md
 current: .agents/skills/create-verification-skill/references/electron.md
 current: .agents/skills/create-verification-skill/references/next.md
 current: .agents/skills/create-verification-skill/references/no-driver.md
+current: .agents/skills/create-verification-skill/references/python.md
 current: .agents/skills/create-verification-skill/references/vue.md
 current: .agents/skills/create-verification-skill/references/web.md
 current: .claude/settings.json
@@ -90,7 +93,7 @@ current: .aletha/ratchet/clippy.toml
 will be replaced: .github/workflows/aletha.yml
 changed locally: AGENTS.md
 not updated: .agents/skills/verify-crate: written by the create-verification-skill skill for this repository, not copied from a template; to regenerate it run that skill, then npx --yes aletha@0.0.0 verify lint .agents/skills/verify-crate --require-verified
-update: 11 current, 1 will be replaced, 1 changed locally, 0 deleted locally, 0 will be created
+update: 12 current, 1 will be replaced, 1 changed locally, 0 deleted locally, 0 will be created
 update: behind: .github/workflows/aletha.yml
 exit 1
 ok
@@ -102,6 +105,7 @@ current: .agents/skills/create-verification-skill/references/angular.md
 current: .agents/skills/create-verification-skill/references/electron.md
 current: .agents/skills/create-verification-skill/references/next.md
 current: .agents/skills/create-verification-skill/references/no-driver.md
+current: .agents/skills/create-verification-skill/references/python.md
 current: .agents/skills/create-verification-skill/references/vue.md
 current: .agents/skills/create-verification-skill/references/web.md
 current: .claude/settings.json
@@ -133,6 +137,7 @@ current: .agents/skills/create-verification-skill/references/angular.md
 current: .agents/skills/create-verification-skill/references/electron.md
 current: .agents/skills/create-verification-skill/references/next.md
 current: .agents/skills/create-verification-skill/references/no-driver.md
+current: .agents/skills/create-verification-skill/references/python.md
 current: .agents/skills/create-verification-skill/references/vue.md
 current: .agents/skills/create-verification-skill/references/web.md
 current: .claude/settings.json
@@ -142,7 +147,7 @@ current: .aletha/ratchet/clippy.toml
 current: .github/workflows/aletha.yml
 changed locally: AGENTS.md
 not updated: .agents/skills/verify-crate: written by the create-verification-skill skill for this repository, not copied from a template; to regenerate it run that skill, then npx --yes aletha@0.0.0 verify lint .agents/skills/verify-crate --require-verified
-update: 12 current, 0 will be replaced, 1 changed locally, 0 deleted locally, 0 will be created
+update: 13 current, 0 will be replaced, 1 changed locally, 0 deleted locally, 0 will be created
 update: nothing is behind
 exit 0
 ok
@@ -154,6 +159,7 @@ current: .agents/skills/create-verification-skill/references/angular.md
 current: .agents/skills/create-verification-skill/references/electron.md
 current: .agents/skills/create-verification-skill/references/next.md
 current: .agents/skills/create-verification-skill/references/no-driver.md
+current: .agents/skills/create-verification-skill/references/python.md
 current: .agents/skills/create-verification-skill/references/vue.md
 current: .agents/skills/create-verification-skill/references/web.md
 current: .claude/settings.json
@@ -223,6 +229,7 @@ current: .agents/skills/create-verification-skill/references/angular.md
 current: .agents/skills/create-verification-skill/references/electron.md
 current: .agents/skills/create-verification-skill/references/next.md
 current: .agents/skills/create-verification-skill/references/no-driver.md
+current: .agents/skills/create-verification-skill/references/python.md
 current: .agents/skills/create-verification-skill/references/vue.md
 current: .agents/skills/create-verification-skill/references/web.md
 will be replaced: .claude/settings.json
@@ -231,7 +238,7 @@ will be replaced: .aletha/gate.json
 current: .aletha/ratchet/clippy.toml
 will be replaced: .github/workflows/aletha.yml
 will be replaced: AGENTS.md
-update: 9 current, 4 will be replaced, 0 changed locally, 0 deleted locally, 0 will be created
+update: 10 current, 4 will be replaced, 0 changed locally, 0 deleted locally, 0 will be created
 update: behind: .claude/settings.json, .aletha/gate.json, .github/workflows/aletha.yml, AGENTS.md
 exit 1
 ok
@@ -243,6 +250,7 @@ current: .agents/skills/create-verification-skill/references/angular.md
 current: .agents/skills/create-verification-skill/references/electron.md
 current: .agents/skills/create-verification-skill/references/next.md
 current: .agents/skills/create-verification-skill/references/no-driver.md
+current: .agents/skills/create-verification-skill/references/python.md
 current: .agents/skills/create-verification-skill/references/vue.md
 current: .agents/skills/create-verification-skill/references/web.md
 replaced: .claude/settings.json
@@ -268,6 +276,7 @@ current: .agents/skills/create-verification-skill/references/angular.md
 current: .agents/skills/create-verification-skill/references/electron.md
 current: .agents/skills/create-verification-skill/references/next.md
 current: .agents/skills/create-verification-skill/references/no-driver.md
+current: .agents/skills/create-verification-skill/references/python.md
 current: .agents/skills/create-verification-skill/references/vue.md
 current: .agents/skills/create-verification-skill/references/web.md
 current: .claude/settings.json
@@ -276,7 +285,7 @@ current: .aletha/gate.json
 current: .aletha/ratchet/clippy.toml
 current: .github/workflows/aletha.yml
 current: AGENTS.md
-update: 13 current, 0 will be replaced, 0 changed locally, 0 deleted locally, 0 will be created
+update: 14 current, 0 will be replaced, 0 changed locally, 0 deleted locally, 0 will be created
 update: nothing is behind
 exit 0
 ok
@@ -322,6 +331,7 @@ current: .agents/skills/create-verification-skill/references/angular.md
 current: .agents/skills/create-verification-skill/references/electron.md
 current: .agents/skills/create-verification-skill/references/next.md
 current: .agents/skills/create-verification-skill/references/no-driver.md
+current: .agents/skills/create-verification-skill/references/python.md
 current: .agents/skills/create-verification-skill/references/vue.md
 current: .agents/skills/create-verification-skill/references/web.md
 current: .claude/settings.json
@@ -330,7 +340,7 @@ current: .aletha/gate.json
 current: .aletha/ratchet/clippy.toml
 current: .github/workflows/aletha.yml
 current: AGENTS.md
-update: 13 current, 0 will be replaced, 0 changed locally, 0 deleted locally, 0 will be created
+update: 14 current, 0 will be replaced, 0 changed locally, 0 deleted locally, 0 will be created
 update: nothing is behind
 exit 0
 ok
@@ -375,6 +385,7 @@ current: .agents/skills/create-verification-skill/references/angular.md
 current: .agents/skills/create-verification-skill/references/electron.md
 current: .agents/skills/create-verification-skill/references/next.md
 current: .agents/skills/create-verification-skill/references/no-driver.md
+current: .agents/skills/create-verification-skill/references/python.md
 current: .agents/skills/create-verification-skill/references/vue.md
 current: .agents/skills/create-verification-skill/references/web.md
 current: .codex/hooks.json
@@ -382,7 +393,7 @@ current: .aletha/policy.json
 current: .aletha/gate.json
 current: .aletha/ratchet/ruff.toml
 current: AGENTS.md
-update: 12 current, 0 will be replaced, 0 changed locally, 0 deleted locally, 0 will be created
+update: 13 current, 0 will be replaced, 0 changed locally, 0 deleted locally, 0 will be created
 update: nothing is behind
 exit 0
 ok
@@ -394,6 +405,7 @@ current: .agents/skills/create-verification-skill/references/angular.md
 current: .agents/skills/create-verification-skill/references/electron.md
 current: .agents/skills/create-verification-skill/references/next.md
 current: .agents/skills/create-verification-skill/references/no-driver.md
+current: .agents/skills/create-verification-skill/references/python.md
 current: .agents/skills/create-verification-skill/references/vue.md
 current: .agents/skills/create-verification-skill/references/web.md
 current: .codex/hooks.json
@@ -401,7 +413,7 @@ current: .aletha/policy.json
 will be replaced: .aletha/gate.json
 current: .aletha/ratchet/ruff.toml
 current: AGENTS.md
-update: 11 current, 1 will be replaced, 0 changed locally, 0 deleted locally, 0 will be created
+update: 12 current, 1 will be replaced, 0 changed locally, 0 deleted locally, 0 will be created
 update: behind: .aletha/gate.json
 exit 1
 ok
@@ -413,6 +425,7 @@ current: .agents/skills/create-verification-skill/references/angular.md
 current: .agents/skills/create-verification-skill/references/electron.md
 current: .agents/skills/create-verification-skill/references/next.md
 current: .agents/skills/create-verification-skill/references/no-driver.md
+current: .agents/skills/create-verification-skill/references/python.md
 current: .agents/skills/create-verification-skill/references/vue.md
 current: .agents/skills/create-verification-skill/references/web.md
 current: .codex/hooks.json
@@ -439,6 +452,7 @@ current: .agents/skills/create-verification-skill/references/angular.md
 current: .agents/skills/create-verification-skill/references/electron.md
 current: .agents/skills/create-verification-skill/references/next.md
 current: .agents/skills/create-verification-skill/references/no-driver.md
+current: .agents/skills/create-verification-skill/references/python.md
 current: .agents/skills/create-verification-skill/references/vue.md
 current: .agents/skills/create-verification-skill/references/web.md
 current: .codex/hooks.json
@@ -446,7 +460,7 @@ current: .aletha/policy.json
 current: .aletha/gate.json
 current: .aletha/ratchet/ruff.toml
 current: AGENTS.md
-update: 12 current, 0 will be replaced, 0 changed locally, 0 deleted locally, 0 will be created
+update: 13 current, 0 will be replaced, 0 changed locally, 0 deleted locally, 0 will be created
 update: nothing is behind
 exit 0
 ok
@@ -458,6 +472,7 @@ current: .agents/skills/create-verification-skill/references/angular.md
 current: .agents/skills/create-verification-skill/references/electron.md
 current: .agents/skills/create-verification-skill/references/next.md
 current: .agents/skills/create-verification-skill/references/no-driver.md
+current: .agents/skills/create-verification-skill/references/python.md
 current: .agents/skills/create-verification-skill/references/vue.md
 current: .agents/skills/create-verification-skill/references/web.md
 current: .codex/hooks.json
@@ -465,7 +480,7 @@ current: .aletha/policy.json
 will be replaced: .aletha/gate.json
 current: .aletha/ratchet/ruff.toml
 current: AGENTS.md
-update: 11 current, 1 will be replaced, 0 changed locally, 0 deleted locally, 0 will be created
+update: 12 current, 1 will be replaced, 0 changed locally, 0 deleted locally, 0 will be created
 update: behind: .aletha/gate.json
 exit 1
 ok
@@ -477,6 +492,7 @@ current: .agents/skills/create-verification-skill/references/angular.md
 current: .agents/skills/create-verification-skill/references/electron.md
 current: .agents/skills/create-verification-skill/references/next.md
 current: .agents/skills/create-verification-skill/references/no-driver.md
+current: .agents/skills/create-verification-skill/references/python.md
 current: .agents/skills/create-verification-skill/references/vue.md
 current: .agents/skills/create-verification-skill/references/web.md
 current: .codex/hooks.json
@@ -537,6 +553,7 @@ current: .agents/skills/create-verification-skill/references/angular.md
 current: .agents/skills/create-verification-skill/references/electron.md
 current: .agents/skills/create-verification-skill/references/next.md
 current: .agents/skills/create-verification-skill/references/no-driver.md
+current: .agents/skills/create-verification-skill/references/python.md
 current: .agents/skills/create-verification-skill/references/vue.md
 current: .agents/skills/create-verification-skill/references/web.md
 current: .codex/hooks.json
@@ -544,7 +561,7 @@ current: .aletha/policy.json
 current: .aletha/gate.json
 will be replaced: eslint.config.ratchet.mjs
 current: AGENTS.md
-update: 11 current, 1 will be replaced, 0 changed locally, 0 deleted locally, 0 will be created
+update: 12 current, 1 will be replaced, 0 changed locally, 0 deleted locally, 0 will be created
 update: behind: eslint.config.ratchet.mjs
 exit 1
 ok
@@ -556,6 +573,7 @@ current: .agents/skills/create-verification-skill/references/angular.md
 current: .agents/skills/create-verification-skill/references/electron.md
 current: .agents/skills/create-verification-skill/references/next.md
 current: .agents/skills/create-verification-skill/references/no-driver.md
+current: .agents/skills/create-verification-skill/references/python.md
 current: .agents/skills/create-verification-skill/references/vue.md
 current: .agents/skills/create-verification-skill/references/web.md
 current: .codex/hooks.json
