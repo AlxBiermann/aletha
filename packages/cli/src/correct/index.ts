@@ -5,6 +5,7 @@ import { runCorrect } from "./correct.ts";
 import type { AddOptions, CollectOptions } from "./correct.ts";
 import { runCorrectFetch } from "./fetch.ts";
 import type { CorrectFetchOptions } from "./fetch.ts";
+import { runContextCapture } from "./fetch-context.ts";
 import { DEFAULT_TIMEOUT, runPropose } from "./propose.ts";
 import type { ProposeOptions } from "./propose.ts";
 import { runCorrectSuggest } from "./suggest.ts";
@@ -14,7 +15,19 @@ const FILE_HELP =
   "queue file (default: .aletha/corrections.jsonl under the state root: the git repository root, or the local folder in local mode)";
 const SINCE_HELP =
   "YYYY-MM-DD; commits with this committer date or later, GitHub signals with this UTC date or later";
-const GITHUB_HELP = `snapshot of \`aletha correct fetch\` (it writes ${CORRECTION_SNAPSHOT_PATH} by default); agent PRs are those on the policy's branchPrefix`;
+const GITHUB_HELP = `snapshot of \`aletha correct fetch\` (it writes ${CORRECTION_SNAPSHOT_PATH} by default; a --with-review-context capture is read as metadata only); agent PRs are those on the policy's branchPrefix`;
+const CONTEXT_HELP = `
+--with-review-context is an explicit, private capture. Only when .aletha/policy.json committed on
+origin/main names a decisionModel you can reach (aletha decide doctor), protects itself and
+matches main's and the work tree's, and only for the policy's own repository through
+https://api.github.com; never in CI, the gate, a proof run or local task mode. It also asks
+GitHub, for each review thread a human started on an agent pull request, its first comment's
+text and the diff hunk it is attached to, and writes them with
+the snapshot (schema 2) into the new file --out names: it must not exist yet, be under
+.aletha/.cache/corrections/ (not github.json), be git-ignored and untracked. The file is
+owner-only; the default snapshot is left untouched. collect --github reads it as metadata only.
+Passing it to a collection that asks the decision model can disclose that text and those hunks
+to the configured provider. Remove it once screened: rm <file>.`;
 
 /**
  * `aletha correct add|check|collect|report|propose|suggest [--file <path>]` and `aletha correct
@@ -64,7 +77,10 @@ export function correctCommand(): Command {
   return correct;
 }
 
-/** `aletha correct fetch [--repo <owner/name>] --since <date> [--out <file>] [--api-url <url>]`. */
+/**
+ * `aletha correct fetch [--repo <owner/name>] --since <date> [--out <file>] [--api-url <url>]
+ * [--with-review-context]`; registering it reads no policy and checks no access.
+ */
 function fetchCommand(): Command {
   return new Command("fetch")
     .description(
@@ -81,8 +97,15 @@ function fetchCommand(): Command {
       "REST API base URL (GitHub Enterprise Server: https://<host>/api/v3)",
       DEFAULT_API_URL,
     )
-    .action(async (options: CorrectFetchOptions) => {
-      process.exitCode = await runCorrectFetch(options);
+    .option(
+      "--with-review-context",
+      "also capture the text and diff hunk of human review thread starts on agent PRs into a new private --out file (see below)",
+    )
+    .addHelpText("after", CONTEXT_HELP)
+    .action(async (options: CorrectFetchOptions & { withReviewContext?: true }) => {
+      process.exitCode = await (options.withReviewContext === true
+        ? runContextCapture(options)
+        : runCorrectFetch(options));
     });
 }
 
