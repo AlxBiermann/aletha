@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "issue": 846,
+  "reviewer": "omp task Review846",
+  "changedHash": "644e85f3c9e08b276dcb84a89ff72c4375f710bfbfaf5365944cf523c8ed740a",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": ".aletha/policy.json",
+      "line": 29,
+      "summary": "rustup reads a legacy `rust-toolchain` file before `rust-toolchain.toml` (it warns, then uses the legacy file), and `fixtures/reference/rust-web/rust-toolchain` is an agent path, so an agent can change the toolchain pin the Goal makes owner-reviewed without touching a protected file. Fix: add `fixtures/reference/*/rust-toolchain` to the policy, its mirror `fixtures/protected-paths/agent-paths-policy.json`, CODEOWNERS and an ownership case in `fixtures/protected-paths/agent-paths.json`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": ".aletha/policy.json",
+      "line": 29,
+      "summary": "Cargo config files in or above the fixture (`fixtures/reference/rust-web/.cargo/config.toml`, `.cargo/config`, and `fixtures/.cargo/` or `fixtures/reference/.cargo/`) are agent paths, yet they control how Cargo runs there: `[alias]` overrides the external `cargo clippy` and `cargo deny`, and they also set source replacement, `rustc-wrapper` and `runner`. An agent PR could therefore empty the clippy ratchet and cargo-deny rows, or the planned CI audit if it runs `cargo deny` in the fixture folder, and still auto-merge. Fix: protect `fixtures/**/.cargo/**` in the policy, mirror, CODEOWNERS and ownership cases.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/reference-fixtures.md",
+      "line": 399,
+      "summary": "The paragraph says the owner reviews the toolchain and Cargo setup while listing only `Cargo.toml`, `Cargo.lock` and `rust-toolchain.toml`. Fix: once the two policy holes above are closed, also name `rust-toolchain` and `.cargo/` among the owner's files (or state why they stay agent paths).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/846/summary.md",
+      "line": 28,
+      "summary": "Under `Untested until merge` the summary puts the `fixtures (rust-web)` and `audit (rust-web)` runs after merge, but the ticket says they run on this PR after #853 and must be linked before the owner approves. Fix: link the real runs there (#853 is not on origin/main yet), and add the new protected patterns to the ownership bullet.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/features/reference-rust-web.md",
+      "line": 33,
+      "summary": "The map (and the doctor message in `drivers/reference-rust-web.mjs:62`) tells users to `cargo install --locked cargo-deny clippy-sarif` with no version, although no file pins them and init's own hint uses `clippy-sarif@<version>`. Fix: name the versions the installed run used, `cargo-deny@0.20.2 clippy-sarif@0.8.0`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "fixtures/reference/rust-web/crates/reference-domain/src/lib.rs",
+      "line": 17,
+      "summary": "`new_todo`/`EmptyTodo` is only used by its unit tests; the page's empty-todo check lives in `app.js`. Fix: say in the docs and map that the server-side rule mirrors the page rather than enforcing it, or drop it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/reference-fixtures.md",
+      "line": 404,
+      "summary": "`deny.toml` stays an agent path, and cargo-deny picks it up on its own from the workspace root, so an agent could add `[advisories] ignore = [...]` and quietly turn off the planned `audit (rust-web)` job without the owner seeing it. Fix: record that #853's audit must pass its advisory settings from a trusted path (or that `deny.toml` joins the protected paths); this closes the same kind of hole as the `.cargo/` aliases.",
+      "resolution": "wontfix: #853's `audit (rust-web)` runs a pinned cargo-audit from outside the checkout against `Cargo.lock` with a fresh CARGO_HOME and reads neither `deny.toml` nor `.cargo/audit.toml`, so the fixture's `deny.toml` steers only the local driver's row; recorded under Risks and deviations in summary.md"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/846/summary.md",
+      "line": 8,
+      "summary": "The summary still says `reference-domain` 'holds the health and todo rules', which doesn't match the corrected docs and map. Fix: say it holds the health rule and a tested copy of the page's todo rule, which `app.js` enforces.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/846/summary.md",
+      "line": 11,
+      "summary": "The summary reports '271 targeted tests passed', but the run after the fix reports 277. Fix: update the count, or drop it.",
+      "resolution": "fixed"
+    }
+  ]
+}
