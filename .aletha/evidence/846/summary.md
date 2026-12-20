@@ -18,6 +18,8 @@ none
 ## Risks and deviations
 
 - The `fixtures` workflow's discovery refuses a folder without a pnpm or uv project, so this PR ships only after #853 adds the Cargo route, `fixtures (rust-web)` and `audit (rust-web)`; this PR changes no workflow.
+- P5 and P9 now run with `env -u CARGO_TARGET_DIR`: a caller's `CARGO_TARGET_DIR` that names a build elsewhere made the smoke pass and the doctor skip `fixture not built` during capture. The ticket's criteria say so; `ship` records the change.
+- The review added two protected patterns beyond the ticket's three: `fixtures/reference/*/rust-toolchain` (rustup reads it before `rust-toolchain.toml`) and `fixtures/**/.cargo/**` (Cargo config can alias `cargo clippy` and `cargo deny`); Scope names them.
 - Clean `gate-exec` has no Rust toolchain or network. P7 runs the real `init` without one and checks the generated rows and no ESLint; P9 checks that the driver refuses a missing `cargo` and build. They do not replace the installed run linked above.
 - `cargo-deny` and `clippy-sarif` are pinned by no file of the repository; the installed run used cargo-deny 0.20.2 and clippy-sarif 0.8.0.
 - Seen in the installed run, not changed here: the ratchet counts the five-parameter function twice (`2 > 0 allowed`) because `--all-targets` lints the library also as its test harness, and the red report adds the hint that the clippy step wrote no log although it wrote one.
