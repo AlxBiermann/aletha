@@ -11,6 +11,32 @@ function childEnv(opts) {
   return opts.env ? { ...process.env, ...opts.env } : process.env;
 }
 
+/** `run`'s result: the exit `code`, each stream, and `out`, stdout then stderr then `note`. Pure. */
+function result({ stdout, stderr }, code, note = "") {
+  return { code, stdout, stderr, out: `${stdout}${stderr}${note}` };
+}
+
+/** `note` on a line of its own when the child printed anything, else `note` alone. Pure. */
+function afterOutput({ stdout, stderr }, note) {
+  return stdout + stderr ? `\n${note}` : note;
+}
+
+/** The note for a child of `cmd` that ran past `opts.timeout`: always on a line of its own. Pure. */
+function timeoutNote(cmd, opts) {
+  return `\n${cmd}: timed out after ${opts.timeout} ms`;
+}
+
+/**
+ * How a `spawnSync` child of `cmd` ended, as `[code, note]`: its exit status, 124 with a note on
+ * timeout, 1 with a note on spawn error or signal. Pure.
+ */
+function syncEnding(cmd, opts, { error, status, signal }, printed) {
+  if (error?.code === "ETIMEDOUT") return [124, timeoutNote(cmd, opts)];
+  if (error) return [1, afterOutput(printed, `${cmd}: ${error.message}`)];
+  if (status === null) return [1, afterOutput(printed, `${cmd}: killed by ${signal}`)];
+  return [status, ""];
+}
+
 /**
  * Runs a command synchronously and never throws. Returns `{ code, stdout, stderr, out }`:
  * parsers read `stdout`; `out` is stdout followed by stderr (plus a note on timeout, spawn error
@@ -19,7 +45,7 @@ function childEnv(opts) {
  * environment instead.
  */
 export function run(cmd, args = [], opts = {}) {
-  const result = spawnSync(cmd, args, {
+  const spawned = spawnSync(cmd, args, {
     cwd: opts.cwd ?? ROOT,
     input: opts.input,
     timeout: opts.timeout,
@@ -28,19 +54,9 @@ export function run(cmd, args = [], opts = {}) {
     encoding: "utf8",
     maxBuffer: 256 * 1024 * 1024,
   });
-  const stdout = result.stdout ?? "";
-  const stderr = result.stderr ?? "";
-  const out = stdout + stderr;
-  const sep = out ? "\n" : "";
-  const done = (code, note = "") => ({ code, stdout, stderr, out: `${out}${note}` });
-  if (result.error) {
-    if (result.error.code === "ETIMEDOUT") {
-      return done(124, `\n${cmd}: timed out after ${opts.timeout} ms`);
-    }
-    return done(1, `${sep}${cmd}: ${result.error.message}`);
-  }
-  if (result.status === null) return done(1, `${sep}${cmd}: killed by ${result.signal}`);
-  return done(result.status);
+  const printed = { stdout: spawned.stdout ?? "", stderr: spawned.stderr ?? "" };
+  const [code, note] = syncEnding(cmd, opts, spawned, printed);
+  return result(printed, code, note);
 }
 
 /** Signals a launcher passes on to the child it started (#532). */
@@ -83,17 +99,21 @@ function forwardSignals(target, grace) {
 }
 
 /** `run`'s result for a child that ended as `ending` says, with what it printed. Pure. */
-function settle(cmd, opts, { stdout, stderr }, ending) {
-  const out = stdout + stderr;
-  const sep = out ? "\n" : "";
-  const done = (code, note = "") => ({ code, stdout, stderr, out: `${out}${note}` });
+function settle(cmd, opts, printed, ending) {
   if (ending.received !== null) {
-    return { ...done(128 + constants.signals[ending.received]), signal: ending.received };
+    return {
+      ...result(printed, 128 + constants.signals[ending.received]),
+      signal: ending.received,
+    };
   }
-  if (ending.deadline?.aborted) return done(124, `\n${cmd}: timed out after ${opts.timeout} ms`);
-  if (ending.error !== null) return done(1, `${sep}${cmd}: ${ending.error.message}`);
-  if (ending.code === null) return done(1, `${sep}${cmd}: killed by ${ending.signal}`);
-  return done(ending.code);
+  if (ending.deadline?.aborted) return result(printed, 124, timeoutNote(cmd, opts));
+  if (ending.error !== null) {
+    return result(printed, 1, afterOutput(printed, `${cmd}: ${ending.error.message}`));
+  }
+  if (ending.code === null) {
+    return result(printed, 1, afterOutput(printed, `${cmd}: killed by ${ending.signal}`));
+  }
+  return result(printed, ending.code);
 }
 
 /**
