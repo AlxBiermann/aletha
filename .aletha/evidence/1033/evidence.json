@@ -1,0 +1,69 @@
+{
+  "schema": 1,
+  "issue": 1033,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The existing ticket body, github, tracker contract and new suites pass unchanged",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/body.test.mjs tools/ticket/github.test.mjs tools/ticket/tracker/contract.test.mjs tools/ticket/commands/new.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1033/P1.txt",
+      "sourceHash": "79616d8880117aaa0a6dfe45c10c590cc6640971bbb70b5361fea3ae8f886489",
+      "changeHash": "616d2c4d1f01c57c7f792b0e68b1a98b551e1bbeeb5cac3e64c99844aac33924"
+    },
+    {
+      "id": "P2",
+      "claim": "Duplicate proof id, stranger, unknown status and failed lookup cases still refuse or report",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/body.test.mjs tools/ticket/github.test.mjs tools/ticket/tracker/contract.test.mjs -t 'rejects a duplicate proof id|rejects a stranger|refuses an unknown status|reports a failed lookup'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1033/P2.txt",
+      "sourceHash": "79616d8880117aaa0a6dfe45c10c590cc6640971bbb70b5361fea3ae8f886489",
+      "changeHash": "616d2c4d1f01c57c7f792b0e68b1a98b551e1bbeeb5cac3e64c99844aac33924"
+    },
+    {
+      "id": "P3",
+      "claim": "The test files are unmodified against origin/main",
+      "command": "git diff --exit-code origin/main -- tools/ticket/body.test.mjs tools/ticket/github.test.mjs tools/ticket/tracker/contract.test.mjs tools/ticket/commands/new.test.mjs",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1033/P3.txt",
+      "sourceHash": "79616d8880117aaa0a6dfe45c10c590cc6640971bbb70b5361fea3ae8f886489",
+      "changeHash": "616d2c4d1f01c57c7f792b0e68b1a98b551e1bbeeb5cac3e64c99844aac33924"
+    },
+    {
+      "id": "P4",
+      "claim": "No targeted file remains in the baseline counts or values",
+      "command": "jq -e --argjson paths '[\"tools/ticket/body.mjs\",\"tools/ticket/github.mjs\",\"tools/ticket/tracker/github-project.mjs\"]' '. as $b | all($paths[]; . as $p | ($b.counts | has($p) | not) and ($b.values | has($p) | not))' .aletha/baseline.json",
+      "expectExit": 0,
+      "expectOutput": "true",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1033/P4.txt",
+      "sourceHash": "79616d8880117aaa0a6dfe45c10c590cc6640971bbb70b5361fea3ae8f886489",
+      "changeHash": "616d2c4d1f01c57c7f792b0e68b1a98b551e1bbeeb5cac3e64c99844aac33924"
+    },
+    {
+      "id": "P5",
+      "claim": "refactoring.md gains a recipe citing the ticket",
+      "command": "sh -c 'git diff --unified=0 origin/main -- .agents/skills/work-ticket/references/refactoring.md | grep -E \"^[+]- [*][*]Shown in:[*][*] #[0-9]+\"'",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1033/P5.txt",
+      "sourceHash": "79616d8880117aaa0a6dfe45c10c590cc6640971bbb70b5361fea3ae8f886489",
+      "changeHash": "616d2c4d1f01c57c7f792b0e68b1a98b551e1bbeeb5cac3e64c99844aac33924"
+    },
+    {
+      "id": "P6",
+      "claim": "The whole static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1033/P6.txt",
+      "sourceHash": "79616d8880117aaa0a6dfe45c10c590cc6640971bbb70b5361fea3ae8f886489",
+      "changeHash": "616d2c4d1f01c57c7f792b0e68b1a98b551e1bbeeb5cac3e64c99844aac33924"
+    }
+  ]
+}
