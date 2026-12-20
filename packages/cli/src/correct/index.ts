@@ -11,6 +11,17 @@ import type { ProposeOptions } from "./propose.ts";
 import { runCorrectSuggest } from "./suggest.ts";
 import type { SuggestOptions } from "./suggest.ts";
 
+// L-4's read-only preparation of one private session (#1149): no command registers it, and it
+// depends on no provider and sends nothing.
+export { prepareTranscriptInput } from "./transcript-input.ts";
+export type {
+  LocalPolicy,
+  TranscriptInput,
+  TranscriptInputOptions,
+  TranscriptInputRefusal,
+  TranscriptQueue,
+} from "./transcript-input.ts";
+
 const FILE_HELP =
   "queue file (default: .aletha/corrections.jsonl under the state root: the git repository root, or the local folder in local mode)";
 const SINCE_HELP =

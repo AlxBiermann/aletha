@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "issue": 1149,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Withheld or non-boolean opt-in, withheld or non-string selection, absent, provider-less, hosted, invalid, unprotected or unmatchable, aliased or unreadable work-tree, branch-only, changed or main-differing policy, changed origin, a missing trusted ref and a trailing-space twin each refuse exactly before any queue or session access, with no credential or home lookup, contact or write",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/transcript-input.test.ts -t 'before private session access'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1149/P1.txt",
+      "sourceHash": "5104bbe739f9e81ee3a10747d198e04c2126a3b6507146cf24d31f25435df0d8",
+      "changeHash": "181a989ed1150ea15db8adedf2735a681a090bda13a66c7366e366e4cf9bc891"
+    },
+    {
+      "id": "P2",
+      "claim": "Gate, proof, CI, missing git, NUL arguments and every local task mode stop before private reads; literal 127.0.0.1, localhost and [::1] are accepted and every remote, lookalike, alternate, credentialed, pathed, queried or port-zero base URL is refused, with no contact",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/transcript-input.test.ts -t 'isolated transcript contexts'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1149/P2.txt",
+      "sourceHash": "5104bbe739f9e81ee3a10747d198e04c2126a3b6507146cf24d31f25435df0d8",
+      "changeHash": "181a989ed1150ea15db8adedf2735a681a090bda13a66c7366e366e4cf9bc891"
+    },
+    {
+      "id": "P3",
+      "claim": "Unsafe names, tracked in any case, unignored, shared, missing, directory, pipe, linked, hard-linked and swapped files, an oversized stream and invalid UTF-8 are refused with no candidate, marker, path or residue; exactly the cap is read",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/transcript-input.test.ts -t 'refuse unsafe session files'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1149/P3.txt",
+      "sourceHash": "5104bbe739f9e81ee3a10747d198e04c2126a3b6507146cf24d31f25435df0d8",
+      "changeHash": "181a989ed1150ea15db8adedf2735a681a090bda13a66c7366e366e4cf9bc891"
+    },
+    {
+      "id": "P4",
+      "claim": "From a subdirectory only the authorized session is opened once into one frozen snapshot that later edits cannot change; a missing queue is empty; a bad final turn, a malformed final queue line and each queue alias refuse the whole run; no write and no repository file system monitor runs",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/transcript-input.test.ts -t 'one session snapshot'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1149/P4.txt",
+      "sourceHash": "5104bbe739f9e81ee3a10747d198e04c2126a3b6507146cf24d31f25435df0d8",
+      "changeHash": "181a989ed1150ea15db8adedf2735a681a090bda13a66c7366e366e4cf9bc891"
+    },
+    {
+      "id": "P5",
+      "claim": "The correct, correct-fetch, correct-propose and correct-suggest drives still pass in isolated scratch repositories",
+      "command": "sh -c 'for f in correct correct-fetch correct-propose correct-suggest; do node .agents/skills/verify-aletha/scripts/drive.mjs \"$f\" || exit 1; done'",
+      "expectExit": 0,
+      "expectOutput": "drive correct: ok[\\s\\S]*drive correct-fetch: ok[\\s\\S]*drive correct-propose: ok[\\s\\S]*drive correct-suggest: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1149/P5.txt",
+      "sourceHash": "5104bbe739f9e81ee3a10747d198e04c2126a3b6507146cf24d31f25435df0d8",
+      "changeHash": "181a989ed1150ea15db8adedf2735a681a090bda13a66c7366e366e4cf9bc891"
+    },
+    {
+      "id": "P6",
+      "claim": "The whole static gate passes on the branch",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1149/P6.txt",
+      "sourceHash": "5104bbe739f9e81ee3a10747d198e04c2126a3b6507146cf24d31f25435df0d8",
+      "changeHash": "181a989ed1150ea15db8adedf2735a681a090bda13a66c7366e366e4cf9bc891"
+    }
+  ]
+}
