@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "issue": 1139,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Mixed supported, unsure, not shown and failed calls keep their lines and exit 0, stage distinct measured and unknown calls, and import once",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence/audit.test.ts -t 'audit call accounting'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1139/P1.txt",
+      "sourceHash": "49cc90a6dd88b8f9069ace7228d2409d65b8ad3ac4aaeb05375f18c77455fce3",
+      "changeHash": "5a7e7a10a0a3fffba0e1f8288423bc5b1460d176aa18d690df380a8ade2a9c76"
+    },
+    {
+      "id": "P2",
+      "claim": "Matching ticket charges; another issue's branch, detached HEAD and preflight skips never dispatch or charge",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence/audit.test.ts -t 'audit usage ownership'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1139/P2.txt",
+      "sourceHash": "49cc90a6dd88b8f9069ace7228d2409d65b8ad3ac4aaeb05375f18c77455fce3",
+      "changeHash": "5a7e7a10a0a3fffba0e1f8288423bc5b1460d176aa18d690df380a8ade2a9c76"
+    },
+    {
+      "id": "P3",
+      "claim": "The real audit drive keeps bundle bytes and check results, stages exact private-free records and imports without a request",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs evidence-audit",
+      "expectExit": 0,
+      "expectOutput": "unsure[\\s\\S]*drive evidence-audit: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1139/P3.txt",
+      "sourceHash": "49cc90a6dd88b8f9069ace7228d2409d65b8ad3ac4aaeb05375f18c77455fce3",
+      "changeHash": "5a7e7a10a0a3fffba0e1f8288423bc5b1460d176aa18d690df380a8ade2a9c76"
+    },
+    {
+      "id": "P4",
+      "claim": "The isolation rule accepts ordinary callers and rejects direct and indirect edges from deterministic code",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/decide/boundaries.test.ts -t 'decision isolation'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1139/P4.txt",
+      "sourceHash": "49cc90a6dd88b8f9069ace7228d2409d65b8ad3ac4aaeb05375f18c77455fce3",
+      "changeHash": "5a7e7a10a0a3fffba0e1f8288423bc5b1460d176aa18d690df380a8ade2a9c76"
+    },
+    {
+      "id": "P5",
+      "claim": "Ordinary evidence checks keep their success and refusal behavior",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs evidence",
+      "expectExit": 0,
+      "expectOutput": "drive evidence: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1139/P5.txt",
+      "sourceHash": "49cc90a6dd88b8f9069ace7228d2409d65b8ad3ac4aaeb05375f18c77455fce3",
+      "changeHash": "5a7e7a10a0a3fffba0e1f8288423bc5b1460d176aa18d690df380a8ade2a9c76"
+    }
+  ]
+}

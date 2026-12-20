@@ -1,0 +1,96 @@
+## off: the base policy names no model
+$ aletha evidence audit
+skipped: not configured
+exit 0
+staged calls: 0; files and evidence check unchanged
+stub saw no request
+
+## a hosted provider without --allow-hosted-transcripts
+$ aletha evidence audit
+skipped: hosted provider not authorized
+exit 0
+staged calls: 0; files and evidence check unchanged
+stub saw no request
+
+## inferred issue: the ticket branch names #7
+$ aletha evidence audit
+P1 supported p=0.94
+P2 unsure p=0.55
+P3 not shown p=0.12
+P4 skipped: invalid response
+decision: P1 demonstrated = yes (model: kev-1.0)
+decision: P2 demonstrated = unsure (model: kev-1.0)
+decision: P3 demonstrated = no (model: kev-1.0)
+exit 0
+staged calls: 4; files and evidence check unchanged
+stub saw 4 keyless POST /v1/systemone, in the order P1, P2, P3, P4, each exactly that proof's model, claim, command, transcript and question
+
+{"schema":2,"callId":"<uuid>","issue":7,"at":"<dispatch time>","provider":"local","measurement":"measured","model":"kev-1.0","input":318,"output":4}
+{"schema":2,"callId":"<uuid>","issue":7,"at":"<dispatch time>","provider":"local","measurement":"measured","model":"kev-1.0","input":327,"output":4}
+{"schema":2,"callId":"<uuid>","issue":7,"at":"<dispatch time>","provider":"local","measurement":"measured","model":"kev-1.0","input":305,"output":4}
+{"schema":2,"callId":"<uuid>","issue":7,"at":"<dispatch time>","provider":"local","measurement":"measured","model":"kev-1.0","input":311,"output":4}
+4 staged calls: exact fields, distinct IDs, no request, reply or stub text
+
+$ aletha usage record --allow-none   (on feature/7-audit)
+usage record: 4 advisory calls imported into .aletha/evidence/7/usage.jsonl
+exit 0
+$ aletha usage record --allow-none   (on feature/7-audit)
+(no advisory call imported)
+exit 0
+.aletha/evidence/7/usage.jsonl: 4 calls after two imports; the stub saw no request
+
+## off a ticket branch without an issue
+$ aletha evidence audit
+skipped: no issue
+exit 0
+staged calls: 0; files and evidence check unchanged
+stub saw no request
+
+## explicit issue off a ticket branch
+$ aletha evidence audit 7
+P1 supported p=0.94
+P2 unsure p=0.55
+P3 not shown p=0.12
+P4 skipped: invalid response
+decision: P1 demonstrated = yes (model: kev-1.0)
+decision: P2 demonstrated = unsure (model: kev-1.0)
+decision: P3 demonstrated = no (model: kev-1.0)
+exit 0
+staged calls: 0; files and evidence check unchanged
+stub saw 4 keyless POST /v1/systemone, in the order P1, P2, P3, P4, each exactly that proof's model, claim, command, transcript and question
+
+## explicit issue on ticket branch 8
+$ aletha evidence audit 7
+P1 supported p=0.94
+P2 unsure p=0.55
+P3 not shown p=0.12
+P4 skipped: invalid response
+decision: P1 demonstrated = yes (model: kev-1.0)
+decision: P2 demonstrated = unsure (model: kev-1.0)
+decision: P3 demonstrated = no (model: kev-1.0)
+exit 0
+staged calls: 0; files and evidence check unchanged
+stub saw 4 keyless POST /v1/systemone, in the order P1, P2, P3, P4, each exactly that proof's model, claim, command, transcript and question
+
+## CI inherited
+$ aletha evidence audit 7
+skipped: in CI
+exit 0
+staged calls: 0; files and evidence check unchanged
+stub saw no request
+
+## ALETHA_EVIDENCE_RUN inherited
+$ aletha evidence audit 7
+skipped: inside a proof run
+exit 0
+staged calls: 0; files and evidence check unchanged
+stub saw no request
+
+## ALETHA_GATE_ROOT inherited
+$ aletha evidence audit 7
+skipped: inside the gate
+exit 0
+staged calls: 0; files and evidence check unchanged
+stub saw no request
+
+drive evidence-audit: ok
