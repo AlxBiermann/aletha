@@ -75,8 +75,8 @@ their checks go to correction tickets, which the owner merges.
 - Revert, `…/commit/<sha>`: `git show <sha>`, and the commit it reverts.
 - Workaround comment, `…/blob/<sha>/<path>#L<line>`: `git show <sha>:<path>`, at that line.
 - GitHub signals: "GitHub signals" below.
-- Session turn, `transcript:<harness>:<session>:turn:<n>`, note `transcript: possible human
-correction; review locally`: queued by `aletha correct transcript` from a private session on
+- Session turn, `transcript:<harness>:<session>:turn:<n>`, note
+  `transcript: possible human correction; review locally`: queued by `aletha correct transcript` from a private session on
   someone's machine. Do not look for that session, open it or ask for its text, and do not guess:
   leave the line `unclassified` and name it in the ticket. The person whose session it is reads
   the turn and gives the line its class or `dismissed`; a class the command proposed is only

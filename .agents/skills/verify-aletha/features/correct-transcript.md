@@ -31,10 +31,11 @@ status: verified
   order, without a credential: `{"human":…,"agent":…}` and one question per turn the queue does
   not hold, then after a clear yes `{"note":<human text>}` with the queue's classes in both
   orders. Policy, model and queue are those read at the start.
-- Output: `+ unclassified <source>` and an indented proposal line per new entry, `skipped
-<source>: <reason>` per turn without an answer, a summary with five counts, and with a new entry a
-  `triage:` line. `decision: turn <n> <question> = <value> (model: <id>)` per answer acted on goes
-  to stderr. Exit 0 also when the model could not be reached: those turns are unavailable, not no.
+- Output: `+ unclassified <source>` and an indented proposal line per new entry,
+  `skipped <source>: <reason>` per turn without an answer, a summary with five counts, and with a
+  new entry a `triage:` line. Each answer acted on is one stderr line,
+  `decision: turn <n> <question> = <value> (model: <id>)`. Exit 0 also when the model could not be
+  reached: those turns are unavailable, not no.
 - The queue is written once, at the end, by `publishQueue` (`queue.ts`, which `add` and `collect`
   use too): over the same file with the same bytes only, else exit 1 and nothing written. A
   rerun asks only about turns the queue does not hold, dismissed ones included.

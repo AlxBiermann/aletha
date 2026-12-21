@@ -359,14 +359,15 @@ repository has not opted in.
   at once, over the queue as it was read: when it is another file or holds other bytes by then,
   is a link or cannot be written, the run exits 1 and writes nothing. No signal, no new file. A
   turn the queue holds under any class, `dismissed` too, is not asked about again.
-- **Output.** Per new line `+ unclassified <source>` and a proposal line: `proposal <class>
-p=<p>, not recorded`, `proposal none: no class fits` or `proposal none: skipped: <reason>`; per
-  unanswered turn `skipped <source>: <reason>`; then the counts of new, already queued, no,
-  unsure and unavailable turns. On stderr one `decision: turn <n> <question> = <value> (model:
-<answering model>)` per answer acted on. The session's text, name and path, the endpoint and raw
-  errors are never printed, queued or staged. The answering model is shown as `[redacted]`, and
-  its usage counts as unknown, when it repeats seven letters or digits in a row of anything the
-  run could send, unless the policy's own model name holds them.
+- **Output.** Per new line `+ unclassified <source>` and one proposal line:
+  `proposal <class> p=<p>, not recorded`, `proposal none: no class fits` or
+  `proposal none: skipped: <reason>`; per unanswered turn `skipped <source>: <reason>`; then the
+  counts of new, already queued, no, unsure and unavailable turns. On stderr one
+  `decision: turn <n> <question> = <value> (model: <answering model>)` per answer acted on. The
+  session's text, name and path, the endpoint and raw errors are never printed, queued or staged.
+  The answering model is shown as `[redacted]`, and its usage counts as unknown, when it repeats
+  seven letters or digits in a row of anything the run could send, unless the policy's own model
+  name holds them.
 - **Usage.** One staged call per POST, as for `correct suggest`, for the checked-out ticket only;
   a refused or failed publication does not undo it. `correct transcript: usage not staged` on
   stderr is the only sign of a failed staging.
