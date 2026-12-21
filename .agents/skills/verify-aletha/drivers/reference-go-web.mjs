@@ -95,7 +95,9 @@ async function todos(web) {
   await web(["fill", field, "Walk dog"]);
   await web(add);
   const list = await web(["snapshot"], [], ["alert"]);
-  const items = [...list.matchAll(/- listitem \[ref=\w+\]: (.*)$/gm)].map((match) => match[1]);
+  const items = [...list.matchAll(/- listitem\b(.*)$/gm)].map((match) =>
+    match[1].replace(/^ \[ref=\w+\]: /, ""),
+  );
   if (items.length !== 2 || items[0] !== "Buy milk" || items[1] !== "Walk dog") {
     throw new DriveFailure(`todos: expected Buy milk then Walk dog, got ${JSON.stringify(items)}`);
   }
