@@ -10,8 +10,8 @@
       "expectOutput": "under fixtures/: 0$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1195/P1.txt",
-      "sourceHash": "0c1093458e51c9916d6f14d0cfeda97174ae4c04930201ddaf30c5b018374964",
-      "changeHash": "76120c3577979f6ff6f2971418f0613abe5008e4fce054093ef907ce634042a4"
+      "sourceHash": "99b79e588773434684a4d92f9d3b285ac90de403923ba3de285e5a44625e4304",
+      "changeHash": "99c2585758b3f90d48d2134ffc8f58fc9331e7babd0a40380def4a9c3578a170"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "go-web/go\\.mod[\\s\\S]*go-web/go\\.sum[\\s\\S]*php-web/composer\\.json[\\s\\S]*php-web/composer\\.lock",
       "exitCode": 1,
       "transcript": ".aletha/evidence/1195/P2.txt",
-      "sourceHash": "0c1093458e51c9916d6f14d0cfeda97174ae4c04930201ddaf30c5b018374964",
-      "changeHash": "76120c3577979f6ff6f2971418f0613abe5008e4fce054093ef907ce634042a4"
+      "sourceHash": "99b79e588773434684a4d92f9d3b285ac90de403923ba3de285e5a44625e4304",
+      "changeHash": "99c2585758b3f90d48d2134ffc8f58fc9331e7babd0a40380def4a9c3578a170"
     },
     {
       "id": "P3",
@@ -32,8 +32,8 @@
       "expectOutput": "no protected paths touched \\([1-9][0-9]* files checked\\)",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1195/P3.txt",
-      "sourceHash": "0c1093458e51c9916d6f14d0cfeda97174ae4c04930201ddaf30c5b018374964",
-      "changeHash": "76120c3577979f6ff6f2971418f0613abe5008e4fce054093ef907ce634042a4"
+      "sourceHash": "99b79e588773434684a4d92f9d3b285ac90de403923ba3de285e5a44625e4304",
+      "changeHash": "99c2585758b3f90d48d2134ffc8f58fc9331e7babd0a40380def4a9c3578a170"
     },
     {
       "id": "P4",
@@ -43,8 +43,8 @@
       "expectOutput": "go-web: [1-9][0-9]*, php-web: [1-9][0-9]*, agent files: 0$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1195/P4.txt",
-      "sourceHash": "0c1093458e51c9916d6f14d0cfeda97174ae4c04930201ddaf30c5b018374964",
-      "changeHash": "76120c3577979f6ff6f2971418f0613abe5008e4fce054093ef907ce634042a4"
+      "sourceHash": "99b79e588773434684a4d92f9d3b285ac90de403923ba3de285e5a44625e4304",
+      "changeHash": "99c2585758b3f90d48d2134ffc8f58fc9331e7babd0a40380def4a9c3578a170"
     },
     {
       "id": "P5",
@@ -54,8 +54,8 @@
       "expectOutput": "^smoke failed: go-web: go unavailable; [\\s\\S]*^go-web exit 1$[\\s\\S]*^smoke failed: php-web: fixture not installed; [\\s\\S]*^php-web exit 1$",
       "exitCode": 1,
       "transcript": ".aletha/evidence/1195/P5.txt",
-      "sourceHash": "0c1093458e51c9916d6f14d0cfeda97174ae4c04930201ddaf30c5b018374964",
-      "changeHash": "76120c3577979f6ff6f2971418f0613abe5008e4fce054093ef907ce634042a4"
+      "sourceHash": "99b79e588773434684a4d92f9d3b285ac90de403923ba3de285e5a44625e4304",
+      "changeHash": "99c2585758b3f90d48d2134ffc8f58fc9331e7babd0a40380def4a9c3578a170"
     },
     {
       "id": "P6",
@@ -65,8 +65,8 @@
       "expectOutput": "^doctor: ready$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1195/P6.txt",
-      "sourceHash": "0c1093458e51c9916d6f14d0cfeda97174ae4c04930201ddaf30c5b018374964",
-      "changeHash": "76120c3577979f6ff6f2971418f0613abe5008e4fce054093ef907ce634042a4"
+      "sourceHash": "99b79e588773434684a4d92f9d3b285ac90de403923ba3de285e5a44625e4304",
+      "changeHash": "99c2585758b3f90d48d2134ffc8f58fc9331e7babd0a40380def4a9c3578a170"
     },
     {
       "id": "P7",
@@ -76,8 +76,8 @@
       "expectOutput": "^build tools: go \\(go\\.mod\\)$[\\s\\S]*^true$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1195/P7.txt",
-      "sourceHash": "0c1093458e51c9916d6f14d0cfeda97174ae4c04930201ddaf30c5b018374964",
-      "changeHash": "76120c3577979f6ff6f2971418f0613abe5008e4fce054093ef907ce634042a4"
+      "sourceHash": "99b79e588773434684a4d92f9d3b285ac90de403923ba3de285e5a44625e4304",
+      "changeHash": "99c2585758b3f90d48d2134ffc8f58fc9331e7babd0a40380def4a9c3578a170"
     },
     {
       "id": "P8",
@@ -87,8 +87,8 @@
       "expectOutput": "^build tools: composer \\(composer\\.json\\)$[\\s\\S]*^true$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1195/P8.txt",
-      "sourceHash": "0c1093458e51c9916d6f14d0cfeda97174ae4c04930201ddaf30c5b018374964",
-      "changeHash": "76120c3577979f6ff6f2971418f0613abe5008e4fce054093ef907ce634042a4"
+      "sourceHash": "99b79e588773434684a4d92f9d3b285ac90de403923ba3de285e5a44625e4304",
+      "changeHash": "99c2585758b3f90d48d2134ffc8f58fc9331e7babd0a40380def4a9c3578a170"
     },
     {
       "id": "P9",
@@ -98,8 +98,8 @@
       "expectOutput": "go-web doctor: .*go unavailable.*go mod download[\\s\\S]*^go-web exit 1$[\\s\\S]*php-web doctor: .*php unavailable.*composer install --no-scripts[\\s\\S]*^php-web exit 1$",
       "exitCode": 1,
       "transcript": ".aletha/evidence/1195/P9.txt",
-      "sourceHash": "0c1093458e51c9916d6f14d0cfeda97174ae4c04930201ddaf30c5b018374964",
-      "changeHash": "76120c3577979f6ff6f2971418f0613abe5008e4fce054093ef907ce634042a4"
+      "sourceHash": "99b79e588773434684a4d92f9d3b285ac90de403923ba3de285e5a44625e4304",
+      "changeHash": "99c2585758b3f90d48d2134ffc8f58fc9331e7babd0a40380def4a9c3578a170"
     },
     {
       "id": "P10",
@@ -109,8 +109,8 @@
       "expectOutput": "^(?:verify lint ok: verify-[a-z0-9-]+ \\(([4-6]) feature\\(s\\), \\1 verified\\)\\n?){3}",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1195/P10.txt",
-      "sourceHash": "0c1093458e51c9916d6f14d0cfeda97174ae4c04930201ddaf30c5b018374964",
-      "changeHash": "76120c3577979f6ff6f2971418f0613abe5008e4fce054093ef907ce634042a4"
+      "sourceHash": "99b79e588773434684a4d92f9d3b285ac90de403923ba3de285e5a44625e4304",
+      "changeHash": "99c2585758b3f90d48d2134ffc8f58fc9331e7babd0a40380def4a9c3578a170"
     },
     {
       "id": "P11",
@@ -120,8 +120,8 @@
       "expectOutput": "^folders: 3, hints: 0$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1195/P11.txt",
-      "sourceHash": "0c1093458e51c9916d6f14d0cfeda97174ae4c04930201ddaf30c5b018374964",
-      "changeHash": "76120c3577979f6ff6f2971418f0613abe5008e4fce054093ef907ce634042a4"
+      "sourceHash": "99b79e588773434684a4d92f9d3b285ac90de403923ba3de285e5a44625e4304",
+      "changeHash": "99c2585758b3f90d48d2134ffc8f58fc9331e7babd0a40380def4a9c3578a170"
     },
     {
       "id": "P12",
@@ -131,8 +131,8 @@
       "expectOutput": "go-web exit 1[\\s\\S]*rust-web exit 1[\\s\\S]*php-web exit 1",
       "exitCode": 1,
       "transcript": ".aletha/evidence/1195/P12.txt",
-      "sourceHash": "0c1093458e51c9916d6f14d0cfeda97174ae4c04930201ddaf30c5b018374964",
-      "changeHash": "76120c3577979f6ff6f2971418f0613abe5008e4fce054093ef907ce634042a4"
+      "sourceHash": "99b79e588773434684a4d92f9d3b285ac90de403923ba3de285e5a44625e4304",
+      "changeHash": "99c2585758b3f90d48d2134ffc8f58fc9331e7babd0a40380def4a9c3578a170"
     },
     {
       "id": "P13",
@@ -142,8 +142,8 @@
       "expectOutput": "^rows: \\[\"Plain\",\"\",\"Clickable\",\"Child\",\"Titled\"\\]$[\\s\\S]*^refused: cannot read the snapshot line:   - listitem <new shape> Buy milk$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1195/P13.txt",
-      "sourceHash": "0c1093458e51c9916d6f14d0cfeda97174ae4c04930201ddaf30c5b018374964",
-      "changeHash": "76120c3577979f6ff6f2971418f0613abe5008e4fce054093ef907ce634042a4"
+      "sourceHash": "99b79e588773434684a4d92f9d3b285ac90de403923ba3de285e5a44625e4304",
+      "changeHash": "99c2585758b3f90d48d2134ffc8f58fc9331e7babd0a40380def4a9c3578a170"
     },
     {
       "id": "P14",
@@ -153,8 +153,8 @@
       "expectOutput": "^(?:verify lint ok: verify-[a-z0-9-]+ \\(([3-6]) feature\\(s\\), \\1 verified\\)\\n?){4}old pattern: 0$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1195/P14.txt",
-      "sourceHash": "0c1093458e51c9916d6f14d0cfeda97174ae4c04930201ddaf30c5b018374964",
-      "changeHash": "76120c3577979f6ff6f2971418f0613abe5008e4fce054093ef907ce634042a4"
+      "sourceHash": "99b79e588773434684a4d92f9d3b285ac90de403923ba3de285e5a44625e4304",
+      "changeHash": "99c2585758b3f90d48d2134ffc8f58fc9331e7babd0a40380def4a9c3578a170"
     },
     {
       "id": "P15",
@@ -164,8 +164,8 @@
       "expectOutput": "^drive verify-install: ok$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1195/P15.txt",
-      "sourceHash": "0c1093458e51c9916d6f14d0cfeda97174ae4c04930201ddaf30c5b018374964",
-      "changeHash": "76120c3577979f6ff6f2971418f0613abe5008e4fce054093ef907ce634042a4"
+      "sourceHash": "99b79e588773434684a4d92f9d3b285ac90de403923ba3de285e5a44625e4304",
+      "changeHash": "99c2585758b3f90d48d2134ffc8f58fc9331e7babd0a40380def4a9c3578a170"
     },
     {
       "id": "P16",
@@ -175,8 +175,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1195/P16.txt",
-      "sourceHash": "0c1093458e51c9916d6f14d0cfeda97174ae4c04930201ddaf30c5b018374964",
-      "changeHash": "76120c3577979f6ff6f2971418f0613abe5008e4fce054093ef907ce634042a4"
+      "sourceHash": "99b79e588773434684a4d92f9d3b285ac90de403923ba3de285e5a44625e4304",
+      "changeHash": "99c2585758b3f90d48d2134ffc8f58fc9331e7babd0a40380def4a9c3578a170"
     },
     {
       "id": "P17",
@@ -186,8 +186,8 @@
       "expectOutput": "^2$[\\s\\S]*^✔ actions-pinned$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1195/P17.txt",
-      "sourceHash": "0c1093458e51c9916d6f14d0cfeda97174ae4c04930201ddaf30c5b018374964",
-      "changeHash": "76120c3577979f6ff6f2971418f0613abe5008e4fce054093ef907ce634042a4"
+      "sourceHash": "99b79e588773434684a4d92f9d3b285ac90de403923ba3de285e5a44625e4304",
+      "changeHash": "99c2585758b3f90d48d2134ffc8f58fc9331e7babd0a40380def4a9c3578a170"
     },
     {
       "id": "P18",
@@ -197,8 +197,8 @@
       "expectOutput": "fixtures\\.yml:[0-9]+: .*setup-php@v1",
       "exitCode": 1,
       "transcript": ".aletha/evidence/1195/P18.txt",
-      "sourceHash": "0c1093458e51c9916d6f14d0cfeda97174ae4c04930201ddaf30c5b018374964",
-      "changeHash": "76120c3577979f6ff6f2971418f0613abe5008e4fce054093ef907ce634042a4"
+      "sourceHash": "99b79e588773434684a4d92f9d3b285ac90de403923ba3de285e5a44625e4304",
+      "changeHash": "99c2585758b3f90d48d2134ffc8f58fc9331e7babd0a40380def4a9c3578a170"
     }
   ]
 }

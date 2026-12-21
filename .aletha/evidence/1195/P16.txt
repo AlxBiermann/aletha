@@ -3,7 +3,7 @@
 
 
  Test Files  1 passed (1)
-      Tests  32 passed (32)
-   Start at  00:03:02
-   Duration  5.19s (tests 100%)
+      Tests  38 passed (38)
+   Start at  00:26:03
+   Duration  6.82s (tests 100%)
 
