@@ -60,6 +60,10 @@ A name cited as `docs/architecture.md, "<name>"` is listed with the file that ho
 - [worktrees.md](architecture/worktrees.md): Worktrees (#163): shared and not shared, `ship` in a linked worktree.
 - [parallel-work.md](architecture/parallel-work.md): Parallel work: Overlapping Scope, the overlap rule, Cost, picking parallel tickets, Gates side by side, Not yet controlled.
 
+## Factory
+
+- [factory.md](architecture/factory.md): Factory (F-1 to F-4, K-4, V-6, G-3): GitHub Actions as the backend, what `GITHUB_TOKEN` does not start, `.aletha/automations.json`, the audit log on `aletha/audit`, token budgets, the agent runner (`aletha factory`).
+
 ## Fixtures, metrics, levels
 
 - [reference-fixtures.md](architecture/reference-fixtures.md): Reference fixtures: the shape every fixture keeps, Smoke contract, CI job `fixtures`, CI job `audit` (the fixtures' `audit (<name>)` jobs), Electron.
