@@ -1,0 +1,31 @@
+
+ RUN  v5.1.0 /Users/alexanderbiermann/Develop/trellis-worktrees/1196
+
+ ✓ |spawning| packages/cli/src/correct/collect-review-screen.test.ts > review batch privacy > asks once per pull request about each text with its own hunk, and nothing else 351ms
+ ✓ |spawning| packages/cli/src/correct/collect-review-screen.test.ts > review batch privacy > asks nothing about a start the queue already holds 279ms
+ ✓ |spawning| packages/cli/src/correct/collect-review-screen.test.ts > review omissions are visible > leaves out clear noes only, names each with its probability, and can recover them 561ms
+ ✓ |spawning| packages/cli/src/correct/collect-review-screen.test.ts > review screening bypass > without calibrated bands sends no review and keeps every row 220ms
+ ✓ |spawning| packages/cli/src/correct/collect-review-screen.test.ts > review screening bypass > a metadata-only snapshot sends no review and keeps every row 211ms
+ ✓ |spawning| packages/cli/src/correct/collect-review-screen.test.ts > review screening bypass > a capture without contexts sends no review and keeps every row 246ms
+ ✓ |spawning| packages/cli/src/correct/collect-review-screen.test.ts > review screening bypass > no GitHub origin sends no review and keeps every row 188ms
+ ✓ |spawning| packages/cli/src/correct/collect-review-screen.test.ts > review screening bypass > no provider sends no review and keeps every row 350ms
+ ✓ |spawning| packages/cli/src/correct/collect-review-screen.test.ts > review screening bypass > a hosted provider without a key sends no review and keeps every row 273ms
+ ✓ |spawning| packages/cli/src/correct/collect-review-screen.test.ts > review screening bypass > an unprotected policy sends no review and keeps every row 197ms
+ ✓ |spawning| packages/cli/src/correct/collect-review-screen.test.ts > review screening bypass > the gate sends no review and keeps every row 169ms
+ ✓ |spawning| packages/cli/src/correct/collect-review-screen.test.ts > review screening bypass > a proof run sends no review and keeps every row 165ms
+ ✓ |spawning| packages/cli/src/correct/collect-review-screen.test.ts > review screening bypass > CI sends no review and keeps every row 166ms
+ ✓ |spawning| packages/cli/src/correct/collect-review-screen.test.ts > review screening bypass > an invalid envelope refuses before any request, for commits too 225ms
+ ✓ |spawning| packages/cli/src/correct/collect-review-screen.test.ts > review screening bypass > another repository refuses before any request, for commits too 206ms
+ ✓ |spawning| packages/cli/src/correct/collect-review-screen.test.ts > review screening bypass > a date before the snapshot refuses before any request, for commits too 233ms
+ ✓ |spawning| packages/cli/src/correct/collect-review-screen.test.ts > review batch failure > status failure keeps every review of its pull request; the next is screened 348ms
+ ✓ |spawning| packages/cli/src/correct/collect-review-screen.test.ts > review batch failure > invalid JSON keeps every review of its pull request; the next is screened 322ms
+ ✓ |spawning| packages/cli/src/correct/collect-review-screen.test.ts > review batch failure > omitted name keeps every review of its pull request; the next is screened 331ms
+ ✓ |spawning| packages/cli/src/correct/collect-review-screen.test.ts > review batch failure > wrong answer type keeps every review of its pull request; the next is screened 314ms
+ ✓ |spawning| packages/cli/src/correct/collect-review-screen.test.ts > combined collection > keeps git before GitHub, every deterministic row, and writes once 414ms
+ ✓ |spawning| packages/cli/src/correct/collect-review-screen.test.ts > screening call attribution > charges the ticket at work once per batch, never a screened pull request 302ms
+
+ Test Files  1 passed (1)
+      Tests  22 passed (22)
+   Start at  23:50:02
+   Duration  6.50s (tests 94%, import 3%, transform 3%)
+

@@ -1,0 +1,18 @@
+
+ RUN  v5.1.0 /Users/alexanderbiermann/Develop/trellis-worktrees/1196
+
+ ✓ |spawning| packages/cli/src/correct/transcript-accounting.test.ts > account for each local POST > stages one call per POST, whatever was answered, and imports each once 1602ms
+ ✓ |spawning| packages/cli/src/correct/transcript-accounting.test.ts > account for each local POST > stages nothing for a run that asks nothing 693ms
+ ✓ |spawning| packages/cli/src/correct/transcript-accounting.test.ts > transcript accounting isolation > attributes nothing off a ticket branch 611ms
+ ✓ |spawning| packages/cli/src/correct/transcript-accounting.test.ts > transcript accounting isolation > keeps the ticket it started for when another is checked out meanwhile 962ms
+ ✓ |spawning| packages/cli/src/correct/transcript-accounting.test.ts > transcript accounting isolation > honours usage kept local 842ms
+ ✓ |spawning| packages/cli/src/correct/transcript-accounting.test.ts > transcript accounting isolation > gives the same advice, once, when nothing can be staged 959ms
+ ✓ |spawning| packages/cli/src/correct/transcript-accounting.test.ts > transcript accounting isolation > records no model ID that copies another turn, a queued note or its own request 530ms
+ ✓ |spawning| packages/cli/src/correct/transcript-accounting.test.ts > transcript accounting isolation > measures the committed model name although a turn quotes it 403ms
+ ✓ |spawning| packages/cli/src/correct/transcript-accounting.test.ts > transcript accounting isolation > writes nothing but the private handoff 476ms
+
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+   Start at  23:46:38
+   Duration  8.54s (tests 85%, transform 10%, import 5%)
+

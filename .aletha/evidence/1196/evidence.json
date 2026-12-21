@@ -1,0 +1,116 @@
+{
+  "schema": 1,
+  "issue": 1196,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "each new turn is asked once in order with exact bytes, only at the loopback listener, and a failure leaves its neighbour",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/transcript-screen.test.ts --reporter=verbose",
+      "expectExit": 0,
+      "expectOutput": "per turn local dispatch[\\s\\S]*no transcript egress[\\s\\S]*separate transcript failures[\\s\\S]*Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1196/P1.txt",
+      "sourceHash": "ad8edee9ec91219c06d52652b811b77020fd76f26e83c30f28a2089acc399587",
+      "changeHash": "a2d69f521524c519ced8788c7f1be1675253a85d4ac05f9e5c96f7a03ac527be"
+    },
+    {
+      "id": "P2",
+      "claim": "each local POST is staged and imported once with its actual model and counts or unknown, for the bound ticket only",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/transcript-accounting.test.ts --reporter=verbose",
+      "expectExit": 0,
+      "expectOutput": "account for each local POST[\\s\\S]*transcript accounting isolation[\\s\\S]*Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1196/P2.txt",
+      "sourceHash": "ad8edee9ec91219c06d52652b811b77020fd76f26e83c30f28a2089acc399587",
+      "changeHash": "a2d69f521524c519ced8788c7f1be1675253a85d4ac05f9e5c96f7a03ac527be"
+    },
+    {
+      "id": "P3",
+      "claim": "deterministic checks cannot reach the adviser, and a model ID repeating an earlier request is unknown",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/decide/boundaries.test.ts packages/cli/src/decide/usage.test.ts -t \"decision isolation|earlier request\"",
+      "expectExit": 0,
+      "expectOutput": "Test Files +2 passed[\\s\\S]*Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1196/P3.txt",
+      "sourceHash": "ad8edee9ec91219c06d52652b811b77020fd76f26e83c30f28a2089acc399587",
+      "changeHash": "a2d69f521524c519ced8788c7f1be1675253a85d4ac05f9e5c96f7a03ac527be"
+    },
+    {
+      "id": "P4",
+      "claim": "correct transcript refuses without consent or trust, publishes each clear yes once and atomically, and leaks nothing",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/transcript.test.ts --reporter=verbose",
+      "expectExit": 0,
+      "expectOutput": "transcript command consent[\\s\\S]*publish transcript signals[\\s\\S]*atomic session publication[\\s\\S]*transcript output privacy[\\s\\S]*Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1196/P4.txt",
+      "sourceHash": "ad8edee9ec91219c06d52652b811b77020fd76f26e83c30f28a2089acc399587",
+      "changeHash": "a2d69f521524c519ced8788c7f1be1675253a85d4ac05f9e5c96f7a03ac527be"
+    },
+    {
+      "id": "P5",
+      "claim": "the offline replay needs consent and approval, holds labels out, rejects unbound recordings and counts exact denominators",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/transcript-replay.test.ts --reporter=verbose",
+      "expectExit": 0,
+      "expectOutput": "private replay requires consent[\\s\\S]*hold out transcript labels[\\s\\S]*reject unbound transcript replay[\\s\\S]*count transcript outcomes[\\s\\S]*Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1196/P5.txt",
+      "sourceHash": "ad8edee9ec91219c06d52652b811b77020fd76f26e83c30f28a2089acc399587",
+      "changeHash": "a2d69f521524c519ced8788c7f1be1675253a85d4ac05f9e5c96f7a03ac527be"
+    },
+    {
+      "id": "P6",
+      "claim": "correct transcript, collect while not calibrated and every covering command work end to end",
+      "command": "sh -c 'for f in correct-transcript correct correct-fetch correct-propose correct-suggest decide-doctor; do node .agents/skills/verify-aletha/scripts/drive.mjs \"$f\" || exit 1; done'",
+      "expectExit": 0,
+      "expectOutput": "drive correct-transcript: ok[\\s\\S]*drive correct: ok[\\s\\S]*drive correct-fetch: ok[\\s\\S]*drive correct-propose: ok[\\s\\S]*drive correct-suggest: ok[\\s\\S]*drive decide-doctor: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1196/P6.txt",
+      "sourceHash": "ad8edee9ec91219c06d52652b811b77020fd76f26e83c30f28a2089acc399587",
+      "changeHash": "a2d69f521524c519ced8788c7f1be1675253a85d4ac05f9e5c96f7a03ac527be"
+    },
+    {
+      "id": "P7",
+      "claim": "both site pages name the commands and the stale claims are gone",
+      "command": "sh -c 'grep -q \"correct suggest\" docs/site/corrections.html && grep -q \"correct suggest\" docs/site/cli.html && ! grep -q \"goes online\" docs/site/corrections.html && ! grep -q \"has no model\" docs/site/cli.html && echo site: ok'",
+      "expectExit": 0,
+      "expectOutput": "site: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1196/P7.txt",
+      "sourceHash": "ad8edee9ec91219c06d52652b811b77020fd76f26e83c30f28a2089acc399587",
+      "changeHash": "a2d69f521524c519ced8788c7f1be1675253a85d4ac05f9e5c96f7a03ac527be"
+    },
+    {
+      "id": "P8",
+      "claim": "screening is not calibrated and changes nothing; unsupported bands are refused",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/correction-screen-result.test.ts --reporter=verbose",
+      "expectExit": 0,
+      "expectOutput": "not calibrated[\\s\\S]*unsupported bands[\\s\\S]*asymmetric screening bands[\\s\\S]*failed batch is not advice[\\s\\S]*Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1196/P8.txt",
+      "sourceHash": "ad8edee9ec91219c06d52652b811b77020fd76f26e83c30f28a2089acc399587",
+      "changeHash": "a2d69f521524c519ced8788c7f1be1675253a85d4ac05f9e5c96f7a03ac527be"
+    },
+    {
+      "id": "P9",
+      "claim": "commit screening leaves collection unchanged without bands or access, and is exact and atomic with injected bands",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/collect-screen.test.ts --reporter=verbose",
+      "expectExit": 0,
+      "expectOutput": "unchanged when unavailable[\\s\\S]*before screening calls[\\s\\S]*screen by commit[\\s\\S]*screening fallback and usage[\\s\\S]*preserve queue while waiting[\\s\\S]*screening call attribution[\\s\\S]*Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1196/P9.txt",
+      "sourceHash": "ad8edee9ec91219c06d52652b811b77020fd76f26e83c30f28a2089acc399587",
+      "changeHash": "a2d69f521524c519ced8788c7f1be1675253a85d4ac05f9e5c96f7a03ac527be"
+    },
+    {
+      "id": "P10",
+      "claim": "review screening keeps every review without bands or access, and names each clear-no omission with injected bands",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/collect-review-screen.test.ts --reporter=verbose",
+      "expectExit": 0,
+      "expectOutput": "review batch privacy[\\s\\S]*review omissions are visible[\\s\\S]*review screening bypass[\\s\\S]*review batch failure[\\s\\S]*combined collection[\\s\\S]*screening call attribution[\\s\\S]*Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1196/P10.txt",
+      "sourceHash": "ad8edee9ec91219c06d52652b811b77020fd76f26e83c30f28a2089acc399587",
+      "changeHash": "a2d69f521524c519ced8788c7f1be1675253a85d4ac05f9e5c96f7a03ac527be"
+    }
+  ]
+}
