@@ -14,9 +14,9 @@ it uses, such as `--no-install-workspace` or `--no-build`; without one, `uv sync
 included, in each place the skill names the install.
 
 Without `uv.lock` another tool manages the environment (Poetry, PDM, pip with a requirements
-file), and `uv sync --frozen` fails there with `Unable to find lockfile`. Take that tool's own
-install and its own read-only check of the environment for the uv commands below; `Launch` and
-`Features` hold as written.
+file), and `uv sync --frozen` fails there with `Unable to find lockfile`. Follow
+`Another tool than uv` below in place of the uv commands of `Doctor` and `Launch`; `Features`
+holds as written.
 
 A server that serves its templates and static files from the checkout has no build: `doctor`
 then checks the environment and nothing else, and `Launch` says that a change is live at the
@@ -53,7 +53,7 @@ finding.
 
 ## Launch
 
-Start the environment's interpreter, `.venv/bin/python -m <server> …` with `ctx.start`, or
+With uv, start the environment's interpreter, `.venv/bin/python -m <server> …` with `ctx.start`, or
 `uv run --no-sync …`. A plain `uv run` syncs the environment before it starts the command
 (measured: it reinstalled a package whose `dist-info` had been removed), so a launch would
 change the install `doctor` has just checked and hide what it should report. Pass `-B` (or
@@ -70,6 +70,43 @@ slash; `[1-9]` makes a server that prints the `0` it was given fail the start in
 returning a URL without a port. Other servers (gunicorn, hypercorn, `flask run`, `manage.py runserver`) print their own
 line: read it from the start block of the first drive. The runner stops the process group
 `ctx.start` began, the interpreter and every child it started.
+
+## Another tool than uv
+
+Launch the interpreter of the environment that tool made, wherever the tool put it, with the
+server arguments above. Never assume `.venv/`: Poetry keeps its environments outside the project
+unless it is configured otherwise, and the path holds a hash of the project's folder, so ask the
+tool on each run and write no path into the skill.
+
+Measured with Poetry 2.5.3 on a FastAPI app without `.venv/`, through the runner:
+
+- `poetry env info --executable` prints the interpreter
+  (`<Poetry's cache>/virtualenvs/<name>-<hash>-py3.14/bin/python`) and exits 0. Without an
+  environment it exits 1 and creates none.
+- `poetry check --lock` exits 0 when `poetry.lock` matches `pyproject.toml`.
+- `poetry sync --dry-run --no-interaction` exits 0 whether or not a package is missing. Read its
+  line `Package operations: 0 installs, 0 updates, 0 removals`; with one package's `dist-info`
+  removed it began `Package operations: 1 install`. Run it only after `poetry env info`: without
+  an environment it creates one, and `doctor` must not.
+
+```js
+/** The interpreter of the environment Poetry keeps for this folder, or null without one. */
+async function interpreter(ctx) {
+  const command = ["poetry", "env", "info", "--executable"];
+  const { out } = await ctx.run("sh", ["-c", '"$@"; echo "exit: $?"', "sh", ...command], {
+    label: "find Poetry's environment",
+    includes: ["exit: "],
+  });
+  return out.includes("exit: 0") ? out.trim().split("\n")[0] : null;
+}
+```
+
+`doctor` calls it after it found `poetry` on the `PATH` and names the repository's Poetry install
+when it is null; `launch` passes it to `ctx.start` as the command. For PDM, pip or another tool,
+find the same three things in its own help and try each once: a read-only command that prints the
+interpreter, a read-only check against the lock or requirements file, and the install as the fix.
+Where the repository creates the environment itself (`python -m venv <folder>`), its interpreter is
+`<folder>/bin/python`.
 
 ## Features
 
