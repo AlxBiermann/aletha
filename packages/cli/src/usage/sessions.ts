@@ -1,10 +1,20 @@
-import { closeSync, existsSync, openSync, readSync, readdirSync, statSync } from "node:fs";
+import {
+  closeSync,
+  existsSync,
+  openSync,
+  readFileSync,
+  readSync,
+  readdirSync,
+  statSync,
+} from "node:fs";
 import type { Dirent } from "node:fs";
 import { join } from "node:path";
+import { stopHookPath } from "@aletha/core";
 import type { UsageHarness } from "@aletha/core";
+import { sessionText } from "../hook/index.ts";
 
 // The session files of a work tree, found without a hook: where Claude Code and omp keep them per
-// working directory (#640, docs/architecture/usage.md). Only file names, times and the first lines
+// working directory and Codex per day (#640, #1208, docs/architecture/usage.md). Only file names, times and the first lines
 // of a file are read here; the counts are read by `recordUsage`.
 
 /** A session file: its session id, its path and the format it is read in. */
@@ -16,7 +26,10 @@ export interface SessionFile {
 
 /** Where to look and which sessions count. */
 export interface SessionQuery {
-  /** The home folder: `.omp/` and, without `CLAUDE_CONFIG_DIR`, `.claude/` are in it. */
+  /**
+   * The home folder: `.omp/` and `.cursor/` are in it, `.claude/` without `CLAUDE_CONFIG_DIR` and
+   * `.codex/` without `CODEX_HOME`.
+   */
   readonly home: string;
   /** The work tree's top level: a session counts when it ran there. */
   readonly root: string;
@@ -77,10 +90,15 @@ export function entries(dir: string, notes: string[]): Dirent[] {
   return (read ?? []).sort((a, b) => (a.name < b.name ? -1 : 1));
 }
 
-/** The `*.jsonl` files directly in `dir` last written at or after `since`. */
-export function recentFiles(dir: string, since: Date, notes: string[]): string[] {
+/** The files directly in `dir` whose name ends with `suffix`, last written at or after `since`. */
+export function recentFiles(
+  dir: string,
+  since: Date,
+  notes: string[],
+  suffix = /\.jsonl$/,
+): string[] {
   return entries(dir, notes)
-    .filter(({ name }) => name.endsWith(".jsonl"))
+    .filter(({ name }) => suffix.test(name))
     .map(({ name }) => join(dir, name))
     .filter((file) => {
       const stat = attempt(notes, file, () => statSync(file));
@@ -95,14 +113,17 @@ export function isObject(value: unknown): value is Record<string, unknown> {
 /** The JSON objects among the first `HEAD_BYTES` of `file`; a cut last line is skipped. */
 export function headObjects(file: string): Record<string, unknown>[] {
   const fd = openSync(file, "r");
-  let text: string;
   try {
     const buffer = Buffer.alloc(HEAD_BYTES);
-    text = buffer.toString("utf8", 0, readSync(fd, buffer, 0, HEAD_BYTES, 0));
+    return parsed(buffer.toString("utf8", 0, readSync(fd, buffer, 0, HEAD_BYTES, 0)));
   } finally {
     closeSync(fd);
   }
-  return text.split("\n").flatMap((line) => {
+}
+
+/** The JSON objects among the lines of `lines`. */
+function parsed(lines: string): Record<string, unknown>[] {
+  return lines.split("\n").flatMap((line) => {
     let value: unknown;
     try {
       value = JSON.parse(line);
@@ -174,13 +195,75 @@ function ompSessions(query: SessionQuery, notes: string[]): SessionFile[] {
   );
 }
 
+/** The folders `<yyyy>/<mm>/<dd>` below `sessions` that can hold a session begun at `since` or later. */
+function codexDays(sessions: string, since: Date, notes: string[]): string[] {
+  // Codex names them in local time: a day earlier covers every time zone.
+  const first = new Date(since.getTime() - 86_400_000).toISOString().slice(0, 10);
+  const below = (dir: string) => entries(dir, notes).filter((entry) => entry.isDirectory());
+  return below(sessions).flatMap(({ name: year }) =>
+    below(join(sessions, year)).flatMap(({ name: month }) =>
+      below(join(sessions, year, month))
+        .filter(({ name: day }) => `${year}-${month}-${day}` >= first)
+        .map(({ name: day }) => join(sessions, year, month, day)),
+    ),
+  );
+}
+
 /**
- * The Claude Code and omp sessions that ran in the work tree's top level and began at or after
- * `since`, Claude Code's first. A file or folder the file system refuses (gone since it was
+ * A Codex session file's head: `id`, `cwd` and `timestamp` of its first line, the `session_meta`.
+ * The line holds the instructions too and can be longer than `HEAD_BYTES`, so the file is read.
+ */
+function codexHead(file: string): Head {
+  const line = sessionText(file).split("\n", 1)[0] ?? "";
+  const meta = parsed(line).find(({ type }) => type === "session_meta")?.payload;
+  if (!isObject(meta)) return { id: null, cwd: null, start: null };
+  return { id: text(meta.id), cwd: text(meta.cwd), start: date(meta.timestamp) };
+}
+
+/**
+ * Codex's session files of the work tree:
+ * `<codex home>/sessions/<yyyy>/<mm>/<dd>/rollout-<time>-<id>.jsonl`, compressed as `.jsonl.zst` once idle, the
+ * codex home being `CODEX_HOME` or `~/.codex`. The folder is the day the session began, so the
+ * first line decides where it ran. A subagent has a file of its own with its own id.
+ */
+function codexSessions(query: SessionQuery, notes: string[]): SessionFile[] {
+  const home = query.env.CODEX_HOME ?? join(query.home, ".codex");
+  return codexDays(join(home, "sessions"), query.since, notes).flatMap((day) =>
+    recentFiles(day, query.since, notes, /^rollout-.*\.jsonl(?:\.zst)?$/).flatMap((file) => {
+      const head = attempt(notes, file, () => codexHead(file));
+      if (head?.id == null || !counts(head, query)) return [];
+      return [{ id: head.id, file, format: "codex" as const }];
+    }),
+  );
+}
+
+/**
+ * The note for a work tree whose sessions Cursor may run: its stop hook is in the tree's or the
+ * user's hooks file. Cursor documents no file that holds a session's token counts, so there is
+ * nothing to read, and an estimate would pass for a measurement.
+ */
+function cursorNotes({ root, home }: SessionQuery, notes: string[]): string[] {
+  const wired = [root, home].some((dir) => {
+    const file = join(dir, stopHookPath("cursor"));
+    const hooks = existsSync(file) ? attempt(notes, file, () => readFileSync(file, "utf8")) : null;
+    return hooks?.includes(" hook stop --harness cursor") === true;
+  });
+  return wired
+    ? ["Cursor sessions are not measured: Cursor documents no file with their token counts"]
+    : [];
+}
+
+/**
+ * The Claude Code, omp and Codex sessions that ran in the work tree's top level and began at or
+ * after `since`, in this order, and with Cursor's hook wired the note that its are not measured. A file or folder the file system refuses (gone since it was
  * listed, no permission) is skipped with a note.
  */
 export function findSessions(query: SessionQuery): FoundSessions {
   const notes: string[] = [];
-  const sessions = [...claudeSessions(query, notes), ...ompSessions(query, notes)];
-  return { sessions, notes };
+  const sessions = [
+    ...claudeSessions(query, notes),
+    ...ompSessions(query, notes),
+    ...codexSessions(query, notes),
+  ];
+  return { sessions, notes: [...notes, ...cursorNotes(query, notes)] };
 }

@@ -1,5 +1,6 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { zstdDecompressSync } from "node:zlib";
 import {
   UsageFileError,
   evidenceUsagePath,
@@ -18,8 +19,9 @@ import type { Harness } from "./codecs.ts";
 /**
  * The stop-input field that names a session file, and the format it is read in: Claude Code's
  * transcript (`transcript_path`) or omp's session file (`session_file`, which the extension
- * sends). Chosen by the field, not by `--harness`, so a launcher that forwards Claude Code's input
- * in omp's verdict format still records it.
+ * sends). Chosen by the field, so a launcher that forwards Claude Code's input in omp's verdict
+ * format still records it. Codex names its file in `transcript_path` too: only `--harness codex`
+ * tells the two apart.
  */
 const SESSION_FILES: readonly (readonly [string, UsageHarness])[] = [
   ["transcript_path", "claude"],
@@ -50,14 +52,25 @@ export interface RecordUsageOptions {
   readonly now?: Date;
 }
 
+/** A session file's text; Codex compresses the file of a session that has been idle for a while. */
+export function sessionText(file: string): string {
+  const bytes = readFileSync(file);
+  return (file.endsWith(".zst") ? zstdDecompressSync(bytes) : bytes).toString("utf8");
+}
+
 /** The session the stop input names: its id, its file and the file's format; null for none. */
-function sessionOf(stdin: string): { id: string; file: string; format: UsageHarness } | null {
+function sessionOf({ stdin, harness }: Pick<RecordUsageOptions, "stdin" | "harness">): {
+  id: string;
+  file: string;
+  format: UsageHarness;
+} | null {
   const input = hookObject(stdin);
   const id = input.session_id;
   if (typeof id !== "string" || id === "") return null;
   for (const [key, format] of SESSION_FILES) {
     const file = input[key];
-    if (typeof file === "string" && file !== "") return { id, file, format };
+    if (typeof file !== "string" || file === "") continue;
+    return { id, file, format: harness === "codex" ? harness : format };
   }
   return null;
 }
@@ -79,19 +92,19 @@ function message(error: unknown): string {
 
 /**
  * Appends the session's usage to the usage file of `ticket`: the bundle's `usage.jsonl`, or with
- * a local policy `.aletha/.cache/usage/<N>.jsonl`. Claude Code and omp only (Cursor's and Codex's
- * transcripts are not read). Nothing is written without the session id and its file, for a session
+ * a local policy `.aletha/.cache/usage/<N>.jsonl`. Not Cursor's: it documents no file with token
+ * counts. Nothing is written without the session id and its file, for a session
  * that used no tokens, or when the session's totals equal its last line. One append per stop:
  * sessions that stop at the same time keep their lines. Returns the stderr note: "" when it
  * recorded or had nothing to record, else one line.
  */
 export function recordUsage(options: RecordUsageOptions): string {
   const { root, ticket } = options;
-  if (options.harness !== "claude" && options.harness !== "omp") return "";
-  const session = sessionOf(options.stdin);
+  if (options.harness === "cursor") return "";
+  const session = sessionOf(options);
   if (session === null) return "";
   try {
-    const text = readFileSync(resolve(options.cwd, session.file), "utf8");
+    const text = sessionText(resolve(options.cwd, session.file));
     const models = sessionUsage(session.format, text);
     if (models.length === 0) return "";
     const path = ticket.local ? localUsagePath(ticket.issue) : evidenceUsagePath(ticket.issue);
