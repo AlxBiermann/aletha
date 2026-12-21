@@ -7,7 +7,7 @@ covers:
   - "packages/cli/src/verify-skill/record*"
   - "packages/cli/src/verify-skill/skill-dir*"
   - "fixtures/verify-skill/verify-ok/**"
-last_verified: 2026-12-18
+last_verified: 2026-12-21
 status: verified
 ---
 
@@ -31,7 +31,8 @@ status: verified
   `verify-<app>`; the H2 sections `Launch`, `Doctor`, `Drive`, `Evidence`, `Cleanup`, `Helpers`
   exactly and in order, none empty, no placeholder), every
   feature map with the findings and messages of `aletha map lint` (shared code in
-  `packages/core/src/feature-map.ts`) and a kebab-case id, map and driver pairs (one regular
+  `packages/core/src/feature-map.ts`), those of its `aletha-states` block included when it has one
+  (#1096, feature `map-states`), and a kebab-case id, map and driver pairs (one regular
   `drivers/<id>.mjs` per map, nothing else in `drivers/`), the README rule (no table line, no line
   naming a map file: the folder is the list), modules outside `app.mjs` and `drivers/` (a `.js`,
   `.mjs`, `.cjs`, `.ts`, `.mts` or `.cts` file anywhere else, a dotfile in `drivers/` included, is

@@ -2,7 +2,7 @@
 covers:
   - "packages/core/src/feature-map*"
   - "packages/cli/src/map/**"
-last_verified: 2026-12-18
+last_verified: 2026-12-21
 status: verified
 ---
 
@@ -23,6 +23,8 @@ status: verified
 - Body: exactly the four H2 sections of `features/README.md`, in order, none empty. A missing
   section is named (`missing section "## Gotchas"`) at the line where it was expected; unexpected,
   duplicate, and out-of-order sections are reported too.
+- State machine (#1096): an `aletha-states` block is checked with the findings of
+  `aletha map states` (feature `map-states`); a map without one passes as before.
 - Placeholders outside code: `TODO`, `TBD`, and angle-bracket markers, each at its line. Before
   the body they are reported under `frontmatter`; only body headings start sections.
 - Prints one `file:line message` line per finding and a count, exits 1 on any finding; prints
@@ -65,6 +67,8 @@ and the key `status` for the others.
   `readFrontmatter(text, { flowLists: false })` turns them off, which only `skills lint` does.
   The scalar reader lives in `packages/core/src/feature-map-scalar.ts`.
 - Status text after the key comes from zod and may change with a zod upgrade; assert on the key.
+- The fence rules (`feature-map-fence.ts`) decide what is code for the placeholder check and what is
+  a state machine block: a block inside a longer fence is text.
 - `map lint` and `map drift` share `packages/cli/src/map/` and `packages/core/src/feature-map.ts`,
   so a change to either drifts both map files: drive both features and update both maps.
 - `aletha verify lint` runs the same rules on a verify skill's maps and its `SKILL.md`

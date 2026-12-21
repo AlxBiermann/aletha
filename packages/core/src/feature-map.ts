@@ -1,5 +1,9 @@
 import { z } from "zod";
+import { openFence } from "./feature-map-fence.ts";
+import type { FencedBlock } from "./feature-map-fence.ts";
 import { parseScalar } from "./feature-map-scalar.ts";
+import { statesOf } from "./state-map-block.ts";
+import type { FeatureMapStates } from "./state-map-block.ts";
 
 /** Frontmatter of a feature-map file under `.agents/skills/verify-<app>/features/`. */
 const frontmatterSchema = z.object({
@@ -16,21 +20,6 @@ export type FeatureMapFinding =
 /** The `covers` globs of a feature-map file, or the findings that keep them from being read. */
 export type FeatureMapCovers =
   { ok: true; covers: string[] } | { ok: false; findings: FeatureMapFinding[] };
-
-/** A feature-map file (repo-relative POSIX path) and the globs of the files it covers. */
-export interface FeatureMapCoverage {
-  file: string;
-  covers: readonly string[];
-}
-
-/** A feature-map file whose covered `paths` changed while the file itself did not. */
-export interface FeatureMapDrift {
-  file: string;
-  paths: string[];
-}
-
-/** Whether a repo-relative POSIX path matches a glob; injected so `core` needs no Node builtins. */
-export type GlobMatcher = (path: string, glob: string) => boolean;
 
 /** An H2 section a Markdown contract file must have: its name in findings, the titles it takes. */
 export interface RequiredSection {
@@ -57,6 +46,8 @@ export interface MarkdownLint {
   keyLines: ReadonlyMap<string, number>;
   /** Sorted by line. */
   findings: FeatureMapFinding[];
+  /** The fenced code blocks of the body, in order. */
+  fences: readonly FencedBlock[];
 }
 
 /** A Markdown file's frontmatter as `readFrontmatter` parsed it, before any schema. */
@@ -76,11 +67,14 @@ export function exactSection(label: string): RequiredSection {
   return { label, matches: (title) => title === label };
 }
 
+/** The section of a feature map that may hold its state machine. */
+const STATES_SECTION = "Sub-features";
+
 /** The frontmatter and the four H2 sections every feature-map file has, in this order. */
 const FEATURE_MAP: MarkdownContract<z.infer<typeof frontmatterSchema>> = {
   frontmatter: frontmatterSchema,
   sections: [
-    exactSection("Sub-features"),
+    exactSection(STATES_SECTION),
     exactSection("How to get to it (user POV)"),
     { label: "Driving it with …", matches: (t) => /^Driving it with \S/.test(t) },
     exactSection("Gotchas"),
@@ -89,7 +83,6 @@ const FEATURE_MAP: MarkdownContract<z.infer<typeof frontmatterSchema>> = {
 };
 
 const FRONTMATTER_KEY = "frontmatter";
-const FENCE = /^ {0,3}(`{3,}|~{3,})/;
 const H2 = /^## +(.*?)\s*$/;
 const INLINE_CODE = /(`+)[^`]*?\1/g;
 const PLACEHOLDER = /\b(?:TODO|TBD)\b|<(?!https?:\/\/)[A-Za-z][^<>`]*>/g;
@@ -361,32 +354,28 @@ export function readFeatureMapCovers(text: string): FeatureMapCovers {
   return data === null ? { ok: false, findings } : { ok: true, covers: data.covers };
 }
 
-/**
- * Feature-map files that drifted: a changed path matches one of their `covers` globs, but the map
- * file itself is not among the changed paths. Keeps the order of `maps` and of `changed`.
- */
-export function findFeatureMapDrift(
-  maps: readonly FeatureMapCoverage[],
-  changed: readonly string[],
-  matches: GlobMatcher,
-): FeatureMapDrift[] {
-  const changedSet = new Set(changed);
-  return maps.flatMap((map) => {
-    if (changedSet.has(map.file)) return [];
-    const paths = changed.filter((path) => map.covers.some((glob) => matches(path, glob)));
-    return paths.length > 0 ? [{ file: map.file, paths }] : [];
-  });
-}
-
 interface Section {
   title: string;
   line: number;
   hasContent: boolean;
 }
 
-/** Validates one feature-map file given its text; returns its findings sorted by line. */
+/**
+ * Validates one feature-map file given its text, its `aletha-states` block included when it has
+ * one; returns its findings sorted by line.
+ */
 export function lintFeatureMap(text: string): FeatureMapFinding[] {
-  return lintMarkdownContract(text, FEATURE_MAP).findings;
+  const { findings, fences } = lintMarkdownContract(text, FEATURE_MAP);
+  const states = statesOf(fences, STATES_SECTION).findings;
+  return [
+    ...findings,
+    ...states.map(({ line, message }) => ({ line, section: STATES_SECTION, message })),
+  ].sort((a, b) => a.line - b.line);
+}
+
+/** Only the state machine of a feature-map file, with the findings `lintFeatureMap` has for it. */
+export function readFeatureMapStates(text: string): FeatureMapStates {
+  return statesOf(lintMarkdownContract(text, FEATURE_MAP).fences, STATES_SECTION);
 }
 
 /**
@@ -398,10 +387,10 @@ export function lintMarkdownContract<T>(text: string, contract: MarkdownContract
   const lines = splitLines(text);
   const fm = parseFrontmatter(lines);
   const findings = [...fm.findings, ...validateFrontmatter(fm, contract.frontmatter).findings];
-  const sections = scanSections(lines, fm.bodyStart, findings);
+  const { sections, fences } = scanSections(lines, fm.bodyStart, findings);
   findings.push(...checkSections(sections, lines.length, contract));
   findings.sort((a, b) => a.line - b.line);
-  return { fields: fm.data, keyLines: fm.keyLines, findings };
+  return { fields: fm.data, keyLines: fm.keyLines, findings, fences };
 }
 
 /** Fences hide placeholders throughout the file, but only the body can contain sections. */
@@ -409,25 +398,25 @@ function scanSections(
   lines: readonly string[],
   bodyStart: number,
   findings: FeatureMapFinding[],
-): Section[] {
+): { sections: Section[]; fences: FencedBlock[] } {
   const sections: Section[] = [];
-  let fence: string | null = null;
+  const fences: FencedBlock[] = [];
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i] ?? "";
-    const fenceMark = FENCE.exec(line)?.[1];
-    if (fence !== null) {
-      // A fence closes with the same character, at least as long as the opening one.
-      if (fenceMark?.startsWith(fence)) fence = null;
+    const fence = openFence(lines, i);
+    if (fence === null) {
+      scanTextLine(lines[i] ?? "", i + 1, i < bodyStart ? null : sections, findings);
       continue;
     }
-    if (fenceMark !== undefined) {
-      fence = fenceMark;
-      if (i >= bodyStart) markContent(sections);
-      continue;
+    const { info, close } = fence;
+    if (i >= bodyStart) {
+      markContent(sections);
+      const section = sections.at(-1)?.title ?? null;
+      const text = lines.slice(i + 1, close).join("\n");
+      fences.push({ info, line: i + 1, section, text, closed: close < lines.length });
     }
-    scanTextLine(line, i + 1, i < bodyStart ? null : sections, findings);
+    i = close;
   }
-  return sections;
+  return { sections, fences };
 }
 
 /** An unfenced line: check only placeholders in the frontmatter (`sections` is null). */

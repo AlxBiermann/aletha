@@ -216,14 +216,10 @@ export { stopHookPath, stopHookWired, userHookCommands } from "./init-hooks.ts";
 export type { StopHookHarness, StopHookPlan, StopHookRequest } from "./init-hooks.ts";
 export type { AdvisoryUsage } from "./advisory-usage.ts";
 export * from "./session-usage.ts";
-export { findFeatureMapDrift, lintFeatureMap, readFeatureMapCovers } from "./feature-map.ts";
-export type {
-  FeatureMapCoverage,
-  FeatureMapCovers,
-  FeatureMapDrift,
-  FeatureMapFinding,
-  GlobMatcher,
-} from "./feature-map.ts";
+export { lintFeatureMap, readFeatureMapCovers, readFeatureMapStates } from "./feature-map.ts";
+export type { FeatureMapCovers, FeatureMapFinding } from "./feature-map.ts";
+export * from "./feature-map-drift.ts";
+export * from "./state-map.ts";
 export {
   DEFAULT_BASE,
   DEFAULT_BUDGET_SECONDS,
