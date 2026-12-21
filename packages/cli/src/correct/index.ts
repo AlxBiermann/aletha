@@ -10,10 +10,17 @@ import { DEFAULT_TIMEOUT, runPropose } from "./propose.ts";
 import type { ProposeOptions } from "./propose.ts";
 import { runCorrectSuggest } from "./suggest.ts";
 import type { SuggestOptions } from "./suggest.ts";
+import { SESSION_FOLDER } from "./transcript-file.ts";
+import { runCorrectTranscript } from "./transcript.ts";
+import type { TranscriptOptions } from "./transcript.ts";
 
-// L-4's read-only preparation of one private session (#1149): no command registers it, and it
-// depends on no provider and sends nothing.
+// L-4: the read-only preparation of one private session (#1149), which sends nothing; its analysis
+// (#1150), which `correct transcript` publishes; the offline replay (#1152), which no command runs.
 export { prepareTranscriptInput } from "./transcript-input.ts";
+export { replayTranscripts } from "./transcript-replay.ts";
+export type { TranscriptReplay, TranscriptReplayOptions } from "./transcript-replay.ts";
+export { screenTranscript } from "./transcript-screen.ts";
+export type { TranscriptFinding, TranscriptScreening } from "./transcript-screen.ts";
 export type {
   LocalPolicy,
   TranscriptInput,
@@ -40,13 +47,36 @@ owner-only; the default snapshot is left untouched. collect --github reads it as
 Passing it to a collection that asks the decision model can disclose that text and those hunks
 to the configured provider. Remove it once screened: rm <file>.`;
 
+const TRANSCRIPT_HELP = `
+Nothing runs this by itself: both options are needed each time, for exactly one session.
+
+--session names a file in ${SESSION_FOLDER}/ by its basename. It is a
+normalized session (docs/architecture/correction-loop.md, "Normalized session input"), never a
+harness's own log: untracked, git-ignored, yours and chmod 600. No folder is listed or searched.
+
+Asked only when .aletha/policy.json committed on origin/main names a local decisionModel on a
+loopback address, protects itself and matches main's and the work tree's; never a hosted one, and
+never in CI, the gate, a proof run or local task mode. Trusting what answers on that port is up
+to you. Per human turn that is not queued yet, one request holds that turn's text and the agent
+text right before it. After a clear yes a second one holds the human text and the queue's classes
+with their notes.
+
+Each clear yes becomes one unclassified line of .aletha/corrections.jsonl, which you may commit:
+the turn's date, transcript:<harness>:<session>:turn:<n> and a fixed note, no text. A proposed
+class is printed, not recorded; read the turn yourself and classify or dismiss the line. Each
+request is staged under .aletha/.cache/ for the checked-out ticket (model and token counts only)
+until aletha usage record imports it.
+
+The session file stays until you remove it: rm ${SESSION_FOLDER}/<name>.json`;
+
 /**
- * `aletha correct add|check|collect|report|propose|suggest [--file <path>]` and `aletha correct
- * fetch [--repo <owner/name>] --since <date> [--out <file>] [--api-url <url>]`.
+ * `aletha correct add|check|collect|report|propose|suggest [--file <path>]`, `aletha correct
+ * transcript --opt-in --session <name.json>` and `aletha correct fetch [--repo <owner/name>]
+ * --since <date> [--out <file>] [--api-url <url>]`.
  */
 export function correctCommand(): Command {
   const correct = new Command("correct").description(
-    "the correction queue .aletha/corrections.jsonl: record mistakes, collect them, find classes, ask for class advice; fetch GitHub review signals",
+    "the correction queue .aletha/corrections.jsonl: record mistakes, collect them, screen a session, find classes, ask for class advice; fetch GitHub review signals",
   );
   correct
     .command("add")
@@ -84,6 +114,7 @@ export function correctCommand(): Command {
     });
   correct.addCommand(proposeCommand());
   correct.addCommand(suggestCommand());
+  correct.addCommand(transcriptCommand());
   correct.addCommand(fetchCommand());
   return correct;
 }
@@ -95,7 +126,7 @@ export function correctCommand(): Command {
 function fetchCommand(): Command {
   return new Command("fetch")
     .description(
-      "write a snapshot of pull requests with their reviews and review threads (links and metadata, no text, no logins) from the GitHub API (token: GITHUB_TOKEN or GH_TOKEN); the only correct command that calls GitHub (only `correct suggest` asks the decision model)",
+      "write a snapshot of pull requests with their reviews and review threads (links and metadata, no text, no logins) from the GitHub API (token: GITHUB_TOKEN or GH_TOKEN); the only correct command that calls GitHub (only `correct suggest` and `correct transcript` ask the decision model)",
     )
     .option("--repo <owner/name>", "GitHub repository (default: the origin remote's)")
     .requiredOption("--since <YYYY-MM-DD>", "first UTC day: pull requests updated from then on")
@@ -121,8 +152,8 @@ function fetchCommand(): Command {
 }
 
 /**
- * `aletha correct suggest --note <sentence> [--file <path>]`: the only `correct` action that asks
- * the decision model, and only when run; registering it reads no policy and opens no connection.
+ * `aletha correct suggest --note <sentence> [--file <path>]`: asks the decision model, and only
+ * when run; registering it reads no policy and opens no connection.
  */
 function suggestCommand(): Command {
   return (
@@ -139,6 +170,32 @@ function suggestCommand(): Command {
       .allowExcessArguments()
       .action(async (options: SuggestOptions, command: Command) => {
         process.exitCode = (await runCorrectSuggest(options, command.args.length)).exitCode;
+      })
+  );
+}
+
+/**
+ * `aletha correct transcript --opt-in --session <name.json>`: registering it or asking for its
+ * help reads no policy, looks for no session and opens no connection.
+ */
+function transcriptCommand(): Command {
+  return (
+    new Command("transcript")
+      .description(
+        "with your consent for this run, ask the local decision model whether you corrected the agent in one private, normalized session, and queue each clear yes as unclassified; everything stays on this machine",
+      )
+      .requiredOption("--opt-in", "consent to read and analyse this one session, for this run only")
+      .requiredOption(
+        "--session <name.json>",
+        `the session file's basename in ${SESSION_FOLDER}/ (see below)`,
+        (name: string, before: readonly string[] | undefined) => [...(before ?? []), name],
+      )
+      .addHelpText("after", TRANSCRIPT_HELP)
+      // Commander's own refusals would print what was typed.
+      .allowUnknownOption()
+      .allowExcessArguments()
+      .action(async (options: TranscriptOptions, command: Command) => {
+        process.exitCode = await runCorrectTranscript(options, command.args.length);
       })
   );
 }

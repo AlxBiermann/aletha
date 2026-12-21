@@ -88,14 +88,20 @@ type Refusals = Readonly<
   >
 >;
 
-/** The refusals of a run of `verb`; a base policy that does not opt in is fixed by `optIn`. */
-function refusals({ verb, optIn }: TrustPurpose<Policy>): Refusals {
-  const again = `bring main up to date with origin/main, whose history collect reads, then ${verb} again`;
-  return {
+/** The refusals of a run of `verb` outside an ordinary shell or a work tree. */
+const placeRefusals = (verb: string) =>
+  ({
     proof: ["inside a proof run", `${verb} from an ordinary shell, never from a proof`],
     gate: ["inside the gate", `${verb} from an ordinary shell, never from a gate check`],
     ci: ["in CI", `${verb} from an ordinary shell on your machine, never in CI`],
     tree: ["not in a git work tree", "run it inside the repository's work tree"],
+  }) as const satisfies Partial<Refusals>;
+
+/** The refusals of a run of `verb`; a base policy that does not opt in is fixed by `optIn`. */
+function refusals({ verb, optIn }: TrustPurpose<Policy>): Refusals {
+  const again = `bring main up to date with origin/main, whose history collect reads, then ${verb} again`;
+  return {
+    ...placeRefusals(verb),
     local: [
       `local task mode: the work tree has no ${DEFAULT_POLICY_PATH}`,
       `${verb} only in a tracked setup whose policy is committed on main`,
@@ -220,7 +226,7 @@ function gitIn(cwd: string, env: Env): Git {
 const set = (value: string | undefined): boolean => value !== undefined && value !== "";
 
 /** Why `env` is no place for a private run: a proof run, the gate or CI; null for an ordinary shell. */
-function contextRefusal(env: Env, texts: Refusals): ScreenRefusal | null {
+function contextRefusal(env: Env, texts: ReturnType<typeof placeRefusals>): ScreenRefusal | null {
   if (set(env[EVIDENCE_RUN_ENV])) return refusal(texts.proof);
   if (set(env.ALETHA_GATE_JUDGE) || set(env.ALETHA_GATE_ROOT)) return refusal(texts.gate);
   const ci = env.CI?.toLowerCase();
@@ -408,6 +414,25 @@ export interface TrustedRepository<P extends Policy> extends TrustedPolicies<P> 
 }
 
 /**
+ * The work tree around `cwd` with its git, for a private run of `verb` in `env`: no proof run,
+ * gate or CI, checked before git runs. It reads no policy, so it says nothing about an opt-in.
+ */
+export function privateWorkTree(
+  cwd: string,
+  env: Env,
+  verb: string,
+): { readonly top: string; readonly git: Git } | ScreenRefusal {
+  const texts = placeRefusals(verb);
+  const context = contextRefusal(env, texts);
+  if (context !== null) return context;
+  const found = gitIn(cwd, env)(["rev-parse", "--show-toplevel"]);
+  // Only git's line end goes: a folder name may end in a space, and a trimmed one is another.
+  const top = found.stdout.endsWith("\n") ? found.stdout.slice(0, -1) : found.stdout;
+  if (found.status !== 0 || top === "") return refusal(texts.tree);
+  return { top, git: gitIn(top, env) };
+}
+
+/**
  * Whether a private run of `purpose` may start from `cwd` in `env`, checked in this order before
  * anything private is read or requested: no proof run, gate or CI; a git work tree with its own
  * policy (else local task mode); a valid policy committed on `DEFAULT_BASE` that protects itself,
@@ -422,13 +447,9 @@ export function trustedRepository<P extends Policy>(
   purpose: TrustPurpose<P>,
 ): TrustedRepository<P> | ScreenRefusal {
   const texts = refusals(purpose);
-  const context = contextRefusal(env, texts);
-  if (context !== null) return context;
-  const found = gitIn(cwd, env)(["rev-parse", "--show-toplevel"]);
-  // Only git's line end goes: a folder name may end in a space, and a trimmed one is another.
-  const top = found.stdout.endsWith("\n") ? found.stdout.slice(0, -1) : found.stdout;
-  if (found.status !== 0 || top === "") return refusal(texts.tree);
-  const git = gitIn(top, env);
+  const place = privateWorkTree(cwd, env, purpose.verb);
+  if ("refused" in place) return place;
+  const { top, git } = place;
   const policies = trustedPolicy(top, git, purpose, texts);
   if ("refused" in policies) return policies;
   const repo = originRepo(git, policies.policy);

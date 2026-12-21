@@ -1,13 +1,4 @@
-import {
-  chmodSync,
-  mkdirSync,
-  realpathSync,
-  renameSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
-import type { Stats } from "node:fs";
+import { realpathSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 import {
   CORRECTIONS_PATH,
@@ -26,7 +17,6 @@ import {
   parseCommitLog,
   parseCorrection,
   parseReviewAdditions,
-  queueAppendix,
   reviewRecordGlobs,
   serializeCorrection,
   unenforcedClasses,
@@ -35,7 +25,15 @@ import type { AddedReview, CollectResult, CollectScope, Correction } from "@alet
 import { readGithubSignals } from "./github.ts";
 import type { GithubSignals, OriginRepo } from "./github.ts";
 import { lookupPath } from "./propose-paths.ts";
-import { CorrectFailure, queueAt, readQueue, repoRoot, runGit } from "./queue.ts";
+import {
+  CorrectFailure,
+  TRIAGE_GUIDE,
+  publishQueue,
+  queueAt,
+  readQueue,
+  repoRoot,
+  runGit,
+} from "./queue.ts";
 import type { Queue } from "./queue.ts";
 
 /** The branch whose history `collect` reads. */
@@ -61,33 +59,11 @@ function repoRelative(root: string, path: string): string | null {
   return rel === "" || rel.startsWith("..") || isAbsolute(rel) ? null : rel.split(sep).join("/");
 }
 
-/**
- * The file a write of `path` replaces: an existing queue's real path (through a symlink) with its
- * permission bits, else `path` itself.
- */
-function writeTarget(path: string): { path: string; mode: number | null } {
-  const real = lookupPath<string>(path, realpathSync);
-  if (real === null) return { path, mode: null };
-  const stat = lookupPath<Stats>(real, statSync);
-  return stat === null ? { path, mode: null } : { path: real, mode: stat.mode & 0o7777 };
-}
-
-/**
- * Writes the queue as `existing` plus `entries`, creating it and its directory when missing: once,
- * through a temp file next to it renamed over it (a symlinked queue's target, keeping its mode),
- * so a failed write leaves the queue as it was.
- */
+/** Appends `entries` to the queue whose text is `existing`; a failed write is a refusal. */
 function append(queue: Queue, existing: string, entries: readonly Correction[]): void {
-  if (entries.length === 0) return;
-  const target = writeTarget(queue.path);
-  const temp = `${target.path}.${String(process.pid)}.tmp`;
   try {
-    mkdirSync(dirname(target.path), { recursive: true });
-    writeFileSync(temp, existing + queueAppendix(existing, entries));
-    if (target.mode !== null) chmodSync(temp, target.mode);
-    renameSync(temp, target.path);
+    publishQueue(queue.path, existing, entries);
   } catch (error) {
-    rmSync(temp, { force: true });
     throw new CorrectFailure([
       `correct: cannot write ${queue.shown}: ${error instanceof Error ? error.message : String(error)}`,
     ]);
@@ -322,9 +298,6 @@ function countsByKind(added: readonly Correction[], kinds: Record<string, string
     })
     .join(", ");
 }
-
-/** Where an agent or human reads how to triage `unclassified` entries. */
-const TRIAGE_GUIDE = ".agents/skills/correct/references/triage.md";
 
 function report({ file }: { readonly file?: string | undefined }): void {
   const { entries } = readQueue(queueAt(file), WRITES);

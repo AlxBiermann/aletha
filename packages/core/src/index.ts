@@ -146,6 +146,8 @@ export * from "./correction-github-context.ts";
 export * from "./correction-screen-request.ts";
 export * from "./correction-transcript.ts";
 export * from "./correction-transcript-advice.ts";
+export * from "./correction-transcript-labels.ts";
+export * from "./correction-transcript-replay.ts";
 export * from "./decision.ts";
 export { ElectronBoundariesError, electronBoundaries } from "./electron-boundaries.ts";
 export type { ElectronBoundaryRule, ElectronLayout } from "./electron-boundaries.ts";

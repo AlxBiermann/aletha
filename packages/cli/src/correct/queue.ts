@@ -1,15 +1,32 @@
-// What every `correct` command shares: its refusal, the one git runner, and the queue reader.
+// What every `correct` command shares: its refusal, the one git runner, and the queue's one reader
+// and one writer.
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { randomUUID } from "node:crypto";
+import {
+  chmodSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import type { Stats } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import {
   CORRECTIONS_PATH,
   CorrectionError,
   formatCorrectionIssue,
   parseCorrectionQueue,
+  queueAppendix,
 } from "@aletha/core";
 import type { Correction } from "@aletha/core";
 import { LocalError, stateRoot } from "../local/index.ts";
+import { lookupPath } from "./propose-paths.ts";
+
+/** Where an agent or human reads how to triage `unclassified` entries. */
+export const TRIAGE_GUIDE = ".agents/skills/correct/references/triage.md";
 
 /** A refusal of a `correct` command: its lines go to stderr and the command exits 1. */
 export class CorrectFailure extends Error {
@@ -141,5 +158,47 @@ export function readQueue(
       ),
       "fix: correct each named line; the line format is in the `correct` skill",
     ]);
+  }
+}
+
+/**
+ * The file a write of `path` replaces: an existing queue's real path (through a symlink) with its
+ * permission bits, else `path` itself.
+ */
+function writeTarget(path: string): { path: string; mode: number | undefined } {
+  const real = lookupPath<string>(path, realpathSync);
+  if (real === null) return { path, mode: undefined };
+  const stat = lookupPath<Stats>(real, statSync);
+  return stat === null ? { path, mode: undefined } : { path: real, mode: stat.mode & 0o7777 };
+}
+
+/**
+ * Writes the queue at `path` as `existing` plus `entries`, creating it and its directory when
+ * missing: once, through a new temp file next to it renamed over it (a symlinked queue's target,
+ * keeping its mode), so a failed write leaves the queue as it was and throws the cause. `check`
+ * runs before the first write and again right before the rename; its throw ends the write too.
+ * Without entries nothing is checked or written.
+ */
+export function publishQueue(
+  path: string,
+  existing: string,
+  entries: readonly Correction[],
+  check: () => void = () => undefined,
+): void {
+  if (entries.length === 0) return;
+  check();
+  const target = writeTarget(path);
+  const temp = `${target.path}.${randomUUID()}.tmp`;
+  try {
+    mkdirSync(dirname(target.path), { recursive: true });
+    const text = existing + queueAppendix(existing, entries);
+    writeFileSync(temp, text, { flag: "wx", mode: target.mode ?? 0o666 });
+    // The umask may have taken bits of the mode away.
+    if (target.mode !== undefined) chmodSync(temp, target.mode);
+    check();
+    renameSync(temp, target.path);
+  } catch (error) {
+    rmSync(temp, { force: true });
+    throw error;
   }
 }

@@ -1,0 +1,73 @@
+{
+  "screen": {
+    "1": {
+      "model": "kev-1.0",
+      "answers": { "correction": { "type": "noul", "noul": 0.04 } },
+      "usage": { "input_tokens": 120, "output_tokens": 2 }
+    },
+    "3": {
+      "model": "kev-1.0",
+      "answers": { "correction": { "type": "noul", "noul": 0.95 } },
+      "usage": { "input_tokens": 120, "output_tokens": 2 }
+    },
+    "5": {
+      "model": "kev-1.0",
+      "answers": { "correction": { "type": "noul", "noul": 0.9 } },
+      "usage": { "input_tokens": 120, "output_tokens": 2 }
+    },
+    "7": {
+      "model": "kev-1.0",
+      "answers": { "correction": { "type": "noul", "noul": 0.5 } },
+      "usage": { "input_tokens": 120, "output_tokens": 2 }
+    },
+    "9": {
+      "model": "kev-1.0",
+      "answers": { "correction": { "type": "noul", "noul": 0.92 } },
+      "usage": { "input_tokens": 120, "output_tokens": 2 }
+    },
+    "10": null
+  },
+  "class": {
+    "3": {
+      "model": "kev-1.0",
+      "answers": {
+        "forward": {
+          "type": "choice",
+          "choice": "class:missing-evidence",
+          "confidence": 0.6,
+          "probabilities": { "class:missing-evidence": 0.94 }
+        },
+        "forwardFits": { "type": "noul", "noul": 0.9 },
+        "reverse": {
+          "type": "choice",
+          "choice": "class:missing-evidence",
+          "confidence": 0.6,
+          "probabilities": { "class:missing-evidence": 0.7 }
+        },
+        "reverseFits": { "type": "noul", "noul": 0.9 }
+      },
+      "usage": { "input_tokens": 900, "output_tokens": 8 }
+    },
+    "5": {
+      "model": "kev-1.0",
+      "answers": {
+        "forward": {
+          "type": "choice",
+          "choice": "class:missing-evidence",
+          "confidence": 0.6,
+          "probabilities": { "class:missing-evidence": 0.8 }
+        },
+        "forwardFits": { "type": "noul", "noul": 0.9 },
+        "reverse": {
+          "type": "choice",
+          "choice": "class:wrong-layer",
+          "confidence": 0.6,
+          "probabilities": { "class:wrong-layer": 0.9 }
+        },
+        "reverseFits": { "type": "noul", "noul": 0.9 }
+      },
+      "usage": { "input_tokens": 900, "output_tokens": 8 }
+    },
+    "9": null
+  }
+}
