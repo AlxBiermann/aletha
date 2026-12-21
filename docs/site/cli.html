@@ -94,9 +94,11 @@
             every option.
           </p>
           <p class="doc__note">
-            The CLI has no model and asks nothing interactively. Only <code>correct fetch</code>,
-            <code>metrics fetch</code> and <code>gate publish</code> call the GitHub API; the other
-            commands read the repository and git.
+            The CLI asks nothing interactively. Only <code>correct fetch</code>,
+            <code>metrics fetch</code> and <code>gate publish</code> call the GitHub API. Only
+            <code>correct suggest</code>, <code>correct transcript</code>,
+            <code>evidence audit</code> and <code>decide doctor</code> ask a decision model, and
+            only one your policy configures. The other commands read the repository and git.
           </p>
         </header>
 
@@ -435,7 +437,8 @@
           <h3><code>aletha correct</code></h3>
           <p>
             Works on the correction queue <code>.aletha/corrections.jsonl</code>; every subcommand
-            but <code>fetch</code> takes <code>--file</code> for another queue.
+            but <code>fetch</code> and <code>transcript</code> takes <code>--file</code> for another
+            queue.
           </p>
           <dl class="terms">
             <dt><code>add</code></dt>
@@ -478,6 +481,22 @@
                 Options: <code>--no-run</code>, <code>--transcripts &lt;dir&gt;</code>,
                 <code>--timeout</code>.
               </p>
+            </dd>
+            <dt><code>suggest</code></dt>
+            <dd>
+              <p>
+                Asks the configured decision model which queued class a new mistake belongs to;
+                advice only.
+              </p>
+              <p>Options: <code>--note</code>.</p>
+            </dd>
+            <dt><code>transcript</code></dt>
+            <dd>
+              <p>
+                Screens one private session with a local decision model and queues each likely
+                correction as <code>unclassified</code>.
+              </p>
+              <p>Options: <code>--opt-in</code>, <code>--session &lt;name.json&gt;</code>.</p>
             </dd>
             <dt><code>check</code></dt>
             <dd>
