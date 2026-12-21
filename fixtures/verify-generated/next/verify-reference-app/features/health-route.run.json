@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "feature": "health-route",
+  "verdict": "ok",
+  "date": "2026-12-21",
+  "aletha": "0.1.0",
+  "files": {
+    "app.mjs": "209ff467da7d3337656b86df251e91dfb2d72e4cf0b4f9a659e300dfdb7b43ff",
+    "drivers/health-route.mjs": "4e1d77375a9f3a1cfda65cf7fe48cec65b54437a8a7bdd10936d327a97bb53aa",
+    "features/health-route.md": "c4d657f09ef708509ead64f820e0745ed8d67da5364cece25d5b6e0e5450a210"
+  }
+}

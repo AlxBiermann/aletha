@@ -66,30 +66,29 @@ keep the app and smoke contract but use [native manifests](#fixtures-outside-jav
   keeps the build output under the ignored name above. The fixture has no TypeScript file, so
   `next build` writes no `tsconfig.json` or `next-env.d.ts`. The `reference-next` driver checks the
   build and start part after a local build: no recorded connection, nothing new for git.
-- **Generated verify skill: Next.js** (#373, generated again by #507 and by #521).
-  `fixtures/verify-generated/next/verify-reference-app/` is what a fresh agent wrote on
-  2026-11-26 by following the installed generator `create-verification-skill` from step 1, with
-  the template after #520, in a scratch copy of `fixtures/reference/next/` (tracked files only,
-  `git init`, the fixture's install and build), copied here unchanged. It launches the built app
-  with the package's own script, `pnpm run start -H 127.0.0.1 -p 0` with
-  `NEXT_TELEMETRY_DISABLED=1`, waits for `✓ Ready in` and takes the address from the `Local:`
-  line, so it binds no fixed port; its `doctor` refuses a missing install, a missing build
-  (`dist/BUILD_ID`) and a build older than its sources, and names
+- **Generated verify skill: Next.js** (#373, generated again by #507, #521 and #1172).
+  `fixtures/verify-generated/next/verify-reference-app/` is what a fresh agent wrote on 2026-12-21
+  by following the installed generator `create-verification-skill` from step 1, with the template
+  after #1172, in a scratch copy of `fixtures/reference/next/` (tracked files only, `git init`,
+  the fixture's install and build), copied here unchanged. It launches the built app with the
+  package's own script, `pnpm run start -H 127.0.0.1 -p 0` with `NEXT_TELEMETRY_DISABLED=1`, waits
+  for `✓ Ready in` and takes the address from the `Local:` line, so it binds no fixed port; its
+  `doctor` refuses a missing install, a missing build (`dist/BUILD_ID`), an install of another
+  lockfile and a build older than its sources, and names
   `NEXT_TELEMETRY_DISABLED=1 pnpm run build`. Four features are mapped, all four verified with a
   recorded run: `counter`, `todos`, `dark-mode` (the colours read with `style`, and the setting,
-  on and off, kept over a `reload`) and the route handler `health` (`/api/health`, driven with
-  `fetch`, no browser). What the generator needed for this stack is `references/next.md`, from
-  `@aletha/verify-next` (#880): build before start and the build check in `doctor` (`next start`
-  prints its ready line also without a build, then exits 1), the telemetry variable for every
-  process, the address and the ready line on two lines, what server rendering means for a
-  snapshot (a state equal to the server's default is asserted only after an action the browser's
+  on and off, kept over a `reload`) and the route handler `health-route` (`/api/health`, driven
+  with `fetch`, no browser). What the generator needed for this stack is `references/next.md`,
+  from `@aletha/verify-next` (#880): build before start and the build check in `doctor`
+  (`next start` prints its ready line also without a build, then exits 1), the telemetry variable
+  for every process, the address and the ready line on two lines, what server rendering means for
+  a snapshot (a state equal to the server's default is asserted only after an action the browser's
   code answers, #507), and route handlers as features without a page. The skill has the same name
-  as the Vite/React one, but each run's session and
-  its screenshot folder `.aletha/.cache/drive/verify-reference-app-<feature>-<8 hex>/` carry a
-  hash of the skill folder and root (#514), so the two skills' drives no longer share a browser
-  session or a folder. To drive it here:
-  `pnpm --dir fixtures/reference/next install --frozen-lockfile --ignore-scripts`, then
-  `NEXT_TELEMETRY_DISABLED=1 pnpm --dir fixtures/reference/next run build`, then
+  as the Vite/React one, but each run's session and its screenshot folder
+  `.aletha/.cache/drive/verify-reference-app-<feature>-<8 hex>/` carry a hash of the skill folder
+  and root (#514), so the two skills' drives no longer share a browser session or a folder. To
+  drive it here: `pnpm --dir fixtures/reference/next install --frozen-lockfile --ignore-scripts`,
+  then `NEXT_TELEMETRY_DISABLED=1 pnpm --dir fixtures/reference/next run build`, then
   `node packages/cli/src/bin.ts verify drive <feature> --skill fixtures/verify-generated/next/verify-reference-app --root fixtures/reference/next`.
   The gate only lints the folder and its records (`verify lint --require-verified`); the drives
   need the fixture's install and run locally.
@@ -207,9 +206,9 @@ keep the app and smoke contract but use [native manifests](#fixtures-outside-jav
   maps' `last_verified`.
 - **Generated verify skills** (#372). `fixtures/verify-generated/<fixture>/verify-<app>/` holds what
   V-1's generator wrote for the reference fixture of that name, with its run records; the first is
-  `fixtures/verify-generated/vite-react/verify-reference-app/`, generated again as a whole by #506
-  from the generator after #504 and #506's own template fix (a driver asserts a state its own action
-  produced), by a fresh agent from step 1 (features `counter`, `todos` and `dark-mode`, all three
+  `fixtures/verify-generated/vite-react/verify-reference-app/`, generated again as a
+  whole by #506 (a driver asserts a state its own action produced) and by #1172 (**List rows**
+  below), by a fresh agent from step 1 (features `counter`, `todos` and `dark-mode`, all three
   verified). How one is produced: the fixture's tracked files are copied to a folder outside this
   repo and committed there as a fresh git repository, the copy gets its install and
   `aletha verify install`, and an agent follows the installed `create-verification-skill` to its
@@ -228,8 +227,8 @@ keep the app and smoke contract but use [native manifests](#fixtures-outside-jav
   formatter of the repository it works in, a fixture copy has none, and this repo's Prettier may not
   rewrite a cold run's output (a rewrite of `app.mjs`, a driver or a map would also make the run
   records stale). `lint` does not read them either (#521, owner's decision): a cold run in a fixture
-  copy cannot see this repo's ESLint rules, and the Next.js skill's `drivers/todos.mjs` holds two
-  `no-useless-assignment` findings that stay as written. What judges them is `aletha verify lint`
+  copy cannot see this repo's ESLint rules, and the Next.js skill of #521 held two
+  `no-useless-assignment` findings that stayed as written. What judges them is `aletha verify lint`
   and their drives; `secrets` and `repo-files` read every file git would commit, these included;
   `dead-code`, `ratchet` and `boundaries` look only at `packages/` and `tools/`, `typecheck` only at
   `packages/`, and `skills`, `feature-map` and `map-drift` only at `.agents/skills/`.
@@ -257,43 +256,44 @@ keep the app and smoke contract but use [native manifests](#fixtures-outside-jav
   `window.close()` and checks with `ps` that no process of the app is left. No sandbox flag: the
   job's `sysctl kernel.apparmor_restrict_unprivileged_userns=0` step lets Chromium's namespace
   sandbox start on Ubuntu 24.04 and later. The driver `reference-electron` runs the smoke locally.
-- **Generated verify skill: Electron** (#374, generated again by #508).
+- **Generated verify skill: Electron** (#374, generated again by #508 and #1172).
   `fixtures/verify-generated/electron/verify-reference-app/` is what a fresh agent wrote, knowing
   nothing but the copy and the generator, by following the installed generator
-  `create-verification-skill` (after #504) for a scratch copy of `fixtures/reference/electron/`
+  `create-verification-skill` (after #1172) for a scratch copy of `fixtures/reference/electron/`
   (tracked files only, `git init`, the fixture's install and Electron's binary); it is committed
-  byte for byte. No driver starts an Electron app, so the skill starts it
-  itself: `launch` runs the package's own script through `ctx.start`,
+  byte for byte. No driver starts an Electron app, so the skill starts it itself: `launch` runs
+  the package's own script through `ctx.start`,
   `pnpm run start --hidden --remote-debugging-port=0 --user-data-dir=<a temp folder of the run>`
   (on Linux under `xvfb-run -a`, because a run's environment holds no `DISPLAY`), waits for
-  `DevTools listening on ws://127.0.0.1:<port>/…` and resolves to `http://127.0.0.1:<port>`, so
-  it binds no fixed port and the runner owns the process. Every driver begins with
+  `DevTools listening on ws://127.0.0.1:<port>/…` and resolves to `http://127.0.0.1:<port>`, so it
+  binds no fixed port and the runner owns the process. Every driver begins with
   `aletha drive web attach <that address> --session <the run's session>` and then uses the
   ordinary `drive web` actions; the runner stops the app and closes the session. Its `doctor`
-  refuses a missing install and a missing Electron binary (`node_modules/electron/path.txt` and
-  the executable it names) and names `pnpm exec install-electron`. Four features are mapped, each
-  with a recorded passing run: `counter` (it starts over after a `reload`), `todos`, `dark-mode`
-  (the colours of `html` read with `style`, kept across a `reload`) and `app-version` (the stack's
-  own: the page shows what the main process answers to `window.app.version()` over IPC, compared
-  with the version of the installed `electron` package). The setting kept across a new start of
-  the app stays out of reach: a driver cannot start the app a second time, and the map says so.
-  What the generator needed for this stack is `references/electron.md`, from
-  `@aletha/verify-electron` (#882): the two switches and the ready line, `attach` in place of
-  `open`, that closing a session leaves the app running and the runner's stop ends it (a passing
-  transcript ends with `exited with signal SIGTERM` and `exit 1` in the stop block), the hidden
-  window, the binary check in `doctor` (started without it, Electron's launcher downloads it),
-  what `reload` and `style` do on an attached app (#504), the virtual display on Linux, and what
-  is not driven (the main process, native menus and
-  dialogs, a second window). The skill has the same name as the two web ones; its session and
-  screenshot folder `.aletha/.cache/drive/verify-reference-app-<feature>-<8 hex>/` carry a hash
-  of the skill folder and root (#514), so they are its own. To drive it here:
+  refuses a missing install, an install of another lockfile and a missing Electron binary
+  (`node_modules/electron/path.txt` and the executable it names) and names
+  `pnpm exec install-electron`. Four features are mapped, each with a recorded passing run:
+  `counter` (it starts over after a `reload`), `todos`, `dark-mode` (the colours of `html` read
+  with `style`, kept across a `reload`) and `electron-version` (the stack's own: the page shows
+  what the main process answers to `window.app.version()` over IPC, compared with the version of
+  the installed `electron` package). The setting kept across a new start of the app stays out of
+  reach: a driver cannot start the app a second time, and the map says so. What the generator
+  needed for this stack is `references/electron.md`, from `@aletha/verify-electron` (#882): the
+  two switches and the ready line, `attach` in place of `open`, that closing a session leaves the
+  app running and the runner's stop ends it (a passing transcript ends with
+  `exited with signal SIGTERM` and `exit 1` in the stop block), the hidden window, the binary
+  check in `doctor` (started without it, Electron's launcher downloads it), what `reload` and
+  `style` do on an attached app (#504), the virtual display on Linux, and what is not driven (the
+  main process, native menus and dialogs, a second window). The skill has the same name as the two
+  web ones; its session and screenshot folder
+  `.aletha/.cache/drive/verify-reference-app-<feature>-<8 hex>/` carry a hash of the skill folder
+  and root (#514), so they are its own. To drive it here:
   `pnpm --dir fixtures/reference/electron install --frozen-lockfile --ignore-scripts`, then
   `pnpm --dir fixtures/reference/electron exec install-electron` (about 120 MB once), then
   `node packages/cli/src/bin.ts verify drive <feature> --skill fixtures/verify-generated/electron/verify-reference-app --root fixtures/reference/electron`.
-  The drives need that install and the binary, so they run locally and the committed run
-  records are their evidence; the gate only lints the folder and its records
-  (`verify lint --require-verified`). All drives so far ran on macOS: the start under
-  `xvfb-run` on Linux is unproven until the `fixtures` job drives this skill (#375).
+  The drives need that install and the binary, so they run locally and the committed run records
+  are their evidence; the gate only lints the folder and its records
+  (`verify lint --require-verified`). All drives so far ran on macOS: the start under `xvfb-run`
+  on Linux is unproven until the `fixtures` job drives this skill (#375).
 - **Angular** (#812). `fixtures/reference/angular/` is the app built with Angular 22.3
   (`@angular/core` 22.3.2, `@angular/build` and `@angular/cli` 22.3.0, TypeScript 6.0): standalone
   components with signals, no zone.js (`provideZonelessChangeDetection()`), no router, no SSR, no
@@ -383,21 +383,18 @@ keep the app and smoke contract but use [native manifests](#fixtures-outside-jav
   `pnpm --dir fixtures/reference/solid run build`, then
   `node packages/cli/src/bin.ts verify drive <feature> --skill fixtures/verify-generated/solid/verify-reference-app --root fixtures/reference/solid`.
   The drives run locally. CI checks the recorded passes without installing the fixture.
-- **Generated verify skill: Python** (#818).
+- **Generated verify skill: Python** (#818, generated again by #1172).
   `fixtures/verify-generated/python-web/verify-reference-app/` records four Chromium drives:
   `counter`, `todos`, `dark-mode` and the stack's `health`, which opens `/api/health` and compares
   the one JSON line the browser shows, so FastAPI's `{"detail":"Not Found"}` fails it. A cold run
-  of the generator as it was left `health` out as an API rather than the page, and its `doctor`
-  reported a missing `uv` as an outdated environment. The generator's `references/python.md`,
-  which `SKILL.md` names for a root with a `pyproject.toml`, now covers the uv install, a
-  `doctor` that reads the exit of the install's `--check`, a launch of the environment's
-  interpreter instead of a syncing `uv run`, uvicorn's ready line, and a route the server answers
-  by itself as a feature. The second cold run's `todos` driver read list rows with the pattern
-  `references/web.md` gave, which skips a row without text, and passed with the app's guard
-  against empty todos removed; `web.md` now reads such a row as `""`. The committed skill is the
-  third cold run, generated again from step 1 by a fresh agent, and its `todos` fails without
-  that guard. Its
-  `doctor` finds `uv` on the `PATH`, checks `.venv/bin/python` and `.venv/bin/uvicorn`, and runs
+  of the generator without a Python reference left `health` out as an API rather than the page,
+  and its `doctor` reported a missing `uv` as an outdated environment. The generator's
+  `references/python.md`, which `SKILL.md` names for a root with a `pyproject.toml`, covers the uv
+  install, a `doctor` that reads the exit of the install's `--check`, a launch of the
+  environment's interpreter instead of a syncing `uv run`, uvicorn's ready line, a route the
+  server answers by itself as a feature, and since #1172 the environment another tool manages,
+  measured with Poetry. The committed skill's `doctor` finds `uv` on the `PATH`, checks
+  `.venv/bin/python` and `.venv/bin/uvicorn`, and runs
   `uv sync --frozen --no-install-workspace --no-build --check`; `launch` starts
   `.venv/bin/python -B -m uvicorn` on a free loopback port and reads the URL from Uvicorn's ready
   line. To drive it here, copy the fixture's tracked files to `<copy>`, run
@@ -408,18 +405,19 @@ keep the app and smoke contract but use [native manifests](#fixtures-outside-jav
   `fixtures/verify-generated/go-web/verify-reference-app/`, `…/rust-web/verify-reference-app/` and
   `…/php-web/verify-reference-app/` each record four drives: the counter, the todos and the dark
   mode in Chromium, and the stack's `health` with Node's `fetch`, which reads status, content type
-  and body and sees a `POST` refused with 405. A cold run on each stack found the launch, the ready
-  line and the route from the repository and the generator as it was after #1172, so there is no
-  Go, Rust or PHP reference file. Each skill launches what the fixture's `smoke.mjs` launches, on a
-  free loopback port: `go run -mod=readonly ./cmd/web -addr 127.0.0.1:0`,
-  `cargo run --locked --quiet -p reference-web` and `php -S 127.0.0.1:0 -t public`. `go run` starts
-  the server as a child; the runner stops both, since it signals the process group. The doctors only
-  read: Go's lists the packages with `GOPROXY=off`, so a missing module is reported and not
-  downloaded; Rust's compares the build's stamp `target/debug/reference-web.d` with the sources and
-  checks the toolchain and crates offline; PHP's reads `composer install --dry-run`. On fresh copies,
-  the todo drive fails without the page's guard against empty todos and `health` fails without the
-  route. To drive one, copy the fixture's tracked files to `<copy>`, run its install there
-  (`go mod download`, `cargo build --locked` or `composer install --no-scripts`), then
+  and body and sees a `POST` refused with 405. A cold run on each stack found the launch, the
+  ready line and the route from the repository and the generator as it was after #1172, so there
+  is no Go, Rust or PHP reference file. Each skill launches what the fixture's `smoke.mjs`
+  launches, on a free loopback port: `go run -mod=readonly ./cmd/web -addr 127.0.0.1:0`,
+  `cargo run --locked --quiet -p reference-web` and `php -S 127.0.0.1:0 -t public`. `go run`
+  starts the server as a child; the runner stops both, since it signals the process group. The
+  doctors only read: Go's lists the packages with `GOPROXY=off`, so a missing module is reported
+  and not downloaded; Rust's compares the build's stamp `target/debug/reference-web.d` with the
+  sources and checks the toolchain and crates offline; PHP's compares Composer's
+  `vendor/composer/installed.json` with `composer.lock`. On fresh copies, the todo drive fails
+  without the page's guard against empty todos and `health` fails without the route. To drive one,
+  copy the fixture's tracked files to `<copy>`, run its install there (`go mod download`,
+  `cargo build --locked` or `composer install --no-scripts`), then
   `node packages/cli/src/bin.ts verify drive <feature> --skill fixtures/verify-generated/<fixture>/verify-reference-app --root <copy>`.
   The drives run locally. CI checks the recorded passes without a toolchain.
 - **List rows** (#1172). The generator's `references/web.md` gives a function that reads every row
@@ -513,26 +511,27 @@ function with five parameters and `depguard` red on a `net/http` import in `inte
 ([feature map](../../.agents/skills/verify-aletha/features/reference-go-web.md)).
 
 **PHP** (#847). `fixtures/reference/php-web/` is a Symfony 8.2 app on PHP 8.5: FrameworkBundle,
-TwigBundle and YAML (exact versions, 30 packages in `composer.lock` and 82 for development). It
-is Symfony's skeleton without `symfony/flex` and `symfony/runtime`, both Composer plugins, because the
-CI install runs no plugin; `public/index.php` creates the kernel itself. Symfony, not Laravel,
+TwigBundle and YAML (exact versions, 30 packages in `composer.lock` and 82 for development). It is
+Symfony's skeleton without `symfony/flex` and `symfony/runtime`, both Composer plugins, because
+the CI install runs no plugin; `public/index.php` creates the kernel itself. Symfony, not Laravel,
 because its skeleton needs no Node toolchain. A controller renders `/` with Twig, PHP's built-in
 server hands out `public/app.js` and `public/styles.css`, and `GET /api/health` answers
 `{"ok":true}` from `App\Domain`, which also holds the todo rule as a tested mirror of the page's.
-`deptrac.yaml` keeps `App\Domain` from `App\Controller` and from Symfony and Twig; `psalm.xml` runs
-Psalm at level 1. The owner reviews `composer.json` and `composer.lock`; `.php-version`, `psalm.xml`,
-`deptrac.yaml`, sources and `smoke.mjs` stay agent paths. The install is
-`composer install --no-scripts`. The smoke starts `php -S 127.0.0.1:0 -t public` and reads the port
-PHP took from its line `PHP 8.5.8 Development Server (http://127.0.0.1:<port>) started`, one process.
-The app runs in Symfony's `dev` environment, so a change is live at the next request; the first
-request writes `var/`, `config/reference.php` and `config/schema.json`, which the fixture's `.gitignore` names. Install it
-in a scratch copy: the root `format` and `lint` would read `vendor/` and `var/` inside this checkout.
-The `reference-php-web` driver drives the page and `/api/health` in Chromium, then runs `init` in a
-fresh copy, makes the baseline and shows `phpunit`, `ratchet`, `ratchet-exec` (PHPMD and Psalm) and
-`deptrac` green, then `ratchet-exec` red on a method with five parameters and on a wrong return
-type, and `deptrac` red on a controller and a Symfony reference in `App\Domain`
-([feature map](../../.agents/skills/verify-aletha/features/reference-php-web.md)). For the ratchet to
-judge the app alone, Aletha's own PHP rules skip Composer's `vendor/` at the root, as PHPMD does.
+`deptrac.yaml` keeps `App\Domain` from `App\Controller` and from Symfony and Twig; `psalm.xml`
+runs Psalm at level 1. The owner reviews `composer.json` and `composer.lock`; `.php-version`,
+`psalm.xml`, `deptrac.yaml`, sources and `smoke.mjs` stay agent paths. The install is
+`composer install --no-scripts`. The smoke starts `php -S 127.0.0.1:0 -t public` and reads the
+port PHP took from its line `PHP 8.5.8 Development Server (http://127.0.0.1:<port>) started`, one
+process. The app runs in Symfony's `dev` environment, so a change is live at the next request; the
+first request writes `var/`, `config/reference.php` and `config/schema.json`, which the fixture's
+`.gitignore` names. Install it in a scratch copy: the root `format` and `lint` would read
+`vendor/` and `var/` inside this checkout. The `reference-php-web` driver drives the page and
+`/api/health` in Chromium, then runs `init` in a fresh copy, makes the baseline and shows
+`phpunit`, `ratchet`, `ratchet-exec` (PHPMD and Psalm) and `deptrac` green, then `ratchet-exec`
+red on a method with five parameters and on a wrong return type, and `deptrac` red on a controller
+and a Symfony reference in `App\Domain` ([feature
+map](../../.agents/skills/verify-aletha/features/reference-php-web.md)). For the ratchet to judge
+the app alone, Aletha's own PHP rules skip Composer's `vendor/` at the root, as PHPMD does.
 
 **Local verification.** In a scratch copy, run the install above in
 `fixtures/reference/python-web/`, then `node smoke.mjs`. From the copy root run

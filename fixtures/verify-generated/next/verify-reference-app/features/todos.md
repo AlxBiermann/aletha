@@ -2,43 +2,43 @@
 covers:
   - app/reference-app.jsx
   - app/page.jsx
-last_verified: 2026-11-26
+  - app/layout.jsx
+last_verified: 2026-12-21
 status: verified
 ---
+
+# Todos
 
 ## Sub-features
 
 - The list starts empty.
-- Submitting the form with an empty field shows the alert "Enter a todo first" and adds nothing.
-- A field that holds only blanks is refused the same way: the alert, and nothing added.
-- A todo typed into "New todo" and added with the "Add" button is listed, and the field is
-  emptied.
-- A successful add removes the alert "Enter a todo first".
-- Pressing Enter in the field adds the todo too.
-- Todos are listed in the order they were added.
+- A todo is added with the button "Add" or with Enter, and is listed after the ones before it.
+- The field is empty again after a todo was added.
+- Blanks around a todo's text are dropped.
+- An empty text, or one of blanks only, is refused with "Enter a todo first", and the list stays as
+  it was.
+- The refusal goes away when a todo is added.
+- The list starts over empty when the page is loaded again.
 
 ## How to get to it (user POV)
 
-Open the app's address. Under the heading "Todos" there is a field labelled "New todo", an "Add"
-button and, below them, the list.
+Open the app's address. The section "Todos" holds the field "New todo", the button "Add" and the
+list below them.
 
 ## Driving it with aletha verify
 
-The driver opens the page and asserts an empty list without the alert. It clicks "Add" with the
-empty field and asserts the alert and no list item; adds "Buy milk" with "Add" and asserts the
-item, the empty field and that the alert is gone; fills only blanks, clicks "Add" and asserts the
-alert again with still one item; fills "Walk the dog" and presses Enter, asserts the alert is gone,
-and reads the list items out of the snapshot to compare them with `Buy milk`, `Walk the dog` in
-that order. Last it asserts that the console logged no error.
+`aletha verify drive todos` compares the whole list, in order, after every step: empty at first,
+still empty after "Add" with an empty field, `Buy milk` after the button, unchanged after blanks and
+Enter, `Buy milk` and `Call home` after Enter, empty after a reload. With each it asserts whether
+the refusal is shown, and after each added todo that the field is empty. It saves the screenshots
+`todos-refused` and `todos-added` and asserts at the end that the console holds no error.
 
 ## Gotchas
 
-- Every page of the Next.js App Router ends its snapshot with an empty `alert` (the route
-  announcer). Never assert an `alert` as such: assert the text `Enter a todo first`, and its
-  absence with `excludes` on that text.
-- The app trims what was typed before adding it, but a snapshot prints every text trimmed anyway:
-  no driver can show the trimming, so it is no sub-feature here.
-- The list is kept only in memory and is empty again after a reload; nothing promises otherwise,
-  so it is not driven.
-- `includes: ["Buy milk"]` would hold as soon as the text is in the field; the driver asserts the
-  list item line (`listitem [ref=…]: Buy milk`) through its regular expression instead.
+- A snapshot prints every text trimmed, so it cannot show that the blanks were dropped. The driver
+  asks for a list item by XPath, `xpath=//li[text()="Call home"]`, which compares the text as it
+  is; the call fails when no item matches. The `display` it prints does not matter.
+- Every page holds an empty `alert` at the end of its snapshot (Next.js's route announcer). Assert
+  the refusal by its text, never by the role `alert`.
+- After a refusal the field keeps what was typed, blanks included. `fill` replaces it.
+- Todos live only in the page's memory: there is no file or request to check beside the page.

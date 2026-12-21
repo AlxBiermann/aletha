@@ -58,9 +58,9 @@ as `int` turns it red with `Psalm/InvalidReturnStatement`, and a reference to
   this checkout.
 - The app runs with Symfony's `dev` environment and debug on, so a changed controller, route or
   template is live at the next request. The first request writes the compiled container to
-  `var/cache/dev/`, `config/reference.php` and `config/schema.json`; the fixture's `.gitignore` names all
-  three, and the driver leaves them out of the copy it runs `init` in, because the PHP preset's rules
-  would count the generated PHP.
+  `var/cache/dev/`, `config/reference.php` and `config/schema.json`; the fixture's `.gitignore`
+  names all three, and the driver leaves them out of the copy it runs `init` in, because the PHP
+  preset's rules would count the generated PHP.
 - No `symfony/flex` or `symfony/runtime`: both are Composer plugins, and the CI job installs without
   plugins, so `public/index.php` creates the kernel itself.
 - `php -S` does not put its environment into `$_SERVER`, where Symfony reads `APP_CACHE_DIR`: the

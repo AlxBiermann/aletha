@@ -1,23 +1,22 @@
+// Drives the counter: it starts at 0, each click adds one, and it starts over with the page.
+import { browser } from "../app.mjs";
+
+const COUNTER = "role=button[name=/^Count: /]";
+
 export default async function drive(ctx, app) {
-  const web = (label, args, expect = {}) =>
-    ctx.aletha(["drive", "web", ...args, "--session", ctx.session], { label, ...expect });
-  const counter = "role=button[name=/^Count: /]";
+  const web = browser(ctx);
+  const shows = (label, count) =>
+    web(label, ["snapshot"], { includes: [`button "Count: ${count}"`] });
 
   await web("open the app", ["open", app.url]);
-  await web("the counter starts at 0", ["snapshot"], {
-    includes: ['heading "Aletha reference app"', 'button "Count: 0"'],
-  });
-  for (let n = 1; n <= 3; n += 1) {
-    await web(`click the counter (${n})`, ["click", counter]);
-    await web(`the counter shows ${n}`, ["snapshot"], {
-      includes: [`button "Count: ${n}"`],
-      excludes: [`button "Count: ${n - 1}"`],
-    });
-  }
-  await web("reload the page", ["reload"], { includes: ["ok: reload"] });
-  await web("the counter started over at 0", ["snapshot"], {
-    includes: ['button "Count: 0"'],
-    excludes: ['button "Count: 3"'],
-  });
+  await shows("the count starts at 0", 0);
+  await web("click the counter", ["click", COUNTER]);
+  await shows("the count is 1", 1);
+  await web("click the counter again", ["click", COUNTER]);
+  await shows("the count is 2", 2);
+  await web("show the count to a reviewer", ["screenshot", "--name", "counter-two-clicks"]);
+
+  await web("load the page again", ["reload"]);
+  await shows("the count starts over", 0);
   await web("nothing was logged as an error", ["console", "error"], { includes: ["Errors: 0"] });
 }
