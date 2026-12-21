@@ -1,7 +1,7 @@
 import { CORRECTION_SNAPSHOT_PATH, DEFAULT_API_URL, PROPOSALS_DIR } from "@aletha/core";
 import { Command } from "commander";
 import { runCorrectCheck } from "./check.ts";
-import { runCorrect } from "./correct.ts";
+import { runCollect, runCorrect } from "./correct.ts";
 import type { AddOptions, CollectOptions } from "./correct.ts";
 import { runCorrectFetch } from "./fetch.ts";
 import type { CorrectFetchOptions } from "./fetch.ts";
@@ -34,6 +34,21 @@ const FILE_HELP =
 const SINCE_HELP =
   "YYYY-MM-DD; commits with this committer date or later, GitHub signals with this UTC date or later";
 const GITHUB_HELP = `snapshot of \`aletha correct fetch\` (it writes ${CORRECTION_SNAPSHOT_PATH} by default; a --with-review-context capture is read as metadata only); agent PRs are those on the policy's branchPrefix`;
+const SCREENING_HELP = `
+Screening by the decision model of .aletha/policy.json is not calibrated yet, so collect asks no
+model: every signal is queued and no untagged comment is. A run that could reach the model says
+so on stderr.
+
+Once bands are calibrated on approved evidence, a run asks only when the policy committed on
+origin/main names a decisionModel you can reach, protects itself and matches main's and the work
+tree's; never in CI, the gate, a proof run or local task mode. It would then send, per commit, the
+text of added comment lines without a tag and, per agent pull request, the text and diff hunk of
+each new human review thread start, the latter only from a snapshot of correct fetch
+--with-review-context: a hosted provider receives that text, a local one keeps it on loopback. A
+clear yes queues the untagged line; a clear no leaves the review start out and prints an
+"omitted" line with its source and probability. That is the model's omission, not a human's
+dismissal: nothing is recorded, and a later run may queue it. Reverts, tagged comments, review
+findings, change requests and closed pull requests never depend on an answer.`;
 const CONTEXT_HELP = `
 --with-review-context is an explicit, private capture. Only when .aletha/policy.json committed on
 origin/main names a decisionModel you can reach (aletha decide doctor), protects itself and
@@ -100,8 +115,9 @@ export function correctCommand(): Command {
     .requiredOption("--since <date>", SINCE_HELP)
     .option("--github <file>", GITHUB_HELP)
     .option("--file <path>", FILE_HELP)
-    .action((options: CollectOptions) => {
-      process.exitCode = runCorrect("collect", options);
+    .addHelpText("after", SCREENING_HELP)
+    .action(async (options: CollectOptions) => {
+      process.exitCode = await runCollect(options);
     });
   correct
     .command("report")

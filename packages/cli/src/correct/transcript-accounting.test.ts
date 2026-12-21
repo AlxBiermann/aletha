@@ -116,8 +116,8 @@ describe("account for each local POST", () => {
     ]);
 
     const ids = staged.map((call) => call.callId).sort();
-    for (const _ of [1, 2]) {
-      expect(record(repo)).toMatchObject({ status: 0 });
+    for (const time of ["first", "second"]) {
+      expect(record(repo), time).toMatchObject({ status: 0 });
       const lines = repo.read(LEDGER).trimEnd().split("\n");
       const imported = lines.map((line) => JSON.parse(line) as { callId: string });
       expect(imported.map(({ callId }) => callId).sort()).toEqual(ids);
@@ -177,7 +177,7 @@ describe("transcript accounting isolation", () => {
   it("keeps the ticket it started for when another is checked out meanwhile", async () => {
     const expected = await control();
     const { url } = await loopback((asked, index) => {
-      if (index === 0) repo.git("switch", "-qc", "agent/8-other");
+      if (index === 0) repo.git("switch", "-qc", "feature/8-other");
       return answer(asked);
     });
     const repo = transcriptRepo({ url, session: session(...TEXTS) });

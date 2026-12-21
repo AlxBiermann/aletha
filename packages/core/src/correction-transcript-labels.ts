@@ -64,13 +64,16 @@ export const TRANSCRIPT_STANDINGS = [
 ] as const;
 export type TranscriptStanding = (typeof TRANSCRIPT_STANDINGS)[number];
 
+/** What is known about one turn; `expected` is the class of a confirmed correction. */
+interface TurnLabel {
+  readonly standing: TranscriptStanding;
+  readonly expected: string | null;
+}
+
 /** The labels of every turn of the evaluated sessions, and the queue a replay may use. */
 export interface TranscriptLabelJoin {
-  /** By turn source; `expected` is the class of a confirmed correction. */
-  readonly turns: ReadonlyMap<
-    string,
-    { readonly standing: TranscriptStanding; readonly expected: string | null }
-  >;
+  /** By turn source. */
+  readonly turns: ReadonlyMap<string, TurnLabel>;
   /** Queue rows about no turn of the evaluated sessions. */
   readonly unmatched: number;
   /** The queue without any row about an evaluated session: all a request may be built from. */
@@ -125,10 +128,7 @@ function reviewsByTurn(
 }
 
 /** The label `review` gives with its queue row `row`; refuses a row that says otherwise. */
-function reviewed(
-  { label }: TranscriptReview,
-  row: Correction | undefined,
-): { standing: TranscriptStanding; expected: string | null } {
+function reviewed({ label }: TranscriptReview, row: Correction | undefined): TurnLabel {
   if (label === "ambiguous") return { standing: label, expected: null };
   if (row !== undefined && UNDECIDED.has(row.class))
     return { standing: "untriaged", expected: null };
@@ -143,6 +143,33 @@ function reviewed(
   return { standing: label, expected: recorded ? row.class : null };
 }
 
+/** The label of a turn from its own row, the row its review names (the same by default) and it. */
+function labelOf(
+  own: Correction | undefined,
+  named: Correction | undefined,
+  review: TranscriptReview | undefined,
+): TurnLabel {
+  if (review === undefined) {
+    if (own === undefined) return { standing: "absent", expected: null };
+    return { standing: UNDECIDED.has(own.class) ? "untriaged" : "unreviewed", expected: null };
+  }
+  if (review.entry !== null && named === undefined) {
+    throw conflict("a review names a queue row that is not there");
+  }
+  if (own !== undefined && own.class !== named?.class && !UNDECIDED.has(own.class)) {
+    throw conflict("two queue rows of one turn have different classes");
+  }
+  return reviewed(review, named);
+}
+
+/** `transcript:<harness>:<session>:turn:` of every session of `sessions`, each given once. */
+function sessionsGiven(sessions: readonly (readonly TranscriptCandidate[])[]): Set<string> {
+  const given = sessions.flatMap(([first]) => (first ? [sessionOf(first.source)] : []));
+  const evaluated = new Set(given);
+  if (evaluated.size < given.length) throw conflict("a session is given twice");
+  return evaluated;
+}
+
 /**
  * Joins `labels` to the turns of the evaluated `sessions`, by exact source, and takes every row
  * about one of these sessions out of the queue: rows with a source in them, rows a review names
@@ -154,42 +181,25 @@ export function joinTranscriptLabels(
   { entries, reviews }: TranscriptLabels,
   sessions: readonly (readonly TranscriptCandidate[])[],
 ): TranscriptLabelJoin {
+  const evaluated = sessionsGiven(sessions);
   const sources = sessions.flatMap((candidates) => candidates.map(({ source }) => source));
-  const turns = new Set(sources);
-  const given = sessions.flatMap(([first]) => (first ? [sessionOf(first.source)] : []));
-  const evaluated = new Set(given);
-  if (evaluated.size < given.length) throw conflict("a session is given twice");
   const rows = rowsBySource(entries);
-  const byTurn = reviewsByTurn(reviews, turns);
+  const byTurn = reviewsByTurn(reviews, new Set(sources));
   const rowOf = (source: string): Correction | undefined => {
     const row = rows.get(source);
     if (row === null) throw conflict("two queue rows share the source of a labelled turn");
     return row;
   };
   const about = new Set<string>();
-  const labelled = sources.map((source) => {
+  const turns = new Map<string, TurnLabel>();
+  for (const source of sources) {
     const own = rowOf(source);
     const review = byTurn.get(source);
-    const named = review?.entry == null ? own : rowOf(review.entry);
+    const named = rowOf(review?.entry ?? source);
     for (const row of [own, named]) if (row !== undefined) about.add(occurrenceOf(row.source).key);
-    if (review === undefined) {
-      const standing =
-        own === undefined ? "absent" : UNDECIDED.has(own.class) ? "untriaged" : "unreviewed";
-      return [source, { standing, expected: null }] as const;
-    }
-    if (review.entry !== null && named === undefined) {
-      throw conflict("a review names a queue row that is not there");
-    }
-    if (own !== undefined && own.class !== named?.class && !UNDECIDED.has(own.class)) {
-      throw conflict("two queue rows of one turn have different classes");
-    }
-    return [source, reviewed(review, named)] as const;
-  });
-  const matched = (row: Correction) =>
-    turns.has(row.source) || about.has(occurrenceOf(row.source).key);
-  return {
-    turns: new Map(labelled),
-    unmatched: entries.filter((row) => !matched(row)).length,
-    queued: entries.filter((row) => !matched(row) && !evaluated.has(sessionOf(row.source))),
-  };
+    turns.set(source, labelOf(own, named, review));
+  }
+  const unmatched = entries.filter(({ source }) => !about.has(occurrenceOf(source).key));
+  const queued = unmatched.filter(({ source }) => !evaluated.has(sessionOf(source)));
+  return { turns, unmatched: unmatched.length, queued };
 }

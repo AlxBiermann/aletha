@@ -381,9 +381,7 @@ describe("reject unbound transcript replay", () => {
   const good = record(sessions, labels, { screen: () => 0.9, classes: () => ["flaky-test"] });
   const at = (index: number, change: object): TranscriptRecordings => ({
     ...good,
-    recordings: good.recordings.map((one, i) =>
-      i === index ? { ...one, ...change } : one,
-    ) as never,
+    recordings: good.recordings.map((one, i) => (i === index ? { ...one, ...change } : one)),
   });
   const [screen, choice, ...rest] = good.recordings;
 

@@ -45,8 +45,8 @@ variant (#230) without touching K-2's contract. `collect --github` (#298) reads 
 
 L-1 (#1130; core: `packages/core/src/correction-github-context.ts`, queries and mapping in
 `correction-github-api.ts`) prepares review text for #230 as a pure read model. Only the explicit
-capture below writes it, and `collect --github` reads it as metadata only; no adviser call uses
-it yet. `parseCorrectionSnapshot` still refuses a `body`, a `diffHunk`, a `login` and
+capture below writes it, and only `collect --github` reads it: as metadata, and for the optional
+screening of [a collection](correction-loop.md), which is not calibrated yet and asks nothing. `parseCorrectionSnapshot` still refuses a `body`, a `diffHunk`, a `login` and
 `schema: 2`.
 
 - **Queries**: only the explicitly selected `CORRECTION_CONTEXT_PULLS_QUERY` and
@@ -133,9 +133,10 @@ and token boundary byte for byte. The capture asks no decision model; it only fe
   the schema-1 snapshot inside, without any request. A refusal names key paths (unknown keys as
   `<key>`, also a key holding `: ` or `.`), never a text; a file that is not JSON names only the
   position (also for schema 1,
-  whose parser excerpt could quote the file). Passing the file to a collection that asks the
-  decision model (#1136, #1137) can disclose the eligible text and hunks to the configured
-  provider.
+  whose parser excerpt could quote the file). Once the screening bands are calibrated
+  (#1225), passing the file to `collect` sends the text and hunk of each new eligible thread
+  start to the configured provider, one request per pull request ("Screening a collection" in
+  [correction-loop.md](correction-loop.md)); until then it sends nothing.
 
 ## Collecting the snapshot
 

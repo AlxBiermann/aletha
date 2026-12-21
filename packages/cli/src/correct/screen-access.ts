@@ -456,6 +456,21 @@ export function trustedRepository<P extends Policy>(
   return repo === null ? refusal(texts.origin) : { top, git, repo, ...policies };
 }
 
+/** The opt-in of screening a collection: the capture's, whose text it may send. */
+const SCREENING: TrustPurpose<Policy> = { ...CAPTURE, verb: "screen" };
+
+/**
+ * The trusted policy a `correct collect` in `cwd` may ask its decision model with, or null when it
+ * may not: `trustedRepository` with any `decisionModel`, then access to that model
+ * (`decisionAccess`, which sends nothing). Null is no fault: the collection then does what it does
+ * without a decision model.
+ */
+export function screeningPolicy(cwd: string, env: Env): Policy | null {
+  const trusted = trustedRepository(cwd, env, SCREENING);
+  if ("refused" in trusted || "skipped" in decisionAccess(trusted.policy, env)) return null;
+  return trusted.policy;
+}
+
 /**
  * Whether a capture may run from `cwd` in `env`, checked in this order before anything is
  * requested: `trustedRepository` with any `decisionModel`; `--repo` naming the policy's

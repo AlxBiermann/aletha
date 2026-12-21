@@ -6,10 +6,12 @@ import {
   DISMISSED,
   EVIDENCE_ROOTS,
   GITHUB_SIGNAL_PREFIXES,
+  SCREENING_CALIBRATION,
   SIGNAL_PREFIXES,
   UNCLASSIFIED,
   awaitingTriage,
   collectCorrections,
+  collectCorrectionsWithUntagged,
   formatCorrectionIssue,
   githubRepo,
   isIsoDate,
@@ -21,7 +23,16 @@ import {
   serializeCorrection,
   unenforcedClasses,
 } from "@aletha/core";
-import type { AddedReview, CollectResult, CollectScope, Correction } from "@aletha/core";
+import type {
+  AddedReview,
+  CollectResult,
+  CollectScope,
+  CollectedCommit,
+  CommitHistory,
+  Correction,
+  ScreeningAct,
+  ScreeningCalibration,
+} from "@aletha/core";
 import { readGithubSignals } from "./github.ts";
 import type { GithubSignals, OriginRepo } from "./github.ts";
 import { lookupPath } from "./propose-paths.ts";
@@ -35,6 +46,9 @@ import {
   runGit,
 } from "./queue.ts";
 import type { Queue } from "./queue.ts";
+import { screeningPolicy } from "./screen-access.ts";
+import { screenSignals } from "./screen.ts";
+import type { Screened } from "./screen.ts";
 
 /** The branch whose history `collect` reads. */
 const BRANCH = "main";
@@ -59,11 +73,22 @@ function repoRelative(root: string, path: string): string | null {
   return rel === "" || rel.startsWith("..") || isAbsolute(rel) ? null : rel.split(sep).join("/");
 }
 
-/** Appends `entries` to the queue whose text is `existing`; a failed write is a refusal. */
+/**
+ * Appends `entries` to the queue whose text was `existing` when it was read; a queue that holds
+ * another text by now, or a failed write, is a refusal.
+ */
 function append(queue: Queue, existing: string, entries: readonly Correction[]): void {
+  const unchanged = () => {
+    if (readQueue(queue, WRITES).text === existing) return;
+    throw new CorrectFailure([
+      `correct: ${queue.shown} changed while this command ran; nothing written`,
+      "fix: run the command again",
+    ]);
+  };
   try {
-    publishQueue(queue.path, existing, entries);
+    publishQueue(queue.path, existing, entries, unchanged);
   } catch (error) {
+    if (error instanceof CorrectFailure) throw error;
     throw new CorrectFailure([
       `correct: cannot write ${queue.shown}: ${error instanceof Error ? error.message : String(error)}`,
     ]);
@@ -169,7 +194,20 @@ function reviewsAddedOn(
     }));
 }
 
-function collect({ since, file, github: snapshotFile }: CollectOptions): void {
+/** What one `collect` works on, checked before git history is read. */
+interface Collecting {
+  readonly root: string;
+  readonly since: string;
+  readonly queue: Queue;
+  /** The queue as read: published over nothing else. */
+  readonly text: string;
+  readonly entries: readonly Correction[];
+  readonly scope: CollectScope;
+  readonly signals: GithubSignals | null;
+}
+
+/** The checked date, queue, origin and snapshot of `options`. */
+function collecting({ since, file, github: snapshotFile }: CollectOptions): Collecting {
   if (!isIsoDate(since)) {
     throw new CorrectFailure([
       `correct collect: --since must be a YYYY-MM-DD date, got ${JSON.stringify(since)}`,
@@ -184,12 +222,56 @@ function collect({ since, file, github: snapshotFile }: CollectOptions): void {
   const signals = githubSignals(snapshotFile, since, root, github);
   // The queue itself holds the text of collected comments: scanning it would collect them again.
   const skipPaths = new Set([CORRECTIONS_PATH, repoRelative(root, queue.path) ?? CORRECTIONS_PATH]);
-  const fromGit = collectFromHistory(root, since, { github, skipPaths });
-  const candidates = [...fromGit.entries, ...(signals?.entries ?? [])];
+  return { root, since, queue, text, entries, scope: { github, skipPaths }, signals };
+}
+
+/** The signals of git history and of the snapshot, and what screening changes about them. */
+interface Found extends Screened {
+  readonly git: CollectResult;
+  readonly github: readonly Correction[];
+}
+
+const UNSCREENED: Screened = { omissions: [], additions: [], notes: [] };
+const UNCALIBRATED =
+  "correct collect: screening not calibrated: the decision model is not asked, every signal is kept";
+
+/**
+ * Reads the signals and, when the trusted policy names a decision model this run can reach,
+ * screens them. Without calibrated bands an answer could change nothing, so nothing is sent.
+ */
+async function find(run: Collecting, calibration: ScreeningCalibration): Promise<Found> {
+  const { root, since, scope, entries, signals } = run;
+  const github = signals?.entries ?? [];
+  const policy = screeningPolicy(process.cwd(), process.env);
+  if (policy === null || !calibration.calibrated) {
+    const notes = policy === null ? [] : [UNCALIBRATED];
+    return { git: collectFromHistory(root, since, scope), github, ...UNSCREENED, notes };
+  }
+  const { commits, history } = historyOf(root, scope);
+  const { untagged, ...fromGit } = collectCorrectionsWithUntagged(commits, since, history, scope);
+  const input = {
+    queued: entries,
+    signals: [...fromGit.entries, ...github],
+    commits: untagged,
+    pulls: signals?.pulls ?? [],
+  };
+  const asked = { cwd: root, env: process.env, policy, calibration };
+  return { git: fromGit, github, ...(await screenSignals(input, asked)) };
+}
+
+async function collect(options: CollectOptions, calibration: ScreeningCalibration): Promise<void> {
+  const run = collecting(options);
+  const { queue, text, entries, since, signals } = run;
+  const found = await find(run, calibration);
+  for (const note of found.notes) console.error(note);
+  const omitted = new Set(found.omissions.map(({ source }) => source));
+  const kept = found.github.filter(({ source }) => !omitted.has(source));
+  const candidates = [...found.git.entries, ...found.additions, ...kept];
   const added = newCorrections(entries, candidates);
   append(queue, text, added);
   const queued = candidates.length - added.length;
-  printCollected(queue, since, { signals, skipped: fromGit.skipped, added, queued });
+  const { omissions } = found;
+  printCollected(queue, since, { signals, skipped: found.git.skipped, added, omissions, queued });
 }
 
 /**
@@ -202,6 +284,15 @@ export function collectFromHistory(
   since: string,
   scope: CollectScope,
 ): CollectResult {
+  const { commits, history } = historyOf(root, scope);
+  return collectCorrections(commits, since, history, scope);
+}
+
+/** The commits of `main` in the repository at `root`, oldest first, and the reader of each. */
+function historyOf(
+  root: string,
+  scope: CollectScope,
+): { readonly commits: CollectedCommit[]; readonly history: CommitHistory } {
   const ref = `refs/heads/${BRANCH}`;
   if (git(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], root, true) === null) {
     throw new CorrectFailure([`correct collect: no branch ${BRANCH} in this repository`]);
@@ -246,7 +337,7 @@ export function collectFromHistory(
     ) ?? "";
   const commits = parseCommitLog(log ?? "");
   const addedReviews = reviewsAddedOn(ref, root, scope.roots ?? EVIDENCE_ROOTS);
-  return collectCorrections(commits, since, { diff: diffOf, addedReviews }, scope);
+  return { commits, history: { diff: diffOf, addedReviews } };
 }
 
 /** The `--github` input: `null` without the option; a refusal is a `CorrectFailure`. */
@@ -267,18 +358,23 @@ interface Collected {
   readonly signals: GithubSignals | null;
   readonly skipped: readonly string[];
   readonly added: readonly Correction[];
+  /** Review starts screening left out: neither added nor counted as queued. */
+  readonly omissions: readonly ScreeningAct[];
   readonly queued: number;
 }
 
 /**
  * Prints the snapshot line (with `--github`), the `skipped …` lines, one `+ <class> <source>` line
- * per added entry and the summary line, which counts the GitHub kinds only with `--github`.
+ * per added entry, one `omitted …` line per review start left out and the summary line, which counts the GitHub kinds only with `--github`.
  */
 function printCollected(queue: Queue, since: string, collected: Collected): void {
-  const { signals, skipped, added, queued } = collected;
+  const { signals, skipped, added, omissions, queued } = collected;
   if (signals !== null) console.log(signals.line);
   for (const line of skipped) console.log(`skipped ${line}`);
   for (const entry of added) console.log(`+ ${entry.class} ${entry.source}`);
+  for (const { source, probability } of omissions) {
+    console.log(`omitted ${source} p=${String(probability)}: the model's clear no, not queued`);
+  }
   const kinds =
     signals === null ? SIGNAL_PREFIXES : { ...SIGNAL_PREFIXES, ...GITHUB_SIGNAL_PREFIXES };
   console.log(
@@ -312,21 +408,40 @@ function report({ file }: { readonly file?: string | undefined }): void {
   }
 }
 
-/** Runs one `correct` action; prints a refusal to stderr and returns the exit code. */
+/** Prints the refusal `error` and returns its exit code; any other error is rethrown. */
+function refused(error: unknown): number {
+  if (!(error instanceof CorrectFailure)) throw error;
+  for (const line of error.lines) console.error(line);
+  return 1;
+}
+
+/** Runs `correct add` or `report`; prints a refusal to stderr and returns the exit code. */
 export function runCorrect(
   ...action:
     | [kind: "add", options: AddOptions]
-    | [kind: "collect", options: CollectOptions]
     | [kind: "report", options: { readonly file?: string | undefined }]
 ): number {
   try {
     if (action[0] === "add") add(action[1]);
-    else if (action[0] === "collect") collect(action[1]);
     else report(action[1]);
     return 0;
   } catch (error) {
-    if (!(error instanceof CorrectFailure)) throw error;
-    for (const line of error.lines) console.error(line);
-    return 1;
+    return refused(error);
+  }
+}
+
+/**
+ * Runs `correct collect`; prints a refusal to stderr and returns the exit code. `calibration` is
+ * the shipped one except in a test.
+ */
+export async function runCollect(
+  options: CollectOptions,
+  calibration: ScreeningCalibration = SCREENING_CALIBRATION,
+): Promise<number> {
+  try {
+    await collect(options, calibration);
+    return 0;
+  } catch (error) {
+    return refused(error);
   }
 }

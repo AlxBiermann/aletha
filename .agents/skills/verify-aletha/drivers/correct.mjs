@@ -1,5 +1,6 @@
 // Driver of features/correct.md: `aletha correct add|check|collect|report`. Contract: ../SKILL.md.
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
 import {
   copyFileSync,
   existsSync,
@@ -8,6 +9,7 @@ import {
   readdirSync,
   writeFileSync,
 } from "node:fs";
+import { createServer } from "node:http";
 import { join } from "node:path";
 import {
   BIN,
@@ -35,6 +37,8 @@ export const fixtures = [
   "corrections/reviews/.aletha/evidence/173/review.json",
   "corrections/github/snapshot.json",
   "corrections/github/.aletha/policy.json",
+  "corrections/screening/review-snapshot.json",
+  "decide/doctor-policy.json",
   LOCAL_POLICY,
 ];
 
@@ -343,7 +347,79 @@ function driveLocalFolder() {
   );
 }
 
-export default function drive() {
+/**
+ * An opted-in repository whose loopback model could be reached, with an untagged comment on
+ * `main` and a private capture of review starts: without calibrated bands `collect` asks nothing,
+ * queues every deterministic signal, no untagged comment, and says why on stderr.
+ */
+async function driveUncalibratedScreening() {
+  const requests = [];
+  const server = createServer((req, res) => {
+    requests.push(req.url);
+    res.writeHead(500).end();
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  try {
+    const dir = makeTempDir();
+    const read = (path) => JSON.parse(readFileSync(join(FIXTURES, path), "utf8"));
+    const baseUrl = `http://127.0.0.1:${server.address().port}`;
+    const policy = {
+      ...read("decide/doctor-policy.json"),
+      board: { repo: "acme/widgets" },
+      decisionModel: { provider: "local", model: "kev-latest", baseUrl },
+    };
+    initRepo(dir, [OWNER_MARKER, "capture.json"]);
+    for (const folder of [".aletha", "src"]) mkdirSync(join(dir, folder));
+    commitAt(dir, "feat: names", "2026-11-14T10:00:00Z", {
+      ".aletha/policy.json": JSON.stringify(policy),
+      "src/app.js": "// temporary until the names settle\nexport {};\n",
+    });
+    git(["update-ref", "refs/remotes/origin/main", "HEAD"], dir);
+    git(["remote", "add", "origin", "git@github.com:acme/widgets.git"], dir);
+    writeFileSync(
+      join(dir, "capture.json"),
+      JSON.stringify(read("corrections/screening/review-snapshot.json")),
+    );
+    const args = ["correct", "collect", "--since", "2026-11-10", "--github", "capture.json"];
+    // No CI, gate or proof variable: each of them turns screening off before this state shows.
+    const env = { PATH: ENV.PATH, HOME: dir, ALETHA_HOME: join(dir, "state"), NO_COLOR: "1" };
+    const child = spawn(process.execPath, [BIN, ...args], { cwd: dir, env });
+    let out = "";
+    let err = "";
+    child.stdout.setEncoding("utf8").on("data", (text) => (out += text));
+    child.stderr.setEncoding("utf8").on("data", (text) => (err += text));
+    await once(child, "close");
+    console.log(
+      `## a reachable model without calibrated bands is not asked\n$ aletha ${args.join(" ")}`,
+    );
+    process.stdout.write(out + err);
+    const pull = "https://github.com/acme/widgets/pull";
+    const sources = ["7", "8#pullrequestreview-3001"]
+      .concat([4001, 4002, 4003].map((id) => `8#discussion_r${id}`))
+      .concat([4101, 4102].map((id) => `12#discussion_r${id}`));
+    const expected = [
+      "github snapshot: acme/widgets from 2026-11-01, fetched 2026-11-23T12:00:00Z",
+      ...sources.map((source) => `+ unclassified ${pull}/${source}`),
+      `correct collect: 7 entries added to .aletha/corrections.jsonl (${GITHUB_COUNTS(1, 1, 5)}), 0 already queued; main since 2026-11-10`,
+      "",
+    ].join("\n");
+    const note =
+      "correct collect: screening not calibrated: the decision model is not asked, every signal is kept\n";
+    if (child.exitCode !== 0 || out !== expected || err !== note || requests.length !== 0) {
+      throw new DriveFailure(
+        `not calibrated: exit ${child.exitCode}, ${requests.length} request(s), ${JSON.stringify(out + err)}`,
+      );
+    }
+    console.log("exit 0; stub saw no request\nok\n");
+  } finally {
+    const closed = once(server, "close");
+    server.close();
+    await closed;
+  }
+}
+
+export default async function drive() {
   withFixtures(
     [
       "corrections/queue",
@@ -541,4 +617,5 @@ export default function drive() {
       driveLocalFolder();
     },
   );
+  await driveUncalibratedScreening();
 }

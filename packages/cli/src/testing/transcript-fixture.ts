@@ -19,6 +19,7 @@ import { createServer } from "node:http";
 import type { ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { format } from "node:util";
 import { initScratchGit } from "../../../../fixtures/git/scratch.ts";
 
 export const CACHE = ".aletha/.cache/corrections";
@@ -98,7 +99,7 @@ export function transcriptRepo({ url, session, queue = ROWS, policy, branch }: S
   };
   initScratchGit({ cwd: tree, env, branch: "main", quiet: true });
   const decisionModel = { provider: "local", model: ALIAS, baseUrl: url };
-  const own = { board: { repo: "acme/widgets" }, protectedPaths: [POLICY], branchPrefix: "agent/" };
+  const own = { board: { repo: "acme/widgets" }, protectedPaths: [POLICY] };
   write(POLICY, JSON.stringify({ ...BASE_POLICY, ...own, decisionModel, ...policy }));
   write(".gitignore", ".aletha/.cache/\n");
   if (queue !== null) write(QUEUE, queue);
@@ -107,10 +108,47 @@ export function transcriptRepo({ url, session, queue = ROWS, policy, branch }: S
   git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "base");
   git("update-ref", "refs/remotes/origin/main", "HEAD");
   git("remote", "add", "origin", "git@github.com:acme/widgets.git");
-  git("switch", "-qc", branch ?? "agent/7-transcript");
+  git("switch", "-qc", branch ?? "feature/7-transcript");
   if (session !== undefined) write(`${CACHE}/${SESSION}`, session, 0o600);
   const read = (path: string) => readFileSync(join(tree, path), "utf8");
   return { home, tree, env, git, write, read, staged: () => stagedCalls(tree) };
+}
+
+/** Commits `files` on `main`, as merged and fetched, and returns to the ticket branch; the SHA. */
+export function mergeOnMain(
+  { git, write }: ReturnType<typeof transcriptRepo>,
+  message: string,
+  files: Readonly<Record<string, string>>,
+): string {
+  const branch = git("branch", "--show-current");
+  git("switch", "-q", "main");
+  for (const [path, text] of Object.entries(files)) write(path, text);
+  git("add", "-A");
+  git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", message);
+  git("update-ref", "refs/remotes/origin/main", "HEAD");
+  const sha = git("rev-parse", "HEAD");
+  git("switch", "-q", branch);
+  return sha;
+}
+
+/** Runs `action` in this process as in the repository: its working directory, environment, output. */
+export async function inRepo(
+  { tree, env }: { readonly tree: string; readonly env: NodeJS.ProcessEnv },
+  action: () => Promise<number>,
+) {
+  const out = { stdout: "", stderr: "" };
+  const before = { cwd: process.cwd(), env: process.env, log: console.log, error: console.error };
+  console.log = (...values: unknown[]) => void (out.stdout += `${format(...values)}\n`);
+  console.error = (...values: unknown[]) => void (out.stderr += `${format(...values)}\n`);
+  process.chdir(tree);
+  process.env = env;
+  try {
+    return { code: await action(), ...out };
+  } finally {
+    process.env = before.env;
+    process.chdir(before.cwd);
+    Object.assign(console, { log: before.log, error: before.error });
+  }
 }
 
 /** Every staged call as parsed JSON, by dispatch time; the raw text goes to no one. */

@@ -6,7 +6,7 @@ covers:
   - "packages/cli/src/testing/screen-replay-fixture.ts"
   - "packages/cli/src/testing/screen-replay-score.ts"
   - "fixtures/corrections/screening/**"
-last_verified: 2026-12-20
+last_verified: 2026-12-21
 status: verified
 ---
 
@@ -292,7 +292,7 @@ exits 1 naming `ALETHA_HOME`, and `git status --porcelain` stays empty after eve
   a quote the line leaves open), whitespace after a line marker, block lines only below an added
   opener, and nothing below an added line that opens a multi-line string, heredoc, YAML block
   scalar or Markdown fence; one opened on an unchanged line it cannot see.
-  `collect` does not call it, so no command changes; inline synthetic diffs in
+  `collect` calls it only with calibrated bands (below); inline synthetic diffs in
   `packages/core/src/correction-untagged.test.ts` cover it, and the `correct` drive ran again
   unchanged.
 - The screening request is core-only (#1131): `buildScreeningBatches`
@@ -304,9 +304,23 @@ exits 1 naming `ALETHA_HOME`, and `git status --porcelain` stays empty after eve
   Queued sources (any class), a source repeated with other text (a blank copy too) or in another
   group, an untagged comment on a deterministic entry's source and a review start without
   exactly one `review comment` entry never get a question; a group larger than
-  `SCREENING_REQUEST_MAX_BYTES` is bypassed whole. No command calls it; inline cases in
+  `SCREENING_REQUEST_MAX_BYTES` is bypassed whole. Inline cases in
   `packages/core/src/correction-screen-request.test.ts` cover it, and the `correct` drive ran
   again unchanged.
+- Screening a collection is wired but not calibrated (#1134, #1136, #1137): `readScreeningBatch`
+  (`packages/core/src/correction-screen-result.ts`) changes nothing without bands, and
+  `SCREENING_CALIBRATION` ships none, so `collect` asks no model. A run that could reach the
+  policy's model prints
+  `correct collect: screening not calibrated: the decision model is not asked, every signal is kept`
+  on stderr; any other run (no or an untrusted model, no access, CI, the gate, a proof, local task
+  mode) prints what it always did. With bands, which only a test injects, `screen.ts` sends one
+  request per commit with new untagged comments, then one per agent pull request with captured
+  review starts; a clear yes adds the untagged row after the git entries, a clear no prints
+  `omitted <source> p=<p>: the model's clear no, not queued`, and a group without a whole answer
+  keeps every signal (`<group> not screened: <reason>`). The queue is written only while its text
+  is the one read. The `correct` drive shows the shipped state against a loopback stub that must
+  see no request; `collect-screen.test.ts`, `collect-review-screen.test.ts` and
+  `packages/core/src/correction-screen-result.test.ts` cover the bands. Calibrating is #1225.
 - The screening evaluation is offline and test-only (#1132): `pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/screen-replay.test.ts --reporter=verbose`
   prints `screening replay: reviews=0 lines=62 proxies=17 synthetic=8 groups dev=14 held-out=8`,
   the inventory, one count row per family, stratum, split and trial band of `readNoul`
@@ -363,7 +377,8 @@ exits 1 naming `ALETHA_HOME`, and `git status --porcelain` stays empty after eve
   already normalized session (schema 1, a harness name, a UUID v4 pseudonym, 1 to 512 turns) and
   yield one candidate per human turn with only the immediately preceding agent turn's text, and a
   local `transcript:<harness>:<session>:turn:<turn>` source. Format, limits and privacy boundary:
-  `docs/architecture/correction-loop.md`. No command reads a session or calls either; inline
+  `docs/architecture/correction-loop.md`. Only `correct transcript` reads one (map
+  `correct-transcript.md`); inline
   synthetic sessions in `packages/core/src/correction-transcript.test.ts` cover it, and the
   `correct` drive ran again unchanged.
 - Transcript advice is core-only too (#1147): `transcriptScreens`, `readTranscriptScreen` and
@@ -377,21 +392,25 @@ exits 1 naming `ALETHA_HOME`, and `git status --porcelain` stays empty after eve
   read before the run, and a class both orders agree on is a proposal to show, never the row's
   class. Every complete request, model and escapes included, takes at most
   `TRANSCRIPT_REQUEST_MAX_BYTES` (8,192 UTF-8 bytes); a larger one is not sent: an unsent screen
-  yields no row, an unsent class batch keeps the row. No command calls them; synthetic cases in
+  yields no row, an unsent class batch keeps the row. `correct transcript` calls them; synthetic cases in
   `packages/core/src/correction-transcript-advice.test.ts` cover it, and the `correct` drive ran
   again unchanged.
-- The private session input is a read-only preparation without a command (#1149):
+- The private session input is a read-only preparation (#1149):
   `prepareTranscriptInput` (`packages/cli/src/correct/transcript-input.ts`, exported by
   `packages/cli/src/index.ts`) takes explicit consent and one session basename ending in `.json`
   in `.aletha/.cache/corrections/`; checks the trusted opt-in of `screen-access.ts` with a local
   provider only (else `L-4 runs locally: set decisionModel.provider to "local"`) before any
   private read; reads the standard queue (no alias, missing as empty) with the shared reader;
   opens the untracked, ignored, owner-only session once (`transcript-file.ts`) within 1,048,576
-  bytes; and releases one frozen snapshot of work tree, policy, queue revision and entries, and
+  bytes; and releases one frozen snapshot of work tree, policy, queue (revision, identity, entries) and
   candidates. Lifecycle and trust: `docs/architecture/correction-loop.md`, "Private session
-  input". Nothing calls it; scratch repositories in
+  input". `correct transcript` calls it; scratch repositories in
   `packages/cli/src/correct/transcript-input.test.ts` cover it under file, environment and
   network traps, and the `correct` drive ran again unchanged.
+- `add`, `collect` and `correct transcript` write the queue through one `publishQueue`
+  (`packages/cli/src/correct/queue.ts`, #1151): a new temp file beside the queue, its mode kept,
+  renamed over it. `add` and `collect` now refuse when the queue's text changed since they read it
+  (`correct: <file> changed while this command ran; nothing written`).
 - Tests of a killed check wait on the process through a FIFO, not a timer; see the
   `correct-propose` feature's gotcha (#407).
 - History keeps the evidence root of its time: review records count and comments are skipped

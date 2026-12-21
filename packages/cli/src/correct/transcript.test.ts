@@ -94,7 +94,7 @@ async function correct({ tree, env }: Pick<Repo, "tree" | "env">, ...args: strin
     process.env = env;
     process.exitCode = 0;
     await createProgram().parseAsync(["node", "aletha", "correct", ...args]);
-    code = Number(process.exitCode);
+    code = process.exitCode;
   } catch (error) {
     if (error !== exit) throw error;
   } finally {

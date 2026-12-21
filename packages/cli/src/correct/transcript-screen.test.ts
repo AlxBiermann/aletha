@@ -291,7 +291,9 @@ describe("separate transcript failures", () => {
     if (asked.step === "class") return classed(asked, "missing-evidence");
     return screened({ "Maybe.": 0.5, "Fine.": 0.2 }[asked.human] ?? 0.9);
   };
-  type Reply = { answers: Record<string, unknown> };
+  interface Reply {
+    answers: Record<string, unknown>;
+  }
   const broken: [string, (asked: Asked) => transcripts.Answer | Promise<never>, string][] = [
     ["HTTP failure", () => ({ status: 503, text: REPEATED }), "HTTP 503"],
     ["invalid JSON", () => ({ status: 200, text: `{"${REPEATED}` }), "invalid JSON"],

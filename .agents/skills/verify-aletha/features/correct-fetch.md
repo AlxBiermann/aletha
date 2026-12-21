@@ -6,7 +6,7 @@ covers:
   - "packages/cli/src/correct/index.ts"
   - "packages/cli/src/github/snapshot-fetch*"
   - "fixtures/corrections/api/**"
-last_verified: 2026-12-20
+last_verified: 2026-12-21
 status: verified
 ---
 
@@ -26,8 +26,8 @@ status: verified
   GitHub API and nothing to a decision model, whatever `decisionModel` the policy names;
   `correct suggest` (#1105, map `correct-suggest.md`) asks the decision model through the
   `decide` entry and never reads a GitHub token or calls GitHub. The help of `fetch` names both
-  halves: the only `correct` command that calls GitHub, and `correct suggest` as the only one
-  that asks the decision model.
+  halves: the only `correct` command that calls GitHub, and `correct suggest` and
+  `correct transcript` (map `correct-transcript.md`) as the ones that ask the decision model.
 - The network boundary is the one of `metrics fetch`, through the client in
   `packages/cli/src/github/`: the token comes from `GITHUB_TOKEN`, else `GH_TOKEN`, and goes only
   into the `Authorization` header of requests to the origin of `--api-url`; never `gh`, never
@@ -193,3 +193,9 @@ asked.
   work-tree path that ends in a space; and refuse a protected glob too large to match as
   unprotected. The `fetch-context.test.ts` cases and the `correct-fetch` drive ran again
   unchanged.
+- #1196 added the `correct transcript` subcommand and the screening help of `collect` to
+  `packages/cli/src/correct/index.ts`, and to `screen-access.ts` the work-tree check without a
+  policy (`privateWorkTree`, for the transcript replay) and `screeningPolicy`, the capture's trust
+  checks without its GitHub target. The capture's order, texts and requests are unchanged, and the
+  `correct-fetch` drive ran again unchanged. `collect --github` now also hands the captured texts
+  to screening, which asks nothing until its bands are calibrated (map `correct.md`).
