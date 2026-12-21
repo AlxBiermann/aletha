@@ -1,42 +1,43 @@
 ---
 covers:
   - src/App.jsx
-  - src/styles.css
   - src/main.jsx
-last_verified: 2026-11-26
+  - src/styles.css
+  - index.html
+last_verified: 2026-12-21
 status: verified
 ---
 
 # Dark mode
 
+Light is the background `rgb(255, 255, 255)` with the text colour `rgb(26, 26, 26)`; dark is
+the background `rgb(26, 26, 26)` with the text colour `rgb(240, 240, 240)`.
+
 ## Sub-features
 
-- On a fresh browser profile the checkbox `Dark mode` is unchecked and the page is light: the root
-  element `html` has the background `rgb(255, 255, 255)` and the text colour `rgb(26, 26, 26)`.
-- Checking `Dark mode` makes the page dark: `html` gets the background `rgb(26, 26, 26)` and the
-  text colour `rgb(240, 240, 240)`.
-- The setting is kept in the browser: after a reload the box is still checked and the page still
-  dark.
-- Unchecking it makes the page light again, and that too survives a reload.
+- A first visit is light, with the box "Dark mode" unchecked.
+- Checking the box turns the page dark.
+- The page is still dark, and the box checked, after a reload.
+- Unchecking the box turns the page light.
+- The page is still light, and the box unchecked, after a reload.
 
 ## How to get to it (user POV)
 
-Open the app's address. At the bottom of the page is a checkbox labelled `Dark mode`; checking it
-switches the whole page to light text on a dark background.
+Open the app. The checkbox "Dark mode" is below the todos; click it to switch.
 
 ## Driving it with aletha verify
 
-`drivers/dark-mode.mjs` opens the app, asserts the checkbox is unchecked and reads the computed
-`background-color` and `color` of `html` (light). It clicks the checkbox, asserts it is checked and
-the colours are the dark ones, saves the screenshot `dark-mode-on`, reloads and asserts both
-again. It clicks the checkbox again, asserts unchecked and the light colours, reloads and asserts
-them once more. The colours are compared with the whole trimmed output of `style`. Last it
-asserts the console has no error.
+`aletha verify drive dark-mode` checks the box, reloads, unchecks it and reloads again. In each of
+the five states it asserts the checkbox and both colours of `html`. Before each reload the counter
+stands at 1 and after it at 0, which shows that the page did load again. It ends light and
+unchecked with no error in the console, and saves the screenshots `dark-mode-on` and
+`dark-mode-off`, each taken after the reload.
 
 ## Gotchas
 
-- The colours are set by the rule `:root.dark` in `src/styles.css`, on the `html` element; `body`
-  answers `rgba(0, 0, 0, 0)` in both states, so the driver reads `html`.
-- The setting lives in `localStorage` under the key `dark-mode` (`on`/`off`). Only `reload` keeps
-  it; a second `open` starts a fresh profile and is light again, which says nothing about the app.
-- `style` prints the computed value (`#1a1a1a` is printed `rgb(26, 26, 26)`).
+- `src/styles.css` sets the colours on the root element: read them from `html`, not from `body`.
+- React applies the stored setting in an effect after it rendered. The driver clicks the counter
+  after each load before it reads the state: React has run the effects of the load by the time it
+  handles the click.
+- The setting is in `localStorage` under `dark-mode` (`on` or `off`). A second `open` starts an empty
+  browser profile and loses it; only `reload` shows that it was kept.

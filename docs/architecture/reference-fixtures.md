@@ -404,6 +404,28 @@ keep the app and smoke contract but use [native manifests](#fixtures-outside-jav
   `uv sync --frozen --no-install-workspace --no-build` there, then
   `node packages/cli/src/bin.ts verify drive <feature> --skill fixtures/verify-generated/python-web/verify-reference-app --root <copy>`.
   The drives run locally. CI checks the recorded passes without installing the fixture.
+- **Generated verify skills: Go, Rust and PHP** (#848, #852, #854).
+  `fixtures/verify-generated/go-web/verify-reference-app/`, `…/rust-web/verify-reference-app/` and
+  `…/php-web/verify-reference-app/` each record four drives: the counter, the todos and the dark
+  mode in Chromium, and the stack's `health` with Node's `fetch`, which reads status, content type
+  and body and sees a `POST` refused with 405. A cold run on each stack found the launch, the ready
+  line and the route from the repository and the generator as it was after #1172, so there is no
+  Go, Rust or PHP reference file. Each skill launches what the fixture's `smoke.mjs` launches, on a
+  free loopback port: `go run -mod=readonly ./cmd/web -addr 127.0.0.1:0`,
+  `cargo run --locked --quiet -p reference-web` and `php -S 127.0.0.1:0 -t public`. `go run` starts
+  the server as a child; the runner stops both, since it signals the process group. The doctors only
+  read: Go's lists the packages with `GOPROXY=off`, so a missing module is reported and not
+  downloaded; Rust's compares the build's stamp `target/debug/reference-web.d` with the sources and
+  checks the toolchain and crates offline; PHP's reads `composer install --dry-run`. On fresh copies,
+  the todo drive fails without the page's guard against empty todos and `health` fails without the
+  route. To drive one, copy the fixture's tracked files to `<copy>`, run its install there
+  (`go mod download`, `cargo build --locked` or `composer install --no-scripts`), then
+  `node packages/cli/src/bin.ts verify drive <feature> --skill fixtures/verify-generated/<fixture>/verify-reference-app --root <copy>`.
+  The drives run locally. CI checks the recorded passes without a toolchain.
+- **List rows** (#1172). The generator's `references/web.md` gives a function that reads every row
+  of a list and fails on a line it cannot read. The skills that read rows with the pattern before
+  it, which skipped a row with a state, a name or only children, were generated again from step 1:
+  Vite/React, Next.js, Electron and Python. Angular, Solid and Vue compare every `listitem` line.
 
 ## Fixtures outside JavaScript
 

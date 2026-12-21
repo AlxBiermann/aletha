@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "feature": "electron-version",
+  "verdict": "ok",
+  "date": "2026-12-21",
+  "aletha": "0.1.0",
+  "files": {
+    "app.mjs": "d4c47eaba19725918573115f8d776875f2568095041f500538afcca79a834f9d",
+    "drivers/electron-version.mjs": "1b25e6ec4c4fe31b1f80db8378a07766848802f24adfef144f837857ff0342c3",
+    "features/electron-version.md": "193552dc07a497f900431d221066c4c65b405f27abf5f443979174d2be5fc240"
+  }
+}
