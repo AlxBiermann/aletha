@@ -155,7 +155,9 @@ session that is not open is no error; a failed close fails the step `stop` when 
 none), and removes the temp dirs; the session's output directory stays as the evidence.
 `--timeout <seconds>` (default 300 for `drive` and 30 for `doctor`, #1207: a doctor starts no app, so one that hangs should not hold a session for five minutes) bounds the whole run with an `AbortSignal.timeout`, no timer
 of its own: at the budget every group is killed and the run fails with
-`✖ timeout: no verdict after <s> s`. SIGINT, SIGTERM and SIGHUP kill the groups, close the
+`✖ timeout: no verdict after <s> s`. The seven doctors under `fixtures/verify-generated/` only read
+files, and Python's also runs `uv sync … --check`; on 2026-12-22 each ended in under 2 s on an
+installed app (macOS, Electron without its binary, Angular without a build). SIGINT, SIGTERM and SIGHUP kill the groups, close the
 browser session once a `drive web` call used it (the same `aletha drive web close`, synchronous in
 the handler) and remove the temp dirs before the signal is raised again (#523).
 
