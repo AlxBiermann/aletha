@@ -76,7 +76,7 @@
       "max-lines": [810]
     },
     "packages/cli/src/init/setup/run.test.ts": {
-      "max-lines": [1163]
+      "max-lines": [1159]
     },
     "packages/cli/src/metrics/fetch.test.ts": {
       "max-lines": [722]
@@ -91,7 +91,7 @@
       "max-lines": [667]
     },
     "packages/core/src/init-hooks.test.ts": {
-      "max-lines": [716]
+      "max-lines": [699]
     },
     "packages/core/src/repo-signals.test.ts": {
       "max-lines": [787]
