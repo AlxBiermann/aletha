@@ -31,16 +31,11 @@ import {
   GithubApi,
   GithubFailure,
   RateLimited,
+  TransientFailure,
   planSnapshotFetch,
   writeSnapshotFile,
 } from "../github/index.ts";
-import type {
-  FetchFn,
-  GithubCaller,
-  Reply,
-  SnapshotFetchPlan,
-  TransientFailure,
-} from "../github/index.ts";
+import type { FetchFn, GithubCaller, Reply, SnapshotFetchPlan } from "../github/index.ts";
 import { fetchJobs, previousRuns } from "./jobs.ts";
 
 /** GitHub lists at most this many results of one `created` query. */
@@ -239,7 +234,10 @@ async function fetchRequiredChecks(api: GithubApi, plan: Plan): Promise<Required
   };
 }
 
-/** Reads the required checks into `progress`; returns the rate limit or budget that stopped it. */
+/**
+ * Reads the required checks into `progress`; returns the rate limit or budget that stopped it. A
+ * 5xx or no answer after the client's retries leaves them unread: the runs are worth keeping.
+ */
 async function readRequiredChecks(
   api: GithubApi,
   plan: Plan,
@@ -250,6 +248,7 @@ async function readRequiredChecks(
     return null;
   } catch (error) {
     if (error instanceof RateLimited) return error;
+    if (error instanceof TransientFailure) return null;
     throw error;
   }
 }
@@ -369,7 +368,8 @@ function jobsLines(
  * budget before the runs are complete, `stopAtRateLimit`. Either during the calls that come last,
  * for the required checks and the jobs, ends them: the snapshot keeps what they got, and the stop
  * is returned with it, as are the runs whose jobs call failed after the client's retries (kept
- * without jobs). A 5xx or no answer anywhere else fails the fetch.
+ * without jobs). A 5xx or no answer on the required checks leaves those out; anywhere else it
+ * fails the fetch.
  */
 async function fetchSnapshot(api: GithubApi, plan: Plan, previous: Progress["previous"]) {
   const progress: Progress = { pulls: null, runs: [], completeFrom: null, previous, reused: 0 };

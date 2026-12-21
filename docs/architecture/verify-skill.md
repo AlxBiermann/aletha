@@ -105,6 +105,10 @@ The first prints the counts, the second a Mermaid `stateDiagram-v2`. `map lint` 
 report the same findings and accept a map without a block. The block is part of the map, so editing
 it makes a recorded run stale.
 
+A misspelt fence (`aletha-state`, `Aletha-States`) and a block indented by four spaces are ordinary
+code to both lints, which say nothing; `map states` refuses such a map, so run it once after adding
+a block.
+
 Limits: the check judges the declared graph, never the code, and a machine that passes marks no
 feature verified. A trace is a question to the code: replay it there before calling it a bug. One
 machine per map, no guards, data or time, no rule over several steps; what a model leaves out
@@ -181,8 +185,9 @@ so one with credentials is left out and one line names the variable, never its v
 - Chromium reads the proxy variables on Linux only and takes no CA from the environment, so a page
   that needs the sandbox's CA needs it in the system's or the user's trust store.
 - `NO_PROXY` must name `127.0.0.1` and `localhost` when `HTTP_PROXY` is set. The runner does not
-  add them, and a client that obeys the proxy (curl, Playwright's `connectOverCDP` behind
-  `drive web attach`) otherwise sends its calls to the app there.
+  add them, and a client that obeys the proxy (curl, or a driver's own
+  Playwright `connectOverCDP` on an `http:` address) otherwise sends its calls to the app there.
+  `aletha drive web open` and `attach` do not need it.
 - Node's own `fetch` reads the proxy variables only with `NODE_USE_ENV_PROXY=1`, which does not
   pass: an app that needs it gets it in the `env` of `ctx.start`.
 

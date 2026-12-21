@@ -10,8 +10,8 @@ check no longer meets "required checks active".
 
 ## Changes
 
-- #995: the rule `rust/no-clippy-bypass` reports `cfg` and `cfg_attr` attributes with `clippy`
-  inside a `not(…)`, and `#[clippy::cognitive_complexity = "…"]`.
+- #995: the rule `rust/no-clippy-bypass` reports `cfg` and `cfg_attr` attributes that hide or swap
+  code under clippy, and `#[clippy::cognitive_complexity = "…"]`.
 - #997: `ratchet check --admit-new-rules-if-changed` takes `':(glob)**/Cargo.toml'`; the clippy row
   that `aletha init` writes uses it. Paths without `:(glob)` stay literal.
 - #648: `aletha metrics fetch` makes three more calls and stores which checks the default branch
@@ -39,24 +39,25 @@ none
 - #591, conservative reading: the issue calls none of the variables a secret, but a proxy URL can
   hold a password and a drive's output becomes evidence. So a proxy URL with credentials is not
   passed, and a sandbox that needs one has to offer a proxy address without them.
-- #591: with `HTTP_PROXY` set, `NO_PROXY` must name `127.0.0.1` and `localhost`. Tried with a dead
-  proxy: without it Playwright's attach to a local port fails. Before, the variable never reached
-  the drive. The docs say it; the runner does not add it.
+- #591: with `HTTP_PROXY` set, `NO_PROXY` must name `127.0.0.1` and `localhost` for clients a driver
+  starts itself: curl, or Playwright's `connectOverCDP` on an `http:` address. `aletha drive web open`
+  and `attach` work without it. Before, the variable never reached the drive. The docs say it; the
+  runner does not add it.
 - #591: Node's own `fetch` reads the proxy variables only with `NODE_USE_ENV_PROXY=1`, which the
   issue does not list, so it is not passed.
 - #997: `**/Cargo.toml` also matches vendored crates and crates outside the workspace. All of them
   are protected paths, so a human merges such a change. Existing repositories keep the root manifest
   alone until `aletha update` proposes the new row. A listed path that starts with `:` and is no
   `:(glob)` is now refused.
-- #995: `clippy` inside any `not(…)` is reported, `not(any(clippy, test))` too, which is more than
-  the issue's examples.
+- #995: the rule reports more than the issue's examples: `clippy` inside any `not(…)`, such as
+  `not(any(clippy, test))`, and a `cfg_attr` on `clippy` that applies `cfg` or `path`.
 - Files outside the ticket's first Scope, added to it: `packages/cli/src/github/client.ts` (a
   refusal carries GitHub's status), the maps that cover it, two files split off `feature-map.ts` and
   the API stub of `fetch.test.ts` for the size limits, and `.aletha/baseline.json`, where one
-  measured length went down.
+  measured length went down. The review added the command page `docs/site/cli.html`, a protected path.
 
 ## Untested until merge
 
-- That the Actions token's `contents: read` may read the two protection endpoints. Both were read
-  with a user's login only. If the token may not, the daily metrics run goes on, records the source
-  as unread and says so in its output.
+- That the Actions token's `contents: read` may read classic protection at `/branches/<branch>`, and
+  the rulesets of a private repository. Both were read with a user's login only. If the token may
+  not, the daily metrics run goes on, records the source as unread and says so in its output.

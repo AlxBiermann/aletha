@@ -78,6 +78,14 @@ const ANSWERS: readonly (readonly [string, string])[] = [
   [`${RUNS}/500${JOBS}`, "run-500-jobs.json"],
 ];
 
+/** `others`, but each call that ends with one of `paths` gets the error `status`. */
+export const refusing =
+  (paths: readonly string[], status: number, others: Handler = fixtures): Handler =>
+  (request) =>
+    paths.some((path) => request.call.endsWith(path))
+      ? json({ message: "Resource not accessible by integration" }, status)
+      : others(request);
+
 /** The options of a call of the command: those of the drives, with any of them changed. */
 const DEFAULTS = {
   repo: "acme/widgets",

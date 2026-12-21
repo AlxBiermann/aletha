@@ -32,9 +32,10 @@ status: verified
   `rust/no-flake-workarounds` (`#[ignore]`, `#[ignore = "…"]` and
   `#[cfg_attr(<condition>, ignore)]` whose condition is `test`, `all()`, `any(test)` or
   `all(test)`; any other condition passes), `rust/no-clippy-bypass` (#995: a `cfg` or `cfg_attr`
-  attribute, outer or inner, with `clippy` inside a `not(…)` at any depth, and
+  attribute, outer or inner, with `clippy` inside a `not(…)` at any depth, a `cfg_attr` whose
+  condition names `clippy` and which applies `cfg` or `path`, and
   `clippy::cognitive_complexity = "…"` or its old name `cyclomatic_complexity`, also inside
-  `cfg_attr`; `#[cfg(clippy)]`, a string that mentions it and the macro `cfg!(…)` pass). A
+  `cfg_attr`; `#[cfg(clippy)]`, a string that mentions it and the macro `cfg!(…)` pass; `r#` names and comments in between change nothing). A
   `// ast-grep-ignore` counts as
   `ast-grep/suppression` as in Python.
 - Files: no ignore file hides one (`--no-ignore vcs|dot|exclude|global|parent`: no `.gitignore`,

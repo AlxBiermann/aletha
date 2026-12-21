@@ -63,7 +63,8 @@ status: verified
   from "GitHub did not say", and a line after `<n> API calls` says
   `required checks: GitHub did not let the token read the ruleset of main`. A rate limit or
   `--max-calls` there stops as in the jobs calls: exit 0, no run has new jobs, the key is absent,
-  and `required checks not read; fetch again for them` comes before the last line. A snapshot
+  and `required checks not read; fetch again for them` comes before the last line. A 5xx or no
+  answer there after the retries gives the same line, and the jobs calls go on. A snapshot
   written before the key existed still parses. `aletha level --github` reads it (feature `level`).
 - Output:
   `fetched <p> merged PRs and <r> workflow runs (<a> attempts, jobs of <j> runs) of <repo> since <date>: <file>`,

@@ -52,6 +52,8 @@ refusal here and `map lint ok`.
 - It checks the declared graph, not the code: a finding is a fault of the model until a replay
   against the code shows the same. The `stop guard replay` tests in
   `packages/cli/src/map/states.test.ts` do that for the first model, in `hook-stop.md`.
+- A misspelt or differently cased fence, or a block indented by four spaces, is ordinary code: `map
+lint` says nothing, `map states` refuses the map as one without a machine.
 - An outcome is declared by the transition that gives it, so a rule naming an outcome no transition
   gives is refused as a misspelling.
 - The fence rules are those of `packages/core/src/feature-map-fence.ts`, shared with the

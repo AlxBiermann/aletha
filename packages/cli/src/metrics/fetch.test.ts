@@ -14,7 +14,7 @@ import { runFetch } from "./fetch.ts";
 import { metricsApi } from "../testing/index.ts";
 
 const { ALL_RUNS, BRANCH, CHECKS, JOBS, NOW, REPO, RULES, RUNS, TOKEN } = metricsApi;
-const { apiRun, daily, fixture, fixtures, json, stubbed } = metricsApi;
+const { apiRun, daily, fixture, fixtures, json, refusing, stubbed } = metricsApi;
 type Handler = metricsApi.Handler;
 type Call = Parameters<typeof stubbed>[2];
 
@@ -131,12 +131,6 @@ describe("metrics fetch: the calls", () => {
 });
 
 describe("metrics fetch: the required checks of the default branch", () => {
-  const refusing =
-    (paths: readonly string[], status: number): Handler =>
-    (request) =>
-      paths.some((path) => request.call.endsWith(path))
-        ? json({ message: "Resource not accessible by integration" }, status)
-        : fixtures(request);
   const requiredIn = (file: string) => snapshotIn(file).requiredChecks;
   const delos = { context: "Delos", integrationId: 90210, source: "ruleset" };
   const docs = { context: "docs", integrationId: null, source: "branch protection" };
@@ -185,15 +179,21 @@ describe("metrics fetch: the required checks of the default branch", () => {
       const protection = { required_status_checks: { contexts } };
       return request.call.endsWith(BRANCH) ? json({ protection }) : fixtures(request);
     };
-    const refused = refusing(paths, status);
-    const result = await fetchWith((request) =>
-      paths.some((path) => request.call.endsWith(path)) ? refused(request) : none(request),
-    );
+    const result = await fetchWith(refusing(paths, status, none));
     expect([result.code, result.err]).toEqual([0, []]);
     expect(requiredIn(result.file)).toEqual(expected);
     expect(result.out.slice(3)).toEqual(
       said.map((what) => `required checks: GitHub did not let the token read the ${what}`),
     );
+  });
+
+  it("goes on to the jobs without the required checks when a call for them gets 502 on every try", async () => {
+    for (const path of [REPO, RULES, BRANCH]) {
+      const { code, out, file } = await fetchWith(refusing([path], 502));
+      expect([code, requiredIn(file)]).toEqual([0, undefined]);
+      expect(out[0]).toContain("jobs of 2 runs");
+      expect(out.at(-1)).toBe("required checks not read; fetch again for them");
+    }
   });
 
   it("writes the runs without jobs and without required checks when the budget ends there; a 401 fails the fetch", async () => {

@@ -61,7 +61,9 @@ the numbers stay reproducible offline and in proofs.
   that run at all; a job listed again with the same name, start and end (one a "re-run failed
   jobs" attempt took over) is kept once, at its first attempt. A rate limit on a call for the
   required checks stops there alike: the snapshot is written without `requiredChecks`, no jobs call
-  follows, a line says `required checks not read; fetch again for them`, exit 0. A 403 or 404 on
+  follows, a line says `required checks not read; fetch again for them`, exit 0. A 5xx or no
+  answer there after the retries leaves the key out with the same line, and the jobs calls go on.
+  A 403 or 404 on
   one of them is no error: GitHub hides a protection the token may not read, so the source is
   recorded as `unread`. Any other error of a jobs call (a
   404 for a run deleted after it was listed, a 401, a 403 that is no rate limit) exits 1 and

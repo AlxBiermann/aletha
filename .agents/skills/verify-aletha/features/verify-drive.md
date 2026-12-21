@@ -164,8 +164,9 @@ the output must name `HTTPS_PROXY` without its password.
 ## Gotchas
 
 - With `HTTP_PROXY` set, `NO_PROXY` must name `127.0.0.1` and `localhost`: a client that obeys the
-  proxy sends calls to the app there too. Checked with a dead proxy: Playwright's `connectOverCDP`
-  to `127.0.0.1`, what `drive web attach` ends in, fails without it. The runner does not add it.
+  proxy sends calls to the app there too. Checked with a dead proxy: curl to the app and
+  a direct Playwright `connectOverCDP("http://127.0.0.1:…")` fail without it, while
+  `aletha drive web open` and `attach` work. The runner does not add it.
 - The session name is `<skill name>-<feature>-<8 hex>`, the hex from the real paths of the skill
   folder and the root (`runSession` in `run.ts`): the same for every run of one skill and root,
   another for another folder. Playwright 1.65.1 keys a session by its name and a hash of the

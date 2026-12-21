@@ -32,6 +32,15 @@ valid:
     fn another_clippy_attribute() {}
   - |
     const HIDDEN: bool = cfg!(not(clippy));
+  - |
+    #[cfg_attr(unix, cfg(clippy))]
+    fn only_under_clippy_on_unix() {}
+  - |
+    #[cfg_attr(unix, path = "unix.rs", allow(clippy::too_many_lines))]
+    mod platform;
+  - |
+    #[cfg_attr(not(test), doc = "text")]
+    fn documented_outside_tests() {}
 invalid:
   - |
     #[cfg(not(clippy))]
@@ -60,3 +69,30 @@ invalid:
   - |
     #[cfg_attr(unix, clippy::cognitive_complexity = "99")]
     fn raised_on_unix() {}
+  - |
+    #[cfg(not(r#clippy))]
+    fn raw_name() {}
+  - |
+    #[cfg(not /* c */ (clippy))]
+    fn comment_between() {}
+  - |
+    #[cfg(not /* a */ /* b */ (clippy))]
+    fn comments_between() {}
+  - |
+    #[cfg_attr(clippy, cfg(any()))]
+    fn never_under_clippy() {}
+  - |
+    #[cfg_attr(clippy, cfg(false))]
+    fn false_under_clippy() {}
+  - |
+    #[cfg_attr(all(clippy, unix), allow(dead_code), cfg(any()))]
+    fn never_under_clippy_on_unix() {}
+  - |
+    #[cfg_attr(clippy, path = "empty.rs")]
+    mod swapped_under_clippy;
+  - |
+    #[r#clippy::cognitive_complexity = "99"]
+    fn raw_tool() {}
+  - |
+    #[cfg_attr(unix, clippy /* c */ :: cognitive_complexity /* d */ = "99")]
+    fn raised_with_comments() {}
