@@ -1,0 +1,33 @@
+
+ RUN  v5.1.0 /Users/alexanderbiermann/Develop/trellis-worktrees/1194
+
+ ✓ |spawning| tools/lib/review-brief-audit.test.mjs > audit disclosure order > an ordinary brief shows matched lines of all three bands as data 1465ms
+ ✓ |spawning| tools/lib/review-brief-audit.test.mjs > audit disclosure order > a proof the audit skipped shows as no advice, without the reason's text 1461ms
+ ✓ |spawning| tools/lib/review-brief-audit.test.mjs > audit disclosure order > the independent pass never shows it; the reconciliation does, after a current answer 2570ms
+ ✓ |spawning| tools/lib/review-brief-audit.test.mjs > discard untrusted advice > an absent file 1157ms
+ ✓ |spawning| tools/lib/review-brief-audit.test.mjs > discard untrusted advice > no context 1238ms
+ ✓ |spawning| tools/lib/review-brief-audit.test.mjs > discard untrusted advice > another ticket 1486ms
+ ✓ |spawning| tools/lib/review-brief-audit.test.mjs > discard untrusted advice > another commit 1473ms
+ ✓ |spawning| tools/lib/review-brief-audit.test.mjs > discard untrusted advice > a stale key 1493ms
+ ✓ |spawning| tools/lib/review-brief-audit.test.mjs > discard untrusted advice > an extra context key 1674ms
+ ✓ |spawning| tools/lib/review-brief-audit.test.mjs > discard untrusted advice > a skipped audit 1763ms
+ ✓ |spawning| tools/lib/review-brief-audit.test.mjs > discard untrusted advice > no lines 1216ms
+ ✓ |spawning| tools/lib/review-brief-audit.test.mjs > discard untrusted advice > a missing proof 966ms
+ ✓ |spawning| tools/lib/review-brief-audit.test.mjs > discard untrusted advice > an unknown proof 1114ms
+ ✓ |spawning| tools/lib/review-brief-audit.test.mjs > discard untrusted advice > a duplicate proof 1280ms
+ ✓ |spawning| tools/lib/review-brief-audit.test.mjs > discard untrusted advice > an impossible probability 1446ms
+ ✓ |spawning| tools/lib/review-brief-audit.test.mjs > discard untrusted advice > a word its number excludes 1419ms
+ ✓ |spawning| tools/lib/review-brief-audit.test.mjs > discard untrusted advice > an extra line 1400ms
+ ✓ |spawning| tools/lib/review-brief-audit.test.mjs > discard untrusted advice > text after a score 1406ms
+ ✓ |spawning| tools/lib/review-brief-audit.test.mjs > discard untrusted advice > a carriage return 1369ms
+ ✓ |spawning| tools/lib/review-brief-audit.test.mjs > discard untrusted advice > an escape in a reason 1377ms
+ ✓ |spawning| tools/lib/review-brief-audit.test.mjs > discard untrusted advice > a line separator 1395ms
+ ✓ |spawning| tools/lib/review-brief-audit.test.mjs > discard untrusted advice > a transcript committed again under the same change key 2577ms
+ ✓ |spawning| tools/lib/review-brief-audit.test.mjs > discard untrusted advice > proofs that are not the committed ones, not committed at all, or about another change 5251ms
+ ✓ |spawning| tools/lib/review-brief-audit.test.mjs > no review waiver > all proofs supported: every check, the test rule and the open findings stay 2546ms
+
+ Test Files  1 passed (1)
+      Tests  24 passed (24)
+   Start at  23:31:19
+   Duration  40.81s (tests 100%)
+

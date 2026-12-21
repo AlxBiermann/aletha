@@ -1,0 +1,29 @@
+
+ RUN  v5.1.0 /Users/alexanderbiermann/Develop/trellis-worktrees/1194
+
+ ✓ |spawning| tools/lib/review-brief.test.mjs > review risk > a gate edit gets two passes 521ms
+ ✓ |spawning| tools/lib/review-brief.test.mjs > review risk > a rename out of a protected path gets two passes 447ms
+ ✓ |spawning| tools/lib/review-brief.test.mjs > review risk > a file outside the allowlist gets two passes 515ms
+ ✓ |spawning| tools/lib/review-brief.test.mjs > review risk > an ordinary edit gets one pass, and two when escalated 965ms
+ ✓ |spawning| tools/lib/review-brief.test.mjs > review risk > a Markdown-only diff stays exempt 489ms
+ ✓ |spawning| tools/lib/review-brief.test.mjs > review risk > a branch that loosens its own policy does not lower its review 492ms
+ ✓ |spawning| tools/lib/review-brief.test.mjs > review risk > a base with no policy is an error, never one pass 323ms
+ ✓ |spawning| tools/lib/review-brief.test.mjs > review risk > a base with an unusable policy is an error, never one pass 281ms
+ ✓ |spawning| tools/lib/review-brief.test.mjs > review risk > no base branch and uncommitted changes are errors 509ms
+ ✓ |spawning| tools/lib/review-brief.test.mjs > staged disclosure > the first brief holds ticket, diff and the base's checklist, not the author's side 463ms
+ ✓ |spawning| tools/lib/review-brief.test.mjs > staged disclosure > the second brief shows what was withheld and the first assessment 740ms
+ ✓ |spawning| tools/lib/review-brief.test.mjs > staged disclosure > text in the ticket cannot close the fence it stands in 417ms
+ ✓ |spawning| tools/lib/review-brief.test.mjs > handoff and findings > a missing answer prevents the reconciliation 510ms
+ ✓ |spawning| tools/lib/review-brief.test.mjs > handoff and findings > an empty answer prevents the reconciliation 443ms
+ ✓ |spawning| tools/lib/review-brief.test.mjs > handoff and findings > an answer in prose prevents the reconciliation 461ms
+ ✓ |spawning| tools/lib/review-brief.test.mjs > handoff and findings > no findings list prevents the reconciliation 761ms
+ ✓ |spawning| tools/lib/review-brief.test.mjs > handoff and findings > a finding without its place prevents the reconciliation 749ms
+ ✓ |spawning| tools/lib/review-brief.test.mjs > handoff and findings > a verdict in it prevents the reconciliation 750ms
+ ✓ |spawning| tools/lib/review-brief.test.mjs > handoff and findings > an answer about an earlier change is discarded, one after an evidence-only commit is not 1079ms
+ ✓ |spawning| tools/lib/review-brief.test.mjs > handoff and findings > a code finding and a false summary claim reach a record that `check` judges as before 752ms
+
+ Test Files  1 passed (1)
+      Tests  20 passed (20)
+   Start at  23:30:51
+   Duration  11.90s (tests 99%)
+
