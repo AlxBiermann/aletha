@@ -7,6 +7,7 @@ import { changeKey } from "../../lib/change-key.mjs";
 import { bundleDir } from "../../lib/evidence-bundle.mjs";
 import { branchPattern, changedFiles, currentBranch, issueFromBranch } from "../../lib/git.mjs";
 import { ROOT } from "../../lib/sh.mjs";
+import { probePath } from "../../identity/session-check.mjs";
 import { REVIEW_HINT, prReview, readReview, reviewRequired, reviewedFiles } from "../../review.mjs";
 import { announceIdentity } from "../actor.mjs";
 import { PLAYBOOKS, parseSections, prTitle } from "../body.mjs";
@@ -21,13 +22,9 @@ import { requireCoverage } from "./coverage.mjs";
 import { dirtyOutside, rerunEvidence, runGate, shipSummary } from "./ship-evidence.mjs";
 import { finishMerged, openShipPr, settleShip } from "./ship-merge.mjs";
 
+/** Whether `path` is executable; a path the filesystem refuses to probe is not (`probePath`). */
 function isExecutable(path) {
-  try {
-    accessSync(path, constants.X_OK);
-    return true;
-  } catch {
-    return false;
-  }
+  return probePath(path, accessSync, constants.X_OK) !== null;
 }
 
 /** ship's arguments: the `--criteria-changed` reason, trimmed, or undefined. */
