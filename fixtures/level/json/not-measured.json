@@ -1,0 +1,189 @@
+{
+  "schema": 1,
+  "date": "2026-03-01",
+  "windowDays": 30,
+  "windowStart": "2026-01-31",
+  "changes": null,
+  "githubSnapshot": null,
+  "levels": [
+    {
+      "level": 0,
+      "name": "Verified",
+      "unlocks": [],
+      "met": false,
+      "criteria": [
+        {
+          "id": "verify-skill-ran",
+          "text": "the verify skill ran end to end",
+          "measure": {
+            "signal": "verified-features",
+            "op": ">=",
+            "threshold": 1
+          },
+          "status": "not measured",
+          "value": null,
+          "smallSample": null,
+          "detail": null
+        },
+        {
+          "id": "evidence-merged",
+          "text": "first PR with evidence merged",
+          "measure": {
+            "reads": "evidence_changes",
+            "op": ">=",
+            "threshold": 1
+          },
+          "status": "met",
+          "value": 157,
+          "smallSample": null,
+          "detail": null
+        }
+      ]
+    },
+    {
+      "level": 1,
+      "name": "Guarded",
+      "unlocks": [],
+      "met": false,
+      "criteria": [
+        {
+          "id": "presets-baseline",
+          "text": "presets in baseline mode",
+          "measure": {
+            "signal": "ratchet-baseline",
+            "op": ">=",
+            "threshold": 1
+          },
+          "status": "not measured",
+          "value": null,
+          "smallSample": null,
+          "detail": null
+        },
+        {
+          "id": "stop-gate",
+          "text": "stop gate active",
+          "measure": {
+            "signal": "stop-hooks",
+            "op": ">=",
+            "threshold": 1
+          },
+          "status": "not measured",
+          "value": null,
+          "smallSample": null,
+          "detail": null
+        },
+        {
+          "id": "required-checks",
+          "text": "required checks active",
+          "measure": {
+            "signal": "gate-workflows",
+            "op": ">=",
+            "threshold": 1
+          },
+          "status": "not measured",
+          "value": null,
+          "smallSample": null,
+          "detail": null
+        }
+      ]
+    },
+    {
+      "level": 2,
+      "name": "Proven",
+      "unlocks": [],
+      "met": false,
+      "criteria": [
+        {
+          "id": "evidence-share",
+          "text": "evidence share ≥ 90 %",
+          "measure": {
+            "reads": "evidence_share",
+            "op": ">=",
+            "threshold": 0.9
+          },
+          "status": "not measured",
+          "value": null,
+          "smallSample": null,
+          "detail": null
+        },
+        {
+          "id": "correction-class-enforced",
+          "text": "≥ 1 correction class enforced as a check",
+          "measure": {
+            "signal": "enforced-classes",
+            "op": ">=",
+            "threshold": 1
+          },
+          "status": "not measured",
+          "value": null,
+          "smallSample": null,
+          "detail": null
+        },
+        {
+          "id": "flake-rate",
+          "text": "flake rate < 2 %",
+          "measure": {
+            "reads": "flake_rate",
+            "op": "<",
+            "threshold": 0.02
+          },
+          "status": "not measured",
+          "value": null,
+          "smallSample": null,
+          "detail": null
+        }
+      ]
+    },
+    {
+      "level": 3,
+      "name": "Parallel",
+      "unlocks": ["auto-merge on a path allowlist", "parallel agents"],
+      "met": false,
+      "criteria": [
+        {
+          "id": "revert-rate",
+          "text": "revert rate ≤ 2 % over 30 days",
+          "measure": {
+            "reads": "revert_rate",
+            "op": "<=",
+            "threshold": 0.02
+          },
+          "status": "not measured",
+          "value": null,
+          "smallSample": null,
+          "detail": null
+        }
+      ]
+    },
+    {
+      "level": 4,
+      "name": "Factory",
+      "unlocks": ["signal automations", "release fuzzing"],
+      "met": false,
+      "criteria": []
+    }
+  ],
+  "reached": null,
+  "capped": false,
+  "demotion": {
+    "to": 2,
+    "triggered": false,
+    "triggers": [
+      {
+        "reads": "revert_rate",
+        "op": ">",
+        "threshold": 0.02,
+        "status": "not measured",
+        "value": null
+      },
+      {
+        "reads": "flake_rate",
+        "op": ">",
+        "threshold": 0.02,
+        "status": "not measured",
+        "value": null
+      }
+    ]
+  },
+  "signalLimits": {}
+}

@@ -7,7 +7,7 @@ covers:
   - "packages/cli/src/metrics/git.ts"
   - "packages/cli/src/metrics/jobs.ts"
   - "fixtures/metrics/api/**"
-last_verified: 2026-12-18
+last_verified: 2026-12-22
 status: verified
 ---
 
@@ -29,7 +29,10 @@ status: verified
   `pullRequests(states: MERGED, orderBy: UPDATED_AT DESC, first: 100)` paged until a page's last
   PR was updated before `--since`; `GET /repos/{o}/{r}/actions/runs?created=>=<since>T00:00:00Z&per_page=100`
   paged by the `Link` header; above 1000 runs (GitHub's cap per query) one listing per UTC day,
-  newest first; `GET …/runs/{id}/attempts/{k}` for every earlier attempt of a re-run; then
+  newest first; `GET …/runs/{id}/attempts/{k}` for every earlier attempt of a re-run; three calls
+  for the checks the default branch requires (#648): `GET /repos/{o}/{r}` (its name),
+  `GET …/rules/branches/{branch}?per_page=100` (every active ruleset that applies, paged) and
+  `GET …/branches/{branch}` (classic protection); then
   `GET …/runs/{id}/jobs?filter=all&per_page=100` (paged by `Link`) for every finished run (every
   attempt has a conclusion) that has no jobs yet, newest run first. GitHub Enterprise Server:
   `--api-url https://<host>/api/v3` puts GraphQL at `/api/graphql`.
@@ -53,6 +56,15 @@ status: verified
   Sorted (jobs by start, then end, then name), keys in that order: two fetches of the same data
   differ only in `fetchedAt`.
   Written to a temp file and renamed.
+- Required checks (#648): the optional key `requiredChecks` holds `branch`, `checks` (`context`,
+  `integrationId`, `source` `ruleset` or `branch protection`; a required workflow counts as the
+  check of its path) and `unread`. A 403 or 404 on one of the three calls does not fail the fetch:
+  the source it hid is named in `unread`, so "none required" (`checks` and `unread` empty) differs
+  from "GitHub did not say", and a line after `<n> API calls` says
+  `required checks: GitHub did not let the token read the ruleset of main`. A rate limit or
+  `--max-calls` there stops as in the jobs calls: exit 0, no run has new jobs, the key is absent,
+  and `required checks not read; fetch again for them` comes before the last line. A snapshot
+  written before the key existed still parses. `aletha level --github` reads it (feature `level`).
 - Output:
   `fetched <p> merged PRs and <r> workflow runs (<a> attempts, jobs of <j> runs) of <repo> since <date>: <file>`,
   `reused <n> runs` (plus `(<file> <why>)` when the file at `--out` could not be reused) and
@@ -126,24 +138,27 @@ stub on `127.0.0.1` on a port the OS picks (printed as `<stub>`) that serves
 never asked for, and holds a PR merged before it), one runs page with a run on its second
 attempt and a push run, the first attempt of the re-run, and the jobs of both runs (two
 attempts with a parallel `gate` and `lint` job on the second). The CLI runs with a dummy token
-in its environment. It asserts the exact output (`reused 0 runs`, `6 API calls`), the six
-requests in order with the token on each (the jobs of run 501, then 500) and the GraphQL
+in its environment. It asserts the exact output (`reused 0 runs`, `9 API calls`), the nine
+requests in order with the token on each (the three for the required checks, then the jobs of run
+501, then 500) and the GraphQL
 cursors, the snapshot against `fixtures/metrics/api/expected-snapshot.json` but for `fetchedAt`,
 no token and no login (`octocat` is in the fixture's `actor`) in output or file; a second fetch
-into the same file (`reused 2 runs`, `3 API calls`: no attempts or jobs call); that a 401, a
+into the same file (`reused 2 runs`, `6 API calls`: no attempts or jobs call); that a 401, a
 runs response without `workflow_runs` and a redirect to another host each exit 1 with their
-exact message and leave the snapshot byte-identical; a 403 rate limit on the jobs of run 500 in
+exact message and leave the snapshot byte-identical; a 403 that is no rate limit on the rulesets
+(exit 0, the `required checks:` line, `unread` naming the ruleset, the checks of classic
+protection kept); a 403 rate limit on the jobs of run 500 in
 a fresh directory (exit 0, `jobs of 1 runs`,
 `rate limit reached: 1 runs without jobs; fetch again after 2026-11-23T13:00:00.000Z`, run 500
 without jobs in the file) followed by a fetch that reuses run 501 and asks only for the jobs of
-run 500 (`reused 1 runs`, `4 API calls`, the expected snapshot); finally the defaults in a temp
+run 500 (`reused 1 runs`, `7 API calls`, the expected snapshot); finally the defaults in a temp
 repo with a GitHub `origin` and that this repository git-ignores the default path. Between them,
-`--max-calls 5` in a fresh directory (exit 0, the five requests up to the jobs of run 501,
-`5 API calls`, `--max-calls 5 reached: 1 runs without jobs; fetch again for their jobs`, run 500
+`--max-calls 8` in a fresh directory (exit 0, the eight requests up to the jobs of run 501,
+`8 API calls`, `--max-calls 8 reached: 1 runs without jobs; fetch again for their jobs`, run 500
 without jobs in the file), `--max-calls 3` in another (exit 1, three requests, the stop before
 `GET …/runs/501/attempts/1` and `nothing written`, no file) and `--max-calls 0` (exit 1, no
 request, the refusal); then a 502 on every try of the jobs of run 500 in a temp git repo (exit 0,
-`8 API calls`, three tries of that call (the CLI waits 1 s and 2 s between them; the driver checks the requests), the line per skipped
+`11 API calls`, three tries of that call (the CLI waits 1 s and 2 s between them; the driver checks the requests), the line per skipped
 call and `1 jobs calls failed: 1 runs without jobs; fetch again for their jobs` last), followed
 by `metrics summary --ref HEAD --until 2026-11-04 --window 3 --github snapshot.json` there
 (exit 0, `not measured: CI minutes (1 run without job data started in the window or the day before)`),

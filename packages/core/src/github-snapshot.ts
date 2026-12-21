@@ -71,6 +71,34 @@ const runSchema = z.strictObject({
     ),
 });
 
+/** Where GitHub keeps what a branch requires: rulesets, and the older branch protection. */
+const PROTECTION_SOURCES = ["ruleset", "branch protection"] as const;
+
+const requiredCheckSchema = z.strictObject({
+  /** The check's name; the path of the workflow for a ruleset that requires a workflow. */
+  context: z.string().min(1),
+  /** The GitHub App that must report it; null when any may, or when GitHub does not say. */
+  integrationId: z.number().int().positive().nullable(),
+  source: z.enum(PROTECTION_SOURCES),
+});
+
+/**
+ * The status checks the default branch requires. `unread` names each source GitHub did not let
+ * the token read: `checks` empty means "none required" only when `unread` is empty too. `branch`
+ * is null when GitHub did not name the default branch; then nothing was read.
+ */
+const requiredChecksSchema = z
+  .strictObject({
+    branch: z.string().min(1).nullable(),
+    checks: z.array(requiredCheckSchema),
+    unread: z.array(z.enum(PROTECTION_SOURCES)),
+  })
+  .refine(
+    ({ branch, checks, unread }) =>
+      branch !== null || (checks.length === 0 && unread.length === PROTECTION_SOURCES.length),
+    "must name both sources as unread and hold no checks while `branch` is null",
+  );
+
 /** True when `key` strictly increases along `items`: each value once, in order. */
 function increasing<T>(key: (item: T) => number): (items: readonly T[]) => boolean {
   return (items) => items.every((item, i) => i === 0 || key(items[i - 1] as T) < key(item));
@@ -81,6 +109,8 @@ const snapshotSchema = z.strictObject({
   repo: z.string().regex(REPO_NAME, "must be <owner>/<name>"),
   since: z.string().refine(isIsoDate, "must be a YYYY-MM-DD date"),
   fetchedAt: timestamp,
+  // Optional: absent from a snapshot written before it was fetched, or by a fetch stopped earlier.
+  requiredChecks: requiredChecksSchema.optional(),
   pulls: z.array(pullSchema).refine(
     increasing((pull: { number: number }) => pull.number),
     "must be sorted by number, each once",
@@ -101,6 +131,13 @@ export type SnapshotRun = z.infer<typeof runSchema>;
 export type SnapshotAttempt = z.infer<typeof attemptSchema>;
 /** One job of an attempt. */
 export type SnapshotJob = z.infer<typeof jobSchema>;
+
+/** A place GitHub keeps a branch's required checks in. */
+export type ProtectionSource = (typeof PROTECTION_SOURCES)[number];
+/** One status check a branch requires. */
+export type RequiredCheck = z.infer<typeof requiredCheckSchema>;
+/** What the snapshot holds of the default branch's required checks. */
+export type RequiredChecks = z.infer<typeof requiredChecksSchema>;
 
 /** `<dotted.key.path>: <message>` per problem; an unknown key is named with its own path. */
 export function issueLines(issues: readonly z.core.$ZodIssue[]): string[] {
@@ -147,6 +184,7 @@ export interface CollectedData {
   readonly repo: string;
   readonly since: string;
   readonly fetchedAt: string;
+  readonly requiredChecks?: RequiredChecks | undefined;
   readonly pulls: readonly SnapshotPull[];
   readonly runs: readonly CollectedRun[];
 }
@@ -170,6 +208,23 @@ function canonicalAttempt({ attempt, conclusion, startedAt, jobs }: SnapshotAtte
   return { attempt, conclusion, startedAt, ...(keyed === undefined ? {} : { jobs: keyed }) };
 }
 
+/** `required` with its keys in schema order, each check once, by name, then source, then app. */
+function canonicalRequired({ branch, checks, unread }: RequiredChecks) {
+  const keyed = checks.map(({ context, integrationId, source }) => ({
+    context,
+    integrationId,
+    source,
+  }));
+  const order = ({ context, integrationId, source }: RequiredCheck) =>
+    JSON.stringify([context, source, integrationId]);
+  const once = new Map(keyed.map((check) => [order(check), check]));
+  return {
+    branch,
+    checks: [...once].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, check]) => check),
+    unread: PROTECTION_SOURCES.filter((source) => unread.includes(source)),
+  };
+}
+
 /**
  * The snapshot text of `data`: keys in schema order, pulls by number, runs by id, attempts by
  * number, jobs by start, two-space indent, a final newline; equal data gives equal text.
@@ -180,6 +235,9 @@ export function serializeGithubSnapshot(data: CollectedData): string {
     repo: data.repo,
     since: data.since,
     fetchedAt: data.fetchedAt,
+    ...(data.requiredChecks === undefined
+      ? {}
+      : { requiredChecks: canonicalRequired(data.requiredChecks) }),
     pulls: [...data.pulls]
       .sort((a, b) => a.number - b.number)
       .map((pull) => ({

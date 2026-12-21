@@ -20,6 +20,8 @@ import {
   STOP_HOOK_HARNESSES,
   evaluateLevels,
   initialGateConfig,
+  levelJson,
+  levelJsonSchema,
   levelTable,
   levelText,
   planStopHook,
@@ -28,8 +30,9 @@ import {
   repoSignals,
   serializeBaseline,
   verifyRecordMapText,
+  withRequiredChecks,
 } from "@aletha/core";
-import type { SummaryRow } from "@aletha/core";
+import type { RequiredChecks, SummaryRow } from "@aletha/core";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
 const METRICS = pathToFileURL(join(REPO_ROOT, "packages/cli/src/metrics/index.ts")).href;
@@ -271,10 +274,15 @@ process.stdout.write(JSON.stringify(rows));`;
   return row;
 }
 
-/** The text `aletha level` prints for `row` and a judged tree that holds exactly `files`. */
-function textOf(row: SummaryRow, files: Files = {}): string {
+/** The evaluation of `row` and a judged tree that holds exactly `files`; `required` as in `level`. */
+function judged(row: SummaryRow, files: Files, required: RequiredChecks | null | undefined) {
   const signals = repoSignals({ paths: Object.keys(files), texts: files }, sha256);
-  return `${levelText(evaluateLevels(levelTable(), row, signals), row)}\n`;
+  return evaluateLevels(levelTable(), row, withRequiredChecks(signals, required));
+}
+
+/** The text `aletha level` prints for that evaluation; `required` null: without a snapshot. */
+function textOf(row: SummaryRow, files: Files = {}, required: RequiredChecks | null = null) {
+  return `${levelText(judged(row, files, required), row)}\n`;
 }
 
 const SMALL = "sample too small: changes 2 (needs >= 20)";
@@ -321,7 +329,7 @@ describe("aletha level", () => {
       "level 1 Guarded: 3 of 3 criteria met",
       '  [met] presets in baseline mode: ratchet-baseline 1 (needs >= 1): .aletha/baseline.json is valid, check "ratchet" of .aletha/gate.json runs ratchet check with --eslint-json, eslint.config.ratchet.mjs exists',
       "  [met] stop gate active: stop-hooks 4 (needs >= 1): the stop command is wired for claude (.claude/settings.json), omp (.omp/hooks/pre/aletha.ts), cursor (.cursor/hooks.json), codex (.codex/hooks.json)",
-      '  [met] required checks active: gate-workflows 1 (needs >= 1): a pull_request trigger, "gate run --results" and "gate publish --results" in .github/workflows/aletha.yml',
+      '  [met] required checks active: gate-workflows 1 (needs >= 1): judged by the workflow files alone, no GitHub snapshot given: a pull_request trigger, "gate run --results" and "gate publish --results" in .github/workflows/aletha.yml',
       "level 2 Proven: 1 of 3 criteria met",
       `  [open] evidence share ≥ 90 %: ${SMALL}`,
       "  [met] ≥ 1 correction class enforced as a check: enforced-classes 1 (needs >= 1): .aletha/corrections.jsonl: a gate:, ci: or hook: rule on loose-parse",
@@ -444,7 +452,8 @@ describe("aletha level", () => {
     const input = { until: "2026-11-02", window: "2", days: "1" };
     const row = rowIn(dir, { ...input, minSample: "20" }, SNAPSHOT);
     expect(row).toMatchObject({ ci_runs: 7, flake_rate: null });
-    expect(stdout).toBe(`${SNAPSHOT_LINE}\n\n${textOf(row, bundle(1))}`);
+    const evaluation = judged(row, bundle(1), undefined);
+    expect(stdout).toBe(`${SNAPSHOT_LINE}\n\n${levelText(evaluation, row)}\n`);
     expect(stdout).toContain(
       "\n  [open] flake rate < 2 %: sample too small: ci_runs 7 (needs >= 20)\n",
     );
@@ -491,7 +500,7 @@ describe("aletha level", () => {
     expect(outside.stderr).toMatch(/^metrics summary: /u);
   });
 
-  it("refuses an invalid snapshot with its key path and the options it does not have", () => {
+  it("refuses an invalid snapshot with its key path and an option it does not have", () => {
     const dir = history();
     const invalid = join(REPO_ROOT, "fixtures/metrics/github/invalid-job.json");
     const snapshot = level(dir, ["--github", invalid]);
@@ -499,10 +508,98 @@ describe("aletha level", () => {
     expect(snapshot.stderr).toContain(
       "\nruns.0.attempts.0.jobs.0.completedAt: Invalid ISO datetime\n",
     );
-    for (const option of ["--days", "--format"]) {
-      const refused = level(dir, [option, "1"]);
-      expect([refused.code, refused.stdout]).toEqual([1, ""]);
-      expect(refused.stderr).toContain(`unknown option '${option}'`);
+    const refused = level(dir, ["--days", "1"]);
+    expect([refused.code, refused.stdout]).toEqual([1, ""]);
+    expect(refused.stderr).toContain("unknown option '--days'");
+  });
+
+  describe("judges the required checks", () => {
+    const WORKFLOW = ".github/workflows/aletha.yml";
+    const FOUND = `a pull_request trigger, "gate run --results" and "gate publish --results" in ${WORKFLOW}`;
+    const NO_FILE = "no workflow file .github/workflows/*.yml or *.yaml";
+    const LIMIT = "  gate-workflows: does not show that the checks are still required since";
+
+    /** The required-checks line and its limit line for a repo with or without the workflow file. */
+    function lines(workflow: boolean, snapshot?: string) {
+      const dir = repo();
+      const file = { [WORKFLOW]: renderGateWorkflow({ cli: CLI }) };
+      commit(dir, "feat: a (#1)", "2026-11-02T09:00:00Z", workflow ? file : {});
+      const github = join(REPO_ROOT, `fixtures/metrics/github/${snapshot ?? ""}.json`);
+      const args = snapshot === undefined ? [] : ["--github", github];
+      const { code, stdout } = level(dir, ["--until", "2026-11-06", ...args]);
+      expect(code).toBe(0);
+      const found = stdout
+        .split("\n")
+        .filter((line) => /] required checks active|^ {2}gate-/.test(line));
+      return { line: found[0]?.trim(), bySnapshot: found[1]?.startsWith(LIMIT) };
     }
+
+    it("meets the required checks with one of a GitHub App and no workflow file, naming it", () => {
+      expect(lines(false, "required-delos")).toEqual({
+        line: '[met] required checks active: gate-workflows 1 (needs >= 1): main requires "Delos" (ruleset), says the GitHub snapshot',
+        bySnapshot: true,
+      });
+    });
+
+    it.each([
+      [true, `a gate workflow is there: ${FOUND}`],
+      [false, `a gate workflow is missing too: ${NO_FILE}`],
+    ])("holds the required checks open when none is required, workflow file %s", (file, half) => {
+      expect(lines(file, "required-none")).toEqual({
+        line: `[open] required checks active: gate-workflows 0 (needs >= 1): a required status check is missing: no ruleset and no branch protection of main requires one, says the GitHub snapshot; ${half}`,
+        bySnapshot: true,
+      });
+    });
+
+    it.each([
+      [undefined, "no GitHub snapshot given"],
+      ["snapshot", "the GitHub snapshot holds no required checks"],
+      [
+        "required-unread",
+        "GitHub did not let the snapshot's token read the branch protection of main",
+      ],
+    ])("judges the required checks by the workflow files with snapshot %s", (snapshot, why) => {
+      const alone = `judged by the workflow files alone, ${why}`;
+      expect(lines(true, snapshot)).toEqual({
+        line: `[met] required checks active: gate-workflows 1 (needs >= 1): ${alone}: ${FOUND}`,
+        bySnapshot: false,
+      });
+      expect(lines(false, snapshot).line).toBe(
+        `[open] required checks active: gate-workflows 0 (needs >= 1): ${alone}: ${NO_FILE}`,
+      );
+    });
+  });
+
+  it("prints as json the evaluation behind the text for the same options", () => {
+    const dir = history();
+    const args = ["--until", "2026-11-02", "--window", "2"];
+    const row = rowIn(dir, { until: "2026-11-02", window: "2", days: "1", minSample: "20" });
+    const { code, stdout, stderr } = level(dir, [...args, "--format", "json"]);
+    expect([code, stderr]).toEqual([0, ""]);
+    expect(stdout).toBe(levelJson(judged(row, bundle(1), null), row, null));
+    expect(levelJsonSchema.parse(JSON.parse(stdout))).toMatchObject({
+      windowStart: "2026-11-01",
+      githubSnapshot: null,
+    });
+    expect(level(dir, [...args, "--format", "text"])).toEqual(level(dir, args));
+
+    const github = [...args, "--github", SNAPSHOT];
+    const withSnapshot = level(dir, [...github, "--format", "json"]).stdout;
+    const parsed = levelJsonSchema.parse(JSON.parse(withSnapshot));
+    expect(parsed.githubSnapshot).toBe(SNAPSHOT_LINE);
+    const text = level(dir, github).stdout;
+    for (const { detail } of parsed.levels.flatMap(({ criteria }) => criteria)) {
+      if (detail !== null) expect(text).toContain(`: ${detail}\n`);
+    }
+  });
+
+  it("prints no json on a refusal, and refuses an unknown format as a usage error", () => {
+    const dir = history();
+    const refused = level(dir, ["--until", "2026-02-30", "--format", "json"]);
+    expect([refused.code, refused.stdout]).toEqual([1, ""]);
+    expect(refused).toEqual(level(dir, ["--until", "2026-02-30"]));
+    const xml = level(dir, ["--format", "xml"]);
+    expect([xml.code, xml.stdout]).toEqual([1, ""]);
+    expect(xml.stderr).toContain("Allowed choices are text, json.");
   });
 });

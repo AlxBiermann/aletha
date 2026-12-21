@@ -5,7 +5,7 @@ covers:
   - "packages/core/src/repo-signals*"
   - "packages/cli/src/metrics/summary.ts"
   - "fixtures/level/**"
-last_verified: 2026-12-17
+last_verified: 2026-12-22
 status: verified
 ---
 
@@ -13,7 +13,7 @@ status: verified
 
 ## Sub-features
 
-- `aletha level [--ref <ref>] [--until <YYYY-MM-DD>] [--window <days>] [--min-sample <n>] [--github <file>]`
+- `aletha level [--ref <ref>] [--until <YYYY-MM-DD>] [--window <days>] [--min-sample <n>] [--github <file>] [--format text|json]`
   prints the maturity levels 0 to 4 of `docs/architecture/maturity-levels.md` for one day: a
   line with the day, its window and the number of changes, then per level a line
   (`level 2 Proven: 1 of 3 criteria met`, with `; unlocks …` where the level unlocks something)
@@ -34,6 +34,20 @@ status: verified
   `enforced-classes` (≥ 1 correction class enforced as a check). Their lines carry the signal's
   value and its one line of detail, which names what was found or the first thing missing:
   `[met] stop gate active: stop-hooks 1 (needs >= 1): the stop command is wired for claude (.claude/settings.json)`.
+- Required checks (#648): with `--github`, `gate-workflows` is judged on the checks the snapshot says
+  the default branch requires, whatever reports them:
+  `[met] required checks active: gate-workflows 1 (needs >= 1): main requires "Delos" (ruleset), says the GitHub snapshot`.
+  None required is `[open]` with value 0 also beside a workflow file:
+  `a required status check is missing: … says the GitHub snapshot; a gate workflow is there: …` (or
+  `a gate workflow is missing too: …`). Without a snapshot, with one that holds no required checks,
+  or when GitHub hid a source from the token and the rest requires none, the workflow files decide
+  and the detail starts `judged by the workflow files alone, <why>: …`. The limit line under the
+  levels follows whichever decided.
+- `--format json` (#649) prints the evaluation behind the text as one document, `schema` 1
+  (`levelJsonSchema` in `packages/core/src/level-json.ts`; shape in
+  `docs/architecture/maturity-levels.md`): the snapshot's line in `githubSnapshot`, the values of
+  the row, `signalLimits` for the signals that were read. Conformance cases for other readers:
+  `fixtures/level/json/`. `--format xml` is a usage error.
 - The signals are read from the tree of the commit `--ref` resolves to, through git objects
   (`git ls-tree -r`, `git cat-file blob`): never from the working directory. A file that is
   deleted, edited or added without a commit changes nothing; an older `--ref` is judged by the
@@ -70,14 +84,14 @@ status: verified
   does. When a column criterion is `not measured`, the line
   ``empty columns: `aletha metrics summary` with the same options says why`` follows the demotion
   line.
-- Exit 0 whatever the levels say: the command displays and decides nothing. Text is the only
-  format; the CSV export is `metrics summary --format csv`.
+- Exit 0 whatever the levels say: the command displays and decides nothing. The CSV export is
+  `metrics summary --format csv`.
 - Refusals are the reader's, unchanged on stderr with nothing on stdout, exit 1; the lines start
   with `metrics summary:` and name the option `level` shares: an `--until` that is no real date,
   a `--window` not from 1 to 3660, a `--min-sample` below 1; then a `--github` file that is
   missing, not JSON, breaks the snapshot schema (key path first) or is of another repository
   than `origin`; then outside a git repository, a shallow or partial clone, an unknown ref.
-  `--days` and `--format` do not exist here: commander refuses them as unknown options.
+  `--days` does not exist here: commander refuses it as an unknown option.
 - Read-only and offline: the reading git commands of `packages/cli/src/metrics/git.ts` and the
   `--github` file; it runs nothing from the repository.
 
@@ -131,12 +145,16 @@ of:
   `--eslint-json` and still no config: `ratchet-baseline 0` naming the missing
   `eslint.config.ratchet.js, eslint.config.ratchet.mjs, eslint.config.ratchet.cjs`, level 1
   `2 of 3 criteria met`;
-- the refusals of `--until 2026-02-30` and of `--github missing.json`.
+- with copies of `fixtures/metrics/github/required-delos.json` and `required-none.json`: the
+  required-checks line of each (met naming `Delos`; open naming the missing half beside the workflow
+  file), the snapshot's limit line, and `--format json` holding the same snapshot line, status,
+  value and detail;
+- the refusals of `--until 2026-02-30`, `--format xml` and `--github missing.json`.
 
 ## Gotchas
 
-- A `[met]` on a signal means the files are in the judged commit. Whether GitHub requires the
-  checks, a harness runs the hook or the named check exists is not read; the lines under the
+- A `[met]` on a signal means the files are in the judged commit. Whether a harness runs the hook or the named check exists is not read, and whether GitHub requires the checks only
+  from a `--github` snapshot; the lines under the
   levels say so for every run that read signals.
 - A signal recognises only the form the product writes (`aletha init`, `aletha gate workflow`,
   `aletha verify drive --record`); the tests build that form with `initialGateConfig`, whose

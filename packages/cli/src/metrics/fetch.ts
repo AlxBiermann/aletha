@@ -6,6 +6,9 @@ import {
   daysBack,
   graphqlUrl,
   parseAttempt,
+  parseBranchProtection,
+  parseBranchRules,
+  parseDefaultBranch,
   parsePullsPage,
   parseRunsPage,
   pullsEndBefore,
@@ -17,6 +20,8 @@ import type {
   GithubSnapshot,
   ListedRun,
   PullsPage,
+  RequiredCheck,
+  RequiredChecks,
   SnapshotPull,
   SnapshotRun,
 } from "@aletha/core";
@@ -77,10 +82,11 @@ export interface FetchContext {
 type Plan = SnapshotFetchPlan;
 
 /**
- * The runs collected so far, the oldest day from which on they are complete (null: none), the
+ * The required checks once read, the runs collected so far, the oldest day from which on they are complete (null: none), the
  * runs of the snapshot `--out` held before by id, and how many of them were reused.
  */
 interface Progress {
+  requiredChecks?: RequiredChecks;
   pulls: SnapshotPull[] | null;
   runs: CollectedRun[];
   completeFrom: string | null;
@@ -184,6 +190,80 @@ async function fetchRuns(api: GithubApi, plan: Plan, progress: Progress): Promis
   }
 }
 
+/** What `read` returns; null when GitHub answered 403 or 404: it does not let the token see that. */
+async function readable<T>(read: () => Promise<T>): Promise<T | null> {
+  try {
+    return await read();
+  } catch (error) {
+    if (error instanceof GithubFailure && (error.status === 403 || error.status === 404)) {
+      return null;
+    }
+    throw error;
+  }
+}
+
+/** The checks the rulesets that apply to the branch at `path` require, all pages. */
+async function rulesetChecks(api: GithubApi, path: string): Promise<RequiredCheck[]> {
+  const checks: RequiredCheck[] = [];
+  for (let next: URL | null = api.url(path, { per_page: "100" }); next !== null;) {
+    const page: Reply<RequiredCheck[]> = await api.get(next, parseBranchRules);
+    checks.push(...page.value);
+    next = page.next;
+  }
+  return checks;
+}
+
+/**
+ * The status checks the default branch requires: one call for its name, then its rulesets and its
+ * classic protection. A 403 or 404 leaves that source unread instead of failing the fetch.
+ */
+async function fetchRequiredChecks(api: GithubApi, plan: Plan): Promise<RequiredChecks> {
+  const repo = `/repos/${plan.owner}/${plan.name}`;
+  const branch = await readable(
+    async () => (await api.get(api.url(repo), parseDefaultBranch)).value,
+  );
+  if (branch === null) return { branch, checks: [], unread: ["ruleset", "branch protection"] };
+  const name = encodeURIComponent(branch);
+  const rules = await readable(() => rulesetChecks(api, `${repo}/rules/branches/${name}`));
+  const classic = await readable(
+    async () => (await api.get(api.url(`${repo}/branches/${name}`), parseBranchProtection)).value,
+  );
+  return {
+    branch,
+    checks: [...(rules ?? []), ...(classic ?? [])],
+    unread: [
+      ...(rules === null ? (["ruleset"] as const) : []),
+      ...(classic === null ? (["branch protection"] as const) : []),
+    ],
+  };
+}
+
+/** Reads the required checks into `progress`; returns the rate limit or budget that stopped it. */
+async function readRequiredChecks(
+  api: GithubApi,
+  plan: Plan,
+  progress: Progress,
+): Promise<RateLimited | null> {
+  try {
+    progress.requiredChecks = await fetchRequiredChecks(api, plan);
+    return null;
+  } catch (error) {
+    if (error instanceof RateLimited) return error;
+    throw error;
+  }
+}
+
+/** The line that says why the snapshot does not tell which checks are required; none when it does. */
+function requiredChecksLines({ requiredChecks }: GithubSnapshot): string[] {
+  if (requiredChecks === undefined) return ["required checks not read; fetch again for them"];
+  const { branch, unread } = requiredChecks;
+  if (unread.length === 0) return [];
+  const of = branch ?? "the default branch";
+  return [
+    `required checks: GitHub did not let the token read the ${unread.join(" and ")} of ${of}`,
+  ];
+}
+
 /** Writes `snapshot` to `out` through a temp file renamed over it (`writeSnapshotFile`). */
 function writeSnapshot(out: Plan["out"], snapshot: GithubSnapshot): void {
   writeSnapshotFile(CALLER, out, serializeGithubSnapshot(snapshot));
@@ -208,6 +288,7 @@ function snapshotOf(plan: Plan, since: string, pulls: SnapshotPull[], progress: 
       repo,
       since,
       fetchedAt: plan.fetchedAt,
+      requiredChecks: progress.requiredChecks,
       pulls,
       runs: progress.runs,
     });
@@ -284,9 +365,10 @@ function jobsLines(
 
 /**
  * Fetches everything `plan` names, reusing finished runs of `previous`; on a rate limit or the
- * budget before the jobs, `stopAtRateLimit`. Either during the jobs calls ends them: the snapshot
- * keeps what they got, and the stop is returned with it, as are the runs whose jobs call failed
- * after the client's retries (kept without jobs). A 5xx or no answer anywhere else fails the fetch.
+ * budget before the runs are complete, `stopAtRateLimit`. Either during the calls that come last,
+ * for the required checks and the jobs, ends them: the snapshot keeps what they got, and the stop
+ * is returned with it, as are the runs whose jobs call failed after the client's retries (kept
+ * without jobs). A 5xx or no answer anywhere else fails the fetch.
  */
 async function fetchSnapshot(api: GithubApi, plan: Plan, previous: Progress["previous"]) {
   const progress: Progress = { pulls: null, runs: [], completeFrom: null, previous, reused: 0 };
@@ -299,11 +381,11 @@ async function fetchSnapshot(api: GithubApi, plan: Plan, previous: Progress["pre
     if (error instanceof RateLimited) stopAtRateLimit(error, plan, api.calls, progress);
     throw error;
   }
-  const jobs = await fetchJobs(
-    api,
-    `/repos/${plan.owner}/${plan.name}/actions/runs`,
-    progress.runs,
-  );
+  const stopped = await readRequiredChecks(api, plan, progress);
+  const jobs =
+    stopped === null
+      ? await fetchJobs(api, `/repos/${plan.owner}/${plan.name}/actions/runs`, progress.runs)
+      : { runs: progress.runs, limit: stopped, skipped: [] };
   progress.runs = jobs.runs;
   const snapshot = snapshotOf(plan, plan.since, pulls, progress);
   return { snapshot, reused: progress.reused, limit: jobs.limit, skipped: jobs.skipped };
@@ -368,7 +450,7 @@ export async function runFetch(
     const note = previous.note === null ? "" : ` (${plan.out.shown} ${previous.note})`;
     context.log(`reused ${String(reused)} runs${note}`);
     context.log(`${String(api.calls)} API calls`);
-    for (const line of jobsLines(skipped, limit, snapshot))
+    for (const line of [...requiredChecksLines(snapshot), ...jobsLines(skipped, limit, snapshot)])
       context.log(line.replaceAll(token, "***"));
     return 0;
   } catch (error) {

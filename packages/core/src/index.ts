@@ -151,6 +151,7 @@ export * from "./decision.ts";
 export { ElectronBoundariesError, electronBoundaries } from "./electron-boundaries.ts";
 export type { ElectronBoundaryRule, ElectronLayout } from "./electron-boundaries.ts";
 export * from "./level.ts";
+export * from "./level-json.ts";
 export * from "./level-table.ts";
 export {
   DELOS_RECEIPTS_ROOT,
@@ -257,6 +258,8 @@ export {
 export type {
   CollectedRun,
   GithubSnapshot,
+  RequiredCheck,
+  RequiredChecks,
   SnapshotJob,
   SnapshotPull,
   SnapshotRun,
@@ -271,6 +274,9 @@ export {
   graphqlUrl,
   nextLink,
   parseAttempt,
+  parseBranchProtection,
+  parseBranchRules,
+  parseDefaultBranch,
   parseJobsPage,
   parsePullsPage,
   parseRunsPage,

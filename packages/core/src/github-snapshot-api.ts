@@ -4,6 +4,7 @@ import { z } from "zod";
 import { commitSha, issueLines, timestamp } from "./github-snapshot.ts";
 import type {
   CollectedRun,
+  RequiredCheck,
   SnapshotAttempt,
   SnapshotJob,
   SnapshotPull,
@@ -299,4 +300,81 @@ export function daysBack(since: string, today: string): string[] {
     days.push(new Date(at).toISOString().slice(0, 10));
   }
   return days;
+}
+
+const repositorySchema = z.object({ default_branch: z.string().min(1) });
+
+/** The default branch in `GET /repos/{o}/{r}`; throws a `GithubResponseError`. */
+export function parseDefaultBranch(json: unknown): string {
+  return parseResponse(repositorySchema, json).default_branch;
+}
+
+/** The two rule types that require a check to pass; every other type is skipped. */
+const checksRule = z.object({
+  parameters: z.object({
+    required_status_checks: z.array(
+      z.object({ context: z.string().min(1), integration_id: z.number().nullish() }),
+    ),
+  }),
+});
+const workflowsRule = z.object({
+  parameters: z.object({ workflows: z.array(z.object({ path: z.string().min(1) })) }),
+});
+const branchRules = z.array(z.looseObject({ type: z.string() }));
+
+/** The id of a GitHub App, or null for "any app" (absent, null or `-1`). */
+const appId = (id: number | null | undefined): number | null =>
+  id === undefined || id === null || id <= 0 ? null : id;
+
+/**
+ * The checks a page of `GET /repos/{o}/{r}/rules/branches/{branch}` requires: the rules of every
+ * active ruleset that applies to the branch, organisation ones too. A required workflow counts as
+ * the check of its path.
+ */
+export function parseBranchRules(json: unknown): RequiredCheck[] {
+  const source = "ruleset";
+  return parseResponse(branchRules, json).flatMap((rule): RequiredCheck[] => {
+    if (rule.type === "workflows") {
+      const { workflows } = parseResponse(workflowsRule, rule).parameters;
+      return workflows.map(({ path }) => ({ context: path, integrationId: null, source }));
+    }
+    if (rule.type !== "required_status_checks") return [];
+    const { required_status_checks: checks } = parseResponse(checksRule, rule).parameters;
+    return checks.map(({ context, integration_id: id }) => ({
+      context,
+      integrationId: appId(id),
+      source,
+    }));
+  });
+}
+
+const branchSchema = z.object({
+  protection: z
+    .object({
+      required_status_checks: z
+        .object({
+          contexts: z.array(z.string().min(1)),
+          checks: z
+            .array(z.object({ context: z.string().min(1), app_id: z.number().nullish() }))
+            .optional(),
+        })
+        .optional(),
+    })
+    .optional(),
+});
+
+/**
+ * The checks the classic protection in `GET /repos/{o}/{r}/branches/{branch}` requires; null when
+ * the answer leaves the protection out, which says nothing about it.
+ */
+export function parseBranchProtection(json: unknown): RequiredCheck[] | null {
+  const { protection } = parseResponse(branchSchema, json);
+  if (protection === undefined) return null;
+  const { contexts = [], checks = [] } = protection.required_status_checks ?? {};
+  const apps = new Map(checks.map(({ context, app_id: id }) => [context, appId(id)]));
+  return [...new Set([...contexts, ...apps.keys()])].map((context) => ({
+    context,
+    integrationId: apps.get(context) ?? null,
+    source: "branch protection",
+  }));
 }
