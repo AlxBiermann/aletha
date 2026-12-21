@@ -126,6 +126,7 @@
   },
   "cleared": [
     "aletha/no-imperative-timers",
+    "aletha/no-swallowed-catch",
     "complexity",
     "max-depth",
     "max-lines-per-function",

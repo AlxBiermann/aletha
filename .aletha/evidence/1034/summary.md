@@ -25,7 +25,8 @@ unchanged.
   git helpers (`tools/lib/change-key.mjs`, `source-hash.mjs`) throw still counts as not kept. A
   `TypeError` or any other subclass propagates.
 - `.aletha/baseline.json`: `node tools/gate/checks/ratchet.mjs update` removed only the five
-  counts for these four files.
+  counts for these four files. They were the last ones of `aletha/no-swallowed-catch`, so the tool
+  also lists the rule under `cleared`: it stays enforced, and no file may break it.
 - `.agents/skills/work-ticket/references/refactoring.md` gets one recipe citing #1034.
 
 ## After merge
@@ -37,7 +38,9 @@ none
 - Baseline drift: none beyond the five listed counts. The ratchet update lowered exactly
   `tools/ticket/checks.mjs`, `tools/ticket/commands/ship-merge.mjs` and
   `tools/ticket/commands/ship.mjs` from 1 to 0 and `tools/ticket/keep-current.mjs` from 2 to 0.
-  It kept every other entry from `origin/main`.
+  It kept every other entry from `origin/main`. After #1184 removed the last other count of the rule on
+  `main`, a plain merge dropped the rule's name and `ratchet` went red; the update was run again on
+  the baseline of `origin/main`, which added the rule to `cleared`.
 - The trial-merge failure is identified by the exact class `Error`, because `change-key.mjs`
   throws no named error type, and that file is outside this ticket's Scope. A future change that
   throws a subclass there would propagate instead of counting as not kept. That fails closed,
