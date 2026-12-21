@@ -8,6 +8,7 @@ message: >-
   (`#[DataProvider('cases')]`, `#[RequiresPhpExtension('intl')]`); put a tool setting in the
   tool's config (`phpstan.neon`, `phpcs.xml`); record the reason for a decision in the commit
   message or the architecture doc.
+ignores: ["vendor/**"]
 utils:
   shebang:
     all:

@@ -17,7 +17,7 @@ interface Fixture {
   readonly found: Record<string, string[]>;
   /** The file with every allowed form: the scan reports nothing there. */
   readonly allowed: string;
-  /** Folders the rules skip, such as Go's `vendor/`: the scan reports nothing there either. */
+  /** Folders the rules skip, such as Go's and Composer's `vendor/`: the scan reports nothing there either. */
   readonly skipped?: readonly string[];
   /** A file with comments, the lines of those of `kind`, and that node kind. */
   readonly comments: { file: string; lines: number[]; kind: string };
@@ -56,6 +56,7 @@ const FIXTURES: Record<string, Fixture> = {
       "SkippedTest.php": reported("php", "no-flake-workarounds", 3),
     },
     allowed: "allowed.php",
+    skipped: ["vendor"],
     comments: { file: "comments.php", lines: [3, 4, 6, 13], kind: "comment" },
   },
   python: {
