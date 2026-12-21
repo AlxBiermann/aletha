@@ -10,8 +10,8 @@
       "expectOutput": "per turn local dispatch[\\s\\S]*no transcript egress[\\s\\S]*separate transcript failures[\\s\\S]*Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1196/P1.txt",
-      "sourceHash": "ad8edee9ec91219c06d52652b811b77020fd76f26e83c30f28a2089acc399587",
-      "changeHash": "a2d69f521524c519ced8788c7f1be1675253a85d4ac05f9e5c96f7a03ac527be"
+      "sourceHash": "8a5cf291d186b5b24021ffb59ea39f77b33fd835d9e4c35db79682ad64d6e9b5",
+      "changeHash": "c90eeedbda2b1da3c15f3c56db4266586c1db5014fa525a8df16cf0857259064"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "account for each local POST[\\s\\S]*transcript accounting isolation[\\s\\S]*Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1196/P2.txt",
-      "sourceHash": "ad8edee9ec91219c06d52652b811b77020fd76f26e83c30f28a2089acc399587",
-      "changeHash": "a2d69f521524c519ced8788c7f1be1675253a85d4ac05f9e5c96f7a03ac527be"
+      "sourceHash": "8a5cf291d186b5b24021ffb59ea39f77b33fd835d9e4c35db79682ad64d6e9b5",
+      "changeHash": "c90eeedbda2b1da3c15f3c56db4266586c1db5014fa525a8df16cf0857259064"
     },
     {
       "id": "P3",
@@ -32,8 +32,8 @@
       "expectOutput": "Test Files +2 passed[\\s\\S]*Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1196/P3.txt",
-      "sourceHash": "ad8edee9ec91219c06d52652b811b77020fd76f26e83c30f28a2089acc399587",
-      "changeHash": "a2d69f521524c519ced8788c7f1be1675253a85d4ac05f9e5c96f7a03ac527be"
+      "sourceHash": "8a5cf291d186b5b24021ffb59ea39f77b33fd835d9e4c35db79682ad64d6e9b5",
+      "changeHash": "c90eeedbda2b1da3c15f3c56db4266586c1db5014fa525a8df16cf0857259064"
     },
     {
       "id": "P4",
@@ -43,8 +43,8 @@
       "expectOutput": "transcript command consent[\\s\\S]*publish transcript signals[\\s\\S]*atomic session publication[\\s\\S]*transcript output privacy[\\s\\S]*Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1196/P4.txt",
-      "sourceHash": "ad8edee9ec91219c06d52652b811b77020fd76f26e83c30f28a2089acc399587",
-      "changeHash": "a2d69f521524c519ced8788c7f1be1675253a85d4ac05f9e5c96f7a03ac527be"
+      "sourceHash": "8a5cf291d186b5b24021ffb59ea39f77b33fd835d9e4c35db79682ad64d6e9b5",
+      "changeHash": "c90eeedbda2b1da3c15f3c56db4266586c1db5014fa525a8df16cf0857259064"
     },
     {
       "id": "P5",
@@ -109,6 +109,16 @@
       "expectOutput": "review batch privacy[\\s\\S]*review omissions are visible[\\s\\S]*review screening bypass[\\s\\S]*review batch failure[\\s\\S]*combined collection[\\s\\S]*screening call attribution[\\s\\S]*Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1196/P10.txt",
+      "sourceHash": "8a5cf291d186b5b24021ffb59ea39f77b33fd835d9e4c35db79682ad64d6e9b5",
+      "changeHash": "c90eeedbda2b1da3c15f3c56db4266586c1db5014fa525a8df16cf0857259064"
+    },
+    {
+      "id": "P11",
+      "claim": "the static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1196/P11.txt",
       "sourceHash": "8a5cf291d186b5b24021ffb59ea39f77b33fd835d9e4c35db79682ad64d6e9b5",
       "changeHash": "c90eeedbda2b1da3c15f3c56db4266586c1db5014fa525a8df16cf0857259064"
     }
