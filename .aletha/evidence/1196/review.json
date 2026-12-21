@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "issue": 1196,
+  "reviewer": "omp task Review1196",
+  "changedHash": "a2d69f521524c519ced8788c7f1be1675253a85d4ac05f9e5c96f7a03ac527be",
+  "verdict": "changes-requested",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "docs/site/cli.html",
+      "line": 97,
+      "summary": "The page says only correct fetch, metrics fetch and gate publish call the GitHub API and all other commands only read the repository and git, but aletha task pr pushes a branch and opens or updates a pull request through the API; add task pr and reword the last sentence.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/features/correct.md",
+      "line": 131,
+      "summary": "The map still calls correct suggest the one correct command that asks the decision model although correct transcript asks it too; name both and limit 'never sent' at lines 113-116 to the uncalibrated state.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/correction-screen-result.ts",
+      "line": 58,
+      "summary": "calibrateScreening accepts acted counts above the population and model names without a fixed version (kev, kev-latest-instruct); refuse them and add a rejecting case for each.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/correction-loop.md",
+      "line": 188,
+      "summary": "The text calls calibrateScreening the only way to usable bands, but ScreeningCalibration is a plain exported type that a literal satisfies without evidence; brand the type or soften the sentence.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/1196/summary.md",
+      "line": 22,
+      "summary": "The #1134 rejecting cases for holdout overlap and a wrong request digest are in neither batch P8 nor #1225 P2; add them to #1225 and name the deviation.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/correct/correct.ts",
+      "line": 368,
+      "summary": "This comment line and transcript-file.ts:4 were not rewrapped after the edit; rewrap both.",
+      "resolution": "fixed"
+    }
+  ]
+}

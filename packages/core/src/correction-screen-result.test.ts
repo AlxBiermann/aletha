@@ -7,7 +7,7 @@ import {
   calibrateScreening,
   readScreeningBatch,
 } from "./correction-screen-result.ts";
-import type { ScreeningEvidence } from "./correction-screen-result.ts";
+import type { ScreeningCalibration, ScreeningEvidence } from "./correction-screen-result.ts";
 import type { Correction } from "./correction.ts";
 import type { DecisionAnswer, DecisionResult } from "./decision.ts";
 
@@ -153,9 +153,44 @@ describe("unsupported bands", () => {
       EVIDENCE,
       "each must lie between 0 and 1",
     ],
+    ["a moving part", BANDS, having({ model: "kev-latest-1.0" }), "names no fixed model version"],
+    ["no version", BANDS, having({ model: "kev-7b" }), "names no fixed model version"],
+    [
+      "more reviews left out than others",
+      BANDS,
+      having({ reviews: { ...COUNTS, acted: 10 } }),
+      "reviews: counts above the population",
+    ],
+    [
+      "more lines added than labelled",
+      BANDS,
+      having({ lines: { ...COUNTS, acted: 14 } }),
+      "lines: counts above the population",
+    ],
+    [
+      "more misses than corrections",
+      BANDS,
+      having({ lines: { ...COUNTS, clearNoMisses: 5 } }),
+      "lines: counts above the population",
+    ],
   ])("%s cannot support a band", (_name, bands, evidence, problem) => {
     expect(() => calibrateScreening(bands, evidence)).toThrow(ScreeningBandError);
     expect(() => calibrateScreening(bands, evidence)).toThrow(problem);
+  });
+});
+
+describe("supported bands", () => {
+  it.each(["kev-1.0", "llama-3", "qwen2.5-coder", "kev_v2", "kev-20261101"])(
+    "accept evidence of the fixed version %s",
+    (model) => {
+      expect(calibrateScreening(BANDS, { ...EVIDENCE, model })).toMatchObject({ model });
+    },
+  );
+
+  it("come from calibrateScreening only, not from a literal", () => {
+    // @ts-expect-error A literal lacks the mark of supported evidence.
+    const literal: ScreeningCalibration = { calibrated: true, bands: BANDS, model: MODEL };
+    expect(literal).not.toEqual(INJECTED);
   });
 });
 

@@ -20,6 +20,7 @@ none
 ## Risks and deviations
 
 - #1136 and #1137 asked for requests during `collect`. Without calibrated bands an answer could change nothing, so nothing is sent. The request path is built and tested with injected bands only; #1225 calibrates it and needs data only you can provide.
+- Two rejecting cases of #1134 are not here: calibration data that overlaps the held-out groups, and a recording made for another request. Without recordings there is nothing to check, so both moved to the proof criteria of #1225.
 - The batch started with L-4 and #1160; #1134, #1136 and #1137 joined after your decision, so the proof criteria changed after the start.
 - The label join and the counting of #1152 are in `packages/core`, not in the CLI file the ticket named, because `core` holds the pure logic and the schema library.
 - The quality of transcript screening is not measured. It uses the shared cutoffs of 0.3 and 0.7, and a wrong yes costs one line to dismiss.

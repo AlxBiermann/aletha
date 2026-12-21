@@ -1,8 +1,9 @@
 // The private files of L-4: one already normalized session (#1149, #1145), or the labels or
 // recordings of a replay (#1152), that the caller names by its basename in the private corrections
 // cache. It is checked in place, opened once without following a link, checked again as the object
-// opened, read within a cap and, a session, parsed whole. Nothing here writes, copies, deletes or opens it again, or opens anything it
-// names; no refusal quotes its name, path, text or an error message.
+// opened, read within a cap and, a session, parsed whole. Nothing here writes, copies, deletes or
+// opens it again, or opens anything it names; no refusal quotes its name, path, text or an error
+// message.
 // docs/architecture/correction-loop.md, "Private session input".
 import { closeSync, fstatSync, lstatSync } from "node:fs";
 import type { Stats } from "node:fs";

@@ -365,7 +365,8 @@ interface Collected {
 
 /**
  * Prints the snapshot line (with `--github`), the `skipped …` lines, one `+ <class> <source>` line
- * per added entry, one `omitted …` line per review start left out and the summary line, which counts the GitHub kinds only with `--github`.
+ * per added entry, one `omitted …` line per review start left out and the summary line, which
+ * counts the GitHub kinds only with `--github`.
  */
 function printCollected(queue: Queue, since: string, collected: Collected): void {
   const { signals, skipped, added, omissions, queued } = collected;

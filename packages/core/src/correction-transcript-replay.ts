@@ -6,6 +6,7 @@
 // Pure: the caller reads the files and hands in sha256. docs/architecture/correction-loop.md,
 // "Transcript replay".
 import { z } from "zod";
+import { namesFixedModel } from "./correction-screen-result.ts";
 import { correctionShortlist } from "./correction-shortlist.ts";
 import {
   readTranscriptClass,
@@ -52,7 +53,7 @@ const recordingsSchema = z.strictObject({
   /** The model name in every request body. */
   requestModel: nonblank,
   /** The model and version every reply names, never a moving alias. */
-  model: nonblank.refine((id) => !/(?:^|[-_:])(?:latest|preview)$/i.test(id)),
+  model: z.string().refine(namesFixedModel),
   recordings: z.array(
     z.union([
       z.strictObject({ ...bound, reply: z.unknown() }),

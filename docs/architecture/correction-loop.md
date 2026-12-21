@@ -185,11 +185,12 @@ sources and rows are the batch's own, never the reply's.
   answer omits or adds anything, however sure it is. The evaluation above gives no qualified
   evidence, and by the owner's decision of 2026-12-21 on #1134 no cutoff is taken from synthetic
   data and no data is sent to find one. #1225 calibrates the bands once such data exists.
-- **What a band needs.** `calibrateScreening(bands, evidence)` is the only way to usable bands and
-  refuses evidence that is not `recorded`, not approved or of a moving model alias, and, for
-  reviews and lines each, evidence without a labelled correction, without a labelled
-  non-correction, with a correction answered by a clear no, or on which the band never acts. The
-  bands then hold for that answering model and version only. Tests inject made-up bands this
+- **What a band needs.** `calibrateScreening(bands, evidence)` is the only way to usable bands: the
+  type carries a mark no other module can write in a literal. It refuses evidence that is not
+  `recorded`, not approved or of a model ID without a fixed version (`latest` or `preview` as any
+  part of it included), and, for reviews and lines each, evidence without a labelled correction,
+  without a labelled non-correction, with counts above the population, with a correction answered
+  by a clear no, or on which the band never acts. The bands then hold for that answering model and version only. Tests inject made-up bands this
   way; no command, option or policy key does.
 
 **Screening a collection (#1136, #1137).** `correct collect` (`cli/src/correct/screen.ts`) is

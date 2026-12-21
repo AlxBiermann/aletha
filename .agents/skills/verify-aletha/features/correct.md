@@ -110,12 +110,13 @@ status: verified
   starts with `github snapshot: <repo> from <since>, fetched <fetchedAt>` (`; not compared: no GitHub origin remote`
   without one), and the summary adds `, <c> closed agent PR, <q> changes requested, <m> review comment`
   inside the parentheses; without `--github` nothing in the output changes. A private capture
-  of `correct fetch --with-review-context` (schema 2, #1135) is read as metadata only: the strict
+  of `correct fetch --with-review-context` (schema 2, #1135) gives the same entries: the strict
   envelope reader of #1130 under the policy's `branchPrefix` (so for such a file the policy is
   read first), then the same checks, entries and output as the schema-1 snapshot inside it; its
-  texts are never queued, printed or sent. Its refusals name key paths with unknown keys as
-  `<key>`, and invalid JSON (of either version) is named `SyntaxError: not valid JSON` plus the
-  position where the parser names one, never with the parser's excerpt of the file.
+  texts are never queued or printed, and not sent while screening is not calibrated (below). Its
+  refusals name key paths with unknown keys as `<key>`, and invalid JSON (of either version) is
+  named `SyntaxError: not valid JSON` plus the position where the parser names one, never with the
+  parser's excerpt of the file.
 - `correct report` prints `<class> <count>` for every class with at least two distinct
   occurrences and no entry with a `rule`, most occurrences first, then by name. The count is of
   occurrences, not entries: sources of one issue or pull request (any comment or review on it),
@@ -128,9 +129,11 @@ status: verified
   of pull requests with their reviews and review threads from the GitHub API and touches no
   queue; `--with-review-context` (#1135, `fetch-context.ts`, opt-in in `screen-access.ts`) is its
   explicit private capture of review text. Its own map: `correct-fetch.md`.
-- `correct suggest --note "<one sentence>"` (#1105) is the one `correct` command that asks the
-  optional decision model, and only when someone runs it: `add`, `check`, `collect`, `report`,
-  `propose`, `fetch`, help and registration never do, whatever the policy configures. It prints
+- `correct suggest --note "<one sentence>"` (#1105) and `correct transcript` (#1151, map
+  `correct-transcript.md`) are the `correct` commands that ask the optional decision model, and
+  only when someone runs them: `add`, `check`, `report`, `propose`, `fetch`, help and registration
+  never do, whatever the policy configures, and `collect` does not while its screening is not
+  calibrated (below). `suggest` prints
   advice (`<class> p=<p>`, `no class fits` or `skipped: <reason>`), reads the queue `report`
   reads and leaves the queue and evidence unchanged; `add` still takes the `--class` its caller
   chooses. A hosted provider receives the note and the shortlisted class names with their notes,

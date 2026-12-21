@@ -442,6 +442,7 @@ describe("reject unbound transcript replay", () => {
 
   it.each([
     ["a moving alias", { model: "kev-latest" }],
+    ["a model without a version", { model: "kev" }],
     [
       "an unknown reason",
       { recordings: [{ ...screen, reply: undefined, unavailable: "felt like it" }] },

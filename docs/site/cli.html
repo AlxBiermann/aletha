@@ -95,10 +95,11 @@
           </p>
           <p class="doc__note">
             The CLI asks nothing interactively. Only <code>correct fetch</code>,
-            <code>metrics fetch</code> and <code>gate publish</code> call the GitHub API. Only
-            <code>correct suggest</code>, <code>correct transcript</code>,
-            <code>evidence audit</code> and <code>decide doctor</code> ask a decision model, and
-            only one your policy configures. The other commands read the repository and git.
+            <code>metrics fetch</code>, <code>gate publish</code> and <code>task pr</code>, which
+            also pushes the branch, call the GitHub API. Only <code>correct suggest</code>,
+            <code>correct transcript</code>, <code>evidence audit</code> and
+            <code>decide doctor</code> ask a decision model, and only one your policy configures.
+            The other commands call neither.
           </p>
         </header>
 

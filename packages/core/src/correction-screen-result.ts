@@ -37,9 +37,17 @@ export interface ScreeningEvidence {
   readonly lines: ScreeningPopulation;
 }
 
+/** Marks bands `calibrateScreening` accepted; not exported, so no literal elsewhere has it. */
+const SUPPORTED = Symbol("supported by evidence");
+
 export type ScreeningCalibration =
   | { readonly calibrated: false }
-  | { readonly calibrated: true; readonly bands: ScreeningBands; readonly model: string };
+  | {
+      readonly calibrated: true;
+      readonly bands: ScreeningBands;
+      readonly model: string;
+      readonly [SUPPORTED]: true;
+    };
 
 /** The shipped state: no bands, since no qualified evidence exists (owner decision on #1134). */
 export const SCREENING_CALIBRATION: ScreeningCalibration = { calibrated: false };
@@ -52,16 +60,29 @@ export class ScreeningBandError extends Error {
   }
 }
 
+/** `latest` or `preview` as a part of an ID: the model behind it moves. */
+const MOVING = /(?:^|[-_:.])(?:latest|preview)(?=$|[-_:.])/i;
+/** A dotted number, or a number that is a part of its own: `1.0`, `v3`, `20261101`; not `7b`. */
+const VERSION = /\d+\.\d+|(?:^|[-_:])v?\d+(?=$|[-_:])/i;
+
+/** Whether the model ID `id` names one fixed version, as evidence about a model must. */
+export function namesFixedModel(id: string): boolean {
+  return VERSION.test(id) && !MOVING.test(id);
+}
+
 const isBand = (p: number): boolean => p > 0 && p < 1;
 
+/** Why the counts of `name` support no band; `actable` is the most items its band can act on. */
 function populationProblem(
   name: string,
   { corrections, others, clearNoMisses, acted }: ScreeningPopulation,
+  actable: number,
 ): string | null {
   const counts = [corrections, others, clearNoMisses, acted];
   if (!counts.every((n) => Number.isSafeInteger(n) && n >= 0)) return `${name}: invalid counts`;
   if (corrections === 0) return `${name}: no labelled correction`;
   if (others === 0) return `${name}: no labelled non-correction`;
+  if (clearNoMisses > corrections || acted > actable) return `${name}: counts above the population`;
   if (clearNoMisses > 0) return `${name}: ${String(clearNoMisses)} correction(s) answered no`;
   return acted === 0 ? `${name}: the band never acts` : null;
 }
@@ -71,19 +92,20 @@ function bandProblem(bands: ScreeningBands, evidence: ScreeningEvidence): string
   if (!isBand(bands.noBelow) || !isBand(bands.yesAbove)) return "each must lie between 0 and 1";
   if (evidence.origin !== "recorded") return `${evidence.origin} answers are no evidence`;
   if (!/\S/.test(evidence.approval)) return "the recordings are not approved";
-  if (!/\S/.test(evidence.model) || /(?:^|[-_:])(?:latest|preview)$/i.test(evidence.model)) {
-    return "the evidence names no fixed model version";
-  }
+  if (!namesFixedModel(evidence.model)) return "the evidence names no fixed model version";
+  const { reviews, lines } = evidence;
   return (
-    populationProblem("reviews", evidence.reviews) ?? populationProblem("lines", evidence.lines)
+    // Without a miss, every review start left out is one of the others.
+    populationProblem("reviews", reviews, reviews.others + reviews.clearNoMisses) ??
+    populationProblem("lines", lines, lines.corrections + lines.others)
   );
 }
 
 /**
  * `bands` as a calibration for the model `evidence` measured. Throws a `ScreeningBandError` unless
  * the evidence is recorded, approved, of one fixed model version, and holds, for reviews and lines
- * each, labelled corrections and others, no correction answered with a clear no, and something
- * the band acts on.
+ * each, counts that fit together, labelled corrections and others, no correction answered with a
+ * clear no, and something the band acts on.
  */
 export function calibrateScreening(
   bands: ScreeningBands,
@@ -91,7 +113,7 @@ export function calibrateScreening(
 ): ScreeningCalibration {
   const problem = bandProblem(bands, evidence);
   if (problem !== null) throw new ScreeningBandError(problem);
-  return { calibrated: true, bands, model: evidence.model };
+  return { calibrated: true, bands, model: evidence.model, [SUPPORTED]: true };
 }
 
 /** One answer acted on: which question, about which source, with which probability. */
