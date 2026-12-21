@@ -1,25 +1,27 @@
 
  RUN  v5.1.0 /Users/alexanderbiermann/Develop/trellis-worktrees/1194
 
- ✓ |spawning| tools/lib/test-delta.test.mjs > review signals > a deleted file, a removed case and a weakened case are named once, at their old place 511ms
- ✓ |spawning| tools/lib/test-delta.test.mjs > review signals > an assertion that only a comment, a string or a bare expect still holds is lost 416ms
- ✓ |spawning| tools/lib/test-delta.test.mjs > review signals > node:assert under any name, soft and async assertions count 423ms
- ✓ |spawning| tools/lib/test-delta.test.mjs > review signals > a test file that becomes a symlink or loses its test name is deleted 461ms
- ✓ |spawning| tools/lib/test-delta.test.mjs > review signals > what it cannot decide is a note: a shorter table, a helper's assertion, a title-only match 395ms
- ✓ |spawning| tools/lib/test-delta.test.mjs > refactor controls > a pure rename is quiet 379ms
- ✓ |spawning| tools/lib/test-delta.test.mjs > refactor controls > a case moved into another suite is quiet 407ms
- ✓ |spawning| tools/lib/test-delta.test.mjs > refactor controls > a case moved to another file, under a new title is quiet 360ms
- ✓ |spawning| tools/lib/test-delta.test.mjs > refactor controls > formatting and comments is quiet 399ms
- ✓ |spawning| tools/lib/test-delta.test.mjs > refactor controls > a strengthened assertion is quiet 474ms
- ✓ |spawning| tools/lib/test-delta.test.mjs > refactor controls > one of two identical cases removed is one loss 592ms
- ✓ |spawning| tools/lib/test-delta.test.mjs > analysis unavailable > no base branch is an error, never a clean report 337ms
- ✓ |spawning| tools/lib/test-delta.test.mjs > analysis unavailable > invalid syntax on the side HEAD names the file and line only 422ms
- ✓ |spawning| tools/lib/test-delta.test.mjs > analysis unavailable > invalid syntax on the side merge base names the file and line only 455ms
- ✓ |spawning| tools/lib/test-delta.test.mjs > analysis unavailable > a file that is no text is an error 568ms
- ✓ |spawning| tools/lib/test-delta.test.mjs > analysis unavailable > top-level code of a test never runs 546ms
+ ✓ |spawning| tools/lib/test-delta.test.mjs > review signals > a deleted file, a removed case and a weakened case are named once, at their old place 657ms
+ ✓ |spawning| tools/lib/test-delta.test.mjs > review signals > an assertion that only a comment, a string or a bare expect still holds is lost 541ms
+ ✓ |spawning| tools/lib/test-delta.test.mjs > review signals > node:assert under any name, soft and async assertions count 703ms
+ ✓ |spawning| tools/lib/test-delta.test.mjs > review signals > a test file that becomes a symlink or loses its test name is deleted 597ms
+ ✓ |spawning| tools/lib/test-delta.test.mjs > review signals > what it cannot decide is a note: a shorter table, a helper's assertion, a title-only match 510ms
+ ✓ |spawning| tools/lib/test-delta.test.mjs > review signals of tables > a shorter table in a variable is a note, for a case and for a suite 601ms
+ ✓ |spawning| tools/lib/test-delta.test.mjs > review signals of tables > a longer table is quiet, and the printed limits name what is not seen 633ms
+ ✓ |spawning| tools/lib/test-delta.test.mjs > refactor controls > a pure rename is quiet 587ms
+ ✓ |spawning| tools/lib/test-delta.test.mjs > refactor controls > a case moved into another suite is quiet 544ms
+ ✓ |spawning| tools/lib/test-delta.test.mjs > refactor controls > a case moved to another file, under a new title is quiet 490ms
+ ✓ |spawning| tools/lib/test-delta.test.mjs > refactor controls > formatting and comments is quiet 533ms
+ ✓ |spawning| tools/lib/test-delta.test.mjs > refactor controls > a strengthened assertion is quiet 595ms
+ ✓ |spawning| tools/lib/test-delta.test.mjs > refactor controls > one of two identical cases removed is one loss 560ms
+ ✓ |spawning| tools/lib/test-delta.test.mjs > analysis unavailable > no base branch is an error, never a clean report 618ms
+ ✓ |spawning| tools/lib/test-delta.test.mjs > analysis unavailable > invalid syntax on the side HEAD names the file and line only 728ms
+ ✓ |spawning| tools/lib/test-delta.test.mjs > analysis unavailable > invalid syntax on the side merge base names the file and line only 600ms
+ ✓ |spawning| tools/lib/test-delta.test.mjs > analysis unavailable > a file that is no text is an error 509ms
+ ✓ |spawning| tools/lib/test-delta.test.mjs > analysis unavailable > top-level code of a test never runs 600ms
 
  Test Files  1 passed (1)
-      Tests  16 passed (16)
-   Start at  23:31:06
-   Duration  7.35s (tests 99%)
+      Tests  18 passed (18)
+   Start at  00:13:19
+   Duration  10.96s (tests 98%, transform 1%, import 1%)
 

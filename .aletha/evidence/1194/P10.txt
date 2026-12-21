@@ -1,30 +1,31 @@
 
  RUN  v5.1.0 /Users/alexanderbiermann/Develop/trellis-worktrees/1194
 
- ✓ |spawning| tools/verify-controls.test.mjs > counterexample verdicts > a driver that fails only at the planted fault detects it 137ms
- ✓ |spawning| tools/verify-controls.test.mjs > counterexample verdicts > a driver that passes the changed app missed it 88ms
- ✓ |spawning| tools/verify-controls.test.mjs > counterexample verdicts > a red control is inconclusive, never a detection 86ms
- ✓ |spawning| tools/verify-controls.test.mjs > counterexample verdicts > a build that fails is inconclusive, never a detection 91ms
- ✓ |spawning| tools/verify-controls.test.mjs > counterexample verdicts > a launch that fails is inconclusive, never a detection 82ms
- ✓ |spawning| tools/verify-controls.test.mjs > counterexample verdicts > a timeout is inconclusive, never a detection 84ms
- ✓ |spawning| tools/verify-controls.test.mjs > counterexample verdicts > another failing step is inconclusive, never a detection 117ms
- ✓ |spawning| tools/verify-controls.test.mjs > counterexample verdicts > a second failure beside the targeted one is inconclusive, never a detection 93ms
- ✓ |spawning| tools/verify-controls.test.mjs > counterexample verdicts > the text only in the skill's own output is inconclusive, never a detection 89ms
- ✓ |spawning| tools/verify-controls.test.mjs > counterexample verdicts > a drive that was killed is inconclusive, never a detection 92ms
- ✓ |spawning| tools/verify-controls.test.mjs > counterexample verdicts > a record holds for its inputs only 195ms
- ✓ |spawning| tools/verify-controls.test.mjs > counterexample verdicts > a record is judged again: an edited observation is no detection 146ms
- ✓ |spawning| tools/verify-controls.test.mjs > counterexample verdicts > no fault, an unknown case and mixed options are errors 78ms
- ✓ |spawning| tools/verify-controls.test.mjs > isolation and targeting > drives the skill itself on two copies that differ in the fault's file alone 108ms
- ✓ |spawning| tools/verify-controls.test.mjs > isolation and targeting > a missing target stops the pair before anything runs 53ms
- ✓ |spawning| tools/verify-controls.test.mjs > isolation and targeting > a ambiguous target stops the pair before anything runs 55ms
- ✓ |spawning| tools/verify-controls.test.mjs > isolation and targeting > an app without its install is not driven 84ms
- ✓ |spawning| tools/verify-controls.test.mjs > isolation and targeting > a failing step leaves no copy behind and no record 121ms
- ✓ |spawning| tools/verify-controls.test.mjs > isolation and targeting > a signal ends the run after the copies are gone 109ms
- ✓ |spawning| tools/verify-controls.test.mjs > isolation and targeting > an app or skill edited by the drive, and copies that stay, are inconclusive 145ms
- ✓ |spawning| tools/verify-controls.test.mjs > isolation and targeting > the checked-in faults aim at one place each of the current apps 368ms
+ ✓ |spawning| tools/verify-controls.test.mjs > counterexample verdicts > a driver that fails only at the planted fault detects it 161ms
+ ✓ |spawning| tools/verify-controls.test.mjs > counterexample verdicts > a driver that passes the changed app missed it 209ms
+ ✓ |spawning| tools/verify-controls.test.mjs > counterexample verdicts > a red control is inconclusive, never a detection 103ms
+ ✓ |spawning| tools/verify-controls.test.mjs > counterexample verdicts > a build that fails is inconclusive, never a detection 105ms
+ ✓ |spawning| tools/verify-controls.test.mjs > counterexample verdicts > a launch that fails is inconclusive, never a detection 177ms
+ ✓ |spawning| tools/verify-controls.test.mjs > counterexample verdicts > a timeout is inconclusive, never a detection 168ms
+ ✓ |spawning| tools/verify-controls.test.mjs > counterexample verdicts > another failing step is inconclusive, never a detection 200ms
+ ✓ |spawning| tools/verify-controls.test.mjs > counterexample verdicts > a second failure beside the targeted one is inconclusive, never a detection 135ms
+ ✓ |spawning| tools/verify-controls.test.mjs > counterexample verdicts > the text only in the skill's own output is inconclusive, never a detection 155ms
+ ✓ |spawning| tools/verify-controls.test.mjs > counterexample verdicts > a drive that was killed is inconclusive, never a detection 103ms
+ ✓ |spawning| tools/verify-controls.test.mjs > counterexample verdicts > a record holds for its inputs only 175ms
+ ✓ |spawning| tools/verify-controls.test.mjs > counterexample verdicts > a record is judged again: an edited observation is no detection 190ms
+ ✓ |spawning| tools/verify-controls.test.mjs > counterexample verdicts > no fault, an unknown case and mixed options are errors 60ms
+ ✓ |spawning| tools/verify-controls.test.mjs > isolation and targeting > drives the skill itself on two copies that differ in the fault's file alone 177ms
+ ✓ |spawning| tools/verify-controls.test.mjs > isolation and targeting > a missing target stops the pair before anything runs 62ms
+ ✓ |spawning| tools/verify-controls.test.mjs > isolation and targeting > a ambiguous target stops the pair before anything runs 58ms
+ ✓ |spawning| tools/verify-controls.test.mjs > isolation and targeting > an app without its install is not driven 57ms
+ ✓ |spawning| tools/verify-controls.test.mjs > isolation and targeting > a failing step leaves no copy behind and no record 87ms
+ ✓ |spawning| tools/verify-controls.test.mjs > isolation and targeting > a signal ends the run after the copies are gone 81ms
+ ✓ |spawning| tools/verify-controls.test.mjs > isolation and targeting > a signal while the app is copied starts nothing, leaves no copy and no handler 135ms
+ ✓ |spawning| tools/verify-controls.test.mjs > isolation and targeting > an app or skill edited by the drive, and copies that stay, are inconclusive 170ms
+ ✓ |spawning| tools/verify-controls.test.mjs > isolation and targeting > the checked-in faults aim at one place each of the current apps 388ms
 
  Test Files  1 passed (1)
-      Tests  21 passed (21)
-   Start at  23:32:23
-   Duration  2.63s (tests 97%, import 2%, transform 1%)
+      Tests  22 passed (22)
+   Start at  00:14:57
+   Duration  3.45s (tests 95%, transform 3%, import 1%)
 
