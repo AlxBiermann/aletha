@@ -209,8 +209,11 @@ describe("aletha init: writes stay below the root", () => {
     mkdirSync(join(dir, ".agents"));
     symlinkSync(target, join(dir, ".agents/skills"));
     const lines = refusedRun(dir, [target]);
+    const why =
+      ".agents/skills is a symlink: init writes only below real folders of the root, so nothing lands outside it; put the folder itself there";
     expect(lines).toEqual([
-      "init: .agents/skills/create-verification-skill: .agents/skills is a symlink: init writes only below real folders of the root, so nothing lands outside it; put the folder itself there",
+      `init: .agents/skills/correct: ${why}`,
+      `init: .agents/skills/create-verification-skill: ${why}`,
     ]);
   });
 

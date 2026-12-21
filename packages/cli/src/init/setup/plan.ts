@@ -8,10 +8,8 @@ import {
   onOneLine,
   parseGateConfig,
   parsePolicy,
-  hasEditHook,
 } from "@aletha/core";
-import type { StopHookHarness } from "@aletha/core";
-import { GENERATOR, skillPath } from "../../verify-skill/index.ts";
+import { GENERATOR, TRACKED_SKILLS, skillPath } from "../../verify-skill/index.ts";
 import type { TemplateSkill } from "../../verify-skill/index.ts";
 import { inspect } from "./files.ts";
 import type { Entry } from "./files.ts";
@@ -20,6 +18,7 @@ import { manifestText } from "./installed.ts";
 import {
   AGENTS_PATH,
   POLICY_PATH,
+  PR_TEMPLATE_PATH,
   REPO_UNKNOWN,
   WORKFLOW_PATH,
   agentsRendering,
@@ -27,7 +26,9 @@ import {
   hasEditRows,
   issuesOf,
   planHooks,
+  ownPullRequestTemplate,
   policyRendering,
+  pullRequestRendering,
   ratchetRendering,
   workflowRendering,
 } from "./render.ts";
@@ -35,6 +36,12 @@ import type { HookWiring, Rendering } from "./render.ts";
 
 export const GENERATOR_PATH = skillPath(GENERATOR);
 export const CLAUDE_SKILLS_PATH = ".claude/skills";
+const SKILL_PATHS: readonly string[] = TRACKED_SKILLS.map(skillPath);
+
+/** The folder of the tracked skill that `path` is a file of; null for any other path. */
+export function trackedSkillOf(path: string): string | null {
+  return SKILL_PATHS.find((folder) => path.startsWith(`${folder}/`)) ?? null;
+}
 const GITIGNORE_PATH = ".gitignore";
 /** Where `.claude/skills` points: the folder every other harness reads by itself. */
 const SKILLS_LINK_TARGET = "../.agents/skills";
@@ -58,7 +65,7 @@ export type Action =
   | { readonly path: string; readonly change: "created" | "updated"; readonly write: Write };
 
 /** What `init` kept that the user has to complete by hand; each becomes a next step. */
-export type Note = "agents-kept" | "claude-skills-kept";
+export type Note = "agents-kept" | "claude-skills-kept" | "pr-template-kept";
 
 /** The whole plan: nothing is written while `problems` holds a line. */
 export interface InitPlan {
@@ -170,11 +177,6 @@ function planGateConfig(root: string, inputs: InitInputs): Planned {
   });
 }
 
-/** Whether `init` wires the edit hook of `harness`: one that has one, with edit rows to run. */
-export function wiresEditHook(harness: StopHookHarness, inputs: InitInputs): boolean {
-  return hasEditRows(inputs) && hasEditHook(harness);
-}
-
 /**
  * The hook file of `harness`: created, or merged by `planHooks` with the text that is there
  * (`updated` when that changes it, `kept` when not); a file it cannot merge is refused.
@@ -246,6 +248,18 @@ function planAgents(root: string, inputs: InitInputs): Planned {
   return planFile(root, agentsRendering(inputs));
 }
 
+/**
+ * The pull-request template only for a repository without one in any place GitHub reads. One that
+ * is there stays as it is; when it does not name the proofs, that becomes a next step.
+ */
+function planPullRequestTemplate(root: string, inputs: InitInputs): Planned[] {
+  const own = ownPullRequestTemplate(root);
+  if (own === null) return pullRequestRendering(root, inputs).map((file) => planFile(root, file));
+  const entry = inspect(root, own);
+  if (entry.kind === "file" && entry.text.includes("evidence summary")) return [kept(own)];
+  return [{ action: { path: own, change: "kept" }, note: "pr-template-kept" }];
+}
+
 /** The ignore line for `.aletha/.cache/`, appended unless a line of the file ignores it. */
 function planGitignore(root: string): Planned {
   const entry = inspect(root, GITIGNORE_PATH);
@@ -257,13 +271,14 @@ function planGitignore(root: string): Planned {
   return replaced(GITIGNORE_PATH, `${entry.text}${separator}${CACHE_IGNORE}\n`);
 }
 
-/** The paths rendered from a template whose bytes the manifest records, beside the generator's. */
+/** The paths rendered from a template whose bytes the manifest records, beside the skills'. */
 const TEMPLATED = new Set([
   POLICY_PATH,
   GATE_CONFIG_PATH,
   RATCHET_ESLINT_CONFIG_PATH,
   ...LINT_CONFIG_PATHS,
   WORKFLOW_PATH,
+  PR_TEMPLATE_PATH,
   AGENTS_PATH,
 ]);
 
@@ -292,7 +307,7 @@ export function planInit(root: string, inputs: InitInputs): InitPlan {
   const { harnesses, cli } = inputs;
   const editRows = hasEditRows(inputs);
   const planned: Planned[] = [
-    planSkill(root, GENERATOR),
+    ...TRACKED_SKILLS.map((name) => planSkill(root, name)),
     ...(harnesses.includes("claude") ? [planClaudeSkills(root)] : []),
     ...harnesses.map((harness) => planHook(root, { harness, cli, editRows })),
     planPolicy(root, inputs),
@@ -300,6 +315,7 @@ export function planInit(root: string, inputs: InitInputs): InitPlan {
     planFile(root, { path: CORRECTIONS_PATH, render: () => "" }),
     ...ratchetRendering(inputs).map((rendering) => planFile(root, rendering)),
     ...workflowRendering(inputs).map((rendering) => planFile(root, rendering)),
+    ...planPullRequestTemplate(root, inputs),
     planAgents(root, inputs),
     planGitignore(root),
   ];
