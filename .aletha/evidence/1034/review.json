@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 1034,
+  "reviewer": "omp task Review1034R5",
+  "changedHash": "e87903531d3d9e6b831238ade3041fd32bac2f08b671d8df2fa6be1b4315f84a",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": "tools/ticket/checks.mjs",
+      "line": 92,
+      "summary": "The `parsedChecks` docstring says it returns null for JSON that is 'no list of records', but `[1]` or `[\"a\"]` still parse (as on main); reword it to 'not a list, or a list holding null'.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/1034/summary.md",
+      "line": 14,
+      "summary": "The summary says JSON that is 'not a list of records' gives the not-JSON error, but only a non-list or a list holding null does; use the same precise wording as the docstring fix.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/work-ticket/references/refactoring.md",
+      "line": 320,
+      "summary": "The recipe says to mark an 'unreadable record' with a Symbol, but in `keep-current.mjs` the `NOT_JSON` Symbol marks only a blob that is not JSON, and a blob `cat-file` cannot read gives `undefined`, which the code treats as missing; reword it to 'Mark a record that is no JSON with a value of its own (a `Symbol`), so that `null` stays JSON and `undefined` stays missing'.",
+      "resolution": "fixed"
+    }
+  ]
+}
