@@ -135,7 +135,8 @@ export function agentsSection({ cli, ratchet }: AgentsTextInput): string[] {
     "  manifests, this file) change only when the task is about them.",
     ...baselineRule(ratchet),
     "- A human corrected you, or the same mistake happened twice: record it with",
-    `  \`${cli} correct add --class <class> --source <url> --note <sentence>\`.`,
+    `  \`${cli} correct add --class <class> --source <url> --note <sentence>\`. The \`correct\` skill`,
+    "  says how, and how a class with two entries becomes a check.",
   ];
 }
 

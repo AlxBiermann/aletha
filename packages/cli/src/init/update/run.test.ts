@@ -19,7 +19,7 @@ import { readInstalled, renderGateWorkflow, renderInstalled } from "@aletha/core
 import type { InstalledEntry } from "@aletha/core";
 import { afterAll, describe, expect, it } from "vitest";
 import packageJson from "../../../package.json" with { type: "json" };
-import { GENERATOR_FILES } from "../../testing/index.ts";
+import { GENERATOR_FILES, TRACKED_SKILL_FILES } from "../../testing/index.ts";
 import { runInit } from "../setup/run.ts";
 import { planUpdate } from "./plan.ts";
 import { runUpdate } from "./run.ts";
@@ -36,6 +36,7 @@ const SETTINGS = ".claude/settings.json";
 const POLICY = ".aletha/policy.json";
 const GATE = ".aletha/gate.json";
 const RATCHET = "eslint.config.ratchet.mjs";
+const PR_TEMPLATE = ".github/pull_request_template.md";
 const SKILL = ".agents/skills/create-verification-skill";
 const ALL = "claude,codex,cursor,omp";
 const COMMIT = 'git commit -m "chore: update aletha files"';
@@ -168,7 +169,7 @@ describe("aletha update", () => {
     expect(result.err).toEqual([]);
     expect(result.out).toContain(`changed locally: ${POLICY}`);
     expect(result.out).toContain(`created: ${MANIFEST}`);
-    const current = [...GENERATOR_FILES, GATE, RATCHET, WORKFLOW, "AGENTS.md"];
+    const current = [...TRACKED_SKILL_FILES, GATE, RATCHET, WORKFLOW, PR_TEMPLATE, "AGENTS.md"];
     expect(Object.keys(files(dir)).sort()).toEqual([...current, POLICY].sort());
     for (const path of current) {
       const hash = hashOf(read(dir, path));
@@ -295,7 +296,7 @@ describe("aletha update", () => {
     expect(runInit({ root: fresh, cli, repo: "o/r", harness: "claude" }).code).toBe(0);
     const result = runUpdate({ root: dir });
     expect(result.err).toEqual([]);
-    const moved = [SETTINGS, GATE, WORKFLOW, "AGENTS.md"];
+    const moved = [SETTINGS, GATE, WORKFLOW, PR_TEMPLATE, "AGENTS.md"];
     expect(result.out.filter((line) => line.startsWith("replaced: "))).toEqual(
       moved.map((path) => `replaced: ${path}`),
     );

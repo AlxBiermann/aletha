@@ -2,12 +2,13 @@ import { closeSync, constants, openSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { InitHookError, fileState, onOneLine } from "@aletha/core";
 import type { FileStateName, InstalledManifest } from "@aletha/core";
-import { generatorTemplate } from "../../verify-skill/index.ts";
+import { GENERATOR, TRACKED_SKILLS, skillPath, skillTemplate } from "../../verify-skill/index.ts";
+import type { TrackedSkill } from "../../verify-skill/index.ts";
 import { inspect } from "../setup/files.ts";
 import type { Entry } from "../setup/files.ts";
 import type { InitInputs } from "../setup/inputs.ts";
 import { hashOf } from "../setup/installed.ts";
-import { GENERATOR_PATH } from "../setup/plan.ts";
+import { trackedSkillOf } from "../setup/plan.ts";
 import {
   AGENTS_PATH,
   agentsRendering,
@@ -16,6 +17,7 @@ import {
   issuesOf,
   planHooks,
   policyRendering,
+  pullRequestRendering,
   ratchetRendering,
   workflowRendering,
 } from "../setup/render.ts";
@@ -56,13 +58,31 @@ function entryProblem(path: string, entry: Exclude<Entry, { kind: "absent" | "fi
 
 /**
  * Whether `init` keeps the entry at `path`, which is neither absent nor a regular file, as the
- * repository's own: a link at `AGENTS.md`, and anything below the generator skill's folder when
+ * repository's own: a link at `AGENTS.md`, and anything below a tracked skill's folder when
  * that is a real folder (`init` keeps it as a whole: a folder, a link, or a symlinked folder on
  * the way). A block at or above that folder, and every other such entry, `init` refuses.
  */
 function keptByInit(root: string, path: string, entry: Entry): boolean {
   if (path === AGENTS_PATH) return entry.kind === "link";
-  return path.startsWith(`${GENERATOR_PATH}/`) && inspect(root, GENERATOR_PATH).kind === "folder";
+  const skill = trackedSkillOf(path);
+  return skill !== null && inspect(root, skill).kind === "folder";
+}
+
+/**
+ * Whether the folder of the skill `name` is a skill of the repository's own that happens to have
+ * the name: it is there, the manifest records no file of it and no file has the template's text. `init` keeps such a folder whole,
+ * so `update` adds no file to it. Never the generator, which a repository set up before the
+ * manifest has unrecorded.
+ */
+function ownSkill(root: string, name: TrackedSkill, manifest: InstalledManifest | null): boolean {
+  const folder = skillPath(name);
+  if (name === GENERATOR || inspect(root, folder).kind === "absent") return false;
+  if (Object.keys(manifest?.files ?? {}).some((path) => path.startsWith(`${folder}/`)))
+    return false;
+  return !skillTemplate(name).some(({ path, bytes }) => {
+    const entry = inspect(root, `${folder}/${path}`);
+    return entry.kind === "file" && entry.text === bytes.toString("utf8");
+  });
 }
 
 /**
@@ -151,11 +171,14 @@ export function pathStates(
     gateConfigRendering(inputs),
     ...ratchetRendering(inputs),
     ...workflowRendering(inputs),
+    ...pullRequestRendering(root, inputs),
     agentsRendering(inputs),
   ];
   const checked: Checked[] = [
-    ...generatorTemplate().map(({ path, bytes }) =>
-      templatedState(root, `${GENERATOR_PATH}/${path}`, bytes, manifest),
+    ...TRACKED_SKILLS.filter((name) => !ownSkill(root, name, manifest)).flatMap((name) =>
+      skillTemplate(name).map(({ path, bytes }) =>
+        templatedState(root, `${skillPath(name)}/${path}`, bytes, manifest),
+      ),
     ),
     ...harnesses.map((harness) => hookState(root, { harness, cli, editRows })),
     ...renderings.map((rendering) => renderedState(root, rendering, manifest)),

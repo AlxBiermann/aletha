@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { InstalledError, onOneLine, readInstalled, renderInstalled } from "@aletha/core";
 import type { InstalledEntry, InstalledManifest } from "@aletha/core";
-import { GENERATOR, generatorTemplate } from "../../verify-skill/index.ts";
+import { TRACKED_SKILLS, skillTemplate } from "../../verify-skill/index.ts";
 import type { InitInputs } from "./inputs.ts";
 
 /** What the manifest reads of a planned path: how the run writes it, if it does. */
@@ -17,7 +17,7 @@ export interface ManifestRequest {
   readonly inputs: Pick<InitInputs, "cli" | "harnesses" | "repo">;
   /** The plan's paths before the manifest. */
   readonly actions: readonly PlannedPath[];
-  /** The files rendered from a template that are recorded when created, beside the generator's. */
+  /** The files rendered from a template that are recorded when created, beside the skills'. */
   readonly templated: ReadonlySet<string>;
 }
 
@@ -29,13 +29,14 @@ export function hashOf(bytes: string | Uint8Array): string {
 }
 
 /**
- * Each file this run creates from a template, with the bytes it writes: every file of the
- * generator skill as `installSkill` copies it, and each created path of `templated`.
+ * Each file this run creates from a template, with the bytes it writes: every file of a tracked
+ * skill as `installSkill` copies it, and each created path of `templated`.
  */
 function createdFiles({ actions, templated }: ManifestRequest): [string, string | Uint8Array][] {
   return actions.flatMap(({ path, write }): [string, string | Uint8Array][] => {
-    if (write?.kind === "skill" && write.name === GENERATOR) {
-      return generatorTemplate().map(({ path: file, bytes }) => [`${path}/${file}`, bytes]);
+    const skill = TRACKED_SKILLS.find((name) => write?.kind === "skill" && write.name === name);
+    if (skill !== undefined) {
+      return skillTemplate(skill).map(({ path: file, bytes }) => [`${path}/${file}`, bytes]);
     }
     if (write?.kind !== "file" || write.text === undefined || !templated.has(path)) return [];
     return [[path, write.text]];

@@ -10,12 +10,11 @@ import type { InstalledManifest } from "@aletha/core";
 // A JSON import, as in `program.ts`: the promoted bundle inlines the version it pins.
 import packageJson from "../../../package.json" with { type: "json" };
 import { readRepoFacts } from "../detect.ts";
-import { inspect, subfolders } from "../setup/files.ts";
+import { SKILLS, inspect, verifySkills } from "../setup/files.ts";
 import { pinnedCli, resolveInputs } from "../setup/inputs.ts";
 import type { InitInputs, InitOptions } from "../setup/inputs.ts";
 import { policyProblems } from "../setup/plan.ts";
 import { POLICY_PATH, REPO_UNKNOWN } from "../setup/render.ts";
-import { SKILLS, VERIFY_SKILL } from "../setup/steps.ts";
 import { pathStates } from "./states.ts";
 import type { PathState } from "./states.ts";
 
@@ -138,12 +137,10 @@ function inputsFor(
 
 /** One line per `verify-*` skill: written for the repository, so never rendered from a template. */
 function verifySkillLines(root: string, cli: string): string[] {
-  return subfolders(root, SKILLS)
-    .filter((name) => VERIFY_SKILL.test(name))
-    .map(
-      (name) =>
-        `not updated: ${SKILLS}/${name}: written by the create-verification-skill skill for this repository, not copied from a template; to regenerate it run that skill, then ${cli} verify lint ${SKILLS}/${name} --require-verified`,
-    );
+  return verifySkills(root).map(
+    (name) =>
+      `not updated: ${SKILLS}/${name}: written by the create-verification-skill skill for this repository, not copied from a template; to regenerate it run that skill, then ${cli} verify lint ${SKILLS}/${name} --require-verified`,
+  );
 }
 
 /**
