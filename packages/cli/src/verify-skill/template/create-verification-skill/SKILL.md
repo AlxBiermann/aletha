@@ -173,7 +173,8 @@ The body has exactly these six sections, in this order, none empty:
   background or as a daemon, never wait a fixed time, and never stop a process by name or by a
   port.
 
-The run has a minimal environment: the path, the home directory, locale and `CI`, and no token.
+The run has a minimal environment: the path, the home directory, locale and `CI`, the proxy
+variables (`HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY`) and CA bundles of a sandbox, and no token.
 Whatever else a server needs, `launch` passes in the `env` of `ctx.start`; `ctx.run` takes no
 environment of its own, so a command run with it gets its values as arguments. A secret never
 goes into the skill: `launch` reads it from a file the repository already keeps out of git, and
