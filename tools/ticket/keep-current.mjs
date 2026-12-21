@@ -24,6 +24,7 @@ import {
   git,
   openIssues,
   parseGhJson,
+  parseJsonOrUndefined,
   readLiveRuleset,
   tail,
   trustedMainRed,
@@ -257,40 +258,56 @@ function diffFiles(ops, from, to) {
     .filter(Boolean);
 }
 
-/** A JSON file of `head`'s tree, or null when it is missing or no JSON. */
-function blobJson(ops, head, path) {
+/** `MISSING` for a file that is not in a tree: unlike `undefined`, which means no JSON. */
+const MISSING = Symbol("missing");
+
+/**
+ * A JSON file of `head`'s tree: `MISSING` when it is not there, else its value
+ * (`parseJsonOrUndefined`: undefined when it is no JSON).
+ */
+function blobValue(ops, head, path) {
   const result = ops.git(["cat-file", "blob", `${head}:${path}`]);
-  if (result.code !== 0) return null;
-  try {
-    return JSON.parse(result.stdout);
-  } catch {
-    return null;
-  }
+  return result.code === 0 ? parseJsonOrUndefined(result.stdout) : MISSING;
 }
 
 /**
  * The keys the records of ticket `issue` hold at commit `head`: each proof run's `changeHash` and
- * the review's `changedHash`. A twin of `recordedKeys` of `tools/review.mjs`, which reads the same
- * fields from a checkout: the two change together. A bundle that is there but no JSON or without
- * a `runs` list throws (#955), as `recordedKeys` does: dropping its runs' keys would let the
- * trial merge hold on the review alone.
+ * the review's `changedHash` (a review that is missing or no JSON holds none). A twin of
+ * `recordedKeys` of `tools/review.mjs`, which reads the same fields from a checkout: the two
+ * change together. A bundle that is there but no JSON or without a `runs` list gives null (#955),
+ * where `recordedKeys` throws: dropping its runs' keys would let the trial merge hold on the
+ * review alone.
  */
 function recordedKeysAt(ops, head, issue) {
-  const path = bundlePath(issue);
-  const blob = ops.git(["cat-file", "blob", `${head}:${path}`]);
-  const runs = blob.code === 0 ? JSON.parse(blob.stdout)?.runs : [];
-  if (!Array.isArray(runs)) throw new Error(`${path} at ${head}: "runs" must be an array`);
+  const bundle = blobValue(ops, head, bundlePath(issue));
+  const runs = bundle === MISSING ? [] : bundle?.runs;
+  if (!Array.isArray(runs)) return null;
   const keys = runs.map((run) => run?.changeHash);
-  keys.push(blobJson(ops, head, reviewPath(issue))?.changedHash);
+  const review = blobValue(ops, head, reviewPath(issue));
+  if (review !== MISSING) keys.push(review?.changedHash);
   return keys.filter((key) => typeof key === "string");
 }
 
-/** The #263 trial merge of origin/main into `head`; one that throws counts as not kept. */
+/**
+ * A failure of the trial merge's git calls, as `tools/lib/change-key.mjs` and `source-hash.mjs`
+ * throw it: a plain `Error`. A `TypeError` or any other subclass is a bug, not a failed merge.
+ */
+function isTrialMergeFailure(error) {
+  return error instanceof Error && error.constructor === Error;
+}
+
+/**
+ * The #263 trial merge of origin/main into `head`. Records that cannot be read and a trial merge
+ * whose git calls fail count as not kept: neither shows that the merge keeps the key.
+ */
 function keptByTrialMerge(ops, head, issue) {
+  const recorded = recordedKeysAt(ops, head, issue);
+  if (recorded === null) return false;
   try {
-    return mergeKeepsKey(ops.root, BASE_REF, recordedKeysAt(ops, head, issue), head);
-  } catch {
-    return false;
+    return mergeKeepsKey(ops.root, BASE_REF, recorded, head);
+  } catch (error) {
+    if (isTrialMergeFailure(error)) return false;
+    throw error;
   }
 }
 
