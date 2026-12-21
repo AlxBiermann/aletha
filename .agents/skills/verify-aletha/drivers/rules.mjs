@@ -41,8 +41,8 @@ const LANGUAGES = [
   {
     name: "Rust",
     fixture: "rules/rust",
-    findings: 11,
-    files: 3,
+    findings: 14,
+    files: 4,
     timers: 5,
     file: "timers.rs",
     rule: "ast-grep/rust/no-imperative-timers",

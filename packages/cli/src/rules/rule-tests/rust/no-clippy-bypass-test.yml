@@ -1,0 +1,62 @@
+id: rust/no-clippy-bypass
+valid:
+  - |
+    #[cfg(clippy)]
+    fn only_under_clippy() {}
+  - |
+    #[cfg(not(test))]
+    fn outside_tests() {}
+  - |
+    #[cfg(all(clippy, not(test)))]
+    fn beside_a_not() {}
+  - |
+    #[cfg_attr(clippy, allow(clippy::too_many_lines))]
+    fn allowed_under_clippy() {}
+  - |
+    #[cfg_attr(not(test), allow(clippy::cognitive_complexity))]
+    fn allows_the_lint() {}
+  - |
+    #[cfg_attr(test, doc = "not(clippy)")]
+    fn mentions_it() {}
+  - |
+    #[doc = "#[cfg(not(clippy))]"]
+    fn documents_it() {}
+  - |
+    #[cfg(not(feature = "clippy"))]
+    fn without_a_feature() {}
+  - |
+    #[allow(clippy::cognitive_complexity)]
+    fn allows_directly() {}
+  - |
+    #[clippy::msrv = "1.80"]
+    fn another_clippy_attribute() {}
+  - |
+    const HIDDEN: bool = cfg!(not(clippy));
+invalid:
+  - |
+    #[cfg(not(clippy))]
+    fn hidden() {}
+  - |
+    #![cfg(not(clippy))]
+  - |
+    #[cfg(all(unix, any(test, not( clippy, ))))]
+    fn hidden_deeper() {}
+  - |
+    #[cfg(not(any(clippy, test)))]
+    fn hidden_with_others() {}
+  - |
+    #[cfg_attr(not(clippy), path = "real.rs")]
+    mod swapped;
+  - |
+    #![cfg_attr(not(clippy), no_std)]
+  - |
+    #[cfg_attr(unix, cfg(not(clippy)))]
+    fn hidden_on_unix() {}
+  - |
+    #[clippy::cognitive_complexity = "99"]
+    fn raised() {}
+  - |
+    #![clippy::cyclomatic_complexity = "99"]
+  - |
+    #[cfg_attr(unix, clippy::cognitive_complexity = "99")]
+    fn raised_on_unix() {}
