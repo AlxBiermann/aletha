@@ -20,7 +20,7 @@ You asked for six offline review and evaluation tools in one batch. `node tools/
 ## Risks and deviations
 
 - #1090 and #1092 ask for one real paired run each. None was made: it needs live model sessions, which #1239 (Backlog, `needs-human`) now holds. The checked-in observations say `SYNTHETIC` in every report, and the recipes are in `fixtures/skill-evals/generator/README.md` and `fixtures/skill-evals/pressure/README.md`.
-- Two files joined the Scope after the review: `tools/gate/checks/tool.test.mjs`, which asserts the usage line, and `docs/site/review.html`, which described the old review.
+- Three files joined the Scope after the review: `tools/gate/checks/tool.test.mjs`, which asserts the usage line, `tools/lib/bundle-callers.test.mjs`, which lists the two new modules that start Node, and `docs/site/review.html`, which described the old review.
 - A change that needs your merge now costs two reviewer passes per round, and any further code change starts again with a fresh first pass.
 - `test-delta` counts assertions. A weaker assertion in place of a strong one is not seen.
 - The stored driver results go stale when a reference app, a fault or a generated skill changes. No gate asks for a new capture; `--check-records` says so when somebody runs it. The test suite fails only when a fault no longer finds its place in the app.
