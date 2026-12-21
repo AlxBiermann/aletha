@@ -16,6 +16,7 @@ export { metricsHistory } from "./metrics-history.ts";
 export * as screenReplay from "./screen-replay-fixture.ts";
 export * as screenScore from "./screen-replay-score.ts";
 export * as suggestReplay from "./suggest-replay-fixture.ts";
+export * as transcripts from "./transcript-fixture.ts";
 
 /** Expected manifest order, independent of the file discovery used by init and update. */
 export const GENERATOR_FILES = [

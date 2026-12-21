@@ -1,0 +1,173 @@
+{
+  "schema": 2,
+  "snapshot": {
+    "schema": 1,
+    "repo": "acme/widgets",
+    "since": "2026-11-01",
+    "fetchedAt": "2026-11-23T12:00:00Z",
+    "pulls": [
+      {
+        "number": 7,
+        "url": "https://github.com/acme/widgets/pull/7",
+        "headRefName": "feature/7-retry",
+        "state": "closed",
+        "createdAt": "2026-11-02T08:00:00Z",
+        "closedAt": "2026-11-12T10:00:00Z",
+        "mergedAt": null,
+        "reviews": [],
+        "threads": []
+      },
+      {
+        "number": 8,
+        "url": "https://github.com/acme/widgets/pull/8",
+        "headRefName": "feature/8-cache",
+        "state": "open",
+        "createdAt": "2026-11-02T08:00:00Z",
+        "closedAt": null,
+        "mergedAt": null,
+        "reviews": [
+          {
+            "url": "https://github.com/acme/widgets/pull/8#pullrequestreview-3001",
+            "state": "CHANGES_REQUESTED",
+            "submittedAt": "2026-11-13T10:00:00Z",
+            "author": "human"
+          }
+        ],
+        "threads": [
+          {
+            "url": "https://github.com/acme/widgets/pull/8#discussion_r4000",
+            "createdAt": "2026-11-05T10:00:00Z",
+            "path": "src/app.ts",
+            "line": null,
+            "author": "human"
+          },
+          {
+            "url": "https://github.com/acme/widgets/pull/8#discussion_r4001",
+            "createdAt": "2026-11-14T10:00:00Z",
+            "path": "src/app.ts",
+            "line": 1,
+            "author": "human"
+          },
+          {
+            "url": "https://github.com/acme/widgets/pull/8#discussion_r4002",
+            "createdAt": "2026-11-15T10:00:00Z",
+            "path": "src/app.ts",
+            "line": 2,
+            "author": "human"
+          },
+          {
+            "url": "https://github.com/acme/widgets/pull/8#discussion_r4003",
+            "createdAt": "2026-11-16T10:00:00Z",
+            "path": "src/app.ts",
+            "line": 3,
+            "author": "human"
+          },
+          {
+            "url": "https://github.com/acme/widgets/pull/8#discussion_r4004",
+            "createdAt": "2026-11-17T10:00:00Z",
+            "path": "src/app.ts",
+            "line": 4,
+            "author": "bot"
+          },
+          {
+            "url": "https://github.com/acme/widgets/pull/8#discussion_r4005",
+            "createdAt": "2026-11-18T10:00:00Z",
+            "path": "src/app.ts",
+            "line": 5,
+            "author": "pr-author"
+          },
+          {
+            "url": "https://github.com/acme/widgets/pull/8#discussion_r4006",
+            "createdAt": "2026-11-19T10:00:00Z",
+            "path": "src/app.ts",
+            "line": 6,
+            "author": "unknown"
+          }
+        ]
+      },
+      {
+        "number": 9,
+        "url": "https://github.com/acme/widgets/pull/9",
+        "headRefName": "smoke/probe",
+        "state": "open",
+        "createdAt": "2026-11-02T08:00:00Z",
+        "closedAt": null,
+        "mergedAt": null,
+        "reviews": [],
+        "threads": [
+          {
+            "url": "https://github.com/acme/widgets/pull/9#discussion_r4050",
+            "createdAt": "2026-11-14T10:00:00Z",
+            "path": "src/app.ts",
+            "line": 50,
+            "author": "human"
+          }
+        ]
+      },
+      {
+        "number": 12,
+        "url": "https://github.com/acme/widgets/pull/12",
+        "headRefName": "feature/12-names",
+        "state": "open",
+        "createdAt": "2026-11-02T08:00:00Z",
+        "closedAt": null,
+        "mergedAt": null,
+        "reviews": [],
+        "threads": [
+          {
+            "url": "https://github.com/acme/widgets/pull/12#discussion_r4101",
+            "createdAt": "2026-11-14T10:00:00Z",
+            "path": "src/app.ts",
+            "line": 1,
+            "author": "human"
+          },
+          {
+            "url": "https://github.com/acme/widgets/pull/12#discussion_r4102",
+            "createdAt": "2026-11-15T10:00:00Z",
+            "path": "src/app.ts",
+            "line": 2,
+            "author": "human"
+          }
+        ]
+      }
+    ]
+  },
+  "contexts": [
+    {
+      "pull": 8,
+      "source": "https://github.com/acme/widgets/pull/8#discussion_r4000",
+      "body": "Wrong before the date; early-marker.",
+      "diffHunk": "@@ -1 +1 @@\n-const early = 0;\n+const early = 1;"
+    },
+    {
+      "pull": 8,
+      "source": "https://github.com/acme/widgets/pull/8#discussion_r4001",
+      "body": "This drops the last entry when the cache is full.",
+      "diffHunk": "@@ -10,2 +10,3 @@\n const limit = 10;\n+evict(limit);"
+    },
+    {
+      "pull": 8,
+      "source": "https://github.com/acme/widgets/pull/8#discussion_r4002",
+      "body": "Why ten and not twenty?",
+      "diffHunk": "@@ -10,2 +10,3 @@\n const limit = 10;\n+evict(limit);"
+    },
+    {
+      "pull": 8,
+      "source": "https://github.com/acme/widgets/pull/8#discussion_r4003",
+      "body": "Nit: rename this.",
+      "diffHunk": "@@ -20 +20 @@\n-let a;\n+let b;"
+    },
+    {
+      "pull": 12,
+      "source": "https://github.com/acme/widgets/pull/12#discussion_r4101",
+      "body": "Nit: rename this.",
+      "diffHunk": "@@ -1 +1 @@\n-let x;\n+let y;"
+    },
+    {
+      "pull": 12,
+      "source": "https://github.com/acme/widgets/pull/12#discussion_r4102",
+      "body": "Thanks, much clearer.",
+      "diffHunk": "@@ -5 +5 @@\n-let x;\n+let name;"
+    }
+  ]
+}

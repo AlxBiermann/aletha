@@ -1,0 +1,41 @@
+
+ RUN  v5.1.0 /Users/alexanderbiermann/Develop/trellis-worktrees/1196
+
+ ✓ |pure| packages/core/src/correction-screen-result.test.ts > not calibrated > is the shipped state and changes nothing, however sure the model is 1ms
+ ✓ |pure| packages/core/src/correction-screen-result.test.ts > unsupported bands > synthetic answers cannot support a band 0ms
+ ✓ |pure| packages/core/src/correction-screen-result.test.ts > unsupported bands > proxies cannot support a band 0ms
+ ✓ |pure| packages/core/src/correction-screen-result.test.ts > unsupported bands > no approval cannot support a band 0ms
+ ✓ |pure| packages/core/src/correction-screen-result.test.ts > unsupported bands > a moving alias cannot support a band 0ms
+ ✓ |pure| packages/core/src/correction-screen-result.test.ts > unsupported bands > a missed correction cannot support a band 0ms
+ ✓ |pure| packages/core/src/correction-screen-result.test.ts > unsupported bands > no correction cannot support a band 0ms
+ ✓ |pure| packages/core/src/correction-screen-result.test.ts > unsupported bands > no other item cannot support a band 0ms
+ ✓ |pure| packages/core/src/correction-screen-result.test.ts > unsupported bands > a band that never acts cannot support a band 0ms
+ ✓ |pure| packages/core/src/correction-screen-result.test.ts > unsupported bands > counts that are none cannot support a band 0ms
+ ✓ |pure| packages/core/src/correction-screen-result.test.ts > unsupported bands > a cutoff of 0 cannot support a band 0ms
+ ✓ |pure| packages/core/src/correction-screen-result.test.ts > unsupported bands > a cutoff that is no number cannot support a band 0ms
+ ✓ |pure| packages/core/src/correction-screen-result.test.ts > unsupported bands > a moving part cannot support a band 0ms
+ ✓ |pure| packages/core/src/correction-screen-result.test.ts > unsupported bands > no version cannot support a band 0ms
+ ✓ |pure| packages/core/src/correction-screen-result.test.ts > unsupported bands > more reviews left out than others cannot support a band 0ms
+ ✓ |pure| packages/core/src/correction-screen-result.test.ts > unsupported bands > more lines added than labelled cannot support a band 0ms
+ ✓ |pure| packages/core/src/correction-screen-result.test.ts > unsupported bands > more misses than corrections cannot support a band 0ms
+ ✓ |pure| packages/core/src/correction-screen-result.test.ts > supported bands > accept evidence of the fixed version kev-1.0 0ms
+ ✓ |pure| packages/core/src/correction-screen-result.test.ts > supported bands > accept evidence of the fixed version llama-3 0ms
+ ✓ |pure| packages/core/src/correction-screen-result.test.ts > supported bands > accept evidence of the fixed version qwen2.5-coder 0ms
+ ✓ |pure| packages/core/src/correction-screen-result.test.ts > supported bands > accept evidence of the fixed version kev_v2 0ms
+ ✓ |pure| packages/core/src/correction-screen-result.test.ts > supported bands > accept evidence of the fixed version kev-20261101 0ms
+ ✓ |pure| packages/core/src/correction-screen-result.test.ts > supported bands > come from calibrateScreening only, not from a literal 0ms
+ ✓ |pure| packages/core/src/correction-screen-result.test.ts > asymmetric screening bands > leaves out a review start strictly below its cutoff only 0ms
+ ✓ |pure| packages/core/src/correction-screen-result.test.ts > asymmetric screening bands > proposes an untagged comment strictly above its cutoff only, as its own row 0ms
+ ✓ |pure| packages/core/src/correction-screen-result.test.ts > failed batch is not advice > the whole replies are advice 0ms
+ ✓ |pure| packages/core/src/correction-screen-result.test.ts > failed batch is not advice > a skip changes nothing, also for the answers that are there 0ms
+ ✓ |pure| packages/core/src/correction-screen-result.test.ts > failed batch is not advice > no matched reply changes nothing, also for the answers that are there 0ms
+ ✓ |pure| packages/core/src/correction-screen-result.test.ts > failed batch is not advice > a missing answer changes nothing, also for the answers that are there 0ms
+ ✓ |pure| packages/core/src/correction-screen-result.test.ts > failed batch is not advice > an extra answer changes nothing, also for the answers that are there 0ms
+ ✓ |pure| packages/core/src/correction-screen-result.test.ts > failed batch is not advice > a wrong type changes nothing, also for the answers that are there 0ms
+ ✓ |pure| packages/core/src/correction-screen-result.test.ts > failed batch is not advice > another model changes nothing, also for the answers that are there 0ms
+
+ Test Files  1 passed (1)
+      Tests  32 passed (32)
+   Start at  23:59:31
+   Duration  158ms (import 69%, transform 19%, tests 8%, worker 4%)
+

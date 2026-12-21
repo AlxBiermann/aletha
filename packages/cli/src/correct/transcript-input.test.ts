@@ -579,10 +579,14 @@ describe("refuse unsafe session files", () => {
 });
 
 describe("one session snapshot", () => {
-  const queueOf = (text: string) => ({
-    revision: `sha256:${createHash("sha256").update(text).digest("hex")}`,
-    entries: parseCorrectionQueue(text),
-  });
+  const queueOf = (text: string, dir?: string) => {
+    const entry = dir === undefined ? undefined : lstatSync(join(dir, QUEUE_PATH));
+    return {
+      revision: `sha256:${createHash("sha256").update(text).digest("hex")}`,
+      identity: entry ? [entry.dev, entry.ino, entry.size, entry.mtimeMs].join(":") : "missing",
+      entries: parseCorrectionQueue(text),
+    };
+  };
 
   it("from a subdirectory reads the authorized file only and binds policy, worktree and queue", () => {
     const dir = repo();
@@ -592,7 +596,7 @@ describe("one session snapshot", () => {
     expect(prepared(run)).toEqual({
       worktree: dir,
       policy: WITH_LOCAL,
-      queue: queueOf(QUEUE),
+      queue: queueOf(QUEUE, dir),
       candidates: transcriptCandidates(parseTranscriptSession(sessionText())),
     });
     const inCache = (path: string) => path.startsWith(`${join(dir, CACHE)}/`);

@@ -2,7 +2,7 @@
 covers:
   - "packages/cli/src/decide/**"
   - "packages/core/src/decision.ts"
-last_verified: 2026-12-20
+last_verified: 2026-12-21
 status: verified
 ---
 
@@ -62,4 +62,10 @@ any import.
 alias. A redirect is a refusal, not permission to try a different endpoint. `decide/contract.test.ts`
 (`-t "access boundary"`) holds `decisionAccess` to `decide`'s verdict on the same policies and
 keys; #1135 factored both through one resolution and the `decide-doctor` drive ran again
+unchanged.
+
+`invocation(context, privateTexts)` (#1196) lets a caller name private text beyond one request:
+a model ID that repeats it is recorded as unknown. A model ID is no copy where the policy's own
+model name holds the same letters, so a model named `…-instruct` is measured although a question
+says "instructions". `doctor` names no private text; the `decide-doctor` drive ran again
 unchanged.
