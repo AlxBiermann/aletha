@@ -12,7 +12,7 @@ import { runDoctor } from "./doctor.ts";
 import { local } from "./local.ts";
 import { systemOne, type Provider } from "./systemone.ts";
 import { typesafe } from "./typesafe.ts";
-import { dispatches, type DispatchObserver } from "./usage.ts";
+import { dispatches, lettersOf, repeats, type DispatchObserver } from "./usage.ts";
 
 const providers: Record<NonNullable<Policy["decisionModel"]>["provider"], Provider> = {
   local,
@@ -77,8 +77,9 @@ export function decisionAccess(
 /**
  * `decide` with an observer for accounting. It hears of each POST that left once, with the
  * usage the reply reported or as unknown, never of a skip before one, and cannot change advice.
+ * A model ID that repeats the request, or one of the `withheld` texts (`lettersOf`), is unknown.
  */
-export function decider(observer?: DispatchObserver): Decide {
+export function decider(observer?: DispatchObserver, withheld: readonly string[] = []): Decide {
   return async (policy, env, request, fetcher) => {
     try {
       const access = resolved(policy, env);
@@ -92,7 +93,12 @@ export function decider(observer?: DispatchObserver): Decide {
         fetcher: fetcher ?? globalThis.fetch,
         usage:
           observer &&
-          dispatches(decisionModel.provider, observer, { headers: target.headers, request: wire }),
+          dispatches(decisionModel.provider, observer, {
+            headers: target.headers,
+            request: wire,
+            configured: decisionModel.model,
+            withheld,
+          }),
       });
     } catch (error) {
       return failed(error);
@@ -107,6 +113,11 @@ export const decide: Decide = decider();
 export interface Invocation {
   readonly decide: Decide;
   readonly accounting: () => AccountingStatus;
+  /**
+   * Whether a model ID of at most 128 characters repeats one of the invocation's private texts
+   * beyond what the policy's `configured` model name says.
+   */
+  readonly repeatsPrivate: (model: string, configured: string) => boolean;
 }
 
 /**
@@ -115,16 +126,23 @@ export interface Invocation {
  * staged for the ticket of the work context `context` names (`usage record` imports them). The
  * context is bound once, at the first decision that would send, before its POST; a decision that
  * skips first (`decisionAccess`) reads and writes nothing. Create one per command run, in its
- * action; nothing is bound or registered on import, and `decide` itself never stages.
+ * action; nothing is bound or registered on import, and `decide` itself never stages. A caller
+ * that sends private text in several requests names all of it in `privateTexts`: a reply to one
+ * request could otherwise carry the text of another into a usage record as its model ID.
  */
-export function invocation(context: InvocationContext): Invocation {
+export function invocation(
+  context: InvocationContext,
+  privateTexts: readonly string[] = [],
+): Invocation {
   const account = accounting(context);
+  const withheld = privateTexts.map(lettersOf);
   return {
     decide: (policy, env, request, fetcher) =>
       "skipped" in decisionAccess(policy, env)
         ? decide(policy, env, request, fetcher)
-        : decider(account.observer())(policy, env, request, fetcher),
+        : decider(account.observer(), withheld)(policy, env, request, fetcher),
     accounting: account.status,
+    repeatsPrivate: (model, configured) => repeats(model, configured, withheld),
   };
 }
 

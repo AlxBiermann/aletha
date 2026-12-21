@@ -1,0 +1,42 @@
+
+ RUN  v5.1.0 /Users/alexanderbiermann/Develop/trellis-worktrees/1196
+
+ ✓ |spawning| packages/cli/src/correct/transcript.test.ts > transcript command consent > the control asks and records 338ms
+ ✓ |spawning| packages/cli/src/correct/transcript.test.ts > transcript command consent > missing opt-in is refused before any request 509ms
+ ✓ |spawning| packages/cli/src/correct/transcript.test.ts > transcript command consent > missing file is refused before any request 101ms
+ ✓ |spawning| packages/cli/src/correct/transcript.test.ts > transcript command consent > repeated file is refused before any request 104ms
+ ✓ |spawning| packages/cli/src/correct/transcript.test.ts > transcript command consent > extra input is refused before any request 105ms
+ ✓ |spawning| packages/cli/src/correct/transcript.test.ts > transcript command consent > an unknown option is refused before any request 128ms
+ ✓ |spawning| packages/cli/src/correct/transcript.test.ts > transcript command consent > a negated opt-in is refused before any request 118ms
+ ✓ |spawning| packages/cli/src/correct/transcript.test.ts > transcript command consent > remote reference is refused before any request 124ms
+ ✓ |spawning| packages/cli/src/correct/transcript.test.ts > transcript command consent > a path is refused before any request 102ms
+ ✓ |spawning| packages/cli/src/correct/transcript.test.ts > transcript command consent > missing configuration is refused before any request 135ms
+ ✓ |spawning| packages/cli/src/correct/transcript.test.ts > transcript command consent > hosted policy is refused before any request 136ms
+ ✓ |spawning| packages/cli/src/correct/transcript.test.ts > transcript command consent > non-loopback origin is refused before any request 131ms
+ ✓ |spawning| packages/cli/src/correct/transcript.test.ts > transcript command consent > invalid session is refused before any request 175ms
+ ✓ |spawning| packages/cli/src/correct/transcript.test.ts > transcript command consent > invalid queue is refused before any request 155ms
+ ✓ |spawning| packages/cli/src/correct/transcript.test.ts > transcript command consent > CI never screens 89ms
+ ✓ |spawning| packages/cli/src/correct/transcript.test.ts > transcript command consent > the gate never screens 91ms
+ ✓ |spawning| packages/cli/src/correct/transcript.test.ts > transcript command consent > a proof run never screens 89ms
+ ✓ |spawning| packages/cli/src/correct/transcript.test.ts > transcript command consent > no other command and no help reads a session or asks the model 218ms
+ ✓ |spawning| packages/cli/src/correct/transcript.test.ts > publish transcript signals > queues each clear yes once, in order, with its proposal shown and not recorded 348ms
+ ✓ |spawning| packages/cli/src/correct/transcript.test.ts > publish transcript signals > creates no queue without a signal and one with the first 304ms
+ ✓ |spawning| packages/cli/src/correct/transcript.test.ts > publish transcript signals > completes with exit 0 when the model cannot be reached 189ms
+ ✓ |spawning| packages/cli/src/correct/transcript.test.ts > atomic session publication > keeps earlier bytes, a missing final newline and the mode 206ms
+ ✓ |spawning| packages/cli/src/correct/transcript.test.ts > atomic session publication > a concurrent edit ends the run without a trace 206ms
+ ✓ |spawning| packages/cli/src/correct/transcript.test.ts > atomic session publication > a destination replaced by a file of the same bytes ends the run without a trace 195ms
+ ✓ |spawning| packages/cli/src/correct/transcript.test.ts > atomic session publication > a queue removed ends the run without a trace 190ms
+ ✓ |spawning| packages/cli/src/correct/transcript.test.ts > atomic session publication > a symbolic link in its place ends the run without a trace 204ms
+ ✓ |spawning| packages/cli/src/correct/transcript.test.ts > atomic session publication > a second name of the queue ends the run without a trace 210ms
+ ✓ |spawning| packages/cli/src/correct/transcript.test.ts > atomic session publication > a folder that takes no file ends the run without a trace 234ms
+ ✓ |spawning| packages/cli/src/correct/transcript.test.ts > atomic session publication > a change while the new file is written is not overwritten 314ms
+ ✓ |spawning| packages/cli/src/correct/transcript.test.ts > transcript output privacy > nothing of the input reaches an output, not even a copied text as a model ID 280ms
+ ✓ |spawning| packages/cli/src/correct/transcript.test.ts > transcript output privacy > nothing of the input reaches an output, not even a copied token as a model ID 265ms
+ ✓ |spawning| packages/cli/src/correct/transcript.test.ts > transcript output privacy > nothing of the input reaches an output, not even a forged line as a model ID 303ms
+ ✓ |spawning| packages/cli/src/correct/transcript.test.ts > transcript output privacy > nothing of the input reaches an output, not even a queued example as a model ID 276ms
+
+ Test Files  1 passed (1)
+      Tests  33 passed (33)
+   Start at  00:04:26
+   Duration  7.19s (tests 93%, transform 4%, import 4%)
+

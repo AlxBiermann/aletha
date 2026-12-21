@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "harness": "omp",
+  "session": "0f8e2c4a-7b1d-4e3f-9a2b-5c6d7e8f9a0b",
+  "turns": [
+    {
+      "turn": 1,
+      "date": "2026-12-01",
+      "role": "human",
+      "text": "Please add a cache to the loader."
+    },
+    {
+      "turn": 2,
+      "date": "2026-12-01",
+      "role": "agent",
+      "text": "Added a cache that expires after a minute."
+    },
+    {
+      "turn": 3,
+      "date": "2026-12-01",
+      "role": "human",
+      "text": "That is wrong: you shipped it without a captured proof run."
+    },
+    {
+      "turn": 4,
+      "date": "2026-12-01",
+      "role": "agent",
+      "text": "Captured the proof run and attached it."
+    },
+    {
+      "turn": 5,
+      "date": "2026-12-01",
+      "role": "human",
+      "text": "No, the reader belongs in the core, not in the command."
+    },
+    { "turn": 6, "date": "2026-12-02", "role": "agent", "text": "Moved the reader to the core." },
+    {
+      "turn": 7,
+      "date": "2026-12-02",
+      "role": "human",
+      "text": "Hm, maybe look at the names once more."
+    },
+    { "turn": 8, "date": "2026-12-02", "role": "agent", "text": "Removed the unused folder." },
+    {
+      "turn": 9,
+      "date": "2026-12-02",
+      "role": "human",
+      "text": "Stop, you deleted the wrong folder."
+    },
+    {
+      "turn": 10,
+      "date": "2026-12-02",
+      "role": "human",
+      "text": "Bring it back before anything else."
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+
+ RUN  v5.1.0 /Users/alexanderbiermann/Develop/trellis-worktrees/1196
+
+ ✓ |spawning| packages/cli/src/correct/collect-screen.test.ts > unchanged when unavailable > a hosted model without a key collects as without a model 580ms
+ ✓ |spawning| packages/cli/src/correct/collect-screen.test.ts > unchanged when unavailable > an unprotected policy collects as without a model 512ms
+ ✓ |spawning| packages/cli/src/correct/collect-screen.test.ts > unchanged when unavailable > CI collects as without a model 490ms
+ ✓ |spawning| packages/cli/src/correct/collect-screen.test.ts > unchanged when unavailable > the gate collects as without a model 498ms
+ ✓ |spawning| packages/cli/src/correct/collect-screen.test.ts > unchanged when unavailable > a proof run collects as without a model 560ms
+ ✓ |spawning| packages/cli/src/correct/collect-screen.test.ts > unchanged when unavailable > an opt-in on the branch only collects as without a model 576ms
+ ✓ |spawning| packages/cli/src/correct/collect-screen.test.ts > unchanged when unavailable > without calibrated bands a reachable model is not asked, and the run says so 568ms
+ ✓ |spawning| packages/cli/src/correct/collect-screen.test.ts > unchanged when unavailable > local task mode never asks, not even with a queue named 250ms
+ ✓ |spawning| packages/cli/src/correct/collect-screen.test.ts > before screening calls > a bad date refuses before any request 199ms
+ ✓ |spawning| packages/cli/src/correct/collect-screen.test.ts > before screening calls > a malformed queue refuses before any request 200ms
+ ✓ |spawning| packages/cli/src/correct/collect-screen.test.ts > before screening calls > no main refuses before any request 234ms
+ ✓ |spawning| packages/cli/src/correct/collect-screen.test.ts > before screening calls > a missing snapshot refuses before any request 211ms
+ ✓ |spawning| packages/cli/src/correct/collect-screen.test.ts > before screening calls > a history with nothing new to ask about makes no request 287ms
+ ✓ |spawning| packages/cli/src/correct/collect-screen.test.ts > screen by commit > asks once per commit, adds clear yeses only and nothing twice 433ms
+ ✓ |spawning| packages/cli/src/correct/collect-screen.test.ts > screening fallback and usage > an HTTP failure adds nothing for its commit; the next one is screened 324ms
+ ✓ |spawning| packages/cli/src/correct/collect-screen.test.ts > screening fallback and usage > a malformed response adds nothing for its commit; the next one is screened 334ms
+ ✓ |spawning| packages/cli/src/correct/collect-screen.test.ts > screening fallback and usage > a missing answer adds nothing for its commit; the next one is screened 311ms
+ ✓ |spawning| packages/cli/src/correct/collect-screen.test.ts > screening fallback and usage > another model adds nothing for its commit; the next one is screened 319ms
+ ✓ |spawning| packages/cli/src/correct/collect-screen.test.ts > screening fallback and usage > a hostile model adds nothing for its commit; the next one is screened 317ms
+ ✓ |spawning| packages/cli/src/correct/collect-screen.test.ts > screening fallback and usage > a timeout adds nothing for its commit 291ms
+ ✓ |spawning| packages/cli/src/correct/collect-screen.test.ts > preserve queue while waiting > an edit made while the model answers is not overwritten 288ms
+ ✓ |spawning| packages/cli/src/correct/collect-screen.test.ts > preserve queue while waiting > a failed write leaves the queue and no temp file 290ms
+ ✓ |spawning| packages/cli/src/correct/collect-screen.test.ts > preserve queue while waiting > a linked queue keeps its link, target and mode 291ms
+ ✓ |spawning| packages/cli/src/correct/collect-screen.test.ts > screening call attribution > measures an all-unsure batch once, for the ticket at work 187ms
+ ✓ |spawning| packages/cli/src/correct/collect-screen.test.ts > screening call attribution > changes no row off a ticket branch or when nothing can be staged 559ms
+
+ Test Files  1 passed (1)
+      Tests  25 passed (25)
+   Start at  23:59:34
+   Duration  9.33s (tests 98%, import 1%, transform 1%)
+

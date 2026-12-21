@@ -256,8 +256,25 @@
             <dt><code>aletha correct fetch</code></dt>
             <dd>
               Writes the GitHub snapshot of pull requests, reviews and review threads. The only
-              correct command that goes online, with <code>GITHUB_TOKEN</code> or
+              <code>correct</code> command that calls GitHub, with <code>GITHUB_TOKEN</code> or
               <code>GH_TOKEN</code>.
+            </dd>
+            <dt><code>aletha correct suggest --note "&lt;one sentence&gt;"</code></dt>
+            <dd>
+              Asks the policy's optional decision model which existing class a new mistake belongs
+              to, and prints one line: <code>&lt;class&gt; p=&lt;p&gt;</code>,
+              <code>no class fits</code> or <code>skipped: &lt;reason&gt;</code>. It is advice:
+              <code>correct add</code> still takes the class you choose. A hosted provider receives
+              the note and the shortlisted class names with their notes; a local one keeps them on
+              your machine.
+            </dd>
+            <dt>
+              <code>aletha correct transcript --opt-in --session &lt;name.json&gt;</code>
+            </dt>
+            <dd>
+              With your consent for that run, asks a local decision model about one private,
+              normalized session and queues each likely correction as unclassified, without its
+              text. A hosted provider is refused.
             </dd>
           </dl>
         </section>

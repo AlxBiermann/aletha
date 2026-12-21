@@ -1,18 +1,13 @@
-// `aletha correct suggest`: the one `correct` action that asks the optional decision model, and
-// only for advice (docs/architecture/correction-loop.md, "Class advice").
+// `aletha correct suggest`: asks the optional decision model about one note you give it, and only
+// for advice (docs/architecture/correction-loop.md, "Class advice").
 import { lstatSync } from "node:fs";
 import { join } from "node:path";
-import { buildCorrectionSuggestion, readCorrectionSuggestion, readNoul } from "@aletha/core";
-import type {
-  Correction,
-  CorrectionSuggestion,
-  CorrectionSuggestionRequest,
-  DecisionResult,
-  Policy,
-} from "@aletha/core";
+import { buildCorrectionSuggestion, readCorrectionSuggestion } from "@aletha/core";
+import type { Correction, CorrectionSuggestionRequest, Policy } from "@aletha/core";
 import { invocation } from "../decide/index.ts";
 import { LocalError, localFolder, workTreeTop } from "../local/index.ts";
 import { DEFAULT_POLICY_PATH, readPolicyFile } from "../policy/index.ts";
+import { decisionTraces, modelLabel, traceLine } from "./model-id.ts";
 import { CorrectFailure, queueAt, readQueue } from "./queue.ts";
 
 const COMMAND = "correct suggest";
@@ -107,29 +102,6 @@ function queueEntries(file: string | undefined): readonly Correction[] {
   }
 }
 
-// The answering ID is a reply's only free text. It is shown only as a plain model ID that repeats
-// nothing this command sent: a dot only before version digits, so no host, path or credential.
-const MODEL_ID = /^[A-Za-z][A-Za-z0-9]*(?:[-_][A-Za-z0-9]+|\.[0-9]+)*$/;
-
-function shownModel(model: string, request: CorrectionSuggestionRequest): string {
-  const plain = model.length <= 128 && MODEL_ID.test(model);
-  return plain && !JSON.stringify(request).includes(model) ? model : "[redacted]";
-}
-
-/** One line per answer the printed class rests on: both choices and both companions. */
-function decisionRecords(
-  request: CorrectionSuggestionRequest,
-  result: DecisionResult,
-  suggestion: CorrectionSuggestion,
-): string[] {
-  const model = shownModel(result.model, request);
-  return Object.keys(request.questions).map((name) => {
-    const answer = result.answers[name];
-    const value = answer?.type === "noul" ? readNoul(answer.noul) : suggestion.class;
-    return `decision: ${name} = ${value} (model: ${model})`;
-  });
-}
-
 /** The one batch with both orders, and what its reply allows this command to say. */
 async function ask(policy: Policy, request: CorrectionSuggestionRequest): Promise<Advice> {
   const call = invocation({ cwd: process.cwd(), env: process.env });
@@ -141,9 +113,11 @@ async function ask(policy: Policy, request: CorrectionSuggestionRequest): Promis
   // An abstention names no class: every candidate in it is a recommendation this command rejects.
   if (suggestion === null) return { line: NO_FIT, usage };
   if ("skipped" in suggestion) return { line: `skipped: ${suggestion.skipped}` };
+  // Shown only when it repeats nothing this command sent.
+  const model = modelLabel(result.model, (id) => JSON.stringify(request).includes(id));
   return {
     line: `${suggestion.class} p=${String(suggestion.probability)}`,
-    decisions: decisionRecords(request, result, suggestion),
+    decisions: decisionTraces(request, result, model, suggestion.class).map(traceLine),
     usage,
   };
 }
