@@ -71,9 +71,19 @@ workspace links into it (#102).
 16. Does a new package or module boundary ship with its dependency-cruiser rule and a proof that
     the rule fails on a violating fixture, for all `npm*` dependency types?
 
+## Tests that went away
+
+17. Run `node tools/review.mjs test-delta` (advice, exit 0 with and without findings). For each
+    deleted test file, removed case and lost assertion it lists: where is the replacement, or what
+    is the reason (G-5), and which defect could now pass? A justified deletion is no defect; one
+    without a reason is a finding. A report without signals says nothing about how strong the
+    remaining assertions are, and a report that fails is not a clean one.
+
 ## Summary for the owner
 
-17. Do `summary.md` and its `After merge` and `Untested until merge` lists match the diff and the
+<!-- `review.mjs brief` finds this section by its heading and leaves it out of the independent pass. -->
+
+18. Do `summary.md` and its `After merge` and `Untested until merge` lists match the diff and the
     ticket: does every step the owner must take after the merge (a command, a setting, a probe)
     appear with its exact command or UI path, and does nothing claim more than the proofs show? A
     wrong or missing owner step is a `major` finding.
