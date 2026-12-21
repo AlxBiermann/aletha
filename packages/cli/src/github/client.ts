@@ -21,14 +21,19 @@ const MAX_RETRIES = 10;
  */
 const TRY_TIMEOUT_MS = 20_000;
 
-/** A refusal of the client or the token lookup: the lines to print, each naming the command. */
+/**
+ * A refusal of the client or the token lookup: the lines to print, each naming the command, and
+ * the status when GitHub answered with an error (null: no such answer).
+ */
 export class GithubFailure extends Error {
   readonly lines: readonly string[];
+  readonly status: number | null;
 
-  constructor(lines: readonly string[]) {
+  constructor(lines: readonly string[], status: number | null = null) {
     super(lines.join("\n"));
     this.name = "GithubFailure";
     this.lines = lines;
+    this.status = status;
   }
 }
 
@@ -244,7 +249,17 @@ export class GithubApi {
     return this.#write("PATCH", url, body, parse);
   }
 
-  async #write<T>(method: "POST" | "PATCH", url: URL, body: object, parse: (json: unknown) => T) {
+  /** PUTs `body` once, as `post` does: a caller that got no answer reads before it sends again. */
+  async put<T>(url: URL, body: object, parse: (json: unknown) => T): Promise<T> {
+    return this.#write("PUT", url, body, parse);
+  }
+
+  async #write<T>(
+    method: "POST" | "PATCH" | "PUT",
+    url: URL,
+    body: object,
+    parse: (json: unknown) => T,
+  ) {
     const sent = await this.#send(method, url, JSON.stringify(body), false);
     const json = await this.#read(sent);
     const { call } = sent;
@@ -278,7 +293,12 @@ export class GithubApi {
    * Sends one request, following same-origin redirects of a GET; refuses any other redirect.
    * `retry`: a 5xx or no answer is retried as the class says.
    */
-  async #send(method: "GET" | "POST" | "PATCH", start: URL, body: string | null, retry: boolean) {
+  async #send(
+    method: "GET" | "POST" | "PATCH" | "PUT",
+    start: URL,
+    body: string | null,
+    retry: boolean,
+  ) {
     let url = start;
     for (let hops = 0; ; hops += 1) {
       const call = callName(method, url);
@@ -358,7 +378,7 @@ export class GithubApi {
     }
     if (!follow) {
       this.#refuse(
-        `${call}: ${status} redirect not followed (a POST or PATCH, or more than ${String(MAX_REDIRECTS)} in a row)`,
+        `${call}: ${status} redirect not followed (a POST, PATCH or PUT, or more than ${String(MAX_REDIRECTS)} in a row)`,
       );
     }
     return target;
@@ -376,8 +396,12 @@ export class GithubApi {
 
   /** Refuses an answer with `first`, then the access the caller needs on 401 and 403. */
   #refuseAnswer(response: Response, first: string): never {
-    const denied = response.status === 401 || response.status === 403;
-    return this.#refuse(first, ...(denied ? [this.#options.access] : []));
+    const { status } = response;
+    const lines = status === 401 || status === 403 ? [first, this.#options.access] : [first];
+    throw new GithubFailure(
+      lines.map((line) => `${this.#options.command}: ${line}`),
+      status,
+    );
   }
 
   /**
