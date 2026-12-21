@@ -1,0 +1,1 @@
+{"schema":1,"session":"01a29ace-4f8e-728e-b1e6-a0f1b21ebf54","harness":"omp","at":"2026-12-21T23:10:52.793Z","models":[{"model":"typesafe/jev-1.16","input":484,"output":46,"cacheRead":0,"cacheWrite":0,"cost":0.000010164},{"model":"claude-opus-5-6","input":578,"output":30241,"cacheRead":3324868,"cacheWrite":278546,"cost":3.5004736000000003}]}

@@ -58,9 +58,9 @@ command. Since #593 the `corrections` row of `.aletha/gate.json` is the built-in
 
 **Class advice (#1105).** `aletha correct suggest --note "<one sentence>" [--file <path>]` asks
 the optional decision model ([principles.md](principles.md), `decisionModel` in
-[init-policy.md](init-policy.md)) which existing class a new mistake belongs to. It is the only
-`correct` action that asks the model, and it asks only when someone runs it: no other `correct`
-command, hook, skill or gate asks for class advice (`aletha decide doctor` sends its fixed probe
+[init-policy.md](init-policy.md)) which existing class a new mistake belongs to. It asks only when someone runs it; besides it only
+`correct transcript` asks for a class ("Transcript screening" below), and no other `correct`
+command, hook, skill or gate does (`aletha decide doctor` sends its fixed probe
 and nothing of the queue), and `correct fetch` stays the only one that calls GitHub. It reads
 the queue without changing it or the evidence bundle; `correct add` still takes the `--class`
 its caller chooses.
@@ -174,13 +174,64 @@ enables nothing: no accuracy is required of it.
   repository's rates, and one labeller (the implementing agent) labelled each item once. The
   threshold ticket still needs qualifying recordings before any band is used.
 
+**Screening bands (#1134).** `readScreeningBatch` (`core/src/correction-screen-result.ts`) is
+the only reader of screening answers. It may do two things: leave out a review start answered
+strictly below `noBelow` (a clear no), and propose the row of an untagged comment answered
+strictly above `yesAbove` (a clear yes). Unsure, a probability on a cutoff, a skip, a missing,
+extra or differently typed answer and another answering model change nothing for the whole batch;
+sources and rows are the batch's own, never the reply's.
+
+- **Not calibrated.** The shipped state is `SCREENING_CALIBRATION = { calibrated: false }`: no
+  answer omits or adds anything, however sure it is. The evaluation above gives no qualified
+  evidence, and by the owner's decision of 2026-12-21 on #1134 no cutoff is taken from synthetic
+  data and no data is sent to find one. #1225 calibrates the bands once such data exists.
+- **What a band needs.** `calibrateScreening(bands, evidence)` is the only way to usable bands: the
+  type carries a mark no other module can write in a literal. It refuses evidence that is not
+  `recorded`, not approved or of a model ID without a fixed version (`latest` or `preview` as any
+  part of it included), and, for reviews and lines each, evidence without a labelled correction,
+  without a labelled non-correction, with counts above the population, with a correction answered
+  by a clear no, or on which the band never acts. The bands then hold for that answering model and version only. Tests inject made-up bands this
+  way; no command, option or policy key does.
+
+**Screening a collection (#1136, #1137).** `correct collect` (`cli/src/correct/screen.ts`) is
+wired to ask the decision model about what it found, but only with calibrated bands. Until then
+it sends nothing, since no answer could change a row: a run that could reach the model prints
+`correct collect: screening not calibrated: the decision model is not asked, every signal is kept`
+on stderr and collects as before. A run that may not ask, for any reason below, prints exactly what
+it printed before screening existed.
+
+- **When it may ask.** The trust checks of the private capture without its GitHub target
+  (`screeningPolicy` in `cli/src/correct/screen-access.ts`): no proof run, gate or CI; not local
+  task mode, also with `--file`; the `decisionModel` of a self-protecting policy on
+  `refs/remotes/origin/main`, the same on `main` and in the work tree; an `origin` naming the
+  policy's repository; access by `decisionAccess`. A failed check is no fault of the run. Date,
+  queue, snapshot and history are checked before the first request.
+- **What is sent.** One request per commit with new untagged comment lines, holding only their
+  comment text, then one per agent pull request with new human thread starts, holding only each
+  first comment's text and its own diff hunk (`buildScreeningBatches`). The review text comes
+  only from a private capture passed as `--github`, and only when `origin` is the snapshot's
+  repository. No path, commit, link, name, tag, finding or queue row. A hosted provider receives
+  that text; a `local` one keeps it on loopback.
+- **What changes.** A clear yes adds the untagged line after the git signals; a clear no leaves
+  the review start out and prints `omitted <source> p=<p>: the model's clear no, not queued`.
+  An omission is the model's, not a human's dismissal: nothing is recorded, it counts as neither
+  added nor queued, and a later run may queue it. Reverts, tagged comments, review findings,
+  requested changes and closed pull requests never depend on an answer. A group whose request
+  fails, is too large or is answered by another model keeps every signal and adds none
+  (`correct collect: commit <sha7> not screened: <reason>; its signals are unchanged`), and the
+  next group is asked. Each answer acted on has one line on stderr,
+  `decision: <commit <sha7>|pull #<n>> q<i> = <yes|no> (model: <answering model>)`.
+- **Queue and usage.** The queue is written once, at the end; if its text changed meanwhile,
+  the run exits 1 and writes nothing. Usage is staged as for `correct suggest`, for the
+  checked-out ticket and never for a screened commit or pull request.
+
 **Normalized session input (#1145).** Local-only analysis of a coding conversation (#235) reads
 one explicit, already normalized session, never a harness's native log: adapters for Claude Code,
 Cursor, Codex and omp stay with #32, and the usage readers of #634 and #640 hold no conversation
 text. `parseTranscriptSession` (`core/src/correction-transcript.ts`, exported by `@aletha/core`)
 reads its JSON text, and `transcriptCandidates` projects it. Only the private session input
-below (#1149) calls them, for the one file its caller names; no command, hook, gate, policy or
-skill does yet, nothing searches for a session, and no transcript is stored.
+(#1149) and the replay (#1152) below call them, for the files their caller names; no hook, gate,
+policy or skill does, nothing searches for a session, and no transcript is stored.
 
 - **Format.** Schema 1, one JSON object with exactly `schema`, `harness` (`claude`, `cursor`,
   `codex`, `omp`), `session` (an opaque pseudonym, a lowercase UUID v4: never a path, login or
@@ -227,8 +278,8 @@ A synthetic example (turns 2 and 3 left out by its producer) and its two candida
 
 **Private session input (#1149).** `prepareTranscriptInput` (`cli/src/correct/transcript-input.ts`,
 exported by the CLI package entry) prepares one normalized session for local-only analysis by
-a trusted loopback model. It is read only and sends nothing: no command, hook, gate or skill calls
-it yet (dispatch is #1150, the command #1151), and it makes or looks up no client or credential.
+a trusted loopback model. It is read only and sends nothing, and it makes or looks up no client
+or credential; "Transcript screening" below asks with what it prepares.
 `cli/src/correct/transcript-input.test.ts` covers it with scratch repositories, scrubbed
 environments, empty homes and synthetic sessions, under file, environment and network traps.
 
@@ -274,7 +325,8 @@ environments, empty homes and synthetic sessions, under file, environment and ne
   byte more refuses it without reading further; unchanged while read; strict UTF-8; one valid
   normalized session, all or nothing.
 - **Snapshot.** One deeply frozen object in memory only: `worktree`, the checked base `policy`,
-  `queue` (`revision`, `sha256:` of the queue text as read, and `entries`) and `candidates`
+  `queue` (`revision`, `sha256:` of the queue text as read, `identity`, the file it was, and
+  `entries`) and `candidates`
   (`transcriptCandidates`), bound together. The session text is not copied, cached, written,
   deleted or opened again: a later change to the file changes nothing prepared.
 - **Refusals.** `{ refused, fix }`: fixed texts that name only fixed locations and the fix, never
@@ -284,6 +336,108 @@ environments, empty homes and synthetic sessions, under file, environment and ne
   running that service and trusting it is the local operator's job, since nothing checks who
   listens on the port. The session file stays on disk until its owner removes it
   (`rm .aletha/.cache/corrections/<name>.json`); preparing never deletes it.
+
+**Transcript screening (#1150, #1151).** `aletha correct transcript --opt-in --session
+<name.json>` analyses one private session with the local model and queues what looks like a human
+correction. Both options are needed for every run, for exactly one file; there is no option for a
+policy, model, endpoint, queue or folder, nothing runs the command by itself, and this
+repository has not opted in.
+
+- **Refusals.** Every refusal of the private session input above, a repeated `--session` and any
+  other argument exit 1 with `correct transcript: <reason>; nothing sent` and a `fix:` line,
+  before a request. Extra arguments are counted, never repeated.
+- **Requests** (`screenTranscript` in `cli/src/correct/transcript-screen.ts`, exported by the CLI
+  package entry). Per human turn whose source the queue does not hold, in session order, one
+  request with that turn's text and the agent text right before it. Only a clear yes (above 0.7)
+  leads to a second one: the human text with the queue's classes and their notes in both orders
+  (the batch of "Class advice"). Each request goes to the loopback `baseUrl` of the checked
+  policy, without a credential, proxy, name lookup or redirect, and policy, model and queue are
+  those read at the start, whatever changes on disk meanwhile. A failed or too large request
+  counts its turn as unavailable, never as a no, and the next turn is asked.
+- **Queue.** Each clear yes becomes one line: `unclassified`, the turn's date, the source
+  `transcript:<harness>:<session>:turn:<n>`, the fixed note
+  `transcript: possible human correction; review locally`, `rule: null`. All lines are written
+  at once, over the queue as it was read: when it is another file or holds other bytes by then,
+  is a link or cannot be written, the run exits 1 and writes nothing. No signal, no new file. A
+  turn the queue holds under any class, `dismissed` too, is not asked about again.
+- **Output.** Per new line `+ unclassified <source>` and one proposal line:
+  `proposal <class> p=<p>, not recorded`, `proposal none: no class fits` or
+  `proposal none: skipped: <reason>`; per unanswered turn `skipped <source>: <reason>`; then the
+  counts of new, already queued, no, unsure and unavailable turns. On stderr one
+  `decision: turn <n> <question> = <value> (model: <answering model>)` per answer acted on. The
+  session's text, name and path, the endpoint and raw errors are never printed, queued or staged.
+  The answering model is shown as `[redacted]`, and its usage counts as unknown, when it repeats
+  seven letters or digits in a row of anything the run could send, unless the policy's own model
+  name holds them.
+- **Usage.** One staged call per POST, as for `correct suggest`, for the checked-out ticket only;
+  a refused or failed publication does not undo it. `correct transcript: usage not staged` on
+  stderr is the only sign of a failed staging.
+- **Triage.** The queue line holds no text, and an agent must not open the session for it: the
+  person whose session it is reads the turn, then gives the line a class or `dismissed`.
+- **Retention.** The queue lines are committed with the repository like any other. The session
+  file stays until its owner removes it (`rm .aletha/.cache/corrections/<name>.json`).
+
+**Transcript replay (#1152).** `replayTranscripts` (`cli/src/correct/transcript-replay.ts`,
+exported by the CLI package entry; the pure part is `core/src/correction-transcript-labels.ts`
+and `correction-transcript-replay.ts`) checks offline how the screening above would have done on
+sessions a human has labelled. It is no command, gate or hook. It asks no model, records
+nothing, writes nothing and stages no usage. Its tests use inline synthetic controls only, which
+show that it counts correctly and nothing about a model. No real session has been evaluated:
+the quality of transcript screening is **not measured**.
+
+Only the owner of the sessions runs it, on their own machine, with three kinds of private files
+in `.aletha/.cache/corrections/`, each under the rules of the session file above (at most
+16 MiB for the last two):
+
+1. The sessions, normalized and minimized, of this repository.
+2. The labels: the queue as it is, and the owner's own review of single turns. Start with
+   `jq -s '{schema: 1, entries: ., reviews: []}' .aletha/corrections.jsonl`, then add to
+   `reviews`, after reading each turn:
+
+       { "turn": "transcript:omp:<session>:turn:5", "label": "correction", "entry": "<source of its queue row>" }
+
+   `label` is `correction`, `not-correction` or `ambiguous`; `entry` is null when the row has the
+   turn's own source or there is none. A `correction` needs a row with a class: that class is the
+   expected one.
+
+3. The recordings: the answers of one model and version to exactly the requests of this replay,
+   made separately and approved for this use:
+
+       { "schema": 1, "origin": "recorded", "approval": "<who, when>", "requestModel": "<name sent>",
+         "model": "<answering model and version>",
+         "recordings": [{ "stage": "screen", "turn": "<source>", "request": "sha256:<of the body>", "reply": { … } }] }
+
+   One per request, in the order production asks: turn by turn, `screen`, then `class` after a
+   clear yes. A request that got no answer has `"unavailable": "timeout"` (or the client's other
+   skip reason) in place of `reply`. The body is that of "Transcript screening", with the queue of
+   the next paragraph.
+
+Then, from the repository root:
+
+    node --input-type=module -e '
+    import { replayTranscripts } from "./packages/cli/src/index.ts";
+    const result = replayTranscripts({ cwd: process.cwd(), env: process.env, consent: true,
+      sessions: ["a.json"], labels: "labels.json", recordings: "recordings.json" });
+    console.log("report" in result ? result.report.join("\n") : result);'
+
+- **Held out.** Every queue row about an evaluated session (its source, a row a review names, or
+  another row of the same occurrence) is taken out before the first request is built, so no
+  label or example of these sessions is a known source, an option or an example. Labels are read
+  again only to count.
+- **Ground truth** is a review alone. A turn whose row has no class yet or an old signal kind
+  (`untriaged`), a row without a review, whose class may be the model's own proposal
+  (`unreviewed`), and a turn with neither (`absent`) are counted apart and never as a negative.
+  Rows are joined by exact source, never by a similar note, a date or an answer.
+- **Refused whole**, with a fixed text and no count: a review that contradicts its row or another
+  review, a session given twice, and a recording that is missing, surplus, out of order, or of
+  another request, turn, step or model, or that does not answer its request.
+- **Report.** Counts with their denominators: yes, unsure, no and unavailable for corrections and
+  for reviewed negatives (a yes there is a false positive), and exact, wrong, abstained,
+  unavailable and not offered for the class of each correction answered yes. A population that
+  is empty reads `not measured`, and so does the whole replay without approved recordings or
+  reviewed labels. The counts hold for the labelled turns only, not for other sessions.
+- **Afterwards** remove the files. Never commit them, attach them to an issue or a pull request,
+  or read them in CI, a gate or a proof, where the replay refuses to run.
 
 **Local mode (#929).** Without `--file`, `correct add`, `check` and `report` use
 `.aletha/corrections.jsonl` under the state root (`stateRoot` of `cli/src/local`,

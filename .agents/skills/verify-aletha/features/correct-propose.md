@@ -4,7 +4,7 @@ covers:
   - "packages/core/src/correction.ts"
   - "packages/cli/src/correct/propose*"
   - "packages/cli/src/correct/index.ts"
-last_verified: 2026-12-20
+last_verified: 2026-12-21
 status: verified
 ---
 
@@ -225,3 +225,6 @@ exactly `missing-evidence 2` and the triage line.
   #1138 changed `suggest` help to describe private usage staging; `propose` still asks no model
   and the same drive ran again. #1149 added the re-export of `prepareTranscriptInput`, which
   registers no subcommand; the `correct-propose` drive ran again unchanged.
+- #1196 added the `correct transcript` subcommand and the screening help of `collect` to
+  `packages/cli/src/correct/index.ts`; `propose` is unchanged and the `correct-propose` drive ran
+  again unchanged.
