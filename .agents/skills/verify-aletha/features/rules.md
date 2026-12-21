@@ -1,7 +1,7 @@
 ---
 covers:
   - "packages/cli/src/rules/**"
-last_verified: 2026-12-21
+last_verified: 2026-12-22
 status: verified
 ---
 

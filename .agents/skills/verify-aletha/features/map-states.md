@@ -3,7 +3,7 @@ covers:
   - "packages/core/src/state-map*"
   - "packages/cli/src/map/states*"
   - "fixtures/map-states/**"
-last_verified: 2026-12-21
+last_verified: 2026-12-22
 status: verified
 ---
 

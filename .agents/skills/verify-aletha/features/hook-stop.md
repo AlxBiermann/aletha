@@ -18,7 +18,7 @@ covers:
   - "fixtures/hook/repo/**"
   - "fixtures/hook/input/**"
   - "fixtures/usage/**"
-last_verified: 2026-12-21
+last_verified: 2026-12-22
 status: verified
 ---
 

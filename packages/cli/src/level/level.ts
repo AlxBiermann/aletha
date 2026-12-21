@@ -16,7 +16,6 @@ import {
   readTreeFiles,
   readTreeTexts,
 } from "../metrics/index.ts";
-import type { Summary } from "../metrics/index.ts";
 
 /** The output formats of `aletha level`. */
 export const LEVEL_FORMATS = ["text", "json"] as const;
@@ -47,6 +46,8 @@ function signalsAt(sha: string, cwd: string): LevelSignals {
   const texts = readTreeTexts(files, signalPaths(paths), cwd, TREE_TEXT_BOUNDS);
   return repoSignals({ paths, texts }, sha256);
 }
+
+type Summary = ReturnType<typeof readSummary>;
 
 /** The levels of `row` and of the tree and the snapshot `summary` was read from. */
 function judge({ sha, spec, snapshot }: Summary, row: SummaryRow, cwd: string): LevelEvaluation {

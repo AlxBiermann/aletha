@@ -18,7 +18,6 @@ import type { SummaryOptions } from "./summary.ts";
 // readers of a commit's tree (its regular files, the text of some of them) and their bounds.
 export { MetricsFailure, TREE_TEXT_BOUNDS, readTreeFiles, readTreeTexts } from "./git.ts";
 export { readSummary } from "./summary.ts";
-export type { Summary } from "./summary.ts";
 
 /**
  * `aletha metrics summary [--ref <ref>] [--until <date>] [--window <days>] [--days <n>]
