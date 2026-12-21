@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Orders</title>
+    <style>
+      .compact li {
+        line-height: 1;
+      }
+      li {
+        line-height: 2;
+      }
+    </style>
+  </head>
+  <body>
+    <label><input id="compact" type="checkbox" /> Compact view</label>
+    <ul>
+      <li>Order 1</li>
+      <li>Order 2</li>
+    </ul>
+    <script>
+      const box = document.getElementById("compact");
+      const apply = () => document.body.classList.toggle("compact", box.checked);
+      box.checked = localStorage.getItem("compact-view") === "on";
+      apply();
+      box.addEventListener("change", () => {
+        localStorage.setItem("compact", box.checked ? "on" : "off");
+        apply();
+      });
+    </script>
+  </body>
+</html>
