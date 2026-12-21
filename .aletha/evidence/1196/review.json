@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "issue": 1196,
+  "reviewer": "omp task Review1196",
+  "changedHash": "c90eeedbda2b1da3c15f3c56db4266586c1db5014fa525a8df16cf0857259064",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "docs/site/cli.html",
+      "line": 97,
+      "summary": "The page says only correct fetch, metrics fetch and gate publish call the GitHub API and all other commands only read the repository and git, but aletha task pr pushes a branch and opens or updates a pull request through the API; add task pr and reword the last sentence.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/features/correct.md",
+      "line": 131,
+      "summary": "The map still calls correct suggest the one correct command that asks the decision model although correct transcript asks it too; name both and limit 'never sent' at lines 113-116 to the uncalibrated state.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/correction-screen-result.ts",
+      "line": 58,
+      "summary": "calibrateScreening accepts acted counts above the population and model names without a fixed version (kev, kev-latest-instruct); refuse them and add a rejecting case for each.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/correction-loop.md",
+      "line": 188,
+      "summary": "The text calls calibrateScreening the only way to usable bands, but ScreeningCalibration is a plain exported type that a literal satisfies without evidence; brand the type or soften the sentence.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/1196/summary.md",
+      "line": 22,
+      "summary": "The #1134 rejecting cases for holdout overlap and a wrong request digest are in neither batch P8 nor #1225 P2; add them to #1225 and name the deviation.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/correct/correct.ts",
+      "line": 368,
+      "summary": "This comment line and transcript-file.ts:4 were not rewrapped after the edit; rewrap both.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/correction-screen-result.ts",
+      "line": 66,
+      "summary": "VERSION takes a decimal size for a version, so kev-0.5b and kev-1.5b-instruct pass while kev-7b is refused; refuse a dotted number followed by a letter and add a rejecting case.",
+      "resolution": "ticket:#1225"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/correction-loop.md",
+      "line": 407,
+      "summary": "The replay recipe does not state the fixed-version rule, so recordings of a model such as qwen3:8b are refused as not valid without a stated reason; document the rule with an accepted and a refused example.",
+      "resolution": "ticket:#1225"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/correction-loop.md",
+      "line": 193,
+      "summary": "The edited line was not rewrapped; rewrap it.",
+      "resolution": "ticket:#1225"
+    }
+  ]
+}

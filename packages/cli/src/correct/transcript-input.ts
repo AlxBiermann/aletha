@@ -2,8 +2,8 @@
 // already normalized session (#1145) from the private corrections cache, prepared next to the
 // standard correction queue as one immutable snapshot for local-only analysis (#235) by the
 // loopback model a trusted policy names. Read only: nothing is sent, run, fetched or written, and
-// no client or credential is made or looked up. No command calls it yet; dispatch is #1150, the
-// command #1151. docs/architecture/correction-loop.md, "Private session input".
+// no client or credential is made or looked up; transcript-screen.ts asks, transcript.ts is the
+// command. docs/architecture/correction-loop.md, "Private session input".
 import { createHash } from "node:crypto";
 import { lstatSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -13,7 +13,7 @@ import { DEFAULT_POLICY_PATH } from "../policy/index.ts";
 import { CorrectFailure, queueIn, readQueue } from "./queue.ts";
 import { fsFailure, trustedRepository } from "./screen-access.ts";
 import type { ScreenRefusal, TrustPurpose } from "./screen-access.ts";
-import { SESSION_FOLDER, readSession, sessionName } from "./transcript-file.ts";
+import { SESSION_FOLDER, privateName, readSession } from "./transcript-file.ts";
 
 type LocalModel = Extract<NonNullable<Policy["decisionModel"]>, { provider: "local" }>;
 
@@ -35,7 +35,15 @@ export interface TranscriptInputOptions {
 export interface TranscriptQueue {
   /** `sha256:<hex>` of its text; a missing queue is the empty one. */
   readonly revision: string;
+  /** `missing`, or the file's device, inode, size and time: another file of equal text differs. */
+  readonly identity: string;
   readonly entries: readonly Correction[];
+}
+
+/** The standard queue with its text, which an append keeps byte for byte. */
+interface QueueSnapshot {
+  readonly text: string;
+  readonly queue: TranscriptQueue;
 }
 
 /** One prepared session, bound to what it was checked against; deeply frozen, in memory only. */
@@ -116,10 +124,10 @@ function queueIdentity(top: string): string {
 }
 
 /** The standard queue at `top`, read by the shared reader, a missing one as empty; or why not. */
-function readStandardQueue(top: string): TranscriptQueue | ScreenRefusal {
+function readStandardQueue(top: string): QueueSnapshot | ScreenRefusal {
   const folder = lstatSync(join(top, dirname(CORRECTIONS_PATH)), { throwIfNoEntry: false });
-  const before = queueIdentity(top);
-  if (folder?.isDirectory() !== true || before === "alias") return REFUSED.alias;
+  const identity = queueIdentity(top);
+  if (folder?.isDirectory() !== true || identity === "alias") return REFUSED.alias;
   let read: { text: string; entries: Correction[] };
   try {
     read = readQueue(queueIn(top), { command: "correct", consequence: "nothing prepared" });
@@ -127,9 +135,9 @@ function readStandardQueue(top: string): TranscriptQueue | ScreenRefusal {
     if (!(error instanceof CorrectFailure)) throw error;
     return REFUSED.queue;
   }
-  if (queueIdentity(top) !== before) return REFUSED.changed;
+  if (queueIdentity(top) !== identity) return REFUSED.changed;
   const revision = `sha256:${createHash("sha256").update(read.text).digest("hex")}`;
-  return { revision, entries: read.entries };
+  return { text: read.text, queue: { revision, identity, entries: read.entries } };
 }
 
 /**
@@ -137,7 +145,7 @@ function readStandardQueue(top: string): TranscriptQueue | ScreenRefusal {
  * when it or its folder is a link, it has another name or is no regular file, it changed while
  * read, or it is unreadable or invalid. A failing file system call is a refusal too.
  */
-function queueSnapshot(top: string): TranscriptQueue | ScreenRefusal {
+export function queueSnapshot(top: string): QueueSnapshot | ScreenRefusal {
   try {
     return readStandardQueue(top);
   } catch (error) {
@@ -169,15 +177,20 @@ export function prepareTranscriptInput(
   options: TranscriptInputOptions,
 ): TranscriptInput | TranscriptInputRefusal {
   if (options.consent !== true) return REFUSED.consent;
-  const name = sessionName(options.session);
+  const name = privateName(options.session, "session");
   if (typeof name !== "string") return name;
   const trusted = trustedRepository(options.cwd, options.env, LOCAL);
   if ("refused" in trusted) return trusted;
   if (trusted.workTree.tracker?.adapter === "local") return REFUSED.tracker;
-  const queue = queueSnapshot(trusted.top);
-  if ("refused" in queue) return queue;
+  const standard = queueSnapshot(trusted.top);
+  if ("refused" in standard) return standard;
   const session = readSession(trusted.top, trusted.git, name);
   if ("refused" in session) return session;
   const { top: worktree, policy } = trusted;
-  return frozen({ worktree, policy, queue, candidates: transcriptCandidates(session) });
+  return frozen({
+    worktree,
+    policy,
+    queue: standard.queue,
+    candidates: transcriptCandidates(session),
+  });
 }

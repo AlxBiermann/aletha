@@ -7,7 +7,7 @@ covers:
   - "packages/core/src/correction-suggest.ts"
   - "fixtures/corrections/suggest/**"
   - "fixtures/decide/doctor-policy.json"
-last_verified: 2026-12-20
+last_verified: 2026-12-21
 status: verified
 ---
 
@@ -16,9 +16,8 @@ status: verified
 ## Sub-features
 
 - `aletha correct suggest --note "<one sentence>" [--file <path>]` prints advice on which
-  existing class of the correction queue a new mistake belongs to. It is the only `correct`
-  command that asks the optional decision model, and only when it runs: registering the command,
-  its help, `correct add`, `check`, `collect`, `report`, `propose` and `fetch` ask nothing,
+  existing class of the correction queue a new mistake belongs to. It asks the optional decision
+  model only when it runs: registering the command, its help, `correct add`, `check`, `collect`, `report`, `propose` and `fetch` ask nothing,
   whatever the policy configures. It has no endpoint, model or key option; an unknown option
   exits 1 before anything is read. It leaves the queue and evidence unchanged; `correct add`
   still needs the `--class` its caller chooses.
@@ -248,3 +247,7 @@ personal data or link may be in it (the test refuses `http` links and any key bu
   judges a file under `correct/` that only tests reach as production code. It imports neither
   `correct` nor `decide`, so the test passes `runCorrectSuggest` in; `gate:boundaries` keeps the
   gate, ratchet and map tests that share the testing entry away from decision code.
+- #1196 added the `correct transcript` subcommand, which asks the class batch of this map about
+  a turn of a private session (map `correct-transcript.md`), and moved the decision lines and the
+  rule for showing a model ID to `packages/cli/src/correct/model-id.ts`. `suggest` prints and asks
+  as before, and the `correct-suggest` drive ran again unchanged.
