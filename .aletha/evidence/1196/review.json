@@ -2,8 +2,8 @@
   "schema": 1,
   "issue": 1196,
   "reviewer": "omp task Review1196",
-  "changedHash": "a2d69f521524c519ced8788c7f1be1675253a85d4ac05f9e5c96f7a03ac527be",
-  "verdict": "changes-requested",
+  "changedHash": "c90eeedbda2b1da3c15f3c56db4266586c1db5014fa525a8df16cf0857259064",
+  "verdict": "approve",
   "findings": [
     {
       "severity": "major",
@@ -46,6 +46,27 @@
       "line": 368,
       "summary": "This comment line and transcript-file.ts:4 were not rewrapped after the edit; rewrap both.",
       "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/correction-screen-result.ts",
+      "line": 66,
+      "summary": "VERSION takes a decimal size for a version, so kev-0.5b and kev-1.5b-instruct pass while kev-7b is refused; refuse a dotted number followed by a letter and add a rejecting case.",
+      "resolution": "ticket:#1225"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/correction-loop.md",
+      "line": 407,
+      "summary": "The replay recipe does not state the fixed-version rule, so recordings of a model such as qwen3:8b are refused as not valid without a stated reason; document the rule with an accepted and a refused example.",
+      "resolution": "ticket:#1225"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/correction-loop.md",
+      "line": 193,
+      "summary": "The edited line was not rewrapped; rewrap it.",
+      "resolution": "ticket:#1225"
     }
   ]
 }
