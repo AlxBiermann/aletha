@@ -1,0 +1,38 @@
+[
+  {
+    "id": "vite-react",
+    "app": "fixtures/reference/vite-react",
+    "skill": "fixtures/verify-generated/vite-react/verify-reference-app",
+    "feature": "todos",
+    "fault": "a todo of blanks only is dropped without a new alert",
+    "file": "src/App.jsx",
+    "find": "      setError(\"Enter a todo first\");\n",
+    "replace": "      if (text === \"\") setError(\"Enter a todo first\");\n",
+    "build": ["run", "build"],
+    "failure": "✖ todos: the alert is shown again and nothing was added: expected output to contain \"- alert\"; expected output to contain \"Enter a todo first\""
+  },
+  {
+    "id": "next",
+    "app": "fixtures/reference/next",
+    "skill": "fixtures/verify-generated/next/verify-reference-app",
+    "feature": "todos",
+    "fault": "a todo of blanks only is dropped without a new alert",
+    "file": "app/reference-app.jsx",
+    "find": "      setError(\"Enter a todo first\");\n",
+    "replace": "      if (text === \"\") setError(\"Enter a todo first\");\n",
+    "build": ["run", "build"],
+    "failure": "✖ todos: the blanks are refused: expected output to contain \"Enter a todo first\""
+  },
+  {
+    "id": "electron",
+    "app": "fixtures/reference/electron",
+    "skill": "fixtures/verify-generated/electron/verify-reference-app",
+    "feature": "counter",
+    "fault": "the first click leaves the counter at zero",
+    "file": "renderer.js",
+    "find": "let count = 0;\n",
+    "replace": "let count = -1;\n",
+    "build": null,
+    "failure": "✖ counter: the counter shows 1: expected output to contain \"button \\\"Count: 1\\\"\"; expected output not to contain \"button \\\"Count: 0\\\"\""
+  }
+]
