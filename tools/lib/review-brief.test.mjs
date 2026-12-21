@@ -175,6 +175,47 @@ describe("staged disclosure", () => {
   });
 });
 
+describe("staged disclosure of the whole change", () => {
+  const branch = (files) => {
+    repo = scratchBranch(FILES);
+    for (const [path, text] of Object.entries(files)) repo.write(path, text);
+    repo.commit();
+    return brief();
+  };
+
+  it("an attribute of the branch hides no file, itself included", () => {
+    const { code, stdout } = branch({
+      ".gitattributes": "* -diff\n",
+      "tools/gate.mjs": "export const strict = 'CODE-MARKER';\n",
+    });
+    expect(code).toBe(0);
+    expect(stdout).toContain("+* -diff");
+    expect(stdout).toContain("+export const strict = 'CODE-MARKER';");
+    expect(stdout).not.toContain("Binary files");
+  });
+
+  it("a NUL byte hides no code: it is spelled out and the file is named", () => {
+    const { code, stdout } = branch({
+      "packages/a.ts": "// \0\nexport const a = 'CODE-MARKER';\n",
+    });
+    expect(code).toBe(0);
+    expect(stdout).toContain("# Review of #7: review");
+    expect(stdout).toContain("+// <U+0000>\n+export const a = 'CODE-MARKER';");
+    expect(stdout).toContain("bytes that are not text");
+    expect(stdout).toContain("\n- packages/a.ts\n");
+    expect(stdout).not.toMatch(/Binary files|\0/);
+  });
+
+  it("bytes that are no UTF-8 name their file, invisible characters are spelled out", () => {
+    const { stdout } = branch({
+      "docs/image.png": Buffer.from([0x89, 0x50, 0xff, 0x00]),
+      "packages/a.ts": "const a = 1; // \u202e\r hidden\u200b\n",
+    });
+    expect(stdout).toContain("\n- docs/image.png\n\n");
+    expect(stdout).toContain("+const a = 1; // <U+202E><U+000D> hidden<U+200B>");
+  });
+});
+
 describe("handoff and findings", () => {
   it.each([
     ["a missing answer", () => join(repo.root, "none.json"), "cannot read the first assessment"],
@@ -213,6 +254,7 @@ describe("handoff and findings", () => {
     const result = brief("--assessment", first);
     expect(result).toMatchObject({ code: 1, stdout: "" });
     expect(result.stderr).toContain("the first assessment is about another change");
+    expect(result.stderr).not.toContain("git fetch");
   });
 
   it("a code finding and a false summary claim reach a record that `check` judges as before", () => {

@@ -358,8 +358,10 @@ if (import.meta.main) {
       const onDemand = Object.hasOwn(ON_DEMAND, command);
       process.exitCode = await (onDemand ? ON_DEMAND[command](rest) : main(argv));
     } catch (error) {
-      // Git failures (no origin/main, not a repository) end in the error and the next step.
-      console.error(`review: ${error.message}\nnext: ${GIT_NEXT}`);
+      // Git failures (no origin/main, not a repository) end in the error and the next step; the
+      // other errors name their own.
+      const next = error.message.startsWith("git ") ? `\nnext: ${GIT_NEXT}` : "";
+      console.error(`review: ${error.message}${next}`);
       process.exitCode = 1;
     }
   }

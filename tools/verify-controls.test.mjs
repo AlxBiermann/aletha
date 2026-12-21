@@ -10,7 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { initScratchGit } from "../fixtures/git/scratch.ts";
 import { ROOT, run } from "./lib/sh.mjs";
 import { controlsCommand } from "./verify-controls/command.mjs";
@@ -63,7 +63,10 @@ beforeEach(() => {
   runs = [];
   lines = [];
 });
-afterEach(() => rmSync(top, { recursive: true, force: true }));
+afterEach(() => {
+  vi.unstubAllEnvs();
+  rmSync(top, { recursive: true, force: true });
+});
 
 function writeFaults(...faults) {
   write("fixtures/verify-controls/faults.json", JSON.stringify(faults));
@@ -249,6 +252,21 @@ describe("isolation and targeting", () => {
     const exec = execWith({ answer: () => ({ code: 130, stdout: "", signal: "SIGINT" }) });
     await expect(command([], exec)).rejects.toMatchObject({ signal: "SIGINT" });
     expect(existsSync(dirname(runs[0].cwd))).toBe(false);
+  });
+
+  it("a signal while the app is copied starts nothing, leaves no copy and no handler", async () => {
+    const temp = join(top, "tmp");
+    mkdirSync(temp);
+    vi.stubEnv("TMPDIR", temp);
+    const handlers = process.listenerCount("SIGINT");
+    // Returns at its first wait, which is the copy.
+    const running = command([]);
+    expect(readdirSync(temp)).toHaveLength(1);
+    process.emit("SIGINT", "SIGINT");
+    await expect(running).rejects.toMatchObject({ signal: "SIGINT" });
+    expect(runs).toEqual([]);
+    expect(readdirSync(temp)).toEqual([]);
+    expect(process.listenerCount("SIGINT")).toBe(handlers);
   });
 
   it("an app or skill edited by the drive, and copies that stay, are inconclusive", async () => {

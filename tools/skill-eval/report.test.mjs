@@ -135,6 +135,14 @@ describe("comparison boundaries", () => {
     expect(text).not.toContain("better=");
   });
 
+  it("a case without a check is refused: every session would pass it", () => {
+    const pack = JSON.parse(CASES);
+    pack.cases[0].checks = [];
+    expect(() => report(JSON.stringify(pack), file(session()))).toThrow(
+      "cases.cases[0].checks: must name at least one check",
+    );
+  });
+
   it("a trial without its other arm and a case without runs are named", () => {
     const text = scored(session(), proposed({ trial: 2 }));
     expect(text).toContain("not compared: set-up-verification/1: no proposed run");
@@ -163,6 +171,12 @@ describe("comparison boundaries", () => {
       "records a skill-load event but does not list it as visible",
     ],
     ["an unknown check", [session({ checks: { tests: { exit: 0 } } })], 'unknown check "tests"'],
+    [
+      "checks that are null",
+      [session({ checks: null })],
+      "(set-up-verification/current/1).checks: must be an object",
+    ],
+    ["checks as a list", [session({ checks: [] })], "/1).checks: must be an object"],
   ])("%s is refused", (_, runs, message) => {
     const dir = mkdtempSync(join(tmpdir(), "aletha-skill-eval-"));
     const path = join(dir, "runs.json");

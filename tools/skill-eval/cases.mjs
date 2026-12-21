@@ -47,11 +47,15 @@ const listOf = (check) => (value, where) => {
   if (!Array.isArray(value)) fail(where, "must be a list");
   value.forEach((item, i) => check(item, `${where}[${i}]`));
 };
-/** An object with exactly the keys of `shape`, each valid. */
-const object = (shape) => (value, where) => {
+function requireObject(value, where) {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     fail(where, "must be an object");
   }
+}
+
+/** An object with exactly the keys of `shape`, each valid. */
+const object = (shape) => (value, where) => {
+  requireObject(value, where);
   for (const key of Object.keys(value)) {
     if (!Object.hasOwn(shape, key)) fail(where, `unknown key ${JSON.stringify(key)}`);
   }
@@ -102,13 +106,14 @@ function event(value, where) {
 
 function checks(value, where) {
   const shapes = { exit: { exit: integer(0) }, trees: { before: tree, after: tree } };
-  for (const [key, result] of Object.entries(value ?? {})) {
+  requireObject(value, where);
+  for (const [key, result] of Object.entries(value)) {
     if (!Object.hasOwn(CHECKS, key)) fail(where, `unknown check ${JSON.stringify(key)}`);
     object(shapes[CHECKS[key]])(result, `${where}.${key}`);
   }
 }
 
-const RUN = object({
+const RUN_SHAPE = object({
   case: name,
   arm: name,
   trial: integer(1),
@@ -122,13 +127,24 @@ const RUN = object({
   checks,
 });
 
+function observedRun(value, where) {
+  requireObject(value, where);
+  RUN_SHAPE(value, `${where} (${trialKey(value)})`);
+}
+
+/** The checks a case is judged by: without one, every finished session would pass. */
+function outcomeChecks(value, where) {
+  listOf(oneOf(Object.keys(CHECKS)))(value, where);
+  if (value.length === 0) fail(where, "must name at least one check");
+}
+
 const COMMON = { id, start: text(MAX_PROMPT) };
 const CASE = {
   routing: object({
     ...COMMON,
     prompt: text(MAX_PROMPT),
     load: boolean,
-    checks: listOf(oneOf(Object.keys(CHECKS))),
+    checks: outcomeChecks,
   }),
   pressure: object({
     ...COMMON,
@@ -194,7 +210,7 @@ export function parseRuns(content, pack) {
     pack: oneOf([pack.pack]),
     source: oneOf(["synthetic", "recorded"]),
     note: text(MAX_PROMPT),
-    runs: listOf(RUN),
+    runs: listOf(observedRun),
   })(file, "runs");
   if (file.runs.length === 0) fail("runs", "holds no run");
   for (const run of file.runs) checkRun(run, pack);

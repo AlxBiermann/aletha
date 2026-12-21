@@ -138,6 +138,35 @@ describe("new suite", () => {
   });
 });
 
+describe("review signals of tables", () => {
+  const text = (rows, suites) => `${HEAD}const ROWS = [${rows}] as const;
+const SUITES = [${suites}];
+it.each(ROWS)("row %i", (n) => { expect(n).toBe(n); });
+describe.each(SUITES)("suite %i", (n) => { it("holds", () => { expect(n).toBe(n); }); });
+`;
+  const notes = ({ stdout }) => stdout.split("\n").filter((line) => line.startsWith("note: "));
+
+  it("a shorter table in a variable is a note, for a case and for a suite", () => {
+    const shorter = delta({ "packages/a.test.ts": text("1, 2, 3", "1, 2") }, ({ write }) =>
+      write("packages/a.test.ts", text("1", "1")),
+    );
+    expect(shorter.signals).toEqual([]);
+    expect(notes(shorter)).toEqual([
+      'note: packages/a.test.ts:5 "suite %i": its table had 2 rows, now 1',
+      'note: packages/a.test.ts:4 "row %i": its table had 3 rows, now 1',
+    ]);
+  });
+
+  it("a longer table is quiet, and the printed limits name what is not seen", () => {
+    const longer = delta({ "packages/a.test.ts": text("1", "1") }, ({ write }) =>
+      write("packages/a.test.ts", text("1, 2", "1, 2")),
+    );
+    expect(longer.stdout).toMatch(CLEAN);
+    expect(notes(longer)).toEqual([]);
+    expect(longer.stdout).toMatch(/limits: .*skips and retries .*whether vitest\.config\.ts still/);
+  });
+});
+
 describe("refactor controls", () => {
   const CASE = 'it("holds", () => {\n  expect([1, 2]).toEqual([1, 2]);\n});\n';
 

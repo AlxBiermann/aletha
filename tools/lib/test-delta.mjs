@@ -18,7 +18,7 @@ import { readTestFile } from "./test-delta-cases.mjs";
 const TEST_FILE = /\.test\.(ts|mjs)$/;
 const REGULAR = new Set(["100644", "100755"]);
 const LIMITS =
-  "limits: counts direct expect and assert calls per case. A weaker assertion in place of a strong one, assertions inside helpers and a changed runner config are not seen.";
+  "limits: counts direct expect and assert calls per case. Not seen: a weaker assertion in place of a strong one; assertions inside helpers; skips and retries (no-flake-workarounds reports those); tables that are no array literal in the same file; whether vitest.config.ts still includes a moved file.";
 
 function git(root, args) {
   const result = run("git", args, { cwd: root });
@@ -122,14 +122,18 @@ function deletedFiles(sides, removed) {
   });
 }
 
-/** What makes the comparison of one pair uncertain. Pure. */
+/** A case or suite that runs for fewer rows of its table than before, or for unknown ones. Pure. */
+function tableNotes({ before, after }) {
+  if (before.rows === null || (after.rows ?? 0) >= before.rows) return [];
+  const now = after.rows ?? "not readable";
+  return [`${nameOf(before)}: its table had ${count(before.rows, "row")}, now ${now}`];
+}
+
+/** What makes the comparison of one pair of cases uncertain. Pure. */
 function pairNotes({ before, after }) {
-  const notes = [];
-  if (before.inPlace && !after.inPlace) notes.push("its function is no longer written in place");
-  if (before.rows !== null && (after.rows ?? 0) < before.rows) {
-    notes.push(`its table had ${count(before.rows, "row")}, now ${after.rows ?? "not literal"}`);
-  }
-  return notes.map((note) => `${nameOf(before)}: ${note}`);
+  const moved = before.inPlace && !after.inPlace;
+  const notes = moved ? [`${nameOf(before)}: its function is no longer written in place`] : [];
+  return [...notes, ...tableNotes({ before, after })];
 }
 
 /** What the comparison cannot decide, one line each. Pure. */
@@ -138,7 +142,9 @@ function notesOf(sides, { pairs, guessed }) {
     ({ before, after }) =>
       `${nameOf(before)}: matched by title only with ${displayName(after.path)}:${after.line}; its code changed`,
   );
-  notes.push(...pairs.flatMap(pairNotes));
+  const tables = (key) => sides.flatMap((side) => side[key]?.tables ?? []);
+  const suites = takePairs(tables("before"), tables("after"), place).pairs;
+  notes.push(...suites.flatMap(tableNotes), ...pairs.flatMap(pairNotes));
   const [old, now] = ["before", "after"].map((key) =>
     sides.reduce((sum, side) => sum + (side[key]?.outside ?? 0), 0),
   );

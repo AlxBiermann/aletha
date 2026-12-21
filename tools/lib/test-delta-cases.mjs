@@ -105,18 +105,47 @@ function tokensOf(node, source) {
     .join("\0");
 }
 
-/** Rows of a literal `.each([…])` table, null without one: one case stands for all its rows. */
-function tableRows({ calls, members }) {
+/** The array literal `node` is, also under `as const` or `satisfies …`; null for anything else. */
+function arrayLiteral(node) {
+  let inner = node;
+  while (inner && (ts.isAsExpression(inner) || ts.isSatisfiesExpression(inner))) {
+    inner = inner.expression;
+  }
+  return inner && ts.isArrayLiteralExpression(inner) ? inner : null;
+}
+
+/** Name → length of each variable a file sets to an array literal; null for a name set twice. */
+function arrayLengths(source) {
+  const lengths = new Map();
+  const visit = (node) => {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name)) {
+      const { text } = node.name;
+      const length = arrayLiteral(node.initializer)?.elements.length ?? null;
+      lengths.set(text, lengths.has(text) ? null : length);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return lengths;
+}
+
+/**
+ * Rows of the table of `.each(table)` or `.for(table)`: an array literal in place or in a variable
+ * of the file. Null without a table or when its length cannot be read. One case or suite stands
+ * for all rows.
+ */
+function tableRows({ calls, members }, lengths) {
   if (!members.includes("each") && !members.includes("for")) return null;
   const [table] = calls[0].node.arguments ?? [];
-  return table !== undefined && ts.isArrayLiteralExpression(table) ? table.elements.length : null;
+  if (table !== undefined && ts.isIdentifier(table)) return lengths.get(table.text) ?? null;
+  return arrayLiteral(table)?.elements.length ?? null;
 }
 
 function lineOf(source, node) {
   return source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
 }
 
-function caseOf(call, chain, { source, suites, path }) {
+function caseOf(call, { source, suites, path, rows }) {
   const body = bodyOf(call);
   return {
     path,
@@ -124,7 +153,7 @@ function caseOf(call, chain, { source, suites, path }) {
     suites,
     title: titleOf(call),
     assertions: 0,
-    rows: tableRows(chain),
+    rows,
     inPlace: body !== null || call.arguments.length < 2,
     // Everything but the title: the options, the table and the body.
     code: [
@@ -135,8 +164,8 @@ function caseOf(call, chain, { source, suites, path }) {
 }
 
 /**
- * The cases of the test file `text` at `path`, in source order, and `outside`, the assertions that
- * belong to none. Throws, naming only the line, when the text does not parse.
+ * The cases of the test file `text` at `path`, in source order; `tables`, its suites that run once
+ * per row; and `outside`, the assertions that belong to no case. Throws, naming only the line, when the text does not parse.
  */
 export function readTestFile(path, text) {
   const kind = path.endsWith(".ts") ? ts.ScriptKind.TS : ts.ScriptKind.JS;
@@ -147,27 +176,36 @@ export function readTestFile(path, text) {
     throw new Error(`syntax error at line ${line + 1}`);
   }
   const names = knownNames(source);
-  const file = { cases: [], outside: 0 };
+  const lengths = arrayLengths(source);
+  const file = { cases: [], tables: [], outside: 0 };
 
   const visit = (node, suites, current) => {
     let next = { suites, current };
     if (ts.isCallExpression(node)) next = visitCall(node, suites, current);
     ts.forEachChild(node, (child) => visit(child, next.suites, next.current));
   };
+  const countAssertion = (call, current) => {
+    if (!isAssertion(call, names)) return;
+    if (current === null) file.outside += 1;
+    else current.assertions += 1;
+  };
   const visitCall = (call, suites, current) => {
-    if (isAssertion(call, names)) {
-      if (current === null) file.outside += 1;
-      else current.assertions += 1;
-    }
+    countAssertion(call, current);
     const chain = chainOf(call);
     const role = names.get(chain.root);
     // `it.each(table)("title", fn)`: only the last call of the chain declares the case;
     // `test.extend({ … })` declares none.
     const declares =
       !continues(call) && call.arguments.length > 0 && !chain.members.includes("extend");
-    if (declares && SUITES.has(role)) return { suites: [...suites, titleOf(call)], current };
+    const rows = tableRows(chain, lengths);
+    if (declares && SUITES.has(role)) {
+      const title = titleOf(call);
+      if (rows !== null)
+        file.tables.push({ path, line: lineOf(source, call), suites, title, rows });
+      return { suites: [...suites, title], current };
+    }
     if (!declares || !CASES.has(role) || current !== null) return { suites, current };
-    const found = caseOf(call, chain, { source, suites, path });
+    const found = caseOf(call, { source, suites, path, rows });
     file.cases.push(found);
     return { suites, current: found };
   };

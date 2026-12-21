@@ -47,8 +47,9 @@ resolutions after the evidence. Keep secrets out of both.
   that the review was good, that the reviewer was really a different agent, or that the author
   copied every finding. Those rest on the skill and the human reading the PR's `## Review` section.
 - **The brief and its two passes (#1094).** `node tools/review.mjs brief --ticket <file>`
-  (`tools/lib/review-brief.mjs`) prints what the reviewer gets, so nobody composes it by hand. It
-  reads the committed branch, writes nothing and calls no GitHub command: the ticket text comes as
+  (`tools/lib/review-brief.mjs`) prints what the reviewer gets, so nobody composes it by hand. The
+  diff is the committed branch's; `summary.md` and `review.json` come from the work tree, since both
+  change without a new key. It writes nothing and calls no GitHub command: the ticket text comes as
   a file. Policy and checklist come from the tip of `refs/remotes/origin/main`, never from the
   branch, so a branch cannot loosen its own review; a missing base, an unusable policy or
   uncommitted changes are errors, never an ordinary review. A change that `humanMergeFiles` says
@@ -60,7 +61,10 @@ resolutions after the evidence. Keep secrets out of both.
   JSON (`schema`, `changedHash`, `findings`) and must name the current change key: after any
   further change the first pass starts again. Its findings go into the final record by hand, where
   the unchanged validator asks for a resolution of each `major` and `blocker`. Other changes keep
-  one pass and Markdown-only ones none. **Limit:** the helper controls what it prints, not what a
+  one pass and Markdown-only ones none. The diff is
+  printed with `--text`, so neither a `.gitattributes` of the branch nor a NUL byte can take a file
+  out of it; control and invisible characters are spelled out (`<U+0000>`), and files with bytes
+  that are not text are also named, to be opened in the repository. **Limit:** the helper controls what it prints, not what a
   reviewer opens; it is itself code of the branch, so a branch that changes it is reviewed with the
   main checkout's copy (`--root <worktree>`), and `tools/**` needs a human merge.
 - **Test delta (#1093, G-5).** `node tools/review.mjs test-delta` (`tools/lib/test-delta.mjs`)
@@ -68,11 +72,12 @@ resolutions after the evidence. Keep secrets out of both.
   names deleted files, removed cases and cases with fewer direct `expect` and `assert` calls, each
   once at its old place. It parses git blobs with TypeScript and runs none of them. Cases are
   paired by place, then by unchanged code wherever it moved, then by a title that is left once on
-  both sides; the last is a guess and printed as a note, as are shorter `.each` tables and
+  both sides; the last is a guess and printed as a note, as are shorter `.each` tables (literal, or in a variable of the same file) and
   assertions lost outside any case. Advice only: it exits 0 with and without signals, and only when
   nothing could be compared (no merge base, a syntax error, a file that is no text) nonzero. No
   gate reads it; the checklist asks the reviewer for the replacement or the reason. **Limit:** it
-  counts assertions. A weaker matcher, a changed helper and a changed runner config pass unseen;
+  counts assertions. A weaker matcher, a changed helper, an imported or computed table and a file moved to
+  where `vitest.config.ts` does not include it pass unseen; the report's last line says so.
   `no-flake-workarounds` covers skips and retries.
 - **Optional audit advice (#1113, H-3, K-3).** `brief --audit <file>` takes what
   `aletha evidence audit` ([evidence.md](evidence.md)) printed under a context line of

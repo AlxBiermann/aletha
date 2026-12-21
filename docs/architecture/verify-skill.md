@@ -502,7 +502,8 @@ one `✖` line the fault names. A changed app that passes is `missed`. All else 
 control, a failed build or launch, a timeout, another or a second failure, a failed cleanup. The exit
 is 0 only when every case is detected. A fault is one text edit whose target must be in the source
 exactly once, checked before anything runs. Copies, builds and drive output live in one temp folder
-that is removed in every case; the apps, installs, skills and their run records are only read.
+that is removed in every case, also when SIGINT, SIGTERM or SIGHUP ends the run (only SIGKILL
+leaves an `aletha-controls-*` folder in the temp dir); the apps, installs, skills and their run records are only read.
 
 **To repeat it**, install the three fixtures and the browser as [reference-fixtures.md](reference-fixtures.md)
 says (Electron also needs `pnpm --dir fixtures/reference/electron exec install-electron`), then run
