@@ -16,7 +16,7 @@ import {
   makeTempDir,
 } from "../scripts/drive.mjs";
 
-const AGENT = "factory/agent/agent.mjs";
+const AGENT = join("factory", "agent", "agent.mjs");
 const POLICY = "policy/valid/.aletha/policy.json";
 export const fixtures = [AGENT, POLICY];
 

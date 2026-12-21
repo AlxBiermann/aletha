@@ -9,7 +9,7 @@ import {
 } from "./index.ts";
 import type { AuditEntry } from "./index.ts";
 
-const ENTRY: AuditEntry = {
+const UNMEASURED: AuditEntry = {
   schema: 1,
   at: "2026-12-22T10:00:00.000Z",
   run: "123.1",
@@ -21,8 +21,8 @@ const ENTRY: AuditEntry = {
   policy: "b".repeat(64),
   outcome: "done",
   reason: "agent run passed the gate",
-  tokens: 1200,
 };
+const ENTRY: AuditEntry = { ...UNMEASURED, tokens: 1200 };
 
 function issuesOf(run: () => unknown): readonly string[] {
   try {
@@ -68,8 +68,7 @@ describe("the audit log refuses", () => {
 
 describe("the audit log", () => {
   it("reads back what it writes, in the order written", () => {
-    const { tokens: _tokens, ...rest } = ENTRY;
-    const intended: AuditEntry = { ...rest, outcome: "intended" };
+    const intended: AuditEntry = { ...UNMEASURED, outcome: "intended" };
     expect(parseAuditLog(auditLine(intended) + auditLine(ENTRY))).toEqual([intended, ENTRY]);
     expect(parseAuditLog("")).toEqual([]);
   });
@@ -80,8 +79,7 @@ describe("the audit log", () => {
   });
 
   it("prints one row per entry with an empty cell for what is not known", () => {
-    const { tokens: _tokens, ...unmeasured } = ENTRY;
-    const [head, row] = auditCsv([{ ...unmeasured, reason: 'a "b", c' }]).split("\n");
+    const [head, row] = auditCsv([{ ...UNMEASURED, reason: 'a "b", c' }]).split("\n");
     expect(head).toBe("at,run,automation,action,subject,head,level,policy,outcome,reason,tokens");
     expect(row).toBe(
       `2026-12-22T10:00:00.000Z,123.1,maps,agent-run,#12,${"a".repeat(40)},,${"b".repeat(64)},done,"a ""b"", c",`,
