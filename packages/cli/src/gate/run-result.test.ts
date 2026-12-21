@@ -121,7 +121,7 @@ describe("runGate with results", () => {
     expect(conclusions(result)).toEqual([
       "aletha/guardrails=success",
       "aletha/evidence=failure",
-      "aletha/feature-map=neutral",
+      "aletha/feature-map=failure",
     ]);
     // Atomic: nothing but the config and the result is left beside it.
     expect(readdirSync(dir).sort()).toEqual(["gate.json", "result.json"]);
@@ -167,7 +167,7 @@ describe("runGate with results", () => {
     expect(result.groups.map(({ conclusion, missing }) => [conclusion, missing])).toEqual([
       ["failure", ["ratchet"]],
       ["failure", ["proofs"]],
-      ["neutral", []],
+      ["failure", []],
     ]);
   });
 
@@ -231,7 +231,7 @@ describe("runGate with results", () => {
     });
     expect(conclusions(result)).toEqual([
       "aletha/guardrails=failure",
-      "aletha/evidence=neutral",
+      "aletha/evidence=failure",
       "aletha/feature-map=success",
     ]);
   });

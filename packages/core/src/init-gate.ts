@@ -4,13 +4,15 @@
  * start in baseline mode. Pure planners: they read and write no file; the caller reads the
  * repository, passes what it found, and writes the results. See docs/architecture/init-gate.md.
  */
-import { CORRECTIONS_PATH } from "./correction.ts";
 import { DEFAULT_BASE } from "./gate-config.ts";
+import { builtinChecks } from "./init-gate-builtins.ts";
+import type { InitialGateCheck } from "./init-gate-builtins.ts";
 import { buildCheckIssues, checkedSteps, lineIssues, refuse } from "./init-gate-validation.ts";
 import type { InitialBuildCheck, RatchetCommandLines } from "./init-gate-validation.ts";
 import { reportsFolder, stepIntoReports } from "./init-sarif-step.ts";
 import type { SarifStep } from "./init-sarif-step.ts";
 
+export type { InitialGateCheck } from "./init-gate-builtins.ts";
 export { InitGateError } from "./init-gate-validation.ts";
 export type { InitialBuildCheck, RatchetCommandLines } from "./init-gate-validation.ts";
 
@@ -144,21 +146,15 @@ const TEMPLATE_PRESETS: Partial<Record<InitPreset, TemplatePreset>> = {
   },
 };
 
-/** One row of the planned gate config, in the form `.aletha/gate.json` holds it. */
-export interface InitialGateCheck {
-  readonly id: string;
-  readonly run?: string;
-  readonly edit?: string;
-  readonly use?: string;
-  readonly fix?: string;
-  readonly phase?: "static";
-}
-
 /** The planned `.aletha/gate.json`: `JSON.stringify` it; `parseGateConfig` accepts the result. */
 export interface InitialGateConfig {
   readonly schema: 1;
   readonly checks: readonly InitialGateCheck[];
+  readonly stop: { readonly reflect: { readonly afterMinutes: number } };
 }
+
+/** After how long a session is asked, once and on a green gate, what was corrected twice in it. */
+const REFLECT_AFTER_MINUTES = 60;
 
 /** File selection shared by both gate modes and their ESLint install instructions. */
 export interface RatchetSources {
@@ -354,31 +350,6 @@ function ratchetEdit(cli: string, eslint: string, input: RatchetSources): string
   return `${select} && if [ "$#" -gt 0 ]; then ${report} && ${lint} && ${check}; fi`;
 }
 
-const NO_VERIFY_SKILL =
-  "a repository without a verify-<app> skill has no feature map yet: run the `create-verification-skill` skill in your harness";
-
-/** The built-in rows, each with a `fix` an adopting repository can follow where the default cannot. */
-function builtinChecks(cli: string): InitialGateCheck[] {
-  return [
-    { id: "skills", use: "aletha/skills" },
-    {
-      id: "corrections",
-      use: "aletha/corrections",
-      fix: `${CORRECTIONS_PATH} is missing: create it empty; a line that is refused: each line is one JSON object, written with \`${cli} correct add --class <class> --source <url> --note <sentence>\`, not by hand`,
-    },
-    {
-      id: "feature-map",
-      use: "aletha/map-lint",
-      fix: `${NO_VERIFY_SKILL}; otherwise repair what each finding names in the map file: frontmatter (covers, last_verified, status), the four H2 sections in order, no placeholders`,
-    },
-    {
-      id: "map-drift",
-      use: "aletha/map-drift",
-      fix: `${NO_VERIFY_SKILL}; otherwise update each named map file, drive its feature again with \`${cli} verify drive <feature> --record\`, and commit the map with the change`,
-    },
-  ];
-}
-
 /** How the tools of `steps` that name an `install` are added, as ` (<id> with <install>)`; or "". */
 function installHint(steps: readonly SarifStep[]): string {
   const named = steps.flatMap(({ id, install }) =>
@@ -448,7 +419,16 @@ function ratchetRows(input: InitialGateInput): InitialGateCheck[] {
         ]),
     ...(check === undefined
       ? []
-      : [{ id: "ratchet", run: check, ...edit, phase: "static" as const, fix }]),
+      : [
+          {
+            id: "ratchet",
+            run: check,
+            ...edit,
+            phase: "static" as const,
+            group: "guardrails" as const,
+            fix,
+          },
+        ]),
   ];
 }
 
@@ -456,10 +436,11 @@ function ratchetRows(input: InitialGateInput): InitialGateCheck[] {
  * The first `.aletha/gate.json` of a repository: one row per script among `lint`, `typecheck` and
  * `test` it has (`scripts`), then the build tools' rows as given (both phase `exec`: they run its
  * code), the ratchet's rows (`ratchetRows`: `ratchet-exec` with an `exec` step, `ratchet` with
- * `eslint` or a `static` step), then the built-ins `skills`, `corrections`, `feature-map` and
- * `map-drift`. Only the `ratchet` row with ESLint has an `edit` command: a package script and a
- * build tool take no file list, and a built-in has none. No `budgetSeconds` and no `stop`: the
- * product's defaults apply. Throws an `InitGateError` for a blank or multi-line `scripts.run`,
+ * `eslint` or a `static` step), then the built-ins `skills`, `corrections`, `feature-map`,
+ * `map-drift` and `evidence`. Every static row has the `group` of the check run it decides, so each
+ * of `GATE_GROUPS` has at least one row in every plan. Only the `ratchet` row with ESLint has an `edit` command: a package script and a
+ * build tool take no file list, and a built-in has none. No `budgetSeconds`, and of `stop`
+ * only `reflect`: the product's defaults apply. Throws an `InitGateError` for a blank or multi-line `scripts.run`,
  * `cli` or `eslint`, for a SARIF step `ratchetCommands` refuses, and for a build row whose `id`,
  * `run` or `fix` is blank or more than one line, or whose `id` is not kebab-case or repeats
  * another row's.
@@ -492,7 +473,11 @@ export function initialGateConfig(input: InitialGateInput): InitialGateConfig {
     run: run.trim(),
     ...(fix === undefined ? {} : { fix: fix.trim() }),
   }));
-  return { schema: 1, checks: [...scriptChecks, ...buildRows, ...tail] };
+  return {
+    schema: 1,
+    checks: [...scriptChecks, ...buildRows, ...tail],
+    stop: { reflect: { afterMinutes: REFLECT_AFTER_MINUTES } },
+  };
 }
 
 function isInitPreset(preset: string): preset is InitPreset {

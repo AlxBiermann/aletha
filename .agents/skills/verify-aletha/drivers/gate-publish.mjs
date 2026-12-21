@@ -369,7 +369,7 @@ export default async function drive() {
       shown: publish.shown,
       result: await publish.start(repo.head),
       exit: 0,
-      expected: `${["success", "failure", "neutral"].map((conclusion, at) => `published ${NAMES[at]}: ${conclusion}`).join("\n")}\n`,
+      expected: `${["success", "failure", "failure"].map((conclusion, at) => `published ${NAMES[at]}: ${conclusion}`).join("\n")}\n`,
     });
     console.log(`stub received: ${received(stub, repo.head).join(", ")}`);
     const evidence = JSON.parse(stub.state.requests[1].body).output;
