@@ -1,8 +1,8 @@
 ---
 covers:
-  - renderer.js
   - index.html
-last_verified: 2026-11-26
+  - renderer.js
+last_verified: 2026-12-21
 status: verified
 ---
 
@@ -10,31 +10,36 @@ status: verified
 
 ## Sub-features
 
-- The list starts empty, without an alert.
-- `Add` with an empty field adds nothing and shows the alert `Enter a todo first`.
-- A todo typed into `New todo` is added to the list with `Enter` or with the `Add` button.
-- Adding a todo empties the field and hides the alert.
-- Todos are listed in the order they were added.
+- A fresh start shows an empty list and no alert.
+- `Enter` in the field `New todo` adds its text to the list.
+- The button `Add` does the same, and a new todo goes to the end of the list.
+- Adding a todo empties the field.
+- Blanks around a todo are not added with it.
+- Adding with an empty field, or with only blanks in it, adds nothing and shows the alert
+  `Enter a todo first`.
+- The next todo that is added takes the alert away.
+- The list is not kept: when the page loads again it is empty.
 
 ## How to get to it (user POV)
 
-The section `Todos` in the app's window: a field labelled `New todo`, the button `Add` and the list
-below them. A user types a todo, presses `Enter` or clicks `Add`, and the todo appears in the list.
+Start the app. The section `Todos` is in the middle of its one window: a field `New todo` with the
+button `Add`, and the list below them.
 
 ## Driving it with aletha verify
 
-`drivers/todos.mjs` attaches to the app and asserts the empty list without an alert. It clicks
-`Add` on the empty field and asserts the alert `Enter a todo first` with the list still empty. It
-fills `Buy milk` and presses `Enter`, and asserts that the list holds exactly `Buy milk`, the alert
-is gone and the field is empty; then fills `Call the plumber` and clicks `Add`, and asserts the
-list `Buy milk`, `Call the plumber` in that order with the field empty. The items are read from the
-snapshot's `listitem` lines, not with `includes`, because a filled field prints its text too. It
-saves the screenshot `todos-added` and asserts `console error` with `Errors: 0`.
+The driver attaches to the running app and compares, after every step, the whole list, the text of
+the field and the alert with what must be there. The steps: `Add` with an empty field, `Buy milk`
+with `Enter`, `Add` with only blanks, `Walk dog` with blanks around it and `Add`, a reload. It
+saves the screenshots `todos-alert` and `todos-list` and asserts that the console holds no error.
 
 ## Gotchas
 
-- The alert is a `<p role="alert">` that is `hidden` until the first empty submit, so it is absent
-  from the snapshot at the start; the driver asserts its absence before it provokes it.
-- The app trims what was typed (`input.value.trim()`), and a field of blanks counts as empty. No
-  snapshot shows the trimming (it prints every text trimmed), so it is not a sub-feature here.
-- The list lives only in the page: a reload or a new start of the app empties it.
+- The alert is on screen from the moment it is raised until a todo is added. The driver raises it
+  the second time only after a todo took it away, or that check would prove nothing.
+- A snapshot trims every text, so it cannot show that the app trims a todo. The driver looks for
+  the row with `xpath=//li[text()="Walk dog"]`, which compares the text as the page holds it: a
+  row that kept its blanks does not match, and the call fails.
+- A text typed into the field is in the snapshot before it is added, so `includes` alone proves no
+  row. `texts(ctx, out, "listitem")` of `app.mjs` reads only the rows.
+- After blanks were refused they are still in the field; the snapshot prints it as empty. The map
+  makes no promise about them.

@@ -3,29 +3,30 @@ covers:
   - app/reference-app.jsx
   - app/page.jsx
   - app/layout.jsx
-last_verified: 2026-11-26
+last_verified: 2026-12-21
 status: verified
 ---
 
+# Counter
+
 ## Sub-features
 
-- The page opens with the heading "Aletha reference app" and the counter at `Count: 0`.
-- Each click on the counter adds one: `Count: 1`, then `Count: 2`, then `Count: 3`.
-- The count is kept only in memory: a reload of the page starts it over at `Count: 0`.
+- The count starts at 0.
+- Each click on the counter adds one.
+- The count starts over at 0 when the page is loaded again.
 
 ## How to get to it (user POV)
 
-Open the app's address. The counter is the first button under the heading, labelled with its
-current count (`Count: 0`).
+Open the app's address. The button "Count: 0" stands below the heading "Aletha reference app" and
+shows the count as its own label.
 
 ## Driving it with aletha verify
 
-The driver opens the page, asserts the heading and `Count: 0`, clicks the counter three times and
-asserts `Count: 1`, `Count: 2` and `Count: 3` after each click (and that the previous count is
-gone), reloads and asserts `Count: 0` again, then asserts that the console logged no error.
+`aletha verify drive counter` asserts `Count: 0`, clicks the button twice and asserts `Count: 1` and
+`Count: 2`, then reloads the page and asserts `Count: 0`. It saves the screenshot
+`counter-two-clicks` and asserts at the end that the console holds no error.
 
 ## Gotchas
 
-- The button's name holds a colon and a blank, so the snapshot prints its line in single quotes
-  (`- 'button "Count: 0" [ref=e5]'`); assert the part `button "Count: 0"`. The name changes with
-  every click: target it with the regular expression `role=button[name=/^Count: /]`.
+- The button's accessible name is the count, so it changes with every click. The driver finds it by
+  the pattern `role=button[name=/^Count: /]`, never by one fixed name.

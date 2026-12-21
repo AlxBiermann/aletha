@@ -1,9 +1,9 @@
 ---
 covers:
-  - renderer.js
   - index.html
+  - renderer.js
   - styles.css
-last_verified: 2026-11-26
+last_verified: 2026-12-21
 status: verified
 ---
 
@@ -11,31 +11,30 @@ status: verified
 
 ## Sub-features
 
-- Dark mode starts off on a fresh profile: the box is unchecked and the page is light (background
-  `rgb(255, 255, 255)`, text `rgb(26, 26, 26)`).
-- Checking `Dark mode` makes the page dark (background `rgb(26, 26, 26)`, text `rgb(240, 240, 240)`).
-- The setting stays when the page loads again, checked and dark.
-- Unchecking it makes the page light again, and that stays when the page loads again.
+- A fresh start has the box `Dark mode` unchecked, with dark text on a light background.
+- Checking the box gives light text on a dark background.
+- Dark mode stays on when the page loads again.
+- Unchecking the box brings the light colours back.
+- Dark mode stays off when the page loads again after it was switched off.
 
 ## How to get to it (user POV)
 
-The checkbox `Dark mode` at the bottom of the app's window. A user checks it and the whole window
-turns dark; unchecking it turns it light.
+Start the app. The box `Dark mode` is at the bottom of its one window, below the todos.
 
 ## Driving it with aletha verify
 
-`drivers/dark-mode.mjs` attaches to the app, asserts the unchecked box and reads `background-color`
-and `color` of `html` with `style`, comparing each trimmed value exactly. It clicks the box and
-asserts `checkbox "Dark mode" [checked]` and the dark colours, saves the screenshot
-`dark-mode-on`, reloads the page and asserts the checked box and the dark colours again. Then it
-clicks the box off, asserts the unchecked box and the light colours, reloads and asserts both
-again, and ends with `console error` and `Errors: 0`.
+The driver attaches to the running app and goes from light to dark and back with a click on the
+box, with a reload in each state. It asserts every state by three things: the box, the background
+colour and the text colour. Before each reload it counts one on the counter, and after it the
+counter shows `Count: 0` again: that shows that the page was loaded anew. It saves the
+screenshot `dark-mode-on` and asserts that the console holds no error.
 
 ## Gotchas
 
-- The colours are set by the rules `:root` and `:root.dark` in `styles.css`, so they answer on
-  `html`; `body` has no background of its own.
-- The setting is kept in the page's `localStorage` under `dark-mode` (`on`/`off`), inside the
-  profile folder `launch` makes. Whether it is still there after the app was quit and started
-  again is out of reach: a driver cannot start the app a second time, and every launch has a new
-  profile. That promise is not driven.
+- The colours are set on the root element (`:root` and `:root.dark` in `styles.css`), so the driver
+  reads them from `html`. `style body background-color` printed `rgba(0, 0, 0, 0)`.
+- `style` prints computed colours: `#1a1a1a` of the stylesheet is `rgb(26, 26, 26)`. When the
+  stylesheet's colours change, `LIGHT` and `DARK` in the driver change with them.
+- The setting lives in the page's `localStorage`, in the profile folder of the run. That it is
+  still there after the app was quit and started again is not driven and not promised here: a
+  driver cannot start the app a second time.

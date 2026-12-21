@@ -1,0 +1,5 @@
+protected paths touched; this change needs a human merge:
+fixtures/reference/go-web/go.mod ← fixtures/reference/*/go.mod
+fixtures/reference/go-web/go.sum ← fixtures/reference/*/go.sum
+fixtures/reference/php-web/composer.json ← fixtures/reference/*/composer.json
+fixtures/reference/php-web/composer.lock ← fixtures/reference/*/composer.lock

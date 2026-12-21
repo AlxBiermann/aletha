@@ -13,11 +13,11 @@ const CONFIG = join(RULES, "sgconfig.yml");
 
 /** What the fixture `fixtures/rules/<language>/` holds, keyed by its language. */
 interface Fixture {
-  /** The rule ids the scan reports, per file, in the log's order. */
+  /** The rule ids the scan reports, per file, sorted: ast-grep's order across rules varies. */
   readonly found: Record<string, string[]>;
   /** The file with every allowed form: the scan reports nothing there. */
   readonly allowed: string;
-  /** Folders the rules skip, such as Go's `vendor/`: the scan reports nothing there either. */
+  /** Folders the rules skip, such as Go's and Composer's `vendor/`: the scan reports nothing there either. */
   readonly skipped?: readonly string[];
   /** A file with comments, the lines of those of `kind`, and that node kind. */
   readonly comments: { file: string; lines: number[]; kind: string };
@@ -54,8 +54,14 @@ const FIXTURES: Record<string, Fixture> = {
       "comments.php": reported("php", "no-comments", 4),
       "timers.php": reported("php", "no-imperative-timers", 5),
       "SkippedTest.php": reported("php", "no-flake-workarounds", 3),
+      "src/vendor/Own.php": [
+        "ast-grep/php/no-comments",
+        "ast-grep/php/no-flake-workarounds",
+        "ast-grep/php/no-imperative-timers",
+      ],
     },
     allowed: "allowed.php",
+    skipped: ["vendor"],
     comments: { file: "comments.php", lines: [3, 4, 6, 13], kind: "comment" },
   },
   python: {
@@ -185,7 +191,7 @@ describe.each(Object.entries(FIXTURES))("ast-grep rules on the %s fixture", (lan
     const found = Object.fromEntries(
       scan(CONFIG, language).map(({ filePath, messages }) => [
         filePath,
-        messages.map((m) => m.ruleId),
+        messages.map((m) => m.ruleId).sort(),
       ]),
     );
     expect(found).toEqual(fixture.found);

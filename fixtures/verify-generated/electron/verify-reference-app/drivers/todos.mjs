@@ -1,49 +1,57 @@
-// Driver of the feature todos: attaches to the running app and adds todos through the form.
+import { attach, texts } from "../app.mjs";
+
+const FIELD = 'role=textbox[name="New todo"]';
+const ADD = 'role=button[name="Add"]';
+const ALERT = "Enter a todo first";
+
 export default async function drive(ctx, app) {
-  const web = (label, args, expect = {}) =>
-    ctx.aletha(["drive", "web", ...args, "--session", ctx.session], { label, ...expect });
-  // The texts of the list's items, in the order the snapshot prints them.
-  const items = (out) => [...out.matchAll(/^\s*- listitem \[ref=\w+\]: (.*)$/gm)].map((m) => m[1]);
-  // The field's line carries its text after `: `, and nothing when it is empty.
-  const fieldHasText = (out) => /- textbox "New todo"(?: \[[^\]]+\])*: /.test(out);
-  const expectItems = (label, out, expected) => {
-    const found = items(out);
-    if (JSON.stringify(found) !== JSON.stringify(expected)) {
-      ctx.fail(`${label}: the list holds ${JSON.stringify(found)}, expected ${JSON.stringify(expected)}`);
-    }
+  const web = await attach(ctx, app);
+  /** Compares the whole list, the field's text and the alert with what must be there. */
+  const shows = async (label, expected) => {
+    const { out } = await web(label, ["snapshot"]);
+    const actual = {
+      todos: texts(ctx, out, "listitem"),
+      field: texts(ctx, out, "textbox"),
+      alert: texts(ctx, out, "alert"),
+    };
+    const [want, got] = [JSON.stringify(expected), JSON.stringify(actual)];
+    if (got !== want) ctx.fail(`${label}: expected ${want}, got ${got}`);
   };
-  const field = 'role=textbox[name="New todo"]';
-  const add = 'role=button[name="Add"]';
 
-  await web("attach to the app", ["attach", app.url]);
-  const start = await web("the list starts empty, without an alert", ["snapshot"], {
-    includes: ['region "Todos"', 'textbox "New todo"', 'button "Add"'],
-    excludes: ["alert", "Enter a todo first"],
-  });
-  expectItems("before anything was added", start.out, []);
+  await shows("the list starts empty, without an alert", { todos: [], field: [""], alert: [] });
 
-  await web("add with an empty field", ["click", add]);
-  const empty = await web("an alert asks for a todo", ["snapshot"], {
-    includes: ["alert", "Enter a todo first"],
-  });
-  expectItems("after adding an empty field", empty.out, []);
+  await web("add with an empty field", ["click", ADD]);
+  await shows("the alert asks for a todo", { todos: [], field: [""], alert: [ALERT] });
+  await web("keep a picture of the alert", ["screenshot", "--name", "todos-alert"]);
 
-  await web("name a todo", ["fill", field, "Buy milk"]);
+  await web("type a todo", ["fill", FIELD, "Buy milk"]);
   await web("add it with Enter", ["press", "Enter"]);
-  const first = await web("the todo is listed and the alert is gone", ["snapshot"], {
-    excludes: ["alert", "Enter a todo first"],
+  await shows("Enter added it and took the alert away", {
+    todos: ["Buy milk"],
+    field: [""],
+    alert: [],
   });
-  expectItems("after the first todo", first.out, ["Buy milk"]);
-  if (fieldHasText(first.out)) ctx.fail("the field still holds text after the todo was added");
 
-  await web("name a second todo", ["fill", field, "Call the plumber"]);
-  await web("add it with the button", ["click", add]);
-  const second = await web("both todos are listed, in the order they were added", ["snapshot"]);
-  expectItems("after the second todo", second.out, ["Buy milk", "Call the plumber"]);
-  if (fieldHasText(second.out)) ctx.fail("the field still holds text after the todo was added");
+  await web("type only blanks", ["fill", FIELD, "   "]);
+  await web("add them", ["click", ADD]);
+  await shows("blanks are no todo", { todos: ["Buy milk"], field: [""], alert: [ALERT] });
 
-  await web("capture the list", ["screenshot", "--name", "todos-added"], {
-    includes: ["artifact: screenshot"],
+  await web("type a todo with blanks around it", ["fill", FIELD, "  Walk dog  "]);
+  await web("add it with the button", ["click", ADD]);
+  await shows("Add put it at the end of the list", {
+    todos: ["Buy milk", "Walk dog"],
+    field: [""],
+    alert: [],
   });
+  // A snapshot trims every text; an XPath comparison sees the text as the page holds it.
+  await web("it was added without the blanks", [
+    "style",
+    'xpath=//li[text()="Walk dog"]',
+    "display",
+  ]);
+  await web("keep a picture of the list", ["screenshot", "--name", "todos-list"]);
+
+  await web("load the page again", ["reload"]);
+  await shows("the list starts over", { todos: [], field: [""], alert: [] });
   await web("nothing was logged as an error", ["console", "error"], { includes: ["Errors: 0"] });
 }

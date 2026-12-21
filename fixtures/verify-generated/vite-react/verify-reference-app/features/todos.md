@@ -2,7 +2,8 @@
 covers:
   - src/App.jsx
   - src/main.jsx
-last_verified: 2026-11-26
+  - index.html
+last_verified: 2026-12-21
 status: verified
 ---
 
@@ -10,38 +11,35 @@ status: verified
 
 ## Sub-features
 
-- On a fresh page the todo list is empty and no alert is shown.
-- Submitting the empty field (button `Add`) adds nothing and shows the alert `Enter a todo first`.
-- Submitting a field that holds only blanks adds nothing and shows the same alert.
-- Typing a todo into `New todo` and pressing `Enter` adds it to the list, empties the field and
-  removes the alert.
-- Typing a todo and clicking `Add` adds it below the earlier ones: the list keeps the order of
-  adding.
+- The list is empty on a fresh page.
+- A todo typed into "New todo" is added with the "Add" button.
+- A todo is added with the Enter key in the field.
+- A new todo goes to the end of the list; the ones before it stay as they are.
+- The field is empty again after a todo was added.
+- Submitting an empty field adds nothing and shows the alert "Enter a todo first".
+- Submitting a field that holds only blanks does the same.
+- The alert goes away when a todo is added.
 
 ## How to get to it (user POV)
 
-Open the app's address. Below the counter is the region "Todos" with a heading "Todos", a field
-labelled `New todo`, a button `Add` and the list of todos under them.
+Open the app. The section "Todos" holds the field "New todo", the button "Add" and, below them, the
+list. Type a todo, then click "Add" or press Enter.
 
 ## Driving it with aletha verify
 
-`drivers/todos.mjs` opens the app and asserts the list holds no item and no alert is there. It
-clicks `Add` with the field empty and asserts the alert `Enter a todo first` and still no item;
-reloads to clear the alert, fills the field with three blanks, clicks `Add` and asserts the alert
-again and no item. Then it fills `Buy milk`, presses `Enter`, and asserts that the only list item
-is `Buy milk`, that the field `New todo` is empty and that the alert is gone. It fills `Walk dog`,
-clicks `Add`, and asserts the list items are exactly `Buy milk`, `Walk dog` in that order (read
-from the snapshot's `listitem` lines, not with `includes`). It saves the screenshot `todos-two`
-and asserts the console has no error.
+`aletha verify drive todos` adds "Buy milk" with the button, submits the empty field, adds
+"Call Ada" with Enter and submits a field of blanks. After every submit it compares the whole list,
+row by row, with what must be there, and asserts that the alert is shown or gone; after each add it
+asserts that the field is empty. It ends with the list "Buy milk", "Call Ada", the alert shown and
+no error in the console, and saves the screenshots `todos-added` and `todos-refused`.
 
 ## Gotchas
 
-- `includes` cannot tell a list item from the text in the field: the snapshot prints the field's
-  content too (`textbox "New todo" [ref=e9]: Buy milk`). The driver reads the `listitem` lines and
-  the `textbox "New todo"` line out of the snapshot instead.
-- The alert stays on screen until a todo is added; to assert that blanks raise it on their own,
-  the driver reloads first (the list and the alert live in React state, so a reload clears both).
-- The app trims what was typed before it adds it, but a snapshot prints every text trimmed, so
-  that trimming is not driven.
-- Todos are not stored anywhere: a reload empties the list. That is how the app is written, not a
-  fault the driver checks.
+- The app also trims blanks around a todo. No snapshot shows that, since a snapshot prints every
+  text trimmed, so it is no sub-feature here and nothing proves it.
+- The text in the field is part of the snapshot like the rows are: finding "Buy milk" anywhere in it
+  does not show that the todo was added. The driver reads the rows of the list with `texts`.
+- The alert stays until the next todo is added, so the driver adds one between the two refused
+  submits; otherwise the second one would find the alert of the first.
+- The list lives in the page's memory only: a reload empties it. A todo cannot be removed or ticked
+  off; the app has no control for either.

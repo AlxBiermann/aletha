@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "feature": "todos",
+  "verdict": "ok",
+  "date": "2026-12-21",
+  "aletha": "0.1.0",
+  "files": {
+    "app.mjs": "e6b1a8ef4802774105d3198584957e262651618749cb36a9acef918cea31d1f9",
+    "drivers/todos.mjs": "31bb6b8dbb7a620bce6f2becb0aa582ab9d22a7254de8badc80385a4f88026e8",
+    "features/todos.md": "2c736b9be57b6a1c3a570076262f1ee6bcbf0daad0cc4ee83f103df52aa4067b"
+  }
+}
