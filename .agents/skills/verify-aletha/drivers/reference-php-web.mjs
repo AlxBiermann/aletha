@@ -209,8 +209,10 @@ function initialized(command, cwd) {
 
 function preset() {
   const cwd = makeTempDir();
-  // What Symfony wrote on the first request: neither is part of the app.
-  const generated = ["var", "config/reference.php"].map((path) => join(APP, path));
+  // What Symfony wrote on the first request: none of it is part of the app.
+  const generated = ["var", "config/reference.php", "config/schema.json"].map((path) =>
+    join(APP, path),
+  );
   cpSync(APP, cwd, { recursive: true, filter: (path) => !generated.includes(path) });
   initScratchGit({ cwd, env: ENV, branch: "main", quiet: true });
   const command = commands(cwd);

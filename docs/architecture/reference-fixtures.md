@@ -503,7 +503,7 @@ Psalm at level 1. The owner reviews `composer.json` and `composer.lock`; `.php-v
 `composer install --no-scripts`. The smoke starts `php -S 127.0.0.1:0 -t public` and reads the port
 PHP took from its line `PHP 8.5.8 Development Server (http://127.0.0.1:<port>) started`, one process.
 The app runs in Symfony's `dev` environment, so a change is live at the next request; the first
-request writes `var/` and `config/reference.php`, which the fixture's `.gitignore` names. Install it
+request writes `var/`, `config/reference.php` and `config/schema.json`, which the fixture's `.gitignore` names. Install it
 in a scratch copy: the root `format` and `lint` would read `vendor/` and `var/` inside this checkout.
 The `reference-php-web` driver drives the page and `/api/health` in Chromium, then runs `init` in a
 fresh copy, makes the baseline and shows `phpunit`, `ratchet`, `ratchet-exec` (PHPMD and Psalm) and
