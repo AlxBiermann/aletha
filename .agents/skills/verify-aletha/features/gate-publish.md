@@ -4,7 +4,7 @@ covers:
   - "packages/cli/src/gate/publish*"
   - "packages/cli/src/github/client.ts"
   - "fixtures/gate/results/**"
-last_verified: 2026-12-17
+last_verified: 2026-12-22
 status: verified
 ---
 
@@ -12,7 +12,7 @@ status: verified
 
 ## Sub-features
 
-- `aletha gate publish --results <file> --sha <commit> [--repo <owner/name>] [--api-url <url>]` turns the results file of `aletha gate run --results` into three check runs on a commit (H-2): one `POST /repos/{owner}/{repo}/check-runs` per group, in the order `aletha/guardrails`, `aletha/evidence`, `aletha/feature-map`, each `status: completed` with the group's conclusion, a one-line title and a Markdown summary. It prints `published aletha/<group>: <conclusion>` per created check run and exits 0 when all three were created, whatever their conclusions.
+- `aletha gate publish --results <file> --sha <commit> [--repo <owner/name>] [--api-url <url>]` turns the results file of `aletha gate run --results` into three check runs on a commit (H-2): one `POST /repos/{owner}/{repo}/check-runs` per group, in the order `aletha/guardrails`, `aletha/evidence`, `aletha/feature-map`, each `status: completed` with the group's conclusion, a one-line title and a Markdown summary. A conclusion is `success` or `failure`, never `neutral` or `skipped` (#1200): a group the gate config has no check in fails, titled `no check in group <group>`, and its summary names the rows to add to `.aletha/gate.json` and says that the pull request adding them is still judged by the default branch's config. It prints `published aletha/<group>: <conclusion>` per created check run and exits 0 when all three were created, whatever their conclusions.
 - It is the last step of the job `publish` of the workflow `aletha gate workflow` prints, the only step with the token. The results file was written by the job that read the pull request, so it is untrusted input: nothing of it chooses the host, the repository, the commit or a check run's name.
 - The commit is `--sha` only (40 lower-case hex digits), never the runner's event file or `GITHUB_SHA`. A results file whose `head` is another commit or `null` is refused: `gate publish: the results judge <head>, not <sha>; nothing was published`.
 - The repository is `--repo`, else `GITHUB_REPOSITORY`; the API base is `--api-url`, else `GITHUB_API_URL`, else `https://api.github.com` (https only; plain http on `127.0.0.1`, `localhost` or `[::1]`). The token is `GITHUB_TOKEN`, else `GH_TOKEN`, from the environment: there is no token option, it is never printed (an API message that echoes it shows `***`, blanked before the message is cut) and it goes only into the `Authorization` header of requests to the API base's host.
@@ -29,16 +29,17 @@ Print the workflow with `aletha gate workflow --cli "node tools/vendor/aletha.mj
 
 ## Driving it with the CLI harness
 
-Run `node .agents/skills/verify-aletha/scripts/drive.mjs gate-publish`. It needs `bash` and `git`, no token and no network. It prints the workflow with `gate workflow --cli` naming this checkout's Node and source CLI, reads the text as two jobs and asserts that `publish` has no step with `working-directory: pr`, `path: pr` or `../pr`.
+Run `node .agents/skills/verify-aletha/scripts/drive.mjs gate-publish`. It needs `bash` and `git`, no token and no network. It prints the workflow with `gate workflow --cli` naming this checkout's Node and source CLI, cuts the texts of `judge` and `publish` out of it and asserts that `publish` has no step with `working-directory: pr`, `path: pr` or `../pr`.
 
 For `judge` it builds one small git repository as two checkouts, `base/` on the default branch (a gate config with a green check in `guardrails` and a red one in `evidence`) and `pr/` one commit ahead, takes the gate step's `run:` line and `working-directory` from the text and runs it as Actions runs a step (`bash --noprofile --norc -eo pipefail -c`, the environment `PATH` and `RUNNER_TEMP` only): exit 1 with the red report, and the file the upload step names exists and names the head commit of `pr/`. The hand-over is a copy of that one file into the directory the download step names, in a second `RUNNER_TEMP`.
 
-For `publish` it uses a second directory with a `base/` checkout and no `pr/`, takes the publishing step's `run:` line, `working-directory` and `env` from the text, fills the two expressions with a dummy token and the head commit, adds `GITHUB_REPOSITORY=acme/widgets` and `GITHUB_API_URL` pointing at a `node:http` stub on `127.0.0.1` (a port the OS picks, never printed), and asserts: exit 0 with the three `published` lines; three requests `POST /repos/acme/widgets/check-runs`, each with the dummy token and the head commit, printed as `stub received: aletha/guardrails success, aletha/evidence failure, aletha/feature-map neutral`, and the title and summary of the red one.
+For `publish` it uses a second directory with a `base/` checkout and no `pr/`, takes the publishing step's `run:` line, `working-directory` and `env` from the text, fills the two expressions with a dummy token and the head commit, adds `GITHUB_REPOSITORY=acme/widgets` and `GITHUB_API_URL` pointing at a `node:http` stub on `127.0.0.1` (a port the OS picks, never printed), and asserts: exit 0 with the three `published` lines; three requests `POST /repos/acme/widgets/check-runs`, each with the dummy token and the head commit, printed as `stub received: aletha/guardrails success, aletha/evidence failure, aletha/feature-map failure`, and the title and summary of the red one.
 
 Then, with the same step: a stub that answers 403 (three requests, the refusal three times, the access line once, `not published` naming all three, exit 1); and four files at the path, each refused with its exact line and no request: `fixtures/gate/results/red.json` (it judged another commit), `fixtures/gate/results/invalid.json` (its second group's stored conclusion is `success` over a red check), a symbolic link to the real results file, and the real results padded to 1 MiB plus one byte. Temp paths and the head commit are printed as `$RUNNER_TEMP` and `<head>`.
 
 ## Gotchas
 
+- What a repository set up by `aletha init` publishes is asserted in `packages/cli/src/init/published-conclusions.test.ts`: the real `init`, `gate run --results` and `gate publish` against a stub, with a red row in each group, with each group emptied, and with the gate config 0.1.0 wrote.
 - A forged results file that is consistent and names the right head commit is published as it is: the refusals bound what a forged file can do (three check runs of fixed names on one commit, text inside a fence), not whether its verdicts are true. What a repository must protect for that is in `docs/architecture/gate-workflow.md`, "Still exposed".
 - A red gate is exit 1 in `judge` and exit 0 here: the publishing job is green when it published, also three failures. A required check that is missing stays pending, which is why one refused request does not stop the others.
 - A results file that is not JSON stops publication before the first request. A successful HTTP response that is not JSON fails just that group (`the response is not JSON`); the other groups are still sent. Neither message quotes the parser input.

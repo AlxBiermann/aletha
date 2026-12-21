@@ -153,7 +153,7 @@ for a drive `launch`, the feature id and `stop` (whenever `launch` resolved to s
 session that is not open is no error; a failed close fails the step `stop` when the run called
 `drive web` through `ctx.aletha`, and is only shown otherwise, so a skill without Playwright needs
 none), and removes the temp dirs; the session's output directory stays as the evidence.
-`--timeout <seconds>` (default 300) bounds the whole run with an `AbortSignal.timeout`, no timer
+`--timeout <seconds>` (default 300 for `drive` and 30 for `doctor`, #1207: a doctor starts no app, so one that hangs should not hold a session for five minutes) bounds the whole run with an `AbortSignal.timeout`, no timer
 of its own: at the budget every group is killed and the run fails with
 `✖ timeout: no verdict after <s> s`. SIGINT, SIGTERM and SIGHUP kill the groups, close the
 browser session once a `drive web` call used it (the same `aletha drive web close`, synchronous in
@@ -389,8 +389,10 @@ build without it, such as the bundle under `tools/vendor/`, refuses naming the m
 (`cli/src/verify-skill/verifiers.ts`, #879), refused all or nothing when `verifierReferences`
 reports a problem; `generatorTemplate()` lists the same files for `aletha init` and
 `aletha update`. `aletha verify install`, `aletha init` and `aletha update` install the
-generator with `installSkill`.
-Only `aletha init --local` also installs `groom-task` and `work-task`, without verifier references.
+generator with `installSkill`. `aletha init` and `aletha update` also install `correct` (#1205),
+the shipped form of the correction skill ([correction-loop.md](correction-loop.md)); `verify
+install` does not.
+Only `aletha init --local` also installs `groom-task`, `work-task` and `review-task`, without verifier references.
 The installed skill is an ordinary skill of the user's repository: `aletha skills lint`
 checks it, and `aletha verify lint` does not, since it is no `verify-<app>` skill.
 

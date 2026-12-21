@@ -17,7 +17,7 @@ covers:
   - "packages/cli/src/verify-skill/target*"
   - "packages/core/src/verify-skill*"
   - "fixtures/verify-skill/**"
-last_verified: 2026-12-18
+last_verified: 2026-12-22
 status: verified
 ---
 
@@ -51,8 +51,8 @@ status: verified
   in the working directory, and `drive --record` writes the record next to the map in the local
   folder. A relative `ALETHA_HOME` there is refused with its line. With `--skill` or `--root`, and
   in a work tree that holds `.aletha/policy.json`, nothing changed.
-  `doctor` and `drive` take `--timeout <seconds>` (default
-  300): past it the run's processes are killed and it fails with `✖ timeout: no verdict after <s> s`.
+  `doctor` and `drive` take `--timeout <seconds>` (default 30 for `doctor`, #1207, and
+  300 for `drive`): past it the run's processes are killed and it fails with `✖ timeout: no verdict after <s> s`.
 - The verdict is the runner's: every `ctx.fail`, failed `expect` of `ctx.aletha`/`ctx.run` and
   thrown error is recorded by the CLI process when it happens, so a driver that catches it, prints
   the verdict line itself or ends the process with exit 0 still fails. Everything the skill and

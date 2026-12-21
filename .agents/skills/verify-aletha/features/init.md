@@ -2,8 +2,11 @@
 covers:
   - "packages/cli/src/init/index.ts"
   - "packages/cli/src/init/setup/**"
+  - "packages/cli/src/init/*.test.ts"
+  - "packages/cli/src/verify-skill/template/correct/**"
+  - "packages/core/src/pr-template*"
   - "fixtures/init/hooks/**"
-last_verified: 2026-12-18
+last_verified: 2026-12-22
 status: verified
 ---
 
@@ -38,8 +41,8 @@ status: verified
   Vue and Nuxt add `vue-eslint-parser` once to the installation step, after `typescript-eslint`
   when enabled. The full row and its edit command judge `.vue` components' `<script>` and
   `<script setup>` with `node` and all matching framework rules, including `aletha/no-derived-watch`.
-- The paths, in the order of the report: `.agents/skills/create-verification-skill` (the generator
-  skill; `groom-task` and `work-task` are only installed with `--local`); with `claude`,
+- The paths, in the order of the report: `.agents/skills/correct` (the correction skill, #1205);
+  `.agents/skills/create-verification-skill` (the generator skill; `groom-task` and `work-task` are only installed with `--local`); with `claude`,
   `.claude/skills`, a symlink to `../.agents/skills`; each harness's
   stop-hook file (`.claude/settings.json`, `.codex/hooks.json`, `.cursor/hooks.json`,
   `.omp/hooks/pre/aletha.ts`); `.aletha/policy.json`; `.aletha/gate.json`; an empty
@@ -47,7 +50,9 @@ status: verified
   detected build tool's lint preset config (`.aletha/ratchet/ruff.toml` for uv, Poetry and pip,
   `.aletha/ratchet/.golangci.yml` for Go, `.aletha/ratchet/clippy.toml` for Cargo,
   `.aletha/ratchet/phpmd.yml` for Composer, `.aletha/ratchet/checkstyle.xml` for Maven);
-  with CI `github-actions`, `.github/workflows/aletha.yml`; `AGENTS.md` (at most 40 lines; on a
+  with CI `github-actions`, `.github/workflows/aletha.yml`;
+  `.github/pull_request_template.md` (#1203: goal, proof, protected paths, where to look first; the
+  CLI line in its commands); `AGENTS.md` (at most 40 lines; on a
   root with the ratchet its rules name the ratchet's `update` and `admit` commands and that the
   gate accepts admitted counts only in a change to the ratchet config, the root `package.json` or
   its pnpm, npm, Yarn or Bun lockfile, #795, and with a lint preset to a file under
@@ -61,11 +66,12 @@ status: verified
 - `.aletha/installed.json` records what the run wrote from a template (#743): its `inputs` are
   `--cli`, the harnesses of an existing manifest together with this run's, and the repository
   the run resolved, else the recorded one; its `files` keep every earlier entry and add, for
-  each file of the generator skill (`.agents/skills/create-verification-skill/<file>`, including
+  each file of the skills `correct` and `create-verification-skill` (`.agents/skills/<skill>/<file>`, including
   `references/vue.md` for Vue's Vite preview and pnpm install checks),
   `.aletha/policy.json`, `.aletha/gate.json`, `eslint.config.ratchet.mjs`, `.aletha/ratchet/ruff.toml`,
   `.aletha/ratchet/.golangci.yml`, `.aletha/ratchet/clippy.toml`, `.aletha/ratchet/phpmd.yml`,
-  `.aletha/ratchet/checkstyle.xml`, `.github/workflows/aletha.yml` and `AGENTS.md` that the run creates,
+  `.aletha/ratchet/checkstyle.xml`, `.github/workflows/aletha.yml`,
+  `.github/pull_request_template.md` and `AGENTS.md` that the run creates,
   `{"written": h, "rendered": h}` with `h` = `sha256:` and the SHA-256 of the file's bytes. A
   kept file gets no entry; the hook files, `.claude/skills`, the corrections file and
   `.gitignore` are never recorded. A second run renders the same bytes and reports it `kept`; a
@@ -78,14 +84,17 @@ status: verified
   (`actions/setup-java` for Maven and Gradle, the Rust toolchain for Cargo) and fetches its
   dependencies in `pr/` after the npm installs (`cargo fetch --locked` with `Cargo.lock`). A root
   without build tools gets the same bytes as before build tools were passed.
-- Each harness's hook file holds its stop hook; Claude Code's and omp's hold the edit hook too
+- The static rows of the gate config name the published check run they belong to (#1200): `ratchet`,
+  `skills` and `corrections` in `guardrails`, `feature-map` and `map-drift` in `feature-map`, and the
+  last built-in row `evidence` (#1201) in `evidence`; `stop.reflect.afterMinutes` is 60 (#1206). For a
+  kept gate config without a check in a group a next step names the row or key to add, one per group.
+- Each harness's hook file holds its stop hook and the edit hook
   (PRD J2 step 3): a `PostToolUse` group (matcher `Write|Edit|MultiEdit|NotebookEdit`, timeout 30)
   running `<cli> hook edit --harness claude`, and in the omp module a `tool_result` handler for
-  `edit` and `write` running `<cli> hook edit --harness omp`. The `hooks:` line says
-  `hooks: claude: stop and edit hook in .claude/settings.json`, and for Cursor and Codex
-  `hooks: cursor: stop hook in .cursor/hooks.json; per-edit feedback is not wired for cursor`. On a
-  root without `package.json` no gate row has an `edit` command, so Claude Code and omp get the
-  stop hook only:
+  `edit` and `write` running `<cli> hook edit --harness omp`; for Cursor a `postToolUse` handler
+  (matcher `Write`) and for Codex a `PostToolUse` group (matcher `^apply_patch$`), both #1204. The
+  `hooks:` line says `hooks: claude: stop and edit hook in .claude/settings.json`. On a root without
+  `package.json` no gate row has an `edit` command, so every harness gets the stop hook only:
   `hooks: claude: stop hook in .claude/settings.json; no edit hook: no row of the gate takes edited files`.
 - Claude Code's file and the omp module hold the session-start hook too, with or without an edit hook (#733): a `SessionStart` group without a matcher (timeout 30) running `<cli> hook start --harness claude`, and `session_start` and `session_switch` handlers running `<cli> hook start --harness omp`; the `hooks:` lines stay as they are. Both omp handlers skip subagents (`ctx.agent.kind === "sub"`) and record the main session synchronously before its first tool runs (#757).
 - The written gate config gives only the `ratchet` row an `edit` command, the one the edit hook
@@ -104,6 +113,9 @@ status: verified
   ignores the cache folder. An `AGENTS.md` is never touched: unless it already names the gate's
   command, the text to add is printed as a next step. A `.claude/skills` folder of the
   repository's own is kept, and the `ln -s` for the generator skill is a next step.
+- A pull-request template of the repository's own is kept wherever GitHub reads one (the root,
+  `docs/`, `.github/`, a `PULL_REQUEST_TEMPLATE/` folder), and no second is created; unless it names
+  `evidence summary` the lines to add are a next step.
 - Every path is planned before the first is written. One problem anywhere prints each problem as
   `init:`, the path, the problem and its fix, then `init: nothing was written`, exit 1: a hook
   file `planStopHook` cannot merge, an existing policy or gate config that is not JSON or that the
@@ -310,18 +322,19 @@ Run `node .agents/skills/verify-aletha/scripts/drive.mjs init`. For each referen
 (`vite-react`, `next`, `electron`) it makes a temp git repository with one commit and
 `refs/remotes/origin/main` at it, copied without install and build output, and runs `init` with all
 four harnesses and this checkout's CLI as `--cli`; every command there runs with pnpm's
-install-before-run off. It asserts the detection lines, the thirteen `created:` lines and the counts,
+install-before-run off. It asserts the detection lines, the fifteen `created:` lines and the counts,
 the link, that no workflow and no install appeared, the plugin pin at the CLI's version, the ratchet config's first line
 `import aletha from "eslint-plugin-aletha";`, that `AGENTS.md` names the ratchet's `update` and
 `admit` commands and the paths an admission needs, `policy check` and `skills lint` on what was
-written, `.aletha/installed.json` with the run's inputs and, for each file of the generator skill,
-the policy, the gate config, the ratchet config and `AGENTS.md`, the SHA-256 of the file on disk
+written, `.aletha/installed.json` with the run's inputs and, for each file of the two skills,
+the policy, the gate config, the ratchet config, the pull-request template and `AGENTS.md`, the SHA-256 of the file on disk
 and no other entry, `gate run --only skills,corrections` green and `--only feature-map` red with the row's own
 fix. After a copy of `fixtures/verify-skill/verify-ok` is committed under `.agents/skills/`, the
 rows `feature-map` and `map-drift` are green. The stop command read from the written
 `.claude/settings.json`, run through the shell with `{}` on stdin, prints nothing on `main` and on a
 ticket branch (the prefix read from the written policy, issue 1) Claude Code's block verdict whose
-report names `ratchet` red. Both hook files hold the stop and the edit command (`.claude/settings.json`
+report names `ratchet` and `evidence` red. The static rows of the written gate config have exactly
+the groups above. Both hook files hold the stop and the edit command (`.claude/settings.json`
 `Stop` and `PostToolUse` with matcher and timeout, the omp module's `STOP_COMMAND` and
 `EDIT_COMMAND` lines and its `tool_result` handler), and the written Claude Code edit command, run
 with a `PostToolUse` payload for `package.json`, exits 0 without output: the `ratchet` row's
@@ -329,7 +342,7 @@ with a `PostToolUse` payload for `package.json`, exits 0 without output: the `ra
 `.claude/settings.json` a `SessionStart` group without a matcher, timeout 30, running
 `<cli> hook start --harness claude`, and in the omp module the `START_COMMAND` line and its
 `session_start` and `session_switch` handlers. The rows of the written `.aletha/gate.json`
-with an `edit` are exactly `ratchet`, and its `edit` runs `ratchet check --files`. A second `init` reports `0 created, 0 updated, 13 kept` and leaves the
+with an `edit` are exactly `ratchet`, and its `edit` runs `ratchet check --files`. A second `init` reports `0 created, 0 updated, 15 kept` and leaves the
 work tree without a difference. With the Angular reference manifest, check the Angular preset,
 the inline processor, the HTML entry and edit filter, and both template packages in the install
 step. With the Vue reference and `init/detect/nuxt` manifests, check the stack line, the
@@ -346,13 +359,15 @@ the written workflow equals the output of
 `created: .cursor/hooks.json`, `updated: .aletha/installed.json`, and the manifest gains
 `cursor` and no entry; a manifest that is not JSON, and one with a hash `md5:0`, each stop the
 run with `init: .aletha/installed.json: <issue>; correct the file or move it away, then run again`
-and `init: nothing was written`, every path as it was. Last the refusals: a `.claude` that is a symlink to a
+and `init: nothing was written`, every path as it was. On `next` with a `docs/PULL_REQUEST_TEMPLATE.md`
+that template is `kept`, unchanged and the only one, and a next step names `evidence summary`. Last
+the refusals: a `.claude` that is a symlink to a
 folder elsewhere together with a `.cursor/hooks.json` holding `[]` (every line, and both folders
 as they were), an empty folder (the line naming every manifest), a run without `--repo` and
 without a remote, and the same run after `git remote add origin`. Then, in a copy of
 `fixtures/init/detect/cargo/` with a `Cargo.lock` and an empty `.github/workflows/ci.yml`: with
 `--repo crate` the six detection lines, the `--repo` refusal and `nothing was written`, every path
-as it was; without `--cli` and with the harnesses claude, codex and omp the thirteen `created:`
+as it was; without `--cli` and with the harnesses claude, codex and omp the fifteen `created:`
 lines (`.aletha/ratchet/clippy.toml` after the corrections file), the counts and the
 `hooks: claude: stop hook …; no edit hook` and
 `hooks: omp: stop hook …; no edit hook` lines, the gate rows `cargo-test=cargo test --locked`,
@@ -360,7 +375,7 @@ lines (`.aletha/ratchet/clippy.toml` after the corrections file), the counts and
 `phase` and with a fix naming the install, `ratchet=` with the `aletha-rules` step run by
 `npx --yes aletha@<version>`, both admitting on
 `.aletha/ratchet Cargo.toml .cargo/config.toml rust-toolchain.toml rust-toolchain .aletha/gate.json`,
-`skills`, `corrections`, `feature-map`, `map-drift`, the config holding the four thresholds, no
+`skills`, `corrections`, `feature-map`, `map-drift`, `evidence`, the config holding the four thresholds, no
 ESLint config, a workflow with the
 `actions-rust-lang/setup-rust-toolchain` step and the step `Install pr/ (cargo)` running
 `cargo fetch --locked`, no npm install and no `corepack`, equal to the output of
@@ -372,7 +387,7 @@ the next steps and the `AGENTS.md`, the first next step installing clippy with t
 `rust-toolchain.toml` and `cargo install --locked clippy-sarif@<version>` before the baseline
 command over the clippy and `aletha-rules` steps, ``- After upgrading clippy or aletha or turning a rule on in `.aletha/ratchet/clippy.toml`,``
 and the admission paths ending `` `.aletha/gate.json`; `` in the text, `gate run --only skills,corrections`
-green, the manifest with the workflow's and the clippy config's entries, and a second run with `13 kept`. Last, in
+green, the manifest with the workflow's and the clippy config's entries, and a second run with `15 kept`. Last, in
 a copy of `fixtures/init/detect/mixed/pom.xml` alone: the Checkstyle config, baseline step
 without an install, `maven-verify`, `ratchet-exec` running the pinned plugins and `ratchet`
 running only Aletha's own rules. The drive needs no Maven. `packages/cli/src/init/lint-presets.test.ts`
@@ -393,7 +408,7 @@ and leaves `package.json` byte for byte. Then a copy of the Cargo fixture with `
 no GitHub Actions: no workflow, and the next step
 `<cli> gate workflow --cli '<cli>' --root .`. Then a uv root (`pyproject.toml`, `uv.lock`, no
 `package.json`) with the harness codex: `build tools: uv (uv.lock)`, `created: .aletha/ratchet/ruff.toml`
-between the corrections file and `AGENTS.md`, nine `created:` lines, the config holding
+between the corrections file and `AGENTS.md`, eleven `created:` lines, the config holding
 `respect-gitignore = false`, the `exclude` and `extend-exclude` lines, the select line and the four limits, the
 rows `pytest=uv run pytest` and `ratchet (static)`, the `ratchet` row starting with the ruff step
 above, then the `aletha-rules` step, judging `.aletha/.cache/ratchet-ruff/*.sarif` and
@@ -402,7 +417,7 @@ above, then the `aletha-rules` step, judging `.aletha/.cache/ratchet-ruff/*.sari
 without `edit`, the manifest with the config's entry, the next step installing ruff with
 `uv add --dev ruff` before the baseline command over both steps, the gate step naming `ratchet` red, an
 `AGENTS.md` naming `.aletha/ratchet/`, `pyproject.toml`, `uv.lock` and `.aletha/gate.json` and no ESLint, and a
-second run with `9 kept`. Last, the mixed fixture with `pyproject.toml` and `uv.lock`: all three
+second run with `11 kept`. Last, the mixed fixture with `pyproject.toml` and `uv.lock`: all three
 configs created, the next step installing ESLint's packages and ruff, the rows
 `maven-verify`, `pytest`, `ratchet-exec`, `ratchet (static)`, one `ratchet` row running ESLint, then ruff, with
 ESLint's `edit`. The drive installs no ruff; `packages/cli/src/init/lint-presets.test.ts` judges
@@ -473,7 +488,7 @@ a parse error.
 - The transcript shows this checkout's path to the CLI as `<BIN>`; the driver replaces it wherever
   it appears, also inside the hook's JSON verdict and the workflow text.
 - A symlinked `.github` is not refused: the detection follows no link, sees no CI behind it, and
-  no workflow is planned. The test `refusals.test.ts` asserts that nothing is written through it.
+  no workflow and no pull-request template is planned. The test `refusals.test.ts` asserts that nothing is written through it.
 - A write that fails after others succeeded cannot be driven from outside; `refusals.test.ts` calls
   `applyPlan` with a link put at a planned path and asserts the exclusive create.
 - From the vendored bundle `init` stops at the generator skill with the refusal of

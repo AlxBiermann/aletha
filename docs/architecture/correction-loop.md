@@ -43,6 +43,32 @@ The loop (PRD L-1, L-2) turns signals into enforced structure in four steps, all
    cited past mistake and passes on the working tree (#301). A valid proposal becomes a correction
    ticket.
 
+**The skill in a user's repository (#1205).** `aletha init`, `init --local` and `aletha update`
+install a skill `correct` next to the generator, from
+`packages/cli/src/verify-skill/template/correct/`. It is this repository's skill without what only
+exists here: every command is the CLI's, and a proposal becomes a ticket in the user's own tracker.
+The files are templated ones: `.aletha/installed.json` records them, `update` replaces them while
+nobody changed them and shows the difference otherwise. A folder `correct` that is the
+repository's own skill is kept whole, and `update` adds nothing to it.
+
+**The reminder (#1206, J3).** With `"stop": { "reflect": { "afterMinutes": <n> } }` in the gate
+config (whole minutes from 1; `aletha init` writes 60) `aletha hook stop` answers the first green
+stop of a session of that age with one follow-up: look back as the `correct` skill says, record what
+was corrected twice, and record nothing when nothing was. The next stop is let through.
+
+- **Once per session.** The marker is a file beside the session's start record,
+  `.aletha/.cache/sessions/<sha256 of the id>.reflect`. The loop guard's `stop-state.json` is one
+  file per work tree that every session's stop overwrites, so a marker in it would be lost and the
+  session asked again. When the marker cannot be written the session is not asked.
+- **It never touches the verdict.** Only a stop the gate judged green is asked. The loop guard and
+  the rounds file see that stop as green, and the stop after it as a fresh one, so a gate that turns
+  red then has all its rounds.
+- **Which sessions.** The age is the time since `aletha hook start` recorded the session, which
+  exists for Claude Code and omp; a session without a record (Cursor, Codex, local mode) is never
+  asked.
+- **The cost.** One more turn per long session. A new queue entry changes the branch, so its proofs
+  need `aletha evidence rerun`; the reminder says so.
+
 **Checking the queue.** `aletha correct check [--file <path>]` (#388) is the product twin of
 Stage 0's former `gate:corrections`: the parser of `core/src/correction.ts` with Stage 0's output,
 one `<file>:<line>: "<key>" <message>` line per problem in file order and exit 1, else

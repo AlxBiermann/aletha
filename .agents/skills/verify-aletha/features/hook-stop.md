@@ -3,6 +3,7 @@ covers:
   - "packages/cli/src/hook/stop.ts"
   - "packages/cli/src/hook/state.ts"
   - "packages/cli/src/hook/reason.ts"
+  - "packages/cli/src/hook/reflect*"
   - "packages/cli/src/hook/codecs.ts"
   - "packages/cli/src/hook/index.ts"
   - "packages/cli/src/hook/hook.test.ts"
@@ -18,7 +19,7 @@ covers:
   - "fixtures/hook/repo/**"
   - "fixtures/hook/input/**"
   - "fixtures/usage/**"
-last_verified: 2026-12-19
+last_verified: 2026-12-22
 status: verified
 ---
 
@@ -128,8 +129,9 @@ local folder is unknown, so the stop goes through ungated` on stderr. Otherwise 
   abort appends the session's totals per model to `.aletha/evidence/<N>/usage.jsonl`, whatever the
   verdict; with `"usage": "local"` in the policy to `.aletha/.cache/usage/<N>.jsonl`. The stdin
   field decides the format: `transcript_path` is read as a Claude Code transcript, `session_file`
-  (sent by the omp extension) as an omp session file; the session id is `session_id`. Under
-  `--harness cursor` or `codex` nothing is recorded. No line is added when the session's totals
+  (sent by the omp extension) as an omp session file; under `--harness codex` `transcript_path` is
+  read as a Codex session file, compressed (`.zst`) or not (#1208); the session id is `session_id`.
+  Under `--harness cursor` nothing is recorded. No line is added when the session's totals
   equal its last line, the session used no tokens, or stdin names no session file; a session file
   that cannot be read or a broken usage file records nothing and adds one stderr line such as
   `hook stop: token usage not recorded: line 1: not JSON`, the verdict unchanged. The hook module
@@ -137,6 +139,17 @@ local folder is unknown, so the stop goes through ungated` on stderr. Otherwise 
   sessions the same way without a stop. Both check advisory calls against ticket N in either
   location. Calls never replace a session snapshot or trigger an append. A foreign or malformed
   call makes the file invalid; the stop still returns the gate's verdict.
+- Reflection (#1206, `docs/architecture/correction-loop.md`): with the config's
+  `stop.reflect.afterMinutes` (whole minutes from 1; without the key, off) the first green stop of a
+  session at least that old is answered with a block whose reason starts
+  `The gate is green and nothing is wrong. This session is <m> minutes old`, names the `correct`
+  skill, `aletha correct add` and `aletha evidence rerun`, and ends `You are asked only once.` The
+  age is that of the session's start record, so a session without one (Cursor, Codex, local mode) is
+  never asked, nor is a red, cut-off, untouched or aborted stop. The marker is
+  `.aletha/.cache/sessions/<sha256 of the id>.reflect` (`asked`, then `answered`); when it cannot be
+  written the session is not asked. The loop guard's state and the rounds file see the asked stop as
+  green, and the stop after it counts as a fresh one. `packages/cli/src/hook/reflect.test.ts` proves
+  the cases.
 - Rounds (#865, `docs/architecture/break-rate.md`): every stop the gate judged on a ticket branch
   appends one line to `.aletha/evidence/<N>/rounds.jsonl` (`recordRound`,
   `packages/cli/src/hook/rounds.ts`), also with `"usage": "local"`:
@@ -350,6 +363,11 @@ session's `resume` and omp's `{"session_id":"s-start"}` leave that record byte f
 `hook start: stdin names no session_id; nothing recorded` and an empty temp directory says
 `hook start: the working directory is not in a git work tree; nothing recorded`, both on stderr
 with empty stdout, and the copy still holds one record.
+
+Then the reminder: `s-long` and `s-short` are started, their records set 61 minutes and 1 minute
+back, and `red.json` edited so that neither is untouched. With `stop.reflect.afterMinutes` 60 in a
+green config `s-short` may stop; `s-long` gets the follow-up once, and its next two stops go
+through. With `green.json`, which lacks the key, `s-long` is not asked.
 
 The last step, local mode: the copy without its `.aletha/`, which goes to the local folder
 `aletha local path` names under a temp `ALETHA_HOME` (policy with `base: refs/heads/main`,

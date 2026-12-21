@@ -18,12 +18,27 @@ that runs both (`aletha gate workflow`, #466) is [gate-workflow.md](gate-workflo
   (`gate run --phase static --root <pr>`, [gate-runner.md](gate-runner.md)): it must never run
   the judged tree's code. Refusing the key in the schema, instead of dropping such a check at run
   time, means no config exists in which a required result depends on a check that job cannot run.
-- **One conclusion per group, fail closed** (`groupConclusion`). `neutral`: the config has no
-  check in the group. `success`: every check of the group ran green in this run. Else `failure`:
-  a check is red (also one the budget left unrun), was not selected (`--only`, `--phase`), or was
-  skipped (`--changed` found none of its files changed). A check that was not judged never counts
+- **One conclusion per group, fail closed** (`groupConclusion`). There are two. `success`: the
+  group has a check, and every check of it ran green in this run. Else `failure`: the config has no
+  check in the group, a check is red (also one the budget left unrun), was not selected (`--only`,
+  `--phase`), or was skipped (`--changed` found none of its files changed). A check that was not judged never counts
   as green, so a narrowed run cannot publish a green result for the whole group. The gate's exit
   code is unchanged by all this: it still counts a skip as green and knows nothing of groups.
+- **An empty group is a failure, never `neutral` (#1200).** By GitHub's documentation of protected
+  branches a required check is satisfied by `success`, `skipped` and `neutral`, so a required
+  `aletha/evidence` that was `neutral` would have let a pull request merge that nothing had judged
+  (read there on 2026-12-21; not tried on a pull request). The check run of an empty group is titled
+  `no check in group <group>`, and its summary names the rows to add to `.aletha/gate.json`. It also
+  says that the pull request that adds them is still judged by the default branch's config, so that
+  one stays red and a human merges it. `parseGateResult` refuses a file that claims any other
+  conclusion for the group. The schema number of the results file stays 1: one run of one CLI
+  version writes the file and reads it, and none is kept.
+- **A repository set up by 0.1.0** has a gate config without any group and without an `evidence`
+  row. 0.1.0 published all three check runs as `neutral`. The first pull request judged by a newer
+  CLI gets three failures, each with its row. `aletha update` replaces a gate config nobody changed;
+  `aletha init` leaves a changed one alone and prints one next step per missing group
+  ([init-gate.md](init-gate.md), "The published check of a row"). Do the CLI upgrade and
+  `aletha update` in one pull request.
 - **The results file.** `aletha gate run --results <file>` writes, after the checks, green or
   red: `schema` 1; `head`; `config`; `green`; `checks` (each selected check with status, seconds,
   group, a skip's reason, a red check's report lines); `groups` (the three, each with its
@@ -122,17 +137,12 @@ of the workflow a repository installs ([gate-workflow.md](gate-workflow.md)), in
   any red check. Re-run all jobs of the run, not only `publish`: the artifact's name carries the
   run attempt, so a re-run of `publish` alone finds no file.
 - **A base without groups.** Rows and groups come from the default branch's `.aletha/gate.json`.
-  While it has none (the runs of #470's own pull request), each check run is `neutral`, titled
-  `no check in group <group>`, its summary saying the gate config has no check in the group: no
-  group was judged, which is no green verdict.
-- **A branch that is no ticket branch.** The `evidence` row skips there (nothing to check), and a
-  skipped check makes its group `failure` (fail closed), so `aletha/evidence` is `failure` on
-  every pull request of this repository whose branch does not start with `branchPrefix`, while
-  `gate` is green.
-- **Not on a push, a dispatch or a fork.** On a push to `main` the `evidence` row skips for the
-  same reason, so `aletha/evidence` would be `failure` on every commit; a fork's token cannot
-  write checks.
+  Without one in a group its check run is `failure`, as "An empty group" above says.
+- **A branch that is no ticket branch.** The `evidence` row passes there with its reason,
+  `evidence ok: branch "<branch>" is not <branchPrefix><N>-…`, so `aletha/evidence` is `success`:
+  the check asks for the bundle of a ticket and such a branch has none.
+- **Not on a push, a dispatch or a fork.** A push has no pull request to judge, and a fork's token
+  cannot write checks.
 - **Published, not required.** The ruleset on `main` requires `gate`, `gate-exec` and
   `workflow-lint` only. Requiring the three names is the owner's change to
-  `.github/ruleset-main.json`, applied with `node tools/setup/github.mjs --apply`; requiring
-  `aletha/evidence` blocks every pull request from a branch that is no ticket branch.
+  `.github/ruleset-main.json`, applied with `node tools/setup/github.mjs --apply`.
