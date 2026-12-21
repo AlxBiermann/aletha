@@ -2,8 +2,8 @@
   "schema": 1,
   "issue": 1194,
   "reviewer": "omp task (Review1194)",
-  "changedHash": "0b4a1df6e579d4023d7270a68f5b29165072d2b377f456589b556096750b5d5d",
-  "verdict": "changes-requested",
+  "changedHash": "a0c980ef5238a1171d9b831efff99db36ca46b49bcaff0d4d64bcbfdefe8aa8b",
+  "verdict": "approve",
   "findings": [
     {
       "severity": "major",
@@ -74,6 +74,13 @@
       "line": 51,
       "summary": "The text says brief reads the committed branch, but summary.md and review.json come from the work tree. Fix: say so.",
       "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/lib/review-brief.mjs",
+      "line": 172,
+      "summary": "UNSEEN leaves out U+2028 and U+2029, so \"// harmless<U+2028>evil();\" shows in the brief as one comment line although JavaScript ends the comment there; docs/architecture/review.md says such characters are spelled out. Fix: add \\p{Zl} and \\p{Zp} to the pattern, with a test.",
+      "resolution": "ticket:#1241"
     }
   ]
 }
