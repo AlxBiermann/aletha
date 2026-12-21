@@ -135,7 +135,7 @@ keep the app and smoke contract but use [native manifests](#fixtures-outside-jav
   and compares both module files byte for byte with their pre-download copies.
   Composer fixtures (#855) have a `composer.json`, a `composer.lock` and a `.php-version` that names
   one release (`X.Y` or `X.Y.Z`), and no committed `vendor/`: Composer keeps a package such a folder
-  claims to hold. Both jobs set PHP up with the gate workflow's pinned `shivammathur/setup-php`,
+  claims to hold. A `config.vendor-dir` in `composer.json`, which would move that folder, is refused. Both jobs set PHP up with the gate workflow's pinned `shivammathur/setup-php`,
   the fixture's `.php-version`, `coverage: none`, an empty token and `fail-fast`, so a failed
   setup is red. The smoke step starts with an empty Composer home and cache under the runner's temp
   directory, requires `php` to be the release `.php-version` names, and runs `composer validate`,

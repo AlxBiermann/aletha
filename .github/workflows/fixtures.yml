@@ -131,6 +131,15 @@ jobs:
               if not pinned_toolchain(folder / "rust-toolchain.toml"):
                   sys.exit(f"::error::{name}: rust-toolchain.toml must hold only [toolchain] with an exact channel X.Y.Z, components with clippy, and no path")
 
+          def composer_config(file):
+              try:
+                  data = json.loads(file.read_text(encoding="utf-8"))
+                  # PHP reads and writes an empty object as [] too.
+                  config = data.get("config") or {}
+                  return {key.lower(): value for key, value in config.items()}
+              except (ValueError, AttributeError):
+                  sys.exit(f"::error::{file.parent.name}: composer.json is not a JSON object with an object as config")
+
           projects = {
               "pnpm": {"package.json", "pnpm-workspace.yaml", "pnpm-lock.yaml"},
               "uv": {"pyproject.toml", "uv.lock"},
@@ -160,6 +169,9 @@ jobs:
                   # setup-php also takes words such as `latest`: the fixture names its release.
                   if not re.fullmatch(r"[0-9]+\.[0-9]+(\.[0-9]+)?\n?", (folder / ".php-version").read_text(encoding="utf-8")):
                       sys.exit(f"::error::{name}: .php-version must hold one PHP version X.Y or X.Y.Z")
+                  # The next check knows Composer's default folder only.
+                  if composer_config(folder / "composer.json").get("vendor-dir") is not None:
+                      sys.exit(f"::error::{name}: composer.json must not set config.vendor-dir")
                   # Composer keeps a package a committed vendor/ claims to hold, whatever its files.
                   if any(path.lower().startswith("vendor/") for path in tracked):
                       sys.exit(f"::error::{name}: a committed vendor/ would replace the locked packages")

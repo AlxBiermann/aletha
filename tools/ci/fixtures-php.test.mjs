@@ -65,6 +65,22 @@ describe("Composer discovery", () => {
     refused(discover({ ...projects, [`${PHP}/${path}`]: "<?php\n" }), "a committed vendor/");
   });
 
+  it.each([
+    [{ config: { "vendor-dir": "lib" } }, "must not set config.vendor-dir"],
+    [{ config: { "Vendor-Dir": "lib" } }, "must not set config.vendor-dir"],
+    [{ config: "x" }, "composer.json is not a JSON object"],
+    [[], "composer.json is not a JSON object"],
+  ])("refuses the composer.json %j", (manifest, message) => {
+    const text = JSON.stringify(manifest);
+    refused(discover({ ...projects, [`${PHP}/composer.json`]: text }), message);
+  });
+
+  it.each([{ config: { "sort-packages": true } }, { config: [] }])("lists %j", (manifest) => {
+    const text = JSON.stringify(manifest);
+    const { code, out } = discover({ ...projects, [`${PHP}/composer.json`]: text });
+    expect(code, out).toBe(0);
+  });
+
   it("refuses a link in place of the lockfile or of vendor", () => {
     refused(discover({ ...projects, [LOCK]: null }, { [LOCK]: "../python-web/uv.lock" }), linked);
     refused(discover(projects, { [`${PHP}/vendor`]: "../elsewhere" }), linked);
