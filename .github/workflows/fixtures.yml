@@ -57,6 +57,9 @@ jobs:
             /fixtures/reference/*/rust-toolchain.toml
             /fixtures/reference/*/go.mod
             /fixtures/reference/*/go.sum
+            /fixtures/reference/*/composer.json
+            /fixtures/reference/*/composer.lock
+            /fixtures/reference/*/.php-version
       # Sparse checkout can hide both a symlink and a fixture missing all its project files.
       # Get the complete folder list and file modes from the index, not a filesystem glob.
       # Use the runner's isolated Python, never a module or interpreter from the checkout.
@@ -133,6 +136,7 @@ jobs:
               "uv": {"pyproject.toml", "uv.lock"},
               "cargo": {"Cargo.toml", "Cargo.lock", "rust-toolchain.toml"},
               "go": {"go.mod", "go.sum"},
+              "composer": {"composer.json", "composer.lock", ".php-version"},
           }
           fixtures = []
           for name in sorted(folders):
@@ -152,6 +156,13 @@ jobs:
                       sys.exit(f"::error::{name}: go.mod must specify the Go version")
                   if any(path.endswith("/go.mod") for path in tracked):
                       sys.exit(f"::error::{name}: nested Go modules are outside the fixture audit")
+              if tools[0] == "composer":
+                  # setup-php also takes words such as `latest`: the fixture names its release.
+                  if not re.fullmatch(r"[0-9]+\.[0-9]+(\.[0-9]+)?\n?", (folder / ".php-version").read_text(encoding="utf-8")):
+                      sys.exit(f"::error::{name}: .php-version must hold one PHP version X.Y or X.Y.Z")
+                  # Composer keeps a package a committed vendor/ claims to hold, whatever its files.
+                  if any(path.lower().startswith("vendor/") for path in tracked):
+                      sys.exit(f"::error::{name}: a committed vendor/ would replace the locked packages")
               fixtures.append({"fixture": name, "tool": tools[0]})
 
           result = json.dumps(fixtures)
@@ -206,6 +217,16 @@ jobs:
           go-version-file: fixtures/reference/${{ matrix.fixture }}/go.mod
           cache: false
           token: ""
+      # PHP from the fixture's .php-version (discover checked it), with Composer. The empty token
+      # keeps the job's own out of Composer's auth.json; fail-fast makes a failed setup red.
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        if: matrix.tool == 'composer'
+        env:
+          fail-fast: "true"
+        with:
+          php-version-file: fixtures/reference/${{ matrix.fixture }}/.php-version
+          coverage: none
+          github-token: ""
       # No dependency cache: an entry a PR run saved could plant code in a later run's store.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -281,6 +302,21 @@ jobs:
               fi
             done
             smoke=(node smoke.mjs)
+          elif [[ "$TOOL" == composer ]]; then
+            cd "fixtures/reference/$FIXTURE"
+            # Composer's home and cache start empty, outside the checkout. An install only warns
+            # about a lock that does not match composer.json, so validate refuses it first.
+            # Neither runs the project's scripts nor a plugin of its packages.
+            tmp=$(mktemp -d "$RUNNER_TEMP/composer.XXXXXXXX")
+            export COMPOSER_HOME="$tmp/home" COMPOSER_CACHE_DIR="$tmp/cache"
+            version=$(tr -d '\n' < .php-version)
+            if [[ "$(php -r 'echo PHP_VERSION;')." != "$version."* ]]; then
+              echo "::error::php is not the $version that .php-version of $FIXTURE names"
+              exit 1
+            fi
+            composer validate --no-interaction --no-plugins --no-scripts --no-check-publish
+            composer install --no-interaction --no-progress --no-scripts --no-plugins
+            smoke=(node smoke.mjs)
           else
             smoke=(xvfb-run -a pnpm --dir "fixtures/reference/$FIXTURE" run smoke)
           fi
@@ -336,6 +372,16 @@ jobs:
           go-version-file: fixtures/reference/${{ matrix.fixture }}/go.mod
           cache: false
           token: ""
+      # PHP from the fixture's .php-version (discover checked it), with Composer. The empty token
+      # keeps the job's own out of Composer's auth.json; fail-fast makes a failed setup red.
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        if: matrix.tool == 'composer'
+        env:
+          fail-fast: "true"
+        with:
+          php-version-file: fixtures/reference/${{ matrix.fixture }}/.php-version
+          coverage: none
+          github-token: ""
       # Install the scanner outside the checkout, not from the fixture's dependencies.
       # Scan imports of the app AND the module's tools, without running either.
       - name: Go audit
@@ -443,6 +489,44 @@ jobs:
               print(f"::error::fixture {fixture}: cargo audit exited {status} without a report, so no finding: the advisory database or the crates.io index did not answer, or cargo-audit failed (its message is above)")
               sys.exit(1)
           print(f"fixture {fixture}: cargo audit found no vulnerability")
+          EOF
+      # Composer asks packagist.org about every locked package, dev ones included, and installs
+      # nothing. Abandoned packages stay notes. Red on an advisory; red without a report.
+      - name: composer audit
+        if: matrix.tool == 'composer'
+        shell: bash
+        env:
+          FIXTURE: ${{ matrix.fixture }}
+        run: |
+          set -uo pipefail
+          tmp=$(mktemp -d "$RUNNER_TEMP/composer-audit.XXXXXXXX")
+          export COMPOSER_HOME="$tmp/home" COMPOSER_CACHE_DIR="$tmp/cache"
+          status=0
+          composer audit --working-dir "fixtures/reference/$FIXTURE" --locked --abandoned=report --format=json --no-interaction --no-plugins --no-scripts > "$tmp/report.json" || status=$?
+          cat "$tmp/report.json"
+          python3 -I - "$FIXTURE" "$status" "$tmp/report.json" <<'EOF'
+          import json, sys
+
+          fixture, status, path = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+          try:
+              with open(path, encoding="utf-8") as file:
+                  advisories = json.load(file)["advisories"]
+              # PHP writes an empty map as [].
+              lines = [
+                  f"{a['advisoryId']} {package}: {a['title']}"
+                  for package, found in (advisories.items() if advisories != [] else ())
+                  for a in (found.values() if isinstance(found, dict) else found)
+              ]
+          except (OSError, ValueError, KeyError, TypeError, AttributeError):
+              lines = None
+          if lines:
+              print("\n".join(lines))
+              print(f"::error::fixture {fixture}: composer audit reports {len(lines)} advisories; the lines above name each advisory and package")
+              sys.exit(1)
+          if status != 0 or lines is None:
+              print(f"::error::fixture {fixture}: composer audit exited {status} without an advisory: packagist.org did not answer, or Composer failed or refused a package (its message is above)")
+              sys.exit(1)
+          print(f"fixture {fixture}: composer audit found no advisory")
           EOF
       # Fail closed, and tell a finding from no report: red with the severity counts when pnpm
       # exits non-zero after its `Severity:` line (its table above names package, advisory and
