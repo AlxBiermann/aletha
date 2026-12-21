@@ -3,7 +3,7 @@ covers:
   - "packages/core/src/baseline*"
   - "packages/core/src/sarif*"
   - "packages/cli/src/ratchet/**"
-last_verified: 2026-12-19
+last_verified: 2026-12-21
 status: verified
 ---
 
@@ -135,7 +135,7 @@ status: verified
 - `ratchet check --base <ref> --admit-new-rules-if-changed <path…>` (#784): the consumers' way to
   tie admission to a changed config, as this repo's gate does for `eslint.config.ratchet.js`. It
   behaves as `--admit-new-rules` when a listed path (relative to the working directory, literal
-  pathspec) differs from Git's merge base of `HEAD` and `<ref>`'s commit, working tree included:
+  pathspec; `:(glob)<pattern>` is a glob instead, #997) differs from Git's merge base of `HEAD` and `<ref>`'s commit, working tree included:
   the object ids of the merge base's tree and `HEAD`'s differ, or `HEAD`'s and the index's, or a
   tracked file under it differs in the working tree from the index both byte for byte and from
   what checking the entry out writes (`git cat-file --filters`; a branch that only adds
@@ -155,9 +155,14 @@ status: verified
   `--admit-new-rules`, `--files` or `--admit-from`
   (`ratchet: --admit-new-rules-if-changed and <option> exclude each other; <why>`); a path that
   is empty, starts with `-` (only reachable as `--admit-new-rules-if-changed=-x`), is absolute,
-  or is the working directory itself (`.`: any change would admit) or outside it
-  (`ratchet check: --admit-new-rules-if-changed: path(s) empty, starting with -, absolute, the working directory itself or outside it; list paths below it`,
+  or is the working directory itself (`.`: any change would admit) or outside it, a glob for
+  everything (`:(glob)**`) or with an empty, `.` or `..` segment, and other pathspec magic (`:!x`)
+  (`ratchet check: --admit-new-rules-if-changed: path(s) empty, starting with -, absolute, the working directory itself or outside it; list paths below it, or globs as :(glob)<pattern>, the only pathspec magic taken`,
   then each JSON-quoted). Code: `packages/cli/src/ratchet/admit-if-changed.ts`.
+  A glob has git's meaning (`**/` any depth, the root included; `*` within one segment), so
+  `:(glob)**/Cargo.toml` admits on a change to any manifest; `**/Cargo.toml` alone names one file
+  literally. In a shell it needs quotes. `--reviewed-upgrade` reads the same list, a glob's files
+  included.
 - `ratchet update --admit-from <eslint json>` (#781): admits what a change to the lint config
   adds, per file and rule, and nothing else. The file is `eslint -f json` of the same tree linted
   with the previous config; for each file and rule the config change adds `max(0, now − before)`
@@ -351,11 +356,12 @@ the `new rule prefer-const admitted` line and `ratchet base ok`; against `refs/u
 commit from `git commit-tree`) it exits 1 with the `no merge base` line first. With
 `one-violation.json` moved by `git mv` to `moved.json`, listing both admits with
 `one-violation.json, moved.json differ …`; a deleted `parse-error.json` admits with
-`parse-error.json differs …`; a baseline initialised from `existing-rule-new-file.json` (an
+`parse-error.json differs …`; an untracked `crates/a/Cargo.toml` admits through
+`:(glob)**/Cargo.toml` and not through `**/Cargo.toml`; a baseline initialised from `existing-rule-new-file.json` (an
 `eqeqeq` in `src/c.ts`) exits 1 with exactly the `differs` line, the
 `eqeqeq 1 > 0 allowed on …` line, the summary and the `fix:` line, and the baseline is restored.
-Without `--base`, with `../eslint.config.js`, `.` and `--admit-new-rules-if-changed=-x` (one
-line naming the three), and next to `--admit-new-rules`, `--admit-from` and `--files`, it prints
+Without `--base`, with `../eslint.config.js`, `.`, `:(glob)**`, `:(glob)../*.js`, `:!x` and
+`--admit-new-rules-if-changed=-x` (one line, then each), and next to `--admit-new-rules`, `--admit-from` and `--files`, it prints
 exactly its refusal.
 Last, `update` on two violations lowers `prefer-const` to zero, the
 baseline equals the expected bytes with `"cleared": ["prefer-const"]`, and

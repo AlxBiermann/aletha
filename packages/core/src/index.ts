@@ -38,6 +38,7 @@ export { CodeownersError, codeownersDifference, renderCodeowners } from "./codeo
 export * from "./delos-receipt.ts";
 export { gitEnv } from "./git-env.ts";
 export * from "./init-gate.ts";
+export { ADMISSION_GLOB, admitsPath } from "./init-sarif-step.ts";
 export type { SarifStep } from "./init-sarif-step.ts";
 export * from "./lint-preset-rows.ts";
 export { configRowChecks } from "./config-rows.ts";
