@@ -54,8 +54,8 @@
       "expectOutput": "private replay requires consent[\\s\\S]*hold out transcript labels[\\s\\S]*reject unbound transcript replay[\\s\\S]*count transcript outcomes[\\s\\S]*Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1196/P5.txt",
-      "sourceHash": "ad8edee9ec91219c06d52652b811b77020fd76f26e83c30f28a2089acc399587",
-      "changeHash": "a2d69f521524c519ced8788c7f1be1675253a85d4ac05f9e5c96f7a03ac527be"
+      "sourceHash": "8a5cf291d186b5b24021ffb59ea39f77b33fd835d9e4c35db79682ad64d6e9b5",
+      "changeHash": "c90eeedbda2b1da3c15f3c56db4266586c1db5014fa525a8df16cf0857259064"
     },
     {
       "id": "P6",
@@ -65,8 +65,8 @@
       "expectOutput": "drive correct-transcript: ok[\\s\\S]*drive correct: ok[\\s\\S]*drive correct-fetch: ok[\\s\\S]*drive correct-propose: ok[\\s\\S]*drive correct-suggest: ok[\\s\\S]*drive decide-doctor: ok",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1196/P6.txt",
-      "sourceHash": "ad8edee9ec91219c06d52652b811b77020fd76f26e83c30f28a2089acc399587",
-      "changeHash": "a2d69f521524c519ced8788c7f1be1675253a85d4ac05f9e5c96f7a03ac527be"
+      "sourceHash": "8a5cf291d186b5b24021ffb59ea39f77b33fd835d9e4c35db79682ad64d6e9b5",
+      "changeHash": "c90eeedbda2b1da3c15f3c56db4266586c1db5014fa525a8df16cf0857259064"
     },
     {
       "id": "P7",
@@ -76,8 +76,8 @@
       "expectOutput": "site: ok",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1196/P7.txt",
-      "sourceHash": "ad8edee9ec91219c06d52652b811b77020fd76f26e83c30f28a2089acc399587",
-      "changeHash": "a2d69f521524c519ced8788c7f1be1675253a85d4ac05f9e5c96f7a03ac527be"
+      "sourceHash": "8a5cf291d186b5b24021ffb59ea39f77b33fd835d9e4c35db79682ad64d6e9b5",
+      "changeHash": "c90eeedbda2b1da3c15f3c56db4266586c1db5014fa525a8df16cf0857259064"
     },
     {
       "id": "P8",
@@ -87,8 +87,8 @@
       "expectOutput": "not calibrated[\\s\\S]*unsupported bands[\\s\\S]*asymmetric screening bands[\\s\\S]*failed batch is not advice[\\s\\S]*Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1196/P8.txt",
-      "sourceHash": "ad8edee9ec91219c06d52652b811b77020fd76f26e83c30f28a2089acc399587",
-      "changeHash": "a2d69f521524c519ced8788c7f1be1675253a85d4ac05f9e5c96f7a03ac527be"
+      "sourceHash": "8a5cf291d186b5b24021ffb59ea39f77b33fd835d9e4c35db79682ad64d6e9b5",
+      "changeHash": "c90eeedbda2b1da3c15f3c56db4266586c1db5014fa525a8df16cf0857259064"
     },
     {
       "id": "P9",
@@ -98,8 +98,8 @@
       "expectOutput": "unchanged when unavailable[\\s\\S]*before screening calls[\\s\\S]*screen by commit[\\s\\S]*screening fallback and usage[\\s\\S]*preserve queue while waiting[\\s\\S]*screening call attribution[\\s\\S]*Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1196/P9.txt",
-      "sourceHash": "ad8edee9ec91219c06d52652b811b77020fd76f26e83c30f28a2089acc399587",
-      "changeHash": "a2d69f521524c519ced8788c7f1be1675253a85d4ac05f9e5c96f7a03ac527be"
+      "sourceHash": "8a5cf291d186b5b24021ffb59ea39f77b33fd835d9e4c35db79682ad64d6e9b5",
+      "changeHash": "c90eeedbda2b1da3c15f3c56db4266586c1db5014fa525a8df16cf0857259064"
     },
     {
       "id": "P10",
@@ -109,8 +109,8 @@
       "expectOutput": "review batch privacy[\\s\\S]*review omissions are visible[\\s\\S]*review screening bypass[\\s\\S]*review batch failure[\\s\\S]*combined collection[\\s\\S]*screening call attribution[\\s\\S]*Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1196/P10.txt",
-      "sourceHash": "ad8edee9ec91219c06d52652b811b77020fd76f26e83c30f28a2089acc399587",
-      "changeHash": "a2d69f521524c519ced8788c7f1be1675253a85d4ac05f9e5c96f7a03ac527be"
+      "sourceHash": "8a5cf291d186b5b24021ffb59ea39f77b33fd835d9e4c35db79682ad64d6e9b5",
+      "changeHash": "c90eeedbda2b1da3c15f3c56db4266586c1db5014fa525a8df16cf0857259064"
     }
   ]
 }
