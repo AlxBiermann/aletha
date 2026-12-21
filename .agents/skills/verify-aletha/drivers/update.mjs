@@ -17,7 +17,7 @@ import {
   makeTempDir,
   withFixtures,
 } from "../scripts/drive.mjs";
-import { GENERATOR_FILES } from "../../../../packages/cli/src/testing/index.ts";
+import { TRACKED_SKILL_FILES } from "../../../../packages/cli/src/testing/index.ts";
 
 const CARGO = "init/detect/cargo";
 export const fixtures = [`${CARGO}/Cargo.toml`];
@@ -27,13 +27,15 @@ const CLI = "npx --yes aletha@0.0.0";
 const MANIFEST = ".aletha/installed.json";
 const WORKFLOW = ".github/workflows/aletha.yml";
 const SETTINGS = ".claude/settings.json";
+const PR_TEMPLATE = ".github/pull_request_template.md";
 const PATHS = [
-  ...GENERATOR_FILES,
+  ...TRACKED_SKILL_FILES,
   SETTINGS,
   ".aletha/policy.json",
   ".aletha/gate.json",
   ".aletha/ratchet/clippy.toml",
   WORKFLOW,
+  PR_TEMPLATE,
   "AGENTS.md",
 ];
 const VERIFY_LINE =
@@ -73,7 +75,7 @@ function olderWorkflow(dir) {
 
 /** The checkout's release, which `update` moves an older pinned `npx --yes aletha@<release>` to. */
 const VERSION = JSON.parse(readFileSync(join(ROOT, "packages/cli/package.json"), "utf8")).version;
-const MOVED = [SETTINGS, ".aletha/gate.json", WORKFLOW, "AGENTS.md"];
+const MOVED = [SETTINGS, ".aletha/gate.json", WORKFLOW, PR_TEMPLATE, "AGENTS.md"];
 
 /** Sets the Cargo copy `dir` up for claude with the CLI line `cli`. */
 function initWith(dir, cli) {

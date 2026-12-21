@@ -10,6 +10,7 @@ import {
   readFileSync,
   readdirSync,
   rmSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
@@ -870,6 +871,45 @@ function driveLocal(dir) {
   expectClean(bare, "--local without a local folder");
 }
 
+/**
+ * `stop.reflect` (#1206): a green session of 61 minutes gets one follow-up about the `correct`
+ * skill and may end at the next stop and at every one after; a session of a minute, a red gate and
+ * a config without the key get none.
+ */
+function driveReflect(dir) {
+  const config = JSON.parse(readFileSync(join(dir, "green.json"), "utf8"));
+  const reflect = { ...config, stop: { ...config.stop, reflect: { afterMinutes: 60 } } };
+  writeFileSync(join(dir, "reflect.json"), JSON.stringify(reflect));
+  const session = (id, active = false) =>
+    JSON.stringify({ session_id: id, stop_hook_active: active });
+  const start = (id, minutes) => {
+    expectStart({
+      label: `the start of ${id}`,
+      args: ["--harness", "claude"],
+      dir,
+      stdin: session(id),
+    });
+    const hash = createHash("sha256").update(id).digest("hex");
+    const began = new Date(Date.now() - minutes * 60_000);
+    utimesSync(join(dir, `.aletha/.cache/sessions/${hash}.json`), began, began);
+    console.log(`## the record of ${id} is now ${String(minutes)} minutes old\n`);
+  };
+  start("s-long", 61);
+  start("s-short", 1);
+  appendFileSync(join(dir, "red.json"), "\n");
+  const stop = (label, name, stdin, out) => {
+    const args = ["--harness", "claude", "--config", name];
+    expectHook({ label: `reflect: ${label}`, args, dir, stdin, out });
+  };
+  const asked =
+    /^\{"decision":"block","reason":"The gate is green and nothing is wrong\. This session is 61 minutes old, .*`correct` skill.*You are asked only once\."\}\n$/;
+  stop("without the key a long green session is not asked", "green.json", session("s-long"), "");
+  stop("a short green session is not asked", "reflect.json", session("s-short"), "");
+  stop("a long green session is asked once", "reflect.json", session("s-long"), asked);
+  stop("its next stop is let through", "reflect.json", session("s-long", true), "");
+  stop("a later stop is not asked again", "reflect.json", session("s-long"), "");
+}
+
 /** `--local` in a work tree with tracked Aletha files: silent, where the hook without it blocks. */
 function driveLocalTracked(dir) {
   const env = { ...ENV, ALETHA_HOME: join(makeTempDir(), "home") };
@@ -902,7 +942,7 @@ function driveLocalTracked(dir) {
 export default function drive() {
   const steps = [driveHarnesses, driveRelease, driveRounds, driveAllow, driveFailures, driveNext];
   const more = [driveHandoff, driveCursor, driveCodex, driveSkip, driveBudget, driveUsage];
-  const last = [driveRoundsFile, driveStart, driveUntouched, driveLocalTracked];
+  const last = [driveRoundsFile, driveStart, driveUntouched, driveReflect, driveLocalTracked];
   for (const step of [...steps, ...more, ...last]) {
     withFixtures([REPO], (dir) => {
       ticketRepo(dir);
