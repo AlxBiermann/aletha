@@ -1,0 +1,1 @@
+✖ rust-web doctor: cargo unavailable; fixture not built; install Rust with rustup and cargo install --locked cargo-deny@0.20.2 clippy-sarif@0.8.0, then run cargo build --locked in fixtures/reference/rust-web

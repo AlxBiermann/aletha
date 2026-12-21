@@ -1,0 +1,1 @@
+smoke failed: rust-web: fixture not built; run cargo build --locked in fixtures/reference/rust-web

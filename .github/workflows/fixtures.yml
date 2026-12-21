@@ -2,7 +2,7 @@ name: fixtures
 
 # Reference fixtures (docs/architecture/reference-fixtures.md): every folder
 # fixtures/reference/<name>/ installs from its own lockfile, builds and starts on a clean runner
-# (job `fixtures`), and its package manager audits that lockfile (job `audit`).
+# (job `fixtures`), and its dependencies are checked for vulnerabilities (job `audit`).
 # Advisory, not a required check: the path filter means it never reports on a PR that does not
 # touch a fixture or this file, and a required check that never reports blocks the merge.
 on:
@@ -55,6 +55,8 @@ jobs:
             /fixtures/reference/*/Cargo.toml
             /fixtures/reference/*/Cargo.lock
             /fixtures/reference/*/rust-toolchain.toml
+            /fixtures/reference/*/go.mod
+            /fixtures/reference/*/go.sum
       # Sparse checkout can hide both a symlink and a fixture missing all its project files.
       # Get the complete folder list and file modes from the index, not a filesystem glob.
       # Use the runner's isolated Python, never a module or interpreter from the checkout.
@@ -130,18 +132,26 @@ jobs:
               "pnpm": {"package.json", "pnpm-workspace.yaml", "pnpm-lock.yaml"},
               "uv": {"pyproject.toml", "uv.lock"},
               "cargo": {"Cargo.toml", "Cargo.lock", "rust-toolchain.toml"},
+              "go": {"go.mod", "go.sum"},
           }
           fixtures = []
           for name in sorted(folders):
               if not re.fullmatch("[a-z0-9]+(-[a-z0-9]+)*", name):
                   sys.exit("::error::fixture folder is not lower-case kebab-case")
               folder = Path("fixtures/reference", name)
-              files = {path.name for path in folder.glob("*")}
+              tracked = folders[name]
+              files = {path.partition("/")[0] for path in tracked}
               tools = [tool for tool, required in projects.items() if required & files]
-              if len(tools) != 1 or not all((folder / f).is_file() for f in projects[tools[0]]):
+              if len(tools) != 1 or not all(f in tracked and (folder / f).is_file() for f in projects[tools[0]]):
                   sys.exit(f"::error::{name} needs exactly one complete fixture project")
               if tools[0] == "cargo":
-                  check_cargo(name, folder, folders[name])
+                  check_cargo(name, folder, tracked)
+              if tools[0] == "go":
+                  # setup-go falls back to the runner's Go if it cannot read the go directive.
+                  if not re.search(r"^go [0-9]+\.[0-9]+(?:\.[0-9]+)?(?:\s|$)", (folder / "go.mod").read_text(encoding="utf-8"), re.M):
+                      sys.exit(f"::error::{name}: go.mod must specify the Go version")
+                  if any(path.endswith("/go.mod") for path in tracked):
+                      sys.exit(f"::error::{name}: nested Go modules are outside the fixture audit")
               fixtures.append({"fixture": name, "tool": tools[0]})
 
           result = json.dumps(fixtures)
@@ -186,6 +196,16 @@ jobs:
           rust-src-dir: fixtures/reference/${{ matrix.fixture }}
           cache: false
           matcher: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: matrix.tool == 'go'
+        env:
+          GOWORK: "off"
+          GOTOOLCHAIN: local
+          GOENV: "off"
+        with:
+          go-version-file: fixtures/reference/${{ matrix.fixture }}/go.mod
+          cache: false
+          token: ""
       # No dependency cache: an entry a PR run saved could plant code in a later run's store.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -238,6 +258,29 @@ jobs:
             cargo clippy --version
             cargo build --locked
             smoke=(node smoke.mjs)
+          elif [[ "$TOOL" == go ]]; then
+            cd "fixtures/reference/$FIXTURE"
+            tmp=$(mktemp -d "$RUNNER_TEMP/go.XXXXXXXX")
+            export GOMODCACHE="$tmp/modules" GOCACHE="$tmp/build"
+            export GOWORK=off GOTOOLCHAIN=local GOENV=off GOAUTH=off GOFLAGS=-mod=readonly
+            # Depending on Go's version, download can either fill a missing checksum or
+            # succeed without writing it. Require both hashes for each download AND unchanged
+            # files, independent of Git filters and attributes.
+            cp go.mod go.sum "$tmp/"
+            go mod download -json | jq -n --rawfile sums "$tmp/go.sum" '
+              ($sums | split("\n") | INDEX(.)) as $known
+              | inputs
+              | if .Error then error(.Error) else . end
+              | ("\(.Path) \(.Version) \(.Sum)", "\(.Path) \(.Version)/go.mod \(.GoModSum)")
+              | select($known[.] == null)
+              | error("missing go.sum entry: " + .)'
+            for file in go.mod go.sum; do
+              if [[ ! -f "$file" || -L "$file" ]] || ! cmp -s "$tmp/$file" "$file"; then
+                echo "::error::go mod download changed $file in $FIXTURE; commit the complete module files"
+                exit 1
+              fi
+            done
+            smoke=(node smoke.mjs)
           else
             smoke=(xvfb-run -a pnpm --dir "fixtures/reference/$FIXTURE" run smoke)
           fi
@@ -247,7 +290,7 @@ jobs:
             exit 1
           fi
 
-  # Audit each fixture's own lockfile without installing dependencies. Not part of main-red:
+  # Audit each fixture's own dependencies. Not part of main-red:
   # a fixture is never shipped, and its advisory should not stop the board.
   audit:
     name: audit (${{ matrix.fixture }})
@@ -283,6 +326,51 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
           token: ""
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: matrix.tool == 'go'
+        env:
+          GOWORK: "off"
+          GOTOOLCHAIN: local
+          GOENV: "off"
+        with:
+          go-version-file: fixtures/reference/${{ matrix.fixture }}/go.mod
+          cache: false
+          token: ""
+      # Install the scanner outside the checkout, not from the fixture's dependencies.
+      # Scan imports of the app AND the module's tools, without running either.
+      - name: Go audit
+        if: matrix.tool == 'go'
+        shell: bash
+        env:
+          FIXTURE: ${{ matrix.fixture }}
+        run: |
+          set -euo pipefail
+          fixture="$GITHUB_WORKSPACE/fixtures/reference/$FIXTURE"
+          work=$(mktemp -d "$RUNNER_TEMP/go-audit.XXXXXXXX")
+          cd "$work"
+          export GOBIN="$work/bin" GOMODCACHE="$work/modules" GOCACHE="$work/build"
+          export GOWORK=off GOTOOLCHAIN=local GOENV=off GOAUTH=off
+          if ! go install golang.org/x/vuln/cmd/govulncheck@v1.11.0; then
+            echo "::error::fixture $FIXTURE: Go audit unavailable; could not install govulncheck"
+            exit 1
+          fi
+          # Never substitute a local tree for a dependency or hide packages from ./...
+          export GOFLAGS=-mod=readonly
+          if ! go -C "$fixture" mod edit -json | jq -e '(.Replace | length) == 0 and (.Ignore | length) == 0' >/dev/null; then
+            echo "::error::fixture $FIXTURE: Go audit needs a valid go.mod without replace or ignore directives"
+            exit 1
+          fi
+          status=0
+          "$GOBIN/govulncheck" -C "$fixture" -scan=package ./... tool > report || status=$?
+          cat report
+          if [[ "$status" == 3 ]]; then
+            echo "::error::fixture $FIXTURE: govulncheck found vulnerable packages; see advisories above"
+            exit 1
+          fi
+          if [[ "$status" != 0 ]] || ! grep -Fxq 'No vulnerabilities found.' report; then
+            echo "::error::fixture $FIXTURE: Go audit unavailable (exit $status); check govulncheck, package loading and the vulnerability database"
+            exit 1
+          fi
       # uv audits all dependency groups (including dev) by default. Propagate both findings
       # and errors contacting the advisory service.
       - name: uv audit

@@ -125,7 +125,16 @@ keep the app and smoke contract but use [native manifests](#fixtures-outside-jav
   the runner's temp directory (no shared registry or cache, no `target/` of the pull request;
   the smoke finds the build through `CARGO_TARGET_DIR`), requires `rustc --version` to name the
   pinned channel and `cargo clippy` to be there, runs `cargo build --locked`, then
-  `node smoke.mjs`. All paths require exit 0 and `smoke ok: <name>` as the last line
+  `node smoke.mjs`. Go fixtures (#849) have a `go.mod` with a Go version and a `go.sum`,
+  both regular files, and no nested Go module. Both jobs use the gate workflow's pinned
+  `actions/setup-go` with the fixture's `go.mod`, no cache and an empty token. They disable
+  workspaces, automatic toolchain switching and user Go configuration, and start with empty
+  module and build caches under the runner's temp directory. The smoke step runs `go mod download -json`
+  in the fixture, then `node smoke.mjs` with those same caches and `-mod=readonly` (no vendoring).
+  Download can fill in a missing checksum or succeed without writing it. Before smoke, the step
+  requires every downloaded module's archive and `go.mod` checksums in the original `go.sum`
+  and compares both module files byte for byte with their pre-download copies.
+  All paths require exit 0 and `smoke ok: <name>` as the last line
   within 10 minutes. The job runs PR code (the fixture's packages and
   `smoke.mjs`) and has nothing worth stealing: no secret, no cache, `contents: read` only, and no
   step gets the token. It is advisory, not a required check: a path-filtered workflow never
@@ -133,7 +142,7 @@ keep the app and smoke contract but use [native manifests](#fixtures-outside-jav
   merge.
 - **CI job `audit`** (`.github/workflows/fixtures.yml`, #266): one matrix job `audit (<name>)` per
   folder the `discover` job lists, with pinned actions and the same read-only permissions as
-  `fixtures`, no dependency install and no cache; 10 minutes. JavaScript fixtures run
+  `fixtures`, no shared cache; 10 minutes. JavaScript fixtures run
   `pnpm --dir "fixtures/reference/$FIXTURE" audit --audit-level high` against their own lockfile.
   Python fixtures run `uv audit --locked --no-build` including development dependencies. A finding,
   stale lockfile or service failure turns the Python job red. Cargo fixtures get no Rust toolchain:
@@ -144,7 +153,17 @@ keep the app and smoke contract but use [native manifests](#fixtures-outside-jav
   and the advisory database is fetched fresh. A vulnerability is red with one line per advisory
   (id, crate, version, title); cargo-audit's warnings (unmaintained, unsound, yanked) are not. A
   run without a report (database or crates.io index unreachable, stale database, unreadable
-  lockfile, any other exit without the JSON report) is red and says there is no finding. Since #357 a second schedule,
+  lockfile, any other exit without the JSON report) is red and says there is no finding.
+  For Go, `go.sum` can include unused versions. Instead, the job installs
+  `golang.org/x/vuln/cmd/govulncheck@v1.11.0` (requires Go 1.26 or later) in a fresh directory
+  outside the checkout. It runs that binary with `-C <fixture> -scan=package ./... tool`:
+  the packages the app and its declared tools import, including transitive dependencies, not
+  just vulnerable functions the app calls. This can download modules but runs neither the app
+  nor its tools. Read-only module mode ignores vendored code; the job refuses `replace` and
+  `ignore` directives so a local replacement or excluded folder cannot escape the audit.
+  Exit 3 reports findings. Other failures, including an unavailable scanner or database, and
+  exit 0 without a clean report are red without claiming a finding.
+  Since #357 a second schedule,
   `cron: "27 5 * * 0,2-6"`, covers the six days the weekly one (`17 5 * * 1`) does not: the audits
   run daily, the smokes (`fixtures`, skipped on that cron by `github.event.schedule`) weekly as
   before. An npm advisory that does not apply is ignored in that fixture's protected
@@ -410,6 +429,34 @@ root workspace still contains only `packages/*`. No agent hints belong in the ap
 - **Audit.** `audit (python-web)` runs `uv audit --locked --no-build` in the fixture with the
   same isolation and its own fresh environment path. The default covers all dependency groups,
   including `dev`. Each later stack names its native audit or explicitly excludes the fixture by name.
+
+**Rust** (#846). `fixtures/reference/rust-web/` is a Cargo workspace of two crates, axum 0.8.9 on
+tokio 1.54.2 (each pinned with `=`, 42 packages in `Cargo.lock`), Rust 1.96.1 with clippy in
+`rust-toolchain.toml`. `reference-web` holds the routes and compiles `index.html`, `app.js` and
+`styles.css` into the binary (`include_str!`), so no other path is served; `GET /api/health`
+answers `{"ok":true}` from `reference-domain`, which has no dependency and also holds the todo
+rule as a tested mirror of the page's (`app.js` enforces it; the server keeps no todos). That
+workspace is the boundary: an axum import in `reference-domain` does not
+compile. `deny.toml` allows the licences of the locked crates (Apache-2.0, BSD-3-Clause, MIT,
+Unicode-3.0), denies yanked crates, duplicate versions, wildcards and unknown sources. The sources
+hold no comment, because the Rust preset's `rust/no-comments` rule counts each one. The owner
+reviews every `Cargo.toml` at any depth of a fixture, its `Cargo.lock`, its `rust-toolchain.toml`
+and a legacy `rust-toolchain` (rustup reads that one first), and any `.cargo/` folder under
+`fixtures/` (Cargo reads its config from the fixture and every folder above it: aliases can
+replace `cargo clippy` and `cargo deny`, and it names the rustc wrapper and source replacement)
+(`.aletha/policy.json`); `deny.toml`, sources and `smoke.mjs` stay agent
+paths. The app binds `127.0.0.1:0` and prints `reference-web listening on <address>`. The smoke
+needs `cargo build --locked` first (it reads `CARGO_TARGET_DIR`, default `target/`, which the
+fixture's `.gitignore` names), then starts `cargo run --locked --quiet -p reference-web`, which
+replaces itself with the server, so its child is the server. Build with `CARGO_TARGET_DIR` outside
+this checkout: the root `format` and `lint` would read a `target/` inside it. The
+`reference-rust-web` driver drives the page and `/api/health` in Chromium, then runs `init` in a
+fresh copy, makes the baseline and shows `cargo-test`, `ratchet-exec` (clippy through
+clippy-sarif) and `cargo-deny` green, then `ratchet-exec` red on a function with five parameters
+and `cargo-test` red on the axum import ([feature map](../../.agents/skills/verify-aletha/features/reference-rust-web.md)).
+Besides the toolchain it needs `cargo-deny` and `clippy-sarif`, which no file of the repository
+pins (`cargo install --locked cargo-deny@0.20.2 clippy-sarif@0.8.0` ran the recorded drive), and
+the network for cargo-deny's advisory database.
 
 **Local verification.** In a scratch copy, run the install above in
 `fixtures/reference/python-web/`, then `node smoke.mjs`. From the copy root run

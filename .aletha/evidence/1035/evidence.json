@@ -1,0 +1,69 @@
+{
+  "schema": 1,
+  "issue": 1035,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The existing sh and promote suites pass unchanged",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/lib/sh.test.mjs tools/promote.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1035/P1.txt",
+      "sourceHash": "0a4552564d5f9eb071cfc99b95f144f238601b0070bbfd3e0e878a16d962b02b",
+      "changeHash": "fa1deab682f01fa340d6e529f9a50f1497bc86c07455737407e7d8795a4b94a1"
+    },
+    {
+      "id": "P2",
+      "claim": "Spawn error, timeout note, differing bundle and host refusal cases pass",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/lib/sh.test.mjs tools/promote.test.mjs -t 'puts a spawn error|puts a timeout note|exits 1 naming only the bundle that differs|refuses both when the host'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1035/P2.txt",
+      "sourceHash": "0a4552564d5f9eb071cfc99b95f144f238601b0070bbfd3e0e878a16d962b02b",
+      "changeHash": "fa1deab682f01fa340d6e529f9a50f1497bc86c07455737407e7d8795a4b94a1"
+    },
+    {
+      "id": "P3",
+      "claim": "The test files are unmodified",
+      "command": "git diff --exit-code origin/main -- tools/lib/sh.test.mjs tools/promote.test.mjs",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1035/P3.txt",
+      "sourceHash": "0a4552564d5f9eb071cfc99b95f144f238601b0070bbfd3e0e878a16d962b02b",
+      "changeHash": "fa1deab682f01fa340d6e529f9a50f1497bc86c07455737407e7d8795a4b94a1"
+    },
+    {
+      "id": "P4",
+      "claim": "No target remains in the baseline",
+      "command": "jq -e --argjson paths '[\"tools/lib/sh.mjs\",\"tools/promote.mjs\"]' '. as $b | all($paths[]; . as $p | ($b.counts | has($p) | not) and ($b.values | has($p) | not))' .aletha/baseline.json",
+      "expectExit": 0,
+      "expectOutput": "^true",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1035/P4.txt",
+      "sourceHash": "0a4552564d5f9eb071cfc99b95f144f238601b0070bbfd3e0e878a16d962b02b",
+      "changeHash": "fa1deab682f01fa340d6e529f9a50f1497bc86c07455737407e7d8795a4b94a1"
+    },
+    {
+      "id": "P5",
+      "claim": "A new recipe cites the ticket",
+      "command": "sh -c 'git diff --unified=0 origin/main -- .agents/skills/work-ticket/references/refactoring.md | grep -E \"^[+]- [*][*]Shown in:[*][*] #[0-9]+\"'",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1035/P5.txt",
+      "sourceHash": "0a4552564d5f9eb071cfc99b95f144f238601b0070bbfd3e0e878a16d962b02b",
+      "changeHash": "fa1deab682f01fa340d6e529f9a50f1497bc86c07455737407e7d8795a4b94a1"
+    },
+    {
+      "id": "P6",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1035/P6.txt",
+      "sourceHash": "0a4552564d5f9eb071cfc99b95f144f238601b0070bbfd3e0e878a16d962b02b",
+      "changeHash": "fa1deab682f01fa340d6e529f9a50f1497bc86c07455737407e7d8795a4b94a1"
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 849,
+  "hash": "477142233872e54f43eb07894511e6799f8a97c5020d1b4c7737187b20f78603",
+  "criteria": "- [ ] **P1** The setup is pinned by the same commit as the gate workflow's: `grep -cE 'actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7\\.1\\.0' .github/workflows/fixtures.yml` exits 0 and its output matches `^[1-9]$`.\n- [ ] **P2** Every action of the workflow stays pinned: `pnpm gate --only actions-pinned` exits 0.\n- [ ] **P3** An unpinned setup is refused: `node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'sed -i.bak -E \"s/setup-go@[0-9a-f]{40}/setup-go@v1/\" .github/workflows/fixtures.yml && pnpm gate --only actions-pinned'` exits 1 and its output matches `actions/setup-go@v1 is not pinned to a commit SHA`.\n- [ ] **P4** `pnpm gate --phase static` exits 0.\n- [ ] **P5** Exercise the actual sparse patterns and discovery script in scratch Git with complete Go, Cargo, JS and Python projects. Reject missing go.sum, mixed, symlinked and missing projects: `pnpm exec vitest run --config vitest.config.ts tools/ci/fixtures-go.test.mjs -t \"Go discovery\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P6** Exercise the real workflow commands with controlled processes offline. Verify install before smoke, reject a failed download, a silently amended go.sum, a changed go.mod, failed smoke, wrong final line, audit findings and unavailable audit separately: `pnpm exec vitest run --config vitest.config.ts tools/ci/fixtures-go.test.mjs -t \"Go jobs\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.",
+  "frozenAt": "2026-12-20",
+  "changes": []
+}

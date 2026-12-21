@@ -3,137 +3,26 @@
 // discovery against scratch Git repositories through the workflow's sparse patterns, and the
 // smoke, audit and install steps with fake `rustc`, `cargo`, `node`, `curl` and `cargo-audit`
 // whose exit codes and output it controls.
-import { spawnSync } from "node:child_process";
+import { existsSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { describe, expect, it } from "vitest";
 import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
-import { delimiter, dirname, join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
-import { initScratchGit } from "../../fixtures/git/scratch.ts";
-import { ROOT } from "../lib/sh.mjs";
-import { evaluate, truthy } from "./workflow-expr.mjs";
-import { githubContext } from "./workflow-sim.mjs";
-import { parseWorkflowYaml } from "./workflow-yaml.mjs";
+  ALL,
+  CARGO,
+  JS,
+  LISTED,
+  PYTHON,
+  TOOLCHAIN,
+  discover,
+  fake,
+  label,
+  runFixtureStep,
+  step,
+  stepsFor,
+  workflow,
+} from "./fixtures-workflow.mjs";
 
-const workflow = parseWorkflowYaml(
-  readFileSync(join(ROOT, ".github", "workflows", "fixtures.yml"), "utf8"),
-);
-const PR = githubContext({ event: "pull_request" });
 const RUST_SETUP = "actions-rust-lang/setup-rust-toolchain@";
-
-/** The steps of job `id` that run for a matrix entry of `tool`, every earlier step green. */
-function stepsFor(id, tool) {
-  const context = { github: PR, matrix: { tool, fixture: "x" }, needs: {}, steps: {}, env: {} };
-  return workflow.jobs[id].steps.filter(
-    (step) => step.if === undefined || truthy(evaluate(step.if, context, { success: () => true })),
-  );
-}
-
-const step = (id, name) => workflow.jobs[id].steps.find((s) => s.name === name);
-const label = (s) => s.name ?? s.uses.split("@")[0];
-
-const temps = [];
-afterEach(() => {
-  for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true });
-});
-
-function temp() {
-  const dir = realpathSync(mkdtempSync(join(tmpdir(), "aletha-fixtures-cargo-")));
-  temps.push(dir);
-  return dir;
-}
-
-function write(root, files) {
-  for (const [path, content] of Object.entries(files)) {
-    mkdirSync(dirname(join(root, path)), { recursive: true });
-    writeFileSync(join(root, path), content);
-  }
-}
-
-const GIT_ENV = {
-  ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_"))),
-  GIT_CONFIG_GLOBAL: "/dev/null",
-  GIT_CONFIG_NOSYSTEM: "1",
-  GIT_AUTHOR_NAME: "aletha-test",
-  GIT_AUTHOR_EMAIL: "test@example.invalid",
-  GIT_COMMITTER_NAME: "aletha-test",
-  GIT_COMMITTER_EMAIL: "test@example.invalid",
-};
-
-function git(cwd, args, input) {
-  const result = spawnSync("git", args, { cwd, env: GIT_ENV, input, encoding: "utf8" });
-  if (result.status !== 0) throw new Error(`git ${args.join(" ")}: ${result.stderr}`);
-}
-
-const TOOLCHAIN = '[toolchain]\nchannel = "1.96.1"\ncomponents = ["clippy"]\nprofile = "minimal"\n';
-const CARGO = {
-  "fixtures/reference/rust-web/Cargo.toml": '[workspace]\nmembers = ["crates/*"]\n',
-  "fixtures/reference/rust-web/Cargo.lock": "version = 4\n",
-  "fixtures/reference/rust-web/rust-toolchain.toml": TOOLCHAIN,
-  "fixtures/reference/rust-web/crates/reference-domain/Cargo.toml": '[package]\nname = "d"\n',
-  "fixtures/reference/rust-web/smoke.mjs": "",
-};
-const JS = {
-  "fixtures/reference/vite-react/package.json": "{}\n",
-  "fixtures/reference/vite-react/pnpm-workspace.yaml": "packages: []\n",
-  "fixtures/reference/vite-react/pnpm-lock.yaml": "lockfileVersion: '9.0'\n",
-  "fixtures/reference/vite-react/smoke.mjs": "",
-};
-const PYTHON = {
-  "fixtures/reference/python-web/pyproject.toml": '[project]\nname = "p"\n',
-  "fixtures/reference/python-web/uv.lock": "version = 1\n",
-  "fixtures/reference/python-web/smoke.mjs": "",
-};
-const ALL = { ...CARGO, ...JS, ...PYTHON };
-const LISTED = [
-  { fixture: "python-web", tool: "uv" },
-  { fixture: "rust-web", tool: "cargo" },
-  { fixture: "vite-react", tool: "pnpm" },
-];
-
-/**
- * Commits `files` (a `null` content leaves the path out), `links` (path → target) and
- * `submodules` (gitlink paths) to a scratch repository, narrows it with the workflow's sparse
- * patterns as checkout does, and runs the workflow's discovery script there with the runner's
- * isolated Python.
- */
-function discover(files, links = {}, submodules = []) {
-  const repo = temp();
-  initScratchGit({ cwd: repo, env: GIT_ENV, quiet: true, branch: "main" });
-  write(repo, Object.fromEntries(Object.entries(files).filter(([, content]) => content !== null)));
-  for (const [path, target] of Object.entries(links)) {
-    mkdirSync(dirname(join(repo, path)), { recursive: true });
-    symlinkSync(target, join(repo, path));
-  }
-  git(repo, ["add", "-A"]);
-  for (const path of submodules) {
-    git(repo, ["update-index", "--add", "--cacheinfo", `160000,${"1".repeat(40)},${path}`]);
-  }
-  git(repo, ["commit", "-q", "-m", "fixtures"]);
-  const [checkout, list] = workflow.jobs.discover.steps;
-  git(repo, ["sparse-checkout", "set", "--no-cone", "--stdin"], checkout.with["sparse-checkout"]);
-  const scratch = temp();
-  const output = join(scratch, "output");
-  writeFileSync(join(scratch, "list.py"), list.run);
-  const result = spawnSync("python3", ["-I", join(scratch, "list.py")], {
-    cwd: repo,
-    env: { ...GIT_ENV, GITHUB_OUTPUT: output },
-    encoding: "utf8",
-  });
-  const written = existsSync(output) ? readFileSync(output, "utf8") : "";
-  const fixtures = written.startsWith("fixtures=") ? JSON.parse(written.slice(9)) : null;
-  return { code: result.status, out: `${result.stdout}${result.stderr}`, fixtures, repo };
-}
-
 const INCOMPLETE = "::error::rust-web needs exactly one complete fixture project";
 const CONFIG = "::error::rust-web: no rust-toolchain file and no .cargo folder in or above";
 const UNPINNED = "::error::rust-web: rust-toolchain.toml must hold only [toolchain]";
@@ -266,48 +155,17 @@ function toolchain(channel) {
   return `[toolchain]\nchannel = ${channel}\ncomponents = ["clippy"]\n`;
 }
 
-/** Writes an executable `name` into `bin` running `body` under bash. */
-function fake(bin, name, body) {
-  mkdirSync(bin, { recursive: true });
-  writeFileSync(join(bin, name), `#!/usr/bin/env bash\n${body}\n`);
-  chmodSync(join(bin, name), 0o755);
-}
-
-/**
- * Runs step `script` as Actions runs `shell: bash` (`-eo pipefail`) in a workspace holding the
- * fixture `rust-web`, with `RUNNER_TEMP` and `bin` (first on PATH) in a temp folder. Every fake
- * appends `<name> <args>`, its cwd, `CARGO_HOME` and `CARGO_TARGET_DIR`, tab-separated, to a log.
- */
-function runStep(script, setup, env = {}) {
-  const root = temp();
-  const workspace = join(root, "workspace");
-  const runnerTemp = join(root, "runner");
-  const bin = join(root, "bin");
-  write(workspace, { [`${RUST}/rust-toolchain.toml`]: TOOLCHAIN, [`${RUST}/Cargo.lock`]: "" });
-  mkdirSync(runnerTemp);
-  mkdirSync(bin);
-  const log = join(root, "calls.log");
-  const record = `printf '%s\\t%s\\t%s\\t%s\\n' "$(basename "$0") $*" "$PWD" "\${CARGO_HOME-}" "\${CARGO_TARGET_DIR-}" >> "${log}"`;
-  setup({ bin, runnerTemp, record });
-  const result = spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", script], {
-    cwd: workspace,
-    env: {
-      PATH: [bin, dirname(process.execPath), process.env.PATH ?? ""].join(delimiter),
-      HOME: root,
-      RUNNER_TEMP: runnerTemp,
-      GITHUB_WORKSPACE: workspace,
-      FIXTURE: "rust-web",
-      ...env,
+function runStep(script, setup, env) {
+  return runFixtureStep(
+    {
+      fixture: "rust-web",
+      files: { [`${RUST}/rust-toolchain.toml`]: TOOLCHAIN, [`${RUST}/Cargo.lock`]: "" },
+      variables: ["CARGO_HOME", "CARGO_TARGET_DIR"],
     },
-    encoding: "utf8",
-  });
-  const calls = existsSync(log)
-    ? readFileSync(log, "utf8")
-        .split("\n")
-        .filter(Boolean)
-        .map((line) => line.split("\t"))
-    : [];
-  return { code: result.status, out: `${result.stdout}${result.stderr}`, calls, workspace, root };
+    script,
+    setup,
+    env,
+  );
 }
 
 /** The smoke step for TOOL=cargo with fake `rustc`, `cargo` and `node`. */

@@ -46,12 +46,6 @@
     "tools/identity/agent-session.test.mjs": {
       "max-lines": 1
     },
-    "tools/lib/sh.mjs": {
-      "complexity": 1
-    },
-    "tools/promote.mjs": {
-      "aletha/no-swallowed-catch": 1
-    },
     "tools/setup/github.test.mjs": {
       "max-lines": 1
     },
@@ -114,9 +108,6 @@
     "tools/identity/agent-session.test.mjs": {
       "max-lines": [661]
     },
-    "tools/lib/sh.mjs": {
-      "complexity": [11]
-    },
     "tools/setup/github.test.mjs": {
       "max-lines": [925]
     },
@@ -135,6 +126,7 @@
   },
   "cleared": [
     "aletha/no-imperative-timers",
+    "complexity",
     "max-depth",
     "max-lines-per-function",
     "max-params"

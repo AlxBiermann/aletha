@@ -224,6 +224,21 @@ more section below, with `- **Shown in:** #<ticket>`.
   use `stat` on both paths and compare device and inode only when both lookups succeeded.
 - **Shown in:** #1015
 
+## Classify how a child ended apart from what it printed
+
+- **Smell:** `complexity` 11 in a synchronous runner that reads the child's streams, picks the
+  exit status for a timeout, a spawn error or a signal, and builds the message in one function. A
+  catch around `realpathSync` keeps the unresolved path for any failure, so a bug reads as a path
+  that does not exist.
+- **Recipe:** let one pure function map the spawn result to `[code, note]` in the order of the old
+  arms (a timeout before any other spawn error), and one assembler build
+  `{ code, stdout, stderr, out }` from both streams and the note. Share the assembler with the
+  asynchronous runner so stream order and separators stay identical, and keep the timeout note on
+  its own line even when nothing was printed. Keep the path fallback only for the codes of a path
+  that cannot resolve (`ENOENT`, `ENOTDIR`, `ELOOP`, `EACCES`, `ENAMETOOLONG`, and
+  `ERR_INVALID_ARG_VALUE` for a NUL byte) and rethrow the rest.
+- **Shown in:** #1035
+
 ## Keep the meaning of a failed probe with its caller
 
 - **Smell:** several callers catch the same lookup failure but need different answers. A catch
