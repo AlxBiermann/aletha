@@ -134,6 +134,15 @@ keep the app and smoke contract but use [native manifests](#fixtures-outside-jav
   Download can fill in a missing checksum or succeed without writing it. Before smoke, the step
   requires every downloaded module's archive and `go.mod` checksums in the original `go.sum`
   and compares both module files byte for byte with their pre-download copies.
+  Composer fixtures (#855) have a `composer.json`, a `composer.lock` and a `.php-version` that names
+  one release (`X.Y` or `X.Y.Z`), and no committed `vendor/`: Composer keeps a package such a folder
+  claims to hold. Both jobs set PHP up with the gate workflow's pinned `shivammathur/setup-php`,
+  the fixture's `.php-version`, `coverage: none`, an empty token and `fail-fast`, so a failed
+  setup is red. The smoke step starts with an empty Composer home and cache under the runner's temp
+  directory, requires `php` to be the release `.php-version` names, and runs `composer validate`,
+  because an install only warns about a lock that does not match `composer.json`. Then it runs
+  `composer install --no-interaction --no-progress --no-scripts --no-plugins` in the fixture and
+  `node smoke.mjs`.
   All paths require exit 0 and `smoke ok: <name>` as the last line
   within 10 minutes. The job runs PR code (the fixture's packages and
   `smoke.mjs`) and has nothing worth stealing: no secret, no cache, `contents: read` only, and no
@@ -163,6 +172,12 @@ keep the app and smoke contract but use [native manifests](#fixtures-outside-jav
   `ignore` directives so a local replacement or excluded folder cannot escape the audit.
   Exit 3 reports findings. Other failures, including an unavailable scanner or database, and
   exit 0 without a clean report are red without claiming a finding.
+  For Composer (#855), the job runs `composer audit --locked --abandoned=report --format=json` in the
+  fixture with an empty Composer home and without scripts or plugins: every package of
+  `composer.lock`, development ones included, checked against packagist.org's advisories; nothing is
+  installed. An advisory is red with one line each (id, package, title); abandoned packages are not.
+  Any other failure, and exit 0 without a report, is red and says there is no advisory. An advisory
+  that does not apply is ignored in the fixture's protected `composer.json` (`config.audit.ignore`).
   Since #357 a second schedule,
   `cron: "27 5 * * 0,2-6"`, covers the six days the weekly one (`17 5 * * 1`) does not: the audits
   run daily, the smokes (`fixtures`, skipped on that cron by `github.event.schedule`) weekly as
@@ -457,6 +472,45 @@ and `cargo-test` red on the axum import ([feature map](../../.agents/skills/veri
 Besides the toolchain it needs `cargo-deny` and `clippy-sarif`, which no file of the repository
 pins (`cargo install --locked cargo-deny@0.20.2 clippy-sarif@0.8.0` ran the recorded drive), and
 the network for cargo-deny's advisory database.
+
+**Go** (#844). `fixtures/reference/go-web/` is one Go module, `example.com/reference-app`, on Go
+1.27.5 and the standard library alone. `internal/web` holds the `net/http` routes and embeds
+`index.html`, `app.js` and `styles.css` in the binary, so no other path is served;
+`GET /api/health` answers `{"ok":true}` from `internal/domain`, which also holds the todo rule as a
+tested mirror of the page's (`app.js` enforces it; the server keeps no todos). golangci-lint 2.16.0
+is a `tool` of the module, as the Go preset installs it, so `go.mod` and `go.sum` list its whole
+tree. The boundary is the depguard rule `domain` in `.golangci.yml`: `internal/domain` imports
+neither `net/http` nor `internal/web`. The owner reviews `go.mod` and `go.sum`; `.golangci.yml`,
+sources and `smoke.mjs` stay agent paths. The install is `go mod download`; there is no build step,
+because the smoke starts `go run -mod=readonly ./cmd/web -addr 127.0.0.1:0` and reads
+`reference-web listening on <address>`. `go run` starts the server as its child and does not pass
+SIGTERM on, so the smoke gives both a process group of their own and signals the group. The
+`reference-go-web` driver drives the page and `/api/health` in Chromium, then runs `init` in a fresh
+copy, makes the baseline and shows `go-test`, `ratchet` and `depguard` green, then `ratchet` red on a
+function with five parameters and `depguard` red on a `net/http` import in `internal/domain`
+([feature map](../../.agents/skills/verify-aletha/features/reference-go-web.md)).
+
+**PHP** (#847). `fixtures/reference/php-web/` is a Symfony 8.2 app on PHP 8.5: FrameworkBundle,
+TwigBundle and YAML (exact versions, 30 packages in `composer.lock` and 82 for development). It
+is Symfony's skeleton without `symfony/flex` and `symfony/runtime`, both Composer plugins, because the
+CI install runs no plugin; `public/index.php` creates the kernel itself. Symfony, not Laravel,
+because its skeleton needs no Node toolchain. A controller renders `/` with Twig, PHP's built-in
+server hands out `public/app.js` and `public/styles.css`, and `GET /api/health` answers
+`{"ok":true}` from `App\Domain`, which also holds the todo rule as a tested mirror of the page's.
+`deptrac.yaml` keeps `App\Domain` from `App\Controller` and from Symfony and Twig; `psalm.xml` runs
+Psalm at level 1. The owner reviews `composer.json` and `composer.lock`; `.php-version`, `psalm.xml`,
+`deptrac.yaml`, sources and `smoke.mjs` stay agent paths. The install is
+`composer install --no-scripts`. The smoke starts `php -S 127.0.0.1:0 -t public` and reads the port
+PHP took from its line `PHP 8.5.8 Development Server (http://127.0.0.1:<port>) started`, one process.
+The app runs in Symfony's `dev` environment, so a change is live at the next request; the first
+request writes `var/` and `config/reference.php`, which the fixture's `.gitignore` names. Install it
+in a scratch copy: the root `format` and `lint` would read `vendor/` and `var/` inside this checkout.
+The `reference-php-web` driver drives the page and `/api/health` in Chromium, then runs `init` in a
+fresh copy, makes the baseline and shows `phpunit`, `ratchet`, `ratchet-exec` (PHPMD and Psalm) and
+`deptrac` green, then `ratchet-exec` red on a method with five parameters and on a wrong return
+type, and `deptrac` red on a controller and a Symfony reference in `App\Domain`
+([feature map](../../.agents/skills/verify-aletha/features/reference-php-web.md)). For the ratchet to
+judge the app alone, Aletha's own PHP rules skip Composer's `vendor/` at the root, as PHPMD does.
 
 **Local verification.** In a scratch copy, run the install above in
 `fixtures/reference/python-web/`, then `node smoke.mjs`. From the copy root run

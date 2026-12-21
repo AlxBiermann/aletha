@@ -66,7 +66,9 @@ status: verified
   docblock of PHPStan type tags only), `ast-grep/php/no-imperative-timers` (`sleep`, `usleep`,
   `time_nanosleep`, `time_sleep_until`) and `ast-grep/php/no-flake-workarounds`
   (`markTestSkipped` and `markTestIncomplete` on `$this`, `self`, `static` or `parent` outside an
-  `if`), over `.php` files; suppressions in `.php` files are counted as well. What each rule
+  `if`), over `.php` files; suppressions in `.php` files are counted as well. All three skip the
+  root's `vendor/` (rule `ignores: ["vendor/**"]`, #847: `composer install` fills it with the
+  packages' own code), which `fixtures/rules/php/vendor/` shows. What each rule
   reports and misses: `docs/architecture/stack-packs.md`, "Rules per language".
 - Go (`rules/go/`, files `.go`): `ast-grep/go/no-comments` (every comment, `//nolint` included,
   except the toolchain directives in their shape: `//go:<known name>`, `//line <file>:<line>`,
