@@ -132,8 +132,6 @@ export type SnapshotAttempt = z.infer<typeof attemptSchema>;
 /** One job of an attempt. */
 export type SnapshotJob = z.infer<typeof jobSchema>;
 
-/** A place GitHub keeps a branch's required checks in. */
-export type ProtectionSource = (typeof PROTECTION_SOURCES)[number];
 /** One status check a branch requires. */
 export type RequiredCheck = z.infer<typeof requiredCheckSchema>;
 /** What the snapshot holds of the default branch's required checks. */

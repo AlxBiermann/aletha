@@ -11,25 +11,12 @@ import { join } from "node:path";
 import { PULLS_QUERY, parseGithubSnapshot, serializeGithubSnapshot } from "@aletha/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { runFetch } from "./fetch.ts";
-import type { FetchContext, FetchOptions } from "./fetch.ts";
-import {
-  ALL_RUNS,
-  BRANCH,
-  CHECKS,
-  JOBS,
-  NOW,
-  REPO,
-  RULES,
-  RUNS,
-  TOKEN,
-  apiRun,
-  daily,
-  fixture,
-  fixtures,
-  json,
-  stubbed,
-} from "../testing/metrics-api-stub.ts";
-import type { Handler } from "../testing/metrics-api-stub.ts";
+import { metricsApi } from "../testing/index.ts";
+
+const { ALL_RUNS, BRANCH, CHECKS, JOBS, NOW, REPO, RULES, RUNS, TOKEN } = metricsApi;
+const { apiRun, daily, fixture, fixtures, json, stubbed } = metricsApi;
+type Handler = metricsApi.Handler;
+type Call = Parameters<typeof stubbed>[2];
 
 const temps: string[] = [];
 afterEach(() => {
@@ -43,7 +30,7 @@ function tempDir(): string {
 }
 
 /** Runs `metrics fetch` against the stub API in a fresh temp dir. */
-const fetchWith = (handler: Handler, options?: Partial<FetchOptions>, env?: FetchContext["env"]) =>
+const fetchWith = (handler: Handler, options?: Call["options"], env?: Call["env"]) =>
   stubbed(runFetch, handler, { dir: tempDir(), options, env });
 
 /** The snapshot in `file`, through the schema every reader uses. */

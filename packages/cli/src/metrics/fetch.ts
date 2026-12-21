@@ -82,8 +82,9 @@ export interface FetchContext {
 type Plan = SnapshotFetchPlan;
 
 /**
- * The required checks once read, the runs collected so far, the oldest day from which on they are complete (null: none), the
- * runs of the snapshot `--out` held before by id, and how many of them were reused.
+ * The runs collected so far, the oldest day from which on they are complete (null: none), the
+ * runs of the snapshot `--out` held before by id, how many of them were reused, and the required
+ * checks once they were read.
  */
 interface Progress {
   requiredChecks?: RequiredChecks;

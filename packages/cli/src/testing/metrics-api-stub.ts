@@ -4,7 +4,6 @@
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { FetchFn } from "../github/index.ts";
-import type { FetchContext, FetchOptions } from "../metrics/fetch.ts";
 
 const API = resolve(import.meta.dirname, "../../../../fixtures/metrics/api");
 export const fixture = (name: string) => readFileSync(join(API, name), "utf8");
@@ -79,16 +78,37 @@ const ANSWERS: readonly (readonly [string, string])[] = [
   [`${RUNS}/500${JOBS}`, "run-500-jobs.json"],
 ];
 
+/** The options of a call of the command: those of the drives, with any of them changed. */
+const DEFAULTS = {
+  repo: "acme/widgets",
+  since: "2026-11-01",
+  out: "snapshot.json",
+  apiUrl: "https://api.github.com",
+};
+type Options = typeof DEFAULTS & { readonly maxCalls?: string };
+type Environment = Readonly<Record<string, string | undefined>>;
+
+/** What the command reads besides its options, as this stub gives it. */
+interface StubContext {
+  readonly cwd: string;
+  readonly env: Environment;
+  readonly fetch: FetchFn;
+  readonly now: () => Date;
+  readonly wait: (ms: number) => Promise<void>;
+  readonly log: (line: string) => void;
+  readonly error: (line: string) => void;
+}
+
 /** Where the command runs, and what differs from its default call. */
 interface StubbedCall {
   readonly dir: string;
-  readonly options?: Partial<FetchOptions> | undefined;
-  readonly env?: FetchContext["env"] | undefined;
+  readonly options?: Partial<Options> | undefined;
+  readonly env?: Environment | undefined;
 }
 
 /** Runs `runFetch` in `dir` with a stub `fetch` that records every request and answers with `handler`. */
 export async function stubbed(
-  runFetch: (options: FetchOptions, context: FetchContext) => Promise<number>,
+  runFetch: (options: Options, context: StubContext) => Promise<number>,
   handler: Handler,
   { dir, options = {}, env = { GITHUB_TOKEN: TOKEN } }: StubbedCall,
 ) {
@@ -109,7 +129,7 @@ export async function stubbed(
   const out: string[] = [];
   const err: string[] = [];
   const waits: number[] = [];
-  const context: FetchContext = {
+  const context: StubContext = {
     cwd: dir,
     env,
     fetch,
@@ -121,13 +141,7 @@ export async function stubbed(
     log: (line) => out.push(line),
     error: (line) => err.push(line),
   };
-  const all = {
-    repo: "acme/widgets",
-    since: "2026-11-01",
-    out: "snapshot.json",
-    apiUrl: "https://api.github.com",
-    ...options,
-  };
+  const all = { ...DEFAULTS, ...options };
   const code = await runFetch(all, context);
   const file = join(dir, all.out);
   const calls = seen.map((s) => `${s.method} ${s.call}`);
