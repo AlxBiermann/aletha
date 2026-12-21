@@ -3,7 +3,7 @@ covers:
   - "packages/cli/src/verify-skill/install*"
   - "packages/cli/src/verify-skill/template/create-verification-skill/**"
   - "packages/verify-*/src/**"
-last_verified: 2026-12-19
+last_verified: 2026-12-21
 status: verified
 ---
 
@@ -28,9 +28,14 @@ status: verified
   (never modification times of `.venv`), a launch of the environment's interpreter instead of a
   syncing `uv run`, uvicorn on port 0 with one process and its ready line, and a route the server
   answers by itself (a health check) as a feature driven with `open` and a `snapshot` of the JSON
-  line; `SKILL.md` sends the agent there before the install runs. Since #818 `references/web.md`
-  reads list rows with the text optional, so a row without text (`- listitem [ref=e15]`) is
-  compared as `""` instead of skipped. Dotfiles and links in the template are not copied.
+  line; `SKILL.md` sends the agent there before the install runs. Since #1172 it also covers an
+  environment another tool manages: the interpreter Poetry prints with
+  `poetry env info --executable`, the read-only checks `poetry check --lock` and
+  `poetry sync --dry-run`, whose exit says nothing about a missing package, and the same three
+  questions for PDM and pip. `references/web.md` gives the function `texts(ctx, out, role)`
+  (#1172, before it #818's pattern): it returns the text of every row of a role in a snapshot,
+  `""` for one without text, also for a row with a state, a name or only children, and fails the
+  drive on a line it cannot read. Dotfiles and links in the template are not copied.
 - The references come from two places (#879): the template folder, and the verifier packages
   the CLI bundles (`VERIFIERS` in `packages/cli/src/verify-skill/verifiers.ts`), each verifier's
   `reference` written as `references/<id>.md` in UTF-8 and counted in the `installed:` line.

@@ -3,49 +3,42 @@
 import { existsSync } from "node:fs";
 import { delimiter, join } from "node:path";
 
-/** The repository's install, as `smoke.mjs` names it. */
-export const INSTALL = ["uv", "sync", "--frozen", "--no-install-workspace", "--no-build"];
+/** The repository's own install (`install` in smoke.mjs), flags included. */
+const INSTALL = ["uv", "sync", "--frozen", "--no-install-workspace", "--no-build"];
+const FIX = `run ${INSTALL.join(" ")}`;
 
-/** Read-only: checks that what the app needs is there and names the fix for anything missing. */
+/** Read-only: checks that the environment is there and matches uv.lock, and names the fix. */
 export async function doctor(ctx) {
-  const install = INSTALL.join(" ");
-  const onPath = (process.env.PATH ?? "")
-    .split(delimiter)
-    .some((dir) => dir && existsSync(join(dir, "uv")));
-  if (!onPath) ctx.fail("uv is not on PATH; install uv (https://docs.astral.sh/uv/), then run " + install);
-  for (const entry of [".venv/bin/python", ".venv/bin/uvicorn"]) {
-    if (!existsSync(join(ctx.root, entry))) ctx.fail(`${entry} is missing; run ${install}`);
+  const path = (process.env.PATH ?? "").split(delimiter);
+  if (!path.some((folder) => folder && existsSync(join(folder, "uv")))) {
+    ctx.fail("uv is not on the PATH; install it (https://docs.astral.sh/uv/) and add it to the PATH");
+  }
+  for (const file of [".venv/bin/python", ".venv/bin/uvicorn"]) {
+    if (!existsSync(join(ctx.root, file))) ctx.fail(`${file} is missing; ${FIX}`);
   }
   const { out } = await ctx.run("sh", ["-c", '"$@"; echo "exit: $?"', "sh", ...INSTALL, "--check"], {
     label: "the environment matches uv.lock",
     includes: ["exit: "],
   });
-  if (!out.includes("exit: 0")) ctx.fail(`the environment is outdated; run ${install}`);
+  if (!out.includes("exit: 0")) ctx.fail(`the environment does not match uv.lock; ${FIX}`);
+}
+
+/** Starts uvicorn with the arguments of smoke.mjs on a free port; the app keeps no data. */
+export async function launch(ctx) {
+  const args = ["-B", "-m", "uvicorn", "reference_app.web:app"];
+  args.push("--host", "127.0.0.1", "--port", "0", "--workers", "1");
+  args.push("--no-use-colors", "--no-access-log");
+  const server = await ctx.start(".venv/bin/python", args, {
+    ready: /Uvicorn running on (http:\/\/127\.0\.0\.1:[1-9]\d*) /,
+  });
+  return { url: server.match[1], stop: server.stop };
 }
 
 /**
- * Starts the app through the runner (`ctx.start`, which owns the process) and resolves to its URL
- * and the `stop()` of what it started. Same command as `smoke.mjs`: one uvicorn worker, no
- * reloader, a free port, no bytecode written into the checkout.
+ * The `aletha drive web` calls of one run, all in the run's session:
+ * `await web(label, [action, ...args], expect)`, resolving to `{ code, out }`.
  */
-export async function launch(ctx) {
-  const server = await ctx.start(
-    join(ctx.root, ".venv/bin/python"),
-    [
-      "-B",
-      "-m",
-      "uvicorn",
-      "reference_app.web:app",
-      "--host",
-      "127.0.0.1",
-      "--port",
-      "0",
-      "--workers",
-      "1",
-      "--no-use-colors",
-      "--no-access-log",
-    ],
-    { ready: /Uvicorn running on (http:\/\/127\.0\.0\.1:[1-9]\d*)/, timeout: 30 },
-  );
-  return { url: server.match[1], stop: server.stop };
+export function browser(ctx) {
+  return (label, args, expect = {}) =>
+    ctx.aletha(["drive", "web", ...args, "--session", ctx.session], { label, ...expect });
 }

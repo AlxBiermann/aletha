@@ -1,0 +1,215 @@
+{
+  "schema": 1,
+  "issue": 1195,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The root workspace contains neither fixture",
+      "command": "pnpm ls -r --depth -1 --json | node -e 'const p = JSON.parse(require(\"node:fs\").readFileSync(0, \"utf8\")); const f = p.filter((x) => x.path.includes(\"/fixtures/\")).length; console.log(\"projects: \" + p.length + \", under fixtures/: \" + f); process.exit(f === 0 && p.length > 1 ? 0 : 1)'",
+      "expectExit": 0,
+      "expectOutput": "under fixtures/: 0$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1195/P1.txt",
+      "sourceHash": "99b79e588773434684a4d92f9d3b285ac90de403923ba3de285e5a44625e4304",
+      "changeHash": "99c2585758b3f90d48d2134ffc8f58fc9331e7babd0a40380def4a9c3578a170"
+    },
+    {
+      "id": "P2",
+      "claim": "The manifests and lockfiles of go-web and php-web need the owner",
+      "command": "node tools/gate/checks/protected-paths.mjs --files-from <(git ls-files -co --exclude-standard fixtures/reference/go-web fixtures/reference/php-web)",
+      "expectExit": 1,
+      "expectOutput": "go-web/go\\.mod[\\s\\S]*go-web/go\\.sum[\\s\\S]*php-web/composer\\.json[\\s\\S]*php-web/composer\\.lock",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/1195/P2.txt",
+      "sourceHash": "99b79e588773434684a4d92f9d3b285ac90de403923ba3de285e5a44625e4304",
+      "changeHash": "99c2585758b3f90d48d2134ffc8f58fc9331e7babd0a40380def4a9c3578a170"
+    },
+    {
+      "id": "P3",
+      "claim": "No other file of the two fixtures is protected",
+      "command": "node tools/gate/checks/protected-paths.mjs --files-from <(git ls-files -co --exclude-standard fixtures/reference/go-web fixtures/reference/php-web | grep -vE '^fixtures/reference/(go-web/go\\.(mod|sum)|php-web/composer\\.(json|lock))$')",
+      "expectExit": 0,
+      "expectOutput": "no protected paths touched \\([1-9][0-9]* files checked\\)",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1195/P3.txt",
+      "sourceHash": "99b79e588773434684a4d92f9d3b285ac90de403923ba3de285e5a44625e4304",
+      "changeHash": "99c2585758b3f90d48d2134ffc8f58fc9331e7babd0a40380def4a9c3578a170"
+    },
+    {
+      "id": "P4",
+      "claim": "Neither fixture carries agent hints",
+      "command": "git ls-files fixtures/reference/go-web fixtures/reference/php-web | node -e 'const f = require(\"node:fs\").readFileSync(0, \"utf8\").split(\"\\n\").filter(Boolean); const bad = f.filter((p) => /\\/(AGENTS|CLAUDE)\\.md$|\\/\\.agents\\/|\\/\\.aletha\\//.test(p)); const n = (s) => f.filter((p) => p.includes(\"/\" + s + \"/\")).length; console.log(\"go-web: \" + n(\"go-web\") + \", php-web: \" + n(\"php-web\") + \", agent files: \" + bad.length); process.exit(n(\"go-web\") > 0 && n(\"php-web\") > 0 && bad.length === 0 ? 0 : 1)'",
+      "expectExit": 0,
+      "expectOutput": "go-web: [1-9][0-9]*, php-web: [1-9][0-9]*, agent files: 0$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1195/P4.txt",
+      "sourceHash": "99b79e588773434684a4d92f9d3b285ac90de403923ba3de285e5a44625e4304",
+      "changeHash": "99c2585758b3f90d48d2134ffc8f58fc9331e7babd0a40380def4a9c3578a170"
+    },
+    {
+      "id": "P5",
+      "claim": "Without Go or the Composer install both smokes fail closed",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'node=$(command -v node); PATH=/nonexistent \"$node\" fixtures/reference/go-web/smoke.mjs; go=$?; echo \"go-web exit $go\"; \"$node\" fixtures/reference/php-web/smoke.mjs; php=$?; echo \"php-web exit $php\"; [ \"$go\" = 1 ] && [ \"$php\" = 1 ] && exit 1; exit 2'",
+      "expectExit": 1,
+      "expectOutput": "^smoke failed: go-web: go unavailable; [\\s\\S]*^go-web exit 1$[\\s\\S]*^smoke failed: php-web: fixture not installed; [\\s\\S]*^php-web exit 1$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/1195/P5.txt",
+      "sourceHash": "99b79e588773434684a4d92f9d3b285ac90de403923ba3de285e5a44625e4304",
+      "changeHash": "99c2585758b3f90d48d2134ffc8f58fc9331e7babd0a40380def4a9c3578a170"
+    },
+    {
+      "id": "P6",
+      "claim": "Both new drivers keep the driver contract and have their feature maps",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs doctor",
+      "expectExit": 0,
+      "expectOutput": "^doctor: ready$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1195/P6.txt",
+      "sourceHash": "99b79e588773434684a4d92f9d3b285ac90de403923ba3de285e5a44625e4304",
+      "changeHash": "99c2585758b3f90d48d2134ffc8f58fc9331e7babd0a40380def4a9c3578a170"
+    },
+    {
+      "id": "P7",
+      "claim": "Offline init on the Go fixture generates go test, depguard and the read-only SARIF ratchet, not ESLint",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'mkdir -p .proof-bin && ln -s \"$(command -v git)\" .proof-bin/git && cd fixtures/reference/go-web && test ! -e package.json && PATH=\"$PWD/../../../.proof-bin\" \"$(command -v node)\" ../../../packages/cli/src/bin.ts init --repo acme/go-web --cli \"node ../../../packages/cli/src/bin.ts\" && jq -e \".checks | map({key:.id,value:.run}) | from_entries | .[\\\"go-test\\\"] == \\\"go test ./...\\\" and (.depguard | contains(\\\"--enable-only depguard --issues-exit-code 1\\\")) and (.ratchet | contains(\\\"go run -mod=readonly\\\") and contains(\\\"golangci-lint.sarif\\\") and contains(\\\"ratchet check --sarif\\\") and (contains(\\\"eslint\\\") | not))\" .aletha/gate.json'",
+      "expectExit": 0,
+      "expectOutput": "^build tools: go \\(go\\.mod\\)$[\\s\\S]*^true$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1195/P7.txt",
+      "sourceHash": "99b79e588773434684a4d92f9d3b285ac90de403923ba3de285e5a44625e4304",
+      "changeHash": "99c2585758b3f90d48d2134ffc8f58fc9331e7babd0a40380def4a9c3578a170"
+    },
+    {
+      "id": "P8",
+      "claim": "Offline init on the PHP fixture generates phpunit, deptrac and a ratchet of PHPMD and Psalm, not ESLint",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'mkdir -p .proof-bin && ln -s \"$(command -v git)\" .proof-bin/git && cd fixtures/reference/php-web && test ! -e package.json && PATH=\"$PWD/../../../.proof-bin\" \"$(command -v node)\" ../../../packages/cli/src/bin.ts init --repo acme/php-web --cli \"node ../../../packages/cli/src/bin.ts\" && jq -e \".checks | map({key:.id,value:.run}) | from_entries | .phpunit == \\\"vendor/bin/phpunit\\\" and (.deptrac | contains(\\\"vendor/bin/deptrac analyse --config-file=deptrac.yaml\\\")) and (.[\\\"ratchet-exec\\\"] | contains(\\\"vendor/bin/phpmd\\\") and contains(\\\"vendor/bin/psalm\\\") and contains(\\\"ratchet check --sarif\\\")) and ([.[]] | join(\\\" \\\") | contains(\\\"eslint\\\") | not)\" .aletha/gate.json'",
+      "expectExit": 0,
+      "expectOutput": "^build tools: composer \\(composer\\.json\\)$[\\s\\S]*^true$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1195/P8.txt",
+      "sourceHash": "99b79e588773434684a4d92f9d3b285ac90de403923ba3de285e5a44625e4304",
+      "changeHash": "99c2585758b3f90d48d2134ffc8f58fc9331e7babd0a40380def4a9c3578a170"
+    },
+    {
+      "id": "P9",
+      "claim": "Both real drivers refuse a missing toolchain with the remedy",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'node=$(command -v node); drive=.agents/skills/verify-aletha/scripts/drive.mjs; PATH=/nonexistent \"$node\" $drive reference-go-web 2>&1; go=$?; echo \"go-web exit $go\"; PATH=/nonexistent \"$node\" $drive reference-php-web 2>&1; php=$?; echo \"php-web exit $php\"; [ \"$go\" = 1 ] && [ \"$php\" = 1 ] && exit 1; exit 2'",
+      "expectExit": 1,
+      "expectOutput": "go-web doctor: .*go unavailable.*go mod download[\\s\\S]*^go-web exit 1$[\\s\\S]*php-web doctor: .*php unavailable.*composer install --no-scripts[\\s\\S]*^php-web exit 1$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/1195/P9.txt",
+      "sourceHash": "99b79e588773434684a4d92f9d3b285ac90de403923ba3de285e5a44625e4304",
+      "changeHash": "99c2585758b3f90d48d2134ffc8f58fc9331e7babd0a40380def4a9c3578a170"
+    },
+    {
+      "id": "P10",
+      "claim": "The generated Go, Rust and PHP skills are valid and every feature is verified",
+      "command": "for f in go-web rust-web php-web; do node packages/cli/src/bin.ts verify lint fixtures/verify-generated/$f/verify-* --require-verified || exit 1; done",
+      "expectExit": 0,
+      "expectOutput": "^(?:verify lint ok: verify-[a-z0-9-]+ \\(([4-6]) feature\\(s\\), \\1 verified\\)\\n?){3}",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1195/P10.txt",
+      "sourceHash": "99b79e588773434684a4d92f9d3b285ac90de403923ba3de285e5a44625e4304",
+      "changeHash": "99c2585758b3f90d48d2134ffc8f58fc9331e7babd0a40380def4a9c3578a170"
+    },
+    {
+      "id": "P11",
+      "claim": "The three skills name no driver, map or folder of this repository",
+      "command": "d=$(ls -d fixtures/verify-generated/{go-web,rust-web,php-web}/verify-*); h=$(grep -rnE 'verify-aletha|reference-(vite-react|next|electron|python-web|go-web|rust-web|php-web)|drive-(web|electron)|drive\\.mjs|verify-generated' $d | wc -l | tr -d ' '); n=$(echo \"$d\" | wc -l | tr -d ' '); echo \"folders: $n, hints: $h\"; [ \"$n\" = 3 ] && [ \"$h\" = 0 ]",
+      "expectExit": 0,
+      "expectOutput": "^folders: 3, hints: 0$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1195/P11.txt",
+      "sourceHash": "99b79e588773434684a4d92f9d3b285ac90de403923ba3de285e5a44625e4304",
+      "changeHash": "99c2585758b3f90d48d2134ffc8f58fc9331e7babd0a40380def4a9c3578a170"
+    },
+    {
+      "id": "P12",
+      "claim": "A change after the recorded run is refused for each of the three skills",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'for f in go-web rust-web php-web; do d=$(echo fixtures/verify-generated/$f/verify-*); printf \"// changed\\n\" >> $d/app.mjs; out=$(node packages/cli/src/bin.ts verify lint $d --require-verified 2>&1); s=$?; echo \"$out\"; echo \"$out\" | grep -q \"status verified without a recorded passing run\" || exit 2; echo \"$f exit $s\"; [ $s = 1 ] || exit 2; done; exit 1'",
+      "expectExit": 1,
+      "expectOutput": "go-web exit 1[\\s\\S]*rust-web exit 1[\\s\\S]*php-web exit 1",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/1195/P12.txt",
+      "sourceHash": "99b79e588773434684a4d92f9d3b285ac90de403923ba3de285e5a44625e4304",
+      "changeHash": "99c2585758b3f90d48d2134ffc8f58fc9331e7babd0a40380def4a9c3578a170"
+    },
+    {
+      "id": "P13",
+      "claim": "The row reader of references/web.md returns all five measured rows and fails the driver on a row it cannot read",
+      "command": "node --input-type=module -e '\nimport { readFileSync } from \"node:fs\";\nconst guide = readFileSync(\"packages/cli/src/verify-skill/template/create-verification-skill/references/web.md\", \"utf8\");\nconst block = [...guide.matchAll(/^ *```js\\n([\\s\\S]*?)^ *```$/gm)].map((m) => m[1]).find((code) => code.includes(\"function texts(\"));\nconst { texts } = await import(\"data:text/javascript,\" + encodeURIComponent(block));\nconst ctx = { fail(message) { throw new Error(message); } };\nconst rows = [\"- list [ref=e3]:\", \"  - listitem [ref=e4]: Plain\", \"  - listitem [ref=e5]\", \"  - listitem [ref=e6] [cursor=pointer]: Clickable\", \"  - listitem [ref=e7]:\", \"    - text: Child\", \"    - button \\\"Delete\\\" [ref=e8]\", \"  - listitem \\\"named\\\" [ref=e9]: Titled\"];\nconsole.log(\"rows: \" + JSON.stringify(texts(ctx, rows.join(\"\\n\") + \"\\n\", \"listitem\")));\ntry { texts(ctx, [...rows, \"  - listitem <new shape> Buy milk\"].join(\"\\n\"), \"listitem\"); console.log(\"skipped\"); process.exitCode = 1; }\ncatch (error) { console.log(\"refused: \" + error.message); }\n'",
+      "expectExit": 0,
+      "expectOutput": "^rows: \\[\"Plain\",\"\",\"Clickable\",\"Child\",\"Titled\"\\]$[\\s\\S]*^refused: cannot read the snapshot line:   - listitem <new shape> Buy milk$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1195/P13.txt",
+      "sourceHash": "99b79e588773434684a4d92f9d3b285ac90de403923ba3de285e5a44625e4304",
+      "changeHash": "99c2585758b3f90d48d2134ffc8f58fc9331e7babd0a40380def4a9c3578a170"
+    },
+    {
+      "id": "P14",
+      "claim": "The four skills with the old row pattern are generated again, verified, and read no row that way",
+      "command": "for f in vite-react next electron python-web; do node packages/cli/src/bin.ts verify lint fixtures/verify-generated/$f/verify-* --require-verified || exit 1; done; n=$(grep -rnE 'matchAll\\(.*listitem \\\\\\[ref=' fixtures/verify-generated | wc -l | tr -d ' '); echo \"old pattern: $n\"; [ \"$n\" = 0 ]",
+      "expectExit": 0,
+      "expectOutput": "^(?:verify lint ok: verify-[a-z0-9-]+ \\(([3-6]) feature\\(s\\), \\1 verified\\)\\n?){4}old pattern: 0$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1195/P14.txt",
+      "sourceHash": "99b79e588773434684a4d92f9d3b285ac90de403923ba3de285e5a44625e4304",
+      "changeHash": "99c2585758b3f90d48d2134ffc8f58fc9331e7babd0a40380def4a9c3578a170"
+    },
+    {
+      "id": "P15",
+      "claim": "The generator is installed whole and names its references",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs verify-install",
+      "expectExit": 0,
+      "expectOutput": "^drive verify-install: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1195/P15.txt",
+      "sourceHash": "99b79e588773434684a4d92f9d3b285ac90de403923ba3de285e5a44625e4304",
+      "changeHash": "99c2585758b3f90d48d2134ffc8f58fc9331e7babd0a40380def4a9c3578a170"
+    },
+    {
+      "id": "P16",
+      "claim": "The Composer discovery, install, smoke and audit scripts accept the fixture and refuse every broken one",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ci/fixtures-php.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1195/P16.txt",
+      "sourceHash": "99b79e588773434684a4d92f9d3b285ac90de403923ba3de285e5a44625e4304",
+      "changeHash": "99c2585758b3f90d48d2134ffc8f58fc9331e7babd0a40380def4a9c3578a170"
+    },
+    {
+      "id": "P17",
+      "claim": "setup-php has the gate workflow's pin in both jobs and every action stays pinned",
+      "command": "grep -cE 'shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2\\.40\\.0' .github/workflows/fixtures.yml && pnpm gate --only actions-pinned",
+      "expectExit": 0,
+      "expectOutput": "^2$[\\s\\S]*^✔ actions-pinned$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1195/P17.txt",
+      "sourceHash": "99b79e588773434684a4d92f9d3b285ac90de403923ba3de285e5a44625e4304",
+      "changeHash": "99c2585758b3f90d48d2134ffc8f58fc9331e7babd0a40380def4a9c3578a170"
+    },
+    {
+      "id": "P18",
+      "claim": "An unpinned setup-php is refused",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'sed -i.bak -E \"s/setup-php@[0-9a-f]{40}/setup-php@v1/\" .github/workflows/fixtures.yml && pnpm gate --only actions-pinned'",
+      "expectExit": 1,
+      "expectOutput": "fixtures\\.yml:[0-9]+: .*setup-php@v1",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/1195/P18.txt",
+      "sourceHash": "99b79e588773434684a4d92f9d3b285ac90de403923ba3de285e5a44625e4304",
+      "changeHash": "99c2585758b3f90d48d2134ffc8f58fc9331e7babd0a40380def4a9c3578a170"
+    },
+    {
+      "id": "P19",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1195/P19.txt",
+      "sourceHash": "99b79e588773434684a4d92f9d3b285ac90de403923ba3de285e5a44625e4304",
+      "changeHash": "99c2585758b3f90d48d2134ffc8f58fc9331e7babd0a40380def4a9c3578a170"
+    }
+  ]
+}

@@ -2,11 +2,11 @@
   "schema": 1,
   "feature": "dark-mode",
   "verdict": "ok",
-  "date": "2026-12-19",
+  "date": "2026-12-21",
   "aletha": "0.1.0",
   "files": {
-    "app.mjs": "01f3a3ce17edd3c9c7cea98a6da18cbbe8b9f013eb530da9ad562aebb6ca826a",
-    "drivers/dark-mode.mjs": "26c0d98ad9ae3065e2ac3fa14d5740f356ef8a5a62f4ac29913c052a870a515e",
-    "features/dark-mode.md": "64d9bb3ff65eed2a75300bc7927168bcea5956002231e1c8e72fec55db1bfed7"
+    "app.mjs": "dc82b0b2f6122a96987d8a353761fa91dcd6060bfb501f3f34c176df9f15e0c2",
+    "drivers/dark-mode.mjs": "ab7619e3f502f945d89edf6155e22fa7e3c307f2d35a5d3ed1225bb6be0da188",
+    "features/dark-mode.md": "357dcfa945b759e88c0adb6c0444ede93ebeceb1c5c33e60e4833dd31c08f5a2"
   }
 }

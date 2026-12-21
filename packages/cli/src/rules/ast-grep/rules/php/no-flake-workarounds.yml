@@ -6,6 +6,7 @@ message: >-
   cannot run on a platform states the condition with PHPUnit's attribute
   (`#[RequiresOperatingSystemFamily('Linux')]`, `#[RequiresPhpExtension('intl')]`) or skips inside
   an `if` on that condition; a test that is wrong is deleted, with the reason in the commit message.
+ignores: ["vendor/**"]
 utils:
   skip-name:
     regex: "(?i)^mark(?:TestSkipped|TestIncomplete)$"

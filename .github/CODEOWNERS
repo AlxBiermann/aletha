@@ -35,6 +35,10 @@
 /fixtures/reference/*/rust-toolchain.toml @AlxBiermann
 /fixtures/reference/*/rust-toolchain @AlxBiermann
 /fixtures/**/.cargo/** @AlxBiermann
+/fixtures/reference/*/go.mod @AlxBiermann
+/fixtures/reference/*/go.sum @AlxBiermann
+/fixtures/reference/*/composer.json @AlxBiermann
+/fixtures/reference/*/composer.lock @AlxBiermann
 **/pnpm-workspace.yaml @AlxBiermann
 **/.gitattributes @AlxBiermann
 /.nvmrc @AlxBiermann

@@ -52,8 +52,8 @@ const LANGUAGES = [
   {
     name: "PHP",
     fixture: "rules/php",
-    findings: 12,
-    files: 3,
+    findings: 15,
+    files: 4,
     timers: 5,
     file: "timers.php",
     rule: "ast-grep/php/no-imperative-timers",

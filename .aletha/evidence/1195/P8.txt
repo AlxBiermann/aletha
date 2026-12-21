@@ -1,0 +1,29 @@
+stack: none (no package.json)
+package manager: none (no package.json)
+typescript: no
+build tools: composer (composer.json)
+harness: none
+ci: none
+created: .agents/skills/create-verification-skill
+created: .aletha/policy.json
+created: .aletha/gate.json
+created: .aletha/corrections.jsonl
+created: .aletha/ratchet/phpmd.yml
+created: AGENTS.md
+updated: .gitignore
+created: .aletha/installed.json
+init: 7 created, 1 updated, 0 kept
+next:
+1. Install phpmd with `composer require --dev phpmd/phpmd:^3` (pinned in `composer.lock`) and psalm with `composer require --dev vimeo/psalm` (pinned in `composer.lock`) (init changes no manifest), then create the baseline and commit .aletha/baseline.json:
+   rm -rf .aletha/.cache/ratchet-phpmd && mkdir -p .aletha/.cache/ratchet-phpmd && ( root=$(pwd -P) && if printf '%s' "$root" | grep -Eiq '/(\.git|\.svn|cvs|\.bzr|\.hg|sccs)'; then echo "phpmd would skip every file: a folder of $root starts with .git, .svn, CVS, .bzr, .hg or SCCS" >&2; exit 1; fi && cd .aletha/ratchet && { GITHUB_ACTIONS=false "$root/vendor/bin/phpmd" analyze --ruleset phpmd.yml --strict --quiet --ignore-violations-on-exit --exclude "node_modules/*" --exclude "$root/vendor/*" --exclude "$root/dist/*" --exclude "$root/build/*" --exclude "$root/out/*" --exclude "$root/.next/*" --exclude "$root/.angular/*" --exclude "$root/.nuxt/*" --exclude "$root/.output/*" --exclude "$root/.vinxi/*" --exclude "$root/coverage/*" --exclude "$root/.aletha/*" --reportfile-sarif "$root/.aletha/.cache/ratchet-phpmd/phpmd.sarif" --reportfile-text "$root/.aletha/.cache/ratchet-phpmd/phpmd.txt" "$root" || { status=$?; awk 'index($0, "\t-\t")' "$root/.aletha/.cache/ratchet-phpmd/phpmd.txt" >&2; exit "$status"; }; } ) && rm -rf .aletha/.cache/ratchet-psalm && mkdir -p .aletha/.cache/ratchet-psalm && ( { vendor/bin/psalm --no-progress --no-cache --ignore-baseline --report-show-info=false --output-format=count --report=.aletha/.cache/ratchet-psalm/psalm.sarif || [ "$?" -eq 2 ]; } ) && rm -rf .aletha/.cache/ratchet-aletha-rules && mkdir -p .aletha/.cache/ratchet-aletha-rules && ( node ../../../packages/cli/src/bin.ts rules --out .aletha/.cache/ratchet-aletha-rules/aletha-rules.sarif ) && node ../../../packages/cli/src/bin.ts ratchet update --init --sarif .aletha/.cache/ratchet-phpmd/*.sarif .aletha/.cache/ratchet-psalm/*.sarif .aletha/.cache/ratchet-aletha-rules/*.sarif
+2. Run the `create-verification-skill` skill in your harness: it writes .agents/skills/verify-<app> and drives the app once. Then check the result:
+   node ../../../packages/cli/src/bin.ts verify lint .agents/skills/verify-<app> --require-verified
+3. No harness is wired, so nothing holds a session on a red gate. Wire one (claude, omp, cursor, codex):
+   node ../../../packages/cli/src/bin.ts init --harness <name>
+4. No GitHub Actions workflow was found, so none was written. The required checks aletha/guardrails, aletha/evidence and aletha/feature-map need this workflow as .github/workflows/aletha.yml:
+   node ../../../packages/cli/src/bin.ts gate workflow --cli 'node ../../../packages/cli/src/bin.ts' --root .
+5. Commit what init wrote:
+   git add .agents/skills/create-verification-skill .aletha/policy.json .aletha/gate.json .aletha/corrections.jsonl .aletha/ratchet/phpmd.yml AGENTS.md .gitignore .aletha/installed.json && git commit -m "chore: set up aletha"
+6. Run the gate. Until the baseline and the verify skill exist, ratchet, feature-map and map-drift are red, each with its fix:
+   node ../../../packages/cli/src/bin.ts gate run
+true

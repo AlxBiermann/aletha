@@ -1,0 +1,4 @@
+smoke failed: go-web: go unavailable; install Go and run go mod download in fixtures/reference/go-web
+go-web exit 1
+smoke failed: php-web: fixture not installed; run composer install --no-scripts in fixtures/reference/php-web
+php-web exit 1
