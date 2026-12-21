@@ -2,6 +2,7 @@ import { scheduler } from "node:timers/promises";
 import { initialPolicy, readChoice, type Policy } from "@aletha/core";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { decide, decider } from "./index.ts";
+import { lettersOf } from "./usage.ts";
 import type { DispatchUsage } from "./usage.ts";
 
 // Synthetic, inline and offline: no server, no key, no model. Every marker is inert text.
@@ -372,6 +373,35 @@ describe.each(paths)("dispatch races: %s", (provider, configured) => {
     } finally {
       process.off("unhandledRejection", unhandled);
     }
+  });
+});
+
+describe.each(paths)("private text of the invocation: %s", (provider, configured) => {
+  const withheld = ["An Earlier sentence of a turn.", ""].map(lettersOf);
+  const said = "kev-earlier-sentence";
+
+  /** What is recorded of a reply that names `model`, and that the advice stays. */
+  async function recorded(model: string, texts: readonly string[], asked = configured) {
+    const seen: DispatchUsage[] = [];
+    const ask = decider((usage) => seen.push(usage), texts);
+    const result = await ask(asked, env, request, stub(json({ ...reply, model })));
+    if (provider === "local") expect(result).toMatchObject({ answers, model });
+    return seen;
+  }
+
+  it("a model ID that repeats an earlier request of the invocation is unknown", async () => {
+    expect(await recorded(said, [])).toStrictEqual([{ ...measured(provider), model: said }]);
+    expect(await recorded(said, withheld)).toStrictEqual([unknown(provider)]);
+    expect(await recorded(MODEL, withheld)).toStrictEqual([measured(provider)]);
+  });
+
+  it("an earlier request that quotes the policy's model name hides nothing", async () => {
+    const { decisionModel } = configured;
+    if (decisionModel === undefined) throw new Error("expected a model");
+    const named = { ...configured, decisionModel: { ...decisionModel, model: said } } as Policy;
+    expect(await recorded(said, withheld, named)).toStrictEqual([
+      { ...measured(provider), model: said },
+    ]);
   });
 });
 

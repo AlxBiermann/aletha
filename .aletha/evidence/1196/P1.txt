@@ -1,0 +1,33 @@
+
+ RUN  v5.1.0 /Users/alexanderbiermann/Develop/trellis-worktrees/1196
+
+ ✓ |spawning| packages/cli/src/correct/transcript-screen.test.ts > per turn local dispatch > asks each new turn once and a class once after a clear yes, byte for byte 344ms
+ ✓ |spawning| packages/cli/src/correct/transcript-screen.test.ts > per turn local dispatch > sends no class request without a class to offer, yet returns the signal 231ms
+ ✓ |spawning| packages/cli/src/correct/transcript-screen.test.ts > per turn local dispatch > counts a turn too large to send as unavailable, never as a no 233ms
+ ✓ |spawning| packages/cli/src/correct/transcript-screen.test.ts > no transcript egress > reaches only the approved listener, whatever proxy or key the environment names 248ms
+ ✓ |spawning| packages/cli/src/correct/transcript-screen.test.ts > no transcript egress > a hosted provider asks nobody 143ms
+ ✓ |spawning| packages/cli/src/correct/transcript-screen.test.ts > no transcript egress > missing consent asks nobody 108ms
+ ✓ |spawning| packages/cli/src/correct/transcript-screen.test.ts > no transcript egress > follows no redirect of the screen step 251ms
+ ✓ |spawning| packages/cli/src/correct/transcript-screen.test.ts > no transcript egress > follows no redirect of the class step 251ms
+ ✓ |spawning| packages/cli/src/correct/transcript-screen.test.ts > no transcript egress > keeps the destination, model and queue it checked when the files change meanwhile 258ms
+ ✓ |spawning| packages/cli/src/correct/transcript-screen.test.ts > no transcript egress > shows no answering model ID that holds the text of its request 262ms
+ ✓ |spawning| packages/cli/src/correct/transcript-screen.test.ts > no transcript egress > shows no answering model ID that holds a piece of another turn 315ms
+ ✓ |spawning| packages/cli/src/correct/transcript-screen.test.ts > no transcript egress > shows no answering model ID that holds a queued note 308ms
+ ✓ |spawning| packages/cli/src/correct/transcript-screen.test.ts > no transcript egress > shows no answering model ID that holds a host 254ms
+ ✓ |spawning| packages/cli/src/correct/transcript-screen.test.ts > no transcript egress > shows no answering model ID that holds a line break 265ms
+ ✓ |spawning| packages/cli/src/correct/transcript-screen.test.ts > separate transcript failures > on the screen step > HTTP failure leaves the neighbouring signal 263ms
+ ✓ |spawning| packages/cli/src/correct/transcript-screen.test.ts > separate transcript failures > on the screen step > invalid JSON leaves the neighbouring signal 372ms
+ ✓ |spawning| packages/cli/src/correct/transcript-screen.test.ts > separate transcript failures > on the screen step > missing answer leaves the neighbouring signal 309ms
+ ✓ |spawning| packages/cli/src/correct/transcript-screen.test.ts > separate transcript failures > on the screen step > wrong type leaves the neighbouring signal 279ms
+ ✓ |spawning| packages/cli/src/correct/transcript-screen.test.ts > separate transcript failures > on the screen step > timeout leaves the neighbouring signal 299ms
+ ✓ |spawning| packages/cli/src/correct/transcript-screen.test.ts > separate transcript failures > on the class step > HTTP failure leaves the neighbouring signal 329ms
+ ✓ |spawning| packages/cli/src/correct/transcript-screen.test.ts > separate transcript failures > on the class step > invalid JSON leaves the neighbouring signal 300ms
+ ✓ |spawning| packages/cli/src/correct/transcript-screen.test.ts > separate transcript failures > on the class step > missing answer leaves the neighbouring signal 265ms
+ ✓ |spawning| packages/cli/src/correct/transcript-screen.test.ts > separate transcript failures > on the class step > wrong type leaves the neighbouring signal 408ms
+ ✓ |spawning| packages/cli/src/correct/transcript-screen.test.ts > separate transcript failures > on the class step > timeout leaves the neighbouring signal 463ms
+
+ Test Files  1 passed (1)
+      Tests  24 passed (24)
+   Start at  00:03:48
+   Duration  7.67s (tests 90%, transform 6%, import 5%)
+

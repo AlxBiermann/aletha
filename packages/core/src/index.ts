@@ -118,6 +118,7 @@ export type {
   AddedReview,
   CollectResult,
   CollectScope,
+  CollectedCommit,
   CommitHistory,
   UntaggedCollectResult,
 } from "./correction-collect.ts";
@@ -145,8 +146,11 @@ export {
 export type { CorrectionPullsPage, PagedPull } from "./correction-github-api.ts";
 export * from "./correction-github-context.ts";
 export * from "./correction-screen-request.ts";
+export * from "./correction-screen-result.ts";
 export * from "./correction-transcript.ts";
 export * from "./correction-transcript-advice.ts";
+export * from "./correction-transcript-labels.ts";
+export * from "./correction-transcript-replay.ts";
 export * from "./decision.ts";
 export { ElectronBoundariesError, electronBoundaries } from "./electron-boundaries.ts";
 export type { ElectronBoundaryRule, ElectronLayout } from "./electron-boundaries.ts";

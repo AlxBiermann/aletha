@@ -1,7 +1,8 @@
 // The `--github <snapshot>` input of `aletha correct collect`: reads the snapshot of `correct
 // fetch` and the agent branch prefix of the policy, and checks both before git history is read.
-// A private capture (`fetch --with-review-context`, schema 2) is read as metadata only: its
-// texts are checked by the strict envelope reader and never queued, printed or sent.
+// A private capture (`fetch --with-review-context`, schema 2) gives the same entries; its texts are
+// checked by the strict envelope reader, never queued or printed, and handed back only as
+// candidates of an optional screening (`screen.ts`), for a compared repository.
 // Offline; refusals are returned as lines, so `correct.ts` decides how to fail.
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -9,9 +10,14 @@ import {
   CorrectionSnapshotError,
   parseCorrectionScreening,
   parseCorrectionSnapshot,
-  snapshotCorrections,
+  screeningCandidates,
 } from "@aletha/core";
-import type { Correction, CorrectionSnapshot } from "@aletha/core";
+import type {
+  Correction,
+  CorrectionScreening,
+  CorrectionSnapshot,
+  PullCandidates,
+} from "@aletha/core";
 import { DEFAULT_POLICY_PATH, readPolicyFile } from "../policy/index.ts";
 
 const COMMAND = "correct collect";
@@ -26,6 +32,8 @@ export interface OriginRepo {
 export interface GithubSignals {
   readonly line: string;
   readonly entries: readonly Correction[];
+  /** Review starts with their captured text; none without a capture or a GitHub `origin`. */
+  readonly pulls: readonly PullCandidates[];
 }
 
 /** A refusal: its lines go to stderr; nothing has been written. */
@@ -73,12 +81,12 @@ const isEnvelope = (input: unknown) =>
   typeof input === "object" && input !== null && "schema" in input && input.schema === 2;
 
 /**
- * The snapshot of a screening envelope, checked by the strict reader under `branchPrefix`, or
+ * The screening envelope, checked by the strict reader under `branchPrefix`, or
  * the refusal naming key paths (unknown keys masked), never a text.
  */
-function envelopeSnapshot(input: unknown, file: string, since: string, branchPrefix: string) {
+function readEnvelope(input: unknown, file: string, since: string, branchPrefix: string) {
   try {
-    return parseCorrectionScreening(input, branchPrefix).snapshot;
+    return parseCorrectionScreening(input, branchPrefix);
   } catch (error) {
     if (!(error instanceof CorrectionSnapshotError)) throw error;
     throw new Refusal([
@@ -98,9 +106,9 @@ function syntaxReason(error: unknown): string {
 
 /**
  * The snapshot `file` (from the cwd): schema 1 checked by `parseCorrectionSnapshot`, a schema-2
- * envelope by `parseCorrectionScreening` under the policy of `root`, whose texts are dropped.
+ * envelope with its contexts by `parseCorrectionScreening` under the policy of `root`.
  */
-function readSnapshot(file: string, since: string, root: string): CorrectionSnapshot {
+function readSnapshot(file: string, since: string, root: string): CorrectionScreening {
   let text: string;
   try {
     text = readFileSync(resolve(file), "utf8");
@@ -121,9 +129,9 @@ function readSnapshot(file: string, since: string, root: string): CorrectionSnap
       `fix: write it again with \`aletha correct fetch --since ${since} --out ${file}\``,
     ]);
   }
-  if (isEnvelope(input)) return envelopeSnapshot(input, file, since, agentBranchPrefix(root));
+  if (isEnvelope(input)) return readEnvelope(input, file, since, agentBranchPrefix(root));
   try {
-    return parseCorrectionSnapshot(input);
+    return { snapshot: parseCorrectionSnapshot(input), contexts: [] };
   } catch (error) {
     if (!(error instanceof CorrectionSnapshotError)) throw error;
     throw new Refusal([
@@ -184,10 +192,10 @@ export function readGithubSignals(
   origin: OriginRepo | null,
 ): GithubSignals | GithubRefusal {
   try {
-    const snapshot = readSnapshot(file, since, root);
-    const line = checkSnapshot(snapshot, since, origin);
-    const entries = snapshotCorrections(snapshot, since, agentBranchPrefix(root));
-    return { line, entries };
+    const screening = readSnapshot(file, since, root);
+    const line = checkSnapshot(screening.snapshot, since, origin);
+    const { signals, pulls } = screeningCandidates(screening, since, agentBranchPrefix(root));
+    return { line, entries: signals, pulls: origin === null ? [] : pulls };
   } catch (error) {
     if (!(error instanceof Refusal)) throw error;
     return { refusal: error.lines };

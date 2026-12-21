@@ -29,6 +29,10 @@ export interface Dispatches {
 interface Sent {
   readonly headers: Record<string, string> | undefined;
   readonly request: Pick<DecisionRequest, "state" | "questions">;
+  /** The policy's model name: committed, so repeating it copies nothing private. */
+  readonly configured: string;
+  /** Text of the invocation beyond this request, as `lettersOf` gives it. */
+  readonly withheld: readonly string[];
 }
 
 // How many letters and digits in a row a model ID may share with the sent text before it counts
@@ -38,12 +42,12 @@ const COPIED = 7;
 
 // A model ID cannot hold the spaces or punctuation of the text it copies, and is usually lower
 // case: `Acme Corp Q3` comes back as `acme-corp-q3`. Compare letters and digits only.
-function plain(text: string): string {
+export function lettersOf(text: string): string {
   return text.toLowerCase().replace(/[^a-z0-9]+/g, "");
 }
 
 /** The caller's own text: credentials, state, names and wording, not the wire's field names. */
-function* texts({ headers, request }: Sent): Generator<string> {
+function* texts({ headers, request }: Pick<Sent, "headers" | "request">): Generator<string> {
   if (headers) yield* Object.values(headers);
   yield request.state;
   for (const [name, question] of Object.entries(request.questions)) {
@@ -61,18 +65,24 @@ function* texts({ headers, request }: Sent): Generator<string> {
 /**
  * A well-shaped model ID can still repeat what the caller sent: as a whole, or with any
  * COPIED letters and digits in a row, wherever they start. A real ID that the text happens to
- * quote reads as unknown too. Call it only with an ID #1124 accepts: that bounds the windows.
+ * quote reads as unknown too, except for what the policy's `configured` name already says.
+ * `letters` are texts as `lettersOf` gives them. Call it only with an ID #1124 accepts, or one as
+ * short: that bounds the windows.
  */
-function echoed(model: string, sent: Sent): boolean {
-  const id = plain(model);
+export function repeats(model: string, configured: string, letters: Iterable<string>): boolean {
+  const id = lettersOf(model);
+  const known = lettersOf(configured);
   const windows = Array.from({ length: Math.max(1, id.length - COPIED + 1) }, (_, at) =>
     id.slice(at, at + COPIED),
-  );
-  for (const text of texts(sent)) {
-    const letters = plain(text);
-    if (windows.some((window) => letters.includes(window))) return true;
+  ).filter((window) => !known.includes(window));
+  for (const text of letters) {
+    if (windows.some((window) => text.includes(window))) return true;
   }
   return false;
+}
+
+function echoed(model: string, { configured, withheld, ...sent }: Sent): boolean {
+  return repeats(model, configured, [...withheld, ...[...texts(sent)].map(lettersOf)]);
 }
 
 /** #1124 decides what a ticket may record. Any ticket number serves to ask it. */

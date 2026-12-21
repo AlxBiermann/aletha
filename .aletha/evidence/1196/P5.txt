@@ -1,0 +1,57 @@
+
+ RUN  v5.1.0 /Users/alexanderbiermann/Develop/trellis-worktrees/1196
+
+ ✓ |spawning| packages/cli/src/correct/transcript-replay.test.ts > private replay requires consent > the approved control is measured, and writes or stages nothing 250ms
+ ✓ |spawning| packages/cli/src/correct/transcript-replay.test.ts > private replay requires consent > withheld consent touches no file 132ms
+ ✓ |spawning| packages/cli/src/correct/transcript-replay.test.ts > private replay requires consent > consent given as text touches no file 126ms
+ ✓ |spawning| packages/cli/src/correct/transcript-replay.test.ts > private replay requires consent > without named sessions nothing is searched or measured 131ms
+ ✓ |spawning| packages/cli/src/correct/transcript-replay.test.ts > private replay requires consent > without named labels nothing is searched or measured 130ms
+ ✓ |spawning| packages/cli/src/correct/transcript-replay.test.ts > private replay requires consent > without named recordings nothing is searched or measured 126ms
+ ✓ |spawning| packages/cli/src/correct/transcript-replay.test.ts > private replay requires consent > a remote reference is refused before any file is looked at 122ms
+ ✓ |spawning| packages/cli/src/correct/transcript-replay.test.ts > private replay requires consent > a path is refused before any file is looked at 122ms
+ ✓ |spawning| packages/cli/src/correct/transcript-replay.test.ts > private replay requires consent > a name given twice is refused before any file is looked at 144ms
+ ✓ |spawning| packages/cli/src/correct/transcript-replay.test.ts > private replay requires consent > CI reads nothing 121ms
+ ✓ |spawning| packages/cli/src/correct/transcript-replay.test.ts > private replay requires consent > the gate reads nothing 115ms
+ ✓ |spawning| packages/cli/src/correct/transcript-replay.test.ts > private replay requires consent > a proof run reads nothing 116ms
+ ✓ |spawning| packages/cli/src/correct/transcript-replay.test.ts > private replay requires consent > a linked session is refused whole 234ms
+ ✓ |spawning| packages/cli/src/correct/transcript-replay.test.ts > private replay requires consent > labels with a second name is refused whole 188ms
+ ✓ |spawning| packages/cli/src/correct/transcript-replay.test.ts > private replay requires consent > oversized recordings is refused whole 181ms
+ ✓ |spawning| packages/cli/src/correct/transcript-replay.test.ts > private replay requires consent > labels that are no JSON is refused whole 203ms
+ ✓ |spawning| packages/cli/src/correct/transcript-replay.test.ts > private replay requires consent > a raw log for a session is refused whole 211ms
+ ✓ |spawning| packages/cli/src/correct/transcript-replay.test.ts > private replay requires consent > recordings without an approval measure nothing, and no label or session is opened 174ms
+ ✓ |spawning| packages/cli/src/correct/transcript-replay.test.ts > private replay requires consent > recordings of a synthetic control measure nothing, and no label or session is opened 161ms
+ ✓ |spawning| packages/cli/src/correct/transcript-replay.test.ts > private replay requires consent > approved recordings without a reviewed label measure nothing 220ms
+ ✓ |spawning| packages/cli/src/correct/transcript-replay.test.ts > hold out transcript labels > asks both steps of every turn with no row, source or label of an evaluated session 4ms
+ ✓ |spawning| packages/cli/src/correct/transcript-replay.test.ts > hold out transcript labels > joins by source only and keeps every kind of label apart 0ms
+ ✓ |spawning| packages/cli/src/correct/transcript-replay.test.ts > hold out transcript labels > a changed expected class changes the comparison, not a request or a prediction 12ms
+ ✓ |spawning| packages/cli/src/correct/transcript-replay.test.ts > reject unbound transcript replay > the control replays 1ms
+ ✓ |spawning| packages/cli/src/correct/transcript-replay.test.ts > reject unbound transcript replay > a stale request digest ends the replay without a count 1ms
+ ✓ |spawning| packages/cli/src/correct/transcript-replay.test.ts > reject unbound transcript replay > swapped steps ends the replay without a count 0ms
+ ✓ |spawning| packages/cli/src/correct/transcript-replay.test.ts > reject unbound transcript replay > another turn ends the replay without a count 1ms
+ ✓ |spawning| packages/cli/src/correct/transcript-replay.test.ts > reject unbound transcript replay > another answering model ends the replay without a count 0ms
+ ✓ |spawning| packages/cli/src/correct/transcript-replay.test.ts > reject unbound transcript replay > another requested model ends the replay without a count 0ms
+ ✓ |spawning| packages/cli/src/correct/transcript-replay.test.ts > reject unbound transcript replay > a missing recording ends the replay without a count 1ms
+ ✓ |spawning| packages/cli/src/correct/transcript-replay.test.ts > reject unbound transcript replay > a surplus recording ends the replay without a count 1ms
+ ✓ |spawning| packages/cli/src/correct/transcript-replay.test.ts > reject unbound transcript replay > a malformed response ends the replay without a count 3ms
+ ✓ |spawning| packages/cli/src/correct/transcript-replay.test.ts > reject unbound transcript replay > recordings with a moving alias are not read 1ms
+ ✓ |spawning| packages/cli/src/correct/transcript-replay.test.ts > reject unbound transcript replay > recordings with a model without a version are not read 1ms
+ ✓ |spawning| packages/cli/src/correct/transcript-replay.test.ts > reject unbound transcript replay > recordings with an unknown reason are not read 1ms
+ ✓ |spawning| packages/cli/src/correct/transcript-replay.test.ts > reject unbound transcript replay > recordings with another key are not read 0ms
+ ✓ |spawning| packages/cli/src/correct/transcript-replay.test.ts > reject unbound transcript replay > two reviews of one turn is refused 0ms
+ ✓ |spawning| packages/cli/src/correct/transcript-replay.test.ts > reject unbound transcript replay > two turns for one row is refused 0ms
+ ✓ |spawning| packages/cli/src/correct/transcript-replay.test.ts > reject unbound transcript replay > a review of an unknown turn is refused 0ms
+ ✓ |spawning| packages/cli/src/correct/transcript-replay.test.ts > reject unbound transcript replay > a review of an unknown row is refused 0ms
+ ✓ |spawning| packages/cli/src/correct/transcript-replay.test.ts > reject unbound transcript replay > a correction without a row is refused 0ms
+ ✓ |spawning| packages/cli/src/correct/transcript-replay.test.ts > reject unbound transcript replay > a correction that was dismissed is refused 0ms
+ ✓ |spawning| packages/cli/src/correct/transcript-replay.test.ts > reject unbound transcript replay > no correction with a class is refused 0ms
+ ✓ |spawning| packages/cli/src/correct/transcript-replay.test.ts > reject unbound transcript replay > two rows of one source is refused 0ms
+ ✓ |spawning| packages/cli/src/correct/transcript-replay.test.ts > reject unbound transcript replay > two classes for one turn is refused 0ms
+ ✓ |spawning| packages/cli/src/correct/transcript-replay.test.ts > reject unbound transcript replay > the same session twice is refused, whatever turns each file holds 0ms
+ ✓ |spawning| packages/cli/src/correct/transcript-replay.test.ts > count transcript outcomes > counts every outcome over its own denominator, twice the same 3ms
+ ✓ |spawning| packages/cli/src/correct/transcript-replay.test.ts > count transcript outcomes > gives no rate for a population that is not there 3ms
+
+ Test Files  1 passed (1)
+      Tests  48 passed (48)
+   Start at  23:58:28
+   Duration  4.07s (tests 82%, transform 10%, import 8%)
+

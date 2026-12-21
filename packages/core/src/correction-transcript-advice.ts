@@ -36,6 +36,9 @@ export const TRANSCRIPT_NOTE = "transcript: possible human correction; review lo
 /** The name of the one question on the wire; fixed, never derived from a text. */
 const QUESTION_NAME = "correction";
 
+const NO_CLASSES = "no classes";
+const NO_AGREEMENT = "no agreement";
+
 /** What a step hands the `decide` entry, which adds the model. */
 export type TranscriptRequest = Omit<DecisionRequest, "model">;
 
@@ -50,7 +53,7 @@ interface Skip {
 export type TranscriptStep =
   | { readonly request: TranscriptRequest; readonly bytes: number }
   | { readonly skipped: "too large"; readonly bytes: number }
-  | { readonly skipped: "no classes" };
+  | { readonly skipped: typeof NO_CLASSES };
 
 /** One run's context, the same for every step: the queue as read before the run, the model. */
 export interface TranscriptRun {
@@ -162,8 +165,8 @@ export function readTranscriptScreen(
   if (verdict !== "yes") return { verdict };
   const { queued, model } = run;
   const request = buildCorrectionSuggestion(candidate.window.human, queued);
-  const classStep =
-    request === undefined ? ({ skipped: "no classes" } as const) : bounded(model, request);
+  const classStep: TranscriptStep =
+    request === undefined ? { skipped: NO_CLASSES } : bounded(model, request);
   return { verdict, signal: { row: signalRow(candidate), step: classStep } };
 }
 
@@ -178,7 +181,24 @@ export function readTranscriptClass(
 ): TranscriptClassAdvice {
   if ("skipped" in step) return { row, proposal: null, reason: step.skipped };
   const proposal = readCorrectionSuggestion(result);
-  if (proposal === null) return { row, proposal: null, reason: "no agreement" };
+  if (proposal === null) return { row, proposal: null, reason: NO_AGREEMENT };
   if ("skipped" in proposal) return { row, proposal: null, reason: proposal.skipped };
   return { row, proposal };
+}
+
+/** What may be shown next to a clear yes: advice, never the row's class. */
+export type TranscriptProposal =
+  /** Both orders agree on a class of the queue. */
+  | ({ readonly advice: "class" } & CorrectionSuggestion)
+  /** The model answered without agreement, or the queue has no class to offer. */
+  | { readonly advice: "none" }
+  /** No usable answer, and why. */
+  | { readonly advice: "unavailable"; readonly reason: string };
+
+/** `advice` as what may be shown: an abstention apart from an answer that never came. */
+export function transcriptProposal(advice: TranscriptClassAdvice): TranscriptProposal {
+  if (advice.proposal !== null) return { advice: "class", ...advice.proposal };
+  const { reason } = advice;
+  const abstained = reason === NO_AGREEMENT || reason === NO_CLASSES;
+  return abstained ? { advice: "none" } : { advice: "unavailable", reason };
 }
