@@ -120,8 +120,8 @@
       "expectOutput": "^gate: GREEN$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1194/P11.txt",
-      "sourceHash": "9c66701265d8f5bd8e01f7fc68e287bf03542e292500ae26c7922ed68befb0dd",
-      "changeHash": "7fd2495733f1f398a507e382f95b1a6acc8c3215e90f75509e88f07da80c5aa7"
+      "sourceHash": "59692d0f8ba759a10a310daf77e060b2d123ffd2df2f745e032b230a68fa7cf4",
+      "changeHash": "426deccf61ee9a9558377fb87ffe0115883445c922d110b1958ba5886892bf7b"
     }
   ]
 }
