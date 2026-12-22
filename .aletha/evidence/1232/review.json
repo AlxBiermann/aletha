@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "issue": 1232,
-  "reviewer": "omp task Review1232 (two passes)",
-  "changedHash": "a33e386d36236432061aed3dcc54e321bb390aa0e894cec84b370b4e1d853d06",
+  "reviewer": "omp task Review1232B",
+  "changedHash": "2093f8b3feed84935dc78d66401a33bd9b7719d4866e1da81e8a772b165a8b4a",
   "verdict": "changes-requested",
   "findings": [
     {
@@ -122,6 +122,153 @@
       "file": ".aletha/evidence/1232/summary.md",
       "line": null,
       "summary": "Three sentences do not hold at this commit: `Every doubt goes to a person in one issue` (not after an error behind the claim, nor for a main line still red after the revert), `disarms every armed pull request on a demotion` (only the first when the log cannot be written) and `Nothing merges by itself until a person closes that issue` (a merge run under way goes on). Fix the code, then check the sentences again; also name that the ownership of an arming is read from this and the last month of the log only, if that stays.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/factory/merge-input.ts",
+      "line": 60,
+      "summary": "`ownArming` takes the last `arm` line only, so a `failed` arming after this automation's own `done` one makes the pull request count as armed by a person. Reproduced: two runs judge #9, the first arms it, a push moves the head, the second is refused (log: intended, intended, done, failed); the next run prints `wait #9: never automatic (auth): src/auth/x.ts`, exits 0 and leaves it armed, so GitHub merges it. Fix: a `failed` line cancels only its own `intended`; look for the last `done` or unsettled `intended` arming since the last `disarm done`, and add the rejecting case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/factory/remote.ts",
+      "line": 95,
+      "summary": "`mutate` turns every GraphQL error in a 200 answer into a 422 refusal, also GitHub's untyped `Something went wrong while executing your query … timeout`, which leaves open whether the mutation ran. Reproduced with an arming that took effect: logged `arm failed`, never disarmed, and in the next run it counts as a person's although it touches src/auth. Fix: only an error with a refusing `type` (UNPROCESSABLE, FORBIDDEN, NOT_FOUND, …) is a refusal; anything else is unknown, which already disarms.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/core/src/factory-workflow.ts",
+      "line": 129,
+      "summary": "In `native` mode a later push to an armed pull request is judged only by a merge run that waits in the serial group `aletha-factory` (`queue: max`, runs of up to 15 minutes, two per gate run of any pull request). When the gate of the new head ends first, GitHub merges it although it touches a never automatic path such as src/auth, which none of the three required checks looks at; the docs call that window `the few seconds in between`. Fix: arm only where a required check enforces the never automatic list, or let the disarming run outside the queue, and state the real window in docs/architecture/factory.md. (The timing is inferred from the rendered file, not observed on GitHub.)",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/core/src/never-auto-merge.ts",
+      "line": 100,
+      "summary": "The never automatic list misses the most common names of auth and migration files: `src/authenticate.ts`, `src/authorize.ts`, `src/requireAuth.ts`, `src/withAuth.ts`, `src/AuthContext.tsx`, `src/permission.ts`, `db/migrate.ts`, `src/db/migrations.ts` and `src/migrations.py` all merge without a person (run through `neverAutomatic`), although the PRD excludes auth and migrations on every level. Fix: add `authenticat*`, `authoriz*`, `authoris*`, `*Auth.*`, `AuthContext*`, `permission.*`, `migrate.*`, `migrations.*` with a refusing case each, keeping `author*` out.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/core/src/smoke-result.ts",
+      "line": 94,
+      "summary": "A flaky result is recorded as the status `success`, which the next run reads as the last green commit. Reproduced: change A fails once and passes (a person is asked), the innocent change B then fails twice on the same step, and the command reverts B, exit 0, while A stays. A flake is doubtful, and everything doubtful has to go to a person. Fix: record `flaky` so that `parseMainLineState` answers `unknown` for it; then both changes are candidates and a person decides. Add the case to revert-decision or revert.test.ts.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/factory/revert.ts",
+      "line": 160,
+      "summary": "While `factory revert` waits for checks, `factory merge` (triggered by the gate of that very pull request) or a person can merge the revert; `objection` calls every state but OPEN a stop. Reproduced with both commands on one stub: main is healed, but the log says `revert … failed`, the issue says `Nothing was reverted by itself` and `merge or close it`, no minutes are recorded, the author gets no comment, exit 1. Fix: a revert that is MERGED at the pushed head is success: record it, hand back, exit 0; the same for a 405 of the merge call after a second look.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/factory/revert.ts",
+      "line": 193,
+      "summary": "The kill switch does not stop a revert under way: the automations file is read once from the tip before the wait of up to ten minutes. Reproduced: `paused: true` lands on the default branch during the wait and the revert is merged all the same, exit 0. Fix: read `.aletha/automations.json` of the default branch's current tip again right before the merge and hand over when `revert` is not on.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/factory/issue.ts",
+      "line": 89,
+      "summary": "`notify` replaces the whole body of the open issue, so a later event erases what is still unsettled. Reproduced: the `main-red` issue names the open revert #901 of a red change; the next merge is only `not measured`, and the issue then names that innocent change with `revert the change that caused it`, while the red change and #901 are gone. The `aletha-factory` issue loses `#7 may have been merged` the same way. Fix: keep the open entries of the old body and add the new one, or comment instead of replacing.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/factory/merge-act.ts",
+      "line": 101,
+      "summary": "With the team's App the post-merge run depends on `on: push` alone, which GitHub skips when the merge commit's message holds `[skip ci]`, `[no ci]` or a `skip-checks` trailer. Reproduced: a pull request titled `Tidy up [skip ci]` is merged with exit 0, no dispatch and no word, so an author's text switches the watch over the main line off; docs/architecture/factory.md:56 says it never relies on `on: push`. Fix: dispatch after every merge (App token with `actions: write`, the same commit measured twice is harmless), or refuse such a title and message.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/factory/merge-act.ts",
+      "line": 217,
+      "summary": "An own arming stays although nothing may be armed any more: after the policy went from `native` to `poll`, and after the post-merge workflow was installed with `--workflow-token`, a pull request armed earlier prints `is armed already` and GitHub merges it, in the second case without a post-merge run. Fix: apply the `arms` condition of new armings to standing ones and disarm.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/factory/merge.ts",
+      "line": 94,
+      "summary": "An invalid `.aletha/policy.json` on the default branch ends the run before anything is disarmed: its own armed pull request that no longer qualifies stays armed, exit 1, no issue, while an invalid automations file disarms. The same holds when the open pull requests cannot be listed (line 110). Fix: disarm what the log says it armed, or tell a person in the issue.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/factory/act.ts",
+      "line": 28,
+      "summary": "The rules are read through a symlink: with `.aletha/policy.json` linked to a file inside `agentPaths`, a pull request that rewrites the target is an ordinary change and merges without a person, and uncommitted edits of the target pass `requireCommittedRules`. Reproduced both in a dry run. Fix: refuse a policy or automations file that is no regular file in the checked-out commit, as `gate codeowners` does.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/factory/act.ts",
+      "line": 178,
+      "summary": "Merges go on over an audit log with an invalid line: `record` appends without parsing the month. Reproduced: a garbage line, then a merge with exit 0, while `factory log` refuses the whole file, so the action is in a log nobody can read. Fix: parse the month before the `intended` line and refuse, as the claim of a revert does.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/factory/revert.ts",
+      "line": 260,
+      "summary": "When it is not known whether the revert was merged, the log gets `revert … failed`; docs/architecture/factory.md:400 says that an act with an unknown outcome keeps its `intended` line without one. Fix: write no outcome line in the unknown case, only the issue.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/factory/revert.ts",
+      "line": 237,
+      "summary": "The pull request of a change is taken from its commit subject and never checked. Reproduced: a commit `Tidy up (#5)` that did not come from #5 is reverted, and #5's author is told that their change was reverted and its ticket is open again; a direct push with such a subject passes as merged from a pull request. Fix: compare `mergeCommit` of that pull request with the change and hand over when they differ.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/factory/revert.ts",
+      "line": 159,
+      "summary": "`objection` does not look at the base: a revert whose base was changed to another branch during the wait is merged there and reported as `reverted`, exit 0, while the main line stays red. Fix: stop when `pull.base` is not the default branch.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/factory/watch.ts",
+      "line": 132,
+      "summary": "The recovery comments first and marks the issue after it: when the edit fails, every later run comments again (three runs, three comments), although the issue is to get one comment. Fix: edit the marker first, or use `commentOnce`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/factory-workflow.ts",
+      "line": 169,
+      "summary": "The merge and the watch take the snapshot (level, demotion numbers, required checks) from the Actions cache of the default branch, and the job `check` runs merged code in that same cache scope next to an action that holds the runtime token, so merged code could plant a newer `aletha-metrics-` entry and hide a demotion. Fix: take the snapshot from the artifact of the last successful `aletha-metrics` run through the API, or name the limit under the trust boundary. (Inferred, not reproduced.)",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "docs/architecture/factory.md",
+      "line": 405,
+      "summary": "The table \"When a call fails\" claims that every failing call ends in a state named there, and failures.test.ts only checks the rows that exist. Breaking every call of the three commands in turn gives states without a row: `merge` list the open pull requests (its own armed ones stay armed, no issue, exit 1); `merge` write the line of a standing arming (stays armed, exit 1); `merge` write the issue (only the exit tells); `watch` read the default branch or compare the checkout with it (after a demotion nothing is disarmed, no issue, exit 1); `watch` comment, edit or record the recovery (exit 1, the comment comes again); `revert` read the default branch, read the recorded results (main-red, 1); `revert` write the line before opening (the branch is pushed and the issue does not name it); `revert` write the line after opening (goes on, exit 0). The row `read the audit log` holds only for this month's file: with last month's unreadable merges go on, exit 0, no issue. Fix: add the rows with a case each, build the test from the calls the stub saw and not from the table, and let `watch` disarm or at least open its issue when its first two calls fail.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/factory/revert.ts",
+      "line": 224,
+      "summary": "`openPull` drops `unrecorded`: when the `open-pr done` line cannot be written, the revert is merged with exit 0 and nothing says that the log lacks it (reproduced: log intended, intended, done), although every action has to be in the audit log and the same loss after the merge is exit 1. Fix: print it and end with exit 1.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/1232/summary.md",
+      "line": 24,
+      "summary": "Three sentences do not hold at this commit: `Every doubt goes to a person in one issue` (a flaky change counts as green and the next one is reverted; the issue loses its earlier entry), `for the seconds before` (line 48: the disarming run waits in a serial queue, so it can be many minutes), and the 26 calls `with the state each leaves behind` (at least nine states are missing). Fix the code and check the sentences again, or name the limits under Risks.",
       "resolution": "fixed"
     }
   ]
