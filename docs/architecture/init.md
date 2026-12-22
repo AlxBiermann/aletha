@@ -186,7 +186,8 @@ After `init: <a> created, <b> updated, <c> kept` comes `next:` and numbered step
 (`setup/steps.ts`), each with its real command, left out when it no longer applies:
 
 1. Without `.aletha/baseline.json`, on a root with `package.json`: install `eslint`,
-   `eslint-plugin-aletha` (and `typescript-eslint` for TypeScript), then `ratchetCommands(…).init`.
+   `eslint-plugin-aletha` (and `typescript-eslint` for TypeScript), before them `aletha` itself when the
+   CLI runs as `<exec> aletha` and the manifest does not name it (#1273), then `ratchetCommands(…).init`.
 2. Run the `create-verification-skill` skill in the harness, then
    `<cli> verify lint .agents/skills/verify-<app> --require-verified`; with a `verify-*` folder
    there, only the lint with its name.

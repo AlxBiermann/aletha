@@ -77,7 +77,7 @@ export default function drive() {
     cwd: dir,
     exit: 0,
     includes: [
-      `sample of ${DAY}: 3 of 6 changes merged 2026-12-14 to 2026-12-20 without a person's approval`,
+      `sample of ${DAY}: 3 of 6 changes merged 2026-12-14 to 2026-12-20 without an approval that counts`,
     ],
   });
   const { out } = aletha(args, dir);

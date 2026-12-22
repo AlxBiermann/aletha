@@ -156,11 +156,11 @@ function sampleLines(day: DaySample, options: DrawOptions): string[] {
     unknown === 0
       ? []
       : [
-          `${String(unknown)} left out: the snapshot does not say who approved them; fix: aletha metrics fetch --since ${days.first}`,
+          `${String(unknown)} left out: the snapshot does not say whether their approvals count; fix: aletha metrics fetch --since ${days.first}`,
         ];
   const next = `record one: aletha cockpit sample record <commit> --on ${on}${repeated(options)} --outcome ok|finding [--note "<sentence>"]`;
   return [
-    `sample of ${on}: ${String(sample.length)} of ${String(eligible)} changes merged ${days.first} to ${days.last} without a person's approval`,
+    `sample of ${on}: ${String(sample.length)} of ${String(eligible)} changes merged ${days.first} to ${days.last} without an approval that counts`,
     ...lines,
     ...left,
     ...(sample.length === 0 ? [] : [next]),
