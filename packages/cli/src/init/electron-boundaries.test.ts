@@ -1,0 +1,144 @@
+import { spawnSync } from "node:child_process";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  existsSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { ELECTRON_BOUNDARIES_PATH, parseGateConfig, readInstalled } from "@aletha/core";
+import { afterAll, describe, expect, it } from "vitest";
+import { runGate } from "../gate/index.ts";
+import { runInit } from "./setup/run.ts";
+import { runUpdate } from "./update/run.ts";
+
+const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
+const GATE = ".aletha/gate.json";
+const SCRATCH = mkdtempSync(join(tmpdir(), "aletha-init-electron-"));
+afterAll(() => {
+  rmSync(SCRATCH, { recursive: true, force: true });
+});
+
+const PACKAGE = { main: "out/main/index.js", devDependencies: { electron: "45.4.1" } };
+const SOURCES = {
+  "src/main/index.js": 'import { app } from "electron";\nexport const version = () => app.name;\n',
+  "src/preload/index.js": 'import { contextBridge } from "electron";\ncontextBridge.x;\n',
+  "src/renderer/view.js": "export const view = 1;\n",
+};
+
+function write(dir: string, files: Readonly<Record<string, string>>): void {
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  }
+}
+
+/** A repository with `files` after `aletha init`, and the lines of that run. */
+function initialised(files: Readonly<Record<string, string>>, manifest: object = PACKAGE) {
+  const dir = mkdtempSync(join(SCRATCH, "repo-"));
+  write(dir, { "package.json": JSON.stringify(manifest), ...files });
+  const { code, out, err } = runInit({ root: dir, repo: "acme/x" });
+  expect([code, err]).toEqual([0, []]);
+  return { dir, out: out.join("\n") };
+}
+
+const rowOf = (dir: string) =>
+  parseGateConfig(JSON.parse(readFileSync(join(dir, GATE), "utf8"))).checks.find(
+    ({ id }) => id === "boundaries",
+  );
+
+/** Links this workspace's dependency-cruiser into `dir`, as an install there would. */
+function install(dir: string): void {
+  const tool = join(REPO_ROOT, "node_modules/dependency-cruiser");
+  mkdirSync(join(dir, "node_modules/.bin"), { recursive: true });
+  symlinkSync(tool, join(dir, "node_modules/dependency-cruiser"));
+  symlinkSync(
+    join(tool, "bin/dependency-cruiser.mjs"),
+    join(dir, "node_modules/.bin/dependency-cruiser"),
+  );
+}
+
+/** The shell command of the row. */
+function commandOf(dir: string): string {
+  const row = rowOf(dir);
+  return row === undefined || "use" in row ? "" : row.run;
+}
+
+const gate = (dir: string) =>
+  runGate(GATE, { cwd: dir, env: process.env, cliEntry: "unused", only: ["boundaries"] });
+
+describe("aletha init on an Electron repository", { timeout: 60_000 }, () => {
+  it("writes the rules and the row, records the file and names the package to install", () => {
+    const { dir, out } = initialised(SOURCES);
+    expect(out).toContain(`created: ${ELECTRON_BOUNDARIES_PATH}\n`);
+    expect(out).toMatch(/1\. Install eslint, eslint-plugin-aletha@\S+, dependency-cruiser as dev/);
+    expect(rowOf(dir)).toMatchObject({ phase: "static", group: "guardrails" });
+    const { files } = readInstalled(readFileSync(join(dir, ".aletha/installed.json"), "utf8"));
+    expect(Object.keys(files)).toContain(ELECTRON_BOUNDARIES_PATH);
+    expect(runUpdate({ root: dir, check: true }).code).toBe(0);
+  });
+
+  it("turns the row red with the preset's message on a crossing, and green without it", async () => {
+    const { dir } = initialised(SOURCES);
+    install(dir);
+    expect(await gate(dir)).toMatchObject({ green: true });
+    write(dir, {
+      "src/renderer/view.js": 'import { version } from "../main/index.js";\nversion();\n',
+    });
+    const crossed = await gate(dir);
+    expect(crossed.green).toBe(false);
+    expect(crossed.report).toContain(
+      "error electron-renderer-no-main: src/renderer/view.js → src/main/index.js",
+    );
+    expect(crossed.report).toMatch(/Fix:\s+do\s+that\s+work\s+in\s+the\s+main\s+process/);
+  });
+
+  it("is red when a process's code is gone, with 256 crossings, and without the package", async () => {
+    const { dir } = initialised(SOURCES);
+    const missing = await gate(dir);
+    expect(missing.green).toBe(false);
+    expect(missing.report).toContain("install `dependency-cruiser` as a dev dependency");
+    install(dir);
+    const crossings = Object.fromEntries(
+      Array.from({ length: 256 }, (_, i) => [
+        `src/renderer/r${String(i)}.js`,
+        'import "../main/index.js";\n',
+      ]),
+    );
+    write(dir, crossings);
+    expect(spawnSync("sh", ["-c", commandOf(dir)], { cwd: dir }).status).not.toBe(0);
+    rmSync(join(dir, "src/renderer"), { recursive: true });
+    const moved = await gate(dir);
+    expect(moved.green).toBe(false);
+    expect(moved.report).toContain("src/renderer/");
+  });
+
+  it("prints the command and the row, and writes neither, for a layout it cannot name", () => {
+    const { dir, out } = initialised({ "electron/main.js": "", "src/app.js": "" });
+    expect(existsSync(join(dir, ELECTRON_BOUNDARIES_PATH))).toBe(false);
+    expect(rowOf(dir)).toBeUndefined();
+    expect(out).toContain(
+      `npx aletha gate boundaries --main '^<main folder>/' --preload '^<preload folder>/' --renderer '^<renderer folder>/' > ${ELECTRON_BOUNDARIES_PATH}`,
+    );
+    const [printed = ""] = /\{"id":"boundaries".*\}/.exec(out) ?? [];
+    expect(() => parseGateConfig({ schema: 1, checks: [JSON.parse(printed)] })).not.toThrow();
+  });
+
+  it("leaves the repository's own dependency-cruiser config alone", () => {
+    const own = "module.exports = {};\n";
+    const { dir, out } = initialised({ ...SOURCES, ".dependency-cruiser.cjs": own });
+    expect(readFileSync(join(dir, ".dependency-cruiser.cjs"), "utf8")).toBe(own);
+    expect(out).not.toContain(".dependency-cruiser.cjs");
+  });
+
+  it("writes neither file, row nor step without electron", () => {
+    const { dir, out } = initialised(SOURCES, { devDependencies: { vite: "8.0.0" } });
+    expect(existsSync(join(dir, ELECTRON_BOUNDARIES_PATH))).toBe(false);
+    expect(rowOf(dir)).toBeUndefined();
+    expect(out).not.toMatch(/dependency-cruiser|gate boundaries/);
+  });
+});

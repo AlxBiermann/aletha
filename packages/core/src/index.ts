@@ -44,6 +44,7 @@ export type { ChangeSide, ChangedFile } from "./change-key.ts";
 export { CodeownersError, codeownersDifference, renderCodeowners } from "./codeowners.ts";
 export * from "./delos-receipt.ts";
 export { gitEnv } from "./git-env.ts";
+export * from "./electron-layout.ts";
 export * from "./init-gate.ts";
 export { ADMISSION_GLOB, admitsPath } from "./init-sarif-step.ts";
 export type { SarifStep } from "./init-sarif-step.ts";
@@ -54,6 +55,7 @@ export {
   CorrectionError,
   DISMISSED,
   MIN_OCCURRENCES,
+  RULE_WITHOUT_ENFORCER,
   UNCLASSIFIED,
   awaitingTriage,
   distinctOccurrences,
@@ -69,6 +71,9 @@ export {
   unenforcedClasses,
 } from "./correction.ts";
 export type { Correction, Occurrence } from "./correction.ts";
+export { workflowJobs, wiredHooks } from "./rule-enforcers.ts";
+export type { EnforcerFacts } from "./rule-enforcers.ts";
+export * from "./rule-table.ts";
 export * from "./correction-shortlist.ts";
 export * from "./correction-suggest.ts";
 export {

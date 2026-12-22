@@ -12,6 +12,7 @@ import type { SarifStep } from "@aletha/core";
 import packageJson from "../../../package.json" with { type: "json" };
 import { TRACKED_SKILLS, skillPath } from "../../verify-skill/index.ts";
 import { agentsSection, agentsTextInput } from "./agents-text.ts";
+import { boundariesPackages, unknownLayoutStep } from "./electron.ts";
 import { SKILLS, inspect, verifySkills } from "./files.ts";
 import { missingGroups } from "./groups.ts";
 import type { InitInputs } from "./inputs.ts";
@@ -85,7 +86,7 @@ function linterInstalls(
   if (javascript === null) return linters;
   const packages = ["eslint"];
   if (!update) packages.push(PINNED_PLUGIN);
-  packages.push(...ratchetDependencies(javascript));
+  packages.push(...ratchetDependencies(javascript), ...boundariesPackages(javascript.electron));
   const kind = packages.length === 1 ? "a dev dependency" : "dev dependencies";
   return [`${packages.join(", ")} as ${kind}`, ...linters];
 }
@@ -269,6 +270,7 @@ export function hookLines(inputs: InitInputs): string[] {
 export function nextSteps(input: StepsInput): string[] {
   const steps: Step[] = [
     ...baselineStep(input),
+    ...unknownLayoutStep(input.inputs.javascript?.electron, input.inputs.cli),
     verifyStep(input),
     ...harnessStep(input),
     workflowStep(input),

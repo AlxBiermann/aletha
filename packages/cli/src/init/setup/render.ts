@@ -25,6 +25,7 @@ import type {
 } from "@aletha/core";
 import { DEFAULT_POLICY_PATH } from "../../policy/index.ts";
 import { OWN_RULES_ID, agentsMd, agentsTextInput } from "./agents-text.ts";
+import { boundariesPlan } from "./electron.ts";
 import { entryNames, inspect } from "./files.ts";
 import type { InitInputs } from "./inputs.ts";
 
@@ -116,7 +117,11 @@ function gateInput(inputs: InitInputs): InitialGateInput {
   const sarifSteps = ratchetSteps(inputs);
   if (javascript === null) return { cli, typescript: false, buildChecks, sarifSteps };
   const { scripts, eslint, typescript, presets } = javascript;
-  return { cli, scripts, eslint, typescript, presets, buildChecks, sarifSteps };
+  const boundaries = boundariesPlan(javascript.electron, cli);
+  return {
+    ...{ cli, scripts, eslint, typescript, presets, buildChecks, sarifSteps },
+    ...(boundaries === null ? {} : { boundaries: boundaries.row }),
+  };
 }
 
 export function gateConfigRendering(inputs: InitInputs): Rendering {
@@ -127,8 +132,9 @@ export function gateConfigRendering(inputs: InitInputs): Rendering {
 }
 
 /**
- * The ratchet's linter configs: the ESLint config on a root with `package.json`, then the configs
- * of each lint preset (`lintPresets`), each path once.
+ * The configs of the static guardrails: the ESLint config on a root with `package.json`, the
+ * configs of each lint preset (`lintPresets`), each path once, and the process boundaries of an
+ * Electron repository.
  */
 export function ratchetRendering(inputs: InitInputs): Rendering[] {
   const { javascript } = inputs;
@@ -142,7 +148,12 @@ export function ratchetRendering(inputs: InitInputs): Rendering[] {
       typescript: javascript.typescript,
       plugin: PLUGIN,
     });
-  return [{ path: RATCHET_ESLINT_CONFIG_PATH, render }, ...presets];
+  const boundaries = boundariesPlan(javascript.electron, inputs.cli);
+  return [
+    { path: RATCHET_ESLINT_CONFIG_PATH, render },
+    ...presets,
+    ...(boundaries === null ? [] : [{ path: boundaries.path, render: () => boundaries.text }]),
+  ];
 }
 
 /**
