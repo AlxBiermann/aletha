@@ -48,3 +48,4 @@ Then, with the same step: a stub that answers 403 (three requests, the refusal t
 - The client's optional call budget `maxCalls` (#560: `CallBudgetSpent` before a request beyond it, unsent) is set only by `metrics fetch --max-calls`; `gate publish` sets none, so its three requests go out as before.
 - The client's retries of a 5xx or no answer (#576) need a `wait` and cover only GET and GraphQL queries; `gate publish` sends REST POSTs and sets no wait, so a 5xx or no answer is printed once, as before, never sent again (a POST sent twice would create two check runs). Its message is unchanged: ` after <n> tries` appears only on a call that was retried.
 - Since #648 a `GithubFailure` also carries the status of GitHub's error answer, which `metrics fetch` reads; `gate publish` prints the same lines as before.
+- The client has a `put` since #1215; `gate publish` does not use it.
