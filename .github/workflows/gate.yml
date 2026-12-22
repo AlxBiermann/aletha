@@ -3,7 +3,8 @@ name: gate
 on:
   pull_request:
     # `edited` covers a retargeted base branch: the check must not keep a verdict that a run against
-    # another base (and its workflow file) produced.
+    # another base (and its workflow file) produced. An edit of the title or body alone, such as
+    # `ticket.mjs ship`'s own body edit, runs no job (#96, the guard of each job below).
     types: [opened, synchronize, reopened, edited]
   # A push to main runs only `gate` (and `main-red` when it fails): the squash merge of an up-to-date
   # PR has the tree its pull-request run already tested (docs/architecture/security-checks.md).
@@ -20,11 +21,16 @@ permissions:
 
 concurrency:
   # Per event: a push to main must not cancel the owner's dispatched run on main, nor the reverse.
-  group: gate-${{ github.event_name }}-${{ github.ref }}
+  # A text-only edit has a group of its own, so it cancels no run of the head it leaves unchanged.
+  group: gate-${{ github.event_name }}-${{ github.ref }}-${{ (github.event.action == 'edited' && !github.event.changes.base) && 'text-edit' || 'run' }}
   cancel-in-progress: true
 
+# On a text-only edit every job of a pull request is skipped by its `if`. GitHub counts a skipped check
+# as passing and the newest check of a name decides, so a skipped job must not carry its usual name:
+# each such `name:` is the job's id except on that edit. (GitHub may show the raw expression as the
+# name of a skipped job; that is no required name either.) The verdict of the head's own run stays.
 jobs:
-  # The required check. It judges the PR head (pr/) with the default branch's gate (base/): its
+  # One of the three required checks (with `gate-exec` and `workflow-lint`). It judges the PR head (pr/) with the default branch's gate (base/): its
   # launcher, vendored bundle, .aletha/gate.json, policy and the Stage 0 scripts the rows call
   # (#387), never the PR's own; a PR that drops a row from its .aletha/gate.json or changes its
   # launcher or bundle is judged by the default branch's. It runs only the static phase: no PR test
@@ -33,6 +39,8 @@ jobs:
   # from package.json. On a push and a dispatch it judges the commit with its own tools/ (base/ and
   # pr/ are the same commit); on a push it is the only job that runs.
   gate:
+    name: "${{ (github.event.action == 'edited' && !github.event.changes.base) && 'gate (not re-run: text edit)' || 'gate' }}"
+    if: ${{ !(github.event.action == 'edited' && !github.event.changes.base) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -137,14 +145,15 @@ jobs:
           overwrite: true
           retention-days: 1
 
-  # Advisory until the owner makes it required. Runs the PR's tests and proof commands, which can
-  # print anything: it guards against honest mistakes, not a deliberate PR. No `run:` step gets a
+  # A required check. Runs the PR's tests and proof commands, which can print anything: it guards against honest mistakes, not a deliberate PR. No `run:` step gets a
   # token; the upload action authenticates with the runner's runtime token.
   gate-exec:
+    name: "${{ (github.event.action == 'edited' && !github.event.changes.base) && 'gate-exec (not re-run: text edit)' || 'gate-exec' }}"
     # Pull requests and dispatched runs, never a push to main: the merged tree is the PR head this
     # job tested (docs/architecture/security-checks.md). A job skipped by its `if` reports
-    # success, so a required check that runs on pull requests must never be skipped there.
-    if: github.event_name != 'push'
+    # success, so a required check that runs on pull requests must never be skipped there under its
+    # own name: the one skip, a text-only edit, goes with another `name:`.
+    if: github.event_name != 'push' && !(github.event.action == 'edited' && !github.event.changes.base)
     runs-on: ubuntu-latest
     # Measured in #204 (docs/architecture/gate-exec-time.md): 3.7 to 7.3 minutes on the ten
     # pull requests before it, and growing; 20 still stops a real hang.
@@ -254,8 +263,9 @@ jobs:
   # from the run id, the artifact id it parses out of gate-exec's output and the head SHA, refusing
   # any other URL. A fork PR gets no comment. Not a required check: a failed comment blocks no merge.
   evidence-link:
+    name: "${{ (github.event.action == 'edited' && !github.event.changes.base) && 'evidence-link (not re-run: text edit)' || 'evidence-link' }}"
     needs: gate-exec
-    if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+    if: ${{ !cancelled() && !(github.event.action == 'edited' && !github.event.changes.base) && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -319,8 +329,9 @@ jobs:
   # publishing step fails and no check run appears; `ticket.mjs ship` still stops on that red job.
   # Re-run all jobs, not only this one: the artifact's name carries the run attempt.
   publish:
+    name: "${{ (github.event.action == 'edited' && !github.event.changes.base) && 'publish (not re-run: text edit)' || 'publish' }}"
     needs: gate
-    if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+    if: ${{ !cancelled() && !(github.event.action == 'edited' && !github.event.changes.base) && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -355,8 +366,9 @@ jobs:
   # comments in the protected workflow files. A job and not a gate check: it needs Python and a
   # download, and the gate must run offline and dependency-free in the stop hook and pre-push.
   workflow-lint:
+    name: "${{ (github.event.action == 'edited' && !github.event.changes.base) && 'workflow-lint (not re-run: text edit)' || 'workflow-lint' }}"
     # Pull requests and dispatched runs: a push to main brings the workflow files its PR run linted.
-    if: github.event_name != 'push'
+    if: github.event_name != 'push' && !(github.event.action == 'edited' && !github.event.changes.base)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -400,6 +412,8 @@ jobs:
       contents: read
       issues: write
     steps:
+      # Only an issue the Actions bot filed counts, as for `ticket.mjs next` (`trustedMainRed`): a
+      # `main-red` label set by hand on another issue must not keep a red main unreported (#96).
       - name: Open a main-red issue unless one is open
         env:
           GH_TOKEN: ${{ github.token }}
@@ -408,7 +422,7 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           RESULTS: "gate: ${{ needs.gate.result }}, gate-exec: ${{ needs.gate-exec.result }}, workflow-lint: ${{ needs.workflow-lint.result }}"
         run: |
-          open=$(gh issue list --label main-red --state open --json number --jq 'length')
+          open=$(gh issue list --label main-red --state open --author app/github-actions --json number --jq 'length')
           if [ "$open" != "0" ]; then
             echo "A main-red issue is already open."
             exit 0

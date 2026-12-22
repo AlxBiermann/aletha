@@ -84,6 +84,8 @@ jobs:
       contents: read
       issues: write
     steps:
+      # Only an issue the Actions bot filed counts, as for `ticket.mjs next` (`trustedMainRed`): a
+      # `main-red` label set by hand on another issue must not keep a red main unreported (#96).
       - name: Open a main-red issue unless one is open
         env:
           GH_TOKEN: ${{ github.token }}
@@ -92,7 +94,7 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           RESULTS: "audit: ${{ needs.audit.result }}"
         run: |
-          open=$(gh issue list --label main-red --state open --json number --jq 'length')
+          open=$(gh issue list --label main-red --state open --author app/github-actions --json number --jq 'length')
           if [ "$open" != "0" ]; then
             echo "A main-red issue is already open."
             exit 0

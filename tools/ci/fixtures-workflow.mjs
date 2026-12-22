@@ -143,6 +143,7 @@ export function runFixtureStep({ fixture, files, variables }, script, setup, env
   const workspace = join(root, "workspace");
   const runnerTemp = join(root, "runner");
   const bin = join(root, "bin");
+  mkdirSync(workspace);
   write(workspace, files);
   mkdirSync(runnerTemp);
   mkdirSync(bin);

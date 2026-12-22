@@ -21,7 +21,8 @@ const REPO = "AlxBiermann/aletha";
  * `ref`) or `schedule` (`cron`), started by `actor`. Like GitHub, `head_ref` is empty and
  * `event.pull_request` absent outside pull requests. A pull request is PR 7 with activity type
  * `pr.action` from branch `pr.headRef`, a draft or not (`pr.draft`), from a fork or not
- * (`pr.fork`).
+ * (`pr.fork`). An `edited` one carries `pr.changes`, the fields the edit changed with their old
+ * values: by default the base branch; `TEXT_EDITS` are the edits of the title or body alone.
  */
 export function githubContext({
   event,
@@ -49,9 +50,24 @@ export function githubContext({
   return event === "pull_request" ? pullRequestContext(base, pr) : base;
 }
 
+/** `event.changes` of an `edited` pull request whose base branch changed, title or not. */
+const BASE_CHANGE = { base: { ref: { from: "release" }, sha: { from: SHA("d") } } };
+/** `event.changes` of every text-only edit. */
+export const TEXT_EDITS = [
+  { title: { from: "old title" } },
+  { body: { from: "old body" } },
+  { title: { from: "old title" }, body: { from: "old body" } },
+];
+
 function pullRequestContext(
   base,
-  { action = "synchronize", headRef = "topic-7", draft = false, fork = false },
+  {
+    action = "synchronize",
+    headRef = "topic-7",
+    draft = false,
+    fork = false,
+    changes = BASE_CHANGE,
+  },
 ) {
   const pullRequest = {
     number: 7,
@@ -65,8 +81,34 @@ function pullRequestContext(
     ref_name: "7/merge",
     head_ref: headRef,
     base_ref: "main",
-    event: { ...base.event, action, pull_request: pullRequest },
+    event: {
+      ...base.event,
+      action,
+      pull_request: pullRequest,
+      ...(action === "edited" ? { changes } : {}),
+    },
   };
+}
+
+/**
+ * The context of a pull request of every kind: each activity type of `types` (`edited` with a
+ * changed base), a draft or not, from each branch of `headRefs`, from this repo or a fork, opened
+ * by the App's bot or by the owner.
+ */
+export function everyPullRequest(types, headRefs) {
+  const kinds = types.flatMap((action) =>
+    headRefs.flatMap((headRef) => [
+      { action, headRef, draft: false, fork: false },
+      { action, headRef, draft: false, fork: true },
+      { action, headRef, draft: true, fork: false },
+      { action, headRef, draft: true, fork: true },
+    ]),
+  );
+  return kinds.flatMap((pr) =>
+    ["trellis-ai-workflow-agent[bot]", "AlxBiermann"].map((actor) =>
+      githubContext({ event: "pull_request", actor, pr }),
+    ),
+  );
 }
 
 const needsOf = (job) => [job.needs ?? []].flat();
@@ -129,6 +171,24 @@ export function simulate(workflow, github, outcomes = {}, outputs = {}) {
   return results;
 }
 
+/** Outcome sets to simulate: every job succeeds, or exactly one fails. */
+export const scenarios = (workflow) => [
+  {},
+  ...Object.keys(workflow.jobs).map((id) => ({ [id]: "failure" })),
+];
+
+/** Per event, the jobs that run in at least one scenario, in file order. */
+export function eligibility(workflow, events) {
+  const table = {};
+  for (const [event, github] of Object.entries(events)) {
+    const results = scenarios(workflow).map((outcome) => simulate(workflow, github, outcome));
+    table[event] = Object.keys(workflow.jobs).filter((id) =>
+      results.some((r) => r[id] !== "skipped"),
+    );
+  }
+  return table;
+}
+
 /** The steps of job `id` that run when every step before them succeeded. */
 export function stepsThatRun(workflow, id, github) {
   const functions = {
@@ -175,4 +235,17 @@ export function emptyPullRequestReads(workflow, id, github, results) {
     }
   }
   return empty;
+}
+
+/** Each `needs.<job>` a job reads without listing the job in its `needs`. */
+export function unlistedNeeds(workflow) {
+  return Object.entries(workflow.jobs).flatMap(([id, job]) => {
+    const listed = [job.needs ?? []].flat();
+    const read = strings(job).flatMap(({ text: s }) =>
+      [...s.matchAll(/\bneeds\.([\w-]+)/g)].map((m) => m[1]),
+    );
+    return [...new Set(read)]
+      .filter((n) => !listed.includes(n))
+      .map((n) => `${id} reads needs.${n} but does not need it`);
+  });
 }
