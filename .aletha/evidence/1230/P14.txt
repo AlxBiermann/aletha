@@ -27,7 +27,7 @@ ok
 
 ## a database that is not there is not created
 $ aletha drive db query SELECT 1 --sqlite none.db   (cwd: temp copy)
-drive db: cannot open /private/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-db9cNW/none.db (start the app first, or check the path): unable to open database file
+drive db: cannot open /private/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-lq3Mom/none.db (start the app first, or check the path): unable to open database file
 exit 1
 ok
 
