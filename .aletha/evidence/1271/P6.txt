@@ -1,6 +1,6 @@
 ## the draw of a day: three of the changes of the seven days before it nobody approved
 $ aletha cockpit sample --on 2026-12-21   (cwd: temp copy)
-sample of 2026-12-21: 3 of 6 changes merged 2026-12-14 to 2026-12-20 without a person's approval
+sample of 2026-12-21: 3 of 6 changes merged 2026-12-14 to 2026-12-20 without an approval that counts
 27b3b1b9dda51033f2b731a034fbe8f78ef6fe5e #20 merged 2026-12-20 open
 d7f53d8b095c49b229f853fbe63527f81abbc664 #14 merged 2026-12-14 open
 29b2b6b33435df0f6b2220dd3a6afc8ad5ae4d4f #16 merged 2026-12-16 open
@@ -10,7 +10,7 @@ ok
 
 ## a second run prints the same draw
 $ aletha cockpit sample --on 2026-12-21   (cwd: temp copy)
-sample of 2026-12-21: 3 of 6 changes merged 2026-12-14 to 2026-12-20 without a person's approval
+sample of 2026-12-21: 3 of 6 changes merged 2026-12-14 to 2026-12-20 without an approval that counts
 27b3b1b9dda51033f2b731a034fbe8f78ef6fe5e #20 merged 2026-12-20 open
 d7f53d8b095c49b229f853fbe63527f81abbc664 #14 merged 2026-12-14 open
 29b2b6b33435df0f6b2220dd3a6afc8ad5ae4d4f #16 merged 2026-12-16 open
