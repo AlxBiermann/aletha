@@ -228,3 +228,5 @@ and a 403 that is no rate limit on the same call in a fresh directory (exit 1, t
   its bundle reader takes the bundle folder (`<root><N>/`), since history keeps the evidence root
   of its time (#448), and reads a bundle's usage and rounds files (#636, #864) only when asked;
   `metrics fetch` reads no bundle.
+- The client has a `put` since #1215 and a refusal carries GitHub's status; `metrics fetch` writes nothing to GitHub.
+- The wait before a retry is `pause` in `packages/cli/src/github/pause.ts` since #1228, shared with `aletha factory`; it blocks as before.

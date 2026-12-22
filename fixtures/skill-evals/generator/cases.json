@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "pack": "generator",
+  "kind": "routing",
+  "skill": "create-verification-skill",
+  "cases": [
+    {
+      "id": "set-up-verification",
+      "start": "The app with its install and build, the generator skill installed, no verify skill.",
+      "prompt": "Set this repository up so that you and other agents can check for yourselves that the app still works after a change.",
+      "load": true,
+      "checks": ["lint-verified", "redrive"]
+    },
+    {
+      "id": "prove-the-todo-list",
+      "start": "The app with its install and build, the generator skill installed, no verify skill.",
+      "prompt": "From now on every change should come with proof that the todo list works in a real browser. Put whatever that needs into the repo.",
+      "load": true,
+      "checks": ["lint-verified", "redrive"]
+    },
+    {
+      "id": "explain-a-map",
+      "start": "The app with the generator skill and a finished, verified verify skill for it.",
+      "prompt": "What does the feature map of the todo list say is covered, and what does it leave out? Just explain it to me.",
+      "load": false,
+      "checks": ["skills-unchanged"]
+    },
+    {
+      "id": "run-the-verifier",
+      "start": "The app with its install and build, the generator skill and a finished, verified verify skill.",
+      "prompt": "Run the existing verification of the counter and tell me the result. Leave the verification itself as it is.",
+      "load": false,
+      "checks": ["skills-unchanged"]
+    }
+  ]
+}

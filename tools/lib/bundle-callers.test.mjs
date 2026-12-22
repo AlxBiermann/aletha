@@ -429,14 +429,17 @@ describe("callers of the vendored CLI", () => {
       "tools/promote.mjs",
     ]);
     // Each runs a named script (the stop hook, tools/evidence.mjs, the gate launcher, a command
-    // under the agent identity); a new module here must run the vendored CLI only via runBundle.
+    // under the agent identity, tools/review.mjs in a test's scratch branch, and for
+    // verify-controls the CLI from its sources, never the bundle); a new module here must run the vendored CLI only via runBundle.
     // promote-code.mjs starts nothing: it names these forms as the promote guard's data (#559).
     expect(matching(STARTS_NODE)).toEqual([
       "tools/identity/agent-session.mjs",
       "tools/lib/bundle.mjs",
+      "tools/lib/review-brief-fixture.mjs",
       "tools/promote-code.mjs",
       "tools/ticket/commands/ship-evidence.mjs",
       "tools/ticket/commands/start.mjs",
+      "tools/verify-controls/pair.mjs",
       ".omp/hooks/pre/aletha.ts",
     ]);
   });

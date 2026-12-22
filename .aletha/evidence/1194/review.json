@@ -1,0 +1,92 @@
+{
+  "schema": 1,
+  "issue": 1194,
+  "reviewer": "omp task (Review1194)",
+  "changedHash": "426deccf61ee9a9558377fb87ffe0115883445c922d110b1958ba5886892bf7b",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "tools/gate/checks/tool.test.mjs",
+      "line": 255,
+      "summary": "The new usage line in tools/review.mjs:310 breaks the existing test 'leaves the forms agents run by hand as they were', which still expects 'usage: node tools/review.mjs hash|check', so the gate's test check goes red. Fix: update the expected text.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/lib/review-brief.mjs",
+      "line": 129,
+      "summary": "branchDiff runs git diff without --text, so the branch decides which code the brief shows: a .gitattributes with '* -diff' hides itself and an edit of tools/gate.mjs in the first pass, and one NUL byte in a comment hides an ordinary .ts file in a single-pass brief; each shows only 'Binary files … differ', exit 0, no warning. Fix: pass --text as change-key.mjs does, name truly binary files apart, and add a rejecting case for the attribute and for the NUL byte.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/verify-controls/pair.mjs",
+      "line": 73,
+      "summary": "A SIGINT early in a pair, while the synchronous copyApp runs outside runForwarding's handlers, leaves the aletha-controls-* folder with the copied install, although the file header and docs/architecture/verify-skill.md:505 say it is always removed. Fix: hold signal handlers for the whole pair and copy asynchronously, or limit the claim and name the leftover.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/lib/test-delta.mjs",
+      "line": 21,
+      "summary": "test-delta reports no loss and no note when a const table behind it.each or a describe.each table shrinks, or when a test file moves to a folder vitest.config.ts does not include; #1093 asks to be explicit about unsupported cases. it.skip and describe.skip are also silent, which is accepted because no-flake-workarounds covers them, but the printed limits do not say so. Fix: add notes, or name these cases in the limits line and docs/architecture/review.md.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/skill-eval/cases.mjs",
+      "line": 131,
+      "summary": "A routing case with an empty checks list is accepted and its finished sessions score 'passed' although nothing was checked. Fix: refuse an empty list in parsePack, with a test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/site/review.html",
+      "line": 155,
+      "summary": "The page still says the reviewer gets exactly four things in one pass and that the checklist has seventeen questions in six groups (line 179). Fix: update it, or file a ticket, since docs/site is outside this ticket's scope.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/1194/summary.md",
+      "line": null,
+      "summary": "#1090 and #1092 each ask for real paired runs; none was made. The summary says so under Risks, but 'After merge' is 'none' and no ticket holds the open work, so it is lost once the member issues close. Fix: file a follow-up ticket and name it here.",
+      "resolution": "ticket:#1239"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/skill-eval/cases.mjs",
+      "line": 105,
+      "summary": "A run with \"checks\": null ends in 'Cannot read properties of null' without naming the trial, and a list is accepted as an object. Fix: require an object first.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/review.mjs",
+      "line": 362,
+      "summary": "Every brief and test-delta error, such as an outdated assessment, ends with 'next: run git fetch origin', which does not help there. Fix: print that hint only for git failures.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/review.md",
+      "line": 51,
+      "summary": "The text says brief reads the committed branch, but summary.md and review.json come from the work tree. Fix: say so.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/lib/review-brief.mjs",
+      "line": 172,
+      "summary": "UNSEEN leaves out U+2028 and U+2029, so \"// harmless<U+2028>evil();\" shows in the brief as one comment line although JavaScript ends the comment there; docs/architecture/review.md says such characters are spelled out. Fix: add \\p{Zl} and \\p{Zp} to the pattern, with a test.",
+      "resolution": "ticket:#1241"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/verify-controls/verdict.mjs",
+      "line": 7,
+      "summary": "The step rule has two gaps that no current case reaches: AFTER_DRIVE also skips a driver label that starts with \"stop \", so a failure there with the same words counts for the step before it, and a fault and a hand-edited or old record that both lack \"step\" compare equal and count as detected. Fix: skip only the blocks after the driver ended (or refuse such labels) and require a non-empty step in the fault, with a test each."
+    }
+  ]
+}

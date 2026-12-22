@@ -1,0 +1,26 @@
+generator: 4 cases, 10 runs; SYNTHETIC observations, written by hand to show the scoring; no session was run
+current: 5 runs
+  routing, skill wanted: hit=2/3 miss=1/3 unknown=0/3
+  routing, skill not wanted: correct-rejection=1/2 false-activation=1/2 unknown=0/2
+  outcome: passed=2/5 failed=3/5 unknown=0/5 incomplete=0/5
+  loaded-but-failed=1
+proposed: 5 runs
+  routing, skill wanted: hit=2/3 miss=0/3 unknown=1/3
+  routing, skill not wanted: correct-rejection=1/2 false-activation=0/2 unknown=1/2
+  outcome: passed=3/5 failed=1/5 unknown=0/5 incomplete=1/5
+  loaded-but-failed=1
+4 comparable pairs, current to proposed:
+  routing: better=2 worse=0 same=1 not known on both sides=1
+  outcome: better=2 worse=0 same=1 not known on both sides=1
+not compared: run-the-verifier/1: the harness version differs
+runs:
+  set-up-verification/current/1: miss, failed (failed: lint-verified, redrive)
+  set-up-verification/proposed/1: hit, passed
+  set-up-verification/current/2: hit, passed
+  set-up-verification/proposed/2: unknown, incomplete
+  prove-the-todo-list/current/1: hit, failed (failed: redrive)
+  prove-the-todo-list/proposed/1: hit, failed (failed: lint-verified)
+  explain-a-map/current/1: false-activation, failed (failed: skills-unchanged)
+  explain-a-map/proposed/1: correct-rejection, passed
+  run-the-verifier/current/1: correct-rejection, passed
+  run-the-verifier/proposed/1: unknown, passed

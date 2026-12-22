@@ -1,0 +1,31 @@
+## without a budget there is nothing to print
+$ aletha factory budget --on 2026-12-31   (cwd: temp copy)
+factory: no budget in .aletha/automations.json
+exit 1
+ok
+
+## without a log no budget is claimed
+$ aletha factory budget --on 2026-12-31   (cwd: temp copy)
+factory: no branch aletha/audit in this clone: it was not fetched, or nothing was recorded yet
+fix: git fetch origin aletha/audit:refs/remotes/origin/aletha/audit
+exit 1
+ok
+
+## 700 reported, 1000 for a run that never reported, 3500 of a run that ended in the next month
+$ aletha factory budget --on 2026-12-31   (cwd: temp copy)
+tokens on 2026-12-31 (UTC)
+maps: limit 3000, used 1700, left 800 (the common day budget has no more)
+cleanup: limit 6000, used 3500, left 800 (the common day budget has no more)
+signals: limit 6000, used 0, left 800 (the common day budget has no more)
+fuzz: limit 6000, used 0, left 800 (the common day budget has no more)
+exit 0
+ok
+
+## a log with an invalid line gives no budget
+$ aletha factory budget --on 2026-12-31   (cwd: temp copy)
+factory: the audit log is invalid:
+  audit/2027-01.jsonl: line 2: not JSON
+exit 1
+ok
+
+drive factory-budget: ok

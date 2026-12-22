@@ -46,3 +46,47 @@ resolutions after the evidence. Keep secrets out of both.
   a review took place on the current diff and that its findings were answered; it cannot prove
   that the review was good, that the reviewer was really a different agent, or that the author
   copied every finding. Those rest on the skill and the human reading the PR's `## Review` section.
+- **The brief and its two passes (#1094).** `node tools/review.mjs brief --ticket <file>`
+  (`tools/lib/review-brief.mjs`) prints what the reviewer gets, so nobody composes it by hand. The
+  diff is the committed branch's; `summary.md` and `review.json` come from the work tree, since both
+  change without a new key. It writes nothing and calls no GitHub command: the ticket text comes as
+  a file. Policy and checklist come from the tip of `refs/remotes/origin/main`, never from the
+  branch, so a branch cannot loosen its own review; a missing base, an unusable policy or
+  uncommitted changes are errors, never an ordinary review. A change that `humanMergeFiles` says
+  needs a human merge (both sides of a rename), or `--escalate`, gets two passes: first the ticket,
+  the diff and the checklist without its section on the summary; then, with
+  `--assessment <file>`, everything, including `summary.md`, earlier findings with their
+  resolutions and the first assessment. An author's conclusion read first steers what a reviewer
+  looks for; that is why the first brief only says that something is withheld. The assessment is
+  JSON (`schema`, `changedHash`, `findings`) and must name the current change key: after any
+  further change the first pass starts again. Its findings go into the final record by hand, where
+  the unchanged validator asks for a resolution of each `major` and `blocker`. Other changes keep
+  one pass and Markdown-only ones none. The diff is
+  printed with `--text`, so neither a `.gitattributes` of the branch nor a NUL byte can take a file
+  out of it; control and invisible characters are spelled out (`<U+0000>`), and files with bytes
+  that are not text are also named, to be opened in the repository. **Limit:** the helper controls what it prints, not what a
+  reviewer opens; it is itself code of the branch, so a branch that changes it is reviewed with the
+  main checkout's copy (`--root <worktree>`), and `tools/**` needs a human merge.
+- **Test delta (#1093, G-5).** `node tools/review.mjs test-delta` (`tools/lib/test-delta.mjs`)
+  compares the Vitest files (`.test.ts`, `.test.mjs`) of the merge base with those of `HEAD` and
+  names deleted files, removed cases and cases with fewer direct `expect` and `assert` calls, each
+  once at its old place. It parses git blobs with TypeScript and runs none of them. Cases are
+  paired by place, then by unchanged code wherever it moved, then by a title that is left once on
+  both sides; the last is a guess and printed as a note, as are shorter `.each` tables (literal, or in a variable of the same file) and
+  assertions lost outside any case. Advice only: it exits 0 with and without signals, and only when
+  nothing could be compared (no merge base, a syntax error, a file that is no text) nonzero. No
+  gate reads it; the checklist asks the reviewer for the replacement or the reason. **Limit:** it
+  counts assertions. A weaker matcher, a changed helper, an imported or computed table and a file moved to
+  where `vitest.config.ts` does not include it pass unseen; the report's last line says so.
+  `no-flake-workarounds` covers skips and retries.
+- **Optional audit advice (#1113, H-3, K-3).** `brief --audit <file>` takes what
+  `aletha evidence audit` ([evidence.md](evidence.md)) printed under a context line of
+  `brief --audit-context`: ticket, commit, change key and the blob ids of the committed record and
+  transcripts. The file is used only when that line is exactly the current one and every committed
+  proof has exactly one well-formed line; otherwise the brief is the one without advice and stderr
+  gives a fixed reason. The commit and blob ids are there because the change key leaves evidence
+  out. A probability must fit its word after rounding (`supported p=0.70` is possible,
+  `supported p=0.10` is not); the word is shown, never derived again from the number. Advice shows
+  in an ordinary review and in the reconciliation, never in the independent pass, and changes no
+  check, verdict, finding or resolution. The brief contacts no provider and runs no audit; this
+  repository names no decision model, so there is nothing to supply today.

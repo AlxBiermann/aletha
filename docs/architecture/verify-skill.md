@@ -556,6 +556,43 @@ tests install into an empty root and into one with Electron, Angular and a Maven
 compare both with `GENERATOR_FILES` (`cli/src/testing/index.ts`), a list written out by hand and
 not derived from `VERIFIERS`, which `init`, `update` and the `update` drive are held to as well.
 
+## Counterexamples: does a driver reject the defect? (#1091)
+
+A passing drive shows that a driver accepts one app. The first generated Vite/React and Next.js
+drivers would also have accepted a broken one: their check for a todo of blanks passed on the alert
+an earlier step had left on the page (#372, #373). `node tools/verify-controls.mjs` asks the other
+question for three drivers under `fixtures/verify-generated/`: it drives the unmodified skill on an
+unchanged copy of its reference app and on a copy with one planted fault
+(`fixtures/verify-controls/faults.json`).
+
+| Case         | Fault                                                                | Detected when                                   |
+| ------------ | -------------------------------------------------------------------- | ----------------------------------------------- |
+| `vite-react` | a todo of blanks is dropped without a new alert; an empty one alerts | `todos` fails at the snapshot after the blanks  |
+| `next`       | the same                                                             | `todos` fails at the snapshot after the blanks  |
+| `electron`   | the first click leaves the counter at zero                           | `counter` fails at the snapshot after click one |
+
+**Verdict.** `detected` needs the unchanged app to pass and the changed one to fail with exactly the
+one `✖` line the fault names, at the step it names: one driver's checks can fail with the same words. A changed app that passes is `missed`. All else is `inconclusive`: a red
+control, a failed build or launch, a timeout, another or a second failure, a failed cleanup. The exit
+is 0 only when every case is detected. A fault is one text edit whose target must be in the source
+exactly once, checked before anything runs. Copies, builds and drive output live in one temp folder
+that is removed in every case, also when SIGINT, SIGTERM or SIGHUP ends the run (only SIGKILL
+leaves an `aletha-controls-*` folder in the temp dir); the apps, installs, skills and their run records are only read.
+
+**To repeat it**, install the three fixtures and the browser as [reference-fixtures.md](reference-fixtures.md)
+says (Electron also needs `pnpm --dir fixtures/reference/electron exec install-electron`), then run
+`node tools/verify-controls.mjs`, or `--case <id>` for one. It took two and a half to three and a half minutes on an M-series Mac.
+`--capture` also writes `fixtures/verify-controls/records.json`: per case the verdict lines of both
+drives and the hashes of the app's files, the fault and the skill. `--check-records` judges those
+lines again without install or browser and calls a record stale once one of the three hashes
+changed; then capture again. A skill that was generated again words its checks anew: drive the pairs,
+read where each changed app failed, and set `step` and `failure` in `faults.json` only when that is
+the check the fault aims at. No gate runs either: CI has no fixture installs.
+
+**What it proves:** these drivers notice these faults. It is no mutation score and says nothing
+about other faults or features. A record is evidence that the command ran, not a signature, as with
+a run record, and it does not bind the CLI that ran the drives.
+
 ## What the later tickets build on
 
 - `loadVerifySkill(dir)` in `cli/src/verify-skill/lint.ts` is the entry for every `aletha verify`

@@ -16,38 +16,69 @@ Required when the branch changes a file outside `.aletha/evidence/` that does no
 
 Never the session that wrote the code, and never you writing findings for your own diff.
 
-- **omp:** a plain `task` subagent (default agent type; never `reviewer`, which runs a slower model) whose task text is the reviewer brief: the inputs under "What the reviewer gets", the instructions after them, and the return format under "What it returns".
+- **omp:** a plain `task` subagent (default agent type; never `reviewer`, which runs a slower model) whose task text is the brief below: the path of the printed file, or its content.
 - **Claude Code:** a subagent through the Task tool.
-- **No subagent mechanism:** a fresh session that gets only the four inputs below.
+- **No subagent mechanism:** a fresh session that gets only the brief below.
 
 ## What the reviewer gets
 
-Commit your work first, so the diff equals what the hash covers. Note `node tools/review.mjs hash`
-and `git rev-parse HEAD` now: they identify what the reviewer saw. Then give the reviewer exactly:
+Commit your work first, so the diff equals what the hash covers. Then print the brief, outside the
+repository, and note the commit and change key it names: they identify what the reviewer saw.
 
-1. The ticket: `gh issue view <N> --json body --jq .body`.
-2. The diff: `git diff origin/main...HEAD -- . ':(exclude).aletha/evidence'`.
-3. The summary for the owner: `.aletha/evidence/<N>/summary.md` (step "Summary for the owner" of
-   the `work-ticket` skill), when the branch has one.
-4. The checklist: `.agents/skills/review-pr/references/checklist.md`. It is a protected path, so a
-   branch that changes it waits for the owner, and its review uses the checklist of `origin/main`
-   (`git show origin/main:.agents/skills/review-pr/references/checklist.md`).
+    dir=$(mktemp -d)
+    gh issue view <N> --json body --jq .body > $dir/ticket.md
+    node tools/review.mjs brief --ticket $dir/ticket.md > $dir/brief.md
+
+Hand the reviewer the brief as it is and add nothing: no rationale, no expected verdict. It holds the
+ticket, the committed diff, the checklist, the summary for the owner
+(`.aletha/evidence/<N>/summary.md`), earlier findings and the reviewer's instructions: targeted
+tests, never the ticket-wide gate, and code that changes files only through
+`node .agents/skills/verify-aletha/scripts/with-copy.mjs [--git] -- '<command>'` (#102). The
+checklist, `.agents/skills/review-pr/references/checklist.md`, is always `origin/main`'s, also on a
+branch that changes it. A review of a branch that changes the brief itself runs the main checkout's
+copy: `node <main checkout>/tools/review.mjs brief --root <worktree> …`.
 
 The summary lives in the evidence folder, outside the hash: fixing it after the review makes the
-review neither stale nor due again, but send the new text along with the next round.
+review neither stale nor due again, but the next round's brief shows the new text.
 
-Ask it to check every checklist item against the diff and the ticket's Goal, read surrounding code
-where the diff is not enough, and change nothing. Include this instruction in the reviewer brief:
+### Two passes for a change at a trust boundary
 
-> Leave the ticket-wide gate to the shipping agent. Use targeted tests and safe reproductions to
-> check findings. If the gate itself needs a full run to reproduce a finding, coordinate that run
-> with the implementer first.
+`brief` decides by `origin/main`'s policy: a change that needs a human merge (a protected path or
+one outside `agentPaths`, either side of a rename) gets two passes, everything else one. Add
+`--escalate` when an ordinary path holds a permission, merge or gate decision. Nothing lowers it.
 
-Code it runs that changes files in the repo (a proof, a repro) runs only through
-`node .agents/skills/verify-aletha/scripts/with-copy.mjs [--git] -- '<command>'`,
-never in a copy it builds by hand that links this repo's `node_modules`: a `pnpm` command there
-rewrites this repo's install (#102). Ask it to return its verdict and findings in the format under
-"What it returns".
+1. **Independent pass.** On such a change the brief above says "pass 1 of 2" and holds neither
+   the summary nor earlier findings. Give it to a fresh reviewer, and do not mention what was
+   withheld. It answers with one JSON object: the change key and its findings, each with trigger,
+   consequence and place, or an empty list. Save the answer unchanged as `$dir/first.json`.
+2. **Reconciliation.** Run `brief` again with `--assessment $dir/first.json` and give the result to
+   the same reviewer, or to a fresh session when the harness cannot resume one: the brief holds the
+   first assessment and everything else, so nothing depends on the session. Its verdict and
+   findings are the review. Every finding of the first pass is in it; one it rejected is recorded
+   with the resolution `wontfix: <the reviewer's reason>`.
+
+A missing, malformed or outdated first assessment stops the second brief. When the change key
+moved, discard the assessment and start with a fresh reviewer. Keep all of these files in the temp
+folder, never in the evidence folder. A design can be challenged with a first pass before you
+build; that does not replace the review of the finished diff.
+
+### Optional: advice about the proofs
+
+When the base policy names a decision model, you may add what a model thinks of the committed
+proofs. Only a person's consent sends transcripts to a hosted provider: never pass
+`--allow-hosted-transcripts` for someone, ask for a key or commit proofs early for this. Run the
+installed, trusted CLI, not this branch's build, on the committed snapshot:
+
+    { node tools/review.mjs brief --audit-context && aletha evidence audit <N>; } > $dir/audit.txt
+    node tools/review.mjs brief --ticket $dir/ticket.md --audit $dir/audit.txt > $dir/brief.md
+
+A score of `supported` never waives a check, and `unsure` or `not shown` only says which proof to
+look at first: the reviewer still checks every proof's command, asserted output and rejecting
+cases, and every claim of the summary. Advice sets no verdict and creates or settles no finding.
+`brief` shows it in an ordinary review and in the reconciliation, never in the independent pass.
+It drops advice that does not match the ticket, commit, change key and committed proofs, says so on
+stderr, and the review goes on without it. That is the normal case: proofs are often not committed
+yet. Capture it again for every round.
 
 ## What it returns
 
@@ -94,9 +125,10 @@ in the PR body. Never drop or weaken a criterion to answer a finding.
 reviewed one: a fix or any other edit of yours, a merge of `main` that changed a line inside or
 within 3 lines of one of your hunks, or a conflict you resolved by hand. A merge of `main` that
 changed other files, or other parts of your files further away, keeps the review current: no new
-round. When it is stale, commit, note the new hash and commit, and send the reviewer the ticket,
-the checklist, the current `summary.md`, the earlier findings with your resolutions, and
-`git diff <reviewed commit>..HEAD -- . ':(exclude).aletha/evidence'`, naming the hunks that came
-from `main`. Record its new verdict, its new findings and the new hash; keep the answered findings.
+round. When it is stale, commit and print the brief again: it shows the earlier findings with your
+resolutions and the current summary. Add `git diff <reviewed commit>..HEAD -- . ':(exclude).aletha/evidence'`
+and name the hunks that came from `main`; on a change with two passes, only to the reconciliation,
+after a fresh reviewer's independent pass on the current change. Record its new verdict, its new
+findings and the new hash; keep the answered findings.
 Repeat until a review needs no further code change. A fix you make without sending it back is
 unreviewed code.

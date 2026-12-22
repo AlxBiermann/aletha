@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "agent": { "command": ["claude", "-p"], "timeoutMinutes": 45, "env": ["ANTHROPIC_API_KEY"] },
+  "budget": { "perRunTokens": 2000, "perDayTokens": 6000 },
+  "automations": {
+    "merge": { "enabled": true },
+    "maps": { "enabled": true, "budget": { "perRunTokens": 1000, "perDayTokens": 3000 } },
+    "cleanup": { "enabled": true },
+    "fuzz": { "enabled": false }
+  }
+}

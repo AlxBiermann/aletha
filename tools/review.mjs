@@ -9,6 +9,9 @@
 //                                 `run.mjs --row review`): `reviewCheck` of the tree at <dir>,
 //                                 with this checkout's policy, through tools/gate/checks/tool.mjs
 //                                 (findings and exit 1; nothing, a skip's reason, exit 0)
+//   node tools/review.mjs brief …      print what a reviewer gets (tools/lib/review-brief.mjs)
+//   node tools/review.mjs test-delta   list deleted tests and lost assertions, advice only
+//                                 (tools/lib/test-delta.mjs)
 //
 // The check proves that a review took place on the current diff and that its blocker and major
 // findings were answered. It does not prove that the review was good.
@@ -286,10 +289,25 @@ export function renderReview(review) {
   ].join("\n");
 }
 
+/**
+ * The subcommands only a person or agent runs, loaded on demand: the gate's judge copy runs this
+ * file with nothing installed next to it, and test-delta needs TypeScript.
+ */
+const ON_DEMAND = {
+  async brief(argv) {
+    const { briefCommand } = await import("./lib/review-brief.mjs");
+    return briefCommand(argv, { readReview, reviewRequired, severities: SEVERITIES });
+  },
+  async "test-delta"(argv) {
+    const { testDeltaCommand } = await import("./lib/test-delta.mjs");
+    return testDeltaCommand(argv);
+  },
+};
+
 function main(argv) {
   const [command, ...rest] = argv;
   if (rest.length > 0 || (command !== "hash" && command !== "check")) {
-    console.error("usage: node tools/review.mjs hash|check");
+    console.error("usage: node tools/review.mjs hash|check|brief …|test-delta");
     return 1;
   }
   if (command === "hash") {
@@ -336,10 +354,14 @@ if (import.meta.main) {
     rowMain("review.mjs check", row, { argv: argv.slice(1), dir: "tools" });
   } else {
     try {
-      process.exitCode = main(argv);
+      const [command = "", ...rest] = argv;
+      const onDemand = Object.hasOwn(ON_DEMAND, command);
+      process.exitCode = await (onDemand ? ON_DEMAND[command](rest) : main(argv));
     } catch (error) {
-      // Git failures (no origin/main, not a repository) end in the error and the next step.
-      console.error(`review: ${error.message}\nnext: ${GIT_NEXT}`);
+      // Git failures (no origin/main, not a repository) end in the error and the next step; the
+      // other errors name their own.
+      const next = error.message.startsWith("git ") ? `\nnext: ${GIT_NEXT}` : "";
+      console.error(`review: ${error.message}${next}`);
       process.exitCode = 1;
     }
   }

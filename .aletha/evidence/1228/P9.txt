@@ -1,0 +1,122 @@
+## the first record creates the branch
+$ aletha factory admit maps --subject #12
+admitted: 2026-12-22T01:31:37.953Z maps agent-run #12 intended: starts an agent that may use 1000 tokens
+exit 0
+ok
+
+GET contents/audit/2026-11.jsonl
+GET contents/audit/2026-12.jsonl
+GET git/ref/heads/aletha/audit
+POST git/trees
+POST git/commits
+POST git/refs
+PUT contents/audit/2026-12.jsonl
+
+the log now holds:
+  maps agent-run #12 intended
+
+## another writer comes first: both lines are kept, the tokens recorded
+$ aletha factory settle maps --subject #12 --result result.json
+settled: 2026-12-22T01:31:38.237Z maps agent-run #12 failed: agent run: gate-red (900 tokens)
+exit 0
+ok
+
+the log now holds:
+  maps agent-run #12 intended
+  merge merge #9 done
+  maps agent-run #12 failed 900
+
+## a refused write admits nothing
+$ aletha factory admit maps --subject #12
+factory: PUT /repos/acme/widgets/contents/audit/2026-12.jsonl: 403 Resource not accessible by integration
+factory: the token needs write access to Contents (in a workflow: permissions: { contents: write })
+exit 1
+ok
+
+the log now holds:
+  maps agent-run #12 intended
+  merge merge #9 done
+  maps agent-run #12 failed 900
+
+## a write whose answer is lost is found by the next read, not written twice
+$ aletha factory admit maps --subject #12
+admitted: 2026-12-22T01:31:39.140Z maps agent-run #12 intended: starts an agent that may use 1000 tokens
+exit 0
+ok
+
+the log now holds:
+  maps agent-run #12 intended
+  merge merge #9 done
+  maps agent-run #12 failed 900
+  maps agent-run #12 intended
+
+## the second run used more
+$ aletha factory settle maps --subject #12 --result result.json
+settled: 2026-12-22T01:31:39.805Z maps agent-run #12 failed: agent run: gate-red (1500 tokens)
+exit 0
+ok
+
+## the day has no room for a third run: refused, with the numbers in the log
+$ aletha factory admit maps --subject #12
+refused: 2026-12-22T01:31:40.272Z maps refuse #12 done: day budget: 600 of 3000 tokens left on 2026-12-22, a run may use 1000
+exit 1
+ok
+
+the log now holds:
+  maps agent-run #12 intended
+  merge merge #9 done
+  maps agent-run #12 failed 900
+  maps agent-run #12 intended
+  maps agent-run #12 failed 1500
+  maps refuse #12 done
+
+## without the branch the log says how to fetch it
+$ aletha factory log   (cwd: temp copy)
+factory: no branch aletha/audit in this clone: it was not fetched, or nothing was recorded yet
+fix: git fetch origin aletha/audit:refs/remotes/origin/aletha/audit
+exit 1
+ok
+
+## the log, oldest month first
+$ aletha factory log   (cwd: temp copy)
+2026-11-30T08:00:00.000Z merge merge #9 done: gates green, inside the allowlist
+2026-12-22T01:31:37.953Z maps agent-run #12 intended: starts an agent that may use 1000 tokens
+2026-12-22T01:31:38.264Z merge merge #9 done: gates green, inside the allowlist
+2026-12-22T01:31:38.237Z maps agent-run #12 failed: agent run: gate-red (900 tokens)
+2026-12-22T01:31:39.140Z maps agent-run #12 intended: starts an agent that may use 1000 tokens
+2026-12-22T01:31:39.805Z maps agent-run #12 failed: agent run: gate-red (1500 tokens)
+2026-12-22T01:31:40.272Z maps refuse #12 done: day budget: 600 of 3000 tokens left on 2026-12-22, a run may use 1000
+exit 0
+ok
+
+## one automation, as CSV
+$ aletha factory log --automation merge --since 2026-11-30 --format csv   (cwd: temp copy)
+at,run,automation,action,subject,head,level,policy,outcome,reason,tokens
+2026-11-30T08:00:00.000Z,77.1,merge,merge,#9,9999999999999999999999999999999999999999,3,aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,done,"gates green, inside the allowlist",
+2026-12-22T01:31:38.264Z,77.1,merge,merge,#9,9999999999999999999999999999999999999999,3,aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,done,"gates green, inside the allowlist",
+exit 0
+ok
+
+## nothing since a later day
+$ aletha factory log --since 2999-01-01   (cwd: temp copy)
+no entries
+exit 0
+ok
+
+## one invalid line refuses the whole log, naming file, line and key
+$ aletha factory log   (cwd: temp copy)
+factory: the audit log is invalid:
+  audit/2026-11.jsonl: line 2: at: required
+  audit/2026-11.jsonl: line 2: run: required
+  audit/2026-11.jsonl: line 2: automation: Invalid option: expected one of "merge"|"watch"|"revert"|"maps"|"cleanup"|"signals"|"fuzz"
+  audit/2026-11.jsonl: line 2: action: Invalid option: expected one of "merge"|"disarm"|"notify"|"revert"|"open-pr"|"agent-run"|"refuse"
+  audit/2026-11.jsonl: line 2: subject: required
+  audit/2026-11.jsonl: line 2: head: required
+  audit/2026-11.jsonl: line 2: level: required
+  audit/2026-11.jsonl: line 2: policy: required
+  audit/2026-11.jsonl: line 2: outcome: Invalid option: expected one of "intended"|"done"|"failed"
+  audit/2026-11.jsonl: line 2: reason: required
+exit 1
+ok
+
+drive factory-log: ok
