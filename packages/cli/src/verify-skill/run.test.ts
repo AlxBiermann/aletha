@@ -480,7 +480,7 @@ describe("aletha verify drive: the run's process", () => {
     const { code, out } = drive(run);
     expect(out).toContain("| stopped\n");
     expect(out.trimEnd().split("\n").slice(-2)).toEqual([
-      "✖ launch: launch() resolved without an http(s) url; it must resolve to { url, stop }",
+      "✖ launch: launch() resolved without an http(s) url; it must resolve to { url, stop }, url null for an app without an address",
       "verify drive counter: failed",
     ]);
     expect(code).toBe(1);

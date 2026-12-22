@@ -72,6 +72,9 @@ importers:
       '@angular-eslint/template-parser':
         specifier: 22.8.0
         version: 22.8.0(eslint@10.15.0(supports-color@7.2.0))(typescript@6.0.3)
+      '@xterm/headless':
+        specifier: 6.0.0
+        version: 6.0.0
       vue-eslint-parser:
         specifier: 10.5.1
         version: 10.5.1(eslint@10.15.0(supports-color@7.2.0))(supports-color@7.2.0)
@@ -515,6 +518,9 @@ packages:
 
   '@vitest/spy@5.1.0':
     resolution: {integrity: sha512-2DPO5OMHWKrBngC+fCmTQqemNF0gidRhp3lxbBmRhW+M1XJrfgPpqNqWVevXtn2f2ufD5ZaR1B6B641aAlcX5A==}
+
+  '@xterm/headless@6.0.0':
+    resolution: {integrity: sha512-5Yj1QINYCyzrZtf8OFIHi47iQtI+0qYFPHmouEfG8dHNxbZ9Tb9YGSuLcsEwj9Z+OL75GJqPyJbyoFer80a2Hw==}
 
   acorn-jsx-walk@2.0.0:
     resolution: {integrity: sha512-uuo6iJj4D4ygkdzd6jPtcxs8vZgDX9YFIkqczGImoypX2fQ4dVImmu3UzA4ynixCIMTrEOWW+95M2HuBaCEOVA==}
@@ -1569,6 +1575,8 @@ snapshots:
       vite: 8.3.8(@types/node@24.19.2)
 
   '@vitest/spy@5.1.0': {}
+
+  '@xterm/headless@6.0.0': {}
 
   acorn-jsx-walk@2.0.0: {}
 

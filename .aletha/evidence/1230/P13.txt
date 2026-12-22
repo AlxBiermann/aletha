@@ -1,0 +1,91 @@
+## a wrong status, header and value each get a line
+$ aletha drive http GET <url>/new --expect-status 201 --expect-header x-id: 1 --expect-json /moved=false
+GET <url>/new
+200 OK
+< content-type: application/json
+  {
+    "moved": true
+  }
+drive http: status: expected 201, got 200
+drive http: header x-id: expected "1", got nothing
+drive http: /moved: expected false, got true
+exit 1
+
+## a redirect on the same origin is followed
+$ aletha drive http GET <url>/old --expect-json /moved=true
+GET <url>/old
+200 OK
+< content-type: application/json
+  {
+    "moved": true
+  }
+exit 0
+
+## a redirect can be judged itself
+$ aletha drive http GET <url>/old --no-redirect --expect-status 302 --expect-header location: /new
+GET <url>/old
+302 Found
+< location: /new
+< content-type: application/json
+  {}
+exit 0
+
+## a redirect to another host is refused
+$ aletha drive http GET <url>/away
+drive http: the redirect 302 is at http://example.com, not on this machine (127.0.0.1, localhost or [::1]); pass --allow-origin http://example.com if the test may reach it
+exit 1
+
+## another host is refused
+$ aletha drive http GET http://example.com/
+drive http: the URL is at http://example.com, not on this machine (127.0.0.1, localhost or [::1]); pass --allow-origin http://example.com if the test may reach it
+exit 1
+
+## a malformed pointer is refused
+$ aletha drive http GET <url> --expect-json moved=true
+drive http: --expect-json: "moved" is no JSON pointer; takes <pointer>=<json>, e.g. /title="Buy milk", got "moved=true"
+exit 1
+
+## a login keeps its cookie, a value and a secret value
+$ aletha drive http POST <url>/login --body {"name":"ada"} --save id=/user/id --save-secret token=/token --expect-status 200
+POST <url>/login
+> content-type: application/json
+200 OK
+< set-cookie: sid=***
+< content-type: application/json
+  {
+    "token": "***",
+    "user": {
+      "id": 7
+    }
+  }
+saved: id = 7
+saved: token = ***
+exit 0
+
+## later calls send them, masked in the output
+$ aletha drive http GET <url>/users/%{id} --header Authorization: Bearer %{token} --header X-Key: s3cret-key --secret-header x-key --expect-status 200 --expect-json /tags=["admin"] --expect-json /id=%{id}
+GET <url>/users/7
+> authorization: ***
+> x-key: ***
+200 OK
+< content-type: application/json
+  {
+    "id": 7,
+    "name": "Ada",
+    "tags": [
+      "admin"
+    ]
+  }
+exit 0
+
+## close forgets the session
+$ aletha drive http close
+closed: session aletha
+exit 0
+
+## a value of a closed session is unknown
+$ aletha drive http GET <url>/users/%{id}
+drive http: the URL: %{id} is not saved in this session; saved: nothing
+exit 1
+
+drive drive-http: ok

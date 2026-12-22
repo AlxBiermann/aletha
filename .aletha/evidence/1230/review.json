@@ -1,0 +1,121 @@
+{
+  "schema": 1,
+  "issue": 1230,
+  "reviewer": "omp task Review1230",
+  "changedHash": "09cfcd22c7581727a5f74d0364f069da05d73eaea78eda4cd5d0de70f6c69a1c",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/cli/src/verify/http.ts",
+      "line": 294,
+      "summary": "Secrets are masked after the text was cut: showJson cuts a failure line's value at 200 characters (http-expect.ts:51) and bodyLines a line at 2000 (http.ts:188) before maskSecrets runs, so the first 199 characters of a longer --save-secret, --secret-header or cookie value (a usual JWT) are printed; reproduced with --save-secret and with --secret-header plus --expect-header. Mask before cutting and test a secret longer than 200 characters and one across column 2000.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/verify/http.ts",
+      "line": 223,
+      "summary": "--save-secret of an object or array hides nothing: asText gives its compact JSON, the body is printed indented over several lines, so {\"cred\":{\"pass\":…}} prints the password although 'saved: c = ***' follows; reproduced. Collect the string and number leaves of a secret value as secrets (or refuse a value that is no text or number) and add the rejecting case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/verify/db-postgres.ts",
+      "line": 163,
+      "summary": "PostgreSQL rows go through JSON.parse, so a bigint above 2^53 and a numeric of more than about 16 digits are rounded: two rows with neighbouring bigint keys collapse, a diff of an unchanged table prints '1 added, 0 removed, 1 changed', --expect passes on another id, and a changed numeric shows no change; reproduced with postgres:17. SQLite keeps such integers as text. Do the same here (JSON.parse with the source text, or cast in SQL) and test it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify/db-postgres.ts",
+      "line": 27,
+      "summary": "json_agg(r) names the column r when the query has one: SELECT 1 AS r, 2 AS b prints 1, and a snapshot of a table with a column r is written as a file the diff then refuses. Use an alias no query has, such as aletha_row.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify/db-sqlite.ts",
+      "line": 93,
+      "summary": "The rows of a snapshot are read outside refusing(), so a SQLite error there (a generated column over broken JSON, a lock) ends in a stack trace instead of one line; reproduced. Wrap the read.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/row-diff.ts",
+      "line": 14,
+      "summary": "SQLite allows several NULLs in a non-integer primary key; such rows share one key, so a diff of an unchanged table prints '1 added, 1 changed'; reproduced. Refuse a table whose rows repeat a key.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify/tty-holder.mjs",
+      "line": 114,
+      "summary": "After the command ended, stop() lists ps -t <device> again; the device is free by then and may already belong to another terminal, whose processes would get SIGKILL. List again only while ended is null.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify/tty-client.ts",
+      "line": 91,
+      "summary": "When the holder was killed (SIGKILL, crash), close prints 'closed' and removes the state although a command that ignores SIGHUP still runs, and a nohup child of a command that ended is not reached either; both reproduced. Keep device and shell PID in the state, or say it in drive.md and the map, which claim that close ends every process of the terminal.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify/http.test.ts",
+      "line": 157,
+      "summary": "No test follows a redirect to another allowed origin, so 'no secret header goes along' (http-send.ts:117) can break unseen; the redirect limit and the 4 MiB limit have none either. All three work today. Add them.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify/http.ts",
+      "line": 79,
+      "summary": "--header \"Authorization Bearer <token>\" (colon forgotten) prints the token in the refusal, and maskHttpArgs leaves it in a verify transcript. Name the option without its text and mask a header that does not parse.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/http-secrets.ts",
+      "line": 55,
+      "summary": "A secret with ' ( ) ! or * is not masked in a URL query (URL writes %27) nor in form encoding (a blank as +); reproduced: ?t=it%27s%2Ba%20secret%2Fx is printed. Add the URLSearchParams spelling and the one of URL.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/verify-skill-run-processes.ts",
+      "line": 55,
+      "summary": "The record's shape changed while schema stays 1: a record with used is no valid record any more, so cleanup leaves the process groups, browser session and temp folder of a run an older CLI left. Read used: true as drivers [\"web\"], or write the limit into docs/architecture/verify-skill.md.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/run.ts",
+      "line": 245,
+      "summary": "A run that used http or tty through ctx.aletha and opened a browser through ctx.run no longer has the browser session closed; before, it was. Close web too, showing a failure only.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/references/tty.md",
+      "line": null,
+      "summary": "send prints its text into the transcript, also a password typed at a hidden prompt; http.md warns of the same for --body. Add the sentence.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/promote-code.mjs",
+      "line": 49,
+      "summary": "The admitted line const NODE = process.execPath; does not say what is started, so any later spawn(NODE, …) in tty-start.ts passes the guard. Admit the spawn line that names the holder, if the bundler keeps it stable.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify/tty-client.ts",
+      "line": 104,
+      "summary": "When the terminal's shell is gone, endLeftovers kills the process group with its old PID without proof that it is still the session's: after PID reuse a leaderless group of another program (the rest of a pipeline) with that id would get SIGKILL, which verify cleanup avoids by leaving groups without their recorded leader alone. Very unlikely; record the group's members with their start times when the command ends, or name the risk in drive.md.",
+      "resolution": "wontfix: the shell's PID would have to be reused by a program that led a group of its own and ended before the rest of that group, all between the command's end and close; named under Risks and deviations in summary.md"
+    }
+  ]
+}

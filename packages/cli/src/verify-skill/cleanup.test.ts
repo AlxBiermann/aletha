@@ -390,7 +390,7 @@ function sessionRunDir(
   session: { name: string; cwd: string },
 ): void {
   const dir = runDir(root, name, owner);
-  const record = verifyProcessRecord(SKILL, owner, [], { ...session, used: true });
+  const record = verifyProcessRecord(SKILL, owner, [], { drivers: ["web"], ...session });
   writeFileSync(join(dir, ".aletha-verify-processes.json"), record, { mode: 0o600 });
 }
 
@@ -542,10 +542,10 @@ function recordedSessions(temp: string): string[] {
     if (!existsSync(file)) continue;
     const record = JSON.parse(readFileSync(file, "utf8")) as {
       groups: VerifyRecordedGroup[];
-      session: { name: string; used: boolean } | null;
+      session: { name: string; drivers: string[] } | null;
     };
     stranded.push(...record.groups.filter((g) => g.command === "node").map(({ pgid }) => pgid));
-    if (record.session?.used === true) sessions.push(record.session.name);
+    if (record.session?.drivers.includes("web")) sessions.push(record.session.name);
   }
   return sessions;
 }

@@ -16,6 +16,9 @@
     refuses a load of anything but a Node builtin and the one admitted import. Its second line,
     after the shebang, keeps promote's banner, which ends ``Verify: `pnpm promote --check`.``, on
     purpose: the published bin is the same bytes as a fresh promote of the same sources.
+  - `tty-holder.mjs`, a copy of `packages/cli/src/verify/tty-holder.mjs`: the process that owns the
+    terminal of an `aletha drive tty` session (#1230). It loads the project's `@xterm/headless`, which
+    the bundle's guard forbids inside the bundle ([drive.md](drive.md), "Terminal").
   - `template/`, a copy of `packages/cli/src/verify-skill/template/` without dotfiles. The CLI
     reads its templates relative to its own module (`import.meta.dirname`): `verify new` reads
     `template/verify-app`, the generator install of `aletha init` reads
