@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -48,6 +48,36 @@ describe("metrics fetch: allow rate limit", () => {
     expect([plain.code, allowed.code]).toEqual([1, 0]);
     expect([plain.written, allowed.written]).toEqual([true, true]);
     expect(warnings(allowed.out)[0]).toContain("wrote snapshot.json for 2026-11-05 to 2026-11-05");
+  });
+
+  it.each([
+    ["2026-11-04T12:00:01Z", "2026-11-01", true],
+    ["2026-11-03T12:00:00Z", "2026-11-01", false],
+    ["2026-11-04T12:00:01Z", "2026-11-05", false],
+  ])("a snapshot of %s from %s stays as it was: %s", async (fetchedAt, since, stays) => {
+    const stop = daily((day) => (day === "2026-11-04" ? limited() : undefined));
+    const run = async (allowRateLimit: boolean) => {
+      const dir = mkdtempSync(join(tmpdir(), "aletha-rate-limit-"));
+      temps.push(dir);
+      const text = JSON.stringify({
+        schema: 1,
+        repo: "acme/widgets",
+        since,
+        fetchedAt,
+        pulls: [],
+        runs: [],
+      });
+      writeFileSync(join(dir, "snapshot.json"), text);
+      const fetch: typeof runFetch = (given, context) =>
+        runFetch({ ...given, allowRateLimit }, context);
+      const result = await stubbed(fetch, stop, { dir, options: { since: "2026-11-03" } });
+      return { ...result, kept: readFileSync(result.file, "utf8") === text };
+    };
+    const allowed = await run(true);
+    expect([allowed.code, allowed.kept]).toEqual([0, stays]);
+    expect(allowed.err[1]?.includes("reaches back to 2026-11-01 and stays as it was")).toBe(stays);
+    const plain = await run(false);
+    expect([plain.code, plain.kept]).toEqual([1, false]);
   });
 
   it("warns of a stop in the jobs calls, which exits 0 either way", async () => {

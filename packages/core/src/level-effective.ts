@@ -23,13 +23,24 @@ export interface EffectiveLevel {
   readonly confirmed: NonNullable<Policy["level"]> | null;
   /** The override that raised the level; `null` when none did. */
   readonly override: Override | null;
-  /** The reached level when it is above the confirmed one: what the tech lead may confirm. */
+  /**
+   * The assured level when it is above the confirmed one: what the tech lead may confirm. None while
+   * the demotion rule is triggered: a repository that got worse is not promoted.
+   */
   readonly proposed: number | null;
+  /** Why the required checks were not read, so that they do not count here; null when they were. */
+  readonly requiredChecksUnread: string | null;
 }
 
 interface EffectiveInput {
   /** The part of a `LevelEvaluation` this reads. */
-  readonly evaluation: { readonly reached: number | null; readonly capped: boolean };
+  readonly evaluation: {
+    readonly reached: number | null;
+    readonly capped: boolean;
+    readonly assured: number | null;
+    readonly unread: string | null;
+    readonly demotion: { readonly triggered: boolean };
+  };
   readonly policy: LevelPolicy;
   readonly on: string;
 }
@@ -38,14 +49,18 @@ interface EffectiveInput {
 type Confirmed = Pick<EffectiveLevel, "level" | "why">;
 
 /** Why the confirmed level is not in force although it was confirmed. */
-function uncovered({ reached, capped }: EffectiveInput["evaluation"]): string {
+function uncovered({ reached, capped, assured }: EffectiveInput["evaluation"]): string {
   if (reached === null) return "no level is reached";
+  if (assured !== reached) {
+    const counts = assured === null ? "no level counts" : `only level ${String(assured)} counts`;
+    return `level ${String(reached)} is reached, but ${counts}: the required checks are unread`;
+  }
   return capped
     ? `the demotion rule caps it at level ${String(reached)}`
     : `level ${String(reached)} is reached`;
 }
 
-/** The lower of confirmed and reached; `reached` is already capped by a triggered demotion. */
+/** The lower of confirmed and assured; `assured` is already capped by a triggered demotion. */
 function confirmedInForce(
   evaluation: EffectiveInput["evaluation"],
   confirmed: EffectiveLevel["confirmed"],
@@ -58,11 +73,11 @@ function confirmedInForce(
   if (confirmedAt > on) {
     return { level: null, why: `level ${String(level)} is confirmed only from ${confirmedAt} on` };
   }
-  const { reached } = evaluation;
+  const { assured } = evaluation;
   const who = `by ${printable(confirmedBy)} on ${confirmedAt}`;
-  if (reached !== null && level <= reached) return { level, why: `confirmed ${who}` };
+  if (assured !== null && level <= assured) return { level, why: `confirmed ${who}` };
   return {
-    level: reached,
+    level: assured,
     why: `level ${String(level)}, confirmed ${who}, is not covered: ${uncovered(evaluation)}`,
   };
 }
@@ -98,33 +113,42 @@ function raise(
 
 /**
  * The level in force on the day `on`: the lower of the confirmed level and the reached one, which
- * a triggered demotion caps, and `null` when nothing is confirmed. An override with the rule
+ * a triggered demotion caps, and `null` when nothing is confirmed. Fails closed: required checks
+ * nobody read (`evaluation.unread`) do not count, whatever the workflow files say. An override with the rule
  * `level:<n>` raises it to `<n>` from `grantedAt` to `until`, both included, a triggered demotion
  * notwithstanding: whoever switches something off on a demotion reads `evaluation.demotion` too.
  */
 export function effectiveLevel({ evaluation, policy, on }: EffectiveInput): EffectiveLevel {
   if (policy !== null && "unreadable" in policy) {
     const why = `.aletha/policy.json is not readable: ${printable(policy.unreadable)}`;
-    return { on, level: null, why, confirmed: null, override: null, proposed: null };
+    const none = { confirmed: null, override: null, proposed: null };
+    return { on, level: null, why, ...none, requiredChecksUnread: evaluation.unread };
   }
   const confirmed = policy?.level ?? null;
   const own = confirmedInForce(evaluation, confirmed, on);
-  const { reached } = evaluation;
-  const higher = rank(reached) > rank(confirmed === null ? null : confirmed.confirmed);
+  const { assured, demotion, unread } = evaluation;
+  const higher = rank(assured) > rank(confirmed === null ? null : confirmed.confirmed);
   return {
     on,
     ...raise(own, overrideOn(policy?.overrides ?? [], on)),
     confirmed,
-    proposed: higher ? reached : null,
+    proposed: higher && !demotion.triggered ? assured : null,
+    requiredChecksUnread: unread,
   };
 }
 
-/** The lines `levelText` prints under `reached:`: the level in force and, if any, the proposal. */
-export function effectiveLines({ on, level, why, proposed }: EffectiveLevel): string[] {
-  const inForce = `in force: ${level === null ? "none" : String(level)} (${why})`;
-  if (proposed === null) return [inForce];
+/** The lines `levelText` prints under `reached:`: the level in force, what it lacks, the proposal. */
+export function effectiveLines(effective: EffectiveLevel): string[] {
+  const { on, level, why, proposed, requiredChecksUnread: unread } = effective;
+  const inForce = [
+    `in force: ${level === null ? "none" : String(level)} (${why})`,
+    ...(unread === null
+      ? []
+      : [`unread: the required checks, so they do not count for the level in force: ${unread}`]),
+  ];
+  if (proposed === null) return inForce;
   return [
-    inForce,
+    ...inForce,
     `proposed: level ${String(proposed)}; the tech lead confirms it with this key in .aletha/policy.json:`,
     `  "level": { "confirmed": ${String(proposed)}, "confirmedBy": "<login>", "confirmedAt": "${on}" }`,
   ];

@@ -95,9 +95,10 @@ missing; it writes no second workflow by itself.
   verdict in the CLI. `metrics fetch --allow-rate-limit` exits 0 when GitHub's rate limit stopped the
   fetch and prints `::warning::metrics fetch stopped at the rate limit: …`; everything else, a stop at
   `--max-calls` among it, fails as before.
-- **Not carried over**: the wrapper puts a longer snapshot back when a stop left a shorter one. The
-  rendered run does not, so a repository above 1000 workflow runs in 60 days can need more daily runs
-  until its first complete snapshot. The rendered run has also no header check: the CLI that writes
-  the files is the one that defines them.
+  Under the flag a stop also leaves a snapshot at `--out` that reaches further back in place, as the
+  wrapper does, unless that one is two or more days old. A repository above 1000 workflow runs in 60
+  days can need more than one daily run until its first complete snapshot.
+- **Not carried over**: the rendered run has no header check: the CLI that writes the files is the one
+  that defines them.
 - **Tests**: `packages/cli/src/metrics/workflow.test.ts` reads the rendering as data with Stage 0's
   workflow reader and has bash parse its scripts; `fetch-rate-limit.test.ts` covers the flag.

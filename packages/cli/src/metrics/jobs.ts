@@ -12,6 +12,17 @@ export interface PreviousRuns {
   readonly runs: ReadonlyMap<number, SnapshotRun>;
   /** Why the file at `--out` gives nothing to reuse; null when it does or there is none. */
   readonly note: string | null;
+  /** The first day and the fetch time of that snapshot; null without a usable one. */
+  readonly covers: { readonly since: string; readonly fetchedAt: string } | null;
+}
+
+/** From this age on a kept snapshot gives way to a shorter one, so repeated stops still move on. */
+const KEEP_MS = 2 * 86_400_000;
+
+/** Whether `keep` reaches further back than `from` and was fetched less than `KEEP_MS` before. */
+export function outlasts(keep: PreviousRuns["covers"], from: string, fetchedAt: string): boolean {
+  if (keep === null || keep.since >= from) return false;
+  return Date.parse(fetchedAt) - Date.parse(keep.fetchedAt) < KEEP_MS;
 }
 
 const UNREADABLE = "is not a readable JSON file";
@@ -39,7 +50,7 @@ function readFailure(error: unknown): string | null {
  * fetch replaces it as before).
  */
 export function previousRuns(path: string, repo: string): PreviousRuns {
-  const none = (note: string | null): PreviousRuns => ({ runs: new Map(), note });
+  const none = (note: string | null): PreviousRuns => ({ runs: new Map(), note, covers: null });
   if (path.includes("\0")) return none(UNREADABLE);
   let text: string;
   try {
@@ -63,7 +74,9 @@ export function previousRuns(path: string, repo: string): PreviousRuns {
     return none("is not a valid snapshot");
   }
   if (snapshot.repo.toLowerCase() !== repo.toLowerCase()) return none(`is of ${snapshot.repo}`);
-  return { runs: new Map(snapshot.runs.map((run) => [run.id, run])), note: null };
+  const { since, fetchedAt } = snapshot;
+  const runs = new Map(snapshot.runs.map((run) => [run.id, run]));
+  return { runs, note: null, covers: { since, fetchedAt } };
 }
 
 /** Every job of run `id`: `GET <runs>/<id>/jobs?filter=all&per_page=100`, all pages. */

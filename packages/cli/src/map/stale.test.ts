@@ -171,6 +171,26 @@ describe("aletha map stale", () => {
     expect(judged(dir)).toMatchObject({ stale: [], fresh: [MAP] });
   });
 
+  it("is not verified by a date that comes back or goes back", () => {
+    const dir = repo();
+    const old = commit(dir, `${DAY}T07:00:00Z`, {
+      [MAP]: mapText({ verified: "2026-11-30" }),
+      "src/greet/a.js": "0\n",
+    });
+    const verified = commit(dir, `${DAY}T08:00:00Z`, { [MAP]: mapText() });
+    expect(old).not.toBe(verified);
+    const change = commit(dir, `${DAY}T09:00:00Z`, { "src/greet/a.js": "1\n" });
+    const expected = [[MAP, verified, [change], ["src/greet/a.js"]]];
+    commit(dir, `${DAY}T10:00:00Z`, { [MAP]: null });
+    commit(dir, `${DAY}T11:00:00Z`, { [MAP]: mapText() });
+    expect(summary(judged(dir))).toEqual(expected);
+    commit(dir, `${DAY}T12:00:00Z`, { [MAP]: mapText().replace("last_verified", "last_verifed") });
+    commit(dir, `${DAY}T13:00:00Z`, { [MAP]: mapText() });
+    expect(summary(judged(dir))).toEqual(expected);
+    commit(dir, `${DAY}T14:00:00Z`, { [MAP]: mapText({ verified: "2026-11-30" }) });
+    expect(summary(judged(dir))).toEqual(expected);
+  });
+
   it("does not count the map and its own record when `covers` match them", () => {
     const dir = repo();
     commit(dir, `${DAY}T08:00:00Z`, { [MAP]: mapText({ covers: "**/*" }), "a.js": "0\n" });

@@ -71,8 +71,10 @@ const inForce = z.strictObject({
       see: z.string().min(1),
     })
     .nullable(),
-  /** The reached level when it is above the confirmed one, else null. */
+  /** The level to confirm next; null without one and while the demotion rule is triggered. */
   proposed: levelNumber.nullable(),
+  /** Why the required checks were not read; `level` then does not count them. Null when read. */
+  requiredChecksUnread: z.string().min(1).nullable(),
 });
 
 /** The document `aletha level --format json` prints. */
@@ -109,7 +111,7 @@ function criterionJson(judged: CriterionResult): LevelJson["levels"][number]["cr
 }
 
 function inForceJson(effective: EffectiveLevel): LevelJson["inForce"] {
-  const { level: raisedTo, why, confirmed, override, proposed } = effective;
+  const { level: raisedTo, why, confirmed, override, proposed, requiredChecksUnread } = effective;
   return {
     level: raisedTo,
     why,
@@ -129,6 +131,7 @@ function inForceJson(effective: EffectiveLevel): LevelJson["inForce"] {
             see: override.see,
           },
     proposed,
+    requiredChecksUnread,
   };
 }
 

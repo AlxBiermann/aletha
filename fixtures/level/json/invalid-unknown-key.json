@@ -171,7 +171,8 @@
     "why": "no level is confirmed in .aletha/policy.json",
     "confirmed": null,
     "override": null,
-    "proposed": null
+    "proposed": null,
+    "requiredChecksUnread": null
   },
   "demotion": {
     "to": 2,

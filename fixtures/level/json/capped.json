@@ -112,7 +112,8 @@
       "reason": "release week",
       "see": "docs/release.md"
     },
-    "proposed": 1
+    "proposed": null,
+    "requiredChecksUnread": null
   },
   "demotion": {
     "to": 1,

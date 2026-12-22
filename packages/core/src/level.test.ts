@@ -16,12 +16,14 @@ import {
   levelTable,
   levelText,
   parseLevelTable,
+  withRequiredChecks,
 } from "./index.ts";
 import type {
   LevelEvaluation,
   LevelPolicy,
   LevelSignals,
   RepoSignal,
+  RequiredChecks,
   SummaryRow,
 } from "./index.ts";
 
@@ -268,6 +270,28 @@ describe("evaluateLevels", () => {
     expect(evaluation.capped).toBe(true);
   });
 
+  it.each([
+    ["no snapshot", null],
+    ["a snapshot without the key", undefined],
+    ["a ruleset hidden behind a 403", { branch: "main", checks: [], unread: ["ruleset" as const] }],
+  ])("reaches level 3 on workflow files with %s, but assures level 0 only", (_name, required) => {
+    const summary = row({ ci_runs: 40, flake_rate: 0.001 });
+    const judge = (checks: RequiredChecks | null | undefined) =>
+      evaluateLevels(levelTable(), summary, withRequiredChecks(signals(), checks));
+    const evaluation = judge(required);
+    expect([evaluation.reached, evaluation.assured]).toEqual([3, 0]);
+    const policy = {
+      level: { confirmed: 3, confirmedBy: "alex", confirmedAt: "2026-11-20" },
+    };
+    const inForce = effectiveLevel({ evaluation, policy, on: summary.date });
+    expect(inForce.level).toBe(0);
+    expect(inForce.requiredChecksUnread).toBe(evaluation.unread);
+    expect(evaluation.unread).not.toBeNull();
+    const checks = [{ context: "gate", integrationId: null, source: "ruleset" as const }];
+    const read = judge({ branch: "main", checks, unread: [] });
+    expect([read.reached, read.assured, read.unread]).toEqual([3, 3, null]);
+  });
+
   it("does not raise a level below the demotion target, and leaves none as none", () => {
     const hot = { ...allMet, ci_minutes: 500 };
     const low = evaluateLevels(measured, row({ ...hot, evidence_share: 0 }), TWO);
@@ -463,7 +487,7 @@ describe("levelText", () => {
 
     const hot = row({ ...allMet, ci_minutes: 100.1 });
     const capped = textOf(evaluateLevels(measured, hot, TWO), hot).split("\n");
-    expect(capped.at(-7)).toBe("reached: level 1 Guarded (capped by the demotion rule)");
+    expect(capped.at(-5)).toBe("reached: level 1 Guarded (capped by the demotion rule)");
     expect(capped.at(-3)).toBe("demotion to level 1: triggered (ci_minutes 100.1 > 100)");
   });
 

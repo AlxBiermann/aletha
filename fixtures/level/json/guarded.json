@@ -174,7 +174,8 @@
       "at": "2026-11-20"
     },
     "override": null,
-    "proposed": null
+    "proposed": null,
+    "requiredChecksUnread": null
   },
   "demotion": {
     "to": 2,

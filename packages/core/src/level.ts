@@ -81,6 +81,13 @@ export interface LevelEvaluation {
   readonly reached: number | null;
   /** Whether the triggered demotion rule lowered `reached`. */
   readonly capped: boolean;
+  /**
+   * `reached` without the criteria whose source was not read (`SignalResult.unread`), which files
+   * stand in for: what the level in force may rest on. Never above `reached`.
+   */
+  readonly assured: number | null;
+  /** Why a source was not read; null when every one was. */
+  readonly unread: string | null;
   readonly demotion: DemotionResult;
   /** Per signal the table reads, in its order, what the signal does not show; empty when unread. */
   readonly signalLimits: Readonly<Partial<Record<RepoSignal, string>>>;
@@ -166,6 +173,12 @@ function highestReached(levels: readonly LevelResult[]): number | null {
   return reached;
 }
 
+/** Why the source of `criterion` was not read; null when it was, or when no signal was read. */
+function unreadOf({ measure }: LevelCriterion, signals: LevelSignals | null): string | null {
+  if (measure === null || !("signal" in measure)) return null;
+  return signals?.[measure.signal].unread ?? null;
+}
+
 /** What each signal the table's criteria read does not show; none when no signal was read. */
 function limitsOf(
   levels: readonly LevelResult[],
@@ -200,13 +213,24 @@ export function evaluateLevels(
   });
   const triggers = table.demotion.when.map((trigger) => judgeTrigger(trigger, inputs));
   const triggered = triggers.some((trigger) => trigger.status === "triggered");
+  const cap = (level: number | null) =>
+    triggered && level !== null ? Math.min(level, table.demotion.to) : level;
   const uncapped = highestReached(levels);
-  const capped = triggered && uncapped !== null && uncapped > table.demotion.to;
+  const reached = cap(uncapped);
+  const unread = levels.flatMap(({ criteria }) =>
+    criteria.flatMap((criterion) => unreadOf(criterion, signals) ?? []),
+  );
+  const assured = levels.map((level) => ({
+    ...level,
+    met: level.met && level.criteria.every((criterion) => unreadOf(criterion, signals) === null),
+  }));
   return {
     windowDays: table.windowDays,
     levels,
-    reached: capped ? table.demotion.to : uncapped,
-    capped,
+    reached,
+    capped: reached !== uncapped,
+    assured: cap(highestReached(assured)),
+    unread: unread[0] ?? null,
     demotion: { to: table.demotion.to, triggered, triggers },
     signalLimits: limitsOf(levels, signals),
   };

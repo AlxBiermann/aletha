@@ -339,6 +339,7 @@ function judgeRequired(
 ): SignalResult {
   const byFiles = (why: string) => ({
     ...files,
+    unread: why,
     detail: `judged by the workflow files alone, ${why}: ${files.detail}`,
   });
   if (required === null) return byFiles("no GitHub snapshot given");
@@ -367,7 +368,8 @@ function judgeRequired(
  * reports them: `required` as a GitHub snapshot holds it, undefined for a snapshot without them,
  * null without a snapshot. When GitHub said it, the number of required checks is the value, 0
  * also beside a workflow file; when a part was unread and the rest requires none, or without that
- * data, the workflow files decide as before. The detail says which of the two decided.
+ * data, the workflow files decide as before and `unread` says why. The detail says which of the two
+ * decided.
  */
 export function withRequiredChecks(
   signals: Readonly<Record<RepoSignal, SignalResult>>,

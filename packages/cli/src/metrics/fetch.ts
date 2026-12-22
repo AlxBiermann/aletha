@@ -37,7 +37,8 @@ import {
   writeSnapshotFile,
 } from "../github/index.ts";
 import type { FetchFn, GithubCaller, Reply, SnapshotFetchPlan } from "../github/index.ts";
-import { fetchJobs, previousRuns } from "./jobs.ts";
+import { fetchJobs, outlasts, previousRuns } from "./jobs.ts";
+import type { PreviousRuns } from "./jobs.ts";
 
 /** GitHub lists at most this many results of one `created` query. */
 const RESULT_CAP = 1000;
@@ -57,7 +58,10 @@ export interface FetchOptions {
   readonly apiUrl: string;
   /** `--max-calls <n>`: at most this many requests; the next one stops the fetch unsent. */
   readonly maxCalls?: string;
-  /** `--allow-rate-limit`: a stop at GitHub's rate limit is a warning and exit 0. */
+  /**
+   * `--allow-rate-limit`: a stop at GitHub's rate limit is a warning and exit 0, and a stop leaves a
+   * longer snapshot at `--out` in place for up to two days.
+   */
   readonly allowRateLimit?: boolean;
 }
 
@@ -90,6 +94,8 @@ interface Progress {
   runs: CollectedRun[];
   completeFrom: string | null;
   readonly previous: ReadonlyMap<number, SnapshotRun>;
+  /** What the snapshot at `--out` covers when a stop must not shorten it; else null. */
+  readonly keep: PreviousRuns["covers"];
   reused: number;
 }
 
@@ -325,8 +331,8 @@ function stopWords(limit: RateLimited, calls: number) {
 }
 
 /**
- * After a rate limit or the `--max-calls` budget: writes the complete days if there are any, says
- * how to go on.
+ * After a rate limit or the `--max-calls` budget: writes the complete days if there are any, but
+ * not over a longer snapshot `progress.keep` protects, and says how to go on.
  */
 function stopAtRateLimit(limit: RateLimited, plan: Plan, calls: number, progress: Progress): never {
   const { first, again } = stopWords(limit, calls);
@@ -338,6 +344,12 @@ function stopAtRateLimit(limit: RateLimited, plan: Plan, calls: number, progress
     return stop(
       first,
       `nothing written: no part of the range was complete; ${plan.out.shown} stays as it was; ${again}`,
+    );
+  }
+  if (outlasts(progress.keep, from, plan.fetchedAt)) {
+    return stop(
+      first,
+      `nothing written: only ${from} to ${plan.fetchedAt.slice(0, 10)} were complete; ${plan.out.shown} reaches back to ${String(progress.keep?.since)} and stays as it was; ${again}`,
     );
   }
   const snapshot = snapshotOf(plan, from, progress.pulls, progress);
@@ -378,15 +390,19 @@ function jobsLines(
 }
 
 /**
- * Fetches everything `plan` names, reusing finished runs of `previous`; on a rate limit or the
+ * Fetches everything `plan` names, reusing finished runs of `kept.previous`; on a rate limit or the
  * budget before the runs are complete, `stopAtRateLimit`. Either during the calls that come last,
  * for the required checks and the jobs, ends them: the snapshot keeps what they got, and the stop
  * is returned with it, as are the runs whose jobs call failed after the client's retries (kept
  * without jobs). A 5xx or no answer on the required checks leaves those out; anywhere else it
  * fails the fetch.
  */
-async function fetchSnapshot(api: GithubApi, plan: Plan, previous: Progress["previous"]) {
-  const progress: Progress = { pulls: null, runs: [], completeFrom: null, previous, reused: 0 };
+async function fetchSnapshot(
+  api: GithubApi,
+  plan: Plan,
+  kept: Pick<Progress, "previous" | "keep">,
+) {
+  const progress: Progress = { pulls: null, runs: [], completeFrom: null, reused: 0, ...kept };
   let pulls: SnapshotPull[];
   try {
     pulls = await fetchPulls(api, plan);
@@ -453,7 +469,10 @@ async function fetchLines(
     ...(maxCalls === null ? {} : { maxCalls }),
   });
   const previous = previousRuns(plan.out.path, `${plan.owner}/${plan.name}`);
-  const { snapshot, reused, limit, skipped } = await fetchSnapshot(api, plan, previous.runs);
+  const { snapshot, reused, limit, skipped } = await fetchSnapshot(api, plan, {
+    previous: previous.runs,
+    keep: options.allowRateLimit === true ? previous.covers : null,
+  });
   writeSnapshot(plan.out, snapshot);
   const note = previous.note === null ? "" : ` (${plan.out.shown} ${previous.note})`;
   const lines = [

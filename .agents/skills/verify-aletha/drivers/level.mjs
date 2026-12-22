@@ -61,7 +61,7 @@ const SIGNALS = {
 /** The `gate-workflows` detail when the workflow files decide: `why` no snapshot does. */
 const byFiles = (why) =>
   `  [met] required checks active: gate-workflows 1 (needs >= 1): judged by the workflow files alone, ${why}: ${WORKFLOW}`;
-const NO_SNAPSHOT = byFiles("no GitHub snapshot given");
+const NO_SNAPSHOT = "no GitHub snapshot given";
 
 const NO_RECORD = `  [open] the verify skill ran end to end: verified-features 0 (needs >= 1): ${SKILL}/features/counter.md: status verified without a run record that backs it (no record features/counter.run.json); none of 1 feature map(s) is verified by a run record`;
 
@@ -75,9 +75,17 @@ const LIMITS = [
   "  enforced-classes: does not show that the named check exists, that it runs, or that it fails on the cited mistake; the prefixes gate:, ci: and hook: are a naming convention and are not compared with .aletha/gate.json, the workflows or the hook files",
 ];
 
-/** What stands under `reached:` while no policy confirms a level: `proposed` is the reached one. */
-const unconfirmed = (proposed, day) => [
+/** The line under `in force:` when the workflow files stood in for the required checks: `why`. */
+const unreadLine = (why) =>
+  `unread: the required checks, so they do not count for the level in force: ${why}`;
+
+/**
+ * What stands under `reached:` while no policy confirms a level: `proposed` is the reached one, or
+ * level 0 when the required checks of level 1 are `unread`.
+ */
+const unconfirmed = (proposed, day, unread) => [
   "in force: none (no level is confirmed in .aletha/policy.json)",
+  ...(unread === null ? [] : [unreadLine(unread)]),
   ...(proposed === null
     ? []
     : [
@@ -90,8 +98,8 @@ const unconfirmed = (proposed, day) => [
  * The whole output for one day of the temp repository. The lines of the three signals that never
  * change and the level lines are written here once; each case gives its window line, the number
  * of met criteria of levels 0, 2 and 3, the lines of the verify and ratchet signals, the four
- * criterion lines that rest on the row, the reached level, the lines of the level in force (by
- * default those without a policy) and the demotion line.
+ * criterion lines that rest on the row, the reached level, why the required checks are unread and
+ * the demotion line. No policy confirms a level there.
  */
 function report({
   window,
@@ -104,7 +112,8 @@ function report({
 }) {
   const { revert, reached, demotion = QUIET, empty = true, baseline = SIGNALS.baseline } = rest;
   const level = /^level (\d)/.exec(reached)?.[1] ?? null;
-  const { workflows = NO_SNAPSHOT, inForce = unconfirmed(level, window.slice(0, 10)) } = rest;
+  const { unread = NO_SNAPSHOT } = rest;
+  const inForce = unconfirmed(level === null ? null : "0", window.slice(0, 10), unread);
   const guarded = baseline.startsWith("  [met]") ? 3 : 2;
   return [
     window,
@@ -114,7 +123,7 @@ function report({
     `level 1 Guarded: ${guarded} of 3 criteria met`,
     baseline,
     SIGNALS.hooks,
-    workflows,
+    byFiles(unread),
     `level 2 Proven: ${met[1]} of 3 criteria met`,
     share,
     SIGNALS.classes,
@@ -334,7 +343,7 @@ function driveGithub(repo) {
     share: `${SHARE} ${small}`,
     revert: `  [open] ${REVERT} ${small}`,
     reached: "none (level 0 is open)",
-    workflows: byFiles("the GitHub snapshot holds no required checks"),
+    unread: "the GitHub snapshot holds no required checks",
   };
   expectExact({
     label:
@@ -410,7 +419,8 @@ function driveRequiredChecks(repo) {
 /**
  * The level in force on a branch from the first commit, where level 1 is reached: a merged
  * confirmation of level 1; one of level 2, which is not covered; an override of level 3 on its
- * last day and on the day after. One uncommitted in the working directory counts for nothing.
+ * last day and on the day after. One uncommitted in the working directory counts for nothing. The
+ * snapshot says the checks are required; without it the confirmed level 1 is not in force.
  */
 function driveInForce(repo) {
   const root = gitAt(["rev-list", "--max-parents=0", "HEAD"], repo, "2026-11-08T12:00:00Z");
@@ -440,16 +450,22 @@ function driveInForce(repo) {
     reason: "launch week",
     see: "docs/launch.md",
   };
-  const expectLines = (label, until, lines) => {
-    const args = ["level", "--ref", "levels", "--until", until];
+  cpSync(join(FIXTURES, "metrics/github/required-delos.json"), join(repo, "github.json"));
+  const snapshot = ["--github", "github.json"];
+  const expectLines = (label, until, lines, github = snapshot) => {
+    const args = ["level", "--ref", "levels", "--until", until, ...github];
     const { code, out } = aletha(args, repo);
-    const shown = out.split("\n").filter((line) => /^(in force|proposed| {2}"level")/.test(line));
+    const shown = out
+      .split("\n")
+      .filter((line) => /^(in force|unread|proposed| {2}"level")/.test(line));
     console.log(`## ${label}\n$ aletha ${args.join(" ")}\n${shown.join("\n")}`);
     if (code !== 0 || shown.join("\n") !== lines.join("\n")) {
       throw new DriveFailure(`expected exit 0 and\n${lines.join("\n")}\ngot exit ${code}\n${out}`);
     }
     const json = JSON.parse(aletha([...args, "--format", "json"], repo).out).inForce;
-    if (lines[0] !== `in force: ${json.level ?? "none"} (${json.why})`) {
+    const unread = json.requiredChecksUnread;
+    const same = unread === null ? !out.includes("\nunread: ") : lines[1] === unreadLine(unread);
+    if (lines[0] !== `in force: ${json.level ?? "none"} (${json.why})` || !same) {
       throw new DriveFailure(`the JSON says ${JSON.stringify(json)}`);
     }
     console.log("ok: the JSON holds the same level and reason\n");
@@ -458,12 +474,21 @@ function driveInForce(repo) {
   expectLines(
     "a confirmation that is not merged counts for nothing; the reached level is proposed",
     "2026-11-06",
-    unconfirmed("1", "2026-11-06"),
+    unconfirmed("1", "2026-11-06", null),
   );
   commitAt(repo, "chore: confirm level 1 (#30)", "2026-11-03T09:00:00Z", {});
   expectLines("a merged confirmation of the reached level: in force", "2026-11-06", [
     "in force: 1 (confirmed by alex on 2026-11-03)",
   ]);
+  expectLines(
+    "the same without a snapshot: level 1 is reached by the workflow file, but not in force",
+    "2026-11-06",
+    [
+      "in force: 0 (level 1, confirmed by alex on 2026-11-03, is not covered: level 1 is reached, but only level 0 counts: the required checks are unread)",
+      unreadLine(NO_SNAPSHOT),
+    ],
+    [],
+  );
   const uncovered = "level 2, confirmed by alex on 2026-11-03, is not covered: level 1 is reached";
   commitAt(repo, "chore: confirm level 2 (#31)", "2026-11-04T09:00:00Z", {
     [file]: policy(2, [override]),

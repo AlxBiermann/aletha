@@ -41,9 +41,13 @@ none
   has no pull request and is in neither number.
 - #1212: a class whose check existed before its second occurrence counts 0 days. Both cells are empty
   when no class got its check in the window.
-- #1210: the rendered run does not put a longer snapshot back after a rate limit, as this repository's
-  wrapper does. A repository with more than 1000 workflow runs in 60 days can need more daily runs
-  until its first complete snapshot.
+- #1209: required checks that nobody read do not count for the level in force. Without a current
+  GitHub snapshot at most level 0 is in force, although `reached` still goes by the workflow files.
+- #1209: Delos's reader of the `aletha level` text refuses the new lines (`in force:`, `unread:`,
+  `proposed:`). This is hidden today, because Delos already refuses the current summary schema.
+- #1210: a rate limit keeps a longer snapshot for at most two days, as this repository's wrapper does;
+  after that a shorter one replaces it. A repository with more than 1000 workflow runs in 60 days can
+  need several daily runs until its first complete snapshot.
 - V-6: a map driven again on the day it already names, without a run record, stays listed, because
   nothing in git shows it. On `main` today the command lists 16 of 68 maps, five of them for a change on the day they already name.
 - Files outside the ticket's first Scope were added to it: code moved to stay under the size limits,

@@ -14,10 +14,11 @@ status: verified
   tree of `--ref` (default `main`) with `status: verified` whose covered files changed on its
   first-parent history after the map was last verified. Rules: `docs/architecture/verify-skill.md`,
   "Stale maps".
-- Last verified means the later of two commits: the one that last changed the map's `last_verified`
-  and the one that last wrote its run record `features/<id>.run.json`. The commit counts, not the
+- Last verified means the later of two commits: the one that last moved the map's `last_verified`
+  forward and the one that last wrote its run record `features/<id>.run.json`. The commit counts, not the
   date, so a change later on the same day makes the map stale; another edit of the map does not
-  verify it.
+  verify it, nor does a date that is lost and comes back or moves back. A renamed map counts as
+  verified by its rename.
 - Per stale map: the number of covered files, commits and days, the verifying commit, then each
   commit and each file, a deleted one included. Most changed files first, then by name. The map and
   its own record never count, also when `covers` match them.

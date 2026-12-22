@@ -22,7 +22,17 @@ const override = (rule: string, grantedAt = "2026-12-05", until = "2026-12-15") 
 
 /** The level in force for a reached level (`capped`: by the demotion rule) under `policy`. */
 const at = (reached: number | null, policy: LevelPolicy, on = ON, capped = false) =>
-  effectiveLevel({ evaluation: { reached, capped }, policy, on });
+  effectiveLevel({
+    evaluation: {
+      reached,
+      capped,
+      assured: reached,
+      unread: null,
+      demotion: { triggered: capped },
+    },
+    policy,
+    on,
+  });
 
 describe("level in force", () => {
   it("is the lower of the confirmed and the reached level", () => {
@@ -61,6 +71,7 @@ describe("level in force", () => {
         confirmed: null,
         override: null,
         proposed: 3,
+        requiredChecksUnread: null,
       });
     }
     expect(at(0, null).proposed).toBe(0);
@@ -83,6 +94,47 @@ describe("level in force", () => {
       proposed: null,
     });
   });
+});
+
+describe("required checks that were not read", () => {
+  const evaluation = {
+    reached: 3,
+    capped: false,
+    assured: 0,
+    unread: "GitHub did not say",
+    demotion: { triggered: false },
+  };
+  const unread = (policy: LevelPolicy) => effectiveLevel({ evaluation, policy, on: ON });
+
+  it("do not count for the level in force, which says so", () => {
+    expect(unread({ level: confirmed(3) })).toMatchObject({
+      level: 0,
+      why: "level 3, confirmed by alex on 2026-12-01, is not covered: level 3 is reached, but only level 0 counts: the required checks are unread",
+      proposed: null,
+      requiredChecksUnread: "GitHub did not say",
+    });
+  });
+
+  it("are named also where they change nothing, and only what they leave is proposed", () => {
+    expect(unread({ level: confirmed(0) })).toMatchObject({
+      level: 0,
+      requiredChecksUnread: "GitHub did not say",
+    });
+    expect(unread(null)).toMatchObject({ level: null, proposed: 0 });
+    expect(unread({ unreadable: "x" }).requiredChecksUnread).toBe("GitHub did not say");
+  });
+});
+
+it("proposes no promotion while the demotion rule is triggered, also below its target", () => {
+  const evaluation = { reached: 1, capped: false, assured: 1, unread: null };
+  const at0 = (triggered: boolean) =>
+    effectiveLevel({
+      evaluation: { ...evaluation, demotion: { triggered } },
+      policy: { level: confirmed(0) },
+      on: ON,
+    });
+  expect([at0(true).proposed, at0(false).proposed]).toEqual([null, 1]);
+  expect(at0(true).level).toBe(0);
 });
 
 describe("an override expires", () => {

@@ -125,9 +125,13 @@ moved on? `aletha map stale [--ref <ref>] [--root <dir>] [--format text|json]` a
 objects alone (`core/src/map-stale.ts`, pure; `cli/src/map/stale.ts`):
 
 - **Start.** The commit on the first-parent history of `--ref` that last verified the map: the later
-  of the last change of its `last_verified` and the last write of its run record. The commit, not
+  of the last commit that moved its `last_verified` forward and the last write of its run record. A
+  date that is lost and comes back, or moves back, verifies nothing. The commit, not
   the date, so a change later on the same day counts. An edit of the map that changes neither
   verifies nothing. A map driven again on the same day without a record therefore stays listed.
+- **Limits of the start.** History is read by path, so a renamed map counts as verified by the commit
+  that renamed it. With squash merges the start is the merge, not the drive: a covered change that
+  landed on the main line between the drive on a branch and that branch's merge counts as verified.
 - **Stale.** A later commit adds, changes or deletes a file the map's `covers` match (the matcher of
   `map drift`), the map and its record left out. Listed with commits, files and days, by the number
   of files, then name. Days run to the judged commit, so the output does not depend on the clock.

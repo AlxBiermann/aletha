@@ -108,7 +108,10 @@ status: verified
 - `--allow-rate-limit` (#1210): a stop at GitHub's rate limit also prints
   `::warning::metrics fetch stopped at the rate limit: <the command's lines>` on stdout and exits 0,
   whether it wrote nothing, the complete days or runs without jobs. Every other failure, a stop at
-  `--max-calls` in a listing included, exits 1 as without it.
+  `--max-calls` in a listing included, exits 1 as without it. With the flag a stop in a listing also
+  leaves a snapshot at `--out` in place that starts earlier than the complete days and was fetched
+  less than two days before, and says `nothing written: only … were complete` and that the file
+  `reaches back to 2026-11-01 and stays as it was`. Covered by `packages/cli/src/metrics/fetch-rate-limit.test.ts`.
 - `--max-calls <n>` (#288, #560) leaves REST headroom for other users of the token (the Actions
   token allows 1000 requests an hour per repository): the client counts every request, a
   followed redirect too, and does not send one beyond `n`; the fetch then stops as at a rate

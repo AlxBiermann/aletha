@@ -433,7 +433,8 @@ demotion to level 2: not triggered (revert_rate 0.0000; flake_rate not measured)
             The confirmation is a key of <code>.aletha/policy.json</code>, a protected file, so a
             human merges it. <code>aletha level</code> prints the lines to add when a higher level
             is reached than confirmed, and which level is in force: the lower of the confirmed and
-            the reached one. It turns nothing on.
+            the reached one. It turns nothing on. Required checks count there only when a snapshot
+            from GitHub (<code>--github</code>) says so; a workflow file alone does not.
           </p>
           <pre
             class="term-block"

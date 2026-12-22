@@ -395,10 +395,13 @@ describe("aletha level", () => {
       });
     const files = { ...bundle(1), ...plannedFiles() };
     commit(dir, "feat: a (#1)", "2026-11-02T09:00:00Z", files);
-    const inForce = () => {
-      const { code, stdout } = level(dir, ["--until", "2026-11-06"]);
+    const read = join(REPO_ROOT, "fixtures/metrics/github/required-delos.json");
+    const inForce = (github = ["--github", read]) => {
+      const { code, stdout } = level(dir, ["--until", "2026-11-06", ...github]);
       expect(code).toBe(0);
-      return stdout.split("\n").filter((line) => /^(?:in force|proposed| {2}"level")/.test(line));
+      return stdout
+        .split("\n")
+        .filter((line) => /^(?:in force|unread|proposed| {2}"level")/.test(line));
     };
     const proposal = [
       "in force: none (no level is confirmed in .aletha/policy.json)",
@@ -410,6 +413,10 @@ describe("aletha level", () => {
     expect(inForce()).toEqual(proposal);
     commit(dir, "chore: confirm level 1 (#2)", "2026-11-03T09:00:00Z");
     expect(inForce()).toEqual(["in force: 1 (confirmed by alex on 2026-11-02)"]);
+    expect(inForce([])).toEqual([
+      "in force: 0 (level 1, confirmed by alex on 2026-11-02, is not covered: level 1 is reached, but only level 0 counts: the required checks are unread)",
+      "unread: the required checks, so they do not count for the level in force: no GitHub snapshot given",
+    ]);
     commit(dir, "chore: confirm too much (#3)", "2026-11-04T09:00:00Z", {
       ".aletha/policy.json": policy(7),
     });

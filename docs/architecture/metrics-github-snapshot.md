@@ -69,7 +69,9 @@ the numbers stay reproducible offline and in proofs.
   404 for a run deleted after it was listed, a 401, a 403 that is no rate limit) exits 1 and
   writes nothing, like every other call, so the calls made so far are spent for nothing.
   With `--allow-rate-limit` (#1210) a stop at GitHub's rate limit, in a listing or in the later calls,
-  also prints one `::warning::` line and exits 0; what is written stays the same. The rendered
+  also prints one `::warning::` line and exits 0. What is written stays the same, except that a stop
+  does not replace a snapshot at `--out` that reaches further back and was fetched less than two days
+  before: it writes nothing and says so. The rendered
   [daily run](metrics-daily-run.md#the-run-of-another-repository) passes it.
 - **Server errors and no answer** (#576): the client of `metrics fetch` retries a GET or GraphQL
   query that gets a 5xx or no answer (a connection that fails, or no answer within 20 s per try,

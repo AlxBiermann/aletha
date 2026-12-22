@@ -40,8 +40,9 @@ export type LastVerifiedIn = (sha: string, file: string) => string | null;
 
 /**
  * The index in `commits` (oldest first) of the commit that last verified the map `file`: the later
- * of the one that last changed its `last_verified` and the one that last wrote its run record. The
- * commit, not the date, so a change later on the same day counts. 0 when neither is in the log.
+ * of the one that last moved its `last_verified` forward and the one that last wrote its run record.
+ * A date that is lost and comes back, or goes back, verifies nothing. The commit, not the date, so a
+ * change later on the same day counts. 0 when neither is in the log.
  */
 function verifiedIn(
   commits: readonly LoggedCommit[],
@@ -49,11 +50,12 @@ function verifiedIn(
   lastVerifiedIn: LastVerifiedIn,
 ): number {
   let dated = 0;
-  let before: string | null = null;
+  let latest = "";
   for (const version of mapVersions(commits, file)) {
     const now = lastVerifiedIn(version.sha, file);
-    if (now !== null && now !== before) dated = commits.indexOf(version);
-    before = now;
+    if (now === null || now <= latest) continue;
+    latest = now;
+    dated = commits.indexOf(version);
   }
   const record = recordOf(file);
   const recorded = commits.reduce(

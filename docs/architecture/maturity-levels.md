@@ -119,8 +119,8 @@ status (`met`, `open`, `not measured`) and the measured value, then the reached 
   with `schema: 2`, two-space indent and a final newline: `date`, `windowDays`, `windowStart`,
   `changes`, `githubSnapshot` (the snapshot's line, or null), `levels` (each criterion with
   `measure`, `status`, `value`, `smallSample`, `detail`), `reached`, `capped`, `inForce` (`level`, `why`, `confirmed`, `override`,
-  `proposed`; since schema 2, #1209), `demotion` and `signalLimits` (only signals that were read). Values are the row's, so text and JSON cannot
-  disagree. `levelJsonSchema` in `packages/core/src/level-json.ts` describes it: strict, so a new
+  `proposed`, `requiredChecksUnread`; since schema 2, #1209), `demotion` and `signalLimits` (only
+  signals that were read). Values are the row's, so text and JSON cannot disagree. `levelJsonSchema` in `packages/core/src/level-json.ts` describes it: strict, so a new
   or changed key gets a new `schema` number. `fixtures/level/json/` holds conformance cases to copy:
   valid documents (`open`, `guarded`, `capped`, `small-sample`, `not-measured`) and `invalid-*`
   ones a reader must refuse. Wording inside `text` and `detail` may change; read the ids, statuses
@@ -164,18 +164,26 @@ the one place that answers "which level is in force on the day `on`":
 - **The lower of confirmed and reached.** The reached level is already capped by a triggered
   demotion. Nothing confirmed: none is in force, whatever is reached. A confirmation counts from
   `confirmedAt` on. A confirmed level above the reached one is named as not covered.
+- **Unread required checks do not count.** Without a snapshot, with one that lacks them (a rate limit
+  can leave one) or when GitHub hid a source from the token, the workflow files decide the reached
+  level (#648), but a file does not show that GitHub requires the check. The level in force
+  therefore leaves the criterion out, so at most level 0 is in force until the checks are read.
+  `why` says so, `requiredChecksUnread` holds the reason and the text prints it as `unread: …`. An
+  override still raises the level: an admin granted it.
 - **Override.** An entry of `overrides` with the rule `level:<n>` raises the level to `<n>` from
   `grantedAt` to `until`, both days included; of several the highest counts, and one that would lower
   the level does nothing. It holds during a triggered demotion too: an admin granted it, for at most
   14 days. An automation that must stop on a demotion (auto-merge) therefore reads
   `demotion.triggered` beside the level. Both policy readers refuse a rule that starts with `level:`
   and names no level from 0 to 4.
-- **`on` is a parameter**, for `aletha level` the day of `--until`: the same commit and day give the
-  same answer at any time. The policy is the one in the tree of the judged commit, never the working
+- **`on` is a parameter**, for `aletha level` the day of `--until`, so an older day can be asked again.
+  The answer also depends on `--window`, `--min-sample`, the `--github` snapshot and the commit
+  `--ref` names, which may be an unmerged branch with a policy of its own. An automation must ask
+  with the default branch, the default window and sample, and a current snapshot. The policy is the one in the tree of the judged commit, never the working
   directory's. One that is no JSON or breaks the schema puts no level in force and the line says why.
 - **What it returns** (`EffectiveLevel`): `level` (null: none), `why` (one line), `confirmed`,
-  `override` (the one that raised it), `proposed` (the reached level when it is above the confirmed
-  one). `aletha level` prints it under `reached:` as `in force: <n> (<why>)` and
+  `override` (the one that raised it), `proposed` (the level that counts when it is above the confirmed
+  one; null while the demotion rule is triggered), `requiredChecksUnread` (why, or null). `aletha level` prints it under `reached:` as `in force: <n> (<why>)` and
   `proposed: level <n>` with the lines to add; `--format json` holds it as `inForce`. The command
   still decides nothing and exits 0.
 
