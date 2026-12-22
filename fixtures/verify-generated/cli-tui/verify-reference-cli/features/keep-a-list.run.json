@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "feature": "keep-a-list",
+  "verdict": "ok",
+  "date": "2026-12-22",
+  "aletha": "0.1.0",
+  "files": {
+    "app.mjs": "33160ef13a943b5d6c1ccb8b2acf49a535f50b52f99401b125a7559f6ab16e4b",
+    "drivers/keep-a-list.mjs": "930597032b1a603d3a47ffc54a47da94f722c188216a634baf7663e5eb4363b0",
+    "features/keep-a-list.md": "5449bec74f8f2498713ae73e79f83c968890b0a422242dd9469aec0363cf01c5"
+  }
+}

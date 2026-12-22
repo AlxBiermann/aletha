@@ -1,9 +1,20 @@
 ---
 covers:
-  - "packages/cli/src/verify/**"
+  - "packages/cli/src/verify/attach*"
+  - "packages/cli/src/verify/drive-options.ts"
+  - "packages/cli/src/verify/drive-web*"
+  - "packages/cli/src/verify/failure.ts"
+  - "packages/cli/src/verify/index.ts"
+  - "packages/cli/src/verify/media*"
+  - "packages/cli/src/verify/page*"
+  - "packages/cli/src/verify/paths*"
+  - "packages/cli/src/verify/perf*"
+  - "packages/cli/src/verify/playwright.ts"
+  - "packages/cli/src/verify/session*"
+  - "packages/cli/src/verify/web.ts"
   - "packages/core/src/video-chapters*"
   - "fixtures/drive/web/**"
-last_verified: 2026-12-18
+last_verified: 2026-12-22
 status: verified
 ---
 

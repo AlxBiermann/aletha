@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "feature": "remove-a-todo",
+  "verdict": "ok",
+  "date": "2026-12-22",
+  "aletha": "0.1.0",
+  "files": {
+    "app.mjs": "33160ef13a943b5d6c1ccb8b2acf49a535f50b52f99401b125a7559f6ab16e4b",
+    "drivers/remove-a-todo.mjs": "5fd306819e040c94115e6cf734da67d3dfff71e590420d3f436a3d9ba333c5dd",
+    "features/remove-a-todo.md": "719deb0b73ee4d039b5466885dea2018fbd008ac766e1c2609ae46ed1c1af11c"
+  }
+}

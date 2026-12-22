@@ -1,0 +1,116 @@
+## the health route answers
+$ aletha drive http GET <url>/api/health --expect-status 200 --expect-json /ok=true
+GET <url>/api/health
+200 OK
+< content-type: application/json
+  {
+    "ok": true
+  }
+exit 0
+
+## take a snapshot
+$ aletha drive db snapshot start --table todos --sqlite todos.db
+snapshot: start (todos 2 row(s))
+exit 0
+
+## a create answers 201 with the todo
+$ aletha drive http POST <url>/todos --body {"title":"Buy milk"} --expect-status 201 --expect-json /title="Buy milk" --save id=/id
+POST <url>/todos
+> content-type: application/json
+201 Created
+< content-type: application/json
+< location: /todos/3
+  {
+    "id": 3,
+    "title": "Buy milk",
+    "done": false
+  }
+saved: id = 3
+exit 0
+
+## the todo is in the table
+$ aletha drive db query SELECT * FROM todos WHERE id = 3 --sqlite todos.db --expect {"id":3,"title":"Buy milk","done":0}
+  {"id":3,"title":"Buy milk","done":0}
+rows: 1
+exit 0
+
+## an empty title is refused
+$ aletha drive http POST <url>/todos --body {"title":" "} --expect-status 422 --expect-json /error="title must not be empty"
+POST <url>/todos
+> content-type: application/json
+422 Unprocessable Entity
+< content-type: application/json
+  {
+    "error": "title must not be empty"
+  }
+exit 0
+
+## and stores nothing
+$ aletha drive db diff start
+table todos: 1 added, 0 removed, 0 changed
+  + {"id":3,"title":"Buy milk","done":0}
+exit 0
+
+## take another snapshot
+$ aletha drive db snapshot todo --table todos --sqlite todos.db
+snapshot: todo (todos 3 row(s))
+exit 0
+
+## the todo is checked
+$ aletha drive http PATCH <url>/todos/%{id} --body {"done":true} --expect-status 200 --expect-json /done=true
+PATCH <url>/todos/3
+> content-type: application/json
+200 OK
+< content-type: application/json
+  {
+    "id": 3,
+    "title": "Buy milk",
+    "done": true
+  }
+exit 0
+
+## which changes one column
+$ aletha drive db diff todo
+table todos: 0 added, 0 removed, 1 changed
+  ~ id=3: done 0 -> 1
+exit 0
+
+## the todo is deleted
+$ aletha drive http DELETE <url>/todos/%{id} --expect-status 204
+DELETE <url>/todos/3
+204 No Content
+exit 0
+
+## which removes the row
+$ aletha drive db diff todo
+table todos: 0 added, 1 removed, 0 changed
+  - {"id":3,"title":"Buy milk","done":0}
+exit 0
+
+## take a snapshot
+$ aletha drive db snapshot start --table todos --sqlite todos.db
+snapshot: start (todos 2 row(s))
+exit 0
+
+## a create answers 201 with the todo
+$ aletha drive http POST <url>/todos --body {"title":"Buy milk"} --expect-status 201 --expect-json /title="Buy milk" --save id=/id
+POST <url>/todos
+> content-type: application/json
+201 Created
+< content-type: application/json
+< location: /todos/3
+  {
+    "id": 3,
+    "title": "Buy milk",
+    "done": false
+  }
+saved: id = 3
+exit 0
+
+## planted fault: the table shows that nothing was stored
+$ aletha drive db query SELECT * FROM todos WHERE id = 3 --sqlite todos.db --expect {"id":3,"title":"Buy milk","done":0}
+rows: 0
+drive db: expected 1 row(s), got 0
+exit 1
+
+drive reference-http-api: ok

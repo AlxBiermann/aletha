@@ -178,13 +178,18 @@ export function drive(ws: Workspace, args: readonly string[], options: DriveOpti
  * Like `drive`, without blocking this process: for a test that answers the CLI itself, as
  * `fakeEndpoint` does.
  */
-export function driveAsync(
-  ws: Workspace,
-  args: readonly string[],
-  options: DriveOptions = {},
-): Promise<{ code: number | null; out: string }> {
+export function driveAsync(ws: Workspace, args: readonly string[], options: DriveOptions = {}) {
   const { args: cliArgs, spawnOptions } = driveCall(ws, args, options);
-  const child = spawn(process.execPath, [BIN, ...cliArgs], spawnOptions);
+  return cliAsync(cliArgs, spawnOptions.cwd, spawnOptions.env);
+}
+
+/** Runs `aletha <args>` in `cwd` in a process of its own, without blocking this one. */
+export function cliAsync(
+  args: readonly string[],
+  cwd: string,
+  env: NodeJS.ProcessEnv = BASE_ENV,
+): Promise<{ code: number | null; out: string }> {
+  const child = spawn(process.execPath, [BIN, ...args], { cwd, env });
   const output = { out: "", err: "" };
   child.stdout.on("data", (chunk: Buffer) => (output.out += chunk.toString()));
   child.stderr.on("data", (chunk: Buffer) => (output.err += chunk.toString()));
