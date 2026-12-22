@@ -94,6 +94,16 @@ describe("aletha verify drive: the sessions of the drivers a run used", () => {
     expect(run.verify("drive", "counter").out).toMatch(/verify drive counter: ok\n$/);
   });
 
+  it("passes on a database URL named ALETHA_DB_…, no other one, and not into a terminal", () => {
+    const run = setup(`
+  const shown = 'echo "[$ALETHA_DB_URL] [$DATABASE_URL]"';
+  await ctx.run("sh", ["-c", shown], { includes: ["[from-caller] []"] });
+  await tty("sh", "-c", shown);
+  await aletha(["tty", "wait", "^\\\\[\\\\] \\\\[\\\\]$"]);`);
+    Object.assign(run.options.env, { ALETHA_DB_URL: "from-caller", DATABASE_URL: "secret" });
+    expect(run.verify("drive", "counter").out).toMatch(/verify drive counter: ok\n$/);
+  });
+
   it("drives an app without an address: launch resolves to url null", () => {
     const run = setup(`  if (app.url !== null) ctx.fail("url: " + app.url);`, (text) =>
       text.replace("url: server.match[1]", "url: null"),

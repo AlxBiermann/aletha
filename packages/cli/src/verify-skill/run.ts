@@ -82,12 +82,6 @@ export function withheldProxyLine(env: NodeJS.ProcessEnv): string | null {
   return `${withheld.join(", ")} not passed on: a proxy URL with credentials could end up in the output; set one without a user name and password`;
 }
 
-/**
- * A variable with a database URL for `aletha drive db --postgres-env`: whoever starts the run
- * names it so on purpose, and `drive db` never prints its value.
- */
-const DATABASE_URL_NAME = /^ALETHA_DB_[A-Z0-9_]+$/;
-
 /** The environment of a run and of the session close of `aletha verify cleanup`: the passed variables of `env`, colour off. */
 export function runEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const kept = Object.entries(env).filter(
@@ -95,11 +89,20 @@ export function runEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
       value !== undefined &&
       (PASSED.has(key) ||
         key.startsWith("LC_") ||
-        DATABASE_URL_NAME.test(key) ||
         /^XDG_[A-Z]+_HOME$/.test(key) ||
         (PROXY_URLS.includes(key) && !hasCredentials(value))),
   );
   return { ...Object.fromEntries(kept), NO_COLOR: "1", FORCE_COLOR: "0" };
+}
+
+/**
+ * The database URLs a skill's run gets besides `runEnvironment`, for `aletha drive db
+ * --postgres-env`: whoever starts the run names the variable `ALETHA_DB_…` on purpose. No other
+ * use of that environment (a factory's agent, a terminal of `drive tty`) gets them.
+ */
+function databaseUrls(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const named = Object.entries(env).filter(([key]) => /^ALETHA_DB_[A-Z0-9_]+$/.test(key));
+  return Object.fromEntries(named);
 }
 
 /**
@@ -291,7 +294,7 @@ export async function runVerify(
 ): Promise<VerifyRunResult> {
   const { feature, clock = SYSTEM_CLOCK } = options;
   const session = feature === null ? null : runSession(target, feature);
-  const env = runEnvironment(process.env);
+  const env = { ...runEnvironment(process.env), ...databaseUrls(process.env) };
   const state: RunState = {
     steps: verifyRunSteps(feature),
     resolved: [],
