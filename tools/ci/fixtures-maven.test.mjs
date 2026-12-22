@@ -3,6 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  DRIVE_STEPS,
   ALL,
   LISTED,
   discover,
@@ -138,6 +139,7 @@ describe("Maven smoke", () => {
       "actions/setup-java",
       "actions/setup-node",
       "Smoke",
+      ...DRIVE_STEPS,
     ]);
     expect(steps[1].uses).toBe("actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880");
     expect(steps[1].with).toEqual({

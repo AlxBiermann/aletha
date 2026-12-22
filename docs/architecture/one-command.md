@@ -118,7 +118,8 @@
     `review` off a ticket branch, on a push or a dispatch; `review` without a changed file, on a
     Markdown-only PR), with the same verdict.
     The workflow also runs on `edited`, so a PR retargeted to `main` is judged again instead of
-    keeping a verdict from a run against another base branch.
+    keeping a verdict from a run against another base branch. An edit of the title or body alone
+    runs no job (#96, [Which event runs which job](security-checks.md)).
   - **`gate-exec`** checks out the PR head, installs it the same way (with the dependency cache),
     runs `pnpm gate --phase exec --durations` and `node tools/evidence.mjs rerun --check`, on pull
     requests and dispatched runs only (#357: not on a push to `main`, see [Which event runs which
@@ -143,6 +144,7 @@
 - **Red main line.** A failing `gate` run on a push to `main`, a failing `gate`, `gate-exec` or
   `workflow-lint` in a `gate.yml` run dispatched on `main`, and a failing daily or dispatched
   `audit` of `main` (`audit.yml`) open
-  a `main-red` issue; `node tools/ticket.mjs next` returns it before any other ticket. Only an
+  a `main-red` issue, unless the Actions bot has one open already (`--author app/github-actions`:
+  a label set by hand does not keep a red `main` unreported, #96); `node tools/ticket.mjs next` returns it before any other ticket. Only an
   issue the Actions bot filed counts (`trustedMainRed`): a `main-red` label set by anyone else
   lifts no `start` rule.

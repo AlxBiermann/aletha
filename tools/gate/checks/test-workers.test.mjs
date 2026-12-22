@@ -7,12 +7,18 @@ import { LOCK_NAME } from "./test-lock.mjs";
 import { WORKERS_ENV, defaultWorkers, vitestArgs, workerArgs } from "./test-workers.mjs";
 
 const CONFIG = ["run", "--config", "vitest.config.ts"];
+const QUIET = "--silent=passed-only";
 
 describe("test worker count", () => {
   it("outside CI gives vitest 70 % of the cores, at least 2", () => {
-    expect(vitestArgs({}, 2).args).toEqual([...CONFIG, "--maxWorkers=2", "--reporter=dot"]);
-    expect(vitestArgs({}, 10).args).toEqual([...CONFIG, "--maxWorkers=7", "--reporter=dot"]);
-    expect(vitestArgs({}, 32).args).toEqual([...CONFIG, "--maxWorkers=23", "--reporter=dot"]);
+    expect(vitestArgs({}, 2).args).toEqual([...CONFIG, "--maxWorkers=2", "--reporter=dot", QUIET]);
+    expect(vitestArgs({}, 10).args).toEqual([...CONFIG, "--maxWorkers=7", "--reporter=dot", QUIET]);
+    expect(vitestArgs({}, 32).args).toEqual([
+      ...CONFIG,
+      "--maxWorkers=23",
+      "--reporter=dot",
+      QUIET,
+    ]);
     expect([1, 3, 4, 8].map(defaultWorkers)).toEqual([2, 3, 3, 6]);
   });
 
@@ -24,6 +30,7 @@ describe("test worker count", () => {
     expect(vitestArgs({ CI: "true", GITHUB_ACTIONS: "true" }, 4).args).toEqual([
       ...CONFIG,
       "--reporter=dot",
+      QUIET,
     ]);
   });
 
@@ -139,14 +146,14 @@ describe("the test row: node tools/gate/checks/test.mjs --root <dir>", () => {
     const workers = defaultWorkers(availableParallelism());
     expect(testRow(tree(3))).toMatchObject({
       status: 1,
-      stdout: `vitest run --config vitest.config.ts --maxWorkers=${String(workers)} --reporter=dot\nin the judged tree\nNO_COLOR=1 FORCE_COLOR=0\n\n`,
+      stdout: `vitest run --config vitest.config.ts --maxWorkers=${String(workers)} --reporter=dot --silent=passed-only\nin the judged tree\nNO_COLOR=1 FORCE_COLOR=0\n\n`,
       stderr: "",
     });
     expect(testRow(tree(1), { [WORKERS_ENV]: "3", GITHUB_ACTIONS: "true" }).stdout).toMatch(
-      /^vitest run --config vitest\.config\.ts --maxWorkers=3 --reporter=dot\n/,
+      /^vitest run --config vitest\.config\.ts --maxWorkers=3 --reporter=dot --silent=passed-only\n/,
     );
     expect(testRow(tree(1), { GITHUB_ACTIONS: "true" }).stdout).toMatch(
-      /^vitest run --config vitest\.config\.ts --reporter=dot\n/,
+      /^vitest run --config vitest\.config\.ts --reporter=dot --silent=passed-only\n/,
     );
   });
 
@@ -160,6 +167,40 @@ describe("the test row: node tools/gate/checks/test.mjs --root <dir>", () => {
       status: 1,
       stdout: `${root}/node_modules/.bin/vitest not found; run \`pnpm install\` in ${root}\n`,
     });
+  });
+
+  /** A judged tree with this repository's real vitest over one test file, `source`. */
+  function vitestTree(source) {
+    const vitest = join(import.meta.dirname, "../../../node_modules/.bin/vitest");
+    const root = treeWith(`exec "${vitest}" "$@"`);
+    const config = 'export default { test: { globals: true, include: ["probe.test.mjs"] } };\n';
+    writeFileSync(join(root, "vitest.config.ts"), config);
+    writeFileSync(join(root, "probe.test.mjs"), source);
+    return root;
+  }
+
+  const LONG_REPORT =
+    'it("passes and reports", () => { for (let i = 0; i < 60; i += 1) console.log("report line", i); });\n';
+
+  it("failure excerpt: a passing test's long report does not push the failed assertion out of the 40 lines", () => {
+    const failing =
+      'it("names the culprit", () => { console.log("its own log"); expect("got MARKER-1181").toBe("want"); });\n';
+    const red = testRow(vitestTree(LONG_REPORT + failing));
+    expect(red.status).toBe(1);
+    const excerpt = red.stdout.split("\n").slice(0, 40).join("\n");
+    expect(excerpt).toContain("names the culprit");
+    expect(excerpt).toContain("MARKER-1181");
+    expect(excerpt).toContain("its own log");
+    expect(red.stdout).not.toContain("report line");
+    expect(testRow(vitestTree(LONG_REPORT))).toMatchObject({ status: 0, stdout: "" });
+  });
+
+  it("failure excerpt: an unhandled error next to a passing report is red and shown", () => {
+    const stray =
+      'it("leaves a rejection", () => { void Promise.reject(new Error("STRAY-1181")); });\n';
+    const red = testRow(vitestTree(LONG_REPORT + stray));
+    expect(red.status).toBe(1);
+    expect(red.stdout.split("\n").slice(0, 40).join("\n")).toContain("STRAY-1181");
   });
 
   it("runs two rows started at once one after the other", async () => {

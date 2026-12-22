@@ -296,8 +296,8 @@ describe("the judging job of .github/workflows/gate.yml", () => {
     [
       "every run step of the job in pr/",
       [
-        "  gate:\n    runs-on: ubuntu-latest\n",
-        "  gate:\n    runs-on: ubuntu-latest\n    defaults:\n      run:\n        working-directory: pr\n",
+        "    runs-on: ubuntu-latest\n",
+        "    runs-on: ubuntu-latest\n    defaults:\n      run:\n        working-directory: pr\n",
       ],
       'job gate defaults sets {"run":{"working-directory":"pr"}}',
     ],
@@ -325,8 +325,8 @@ describe("the judging job of .github/workflows/gate.yml", () => {
     [
       "an environment for the whole job",
       [
-        "  gate:\n    runs-on: ubuntu-latest\n",
-        "  gate:\n    runs-on: ubuntu-latest\n    env:\n      NODE_OPTIONS: --import ./pr/x.mjs\n",
+        "    runs-on: ubuntu-latest\n",
+        "    runs-on: ubuntu-latest\n    env:\n      NODE_OPTIONS: --import ./pr/x.mjs\n",
       ],
       'job gate env sets {"NODE_OPTIONS":"--import ./pr/x.mjs"}',
     ],

@@ -149,13 +149,26 @@ function keyKeptByMerge(ops) {
 }
 
 /**
- * One catch-up of the behind PR at `c.head` (local HEAD must be it): fetch, decide by the files
- * main changed and, when it changed one of the branch's, by a trial merge (`catchUpDecision`),
- * then update on GitHub's side or merge here. Returns the PR's head afterwards (`c.head` when
- * GitHub only lagged).
+ * Whether main already holds the exact tree of the watched `head` (#1119): after a fetch, a
+ * first-parent commit of origin/main since the merge base has the head's complete tree. Then GitHub
+ * most likely merged the PR and has not recorded it. False when the local HEAD is not `head`.
+ */
+function treeOnMain(ops, head) {
+  gitOk(ops, ["fetch", "origin"]);
+  if (gitOk(ops, ["rev-parse", "HEAD"]).trim() !== head) return false;
+  const tree = gitOk(ops, ["rev-parse", `${head}^{tree}`]).trim();
+  const base = gitOk(ops, ["merge-base", BASE_REF, head]).trim();
+  const trees = gitOk(ops, ["log", "--first-parent", "--format=%T", `${base}..${BASE_REF}`]);
+  return trees.split("\n").includes(tree);
+}
+
+/**
+ * One catch-up of the behind PR at `c.head` (local HEAD must be it), after the fetch of
+ * `treeOnMain`: decide by the files main changed and, when it changed one of the branch's, by a
+ * trial merge (`catchUpDecision`), then update on GitHub's side or merge here. Returns the PR's
+ * head afterwards (`c.head` when GitHub only lagged).
  */
 function catchUpOnce(c, ops) {
-  gitOk(ops, ["fetch", "origin"]);
   const local = gitOk(ops, ["rev-parse", "HEAD"]).trim();
   if (local !== c.head) {
     throw new Refusal(
@@ -180,9 +193,19 @@ function catchUpOnce(c, ops) {
   return updateOnGitHub(c, ops, files);
 }
 
+/** Whether GitHub shows an open PR behind main or in conflict with it. */
+function isStale(view) {
+  return view.state === "OPEN" && ["BEHIND", "DIRTY"].includes(view.mergeStateStatus);
+}
+
+function landedLine(pr, head) {
+  return `ship: main already holds the exact tree of ${head.slice(0, 7)}; waiting for GitHub to show PR #${String(pr)} as merged`;
+}
+
 /**
  * Polls the PR until it merged (`mergeWaitDecision`). On the auto-merge path a behind PR is caught
- * up, at most `CATCH_UP_LIMIT` times; each new head restarts the merge clock. A failed `gh pr
+ * up, at most `CATCH_UP_LIMIT` times; each new head restarts the merge clock. Once main holds the
+ * head's exact tree (`treeOnMain`) it only waits, on the clock already running. A failed `gh pr
  * view` is read again within the merge deadline (`readJson`). Returns the head that merged.
  */
 function waitForMerge(w, ops) {
@@ -190,13 +213,18 @@ function waitForMerge(w, ops) {
   const catchUp = w.plan.arm === true;
   let head = w.head;
   let updates = 0;
+  let landed = false;
   let since = ops.now();
   for (;;) {
     const deadline = since + MERGE_TIMEOUT_MS;
     const read = viewRead({ pr: w.pr, armed: catchUp, deadline, limitMs: MERGE_TIMEOUT_MS });
     const view = readJson([...args, "state,mergeStateStatus,reviewDecision"], read, ops);
+    if (catchUp && !landed && isStale(view)) {
+      landed = treeOnMain(ops, head);
+      if (landed) ops.say(landedLine(w.pr, head));
+    }
     const elapsedMs = ops.now() - since;
-    const decision = mergeWaitDecision({ ...w, view, elapsedMs, updates, catchUp });
+    const decision = mergeWaitDecision({ ...w, view, elapsedMs, updates, catchUp, landed });
     if (decision.action === "merged") return head;
     if (decision.action === "refuse") throw refusal(decision);
     if (decision.action === "update") {
