@@ -17,8 +17,9 @@ level 3 Parallel: 0 of 1 criteria met; unlocks auto-merge on a path allowlist, p
 level 4 Factory: no criteria defined; unlocks signal automations, release fuzzing
 reached: level 1 Guarded
 in force: none (no level is confirmed in .aletha/policy.json)
-proposed: level 1; the tech lead confirms it with this key in .aletha/policy.json:
-  "level": { "confirmed": 1, "confirmedBy": "<login>", "confirmedAt": "2026-11-06" }
+unread: the required checks, so they do not count for the level in force: no GitHub snapshot given
+proposed: level 0; the tech lead confirms it with this key in .aletha/policy.json:
+  "level": { "confirmed": 0, "confirmedBy": "<login>", "confirmedAt": "2026-11-06" }
 demotion to level 2: not triggered (revert_rate sample too small; flake_rate not measured)
 empty columns: `aletha metrics summary` with the same options says why
 repository signals are files at the judged commit; not shown:
@@ -49,8 +50,9 @@ level 3 Parallel: 0 of 1 criteria met; unlocks auto-merge on a path allowlist, p
 level 4 Factory: no criteria defined; unlocks signal automations, release fuzzing
 reached: level 1 Guarded
 in force: none (no level is confirmed in .aletha/policy.json)
-proposed: level 1; the tech lead confirms it with this key in .aletha/policy.json:
-  "level": { "confirmed": 1, "confirmedBy": "<login>", "confirmedAt": "2026-11-06" }
+unread: the required checks, so they do not count for the level in force: no GitHub snapshot given
+proposed: level 0; the tech lead confirms it with this key in .aletha/policy.json:
+  "level": { "confirmed": 0, "confirmedBy": "<login>", "confirmedAt": "2026-11-06" }
 demotion to level 2: not triggered (revert_rate sample too small; flake_rate not measured)
 empty columns: `aletha metrics summary` with the same options says why
 repository signals are files at the judged commit; not shown:
@@ -81,6 +83,7 @@ level 3 Parallel: 0 of 1 criteria met; unlocks auto-merge on a path allowlist, p
 level 4 Factory: no criteria defined; unlocks signal automations, release fuzzing
 reached: none (level 0 is open)
 in force: none (no level is confirmed in .aletha/policy.json)
+unread: the required checks, so they do not count for the level in force: no GitHub snapshot given
 demotion to level 2: not triggered (revert_rate sample too small; flake_rate not measured)
 empty columns: `aletha metrics summary` with the same options says why
 repository signals are files at the judged commit; not shown:
@@ -111,8 +114,9 @@ level 3 Parallel: 0 of 1 criteria met; unlocks auto-merge on a path allowlist, p
 level 4 Factory: no criteria defined; unlocks signal automations, release fuzzing
 reached: level 1 Guarded
 in force: none (no level is confirmed in .aletha/policy.json)
-proposed: level 1; the tech lead confirms it with this key in .aletha/policy.json:
-  "level": { "confirmed": 1, "confirmedBy": "<login>", "confirmedAt": "2026-11-06" }
+unread: the required checks, so they do not count for the level in force: no GitHub snapshot given
+proposed: level 0; the tech lead confirms it with this key in .aletha/policy.json:
+  "level": { "confirmed": 0, "confirmedBy": "<login>", "confirmedAt": "2026-11-06" }
 demotion to level 2: not triggered (revert_rate sample too small; flake_rate not measured)
 empty columns: `aletha metrics summary` with the same options says why
 repository signals are files at the judged commit; not shown:
@@ -143,6 +147,7 @@ level 3 Parallel: 0 of 1 criteria met; unlocks auto-merge on a path allowlist, p
 level 4 Factory: no criteria defined; unlocks signal automations, release fuzzing
 reached: none (level 0 is open)
 in force: none (no level is confirmed in .aletha/policy.json)
+unread: the required checks, so they do not count for the level in force: no GitHub snapshot given
 demotion to level 2: triggered (revert_rate 0.0500 > 0.02; flake_rate not measured)
 empty columns: `aletha metrics summary` with the same options says why
 repository signals are files at the judged commit; not shown:
@@ -173,6 +178,7 @@ level 3 Parallel: 0 of 1 criteria met; unlocks auto-merge on a path allowlist, p
 level 4 Factory: no criteria defined; unlocks signal automations, release fuzzing
 reached: none (level 0 is open)
 in force: none (no level is confirmed in .aletha/policy.json)
+unread: the required checks, so they do not count for the level in force: no GitHub snapshot given
 demotion to level 2: triggered (revert_rate 0.0500 > 0.02; flake_rate not measured)
 empty columns: `aletha metrics summary` with the same options says why
 repository signals are files at the judged commit; not shown:
@@ -203,6 +209,7 @@ level 3 Parallel: 0 of 1 criteria met; unlocks auto-merge on a path allowlist, p
 level 4 Factory: no criteria defined; unlocks signal automations, release fuzzing
 reached: none (level 0 is open)
 in force: none (no level is confirmed in .aletha/policy.json)
+unread: the required checks, so they do not count for the level in force: no GitHub snapshot given
 demotion to level 2: not triggered (revert_rate sample too small; flake_rate not measured)
 empty columns: `aletha metrics summary` with the same options says why
 repository signals are files at the judged commit; not shown:
@@ -233,6 +240,7 @@ level 3 Parallel: 0 of 1 criteria met; unlocks auto-merge on a path allowlist, p
 level 4 Factory: no criteria defined; unlocks signal automations, release fuzzing
 reached: none (level 0 is open)
 in force: none (no level is confirmed in .aletha/policy.json)
+unread: the required checks, so they do not count for the level in force: no GitHub snapshot given
 demotion to level 2: not triggered (revert_rate sample too small; flake_rate not measured)
 empty columns: `aletha metrics summary` with the same options says why
 repository signals are files at the judged commit; not shown:
@@ -265,6 +273,7 @@ level 3 Parallel: 0 of 1 criteria met; unlocks auto-merge on a path allowlist, p
 level 4 Factory: no criteria defined; unlocks signal automations, release fuzzing
 reached: none (level 0 is open)
 in force: none (no level is confirmed in .aletha/policy.json)
+unread: the required checks, so they do not count for the level in force: the GitHub snapshot holds no required checks
 demotion to level 2: not triggered (revert_rate sample too small; flake_rate sample too small)
 repository signals are files at the judged commit; not shown:
   verified-features: does not show which revision of the app the recorded run drove, that the feature still passes, or that the command wrote the record (a record written by hand with the right hashes passes)
@@ -296,6 +305,7 @@ level 3 Parallel: 0 of 1 criteria met; unlocks auto-merge on a path allowlist, p
 level 4 Factory: no criteria defined; unlocks signal automations, release fuzzing
 reached: none (level 0 is open)
 in force: none (no level is confirmed in .aletha/policy.json)
+unread: the required checks, so they do not count for the level in force: the GitHub snapshot holds no required checks
 demotion to level 2: not triggered (revert_rate sample too small; flake_rate not measured)
 empty columns: `aletha metrics summary` with the same options says why
 repository signals are files at the judged commit; not shown:
@@ -342,6 +352,7 @@ level 3 Parallel: 0 of 1 criteria met; unlocks auto-merge on a path allowlist, p
 level 4 Factory: no criteria defined; unlocks signal automations, release fuzzing
 reached: none (level 0 is open)
 in force: none (no level is confirmed in .aletha/policy.json)
+unread: the required checks, so they do not count for the level in force: no GitHub snapshot given
 demotion to level 2: not triggered (revert_rate sample too small; flake_rate not measured)
 empty columns: `aletha metrics summary` with the same options says why
 repository signals are files at the judged commit; not shown:
@@ -372,6 +383,7 @@ level 3 Parallel: 0 of 1 criteria met; unlocks auto-merge on a path allowlist, p
 level 4 Factory: no criteria defined; unlocks signal automations, release fuzzing
 reached: none (level 0 is open)
 in force: none (no level is confirmed in .aletha/policy.json)
+unread: the required checks, so they do not count for the level in force: no GitHub snapshot given
 demotion to level 2: not triggered (revert_rate sample too small; flake_rate not measured)
 empty columns: `aletha metrics summary` with the same options says why
 repository signals are files at the judged commit; not shown:
@@ -384,24 +396,30 @@ exit 0
 ok
 
 ## a confirmation that is not merged counts for nothing; the reached level is proposed
-$ aletha level --ref levels --until 2026-11-06
+$ aletha level --ref levels --until 2026-11-06 --github github.json
 in force: none (no level is confirmed in .aletha/policy.json)
 proposed: level 1; the tech lead confirms it with this key in .aletha/policy.json:
   "level": { "confirmed": 1, "confirmedBy": "<login>", "confirmedAt": "2026-11-06" }
 ok: the JSON holds the same level and reason
 
 ## a merged confirmation of the reached level: in force
-$ aletha level --ref levels --until 2026-11-06
+$ aletha level --ref levels --until 2026-11-06 --github github.json
 in force: 1 (confirmed by alex on 2026-11-03)
 ok: the JSON holds the same level and reason
 
-## an override of level 3 on its last day
+## the same without a snapshot: level 1 is reached by the workflow file, but not in force
 $ aletha level --ref levels --until 2026-11-06
+in force: 0 (level 1, confirmed by alex on 2026-11-03, is not covered: level 1 is reached, but only level 0 counts: the required checks are unread)
+unread: the required checks, so they do not count for the level in force: no GitHub snapshot given
+ok: the JSON holds the same level and reason
+
+## an override of level 3 on its last day
+$ aletha level --ref levels --until 2026-11-06 --github github.json
 in force: 3 (override by root until 2026-11-06: launch week; without it 1: level 2, confirmed by alex on 2026-11-03, is not covered: level 1 is reached)
 ok: the JSON holds the same level and reason
 
 ## the day after, a level confirmed above the reached one
-$ aletha level --ref levels --until 2026-11-07
+$ aletha level --ref levels --until 2026-11-07 --github github.json
 in force: 1 (level 2, confirmed by alex on 2026-11-03, is not covered: level 1 is reached)
 ok: the JSON holds the same level and reason
 

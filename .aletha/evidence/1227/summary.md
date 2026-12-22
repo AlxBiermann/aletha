@@ -44,7 +44,7 @@ none
 - #1209: required checks that nobody read do not count for the level in force. Without a current
   GitHub snapshot at most level 0 is in force, although `reached` still goes by the workflow files.
 - #1209: Delos's reader of the `aletha level` text refuses the new lines (`in force:`, `unread:`,
-  `proposed:`). This is hidden today, because Delos already refuses the current summary schema.
+  `proposed:`). This is hidden today, because Delos already refuses the current summary schema; #1253 makes it read the JSON.
 - #1210: a rate limit keeps a longer snapshot for at most two days, as this repository's wrapper does;
   after that a shorter one replaces it. A repository with more than 1000 workflow runs in 60 days can
   need several daily runs until its first complete snapshot.
