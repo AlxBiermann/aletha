@@ -40,8 +40,6 @@ const outcome = (...args: Parameters<typeof decide>) => {
 describe("chooses one change", () => {
   it("the first red one after the last green one", () => {
     expect(outcome([change(1, "green"), change(2, "red")], 2)).toBe(sha(2));
-    const both = [change(1, "green"), change(2, "red"), change(3, "red")];
-    expect(outcome(both, 3)).toBe(sha(2));
   });
 
   it("also with later changes on other files, whatever is known of them", () => {
@@ -59,6 +57,14 @@ describe("chooses one change", () => {
     expect(outcome([change(1, "green"), undone, revert], 2)).toBe(
       "it was already reverted by 3333333",
     );
+    // The next change was merged before the revert, and is red for the same reason.
+    const late = change(4, "unknown", { kind: "revert" });
+    const between = [
+      change(1, "green"),
+      change(2, "red", { revertedBy: sha(4) }),
+      change(3, "red"),
+    ];
+    expect(outcome([...between, late], 3)).toBe("2222222 was already reverted by 4444444");
   });
 });
 
@@ -69,7 +75,7 @@ describe("leaves it to a human", () => {
   it("a flake and a commit that was not measured", () => {
     const changes = [change(1, "green"), change(2, "unknown")];
     expect(outcome(changes, 2, { verdict: "flaky" })).toEqual({
-      reasons: ["what failed passed on the second run: a flake is no reason to revert"],
+      reasons: ["it failed and passed on the same commit: a flake is no reason to revert"],
       candidates: [2],
     });
     expect(outcome(changes, 2, { verdict: "unmeasured" })).toEqual({
@@ -121,9 +127,16 @@ describe("leaves it to a human", () => {
     const history = [change(1, "green"), undone, revert, change(4, "red")];
     for (const at of [3, 4]) {
       expect(outcome(history, at)).toMatchObject({
-        reasons: ["the main line is still red after 3333333 reverted it"],
+        reasons: ["the main line is still red after 3333333 reverted a change"],
       });
     }
+  });
+
+  it("a later red commit: it can have another cause than the first red change", () => {
+    expect(outcome([change(1, "green"), change(2, "red"), change(3, "red")], 3)).toEqual({
+      reasons: ["the main line was red before this change already, since 2222222"],
+      candidates: [2, 3],
+    });
   });
 
   it("a later change on the same files", () => {

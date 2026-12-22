@@ -12,8 +12,11 @@ const TITLE_MAX = 150;
 /** Minutes from the first red result to the merged revert (PRD, F-2). */
 export const REVERT_MINUTES = 10;
 
+/** How the branches of the factory's reverts begin: `factory merge` leaves them alone. */
+export const REVERT_BRANCHES = "aletha/revert-";
+
 /** The branch of the revert of `commit`; one per commit, never pushed over. */
-export const revertBranch = (commit: string) => `aletha/revert-${commit.slice(0, 7)}`;
+export const revertBranch = (commit: string) => `${REVERT_BRANCHES}${commit.slice(0, 7)}`;
 
 /** What GitHub reads in a commit message as "start no workflow". */
 const SKIP = /\[(skip ci|ci skip|no ci|skip actions|actions skip)\]/gi;
@@ -84,7 +87,9 @@ export interface MainRed {
 
 function whatToDo({ pull, branch }: MainRed): string {
   if (pull !== null) {
-    return `What to do: look at the revert #${String(pull)}; approve its workflows if they wait, then merge or close it.`;
+    // The branch is how a later run knows that this was said.
+    const from = branch === null ? "" : ` from \`${branch}\``;
+    return `What to do: look at the revert #${String(pull)}${from}; approve its workflows if they wait, then merge or close it.`;
   }
   if (branch !== null) {
     return `What to do: the revert is on the branch \`${branch}\`; open and merge its pull request, or delete it.`;

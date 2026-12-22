@@ -125,6 +125,7 @@ describe("refuses", () => {
     ["a draft", withPull({ draft: true }), "state"],
     ["a fork", withPull({ crossRepository: true }), "state"],
     ["another base", withPull({ base: "release" }), "base"],
+    ["a revert of the factory", withPull({ headRef: "aletha/revert-1234567" }), "factory-revert"],
     ["files GitHub did not list", { ...green, files: null }, "files-unread"],
     ["a path outside agentPaths", { ...green, files: ["docs/a.md"] }, "outside-agent-paths"],
     ["a protected path in another case", { ...green, files: ["Tools/a.ts"] }, "protected-path"],
@@ -204,6 +205,9 @@ describe("never automatic", () => {
     ["src/user_session.rb", "auth"],
     ["src/sessions/store.ts", "auth"],
     ["src/passwordReset.ts", "auth"],
+    ["src/SignInForm.tsx", "auth"],
+    ["src/sign-up/page.tsx", "auth"],
+    ["src/LogInForm.tsx", "auth"],
     ["db/migrate.ts", "migrations"],
     ["src/db/migrations.ts", "migrations"],
     ["src/migrations.py", "migrations"],
@@ -233,6 +237,7 @@ describe("never automatic", () => {
       ...["src/authors/list.ts", "src/author.ts", "src/authoring/a.ts", "src/coAuthor.ts"],
       ...["src/authority.ts", "src/deployed-at.ts", "src/charts/a.ts", "src/obsession.ts"],
       ...["src/immigrant.ts", "src/secretary.ts", "src/tokenizer.ts", "src/environment.ts"],
+      ...["src/logInfo.ts", "src/designInput.ts", "src/log/in.ts"],
     ];
     expect(codes({ ...at4, files })).toBe("merge");
   });

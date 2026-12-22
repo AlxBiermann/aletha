@@ -32,8 +32,8 @@ export interface RevertInput {
 }
 
 export type RevertDecision =
-  /** Nothing to do any more, and why. */
-  | { readonly action: "none"; readonly why: string }
+  /** Nothing to do any more, and why; `undone`: the measured change, which a later revert undid. */
+  | { readonly action: "none"; readonly why: string; readonly undone?: MainChange }
   /** The changes a person has to look at, oldest first, and every reason. */
   | {
       readonly action: "human";
@@ -83,24 +83,15 @@ function withoutSearch({ verdict, commit, changes }: RevertInput): RevertDecisio
   if (verdict === "green") return { action: "none", why: "the main line is green" };
   const reasons = [
     verdict === "flaky"
-      ? "what failed passed on the second run: a flake is no reason to revert"
+      ? "it failed and passed on the same commit: a flake is no reason to revert"
       : "the commit was not measured: nothing ran, or it was cut off",
   ];
   const candidates = changes.filter((change) => change.commit === commit);
   return { action: "human", reasons, candidates };
 }
 
-/**
- * The change to revert for the red `commit`: the first one after the last green, when everything
- * between them is known. One that nobody measured could be the cause as well, so then all of them go
- * to a person.
- */
-export function revertDecision(input: RevertInput): RevertDecision {
-  return withoutSearch(input) ?? searched(input);
-}
-
-function searched(input: RevertInput): RevertDecision {
-  const { commit, changes } = input;
+/** The red changes since the last green one, up to the measured one; or why nothing is searched. */
+function sinceGreen({ commit, changes }: RevertInput): RevertDecision | readonly MainChange[] {
   const at = changes.findIndex((change) => change.commit === commit);
   if (at < 0) {
     return { action: "human", reasons: ["it is not on the default branch"], candidates: [] };
@@ -111,29 +102,50 @@ function searched(input: RevertInput): RevertDecision {
   }
   const upTo = changes.slice(0, at + 1);
   const green = upTo.map(({ state }) => state).lastIndexOf("green");
-  if (green < 0) {
-    const reasons = ["no change before it is known to be green"];
-    return { action: "human", reasons, candidates: upTo.slice(-LOOK_BACK) };
+  if (green >= 0) return upTo.slice(green + 1);
+  const reasons = ["no change before it is known to be green"];
+  return { action: "human", reasons, candidates: upTo.slice(-LOOK_BACK) };
+}
+
+/** The measured commit is not the first one after the last green: what a person has to know. */
+function laterRed(after: readonly MainChange[]): RevertDecision {
+  const undone = after.find(({ revertedBy }) => revertedBy !== null);
+  const by = undone?.revertedBy ?? null;
+  // Measured before the revert landed: the next result, with the revert, says more.
+  if (by !== null && !after.some(({ commit }) => commit === by)) {
+    return {
+      action: "none",
+      why: `${short(undone?.commit ?? "")} was already reverted by ${short(by)}`,
+    };
   }
-  const after = upTo.slice(green + 1);
-  const red = after.findIndex(({ state }) => state === "red");
-  const candidates = after.slice(0, red + 1);
-  const [change] = candidates;
+  const first = after.find(({ state }) => state === "red");
+  const reasons = [
+    by !== null
+      ? `the main line is still red after ${short(by)} reverted a change`
+      : first !== after[0]
+        ? "several changes were merged between the last green and the first red result"
+        : `the main line was red before this change already, since ${short(first?.commit ?? "")}`,
+  ];
+  return { action: "human", reasons, candidates: after };
+}
+
+/**
+ * Reverts the red `commit` only when it is the one change since the last green: its own run says what it
+ * broke. A later red commit can have another cause, and a change nobody measured can be the cause as
+ * well, so then all of them go to a person.
+ */
+export function revertDecision(input: RevertInput): RevertDecision {
+  const early = withoutSearch(input) ?? sinceGreen(input);
+  if ("action" in early) return early;
+  const [change, ...more] = early;
   if (change === undefined) throw new Error("revertDecision: the commit has no red result");
-  if (candidates.length > 1) {
-    const reasons = ["several changes were merged between the last green and the first red result"];
-    return { action: "human", reasons, candidates };
-  }
+  if (more.length > 0) return laterRed(early);
   const { revertedBy } = change;
   if (revertedBy !== null) {
-    // The measured commit already holds the revert and is red all the same: that was not the cause.
-    if (upTo.some((landed) => landed.commit === revertedBy)) {
-      const reasons = [`the main line is still red after ${short(revertedBy)} reverted it`];
-      return { action: "human", reasons, candidates: after };
-    }
-    return { action: "none", why: `it was already reverted by ${short(revertedBy)}` };
+    const why = `it was already reverted by ${short(revertedBy)}`;
+    return { action: "none", why, undone: change };
   }
   const reasons = humanReasons(input, change);
-  if (reasons.length > 0) return { action: "human", reasons, candidates };
+  if (reasons.length > 0) return { action: "human", reasons, candidates: [change] };
   return { action: "revert", change };
 }

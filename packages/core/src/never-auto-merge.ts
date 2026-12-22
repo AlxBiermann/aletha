@@ -108,21 +108,27 @@ export const NEVER_AUTO_MERGE: Readonly<Record<NeverAutomaticKind, Names>> = {
   },
 };
 
-/**
- * The words of the file and folder names of `path` in lower case, camelCase split and unsplit (`K8S`):
- * `src/requireAuth.ts` is `src`, `require`, `auth`, `ts` and `requireauth`. A number at a word's end is
- * dropped (`oauth2`).
- */
-function wordsOf(path: string): string[] {
-  const plain = path.normalize("NFKC");
-  const split = plain
+/** The words of one file or folder name: camelCase split and unsplit, and each two neighbours joined. */
+function wordsOfName(name: string): string[] {
+  const plain = name.toLowerCase().split(/[^a-z0-9]+/);
+  const split = name
     .replaceAll(/([a-z0-9])([A-Z])/g, "$1 $2")
-    .replaceAll(/([A-Z])([A-Z][a-z])/g, "$1 $2");
-  return `${plain} ${split}`
+    .replaceAll(/([A-Z])([A-Z][a-z])/g, "$1 $2")
     .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .map((word) => word.replace(/\d+$/, ""));
+    .split(/[^a-z0-9]+/);
+  return [...plain, ...split, ...split.map((word, index) => `${word}${split[index + 1] ?? ""}`)];
 }
+
+/**
+ * The words of `path` in lower case: `src/requireAuth.ts` has `require` and `auth`, `SignInForm.tsx`
+ * `signin`, `K8S` itself. A number at a word's end is dropped (`oauth2`).
+ */
+const wordsOf = (path: string): string[] =>
+  path
+    .normalize("NFKC")
+    .split("/")
+    .flatMap(wordsOfName)
+    .map((word) => word.replace(/\d+$/, ""));
 
 /** A file no automation merges, and why. */
 export interface NeverAutomatic {

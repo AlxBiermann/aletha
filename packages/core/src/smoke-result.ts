@@ -12,8 +12,8 @@ import { issueLines } from "./github-snapshot.ts";
 const outcome = z.enum(["pass", "fail", "unmeasured"]);
 export type SmokeOutcome = z.infer<typeof outcome>;
 
-/** The step that runs the gate's exec phase; the others are `drive:<feature>`. */
-export const GATE_STEP = "gate:exec";
+/** A step is one check of the gate's exec phase or one feature: only the same one can fail twice. */
+export const gateStep = (check: string) => `gate:${check}`;
 export const driveStep = (feature: string) => `drive:${feature}`;
 
 const stepSchema = z
@@ -22,8 +22,8 @@ const stepSchema = z
       .string()
       .max(120)
       .regex(
-        /^(?:gate:exec|drive:[a-z0-9]+(?:-[a-z0-9]+)*)$/,
-        "expected gate:exec or drive:<feature>",
+        /^(?:gate|drive):[a-z0-9]+(?:-[a-z0-9]+)*$/,
+        "expected gate:<check> or drive:<feature>",
       ),
     /** In order; a second run only after a first that failed. */
     runs: z.array(outcome).min(1).max(2),
@@ -71,7 +71,7 @@ export function parseSmokeResult(input: unknown): SmokeResult {
   throw new SmokeResultError(issueLines(result.error.issues));
 }
 
-/** `red`: a step failed twice. `flaky`: failed once, then passed: neither green nor red. */
+/** `red`: a step failed twice. `flaky`: failed and passed on the same commit: neither. */
 export type SmokeVerdict = "green" | "flaky" | "red" | "unmeasured";
 
 /** The verdict of a result, and the steps that failed twice. Nothing measured is not green. */
@@ -99,7 +99,7 @@ const STATUS_STATES = {
 
 const STATUS_WORDS: Readonly<Record<SmokeVerdict, string>> = {
   green: "the tests and the verified features pass",
-  flaky: "passed on the second run",
+  flaky: "failed and passed on the same commit",
   red: "failed twice",
   unmeasured: "not measured",
 };
@@ -112,14 +112,30 @@ export const mainLineStatus = (verdict: SmokeVerdict) => ({
 });
 
 const statusSchema = z.object({
-  statuses: z.array(z.object({ context: z.string(), state: z.string() })),
+  statuses: z.array(
+    z.object({ context: z.string(), state: z.string(), description: z.string().nullish() }),
+  ),
 });
 
+/** What the runs of one commit said together; `unknown`: none measured it. */
+export type MainLineState = "green" | "red" | "flaky" | "unknown";
+
 /** What `GET /repos/{owner}/{repo}/commits/{sha}/status` says about the main line at that commit. */
-export function parseMainLineState(json: unknown): "green" | "red" | "unknown" {
+export function parseMainLineState(json: unknown): MainLineState {
   const result = statusSchema.safeParse(json);
   if (!result.success) throw new GithubResponseError(issueLines(result.error.issues));
   const own = result.data.statuses.find(({ context }) => context === MAIN_LINE_STATUS);
   if (own?.state === "success") return "green";
-  return own?.state === "failure" ? "red" : "unknown";
+  if (own?.state === "failure") return "red";
+  return own?.description === STATUS_WORDS.flaky ? "flaky" : "unknown";
+}
+
+/**
+ * The verdict on a commit with a run's `verdict` added to what was recorded `before`: a green and a red
+ * run of the same commit are a flake, which stays one, and a run that measured nothing takes nothing
+ * back.
+ */
+export function combinedVerdict(before: MainLineState, verdict: SmokeVerdict): SmokeVerdict {
+  if (before === "unknown" || before === verdict) return verdict;
+  return verdict === "unmeasured" ? before : "flaky";
 }

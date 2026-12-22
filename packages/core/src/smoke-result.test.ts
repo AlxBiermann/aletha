@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { SmokeResultError, parseSmokeResult, smokeVerdict } from "./index.ts";
+import {
+  SmokeResultError,
+  combinedVerdict,
+  mainLineStatus,
+  parseMainLineState,
+  parseSmokeResult,
+  smokeVerdict,
+} from "./index.ts";
 import type { SmokeResult } from "./index.ts";
 
 const result: SmokeResult = {
@@ -8,7 +15,7 @@ const result: SmokeResult = {
   commit: "a".repeat(40),
   redSince: "2026-12-22T09:00:00.000Z",
   steps: [
-    { id: "gate:exec", runs: ["pass"] },
+    { id: "gate:unit-tests", runs: ["pass"] },
     { id: "drive:check-out", runs: ["fail", "fail"] },
   ],
 };
@@ -37,7 +44,7 @@ describe("the result file", () => {
     ["a step twice", { steps: [result.steps[1], result.steps[1]] }, /^steps: names a step twice/],
     [
       "a second run after a pass",
-      { steps: [{ id: "gate:exec", runs: ["pass", "fail"] }] },
+      { steps: [{ id: "gate:test", runs: ["pass", "fail"] }] },
       /^steps\.0\.runs: a second run/,
     ],
     ["a red time without a failure", { steps: [result.steps[0]] }, /^redSince: set exactly/],
@@ -64,5 +71,29 @@ describe("the verdict", () => {
   it("is not green when nothing was measured", () => {
     expect(verdictOf().verdict).toBe("unmeasured");
     expect(verdictOf(["pass"]).verdict).toBe("green");
+  });
+});
+
+describe("the runs of one commit", () => {
+  const VERDICTS = ["green", "flaky", "red", "unmeasured"] as const;
+  /** Records `runs` one after the other, as the commit status does. */
+  const recorded = (...runs: (typeof VERDICTS)[number][]) =>
+    runs.reduce<ReturnType<typeof parseMainLineState>>(
+      (before, run) =>
+        parseMainLineState({ statuses: [mainLineStatus(combinedVerdict(before, run))] }),
+      "unknown",
+    );
+
+  it("are a flake with any green and any red one, in any order and for good", () => {
+    for (const one of VERDICTS) {
+      for (const two of VERDICTS) {
+        for (const three of VERDICTS) {
+          const runs = [one, two, three];
+          const measured = new Set(runs.filter((run) => run !== "unmeasured"));
+          const [only = "unknown", ...more] = measured;
+          expect([...runs, recorded(...runs)]).toEqual([...runs, more.length > 0 ? "flaky" : only]);
+        }
+      }
+    }
   });
 });

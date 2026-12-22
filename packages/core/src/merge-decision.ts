@@ -7,6 +7,7 @@ import { OUTSIDE_AGENT_PATHS, humanMergeFiles } from "./policy-paths.ts";
 import { AUTO_MERGE_LEVEL, printable } from "./policy.ts";
 import type { Policy } from "./policy.ts";
 import type { PullCheck, PullState } from "./pull-state.ts";
+import { REVERT_BRANCHES } from "./revert-notice.ts";
 
 // F-1, the merge decision (docs/architecture/factory.md, "The merge decision"): whether a pull
 // request merges without a person. Pure and fail-closed: what was not read counts against it, and
@@ -33,6 +34,7 @@ export type MergeReasonCode =
   | "demoted"
   | "state"
   | "base"
+  | "factory-revert"
   | "files-unread"
   | "outside-agent-paths"
   | "protected-path"
@@ -138,6 +140,11 @@ function pullReasons({ pull, defaultBranch }: MergeInput): MergeReason[] {
   if (pull.crossRepository) found.push(reason("state", "its head is in another repository"));
   if (pull.base !== defaultBranch) {
     found.push(reason("base", `its base is not the default branch ${defaultBranch}`));
+  }
+  if (pull.headRef.startsWith(REVERT_BRANCHES)) {
+    const text =
+      "only `factory revert`, which decides again before it merges, or a person merges it";
+    found.push(reason("factory-revert", text));
   }
   return found;
 }

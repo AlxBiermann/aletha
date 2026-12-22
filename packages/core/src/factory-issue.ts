@@ -32,7 +32,8 @@ export function parseWritten(json: unknown): Written[] {
     .filter((entry) => entry.pull_request === undefined)
     .map(({ number, body, author_association: association, user }) => ({
       number: number ?? null,
-      body: body ?? "",
+      // GitHub's form sends CRLF when a person edits.
+      body: (body ?? "").replaceAll("\r\n", "\n"),
       trusted: user?.type === "Bot" || MEMBERS.includes(association),
     }));
 }
