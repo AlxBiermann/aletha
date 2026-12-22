@@ -145,9 +145,9 @@ function reviewSection({ reviewer, verdict, findings }: ReviewRecord): string {
   ].join("\n");
 }
 
-const SKIP_BRACKETED =
-  /\[(?:skip[ \t]+ci|ci[ \t]+skip|no[ \t]+ci|skip[ \t]+actions|actions[ \t]+skip)\]/gi;
-const SKIP_TRAILER = /\b(skip-checks)[ \t]*:([ \t]*true)\b/gi;
+// Any white space counts, a line break or a folded trailer too: GitHub does not say what it reads.
+const SKIP_BRACKETED = /\[(?:skip\s+ci|ci\s+skip|no\s+ci|skip\s+actions|actions\s+skip)\]/gi;
+const SKIP_TRAILER = /\b(skip-checks)\s*:(\s*true)\b/gi;
 
 /**
  * `text` with GitHub's skip instructions readable but inert (`[skip-ci]`, `skip-checks= true`). A
@@ -156,7 +156,7 @@ const SKIP_TRAILER = /\b(skip-checks)[ \t]*:([ \t]*true)\b/gi;
  * https://docs.github.com/en/actions/how-tos/manage-workflow-runs/skip-workflow-runs
  */
 function withoutSkips(text: string): string {
-  const hyphened = text.replace(SKIP_BRACKETED, (form) => form.replace(/[ \t]+/, "-"));
+  const hyphened = text.replace(SKIP_BRACKETED, (form) => form.replace(/\s+/, "-"));
   return hyphened.replace(SKIP_TRAILER, "$1=$2");
 }
 

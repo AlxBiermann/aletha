@@ -5,13 +5,13 @@
 // (`packages/core/src/task-pr.ts`). Pure; no IO. The list:
 // https://docs.github.com/en/actions/how-tos/manage-workflow-runs/skip-workflow-runs
 
-const BRACKETED =
-  /\[(?:skip[ \t]+ci|ci[ \t]+skip|no[ \t]+ci|skip[ \t]+actions|actions[ \t]+skip)\]/gi;
-const TRAILER = /\b(skip-checks)[ \t]*:([ \t]*true)\b/gi;
+// Any white space counts, a line break or a folded trailer too: GitHub does not say what it reads.
+const BRACKETED = /\[(?:skip\s+ci|ci\s+skip|no\s+ci|skip\s+actions|actions\s+skip)\]/gi;
+const TRAILER = /\b(skip-checks)\s*:(\s*true)\b/gi;
 
 /** `text` with every skip instruction still readable but none: `[skip-ci]`, `skip-checks= true`. */
 export function withoutSkips(text) {
-  const hyphened = text.replace(BRACKETED, (form) => form.replace(/[ \t]+/, "-"));
+  const hyphened = text.replace(BRACKETED, (form) => form.replace(/\s+/, "-"));
   return hyphened.replace(TRAILER, "$1=$2");
 }
 
@@ -24,7 +24,7 @@ export function headSkipProblem(message) {
   const found = message.match(BRACKETED)?.[0] ?? message.match(TRAILER)?.[0];
   if (found === undefined) return null;
   return {
-    cause: `the message of the HEAD commit holds "${found}", so GitHub would start no workflow for the PR`,
+    cause: `the message of the HEAD commit holds ${JSON.stringify(found)}, so GitHub would start no workflow for the PR`,
     next: 'add a commit without it (git commit --allow-empty -m "chore: run the checks"), then ship again',
   };
 }

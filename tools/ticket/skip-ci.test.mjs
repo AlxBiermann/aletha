@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { upsertPr } from "./github.mjs";
 import { headSkipProblem, withoutSkips } from "./skip-ci.mjs";
 
-/** GitHub's documented forms, and what stands in the PR in their place. */
+/** GitHub's documented forms, then the same over a line break or another space, and what stands in the PR in their place. */
 const FORMS = [
   ["[skip ci]", "[skip-ci]"],
   ["[ci skip]", "[ci-skip]"],
@@ -16,6 +16,9 @@ const FORMS = [
   ["[actions skip]", "[actions-skip]"],
   ["skip-checks: true", "skip-checks= true"],
   ["skip-checks:true", "skip-checks=true"],
+  ["[skip\nci]", "[skip-ci]"],
+  ["[no\u00a0ci]", "[no-ci]"],
+  ["skip-checks:\n true", "skip-checks=\n true"],
 ];
 
 const STUB_GH = `#!/usr/bin/env node
@@ -76,7 +79,7 @@ describe("skip instruction", () => {
 
   it.each(FORMS)("skip instruction %s in HEAD's message is refused before the push", (form) => {
     const problem = headSkipProblem(`docs: explain the switch\n\nIt is ${form}\n`);
-    expect(problem.cause).toContain(`"${form}"`);
+    expect(problem.cause).toContain(JSON.stringify(form));
     expect(problem.next).toContain("git commit --allow-empty");
     expect(headSkipProblem(withoutSkips(form))).toBeNull();
   });

@@ -161,6 +161,9 @@ describe("skip instruction", () => {
     ["[actions skip]", "[actions-skip]"],
     ["skip-checks: true", "skip-checks= true"],
     ["skip-checks:true", "skip-checks=true"],
+    ["[skip\nci]", "[skip-ci]"],
+    ["[no\u00a0ci]", "[no-ci]"],
+    ["skip-checks:\n true", "skip-checks=\n true"],
   ])("skip instruction %s in the title, the criteria or a transcript becomes %s", (form, inert) => {
     const description = renderTaskPr({
       ...input,

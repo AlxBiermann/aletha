@@ -165,8 +165,8 @@ function treeOnMain(ops, head) {
 /**
  * One catch-up of the behind PR at `c.head` (local HEAD must be it), after the fetch of
  * `treeOnMain`: decide by the files main changed and, when it changed one of the branch's, by a
- * trial merge (`catchUpDecision`), then update on GitHub's side or merge here. Returns the PR's head afterwards (`c.head` when
- * GitHub only lagged).
+ * trial merge (`catchUpDecision`), then update on GitHub's side or merge here. Returns the PR's
+ * head afterwards (`c.head` when GitHub only lagged).
  */
 function catchUpOnce(c, ops) {
   const local = gitOk(ops, ["rev-parse", "HEAD"]).trim();

@@ -136,8 +136,8 @@ function catchUpWithMain(branch) {
 }
 
 /**
- * (4) coverage and HEAD's message (`headSkipProblem`), then the gate: here, or in the pre-push hook when the push runs it anyway; and the
- * review record. Returns `{ head, runsGate, changed, review }`.
+ * (4) coverage and HEAD's message (`headSkipProblem`), then the gate: here, or in the pre-push hook
+ * when the push runs it anyway; and the review record. Returns `{ head, runsGate, changed, review }`.
  */
 function gateBeforePush(s) {
   const { n, branch } = s;
