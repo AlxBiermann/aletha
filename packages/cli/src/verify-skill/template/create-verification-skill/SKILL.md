@@ -231,8 +231,9 @@ configuration. Notes that help the next agent go into the six sections or into a
 
 ## 3. Seed the feature map
 
-Pick the three to five features a user of this app could not do without, fewer when it has fewer. Each one is two files
-with the same id (kebab-case): the map `features/<id>.md` and the driver `drivers/<id>.mjs`.
+Pick the three to five features a user of this app could not do without, fewer when it has fewer.
+Each one is two files with the same id (kebab-case): the map `features/<id>.md` and the driver
+`drivers/<id>.mjs`.
 
 **The map** describes the feature from the user's point of view; its format is in
 `features/README.md`. Frontmatter: `covers` (globs of the source files that implement the
@@ -256,8 +257,9 @@ records every failure when it happens and decides alone. `ctx.aletha(args, expec
 `ctx.run(command, args, expect)` any other command, both in the app's root; `expect` is
 `{ label, exit, includes, excludes }`, each call resolves to `{ code, out }`, and prints its command
 and output into the run's transcript. The whole `ctx` works in a driver as in `doctor` and `launch`:
-a journey over a restart is `await app.stop()`, then a second `ctx.start` on the same data. `ctx.session` is the name of the run's driver session. The reference for the surface
-shows a complete driver.
+a journey over a restart is `await app.stop()`, then a second `ctx.start` on the same data.
+`ctx.session` is the name of the run's driver session. The reference for the surface shows a
+complete driver.
 
 On a surface `aletha drive` drives, explore the app through the runner, never by starting it
 yourself: once the lint is clean (step 2), give the first feature a driver that only opens the

@@ -37,8 +37,9 @@ export async function launch(ctx) {
 `env NAME=value` in front of the command is how it gets a variable: the terminal has the run's
 minimal environment, `TERM=xterm-256color`, `NO_COLOR=1` and nothing of the caller's shell. Run the
 command as a user's shell does: the installed command, or in the package's own checkout the file its
-`bin` entry names (`./todo.mjs`), not a package script, whose runner prints lines of its own. Look at what a user's own
-configuration in the home directory would change; point it at the run's folder too.
+`bin` entry names (`./bin/app.js`), not a package script, whose runner prints lines of its own. Look
+at what a user's own configuration in the home directory would change; point it at the run's folder
+too.
 
 `doctor` checks what the command needs to start: its runtime, its dependencies, its build. An app without
 the last two needs no install, and still has files to check.
