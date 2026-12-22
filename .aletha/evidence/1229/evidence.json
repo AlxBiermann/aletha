@@ -175,6 +175,16 @@
           "path": ".aletha/.cache/drive/cockpit/pull-16-narrow.png"
         }
       ]
+    },
+    {
+      "id": "P11",
+      "claim": "The static phase of the gate is green on the reviewed change",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1229/P11.txt",
+      "sourceHash": "7129fa201a3d6c9e52713679aa9a1bf7a94780de0eb753878759eb4bed13be9a",
+      "changeHash": "47859579b1fcaf88650df672c00e4183c2e38d42d59fe25d8aa0638092349d86"
     }
   ]
 }
