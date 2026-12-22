@@ -3,7 +3,7 @@
 
 
  Test Files  3 passed (3)
-      Tests  417 passed (417)
-   Start at  06:57:20
-   Duration  216ms (import 50%, transform 35%, tests 14%, worker 1%)
+      Tests  439 passed (439)
+   Start at  07:45:43
+   Duration  1.02s (transform 51%, import 36%, tests 13%, worker 1%)
 
