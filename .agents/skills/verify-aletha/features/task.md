@@ -3,7 +3,7 @@ covers:
   - "packages/cli/src/task/**"
   - "packages/core/src/task.ts"
   - "packages/core/src/task-pr.ts"
-last_verified: 2026-12-18
+last_verified: 2026-12-22
 status: verified
 ---
 
@@ -16,7 +16,8 @@ status: verified
   in local mode creates no `.aletha` folder in the work tree. A task is `<N>.md` (first line
   `# <title>`, then the body the user and the agent edit) and `<N>.json` (the record only the CLI
   writes: `schema`, `id`, `status`, `priority`, `size`, `parent`, `needsHuman`, `question`,
-  `branch`, `createdAt`, and `prUrl` after publishing with `task pr`; see `task-pr.md`).
+  `branch`, `createdAt`, and `prUrl` after publishing with `task pr`; what that writes to
+  GitHub is in `task-pr.md`).
 - Every command is refused with one line when the state root's policy cannot be read or its
   `tracker.adapter` is not `local`, naming the tracker
   (`task: this repository's tracker is <name>; aletha task works on the local tracker`), and
