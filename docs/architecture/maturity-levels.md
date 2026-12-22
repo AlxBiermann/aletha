@@ -197,7 +197,10 @@ the one place that answers "which level is in force on the day `on`":
   enough, a trigger whose column is empty or whose sample is below `minSample` does not hold (one
   revert among three changes demotes nobody), and a triggered rule caps the reached level at 2. A
   flake rate of exactly 2 % leaves the criterion `flake rate < 2 %` open without triggering the
-  rule.
+  rule. `aletha factory watch` (K-4) acts on it: it disarms every armed pull request and opens one issue
+  with the cause. While that issue is open nothing merges by itself, also when the numbers are good
+  again: closing it is a person's decision ([factory.md](factory.md), "The watch"). `aletha factory
+merge` reads the same rule before every merge, and there a demotion beats every override.
 - **Override:** admins only, recorded in the audit log, expires after 14 days. This repo records an
   override as an entry of `overrides` in `.aletha/policy.json`: `rule` (what it overrides),
   `grantedBy`, `grantedAt`, `until`, `reason` and `see` (where the procedure that replaces the rule
@@ -205,6 +208,6 @@ the one place that answers "which level is in force on the day `on`":
   `tools/lib/policy.mjs`, pinned together by `fixtures/policy/cases/`) refuse an entry without
   `until`, one that ends on or before `grantedAt`, and one that ends more than 14 days after it. No
   check fails once `until` has passed: a verdict that depends on the date would turn the same
-  commit red with the calendar; a ticket removes the entry. `autoMerge.override` predates the list
-  and does not expire ([This repo vs. the product](this-repo.md)).
+  commit red with the calendar; a ticket removes the entry. `autoMerge.override` predates the list,
+  stands in for level 3 and does not expire ([This repo vs. the product](this-repo.md)).
 - **Scope:** the level applies per repo. Protected paths stay with humans at every level.
