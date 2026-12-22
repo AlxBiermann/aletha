@@ -1,0 +1,126 @@
+{
+  "schema": 1,
+  "issue": 1263,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "`publish` takes the results by the ID of `gate`'s upload, never by name, and only when there is one; no job with a write permission restores a cache; mutated copies are caught",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ci/check-runs-workflow.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1263/P1.txt",
+      "sourceHash": "5e7c1ea3dfa2ce2591cdf0025c067547a03478bb63bdbdeb319291a9a2540a34",
+      "changeHash": "203a019327c4fd02b90ff2bc986e655b2542cdd865603df860b7cd01368e93cd"
+    },
+    {
+      "id": "P2",
+      "claim": "`brief` asks for a fresh pass when the change since the last two-pass review touches a listed path, exceeds the size, or has no usable record, and for a delta round otherwise; the branch's own policy cannot lower it; a file with U+2028 and U+2029 shows both spelled out",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/lib/review-rounds.test.mjs tools/lib/review-brief.test.mjs tools/review.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Test Files +3 passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1263/P2.txt",
+      "sourceHash": "5e7c1ea3dfa2ce2591cdf0025c067547a03478bb63bdbdeb319291a9a2540a34",
+      "changeHash": "203a019327c4fd02b90ff2bc986e655b2542cdd865603df860b7cd01368e93cd"
+    },
+    {
+      "id": "P3",
+      "claim": "Both validators of the review record accept well-formed rounds and refuse malformed ones by the same key",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/review-cases.test.ts packages/core/src/review.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Test Files +2 passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1263/P3.txt",
+      "sourceHash": "5e7c1ea3dfa2ce2591cdf0025c067547a03478bb63bdbdeb319291a9a2540a34",
+      "changeHash": "203a019327c4fd02b90ff2bc986e655b2542cdd865603df860b7cd01368e93cd"
+    },
+    {
+      "id": "P4",
+      "claim": "On a Symfony root `aletha rules` and the PHPMD step report nothing for `var/cache/` and `config/reference.php` and still report the same code under `src/`; on a Composer root without Symfony the same `var/` file is reported",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/rules/symfony.test.ts packages/cli/src/init/lint-presets-php.test.ts packages/core/src/lint-preset-rows.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Test Files +3 passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1263/P4.txt",
+      "sourceHash": "5e7c1ea3dfa2ce2591cdf0025c067547a03478bb63bdbdeb319291a9a2540a34",
+      "changeHash": "203a019327c4fd02b90ff2bc986e655b2542cdd865603df860b7cd01368e93cd"
+    },
+    {
+      "id": "P5",
+      "claim": "The lockfile holds no vulnerable `parse5` and matches the manifest",
+      "command": "! grep -nE 'parse5@(7\\.|8\\.0\\.|8\\.1\\.0)' fixtures/reference/solid/pnpm-lock.yaml && pnpm --dir fixtures/reference/solid install --frozen-lockfile --lockfile-only --offline --config.trust-lockfile=true",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1263/P5.txt",
+      "sourceHash": "5e7c1ea3dfa2ce2591cdf0025c067547a03478bb63bdbdeb319291a9a2540a34",
+      "changeHash": "203a019327c4fd02b90ff2bc986e655b2542cdd865603df860b7cd01368e93cd"
+    },
+    {
+      "id": "P6",
+      "claim": "A command's output survives when the event loop reports its exit before the output was read, and many runs side by side keep theirs",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/process/group.test.ts packages/cli/src/gate/run-local.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Test Files +2 passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1263/P6.txt",
+      "sourceHash": "5e7c1ea3dfa2ce2591cdf0025c067547a03478bb63bdbdeb319291a9a2540a34",
+      "changeHash": "203a019327c4fd02b90ff2bc986e655b2542cdd865603df860b7cd01368e93cd"
+    },
+    {
+      "id": "P7",
+      "claim": "The workflow no longer names the Electron fixture as an exception",
+      "command": "grep -c 'FIXTURE\" == electron' .github/workflows/fixtures.yml",
+      "expectExit": 1,
+      "expectOutput": "^0$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/1263/P7.txt",
+      "sourceHash": "5e7c1ea3dfa2ce2591cdf0025c067547a03478bb63bdbdeb319291a9a2540a34",
+      "changeHash": "203a019327c4fd02b90ff2bc986e655b2542cdd865603df860b7cd01368e93cd"
+    },
+    {
+      "id": "P8",
+      "claim": "The attach and screenshot tests and the workflow step's tests pass, with a case for the changed behaviour",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify/attach.test.ts tools/ci/fixtures-verify.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Test Files +2 passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1263/P8.txt",
+      "sourceHash": "5e7c1ea3dfa2ce2591cdf0025c067547a03478bb63bdbdeb319291a9a2540a34",
+      "changeHash": "203a019327c4fd02b90ff2bc986e655b2542cdd865603df860b7cd01368e93cd"
+    },
+    {
+      "id": "P9",
+      "claim": "An approval without write access, of an older head or of a commit that is gone is stored as such, and a snapshot without the keys still parses",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/metrics/fetch-reviews.test.ts packages/core/src/github-snapshot.test.ts packages/core/src/metrics-trust.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Test Files +3 passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1263/P9.txt",
+      "sourceHash": "5e7c1ea3dfa2ce2591cdf0025c067547a03478bb63bdbdeb319291a9a2540a34",
+      "changeHash": "203a019327c4fd02b90ff2bc986e655b2542cdd865603df860b7cd01368e93cd"
+    },
+    {
+      "id": "P10",
+      "claim": "The snapshot stores both facts and no login",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs metrics-fetch",
+      "expectExit": 0,
+      "expectOutput": "drive metrics-fetch: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1263/P10.txt",
+      "sourceHash": "5e7c1ea3dfa2ce2591cdf0025c067547a03478bb63bdbdeb319291a9a2540a34",
+      "changeHash": "203a019327c4fd02b90ff2bc986e655b2542cdd865603df860b7cd01368e93cd"
+    },
+    {
+      "id": "P11",
+      "claim": "A driver's own step named `stop …` is the step it failed at, and a fault without a step is never detected",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/verify-controls.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1263/P11.txt",
+      "sourceHash": "5e7c1ea3dfa2ce2591cdf0025c067547a03478bb63bdbdeb319291a9a2540a34",
+      "changeHash": "203a019327c4fd02b90ff2bc986e655b2542cdd865603df860b7cd01368e93cd"
+    }
+  ]
+}
