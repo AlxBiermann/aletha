@@ -152,7 +152,12 @@ of the workflow a repository installs ([gate-workflow.md](gate-workflow.md)), in
   any red check. After a red `publish` re-run all jobs of the run: a re-run of `publish` alone takes
   the same upload again.
 - **A base without groups.** Rows and groups come from the default branch's `.aletha/gate.json`.
-  Without one in a group its check run is `failure`, as "An empty group" above says.
+  Without one in a group its check run is `failure`, as "An empty group" above says; the vendored
+  bundle has the rule since the promote of #1268 (`tools/lib/bundle-contract.test.mjs`).
+- **A row that gets a group later.** The step names its rows in `--only`, in the workflow file, while
+  the groups come from the default branch. A re-run of an older run keeps its old workflow file, so a
+  row grouped since then is not selected there, and its group ends in `failure`. Merging `main` and
+  pushing starts a run with the new list. This is why a promote changes no group by the way.
 - **A branch that is no ticket branch.** The `evidence` row passes there with its reason,
   `evidence ok: branch "<branch>" is not <branchPrefix><N>-…`, so `aletha/evidence` is `success`:
   the check asks for the bundle of a ticket and such a branch has none.

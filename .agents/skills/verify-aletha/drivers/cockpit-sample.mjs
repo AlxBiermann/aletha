@@ -25,7 +25,10 @@ function write(dir, path, text) {
   writeFileSync(join(dir, path), text);
 }
 
-/** Merges #12 to #20 on the days 12 to 20 of December; a person approved #15. */
+/**
+ * Merges #12 to #20 on the days 12 to 20 of December; a person who may write approved #15 as merged,
+ * and #16 got an approval by an account that may not write.
+ */
 function history(dir) {
   initRepo(dir, [OWNER_MARKER, ".aletha/"]);
   commitAt(dir, "start", "2026-12-01T10:00:00Z", { "a.txt": "a\n" });
@@ -34,7 +37,13 @@ function history(dir) {
     const mergedAt = `2026-12-${number}T10:00:00Z`;
     const files = { [`${number}.txt`]: "x\n" };
     const mergeCommit = commitAt(dir, `change (#${number})`, mergedAt, files);
-    const approval = { state: "APPROVED", submittedAt: "2026-12-14T10:00:00Z", kind: "diff" };
+    const approval = {
+      state: "APPROVED",
+      submittedAt: "2026-12-14T10:00:00Z",
+      kind: "diff",
+      mayWrite: number === 15,
+      onMergedHead: true,
+    };
     pulls.push({
       number,
       headRefName: `topic/${number}`,
@@ -43,7 +52,7 @@ function history(dir) {
       mergedAt,
       mergeCommit,
       firstCommitAt: null,
-      review: { mergedBy: "bot", approvals: number === 15 ? [approval] : [] },
+      review: { mergedBy: "bot", approvals: number === 15 || number === 16 ? [approval] : [] },
     });
   }
   const snapshot = {
@@ -68,7 +77,7 @@ export default function drive() {
     cwd: dir,
     exit: 0,
     includes: [
-      `sample of ${DAY}: 3 of 6 changes merged 2026-12-14 to 2026-12-20 without a person's approval`,
+      `sample of ${DAY}: 3 of 6 changes merged 2026-12-14 to 2026-12-20 without an approval that counts`,
     ],
   });
   const { out } = aletha(args, dir);

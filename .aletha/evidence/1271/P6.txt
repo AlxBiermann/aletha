@@ -1,0 +1,60 @@
+## the draw of a day: three of the changes of the seven days before it nobody approved
+$ aletha cockpit sample --on 2026-12-21   (cwd: temp copy)
+sample of 2026-12-21: 3 of 6 changes merged 2026-12-14 to 2026-12-20 without an approval that counts
+27b3b1b9dda51033f2b731a034fbe8f78ef6fe5e #20 merged 2026-12-20 open
+d7f53d8b095c49b229f853fbe63527f81abbc664 #14 merged 2026-12-14 open
+29b2b6b33435df0f6b2220dd3a6afc8ad5ae4d4f #16 merged 2026-12-16 open
+record one: aletha cockpit sample record <commit> --on 2026-12-21 --outcome ok|finding [--note "<sentence>"]
+exit 0
+ok
+
+## a second run prints the same draw
+$ aletha cockpit sample --on 2026-12-21   (cwd: temp copy)
+sample of 2026-12-21: 3 of 6 changes merged 2026-12-14 to 2026-12-20 without an approval that counts
+27b3b1b9dda51033f2b731a034fbe8f78ef6fe5e #20 merged 2026-12-20 open
+d7f53d8b095c49b229f853fbe63527f81abbc664 #14 merged 2026-12-14 open
+29b2b6b33435df0f6b2220dd3a6afc8ad5ae4d4f #16 merged 2026-12-16 open
+record one: aletha cockpit sample record <commit> --on 2026-12-21 --outcome ok|finding [--note "<sentence>"]
+exit 0
+ok
+
+## an outcome is recorded
+$ aletha cockpit sample record 27b3b1b9dda51033f2b731a034fbe8f78ef6fe5e --on 2026-12-21 --outcome ok   (cwd: temp copy)
+recorded ok for 27b3b1b9dda51033f2b731a034fbe8f78ef6fe5e (#20): .aletha/samples.jsonl
+exit 0
+ok
+
+## a finding prints the line that queues it as a correction
+$ aletha cockpit sample record d7f53d8b095c49b229f853fbe63527f81abbc664 --on 2026-12-21 --outcome finding --note the greeting is empty   (cwd: temp copy)
+recorded finding for d7f53d8b095c49b229f853fbe63527f81abbc664 (#14): .aletha/samples.jsonl
+queue it as a correction, with a class of its own if you know one:
+aletha correct add --class unclassified --source 'https://github.com/acme/widgets/commit/d7f53d8b095c49b229f853fbe63527f81abbc664' --note 'the greeting is empty'
+exit 0
+ok
+
+## a second outcome for the same change is refused
+$ aletha cockpit sample record 27b3b1b9dda51033f2b731a034fbe8f78ef6fe5e --on 2026-12-21 --outcome finding --note after all   (cwd: temp copy)
+cockpit sample: 27b3b1b9dda51033f2b731a034fbe8f78ef6fe5e was reviewed on 2026-12-22: ok; nothing written
+exit 1
+ok
+
+## a finding without a note is refused
+$ aletha cockpit sample record 29b2b6b33435df0f6b2220dd3a6afc8ad5ae4d4f --on 2026-12-21 --outcome finding   (cwd: temp copy)
+cockpit sample: a finding needs --note "<sentence>", on one line; nothing written
+exit 1
+ok
+
+## a commit that was not drawn is refused
+$ aletha cockpit sample record 3ff253fbb6869aad292ea71fc3258974db041bd9 --on 2026-12-21 --outcome ok   (cwd: temp copy)
+cockpit sample: "3ff253fbb6869aad292ea71fc3258974db041bd9" is not in the sample of 2026-12-21; nothing written
+fix: name a commit `aletha cockpit sample --on 2026-12-21` prints, with the same options
+exit 1
+ok
+
+## the status counts them
+$ aletha cockpit sample --on 2026-12-21 --status   (cwd: temp copy)
+samples: 3 drawn, 2 reviewed, 1 open; 1 of 2 with a finding (0.5000)
+exit 0
+ok
+
+drive cockpit-sample: ok

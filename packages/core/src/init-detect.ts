@@ -164,7 +164,7 @@ const HARNESSES = [
 ] as const;
 export type RepoHarness = (typeof HARNESSES)[number]["harness"];
 
-/** GitLab CI is named and nothing is written for it: the PRD supports GitLab from GA. */
+/** GitLab CI is named and nothing is written for it: the PRD puts GitLab after GA. */
 export type RepoCi = "github-actions" | "gitlab-ci" | "none";
 
 const WORKFLOW_FILE = /\.ya?ml$/;

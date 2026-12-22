@@ -40,7 +40,15 @@ function history(since = "2026-12-01") {
             mergedBy: "bot",
             approvals:
               number === 15
-                ? [{ state: "APPROVED", submittedAt: "2026-12-14T10:00:00Z", kind: "diff" }]
+                ? [
+                    {
+                      state: "APPROVED",
+                      submittedAt: "2026-12-14T10:00:00Z",
+                      kind: "diff",
+                      mayWrite: true,
+                      onMergedHead: true,
+                    },
+                  ]
                 : [],
           },
         }),
@@ -88,10 +96,12 @@ describe("aletha cockpit sample", () => {
     const { code, lines } = sample(dir, { size: "20" });
     expect(code).toBe(0);
     expect(lines[0]).toBe(
-      "sample of 2026-12-21: 5 of 5 changes merged 2026-12-14 to 2026-12-20 without a person's approval",
+      "sample of 2026-12-21: 5 of 5 changes merged 2026-12-14 to 2026-12-20 without an approval that counts",
     );
     expect([...drawn(lines)].sort()).toEqual([14, 17, 18, 19, 20].map(sha).sort());
-    expect(lines.join("\n")).toContain("1 left out: the snapshot does not say who approved them");
+    expect(lines.join("\n")).toContain(
+      "1 left out: the snapshot does not say whether their approvals count",
+    );
     const three = sample(dir);
     expect(drawn(three.lines)).toEqual(drawn(lines).slice(0, 3));
     commit(dir, "today (#21)", "2026-12-21T10:00:00Z", { "21.txt": "x" });

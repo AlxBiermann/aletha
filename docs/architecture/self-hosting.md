@@ -191,8 +191,9 @@
   that only reads or answers no longer inherits the red gate of the ticket another session works
   on. A session without a record (a start hook that failed) is gated as before.
   The same record gives a session its age for the reminder to reflect (`stop.reflect`, #1206,
-  [correction-loop.md](correction-loop.md)). This repository does not set the key: the bundle in
-  `tools/vendor/` has to know it first, and `.aletha/gate.json` is the owner's to change.
+  [correction-loop.md](correction-loop.md)). The bundle in
+  `tools/vendor/` knows the key since the promote of #1268. This repository does not set it: whether
+  a long session here gets the reminder is the owner's decision.
 
 - **Per edit (#624, PRD J2 step 3).** After every tool call that writes files, both harnesses run
   `tools/hooks/edit.mjs` (`hook:edit` in the rule table of `AGENTS.md`): Claude Code as a

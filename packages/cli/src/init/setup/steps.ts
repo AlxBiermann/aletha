@@ -59,33 +59,46 @@ function olderPlugin(spec: unknown): boolean {
   return order < 0 || (order === 0 && prerelease !== undefined);
 }
 
-/** Detection validated the manifest, but the next steps see the root after the writes. */
-function needsPluginUpdate(root: string): boolean {
+/**
+ * What `package.json` declares for the package `name`, undefined without it. Detection validated the
+ * manifest, but the next steps see the root after the writes.
+ */
+function declared(root: string, name: string): unknown {
   const entry = inspect(root, "package.json");
-  if (entry.kind !== "file") return false;
+  if (entry.kind !== "file") return undefined;
   try {
     const manifest = JSON.parse(entry.text) as {
       devDependencies?: Record<string, unknown>;
       dependencies?: Record<string, unknown>;
     };
-    return olderPlugin(manifest.devDependencies?.[PLUGIN] ?? manifest.dependencies?.[PLUGIN]);
+    return manifest.devDependencies?.[name] ?? manifest.dependencies?.[name];
   } catch (error) {
     if (!(error instanceof SyntaxError)) throw error;
-    return false;
+    return undefined;
   }
 }
 
-/** ESLint and the plugin with `package.json`, then only linters that need a separate install. */
+/**
+ * The CLI's own package, when the repository runs it the package manager's way (`pnpm exec aletha`,
+ * the default) and the manifest does not have it: every command `init` writes needs it.
+ */
+function cliInstall(root: string, { cli, javascript }: InitInputs): string[] {
+  if (cli !== javascript?.eslint.replace(/eslint$/, "aletha")) return [];
+  return declared(root, "aletha") === undefined ? [`aletha@${packageJson.version}`] : [];
+}
+
+/** The CLI, ESLint and the plugin with `package.json`, then only linters that need a separate install. */
 function linterInstalls(
-  { javascript }: InitInputs,
+  { root, inputs }: StepsInput,
   steps: readonly SarifStep[],
   update: boolean,
 ): string[] {
+  const { javascript } = inputs;
   const linters = steps.flatMap(({ id, install }) =>
     install === undefined ? [] : [`${id} with ${install}`],
   );
   if (javascript === null) return linters;
-  const packages = ["eslint"];
+  const packages = [...cliInstall(root, inputs), "eslint"];
   if (!update) packages.push(PINNED_PLUGIN);
   packages.push(...ratchetDependencies(javascript), ...boundariesPackages(javascript.electron));
   const kind = packages.length === 1 ? "a dev dependency" : "dev dependencies";
@@ -97,17 +110,18 @@ function linterInstalls(
  * and the first baseline, over every step of the ratchet (`ratchetSteps`). A root without
  * `package.json` and without a build tool has no ratchet, so no such step.
  */
-function baselineStep({ root, inputs }: StepsInput): Step[] {
+function baselineStep(input: StepsInput): Step[] {
+  const { root, inputs } = input;
   const { cli, javascript } = inputs;
   const sarifSteps = ratchetSteps(inputs);
   if (javascript === null && sarifSteps.length === 0) return [];
-  const update = javascript !== null && needsPluginUpdate(root);
+  const update = javascript !== null && olderPlugin(declared(root, PLUGIN));
   const upgrade = `Update to ${PINNED_PLUGIN}`;
   if (inspect(root, BASELINE).kind !== "absent") {
     return update ? [[`${upgrade} (init changes no manifest).`]] : [];
   }
   const eslint = javascript === null ? {} : { eslint: javascript.eslint };
-  const installs = linterInstalls(inputs, sarifSteps, update);
+  const installs = linterInstalls(input, sarifSteps, update);
   const install = update ? `${upgrade} and install` : "Install";
   const create =
     installs.length === 0

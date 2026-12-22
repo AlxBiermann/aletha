@@ -1,7 +1,7 @@
-# Daily K-2 metrics (docs/architecture/metrics-daily-run.md): the CSVs of `aletha metrics` for
-# main, kept as this run's artifact; nothing is committed. Scheduled workflows run only from the
-# default branch, and the job runs only on main, so only merged code runs here: the checkout names
-# main too, and every command runs from that checkout's source CLI.
+# Daily K-2 metrics (docs/architecture/metrics-daily-run.md): the CSVs of `aletha metrics` and the
+# levels of `aletha level` for main, kept as this run's artifact; nothing is committed. Scheduled
+# workflows run only from the default branch, and the job runs only on main, so only merged code
+# runs here: the checkout names main too, and every command runs from that checkout's source CLI.
 name: metrics
 
 on:
@@ -102,9 +102,14 @@ jobs:
           "${metrics[@]}" summary --ref HEAD --until "$UNTIL" --window 30 --days 30 "${github[@]}" --format json --schema 6 > "$out/summary.json"
           "${metrics[@]}" changes --ref HEAD "${github[@]}" --format csv > "$out/changes.csv"
           "${metrics[@]}" summary --ref HEAD --until "$UNTIL" --window 30 "${github[@]}" > "$out/latest.txt"
+          # The levels of the same day, judged with the checks the snapshot says main requires.
+          level=(node packages/cli/src/bin.ts level --ref HEAD --until "$UNTIL" "${github[@]}")
+          "${level[@]}" --format json > "$out/level.json"
+          "${level[@]}" > "$out/level.txt"
       # Fail closed: a CLI that printed nothing or another table turns the run red. The headers are
       # the CSV contracts of docs/architecture/metrics.md; summary.json is pinned to schema 6, whose
-      # rows hold the first 31 summary columns, and must hold the 30 rows.
+      # rows hold the first 31 summary columns, and must hold the 30 rows; level.json must be a
+      # schema-2 document of the last row's day.
       - name: Check the CSV headers
         shell: bash
         run: |
@@ -132,6 +137,15 @@ jobs:
             echo "::error::summary.json is not a schema-6 summary with 30 rows"
             code=1
           fi
+          if ! node -e '
+            const read = (file) => JSON.parse(require("node:fs").readFileSync(file, "utf8"));
+            const [level, summary] = process.argv.slice(1).map(read);
+            if (level.schema !== 2 || !(level.levels?.length > 0) ||
+                level.date !== summary.rows?.at(-1)?.date) process.exit(1);
+          ' "$out/level.json" "$out/summary.json"; then
+            echo "::error::level.json is not a schema-2 level document of the last day of summary.json"
+            code=1
+          fi
           exit "$code"
       # The snapshot stays in the cache only: no logins, but branch names, SHAs, timestamps
       # and the kinds of approvals.
@@ -143,6 +157,7 @@ jobs:
             ${{ runner.temp }}/metrics-out/summary.csv
             ${{ runner.temp }}/metrics-out/changes.csv
             ${{ runner.temp }}/metrics-out/summary.json
+            ${{ runner.temp }}/metrics-out/level.json
           retention-days: 90
           if-no-files-found: error
       - name: Job summary
@@ -154,9 +169,15 @@ jobs:
           {
             echo "## K-2 metrics of main at $(git rev-parse --short HEAD), $TODAY"
             echo
-            echo "The latest row: the 30 days ending $UNTIL, the last day the GitHub snapshot holds completely. Thirty daily rows (summary.csv, summary.json) and one row per merged change (changes.csv): artifact metrics-$TODAY of this run, kept 90 days."
+            echo "The latest row: the 30 days ending $UNTIL, the last day the GitHub snapshot holds completely. Thirty daily rows (summary.csv, summary.json), one row per merged change (changes.csv) and the levels below (level.json): artifact metrics-$TODAY of this run, kept 90 days."
             echo
             echo '```text'
             cat "$RUNNER_TEMP/metrics-out/latest.txt"
+            echo '```'
+            echo
+            echo "## Levels on $UNTIL"
+            echo
+            echo '```text'
+            cat "$RUNNER_TEMP/metrics-out/level.txt"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
