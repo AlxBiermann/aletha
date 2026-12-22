@@ -16,7 +16,7 @@ export { SYSTEM_CLOCK, settlesBefore } from "./process.ts";
 export type { Clock } from "./process.ts";
 export { runEnvironment } from "./run.ts";
 // What the post-merge run of the factory drives.
-export { verifyRun } from "./run-command.ts";
+export { driveOnce } from "./run-command.ts";
 export { verifiedFeatures } from "./verified.ts";
 // What `drive tty` identifies the processes of a terminal with.
 export { processTable } from "./ps.ts";

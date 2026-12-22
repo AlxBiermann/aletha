@@ -13,7 +13,7 @@ import {
 } from "@aletha/core";
 import type { SmokeOutcome, SmokeResult } from "@aletha/core";
 import { GateRefusal, readGateConfig, runGate } from "../gate/index.ts";
-import { runEnvironment, verifiedFeatures, verifyRun } from "../verify-skill/index.ts";
+import { driveOnce, runEnvironment, verifiedFeatures } from "../verify-skill/index.ts";
 import { FactoryFailure, headCommit, runId } from "./config.ts";
 import type { FactoryContext } from "./config.ts";
 
@@ -25,10 +25,10 @@ export interface SmokeOptions {
   readonly seconds?: number | undefined;
 }
 
-/** One thing to measure: whether it passed within `seconds`. */
+/** One thing to measure within `seconds`; `unmeasured` when it could not start or was killed. */
 export interface SmokeStep {
   readonly id: string;
-  readonly run: (seconds: number) => Promise<boolean>;
+  readonly run: (seconds: number) => Promise<SmokeOutcome>;
 }
 
 /** `read()`; a gate that refuses its config or its run ends the command, it is no red result. */
@@ -41,11 +41,16 @@ async function withGate<T>(read: () => T | Promise<T>): Promise<T> {
   }
 }
 
-async function runExecPhase(cwd: string, env: NodeJS.ProcessEnv, seconds: number) {
+async function runExecPhase(
+  cwd: string,
+  env: NodeJS.ProcessEnv,
+  seconds: number,
+): Promise<SmokeOutcome> {
   const options = { cwd, env: runEnvironment(env), phase: "exec" as const, budgetSeconds: seconds };
-  const { report, green } = await withGate(() => runGate(undefined, options));
+  const { report, green, unjudged } = await withGate(() => runGate(undefined, options));
   console.log(report);
-  return green;
+  if (green) return "pass";
+  return unjudged === true ? "unmeasured" : "fail";
 }
 
 /** Whether the gate has a check that only a run of the code can judge. */
@@ -69,9 +74,7 @@ async function smokeSteps({ cwd, env, log }: FactoryContext): Promise<SmokeStep[
     log("no verified feature: only the checks guard the main line");
   }
   for (const feature of verified.features) {
-    const run = async (seconds: number) =>
-      (await verifyRun("drive", feature, { root: cwd, timeout: String(seconds) })) === 0;
-    steps.push({ id: driveStep(feature), run });
+    steps.push({ id: driveStep(feature), run: (seconds) => driveOnce(cwd, feature, seconds) });
   }
   return steps;
 }
@@ -90,7 +93,8 @@ async function measure(
     const started = now().getTime();
     const seconds = Math.floor((deadline - started) / 1000);
     if (seconds < 1) return "unmeasured";
-    if (await step.run(seconds)) return "pass";
+    const outcome = await step.run(seconds);
+    if (outcome !== "fail") return outcome;
     // A step that got `seconds` and used them was cut off.
     if (now().getTime() - started >= seconds * 1000) return "unmeasured";
     redSince ??= now().toISOString();

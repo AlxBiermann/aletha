@@ -1,8 +1,10 @@
+import { VERIFY_DOCTOR_STEP } from "@aletha/core";
 import type { Command } from "commander";
 import packageJson from "../../package.json" with { type: "json" };
 import { applyRecord, recordHashes } from "./record.ts";
 import type { RecordRequest } from "./record.ts";
 import { printVerdict, runVerify } from "./run.ts";
+import type { VerifyRunResult } from "./run.ts";
 import { resolveTarget } from "./target.ts";
 import type { TargetOptions, VerifyTarget } from "./target.ts";
 
@@ -32,38 +34,73 @@ export function timeoutOption(command: Command): Command {
   );
 }
 
+/** How a run ended: the exit code, and whether that says anything about the app. */
+interface Ran {
+  readonly code: number;
+  /** False for a refusal, a failed doctor, and a run that was killed or cut off. */
+  readonly judged: boolean;
+}
+
+const REFUSED: Ran = { code: 1, judged: false };
+
+function refuse(name: string, why: string): Ran {
+  console.error(`verify ${name}: ${why}`);
+  return REFUSED;
+}
+
+/** Whether the app was driven at all: doctor passed and nothing killed the run. */
+function wasJudged({ verdict, killed }: VerifyRunResult): boolean {
+  return !killed && !verdict.failures.some(({ step }) => step === VERIFY_DOCTOR_STEP);
+}
+
 /**
- * Runs doctor (`feature` null) or a drive of `feature` and prints the report; returns the exit
- * code. The run's processes and `ctx.aletha` start the CLI running now again.
+ * Runs doctor (`feature` null) or a drive of `feature` and prints the report. The run's processes
+ * and `ctx.aletha` start the CLI running now again.
  */
-export async function verifyRun(
+async function runAndPrint(
   name: string,
   feature: string | null,
   options: RunOptions,
-): Promise<number> {
+): Promise<Ran> {
   const script = process.argv[1];
   if (script === undefined) {
-    console.error(`verify ${name}: cannot tell the CLI's entry script, so cannot start the run`);
-    return 1;
+    return refuse(name, "cannot tell the CLI's entry script, so cannot start the run");
   }
   if (!/^[1-9]\d{0,5}$/.test(options.timeout)) {
-    console.error(
-      `verify ${name}: --timeout takes whole seconds above 0, got "${options.timeout}"`,
-    );
-    return 1;
+    return refuse(name, `--timeout takes whole seconds above 0, got "${options.timeout}"`);
   }
   const found = target(name, options);
-  if (found === null) return 1;
+  if (found === null) return REFUSED;
   const ids = found.lint.features.map(({ id }) => id).sort();
   if (feature !== null && !ids.includes(feature)) {
-    console.error(`verify ${name}: unknown feature "${feature}"; features: ${ids.join(", ")}`);
-    return 1;
+    return refuse(name, `unknown feature "${feature}"; features: ${ids.join(", ")}`);
   }
   const cli = { node: process.execPath, script };
   const request = recordRequest(found, feature, options);
   const result = await runVerify(found, { feature, timeoutSeconds: Number(options.timeout), cli });
   const verdict = request === null ? result.verdict : applyRecord(result.verdict, request);
-  return printVerdict({ ...result, verdict }, ids.length);
+  const code = printVerdict({ ...result, verdict }, ids.length);
+  return { code, judged: wasJudged(result) };
+}
+
+/** `runAndPrint` for `aletha verify doctor` and `drive`: the exit code. */
+export async function verifyRun(
+  name: string,
+  feature: string | null,
+  options: RunOptions,
+): Promise<number> {
+  return (await runAndPrint(name, feature, options)).code;
+}
+
+/** Drives `feature` of the skill at `root` once; `unmeasured` when that says nothing about the app. */
+export async function driveOnce(
+  root: string,
+  feature: string,
+  seconds: number,
+): Promise<"pass" | "fail" | "unmeasured"> {
+  const { code, judged } = await runAndPrint("drive", feature, { root, timeout: String(seconds) });
+  if (code === 0) return "pass";
+  return judged ? "fail" : "unmeasured";
 }
 
 /**

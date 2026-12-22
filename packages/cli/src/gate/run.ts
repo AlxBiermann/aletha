@@ -263,6 +263,8 @@ export interface GateRunResult {
   readonly red: readonly string[];
   readonly fixes?: number;
   readonly outOfBudget?: readonly string[];
+  /** Only when the run is red and no red check gave a verdict: none started, or ended by itself. */
+  readonly unjudged?: true;
 }
 
 /** The checks of a red run that the budget cut off, when they are all its red checks; else none. */
@@ -288,7 +290,15 @@ function resultOf(
     red,
     ...(fixes === undefined ? {} : { fixes: fixes.ran }),
     ...outOfBudgetOf(results),
+    ...unjudgedOf(results),
   };
+}
+
+/** `unjudged` when the run is red and no red check gave a verdict: it says nothing about the tree. */
+function unjudgedOf(results: readonly TimedResult[]): { unjudged?: true } {
+  const red = results.filter((result) => result.status === "fail");
+  const judged = red.some((result) => !("unfinished" in result) && !("unjudged" in result));
+  return red.length === 0 || judged ? {} : { unjudged: true };
 }
 
 /**

@@ -20,7 +20,7 @@ function step(run: Scene, id: string, seconds: number, verdicts: boolean[]): Smo
     id,
     run: () => {
       run.clock.now += seconds * 1000;
-      return Promise.resolve(verdicts.shift() ?? false);
+      return Promise.resolve(verdicts.shift() === true ? "pass" : "fail");
     },
   };
 }
@@ -82,6 +82,16 @@ describe("smoke results", () => {
       ["unmeasured"],
     ]);
     expect(written?.redSince).toBeNull();
+  });
+
+  it("call what could not start or was killed not measured: it reverts nobody's change", async () => {
+    for (const command of ["no-such-tool test", "kill -9 $$"]) {
+      const run = small();
+      const checks = [{ id: "test", phase: "exec", run: command }];
+      writeFileSync(join(run.cwd, ".aletha/gate.json"), JSON.stringify({ schema: 1, checks }));
+      const { code, written } = await smoke(run, undefined);
+      expect([code, written?.steps]).toEqual([1, [{ id: "gate:exec", runs: ["unmeasured"] }]]);
+    }
   });
 
   it("say what is missing: without a gate and a verified feature nothing is measured", async () => {

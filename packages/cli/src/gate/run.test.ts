@@ -384,6 +384,7 @@ describe("runGate", () => {
       report: "✖ never\n\n✖ never\ncannot run: spawn /bin/sh ENOENT\n\ngate: RED (never)",
       green: false,
       red: ["never"],
+      unjudged: true,
     });
     const killed = config("killed", [{ id: "killed", run: "echo before; kill -9 $$" }]);
     expect((await runGate(killed, { cwd: SCRATCH })).report).toBe(

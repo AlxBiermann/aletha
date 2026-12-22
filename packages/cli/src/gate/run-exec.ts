@@ -67,13 +67,20 @@ function shownOutput(output: string, expect: ResultLine | undefined): string {
     .join("\n");
 }
 
+/** A shell's own exit codes: 126 not executable, 127 not found, above 128 its command was killed. */
+const withoutVerdict = (code: number) =>
+  code === 126 || code === 127 || (code > 128 && code <= 192);
+
 /**
  * The result of a check that exited with `code`: green on 0, except a built-in whose output lacks
  * its result line, which is red with the reason naming the line (Stage 0's `bundleCheck`).
  */
 function exitResult(check: ExecCheck, output: string, code: number): CheckResult {
   const { id, fix, expect } = check;
-  if (code !== 0) return { id, status: "fail", output: shownOutput(output, expect), fix };
+  if (code !== 0) {
+    const red = { id, status: "fail" as const, output: shownOutput(output, expect), fix };
+    return withoutVerdict(code) ? { ...red, unjudged: true } : red;
+  }
   if (expect === undefined || expect.line.test(output)) return { id, status: "pass" };
   return { id, status: "fail", output, reason: expect.missing, fix };
 }
@@ -88,7 +95,7 @@ export function shellResult(check: ExecCheck, run: ShellRun, budgetSeconds: numb
   const { id, fix } = check;
   const { output } = run;
   if (run.error !== null) {
-    return { id, status: "fail", output, reason: `cannot run: ${run.error}`, fix };
+    return { id, status: "fail", output, reason: `cannot run: ${run.error}`, fix, unjudged: true };
   }
   if (run.timedOut && run.code === null) {
     const reason = `timed out after the gate's budget of ${String(budgetSeconds)} s`;
@@ -97,10 +104,17 @@ export function shellResult(check: ExecCheck, run: ShellRun, budgetSeconds: numb
   }
   if (run.overflow) {
     const reason = `stopped: printed more than ${String(MAX_OUTPUT_CHARS / 1024 / 1024)} MiB`;
-    return { id, status: "fail", output: "", reason, fix };
+    return { id, status: "fail", output: "", reason, fix, unjudged: true };
   }
   if (run.code === null) {
-    return { id, status: "fail", output, reason: `killed by ${String(run.signal)}`, fix };
+    return {
+      id,
+      status: "fail",
+      output,
+      reason: `killed by ${String(run.signal)}`,
+      fix,
+      unjudged: true,
+    };
   }
   return exitResult(check, output, run.code);
 }

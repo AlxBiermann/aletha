@@ -5,6 +5,7 @@
  * print.
  * `unfinished`: red because the gate's budget ended before the check did (it timed out, or it or
  * its autofix was never started), not because of anything it found.
+ * `unjudged`: red without a verdict of the check: it could not start, was killed or was stopped.
  */
 export type CheckResult =
   | { readonly id: string; readonly status: "pass" }
@@ -16,6 +17,7 @@ export type CheckResult =
       readonly reason?: string | undefined;
       readonly fix?: string | undefined;
       readonly unfinished?: true;
+      readonly unjudged?: true;
     };
 
 type FailResult = Extract<CheckResult, { status: "fail" }>;
