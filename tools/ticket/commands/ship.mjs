@@ -17,6 +17,7 @@ import { cancelAutoMerge } from "../disarm.mjs";
 import { Refusal, fetchIssue, ghJson, git, gitOk, openPr, tail } from "../github.mjs";
 import { CANCEL_REASONS, PRE_PUSH_HOOK, shipRunsGate } from "../plan.mjs";
 import { scopeReport } from "../scope.mjs";
+import { headSkipProblem } from "../skip-ci.mjs";
 import { trackerFor } from "../tracker/index.mjs";
 import { requireCoverage } from "./coverage.mjs";
 import { dirtyOutside, rerunEvidence, runGate, shipSummary } from "./ship-evidence.mjs";
@@ -135,13 +136,15 @@ function catchUpWithMain(branch) {
 }
 
 /**
- * (4) coverage, then the gate: here, or in the pre-push hook when the push runs it anyway; and the
+ * (4) coverage and HEAD's message (`headSkipProblem`), then the gate: here, or in the pre-push hook when the push runs it anyway; and the
  * review record. Returns `{ head, runsGate, changed, review }`.
  */
 function gateBeforePush(s) {
   const { n, branch } = s;
   requireCoverage(n, s.issue.body ?? "");
   const head = gitOk(["rev-parse", "HEAD"]).trim();
+  const skip = headSkipProblem(gitOk(["log", "-1", "--format=%B", head]));
+  if (skip !== null) throw new Refusal(skip.cause, skip.next);
   const remote = git(["rev-parse", "--verify", "--quiet", `refs/remotes/origin/${branch}`]);
   const runsGate = shipRunsGate({
     root: ROOT,

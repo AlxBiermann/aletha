@@ -22,6 +22,10 @@ status: verified
   freeze and explained changes, proof table, transcripts and local verification date. When
   `review.json` exists it must be valid and current; the review follows the evidence and names
   the reviewer, verdict, findings and resolutions.
+- Title and description hold none of GitHub's skip instructions: one that a goal, a proof's output
+  or a finding quotes is written with a hyphen (`[skip-ci]`), because a squash commit with the
+  instruction would start no workflow on the base branch. The driver does not check it; the
+  tests of `renderTaskPr` do, form by form.
 
 ## How to get to it (user POV)
 

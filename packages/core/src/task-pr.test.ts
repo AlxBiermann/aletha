@@ -152,6 +152,29 @@ describe("task pull request", () => {
   });
 });
 
+describe("skip instruction", () => {
+  it.each([
+    ["[skip ci]", "[skip-ci]"],
+    ["[ci skip]", "[ci-skip]"],
+    ["[no ci]", "[no-ci]"],
+    ["[skip actions]", "[skip-actions]"],
+    ["[actions skip]", "[actions-skip]"],
+    ["skip-checks: true", "skip-checks= true"],
+    ["skip-checks:true", "skip-checks=true"],
+  ])("skip instruction %s in the title, the criteria or a transcript becomes %s", (form, inert) => {
+    const description = renderTaskPr({
+      ...input,
+      title: `Export ${form}`,
+      body: body.replace("One row.", `One row, ${form}.`),
+      transcriptOf: () => `log ${form}\n`,
+    });
+    expect(description.title).toBe(`feat: Export ${inert}`);
+    expect(description.body).toContain(`One row, ${inert}.`);
+    expect(description.body).toContain(`log ${inert}`);
+    expect(description.body).not.toContain(form);
+  });
+});
+
 describe("task publication records", () => {
   const legacy = {
     schema: 1,

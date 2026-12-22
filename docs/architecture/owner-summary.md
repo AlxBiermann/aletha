@@ -21,6 +21,9 @@
   PR gets the to-dos known before the `protected-paths` check and the ruleset are read, and one
   more edit only if they change once the plan settles and the PR has a number (the owner's command
   names it); an open PR is edited once, after the plan settles. Such an edit starts no CI job
-  (#96). The file sits outside the change key and `sourceHash`, so fixing it stales neither the
+  (#96). Title and body become the squash commit's message, so `upsertPr` writes GitHub's skip
+  instructions (such as `[skip ci]`), which would leave `main` without a CI run, with a hyphen
+  (`tools/ticket/skip-ci.mjs`, #1251), and `ship` refuses to push a HEAD commit whose message
+  holds one. The file sits outside the change key and `sourceHash`, so fixing it stales neither the
   review nor the proofs. On a diff that changes only Markdown the file is optional; without it
   `ship` writes a `## Summary` marked as generated.

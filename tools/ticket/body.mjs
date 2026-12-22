@@ -444,8 +444,8 @@ function storedBody(body) {
 
 /**
  * Whether `ship` must edit the open PR `existing` (`{ title, body }`) to show `title` and `body`.
- * An edit fires the `edited` event, which restarts the `gate` workflow, so a re-ship that would
- * change nothing edits nothing. Line ends and trailing whitespace do not count as a change.
+ * An edit fires the `edited` event, on which `protected-paths` judges the PR again, so a re-ship
+ * that would change nothing edits nothing. Line ends and trailing whitespace do not count as a change.
  */
 export function prNeedsEdit(existing, title, body) {
   return existing.title !== title || storedBody(existing.body) !== storedBody(body);
