@@ -97,30 +97,37 @@ export interface MobileColour {
   readonly share: number;
 }
 
+/** The pixels of `raw`, the answer of `screencap`; null when it is no such picture. */
+function pictureOf(raw: Uint8Array) {
+  if (raw.length < HEADER_BYTES) return null;
+  const view = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
+  const width = view.getUint32(0, true);
+  const height = view.getUint32(4, true);
+  const whole = raw.length === HEADER_BYTES + width * height * PIXEL_BYTES;
+  return whole && view.getUint32(8, true) === RGBA ? { view, width, height } : null;
+}
+
 /**
  * The most frequent colour of `raw`, the answer of `screencap`, inside `bounds` (null: the whole
  * screen): the background of what is there. Null when `raw` is no such picture.
  */
 export function dominantColour(raw: Uint8Array, bounds: MobileBounds | null): MobileColour | null {
-  if (raw.length < HEADER_BYTES) return null;
-  const view = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
-  const [width, height, format] = [0, 4, 8].map((at) => view.getUint32(at, true));
-  if (width === undefined || height === undefined || format !== RGBA) return null;
-  if (raw.length !== HEADER_BYTES + width * height * PIXEL_BYTES) return null;
+  const picture = pictureOf(raw);
+  if (picture === null) return null;
+  const { view, width, height } = picture;
   const { left, top, right, bottom } = bounds ?? { left: 0, top: 0, right: width, bottom: height };
+  const [endX, endY] = [Math.min(right, width), Math.min(bottom, height)];
   const counts = new Map<number, number>();
-  let best = 0;
   let pixels = 0;
-  for (let y = Math.max(0, top); y < Math.min(bottom, height); y += 1) {
-    for (let x = Math.max(0, left); x < Math.min(right, width); x += 1) {
+  for (let y = Math.max(0, top); y < endY; y += 1) {
+    for (let x = Math.max(0, left); x < endX; x += 1) {
       const colour = view.getUint32(HEADER_BYTES + (y * width + x) * PIXEL_BYTES) >>> 8;
-      const count = (counts.get(colour) ?? 0) + 1;
-      counts.set(colour, count);
-      if (count > (counts.get(best) ?? 0)) best = colour;
+      counts.set(colour, (counts.get(colour) ?? 0) + 1);
       pixels += 1;
     }
   }
+  let [best, most] = [0, 0];
+  for (const [colour, count] of counts) if (count > most) [best, most] = [colour, count];
   if (pixels === 0) return null;
-  const share = (counts.get(best) ?? 0) / pixels;
-  return { colour: `#${best.toString(16).padStart(6, "0")}`, share };
+  return { colour: `#${best.toString(16).padStart(6, "0")}`, share: most / pixels };
 }

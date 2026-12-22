@@ -101,38 +101,48 @@ function boundsOf(text: string): MobileBounds | null {
   return right > left && bottom > top ? { left, top, right, bottom } : null;
 }
 
+/** What names `node`: what it shows, a text field's hint, its accessibility id and resource id. */
+function wordsOf(node: Attributes) {
+  const { text = "", hint = "" } = node;
+  return { text, hint, description: node["content-desc"] ?? "", id: node["resource-id"] ?? "" };
+}
+
+function statesOf(node: Attributes): string[] {
+  const states: string[] = STATES.filter((state) => node[state] === "true");
+  if (node.checkable === "true" && node.checked !== "true") states.push("not checked");
+  if (node.enabled === "false") states.push("disabled");
+  return states;
+}
+
 /** What `node` at `place` is to a user; null for what only lays out others, or takes no room. */
-function elementOf(node: Attributes, place: string, ref: string, depth: number) {
-  const { text = "", hint = "", class: className = "" } = node;
-  const description = node["content-desc"] ?? "";
+function elementOf(
+  node: Attributes,
+  place: string,
+  ref: string,
+  depth: number,
+): MobileElement | null {
+  const { text, hint, description, id } = wordsOf(node);
   const bounds = boundsOf(node.bounds ?? "");
-  const role = roleOf(className);
-  const said = [description, hint, text].some((value) => value !== "");
+  const texts = [...new Set([text, description, hint].filter((entry) => entry !== ""))];
   const acts = [node.clickable, node.checkable, node["long-clickable"]].includes("true");
-  if (bounds === null || !(said || acts)) return null;
+  if (bounds === null || (texts.length === 0 && !acts)) return null;
+  const className = node.class ?? "";
+  const role = roleOf(className);
   const field = role === "textbox";
-  // An empty field shows its hint, and the tree gives that as its text.
-  const value = field && text !== hint ? text : "";
-  const name = description || (field ? hint : "") || text || hint;
-  const id = node["resource-id"] ?? "";
-  const states = [
-    ...STATES.filter((state) => node[state] === "true"),
-    ...(node.checkable === "true" && node.checked !== "true" ? ["not checked"] : []),
-    ...(node.enabled === "false" ? ["disabled"] : []),
-  ];
   return {
     ref,
     role,
-    name,
-    value,
-    texts: [...new Set([text, description, hint].filter((entry) => entry !== ""))],
+    name: description || (field && hint) || text || hint,
+    // An empty field shows its hint, and the tree gives that as its text.
+    value: field && text !== hint ? text : "",
+    texts,
     description,
-    states,
+    states: statesOf(node),
     enabled: node.enabled !== "false",
     depth,
     bounds,
     key: JSON.stringify([place, className, id, description, hint, text]),
-  } satisfies MobileElement;
+  };
 }
 
 interface Tag {
@@ -144,18 +154,15 @@ interface Tag {
 /** Every tag of `xml` from the root to its end; null when anything else is between them. */
 function tagsOf(xml: string): Tag[] | null {
   const tags: Tag[] = [];
-  const start = xml.indexOf("<hierarchy");
-  if (start === -1) return null;
   const tag = new RegExp(TAG);
-  tag.lastIndex = start;
-  for (;;) {
-    const [, closing, name = "", attributes = "", empty] = tag.exec(xml) ?? [];
-    if (closing === undefined) return null;
-    if (name === "hierarchy" && (closing === "/" || empty === "/")) return tags;
-    if (name === "node") {
-      tags.push({ closing: closing === "/", empty: empty === "/", attributes });
-    }
+  tag.lastIndex = Math.max(0, xml.indexOf("<hierarchy"));
+  for (let found = tag.exec(xml); found !== null; found = tag.exec(xml)) {
+    const [, slash, name, attributes = "", end] = found;
+    const [closing, empty] = [slash === "/", end === "/"];
+    if (name === "node") tags.push({ closing, empty, attributes });
+    else if (name === "hierarchy" && (closing || empty)) return tags;
   }
+  return null;
 }
 
 /**
