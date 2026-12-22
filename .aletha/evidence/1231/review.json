@@ -1,0 +1,142 @@
+{
+  "schema": 1,
+  "issue": 1231,
+  "reviewer": "omp task (Review1231)",
+  "changedHash": "fb6adb571584432f6aca9d5304f092edc4cb0a7dfc4a89547c84768aead8587a",
+  "verdict": "changes-requested",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/core/src/electron-layout.ts",
+      "line": 53,
+      "summary": "`sourcesOfEntry` takes any existing `main` entry of package.json as a source file. electron-vite's entry is build output (`./out/main/index.js`), and after a build `out/main`, `out/preload` and `out/renderer` all exist (tsc's `dist/main.js`, `dist/preload.js`, `dist/renderer.js` alike). Reproduced: `aletha init` then writes the rules and the row over `out/`; a renderer in `src/` that imports `../main/index.js` leaves the row at exit 0; without `out/` (a CI checkout) the row is red, and `aletha update --check` calls gate.json and the config behind, so the rendering depends on whether somebody built. Fix: never take a git-ignored or known build folder (out, dist, build, .vite, .webpack) as the layout, prefer the source folders of the templates, and test an entry that exists as build output.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/core/src/electron-layout.ts",
+      "line": 125,
+      "summary": "The written config gives dependency-cruiser no `tsConfig` and forbids no unresolved import, so a crossing through a path alias is invisible. Reproduced: tsconfig `paths` `@main/*` -> `src/main/*` and a renderer with `import { v } from \"@main/index\"` gives exit 0 and `no dependency violations found (4 modules, 1 dependencies cruised)`, while the relative import is red. Aliases are common in electron-vite projects, and neither docs nor map name the limit: a false green of the boundary. Fix: set `options.tsConfig.fileName` when the root has a tsconfig that holds the paths, and make an unresolvable import from a process's code red (or at least say so in the row and the docs); add the alias as a rejecting case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/core/src/session-turns-codex.ts",
+      "line": 36,
+      "summary": "Only `item_completed` items are read. Codex persists typed and agent messages as `event_msg` `user_message` / `agent_message` in its legacy history mode, the only one in 0.118.0 to 0.140.0 (codex-rs/rollout/src/policy.rs at these tags: `ItemCompleted` is kept for Plan items only) and still a mode in 0.154.0. Reproduced with a synthetic 0.118.0 session of that shape: exit 1, `the session holds no turn a person typed`. docs/architecture/correction-loop.md:490 and the file's head claim the format from 0.118.0 on. Fix: read `user_message` and `agent_message` when the file is in legacy mode, never both shapes for one message, with a fixture; or state the real range and refuse an older format by that reason.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/core/src/ratchet-packet-text.ts",
+      "line": 61,
+      "summary": "A packet that holds a file and that file's own test makes a task nobody can finish: P1 demands that the test file is unchanged (`git diff --exit-code ... -- 'src/a.test.ts'`), P2 that the same file has no baseline entry. Reproduced with a baseline of `src/a.ts` and `src/a.test.ts` (max-lines in a test is a usual entry); the task lint accepts it. Fix: leave files of the packet out of `tests` for the unedited criterion and give a packet with test files a criterion it can meet (the same cases still run and pass); add the case to the tests.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/usage/named-session.ts",
+      "line": 57,
+      "summary": "`ranIn` accepts every folder below the work tree's top, so a session of another work tree nested in it passes, against P5 (`for a session of another work tree nothing is written`). Claude Code puts its own work trees in `.claude/worktrees/<name>`; a submodule or nested clone is the same. Reproduced: a session with cwd `<tree>/.claude/worktrees/other` (a real `git worktree add`) is written with exit 0. Fix: compare `git rev-parse --show-toplevel` of the session's cwd with the top, and add the rejecting case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/rule-table.ts",
+      "line": 168,
+      "summary": "`enforcersOf` takes every word with a `.` or `/` in a queue entry's free-text `rule` as an enforcer, and all must exist. Reproduced: `gate:lint.`, `gate:lint, see docs/x.md`, `gate:lint (e.g. no-empty)` and `gate:lint https://...` each mark the class `**none**` and queue it as without an enforcer although the row `lint` is there. Fix: strip closing punctuation and brackets, skip URLs, and when the text names a `gate:`, `ci:` or `hook:` word, take only these and real files.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/init/setup/steps.ts",
+      "line": 208,
+      "summary": "For an AGENTS.md that already holds the block, `init` still prints the whole section with a second block under `Add this to it`. Following it gives doubled markers, and `correct table --write` and the gate row refuse the file (reproduced). Fix: leave the block out of the printed section, and the sentence about `aletha update`, when `presentRuleTable(root)` is true.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/session-messages.ts",
+      "line": 68,
+      "summary": "`OPEN_ELEMENT` drops everything after an element name a person only mentions. Reproduced: `No! The <channel> element of the RSS feed must stay, and never delete the items.` becomes `No! The`, without a note on stderr, so the correction itself is lost to the analysis. Fix: treat an unclosed element as the harness's only at the start of a text block, or count what was dropped and say so.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/ratchet/packets.ts",
+      "line": 112,
+      "summary": "A file system error while the task files are written is not caught: `--out` naming a file or a folder that cannot be made ends in a Node stack trace (EEXIST, EPERM) instead of a refusal with a `fix:`. Fix: turn it into a `RatchetFailure` that names the path.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/correction-loop.md",
+      "line": 510,
+      "summary": "Three statements differ from the code: line 510 says a rule is enforced when at least one named enforcer exists, `isReal` asks for every one; line 481 names the cut mark `[cut]`, the code writes ` [...]` with an ellipsis character; line 476 says the command is refused in local mode, but `privateWorkTree` reads no policy and a repository without `.aletha/policy.json` got its session written (reproduced). Fix: correct the text, or refuse local mode if that is what is wanted.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/usage/sessions.ts",
+      "line": 115,
+      "summary": "The head of the file `--session` names is opened with a plain `openSync(file, \"r\")` before `openNoFollow`: a named pipe hangs the command (reproduced, killed after 6 s), and a link's target is opened and read before the link is refused. Fix: in `namedSession`, `lstat` first and refuse anything but a regular file.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/electron-layout.ts",
+      "line": 168,
+      "summary": "The row asks for one cruised module in all, not one per process. Reproduced: a renderer folder with only a `.svelte` file and no Svelte compiler installed, importing `../main/index.js`, gives exit 0 with 2 modules. `rules that match nothing would pass` is thus still true for one process. Fix: require a cruised module for each process's path, or name file types the cruiser cannot read as red.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/session-turns-codex.ts",
+      "line": 35,
+      "summary": "Codex's `thread_rolled_back` event (persisted in both history modes) is ignored: turns the person took back are written as part of the session (reproduced), while correction-loop.md:479 says that branches that were left are left out. Fix: drop the last `num_turns` user turns at that event, with a test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/rule-table.ts",
+      "line": 358,
+      "summary": "`--check` can pass although `--write` changes the file: with two rows of the same rule, one marked and one not, `current` is false but no line is missing, so `stale` is empty (reproduced: check exit 0, then --write changed the table). Fix: push a line whenever `current` is false.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/correct/session.ts",
+      "line": 171,
+      "summary": "Any `--redact` on a session with a turn over 1,048,576 characters is refused as an expression that `did not finish on a turn in time`, with the advice to simplify it; the text's length is the reason (`TEXT_CHARS`), which no simpler expression changes. Fix: tell the two apart, or cut such a turn after the built-in secrets and before the pattern.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/session-turns.ts",
+      "line": 52,
+      "summary": "When an entry's parent is not in the file, `activePath` ends there and every earlier turn is dropped without a word (reproduced with a Claude file); `dropped` does not count them. Fix: count and report them, or go on with the entry before it in the file.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/drivers/update.mjs",
+      "line": null,
+      "summary": "The branch changes this driver, but the ticket's Scope does not list it. Fix: add it to the Scope or name it as a deviation.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/1231/summary.md",
+      "line": null,
+      "summary": "Two claims go further than the proofs. Packets are called `tasks an agent can finish in one change`, which is false for a packet with a file and its own test; the session formats `were read from the versions named` in the docs, but Codex 0.118.0 to 0.140.0 persists typed turns in a shape the reader does not know. The row's limits (path aliases, file types the cruiser cannot read) are named nowhere. Fix: correct both sentences after the fixes, and list the limits that stay under Risks and deviations.",
+      "resolution": "fixed"
+    }
+  ],
+  "rounds": [
+    {
+      "kind": "two-pass",
+      "commit": "e26c1702b36815a723f2f537bcccd57f4733bf35",
+      "changedHash": "fb6adb571584432f6aca9d5304f092edc4cb0a7dfc4a89547c84768aead8587a"
+    }
+  ]
+}
