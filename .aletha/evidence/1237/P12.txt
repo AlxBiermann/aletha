@@ -28,5 +28,7 @@ artifact: screenshot .aletha/.cache/drive/cockpit/a11y-request-dialog-dark-320.p
 artifact: screenshot .aletha/.cache/drive/cockpit/a11y-refusal-dark-320.png
 ok: axe finds nothing of wcag2a, wcag2aa, wcag21a, wcag21aa in 7 states, each in 4 views
 ok: the focus moves into the dialog, and Escape brings it back to its button
+ok: the same way as far as the approval, in the dark scheme
+ok: the focus moves into the dialog, and Escape brings it back to its button
 ok: from the queue to an approval by keyboard, every stop with a visible focus, the result announced
 drive cockpit-accessibility: ok

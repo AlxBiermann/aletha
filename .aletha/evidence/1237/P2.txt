@@ -4,7 +4,7 @@
 Automatic merge went well; stopped before committing as requested
 
  Test Files  1 passed (1)
-      Tests  25 passed (25)
-   Start at  11:04:31
-   Duration  14.06s (tests 89%, transform 6%, import 5%)
+      Tests  30 passed (30)
+   Start at  13:28:43
+   Duration  7.45s (tests 94%, import 3%, transform 3%)
 
