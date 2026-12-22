@@ -414,33 +414,34 @@ describe("ship merge wait: review required, cancelled protected-paths runs", () 
 
   describe("waiting for by author", () => {
     const app = "trellis-ai-workflow-agent[bot]";
+    const target = { pr: 600, repo: "o/r" };
 
     it("a PR the App opened waits for the code owner's approval, not the bypass", () => {
-      const line = humanMergeHint("REVIEW_REQUIRED", "AlxBiermann", app);
+      const line = humanMergeHint("REVIEW_REQUIRED", "AlxBiermann", app, target);
       expect(line).toBe(
-        'waiting for: an approving review by @AlxBiermann (code owner), then "Squash and merge"',
+        'waiting for: an approving review by @AlxBiermann (code owner), then "Squash and merge"\nrun: gh pr review 600 -R o/r --approve && gh pr merge 600 -R o/r --squash',
       );
       expect(line).not.toContain("bypass");
       expect(MERGE_TODOS[codeOwnerMerge(app, "AlxBiermann")]).toBe(MERGE_TODOS.approve);
-      expect(humanMergeHint("REVIEW_REQUIRED", undefined, null)).toBe(
-        'waiting for: an approving review by a code owner (code owner), then "Squash and merge"',
+      expect(humanMergeHint("REVIEW_REQUIRED", undefined, null, target)).toBe(
+        'waiting for: an approving review by a code owner (code owner), then "Squash and merge"\nrun: gh pr review 600 -R o/r --approve && gh pr merge 600 -R o/r --squash',
       );
       for (const decision of ["APPROVED", "CHANGES_REQUESTED", "", null]) {
-        expect(humanMergeHint(decision, "AlxBiermann", app)).toBeNull();
+        expect(humanMergeHint(decision, "AlxBiermann", app, target)).toBeNull();
       }
     });
 
     it("a PR the code owner opened waits for the admin bypass, with the PR body's button", () => {
       for (const opener of ["alxbiermann", null]) {
-        const line = humanMergeHint("REVIEW_REQUIRED", "AlxBiermann", opener);
+        const line = humanMergeHint("REVIEW_REQUIRED", "AlxBiermann", opener, target);
         expect(line).toBe(
-          `waiting for: @AlxBiermann (code owner) to merge through the admin bypass ("${BYPASS_BUTTON}"): his own account opened this PR, so he cannot approve it`,
+          `waiting for: @AlxBiermann (code owner) to merge through the admin bypass ("${BYPASS_BUTTON}"): his own account opened this PR, so he cannot approve it\nrun: gh pr merge 600 -R o/r --squash --admin`,
         );
         expect(line).not.toContain("approving review");
         expect(MERGE_TODOS[codeOwnerMerge(opener, "AlxBiermann")]).toBe(MERGE_TODOS.bypass);
       }
       expect(MERGE_TODOS.bypass).toContain(`"${BYPASS_BUTTON}"`);
-      expect(humanMergeHint("APPROVED", "AlxBiermann", null)).toBeNull();
+      expect(humanMergeHint("APPROVED", "AlxBiermann", null, target)).toBeNull();
     });
   });
 
