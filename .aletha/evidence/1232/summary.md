@@ -19,13 +19,14 @@ its API and scratch repositories only.
 - #1218: `aletha factory workflow merge|watch|revert` prints the workflow files, with your own GitHub App
   as an option. `aletha factory check` names an automation without its file.
 - #1219: `aletha factory watch` disarms every armed pull request on a demotion and opens one issue with the
-  cause, which names any that GitHub did not disarm. Until a person closes it no merge run merges.
+  cause, which names any that GitHub did not disarm. Until a person closes it no merge run merges, and
+  every watch run disarms what somebody armed since.
 - #1220, #1221: `aletha factory revert` reverts the one change that turned the main line red, through an
-  ordinary pull request, and tells its author. Every doubt goes to a person in one issue that keeps all its
+  ordinary pull request, and tells its author. It decides again on the newest state right before it merges. Every doubt goes to a person in one issue that keeps all its
   entries until it is closed. Only when GitHub takes no issue is a red workflow run all that tells.
 - #1222: `aletha factory smoke` runs the tests and the verified features after a merge, in a job without
-  a secret and without write access. A red step runs twice, so that a flake is no reason to revert,
-  and what could not start on the runner is not measured.
+  a secret and without write access. A red check runs twice. Red is the same check twice; a
+  commit that was green and red is a flake, and what could not start is not measured.
 
 ## After merge
 
@@ -40,17 +41,25 @@ none
 - #1217: disarming and telling a person are recorded after they happened, not before: a log that cannot be
   written must not keep a merge armed or a person uninformed. Everything else needs its line first.
 - #1217, #1219, #1221: `docs/architecture/factory.md` lists the calls that can fail, with the state each leaves
-  behind and who is told. A test breaks each one, and fails for a call without a row. The states of the
-  three commands are in their feature maps and are replayed against the code.
-- #1217: a change someone else merges in the second between the check and the merge is not seen before
-  that one merge; the run stops after it.
+  behind and who is told. A test breaks each one, and fails for a call to GitHub's API without a row. The
+  states of the three commands are in their feature maps; a test goes every edge with the code.
+- #1217, #1221: a change someone else merges in the seconds between the last look and a merge or a revert is
+  not seen before that one merge. A merge run stops after it.
 - #1217: the issue asks for arming GitHub's auto-merge in `native` mode. That is not built, and proof P2 was
   changed for it: GitHub would merge a later push that nobody judged. The command says that it does not use
   `native`; a pull request that waits for a rule is merged by the next run, at most an hour later.
 - #1217: after every merge the post-merge run is started, also with an App, where the push starts it too: a
-  title with `[skip ci]` would else leave the merge unwatched. The same commit is then tested twice.
+  title with `[skip ci]` would else leave the merge unwatched. The same commit is then tested twice, and
+  the two results count together.
 - #1218: the numbers come from a cache that code already merged into the default branch could overwrite. The
-  revert rate is counted from git and is safe from that; the flake rate is not.
+  revert rate is counted from git and is safe from that; the flake rate and the list of required checks are
+  not.
+- #1219: when the level cannot be judged and no issue is open, the watch disarms nothing and its run is red.
+  GitHub still merges what a person armed until then.
+- #1221: a red commit after an earlier red one is never reverted by itself; the issue names it and its failing
+  steps.
+- Review: three independent reviewers judged the whole change in turn. The fixes after the third were judged by
+  that same reviewer, not by a fourth; the orchestrator decided so, because nothing here is on by default.
 - #1216: names such as `session`, `password` and `payment` go to a person as well, more than the issue lists.
 - #1217: a comparison of 300 or more files, and a repository whose ruleset requires a workflow instead of
   a check, wait for a person.
