@@ -3,8 +3,15 @@
 // Everything else says nothing about the driver and is `inconclusive`: a red control, a failed
 // build or launch, a timeout, another failing step, a failed cleanup. Pure.
 
-/** The blocks the runner prints after the driver ended. */
-const AFTER_DRIVE = /^## (stop .*|close the browser session)$/;
+/**
+ * Whether the block at `i` is one the runner prints itself: the session's close, or the stop of a
+ * process it started, whose command follows on the next line. A driver may name a step `stop …` too.
+ */
+function isRunnersBlock(lines, i) {
+  if (lines[i] === "## close the browser session") return true;
+  const stopped = /^## stop (.+)$/.exec(lines[i])?.[1];
+  return stopped !== undefined && `${lines[i + 1]} `.startsWith(`$ ${stopped} `);
+}
 
 /**
  * The side as `aletha verify drive` reported it: only the runner writes `✖ ` and `## ` at a line's
@@ -14,7 +21,7 @@ const AFTER_DRIVE = /^## (stop .*|close the browser session)$/;
 export function driveSide(build, { code, stdout }) {
   const lines = stdout.trimEnd().split("\n");
   const failures = lines.filter((line) => line.startsWith("✖ "));
-  const last = lines.findLast((line) => line.startsWith("## ") && !AFTER_DRIVE.test(line));
+  const last = lines.findLast((line, i) => line.startsWith("## ") && !isRunnersBlock(lines, i));
   return { build, exit: code, step: last?.slice(3) ?? null, verdict: lines.at(-1), failures };
 }
 
@@ -32,9 +39,14 @@ function describe(side) {
 
 const inconclusive = (reason) => ({ result: "inconclusive", reason });
 
-/** Whether the changed app failed at the fault's step, in its words and nowhere else. */
+/**
+ * Whether the changed app failed at the fault's step, in its words and nowhere else. A fault without
+ * a step aims at none: an old record without one would otherwise equal it.
+ */
 function failedAtTarget(changed, { feature, step, failure }) {
   return (
+    typeof step === "string" &&
+    step !== "" &&
     changed.exit === 1 &&
     changed.verdict === `verify drive ${feature}: failed` &&
     changed.step === step &&

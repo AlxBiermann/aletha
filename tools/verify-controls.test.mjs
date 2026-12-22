@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   chmodSync,
   existsSync,
@@ -33,14 +34,20 @@ const FAULT = {
   failure: FAILURE,
 };
 const RECORDS = "fixtures/verify-controls/records.json";
-const ENDED = ["## stop pnpm", "killed by SIGTERM", "## close the browser session", "exit 0"];
+const ENDED = [
+  ...["## stop pnpm", "$ pnpm run preview", "killed by SIGTERM"],
+  ...["## close the browser session", "$ aletha drive web close", "exit 0"],
+];
 const OK = {
   code: 0,
   stdout: ["## the alert is shown", ...ENDED, "verify drive alert: ok", ""].join("\n"),
 };
 const failedAt = (step, ...failures) => ({
   code: 1,
-  stdout: [`## ${step}`, ...ENDED, ...failures, "verify drive alert: failed", ""].join("\n"),
+  stdout: [
+    ...["## the alert is shown", "exit 0", `## ${step}`, "$ aletha drive web click #stop"],
+    ...[...ENDED, ...failures, "verify drive alert: failed", ""],
+  ].join("\n"),
 });
 const failed = (...failures) => failedAt(FAULT.step, ...failures);
 
@@ -135,6 +142,11 @@ describe("counterexample verdicts", () => {
       { answer: onChanged(failedAt("an earlier check", FAILURE)) },
       '(after "an earlier check")',
     ],
+    [
+      "the same words at a later step the driver named after a stop",
+      { answer: onChanged(failedAt("stop the timer", FAILURE)) },
+      '(after "stop the timer")',
+    ],
     ["another failure", { answer: onChanged(failed("✖ alert: other")) }, "✖ alert: other"],
     [
       "a second failure beside the targeted one",
@@ -188,6 +200,23 @@ describe("counterexample verdicts", () => {
     lines = [];
     expect(await command(["--check-records"])).toBe(1);
     expect(output()).toContain("probe alert: missed");
+  });
+
+  it("a fault without a step is no detection, also against a record without one", async () => {
+    await command(["--capture"]);
+    const { step: _, ...stepless } = FAULT;
+    writeFaults(stepless);
+    await command([]);
+    expect(output()).toContain("probe alert: inconclusive");
+    const record = JSON.parse(readFileSync(join(root, RECORDS), "utf8"));
+    const { inputs, control, changed } = record.cases.probe;
+    delete changed.step;
+    inputs.fault = createHash("sha256").update(JSON.stringify(stepless)).digest("hex");
+    record.cases.probe = { inputs, control, changed };
+    write(RECORDS, JSON.stringify(record));
+    lines = [];
+    expect(await command(["--check-records"])).toBe(1);
+    expect(output()).toContain("probe alert: inconclusive");
   });
 
   it("no fault, an unknown case and mixed options are errors", async () => {
