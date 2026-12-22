@@ -49,8 +49,8 @@ the audit log holds:
 ## with a snapshot of three days ago the level is unknown and nothing merges
 $ aletha factory merge --github .snapshot.json
 autoMerge.mode native is not used here: the factory merges directly, arms nothing
-wait #8: the level was not evaluated: the snapshot was fetched 2026-12-19T06:47:45Z, more than two days ago; never automatic (auth): src/auth/login.ts; which checks the default branch requires was not read; 1 review thread(s) are open
-wait #9: the level was not evaluated: the snapshot was fetched 2026-12-19T06:47:45Z, more than two days ago; which checks the default branch requires was not read
+wait #8: the level was not evaluated: the snapshot was fetched 2026-12-19T08:05:11Z, more than two days ago; never automatic (auth): src/auth/login.ts; which checks the default branch requires was not read; 1 review thread(s) are open
+wait #9: the level was not evaluated: the snapshot was fetched 2026-12-19T08:05:11Z, more than two days ago; which checks the default branch requires was not read
 exit 0
 ok
 
@@ -63,8 +63,8 @@ ok
 ## an automations file that cannot be read is a refusal, never off
 $ aletha factory merge --github .snapshot.json
 autoMerge.mode native is not used here: the factory merges directly, arms nothing
-wait #8: the automation merge is off; the level was not evaluated: the snapshot was fetched 2026-12-19T06:47:45Z, more than two days ago; never automatic (auth): src/auth/login.ts; which checks the default branch requires was not read; 1 review thread(s) are open
-wait #9: the automation merge is off; the level was not evaluated: the snapshot was fetched 2026-12-19T06:47:45Z, more than two days ago; which checks the default branch requires was not read
+wait #8: the automation merge is off; the level was not evaluated: the snapshot was fetched 2026-12-19T08:05:11Z, more than two days ago; never automatic (auth): src/auth/login.ts; which checks the default branch requires was not read; 1 review thread(s) are open
+wait #9: the automation merge is off; the level was not evaluated: the snapshot was fetched 2026-12-19T08:05:11Z, more than two days ago; which checks the default branch requires was not read
 factory merge: automations invalid: .aletha/automations.json
 factory merge:   (root): not JSON
 exit 1

@@ -2,7 +2,7 @@
 $ aletha factory smoke --results result.json   (cwd: temp copy)
 no check of the phase exec in .aletha/gate.json: only the features guard the main line
 no verified feature: only the checks guard the main line
-main line at 442e264d5e5195c767dfb7f13a05783d52136ace: unmeasured
+main line at e55e2f3e3988e6f16da21d7796d263186c0bb868: unmeasured
 exit 1
 ok
 
@@ -40,8 +40,8 @@ exit 0
 $ node serve.mjs
 killed by SIGTERM
 ## close the browser session
-$ aletha drive web close --session verify-ok-counter-83664836
-| closed: session verify-ok-counter-83664836 was not open
+$ aletha drive web close --session verify-ok-counter-86e986aa
+| closed: session verify-ok-counter-86e986aa was not open
 exit 0
 recorded features/counter.run.json: features/counter.md is verified, last_verified 2026-12-22
 verify drive counter: ok
@@ -83,17 +83,17 @@ exit 0
 $ node serve.mjs
 killed by SIGTERM
 ## close the browser session
-$ aletha drive web close --session verify-ok-counter-83664836
-| closed: session verify-ok-counter-83664836 was not open
+$ aletha drive web close --session verify-ok-counter-86e986aa
+| closed: session verify-ok-counter-86e986aa was not open
 exit 0
 verify drive counter: ok
-gate:exec: pass
+gate:test: pass
 drive:counter: pass
-main line at e5b93ba61e493ad51eddda8810ee7a8dd735095a: green
+main line at 60c3910b3a6f03645204ac6b5e8efea1cb71fdff: green
 exit 0
 ok
 
-result.json: [{"id":"gate:exec","runs":["pass"]},{"id":"drive:counter","runs":["pass"]}], red since null
+result.json: [{"id":"gate:test","runs":["pass"]},{"id":"drive:counter","runs":["pass"]}], red since null
 
 ## a test that fails once and passes again is a flake, not red
 $ aletha factory smoke --results result.json   (cwd: temp copy)
@@ -136,17 +136,17 @@ exit 0
 $ node serve.mjs
 killed by SIGTERM
 ## close the browser session
-$ aletha drive web close --session verify-ok-counter-83664836
-| closed: session verify-ok-counter-83664836 was not open
+$ aletha drive web close --session verify-ok-counter-86e986aa
+| closed: session verify-ok-counter-86e986aa was not open
 exit 0
 verify drive counter: ok
-gate:exec: fail, then pass
+gate:test: fail, then pass
 drive:counter: pass
-main line at e5b93ba61e493ad51eddda8810ee7a8dd735095a: flaky
+main line at 60c3910b3a6f03645204ac6b5e8efea1cb71fdff: flaky
 exit 0
 ok
 
-result.json: [{"id":"gate:exec","runs":["fail","pass"]},{"id":"drive:counter","runs":["pass"]}], red since 2026-12-22T06:48:55.778Z
+result.json: [{"id":"gate:test","runs":["fail","pass"]},{"id":"drive:counter","runs":["pass"]}], red since 2026-12-22T08:06:36.199Z
 
 ## a broken feature is driven twice and red
 $ aletha factory smoke --results result.json   (cwd: temp copy)
@@ -183,8 +183,8 @@ exit 0
 $ node serve.mjs
 killed by SIGTERM
 ## close the browser session
-$ aletha drive web close --session verify-ok-counter-83664836
-| closed: session verify-ok-counter-83664836 was not open
+$ aletha drive web close --session verify-ok-counter-86e986aa
+| closed: session verify-ok-counter-86e986aa was not open
 exit 0
 ✖ counter: read the page: expected output to contain "Count: 0"
 verify drive counter: failed
@@ -218,18 +218,18 @@ exit 0
 $ node serve.mjs
 killed by SIGTERM
 ## close the browser session
-$ aletha drive web close --session verify-ok-counter-83664836
-| closed: session verify-ok-counter-83664836 was not open
+$ aletha drive web close --session verify-ok-counter-86e986aa
+| closed: session verify-ok-counter-86e986aa was not open
 exit 0
 ✖ counter: read the page: expected output to contain "Count: 0"
 verify drive counter: failed
-gate:exec: pass
+gate:test: pass
 drive:counter: fail, then fail
-main line at 7ba9b3a38e74d9ea3b8b8e9de9ba9b175fb55a19: red
+main line at 1b6f85d3822da81dd0277175623b15d89861f6df: red
 exit 1
 ok
 
-result.json: [{"id":"gate:exec","runs":["pass"]},{"id":"drive:counter","runs":["fail","fail"]}], red since 2026-12-22T06:49:01.988Z
+result.json: [{"id":"gate:test","runs":["pass"]},{"id":"drive:counter","runs":["fail","fail"]}], red since 2026-12-22T08:06:47.383Z
 
 ## a missing program and a failed doctor are not measured, never red
 $ aletha factory smoke --results result.json   (cwd: temp copy)
@@ -241,12 +241,12 @@ $ aletha factory smoke --results result.json   (cwd: temp copy)
 gate: RED (test)
 ✖ doctor: tool-of-the-runner is missing
 verify drive counter: failed
-gate:exec: unmeasured
+gate:test: unmeasured
 drive:counter: unmeasured
-main line at 7ba9b3a38e74d9ea3b8b8e9de9ba9b175fb55a19: unmeasured
+main line at 1b6f85d3822da81dd0277175623b15d89861f6df: unmeasured
 exit 1
 ok
 
-result.json: [{"id":"gate:exec","runs":["unmeasured"]},{"id":"drive:counter","runs":["unmeasured"]}], red since null
+result.json: [{"id":"gate:test","runs":["unmeasured"]},{"id":"drive:counter","runs":["unmeasured"]}], red since null
 
 drive factory-smoke: ok
