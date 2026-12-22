@@ -3,7 +3,7 @@ import type { ChildProcess } from "node:child_process";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { ProcessGroups, superviseGroup } from "./index.ts";
+import { ProcessGroups, runShell, superviseGroup } from "./index.ts";
 
 const ENTRY = pathToFileURL(join(import.meta.dirname, "index.ts")).href;
 
@@ -106,6 +106,43 @@ describe("superviseGroup", () => {
     expect(end).toEqual({ code: null, signal: "SIGKILL", error: null });
     expect(running(grandchild)).toBe(false);
     expect(running(group.child.pid ?? 0)).toBe(false);
+  });
+});
+
+describe("runShell", () => {
+  it("keeps the output of commands that run side by side: one's exit makes libuv report the others' before their output was read", async () => {
+    const { signal } = new AbortController();
+    const shell = (command: string) => {
+      const options = { cwd: "/", env: process.env, maxChars: 1000 };
+      return runShell(command, options, { groups: new ProcessGroups(), budget: signal });
+    };
+    const lanes = Array.from({ length: 8 }, async (_, lane) => {
+      const lost: string[] = [];
+      for (let round = 0; round < 25; round += 1) {
+        const line = `${String(lane)}-${String(round)}\n`;
+        const { output, code } = await shell(`echo ${line}exit 3`);
+        if (output !== line || code !== 3) lost.push(`${line.trim()}: ${output}`);
+      }
+      return lost;
+    });
+    expect((await Promise.all(lanes)).flat()).toEqual([]);
+  });
+
+  it("does not wait for a process that left the group and still holds the pipes", async () => {
+    const script =
+      "const { spawn } = require('node:child_process'); const child = spawn('sleep', ['300'], { detached: true, stdio: 'inherit' }); console.log(child.pid); child.unref();";
+    const options = {
+      cwd: "/",
+      env: { ...process.env, NODE: process.execPath, SCRIPT: script },
+      maxChars: 1000,
+    };
+    const { signal } = new AbortController();
+    const scope = { groups: new ProcessGroups(), budget: signal };
+    const run = await runShell('"$NODE" -e "$SCRIPT"', options, scope);
+    const escaped = Number(run.output);
+    seen.push(escaped);
+    expect(run).toMatchObject({ code: 0, timedOut: false });
+    expect(running(escaped)).toBe(true);
   });
 });
 
