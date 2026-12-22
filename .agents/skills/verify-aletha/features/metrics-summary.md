@@ -279,3 +279,5 @@ it has no lead time.
   job data, like one a rate limit stopped: the CI minutes of the windows they touch stay empty with
   `<n> runs without job data …`, and the next fetch into the same file fills them in. One stopped
   in the listings starts later (`since`), as named in the `github snapshot` line.
+- #1229 only added exports to `packages/cli/src/metrics/index.ts` and the repository's name to a read
+  snapshot, both for the cockpit. The summary is unchanged.

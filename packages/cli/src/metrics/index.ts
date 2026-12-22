@@ -28,6 +28,9 @@ export {
   resolveRef,
 } from "./git.ts";
 export { readSummary } from "./summary.ts";
+// What `aletha cockpit sample` reads: the merged changes, and who approved them.
+export { readChanges } from "./changes.ts";
+export { readSnapshot } from "./snapshot.ts";
 
 /**
  * `aletha metrics summary [--ref <ref>] [--until <date>] [--window <days>] [--days <n>]

@@ -257,6 +257,7 @@ sample: not a queue, a sampling policy, a UI or a command. The caller keeps its 
 and its uniform draw; the operation returns `{ sample, order }`, where `order` is every change of
 `draw` once and `sample` its first `size` (a non-negative integer, else a `RangeError`). Nothing
 is excluded, approved, merged or reverted, and no review requirement, gate or protection changes.
+[`aletha cockpit sample`](cockpit-pages.md#post-merge-sample) is the caller that draws.
 
 - **Inputs**: `draw`, merged changes as `metrics changes` identifies them (`commit`, `pr`,
   `evidence_issues` of a `ChangeRow`), in draw order. `audits`, reports exactly as

@@ -6,7 +6,8 @@ mapping of API responses, both pure; HTTP: the client in `packages/cli/src/githu
 product code that talks to the network). Flake rate, lead time and CI minutes need data git does
 not have: a squash merge leaves no branch commits on `main`, and CI runs exist only in the
 GitHub API. This command copies that data into one file; every computation reads the file, so
-the numbers stay reproducible offline and in proofs.
+the numbers stay reproducible offline and in proofs. The open pull requests are a second snapshot,
+[`aletha cockpit fetch`](cockpit-pages.md#snapshot-of-the-open-pull-requests).
 
 - **Token**: `GITHUB_TOKEN`, else `GH_TOKEN`, from the environment, with read access to pull
   requests, Actions and contents (in a workflow:

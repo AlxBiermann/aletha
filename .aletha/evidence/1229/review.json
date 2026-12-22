@@ -1,0 +1,114 @@
+{
+  "schema": 1,
+  "issue": 1229,
+  "reviewer": "omp task Review1229",
+  "changedHash": "47859579b1fcaf88650df672c00e4183c2e38d42d59fe25d8aa0638092349d86",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/core/src/cockpit-head.ts",
+      "line": 195,
+      "summary": "A review.json or criteria.json that exists at the head but was not read (over 1 MiB, or past the 32 MiB / 2000 file bounds of readTreeTexts) counts as absent, so a review that asks for changes or a criterion without a proof disappears, the pull request 'can be judged on its evidence' and the page says no review is recorded; treat 'listed in entries but no text' as a problem for both files (lines 175 and 195), as proofsOf already does for evidence.json, with a rejecting test for each.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/core/src/cockpit-head.ts",
+      "line": 83,
+      "summary": "The private lenient parser of criteria.json fails open: a criterion line in another form ('- [ ] P3: \u2026', '- [ ] **P4 (S1)** \u2026') is swallowed into the one before it, the hash is not checked, and a deleted criteria.json is no gap, so unproven criteria still give 'judge on evidence'; use the strict rules core already has (parseFrozenCriteria in task-pr.ts, proofCriteria in task.ts) with an injected sha256, make a malformed or edited record a problem, and name a missing criteria.json as a gap.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/core/src/review-queue.ts",
+      "line": 283,
+      "summary": "A check that never ran is not noticed: one green check of any kind is enough, so a head with only 'Vercel: success' and no gate or aletha/* check is offered for approval with 'every check is green', against check-runs.md ('A missing check run never counts as green'); take the expected checks from the base (required status checks, and the groups with members in the default branch's .aletha/gate.json) and add a gap for each one absent at the head.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/core/src/review-queue.ts",
+      "line": 275,
+      "summary": "A neutral aletha/* check always rules out a judgement, but gate publish sends neutral for every group without a check in the config, and the gate.json that aletha init writes has no group at all, so with the publishing workflow no pull request of such a repository can ever be judged on its evidence (K-3's acceptance); ignore a neutral group that has no members in the default branch's gate.json and keep the gap for the others.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/cockpit/repository.ts",
+      "line": 166,
+      "summary": "One open pull request whose head has no merge base with the policy's base (a pull request into gh-pages, an orphan force-push) makes cockpit queue and cockpit review exit 1 for all pull requests, with the wrong advice to fetch origin main; catch the failure per head, keep the pull request in the queue with that reason under missing, and test it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/evidence-page.ts",
+      "line": 337,
+      "summary": "Artifact paths and chapter titles reach the evidence view through trusted(mediaHtml) with escapeHtml only, so U+202E and zero-width characters stay raw in the caption, the alt text and the chapters, although cockpit-pages.md promises \\u{\u2026}; pass both through shownText (or printable) in mediaHtml and chapterList and add them to the hostile scene.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/cockpit/fetch.ts",
+      "line": 81,
+      "summary": "cockpit fetch takes branchPrefix from the work tree's policy, so with a pull request checked out that changes it, the pull request decides which ticket, ticket author and evidence folder the snapshot names; let readOpenState derive the ticket number again with the default branch's policy and treat a difference as a gap, or read the prefix from origin/<default branch> as the queue does.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/sample-draw.ts",
+      "line": 131,
+      "summary": "The author can steer the sample: metrics fetch keeps approvals of accounts without write access and of older heads, and approvedBefore counts each, so an approval by a second account of the author takes the change out of the draw; count only approvals by writers for the merged head (needs two fields in the metrics snapshot: file a ticket) and name the limit in cockpit-pages.md and summary.md until then.",
+      "resolution": "ticket:#1259"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/cockpit-review.ts",
+      "line": 293,
+      "summary": "Unresolved review threads show only on the queue page and in the JSON; the evidence view, where the approval is offered, and the text queue do not mention them; print the number in both.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/cockpit-queue-page.ts",
+      "line": 140,
+      "summary": "The 'sample record' line on the queue page leaves out --github when cockpit review was given one, so the copied command draws from another snapshot or is refused; print the option as sampleLines in sample.ts does.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/index.ts",
+      "line": 220,
+      "summary": "Four 'export *' lines publish 20 names nothing outside core uses (among them cappedLine, OPEN_TEXT_MAX, CHECK_CONCLUSIONS, pullUrl, neverAutomaticFiles), and the dead-code check cannot see it because the entry is public; name the exports the CLI needs, as the lines above do.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/review-queue.ts",
+      "line": 301,
+      "summary": "An author can put a pull request first by naming the branch revert-1-x or opening a draft on top of it, since drafts count as waiting for it; leave drafts out of blocksOf and name the rest as a limit in cockpit-pages.md.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/cockpit-snapshot-api.ts",
+      "line": 259,
+      "summary": "hasNextPage with a null endCursor ends a list silently (also line 320 for the pull requests), so an incomplete list of files or checks would look whole; refuse such an answer as a GithubResponseError.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/1229/summary.md",
+      "line": 24,
+      "summary": "The summary says `aletha update` lets a repository without a row in a group judge on evidence, but that command does not repair the groups.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/cockpit/queue.ts",
+      "line": 32,
+      "summary": "One open thread prints \"1 review threads unresolved\".",
+      "resolution": "fixed"
+    }
+  ]
+}
