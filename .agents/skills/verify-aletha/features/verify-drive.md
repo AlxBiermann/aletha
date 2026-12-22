@@ -34,9 +34,10 @@ status: verified
   `verify doctor ok: <name> (<n> feature(s))`, or `✖ doctor: <message>` lines and
   `verify doctor failed: <name>`, exit 1.
 - `aletha verify drive <feature>` runs doctor, `launch(ctx)`, the driver `drive(ctx, app)` and
-  `stop()`, then closes the run's browser session `<skill>-<feature>-<8 hex>` once the run got to
-  `launch` and removes the run's temp dirs; SIGINT, SIGTERM and SIGHUP to the CLI close the
-  session too once a `drive web` call used it (#523). The last line is `verify drive <feature>: ok`
+  `stop()`, then closes the run's session `<skill>-<feature>-<8 hex>` in each driver `ctx.aletha`
+  used (`web`, `http`, `tty`, #1230; `web` when it used none) once the run got to `launch` and
+  removes the run's temp dirs; SIGINT, SIGTERM and SIGHUP to the CLI close the session too once a
+  call used it (#523). `launch` may resolve to `url: null` for an app without an address. The last line is `verify drive <feature>: ok`
   (exit 0) or, after one `✖ <step>: <message>` line per failure, `verify drive <feature>: failed`
   (exit 1). A doctor failure never launches; an unknown feature is refused naming the known ones.
 - All three take `--skill <dir>` (default: the root's only `.agents/skills/verify-*/` folder; none
@@ -89,7 +90,7 @@ status: verified
   `verify cleanup: stopped <n> process group(s), removed <m> temp dir(s)`; `--dry-run` prints
   `would stop …`/`would close session <name> of <dir>`/`would remove …` and changes nothing. A
   session that could not be closed is reported as
-  `could not close session <name> of <dir> (<why>); kept <dir> for the next cleanup; or close it in <root>: aletha drive web close --session <name>`,
+  `could not close session <name> of <dir> (<why>); kept <dir> for the next cleanup; or close it in <root>: aletha drive <driver> close --session <name>`,
   its dir stays and the exit is 1. A session no run recorded (one opened by hand with
   `aletha drive web --session`) is never closed, whatever its name, and neither is a session
   whose name a run that still runs records (a later drive of the same feature from the same
@@ -187,9 +188,9 @@ the output must name `HTTPS_PROXY` without its password.
 - Playwright starts a session's daemon (`cliDaemon.js <session>`) and its
   `chrome-headless-shell` in a process group of its own, so no recorded group holds them: a run
   killed with SIGKILL left them running after `verify cleanup` until #523. The run's process
-  record names the session in every dir from the run's start (`session: { name, cwd, used }`)
-  and sets `used` before its first `drive web` call through `ctx.aletha` runs; `verify cleanup`
-  closes a used session with `aletha drive web close` in that folder, never by PID, unless a run
+  record names the session in every dir from the run's start (`session: { name, cwd, drivers }`)
+  and adds a driver to `drivers` before its first call through `ctx.aletha` runs; `verify cleanup`
+  closes the session with `aletha drive <driver> close` for each in that folder, never by PID, unless a run
   that still runs records the same name. The daemon's socket lies under the OS temp dir (`<TMPDIR>/pw-<hash>/`), so the
   close needs the run's `TMPDIR`, which cleanup has (it found the record there); on macOS a long
   scratch `TMPDIR` makes the daemon refuse to start (`Daemon process exited with code 1`), which
