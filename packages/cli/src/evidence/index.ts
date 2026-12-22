@@ -30,7 +30,16 @@ export { appendRound } from "./rounds.ts";
 
 // The branch, judge and change key shared with receipt and review checks.
 export { EVIDENCE_RUN_ENV } from "./proof.ts";
-export { branchChangeKey, branchChanges, mergeBase } from "./change-key.ts";
+export {
+  branchChangeKey,
+  branchChanges,
+  commitChanges,
+  holdsCommit,
+  mergeBase,
+} from "./change-key.ts";
+// The cockpit's evidence view: the pattern matcher for untrusted text and the media of a bundle.
+export { boundedMatcher } from "./audit-scan.ts";
+export { embeddedMedia } from "./page.ts";
 export { readBundle } from "./bundle.ts";
 export type { WrittenRun } from "./bundle.ts";
 export { locked, rerunOne, commitRewritten };
