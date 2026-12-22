@@ -144,6 +144,16 @@
       "changeHash": "975a760ee15a734d6fed02c65b3f399d4c353ce83bc7fb32ce24793e0abc6d70"
     },
     {
+      "id": "P14",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1199/P14.txt",
+      "sourceHash": "935379b2833794985702963cb8b32ab524c13899c7fb72c73349ce1b0cd0d110",
+      "changeHash": "975a760ee15a734d6fed02c65b3f399d4c353ce83bc7fb32ce24793e0abc6d70"
+    },
+    {
       "id": "P15",
       "claim": "Every skip instruction is inert in PR title and body and refused in HEAD's message",
       "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/skip-ci.test.mjs packages/core/src/task-pr.test.ts -t \"skip instruction\"",
