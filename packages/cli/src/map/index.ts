@@ -1,9 +1,11 @@
 import { readFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { lintFeatureMap } from "@aletha/core";
-import { Command } from "commander";
+import { Command, Option } from "commander";
 import { driftMaps } from "./drift.ts";
 import { DEFAULT_LOCATION, defaultFeatureFiles, featureFiles } from "./files.ts";
+import { STALE_FORMATS, runMapStale } from "./stale.ts";
+import type { StaleOptions } from "./stale.ts";
 import { mapStates } from "./states.ts";
 
 /**
@@ -44,7 +46,8 @@ function lintMaps(dir: string | undefined, root: string | undefined): number {
 }
 
 /**
- * `aletha map lint [dir] [--root <dir>]`, `aletha map drift --base <ref>` and
+ * `aletha map lint [dir] [--root <dir>]`, `aletha map drift --base <ref>`,
+ * `aletha map stale [--ref <ref>] [--root <dir>] [--format text|json]` and
  * `aletha map states <map.md> [--mermaid]`.
  */
 export function mapCommand(): Command {
@@ -70,6 +73,19 @@ export function mapCommand(): Command {
     .requiredOption("--base <ref>", "compare `git diff <ref>...HEAD` (for example origin/main)")
     .action(({ base }: { base: string }) => {
       process.exitCode = driftMaps(base);
+    });
+  map
+    .command("stale")
+    .description(
+      "list the verified feature maps whose covered files changed after their last verification, from the first-parent history of a ref; offline, exit 0 whatever it finds",
+    )
+    .option("--ref <ref>", "branch, tag or commit whose maps and history to read", "main")
+    .option("--root <dir>", "the repository to read (default: the working directory)")
+    .addOption(
+      new Option("--format <format>", "output format").choices(STALE_FORMATS).default("text"),
+    )
+    .action((options: StaleOptions) => {
+      process.exitCode = runMapStale(options);
     });
   map
     .command("states")

@@ -5,6 +5,7 @@
  */
 import { z } from "zod";
 import { levelWindow } from "./level.ts";
+import type { EffectiveLevel } from "./level-effective.ts";
 import type { CriterionResult, LevelEvaluation } from "./level.ts";
 import type { SummaryRow } from "./metrics-summary.ts";
 
@@ -47,9 +48,38 @@ const trigger = z.strictObject({
   value: z.number().nullable(),
 });
 
+const levelNumber = z.number().int().nonnegative();
+
+/** The level in force on `date` (`EffectiveLevel`): what an automation asks for. */
+const inForce = z.strictObject({
+  /** Null when no level is in force. */
+  level: levelNumber.nullable(),
+  /** One line of text; its wording may change. */
+  why: z.string().min(1),
+  /** The confirmation in `.aletha/policy.json` at the judged commit; null without one. */
+  confirmed: z
+    .strictObject({ level: levelNumber, by: z.string().min(1), at: z.iso.date() })
+    .nullable(),
+  /** The override that raised the level; `until` is its last day. Null when none did. */
+  override: z
+    .strictObject({
+      level: levelNumber,
+      grantedBy: z.string().min(1),
+      grantedAt: z.iso.date(),
+      until: z.iso.date(),
+      reason: z.string().min(1),
+      see: z.string().min(1),
+    })
+    .nullable(),
+  /** The level to confirm next; null without one and while the demotion rule is triggered. */
+  proposed: levelNumber.nullable(),
+  /** Why the required checks were not read; `level` then does not count them. Null when read. */
+  requiredChecksUnread: z.string().min(1).nullable(),
+});
+
 /** The document `aletha level --format json` prints. */
 export const levelJsonSchema = z.strictObject({
-  schema: z.literal(1),
+  schema: z.literal(2),
   /** The judged day, in UTC, and the window that ends on it. */
   date: z.iso.date(),
   windowDays: z.number().int().positive(),
@@ -63,6 +93,7 @@ export const levelJsonSchema = z.strictObject({
   reached: z.number().int().nonnegative().nullable(),
   /** Whether the demotion rule lowered `reached`. */
   capped: z.boolean(),
+  inForce,
   demotion: z.strictObject({
     to: z.number().int().nonnegative(),
     triggered: z.boolean(),
@@ -79,19 +110,46 @@ function criterionJson(judged: CriterionResult): LevelJson["levels"][number]["cr
   return { id, text, measure: measured, status, value, smallSample, detail };
 }
 
+function inForceJson(effective: EffectiveLevel): LevelJson["inForce"] {
+  const { level: raisedTo, why, confirmed, override, proposed, requiredChecksUnread } = effective;
+  return {
+    level: raisedTo,
+    why,
+    confirmed:
+      confirmed === null
+        ? null
+        : { level: confirmed.confirmed, by: confirmed.confirmedBy, at: confirmed.confirmedAt },
+    override:
+      override === null || raisedTo === null
+        ? null
+        : {
+            level: raisedTo,
+            grantedBy: override.grantedBy,
+            grantedAt: override.grantedAt,
+            until: override.until,
+            reason: override.reason,
+            see: override.see,
+          },
+    proposed,
+    requiredChecksUnread,
+  };
+}
+
 /**
  * `evaluation` as the text of its JSON document, two-space indent and a final newline. `row` is
- * the row it was computed from, `githubSnapshot` the snapshot's line, or null without one.
+ * the row it was computed from, `effective` the level in force it gives, `githubSnapshot` the
+ * snapshot's line, or null without one.
  */
 export function levelJson(
   evaluation: LevelEvaluation,
   row: SummaryRow,
+  effective: EffectiveLevel,
   githubSnapshot: string | null,
 ): string {
   const { days, start } = levelWindow(evaluation, row);
   const { levels, reached, capped, demotion, signalLimits } = evaluation;
   const document: LevelJson = {
-    schema: 1,
+    schema: 2,
     date: row.date,
     windowDays: days,
     windowStart: start,
@@ -106,6 +164,7 @@ export function levelJson(
     })),
     reached,
     capped,
+    inForce: inForceJson(effective),
     demotion: {
       to: demotion.to,
       triggered: demotion.triggered,

@@ -191,6 +191,9 @@ After `init: <a> created, <b> updated, <c> kept` comes `next:` and numbered step
    is on the default branch. Without: `<cli> gate workflow --cli … --install … --root .` (no
    `--install` on a root without `package.json`, no `--root` on a root without build tools), whose
    output belongs in `.github/workflows/aletha.yml`: the text `init` writes with GitHub Actions.
+   With GitHub Actions and without `.github/workflows/aletha-metrics.yml` also
+   `<cli> metrics workflow --cli … --install …`, the daily metrics run ([metrics-daily-run.md](metrics-daily-run.md#the-run-of-another-repository)),
+   which `init` does not write.
 5. A kept `AGENTS.md` that does not name the gate: the text to add. A kept `.claude/skills`
    folder: the `ln -s` that links the generator skill into it.
 6. When something was written: `git add <the written paths> && git commit`.

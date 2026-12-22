@@ -2,7 +2,7 @@
 covers:
   - "packages/core/src/policy.*"
   - "packages/cli/src/policy/**"
-last_verified: 2026-12-18
+last_verified: 2026-12-22
 status: verified
 ---
 
@@ -38,6 +38,11 @@ status: verified
   required. An entry without `until` is invalid, naming its index (`overrides.0.until`); so is one
   whose `until` is not after `grantedAt` (`must be after grantedAt`) or more than 14 days after it
   (`must be at most 14 days after grantedAt`). A passed `until` is no error.
+  A `rule` that starts with `level:` must be `level:0` to `level:4`, the maturity level it puts in
+  force (#1209); any other rule is free text.
+- The optional `level` key (#1209) is the maturity level the tech lead confirmed: `confirmed` (a whole
+  number from 0 to 4), `confirmedBy` (not empty) and `confirmedAt` (a real date), all required. Absent
+  means none is confirmed. `aletha level` reads both.
 - `autoMerge.override` (`grantedBy`, `grantedAt`, `reason`) is required while `autoMerge.enabled`
   is `true` and optional while it is `false` (#463): a policy with auto-merge off and no override
   is valid, one with auto-merge on and no override is invalid, naming `autoMerge.override`. An

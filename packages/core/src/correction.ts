@@ -48,6 +48,14 @@ const correctionSchema = z.object({
   rule: z.string({ error: RULE_MESSAGE }).nullable(),
 });
 
+/** A word of a `rule` that names a gate check, a CI job or a hook: the prefix and a name. */
+const ENFORCER_WORD = /^(?:gate|ci|hook):\S/;
+
+/** Whether `rule` names a check: a blank-separated word that starts with `gate:`, `ci:` or `hook:`. */
+export function namesEnforcer(rule: string | null): boolean {
+  return (rule ?? "").split(/\s+/).some((word) => ENFORCER_WORD.test(word));
+}
+
 /** One line of `.aletha/corrections.jsonl`. */
 export type Correction = z.infer<typeof correctionSchema>;
 

@@ -3,6 +3,7 @@ covers:
   - "packages/cli/src/level/**"
   - "packages/core/src/level*"
   - "packages/core/src/repo-signals*"
+  - "packages/core/src/policy.ts"
   - "packages/cli/src/metrics/summary.ts"
   - "fixtures/level/**"
 last_verified: 2026-12-22
@@ -43,10 +44,20 @@ status: verified
   or when GitHub hid a source from the token and the rest requires none, the workflow files decide
   and the detail starts `judged by the workflow files alone, <why>: …`. The limit line under the
   levels follows whichever decided.
-- `--format json` (#649) prints the evaluation behind the text as one document, `schema` 1
+- Level in force (#1209): under `reached:` stands `in force: <n> (<why>)`, by the policy in the tree
+  of the judged commit: the lower of the confirmed level (key `level` of `.aletha/policy.json`) and
+  the reached one, raised by an override `level:<n>` up to and including its last day, or
+  `none (no level is confirmed in .aletha/policy.json)`. Required checks nobody read (no snapshot,
+  one without them, a source GitHub hid) do not count here although `reached:` counts them by the
+  workflow files: at most level 0 is in force without an override, and
+  `unread: the required checks, so they do not count for the level in force: <why>` follows. When the
+  level that counts is above the confirmed one, `proposed: level <n>` follows with the policy key to
+  add, but not while the demotion rule is triggered. A policy that is no JSON or
+  breaks the schema puts none in force and names its first problem; exit 0 as ever.
+- `--format json` (#649) prints the evaluation behind the text as one document, `schema` 2
   (`levelJsonSchema` in `packages/core/src/level-json.ts`; shape in
   `docs/architecture/maturity-levels.md`): the snapshot's line in `githubSnapshot`, the values of
-  the row, `signalLimits` for the signals that were read. Conformance cases for other readers:
+  the row, `inForce` (level, reason, confirmation, override, proposal, why the required checks are unread), `signalLimits` for the signals that were read. Conformance cases for other readers:
   `fixtures/level/json/`. `--format xml` is a usage error.
 - The signals are read from the tree of the commit `--ref` resolves to, through git objects
   (`git ls-tree -r`, `git cat-file blob`): never from the working directory. A file that is
@@ -149,10 +160,19 @@ of:
   required-checks line of each (met naming `Delos`; open naming the missing half beside the workflow
   file), the snapshot's limit line, and `--format json` holding the same snapshot line, status,
   value and detail;
+- on a branch from the first commit, where level 1 is reached, with the snapshot
+  `required-delos.json`: a confirmation that is only in the
+  working directory (`in force: none`, `proposed: level 1` with the policy key); the same merged
+  (`in force: 1 (confirmed by alex on 2026-11-03)`), and without the snapshot (`in force: 0`, with
+  the `unread:` line); level 2 confirmed with an override `level:3`
+  until 11-06, on that day (`in force: 3`, naming who, until when and why) and on 11-07
+  (`in force: 1`, level 2 `is not covered: level 1 is reached`); each with the same in the JSON;
 - the refusals of `--until 2026-02-30`, `--format xml` and `--github missing.json`.
 
 ## Gotchas
 
+- An override beats a triggered demotion for as long as it lasts: read `demotion.triggered` beside
+  `inForce.level` where a demotion must stop something at once.
 - A `[met]` on a signal means the files are in the judged commit. Whether a harness runs the hook or the named check exists is not read, and whether GitHub requires the checks only
   from a `--github` snapshot; the lines under the
   levels say so for every run that read signals.

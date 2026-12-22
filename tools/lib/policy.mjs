@@ -204,9 +204,17 @@ function decisionModel(policy) {
 const MAX_OVERRIDE_DAYS = 14;
 const DAY_MS = 86_400_000;
 
+/** An override's `rule`: free text, or `level:<n>` for the maturity level it puts in force (#1209). */
+function overrideRule(value, path) {
+  nonEmptyString(value, path);
+  if (value.startsWith("level:") && !/^level:[0-4]$/.test(value)) {
+    fail(path, `must be level:<n> with a level from 0 to 4, got ${JSON.stringify(value)}`);
+  }
+}
+
 /** One dated override of a rule: what, who, when, until when, why, and where it is written. */
 const OVERRIDE_ENTRY = {
-  rule: nonEmptyString,
+  rule: overrideRule,
   grantedBy: nonEmptyString,
   grantedAt: isoDate,
   until: isoDate,
@@ -228,6 +236,21 @@ function overridesModel(policy) {
       fail(`${path}.until`, `must be at most ${MAX_OVERRIDE_DAYS} days after grantedAt`);
     }
   });
+}
+
+/** The maturity level the tech lead confirmed (#1209), who did and on which day. */
+const CONFIRMED_LEVEL = {
+  confirmed: leaf(
+    "a whole number from 0 to 4",
+    (value) => Number.isInteger(value) && value >= 0 && value <= 4,
+  ),
+  confirmedBy: nonEmptyString,
+  confirmedAt: isoDate,
+};
+
+/** The optional `level`; absent means no level is confirmed. */
+function levelModel(policy) {
+  if (Object.hasOwn(policy, "level")) checkShape(policy.level, CONFIRMED_LEVEL, "level");
 }
 
 /** Expected shape of `.aletha/policy.json`: nested objects of key → check. */
@@ -288,6 +311,7 @@ export function validatePolicy(policy) {
   trackerModel(policy);
   baseModel(policy);
   overridesModel(policy);
+  levelModel(policy);
   usageModel(policy);
   decisionModel(policy);
   return policy;

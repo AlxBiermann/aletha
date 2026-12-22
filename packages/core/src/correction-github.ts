@@ -4,6 +4,7 @@
 import { z } from "zod";
 import { UNCLASSIFIED, isIsoDate } from "./correction.ts";
 import type { Correction } from "./correction.ts";
+import { AUTHOR_KINDS } from "./github-actor.ts";
 import { REPO_NAME, issueLines, timestamp } from "./github-snapshot.ts";
 
 /** The `schema` version of the snapshot `aletha correct fetch` writes. */
@@ -11,13 +12,6 @@ export const CORRECTION_SNAPSHOT_SCHEMA = 1;
 
 /** Where `correct fetch` writes the snapshot by default, from the repository root; git-ignored. */
 export const CORRECTION_SNAPSHOT_PATH = ".aletha/.cache/corrections/github.json";
-
-/**
- * Who wrote a review or started a thread, never their login: `pr-author` is the pull request's
- * own author, `bot` an app or a `[bot]` account, `unknown` a deleted account.
- */
-export const AUTHOR_KINDS = ["human", "pr-author", "bot", "unknown"] as const;
-export type AuthorKind = (typeof AUTHOR_KINDS)[number];
 
 /** The submitted review states; a `PENDING` review (a draft) is never stored. */
 export const REVIEW_STATES = ["APPROVED", "CHANGES_REQUESTED", "COMMENTED", "DISMISSED"] as const;

@@ -200,20 +200,20 @@ describe(PATH, () => {
     expect(field(stepNamed("Fetch the GitHub snapshot"), "id")).toBe("fetch");
   });
 
-  it("checks both CSV headers and summary.json pinned to schema 4, and fails on each wrong one", () => {
+  it("checks both CSV headers and summary.json pinned to schema 6, and fails on each wrong one", () => {
     const docs = readFileSync(join(ROOT, "docs", "architecture", "metrics.md"), "utf8");
     const contract = (first) => new RegExp(`^ {4}(${first},[a-z0-9_,]+)$`, "m").exec(docs)[1];
     const check = script(stepNamed("Check the CSV headers"));
     expect(check).toContain(`expected_summary='${contract("date")}'`);
     expect(check).toContain(`expected_changes='${contract("merged_at")}'`);
     expect(script(stepNamed("Compute the CSVs"))).toContain(
-      '"${metrics[@]}" summary --ref HEAD --until "$UNTIL" --window 30 --days 30 "${github[@]}" --format json --schema 4 > "$out/summary.json"',
+      '"${metrics[@]}" summary --ref HEAD --until "$UNTIL" --window 30 --days 30 "${github[@]}" --format json --schema 6 > "$out/summary.json"',
     );
-    // Schema 4 rows hold the first 26 columns of the CSV contract (docs/architecture/metrics.md).
-    const schema4 = contract("date").split(",").slice(0, 26);
-    expect(schema4.slice(-2)).toEqual(["red_rounds_per_change", "baseline_violations"]);
+    // Schema 6 rows hold the first 31 columns of the CSV contract (docs/architecture/metrics.md).
+    const schema6 = contract("date").split(",").slice(0, 31);
+    expect(schema6.slice(-2)).toEqual(["classes_enforced", "enforce_days_p50"]);
     const row = (columns) => Object.fromEntries(columns.map((column) => [column, null]));
-    const rows = (n, schema = 4, columns = schema4) =>
+    const rows = (n, schema = 6, columns = schema6) =>
       JSON.stringify({ schema, rows: Array.from({ length: n }, () => row(columns)) });
     const good = {
       "summary.csv": `${contract("date")}\n2026-11-23,30\n`,
@@ -228,12 +228,12 @@ describe(PATH, () => {
       [{ ...good, "changes.csv": undefined }, "::error::changes.csv starts with '',"],
       [{ ...good, "summary.json": rows(29) }, "::error::summary.json is not"],
       [{ ...good, "summary.json": "" }, "::error::summary.json is not"],
-      [{ ...good, "summary.json": rows(30, 2) }, "::error::summary.json is not a schema-4"],
-      [{ ...good, "summary.json": rows(30, 3) }, "::error::summary.json is not a schema-4"],
-      [{ ...good, "summary.json": rows(30, 4, schema4.slice(0, 21)) }, "::error::summary.json is"],
-      [{ ...good, "summary.json": rows(30, 4, schema4.slice(0, 25)) }, "::error::summary.json is"],
-      [{ ...good, "summary.json": rows(30, 4, [...schema4, "x"]) }, "::error::summary.json is"],
-      [{ ...good, "summary.json": rows(30, 4, [schema4.join(",")]) }, "::error::summary.json is"],
+      [{ ...good, "summary.json": rows(30, 2) }, "::error::summary.json is not a schema-6"],
+      [{ ...good, "summary.json": rows(30, 5) }, "::error::summary.json is not a schema-6"],
+      [{ ...good, "summary.json": rows(30, 6, schema6.slice(0, 26)) }, "::error::summary.json is"],
+      [{ ...good, "summary.json": rows(30, 6, schema6.slice(0, 29)) }, "::error::summary.json is"],
+      [{ ...good, "summary.json": rows(30, 6, [...schema6, "x"]) }, "::error::summary.json is"],
+      [{ ...good, "summary.json": rows(30, 6, [schema6.join(",")]) }, "::error::summary.json is"],
     ];
     for (const [files, error] of bad) {
       const result = runCheck(check, files);

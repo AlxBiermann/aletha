@@ -1,12 +1,17 @@
 import { halfUp } from "./half-up.ts";
-import { baselineAtDay, baselineLine } from "./metrics-baseline.ts";
+import { baselineAtDay } from "./metrics-baseline.ts";
 import type { BaselinePoint } from "./metrics-baseline.ts";
 import { ciCounts, ciGap, ciMinutes, ciMinutesGap, windowSeconds } from "./metrics-ci.ts";
 import type { CiData } from "./metrics-ci.ts";
+import { ENFORCE_DECIMALS, windowCorrections } from "./metrics-corrections.ts";
+import type { CorrectionCoverage, QueueHistory } from "./metrics-corrections.ts";
 import { changesLeadTime, nearestRank } from "./metrics-lead-time.ts";
-import { ROUNDS_DECIMALS, windowRounds, windowRoundsLine } from "./metrics-rounds.ts";
-import { COST_DECIMALS, windowTokens, windowTokensLine } from "./metrics-tokens.ts";
+import { dayOf, revertsByTarget, standingReverts } from "./metrics-reverts.ts";
+import type { RevertsByTarget } from "./metrics-reverts.ts";
+import { ROUNDS_DECIMALS, windowRounds } from "./metrics-rounds.ts";
+import { COST_DECIMALS, windowTokens } from "./metrics-tokens.ts";
 import type { TokenCoverage } from "./metrics-tokens.ts";
+import { TRUST_DECIMALS, windowTrust } from "./metrics-trust.ts";
 import { MetricsError, formatCsv } from "./metrics.ts";
 import type { ChangeLeadTime, ChangeRow, ChangesLeadTime } from "./metrics.ts";
 
@@ -46,12 +51,18 @@ export const SUMMARY_COLUMNS = [
   "break_rate",
   "red_rounds_per_change",
   "baseline_violations",
+  "trust_changes",
+  "trust_sample",
+  "trust_rate",
+  "classes_enforced",
+  "enforce_days_p50",
 ] as const;
 
 export type SummaryColumn = (typeof SUMMARY_COLUMNS)[number];
 
 /** One day of the summary: `date` (`YYYY-MM-DD`), every other column a number or null. */
 export type SummaryRow = { readonly date: string } & TokenCoverage &
+  CorrectionCoverage &
   Readonly<Record<Exclude<SummaryColumn, "date">, number | null>>;
 
 /**
@@ -64,6 +75,8 @@ export const SUMMARY_SCHEMAS: readonly { readonly schema: number; readonly colum
   { schema: 2, columns: 21 },
   { schema: 3, columns: 25 },
   { schema: 4, columns: 26 },
+  { schema: 5, columns: 29 },
+  { schema: 6, columns: 31 },
 ];
 
 /** The latest JSON schema: what `summaryJson` writes without `--schema`. */
@@ -109,6 +122,8 @@ export const SUMMARY_DECIMALS: Partial<Record<SummaryColumn, number>> = {
   ci_minutes_per_change: 1,
   cost_per_change_usd: COST_DECIMALS,
   ...ROUNDS_DECIMALS,
+  ...TRUST_DECIMALS,
+  ...ENFORCE_DECIMALS,
 };
 
 /** The largest `--window` and `--days`: ten years of days. */
@@ -184,34 +199,10 @@ export function summaryRate(numerator: number, denominator: number, minSample: n
   return halfUp(numerator, denominator, 4);
 }
 
-/** The UTC day of a change row. */
-const dayOf = (row: ChangeRow) => row.mergedAt.slice(0, 10);
-
-/** Per commit SHA, the reverts that target it. */
-function revertsByTarget(rows: readonly ChangeRow[]): Map<string, ChangeRow[]> {
-  const byTarget = new Map<string, ChangeRow[]>();
-  for (const row of rows) {
-    if (row.kind === "revert" && row.reverts !== null) {
-      byTarget.set(row.reverts, [...(byTarget.get(row.reverts) ?? []), row]);
-    }
-  }
-  return byTarget;
-}
-
-/**
- * Whether `sha` stands reverted at the end of `day`: a revert of it merged on or before `day` that
- * is not itself reverted by then. A revert or re-land after `day` changes nothing for `day`.
- */
-function revertedAsOf(sha: string, day: string, byTarget: Map<string, ChangeRow[]>): boolean {
-  return (byTarget.get(sha) ?? []).some(
-    (revert) => dayOf(revert) <= day && !revertedAsOf(revert.commit, day, byTarget),
-  );
-}
-
 /** The per-change rows, per SHA the reverts that target it, and the lead times of the changes. */
 interface History {
   readonly rows: readonly ChangeRow[];
-  readonly byTarget: Map<string, ChangeRow[]>;
+  readonly byTarget: RevertsByTarget;
   readonly leadTimes: ChangesLeadTime;
 }
 
@@ -220,7 +211,7 @@ function measuredRow(history: History, first: string, day: string, minSample: nu
   const inWindow = history.rows.filter((row) => first <= dayOf(row) && dayOf(row) <= day);
   const changes = inWindow.filter(({ kind }) => kind === "change");
   const count = (keep: (row: ChangeRow) => boolean) => changes.filter(keep).length;
-  const reverted = count(({ commit }) => revertedAsOf(commit, day, history.byTarget));
+  const reverted = count(({ commit }) => standingReverts(commit, day, history.byTarget).length > 0);
   const evidence = count(({ evidence: state }) => state === "yes");
   const media = count(({ mediaEvidence }) => mediaEvidence);
   const rate = (n: number) => summaryRate(n, changes.length, minSample);
@@ -247,7 +238,7 @@ function measuredRow(history: History, first: string, day: string, minSample: nu
 }
 
 /** The columns git cannot fill: null until a GitHub snapshot fills them. */
-const UNMEASURED = {
+export const UNMEASURED = {
   ci_runs: null,
   ci_flaky_runs: null,
   flake_rate: null,
@@ -311,17 +302,25 @@ function minutesColumns(
   };
 }
 
+/** What the rows read from the history of two files, independent of the window. */
+export interface FileHistories {
+  /** The changes of `.aletha/baseline.json`, oldest first. */
+  readonly baselines?: readonly BaselinePoint[];
+  readonly corrections?: QueueHistory;
+}
+
 /**
  * The summary of `rows` (the per-change rows of a first-parent history, any order): one row per
  * day from `until − days + 1` to `until`, oldest first, each over the `window` UTC days ending
  * with it. Changes merged after a day never count for it. `ci` (from a GitHub snapshot) fills the
- * flake-rate, lead-time and CI-minutes columns. Baselines are oldest first, independent of the window.
+ * flake-rate, lead-time, CI-minutes and trust columns, `files` the
+ * baseline and correction columns.
  */
 export function summaryRows(
   rows: readonly ChangeRow[],
   spec: SummarySpec,
   ci: CiData | null = null,
-  baselines: readonly BaselinePoint[] = [],
+  { baselines = [], corrections }: FileHistories = {},
 ): SummaryRow[] {
   const history: History = {
     rows,
@@ -341,12 +340,14 @@ export function summaryRows(
       ...leadTimeColumns(history, ci, { first, day: date }, spec.minSample),
       ...minutesColumns(ci, { first, day: date }, measured.changes, spec.minSample),
       baseline_violations: baselineAtDay(baselines, date),
+      ...windowTrust(history, ci, { first, day: date }, spec.minSample),
+      ...windowCorrections(corrections ?? null, first, date),
     };
   });
 }
 
 /** The CSV cell of `column` in `row`: empty for null, fixed decimals for rates. */
-function cell(row: SummaryRow, column: SummaryColumn): string {
+export function cell(row: SummaryRow, column: SummaryColumn): string {
   const value = row[column];
   if (value === null) return "";
   if (typeof value === "string") return value;
@@ -379,158 +380,4 @@ export function summaryJson(
   );
   const document = { schema, ref, min_sample: spec.minSample, rows: ordered };
   return `${JSON.stringify(document, null, 2)}\n`;
-}
-
-/** The columns git cannot fill. */
-type GroupColumn = keyof typeof UNMEASURED;
-
-/** The groups of columns git cannot fill, with why; one `not measured:` line each while empty. */
-const SUMMARY_UNMEASURED_GROUPS: readonly {
-  readonly name: string;
-  readonly columns: readonly GroupColumn[];
-  readonly why: string;
-}[] = [
-  {
-    name: "flake rate",
-    columns: ["ci_runs", "ci_flaky_runs", "flake_rate"],
-    why: "needs a GitHub snapshot",
-  },
-  {
-    name: "lead time",
-    columns: ["lead_time_n", "lead_time_p50_hours", "lead_time_p90_hours"],
-    why: "needs a GitHub snapshot",
-  },
-  {
-    name: "CI minutes",
-    columns: ["ci_minutes", "ci_minutes_per_change"],
-    why: "needs a GitHub snapshot",
-  },
-];
-
-/** What a snapshot covers (its first and last UTC day) and its runs. */
-type Coverage = Pick<CiData, "since" | "until" | "runs" | "jobData">;
-
-/** The first day of `row`'s window. */
-const windowFirst = (row: SummaryRow, spec: SummarySpec) =>
-  addDays(row.date, 1 - (row.window_days ?? spec.window));
-
-/**
- * The flake-rate line of `row` computed with a snapshot covering `ci`: the rate with its fraction
- * of CI attempts, `-` and why, or why the snapshot cannot measure the window.
- */
-function flakeLine(row: SummaryRow, spec: SummarySpec, ci: Coverage): string {
-  if (row.ci_runs === null || row.ci_flaky_runs === null) {
-    const why = ciGap(ci, windowFirst(row, spec), row.date) ?? "needs a GitHub snapshot";
-    return `  not measured: flake rate (${why})`;
-  }
-  const fraction = `${String(row.ci_flaky_runs)} of ${String(row.ci_runs)} CI attempts`;
-  if (row.flake_rate !== null) return `  flake rate ${row.flake_rate.toFixed(4)} (${fraction})`;
-  const why =
-    row.ci_runs === 0
-      ? "no CI attempts in the window"
-      : `below the minimum sample of ${String(spec.minSample)} CI attempts`;
-  return `  flake rate - (${fraction}: ${why})`;
-}
-
-/**
- * The lead-time line of `row` computed with a snapshot covering `ci`: p50 and p90 with the changes
- * that have a lead time out of all changes, `-` and why, or why the snapshot cannot measure the
- * window.
- */
-function leadTimeLine(row: SummaryRow, spec: SummarySpec, ci: Coverage): string {
-  if (row.lead_time_n === null) {
-    const why = ciGap(ci, windowFirst(row, spec), row.date) ?? "needs a GitHub snapshot";
-    return `  not measured: lead time (${why})`;
-  }
-  const fraction = `${String(row.lead_time_n)} of ${String(row.changes)} changes`;
-  if (row.lead_time_p50_hours !== null && row.lead_time_p90_hours !== null) {
-    const p50 = cell(row, "lead_time_p50_hours");
-    return `  lead time p50 ${p50} h, p90 ${cell(row, "lead_time_p90_hours")} h (${fraction})`;
-  }
-  const why =
-    row.lead_time_n > 0
-      ? `below the minimum sample of ${String(spec.minSample)} changes`
-      : row.changes === 0
-        ? "no changes in the window"
-        : "no change in the window has a lead time";
-  return `  lead time - (${fraction}: ${why})`;
-}
-
-/**
- * The CI-minutes line of `row` computed with a snapshot covering `ci`: the window's runner minutes
- * and those per change with the change count, `-` and why, or why they are not measured.
- */
-function minutesLine(row: SummaryRow, spec: SummarySpec, ci: Coverage): string {
-  if (row.ci_minutes === null) {
-    const why = ciMinutesGap(ci, windowFirst(row, spec), row.date) ?? "needs a GitHub snapshot";
-    return `  not measured: CI minutes (${why})`;
-  }
-  const total = `  CI minutes ${cell(row, "ci_minutes")}`;
-  const changes = `${String(row.changes)} changes`;
-  if (row.ci_minutes_per_change !== null) {
-    return `${total}, per change ${cell(row, "ci_minutes_per_change")} (${changes})`;
-  }
-  const why =
-    row.changes === 0
-      ? "no changes in the window"
-      : `below the minimum sample of ${String(spec.minSample)} changes`;
-  return `${total}, per change - (${changes}: ${why})`;
-}
-
-/** The text line of each group a GitHub snapshot fills, by group name. */
-const SNAPSHOT_LINES: Readonly<
-  Record<string, (row: SummaryRow, spec: SummarySpec, ci: Coverage) => string>
-> = { "flake rate": flakeLine, "lead time": leadTimeLine, "CI minutes": minutesLine };
-
-/** The lines of each column group git cannot fill: `not measured:` and why, or their values. */
-function groupLines(row: SummaryRow, spec: SummarySpec, ci: Coverage | null): string[][] {
-  return SUMMARY_UNMEASURED_GROUPS.map((group) => {
-    const line = ci === null ? undefined : SNAPSHOT_LINES[group.name];
-    if (ci !== null && line !== undefined) return [line(row, spec, ci)];
-    if (group.columns.every((column) => row[column] === null)) {
-      return [`  not measured: ${group.name} (${group.why})`];
-    }
-    return group.columns.map((column) => `  ${column} ${cell(row, column) || "-"}`);
-  });
-}
-
-/** The lines of one row; a rate reads `<label> 0.9859 (70 of 71)`, an empty one `-` and why. */
-function rowLines(row: SummaryRow, spec: SummarySpec, ci: Coverage | null): string[] {
-  const days = row.window_days ?? spec.window;
-  const why =
-    row.changes === 0
-      ? "no changes in the window"
-      : `below the minimum sample of ${String(spec.minSample)} changes`;
-  const rateLine = (label: string, rate: number | null, numerator: number | null) => {
-    const fraction = `${String(numerator)} of ${String(row.changes)}`;
-    return rate === null
-      ? `  ${label} - (${fraction}: ${why})`
-      : `  ${label} ${rate.toFixed(4)} (${fraction})`;
-  };
-  const [flake = [], ...others] = groupLines(row, spec, ci);
-  return [
-    `${row.date}: ${String(days)} ${days === 1 ? "day" : "days"}, ${addDays(row.date, 1 - days)} to ${row.date}`,
-    `  changes ${String(row.changes)}`,
-    rateLine("revert rate", row.revert_rate, row.reverted),
-    `  unresolved reverts ${String(row.reverts_unresolved)}`,
-    rateLine("evidence share", row.evidence_share, row.evidence_changes),
-    rateLine("media evidence share", row.media_evidence_share, row.media_evidence_changes),
-    ...flake,
-    windowRoundsLine(row, row.changes ?? 0, spec.minSample),
-    ...others.flat(),
-    windowTokensLine(row, row.changes ?? 0, spec.minSample),
-    baselineLine(row.date, row.baseline_violations),
-  ];
-}
-
-/**
- * `aletha metrics summary --format text`: a block per row, oldest first, blank-line separated.
- * `ci`, the coverage of the GitHub snapshot the rows were computed with, words the flake rate.
- */
-export function summaryText(
-  rows: readonly SummaryRow[],
-  spec: SummarySpec,
-  ci: Coverage | null = null,
-): string {
-  return `${rows.map((row) => rowLines(row, spec, ci).join("\n")).join("\n\n")}\n`;
 }

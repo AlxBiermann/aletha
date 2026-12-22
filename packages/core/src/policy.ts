@@ -31,13 +31,42 @@ const MAX_OVERRIDE_DAYS = 14;
 const DAY_MS = 86_400_000;
 const isoDate = z.iso.date();
 
+/** The highest maturity level of the table in `level-table.ts`; the lowest is 0. */
+const MAX_LEVEL = 4;
+
+/**
+ * `rule` of an override that puts a maturity level in force (`effectiveLevel`): `level:<n>`. Any
+ * other rule is free text; one that starts with `level:` and names no level is refused, or a typo
+ * would override nothing without a word.
+ */
+const LEVEL_RULE = /^level:([0-4])$/;
+
+/** The level the override rule `rule` puts in force; null for a rule about something else. */
+export function overrideLevel(rule: string): number | null {
+  const level = LEVEL_RULE.exec(rule)?.[1];
+  return level === undefined ? null : Number(level);
+}
+
+/** The maturity level the tech lead confirmed (K-1), who did and on which day. */
+const confirmedLevel = z.object({
+  confirmed: z.number().int().min(0).max(MAX_LEVEL),
+  confirmedBy: z.string().min(1),
+  confirmedAt: isoDate,
+});
+
 /**
  * One dated override of a rule (`overrides` in `.aletha/policy.json`): what it overrides, who
  * granted it, when, until when, why, and where the procedure that replaces the rule is written.
  */
 const overrideEntry = z
   .object({
-    rule: z.string().min(1),
+    rule: z
+      .string()
+      .min(1)
+      .refine(
+        (rule) => !rule.startsWith("level:") || overrideLevel(rule) !== null,
+        `expected level:<n> with a level from 0 to ${String(MAX_LEVEL)}`,
+      ),
     grantedBy: z.string().min(1),
     grantedAt: isoDate,
     until: isoDate,
@@ -140,6 +169,8 @@ const policySchema = z
     }),
     // Dated overrides of a rule, each with an end date (#356); `autoMerge.override` predates them.
     overrides: z.array(overrideEntry).optional(),
+    // The confirmed maturity level (#1209); absent means no level is confirmed.
+    level: confirmedLevel.optional(),
     // Where `aletha hook stop` records the token usage of ticket sessions (#256, #635): in the
     // ticket's evidence bundle, committed with it ("commit", also when the key is absent), or only
     // on this machine under `.aletha/.cache/usage/` ("local", the owner's opt-out).
@@ -190,9 +221,9 @@ export class PolicyError extends Error {
   }
 }
 
-// Unlike schema paths, unknown keys come from the policy. Keep each diagnostic on one line.
-function printableKey(key: string): string {
-  return key.replace(
+/** `text` of a policy with its control characters escaped, so it stays on the line it is printed on. */
+export function printable(text: string): string {
+  return text.replace(
     /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/gu,
     (char) => `\\u{${(char.codePointAt(0) ?? 0).toString(16)}}`,
   );
@@ -205,8 +236,9 @@ export function parsePolicy(input: unknown): Policy {
   throw new PolicyError(
     result.error.issues.flatMap((issue) => {
       const path = issue.path.map(String);
+      // Unlike schema paths, unknown keys come from the policy.
       if (issue.code === "unrecognized_keys") {
-        return issue.keys.map((key) => `${[...path, printableKey(key)].join(".")}: unknown key`);
+        return issue.keys.map((key) => `${[...path, printable(key)].join(".")}: unknown key`);
       }
       return `${path.length === 0 ? "(root)" : path.join(".")}: ${issue.message}`;
     }),

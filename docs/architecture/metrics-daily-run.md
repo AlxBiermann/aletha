@@ -1,5 +1,8 @@
 # Daily metrics run
 
+This repository's own run, and at the end [the run of another repository](#the-run-of-another-repository),
+which the product renders.
+
 `.github/workflows/metrics.yml` (job `metrics`, protected) is PRD K-2's daily update with CSV
 export for this repository. Once a day (`cron: "37 5 * * *"`, after `ruleset-drift`) and by hand
 (`gh workflow run metrics`) it writes the K-2 CSVs of `main` and keeps them as the run's artifact.
@@ -69,3 +72,33 @@ Nothing is committed: a daily commit to `main` would need a PR and a merge every
   and only in the fetch step's `env`, the checkout, concurrency, time limit, cache keys and the
   artifact, and runs the check step's script on good and on wrong files. The workflow runs only
   after merge, so these are how a change to it is judged.
+
+## The run of another repository
+
+`aletha metrics workflow --cli "<command line>" [--install "<command>"]` (#1210) prints the workflow a
+repository saves as `.github/workflows/aletha-metrics.yml`. `renderMetricsWorkflow({ cli, install })`
+in `packages/core/src/metrics-workflow.ts` is pure and shares pins, steps and refusals with
+`renderGateWorkflow` ([gate-workflow.md](gate-workflow.md)): a blank input, one with a character
+outside printable ASCII or `${{`, and an `--install` that leaves lifecycle scripts on are refused.
+`aletha init` prints the command as a next step on a repository with GitHub Actions while the file is
+missing; it writes no second workflow by itself.
+
+- **Same safety as here**: triggers `schedule` and `workflow_dispatch` only; the job runs only on the
+  default branch (`schedule` never runs elsewhere, a run started by hand elsewhere is skipped);
+  `contents: read`, `actions: read`, `pull-requests: read` and nothing that writes; the token in the
+  `env` of the fetch step only; actions pinned by the SHAs this repository uses; no `${{ }}` in a
+  script.
+- **Same result**: 30 daily rows (`summary.csv`, `summary.json` pinned to the CLI's latest schema at
+  rendering) and `changes.csv`, one artifact kept 90 days, the latest row in the job summary. The
+  rows end the day before the snapshot was fetched.
+- **Rate limit**: the wrapper `tools/ci/metrics-fetch.mjs` is this repository's; the product has its
+  verdict in the CLI. `metrics fetch --allow-rate-limit` exits 0 when GitHub's rate limit stopped the
+  fetch and prints `::warning::metrics fetch stopped at the rate limit: …`; everything else, a stop at
+  `--max-calls` among it, fails as before.
+  Under the flag a stop also leaves a snapshot at `--out` that reaches further back in place, as the
+  wrapper does, unless that one is two or more days old. A repository above 1000 workflow runs in 60
+  days can need more than one daily run until its first complete snapshot.
+- **Not carried over**: the rendered run has no header check: the CLI that writes the files is the one
+  that defines them.
+- **Tests**: `packages/cli/src/metrics/workflow.test.ts` reads the rendering as data with Stage 0's
+  workflow reader and has bash parse its scripts; `fetch-rate-limit.test.ts` covers the flag.

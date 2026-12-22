@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { isIsoDate } from "./correction.ts";
+import { AUTHOR_KINDS } from "./github-actor.ts";
 
 /** The `schema` version of the snapshot `aletha metrics fetch` writes. */
 export const GITHUB_SNAPSHOT_SCHEMA = 1;
@@ -18,6 +19,25 @@ export const commitSha = z
   .string()
   .regex(/^[0-9a-f]{40}$/, "must be a commit SHA of 40 lowercase hex digits");
 
+/**
+ * What an approval rests on: `evidence` when the reviewer looked at the proofs instead of the diff
+ * (`EVIDENCE_REVIEW_MARKER`), else `diff`.
+ */
+const APPROVAL_KINDS = ["evidence", "diff"] as const;
+
+/** One approval by a person who is not the pull request's author; never who or what they wrote. */
+const approvalSchema = z.strictObject({
+  state: z.literal("APPROVED"),
+  submittedAt: timestamp,
+  kind: z.enum(APPROVAL_KINDS),
+});
+
+/** Who merged a pull request, as a kind, and the human approvals it got, oldest first. */
+const pullReviewSchema = z.strictObject({
+  mergedBy: z.enum(AUTHOR_KINDS),
+  approvals: z.array(approvalSchema),
+});
+
 const pullSchema = z.strictObject({
   number: z.number().int().positive(),
   headRefName: z.string().min(1),
@@ -26,6 +46,8 @@ const pullSchema = z.strictObject({
   mergedAt: timestamp,
   mergeCommit: commitSha.nullable(),
   firstCommitAt: timestamp.nullable(),
+  // Optional: absent from a snapshot written before reviews were fetched.
+  review: pullReviewSchema.optional(),
 });
 
 /** A job of an attempt: when it started and when it completed, both set (a finished run). */
@@ -125,6 +147,8 @@ const snapshotSchema = z.strictObject({
 export type GithubSnapshot = z.infer<typeof snapshotSchema>;
 /** A merged PR of the snapshot. */
 export type SnapshotPull = z.infer<typeof pullSchema>;
+/** How a merged PR of the snapshot was reviewed and merged. */
+export type PullReview = z.infer<typeof pullReviewSchema>;
 /** A workflow run of the snapshot, with every attempt. */
 export type SnapshotRun = z.infer<typeof runSchema>;
 /** One attempt of a workflow run. */
@@ -206,6 +230,14 @@ function canonicalAttempt({ attempt, conclusion, startedAt, jobs }: SnapshotAtte
   return { attempt, conclusion, startedAt, ...(keyed === undefined ? {} : { jobs: keyed }) };
 }
 
+/** `review` with its keys in schema order, approvals by time, then kind. */
+function canonicalReview({ mergedBy, approvals }: PullReview): PullReview {
+  const keyed = approvals.map(({ state, submittedAt, kind }) => ({ state, submittedAt, kind }));
+  const order = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+  keyed.sort((a, b) => order(a.submittedAt, b.submittedAt) || order(a.kind, b.kind));
+  return { mergedBy, approvals: keyed };
+}
+
 /** `required` with its keys in schema order, each check once, by name, then source, then app. */
 function canonicalRequired({ branch, checks, unread }: RequiredChecks) {
   const keyed = checks.map(({ context, integrationId, source }) => ({
@@ -246,6 +278,7 @@ export function serializeGithubSnapshot(data: CollectedData): string {
         mergedAt: pull.mergedAt,
         mergeCommit: pull.mergeCommit,
         firstCommitAt: pull.firstCommitAt,
+        ...(pull.review === undefined ? {} : { review: canonicalReview(pull.review) }),
       })),
     runs: [...data.runs]
       .sort((a, b) => a.id - b.id)

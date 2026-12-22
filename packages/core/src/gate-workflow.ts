@@ -20,7 +20,7 @@ interface GateWorkflowOptions {
   readonly rootEntries?: readonly string[] | undefined;
 }
 
-/** The inputs cannot be rendered; `issues` holds one `<key>: <message>` line per problem. */
+/** The inputs of a rendered workflow cannot be used; `issues` holds one `<key>: <message>` line per problem. */
 export class GateWorkflowError extends Error {
   readonly issues: readonly string[];
 
@@ -35,7 +35,7 @@ export class GateWorkflowError extends Error {
 // user here: v8.0.2 is the release paired with `upload-artifact` v7.0.2.
 const CHECKOUT = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1";
 const SETUP_NODE = "actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0";
-const UPLOAD = "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2";
+export const UPLOAD = "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2";
 const DOWNLOAD = "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2";
 const RESULTS = '"$RUNNER_TEMP/aletha-gate.json"';
 // `publish` unpacks the artifact into a directory of its own: whatever `judge` uploaded under
@@ -71,7 +71,7 @@ const NOT_PRINTABLE_ASCII = /[^\x20-\x7e]/;
 const PLAIN_START = /^(?:[A-Za-z_/$]|\.\.?\/)/;
 
 /** The refusal lines for one input. */
-function problems(key: string, value: string): string[] {
+export function problems(key: string, value: string): string[] {
   const found: string[] = [];
   if (value.trim() === "") found.push(`${key}: must not be blank`);
   const odd = NOT_PRINTABLE_ASCII.exec(value);
@@ -89,13 +89,13 @@ function problems(key: string, value: string): string[] {
  * `text` (printable ASCII) as a one-line YAML scalar: plain when YAML reads it back unchanged,
  * else single-quoted, so no part of a command becomes a comment, a mapping or another type.
  */
-function yamlScalar(text: string): string {
+export function yamlScalar(text: string): string {
   const plain =
     PLAIN_START.test(text) && !text.includes(": ") && !text.includes(" #") && !/[: ]$/.test(text);
   return plain ? text : `'${text.replaceAll("'", "''")}'`;
 }
 
-function checkout(name: string, lines: readonly string[]): string[] {
+export function checkout(name: string, lines: readonly string[]): string[] {
   return [`      - name: ${name}`, `        uses: ${CHECKOUT}`, "        with:", ...lines];
 }
 
@@ -109,7 +109,11 @@ function installStep(install: string | undefined, directory: string): string[] {
   ];
 }
 
-const NODE_STEP = [`      - uses: ${SETUP_NODE}`, "        with:", "          node-version: 24"];
+export const NODE_STEP = [
+  `      - uses: ${SETUP_NODE}`,
+  "        with:",
+  "          node-version: 24",
+];
 
 const BASE_CHECKOUT = [
   "          ref: ${{ github.event.repository.default_branch }}",
@@ -435,12 +439,15 @@ function publishJob(cli: string, install: string | undefined): string[] {
   ];
 }
 
-/** The refusal lines for the install command: those of any input, and lifecycle scripts off. */
-function installProblems(install: string): string[] {
+/**
+ * The refusal lines for the install command: those of any input, and lifecycle scripts off, for the
+ * reason `why`.
+ */
+export function installProblems(install: string, why: string): string[] {
   const found = problems("install", install);
   if (install.trim() !== "" && !SCRIPTS_OFF.test(install)) {
     found.push(
-      "install: must switch lifecycle scripts off (--ignore-scripts, or --mode=skip-build for Yarn 2+): the judging job runs it in the pull request's tree",
+      `install: must switch lifecycle scripts off (--ignore-scripts, or --mode=skip-build for Yarn 2+): ${why}`,
     );
   }
   return found;
@@ -456,7 +463,9 @@ export function renderGateWorkflow(options: GateWorkflowOptions): string {
   const { cli, install, buildTools = [], rootEntries = [] } = options;
   const issues = [
     ...problems("cli", cli),
-    ...(install === undefined ? [] : installProblems(install)),
+    ...(install === undefined
+      ? []
+      : installProblems(install, "the judging job runs it in the pull request's tree")),
     ...buildToolProblems(buildTools),
   ];
   if (issues.length > 0) throw new GateWorkflowError(issues);
