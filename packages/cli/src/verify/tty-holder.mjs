@@ -62,7 +62,7 @@ function screen() {
   );
   return {
     lines: lines.map((line) => line.trimEnd()),
-    cursor: { row: active.cursorY + 1, column: active.cursorX + 1 },
+    cursor: { row: active.cursorY + 1, column: Math.min(active.cursorX + 1, terminal.cols) },
     cols: terminal.cols,
     rows: terminal.rows,
     alternate: active.type === "alternate",

@@ -73,10 +73,14 @@ function noTerminal(reply: { script?: number | null; errors?: string } | undefin
  */
 export async function startHolder(out: string, start: TtyCommand, cliDir: string): Promise<void> {
   const cwd = process.cwd();
+  const holderFile = join(cliDir, HOLDER);
+  if (!existsSync(holderFile)) {
+    throw new DriveError(`this build of aletha has no ${HOLDER}; use the npm package aletha`);
+  }
   const xterm = findXterm(cwd, cliDir);
   makeOutDir(out);
   const spec = { ...start, cwd, xterm, idleMs: IDLE_TIMEOUT_MS };
-  const holder = spawn(NODE, [join(cliDir, HOLDER), JSON.stringify(spec)], {
+  const holder = spawn(NODE, [holderFile, JSON.stringify(spec)], {
     cwd: out,
     detached: true,
     env: terminalEnvironment(process.env),
