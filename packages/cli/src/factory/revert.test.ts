@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { auditText, changeRows, parseAuditLog } from "@aletha/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { readFirstParentLog } from "../metrics/index.ts";
-import { factoryRepo, factoryScene, githubStub } from "../testing/index.ts";
+import { factoryRepo, factoryScene, githubStub, initScratchGit } from "../testing/index.ts";
 import { reported } from "./config.ts";
 import { runRevert } from "./revert.ts";
 import type { RevertOptions } from "./revert.ts";
@@ -24,7 +24,7 @@ function mainLine(files: Record<string, string> = { "src/part-1.ts": "broken\n" 
   const remote = tempDir();
   const git = (cwd: string, ...args: string[]) =>
     gitAtTime(args, { cwd, env: run.env, at: run.context.now() });
-  git(remote, "init", "-q", "--bare", "-b", "main");
+  initScratchGit({ cwd: remote, env: run.env, bare: true, quiet: true, branch: "main" });
   git(run.cwd, "remote", "add", "origin", remote);
   const green = run.github.tip;
   run.github.statuses.set(green, [{ context: "aletha/main-line", state: "success" }]);

@@ -228,6 +228,17 @@ describe("merges nothing", () => {
     expect(run.err.join("\n")).toContain("contents: write");
   });
 
+  it("by a policy or an automations file nobody merged", async () => {
+    for (const file of [".aletha/policy.json", ".aletha/automations.json"]) {
+      const run = scene();
+      run.github.add(stubPull(7));
+      writeFileSync(join(run.cwd, file), `${JSON.stringify(factoryPolicy)}\n`);
+      expect(await merge(run)).toBe(1);
+      expect(run.err).toEqual([expect.stringContaining("only merged rules count")]);
+      expect(run.github.writes).toEqual([]);
+    }
+  });
+
   it("from a checkout that is not the default branch's tip", async () => {
     const run = scene();
     run.github.add(stubPull(7));
@@ -297,6 +308,25 @@ describe("disarms", () => {
     run.github.faults.set(`PUT contents/${LOG}`, () => ({ status: 403, json: { message: "no" } }));
     expect(await merge(run)).toBe(1);
     expect(run.github.pull(9).armed).toBe(false);
+  });
+
+  it("the next one too when GitHub does not disarm the first, and exits 1", async () => {
+    for (const fault of [
+      { status: 200, json: { errors: [{ message: "Can't disable auto-merge" }] } },
+      null,
+    ]) {
+      const run = scene({ snapshot: null });
+      run.github.audit?.set(LOG, earlier("arm", "#8") + earlier("arm", "#9"));
+      run.github.add(stubPull(8, armed), stubPull(9, armed));
+      run.github.faults.set("disable", () => {
+        run.github.faults.delete("disable");
+        return fault;
+      });
+      expect(await merge(run)).toBe(1);
+      expect([run.github.pull(8).armed, run.github.pull(9).armed]).toEqual([true, false]);
+      expect(run.github.log().slice(2)).toEqual(["merge disarm #8 failed", "merge disarm #9 done"]);
+      expect(run.err[0]).toContain("factory merge: #8 may still be armed");
+    }
   });
 
   it("never what a person armed, nor again what it disarmed", async () => {

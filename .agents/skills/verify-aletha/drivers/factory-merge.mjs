@@ -89,6 +89,13 @@ export default async function drive() {
 
     writeFileSync(join(cwd, ".aletha/automations.json"), "{");
     await stub.run(cwd, {
+      label: "rules nobody merged are not judged by",
+      args: MERGE,
+      exit: 1,
+      includes: ["differs from the checked-out commit; only merged rules count"],
+    });
+    commitFiles(["break the file"], {}, place);
+    await stub.run(cwd, {
       label: "an automations file that cannot be read is a refusal, never off",
       args: MERGE,
       exit: 1,

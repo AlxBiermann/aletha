@@ -5,7 +5,7 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { DEMOTION_LABEL, FACTORY_WORKFLOWS, automation, isDemotionNotice } from "@aletha/core";
 import type { MergeReason } from "@aletha/core";
-import { acting, actorOf, isRefusal, record } from "./act.ts";
+import { acting, actorOf, disarmed, isRefusal, record } from "./act.ts";
 import type { Acted, Actor } from "./act.ts";
 import { readAudit } from "./audit.ts";
 import type { RemoteOptions } from "./audit.ts";
@@ -15,7 +15,7 @@ import { findIssue } from "./issue.ts";
 import { readLevel } from "./judged-level.ts";
 import { judgePull, ownArming } from "./merge-input.ts";
 import type { JudgedPull, Rules } from "./merge-input.ts";
-import { READY, arm, disarm, dispatchWorkflow, logLine, mergePull, openPulls } from "./remote.ts";
+import { READY, arm, dispatchWorkflow, logLine, mergePull, openPulls } from "./remote.ts";
 
 export interface MergeOptions extends RemoteOptions {
   readonly pr?: number | undefined;
@@ -31,8 +31,8 @@ interface Run {
   readonly options: MergeOptions;
   /** The checkout, then the merge commit of this run's own last merge. */
   tip: string;
-  /** A merge whose post-merge run did not start. */
-  unwatched: boolean;
+  /** What was not done although it should have been; exit 1. */
+  readonly problems: string[];
 }
 
 const texts = (reasons: readonly MergeReason[]) => reasons.map(({ text }) => text).join("; ");
@@ -50,15 +50,14 @@ function startsPostMerge({ actor, rules, options }: Run): boolean {
 }
 
 async function startPostMerge(run: Run, branch: string): Promise<void> {
-  const { context, target } = run.actor;
   const { path } = FACTORY_WORKFLOWS.revert;
   if (!startsPostMerge(run)) return;
   try {
-    await dispatchWorkflow(target, path, branch);
+    await dispatchWorkflow(run.actor.target, path, branch);
   } catch (error) {
     if (!isRefusal(error)) throw error;
-    run.unwatched = true;
-    for (const line of error.lines) context.error(logLine(line));
+    const [why = ""] = error.lines;
+    run.problems.push(`the post-merge run did not start; start it by hand: ${why}`);
   }
 }
 
@@ -126,22 +125,18 @@ async function allowed(run: Run, judged: JudgedPull): Promise<string> {
   return next === "merge" ? mergeNow(run, judged) : armNow(run, judged);
 }
 
-/**
- * Switches off an auto-merge this automation armed. The one act whose line comes after it: a log
- * that cannot be written must not keep a merge armed that nobody allows any more.
- */
+/** Says why not, and switches off the auto-merge when this automation armed it. */
 async function refused(run: Run, { pull, decision }: JudgedPull): Promise<string> {
   const { actor, options } = run;
-  const subject = `#${String(pull.number)}`;
-  const line = `wait ${subject}: ${texts(decision.reasons)}`;
+  const line = `wait #${String(pull.number)}: ${texts(decision.reasons)}`;
   if (!pull.armed || ownArming(await readAudit(actor.target, now(actor)), pull.number) === null) {
     return line;
   }
   if (options.dryRun === true) return `${line}; dry run, would disarm it`;
-  await disarm(actor.target, pull.id);
-  const act = { action: "disarm" as const, subject, head: pull.head };
-  await record(actor, act, "done", `no longer qualifies: ${codes(decision.reasons)}`);
-  return `${line}; disarmed`;
+  const problem = await disarmed(actor, pull, `no longer qualifies: ${codes(decision.reasons)}`);
+  if (problem === null) return `${line}; disarmed`;
+  run.problems.push(`#${String(pull.number)} may still be armed: ${problem}`);
+  return `${line}; not disarmed`;
 }
 
 /** The pull requests to judge, armed ones first: they can merge at any moment. */
@@ -168,7 +163,7 @@ export async function runMerge(options: MergeOptions, context: FactoryContext): 
     rules: { policy, automations, read, on, demotionIssue: issue?.number ?? null },
     options,
     tip: headCommit(context.cwd, context.env),
-    unwatched: false,
+    problems: [],
   };
   const numbers = await numbersOf(run);
   if (numbers.length === 0) context.log("no open pull request");
@@ -177,7 +172,6 @@ export async function runMerge(options: MergeOptions, context: FactoryContext): 
     const line = await (judged.decision.merge ? allowed(run, judged) : refused(run, judged));
     context.log(logLine(line));
   }
-  if (run.unwatched)
-    context.error("factory merge: the post-merge run did not start; start it by hand");
-  return run.unwatched ? 1 : 0;
+  for (const problem of run.problems) context.error(logLine(`factory merge: ${problem}`));
+  return run.problems.length === 0 ? 0 : 1;
 }

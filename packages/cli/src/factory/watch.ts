@@ -13,7 +13,7 @@ import {
 } from "@aletha/core";
 import type { DemotionCause, OpenPull } from "@aletha/core";
 import { readFirstParentLog } from "../metrics/index.ts";
-import { acting, actorOf, isRefusal, record } from "./act.ts";
+import { acting, actorOf, disarmed } from "./act.ts";
 import type { Actor } from "./act.ts";
 import type { RemoteOptions } from "./audit.ts";
 import { FactoryFailure, headCommit, readAutomations } from "./config.ts";
@@ -21,7 +21,7 @@ import type { FactoryContext } from "./config.ts";
 import { comment, editIssue, findIssue, notify } from "./issue.ts";
 import { readLevel } from "./judged-level.ts";
 import type { LevelRead } from "./judged-level.ts";
-import { disarm, logLine, openPulls } from "./remote.ts";
+import { logLine, openPulls } from "./remote.ts";
 
 export interface WatchOptions extends RemoteOptions {
   readonly github: string;
@@ -59,29 +59,18 @@ function causeOf({ actor, read, commit }: Watch, why: string): DemotionCause {
   };
 }
 
-/**
- * Disarms `pull`, then writes the line: a log that cannot be written must not keep a merge armed. A
- * pull request GitHub refuses to disarm (merged meanwhile, say) keeps no other one armed.
- */
-async function disarmed({ actor, dryRun }: Watch, pull: OpenPull, why: string): Promise<boolean> {
-  const { context, target } = actor;
+/** Disarms `pull` and prints it; whether nothing of it is left armed. */
+async function switchedOff({ actor, dryRun }: Watch, pull: OpenPull, why: string) {
+  const { context } = actor;
   const subject = `#${String(pull.number)}`;
   if (dryRun) {
     context.log(`disarm ${subject}: dry run`);
     return true;
   }
-  const act = { action: "disarm" as const, subject, head: pull.head };
-  try {
-    await disarm(target, pull.id);
-  } catch (error) {
-    if (!isRefusal(error)) throw error;
-    context.error(logLine(`disarm ${subject}: ${error.lines[0] ?? "refused"}`));
-    await record(actor, act, "failed", `GitHub refused it with ${String(error.status)}`);
-    return false;
-  }
-  await record(actor, act, "done", why);
-  context.log(`disarm ${subject}: ${logLine(why)}`);
-  return true;
+  const problem = await disarmed(actor, pull, why);
+  if (problem === null) context.log(`disarm ${subject}: ${why}`);
+  else context.error(logLine(`disarm ${subject}: ${problem}`));
+  return problem === null;
 }
 
 /** Disarms every armed pull request, then opens or updates the issue. */
@@ -92,7 +81,7 @@ async function switchOff(watch: Watch, reason: { code: string; text: string }): 
   for (const pull of (await openPulls(target)).filter(({ armed }) => armed)) {
     // The text can name who confirmed a level: the log gets Aletha's own words only.
     const why = reason.code === "demoted" ? "the demotion rule holds" : "level 3 is not in force";
-    if (!(await disarmed(watch, pull, why))) failed += 1;
+    if (!(await switchedOff(watch, pull, why))) failed += 1;
   }
   context.log(logLine(`auto-merge is off: ${reason.text}`));
   if (dryRun) {

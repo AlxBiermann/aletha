@@ -265,6 +265,8 @@ It merges only with no reason against it, and names every reason. What was not r
 
   **Names are a heuristic.** Auth code in `src/sessions/` is not found: add the path to `protectedPaths`.
 
+- **A check is believed by its name and App.** Whoever holds a token that may write checks can report one, as
+  everywhere on GitHub; let the ruleset name the App.
 - **Who opened it** does not matter: the paths and the checks decide, for a person's pull request too.
 - **Switching it on** needs `autoMerge.enabled` and either the confirmed level 3 or an override
   ([init-policy.md](init-policy.md)), and `merge` in the automations file. Both files need a person.
@@ -274,7 +276,8 @@ It merges only with no reason against it, and names every reason. What was not r
 `aletha factory merge [--pr <n>] [--dry-run]` judges the open pull requests one at a time, armed ones first,
 and prints `merge #<n>` or `wait #<n>: <reasons>`.
 
-- **The rules are the default branch's.** The checkout has to be its tip; after a merge of its own the run
+- **The rules are the default branch's.** The policy and the automations file have to be those of the checked-out
+  commit, and that has to be the branch's tip; after a merge of its own the run
   goes on from that merge commit. When someone else merged meanwhile, everything waits for the next run.
 - **The level** is today's (`levelNow` in `packages/cli/src/level/level.ts`), from a `metrics fetch` snapshot
   at most two days old. The numbers are those of the last whole day of the snapshot; reverts, a
@@ -322,7 +325,8 @@ A person decides, and gets every reason, when the change is a revert, was pushed
 touches a protected or never automatic path (a reverted migration can lose data); when a later change
 touched the same files; when two reverts were merged in the last 24 hours already, so the third of a day
 is not automatic; for a flake; for a commit that was not measured; and when no green commit is known, so
-also for the first merges after switching it on. Nothing is reverted when a later commit is green.
+also for the first merges after switching it on. A path outside `agentPaths` alone is no such reason: the
+revert puts back what a person approved before. Nothing is reverted when a later commit is green.
 
 ## The revert command
 

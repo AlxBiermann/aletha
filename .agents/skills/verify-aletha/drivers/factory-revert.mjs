@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { GithubStub, stubPull } from "../../../../fixtures/factory/github-stub.ts";
 import { commitFiles, createFactoryRepo, gitAtTime } from "../../../../fixtures/factory/repo.ts";
 import { serveGithub } from "../../../../fixtures/factory/server.ts";
+import { initScratchGit } from "../../../../fixtures/git/scratch.ts";
 import { BIN, DriveFailure, ENV, makeTempDir } from "../scripts/drive.mjs";
 
 export const fixtures = ["factory/github-stub.ts", "factory/repo.ts", "factory/server.ts"];
@@ -37,8 +38,8 @@ function mainLine() {
   const now = new Date();
   const place = { cwd, env: ENV, at: now };
   createFactoryRepo({ cwd, env: ENV, now, changes: 3 });
-  const remote = join(makeTempDir(), "shop.git");
-  git(cwd, "init", "-q", "--bare", "-b", "main", remote);
+  const remote = makeTempDir();
+  initScratchGit({ cwd: remote, env: ENV, bare: true, quiet: true, branch: "main" });
   git(cwd, "remote", "add", "origin", remote);
   const github = new GithubStub(git(cwd, "rev-parse", "HEAD"));
   const land = (number, title, files) => {
