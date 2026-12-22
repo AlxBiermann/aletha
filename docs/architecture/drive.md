@@ -110,8 +110,8 @@ stderr and answers the Chrome DevTools Protocol (CDP) on that port.
    `playwright cli attach --cdp=<socket> --idle-timeout=900000`, where `<socket>` is the `ws:` URL
    that step 2 checked and used, not the endpoint. Playwright never ends an attached session by
    itself; the idle timeout gives it the 15 minutes of an opened one.
-4. Runs one `run-code` that switches on focus emulation in a CDP session it leaves open, and
-   waits for the page's `load` state.
+4. Runs one `run-code` that switches on focus emulation and starts a screencast of one-pixel frames
+   in a CDP session it leaves open, and waits for the page's `load` state.
 
 The main process is not driven. What it does shows in the page and in the app's own output.
 
@@ -171,6 +171,15 @@ headless Chromium, on macOS.
   `Emulation.setFocusEmulationEnabled` on, both recorded normally in 5 of 5 runs (8 or 9 frames,
   62 to 74 KB). The emulation lasts only while the CDP session that set it stays open: after
   `detach()` on it, 0 frames and 1530 bytes again. So `attach` never detaches that session.
+- **On Linux a hidden window is not drawn at all (#1250).** Measured 2026-12-22 in a Debian 12
+  arm64 container with Electron 45.4.1 under `xvfb-run`: over raw CDP the first
+  `Page.captureScreenshot` in a window that is not shown never answered, the second one, sent after
+  it, did, the third did not again. `Emulation.setFocusEmulationEnabled`, a device metrics
+  override, `Page.bringToFront` and `fromSurface: false` changed nothing, although the page ran its
+  animation frames; the same window shown answered in 20 to 44 ms. After `Page.startScreencast`
+  every screenshot answered in 14 to 61 ms, also after 200 repaints, a reload and seconds without a
+  change. Nobody has to read or acknowledge its frames: Chromium stops sending them after the first
+  few and goes on drawing. So `attach` starts one, one pixel in size, and leaves it running.
 - **What Playwright says without the checks.** Against a port nothing listens on it prints
   `Daemon process exited with code 1` and a multi-line `connect ECONNREFUSED` object; against a
   plain HTTP server it waits 30 s and prints a multi-line `TimeoutError`. Aletha's lines for both
@@ -216,8 +225,8 @@ and `attach` waits for the window itself. A person uses a fixed port instead:
 `electron . --remote-debugging-port=9222`, then `aletha drive web attach http://127.0.0.1:9222`.
 
 **The display.** On macOS the fixture's own `--hidden` argument (`show: false`) keeps the window
-off the screen; `attach` keeps focus emulation on, so a hidden window goes on painting for video
-and trace after a screenshot. On Linux an Electron app needs a display: without `DISPLAY` the
+off the screen; `attach` keeps focus emulation and a screencast on, so a hidden window goes on
+painting for screenshots, video and trace. On Linux an Electron app needs a display: without `DISPLAY` the
 driver starts it under `xvfb-run -a`, as the `reference-electron` driver starts the smoke. Ubuntu
 24.04 and later also restrict the unprivileged user namespaces that Electron's sandbox needs; the
 `fixtures` workflow lifts that with `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`
