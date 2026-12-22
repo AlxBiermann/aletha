@@ -22,6 +22,12 @@ const UPLOAD_STEP = "Hand the results to the publishing job";
 const DOWNLOAD_STEP = "Take the results from the judging job";
 const PUBLISH_STEP = "Publish the check runs";
 const RESULTS_FILE = "${{ runner.temp }}/aletha-gate.json";
+const RESULTS_ID = "needs.gate.outputs.results-id";
+/** The whole hand-over of `publish`: this one upload, by its ID, into a directory of its own. */
+const DOWNLOAD_WITH = {
+  "artifact-ids": `\${{ ${RESULTS_ID} }}`,
+  path: "${{ runner.temp }}/aletha-gate-results",
+};
 const DEFAULT_BRANCH = "${{ github.event.repository.default_branch }}";
 const TOKEN = /\bgithub\.token\b|\bsecrets\./;
 const STATUS = /\b(?:success|failure|always|cancelled)\s*\(/;
@@ -123,11 +129,51 @@ function stepIntake(step) {
   ) {
     problems.push(`publish checks out ${JSON.stringify(step.with)}`);
   }
-  if (step.with?.cache !== undefined) {
-    problems.push(`publish restores a cache in ${JSON.stringify(step.name ?? action)}`);
-  }
   if (step.run !== undefined && step.name !== PUBLISH_STEP) {
     problems.push(`publish runs ${JSON.stringify(step.name ?? step.run)}`);
+  }
+  return problems;
+}
+
+/**
+ * No job that may write anything restores a cache: `gate-exec` runs the pull request's code and
+ * could have saved it. `actions/setup-node` caches npm by itself unless it is told not to.
+ */
+function cacheProblems(workflow) {
+  const problems = [];
+  for (const [id, job] of Object.entries(workflow.jobs)) {
+    const granted = job.permissions ?? workflow.permissions;
+    const writes = granted === "write-all" || Object.values(granted ?? {}).includes("write");
+    if (!writes) continue;
+    for (const step of job.steps ?? []) {
+      const action = String(step.uses ?? "");
+      const automatic =
+        action.startsWith("actions/setup-node@") && step.with?.["package-manager-cache"] !== "false";
+      if (action.startsWith("actions/cache") || step.with?.cache !== undefined || automatic) {
+        problems.push(`${id} restores a cache in ${JSON.stringify(step.name ?? action)}`);
+      }
+    }
+  }
+  return problems;
+}
+
+/**
+ * What crosses from `gate` to `publish`: the upload's ID as an output, and the download of that
+ * one artifact, skipped without an ID, since the action then takes every artifact of the run.
+ */
+function handOverProblems({ gate, publish }) {
+  const problems = [];
+  const upload = stepNamed(gate, UPLOAD_STEP);
+  const output = `\${{ steps.${String(upload?.id)}.outputs.artifact-id }}`;
+  if (gate.outputs?.["results-id"] !== output) {
+    problems.push(`gate's results-id is ${String(gate.outputs?.["results-id"])}`);
+  }
+  const download = stepNamed(publish, DOWNLOAD_STEP);
+  if (JSON.stringify(download?.with) !== JSON.stringify(DOWNLOAD_WITH)) {
+    problems.push(`${DOWNLOAD_STEP}: takes ${JSON.stringify(download?.with)}`);
+  }
+  if (download?.if !== `\${{ ${RESULTS_ID} != '' }}`) {
+    problems.push(`${DOWNLOAD_STEP}: runs without an ID`);
   }
   return problems;
 }
@@ -147,7 +193,7 @@ function isolationProblems(job) {
   return problems;
 }
 
-/** `publish`'s download and publishing steps are the ones the bundle's workflow has. */
+/** `publish`'s publishing step and its download action are the ones the bundle's workflow has. */
 function templateProblems(job) {
   const problems = [];
   const mine = stepNamed(job, PUBLISH_STEP);
@@ -159,9 +205,8 @@ function templateProblems(job) {
   }
   const download = stepNamed(job, DOWNLOAD_STEP);
   const expected = stepNamed(TEMPLATE.jobs.publish, DOWNLOAD_STEP);
-  const same = JSON.stringify([download?.uses, download?.with]);
-  if (same !== JSON.stringify([expected.uses, expected.with])) {
-    problems.push(`${DOWNLOAD_STEP}: differs from the step gate workflow prints`);
+  if (download?.uses !== expected.uses) {
+    problems.push(`${DOWNLOAD_STEP}: another action than gate workflow prints`);
   }
   return problems;
 }
@@ -207,9 +252,8 @@ function resultsStepProblems(job) {
     problems.push(`${RESULTS_STEP} gets the token`);
   }
   const upload = stepNamed(job, UPLOAD_STEP);
-  const name = stepNamed(TEMPLATE.jobs.publish, DOWNLOAD_STEP).with.name;
-  if (upload?.with?.name !== name || upload.with.path !== RESULTS_FILE) {
-    problems.push(`${UPLOAD_STEP} uploads another name or file than publish downloads`);
+  if (upload?.with?.path !== RESULTS_FILE) {
+    problems.push(`${UPLOAD_STEP} uploads another file than the results step writes`);
   }
   if (upload?.["continue-on-error"] !== "true") {
     problems.push(`${UPLOAD_STEP} can fail the gate job`);
@@ -243,6 +287,8 @@ function checkRunProblems(source) {
   return [
     ...permissionProblems(workflow),
     ...isolationProblems(publish),
+    ...cacheProblems(workflow),
+    ...handOverProblems({ gate: workflow.jobs.gate, publish }),
     ...templateProblems(publish),
     ...eventProblems(workflow),
     ...resultsStepProblems(workflow.jobs.gate),
@@ -261,7 +307,10 @@ const PUBLISH_IF =
   "    needs: gate\n    if: ${{ !cancelled() && !(github.event.action == 'edited' && !github.event.changes.base) && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}\n";
 const SAME_REPO = " && github.event.pull_request.head.repo.full_name == github.repository";
 const PUBLISH_CHECKOUT =
-  "          ref: ${{ github.event.repository.default_branch }}\n          path: base\n          persist-credentials: false\n      # The Node of the repo; no cache.";
+  "          ref: ${{ github.event.repository.default_branch }}\n          path: base\n          persist-credentials: false\n      # The Node of the repo; no cache, also";
+
+const NO_CACHE = "          package-manager-cache: false\n";
+const TAKE = "      # Without an ID the action would take every artifact of the run.\n";
 
 describe(".github/workflows/gate.yml publishes the three check runs", () => {
   it("check runs: the config groups six rows, the ones the results step selects", () => {
@@ -325,11 +374,36 @@ describe(".github/workflows/gate.yml publishes the three check runs", () => {
     ],
     [
       "publish restoring a cache",
-      [
-        "          node-version-file: base/.nvmrc\n      - name: Take",
-        "          node-version-file: base/.nvmrc\n          cache: pnpm\n      - name: Take",
-      ],
+      [`${NO_CACHE}${TAKE}`, `${NO_CACHE}          cache: pnpm\n${TAKE}`],
       'publish restores a cache in "actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1"',
+    ],
+    [
+      "publish leaving setup-node's own cache on",
+      [`${NO_CACHE}${TAKE}`, TAKE],
+      'publish restores a cache in "actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1"',
+    ],
+    [
+      "the commenting job leaving setup-node's own cache on",
+      [`${NO_CACHE}      # Bootstrap:`, "      # Bootstrap:"],
+      'evidence-link restores a cache in "actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1"',
+    ],
+    [
+      "publish taking the results by their name",
+      [
+        "          artifact-ids: ${{ needs.gate.outputs.results-id }}\n",
+        "          name: aletha-gate-results-${{ github.run_attempt }}\n",
+      ],
+      `${DOWNLOAD_STEP}: takes {"name":"aletha-gate-results-\${{ github.run_attempt }}","path":"\${{ runner.temp }}/aletha-gate-results"}`,
+    ],
+    [
+      "publish taking every artifact when there is no ID",
+      ["        if: ${{ needs.gate.outputs.results-id != '' }}\n", ""],
+      `${DOWNLOAD_STEP}: runs without an ID`,
+    ],
+    [
+      "an ID that is not the upload's",
+      ["steps.results.outputs.artifact-id", "steps.install.outputs.artifact-id"],
+      "gate's results-id is ${{ steps.install.outputs.artifact-id }}",
     ],
     [
       "publish handing the token to the download",
