@@ -5,7 +5,8 @@ which the product renders.
 
 `.github/workflows/metrics.yml` (job `metrics`, protected) is PRD K-2's daily update with CSV
 export for this repository. Once a day (`cron: "37 5 * * *"`, after `ruleset-drift`) and by hand
-(`gh workflow run metrics`) it writes the K-2 CSVs of `main` and keeps them as the run's artifact.
+(`gh workflow run metrics`) it writes the K-2 CSVs and the levels of `main` and keeps them as the
+run's artifact.
 Nothing is committed: a daily commit to `main` would need a PR and a merge every day, or a bypass.
 
 - **Only merged code**: triggers `schedule` and `workflow_dispatch` only (scheduled runs come from
@@ -35,6 +36,14 @@ Nothing is committed: a daily commit to `main` would need a PR and a merge every
   Actions → metrics: the job summary shows any rate-limit note and, after the upload, the latest
   row (the 30 days ending with `until`, `metrics summary --window 30`, text); the CSVs are under
   the run's Artifacts.
+- **Levels** (#1268): `level.json` (`aletha level --format json`,
+  [Maturity levels](maturity-levels.md#aletha-level)) for the day `until` and the commit checked out,
+  in the same artifact, and the same judgement as text in the job summary. `aletha level` gets the
+  snapshot, so "required checks active" is judged by the checks GitHub says `main` requires, not by
+  the workflow files. When the fetch could not read them (a rate limit), `level.json` holds the
+  reason as `inForce.requiredChecksUnread` and the text starts a line with `unread:`; the run stays
+  green, and the next fetch asks again. The check step refuses a `level.json` that is no document of
+  schema 2 or of another day than the last row of `summary.json`.
 - **State from day to day**: the snapshot (`$RUNNER_TEMP/metrics/github.json`) is restored with
   `actions/cache/restore` (key `metrics-snapshot-<run id>-<attempt>`, restore key
   `metrics-snapshot-`: the newest entry of `main`'s cache scope) and saved with
@@ -70,8 +79,9 @@ Nothing is committed: a daily commit to `main` would need a PR and a merge every
   `fetched` line); `tools/ci/metrics-workflow.test.mjs` reads the workflow file and
   checks the triggers, both permission blocks, the pinned actions, that the token appears once
   and only in the fetch step's `env`, the checkout, concurrency, time limit, cache keys and the
-  artifact, and runs the check step's script on good and on wrong files. The workflow runs only
-  after merge, so these are how a change to it is judged.
+  artifact, runs the check step's script on good and on wrong files, and runs the compute, check and
+  summary steps with the source CLI on a scratch repository with a snapshot that holds required
+  checks. The workflow runs only after merge, so these are how a change to it is judged.
 
 ## The run of another repository
 
@@ -98,7 +108,7 @@ missing; it writes no second workflow by itself.
   Under the flag a stop also leaves a snapshot at `--out` that reaches further back in place, as the
   wrapper does, unless that one is two or more days old. A repository above 1000 workflow runs in 60
   days can need more than one daily run until its first complete snapshot.
-- **Not carried over**: the rendered run has no header check: the CLI that writes the files is the one
+- **Not carried over**: the levels; `aletha level --github <snapshot>` prints them. The rendered run has no header check: the CLI that writes the files is the one
   that defines them.
 - **Tests**: `packages/cli/src/metrics/workflow.test.ts` reads the rendering as data with Stage 0's
   workflow reader and has bash parse its scripts; `fetch-rate-limit.test.ts` covers the flag.

@@ -188,8 +188,9 @@ After `init: <a> created, <b> updated, <c> kept` comes `next:` and numbered step
 
 1. Without `.aletha/baseline.json`, on a root with `package.json`: install `eslint`,
    `eslint-plugin-aletha` (and `typescript-eslint` for TypeScript, `dependency-cruiser` for an
-   Electron app), then `ratchetCommands(…).init`. An Electron app whose layout `init` cannot tell:
-   the `gate boundaries` command and the row to add.
+   Electron app), before them `aletha` itself when the CLI runs as `<exec> aletha` and the manifest
+   does not name it (#1273), then `ratchetCommands(…).init`. An Electron app whose layout `init`
+   cannot tell: the `gate boundaries` command and the row to add.
 2. Run the `create-verification-skill` skill in the harness, then
    `<cli> verify lint .agents/skills/verify-<app> --require-verified`; with a `verify-*` folder
    there, only the lint with its name.

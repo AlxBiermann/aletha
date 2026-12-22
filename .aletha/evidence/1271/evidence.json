@@ -1,0 +1,126 @@
+{
+  "schema": 1,
+  "issue": 1271,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Both vendored bundles are byte for byte the build of the commit of this branch that promoted them",
+      "command": "pnpm promote --check --lagging",
+      "expectExit": 0,
+      "expectOutput": "tools/vendor/aletha\\.mjs is up to date",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1271/P1.txt",
+      "sourceHash": "fc5b00bc8c22bd7fe6cf6f98e758ab55c7698ea007755e4d37609bb67854da04",
+      "changeHash": "023ed536af6dfc08cd24df391f07882c52ebb1047f535375911bc95c0e1d4635"
+    },
+    {
+      "id": "P2",
+      "claim": "The vendored bundle fails a group without a row and collects a review record with rounds; the bundle before did neither",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/lib/bundle-contract.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1271/P2.txt",
+      "sourceHash": "fc5b00bc8c22bd7fe6cf6f98e758ab55c7698ea007755e4d37609bb67854da04",
+      "changeHash": "023ed536af6dfc08cd24df391f07882c52ebb1047f535375911bc95c0e1d4635"
+    },
+    {
+      "id": "P3",
+      "claim": "gate.json, the launcher and gate.yml fit the bundle, and no gate path reaches a command that runs judged code",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/gate/gate-json.test.mjs tools/gate/launch.test.mjs tools/ci/check-runs-workflow.test.mjs tools/lib/bundle-callers.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Test Files +4 passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1271/P3.txt",
+      "sourceHash": "fc5b00bc8c22bd7fe6cf6f98e758ab55c7698ea007755e4d37609bb67854da04",
+      "changeHash": "023ed536af6dfc08cd24df391f07882c52ebb1047f535375911bc95c0e1d4635"
+    },
+    {
+      "id": "P4",
+      "claim": "The metrics workflow's own steps write level.json, show the required checks and refuse a missing or foreign level.json",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ci/metrics-workflow.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1271/P4.txt",
+      "sourceHash": "fc5b00bc8c22bd7fe6cf6f98e758ab55c7698ea007755e4d37609bb67854da04",
+      "changeHash": "023ed536af6dfc08cd24df391f07882c52ebb1047f535375911bc95c0e1d4635"
+    },
+    {
+      "id": "P5",
+      "claim": "Only an approval by a writer at the merged head takes a change out of the draw; without the two facts the answer is unknown",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/sample-draw.test.ts packages/cli/src/cockpit/sample.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Test Files +2 passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1271/P5.txt",
+      "sourceHash": "fc5b00bc8c22bd7fe6cf6f98e758ab55c7698ea007755e4d37609bb67854da04",
+      "changeHash": "023ed536af6dfc08cd24df391f07882c52ebb1047f535375911bc95c0e1d4635"
+    },
+    {
+      "id": "P6",
+      "claim": "The sample keeps a change that an account without write access approved",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs cockpit-sample",
+      "expectExit": 0,
+      "expectOutput": "drive cockpit-sample: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1271/P6.txt",
+      "sourceHash": "fc5b00bc8c22bd7fe6cf6f98e758ab55c7698ea007755e4d37609bb67854da04",
+      "changeHash": "023ed536af6dfc08cd24df391f07882c52ebb1047f535375911bc95c0e1d4635"
+    },
+    {
+      "id": "P7",
+      "claim": "Every command and subcommand the promoted CLI prints is on the CLI page, and samples.jsonl on the page of repository files",
+      "command": "node -e '\nconst { execFileSync } = require(\"child_process\"), { readFileSync } = require(\"fs\");\nconst page = readFileSync(\"docs/site/cli.html\", \"utf8\").replace(/&lt;|&gt;/g, \" \").replace(/<wbr \\/>/g, \"\");\nconst subs = (path) => {\n  const help = execFileSync(\"node\", [\"tools/vendor/aletha.mjs\", ...path, \"--help\"], { encoding: \"utf8\" });\n  return [...(help.split(\"\\nCommands:\\n\")[1] ?? \"\").matchAll(/^  ([a-z][a-z-]*)/gm)].map((m) => m[1]).filter((n) => n !== \"help\");\n};\nconst section = (path) => {\n  const from = page.search(new RegExp(\"<h3><code>aletha \" + path.join(\" \") + \"</code></h3>\"));\n  return from < 0 ? null : page.slice(from).split(/<h3>|<\\/section>/)[1];\n};\nlet count = 0;\nconst missing = [];\nconst walk = (path, own) => {\n  for (const name of subs(path)) {\n    const next = [...path, name], found = section(next);\n    count += 1;\n    if (found === null && !(path.length === 0 && page.includes(\"<h3><code>aletha \" + name + \" \")) && !(own !== null && new RegExp(\"<code>([^<]* )?\" + name + \"[ <]\").test(own))) missing.push(next.join(\" \"));\n    walk(next, found ?? own);\n  }\n};\nwalk([], null);\nconsole.log(count + \" commands, \" + missing.length + \" missing\" + (missing.length ? \": \" + missing.join(\", \") : \"\"));\nprocess.exitCode = missing.length ? 1 : 0;\n' && grep -c 'samples.jsonl' docs/site/repository-files.html",
+      "expectExit": 0,
+      "expectOutput": "^[1-9][0-9]* commands, 0 missing$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1271/P7.txt",
+      "sourceHash": "fc5b00bc8c22bd7fe6cf6f98e758ab55c7698ea007755e4d37609bb67854da04",
+      "changeHash": "023ed536af6dfc08cd24df391f07882c52ebb1047f535375911bc95c0e1d4635"
+    },
+    {
+      "id": "P8",
+      "claim": "No page calls Aletha a pre-release or says that nothing is published",
+      "command": "grep -rniE 'pre-release|no package is published|(not|is) published yet|0\\.0\\.0' docs/site",
+      "expectExit": 1,
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/1271/P8.txt",
+      "sourceHash": "fc5b00bc8c22bd7fe6cf6f98e758ab55c7698ea007755e4d37609bb67854da04",
+      "changeHash": "023ed536af6dfc08cd24df391f07882c52ebb1047f535375911bc95c0e1d4635"
+    },
+    {
+      "id": "P9",
+      "claim": "The comment names no support from GA on, and init detect still names GitLab",
+      "command": "! grep -n 'GitLab from GA' packages/core/src/init-detect.ts && node .agents/skills/verify-aletha/scripts/drive.mjs init-detect",
+      "expectExit": 0,
+      "expectOutput": "drive init-detect: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1271/P9.txt",
+      "sourceHash": "fc5b00bc8c22bd7fe6cf6f98e758ab55c7698ea007755e4d37609bb67854da04",
+      "changeHash": "023ed536af6dfc08cd24df391f07882c52ebb1047f535375911bc95c0e1d4635"
+    },
+    {
+      "id": "P10",
+      "claim": "The static gate is green on the reviewed change",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1271/P10.txt",
+      "sourceHash": "fc5b00bc8c22bd7fe6cf6f98e758ab55c7698ea007755e4d37609bb67854da04",
+      "changeHash": "023ed536af6dfc08cd24df391f07882c52ebb1047f535375911bc95c0e1d4635"
+    },
+    {
+      "id": "P11",
+      "claim": "Step 1 of init names aletha with the default command only when the manifest lacks it",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/install-step.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +3 passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1271/P11.txt",
+      "sourceHash": "fc5b00bc8c22bd7fe6cf6f98e758ab55c7698ea007755e4d37609bb67854da04",
+      "changeHash": "023ed536af6dfc08cd24df391f07882c52ebb1047f535375911bc95c0e1d4635"
+    }
+  ]
+}

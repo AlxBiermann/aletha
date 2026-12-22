@@ -1,0 +1,113 @@
+{
+  "schema": 1,
+  "issue": 1271,
+  "reviewer": "omp task Review1271C (last two-pass); omp tasks Review1271B and Review1271 (earlier rounds)",
+  "changedHash": "023ed536af6dfc08cd24df391f07882c52ebb1047f535375911bc95c0e1d4635",
+  "verdict": "approve",
+  "rounds": [
+    {
+      "kind": "two-pass",
+      "commit": "2830815cbba5be707a1888dbfa94ac15f228c8de",
+      "changedHash": "8949e3d89a249dc1418b6e1bfadc5033f89f1981707efa9a94e211984084d19b"
+    },
+    {
+      "kind": "delta",
+      "commit": "d2c920eb2846d7669068afb011984672c746c2e2",
+      "changedHash": "58e2c5c662ca265f4e98e68aa27ffe0fc907210f418fd08ddb2c2a4ff979511e"
+    },
+    {
+      "kind": "two-pass",
+      "commit": "8ee2125b8811fad8ec84d89d11fc2b4b5c00acf8",
+      "changedHash": "e97bc3070a59f395839d9cbcd1de0d7d5c0cea21a1f83c43243907659a51cf18"
+    },
+    {
+      "kind": "delta",
+      "commit": "612275711b0c0814f938d1d33647c74fc7a22d29",
+      "changedHash": "4b3186bf87a1ac95ed7b13e16f9e3adf95e287759fb11fa5bdee177503fd6e57"
+    },
+    {
+      "kind": "two-pass",
+      "commit": "4f7563e6667372d272e4fbe6b17844bfea128b14",
+      "changedHash": "023ed536af6dfc08cd24df391f07882c52ebb1047f535375911bc95c0e1d4635"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "docs/site/first-day.html",
+      "line": 523,
+      "summary": "A reader who follows step 1 after `npx aletha init` installs eslint, eslint-plugin-aletha and typescript-eslint but not `aletha`; the baseline command init prints there (`pnpm exec aletha ratchet update --init …`), the hooks and the gate rows then fail with `Command \"aletha\" not found`. The page drops the callout that said this path was not available yet, and install.html:138 says init prints `aletha` among the dependencies, which it does not. Add `aletha` to the packages of step 1 and correct that sentence on the install page.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/site/first-day.html",
+      "line": 110,
+      "summary": "The note on what release 0.1.0 lacks reads as complete but omits things this page tells the reader to use through `npx aletha`: step 4 runs `aletha metrics workflow` (0.1.0: `unknown command 'workflow'`), the options `--local` and `--base` do not exist there, and 0.1.0 detects angular, nuxt, vue and solid as `node`. Name them in the note, or say as cli.html does that the list is not complete.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/site/first-day.html",
+      "line": 287,
+      "summary": "The list says its paths stand in the order of the report, but puts `create-verification-skill` before the new entry `correct`; init prints `correct` first, as the sample output below the list shows. Swap the two entries.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/cockpit/sample.ts",
+      "line": 163,
+      "summary": "With the new rule a change approved by an account without write access or at an older head is counted under `without a person's approval`, and a change left out because the snapshot lacks `mayWrite` or `onMergedHead` is explained as `the snapshot does not say who approved them`; both lines describe the old rule. Say `without an approval that counts` and `does not say whether their approvals count`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/site/install.html",
+      "line": 233,
+      "summary": "Trigger: `aletha init` from a checkout of main with the default --cli, in a repository with package.json. Step 1 (packages/cli/src/init/setup/steps.ts:85, new with #1273) names aletha@0.1.0, because main still has the released version number, but the gate.json that this init writes is newer: aletha 0.1.0 from npm answers `gate config invalid: .aletha/gate.json; stop: Unrecognized key: \"reflect\"` and exits 1. So whoever follows step 1 gets a gate and hooks that refuse, and the limits only say that the command 'needs the package'. Fix: say in this limit, and in the callout of docs/site/first-day.html, that release 0.1.0 refuses the files a newer checkout writes, so a checkout's init needs --cli aletha until the next release.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/cockpit-pages.md",
+      "line": 110,
+      "summary": "Trigger: an approver loses or gains write access, or a snapshot without the two facts is fetched again, after a day's sample was drawn. mayWrite is the state at the fetch (metrics-github-snapshot.md), and approvedBefore now reads it, so the same --on gives another list: with three approvals flipped, the draw of 2026-12-21 went from [14, 18] to [16, 17, 15]. `cockpit sample record` draws again and then refuses a change a person has just reviewed. The sentence 'so the list of a day never changes' no longer holds. Fix: name the limit there: the list is stable for one snapshot; record with the snapshot it was drawn from (--github).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/cockpit/index.ts",
+      "line": 83,
+      "summary": "`aletha cockpit sample --help` still says 'draw merged changes nobody approved', and the comments at packages/core/src/sample-draw.ts:104 and :118 still say 'a person approved'. Since #1259 a change with an approval that does not count is drawn too, and the command's own output already says 'without an approval that counts'. Fix: use the same words; the help text is in the bundle, so change it with the next promote.",
+      "resolution": "ticket:#1275"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/1271/summary.md",
+      "line": 21,
+      "summary": "The paragraph \"Open before you merge\" says that only the first reviewer looked at the change since and that a fresh review is missing. That is false once this round is recorded, and the owner would wait for a review that exists. Fix: replace it with the fresh two-pass review of 8ee2125b and name the lint and size fix with the third promote.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/1271/summary.md",
+      "line": 32,
+      "summary": "Run 51000974507 was green on acc7e245, not on today's main: fd270e0e (#1272) was merged after it. Fix: name the commit.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/1271/summary.md",
+      "line": 21,
+      "summary": "The summary says two reviewers judged the change and that the second approved the last CLI copy, but 0759b5c3 built the copy again after the merge of #1276, so the owner reads an approval of other bytes; say that the copy was rebuilt with #1276 and that a third independent two-pass review of 4f7563e6 covers the current one, and name #1276 in the old/new comparison (all six built-in checks gave identical output and exit codes on its head).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/init/setup/steps.ts",
+      "line": 121,
+      "summary": "On a JavaScript root that already has .aletha/baseline.json but no aletha in package.json, baselineStep returns before cliInstall is asked, so init writes hooks that call `pnpm exec aletha` and no next step names the missing package; return an install step for cliInstall(root, inputs) in that branch too.",
+      "resolution": "ticket:#1278"
+    }
+  ]
+}

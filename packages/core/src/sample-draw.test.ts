@@ -76,15 +76,40 @@ describe("who approved a change", () => {
       mergeCommit: null,
       ...(review === undefined ? {} : { review }),
     }) as SnapshotPull;
-  const approval = (submittedAt: string, kind: "diff" | "evidence" = "diff") => ({
-    mergedBy: "human" as const,
-    approvals: [{ state: "APPROVED" as const, submittedAt, kind }],
+  const facts = { mayWrite: true, onMergedHead: true };
+  type Approval = NonNullable<SnapshotPull["review"]>["approvals"][number];
+  const given = (submittedAt: string, rest: Partial<Approval> = facts): Approval => ({
+    state: "APPROVED",
+    submittedAt,
+    kind: "diff",
+    ...rest,
   });
+  const reviewed = (...approvals: Approval[]) => pull({ mergedBy: "human", approvals });
+  const BEFORE = "2026-12-20T09:00:00Z";
 
   it("counts an approval before the merge, on the diff or on the evidence", () => {
-    expect(approvedBefore(row(9), [pull(approval("2026-12-20T09:00:00Z"))])).toBe(true);
-    expect(approvedBefore(row(9), [pull(approval("2026-12-19T09:00:00Z", "evidence"))])).toBe(true);
-    expect(approvedBefore(row(9), [pull(approval("2026-12-20T11:00:00Z"))])).toBe(false);
+    expect(approvedBefore(row(9), [reviewed(given(BEFORE))])).toBe(true);
+    const onEvidence = given("2026-12-19T09:00:00Z", { ...facts, kind: "evidence" });
+    expect(approvedBefore(row(9), [reviewed(onEvidence)])).toBe(true);
+    expect(approvedBefore(row(9), [reviewed(given("2026-12-20T11:00:00Z"))])).toBe(false);
+  });
+
+  it("counts no approval by someone who may not write or of an older head", () => {
+    const outsider = given(BEFORE, { ...facts, mayWrite: false });
+    const older = given(BEFORE, { ...facts, onMergedHead: false });
+    expect(approvedBefore(row(9), [reviewed(outsider)])).toBe(false);
+    expect(approvedBefore(row(9), [reviewed(older)])).toBe(false);
+    expect(approvedBefore(row(9), [reviewed(outsider, older)])).toBe(false);
+    expect(approvedBefore(row(9), [reviewed(outsider, older, given(BEFORE))])).toBe(true);
+  });
+
+  it("does not know about an approval of an older snapshot, unless another one decides", () => {
+    const old = given(BEFORE, {});
+    expect(approvedBefore(row(9), [reviewed(old)])).toBeNull();
+    expect(approvedBefore(row(9), [reviewed(given(BEFORE, { mayWrite: true }))])).toBeNull();
+    expect(approvedBefore(row(9), [reviewed(given(BEFORE, { mayWrite: false }))])).toBe(false);
+    expect(approvedBefore(row(9), [reviewed(old, given(BEFORE))])).toBe(true);
+    expect(approvedBefore(row(9), [reviewed()])).toBe(false);
   });
 
   it("knows a direct push has none, and says when the snapshot does not know", () => {

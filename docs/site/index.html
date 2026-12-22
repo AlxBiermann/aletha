@@ -61,7 +61,7 @@
               <a class="link" href="https://github.com/AlxBiermann/aletha">View on GitHub</a>
             </p>
             <p class="lead__status">
-              <span>Pre-release: no package is published yet, the CLI runs from a checkout.</span>
+              <span>Early release: version 0.1.0 is on npm.</span>
               <button class="pause" type="button" data-pause aria-pressed="false" hidden>
                 <svg viewBox="0 0 12 12" aria-hidden="true">
                   <rect class="pause__bar" x="2" y="1" width="3" height="10" />
@@ -76,7 +76,7 @@
           <figure class="stage">
             <figcaption class="visually-hidden">
               Animation, 15 seconds, repeating. The hero is covered by a field of small boards, one
-              per ticket branch in flight. Each board has 18 lamps, one per check of the gate; they
+              per ticket branch in flight. Each board has 18 lamps, each a check of the gate; they
               light up as the checks pass, one lamp is red where a branch is held, and a board turns
               green when its gate is. One board, the branch agent/412, opens into a large one. Its
               stop hook runs the gate: the lamps light one after another, test is left to CI, and
@@ -651,13 +651,13 @@
                 </tbody>
               </table>
               <p class="checks">
-                The 18 checks of <code>.aletha/gate.json</code> in this repository:
+                The 19 checks of <code>.aletha/gate.json</code> in this repository:
                 <code>format</code>, <code>lint</code>, <code>typecheck</code>, <code>test</code>,
                 <code>boundaries</code>, <code>dead-code</code>, <code>repo-files</code>,
                 <code>secrets</code>, <code>actions-pinned</code>, <code>codeowners</code>,
                 <code>skills</code>, <code>agents-md</code>, <code>corrections</code>,
                 <code>feature-map</code>, <code>map-drift</code>, <code>ratchet</code>,
-                <code>evidence</code>, <code>review</code>.
+                <code>evidence</code>, <code>proof-rules</code>, <code>review</code>.
               </p>
             </div>
           </div>
@@ -733,7 +733,8 @@
         <div class="wrap">
           <h2 class="title" id="modules-title">What runs today</h2>
           <p class="standfirst">
-            The MVP covers levels 0 to 2. Everything below runs from the sources in the repository.
+            The MVP covers levels 0 to 2. Everything below runs from the sources in the repository;
+            the npm release holds what was merged before it.
           </p>
           <dl class="modules__list">
             <div>
@@ -754,7 +755,7 @@
                 Lint presets for React, Electron, Node and tests whose messages name the fix; a
                 baseline of existing violations that may only shrink.
               </dd>
-              <dd class="cmds"><code>@aletha/eslint-plugin</code> <code>aletha ratchet</code></dd>
+              <dd class="cmds"><code>eslint-plugin-aletha</code> <code>aletha ratchet</code></dd>
             </div>
             <div>
               <dt>Loop</dt>
@@ -778,10 +779,13 @@
             <div>
               <dt>Cockpit</dt>
               <dd>
-                Levels and metrics on the command line: revert rate, evidence share, flake rate,
-                lead time, CI minutes.
+                Levels and metrics on the command line and as a page, the review queue with its
+                evidence, a sample of merged changes: revert rate, evidence share, flake rate, lead
+                time, CI minutes.
               </dd>
-              <dd class="cmds"><code>aletha level</code> <code>aletha metrics</code></dd>
+              <dd class="cmds">
+                <code>aletha level</code> <code>aletha metrics</code> <code>aletha cockpit</code>
+              </dd>
             </div>
             <div class="modules__later">
               <dt>Factory</dt>
@@ -809,15 +813,15 @@
 
       <section class="band band--ink closing" id="status" aria-labelledby="status-title">
         <div class="wrap">
-          <h2 id="status-title">Pre-release.</h2>
+          <h2 id="status-title">Early release.</h2>
           <div class="closing__text">
             <p>
-              Version 0.0.0. No package is published yet, so there is no install line: the CLI runs
-              from a checkout of the repository, which is public: anyone can clone it.
+              Version 0.1.0 is on npm: run npx aletha init in your repository. What was merged since
+              then runs from a checkout of the repository until the next release.
             </p>
             <p>This repository is built by agents under the process it ships.</p>
             <p class="closing__links">
-              <a class="button button--paper" href="docs.html">Read how it works</a>
+              <a class="button button--paper" href="install.html">Install</a>
               <a class="link" href="https://github.com/AlxBiermann/aletha">View on GitHub</a>
             </p>
           </div>
@@ -826,7 +830,7 @@
     </main>
 
     <footer class="foot">
-      <span>Aletha, pre-release</span>
+      <span>Aletha, early release</span>
       <nav aria-label="Footer">
         <a href="docs.html">How it works</a>
         <a href="https://github.com/AlxBiermann/aletha">GitHub</a>

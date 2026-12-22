@@ -36,7 +36,8 @@ status: verified
   scripts get only `test`. Angular adds TypeScript and template parsing: `node` judges external
   `.html` files and inline templates attributed to the component's `.ts` file, including templates
   extracted from test scripts such as `app.spec.ts`. Both the full
-  ratchet and its edit command include these files. The baseline step names `typescript-eslint`,
+  ratchet and its edit command include these files. The baseline step names
+  `aletha@<CLI version>` when the written commands run it and the manifest lacks it, `typescript-eslint`,
   `@angular-eslint/template-parser` and `@angular-eslint/eslint-plugin-template` in that order.
   Vue and Nuxt add `vue-eslint-parser` once to the installation step, after `typescript-eslint`
   when enabled. The full row and its edit command judge `.vue` components' `<script>` and

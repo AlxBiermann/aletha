@@ -5,7 +5,7 @@ covers:
   - "packages/cli/src/init/index.ts"
   - "packages/cli/src/init/detect*"
   - "fixtures/init/detect/**"
-last_verified: 2026-12-18
+last_verified: 2026-12-22
 status: verified
 ---
 
@@ -58,7 +58,7 @@ status: verified
   (`.codex`), `cursor` (`.cursor` or `.cursorrules`), `omp` (`.omp`), then the entry found for each
   in the same order. Names match exactly, case included.
 - `ci`: `github-actions` with the first `.yml` or `.yaml` file of `.github/workflows/` by name, else
-  `gitlab-ci` for a root `.gitlab-ci.yml`, else `none`.
+  `gitlab-ci` for a root `.gitlab-ci.yml` (named only: the PRD puts GitLab after GA), else `none`.
 - Refusals, one line `init detect:` each naming its fix, exit 1: neither `package.json` nor a
   build manifest at the root (the line names every manifest init knows); on a root without
   `package.json`, `uv.lock` and `poetry.lock` next to one `pyproject.toml` (it names both files

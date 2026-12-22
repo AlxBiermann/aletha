@@ -209,5 +209,5 @@
   What stays the caller's: the gate's and `propose`'s result texts, `verify`'s graceful stop of a
   `ctx.start` process (SIGTERM, then SIGKILL after `VERIFY_STOP_GRACE_SECONDS` on its `Clock`,
   `verify-skill/start.ts`) and its registry of temp dirs and stoppers (`RunResources`). The stop
-  hook and the gate launcher under `tools/` run the vendored bundle, so they get this with the
-  next promote.
+  hook and the gate launcher under `tools/` run the vendored bundle, which has all of this since the
+  promote of #1268.

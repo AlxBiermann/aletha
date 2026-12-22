@@ -47,7 +47,7 @@
           <h2>Start</h2>
           <ul>
             <li><a href="what-is.html" aria-current="page">What Aletha is</a></li>
-            <li><a href="install.html">Install (pre-release)</a></li>
+            <li><a href="install.html">Install</a></li>
             <li>
               <a href="first-day.html">First day with <code>aletha init</code></a>
             </li>
@@ -94,8 +94,8 @@
             is unlocked by measured numbers, not by a setting.
           </p>
           <p class="doc__note">
-            Pre-release: no package is published yet, and the CLI runs from a checkout. See
-            <a href="install.html">Install (pre-release)</a>.
+            Early release: version 0.1.0 is on npm, and what was merged since then runs from a
+            checkout. See <a href="install.html">Install</a>.
           </p>
         </header>
 
@@ -228,15 +228,13 @@
               <code>.aletha/gate.json</code>, one row per check. A check that is green locally is
               the same check in CI.
             </dd>
-            <dt>Three packages</dt>
+            <dt>Few packages</dt>
             <dd>
               <code>@aletha/core</code> holds pure logic, <code>@aletha/cli</code> the commands,
-              <code>@aletha/eslint-plugin</code> the guardrail presets. A fourth comes only with a
-              second consumer. None is published yet. On npm, the CLI with core bundled in will ship
-              as <code>aletha</code>, in
-              <a href="https://github.com/AlxBiermann/aletha/issues/651">#651</a>, and the presets
-              as <code>eslint-plugin-aletha</code>, in
-              <a href="https://github.com/AlxBiermann/aletha/issues/652">#652</a>.
+              <code>@aletha/eslint-plugin</code> the guardrail presets. On npm, the CLI with core
+              bundled in is <code>aletha</code>, and the presets are
+              <code>eslint-plugin-aletha</code>. The reference verify skills for single stacks are
+              packages of their own, <code>@aletha/verify-…</code>, and not on npm.
             </dd>
           </dl>
           <p class="callout">
@@ -250,7 +248,8 @@
           <h2 id="modules-title">What runs today</h2>
           <p>
             The MVP covers levels 0 to 2. The first five modules below run from the sources in the
-            repository; the sixth is not built.
+            repository, and the npm release holds what was merged before it. The sixth is off by
+            default and has not run on GitHub yet.
           </p>
           <div class="table-wrap">
             <table class="dtable">
@@ -281,7 +280,7 @@
                     baseline of existing violations that may only shrink.
                   </td>
                   <td data-label="Commands and packages">
-                    <code>@aletha/eslint-plugin</code>, <code>aletha ratchet</code>
+                    <code>eslint-plugin-aletha</code>, <code>aletha ratchet</code>
                   </td>
                 </tr>
                 <tr>
@@ -306,27 +305,29 @@
                 <tr>
                   <td data-label="Module">Cockpit</td>
                   <td data-label="What it does">
-                    Levels and metrics on the command line: revert rate, evidence share, flake rate,
+                    Levels and metrics on the command line and as a page, the review queue with its
+                    evidence, a sample of merged changes: revert rate, evidence share, flake rate,
                     lead time, CI minutes.
                   </td>
                   <td data-label="Commands and packages">
-                    <code>aletha level</code>, <code>aletha metrics</code>
+                    <code>aletha level</code>, <code>aletha metrics</code>,
+                    <code>aletha cockpit</code>
                   </td>
                 </tr>
                 <tr>
                   <td data-label="Module">Factory</td>
                   <td data-label="What it does">
-                    Not built. Auto-revert, signal automations and release fuzzing come after the
-                    MVP.
+                    Off by default and not yet run on GitHub: auto-merge, its switch-off and
+                    auto-revert. Not built: signal automations and release fuzzing.
                   </td>
-                  <td data-label="Commands and packages">None yet</td>
+                  <td data-label="Commands and packages"><code>aletha factory</code></td>
                 </tr>
               </tbody>
             </table>
           </div>
           <p>
-            Switching auto-merge off by itself when the demotion rule holds is not built either:
-            <code>aletha level</code> reports when the rule holds.
+            <code>aletha level</code> reports when the demotion rule holds;
+            <code>aletha factory watch</code> then switches auto-merge off.
           </p>
         </section>
 
@@ -334,8 +335,7 @@
           <h2 id="read-next-title">Where to read next</h2>
           <ul class="rests">
             <li>
-              <a href="install.html">Install (pre-release)</a>: run the CLI from a checkout, and
-              what that does not cover yet.
+              <a href="install.html">Install</a>: from npm, or the CLI of a checkout and its limits.
             </li>
             <li>
               <a href="first-day.html">First day with <code>aletha init</code></a
@@ -350,13 +350,13 @@
         </section>
 
         <nav class="pager pager--next" aria-label="Next page">
-          <a href="install.html"><span>Next</span> Install (pre-release)</a>
+          <a href="install.html"><span>Next</span> Install</a>
         </nav>
       </main>
     </div>
 
     <footer class="foot">
-      <span>Aletha, pre-release</span>
+      <span>Aletha, early release</span>
       <nav aria-label="Footer">
         <a href="index.html">Home</a>
         <a href="https://github.com/AlxBiermann/aletha">GitHub</a>

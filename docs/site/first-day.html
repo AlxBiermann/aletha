@@ -47,7 +47,7 @@
           <h2>Start</h2>
           <ul>
             <li><a href="what-is.html">What Aletha is</a></li>
-            <li><a href="install.html">Install (pre-release)</a></li>
+            <li><a href="install.html">Install</a></li>
             <li>
               <a href="first-day.html" aria-current="page"
                 >First day with <code>aletha init</code></a
@@ -99,14 +99,22 @@
         <header class="doc__head">
           <h1>First day with <code>aletha init</code></h1>
           <p class="doc__lead">
-            <code>aletha init</code> sets a repository up in one run: skills, stop hooks, policy,
-            gate, guardrails and <code>AGENTS.md</code>. It plans every file before it writes the
-            first, overwrites nothing and installs nothing.
+            <code>aletha init</code> sets a repository up in one run: skills, hooks, policy, gate,
+            guardrails and <code>AGENTS.md</code>. It plans every file before it writes the first,
+            overwrites nothing and installs nothing.
           </p>
           <p class="doc__note">
-            The commands below assume the launcher from
-            <a href="install.html">Install (pre-release)</a>. Sample output comes from an example
-            repository: a Vite and React app with Claude Code and GitHub Actions.
+            The commands below write <code>aletha</code> for <code>npx aletha</code>, or for the
+            launcher of a checkout (<a href="install.html">Install</a>). Sample output comes from an
+            example repository, a Vite and React app with Claude Code and GitHub Actions, and from
+            the sources on <code>main</code>. Release 0.1.0 does less, among other things: it prints
+            no <code>build tools</code> line, shows Angular, Nuxt, Vue and Solid as
+            <code>node</code>, refuses a root without <code>package.json</code>, writes neither the
+            <code>correct</code> skill, the pull-request template,
+            <code>.aletha/installed.json</code> nor the checks <code>rule-table</code> and
+            <code>evidence</code>, does not name <code>aletha</code> among the packages of step 1,
+            and has no <code>aletha metrics workflow</code>, <code>--local</code> or
+            <code>--base</code>.
           </p>
         </header>
 
@@ -137,8 +145,10 @@
                 <tr>
                   <td data-label="Line"><code>stack</code></td>
                   <td data-label="How it is decided">
-                    <code>electron</code>, <code>next</code> or <code>vite-react</code> from the
-                    dependencies; otherwise <code>node</code>; <code>none</code> without a
+                    <code>electron</code>, <code>next</code>, <code>angular</code>,
+                    <code>nuxt</code>, <code>vue</code>, <code>solid</code> or
+                    <code>vite-react</code> from the dependencies; otherwise <code>node</code>;
+                    <code>none</code> without a
                     <code>package.json</code>
                   </td>
                 </tr>
@@ -217,8 +227,9 @@
         <section class="dsec" id="run" aria-labelledby="run-title">
           <h2 id="run-title">Run <code>init</code></h2>
           <p>
-            <code>aletha init</code> takes four options. Each has a default, so a plain run works in
-            most repositories.
+            A plain run works in most repositories: each of these options has a default. Two more,
+            <code>--local</code> and <code>--base</code>, set up a local folder for one developer
+            instead (<a href="cli.html#gates">CLI</a>).
           </p>
           <dl class="terms">
             <dt><code>--root &lt;dir&gt;</code></dt>
@@ -238,22 +249,16 @@
             <dt><code>--cli &lt;command line&gt;</code></dt>
             <dd>
               How the repository runs the CLI, written into every file that calls it. Default: the
-              package manager's form, such as <code>pnpm exec aletha</code>.
+              package manager's form, such as <code>pnpm exec aletha</code>; without
+              <code>package.json</code>, <code>npx --yes aletha@&lt;version&gt;</code>.
             </dd>
           </dl>
           <p>The run goes through four steps and stops at the first one with a problem:</p>
           <ol class="olist">
             <li>
-              <strong>Detect</strong> the repository and print the six lines. A root without
-              <code>package.json</code> stops here: <code>init</code> sets up JavaScript and
-              TypeScript repositories, so unless detection refuses the root, after the six lines it
-              prints
-              <code
-                >init: no package.json at the root: init detects the build tools above but does not
-                set them up yet; …</code
-              >
-              and writes nothing. In a folder with no manifest at all it prints only
-              <code>init: no package.json at the root: …</code>, without the six lines.
+              <strong>Detect</strong> the repository and print the six lines. A folder with no
+              manifest at all stops here, with one line that names every manifest
+              <code>init</code> reads.
             </li>
             <li><strong>Read the options</strong>, refusing an unknown harness or a bad value.</li>
             <li>
@@ -267,10 +272,13 @@
             is the plan. A second run changes nothing, because every valid file is kept.
           </p>
           <p class="callout">
-            Without a published package, <code>pnpm exec aletha</code> finds no CLI. With the
-            launcher, run <code>aletha init --cli aletha</code>; the stop hook then reads
+            With the launcher of a checkout and no <code>aletha</code> in the repository,
+            <code>pnpm exec aletha</code> finds no CLI. Run
+            <code>aletha init --cli aletha</code> then; the stop hook reads
             <code>aletha hook stop --harness claude</code>. Those hooks and checks work only on
-            machines that have the launcher, not in CI.
+            machines that have the launcher, not in CI. Installing <code>aletha@0.1.0</code> instead
+            does not help: it refuses the <code>.aletha/gate.json</code> a newer
+            <code>init</code> writes.
           </p>
         </section>
 
@@ -281,6 +289,10 @@
             manifest and no lockfile, and writes only below the root.
           </p>
           <dl class="terms">
+            <dt>
+              <code>.agents/<wbr />skills/<wbr />correct</code>
+            </dt>
+            <dd>The skill that turns a repeated mistake into a check. A folder there is kept.</dd>
             <dt>
               <code>.agents/<wbr />skills/<wbr />create-verification-skill</code>
             </dt>
@@ -295,10 +307,10 @@
               Only for Claude Code: a link to <code>../.agents/skills</code>. The same link, or a
               folder of your own, is kept.
             </dd>
-            <dt>Each harness's stop-hook file</dt>
+            <dt>Each harness's hook file</dt>
             <dd>
-              The entry that runs the stop gate, merged into the existing file. The omp module is
-              written whole.
+              The entries that run the stop gate and the checks per edit, merged into the existing
+              file. The omp module is written whole.
             </dd>
             <dt>
               <code>.aletha/<wbr />policy.json</code>
@@ -315,11 +327,21 @@
             <dt>
               <code>eslint.config.<wbr />ratchet.mjs</code>
             </dt>
-            <dd>The guardrail presets for your stack, read only by the ratchet. Kept.</dd>
+            <dd>
+              The guardrail presets for your stack, read only by the ratchet. Kept. A repository
+              without <code>package.json</code> gets the config of its own linter under
+              <code>.aletha/ratchet/</code> instead, where that linter needs one.
+            </dd>
             <dt>
               <code>.github/<wbr />workflows/<wbr />aletha.yml</code>
             </dt>
             <dd>The pull-request workflow, only with GitHub Actions. Kept.</dd>
+            <dt>
+              <code>.github/<wbr />pull_request_template.md</code>
+            </dt>
+            <dd>
+              What a pull request has to say. Not with GitLab CI. A template of your own is kept.
+            </dd>
             <dt><code>AGENTS.md</code></dt>
             <dd>
               At most 40 lines on the gate, proofs and rules. An existing file is never touched; the
@@ -327,8 +349,16 @@
             </dd>
             <dt><code>.gitignore</code></dt>
             <dd>The line <code>.aletha/.cache/</code>, appended unless it is there.</dd>
+            <dt>
+              <code>.aletha/<wbr />installed.json</code>
+            </dt>
+            <dd>
+              The hashes of what <code>init</code> wrote, so <code>aletha update</code> can tell
+              your edits from its own files.
+            </dd>
           </dl>
           <pre class="term-block"><code><span class="prompt">$</span> aletha init
+<span class="out">created: .agents/skills/correct</span>
 <span class="out">created: .agents/skills/create-verification-skill</span>
 <span class="out">created: .claude/skills</span>
 <span class="out">created: .claude/settings.json</span>
@@ -337,9 +367,12 @@
 <span class="out">created: .aletha/corrections.jsonl</span>
 <span class="out">created: eslint.config.ratchet.mjs</span>
 <span class="out">created: .github/workflows/aletha.yml</span>
+<span class="out">created: .github/pull_request_template.md</span>
 <span class="out">created: AGENTS.md</span>
 <span class="out">created: .gitignore</span>
-<span class="out">init: 10 created, 0 updated, 0 kept</span></code></pre>
+<span class="out">created: .aletha/installed.json</span>
+<span class="out">hooks: claude: stop and edit hook in .claude/settings.json</span>
+<span class="out">init: 13 created, 0 updated, 0 kept</span></code></pre>
           <p>
             The example output is shortened: the six detect lines come first, and the numbered next
             steps follow. <a href="repository-files.html">Repository files</a> lists what each file
@@ -458,6 +491,13 @@
                   <td data-label="Why it is there">The correction queue stays readable</td>
                 </tr>
                 <tr>
+                  <td data-label="Check"><code>rule-table</code></td>
+                  <td data-label="What it runs">Built-in check</td>
+                  <td data-label="Why it is there">
+                    Each rule in <code>AGENTS.md</code> from a correction names what enforces it
+                  </td>
+                </tr>
+                <tr>
                   <td data-label="Check"><code>feature-map</code></td>
                   <td data-label="What it runs">Built-in check</td>
                   <td data-label="Why it is there">
@@ -468,6 +508,11 @@
                   <td data-label="Check"><code>map-drift</code></td>
                   <td data-label="What it runs">Built-in check</td>
                   <td data-label="Why it is there">A change to covered code comes with its map</td>
+                </tr>
+                <tr>
+                  <td data-label="Check"><code>evidence</code></td>
+                  <td data-label="What it runs">Built-in check</td>
+                  <td data-label="Why it is there">A ticket's proofs are there and current</td>
                 </tr>
               </tbody>
             </table>
@@ -488,9 +533,10 @@
           </p>
           <ol class="olist">
             <li>
-              Install <code>eslint</code>, <code>@aletha/eslint-plugin</code> and, for TypeScript,
-              <code>typescript-eslint</code>, then create the baseline with the command
-              <code>init</code> prints and commit <code>.aletha/baseline.json</code>.
+              Install <code>aletha</code>, <code>eslint</code>,
+              <code>eslint-plugin-aletha</code> and, for TypeScript, <code>typescript-eslint</code>,
+              then create the baseline with the command <code>init</code> prints and commit
+              <code>.aletha/baseline.json</code>.
             </li>
             <li>
               Run the <code>create-verification-skill</code> skill in your harness. It writes
@@ -500,20 +546,17 @@
             </li>
             <li>
               Once <code>.github/workflows/aletha.yml</code> is on the default branch, make
-              <code>aletha/guardrails</code>, <code>aletha/evidence</code> and
-              <code>aletha/feature-map</code> required checks in the branch ruleset.
+              <code>aletha/guardrails</code>, <code>aletha/evidence</code>,
+              <code>aletha/feature-map</code> and <code>aletha/judge</code> required checks in the
+              branch ruleset.
+            </li>
+            <li>
+              For the daily metrics, save the output of <code>aletha metrics workflow</code> as
+              <code>.github/workflows/aletha-metrics.yml</code>.
             </li>
             <li>Commit what <code>init</code> wrote.</li>
             <li>Run the gate.</li>
           </ol>
-          <p class="callout">
-            Step 1 cannot be done outside the Aletha repository today: the guardrail presets will
-            ship as <code>eslint-plugin-aletha</code>, which is not published yet, so
-            <code>ratchet</code> stays red there until
-            <a href="https://github.com/AlxBiermann/aletha/issues/652">#652</a> and
-            <a href="https://github.com/AlxBiermann/aletha/issues/653">#653</a> publish the first
-            release.
-          </p>
         </section>
 
         <section class="dsec" id="first-gate-run" aria-labelledby="first-gate-run-title">
@@ -563,7 +606,8 @@
             </li>
           </ul>
           <p class="callout">
-            The CLI has no ticket command yet. This repository drives its tickets with
+            The CLI has no command for GitHub issues; <code>aletha task</code> keeps the tasks of
+            local mode in files. This repository drives its tickets with
             <code>tools/ticket.mjs</code>, a script of its own and not part of the product.
           </p>
           <p>
@@ -575,14 +619,14 @@
         </section>
 
         <nav class="pager" aria-label="Previous and next page">
-          <a href="install.html"><span>Previous</span> Install (pre-release)</a>
+          <a href="install.html"><span>Previous</span> Install</a>
           <a href="docs.html"><span>Next</span> How it works</a>
         </nav>
       </main>
     </div>
 
     <footer class="foot">
-      <span>Aletha, pre-release</span>
+      <span>Aletha, early release</span>
       <nav aria-label="Footer">
         <a href="index.html">Home</a>
         <a href="https://github.com/AlxBiermann/aletha">GitHub</a>
