@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "issue": 1226,
-  "reviewer": "omp task Review1226",
-  "changedHash": "5041aea0d35f5bd25179e6bd6f757b834a700cab3ede77f09a9513e280e56ec0",
+  "reviewer": "omp task Review1226B",
+  "changedHash": "63ae8136f4dae653f46196aa6b459a68a4840748891c37cc7e240ed247bd0605",
   "verdict": "approve",
   "findings": [
     {
@@ -31,6 +31,69 @@
       "file": "docs/architecture/gate-workflow.md",
       "line": 23,
       "summary": "The bullet on a refused gate still says the download fails and the publishing step does not run; now the download is skipped and the publishing step runs and ends red, so correct the sentence.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/init/update/write.ts",
+      "line": 69,
+      "summary": "`aletha update` restores a skill the user deleted on purpose and reports it as still deleted. Trigger: the manifest records the skill's files, its folder is gone, and the template has one file the manifest does not record. `wholeSkills` takes the folder as soon as one file is `will be created`; the base required every file to be. Reproduced: 12 files written, `2 created` and 10 `deleted locally` reported, the `git add` line names 2. Fix: take a skill whole only when its folder is absent and all its states are `will be created`; test a recorded, deleted skill plus one unrecorded template file.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": ".aletha/evidence/1226/summary.md",
+      "line": null,
+      "summary": "`After merge` misleads the owner about repositories on 0.1.0. It says `Until then all three checks fail there`. That holds only once a CLI with this change judges there. 0.1.0 writes a workflow that runs `npx aletha` from the default branch's install (fixtures/init/release-0.1.0.json), so until a release is published and that dependency is upgraded on the default branch the checks stay `neutral` and required checks stay satisfied, as docs/architecture/check-runs.md says. The package version is still 0.1.0, and no step names the release or the upgrade. The promote step has no command either, though the section must give one. Fix: say that the checks stay neutral until the upgrade and fail from then until the config is repaired; add the steps release (docs/architecture/release.md), upgrade the dependency, then the printed way out, then make `aletha/judge` a required check too; name `pnpm promote` in its own pull request.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/1226/summary.md",
+      "line": null,
+      "summary": "`Codex sessions count in the token cost` claims too much: only their tokens count. Codex reports no money, so the cost is null, and by docs/architecture/metrics.md `cost_per_change_usd` is empty when one change of the window has no cost. One recorded Codex session can so remove the USD figure that was there before. Fix: say that tokens count, that no USD is reported, and name this effect under Risks.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/session-usage-codex.ts",
+      "line": 119,
+      "summary": "A Codex session that once exceeded its context window loses its whole usage: Codex then sends a `token_count` with zero input, cached and output totals (`fill_to_context_window` in codex-rs/protocol/src/protocol.rs), which `added` refuses as a fall. Reproduced with a synthetic file, not seen in a real one; the loss is named on stderr. Fix: treat an all-zero total as a reset and keep what was counted, with a test; keep the error for any other fall.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/init/setup/plan.ts",
+      "line": 261,
+      "summary": "`init` writes `.github/pull_request_template.md` whatever the CI is. In a repository with only `.gitlab-ci.yml` (reproduced) no workflow is written, yet the template says that the check aletha/evidence and the job aletha/proofs enforce the proofs. Fix: plan the template only with CI `github-actions`, or render that sentence only then.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/features/init-local.md",
+      "line": 34,
+      "summary": "The map claims `stop.reflect` 60 minutes in the local gate config. `localGateConfig` writes only `next` and `handoff`, checked with a real `init --local`. Fix: remove the claim.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/drivers/hook-stop.mjs",
+      "line": 876,
+      "summary": "The comment of `driveReflect` says that a red gate gets no reminder, but no red stop is driven there (P19's transcript has five reflect cases, none red). Fix: add the case or shorten the comment.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/init.md",
+      "line": 86,
+      "summary": "The table shows `renderGateWorkflow` without `browsers`, which `init` now passes. Fix: add it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/metrics-workflow.ts",
+      "line": 1,
+      "summary": "This file and features/metrics-workflow.md are changed but not in the ticket's Scope. Fix: add both paths.",
       "resolution": "fixed"
     }
   ]
