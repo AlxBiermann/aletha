@@ -82,8 +82,9 @@ resolutions after the evidence. Keep secrets out of both.
   a second whole review found only fixes of a few lines outside the workflow and the gate.
   **Limit:** as with the rest of the record, that a two-pass round really took place rests on the
   author; the lines a merge of `main` brought into a moved file count too, which only errs towards
-  a fresh pass. The product reads the record (`correct collect`, hotspots) with its own validator,
-  so the bundle in `tools/vendor/` refuses a record with `rounds` until the next promote.
+  a fresh pass. The product reads the record (`correct collect`, hotspots) with its own validator;
+  the bundle in `tools/vendor/` knows `rounds` since the promote of #1268
+  (`tools/lib/bundle-contract.test.mjs`).
 - **Test delta (#1093, G-5).** `node tools/review.mjs test-delta` (`tools/lib/test-delta.mjs`)
   compares the Vitest files (`.test.ts`, `.test.mjs`) of the merge base with those of `HEAD` and
   names deleted files, removed cases and cases with fewer direct `expect` and `assert` calls, each

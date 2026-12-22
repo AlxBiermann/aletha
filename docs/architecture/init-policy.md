@@ -68,5 +68,4 @@ Both forms require a non-blank model name. No other fields are allowed. Never pu
   | `true`              | absent     | invalid, naming `autoMerge.override`, with the line a missing key had before the rule was changed |
 
 - **Both readers, one set of cases.** The rule is in `parsePolicy` and in Stage 0's `validatePolicy`; the shared cases under `fixtures/policy/cases/` pin them together (`valid/auto-merge-off-without-override.json`, `valid/disabled-merge-leap-day.json`, `invalid/autoMerge.override--missing-when-enabled.json`, `invalid/autoMerge.override.reason--empty-when-disabled.json`).
-- **The vendored bundle** (`tools/vendor/aletha.mjs`) keeps the stricter rule until the next promote: until then it refuses a policy with auto-merge off and no override. This repository's policy has an override, so its own gate is not affected.
 - **Switching auto-merge on** in a repository that started from `initialPolicy` therefore takes two edits to `.aletha/policy.json`, a protected file: `"enabled": true` and the override that says who decided it, when and why.
