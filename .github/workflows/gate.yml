@@ -31,13 +31,14 @@ concurrency:
 # name of a skipped job; that is no required name either.) The verdict of the head's own run stays.
 jobs:
   # One of the three required checks (with `gate-exec` and `workflow-lint`). It judges the PR head
-  # (pr/) with the default branch's gate (base/): its launcher, vendored bundle, .aletha/gate.json, policy and the Stage 0 scripts the rows call
-  # (#387), never the PR's own; a PR that drops a row from its .aletha/gate.json or changes its
-  # launcher or bundle is judged by the default branch's. It runs only the static phase: no PR test
-  # file, no proof command, no PR script. What it does load from pr/ is protected: the tool
-  # packages pnpm-lock.yaml pins, eslint.config.js, .dependency-cruiser.cjs, and pnpm's version
-  # from package.json. On a push and a dispatch it judges the commit with its own tools/ (base/ and
-  # pr/ are the same commit); on a push it is the only job that runs.
+  # (pr/) with the default branch's gate (base/): its launcher, vendored bundle,
+  # .aletha/gate.json, policy and the Stage 0 scripts the rows call (#387), never the PR's own; a PR
+  # that drops a row from its .aletha/gate.json or changes its launcher or bundle is judged by the
+  # default branch's. It runs only the static phase: no PR test file, no proof command, no PR
+  # script. What it does load from pr/ is protected: the tool packages pnpm-lock.yaml pins,
+  # eslint.config.js, .dependency-cruiser.cjs, and pnpm's version from package.json. On a push and a
+  # dispatch it judges the commit with its own tools/ (base/ and pr/ are the same commit); on a push
+  # it is the only job that runs.
   gate:
     name: "${{ (github.event.action == 'edited' && !github.event.changes.base) && 'gate (not re-run: text edit)' || 'gate' }}"
     if: ${{ !(github.event.action == 'edited' && !github.event.changes.base) }}
