@@ -62,6 +62,7 @@ function minus(total: Counts, before: Counts): Counts {
   };
 }
 
+const isNone = (counts: Counts): boolean => Object.values(counts).every((count) => count === 0);
 const falls = (counts: Counts): boolean => Object.values(counts).some((count) => count < 0);
 
 /** A `token_count` event's cumulative counts and those of its last call; null for another line. */
@@ -133,9 +134,11 @@ export function codexCalls(lines: readonly Json[]): CodexCall[] {
     if (line.type === "turn_context") model = objectOf(line.payload).model ?? model;
     const count = tokenCount(line);
     if (count === null || timeOf(line) < copied) continue;
+    // A context window that ran over: Codex sets its totals to zero and counts from there again.
+    if (isNone(count.total)) before = NONE;
     const step = added(count, before);
     before = count.total;
-    if (JSON.stringify(step) === JSON.stringify(NONE)) continue;
+    if (isNone(step)) continue;
     if (typeof model !== "string" || model === "") {
       throw new CodexUsageError("a Codex token count comes before any turn that names its model");
     }

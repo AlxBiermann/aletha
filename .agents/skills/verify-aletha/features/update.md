@@ -102,6 +102,8 @@ status: verified
   `init` keeps gets no diff. `deleted locally` is not written:
   `deleted locally: <path>: aletha init creates it again` (inside a generator skill that is
   there: `… with the whole skill, once .agents/skills/create-verification-skill is moved away`).
+- A tracked skill whose folder is gone though the manifest records a file of it was deleted: every file
+  of it is `deleted locally` and none is written, also one the template got since.
 - Then `.aletha/installed.json`, last: a written or `current` file records its hash as `written`
   and `rendered`; a `changed locally` file records the rendering it was shown as `rendered`
   (keeping its `written`, or without an entry with that rendering as `written` too), so `--check`

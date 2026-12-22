@@ -905,6 +905,12 @@ function driveReflect(dir) {
     /^\{"decision":"block","reason":"The gate is green and nothing is wrong\. This session is 61 minutes old, .*`correct` skill.*You are asked only once\."\}\n$/;
   stop("without the key a long green session is not asked", "green.json", session("s-long"), "");
   stop("a short green session is not asked", "reflect.json", session("s-short"), "");
+  // Red first, while the session still could be asked: the red block, and no question used up.
+  const red = JSON.parse(readFileSync(join(dir, "red.json"), "utf8"));
+  const redToo = { ...red, stop: { ...red.stop, reflect: { afterMinutes: 60 } } };
+  writeFileSync(join(dir, "reflect-red.json"), JSON.stringify(redToo));
+  const block = claudeBlock(RED_REASON);
+  stop("a long red session gets the red gate alone", "reflect-red.json", session("s-long"), block);
   stop("a long green session is asked once", "reflect.json", session("s-long"), asked);
   stop("its next stop is let through", "reflect.json", session("s-long", true), "");
   stop("a later stop is not asked again", "reflect.json", session("s-long"), "");

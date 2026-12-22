@@ -53,7 +53,8 @@ status: verified
   Gradle with `checkstyle.init.gradle` and `spotbugs.init.gradle` beside it);
   with CI `github-actions`, `.github/workflows/aletha.yml`;
   `.github/pull_request_template.md` (#1203: goal, proof, protected paths, where to look first; the
-  CLI line in its commands); `AGENTS.md` (at most 40 lines; on a
+  CLI line in its commands; it says that the check and the job enforce it once the workflow runs, and
+  is not written with CI `gitlab-ci`); `AGENTS.md` (at most 40 lines; on a
   root with the ratchet its rules name the ratchet's `update` and `admit` commands and that the
   gate accepts admitted counts only in a change to the ratchet config, the root `package.json` or
   its pnpm, npm, Yarn or Bun lockfile, #795, and with a lint preset to a file under

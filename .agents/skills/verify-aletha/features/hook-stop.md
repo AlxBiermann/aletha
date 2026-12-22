@@ -398,7 +398,8 @@ with empty stdout, and the copy still holds one record.
 
 Then the reminder: `s-long` and `s-short` are started, their records set 61 minutes and 1 minute
 back, and `red.json` edited so that neither is untouched. With `stop.reflect.afterMinutes` 60 in a
-green config `s-short` may stop; `s-long` gets the follow-up once, and its next two stops go
+green config `s-short` may stop; with the key in a red config `s-long` gets the red block alone; in the
+green one it gets the follow-up once, and its next two stops go
 through. With `green.json`, which lacks the key, `s-long` is not asked.
 
 The last step, local mode: the copy without its `.aletha/`, which goes to the local folder

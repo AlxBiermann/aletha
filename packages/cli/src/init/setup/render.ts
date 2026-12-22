@@ -183,11 +183,12 @@ export function ownPullRequestTemplate(root: string): string | null {
 }
 
 /**
- * Aletha's pull-request template, unless the repository has one of its own elsewhere or its
- * `.github` is no real folder: nothing is written through a link, and a template is no reason to
+ * Aletha's pull-request template, unless the repository is on GitLab, which reads none there, has
+ * one of its own elsewhere, or its `.github` is no real folder: nothing is written through a link, and a template is no reason to
  * refuse a set-up that needs nothing else there.
  */
-export function pullRequestRendering(root: string, { cli }: InitInputs): Rendering[] {
+export function pullRequestRendering(root: string, { cli, detection }: InitInputs): Rendering[] {
+  if (detection.ci.value === "gitlab-ci") return [];
   const own = ownPullRequestTemplate(root);
   const { kind } = inspect(root, ".github");
   if ((own !== null && own !== PR_TEMPLATE_PATH) || !["absent", "folder"].includes(kind)) return [];

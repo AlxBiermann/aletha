@@ -286,6 +286,30 @@ describe("aletha update", () => {
     expect(second.code).toBe(0);
   });
 
+  it("leaves a deleted skill deleted, whole, when its template has a file the manifest lacks", () => {
+    const dir = initialized();
+    const correct = ".agents/skills/correct";
+    const later = [`${SKILL}/references/web.md`, `${correct}/references/triage.md`];
+    for (const skill of [SKILL, correct]) rmSync(join(dir, skill), { recursive: true });
+    record(dir, Object.fromEntries(later.map((path) => [path, undefined])));
+    const check = runUpdate({ root: dir, check: true });
+    expect(check.out).toEqual(
+      expect.arrayContaining(TRACKED_SKILL_FILES.map((path) => `deleted locally: ${path}`)),
+    );
+    expect(check.code).toBe(0);
+    const before = tree(join(dir, ".agents"));
+    const result = runUpdate({ root: dir });
+    expect(result.err).toEqual([]);
+    expect(result.out.filter((line) => line.startsWith("created: "))).toEqual([]);
+    expect(result.out).toContain(
+      `update: 0 replaced, 0 created, 0 changed locally, ${String(TRACKED_SKILL_FILES.length)} deleted locally`,
+    );
+    expect(tree(join(dir, ".agents"))).toBe(before);
+    // The way back is init's, whole again.
+    expect(runInit({ root: dir, repo: "acme/shop", harness: ALL }).code).toBe(0);
+    for (const path of TRACKED_SKILL_FILES) expect(read(dir, path)).not.toBe("");
+  });
+
   it("moves a pinned aletha release to the running one in every file that holds it", () => {
     const dir = folder(CARGO);
     expect(

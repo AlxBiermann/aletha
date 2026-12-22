@@ -8,6 +8,7 @@ describe("the pull-request template", () => {
     expect(renderPullRequestTemplate({ cli: "pnpm exec aletha" })).toBe(text);
     expect(text).toContain("`pnpm exec aletha evidence summary`");
     expect(text).toContain('pnpm exec aletha evidence run <P-id> "<claim>" -- <command>');
+    expect(text).toContain("once the workflow of `pnpm exec aletha gate workflow` runs here:");
     expect(text).toContain("| pnpm exec aletha gate protected-paths --files-from /dev/stdin");
   });
 

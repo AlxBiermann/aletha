@@ -7,8 +7,8 @@ export interface PullRequestTemplateInput {
 /**
  * The text of `.github/pull_request_template.md` (PRD "Gates": a template that demands the
  * evidence). The guidance is in HTML comments, so what is left of it does not show in the pull
- * request. It has no checkbox: nothing would enforce one, and each section says which check does
- * the enforcing, or that none does. Pure: the same input gives the same bytes.
+ * request. It has no checkbox: nothing would enforce one, and each section says what enforces it and
+ * when, or that nothing does. Pure: the same input gives the same bytes.
  */
 export function renderPullRequestTemplate({ cli }: PullRequestTemplateInput): string {
   const line = cli.trim();
@@ -24,8 +24,9 @@ command that proved it. Capture a missing one first:
 
     ${line} evidence run <P-id> "<claim>" -- <command>
 
-Enforced on a ticket branch: the check aletha/evidence fails while the bundle is missing or a proof
-is older than the code, and the job aletha/proofs runs each proof again.
+Enforced on a ticket branch once the workflow of \`${line} gate workflow\` runs here: the check
+aletha/evidence fails while the bundle is missing or a proof is older than the code, and the job
+aletha/proofs runs each proof again. Without that workflow nothing reads this section.
 -->
 
 ## Protected paths

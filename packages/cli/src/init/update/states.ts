@@ -86,6 +86,29 @@ function ownSkill(root: string, name: TrackedSkill, manifest: InstalledManifest 
 }
 
 /**
+ * The states of the files of the skill `name`. A skill whose folder is gone though the manifest
+ * records a file of it was deleted by somebody, and stays deleted as a whole: a file its template
+ * got since is no new one there, it would lie in the folder without its `SKILL.md`.
+ */
+function skillStates(
+  root: string,
+  name: TrackedSkill,
+  manifest: InstalledManifest | null,
+): Checked[] {
+  const folder = skillPath(name);
+  const states = skillTemplate(name).map(({ path, bytes }) =>
+    templatedState(root, `${folder}/${path}`, bytes, manifest),
+  );
+  const deleted =
+    inspect(root, folder).kind === "absent" &&
+    states.some((item) => "state" in item && item.state === "deleted locally");
+  if (!deleted) return states;
+  return states.map((item) =>
+    "state" in item ? { ...item, state: "deleted locally", behind: false } : item,
+  );
+}
+
+/**
  * The state of a file rendered as `bytes`: `fileState` with the hashes and the path's record. An
  * entry `init` keeps (`keptByInit`) is `changed locally` and not behind, as `init` never writes
  * there; any other entry that is no regular file refuses the run, as `init` refuses it.
@@ -176,9 +199,7 @@ export function pathStates(
   ];
   const checked: Checked[] = [
     ...TRACKED_SKILLS.filter((name) => !ownSkill(root, name, manifest)).flatMap((name) =>
-      skillTemplate(name).map(({ path, bytes }) =>
-        templatedState(root, `${skillPath(name)}/${path}`, bytes, manifest),
-      ),
+      skillStates(root, name, manifest),
     ),
     ...harnesses.map((harness) => hookState(root, { harness, cli, editRows })),
     ...renderings.map((rendering) => renderedState(root, rendering, manifest)),

@@ -99,6 +99,13 @@ describe("the pull-request template of aletha init", () => {
     expect(read(dir)).toBe(`${TEXT}ours\n`);
   });
 
+  it("writes none on GitLab, which does not read it", () => {
+    const dir = repo({ ".gitlab-ci.yml": "" });
+    expect(init(dir)).not.toContain(PATH);
+    expect(existsSync(join(dir, PATH))).toBe(false);
+    expect(aletha(dir, "update", "--check")).toContain("update: nothing is behind");
+  });
+
   it("local mode writes none, in the work tree or in the local folder", () => {
     const dir = repo();
     initScratchGit({ cwd: dir, env: ENV, quiet: true, branch: "main" });

@@ -76,6 +76,21 @@ describe("codex usage", () => {
     ]);
   });
 
+  it("codex usage survives a context window that ran over, which sets the totals to zero", () => {
+    const over = [
+      ...MAIN,
+      count("01:10.000", [0, 0, 0], [0, 0, 0]),
+      count("01:20.000", [700, 200, 30], [700, 200, 30]),
+      count("01:30.000", [1500, 900, 50], [800, 700, 20]),
+    ];
+    expect(usage(over)).toEqual([
+      { model: "gpt-a", input: 900, output: 90, cacheRead: 1600, cacheWrite: 0, cost: null },
+      { model: "gpt-b", input: 1000, output: 60, cacheRead: 1000, cacheWrite: 0, cost: null },
+    ]);
+    // Any other fall still refuses the file.
+    expect(() => usage([...over, count("01:40.000", [1, 0, 0], [1, 0, 0])])).toThrow("fall");
+  });
+
   it("codex usage without a token count is none, whatever else the file holds", () => {
     expect(usage(MAIN.slice(0, 3))).toEqual([]);
     expect(usage([])).toEqual([]);

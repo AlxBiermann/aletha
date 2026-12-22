@@ -59,15 +59,19 @@ function manifestAfter({ installed, inputs, states }: UpdatePlan): string {
 }
 
 /**
- * Per tracked skill's folder that is absent, the file whose write copies the whole skill with
- * `installSkill`, as `init` does; the files of any other skill are written on their own.
+ * Per tracked skill whose folder is absent and whose every file is new, the file whose write copies
+ * the whole skill with `installSkill`, as `init` does; the files of any other skill are written on
+ * their own.
  */
 function wholeSkills(root: string, states: readonly PathState[]): ReadonlyMap<string, string> {
   const whole = new Map<string, string>();
-  for (const { path, state } of states) {
-    const skill = trackedSkillOf(path);
-    if (skill === null || whole.has(skill) || state !== "will be created") continue;
-    if (inspect(root, skill).kind === "absent") whole.set(skill, path);
+  for (const skill of TRACKED_SKILLS.map(skillPath)) {
+    const files = states.filter(({ path }) => trackedSkillOf(path) === skill);
+    const [first] = files;
+    const allNew = files.every(({ state }) => state === "will be created");
+    if (first !== undefined && allNew && inspect(root, skill).kind === "absent") {
+      whole.set(skill, first.path);
+    }
   }
   return whole;
 }

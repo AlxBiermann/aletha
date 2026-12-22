@@ -83,8 +83,8 @@ There is no `--dry-run`: the report is the plan. Each planned path appears exact
 | `.aletha/gate.json`                                            | `initialGateConfig`, two-space JSON                                                             | kept when `parseGateConfig` accepts it; refused otherwise                                                                               |
 | `.aletha/corrections.jsonl`                                    | empty                                                                                           | kept                                                                                                                                    |
 | `eslint.config.ratchet.mjs` (only with `package.json`)         | `ratchetEslintConfig` with the plugin `eslint-plugin-aletha`                                    | kept: [init-gate.md](init-gate.md) tells an adopter to edit it by hand                                                                  |
-| `.github/workflows/aletha.yml` (only with CI `github-actions`) | `renderGateWorkflow({ cli, install, buildTools, rootEntries })`                                 | kept                                                                                                                                    |
-| `.github/pull_request_template.md`                             | `renderPullRequestTemplate({ cli })`: goal, proof, protected paths, where to look first (#1203) | kept, and so is a template at any other place GitHub reads (the root, `docs/`, a `PULL_REQUEST_TEMPLATE/` folder); then none is created |
+| `.github/workflows/aletha.yml` (only with CI `github-actions`) | `renderGateWorkflow({ cli, install, browsers, buildTools, rootEntries })`                       | kept                                                                                                                                    |
+| `.github/pull_request_template.md` (not with CI `gitlab-ci`)   | `renderPullRequestTemplate({ cli })`: goal, proof, protected paths, where to look first (#1203) | kept, and so is a template at any other place GitHub reads (the root, `docs/`, a `PULL_REQUEST_TEMPLATE/` folder); then none is created |
 | `AGENTS.md`                                                    | at most 40 lines, built in `setup/agents-text.ts`                                               | never touched, a link too; unless the file already names `<cli> gate run`, the text to add is printed as a next step                    |
 | `.gitignore`                                                   | the line `.aletha/.cache/`                                                                      | `updated` with the line appended, or `kept` when a line already ignores the cache folder                                                |
 | `.aletha/installed.json`                                       | `renderInstalled`: what this run created from a template (#743)                                 | `updated` when the run adds an entry or a harness, `kept` when not; refused when it is not JSON or `readInstalled` refuses it           |
@@ -371,6 +371,9 @@ last `update: behind: <path>, …` and exit 1, or `update: nothing is behind` an
 is byte for byte as before in every case.
 
 ### Writing
+
+A skill whose folder is gone though the manifest records a file of it stays deleted as a whole: every
+file of it is `deleted locally`, one its template got since too.
 
 Two kinds of lines name what `update` leaves open. `missing: .aletha/gate.json: no check is in the
 group <group>, …` for each published group a kept gate config has no check in, with the row to add;

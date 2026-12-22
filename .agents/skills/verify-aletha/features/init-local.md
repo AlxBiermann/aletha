@@ -31,7 +31,7 @@ status: verified
   and auto-merge off); `.aletha/gate.json` (core's `localGateConfig`: a row per `lint`,
   `typecheck` and `test` script of the root `package.json`, then `ratchet`, `skills`, `corrections`,
   `feature-map`, `evidence` and `review`; `stop.next` and `stop.handoff` name `<cli> task block {issue}`
-  for human decisions and the last red round, and `stop.reflect` 60 minutes; no build tool rows, no `map-drift`);
+  for human decisions and the last red round; no build tool rows, no `map-drift`);
   `eslint.config.ratchet.mjs` with every matching stack's presets once, in `init`'s order;
   an empty `.aletha/corrections.jsonl`.
   No hook file, no `.claude/skills` link, no `AGENTS.md`, no `.gitignore` line, no workflow,
