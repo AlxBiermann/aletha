@@ -18,12 +18,13 @@ function unwrapped(text: string): string {
 }
 
 /**
- * Whether the file is an agent's: a subagent's `source` is an object, a person's session names the
- * program it was started in. What an agent's file calls the user is the agent that started it.
+ * Whether the file is an agent's by its `source`; a person's session names the program it was
+ * started in, a program of its own as `custom`. What an agent's file calls the user is the agent that started it.
  */
 const isSubagent = (lines: readonly Json[]): boolean => {
   const header = lines.find(({ type }) => type === "session_meta")?.payload;
-  return isObject(header) && isObject(header.source);
+  const source = isObject(header) ? header.source : null;
+  return isObject(source) && ("subagent" in source || "internal" in source);
 };
 
 /** A message as Codex stores it: the person's text blocks, or the agent's text. */

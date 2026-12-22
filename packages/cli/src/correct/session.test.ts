@@ -162,6 +162,17 @@ describe("aletha correct session", () => {
     expect(read("omp", file, "--redact", "acme").status).toBe(0);
     expect(written()).toContain("[redacted] b b");
     expect(written()).not.toContain("acme");
+    rmSync(join(tree, CACHE, OUT));
+    const long = `${"x".repeat(1_048_560)} b secretABCDEFGH`;
+    put(file, readFileSync(file, "utf8").replace(/acme (?:b )+/, long));
+    expect(read("omp", file, "--redact", "secretABCDEFGH", "--redact", "x+").status).toBe(0);
+    expect(turnsIn(written())).toEqual([["human", "[redacted] b […]"]]);
+  });
+
+  it("reads where a Claude session ran from a first line longer than its usual head", () => {
+    const { tree, home, read } = machine();
+    const line = { type: "user", message: { content: "a ".repeat(50_000) }, cwd: tree };
+    expect(read("claude", put(join(home, "s.jsonl"), JSON.stringify(line))).status).toBe(0);
   });
 
   it("replaces every --redact match and says on stderr what it changed", () => {

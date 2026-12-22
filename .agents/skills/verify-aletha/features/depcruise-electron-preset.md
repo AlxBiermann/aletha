@@ -113,8 +113,8 @@ repo's dependency-cruiser (`node_modules/dependency-cruiser/bin/dependency-cruis
   configs: the renderer imports `node:fs`, `electron`, `main/window.js` and `preload/index.cjs`;
   the preload requires `node:path` and `main/window.js`; `main/window.js` imports
   `renderer/view.js`; shared code imports `node:os` and `renderer/view.js`.
-- `aletha gate boundaries` with the fixtures' patterns prints a config without `require` and
-  `import`. Written into a temp root that holds copies of both apps and no `@aletha/core`, it gives
+- `aletha gate boundaries` with the fixtures' patterns prints a config that loads no
+  package. Written into a temp root that holds copies of both apps and no `@aletha/core`, it gives
   `good` exit 0 and `bad` exit 9 with the same nine violations. `--main '('` is refused.
 - A temp copy of `good/` whose renderer gains `event.ts` with
   `import type { IpcRendererEvent } from "electron"` exits 0 with `electron-builtin.config.mjs`,

@@ -81,6 +81,21 @@ describe("planRuleTable: the rows", () => {
     expect(marked).toEqual([]);
   });
 
+  it("escapes a bar in an enforcer", () => {
+    const { marked } = settled(block(), queueOf([entry({ rule: "gate:lint|gate:test" })]));
+    expect(marked).toHaveLength(1);
+  });
+
+  it("closes an entry with its other keys, and leaves no line twice", () => {
+    const text = table("| A | `gate:lint` |");
+    const own = { class: "rule-without-enforcer", source: "AGENTS.md: A" };
+    const [open, closed] = [null, "gate:lint"].map((rule) =>
+      queueOf([{ ...entry({ ...own, rule }), ticket: "#12" } as Correction]),
+    );
+    expect(settled(text, open).queueText).toBe(closed);
+    expect(settled(text, `${closed ?? ""}${open ?? ""}`).queueText).toBe(closed);
+  });
+
   it("marks a class whose rule names only a file that is gone", () => {
     const { marked } = settled(block(), queueOf([entry({ rule: "see tools/gone.mjs." })]));
     expect(marked).toEqual(["Errors are handled, never swallowed."]);

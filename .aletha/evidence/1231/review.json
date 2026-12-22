@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "issue": 1231,
-  "reviewer": "omp task (Review1231)",
-  "changedHash": "fb6adb571584432f6aca9d5304f092edc4cb0a7dfc4a89547c84768aead8587a",
+  "reviewer": "omp task (Review1231B)",
+  "changedHash": "ded7dde7752da908ffc2dfe9358cda0bc3b6b81b4da4b6b6bdfbf9d09c035718",
   "verdict": "changes-requested",
   "findings": [
     {
@@ -130,6 +130,83 @@
       "line": null,
       "summary": "Two claims go further than the proofs. Packets are called `tasks an agent can finish in one change`, which is false for a packet with a file and its own test; the session formats `were read from the versions named` in the docs, but Codex 0.118.0 to 0.140.0 persists typed turns in a shape the reader does not know. The row's limits (path aliases, file types the cruiser cannot read) are named nowhere. Fix: correct both sentences after the fixes, and list the limits that stay under Risks and deviations.",
       "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/core/src/session-turns.ts",
+      "line": 76,
+      "summary": "A message the person types while Claude Code is working is stored as a line of type `attachment` with `attachment.type: \"queued_command\"`, `prompt` and `origin.kind: \"human\"` (read from the program text of the installed 2.1.334, whose own test for a human turn is `user` or exactly that attachment), and `claudeMessage` reads only `user` and `assistant` lines. A synthetic session with \"No, stop: never touch the client.\" typed mid-turn loses that turn, exit 0 and no note, although such messages are the corrections L-4 looks for and S5 asks for what a person typed. Fix: read a `queued_command` attachment that is not `isMeta`, has `commandMode` `prompt` or none and an `origin` that is absent or `human` as a human turn (`prompt` may be a string or blocks), and add it to the Claude fixture, the unit test and the version note.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/core/src/electron-layout.ts",
+      "line": 135,
+      "summary": "The exemption `dependencyTypesNot: [\"npm\", …]` of `electron-unresolved-import` never applies: dependency-cruiser 18.7.2 gives an import it cannot resolve the one type `unknown` (`determine-dependency-types.mjs:207`). So a package that package.json names but that does not resolve makes the `boundaries` row red: reproduced with an optional dependency not installed on this platform (`import('fsevents')` in the main process) and with installed packages whose `exports` have only the condition `browser` or `style`. The printed fix, install it and name it in package.json, is already done, so the author cannot get green; docs/architecture/init-gate.md:64 says such packages are left alone. Fix: exempt the manifest's packages by name (render their names into `pathNot`, or match bare package names that no tsconfig path covers), add `browser` and `style` to `conditionNames`, and test an uninstalled optional dependency.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/rule-table.ts",
+      "line": 179,
+      "summary": "An enforcer word with a `|` (`gate:lint|gate:test`, a path or selector with a pipe) is written into the cell unescaped, so `correct table --write` exits 0 with a block its own reader refuses: `--check` and the next `--write` stop with `is no row of the table`. Escaping the cell by hand is overwritten by the next `--write`; only changing the queue entry's `rule` helps, which no message says. Fix: pass the enforcers through `cellText` and unescape `\\|` in `tokensOf`, or split words at `|`; test that the plan of a plan changes nothing for such a rule.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/rule-table.ts",
+      "line": 327,
+      "summary": "Closing or reopening an entry can make its line equal to one that is there, and `--write` then exits 0 with a queue every reader refuses (`duplicate of line 1`). Reproduced with the union merge this repository sets for the queue: one branch closes an entry, the other appends a line, the merge keeps the open and the closed line, and `--write` closes the open one. Fix: drop a replaced line that equals another line.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/rule-table.ts",
+      "line": 327,
+      "summary": "A replaced queue line is written from the parsed entry, so keys the queue format allows but does not know (`\"ticket\": \"#12\"` on a `rule-without-enforcer` entry) are deleted when the entry is closed or opened. Fix: parse the line as JSON and change only its `rule`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/session-turns-codex.ts",
+      "line": 26,
+      "summary": "Every object as `source` counts as a subagent, but Codex writes `SessionSource::Custom(String)` as `{\"custom\": \"…\"}` (protocol.rs of 0.118.0, 0.140.0 and main), so a person's session started from such a program is refused as one without a typed turn. Fix: refuse only the keys `subagent` and `internal`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/correct/session.ts",
+      "line": 175,
+      "summary": "For a turn over 1,048,576 characters the text is cut before each `--redact`, on the assumption that far less is kept; when another pattern shrinks the text, the end that was cut through is kept. Reproduced: `--redact secretABC --redact x+` on 1,048,570 `x` and `secretABC` writes `[redacted]secret`, with no cut mark. Fix: after such a cut drop the last word, or everything after the last safe margin, and mark the turn as cut.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/usage/named-session.ts",
+      "line": 86,
+      "summary": "A Claude Code session whose first line with a `cwd` is longer than 64 KiB (a pasted log as the first message) is refused as one of another work tree, with the fix to run it where it ran. Fix: read on to the first whole line, as `firstLine` does for Codex, or name this case in the refusal.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/correct/session.ts",
+      "line": 208,
+      "summary": "A timestamp beyond year 9999 gives a date the session parser refuses, and its `TranscriptSessionError` leaves the command as a stack trace in place of a refusal. Fix: have `dayOf` return null for a date that is not `YYYY-MM-DD`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/session-messages.ts",
+      "line": 71,
+      "summary": "A turn the person starts with one of the listed names (`<channel> is missing in the feed`) is dropped whole and silently; `channel` and `attachment` are ordinary words of markup. Fix: count what was left out this way on stderr, or say it in the docs under what is kept.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/1231/summary.md",
+      "line": null,
+      "summary": "The summary says `correct session` keeps what the person typed; a message typed while Claude Code works is left out without a note, and the proofs hold no such line. Its limits also do not name packages of package.json that do not resolve, which turn the `boundaries` row red. Fix: true once the two major findings are fixed; otherwise name both under Risks and deviations.",
+      "resolution": "fixed"
     }
   ],
   "rounds": [
@@ -137,6 +214,11 @@
       "kind": "two-pass",
       "commit": "e26c1702b36815a723f2f537bcccd57f4733bf35",
       "changedHash": "fb6adb571584432f6aca9d5304f092edc4cb0a7dfc4a89547c84768aead8587a"
+    },
+    {
+      "kind": "two-pass",
+      "commit": "be1750d57ed39ba1b03d76cad5c43e27bf14741d",
+      "changedHash": "ded7dde7752da908ffc2dfe9358cda0bc3b6b81b4da4b6b6bdfbf9d09c035718"
     }
   ]
 }

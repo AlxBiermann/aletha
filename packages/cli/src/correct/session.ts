@@ -164,22 +164,31 @@ function sessionText(file: string): string {
   }
 }
 
+/** The words of `text` that end before the place where the matcher's limit cuts it. */
+function wholeWords(text: string): string {
+  let end = MATCH_CHARS;
+  while (end > 0 && !/\s/.test(text.charAt(end))) end -= 1;
+  return text.slice(0, end);
+}
+
 /**
  * Replaces the secret patterns' matches, then those of `patterns`; refuses one that takes too long.
- * A turn longer than the matcher takes is cut first: far less of it is kept than that.
+ * A turn longer than the matcher takes is cut first, before the word at that place, so that no
+ * part of a match stays.
  */
 function redactor(patterns: readonly string[]): Redact {
   return (text) => {
-    let result = replaceSecrets(text);
+    let result = { ...replaceSecrets(text), cut: false };
     for (const [index, pattern] of patterns.entries()) {
-      const next = boundedReplace(pattern, result.text.slice(0, MATCH_CHARS));
+      const cut = result.text.length > MATCH_CHARS;
+      const next = boundedReplace(pattern, cut ? wholeWords(result.text) : result.text);
       if (next === null) {
         refuse(
           `--redact number ${String(index + 1)} did not finish on a turn in time`,
           "use a simpler expression, without nested repetition",
         );
       }
-      result = { text: next.text, count: result.count + next.count };
+      result = { text: next.text, count: result.count + next.count, cut: cut || result.cut };
     }
     return result;
   };

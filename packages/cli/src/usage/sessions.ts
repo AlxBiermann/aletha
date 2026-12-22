@@ -110,12 +110,12 @@ export function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-/** The JSON objects among the first `HEAD_BYTES` of `file`; a cut last line is skipped. */
-export function headObjects(file: string): Record<string, unknown>[] {
+/** The JSON objects among the first `bytes` of `file`; a cut last line is skipped. */
+export function headObjects(file: string, bytes = HEAD_BYTES): Record<string, unknown>[] {
   const fd = openSync(file, "r");
   try {
-    const buffer = Buffer.alloc(HEAD_BYTES);
-    return parsed(buffer.toString("utf8", 0, readSync(fd, buffer, 0, HEAD_BYTES, 0)));
+    const buffer = Buffer.alloc(bytes);
+    return parsed(buffer.toString("utf8", 0, readSync(fd, buffer, 0, bytes, 0)));
   } finally {
     closeSync(fd);
   }

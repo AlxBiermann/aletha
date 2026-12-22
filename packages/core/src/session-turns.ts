@@ -67,9 +67,18 @@ function isClaudePerson(line: Json, content: unknown): boolean {
   return !objectsOf(content).some(({ type }) => type === "tool_result");
 }
 
+/** What a person typed while the agent worked, which Claude Code stores as an attachment. */
+function queuedMessage(attachment: Json, timestamp: unknown) {
+  const { type, prompt, commandMode = "prompt" } = attachment;
+  const typedIt = type === "queued_command" && commandMode === "prompt";
+  if (!typedIt || !isClaudePerson(attachment, prompt)) return null;
+  return { id: undefined, role: "human" as const, date: dayOf(timestamp), text: typed(prompt) };
+}
+
 /** The message of one Claude Code line, with its `id`; null for a line that is none. */
 function claudeMessage(line: Json): (SessionMessage & { readonly id: unknown }) | null {
-  const { type, message, timestamp } = line;
+  const { type, message, attachment, timestamp } = line;
+  if (type === "attachment" && isObject(attachment)) return queuedMessage(attachment, timestamp);
   if (!isObject(message)) return null;
   const { id, content } = message;
   const common = { id, date: dayOf(timestamp) };
@@ -131,8 +140,12 @@ export function sessionMessages(harness: SessionHarness, text: string): SessionM
   return READERS[harness](sessionLines(text));
 }
 
-/** What replaces the secrets of a text, and how many it replaced. */
-export type Redact = (text: string) => { readonly text: string; readonly count: number };
+/** What replaces the secrets of a text, how many it replaced, and whether it left out its end. */
+export type Redact = (text: string) => {
+  readonly text: string;
+  readonly count: number;
+  readonly cut?: boolean;
+};
 
 /** A normalized session as JSON text, and what was changed on the way. */
 export interface NormalizedSession {
@@ -213,7 +226,7 @@ export function normalizeSession(source: SessionSource): NormalizedSession | nul
   let date = "1970-01-01";
   const all = turnsOf(messages).map((message, index) => {
     const safe = redact(message.text.replaceAll("\0", "").replace(/\p{Cs}/gu, "\uFFFD"));
-    const text = withinLimit(safe.text);
+    const text = withinLimit(safe.cut === true ? `${safe.text}${CUT_MARK}` : safe.text);
     date = message.date ?? date;
     const turn: TranscriptTurn = { turn: index + 1, date, role: message.role, text };
     return { turn, cut: text !== safe.text, redacted: safe.count };

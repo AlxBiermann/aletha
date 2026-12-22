@@ -104,9 +104,9 @@ describe("layoutOf", () => {
 describe("electronBoundariesConfig", () => {
   const layout = { main: "^src/main/", preload: "^src/preload/", renderer: "^src/renderer/" };
 
-  it("holds the preset's rules as data and loads nothing", () => {
+  it("holds the preset's rules as data and loads no package", () => {
     const text = electronBoundariesConfig({ ...layout, shared: "^src/shared/" });
-    expect(text).not.toMatch(/\brequire\(|\bimport\(|@aletha\/core/);
+    expect(text).not.toMatch(/\brequire\((?!"node:fs"\))|\bimport\(|@aletha\/core/);
     for (const { name, comment } of electronBoundaries({ ...layout, shared: "^src/shared/" })) {
       expect(text).toContain(`name: ${JSON.stringify(name)},`);
       expect(text).toContain(JSON.stringify(comment));

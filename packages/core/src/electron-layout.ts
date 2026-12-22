@@ -119,9 +119,25 @@ function literal(value: unknown, indent: string, lead: string): string {
   return long && lead.trim().length > SHORT_KEY ? `\n${inner}${text}` : text;
 }
 
+/** Stands in the config's data for the packages `package.json` names, which it reads when it runs. */
+const DECLARED = "@declared";
+const READ_DECLARED = `const { existsSync, readFileSync } = require("node:fs");
+
+const manifest = existsSync("package.json")
+  ? JSON.parse(readFileSync("package.json", "utf8"))
+  : {};
+const declared = Object.keys({
+  ...manifest.dependencies,
+  ...manifest.devDependencies,
+  ...manifest.optionalDependencies,
+  ...manifest.peerDependencies,
+}).map((name) => \`^\${name.replace(/[.*+?^\${}()|[\\]\\\\]/g, "\\\\$&")}(/|$)\`);
+`;
+
 /**
  * An import that leads nowhere could cross a boundary unseen: a path alias dependency-cruiser was
- * not told of. A package the manifest names is none, and a bundler's virtual modules have a scheme.
+ * not told of. A package the manifest names is none, though it may not be installed on this
+ * platform, and a bundler's virtual modules have a scheme.
  */
 const unresolvedImport = ({ main, preload, renderer, shared }: ElectronLayout) => ({
   name: "electron-unresolved-import",
@@ -131,14 +147,13 @@ const unresolvedImport = ({ main, preload, renderer, shared }: ElectronLayout) =
   from: { path: [main, preload, renderer, ...(shared === undefined ? [] : [shared])] },
   to: {
     couldNotResolve: true,
-    pathNot: "^(electron(/|$)|(virtual|data|https?):|~icons/)",
-    dependencyTypesNot: ["npm", "npm-dev", "npm-optional", "npm-peer"],
+    pathNot: ["^(electron(/|$)|(virtual|data|https?):|~icons/)", DECLARED],
   },
 });
 
 /**
  * The text of a dependency-cruiser config that holds the rules of `electronBoundaries` for
- * `layout`, and nothing to load: `electron` counts as built in, so a type-only import of it is
+ * `layout`, and loads no package: `electron` counts as built in, so a type-only import of it is
  * seen as one where the app's dependencies are not installed. `tsConfig` is the file whose `paths`
  * are followed; an import that resolves nowhere is an error. Throws an `ElectronBoundariesError`
  * for a layout it refuses.
@@ -156,7 +171,7 @@ export function electronBoundariesConfig(
       ...(tsConfig === null ? {} : { tsConfig: { fileName: tsConfig } }),
       enhancedResolveOptions: {
         exportsFields: ["exports"],
-        conditionNames: ["import", "require", "node", "default", "types"],
+        conditionNames: ["import", "require", "node", "browser", "style", "default", "types"],
         mainFields: ["module", "main", "types", "typings"],
       },
     },
@@ -164,11 +179,13 @@ export function electronBoundariesConfig(
   return [
     "// Electron's process boundaries. Changed the layout? Write this file again with",
     "// `aletha gate boundaries --main <regex> --preload <regex> --renderer <regex>`.",
+    READ_DECLARED,
     `module.exports = ${literal(config, "", "module.exports = ")};`,
     "",
   ]
     .join("\n")
-    .replaceAll(": \n", ":\n");
+    .replaceAll(": \n", ":\n")
+    .replace(JSON.stringify(DECLARED), "...declared");
 }
 
 const shellWord = (word: string): string =>

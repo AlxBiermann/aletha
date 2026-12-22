@@ -21,7 +21,9 @@ export const objectsOf = (value: unknown): Json[] =>
 /** The UTC day of an ISO 8601 `timestamp`; null for anything else. */
 export function dayOf(timestamp: unknown): string | null {
   const time = typeof timestamp === "string" ? Date.parse(timestamp) : Number.NaN;
-  return Number.isNaN(time) ? null : new Date(time).toISOString().slice(0, 10);
+  if (Number.isNaN(time)) return null;
+  // A year past 9999 has a sign and six digits, and is no date of a session.
+  return /^\d{4}-\d\d-\d\d/.exec(new Date(time).toISOString())?.[0] ?? null;
 }
 
 /** The JSON objects among the lines of a session file; a line that is none is skipped. */
@@ -66,9 +68,11 @@ const HARNESS_ELEMENTS = [
 const CLOSED_ELEMENT = new RegExp(`<(${HARNESS_ELEMENTS})(?:\\s[^>]*)?>[^]*?</\\1>`, "g");
 /**
  * A block that starts with an element cut before its end is the harness's. Elsewhere the name of an
- * element is a word the person wrote.
+ * element is a word the person wrote, and so are the bare tags of markup.
  */
-const OPEN_ELEMENT = new RegExp(`^\\s*<(?:${HARNESS_ELEMENTS})(?:\\s[^>]*)?>[^]*$`);
+const OPEN_ELEMENT = new RegExp(
+  `^\\s*<(?!(?:attachment|channel)>)(?:${HARNESS_ELEMENTS})(?:\\s[^>]*)?>[^]*$`,
+);
 /** The line Claude Code stores when a person stops the agent. */
 const INTERRUPTED = /^\[Request interrupted by user[^\]]*\]$/;
 

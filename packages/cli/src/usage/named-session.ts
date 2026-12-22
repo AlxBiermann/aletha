@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, lstatSync, realpathSync } from "node:fs";
+import { existsSync, lstatSync, realpathSync, statSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import type { UsageHarness } from "@aletha/core";
 import { claudeHead, codexHead, entries, headObjects, ompHead } from "./sessions.ts";
@@ -48,7 +48,10 @@ function filesOf(harness: UsageHarness, id: string, query: Pick<SessionQuery, "e
 
 const headOf = (harness: UsageHarness, file: string): Head => {
   if (harness === "codex") return codexHead(file);
-  return harness === "omp" ? ompHead(headObjects(file)) : claudeHead(headObjects(file));
+  if (harness === "omp") return ompHead(headObjects(file));
+  // A first message longer than the usual head is read whole.
+  const head = claudeHead(headObjects(file));
+  return head.cwd === null ? claudeHead(headObjects(file, statSync(file).size)) : head;
 };
 
 /**

@@ -2,12 +2,7 @@
 // what enforces it, kept from the correction queue. A rule without an enforcer that exists is
 // marked and gets one queue entry. Pure: the caller reads and writes the files.
 // docs/architecture/correction-loop.md, "The enforcement table".
-import {
-  RULE_WITHOUT_ENFORCER,
-  isReservedClass,
-  queueAppendix,
-  serializeCorrection,
-} from "./correction.ts";
+import { RULE_WITHOUT_ENFORCER, isReservedClass, queueAppendix } from "./correction.ts";
 import type { Correction } from "./correction.ts";
 import { enforcerExists } from "./rule-enforcers.ts";
 import type { EnforcerFacts } from "./rule-enforcers.ts";
@@ -128,7 +123,7 @@ function parseRows({ block, first }: Split): RuleRow[] {
 
 /** The enforcers a cell names: its code spans. */
 const tokensOf = (cell: string): string[] =>
-  [...cell.matchAll(/`([^`]+)`/g)].flatMap((m) => m[1] ?? []);
+  [...cell.matchAll(/`([^`]+)`/g)].flatMap((m) => m[1]?.replaceAll("\\|", "|") ?? []);
 
 const isReal = (cell: string, facts: EnforcerFacts): boolean => {
   const tokens = tokensOf(cell);
@@ -176,7 +171,7 @@ function enforcersOf(rule: string, facts: EnforcerFacts): string {
     .filter((word) => word !== "" && !word.includes("://"));
   const named = words.filter((word) => /^(?:gate|ci|hook):./.test(word) || facts.isFile(word));
   const found = named.length > 0 ? named : words.filter((word) => /[./]/.test(word));
-  return [...new Set(found)].map((word) => `\`${word}\``).join(" ");
+  return [...new Set(found)].map((word) => `\`${word.replaceAll("|", "\\|")}\``).join(" ");
 }
 
 /**
@@ -322,9 +317,16 @@ function queueChange(
 
 /** The queue text with the lines of `change`; every other line keeps its bytes. */
 function changedQueue(text: string, { replaced, added }: QueueChange): string {
-  const lines = linesOf(text).map((line, index) => {
+  const all = linesOf(text);
+  const seen = new Set(all.filter((_line, index) => !replaced.has(index)).map((l) => l.trim()));
+  const lines = all.flatMap((line, index) => {
     const entry = replaced.get(index);
-    return entry === undefined ? line : serializeCorrection(entry);
+    if (entry === undefined) return [line];
+    // Keys the format does not know stay; a line another one equals already would be a duplicate.
+    const changed = JSON.stringify({ ...(JSON.parse(line) as object), rule: entry.rule });
+    if (seen.has(changed)) return [];
+    seen.add(changed);
+    return [`${changed}\n`];
   });
   const kept = lines.join("");
   return kept + queueAppendix(kept, added);

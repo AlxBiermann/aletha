@@ -114,6 +114,17 @@ describe("aletha init on an Electron repository", { timeout: 60_000 }, () => {
     expect(report).toContain(`error ${rule}: src/renderer/view.js → `);
   });
 
+  it("leaves a package alone that package.json names and that is not installed here", async () => {
+    const main = "src/main/index.js";
+    const files = { ...SOURCES, [main]: `${SOURCES[main]}import("fsevents");\n` };
+    const named = { ...PACKAGE, optionalDependencies: { fsevents: "2.3.3" } };
+    const { dir } = initialised(files, named);
+    install(dir);
+    expect(await gate(dir)).toMatchObject({ green: true });
+    write(dir, { "package.json": JSON.stringify(PACKAGE) });
+    expect((await gate(dir)).report).toContain("error electron-unresolved-import");
+  });
+
   it("is red when nothing of one process can be read", async () => {
     const { dir } = initialised({
       "src/main/index.js": SOURCES["src/main/index.js"],

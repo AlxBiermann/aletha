@@ -55,6 +55,29 @@ describe("sessionMessages: Claude Code", () => {
     ]);
   });
 
+  it("reads what a person typed while the agent worked, and no other queued command", () => {
+    const queued = (prompt: unknown, more: object = {}) => ({
+      type: "attachment",
+      attachment: { type: "queued_command", prompt, commandMode: "prompt", ...more },
+    });
+    expect(
+      claude(
+        user("One"),
+        queued("No, stop.", { origin: { kind: "human" } }),
+        queued([text("Never.")]),
+        queued("x", { isMeta: true }),
+        queued("x", { origin: { kind: "channel" } }),
+        queued("x", { commandMode: "task-notification" }),
+        { type: "attachment", attachment: { type: "todo", prompt: "x" } },
+      ),
+    ).toEqual([human("One"), human("No, stop."), human("Never.")]);
+  });
+
+  it("keeps a turn that starts with a bare tag, and gives no date past the year 9999", () => {
+    const [turn] = claude(user("<channel> is missing", { timestamp: "+010000-01-01T00:00:00Z" }));
+    expect(turn).toEqual({ role: "human", date: null, text: "<channel> is missing" });
+  });
+
   it("goes on with the entry before it where a parent is not in the file", () => {
     expect(claude(user("One"), agent("m1", "A"), user("Two", { parentUuid: "gone" }))).toEqual([
       human("One"),

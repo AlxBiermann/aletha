@@ -127,8 +127,8 @@ function driveRendered() {
   const root = tempTree([GOOD, BAD], []);
   const { code, out } = aletha(args, root);
   console.log(`## aletha gate boundaries prints the config\n${out}exit ${code}\n`);
-  if (code !== 0 || /require\(|^import /m.test(out)) {
-    throw new DriveFailure("gate boundaries: expected exit 0 and a config that loads nothing");
+  if (code !== 0 || /require\((?!"node:fs"\))|^import /m.test(out)) {
+    throw new DriveFailure("gate boundaries: expected exit 0 and a config that loads no package");
   }
   const config = join(root, "dependency-cruiser.cjs");
   writeFileSync(config, out);

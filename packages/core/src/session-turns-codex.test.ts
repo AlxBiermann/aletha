@@ -111,5 +111,6 @@ describe("sessionMessages: Codex", () => {
 
   it("reads nothing of a subagent's file, whose user is the agent that started it", () => {
     expect(read([typed("Do it")], { subagent: { thread_spawn: {} } })).toEqual([]);
+    expect(read([typed("Do it")], { custom: "my-app" })).toHaveLength(1);
   });
 });
