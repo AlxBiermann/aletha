@@ -15,7 +15,9 @@ export const CHECKLIST = ".agents/skills/review-pr/references/checklist.md";
 
 /** The test process's environment without its git and session variables, with a fixed identity. */
 function scratchEnv() {
-  const inherited = Object.entries(process.env).filter(([key]) => !/^(GIT|GH|ALETHA)_/.test(key));
+  const inherited = Object.entries(process.env).filter(
+    ([key]) => !/^(GIT|GITHUB|GH|ALETHA)_/.test(key),
+  );
   const identity = ["AUTHOR", "COMMITTER"].flatMap((role) => [
     [`GIT_${role}_NAME`, "probe"],
     [`GIT_${role}_EMAIL`, "probe@example.invalid"],
