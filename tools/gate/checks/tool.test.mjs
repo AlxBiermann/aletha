@@ -252,7 +252,7 @@ describe("agents-md, ratchet check and review check as standalone scripts (#395)
     expect(review(["check", "x"])).toMatchObject({
       code: 1,
       stdout: "",
-      stderr: "usage: node tools/review.mjs hash|check\n",
+      stderr: "usage: node tools/review.mjs hash|check|brief …|test-delta\n",
     });
     expect(ratchet(["nope"])).toMatchObject({
       code: 1,

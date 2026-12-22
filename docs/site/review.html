@@ -147,12 +147,13 @@
           <ul class="rests">
             <li>omp: a plain <code>task</code> subagent whose task text is the reviewer brief</li>
             <li>Claude Code: a subagent through the Task tool</li>
-            <li>no subagent mechanism: a fresh session that gets only the inputs below</li>
+            <li>no subagent mechanism: a fresh session that gets only the brief below</li>
           </ul>
           <h3>What the reviewer gets</h3>
           <p>
             The author commits first, so the diff equals what the record will cover, and notes the
-            change key and the commit. The reviewer then gets exactly four things:
+            change key and the commit. <code>node tools/review.mjs brief</code> prints what the
+            reviewer gets:
           </p>
           <ul class="rests">
             <li>the ticket's body, with its goal and proof criteria</li>
@@ -163,8 +164,17 @@
               the summary for the owner, <code>.aletha/evidence/&lt;N&gt;/summary.md</code>, when
               the branch has one
             </li>
-            <li>the checklist, <code>.agents/skills/review-pr/references/checklist.md</code></li>
+            <li>
+              the checklist of <code>origin/main</code>,
+              <code>.agents/skills/review-pr/references/checklist.md</code>
+            </li>
+            <li>on a later round, the earlier findings and how they were resolved</li>
           </ul>
+          <p>
+            A change that needs a human merge is reviewed in two passes. The first brief leaves out
+            the summary and earlier findings, so the reviewer forms a view before reading the
+            author's. The second shows them together with that first assessment.
+          </p>
           <p>
             The reviewer checks every item against the diff and the ticket's goal, reads surrounding
             code where the diff is not enough, and changes nothing. A command that writes files runs
@@ -176,7 +186,7 @@
         <section class="dsec" id="checklist" aria-labelledby="checklist-title">
           <h2 id="checklist-title">The checklist</h2>
           <p>
-            Seventeen questions in six groups, each about the diff. A "yes" to a risk question is a
+            Eighteen questions in seven groups, each about the diff. A "yes" to a risk question is a
             finding, cited by file and line with the fix named.
           </p>
           <dl class="terms">
@@ -207,6 +217,12 @@
             <dd>
               Is a policy value hard-coded elsewhere? Does every new export have an importer? Does a
               new module boundary ship with its dependency rule?
+            </dd>
+            <dt>Tests that went away</dt>
+            <dd>
+              For each deleted test, removed case or lost assertion that
+              <code>node tools/review.mjs test-delta</code> lists: where is the replacement, or what
+              is the reason?
             </dd>
             <dt>Summary for the owner</dt>
             <dd>
