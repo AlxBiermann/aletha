@@ -23,7 +23,8 @@ const FORMS = [
 /**
  * The lines a bundle may hold with one of the forms, each by the module the source map attributes
  * it to and its exact text, trimmed: the CLI starting its own entry (`process.execPath` with
- * `process.argv[1]`) for `gate run` built-ins and `verify`; `aletha rules` naming the `npx` next to
+ * `process.argv[1]`) for `gate run` built-ins and `verify`; `aletha drive tty` starting the file
+ * `tty-holder.mjs` beside the CLI, which owns a session's terminal; `aletha rules` naming the `npx` next to
  * the running Node, which it starts (another program, not code in the bundle's process); zod's
  * JIT, which compiles code it builds from the bundle's own schemas; commander's launcher of
  * executable subcommands, which runs only for a subcommand declared as one, and the CLI declares
@@ -42,6 +43,10 @@ export const ADMITTED_CODE = Object.freeze([
   Object.freeze({
     source: "packages/cli/src/verify-skill/run-command.ts",
     line: "node: process.execPath,",
+  }),
+  Object.freeze({
+    source: "packages/cli/src/verify/tty-start.ts",
+    line: "const NODE = process.execPath;",
   }),
   Object.freeze({
     source: "packages/cli/src/rules/run.ts",

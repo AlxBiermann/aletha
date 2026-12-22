@@ -178,7 +178,7 @@ function rulesLog(cli) {
 
 describe("the package's contents", () => {
   it(
-    "holds exactly the bundle, template/, ast-grep/, package.json and the docs, and no dependency",
+    "holds exactly the bundle, the terminal holder, template/, ast-grep/, package.json and the docs, and no dependency",
     { timeout: BUILD_MS },
     () => {
       const out = tempDir("aletha-package-out-");
@@ -192,7 +192,10 @@ describe("the package's contents", () => {
       expect(rules).toContain("ast-grep/sgconfig.yml");
       expect(rules).toContain("ast-grep/rules/python/no-comments.yml");
       expect(files).toEqual(
-        [...template, ...rules, "LICENSE", "NOTICE", "README.md", BIN, "package.json"].sort(),
+        [
+          ...[...template, ...rules, "LICENSE", "NOTICE", "README.md"],
+          ...[BIN, "tty-holder.mjs", "package.json"],
+        ].sort(),
       );
       const json = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
       expect(json).toEqual(manifest(VERSION));
@@ -202,7 +205,10 @@ describe("the package's contents", () => {
         type: "module",
         engines: { node: ">=24" },
         license: "Apache-2.0",
-        files: ["aletha.mjs", "template", "ast-grep", "README.md", "LICENSE", "NOTICE"],
+        files: [
+          ...["aletha.mjs", "tty-holder.mjs", "template", "ast-grep"],
+          ...["README.md", "LICENSE", "NOTICE"],
+        ],
       });
       expect(FILES).toEqual(json.files);
       const keys = Object.keys(json);

@@ -30,6 +30,7 @@ export type { MeasuredValues, UnreadableValue, ValueChange } from "./baseline-va
 export { admitAddedCounts, admitAddedValues, configAdded } from "./baseline-admit.ts";
 export type { AdmittedValues, LintReport } from "./baseline-admit.ts";
 export * from "./baseline-upgrade.ts";
+export * from "./row-diff.ts";
 export * from "./sarif.ts";
 export * from "./message-contract.ts";
 export * from "./agent-budget.ts";
@@ -273,6 +274,10 @@ export type {
   SnapshotRun,
 } from "./github-snapshot.ts";
 export * from "./github-snapshot-api.ts";
+export * from "./drive-state.ts";
+export * from "./http-cookies.ts";
+export * from "./http-expect.ts";
+export * from "./http-secrets.ts";
 export * from "./init-detect.ts";
 export * from "./line-diff.ts";
 export {
@@ -361,6 +366,7 @@ export {
 export type { StopDecision, StopGate, StopInput, StopState } from "./stop-guard.ts";
 export * from "./task.ts";
 export * from "./task-pr.ts";
+export * from "./tty-keys.ts";
 export * from "./verify-skill.ts";
 export * from "./verifier.ts";
 export {

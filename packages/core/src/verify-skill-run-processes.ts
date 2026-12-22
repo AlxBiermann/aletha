@@ -4,7 +4,7 @@ import { DRIVE_NAME } from "./video-chapters.ts";
 /**
  * What an `aletha verify doctor|drive` run leaves in each of its temp dirs, so that
  * `aletha verify cleanup` can later tell whether the run still runs, which process groups it
- * started and which browser session it opened, and the rule that decides what cleanup may stop,
+ * started and which driver session it opened, and the rule that decides what cleanup may stop,
  * close and remove. A process is identified by its PID together with its start time (`ps`
  * `lstart`), never by its PID alone: a PID is reused once its process is gone.
  */
@@ -21,13 +21,23 @@ const pidSchema = z.number().int().positive();
 const startedSchema = z.string().min(1).nullable();
 
 /**
- * The browser session of a drive: its name and the absolute folder its `drive web` calls run in,
- * where `aletha drive web close --session <name>` reaches it again. Its daemon is started by the
- * Playwright CLI in a process group of its own, so no recorded group holds it.
+ * The drivers that keep something between two calls of a session: `aletha drive <driver> close
+ * --session <name>` ends it. A run closes each one it used, and so does `aletha verify cleanup`.
+ */
+export const VERIFY_SESSION_DRIVERS = ["web", "http", "tty"] as const;
+export type VerifySessionDriver = (typeof VERIFY_SESSION_DRIVERS)[number];
+
+/**
+ * The driver session of a drive: its name, the absolute folder its `aletha drive` calls run in,
+ * where `aletha drive <driver> close --session <name>` reaches it again, and the drivers the run
+ * used. A driver starts its daemon (Playwright's, the terminal's holder) in a process group of its
+ * own, so no recorded group holds it.
  */
 const sessionSchema = z.strictObject({
   name: z.string().regex(DRIVE_NAME),
   cwd: z.string().regex(/^\//),
+  /** Written into the dir that lists the groups before a driver's first call runs. */
+  drivers: z.array(z.enum(VERIFY_SESSION_DRIVERS)),
 });
 
 const verifyProcessRecordSchema = z.strictObject({
@@ -40,14 +50,9 @@ const verifyProcessRecordSchema = z.strictObject({
   groups: z.array(z.strictObject({ pgid: pidSchema, started: startedSchema, command: z.string() })),
   /**
    * A drive's session, in every dir of the run from its start, so a cleanup never closes the
-   * session of a run that still runs; `used` once a `drive web` call is about to use it (written
-   * into the dir that lists the groups before that call runs). Null for `doctor`; a record of a
-   * CLI before #523 has none.
+   * session of a run that still runs. Null for `doctor`; a record of a CLI before #523 has none.
    */
-  session: z
-    .strictObject({ ...sessionSchema.shape, used: z.boolean() })
-    .nullable()
-    .optional(),
+  session: sessionSchema.nullable().optional(),
 });
 
 export type VerifyProcessRecord = z.infer<typeof verifyProcessRecordSchema>;
@@ -191,7 +196,7 @@ function groupsToStop(
 /**
  * The sessions ended runs used, each once, except a name a run that still runs records: the
  * session is named after the skill, feature and root, so a later run of the same feature uses the
- * name the killed one did, and closing it would close the live run's browser.
+ * name the killed one did, and closing it would close the live run's browser or terminal.
  */
 function sessionsToClose(
   ended: readonly EndedRun[],
@@ -200,9 +205,9 @@ function sessionsToClose(
   const close: VerifyCleanupPlan["close"] = [];
   for (const { dir, run } of ended) {
     const session = run.session ?? null;
-    if (session?.used !== true || busy.has(session.name)) continue;
+    if (session === null || session.drivers.length === 0 || busy.has(session.name)) continue;
     if (close.some((entry) => entry.session.name === session.name)) continue;
-    close.push({ dir, session: { name: session.name, cwd: session.cwd } });
+    close.push({ dir, session });
   }
   return close;
 }
@@ -212,7 +217,7 @@ function sessionsToClose(
  * without the owner marker, without a valid process record, of another skill, or whose marker
  * does not name the record's owner is never touched; one whose owner still runs stays. Of the
  * others, every recorded group whose leader is still the recorded process is stopped, the
- * browser session the run used is closed unless a run that still runs records that name, and
+ * driver session the run used is closed unless a run that still runs records that name, and
  * the folder is removed. A group whose leader is gone or is another process now is left alone:
  * its group id alone does not prove it is the one the run started. Only a session a record names
  * is ever closed, never one found by its name's look.
@@ -239,15 +244,12 @@ export function verifyCleanupPlan(
   };
 }
 
-/**
- * The process record of a run as written into its temp dirs; a drive's `session` with `used`
- * once a `drive web` call is about to use it.
- */
+/** The process record of a run as written into its temp dirs. */
 export function verifyProcessRecord(
   skill: string,
   owner: VerifyProcessRecord["owner"],
   groups: readonly VerifyRecordedGroup[],
-  session: (VerifyRecordedSession & { used: boolean }) | null = null,
+  session: VerifyRecordedSession | null = null,
 ): string {
   const record: VerifyProcessRecord = { schema: 1, skill, owner, groups: [...groups], session };
   return `${JSON.stringify(record, null, 2)}\n`;

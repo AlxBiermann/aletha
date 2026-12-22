@@ -7,7 +7,12 @@ import {
   verifyRunSteps,
   verifyVerdict,
 } from "@aletha/core";
-import type { EvidenceArtifact, VerifyChildMessage, VerifyVerdict } from "@aletha/core";
+import type {
+  EvidenceArtifact,
+  VerifyChildMessage,
+  VerifySessionDriver,
+  VerifyVerdict,
+} from "@aletha/core";
 import type { GroupExit } from "../process/index.ts";
 import { answerCall, ending, runCommand } from "./calls.ts";
 import type { HostReply, HostSpec } from "./host.ts";
@@ -77,6 +82,12 @@ export function withheldProxyLine(env: NodeJS.ProcessEnv): string | null {
   return `${withheld.join(", ")} not passed on: a proxy URL with credentials could end up in the output; set one without a user name and password`;
 }
 
+/**
+ * A variable with a database URL for `aletha drive db --postgres-env`: whoever starts the run
+ * names it so on purpose, and `drive db` never prints its value.
+ */
+const DATABASE_URL_NAME = /^ALETHA_DB_[A-Z0-9_]+$/;
+
 /** The environment of a run and of the session close of `aletha verify cleanup`: the passed variables of `env`, colour off. */
 export function runEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const kept = Object.entries(env).filter(
@@ -84,6 +95,7 @@ export function runEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
       value !== undefined &&
       (PASSED.has(key) ||
         key.startsWith("LC_") ||
+        DATABASE_URL_NAME.test(key) ||
         /^XDG_[A-Z]+_HOME$/.test(key) ||
         (PROXY_URLS.includes(key) && !hasCredentials(value))),
   );
@@ -213,22 +225,44 @@ function runSession(target: VerifyTarget, feature: string): string {
   return `${target.lint.name}-${feature}-${hash.digest("hex").slice(0, 8)}`;
 }
 
+/** What each driver's session is, for the title of its close block. */
+const SESSION_NAMES: Readonly<Record<VerifySessionDriver, string>> = {
+  web: "browser",
+  http: "HTTP",
+  tty: "terminal",
+};
+
 /**
- * Closes the run's browser session (`runSession`) once a run got to launch, so no browser outlives
- * it; a session that is not open is no error. A failed close fails the step `stop` when the run
- * drove the browser through `ctx.aletha`; otherwise (no Playwright for a skill that needs none)
- * its transcript shows why.
+ * Closes the run's session (`runSession`) in every driver it used through `ctx.aletha`, once a run
+ * got to launch, so no browser, terminal or cookie outlives it. A run that used none has its
+ * browser session closed too: a driver can open one through `ctx.run`. A session that is not open
+ * is no error.
  */
-async function closeSession(scope: CallScope, session: string): Promise<void> {
-  const args = ["drive", "web", "close", "--session", session];
+async function closeSessions(scope: CallScope, session: string): Promise<void> {
+  const { drivers } = scope.state;
+  const used: VerifySessionDriver[] = drivers.size === 0 ? ["web"] : [...drivers];
+  for (const driver of used) await closeSession(scope, session, driver);
+}
+
+/**
+ * Closes `session` in one driver. A failed close fails the step `stop` when the run used the
+ * driver; otherwise (no Playwright for a skill that needs none) its transcript shows why.
+ */
+async function closeSession(
+  scope: CallScope,
+  session: string,
+  driver: VerifySessionDriver,
+): Promise<void> {
+  const args = ["drive", driver, "close", "--session", session];
+  const title = `close the ${SESSION_NAMES[driver]} session`;
   const closing = { ...scope, budget: AbortSignal.timeout(CLOSE_SECONDS * 1000) };
   const result = await runCommand(closing, scope.cli.node, [scope.cli.script, ...args]);
   const line = verifyCommandLine("aletha", args);
   const end = ending(result);
-  scope.output.block("close the browser session", line, result.out, end);
+  scope.output.block(title, line, result.out, end);
   const failed = result.error !== null || result.code !== 0;
-  if (failed && scope.state.usedDriveWeb) {
-    record(scope.state, VERIFY_STOP_STEP, `close the browser session: ${line} ended with ${end}`);
+  if (failed && scope.state.drivers.has(driver)) {
+    record(scope.state, VERIFY_STOP_STEP, `${title}: ${line} ended with ${end}`);
   }
 }
 
@@ -247,7 +281,7 @@ function runOutput(state: RunState, feature: string | null): RunOutput {
 /**
  * Runs the skill's doctor, and for a feature also launch, the driver and stop, in a child process
  * of its own process group with the minimal environment, the budget and the run's cleanup: the
- * browser session closed and the temp dirs removed, also on failure, timeout and a signal (a
+ * driver sessions closed and the temp dirs removed, also on failure, timeout and a signal (a
  * SIGKILL leaves both to `aletha verify cleanup`, which the process record names them to). The
  * verdict comes from what this process observed (`verifyVerdict`), never from the skill's output.
  */
@@ -265,14 +299,14 @@ export async function runVerify(
     current: null,
     done: false,
     url: null,
-    usedDriveWeb: false,
+    drivers: new Set(),
     artifacts: [],
   };
   const resources = new RunResources((pid, command) => {
     const problem = dirs.addGroup(pid, command);
     if (problem !== null) record(state, state.current ?? VERIFY_DOCTOR_STEP, problem);
   });
-  const recorded = session === null ? null : { name: session, cwd: target.root };
+  const recorded = session === null ? null : { name: session, cwd: target.root, drivers: [] };
   const dirs = new RunDirs(target.skill, resources, recorded);
   const release = guardSignals(resources, () => {
     const used = dirs.usedSession();
@@ -298,7 +332,7 @@ export async function runVerify(
     timedOutAfter = budget.aborted ? options.timeoutSeconds : null;
     output.flush();
     const launched = state.current !== null && state.current !== VERIFY_DOCTOR_STEP;
-    if (session !== null && launched) await closeSession(callScope, session);
+    if (session !== null && launched) await closeSessions(callScope, session);
   } finally {
     resources.killAll();
     resources.removeTempDirs();

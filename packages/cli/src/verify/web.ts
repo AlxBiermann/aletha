@@ -1,8 +1,8 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { DRIVE_NAME } from "@aletha/core";
 import { checkEndpoint, timeoutSeconds } from "./attach-endpoint.ts";
 import { attach } from "./attach.ts";
+import { allowedOrigin, checkName, checkOut, httpUrl, runDrive } from "./drive-options.ts";
 import { DriveWebError } from "./failure.ts";
 import {
   discardRecordings,
@@ -57,49 +57,9 @@ export interface WebOptions {
 
 const CONSOLE_LEVELS = ["error", "warning", "info", "debug"];
 
-/** Parses `value` as an http(s) URL or throws naming `what`. */
-function httpUrl(value: string, what: string): URL {
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
-    throw new DriveWebError(`${what} "${value}" is not a URL; pass an http or https URL`);
-  }
-  if (url.protocol !== "http:" && url.protocol !== "https:") {
-    throw new DriveWebError(`${what} takes an http or https URL, got "${url.protocol}"`);
-  }
-  return url;
-}
-
 /** The origins `open <url>` allows: the URL's own, then each `--allow-origin`. */
 function openOrigins(url: string, extra: readonly string[]): string[] {
-  const origins = [httpUrl(url, "open").origin];
-  for (const value of extra) {
-    const origin = httpUrl(value, "--allow-origin").origin;
-    if (origin !== value) {
-      throw new DriveWebError(`--allow-origin takes an origin only, e.g. "${origin}"`);
-    }
-    origins.push(origin);
-  }
-  return origins;
-}
-
-function checkName(value: string, option: string): void {
-  if (!DRIVE_NAME.test(value)) {
-    throw new DriveWebError(`${option} "${value}" does not match ${DRIVE_NAME.source}`);
-  }
-}
-
-/**
- * Refuses an `--out` holding a control character: the paths below it are printed one per line
- * (`artifact: <kind> <path>`), so a line break in it could print a second line of its own.
- */
-function checkOut(value: string): void {
-  if (/\p{Cc}/u.test(value)) {
-    throw new DriveWebError(
-      `--out takes a path without control characters, got ${JSON.stringify(value)}`,
-    );
-  }
+  return [httpUrl(url, "open").origin, ...extra.map(allowedOrigin)];
 }
 
 /** Refuses a `console` level Playwright does not know; no level lists every message. */
@@ -222,13 +182,13 @@ const HANDLERS: Record<WebAction, (ctx: Context) => void | Promise<void>> = {
  * directory), and runs the action; `attach` is the one that waits on an event. A refusal prints
  * one line `drive web: …` and resolves to 1.
  */
-export async function runWebAction(
+export function runWebAction(
   action: WebAction,
   args: readonly string[],
   options: WebOptions,
   cliDir: string,
 ): Promise<number> {
-  try {
+  return runDrive("web", async () => {
     const origins = validate(action, args, options);
     const timeout = timeoutSeconds(options.timeout);
     const cwd = process.cwd();
@@ -239,10 +199,6 @@ export async function runWebAction(
     const outOption = options.out === undefined ? undefined : out;
     const { name, max = [] } = options;
     await HANDLERS[action]({ session, args, out, outOption, base, origins, timeout, name, max });
-    return 0;
-  } catch (error) {
-    if (!(error instanceof DriveWebError)) throw error;
-    console.error(`drive web: ${error.message.replace(/\s*\n\s*/g, " ")}`);
-    return 1;
-  }
+    return [];
+  });
 }
