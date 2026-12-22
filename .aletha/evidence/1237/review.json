@@ -2,8 +2,8 @@
   "schema": 1,
   "issue": 1237,
   "reviewer": "omp task Review1237B",
-  "changedHash": "c119cf01e3d2310f43d092d0d775039436411af5dea61c7d59d375130894deff",
-  "verdict": "changes-requested",
+  "changedHash": "2c658f6e06a70a720c50af038338da47d94fdbad87ee3f8752930ab01dc17566",
+  "verdict": "approve",
   "rounds": [
     {
       "kind": "two-pass",
@@ -14,6 +14,11 @@
       "kind": "two-pass",
       "commit": "fcbdeae24b6be1baf791559441c080793a0b3586",
       "changedHash": "c119cf01e3d2310f43d092d0d775039436411af5dea61c7d59d375130894deff"
+    },
+    {
+      "kind": "delta",
+      "commit": "d3f875e04eadb1bb6482d7ed0ff5e5c510417e39",
+      "changedHash": "2c658f6e06a70a720c50af038338da47d94fdbad87ee3f8752930ab01dc17566"
     }
   ],
   "findings": [
