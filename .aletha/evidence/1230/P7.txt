@@ -1,0 +1,5 @@
+fixtures/verify-generated/http-api/verify-reference-api/features/health-check.md:5 status verified without a recorded passing run of these files (changed since the recorded run: app.mjs); run aletha verify drive health-check --record
+fixtures/verify-generated/http-api/verify-reference-api/features/keep-todos.md:6 status verified without a recorded passing run of these files (changed since the recorded run: app.mjs); run aletha verify drive keep-todos --record
+fixtures/verify-generated/http-api/verify-reference-api/features/refused-requests.md:6 status verified without a recorded passing run of these files (changed since the recorded run: app.mjs); run aletha verify drive refused-requests --record
+fixtures/verify-generated/http-api/verify-reference-api/features/restart-persistence.md:6 status verified without a recorded passing run of these files (changed since the recorded run: app.mjs); run aletha verify drive restart-persistence --record
+verify lint: 4 finding(s) in verify-reference-api

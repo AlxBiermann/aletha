@@ -1,0 +1,55 @@
+## the rows are printed and are the expected ones
+$ aletha drive db query SELECT id, title FROM todos WHERE done = ?1 --sqlite app.db --param false --expect [{"id":1,"title":"Buy milk"}]   (cwd: temp copy)
+  {"id":1,"title":"Buy milk"}
+rows: 1
+exit 0
+ok
+
+## a wrong value names row and column
+$ aletha drive db query SELECT id, title FROM todos WHERE done = ?1 --sqlite app.db --param true --expect [{"id":2,"title":"Walk cat"}]   (cwd: temp copy)
+  {"id":2,"title":"Walk dog"}
+rows: 1
+drive db: row 1, column title: expected "Walk cat", got "Walk dog"
+exit 1
+ok
+
+## the engine refuses DELETE FROM todos
+$ aletha drive db query DELETE FROM todos --sqlite app.db   (cwd: temp copy)
+drive db: the query failed: drive db only reads (SELECT)
+exit 1
+ok
+
+## the engine refuses VACUUM INTO 'copy.db'
+$ aletha drive db query VACUUM INTO 'copy.db' --sqlite app.db   (cwd: temp copy)
+drive db: the query failed: drive db only reads (SELECT)
+exit 1
+ok
+
+## a database that is not there is not created
+$ aletha drive db query SELECT 1 --sqlite none.db   (cwd: temp copy)
+drive db: cannot open /private/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-waq7zM/none.db (start the app first, or check the path): unable to open database file
+exit 1
+ok
+
+## a snapshot keeps the rows of a table
+$ aletha drive db snapshot before --table todos --sqlite app.db   (cwd: temp copy)
+snapshot: before (todos 2 row(s))
+exit 0
+ok
+
+## nothing changed yet
+$ aletha drive db diff before   (cwd: temp copy)
+table todos: 0 added, 0 removed, 0 changed
+exit 0
+ok
+
+## the diff names the row added, removed and changed
+$ aletha drive db diff before   (cwd: temp copy)
+table todos: 1 added, 1 removed, 1 changed
+  + {"id":3,"title":"Call Ada","done":0}
+  - {"id":1,"title":"Buy milk","done":0}
+  ~ id=2: done 1 -> 0
+exit 0
+ok
+
+drive drive-db: ok

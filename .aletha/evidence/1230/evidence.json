@@ -1,0 +1,203 @@
+{
+  "schema": 1,
+  "issue": 1230,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "drive http judges status, headers and JSON, refuses other hosts, keeps cookies and saved values, prints no secret",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify/http.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1230/P1.txt",
+      "sourceHash": "ff981e69b85398c4827e4fa51a9108f2705783b83c9732bc960272ecd3cf4ae5",
+      "changeHash": "e78582e72909ed1dc209fcfa0df9cf57e9af7d059cb40f8547569c6532bbafd3"
+    },
+    {
+      "id": "P2",
+      "claim": "drive db prints and judges rows, refuses writes by the engine, diffs by key, and never prints the PostgreSQL URL",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify/db.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1230/P2.txt",
+      "sourceHash": "ff981e69b85398c4827e4fa51a9108f2705783b83c9732bc960272ecd3cf4ae5",
+      "changeHash": "e78582e72909ed1dc209fcfa0df9cf57e9af7d059cb40f8547569c6532bbafd3"
+    },
+    {
+      "id": "P3",
+      "claim": "the root workspace contains no fixture",
+      "command": "pnpm ls -r --depth -1 --json | node -e 'const p = JSON.parse(require(\"node:fs\").readFileSync(0, \"utf8\")); process.exit(p.some((x) => x.path.includes(\"/fixtures/\")) ? 1 : 0)'",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1230/P3.txt",
+      "sourceHash": "ff981e69b85398c4827e4fa51a9108f2705783b83c9732bc960272ecd3cf4ae5",
+      "changeHash": "e78582e72909ed1dc209fcfa0df9cf57e9af7d059cb40f8547569c6532bbafd3"
+    },
+    {
+      "id": "P4",
+      "claim": "the http-api smoke passes on a clean copy",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'cd fixtures/reference/http-api && node smoke.mjs'",
+      "expectExit": 0,
+      "expectOutput": "smoke ok: http-api",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1230/P4.txt",
+      "sourceHash": "ff981e69b85398c4827e4fa51a9108f2705783b83c9732bc960272ecd3cf4ae5",
+      "changeHash": "e78582e72909ed1dc209fcfa0df9cf57e9af7d059cb40f8547569c6532bbafd3"
+    },
+    {
+      "id": "P5",
+      "claim": "http-api carries no agent files",
+      "command": "git ls-files fixtures/reference/http-api | grep -Ec '(AGENTS|CLAUDE)\\.md$|/\\.agents/|/\\.aletha/'",
+      "expectExit": 1,
+      "expectOutput": "^0$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/1230/P5.txt",
+      "sourceHash": "ff981e69b85398c4827e4fa51a9108f2705783b83c9732bc960272ecd3cf4ae5",
+      "changeHash": "e78582e72909ed1dc209fcfa0df9cf57e9af7d059cb40f8547569c6532bbafd3"
+    },
+    {
+      "id": "P6",
+      "claim": "every feature of the generated API skill is recorded",
+      "command": "node packages/cli/src/bin.ts verify lint fixtures/verify-generated/http-api/verify-reference-api --require-verified",
+      "expectExit": 0,
+      "expectOutput": "([1-9][0-9]*) feature\\(s\\), \\1 verified",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1230/P6.txt",
+      "sourceHash": "ff981e69b85398c4827e4fa51a9108f2705783b83c9732bc960272ecd3cf4ae5",
+      "changeHash": "e78582e72909ed1dc209fcfa0df9cf57e9af7d059cb40f8547569c6532bbafd3"
+    },
+    {
+      "id": "P7",
+      "claim": "a changed app.mjs loses the API skill its records",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'd=fixtures/verify-generated/http-api/verify-reference-api; printf \"// changed\\n\" >> \"$d/app.mjs\" && node packages/cli/src/bin.ts verify lint \"$d\" --require-verified'",
+      "expectExit": 1,
+      "expectOutput": "status verified without a recorded passing run",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/1230/P7.txt",
+      "sourceHash": "ff981e69b85398c4827e4fa51a9108f2705783b83c9732bc960272ecd3cf4ae5",
+      "changeHash": "e78582e72909ed1dc209fcfa0df9cf57e9af7d059cb40f8547569c6532bbafd3"
+    },
+    {
+      "id": "P8",
+      "claim": "drive tty drives a prompt and a full-screen program, fails with one line and closes every process",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify/tty.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1230/P8.txt",
+      "sourceHash": "ff981e69b85398c4827e4fa51a9108f2705783b83c9732bc960272ecd3cf4ae5",
+      "changeHash": "e78582e72909ed1dc209fcfa0df9cf57e9af7d059cb40f8547569c6532bbafd3"
+    },
+    {
+      "id": "P9",
+      "claim": "the cli-tui smoke passes on a clean copy",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'cd fixtures/reference/cli-tui && node smoke.mjs'",
+      "expectExit": 0,
+      "expectOutput": "smoke ok: cli-tui",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1230/P9.txt",
+      "sourceHash": "ff981e69b85398c4827e4fa51a9108f2705783b83c9732bc960272ecd3cf4ae5",
+      "changeHash": "e78582e72909ed1dc209fcfa0df9cf57e9af7d059cb40f8547569c6532bbafd3"
+    },
+    {
+      "id": "P10",
+      "claim": "an empty todo is refused",
+      "command": "node fixtures/reference/cli-tui/todo.mjs add \"\"",
+      "expectExit": 2,
+      "expectOutput": "the text of a todo must not be empty",
+      "exitCode": 2,
+      "transcript": ".aletha/evidence/1230/P10.txt",
+      "sourceHash": "ff981e69b85398c4827e4fa51a9108f2705783b83c9732bc960272ecd3cf4ae5",
+      "changeHash": "e78582e72909ed1dc209fcfa0df9cf57e9af7d059cb40f8547569c6532bbafd3"
+    },
+    {
+      "id": "P11",
+      "claim": "every feature of the generated command line skill is recorded",
+      "command": "node packages/cli/src/bin.ts verify lint fixtures/verify-generated/cli-tui/verify-reference-cli --require-verified",
+      "expectExit": 0,
+      "expectOutput": "([1-9][0-9]*) feature\\(s\\), \\1 verified",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1230/P11.txt",
+      "sourceHash": "ff981e69b85398c4827e4fa51a9108f2705783b83c9732bc960272ecd3cf4ae5",
+      "changeHash": "e78582e72909ed1dc209fcfa0df9cf57e9af7d059cb40f8547569c6532bbafd3"
+    },
+    {
+      "id": "P12",
+      "claim": "a changed app.mjs loses the command line skill its records",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'd=fixtures/verify-generated/cli-tui/verify-reference-cli; printf \"// changed\\n\" >> \"$d/app.mjs\" && node packages/cli/src/bin.ts verify lint \"$d\" --require-verified'",
+      "expectExit": 1,
+      "expectOutput": "status verified without a recorded passing run",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/1230/P12.txt",
+      "sourceHash": "ff981e69b85398c4827e4fa51a9108f2705783b83c9732bc960272ecd3cf4ae5",
+      "changeHash": "e78582e72909ed1dc209fcfa0df9cf57e9af7d059cb40f8547569c6532bbafd3"
+    },
+    {
+      "id": "P13",
+      "claim": "drive http against a scratch API",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs drive-http",
+      "expectExit": 0,
+      "expectOutput": "drive drive-http: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1230/P13.txt",
+      "sourceHash": "ff981e69b85398c4827e4fa51a9108f2705783b83c9732bc960272ecd3cf4ae5",
+      "changeHash": "e78582e72909ed1dc209fcfa0df9cf57e9af7d059cb40f8547569c6532bbafd3"
+    },
+    {
+      "id": "P14",
+      "claim": "drive db on a scratch SQLite file",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs drive-db",
+      "expectExit": 0,
+      "expectOutput": "drive drive-db: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1230/P14.txt",
+      "sourceHash": "ff981e69b85398c4827e4fa51a9108f2705783b83c9732bc960272ecd3cf4ae5",
+      "changeHash": "e78582e72909ed1dc209fcfa0df9cf57e9af7d059cb40f8547569c6532bbafd3"
+    },
+    {
+      "id": "P15",
+      "claim": "the reference API is driven and only its database shows the planted fault",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs reference-http-api",
+      "expectExit": 0,
+      "expectOutput": "drive reference-http-api: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1230/P15.txt",
+      "sourceHash": "ff981e69b85398c4827e4fa51a9108f2705783b83c9732bc960272ecd3cf4ae5",
+      "changeHash": "e78582e72909ed1dc209fcfa0df9cf57e9af7d059cb40f8547569c6532bbafd3"
+    },
+    {
+      "id": "P16",
+      "claim": "the generator installs whole, both new references included",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs verify-install",
+      "expectExit": 0,
+      "expectOutput": "drive verify-install: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1230/P16.txt",
+      "sourceHash": "ff981e69b85398c4827e4fa51a9108f2705783b83c9732bc960272ecd3cf4ae5",
+      "changeHash": "e78582e72909ed1dc209fcfa0df9cf57e9af7d059cb40f8547569c6532bbafd3"
+    },
+    {
+      "id": "P17",
+      "claim": "drive tty on a prompt and a full-screen program",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs drive-tty",
+      "expectExit": 0,
+      "expectOutput": "drive drive-tty: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1230/P17.txt",
+      "sourceHash": "ff981e69b85398c4827e4fa51a9108f2705783b83c9732bc960272ecd3cf4ae5",
+      "changeHash": "e78582e72909ed1dc209fcfa0df9cf57e9af7d059cb40f8547569c6532bbafd3"
+    },
+    {
+      "id": "P18",
+      "claim": "the reference command line is driven: prompt, refusal, full-screen view, Ctrl-C",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs reference-cli-tui",
+      "expectExit": 0,
+      "expectOutput": "drive reference-cli-tui: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1230/P18.txt",
+      "sourceHash": "ff981e69b85398c4827e4fa51a9108f2705783b83c9732bc960272ecd3cf4ae5",
+      "changeHash": "e78582e72909ed1dc209fcfa0df9cf57e9af7d059cb40f8547569c6532bbafd3"
+    }
+  ]
+}
