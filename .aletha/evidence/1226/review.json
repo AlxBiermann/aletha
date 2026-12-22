@@ -2,7 +2,7 @@
   "schema": 1,
   "issue": 1226,
   "reviewer": "omp task Review1226B",
-  "changedHash": "63ae8136f4dae653f46196aa6b459a68a4840748891c37cc7e240ed247bd0605",
+  "changedHash": "e19f705c20e28e320d307a7679188c5a328d15832d87cad391e92b57e0cf025b",
   "verdict": "approve",
   "findings": [
     {
@@ -95,6 +95,13 @@
       "line": 1,
       "summary": "This file and features/metrics-workflow.md are changed but not in the ticket's Scope. Fix: add both paths.",
       "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/verify-skill.md",
+      "line": 254,
+      "summary": "The new sentence says that the generated doctors ask `offline` what is installed and names `uv sync … --check` first. `go list` (GOPROXY=off) and `cargo tree` (--offline) are held offline; Python's command is `uv sync --frozen --no-install-workspace --no-build --check`, without `--offline`. I did not observe uv using the network. Fix: say `without installing anything` for uv, or add `--offline` in the fixture. Not worth another round: `wontfix` with that reason is fine with me.",
+      "resolution": "wontfix: one imprecise word in a description of fixtures; correcting it moves the change key and needs another review round"
     }
   ]
 }
