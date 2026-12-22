@@ -263,7 +263,7 @@ export interface GateRunResult {
   readonly red: readonly string[];
   readonly fixes?: number;
   readonly outOfBudget?: readonly string[];
-  /** Only when the run is red and no red check gave a verdict: none started, or ended by itself. */
+  /** Only when the run is red and no red check gave a verdict: it could not start, or was killed. */
   readonly unjudged?: true;
 }
 
