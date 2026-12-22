@@ -38,6 +38,8 @@ const EGRESS_FILE = "/egress-proxy.mjs";
 /** The label of every network and proxy container of a session; a name ends in the launcher's pid. */
 const EGRESS_LABEL = "aletha.egress";
 const EGRESS_NAME = /^aletha-egress-([1-9][0-9]*)$/;
+/** The first Docker Engine with bridge gateway mode `isolated`: no address of the host on the network. */
+const MIN_ENGINE = 28;
 /** The longest a `docker` call other than the build and the session itself may take. */
 const DOCKER_TIMEOUT_MS = 30_000;
 /** Characters `docker run --mount` cannot take in a path without quoting. */
@@ -83,8 +85,22 @@ function dockerCli(io) {
 }
 
 /**
+ * Refuses a Docker Engine before `MIN_ENGINE`, or one whose version it cannot read: an older one
+ * takes the option that keeps the host off the session's network (`egressCalls`) without a word
+ * and ignores it. Pure.
+ */
+function checkEngine(version) {
+  const major = Number(/^(\d+)\./.exec(version)?.[1] ?? 0);
+  if (major >= MIN_ENGINE) return;
+  throw new Error(
+    `Docker Engine ${version === "" ? "of unknown version" : version} cannot keep the host's own services out of a session's reach; update to Docker Engine ${String(MIN_ENGINE)} or later and run again`,
+  );
+}
+
+/**
  * The image to run: `explicit` (`--image`, must exist locally), else the tag of `root`'s
- * Dockerfile, built when missing. Refuses when the Docker daemon does not answer. `io.docker(args)`
+ * Dockerfile, built when missing. Refuses when the Docker daemon does not answer or is too old
+ * (`checkEngine`), before anything is built or minted. `io.docker(args)`
  * and `io.dockerBuild(args, env)` replace the Docker CLI in tests.
  */
 export function ensureImage(io, root, explicit) {
@@ -95,6 +111,7 @@ export function ensureImage(io, root, explicit) {
       `the Docker daemon does not answer (docker version: ${firstLine(server.out)}); start Docker and run again`,
     );
   }
+  checkEngine(server.stdout.trim());
   const source = explicit === null ? imageSource(root) : null;
   const image = source?.tag ?? explicit;
   if (docker(["image", "inspect", image]).code === 0) return image;
@@ -241,7 +258,7 @@ export const egressName = (pid) => `aletha-egress-${String(pid)}`;
 /**
  * The Docker calls that open a session's way out, in order, pure: the internal network `name`
  * (`isolated`: the host gets no address on it, so the host's own services are out of reach too;
- * Docker Engine 28 or later), the proxy container of the same name on the default bridge with
+ * `checkEngine` refuses an engine that ignores this), the proxy container of the same name on the default bridge with
  * `root`'s egress-proxy.mjs, allowing the hosts of `keyNames`, its place on the network, and the
  * wait until it listens. `image` is the launcher's own, so it has Node.
  */
@@ -325,7 +342,7 @@ export function startEgress(io, session) {
     if (code === 0) continue;
     removeEgress(docker, name);
     throw new Error(
-      `the session's restricted network did not start: docker ${args.slice(0, 2).join(" ")} exited ${code}: ${firstLine(out)} (the isolated network needs Docker Engine 28 or later)`,
+      `the session's restricted network did not start: docker ${args.slice(0, 2).join(" ")} exited ${code}: ${firstLine(out)}`,
     );
   }
   const stop = () => {

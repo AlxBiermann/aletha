@@ -129,13 +129,13 @@ function tokenDirOf(args) {
  * Runs `--container --clone <dir>` from the launcher's checkout `root` (default: `launcher`) with
  * stubbed Docker and App; returns what docker run got. `exit` is the container's exit code, or an
  * Error the launch throws; `answers(args)` the Docker CLI's exit code per call (default 0) and
- * `prints(args)` its output; `image` null leaves out `--image`. `docker` lists every Docker call,
+ * `prints(args)` its output; `engine` the daemon's version; `image` null leaves out `--image`. `docker` lists every Docker call,
  * the session's `run` as `["session"]`.
  */
 async function launchContainer(
   dir,
   exit = 0,
-  { answers = () => 0, prints = () => "", image = IMAGE, root = launcher } = {},
+  { answers = () => 0, prints = () => "", engine = "28.0.0", image = IMAGE, root = launcher } = {},
 ) {
   const home = mkdtempSync(join(scratch, "home-"));
   const docker = [];
@@ -154,7 +154,11 @@ async function launchContainer(
     docker: (args) => {
       docker.push(args);
       const code = answers(args);
-      return { code, out: "Cannot connect to the Docker daemon", stdout: prints(args) };
+      return {
+        code,
+        out: "Cannot connect to the Docker daemon",
+        stdout: args[0] === "version" ? `${engine}\n` : prints(args),
+      };
     },
     dockerBuild: (args) => {
       built.push(args);
@@ -291,6 +295,25 @@ describe("container", () => {
     expect(run.built).toEqual([["build", "--tag", own.tag, "--file", own.file, own.context]]);
     expect(run.launched.command.at(-2)).toBe(own.tag);
   });
+
+  it.each(["27.5.1", "26.1.4", "", "unknown"])(
+    "egress: refuses Docker Engine %j, which would ignore the host's isolation, before anything is built or started",
+    async (engine) => {
+      const missing = (args) => (args[0] === "image" ? 1 : 0);
+      const run = await launchContainer(clone(`egress-engine-${engine}`), 0, {
+        engine,
+        answers: missing,
+        image: null,
+      });
+      expect(run.code).toBe(1);
+      expect(run.launched).toBeNull();
+      expect(run.built).toEqual([]);
+      expect(run.docker).toEqual([["version", "--format", "{{.Server.Version}}"]]);
+      expect(run.err).toMatch(
+        /^agent-session: Docker Engine .* update to Docker Engine 28 or later/,
+      );
+    },
+  );
 
   it("egress: the session is on the internal network only, and its variables name the proxy", async () => {
     const { launched } = await launchContainer(clone("egress-args"));
@@ -486,6 +509,18 @@ describe("container", () => {
     const comma = join(scratch, "a,b");
     mkdirSync(comma);
     expect(() => checkClone(comma, launcher, "o/r")).toThrow(/comma, quote or newline/);
+  });
+
+  it("container: the image takes gh from a pinned release checked per architecture, never from an apt repository", () => {
+    const dockerfile = readFileSync(imageSource(ROOT).file, "utf8");
+    expect(dockerfile).toMatch(/^ARG GH_VERSION=\d+\.\d+\.\d+$/m);
+    for (const arch of ["AMD64", "ARM64"]) {
+      expect(dockerfile).toMatch(new RegExp(`^ARG GH_SHA256_${arch}=[0-9a-f]{64}$`, "m"));
+    }
+    expect(dockerfile).toContain("https://github.com/cli/cli/releases/download/v${GH_VERSION}/");
+    expect(dockerfile).toContain("sha256sum --check --strict");
+    // GitHub's apt repository keeps only the newest version, so a pin on it stops building (#1248).
+    expect(dockerfile).not.toMatch(/cli\.github\.com\/packages|gh=\$/);
   });
 
   it("container: the image tag follows the Dockerfile's content; its pnpm is package.json's", () => {

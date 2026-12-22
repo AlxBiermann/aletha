@@ -9,20 +9,27 @@
 # node:24.14.1-bookworm-slim, the multi-arch index (linux/amd64, linux/arm64).
 FROM node:24.14.1-bookworm-slim@sha256:b506e7321f176aae77317f99d67a24b272c1f09f1d10f1761f2773447d8da26c AS base
 
-ARG GH_VERSION=2.105.0
+ARG GH_VERSION=2.108.0
+# From gh_<version>_checksums.txt of the same release.
+ARG GH_SHA256_AMD64=76a64c047e63e296c7dc193ec56918dd852b6da8f1dbeeab5e60eb1faed01b7f
+ARG GH_SHA256_ARM64=dc79baf37de1cd59e48ea51176ab2e2f86822da14fc1f7aec7a9c5f6792843ac
 ARG PNPM_VERSION=11.25.0
 
-# gh from GitHub's signed apt repository (https://github.com/cli/cli/blob/trunk/docs/install_linux.md),
-# pinned to one version; it installs to /usr/bin/gh, the path the launcher names as the real gh.
+# gh from its GitHub release, where old versions stay (GitHub's apt repository keeps only the newest,
+# #1248), checked against the pinned sha256; it installs to /usr/bin/gh, the path the launcher names
+# as the real gh.
 RUN apt-get update \
   && apt-get install -y --no-install-recommends ca-certificates curl git \
-  && curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
-    -o /usr/share/keyrings/githubcli-archive-keyring.gpg \
-  && echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" \
-    > /etc/apt/sources.list.d/github-cli.list \
-  && apt-get update \
-  && apt-get install -y --no-install-recommends "gh=${GH_VERSION}" \
-  && rm -rf /var/lib/apt/lists/*
+  && arch="$(dpkg --print-architecture)" \
+  && case "$arch" in \
+    amd64) sha256="$GH_SHA256_AMD64" ;; \
+    arm64) sha256="$GH_SHA256_ARM64" ;; \
+    *) echo "no pinned gh for $arch" >&2; exit 1 ;; \
+  esac \
+  && curl -fsSL -o /tmp/gh.deb "https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_linux_${arch}.deb" \
+  && echo "$sha256  /tmp/gh.deb" | sha256sum --check --strict \
+  && apt-get install -y --no-install-recommends /tmp/gh.deb \
+  && rm -rf /tmp/gh.deb /var/lib/apt/lists/*
 
 RUN npm install --global "pnpm@${PNPM_VERSION}" && npm cache clean --force
 

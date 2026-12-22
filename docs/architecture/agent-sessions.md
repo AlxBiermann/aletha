@@ -76,7 +76,8 @@
   of the network, the proxy and the session and creates nothing, `--image <tag>` takes a local
   image for the session). The image comes from the
   launcher checkout's `tools/identity/container/Dockerfile` (Node 24 base pinned by digest; `git`,
-  `gh`, `pnpm` and both harnesses, pinned versions; no credential, no repository), tagged
+  `gh`, `pnpm` and both harnesses, pinned versions, `gh` from its GitHub release with a checksum
+  per architecture; no credential, no repository), tagged
   `aletha-agent:<hash of the Dockerfile>` and built when missing. The guarantee: the session's
   process tree reaches exactly one credential source, the App's installation token, and nothing
   of the owner's; nothing on the host is writable but the clone.
@@ -132,7 +133,8 @@
     clone's files). A harness outside with a shell inside would leave its own tools on the host.
   - **Network (#354).** The session's container is on an internal Docker network and on no other:
     no route leaves it, its DNS answers no outside name, and the host has no address on it
-    (`gateway_mode_ipv4=isolated`, which needs Docker Engine 28 or later), so neither
+    (`gateway_mode_ipv4=isolated`; an engine before 28 ignores that without a word, so the launcher
+    refuses one before it builds or mints anything), so neither
     `host.docker.internal` nor a port the host publishes is reachable. The only way out is a second
     container on that network and on the default bridge, which runs the launcher checkout's
     `tools/identity/egress-proxy.mjs` (Node builtins, mounted read-only, in the launcher's own image
