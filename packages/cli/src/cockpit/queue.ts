@@ -29,7 +29,8 @@ function itemLine(item: QueueItem): string {
     ? `judge on evidence, ${String(passed)} of ${String(criteria)} proofs passed`
     : `missing: ${first}${others}`;
   const { unresolvedThreads: threads } = item;
-  const open = threads === 0 ? "" : `, ${String(threads)} review thread${threads === 1 ? "" : "s"} unresolved`;
+  const open =
+    threads === 0 ? "" : `, ${String(threads)} review thread${threads === 1 ? "" : "s"} unresolved`;
   const reasons = item.reasons.map(({ text }) => text).join("; ");
   const line = `#${String(item.number)} [${placeOf(item)}] ${reasons} | ${judged}${open} | ${item.url}`;
   // Paths and check names are the pull request's: one line each, whatever they hold.
