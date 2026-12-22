@@ -313,7 +313,8 @@ export interface FileHistories {
  * The summary of `rows` (the per-change rows of a first-parent history, any order): one row per
  * day from `until − days + 1` to `until`, oldest first, each over the `window` UTC days ending
  * with it. Changes merged after a day never count for it. `ci` (from a GitHub snapshot) fills the
- * flake-rate, lead-time, CI-minutes and trust columns, `files` the last ones of a day's file.
+ * flake-rate, lead-time, CI-minutes and trust columns, `files` the
+ * baseline and correction columns.
  */
 export function summaryRows(
   rows: readonly ChangeRow[],
