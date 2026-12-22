@@ -1,6 +1,6 @@
 ## Summary
 
-`aletha drive` could only drive pages. It now also drives an HTTP API together with the state it leaves in its database, and a command line or full-screen terminal program. A verify skill uses the new drivers through the same runner, which closes what they opened. Two small reference apps show it, and the generator writes a verify skill for each: seven features, all recorded. The [runs CI does not repeat](https://github.com/AlxBiermann/aletha/issues/1230#issuecomment-7934856847) are in one comment. The PR waits for you because of the lockfiles, the fixtures' manifests and `tools/`.
+`aletha drive` could only drive pages. It now also drives an HTTP API together with the state it leaves in its database, and a command line or full-screen terminal program. A verify skill uses the new drivers through the same runner, which closes what they opened. Two small reference apps show it, and the generator writes a verify skill for each: seven features, all recorded. The [runs CI does not repeat](https://github.com/AlxBiermann/aletha/issues/1230#issuecomment-7934856847) are in one comment. The PR waits for you because of the lockfiles, the fixtures' manifests, `tools/` and the public page.
 
 ## Changes
 
@@ -24,7 +24,8 @@ none
 - The helper leads a process group of its own and is closed by its session, as Playwright's daemon is. The ticket wanted it in the run's group, but the runner ends that group after each call.
 - Beyond the ticket: `--expect-header`, `--save-secret` and `--no-redirect`, and a verify run passes on variables named `ALETHA_DB_…`, so that a skill can reach a PostgreSQL test database.
 - CI tests the PostgreSQL path with a stand-in for `psql`. The real server was tried by hand, see the comment.
-- The public page `docs/site/cli.html` does not list the new drivers yet: you have uncommitted edits in it.
+- `aletha verify cleanup` skips what a killed drive of an older CLI left behind, because the run's record changed its format. Such a leftover browser ends by itself after 15 idle minutes; a leftover app server and the `aletha-verify-*` folder in the temp folder have to be removed by hand.
+- The public page `docs/site/cli.html` now lists the three drivers. It joined the ticket's Scope after the start, and you have uncommitted edits elsewhere in that file.
 - This PR changes files that #1198, #1199, #1226 and #1227 change too, by a few lines each.
 
 ## Untested until merge
