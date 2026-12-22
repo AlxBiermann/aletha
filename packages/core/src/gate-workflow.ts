@@ -46,7 +46,8 @@ export class GateWorkflowError extends Error {
 }
 
 // The release paired with `upload-artifact` v7.0.2; no workflow of this repository has a user of it.
-const DOWNLOAD = "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2";
+export const DOWNLOAD =
+  "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2";
 const RESULTS = '"$RUNNER_TEMP/aletha-gate.json"';
 // `publish` unpacks the artifact into a directory of its own: whatever `judge` uploaded under
 // that name lands there and nowhere else in the publishing job's temp directory.

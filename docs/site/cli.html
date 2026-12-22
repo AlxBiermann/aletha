@@ -97,9 +97,10 @@
           <p class="doc__note">
             The CLI asks nothing interactively. Only <code>correct fetch</code>,
             <code>metrics fetch</code>, <code>cockpit fetch</code>, <code>gate publish</code>,
-            <code>evidence comment</code>, <code>factory admit</code>,
-            <code>factory settle</code> and <code>task pr</code>, which also pushes the branch, call
-            the GitHub API. Only <code>correct suggest</code>, <code>correct transcript</code>,
+            <code>evidence comment</code>, <code>factory merge</code>, <code>factory watch</code>,
+            <code>factory revert</code>, <code>factory admit</code>, <code>factory settle</code> and
+            <code>task pr</code>, which also pushes the branch, call the GitHub API. Only
+            <code>correct suggest</code>, <code>correct transcript</code>,
             <code>evidence audit</code> and <code>decide doctor</code> ask a decision model, and
             only one your policy configures. The other commands call neither.
           </p>
@@ -1153,8 +1154,8 @@ demotion to level 2: not triggered (revert_rate 0.0000; flake_rate not measured)
         <section class="dsec" id="factory" aria-labelledby="factory-title">
           <h2 id="factory-title">Factory</h2>
           <p>
-            What automations that act on the repository by themselves stand on. Every one of them is
-            off until <code>.aletha/automations.json</code> switches it on.
+            Automations that act on the repository by themselves, and what they stand on. Every one
+            of them is off until <code>.aletha/automations.json</code> switches it on.
           </p>
           <h3><code>aletha factory</code></h3>
           <p>Switches, audit log, token budget and agent runs of the automations.</p>
@@ -1175,6 +1176,53 @@ demotion to level 2: not triggered (revert_rate 0.0000; flake_rate not measured)
             <dd>
               <p>Prints the tokens each automation used on a day and what is left. Offline.</p>
               <p>Options: <code>--on</code>.</p>
+            </dd>
+            <dt><code>workflow &lt;name&gt;</code></dt>
+            <dd>
+              <p>
+                Prints the GitHub Actions file that runs <code>merge</code>, <code>watch</code> or
+                <code>revert</code>.
+              </p>
+              <p>
+                Options: <code>--cli</code>, <code>--install</code>, <code>--app-install</code>;
+                <code>--app-id-var</code> and <code>--app-key-secret</code> for a GitHub App of your
+                own.
+              </p>
+            </dd>
+            <dt><code>merge</code></dt>
+            <dd>
+              <p>Merges the open pull requests that may merge without a person, one line each.</p>
+              <p>
+                Options: <code>--dry-run</code> changes nothing; <code>--pr</code>,
+                <code>--github</code>, <code>--repo</code>.
+              </p>
+            </dd>
+            <dt><code>watch</code></dt>
+            <dd>
+              <p>
+                Switches auto-merge off when the level or the demotion rule says so, and opens one
+                issue that says why.
+              </p>
+              <p>Options: <code>--dry-run</code>, <code>--github</code>, <code>--repo</code>.</p>
+            </dd>
+            <dt><code>smoke</code></dt>
+            <dd>
+              <p>
+                Measures the main line after a merge, in a job without a token: the tests and every
+                verified feature, a red one twice.
+              </p>
+              <p>Options: <code>--results</code>, <code>--seconds</code> (default 240).</p>
+            </dd>
+            <dt><code>revert</code></dt>
+            <dd>
+              <p>
+                Reverts the change that turned the main line red through a pull request, or tells a
+                person.
+              </p>
+              <p>
+                Options: <code>--dry-run</code>, <code>--commit</code>, <code>--results</code>,
+                <code>--workflow-token</code>, <code>--repo</code>.
+              </p>
             </dd>
             <dt><code>admit &lt;automation&gt;</code></dt>
             <dd>
@@ -1203,8 +1251,9 @@ demotion to level 2: not triggered (revert_rate 0.0000; flake_rate not measured)
         </section>
 
         <p class="doc__aside">
-          Not in the CLI yet: auto-merge, auto-revert, signal automations, release fuzzing, and
-          turning auto-merge off by itself when the demotion rule holds.
+          The Factory module, <code>aletha factory</code>, is off by default and has not run on
+          GitHub yet: auto-merge, turning it off by itself when the demotion rule holds, and
+          auto-revert. Not in the CLI yet: signal automations and release fuzzing.
         </p>
 
         <nav class="pager" aria-label="Previous and next page">

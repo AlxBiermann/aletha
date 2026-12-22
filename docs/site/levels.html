@@ -463,8 +463,9 @@ demotion to level 2: not triggered (revert_rate 0.0000; flake_rate not measured)
             auto-merge switches off immediately.
           </p>
           <p class="callout">
-            Not built yet: <code>aletha level</code> reports when the demotion rule holds, but
-            switching auto-merge off by itself is not built.
+            <code>aletha level</code> reports when the demotion rule holds. Where a repository
+            switched it on, <code>aletha factory watch</code> disarms every pull request and says
+            why in an issue; a person closes it to switch auto-merge on again.
           </p>
         </section>
 

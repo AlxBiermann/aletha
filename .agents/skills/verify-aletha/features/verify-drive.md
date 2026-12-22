@@ -164,6 +164,8 @@ the output must name `HTTPS_PROXY` without its password.
 
 ## Gotchas
 
+- `aletha factory smoke` runs `verify drive` for every feature with a run record after a merge
+  (`verifiedFeatures`), without `--record`.
 - With `HTTP_PROXY` set, `NO_PROXY` must name `127.0.0.1` and `localhost`: a client that obeys the
   proxy sends calls to the app there too. Checked with a dead proxy: curl to the app and
   a direct Playwright `connectOverCDP("http://127.0.0.1:…")` fail without it, while

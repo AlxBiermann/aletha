@@ -3,7 +3,7 @@
 // (docs/architecture/factory.md).
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { lstatSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
   AGENT_AUTOMATIONS,
@@ -97,6 +97,27 @@ function readText(path: string): string | null {
     throw new FactoryFailure(
       `factory: cannot read ${path}: ${error instanceof Error ? error.message : String(error)}`,
     );
+  }
+}
+
+/** Bytes of a file from another job that are read. */
+const RESULT_MAX = 1024 * 1024;
+
+/**
+ * The JSON of a result file another job wrote, or why it is not used. The file is untrusted: only a
+ * regular file of a bounded size is read, never a link.
+ */
+export function readResultFile(path: string): { json: unknown } | { problem: string } {
+  const stat = lstatSync(path, { throwIfNoEntry: false });
+  if (stat === undefined) return { problem: "no result file" };
+  if (!stat.isFile() || stat.size > RESULT_MAX) {
+    return { problem: "the result is no regular file up to 1 MiB" };
+  }
+  try {
+    return { json: JSON.parse(readFileSync(path, "utf8")) };
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    return { problem: "the result file is invalid" };
   }
 }
 

@@ -118,6 +118,17 @@ describe("parsePolicy", () => {
       autoMerge: { enabled: false, mode: "native", method: "squash", ...autoMerge },
     });
 
+    it("is not required beside a level that unlocks auto-merge, confirmed or by an override", () => {
+      const level = (confirmed: number) => ({
+        ...withAutoMerge({ enabled: true }),
+        level: { confirmed, confirmedBy: "example", confirmedAt: "2026-01-01" },
+      });
+      expect(parsePolicy(level(3)).autoMerge.enabled).toBe(true);
+      expect(issuesOf(level(2))).toEqual([
+        "autoMerge.override: Invalid input: expected object, received undefined",
+      ]);
+    });
+
     it("is required exactly while auto-merge is on", () => {
       expect(parsePolicy(withAutoMerge({})).autoMerge).not.toHaveProperty("override");
       expect(issuesOf(withAutoMerge({ enabled: true }))).toEqual([

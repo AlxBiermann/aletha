@@ -302,7 +302,7 @@ describe("parseSummary", () => {
   });
 });
 
-const native = { enabled: true, mode: "native", method: "squash" };
+const native = { enabled: true, mode: "native", method: "squash", override: {} };
 /** `shipPlan`'s `author` for a ticket the code owner wrote (trusted: no reason on its own). */
 const OWNED = { number: 1, login: "AlxBiermann", trusted: true };
 const shared = { kind: "shared", reason: 'identity.agent is "shared" in .aletha/policy.json' };

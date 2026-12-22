@@ -110,14 +110,23 @@ const graphqlErrorsSchema = z.object({
   errors: z.array(z.object({ type: z.string().optional(), message: z.string() })).min(1),
 });
 
-/** The first error of a GraphQL response with `errors`, and whether any is a rate limit; or null. */
-export function graphqlError(json: unknown): { message: string; rateLimited: boolean } | null {
+/** The error types with which GitHub says that it did not run the operation. */
+const REFUSALS = ["FORBIDDEN", "INSUFFICIENT_SCOPES", "NOT_FOUND", "RATE_LIMITED", "UNPROCESSABLE"];
+
+/**
+ * The first error of a GraphQL response with `errors`, whether any is a rate limit, and whether all
+ * are refusals: a timeout has no type and leaves open what a mutation did. Null without `errors`.
+ */
+export function graphqlError(
+  json: unknown,
+): { message: string; rateLimited: boolean; refused: boolean } | null {
   const result = graphqlErrorsSchema.safeParse(json);
   if (!result.success) return null;
   const { errors } = result.data;
   return {
     message: errors[0]?.message ?? "",
     rateLimited: errors.some((error) => error.type === "RATE_LIMITED"),
+    refused: errors.every(({ type }) => type !== undefined && REFUSALS.includes(type)),
   };
 }
 

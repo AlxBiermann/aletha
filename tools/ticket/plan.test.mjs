@@ -31,8 +31,10 @@ function authorOf(author, facts = APP, whoami = () => null) {
 /** A ticket the code owner wrote: no reason for a human on its own. */
 const OWNED = authorOf({ is_bot: false, login: OWNER });
 
+const OVERRIDE = { grantedBy: "AlxBiermann", grantedAt: "2026-11-17", reason: "Fixture." };
+
 describe("ship plan", () => {
-  const native = { enabled: true, mode: "native" };
+  const native = { enabled: true, mode: "native", override: OVERRIDE };
   const hit = { file: "tools/x.mjs", pattern: "tools/**" };
   const human = {
     path: "human",
@@ -172,11 +174,20 @@ describe("ship plan", () => {
       reason: null,
       author: null,
     });
-    const poll = { enabled: true, mode: "poll" };
+    const poll = { enabled: true, mode: "poll", override: OVERRIDE };
     expect(shipPlan({ ...green, autoMerge: poll, ruleset: fine })).toMatchObject({
       path: "merge",
       arm: false,
       wait: "all",
+    });
+  });
+
+  it("auto-merge without an owner's override goes to a human: no level is evaluated here", () => {
+    const autoMerge = { enabled: true, mode: "native" };
+    expect(shipPlan({ ...green, autoMerge, ruleset: fine })).toMatchObject({
+      path: "human",
+      arm: false,
+      reason: "autoMerge has no override in .aletha/policy.json, and ship evaluates no level",
     });
   });
 
@@ -418,7 +429,7 @@ describe("ruleset by identity", () => {
   const green = {
     author: OWNED,
     hits: [],
-    autoMerge: { enabled: true, mode: "native" },
+    autoMerge: { enabled: true, mode: "native", override: OVERRIDE },
     protectedCheck: "success",
     armed: false,
   };

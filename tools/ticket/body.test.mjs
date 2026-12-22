@@ -451,7 +451,8 @@ describe("pr body notes", () => {
 });
 
 describe("identity section", () => {
-  const autoMerge = { enabled: true, mode: "native", method: "squash" };
+  const override = { grantedBy: "AlxBiermann", grantedAt: "2026-11-17", reason: "Fixture." };
+  const autoMerge = { enabled: true, mode: "native", method: "squash", override };
   const app = {
     kind: "app",
     login: "trellis-ai-workflow-agent[bot]",
@@ -531,6 +532,15 @@ describe("identity section", () => {
         codeOwner: "AlxBiermann",
       }),
     ).toContain("merge by the code owner `@AlxBiermann` (autoMerge.enabled is false).");
+    const byLevel = { ...autoMerge, override: undefined };
+    expect(
+      renderIdentitySection({
+        facts: app,
+        hits: [],
+        autoMerge: byLevel,
+        codeOwner: "AlxBiermann",
+      }),
+    ).toContain("(autoMerge has no override).");
   });
 
   it("the shared login: named with its reason, no App, no board line", () => {

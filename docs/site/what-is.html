@@ -248,8 +248,8 @@
           <h2 id="modules-title">What runs today</h2>
           <p>
             The MVP covers levels 0 to 2. The first five modules below run from the sources in the
-            repository, and the npm release holds what was merged before it. Of the sixth only the
-            ground is built.
+            repository, and the npm release holds what was merged before it. The sixth is off by
+            default and has not run on GitHub yet.
           </p>
           <div class="table-wrap">
             <table class="dtable">
@@ -317,8 +317,8 @@
                 <tr>
                   <td data-label="Module">Factory</td>
                   <td data-label="What it does">
-                    Built so far: switches, audit log, token budget and agent runs. Not built:
-                    auto-revert, signal automations and release fuzzing.
+                    Off by default and not yet run on GitHub: auto-merge, its switch-off and
+                    auto-revert. Not built: signal automations and release fuzzing.
                   </td>
                   <td data-label="Commands and packages"><code>aletha factory</code></td>
                 </tr>
@@ -326,8 +326,8 @@
             </table>
           </div>
           <p>
-            Switching auto-merge off by itself when the demotion rule holds is not built either:
-            <code>aletha level</code> reports when the rule holds.
+            <code>aletha level</code> reports when the demotion rule holds;
+            <code>aletha factory watch</code> then switches auto-merge off.
           </p>
         </section>
 

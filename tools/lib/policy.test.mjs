@@ -94,6 +94,15 @@ describe("autoMerge.override", () => {
     );
   });
 
+  it("is not required beside a confirmed level of 3 or more", () => {
+    const at = (confirmed) => ({
+      ...withAutoMerge({ enabled: true }),
+      level: { confirmed, confirmedBy: "example", confirmedAt: "2026-01-01" },
+    });
+    expect(validatePolicy(at(3)).autoMerge.enabled).toBe(true);
+    expect(() => validatePolicy(at(2))).toThrow('"autoMerge.override" is missing');
+  });
+
   it("is accepted while auto-merge is off, and checked like any override", () => {
     expect(validatePolicy(withAutoMerge({ override })).autoMerge.override).toEqual(override);
     expect(() => validatePolicy(withAutoMerge({ override: { ...override, reason: "" } }))).toThrow(
