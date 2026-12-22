@@ -344,12 +344,29 @@ export function codeOwnerMerge(opener, codeOwner) {
   return own ? "bypass" : "approve";
 }
 
-function mergeTodo({ plan, hits, opener, codeOwner }) {
+/**
+ * The owner's command for merging PR `pr` of `repo` on `path` (`codeOwnerMerge`): for his own shell;
+ * the agent's command guard refuses it.
+ */
+export function ownerCommand(path, { pr, repo }) {
+  const at = `${String(pr)} -R ${repo}`;
+  if (path === "bypass") return `gh pr merge ${at} --squash --admin`;
+  return `gh pr review ${at} --approve && gh pr merge ${at} --squash`;
+}
+
+/** The to-do of `path`, with the owner's command once the PR has a number (`target`). */
+function ownerMergeTodo(path, target) {
+  if (!target) return MERGE_TODOS[path];
+  const when = path === "bypass" ? "" : ", once the branch is up to date and the checks are green";
+  return `${MERGE_TODOS[path]} Or in a terminal${when}: \`${ownerCommand(path, target)}\`.`;
+}
+
+function mergeTodo({ plan, hits, opener, codeOwner, target }) {
   if (plan.path !== "human") return MERGE_TODOS.auto;
   if (hits.length === 0) {
     return `Merge by hand ("Squash and merge" once the checks are green): ${plan.reason}.`;
   }
-  return MERGE_TODOS[codeOwnerMerge(opener, codeOwner)];
+  return ownerMergeTodo(codeOwnerMerge(opener, codeOwner), target);
 }
 
 function hitsTodo(hits) {
@@ -421,7 +438,8 @@ export function overlapTodo(comments, authors) {
 /**
  * The bullets of `## What you need to do`, in order: how the PR merges (`plan` from `shipPlan`,
  * `hits` the files that need a human, `opener` the login that opened the PR or null for the shared
- * login, `codeOwner` from the policy); that "Update branch" is safe, when a human merges; why a human
+ * login, `codeOwner` from the policy, `target` the PR as `{ pr, repo }` for his command, absent before
+ * it has a number); that "Update branch" is safe, when a human merges; why a human
  * is needed (`hitsTodos`: an untrusted ticket author, the files); the number of recorded criteria
  * changes; the start next to overlapping work
  * (`overlap` from `overlapTodo`; absent or null: none); the changed files outside the ticket's
@@ -429,8 +447,8 @@ export function overlapTodo(comments, authors) {
  * here (`review` null: none recorded); and every `afterMerge` step, verbatim.
  */
 export function ownerTodos(parts) {
-  const { plan, hits, opener, codeOwner, criteriaChanges, overlap, review, afterMerge } = parts;
-  const todos = [mergeTodo({ plan, hits, opener, codeOwner })];
+  const { plan, hits, criteriaChanges, overlap, review, afterMerge } = parts;
+  const todos = [mergeTodo(parts)];
   if (plan.path === "human") todos.push(UPDATE_BRANCH_TODO);
   todos.push(...hitsTodos(plan, hits));
   if (criteriaChanges > 0) {

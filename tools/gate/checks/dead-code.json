@@ -138,6 +138,11 @@
       "reason": "git credential helper the launcher configures (agent-session.mjs)"
     },
     {
+      "glob": "tools/identity/egress-proxy.mjs",
+      "kind": "script",
+      "reason": "the way out of an isolated session: container.mjs mounts it into the proxy container and runs it there (#354)"
+    },
+    {
       "glob": "tools/promote.mjs",
       "kind": "script",
       "reason": "pnpm promote (package.json)"

@@ -108,7 +108,7 @@ if (args[0] === "pr" && args[1] === "view") {
   if (!state.merged && state.armed && !behind && state.green.includes(head)) state.merged = true;
   const view = {
     state: state.merged ? "MERGED" : "OPEN",
-    mergeStateStatus: behind ? "BEHIND" : "CLEAN",
+    mergeStateStatus: behind ? (state.staleStatus ?? "BEHIND") : "CLEAN",
     reviewDecision: "APPROVED",
     headRefOid: head,
     autoMergeRequest: state.armed ? { enabledAt: "now" } : null,
@@ -192,6 +192,14 @@ function world() {
       writeFileSync(join(seed, path), content);
       git(seed, "add", "-A");
       git(seed, "commit", "-qm", `main: ${path}`);
+      git(seed, "push", "-q", "origin", "main");
+    },
+    /** GitHub's squash of the PR on main, which GitHub does not record: the PR still reads behind. */
+    squashOnMain() {
+      git(seed, "fetch", "-q", "origin");
+      git(seed, "pull", "-q", "--ff-only", "origin", "main");
+      git(seed, "merge", "-q", "--squash", `origin/${BRANCH}`);
+      git(seed, "commit", "-qm", "squash");
       git(seed, "push", "-q", "origin", "main");
     },
     remoteHead: () => git(origin, "rev-parse", `refs/heads/${BRANCH}`),
@@ -488,6 +496,75 @@ describe("shipWait: catch-up on the auto-merge path", () => {
     expect(record.said).toEqual([
       `ship: waiting for checks on https://example.invalid/pull/${PR} (required checks only)`,
     ]);
+  });
+});
+
+describe("shipWait: identical squash tree on main, unrecorded by GitHub (#1119)", () => {
+  const WAITS = () =>
+    `ship: main already holds the exact tree of ${w.head.slice(0, 7)}; waiting for GitHub to show PR #${PR} as merged`;
+  /** The PR, its branch and the checkout are as before the wait. */
+  function expectUntouched(record) {
+    expect(w.updateCalls()).toEqual([]);
+    expect(record).toMatchObject({ disarm: 0, rerun: 0, checks: [w.head] });
+    expect(w.read().armed).toBe(true);
+    expect(w.remoteHead()).toBe(w.head);
+    expect(w.git(w.local, "rev-parse", "HEAD")).toBe(w.head);
+    expect(w.git(w.local, "status", "--porcelain")).toBe("");
+  }
+
+  it("waits until GitHub shows MERGED, also when main moved on after the squash", () => {
+    w.squashOnMain();
+    w.moveMain("a.txt", "rewritten on main after the squash\n");
+    const { ops, record } = opsFor(w);
+    const sleep = ops.sleep;
+    ops.sleep = (ms) => {
+      sleep(ms);
+      if (record.clock >= 60_000) w.state((state) => (state.merged = true));
+    };
+    expect(shipWait(waitOf(w), ops)).toEqual({ path: "merged", head: w.head });
+    expect(record.clock).toBe(60_000);
+    expect(record.said.filter((line) => line === WAITS())).toHaveLength(1);
+    expectUntouched(record);
+  });
+
+  it.each(["BEHIND", "DIRTY"])(
+    "a PR that stays open and %s ends at the deadline: no success, sent to GitHub, still armed",
+    (status) => {
+      w.squashOnMain();
+      w.state((state) => (state.staleStatus = status));
+      const { ops, record } = opsFor(w);
+      const error = thrown(() => shipWait(waitOf(w), ops));
+      expect(error).toBeInstanceOf(ArmedRefusal);
+      expect(error.message).toBe(
+        `main already holds the exact tree of PR #${PR}, but GitHub still shows it open after 15 min`,
+      );
+      expect(error.next).toContain(`do not ship again yet: check PR #${PR}`);
+      expect(record.clock).toBe(15 * 60_000 + 10_000);
+      expectUntouched(record);
+    },
+  );
+
+  it("after the last update a ship may make, too", () => {
+    let heads = 0;
+    const onChecks = () => {
+      heads += 1;
+      if (heads <= 3) w.moveMain();
+      else w.squashOnMain();
+    };
+    const { ops, record } = opsFor(w, { onChecks });
+    const error = thrown(() => shipWait(waitOf(w), ops));
+    expect(error.message).toContain("main already holds the exact tree");
+    expect(w.updateCalls()).toHaveLength(3);
+    expect(record.disarm).toBe(0);
+  });
+
+  it("a local HEAD other than the watched head is refused as before, whatever main holds", () => {
+    w.squashOnMain();
+    w.git(w.local, "commit", "-q", "--allow-empty", "-m", "local only");
+    const { ops, record } = opsFor(w);
+    const moved = thrown(() => shipWait(waitOf(w), ops));
+    expect(moved.message).toContain(`the head of PR #${PR} that ship watched`);
+    expect(record.said).not.toContain(WAITS());
   });
 });
 

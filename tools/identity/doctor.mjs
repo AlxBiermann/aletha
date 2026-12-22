@@ -5,6 +5,7 @@
 // judges the claim with a pure function: exit 1 when the session claims a tier it does not have.
 // See docs/architecture/agent-sessions.md.
 import { accessSync, constants, existsSync, readdirSync } from "node:fs";
+import { connect } from "node:net";
 import { homedir } from "node:os";
 import { delimiter, join, sep } from "node:path";
 import { run } from "../lib/sh.mjs";
@@ -33,6 +34,11 @@ const CONTAINER_MARKERS = ["/.dockerenv", "/run/.containerenv"];
 /** `security`'s exit code when no keychain item matches. */
 const NOT_IN_KEYCHAIN = 44;
 const PROBE_TIMEOUT_MS = 30_000;
+/** The longest one connection of the egress probe may take. */
+const EGRESS_TIMEOUT_MS = 3_000;
+/** A public address to reach without a proxy, and a host no session's list of hosts names. */
+const DIRECT = { host: "1.1.1.1", port: 443 };
+const UNLISTED = "example.com:443";
 /** Files in `~/.ssh` that hold no private key. */
 const NOT_A_KEY = /^(known_hosts.*|config|authorized_keys.*|.*\.pub)$/;
 
@@ -148,6 +154,44 @@ export function observe({ env, root, platform = process.platform }) {
   };
 }
 
+/** Opens `target`, sends `text` and resolves to the first answer ("" when none is awaited), or null. */
+function answerOf(target, text = null) {
+  return new Promise((resolve) => {
+    const socket = connect(target);
+    const done = (answer) => {
+      socket.destroy();
+      resolve(answer);
+    };
+    socket.setTimeout(EGRESS_TIMEOUT_MS, () => done(null));
+    socket.on("error", () => done(null));
+    socket.on("connect", () => (text === null ? done("") : socket.write(text)));
+    socket.on("data", (data) => done(data.toString("latin1")));
+  });
+}
+
+/**
+ * Whether this session's network is restricted (#354), read-only: `open` when a public address
+ * answers without a proxy or the proxy of `env` tunnels to a host on no list; `restricted` when the
+ * first fails and the proxy refuses the second; `unknown` otherwise (offline, no proxy, one that
+ * does not answer). `direct`: the address to try, for tests.
+ */
+export async function probeEgress({ env, direct = DIRECT }) {
+  if ((await answerOf(direct)) !== null) return "open";
+  const proxy = URL.parse(env.HTTPS_PROXY || env.https_proxy || "");
+  if (proxy === null) return "unknown";
+  const target = { host: proxy.hostname, port: Number(proxy.port || 80) };
+  const request = `CONNECT ${UNLISTED} HTTP/1.1\r\nhost: ${UNLISTED}\r\n\r\n`;
+  const status = /^HTTP\/1\.[01] (\d{3})/.exec((await answerOf(target, request)) ?? "")?.[1];
+  return { 200: "open", 403: "restricted" }[status] ?? "unknown";
+}
+
+/** What each answer of `probeEgress` means, for the doctor's line. */
+const EGRESS = {
+  open: "open (this session reaches hosts of its own choice)",
+  restricted: `restricted (no direct connection, and the proxy refuses ${UNLISTED})`,
+  unknown: "unknown (no direct connection, and no proxy that refuses one)",
+};
+
 /** The labels of the owner findings, in print order. */
 const OWNER_LABELS = {
   tokenVars: "token variables other than an installation token",
@@ -206,7 +250,8 @@ function appLine(app) {
 
 /**
  * The doctor's verdict over `observed`, pure: `{ tier, claimed, reachable, code, lines }`. `tier`
- * is the highest tier the observations support; `code` is 1 when the claimed tier is higher.
+ * is the highest tier the observations support; `code` is 1 when the claimed tier is higher. The
+ * egress is reported only: no tier needs it.
  */
 export function classify(observed) {
   const claimed = TIERS.includes(observed.claimed) ? observed.claimed : "none";
@@ -223,6 +268,7 @@ export function classify(observed) {
     `doctor: gh on PATH is the session's wrapper: ${observed.wrapperGh ? "yes" : "no"}`,
     `doctor: App token source: ${appLine(observed.app)}`,
     `doctor: git common dir inside the checkout: ${observed.commonDirInside ? "yes" : "no"}`,
+    `doctor: egress: ${EGRESS[observed.egress]}`,
     ...ownerFindings(observed).map(
       ([key, finding]) => `owner credential: ${OWNER_LABELS[key]}: ${yesNo(finding)}`,
     ),
@@ -236,10 +282,14 @@ export function classify(observed) {
   return { tier, claimed, reachable: reachable.length > 0, code, lines };
 }
 
-/** Runs the doctor: prints the lines and returns the exit code. `io.observe` replaces `observe` in tests. */
-export function doctor(io) {
+/**
+ * Runs the doctor: prints the lines and resolves to the exit code. `io.observe` and
+ * `io.probeEgress` replace `observe` and `probeEgress` in tests.
+ */
+export async function doctor(io) {
   const observed = (io.observe ?? observe)({ env: io.env, root: io.root });
-  const verdict = classify(observed);
+  const egress = await (io.probeEgress ?? probeEgress)({ env: io.env });
+  const verdict = classify({ ...observed, egress });
   io.stdout.write(`${verdict.lines.join("\n")}\n`);
   return verdict.code;
 }

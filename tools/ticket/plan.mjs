@@ -7,7 +7,7 @@ import {
   protectedFiles,
 } from "../gate/checks/protected-paths.mjs";
 import { EXPECTED_RULESET_FILE, RULESET_BRANCH, rulesetProblems } from "../lib/ruleset.mjs";
-import { BYPASS_BUTTON, codeOwnerMerge } from "./summary.mjs";
+import { BYPASS_BUTTON, codeOwnerMerge, ownerCommand } from "./summary.mjs";
 
 /** The check that runs base-branch code on the PR's file list (protected-paths.yml). */
 export const PROTECTED_CHECK = "protected-paths";
@@ -61,19 +61,22 @@ export function protectedCheckConclusion(runs) {
 }
 
 /**
- * The line `ship` prints under `awaiting human merge` while GitHub still requires a review
- * (`reviewDecision` of the PR), or null. `codeOwner`: `policy.codeOwner`, undefined without one;
+ * The two lines `ship` prints under `awaiting human merge` while GitHub still requires a review
+ * (`reviewDecision` of the PR), or null: what the PR waits for, then `run: ` and the owner's command
+ * for `target` (`{ pr, repo }`, `ownerCommand`). `codeOwner`: `policy.codeOwner`, undefined without one;
  * `opener`: the login that opened the PR, null for the shared login. The merge path is the one
  * the PR body's to-do names (`codeOwnerMerge`): the owner cannot approve a PR his own account
  * opened, so that one merges through the admin bypass; any other waits for his approval.
  */
-export function humanMergeHint(reviewDecision, codeOwner, opener) {
+export function humanMergeHint(reviewDecision, codeOwner, opener, target) {
   if (reviewDecision !== "REVIEW_REQUIRED") return null;
-  if (codeOwnerMerge(opener, codeOwner) === "bypass") {
-    return `waiting for: @${codeOwner} (code owner) to merge through the admin bypass ("${BYPASS_BUTTON}"): his own account opened this PR, so he cannot approve it`;
+  const path = codeOwnerMerge(opener, codeOwner);
+  const run = `run: ${ownerCommand(path, target)}`;
+  if (path === "bypass") {
+    return `waiting for: @${codeOwner} (code owner) to merge through the admin bypass ("${BYPASS_BUTTON}"): his own account opened this PR, so he cannot approve it\n${run}`;
   }
   const owner = codeOwner === undefined ? "a code owner" : `@${codeOwner}`;
-  return `waiting for: an approving review by ${owner} (code owner), then "Squash and merge"`;
+  return `waiting for: an approving review by ${owner} (code owner), then "Squash and merge"\n${run}`;
 }
 
 /** The line (after `ship: `) that says what the App's ruleset precheck leaves out (#130). */

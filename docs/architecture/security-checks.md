@@ -82,9 +82,15 @@
     Every change that can alter its verdict (`pnpm-lock.yaml`, `package.json`,
     `pnpm-workspace.yaml`, `.npmrc`) is protected and waits for a human merge, who sees a red
     `audit`; an advisory published later turns the next daily `audit` of `main` red. The three
-    required jobs run on every pull request: none has an `if:` that can be false there, since a
-    job skipped by its `if:` reports "Success" and does not block a merge even as a required check
+    required jobs run on every pull request, since a job skipped by its `if:` reports "Success"
+    and does not block a merge even as a required check
     ([Using conditions to control job execution](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-jobs-with-conditions)).
+    The one exception is an edit of the title or body alone (#96; `ship` makes one per run): it
+    changes nothing a job judges, so every job is skipped, in a concurrency group of its own that
+    cancels no run. The skipped checks carry another name than the required ones
+    (`gate (not re-run: text edit)`, or the raw expression where GitHub does not evaluate it), so
+    the verdict of the head's own run stays the newest under `gate`, `gate-exec` and
+    `workflow-lint`. An edit that changes the base branch runs everything.
     `tools/ci/workflows.test.mjs` holds that, and the per-event table below. Any change to the
     required checks also changes `.github/ruleset-main.json` (see [Ruleset drift](ruleset.md)).
     The check runs `aletha/guardrails`, `aletha/evidence` and `aletha/feature-map`, which the job
@@ -97,6 +103,7 @@
     | `gate.yml` run          | `gate` | `gate-exec` | `evidence-link`              | `publish`                    | `workflow-lint` | `main-red`             |
     | ----------------------- | ------ | ----------- | ---------------------------- | ---------------------------- | --------------- | ---------------------- |
     | pull request            | runs   | runs        | runs (this repository's PRs) | runs (this repository's PRs) | runs            | never                  |
+    | PR title or body edited | never  | never       | never                        | never                        | never           | never                  |
     | push to `main`          | runs   | skipped     | skipped                      | skipped                      | skipped         | when `gate` fails      |
     | dispatch on `main`      | runs   | runs        | skipped                      | skipped                      | runs            | when any of them fails |
     | dispatch on another ref | runs   | runs        | skipped                      | skipped                      | runs            | never                  |
@@ -116,7 +123,7 @@
     request: `gate` judges the ref with its own `tools/` and skips the coverage step;
     `gate-exec` checks out the branch by name (`github.ref`), so `rerun --check` re-runs the proofs
     of a ticket branch and re-runs nothing on any other. Pushes and dispatched runs are
-    separate concurrency groups (`gate-<event>-<ref>`), so a merge does not cancel the owner's run.
+    separate concurrency groups (`gate-<event>-<ref>-run`), so a merge does not cancel the owner's run.
     **`evidence-link` (#241)** comments the evidence page `gate-exec` uploaded
     ([Evidence page in CI](evidence.md)). It needs `gate-exec`, runs unless the run was cancelled
     (so a head whose `gate-exec` failed also updates the comment), only on `pull_request` from

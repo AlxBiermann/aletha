@@ -166,8 +166,9 @@ function once(read) {
 
 /**
  * (6) pull request; protection comes from main's policy and this branch's, never this one alone.
- * A new PR shows the to-dos known now and is edited once the plan settles only if they change;
- * an open one keeps its body until then, so a re-ship edits it (and restarts CI) at most once.
+ * A new PR shows the to-dos known now and is edited once the plan settles only if they change (the
+ * owner's command needs the PR's number, so they do when he merges); an open one keeps its body
+ * until then, so a re-ship edits it at most once.
  * Returns `{ parts, inputs, opened, pr }`.
  */
 export function openShipPr(s) {
@@ -215,10 +216,11 @@ function awaitHumanMerge(s, plan) {
   sleep(board.settleMs);
   board.ensureStatus(n, s.issue.url, s.inReview);
   const decision = reviewDecision(s.repo, pr.number);
-  const hint = humanMergeHint(decision, s.policy.codeOwner, s.parts.opener);
+  const target = { pr: pr.number, repo: s.repo };
+  const hint = humanMergeHint(decision, s.policy.codeOwner, s.parts.opener, target);
   say(`awaiting human merge: ${pr.url}`);
   for (const line of plan.reason.split("\n")) say(`  ${line}`);
-  if (hint !== null) say(`  ${hint}`);
+  for (const line of hint?.split("\n") ?? []) say(`  ${line}`);
   if (!closing.keepWorktree) return;
   const place = { main: worktrees()[0].path, dir: toplevel(), branch: s.branch, n };
   for (const line of keptLines(place)) say(line);
@@ -266,7 +268,7 @@ function shipWaitOps(s, plan) {
 function settleAndWait(s) {
   const { repo, policy, inputs } = s;
   const plan = settlePlan(inputs, repo, s.head, s.facts.kind);
-  const settled = shipPrBody(s.parts, plan);
+  const settled = shipPrBody({ ...s.parts, target: { pr: s.pr.number, repo } }, plan);
   if (settled !== s.opened) s.pr = upsertPr(repo, s.branch, s.title, settled);
   if (plan.disarm) cancelOnShip(s, humanCancelReason(inputs.hits, plan));
   if (plan.arm) {

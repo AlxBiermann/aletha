@@ -388,6 +388,7 @@ function withIdentity(body, { facts, hits, policy }) {
  * `{ summary, fallback }` of `summaryDecision`; `evidence`, `hits`, `review` and `criteria` as
  * `renderPrBody` takes them; `frozen`, the validated `criteria.json` (null: none); `facts`, the
  * identity `ship` acts as; `opener`, the login that opened the PR (null: the shared login);
+ * `target`, the PR as `{ pr, repo }` for the owner's command (absent before it is open);
  * `overlap`, the to-do of `overlapTodo` (absent or null: none); `outsideScope`, the changed files
  * outside the ticket's Scope (`scopeReport`; absent or empty: none); `policy`.
  */
@@ -398,6 +399,7 @@ export function shipPrBody(parts, plan) {
     hits,
     opener,
     codeOwner: policy.codeOwner,
+    target: parts.target,
     criteriaChanges: frozen?.changes.length ?? 0,
     overlap,
     outsideScope: parts.outsideScope,
@@ -442,8 +444,8 @@ function storedBody(body) {
 
 /**
  * Whether `ship` must edit the open PR `existing` (`{ title, body }`) to show `title` and `body`.
- * An edit fires the `edited` event, which restarts the `gate` workflow, so a re-ship that would
- * change nothing edits nothing. Line ends and trailing whitespace do not count as a change.
+ * An edit fires the `edited` event, on which `protected-paths` judges the PR again, so a re-ship
+ * that would change nothing edits nothing. Line ends and trailing whitespace do not count as a change.
  */
 export function prNeedsEdit(existing, title, body) {
   return existing.title !== title || storedBody(existing.body) !== storedBody(body);

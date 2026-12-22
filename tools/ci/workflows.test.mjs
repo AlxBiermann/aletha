@@ -5,21 +5,24 @@
 // before: it parses them (workflow-yaml.mjs) and evaluates their `if:` and `needs:` as data
 // (workflow-sim.mjs). Every check below also runs against mutated copies, the mistakes it exists
 // to catch.
-import { spawnSync } from "node:child_process";
-import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { delimiter, dirname, join, matchesGlob } from "node:path";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join, matchesGlob } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadPolicy } from "../lib/policy.mjs";
 import { ROOT } from "../lib/sh.mjs";
+import { fake, runFixtureStep } from "./fixtures-workflow.mjs";
 import { evaluate, interpolate } from "./workflow-expr.mjs";
 import {
   emptyPullRequestReads,
-  jobOrder,
+  TEXT_EDITS,
+  eligibility,
+  everyPullRequest,
   githubContext,
   simulate,
+  scenarios,
   stepsThatRun,
   strings,
+  unlistedNeeds,
 } from "./workflow-sim.mjs";
 import { parseWorkflowYaml } from "./workflow-yaml.mjs";
 
@@ -37,25 +40,16 @@ const EVENTS = {
   "dispatch on main": DISPATCH_MAIN,
   "dispatch on another branch": DISPATCH_BRANCH,
 };
+const TEXT_ONLY = TEXT_EDITS.map((changes) =>
+  githubContext({ event: "pull_request", pr: { action: "edited", changes } }),
+);
+/** What tells a text-only edit in gate.yml, and the condition of a job it must not start. */
+const TEXT_EDIT = "(github.event.action == 'edited' && !github.event.changes.base)";
+const GUARD = `!${TEXT_EDIT}`;
 
-/**
- * Every kind of pull request a required job must run for: each activity type the workflow takes,
- * draft or not, from a ticket branch or another, from this repo or a fork, opened by the App's bot
- * or by the owner.
- */
-function pullRequestContexts(types) {
-  const ticket = `${loadPolicy(ROOT).branchPrefix}7-x`;
-  const contexts = [];
-  for (const action of types)
-    for (const draft of [false, true])
-      for (const headRef of [ticket, "topic-7"])
-        for (const fork of [false, true])
-          for (const actor of ["trellis-ai-workflow-agent[bot]", "AlxBiermann"])
-            contexts.push(
-              githubContext({ event: "pull_request", actor, pr: { action, draft, headRef, fork } }),
-            );
-  return contexts;
-}
+/** Every kind of pull request a required job must run for, from a ticket branch or another. */
+const pullRequestContexts = (types) =>
+  everyPullRequest(types, [`${loadPolicy(ROOT).branchPrefix}7-x`, "topic-7"]);
 
 /** `source` with `from` replaced by `to`; throws when `from` is not in it, so no mutation is a no-op. */
 function mutate(source, from, to) {
@@ -63,55 +57,50 @@ function mutate(source, from, to) {
   return source.replace(from, to);
 }
 
-/** Outcome sets to simulate: every job succeeds, or exactly one fails. */
-const scenarios = (workflow) => [
-  {},
-  ...Object.keys(workflow.jobs).map((id) => ({ [id]: "failure" })),
-];
-
-/** Per event, the jobs that run in at least one scenario, in file order. */
-function eligibility(workflow, events) {
-  const table = {};
-  for (const [event, github] of Object.entries(events)) {
-    const results = scenarios(workflow).map((outcome) => simulate(workflow, github, outcome));
-    table[event] = Object.keys(workflow.jobs).filter((id) =>
-      results.some((r) => r[id] !== "skipped"),
-    );
-  }
-  return table;
-}
-
 const firesWhen = (workflow, github, failing) =>
   simulate(workflow, github, { [failing]: "failure" })["main-red"] === "success";
 
-/** Each `needs.<job>` a job reads without listing the job in its `needs`. */
-function unlistedNeeds(workflow) {
-  return Object.entries(workflow.jobs).flatMap(([id, job]) => {
-    const listed = [job.needs ?? []].flat();
-    const read = strings(job).flatMap(({ text: s }) =>
-      [...s.matchAll(/\bneeds\.([\w-]+)/g)].map((m) => m[1]),
-    );
-    return [...new Set(read)]
-      .filter((n) => !listed.includes(n))
-      .map((n) => `${id} reads needs.${n} but does not need it`);
-  });
-}
+/** The name of job `id`'s check for the event `github`. */
+const checkName = (workflow, id, github) => interpolate(workflow.jobs[id]?.name ?? id, { github });
 
 function requiredProblems(workflow, required) {
   const problems = [];
-  for (const name of required) {
-    const job = workflow.jobs[name];
-    if (job === undefined || (job.name ?? name) !== name)
-      problems.push(`required check ${name} is no job of gate.yml`);
-  }
   const types = workflow.on?.pull_request?.types ?? ["opened", "synchronize", "reopened"];
   for (const github of pullRequestContexts(types)) {
+    for (const name of required) {
+      if (workflow.jobs[name] === undefined || checkName(workflow, name, github) !== name)
+        problems.push(`required check ${name} is no job of gate.yml`);
+    }
     for (const outcome of scenarios(workflow)) {
       const results = simulate(workflow, github, outcome);
       for (const name of required.filter((n) => results[n] === "skipped")) {
         problems.push(`required job ${name} is skipped on pull_request`);
       }
     }
+  }
+  return [...new Set(problems)];
+}
+
+/**
+ * A pull request edited in its title or body only (#96): no job runs, whatever the outcomes; no
+ * check of a job that runs on other pull requests keeps its name, because GitHub counts a skipped
+ * check as passing and the newest of a name decides; and the run cancels no other one.
+ */
+function textEditProblems(workflow) {
+  const problems = [];
+  const onPullRequests = eligibility(workflow, { pull_request: PR }).pull_request;
+  const group = (github) => interpolate(workflow.concurrency.group, { github });
+  for (const github of TEXT_ONLY) {
+    for (const id of eligibility(workflow, { edit: github }).edit)
+      problems.push(`job ${id} runs on a text-only edit`);
+    for (const id of onPullRequests) {
+      // Evaluated or, as GitHub may show a skipped job, raw.
+      const names = [checkName(workflow, id, github), workflow.jobs[id].name ?? id];
+      if (names.some((name) => name === id || REQUIRED.includes(name)))
+        problems.push(`job ${id} is skipped on a text-only edit under a name that counts`);
+    }
+    if (group(github) === group(PR))
+      problems.push("a text-only edit cancels the run of the head it leaves unchanged");
   }
   return [...new Set(problems)];
 }
@@ -175,6 +164,7 @@ function gateProblems(source) {
   const workflow = parseWorkflowYaml(source);
   const problems = [
     ...requiredProblems(workflow, REQUIRED),
+    ...textEditProblems(workflow),
     ...mainRedProblems(workflow),
     ...unlistedNeeds(workflow),
     ...evidenceLinkProblems(workflow),
@@ -284,6 +274,60 @@ describe(".github/workflows/gate.yml", () => {
     expect(gateProblems(source)).toEqual([]);
   });
 
+  it("text-only edit: runs no job, while a changed base runs every required job in the push run's group", () => {
+    for (const github of TEXT_ONLY) {
+      expect(new Set(Object.values(simulate(workflow, github)))).toEqual(new Set(["skipped"]));
+      expect(checkName(workflow, "gate", github)).toBe("gate (not re-run: text edit)");
+    }
+    const retargeted = githubContext({ event: "pull_request", pr: { action: "edited" } });
+    expect(eligibility(workflow, { retargeted }).retargeted).toEqual(
+      eligibility(workflow, { pull_request: PR }).pull_request,
+    );
+    const group = (github) => interpolate(workflow.concurrency.group, { github });
+    expect(group(retargeted)).toBe(group(PR));
+  });
+
+  it.each([
+    [
+      "a job without the guard",
+      [`    if: \${{ ${GUARD} }}\n`, ""],
+      "job gate runs on a text-only edit",
+    ],
+    [
+      "a job that runs after a skipped one without the guard",
+      [
+        `    needs: gate\n    if: \${{ !cancelled() && ${GUARD} && `,
+        "    needs: gate\n    if: ${{ !cancelled() && ",
+      ],
+      "job publish runs on a text-only edit",
+    ],
+    [
+      "a skipped job under a required name",
+      [
+        `    name: "\${{ ${TEXT_EDIT} && 'gate-exec (not re-run: text edit)' || 'gate-exec' }}"\n`,
+        "",
+      ],
+      "job gate-exec is skipped on a text-only edit under a name that counts",
+    ],
+    [
+      "a skipped job under another job's required name",
+      ["'publish (not re-run: text edit)'", "'gate'"],
+      "job publish is skipped on a text-only edit under a name that counts",
+    ],
+    [
+      "one concurrency group for both",
+      [`-\${{ ${TEXT_EDIT} && 'text-edit' || 'run' }}`, ""],
+      "a text-only edit cancels the run of the head it leaves unchanged",
+    ],
+    [
+      "a guard that skips a changed base too",
+      [`    if: \${{ ${GUARD} }}\n`, "    if: github.event.action != 'edited'\n"],
+      "required job gate is skipped on pull_request",
+    ],
+  ])("text-only edit: catches %s", (_, [from, to], problem) => {
+    expect(gateProblems(mutate(source, from, to))).toContain(problem);
+  });
+
   it("does not audit: audit.yml does", () => {
     expect(Object.keys(workflow.jobs)).not.toContain("audit");
     expect(workflow.jobs["main-red"].needs).toEqual(["gate", "gate-exec", "workflow-lint"]);
@@ -339,8 +383,8 @@ describe(".github/workflows/gate.yml", () => {
     [
       "never once gate-exec failed",
       [
-        "${{ !cancelled() && github.event_name == 'pull_request'",
-        "${{ github.event_name == 'pull_request'",
+        `    needs: gate-exec\n    if: \${{ !cancelled() && ${GUARD}`,
+        `    needs: gate-exec\n    if: \${{ ${GUARD}`,
       ],
       "evidence-link is skipped on a pull request of this repository",
     ],
@@ -350,20 +394,21 @@ describe(".github/workflows/gate.yml", () => {
 
   it("keeps a dispatched run on main out of the push runs' concurrency group", () => {
     const group = (github) => interpolate(workflow.concurrency.group, { github });
-    expect(group(PUSH)).toBe("gate-push-refs/heads/main");
-    expect(group(DISPATCH_MAIN)).toBe("gate-workflow_dispatch-refs/heads/main");
-    expect(group(PR)).toBe("gate-pull_request-refs/pull/7/merge");
+    expect(group(PUSH)).toBe("gate-push-refs/heads/main-run");
+    expect(group(DISPATCH_MAIN)).toBe("gate-workflow_dispatch-refs/heads/main-run");
+    expect(group(PR)).toBe("gate-pull_request-refs/pull/7/merge-run");
+    expect(group(TEXT_ONLY[0])).toBe("gate-pull_request-refs/pull/7/merge-text-edit");
   });
 
   it.each([
     ["on an edited pull request", "github.event.action != 'edited'"],
     ["on a ticket branch", `!startsWith(github.head_ref, '${loadPolicy(ROOT).branchPrefix}')`],
     ["on a draft", "github.event.pull_request.draft == false"],
-    ["for the App's bot", "github.actor != 'trellis-ai-workflow-agent[bot]'"],
+    ["for the App's bot", "github.actor != 'aletha-ai-workflow-agent[bot]'"],
     ["on a fork", "github.event.pull_request.head.repo.full_name == github.repository"],
   ])("catches a required job skipped %s", (_, extra) => {
-    const from = "    if: github.event_name != 'push'\n    runs-on: ubuntu-latest\n    # Measured";
-    const to = `    if: github.event_name != 'push' && ${extra}\n    runs-on: ubuntu-latest\n    # Measured`;
+    const from = `    if: github.event_name != 'push' && ${GUARD}\n    runs-on: ubuntu-latest\n    # Measured`;
+    const to = `    if: github.event_name != 'push' && ${GUARD} && ${extra}\n    runs-on: ubuntu-latest\n    # Measured`;
     expect(gateProblems(mutate(source, from, to))).toContain(
       "required job gate-exec is skipped on pull_request",
     );
@@ -373,7 +418,7 @@ describe(".github/workflows/gate.yml", () => {
     [
       "a required job skipped on pull requests",
       [
-        "    if: github.event_name != 'push'\n    runs-on: ubuntu-latest\n    # Measured",
+        `    if: github.event_name != 'push' && ${GUARD}\n    runs-on: ubuntu-latest\n    # Measured`,
         "    if: github.event_name == 'push'\n    runs-on: ubuntu-latest\n    # Measured",
       ],
       "required job gate-exec is skipped on pull_request",
@@ -381,8 +426,8 @@ describe(".github/workflows/gate.yml", () => {
     [
       "a job that runs on a push to main",
       [
-        "    # Pull requests and dispatched runs: a push to main brings the workflow files its PR run linted.\n    if: github.event_name != 'push'\n",
-        "",
+        `its PR run linted.\n    if: github.event_name != 'push' && ${GUARD}\n`,
+        `its PR run linted.\n    if: \${{ ${GUARD} }}\n`,
       ],
       "job workflow-lint runs on a push to main",
     ],
@@ -417,12 +462,12 @@ describe(".github/workflows/gate.yml", () => {
     ],
     [
       "one concurrency group for pushes and dispatches",
-      ["group: gate-${{ github.event_name }}-${{ github.ref }}", "group: gate-${{ github.ref }}"],
+      ["group: gate-${{ github.event_name }}-", "group: gate-"],
       "a push to main and a dispatch on main share a concurrency group",
     ],
     [
       "a required job's check renamed",
-      ["  workflow-lint:\n", "  workflow-lint:\n    name: lint\n"],
+      ["|| 'workflow-lint' }}", "|| 'lint' }}"],
       "required check workflow-lint is no job of gate.yml",
     ],
   ])("catches %s", (_, [from, to], problem) => {
@@ -569,85 +614,52 @@ describe(".github/workflows/fixtures.yml", () => {
   });
 });
 
-describe("the readers behind these tests", () => {
-  it("parse every workflow of the repo into its jobs", () => {
-    const files = readdirSync(join(ROOT, ".github", "workflows")).filter((f) => /\.ya?ml$/.test(f));
-    expect(files.length).toBeGreaterThan(4);
-    for (const file of files) {
-      const workflow = parseWorkflowYaml(text(file));
-      expect(Object.keys(workflow.jobs ?? {}).length, file).toBeGreaterThan(0);
-      expect(typeof workflow.name, file).toBe("string");
-    }
-  });
+const NO_FIXTURE = { fixture: "", files: {}, variables: [] };
 
-  it("read block scalars, quoted scalars, flow sequences and comments", () => {
-    const yaml = [
-      "on:",
-      "  push:",
-      "    branches: [main, 'a b'] # trailing",
-      "jobs:",
-      "  x:",
-      "    # a comment",
-      "    steps:",
-      "      - name: 'it''s'",
-      "        run: |",
-      "          one",
-      "",
-      "            two # kept",
-      '      - run: "plain # not a comment"',
-    ].join("\n");
-    expect(parseWorkflowYaml(yaml)).toEqual({
-      on: { push: { branches: ["main", "a b"] } },
-      jobs: {
-        x: {
-          steps: [{ name: "it's", run: "one\n\n  two # kept\n" }, { run: "plain # not a comment" }],
-        },
-      },
-    });
-    expect(() => parseWorkflowYaml("a: 1\n   b: 2\n")).toThrow(/line 2/);
+/** Runs the `pnpm audit` step `script` with a `pnpm` that prints `out` and exits `status`. */
+function runAudit(script, out, status) {
+  return runFixtureStep(NO_FIXTURE, script, ({ bin, runnerTemp }) => {
+    writeFileSync(join(runnerTemp, "out.txt"), out);
+    fake(bin, "pnpm", `cat "$RUNNER_TEMP/out.txt"\nexit ${String(status)}`);
   });
-
-  it("evaluate expressions as GitHub does", () => {
-    const github = { event_name: "push", ref: "refs/heads/main", event: {} };
-    const value = (source) => evaluate(source, { github });
-    expect(value("github.event.pull_request.head.sha || github.ref")).toBe("refs/heads/main");
-    expect(value("github.event_name == 'pull_request' && 'x' || 'y'")).toBe("y");
-    expect(value("github.event_name == 'PUSH'")).toBe(true);
-    expect(value("github.event.schedule != '7 5 * * *'")).toBe(true);
-    expect(value("github.event.pull_request == ''")).toBe(true);
-    expect(value("!(github.event_name != 'push')")).toBe(true);
-    expect(value("startsWith(github.ref, 'refs/heads/')")).toBe(true);
-    expect(() => value("github.ref ==")).toThrow(/unexpected end/);
-    expect(() => value("nope()")).toThrow(/unknown function nope/);
-  });
-
-  it("order jobs after the jobs they need, and refuse a cycle or an unknown need", () => {
-    expect(jobOrder({ b: { needs: ["a"] }, a: {}, c: { needs: "b" } })).toEqual(["a", "b", "c"]);
-    expect(() => jobOrder({ a: { needs: "b" }, b: { needs: ["a"] } })).toThrow(/needs cycle/);
-    expect(() => jobOrder({ a: { needs: "x" } })).toThrow(/a needs unknown job x/);
-  });
-});
+}
 
 /**
- * Runs the `pnpm audit` step `script` as Actions does (`bash -e`, pipefail) with a `pnpm` on PATH
- * that prints `out` and exits `status`.
+ * `gh` as the filing step uses it: `issue list` counts the authors in `authors.txt` (every line an
+ * open `main-red` issue), those of `--author` when it is given; every other call is printed.
  */
-function runAudit(script, out, status) {
-  const temp = mkdtempSync(join(tmpdir(), "aletha-audit-step-"));
-  try {
-    writeFileSync(join(temp, "out.txt"), out);
-    writeFileSync(
-      join(temp, "pnpm"),
-      `#!/usr/bin/env bash\ncat "${join(temp, "out.txt")}"\nexit ${status}\n`,
+const FAKE_GH = `if [ "$1 $2" != "issue list" ]; then echo "gh $1 $2"; exit 0; fi
+author='.*'
+while [ $# -gt 0 ]; do
+  if [ "$1" = "--author" ]; then author="$2"; fi
+  shift
+done
+grep -cx -- "$author" "$RUNNER_TEMP/authors.txt" || true`;
+
+describe.each(["gate.yml", "audit.yml"])("bot-filed main-red: the filing step of %s", (file) => {
+  const step = parseWorkflowYaml(text(file)).jobs["main-red"].steps[0];
+  /** The step with one open `main-red` issue per author; `{ code, out }`. */
+  function fileIssue(authors, script = step.run) {
+    const { code, out } = runFixtureStep(
+      NO_FIXTURE,
+      script,
+      ({ bin, runnerTemp }) => {
+        writeFileSync(join(runnerTemp, "authors.txt"), authors.map((a) => `${a}\n`).join(""));
+        fake(bin, "gh", FAKE_GH);
+      },
+      { SHA: "a".repeat(40), RUN_URL: "https://example.invalid/run", RESULTS: "gate: failure" },
     );
-    chmodSync(join(temp, "pnpm"), 0o755);
-    const env = {
-      PATH: `${temp}${delimiter}${dirname(process.execPath)}${delimiter}${process.env.PATH ?? ""}`,
-      RUNNER_TEMP: temp,
-    };
-    const result = spawnSync("bash", ["-eo", "pipefail", "-c", script], { env, encoding: "utf8" });
-    return { code: result.status, out: `${result.stdout}${result.stderr}` };
-  } finally {
-    rmSync(temp, { recursive: true, force: true });
+    return { code, out };
   }
-}
+
+  it("files an issue next to a hand-labelled one, and none next to the bot's", () => {
+    const filed = { code: 0, out: expect.stringContaining("gh issue create") };
+    expect(fileIssue([])).toEqual(filed);
+    expect(fileIssue(["AlxBiermann"])).toEqual(filed);
+    for (const authors of [["app/github-actions"], ["AlxBiermann", "app/github-actions"]]) {
+      expect(fileIssue(authors)).toEqual({ code: 0, out: "A main-red issue is already open.\n" });
+    }
+    const unfiltered = mutate(step.run, " --author app/github-actions", "");
+    expect(fileIssue(["AlxBiermann"], unfiltered).out).not.toContain("gh issue create");
+  });
+});
