@@ -3,7 +3,7 @@
 
 
  Test Files  1 passed (1)
-      Tests  18 passed (18)
-   Start at  05:20:13
-   Duration  329ms (import 54%, transform 28%, tests 15%, worker 2%)
+      Tests  26 passed (26)
+   Start at  06:52:39
+   Duration  387ms (import 42%, transform 36%, tests 21%, worker 2%)
 

@@ -6,6 +6,7 @@ page: pages/pull-11.html
 page: pages/pull-13.html
 page: pages/pull-16.html
 page: pages/pull-17.html
+page: pages/pull-19.html
 page: pages/pull-12.html
 to compare every head with its evidence: git fetch origin main pull/17/head pull/18/head
 exit 0

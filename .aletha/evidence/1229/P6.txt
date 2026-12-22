@@ -1,7 +1,7 @@
 ## fetch: two pages, a paged file list, a valid, a missing and an invalid bundle
 $ GITHUB_TOKEN=<dummy> aletha cockpit fetch --api-url <stub>
 fetched 3 open pull requests (2 with evidence) of acme/widgets: .aletha/.cache/cockpit/open.json
-9 API calls
+11 API calls
 exit 0
 the snapshot equals fixtures/cockpit/api.ts but for fetchedAt: no body, comment, claim or login; only two evidence folders and their evidence.json were read
 ok

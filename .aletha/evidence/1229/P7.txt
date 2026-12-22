@@ -1,12 +1,13 @@
 ## the queue: a revert first, then ready ones by age, then one that waits for its author; a draft and an automatic one stay out
 $ aletha cockpit queue --on 2026-12-21   (cwd: temp copy)
-acme/widgets, fetched 2026-12-21T08:00:00Z: 6 of 8 open pull requests wait for a person
+acme/widgets, fetched 2026-12-21T08:00:00Z: 7 of 9 open pull requests wait for a person
 #14 [holds up the main line: takes a change on main back] outside agentPaths: login.txt | missing: there is no evidence at this head | https://github.com/acme/widgets/pull/14
 #11 [ready] outside agentPaths: README.md | judge on evidence, 2 of 2 proofs passed | https://github.com/acme/widgets/pull/11
 #13 [ready] protected: src/migrations/0002_orders.sql | missing: needs a look at the diff: src/migrations/0002_orders.sql | https://github.com/acme/widgets/pull/13
 #16 [ready] outside agentPaths: notes.txt | judge on evidence, 1 of 1 proofs passed | https://github.com/acme/widgets/pull/16
 #17 [ready] ticket #117 was written by someone without write access | missing: this clone lacks the head, so its evidence was not compared: git fetch origin main pull/17/head | https://github.com/acme/widgets/pull/17
-#12 [waits for its author] outside agentPaths: tools.txt | missing: P1 is stale: it ran on another change than this head's (and 2 more) | https://github.com/acme/widgets/pull/12
+#19 [ready] outside agentPaths: index.html | missing: there is no evidence at this head (and 1 more) | https://github.com/acme/widgets/pull/19
+#12 [waits for its author] outside agentPaths: tools.txt | missing: P1 is stale: it ran on another change than this head's (and 2 more), 2 review threads unresolved | https://github.com/acme/widgets/pull/12
 to compare every head with its evidence: git fetch origin main pull/17/head pull/18/head
 exit 0
 ok
@@ -24,7 +25,7 @@ $ aletha cockpit queue --on 2026-12-21 --format json   (cwd: temp copy)
       "number": 14,
       "title": "Revert \"Broken login\"",
       "url": "https://github.com/acme/widgets/pull/14",
-      "headSha": "7acdb7cf377ee43d9e04b70b1af95c40753b78df",
+      "headSha": "f4e18cdff4869e1e30520675cdc03b33b8aa4a47",
       "author": "human",
       "ageDays": 7,
       "waitsFor": "reviewer",
@@ -51,7 +52,7 @@ $ aletha cockpit queue --on 2026-12-21 --format json   (cwd: temp copy)
       "number": 11,
       "title": "Greet visitors by name",
       "url": "https://github.com/acme/widgets/pull/11",
-      "headSha": "d084481dfc2fb96b47fc677eec1be2b250a3b186",
+      "headSha": "3db7a96173692668c4ec668ed7f4c068079d64af",
       "author": "bot",
       "ageDays": 10,
       "waitsFor": "reviewer",
@@ -76,7 +77,7 @@ $ aletha cockpit queue --on 2026-12-21 --format json   (cwd: temp copy)
       "number": 13,
       "title": "Add a note to orders",
       "url": "https://github.com/acme/widgets/pull/13",
-      "headSha": "cc49fb427f9245554a68c49823a5d30191e57db1",
+      "headSha": "b2a2c12a74b23458cd28275757c3a61b7e21dc0e",
       "author": "bot",
       "ageDays": 8,
       "waitsFor": "reviewer",
@@ -103,7 +104,7 @@ $ aletha cockpit queue --on 2026-12-21 --format json   (cwd: temp copy)
       "number": 16,
       "title": "<script>alert(1)</script> \"quoted\" & 'single'",
       "url": "https://github.com/acme/widgets/pull/16",
-      "headSha": "2ae194d36775a2aa40e04ea7440aa5a700540a67",
+      "headSha": "1513808553d5f7e83f9008c6f3ea0ee48113f834",
       "author": "unknown",
       "ageDays": 5,
       "waitsFor": "reviewer",
@@ -152,10 +153,38 @@ $ aletha cockpit queue --on 2026-12-21 --format json   (cwd: temp copy)
       ]
     },
     {
+      "number": 19,
+      "title": "Publish the pages",
+      "url": "https://github.com/acme/widgets/pull/19",
+      "headSha": "a43d281c4945b61a9bcf72494bec86a68ceaeb29",
+      "author": "human",
+      "ageDays": 2,
+      "waitsFor": "reviewer",
+      "blocks": null,
+      "reasons": [
+        {
+          "kind": "outside-agent-paths",
+          "text": "outside agentPaths: index.html"
+        }
+      ],
+      "evidence": {
+        "state": "none",
+        "criteria": 0,
+        "passed": 0,
+        "media": 0
+      },
+      "redChecks": [],
+      "unresolvedThreads": 0,
+      "missing": [
+        "there is no evidence at this head",
+        "the evidence was not compared with the head: a43d281c49 shares no history with refs/remotes/origin/main"
+      ]
+    },
+    {
       "number": 12,
       "title": "Say goodbye",
       "url": "https://github.com/acme/widgets/pull/12",
-      "headSha": "e320b83402378278ab9126ef2b001f229f3a1b13",
+      "headSha": "9e9cfd0657c22976ad8b63cb0d859c0d8c4a0ce5",
       "author": "bot",
       "ageDays": 9,
       "waitsFor": "author",
