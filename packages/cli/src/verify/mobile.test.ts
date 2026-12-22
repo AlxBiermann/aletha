@@ -378,6 +378,12 @@ describe("the answers of a real device", () => {
     expect(parseMobileScreen(answer)).toBeNull();
   });
 
+  it("show a text that hides or turns characters with these spelled out", () => {
+    const screen = parseMobileScreen(todos.replace("Buy milk", "a&#x9b;31m &#x202e;b"));
+    const lines = screen === null ? [] : mobileScreenLines(screen);
+    expect(lines[4]).toBe(String.raw`- text "a\u009b31m \u202eb" [ref=e5]`);
+  });
+
   it("tell a text that reads like a ref from a ref", () => {
     const screen = parseMobileScreen(todos.replace("Buy milk", "e2"));
     if (screen === null) throw new Error("no screen");

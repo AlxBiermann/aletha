@@ -155,8 +155,8 @@ keep the app and smoke contract but use [native manifests](#fixtures-outside-jav
   `gradle/` the wrapper's jar and properties and a `verification-metadata.xml`, and no other file that
   configures the build. `discover` compares the jar with the checksum Gradle publishes for it, because it
   runs before anything else is checked, requires one `distributionSha256Sum` and metadata that check
-  every download and trust none without a checksum, and refuses a build that declares a dependency or
-  applies a script. The job sets the JDK up as for Maven, takes the Android SDK of the runner image, and
+  every download and trust none without a checksum, and refuses a `build.gradle` that declares a dependency
+  or applies a script. It does not look into `settings.gradle`, which can do both: the owner reviews it. The job sets the JDK up as for Maven, takes the Android SDK of the runner image, and
   runs `./gradlew --no-daemon assembleDebug` with an empty `GRADLE_USER_HOME`, then `node smoke.mjs`.
   All paths require exit 0 and `smoke ok: <name>` as the last line.
   **The generated skill (#375).** After the smoke the job's last step, `Generated verify skill`,

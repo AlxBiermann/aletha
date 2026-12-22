@@ -23,6 +23,8 @@ export interface Running extends Served {
   last: Promise<unknown>;
   /** Aborted when the cockpit ends. */
   readonly stop: AbortSignal;
+  /** The review that is on its way to GitHub, as `approval of #11`; null without one. */
+  sending: string | null;
 }
 
 /** Keeps the page of `outcome` and sends the browser there, so that a reload sends nothing again. */
@@ -122,10 +124,22 @@ export async function review(
   const { repo, url } = readOpenState(COMMAND, undefined, context).open;
   const pull = `${url}/pull/${String(number)}`;
   const onGithub = { href: pull, label: `#${String(number)} on GitHub, as it is now` };
-  const result = await submitReview(ask, { root, repo, apiUrl, stop }, context);
   const approved = ask.decision === "approve";
   const name = `#${String(number)}`;
+  const onSend = () => {
+    running.sending = `${approved ? "approval" : "request for changes"} of ${name}`;
+  };
+  const result = await submitReview(ask, { root, repo, apiUrl, stop, onSend }, context);
+  running.sending = null;
   const next = [onGithub, toQueue(running)];
+  if ("standing" in result) {
+    const heading = approved
+      ? `${name} has an approval already`
+      : `Changes are requested on ${name} already`;
+    const lines = result.standing;
+    const outcome = { good: true, label: "Nothing sent", heading, lines, code: null, next };
+    return told(running, outcome, "open");
+  }
   if ("unknown" in result) {
     const heading = approved
       ? `Nobody knows whether ${name} is approved`

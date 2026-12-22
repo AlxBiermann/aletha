@@ -38,6 +38,8 @@ export interface Cockpit {
   /** The address with the key that opens its one session. */
   readonly address: string;
   readonly close: () => Promise<void>;
+  /** The review that is on its way to GitHub; null without one. */
+  readonly sending: () => string | null;
 }
 
 const portOf = (port: string | undefined): number => {
@@ -226,6 +228,7 @@ export async function startCockpit(
     session,
     context: until(stop.signal, context),
     stop: stop.signal,
+    sending: null,
     root,
     apiUrl: options.apiUrl,
     mediaFolders: options.media,
@@ -256,28 +259,61 @@ export async function startCockpit(
     server.closeAllConnections();
     await closed;
   };
-  return { address: session.address, close };
+  return { address: session.address, close, sending: () => running.sending };
 }
 
 /** The signals that end the cockpit. */
 const ENDS: readonly NodeJS.Signals[] = ["SIGINT", "SIGTERM", "SIGHUP"];
+/** A signal this soon after the first is the same Ctrl-C: npm passes on what its child got as well. */
+const REPEAT_MS = 1000;
 
-const signalled = () =>
-  new Promise<void>((resolve) => {
-    for (const signal of ENDS) {
-      process.once(signal, () => {
+/** The process a cockpit runs in; a test gives its own. */
+export interface Terminal {
+  readonly on: (signal: NodeJS.Signals, listener: () => void) => unknown;
+  readonly now: () => number;
+  /** Ends the process at once. */
+  readonly exit: (code: number) => void;
+}
+
+const TERMINAL: Terminal = {
+  on: (signal, listener) => process.on(signal, listener),
+  now: () => performance.now(),
+  exit: (code) => process.exit(code),
+};
+
+/**
+ * Resolves on the first signal: the cockpit then waits for a review on its way, `sending`. One that a
+ * person sends after it ends the process, and says what is not known.
+ */
+export function interrupted(
+  { on, now, exit }: Terminal,
+  log: (line: string) => void,
+  sending: () => string | null,
+): Promise<void> {
+  let since: number | null = null;
+  return new Promise((resolve) => {
+    const signalled = () => {
+      const review = sending();
+      if (since === null) {
+        since = now();
+        if (review !== null) log(`cockpit: waiting for GitHub's answer to the ${review}`);
         resolve();
-      });
-    }
+      } else if (now() - since > REPEAT_MS) {
+        if (review !== null) log(`cockpit: nobody knows whether GitHub has the ${review}`);
+        exit(1);
+      }
+    };
+    for (const signal of ENDS) on(signal, signalled);
   });
+}
 
 /** `aletha cockpit serve`: serves until Ctrl-C; returns the exit code. */
 export async function runServe(
   options: ServeOptions,
   context: OpenFetchContext = fetchContext(),
 ): Promise<number> {
-  const stop = signalled();
   let cockpit: Cockpit | undefined;
+  const stop = interrupted(TERMINAL, context.log, () => cockpit?.sending() ?? null);
   try {
     cockpit = await startCockpit(options, context);
   } catch (error) {

@@ -194,10 +194,18 @@ export function parseMobileScreen(xml: string): MobileScreen | null {
   return { packageName, elements };
 }
 
+/** `text` in quotes on one line; what is not seen or turns the direction is spelled out. */
+const quoted = (text: string): string =>
+  JSON.stringify(text).replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (hidden) =>
+    [...Array(hidden.length).keys()]
+      .map((at) => `\\u${hidden.charCodeAt(at).toString(16).padStart(4, "0")}`)
+      .join(""),
+  );
+
 /** `button "Count: 0"`, or `textbox "New todo": "Buy milk"`. */
 export function describeElement({ role, name, value }: MobileElement): string {
-  const shown = name === "" ? role : `${role} ${JSON.stringify(name)}`;
-  return value === "" ? shown : `${shown}: ${JSON.stringify(value)}`;
+  const shown = name === "" ? role : `${role} ${quoted(name)}`;
+  return value === "" ? shown : `${shown}: ${quoted(value)}`;
 }
 
 /** One line per element, indented below the element it is inside of. */
@@ -209,7 +217,7 @@ export function mobileScreenLines({ elements }: MobileScreen): string[] {
         ? ""
         : element.texts
             .filter((text) => text !== element.name)
-            .map((text) => ` ${JSON.stringify(text)}`)
+            .map((text) => ` ${quoted(text)}`)
             .join("");
     return `${"  ".repeat(element.depth)}- ${describeElement(element)}${other}${states} [ref=${element.ref}]`;
   });
@@ -266,7 +274,7 @@ export function findMobileElement(
     by === "id" ? description === text : texts.includes(text),
   );
   const [element, ...more] = found;
-  const named = `${by === "id" ? "accessibility id" : "text"} ${JSON.stringify(text)}`;
+  const named = `${by === "id" ? "accessibility id" : "text"} ${quoted(text)}`;
   if (element === undefined) {
     const front = screen.elements.slice(0, 3).map(describeElement).join(", ");
     return {

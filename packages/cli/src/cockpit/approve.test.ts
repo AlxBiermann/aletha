@@ -84,7 +84,7 @@ async function submit(extra: Partial<ReviewAsk> = {}, token = TOKEN) {
 
 const reasons = ({ result }: Awaited<ReturnType<typeof submit>>) => {
   if ("sent" in result) return `sent: ${result.sent}`;
-  return ("refused" in result ? result.refused : result.unknown).join("\n");
+  return Object.values(result).flat().join("\n");
 };
 
 describe("a judgement on the evidence", () => {
@@ -117,10 +117,17 @@ describe("a judgement on the evidence", () => {
     ]);
   });
 
-  it("is refused a second time", async () => {
-    await submit();
-    const again = await submit();
-    expect(reasons(again)).toContain("It does not wait for a person any more");
+  it.each([
+    { decision: "approve", note: "" },
+    { decision: "request-changes", note: "Name the visitor." },
+  ] as const)("is not sent again after an answer that got lost: $decision", async (ask) => {
+    github.now.creates = "lost";
+    await submit(ask);
+    github.now.creates = "yes";
+    const again = await submit(ask);
+    expect(again.result).toHaveProperty("standing");
+    expect(reasons(again)).toMatch(/of the head [0-9a-f]{10} already; it may be yours/);
+    expect(reasons(again)).not.toContain("No review was created");
     expect(again.sent).toHaveLength(1);
   });
 

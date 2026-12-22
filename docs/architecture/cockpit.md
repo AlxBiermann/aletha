@@ -107,7 +107,11 @@ says that nobody knows whether the review is there, and nothing is sent again. T
 pull request that was reviewed here until the next fetch brings GitHub's own answer.
 
 Ctrl-C sends nothing that was not sent yet. A review that is on its way is waited for, and the terminal
-says what came of it; a second Ctrl-C does not wait.
+says so at once and then what came of it. A second Ctrl-C, more than a second later, ends the cockpit
+without the answer and says that nobody knows it. (npm sends its child one Ctrl-C twice.)
+
+Whoever tries again after an unclear answer is told when GitHub has such a review of this head already;
+nothing more is sent then.
 
 A request for changes needs one sentence, goes the same way with `REQUEST_CHANGES`, and is offered in the
 same place: what the evidence shows is judged, the rest belongs on GitHub.

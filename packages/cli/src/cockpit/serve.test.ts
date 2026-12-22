@@ -18,7 +18,7 @@ import { SCENE_DAY, buildScene, copyMedia } from "../../../../fixtures/cockpit/s
 import { branchChangeKey } from "../evidence/index.ts";
 import type { FetchFn } from "../github/index.ts";
 import { metricsApi, metricsHistory } from "../testing/index.ts";
-import { startCockpit } from "./serve.ts";
+import { interrupted, startCockpit } from "./serve.ts";
 import type { Cockpit, ServeOptions } from "./serve.ts";
 
 const TOKEN = "test-token-51c0-of-the-reviewer";
@@ -554,6 +554,33 @@ describe("the end of the cockpit", () => {
     running = undefined;
     expect(github.now.sent).toHaveLength(1);
     expect(printed).toContain("cockpit: #11 is approved");
+  });
+});
+
+describe("Ctrl-C while an approval is on its way", () => {
+  /** The lines and exit codes of signals that come at the times `at`, in ms. */
+  async function signalled(...at: number[]) {
+    const listeners: (() => void)[] = [];
+    const seen: (string | number)[] = [];
+    let clock = 0;
+    const stopped = interrupted(
+      { on: (_name, act) => listeners.push(act), now: () => clock, exit: (n) => seen.push(n) },
+      (line) => seen.push(line),
+      () => "approval of #11",
+    );
+    for (clock of at) listeners[0]?.();
+    await stopped;
+    return seen;
+  }
+  const WAITS = "cockpit: waiting for GitHub's answer to the approval of #11";
+
+  it("waits for GitHub although npm sends the signal twice", async () => {
+    expect(await signalled(10, 12)).toEqual([WAITS]);
+  });
+
+  it("ends at once on a second one, and says that nobody knows", async () => {
+    const unknown = "cockpit: nobody knows whether GitHub has the approval of #11";
+    expect(await signalled(10, 12, 3000)).toEqual([WAITS, unknown, 1]);
   });
 });
 

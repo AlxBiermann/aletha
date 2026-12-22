@@ -75,6 +75,8 @@ export async function serve({ bin, dir, env, args = [] }) {
     });
   });
   const interrupt = () => {
+    // Twice, as under `npx`: the terminal signals the whole group, and npm passes its own on.
+    child.kill("SIGINT");
     child.kill("SIGINT");
     return ended;
   };

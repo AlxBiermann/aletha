@@ -12,7 +12,14 @@ import {
   parseSentReview,
   parseViewer,
 } from "@aletha/core";
-import type { HeadJudgement, Policy, QueueItem, ReviewDecision, ReviewedPull } from "@aletha/core";
+import type {
+  HeadJudgement,
+  OpenPull,
+  Policy,
+  QueueItem,
+  ReviewDecision,
+  ReviewedPull,
+} from "@aletha/core";
 import { EvidenceFailure } from "../evidence/index.ts";
 import { GithubApi, GithubFailure, RateLimited, planSnapshotFetch } from "../github/index.ts";
 import type { GithubCaller } from "../github/index.ts";
@@ -59,13 +66,16 @@ export interface ReviewPlace {
   readonly apiUrl: string;
   /** Aborted when the cockpit ends: a review that was not sent by then is not sent at all. */
   readonly stop?: AbortSignal;
+  /** Runs right before the review is sent. */
+  readonly onSend?: () => void;
 }
 
-/** The page of the review that was created, why none was, or why nobody can say. */
+/** The page of the review, why none was created, why nobody can say, or that there is one already. */
 export type ReviewResult =
   | { readonly sent: string }
   | { readonly refused: readonly string[] }
-  | { readonly unknown: readonly string[] };
+  | { readonly unknown: readonly string[] }
+  | { readonly standing: readonly string[] };
 
 /** Why nothing is sent. */
 class Refusal extends Error {
@@ -80,6 +90,9 @@ class Refusal extends Error {
 
 /** The review was sent, and no answer says what became of it. */
 class Unanswered extends Refusal {}
+
+/** GitHub holds such a judgement of this head already, perhaps this reviewer's own. */
+class Standing extends Refusal {}
 
 const refuse = (...lines: string[]): never => {
   throw new Refusal(lines);
@@ -152,6 +165,18 @@ async function sameBase({ api }: PullSession, { root, repo }: ReviewPlace, polic
   );
 }
 
+/** Refuses when the judgement `ask` gives is there already, as after an answer that got lost. */
+function notStanding(ask: ReviewAsk, reviews: OpenPull["reviews"]): void {
+  const [state, name] =
+    ask.decision === "approve"
+      ? ["APPROVED", "an approval"]
+      : ["CHANGES_REQUESTED", "a request for changes"];
+  if (!reviews.some((review) => review.state === state && review.commit === ask.head)) return;
+  throw new Standing([
+    `GitHub has ${name} of the head ${ask.head.slice(0, 10)} already; it may be yours. Nothing more was sent.`,
+  ]);
+}
+
 interface Judged {
   readonly item: QueueItem;
   readonly head: HeadJudgement;
@@ -175,7 +200,10 @@ async function judgedNow(
     (branch, read) => policyIn(branch, read).branchPrefix,
   );
   const [pull] = open.pulls;
-  if (pull !== undefined) sameState(ask, pull);
+  if (pull !== undefined) {
+    sameState(ask, pull);
+    notStanding(ask, pull.reviews);
+  }
   const policy = policyIn(open.defaultBranch, texts);
   await sameBase(session, place, policy);
   const { root } = place;
@@ -220,6 +248,7 @@ async function sendReview(ask: ReviewAsk, place: ReviewPlace, context: OpenFetch
   };
   const target = api.url(`/repos/${place.repo}/pulls/${String(ask.number)}/reviews`);
   if (place.stop?.aborted === true) refuse("The cockpit was ended before the review was sent.");
+  place.onSend?.();
   try {
     return await api.post(target, review, parseSentReview);
   } catch (error) {
@@ -270,6 +299,7 @@ export async function submitReview(
     return { sent: await sendReview(ask, place, context) };
   } catch (error) {
     if (error instanceof Unanswered) return { unknown: error.lines };
+    if (error instanceof Standing) return { standing: error.lines };
     return { refused: [...linesOf(error), "No review was created."] };
   }
 }
