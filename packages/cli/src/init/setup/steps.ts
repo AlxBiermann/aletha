@@ -248,7 +248,7 @@ function gateStep({ inputs }: StepsInput): Step {
     inputs.javascript === null && ratchetSteps(inputs).length === 0
       ? "Until the verify skill exists, feature-map and map-drift are red"
       : "Until the baseline and the verify skill exist, ratchet, feature-map and map-drift are red";
-  const boundaries = inputs.electron?.sources
+  const boundaries = inputs.javascript?.electron?.sources
     ? "Until dependency-cruiser is installed, boundaries is red. "
     : "";
   return [`Run the gate. ${boundaries}${red}, each with its fix:`, `${inputs.cli} gate run`];
