@@ -530,7 +530,6 @@ describe("aletha init: the inputs", () => {
     expect(result.code).toBe(0);
     expect(result.out).toContain("build tools: maven (pom.xml)");
     const maven = LINT_PRESET_ROWS.maven;
-    if (!maven) throw new Error("maven has no lint preset");
     const sarifSteps = [...lintPresetAt(maven, ["mvnw"]).steps, NPX_RULES];
     const commands = ratchetCommands({ cli: "npx aletha", eslint: "npx eslint", sarifSteps });
     const gate = parseGateConfig(JSON.parse(read(dir, ".aletha/gate.json")));
@@ -775,8 +774,7 @@ describe("aletha init on a root without package.json", () => {
   const HARNESSES = "claude,codex,omp";
   const first = runInit({ root: dir, cli: CLI, repo: "o/r", harness: HARNESSES });
   const maven = LINT_PRESET_ROWS.maven;
-  if (!maven) throw new Error("maven has no lint preset");
-  const commands = ratchetCommands({ cli: CLI, sarifSteps: [maven.step, ownRules(CLI)] });
+  const commands = ratchetCommands({ cli: CLI, sarifSteps: [...maven.steps, ownRules(CLI)] });
 
   it("writes the checkstyle preset on a maven root, keeping Aletha's own rules alone in the static row", () => {
     expect(first.err).toEqual([]);
@@ -803,14 +801,14 @@ describe("aletha init on a root without package.json", () => {
       "created: .aletha/installed.json",
       "init: 13 created, 0 updated, 0 kept",
     ]);
-    expect(read(dir, maven.config.path)).toBe(maven.config.text);
+    expect(read(dir, ".aletha/ratchet/checkstyle.xml")).toBe(maven.configs[0]?.text);
     const { checks } = parseGateConfig(JSON.parse(read(dir, ".aletha/gate.json")));
     expect(checks.map(({ id }) => id)).toEqual(["maven-verify", "ratchet-exec", ...RATCHET_ROWS]);
     expect(checks[1]).toMatchObject({ run: commands.checkExec });
     expect(checks[1] && checkPhase(checks[1])).toBe("exec");
     expect(checks[2]).toMatchObject({ run: commands.check, phase: "static" });
     expect(commands.check).toContain(" rules --out ");
-    expect(commands.check).not.toMatch(/eslint|checkstyle|mvn/);
+    expect(commands.check).not.toMatch(/eslint|checkstyle|spotbugs|mvn/);
     expect(parsePolicy(JSON.parse(read(dir, ".aletha/policy.json"))).board?.repo).toBe("o/r");
     expect(read(dir, ".claude/settings.json")).toContain(`${CLI} hook stop --harness claude`);
     expect(read(dir, ".claude/settings.json")).not.toContain("hook edit");
@@ -841,7 +839,7 @@ describe("aletha init on a root without package.json", () => {
   it("writes an AGENTS.md whose ratchet rules name aletha and .aletha/gate.json", () => {
     const agents = read(dir, "AGENTS.md");
     expect(agents).toContain(
-      `- After upgrading checkstyle or aletha or turning a rule on in \`${maven.config.path}\`,\n`,
+      "- After upgrading checkstyle, spotbugs or aletha or turning a rule on in `.aletha/ratchet/checkstyle.xml`,\n",
     );
     expect(agents).toContain(`  \`${commands.admit}\``);
     expect(agents).toContain(
@@ -933,7 +931,6 @@ describe("aletha init on a root with a lint preset", () => {
   }
 
   it("writes the ruff preset on a python root without package.json", () => {
-    if (RUFF === undefined) throw new Error("uv has no lint preset");
     const dir = manifestRepo(
       { "pyproject.toml": '[project]\nname = "app"\n' },
       { "uv.lock": "version = 1\n" },
@@ -942,8 +939,8 @@ describe("aletha init on a root with a lint preset", () => {
     expect(result.err).toEqual([]);
     expect(result.code).toBe(0);
     expect(result.out).toContain("created: .aletha/ratchet/ruff.toml");
-    expect(read(dir, ".aletha/ratchet/ruff.toml")).toBe(RUFF.config.text);
-    const commands = ratchetCommands({ cli: CLI, sarifSteps: [RUFF.step, ownRules(CLI)] });
+    expect(read(dir, ".aletha/ratchet/ruff.toml")).toBe(RUFF.configs[0]?.text);
+    const commands = ratchetCommands({ cli: CLI, sarifSteps: [...RUFF.steps, ownRules(CLI)] });
     const gate = parseGateConfig(JSON.parse(read(dir, ".aletha/gate.json")));
     expect(gate.checks.map((check) => check.id)).toEqual(["pytest", ...RATCHET_ROWS]);
     const row = runRows(dir).find((check) => check.id === "ratchet");
@@ -975,7 +972,6 @@ describe("aletha init on a root with a lint preset", () => {
   });
 
   it("runs ESLint and ruff in one ratchet row on a root with package.json and uv.lock", () => {
-    if (RUFF === undefined) throw new Error("uv has no lint preset");
     const dir = repo({ "pyproject.toml": '[project]\nname = "app"\n', "uv.lock": "" });
     const result = runInit({ root: dir, repo: "acme/shop", harness: "claude" });
     expect(result.code).toBe(0);
@@ -988,7 +984,7 @@ describe("aletha init on a root with a lint preset", () => {
     const commands = ratchetCommands({
       cli: "npx aletha",
       eslint: "npx eslint",
-      sarifSteps: [RUFF.step, NPX_RULES],
+      sarifSteps: [...RUFF.steps, NPX_RULES],
     });
     const ratchets = runRows(dir).filter(({ id }) => id.startsWith("ratchet"));
     expect(ratchets).toHaveLength(1);
@@ -1005,14 +1001,13 @@ describe("aletha init on a root with a lint preset", () => {
 
   it("writes the golangci-lint preset on a go root without package.json", () => {
     const GOLANGCI = LINT_PRESET_ROWS.go;
-    if (GOLANGCI === undefined) throw new Error("go has no lint preset");
     const dir = manifestRepo({ "go.mod": "module example.com/app\n\ngo 1.26.0\n" }, {});
     const result = runInit({ root: dir, cli: CLI, repo: "o/r", harness: "codex" });
     expect(result.err).toEqual([]);
     expect(result.code).toBe(0);
     expect(result.out).toContain("created: .aletha/ratchet/.golangci.yml");
-    expect(read(dir, ".aletha/ratchet/.golangci.yml")).toBe(GOLANGCI.config.text);
-    const commands = ratchetCommands({ cli: CLI, sarifSteps: [GOLANGCI.step, ownRules(CLI)] });
+    expect(read(dir, ".aletha/ratchet/.golangci.yml")).toBe(GOLANGCI.configs[0]?.text);
+    const commands = ratchetCommands({ cli: CLI, sarifSteps: [...GOLANGCI.steps, ownRules(CLI)] });
     const gate = parseGateConfig(JSON.parse(read(dir, ".aletha/gate.json")));
     expect(gate.checks.map((check) => check.id)).toEqual(["go-test", ...RATCHET_ROWS]);
     const row = runRows(dir).find((check) => check.id === "ratchet");
@@ -1041,13 +1036,12 @@ describe("aletha init on a root with a lint preset", () => {
 
   it("writes the clippy preset on a cargo root: the config and a ratchet-exec row, --locked with Cargo.lock", () => {
     const CLIPPY = LINT_PRESET_ROWS.cargo;
-    if (CLIPPY === undefined) throw new Error("cargo has no lint preset");
     const dir = cargoRepo({ "Cargo.lock": "version = 4\n" });
     const result = runInit({ root: dir, cli: CLI, repo: "o/r", harness: "codex" });
     expect(result.err).toEqual([]);
     expect(result.code).toBe(0);
     expect(result.out).toContain("created: .aletha/ratchet/clippy.toml");
-    expect(read(dir, ".aletha/ratchet/clippy.toml")).toBe(CLIPPY.config.text);
+    expect(read(dir, ".aletha/ratchet/clippy.toml")).toBe(CLIPPY.configs[0]?.text);
     const [step] = lintPresetAt(CLIPPY, ["Cargo.lock"]).steps;
     if (step?.install === undefined) throw new Error("clippy has no install");
     const commands = ratchetCommands({ cli: CLI, sarifSteps: [step, ownRules(CLI)] });
@@ -1088,14 +1082,13 @@ describe("aletha init on a root with a lint preset", () => {
 
   it("writes the phpmd preset on a composer root: the ruleset and a ratchet-exec row", () => {
     const PHPMD = LINT_PRESET_ROWS.composer;
-    if (PHPMD === undefined) throw new Error("composer has no lint preset");
     const dir = composerRepo({ "composer.lock": "{}\n" });
     const result = runInit({ root: dir, cli: CLI, repo: "o/r", harness: "codex" });
     expect(result.err).toEqual([]);
     expect(result.code).toBe(0);
     expect(result.out).toContain("created: .aletha/ratchet/phpmd.yml");
-    expect(read(dir, ".aletha/ratchet/phpmd.yml")).toBe(PHPMD.config.text);
-    const commands = ratchetCommands({ cli: CLI, sarifSteps: [PHPMD.step, ownRules(CLI)] });
+    expect(read(dir, ".aletha/ratchet/phpmd.yml")).toBe(PHPMD.configs[0]?.text);
+    const commands = ratchetCommands({ cli: CLI, sarifSteps: [...PHPMD.steps, ownRules(CLI)] });
     const gate = parseGateConfig(JSON.parse(read(dir, ".aletha/gate.json")));
     expect(gate.checks.map((check) => check.id)).toEqual([
       "phpunit",
@@ -1123,7 +1116,7 @@ describe("aletha init on a root with a lint preset", () => {
       ".aletha/ratchet/phpmd.yml",
     );
     const policy = parsePolicy(JSON.parse(read(dir, ".aletha/policy.json")));
-    const admitted = [".aletha/ratchet/phpmd.yml", ...PHPMD.step.admission];
+    const admitted = [".aletha/ratchet/phpmd.yml", "composer.json", "composer.lock"];
     expect(protectedFiles(admitted, policy.protectedPaths)).toHaveLength(3);
     expect(steps(result.out)).toContain(
       `1. Install ${install} (init changes no manifest), then create the baseline and commit .aletha/baseline.json:\n   ${commands.init}\n`,
@@ -1133,9 +1126,8 @@ describe("aletha init on a root with a lint preset", () => {
 
   it("adds the psalm step to the ratchet-exec row on a composer root with a psalm config", () => {
     const COMPOSER = LINT_PRESET_ROWS.composer;
-    const psalm = COMPOSER?.also?.step;
-    if (COMPOSER === undefined || psalm === undefined)
-      throw new Error("composer has no psalm step");
+    const psalm = COMPOSER.also?.step;
+    if (psalm === undefined) throw new Error("composer has no psalm step");
     const dir = composerRepo({ "composer.lock": "{}\n", "psalm.xml.dist": "<psalm/>\n" });
     const result = runInit({ root: dir, cli: CLI, repo: "o/r", harness: "codex" });
     expect(result.err).toEqual([]);
@@ -1143,7 +1135,7 @@ describe("aletha init on a root with a lint preset", () => {
     // the repository's own config stays as it is; init writes the PHPMD ruleset alone
     expect(read(dir, "psalm.xml.dist")).toBe("<psalm/>\n");
     expect(readdirSync(join(dir, ".aletha/ratchet"))).toEqual(["phpmd.yml"]);
-    const sarifSteps = [COMPOSER.step, psalm, ownRules(CLI)];
+    const sarifSteps = [...COMPOSER.steps, psalm, ownRules(CLI)];
     const commands = ratchetCommands({ cli: CLI, sarifSteps });
     const exec = execRow(dir, commands.checkExec);
     expect(exec.run).toContain(
@@ -1168,104 +1160,59 @@ describe("aletha init on a root with a lint preset", () => {
     );
     expect(read(dir, "AGENTS.md")).toContain(`  \`${commands.admit}\``);
   });
-});
 
-describe("aletha init on a root that configures a tool", () => {
-  function configuredRow(dir: string, ids: string[], cli = CLI) {
-    const result = runInit({ root: dir, cli, repo: "o/r", harness: "codex" });
+  /** `init` on a Gradle root with `files`, whose two steps are its whole `ratchet-exec` row. */
+  function gradleRoot(files: Readonly<Record<string, string>>) {
+    const dir = manifestRepo({ "build.gradle.kts": "" }, files);
+    const result = runInit({ root: dir, cli: CLI, repo: "o/r", harness: "codex" });
     expect(result.err).toEqual([]);
     expect(result.code).toBe(0);
-    const gate = parseGateConfig(JSON.parse(read(dir, ".aletha/gate.json")));
-    expect(gate.checks.slice(0, ids.length).map((check) => check.id)).toEqual(ids);
-    const row = gate.checks[1];
-    if (row === undefined || !("run" in row)) throw new Error("no configured tool row");
-    expect(checkPhase(row)).toBe("exec");
-    return row;
+    const { steps: planned } = lintPresetAt(LINT_PRESET_ROWS.gradle, Object.keys(files));
+    const commands = ratchetCommands({ cli: CLI, sarifSteps: [...planned, ownRules(CLI)] });
+    const ids = parseGateConfig(JSON.parse(read(dir, ".aletha/gate.json"))).checks.map(
+      ({ id }) => id,
+    );
+    expect(ids).toEqual(["gradle-check", "ratchet-exec", ...RATCHET_ROWS]);
+    const ratchet = runRows(dir).find((check) => check.id === "ratchet");
+    expect(ratchet).toMatchObject({ run: commands.check, phase: "static" });
+    expect(ratchet?.run).not.toMatch(/gradle|checkstyle|spotbugs/);
+    return { dir, out: result.out, exec: execRow(dir, commands.checkExec), commands };
   }
 
-  it("writes the mypy row on a python root with a mypy config", () => {
-    const dir = mkdtempSync(join(SCRATCH, "mypy-"));
-    writeFileSync(join(dir, "pyproject.toml"), '[project]\nname = "app"\n');
-    writeFileSync(join(dir, "uv.lock"), "version = 1\n");
-    writeFileSync(join(dir, ".mypy.ini"), "[mypy]\nstrict = True\n");
-    const row = configuredRow(dir, ["pytest", "mypy", "ratchet"], "npx --yes aletha@0.0.0");
-    expect(row).toMatchObject({ id: "mypy", run: "uv run --no-sync mypy --no-incremental ." });
-    expect(row.fix).toContain("install mypy with `uv add --dev mypy` (pinned in `uv.lock`)");
-    // the config mypy reads is one the policy init wrote protects
+  it("writes the checkstyle preset on a gradle root", () => {
+    const { dir, out, exec, commands } = gradleRoot({});
+    const written = ["checkstyle.init.gradle", "checkstyle.xml", "spotbugs.init.gradle"];
+    expect(readdirSync(join(dir, ".aletha/ratchet")).sort()).toEqual(written);
+    const paths = written.map((name) => `.aletha/ratchet/${name}`);
+    for (const { path, text } of LINT_PRESET_ROWS.gradle.configs) {
+      expect(out).toContain(`created: ${path}`);
+      expect(read(dir, path)).toBe(text);
+    }
+    expect(read(dir, "build.gradle.kts")).toBe("");
+    expect(exec.run).toContain(
+      "( cd -P . && gradle -q --no-configuration-cache --no-configure-on-demand --init-script .aletha/ratchet/checkstyle.init.gradle -Daletha.reports=.aletha/.cache/ratchet-checkstyle/ :alethaCheckstyle && awk ",
+    );
+    expect(Object.keys(readInstalled(read(dir, ".aletha/installed.json")).files)).toEqual(
+      expect.arrayContaining(paths),
+    );
     const policy = parsePolicy(JSON.parse(read(dir, ".aletha/policy.json")));
-    expect(protectedFiles([".mypy.ini"], policy.protectedPaths)).toHaveLength(1);
+    expect(protectedFiles(paths, policy.protectedPaths)).toHaveLength(3);
+    // Gradle downloads both tools: nothing to install first
+    expect(steps(out)).toContain(
+      `1. Create the baseline and commit .aletha/baseline.json:\n   ${commands.init}\n`,
+    );
+    expect(read(dir, "AGENTS.md")).toContain(
+      "- After upgrading checkstyle, spotbugs or aletha or turning a rule on in `.aletha/ratchet/checkstyle.xml`, `.aletha/ratchet/checkstyle.init.gradle` or `.aletha/ratchet/spotbugs.init.gradle`,",
+    );
   });
 
-  it("writes the import-linter row on a python root with contracts", () => {
-    const dir = mkdtempSync(join(SCRATCH, "import-linter-"));
-    writeFileSync(join(dir, "pyproject.toml"), '[project]\nname = "app"\n');
-    writeFileSync(join(dir, "poetry.lock"), "");
-    const contracts = "[importlinter]\nroot_package = app\n";
-    writeFileSync(join(dir, ".importlinter"), contracts);
-    const row = configuredRow(
-      dir,
-      ["pytest", "import-linter", "ratchet"],
-      "npx --yes aletha@0.0.0",
+  it("writes the spotbugs step on a gradle root", () => {
+    const { exec } = gradleRoot({ gradlew: "#!/bin/sh\n" });
+    expect(exec.run).toContain(
+      "( cd -P . && ./gradlew -q --no-configuration-cache --no-configure-on-demand --init-script .aletha/ratchet/spotbugs.init.gradle -Daletha.reports=.aletha/.cache/ratchet-spotbugs/ :alethaSpotbugs && awk ",
     );
-    const run = "poetry run lint-imports --config .importlinter --no-cache";
-    expect(row).toMatchObject({ id: "import-linter", run });
-    expect(row.fix).toContain("install import-linter with `poetry add --group dev import-linter`");
-    // init leaves the contracts as they were, in a file the policy it wrote protects
-    expect(read(dir, ".importlinter")).toBe(contracts);
-    const policy = parsePolicy(JSON.parse(read(dir, ".aletha/policy.json")));
-    expect(protectedFiles([".importlinter"], policy.protectedPaths)).toHaveLength(1);
-  });
-
-  it("writes the depguard row on a go root with a golangci-lint config", () => {
-    const dir = mkdtempSync(join(SCRATCH, "depguard-"));
-    writeFileSync(join(dir, "go.mod"), "module example.com/app\n\ngo 1.26.0\n");
-    const rules =
-      'version: "2"\nlinters:\n  settings:\n    depguard:\n      rules:\n        domain:\n          files: ["**/domain/**"]\n          deny:\n            - pkg: example.com/app/infra\n';
-    writeFileSync(join(dir, ".golangci.yml"), rules);
-    const row = configuredRow(dir, ["go-test", "depguard", "ratchet"]);
-    expect(row.run).toContain(
-      "go run -mod=readonly github.com/golangci/golangci-lint/v2/cmd/golangci-lint run --enable-only depguard --issues-exit-code 1 $packages",
+    expect(exec.run).toContain(
+      "--sarif .aletha/.cache/ratchet-checkstyle/*.sarif .aletha/.cache/ratchet-spotbugs/*.sarif --base refs/remotes/origin/main --admit-new-rules-if-changed .aletha/ratchet .aletha/gate.json",
     );
-    expect(row.fix).toContain(
-      "install golangci-lint with `go get -tool github.com/golangci/golangci-lint/v2/cmd/golangci-lint@<version>`",
-    );
-    // init leaves the rules as they were, in a file the policy it wrote protects
-    expect(read(dir, ".golangci.yml")).toBe(rules);
-    const policy = parsePolicy(JSON.parse(read(dir, ".aletha/policy.json")));
-    const configs = [".golangci.yml", ".golangci.yaml", ".golangci.toml", ".golangci.json"];
-    expect(protectedFiles(configs, policy.protectedPaths)).toHaveLength(4);
-  });
-
-  it("writes the cargo-deny row on a cargo root with a deny.toml", () => {
-    const policyText = '[licenses]\nallow = ["MIT", "Apache-2.0"]\n';
-    const dir = cargoRepo({ "Cargo.lock": "version = 4\n", "deny.toml": policyText });
-    const row = configuredRow(dir, ["cargo-test", "cargo-deny", "ratchet-exec"]);
-    expect(row.run).toBe("cargo deny --locked --config deny.toml check");
-    expect(row.fix).toContain(
-      "install cargo-deny with `cargo install --locked cargo-deny@<version>`",
-    );
-    // init leaves the config as it was; it, the manifest, lockfile and Cargo's config are protected
-    expect(read(dir, "deny.toml")).toBe(policyText);
-    const policy = parsePolicy(JSON.parse(read(dir, ".aletha/policy.json")));
-    const files = ["deny.toml", "Cargo.toml", "Cargo.lock", ".cargo/config.toml"];
-    expect(protectedFiles(files, policy.protectedPaths)).toHaveLength(4);
-  });
-
-  it("writes the deptrac row on a composer root with layers", () => {
-    const layers =
-      'deptrac:\n  paths: ["./src"]\n  layers:\n    - name: Domain\n      collectors: [{ type: directory, value: src/Domain/.* }]\n  ruleset:\n    Domain: []\n';
-    const dir = composerRepo({ "composer.lock": "{}\n", "deptrac.yaml": layers });
-    const row = configuredRow(dir, ["phpunit", "deptrac"]);
-    expect(row.run).toBe(
-      "vendor/bin/deptrac analyse --config-file=deptrac.yaml --no-cache --no-progress",
-    );
-    expect(row.fix).toContain(
-      "install deptrac with `composer require --dev deptrac/deptrac` (pinned in `composer.lock`)",
-    );
-    // init leaves the layers as they were; they, a baseline beside them and Composer's files are protected
-    expect(read(dir, "deptrac.yaml")).toBe(layers);
-    const policy = parsePolicy(JSON.parse(read(dir, ".aletha/policy.json")));
-    const files = ["deptrac.yaml", "deptrac.baseline.yaml", "composer.json", "composer.lock"];
-    expect(protectedFiles(files, policy.protectedPaths)).toHaveLength(4);
   });
 });

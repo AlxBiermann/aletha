@@ -179,7 +179,10 @@ describe("upgrade snapshots", () => {
 
   it("includes preset configs, secondary tool inputs, root pins and full SHA-256 ids", () => {
     const paths = [
+      ".aletha/ratchet/checkstyle.init.gradle",
+      ".aletha/ratchet/checkstyle.xml",
       ".aletha/ratchet/ruff.toml",
+      ".aletha/ratchet/spotbugs.init.gradle",
       "go.sum",
       "npm-shrinkwrap.json",
       "package.json",

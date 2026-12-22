@@ -156,8 +156,9 @@ function recordings(cwd: string, project: Project) {
 /** Only substitute recorded analyzers at the planner input. Keep their real phases and paths. */
 function steps(project: Project): SarifStep[] {
   if (project === "eslint") return [];
-  const { pip, cargo } = LINT_PRESET_ROWS;
-  if (!pip || !cargo) throw new Error("missing lint presets");
+  const [pip] = LINT_PRESET_ROWS.pip.steps;
+  const [cargo] = LINT_PRESET_ROWS.cargo.steps;
+  if (!pip || !cargo) throw new Error("missing lint steps");
   const matches = (file: string, version: string) =>
     `cmp -s ${CONFIG} ${quote(join(RUFF, file))} && printf 'ruff==${version}\\n' | cmp -s - ${PIN}`;
   const pin = project === "pin";
@@ -166,7 +167,7 @@ function steps(project: Project): SarifStep[] {
     : matches("upgrade/before.toml", "0.17.6");
   const after = pin ? matches("upgrade/pin.toml", "0.6.0") : matches("ruff.toml", "0.17.6");
   const ruff = {
-    ...pip.step,
+    ...pip,
     run: `if ${before}; then cp ${REPLAY}/old.sarif {reports}ruff.sarif; elif ${after}; then cp ${REPLAY}/new.sarif {reports}ruff.sarif; else echo 'no matching Ruff recording' >&2; exit 2; fi`,
   };
   const ast = quote(join(REPO_ROOT, "node_modules/.bin/ast-grep"));
@@ -178,7 +179,7 @@ function steps(project: Project): SarifStep[] {
   };
   if (project !== "mixed") return [ruff, own];
   const clippy = {
-    ...cargo.step,
+    ...cargo,
     run: `touch ${REPLAY}/exec-started && cp -R ${REPLAY}/exec/. {reports}`,
   };
   return [ruff, clippy, own];

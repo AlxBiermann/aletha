@@ -1,0 +1,289 @@
+{
+  "$schema": "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "downloadUri": "https://github.com/checkstyle/checkstyle/releases/",
+          "fullName": "Checkstyle",
+          "informationUri": "https://checkstyle.org/",
+          "language": "en",
+          "name": "Checkstyle",
+          "organization": "Checkstyle",
+          "rules": [
+            {
+              "id": "com.puppycrawl.tools.checkstyle.checks.sizes.FileLengthCheck",
+              "messageStrings": {
+                "maxLen.file": {
+                  "text": "File length is {0,number,integer} lines (max allowed is {1,number,integer})."
+                }
+              },
+              "shortDescription": {
+                "text": "FileLength"
+              },
+              "fullDescription": {
+                "text": "<div>\n Checks for long source files.\n <\/div>\n\n <p>\n Rationale: If a source file becomes very long it is hard to understand.\n Therefore, long classes should usually be refactored into several\n individual classes that focus on a specific task.\n <\/p>"
+              }
+            },
+            {
+              "id": "com.puppycrawl.tools.checkstyle.checks.sizes.ParameterNumberCheck",
+              "messageStrings": {
+                "maxParam": {
+                  "text": "More than {0,number,integer} parameters (found {1,number,integer})."
+                }
+              },
+              "shortDescription": {
+                "text": "ParameterNumber"
+              },
+              "fullDescription": {
+                "text": "<div>\n Checks the number of parameters of a method or constructor.\n <\/div>"
+              }
+            },
+            {
+              "id": "com.puppycrawl.tools.checkstyle.checks.metrics.CyclomaticComplexityCheck",
+              "messageStrings": {
+                "cyclomaticComplexity": {
+                  "text": "Cyclomatic Complexity is {0,number,integer} (max allowed is {1,number,integer})."
+                }
+              },
+              "shortDescription": {
+                "text": "CyclomaticComplexity"
+              },
+              "fullDescription": {
+                "text": "<div>\n Checks cyclomatic complexity against a specified limit. It is a measure of\n the minimum number of possible paths through the source and therefore the\n number of required tests, it is not about quality of code! It is only\n applied to methods, c-tors,\n <a href=\"https:\/\/docs.oracle.com\/javase\/tutorial\/java\/javaOO\/initial.html\">\n static initializers and instance initializers<\/a>.\n <\/div>\n\n <p>\n The complexity is equal to the number of decision points <code>+ 1<\/code>.\n Decision points:\n <\/p>\n <ul>\n <li>\n <code>if<\/code>, <code>while<\/code>, <code>do<\/code>, <code>for<\/code>,\n <code>?:<\/code>, <code>catch<\/code>, <code>switch<\/code>, <code>case<\/code> statements.\n <\/li>\n <li>\n  Operators <code>&amp;&amp;<\/code> and <code>||<\/code> in the body of target.\n <\/li>\n <li>\n  <code>when<\/code> expression in case labels, also known as guards.\n <\/li>\n <\/ul>\n\n <p>\n By pure theory level 1-4 is considered easy to test, 5-7 OK, 8-10 consider\n re-factoring to ease testing, and 11+ re-factor now as testing will be painful.\n <\/p>\n\n <p>\n When it comes to code quality measurement by this metric level 10 is very\n good level as a ultimate target (that is hard to archive). Do not be ashamed\n to have complexity level 15 or even higher, but keep it below 20 to catch\n really bad-designed code automatically.\n <\/p>\n\n <p>\n Please use Suppression to avoid violations on cases that could not be split\n in few methods without damaging readability of code or encapsulation.\n <\/p>"
+              }
+            },
+            {
+              "id": "com.puppycrawl.tools.checkstyle.checks.coding.NestedIfDepthCheck",
+              "messageStrings": {
+                "nested.if.depth": {
+                  "text": "Nested if-else depth is {0,number,integer} (max allowed is {1,number,integer})."
+                }
+              },
+              "shortDescription": {
+                "text": "NestedIfDepth"
+              },
+              "fullDescription": {
+                "text": "<div>\n Restricts nested if-else blocks to a specified depth.\n <\/div>"
+              }
+            },
+            {
+              "id": "com.puppycrawl.tools.checkstyle.checks.coding.NestedForDepthCheck",
+              "messageStrings": {
+                "nested.for.depth": {
+                  "text": "Nested for depth is {0,number,integer} (max allowed is {1,number,integer})."
+                }
+              },
+              "shortDescription": {
+                "text": "NestedForDepth"
+              },
+              "fullDescription": {
+                "text": "<div>\n Restricts nested <code>for<\/code> blocks to a specified depth.\n <\/div>"
+              }
+            },
+            {
+              "id": "com.puppycrawl.tools.checkstyle.checks.coding.NestedTryDepthCheck",
+              "messageStrings": {
+                "nested.try.depth": {
+                  "text": "Nested try depth is {0,number,integer} (max allowed is {1,number,integer})."
+                }
+              },
+              "shortDescription": {
+                "text": "NestedTryDepth"
+              },
+              "fullDescription": {
+                "text": "<div>\n Restricts nested try-catch-finally blocks to a specified depth.\n <\/div>"
+              }
+            },
+            {
+              "id": "com.puppycrawl.tools.checkstyle.checks.sizes.MethodLengthCheck",
+              "messageStrings": {
+                "maxLen.method": {
+                  "text": "Method {2} length is {0,number,integer} lines (max allowed is {1,number,integer})."
+                }
+              },
+              "shortDescription": {
+                "text": "MethodLength"
+              },
+              "fullDescription": {
+                "text": "<div>\n Checks for long methods and constructors.\n <\/div>\n\n <p>\n Rationale: If a method becomes very long it is hard to understand.\n Therefore, long methods should usually be refactored into several\n individual methods that focus on a specific task.\n <\/p>"
+              }
+            }
+          ],
+          "semanticVersion": "12.3.1",
+          "version": "12.3.1"
+        }
+      },
+      "results": [
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:/private/tmp/aletha-1198/checkstyle/nested/tests/src/test/java/Probe.java"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "id": "maxLen.file",
+            "text": "Datei ist 401 Zeilen lang (Obergrenze ist 400)."
+          },
+          "ruleId": "com.puppycrawl.tools.checkstyle.checks.sizes.FileLengthCheck"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:/private/tmp/aletha-1198/checkstyle/nested/tests/src/test/java/Probe.java"
+                },
+                "region": {
+                  "startColumn": 10,
+                  "startLine": 2
+                }
+              }
+            }
+          ],
+          "message": {
+            "id": "maxParam",
+            "text": "Konstruktor\/Methode hat 5 Parameter (Obergrenze ist 4)."
+          },
+          "ruleId": "com.puppycrawl.tools.checkstyle.checks.sizes.ParameterNumberCheck"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:/private/tmp/aletha-1198/checkstyle/nested/tests/src/test/java/Probe.java"
+                },
+                "region": {
+                  "startColumn": 5,
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "message": {
+            "id": "cyclomaticComplexity",
+            "text": "Zyklomatische Komplexität: Anzahl der Verzweigungen beträgt 11 (Obergrenze ist 10)."
+          },
+          "ruleId": "com.puppycrawl.tools.checkstyle.checks.metrics.CyclomaticComplexityCheck"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:/private/tmp/aletha-1198/checkstyle/nested/tests/src/test/java/Probe.java"
+                },
+                "region": {
+                  "startColumn": 30,
+                  "startLine": 16
+                }
+              }
+            }
+          ],
+          "message": {
+            "id": "nested.if.depth",
+            "text": "Der if-else-Block hat eine Schachtelungstiefe von 3 (Obergrenze ist 2)."
+          },
+          "ruleId": "com.puppycrawl.tools.checkstyle.checks.coding.NestedIfDepthCheck"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:/private/tmp/aletha-1198/checkstyle/nested/tests/src/test/java/Probe.java"
+                },
+                "region": {
+                  "startColumn": 42,
+                  "startLine": 17
+                }
+              }
+            }
+          ],
+          "message": {
+            "id": "nested.for.depth",
+            "text": "Die for-Schleife hat eine Schachtelungstiefe von 3 (Obergrenze ist 2)."
+          },
+          "ruleId": "com.puppycrawl.tools.checkstyle.checks.coding.NestedForDepthCheck"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:/private/tmp/aletha-1198/checkstyle/nested/tests/src/test/java/Probe.java"
+                },
+                "region": {
+                  "startColumn": 27,
+                  "startLine": 18
+                }
+              }
+            }
+          ],
+          "message": {
+            "id": "nested.try.depth",
+            "text": "Der try-Block hat eine Schachtelungstiefe von 3 (Obergrenze ist 2)."
+          },
+          "ruleId": "com.puppycrawl.tools.checkstyle.checks.coding.NestedTryDepthCheck"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:/private/tmp/aletha-1198/checkstyle/nested/tests/src/test/java/Probe.java"
+                },
+                "region": {
+                  "startColumn": 5,
+                  "startLine": 20
+                }
+              }
+            }
+          ],
+          "message": {
+            "id": "maxLen.method",
+            "text": "Methode count ist 61 Zeilen lang (Obergrenze ist 60)."
+          },
+          "ruleId": "com.puppycrawl.tools.checkstyle.checks.sizes.MethodLengthCheck"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:/private/tmp/aletha-1198/checkstyle/nested/tests/src/test/java/Probe.java"
+                },
+                "region": {
+                  "startColumn": 10,
+                  "startLine": 83
+                }
+              }
+            }
+          ],
+          "message": {
+            "id": "maxParam",
+            "text": "Konstruktor\/Methode hat 5 Parameter (Obergrenze ist 4)."
+          },
+          "ruleId": "com.puppycrawl.tools.checkstyle.checks.sizes.ParameterNumberCheck"
+        }
+      ]
+    }
+  ]
+}

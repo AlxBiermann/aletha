@@ -3,7 +3,7 @@ covers:
   - "packages/cli/src/init/index.ts"
   - "packages/cli/src/init/setup/**"
   - "fixtures/init/hooks/**"
-last_verified: 2026-12-18
+last_verified: 2026-12-22
 status: verified
 ---
 
@@ -46,7 +46,8 @@ status: verified
   `.aletha/corrections.jsonl`; `eslint.config.ratchet.mjs` on a root with `package.json`; each
   detected build tool's lint preset config (`.aletha/ratchet/ruff.toml` for uv, Poetry and pip,
   `.aletha/ratchet/.golangci.yml` for Go, `.aletha/ratchet/clippy.toml` for Cargo,
-  `.aletha/ratchet/phpmd.yml` for Composer, `.aletha/ratchet/checkstyle.xml` for Maven);
+  `.aletha/ratchet/phpmd.yml` for Composer, `.aletha/ratchet/checkstyle.xml` for Maven, and for
+  Gradle with `checkstyle.init.gradle` and `spotbugs.init.gradle` beside it);
   with CI `github-actions`, `.github/workflows/aletha.yml`; `AGENTS.md` (at most 40 lines; on a
   root with the ratchet its rules name the ratchet's `update` and `admit` commands and that the
   gate accepts admitted counts only in a change to the ratchet config, the root `package.json` or
@@ -54,7 +55,7 @@ status: verified
   `.aletha/ratchet/` or the preset's admission paths, `pyproject.toml` and the lockfile for ruff,
   `go.mod` and `go.sum` for golangci-lint, `Cargo.toml`, `.cargo/config.toml`,
   `rust-toolchain.toml` and `rust-toolchain` for clippy, `composer.json` and `composer.lock` for
-  PHPMD, with `psalm.xml` and `psalm.xml.dist` for Psalm, `pom.xml` for Checkstyle; with a build tool they name `aletha` among what is
+  PHPMD, with `psalm.xml` and `psalm.xml.dist` for Psalm, `pom.xml` for Checkstyle and SpotBugs on Maven; with a build tool they name `aletha` among what is
   upgraded and `.aletha/gate.json` among those paths, #821, and without ESLint and a lint preset
   no config a rule is turned on in);
   `.gitignore` with the line `.aletha/.cache/`; last `.aletha/installed.json`.
@@ -65,7 +66,8 @@ status: verified
   `references/vue.md` for Vue's Vite preview and pnpm install checks),
   `.aletha/policy.json`, `.aletha/gate.json`, `eslint.config.ratchet.mjs`, `.aletha/ratchet/ruff.toml`,
   `.aletha/ratchet/.golangci.yml`, `.aletha/ratchet/clippy.toml`, `.aletha/ratchet/phpmd.yml`,
-  `.aletha/ratchet/checkstyle.xml`, `.github/workflows/aletha.yml` and `AGENTS.md` that the run creates,
+  `.aletha/ratchet/checkstyle.xml`, both `.aletha/ratchet/*.init.gradle`,
+  `.github/workflows/aletha.yml` and `AGENTS.md` that the run creates,
   `{"written": h, "rendered": h}` with `h` = `sha256:` and the SHA-256 of the file's bytes. A
   kept file gets no entry; the hook files, `.claude/skills`, the corrections file and
   `.gitignore` are never recorded. A second run renders the same bytes and reports it `kept`; a
@@ -152,7 +154,18 @@ status: verified
   The step checks Maven's plugin configuration events for the root config and requires
   a separate SARIF file for each reactor coordinate under
   `.aletha/.cache/ratchet-checkstyle/`. Both rows admit on `.aletha/ratchet`, `.aletha/gate.json`
-  and `pom.xml`. The first baseline runs both steps but names no Checkstyle install.
+  and `pom.xml`. The first baseline runs every step but names no install for Maven's.
+- After Checkstyle the same row runs SpotBugs over the main classes (#831): `compile` and the
+  goal of `spotbugs-maven-plugin` 4.10.5.0, one log per module with classes under
+  `.aletha/.cache/ratchet-spotbugs/`. It refuses a goal the POM skips, narrows or redirects.
+- A Gradle root gets the same Checkstyle config and two init scripts (#830, #831), and its
+  `ratchet-exec` row runs `gradle -q` (`./gradlew -q` with `gradlew`) with
+  `--init-script .aletha/ratchet/checkstyle.init.gradle … :alethaCheckstyle`, then with
+  `spotbugs.init.gradle … :alethaSpotbugs`. Checkstyle 12.3.1 reads the Java files of all source
+  sets, SpotBugs 4.10.5 the main classes. Each step refuses a task that did not run, left files
+  out, has changed settings or no report, and a build without Java. No build script changes, and
+  the row admits on `.aletha/ratchet` and `.aletha/gate.json`. A root with Maven and Gradle runs
+  both tools once, by Maven, and gets no init script.
 - A Python root (uv, Poetry, pip; rivals excepted) gets ruff's lint preset (#802):
   `.aletha/ratchet/ruff.toml` sets `respect-gitignore = false` (no unprotected `.gitignore` or
   `.ignore` line hides a tracked file), `exclude` with ruff's default list without `dist`
@@ -375,10 +388,15 @@ and the admission paths ending `` `.aletha/gate.json`; `` in the text, `gate run
 green, the manifest with the workflow's and the clippy config's entries, and a second run with `13 kept`. Last, in
 a copy of `fixtures/init/detect/mixed/pom.xml` alone: the Checkstyle config, baseline step
 without an install, `maven-verify`, `ratchet-exec` running the pinned plugins and `ratchet`
-running only Aletha's own rules. The drive needs no Maven. `packages/cli/src/init/lint-presets.test.ts`
-judges the real reactor logs under `fixtures/sarif/checkstyle/` and checks that a failed
-wrapper, missing module report, source filter or conflicting config stops the row, including
-in a symlinked working directory. In copies of `fixtures/init/detect/mixed/`
+running only Aletha's own rules. Then a root with `build.gradle`, once without and once with
+`gradlew`: both init scripts and the config, the baseline step without an install,
+`gradle-check`, `ratchet-exec` with both init scripts, and `build.gradle` as it was; and a root
+with Maven and Gradle, whose `ratchet-exec` runs Maven alone. The drive needs neither Maven nor
+Gradle. `packages/cli/src/init/lint-presets.test.ts` judges logs both build tools really wrote
+(`fixtures/sarif/checkstyle/`, `checkstyle-gradle/` and `spotbugs/`) and checks that a failed
+wrapper, a missing report, a source filter, a skipped goal or a changed config stops the row,
+for Checkstyle on Maven also in a symlinked working directory. The drive `reference-spring` runs
+Maven's steps for real. In copies of `fixtures/init/detect/mixed/`
 (`package.json`, `package-lock.json`, `pom.xml`): the rows of the written `.aletha/gate.json` up to
 `ratchet` are `maven-verify=mvn -B verify`, `ratchet-exec` and `ratchet (static)`; with `mvnw` and a `test` script
 added, `test=npm run test`, `maven-verify=./mvnw -B verify`, `ratchet-exec` using `./mvnw`, `ratchet (static)`; with
@@ -454,8 +472,8 @@ admitting on `.aletha/ratchet composer.json composer.lock .aletha/gate.json`, an
 `ratchet` row runs no PHPMD and admits on the same paths. The drive installs neither mypy,
 import-linter, Go, cargo-deny, deptrac, clippy, clippy-sarif nor PHPMD;
 `packages/cli/src/init/lint-presets.test.ts` judges logs clippy-sarif wrote
-(`fixtures/sarif/clippy/`) and PHPMD wrote (`fixtures/sarif/phpmd/`), and runs the planned
-`ratchet-exec` rows with a `cargo` that fails to compile and a `vendor/bin/phpmd` that exits 3 on
+(`fixtures/sarif/clippy/`), `lint-presets-php.test.ts` beside it logs PHPMD wrote
+(`fixtures/sarif/phpmd/`), and both run the planned `ratchet-exec` rows with a `cargo` that fails to compile and a `vendor/bin/phpmd` that exits 3 on
 a parse error.
 
 ## Gotchas
