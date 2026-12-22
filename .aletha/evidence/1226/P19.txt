@@ -101,19 +101,19 @@ ok
 
 ## changing report: block 1 of 3
 $ printf '{"stop_hook_active":true}' | aletha hook stop --harness claude --config changing.json   (cwd: temp copy)
-{"decision":"block","reason":"✖ changing\n\n✖ changing\nrun 0.4810783504621775\nfix: every run prints another number, so every report differs\n\ngate: RED (changing)\n\nFix the cause; the session can end once the gate is green. Blocked on a human decision: record it as your workflow says (`.aletha/.cache/blocked-7` lets the session stop)."}
+{"decision":"block","reason":"✖ changing\n\n✖ changing\nrun 0.9472695814481349\nfix: every run prints another number, so every report differs\n\ngate: RED (changing)\n\nFix the cause; the session can end once the gate is green. Blocked on a human decision: record it as your workflow says (`.aletha/.cache/blocked-7` lets the session stop)."}
 exit 0
 ok
 
 ## changing report: block 2 of 3
 $ printf '{"stop_hook_active":true}' | aletha hook stop --harness claude --config changing.json   (cwd: temp copy)
-{"decision":"block","reason":"✖ changing\n\n✖ changing\nrun 0.772848410428449\nfix: every run prints another number, so every report differs\n\ngate: RED (changing)\n\nFix the cause; the session can end once the gate is green. Blocked on a human decision: record it as your workflow says (`.aletha/.cache/blocked-7` lets the session stop)."}
+{"decision":"block","reason":"✖ changing\n\n✖ changing\nrun 0.898488244841477\nfix: every run prints another number, so every report differs\n\ngate: RED (changing)\n\nFix the cause; the session can end once the gate is green. Blocked on a human decision: record it as your workflow says (`.aletha/.cache/blocked-7` lets the session stop)."}
 exit 0
 ok
 
 ## changing report: block 3 of 3 is the hand-over round
 $ printf '{"stop_hook_active":true}' | aletha hook stop --harness claude --config changing.json   (cwd: temp copy)
-{"decision":"block","reason":"✖ changing\n\n✖ changing\nrun 0.22273935020751023\nfix: every run prints another number, so every report differs\n\ngate: RED (changing)\n\nRound 3 and the gate is still red: stop fixing. Hand over to a human: say what each round tried and what is still red, as your workflow says (`.aletha/.cache/blocked-7` lets the session stop)."}
+{"decision":"block","reason":"✖ changing\n\n✖ changing\nrun 0.23727361839731398\nfix: every run prints another number, so every report differs\n\ngate: RED (changing)\n\nRound 3 and the gate is still red: stop fixing. Hand over to a human: say what each round tried and what is still red, as your workflow says (`.aletha/.cache/blocked-7` lets the session stop)."}
 exit 0
 ok
 
@@ -446,7 +446,7 @@ ok
 
 ## the session's tokens per model are in the bundle's usage.jsonl
 $ cat .aletha/evidence/7/usage.jsonl
-{"schema":1,"session":"s-claude","harness":"claude","at":"2026-12-22T01:52:47.954Z","models":[{"model":"claude-opus-5-5","input":10,"output":7,"cacheRead":100,"cacheWrite":40,"cost":null},{"model":"claude-haiku-4-5","input":3,"output":2,"cacheRead":0,"cacheWrite":0,"cost":null}]}
+{"schema":1,"session":"s-claude","harness":"claude","at":"2026-12-22T03:14:49.466Z","models":[{"model":"claude-opus-5-5","input":10,"output":7,"cacheRead":100,"cacheWrite":40,"cost":null},{"model":"claude-haiku-4-5","input":3,"output":2,"cacheRead":0,"cacheWrite":0,"cost":null}]}
 ok
 
 ## claude: the same session stops again
@@ -456,7 +456,7 @@ ok
 
 ## the same totals add no line
 $ cat .aletha/evidence/7/usage.jsonl
-{"schema":1,"session":"s-claude","harness":"claude","at":"2026-12-22T01:52:47.954Z","models":[{"model":"claude-opus-5-5","input":10,"output":7,"cacheRead":100,"cacheWrite":40,"cost":null},{"model":"claude-haiku-4-5","input":3,"output":2,"cacheRead":0,"cacheWrite":0,"cost":null}]}
+{"schema":1,"session":"s-claude","harness":"claude","at":"2026-12-22T03:14:49.466Z","models":[{"model":"claude-opus-5-5","input":10,"output":7,"cacheRead":100,"cacheWrite":40,"cost":null},{"model":"claude-haiku-4-5","input":3,"output":2,"cacheRead":0,"cacheWrite":0,"cost":null}]}
 ok
 
 ## claude: a red stop
@@ -477,8 +477,8 @@ ok
 
 ## each gated stop is a line of the bundle's rounds.jsonl
 $ cat .aletha/evidence/7/rounds.jsonl
-{"schema":1,"at":"2026-12-22T01:52:48.749Z","source":"stop","session":"s-rounds","verdict":"red","red":["always-red"]}
-{"schema":1,"at":"2026-12-22T01:52:49.084Z","source":"stop","session":"s-rounds","verdict":"green","red":[]}
+{"schema":1,"at":"2026-12-22T03:14:51.472Z","source":"stop","session":"s-rounds","verdict":"red","red":["always-red"]}
+{"schema":1,"at":"2026-12-22T03:14:52.317Z","source":"stop","session":"s-rounds","verdict":"green","red":[]}
 
 ok
 
@@ -490,7 +490,7 @@ ok
 ## hook start: the session's record
 $ cat .aletha/.cache/sessions/*
 .aletha/.cache/sessions/7ac0f2c950892349c7db439332da76edc75ddaa88c234036adb6244eb881f2fc.json
-{"session":"s-start","fingerprint":"2a4cd7f5eb0e67b6848811d1bed1feca2631ba1b7d47c5a25ef0b195d1dd8324"}
+{"session":"s-start","fingerprint":"846773017d61cc7cb14c4c04426be91ad819c41aec90bc92bc8e903bb93a2c2f"}
 
 ## hook start: the session resumes after an edit
 $ printf '{"session_id":"s-start","source":"resume","hook_event_name":"SessionStart"}' | aletha hook start --harness claude   (cwd: temp copy)
@@ -505,7 +505,7 @@ ok
 ## hook start: the first record is kept
 $ cat .aletha/.cache/sessions/*
 .aletha/.cache/sessions/7ac0f2c950892349c7db439332da76edc75ddaa88c234036adb6244eb881f2fc.json
-{"session":"s-start","fingerprint":"2a4cd7f5eb0e67b6848811d1bed1feca2631ba1b7d47c5a25ef0b195d1dd8324"}
+{"session":"s-start","fingerprint":"846773017d61cc7cb14c4c04426be91ad819c41aec90bc92bc8e903bb93a2c2f"}
 
 ## hook start: stdin without a session id
 $ printf '{}' | aletha hook start --harness claude   (cwd: temp copy)
@@ -522,7 +522,7 @@ ok
 ## hook start: still one record
 $ cat .aletha/.cache/sessions/*
 .aletha/.cache/sessions/7ac0f2c950892349c7db439332da76edc75ddaa88c234036adb6244eb881f2fc.json
-{"session":"s-start","fingerprint":"2a4cd7f5eb0e67b6848811d1bed1feca2631ba1b7d47c5a25ef0b195d1dd8324"}
+{"session":"s-start","fingerprint":"846773017d61cc7cb14c4c04426be91ad819c41aec90bc92bc8e903bb93a2c2f"}
 
 ## the working session: red, blocked
 $ printf '{"stop_hook_active":false}' | aletha hook stop --harness claude --config red.json   (cwd: temp copy)
@@ -614,7 +614,7 @@ ok
 git status --porcelain: empty
 ok
 
-local folder: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-8UamV6/home/aletha-verify-yUUeNn-2988367f
+local folder: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-SAlDLl/home/aletha-verify-aUSSsQ-66855f14
 
 ## --local, main (no ticket branch): the session may stop
 $ printf '{"stop_hook_active":false}' | aletha hook stop --harness claude --local   (cwd: temp copy)
@@ -623,7 +623,7 @@ ok
 
 ## --local, ticket branch: claude blocks the red row of the local folder's gate config
 $ printf '{"stop_hook_active":false}' | aletha hook stop --harness claude --local   (cwd: temp copy)
-{"decision":"block","reason":"✔ always-green\n✖ always-red\n\n✖ always-red\nred on purpose\nfix: make it green\n\ngate: RED (always-red)\n\nFix the cause; the session can end once the gate is green. Blocked on a human decision: record it as your workflow says (`/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-8UamV6/home/aletha-verify-yUUeNn-2988367f/.aletha/.cache/blocked-7` lets the session stop)."}
+{"decision":"block","reason":"✔ always-green\n✖ always-red\n\n✖ always-red\nred on purpose\nfix: make it green\n\ngate: RED (always-red)\n\nFix the cause; the session can end once the gate is green. Blocked on a human decision: record it as your workflow says (`/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-SAlDLl/home/aletha-verify-aUSSsQ-66855f14/.aletha/.cache/blocked-7` lets the session stop)."}
 exit 0
 ok
 
@@ -634,7 +634,7 @@ ok
 
 ## --local, ticket branch: omp blocks in the extension's format
 $ printf '{"stop_hook_active":false}' | aletha hook stop --harness omp --local   (cwd: temp copy)
-{"block":true,"reason":"✔ always-green\n✖ always-red\n\n✖ always-red\nred on purpose\nfix: make it green\n\ngate: RED (always-red)\n\nFix the cause; the session can end once the gate is green. Blocked on a human decision: record it as your workflow says (`/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-8UamV6/home/aletha-verify-yUUeNn-2988367f/.aletha/.cache/blocked-7` lets the session stop)."}
+{"block":true,"reason":"✔ always-green\n✖ always-red\n\n✖ always-red\nred on purpose\nfix: make it green\n\ngate: RED (always-red)\n\nFix the cause; the session can end once the gate is green. Blocked on a human decision: record it as your workflow says (`/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-SAlDLl/home/aletha-verify-aUSSsQ-66855f14/.aletha/.cache/blocked-7` lets the session stop)."}
 exit 0
 ok
 
