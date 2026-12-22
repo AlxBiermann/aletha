@@ -1,0 +1,2 @@
+rows: ["Plain","","Clickable","Child","Titled"]
+refused: cannot read the snapshot line:   - listitem <new shape> Buy milk

@@ -239,14 +239,41 @@ stay what they were.
   like the text of any other element (`- textbox "New task" [ref=e3]: Buy milk`), so
   `includes: ["Buy milk"]` holds as soon as the text is typed, before anything is added, and it
   cannot say in which order two rows stand. Where the feature promises that, read `out` of what
-  the snapshot call resolves to (`{ code, out }`), take every line of the role with a regular
-  expression that skips the ref and makes the text optional
-  (`/^\s*- listitem \[ref=\w+\](?:: (.*))?$/gm`, an absent text read as `""`), compare them all
-  with what must be there, and fail with `ctx.fail`. An element without text prints no colon:
-  measured, a todo app that added an empty row printed `- listitem [ref=e15]` above
-  `- listitem [ref=e16]: Buy milk`, and a pattern that requires `: ` skipped that row, so its
-  driver passed with the bug. A text that the snapshot quotes arrives with its quotes: have the
-  driver type plain words.
+  the snapshot call resolves to (`{ code, out }`) with a reader that returns every row of the
+  role, compare the whole list with what must be there, and fail with `ctx.fail`:
+
+  ```js
+  const LINE = /^( *)- ('?)([a-z-]+)(?: "(?:[^"\\]|\\.)*")?(?: \[[^\]]*\])*\2(?::(?: (.*))?)?$/;
+
+  /** The text of each `role` element in the snapshot `out`, in order; `""` where it has none. */
+  export function texts(ctx, out, role) {
+    const rows = [];
+    for (const line of out.trimEnd().split("\n")) {
+      if (/^ *- \/[a-z-]+: /.test(line)) continue; // a property, such as a link's `/url`
+      const element = LINE.exec(line);
+      if (!element) return ctx.fail(`cannot read the snapshot line: ${line}`);
+      const [, { length: depth }, , name, text = ""] = element;
+      for (const row of rows) {
+        row.open &&= depth > row.depth;
+        if (row.open && text) row.texts.push(text);
+      }
+      if (name === role) rows.push({ depth, open: true, texts: text ? [text] : [] });
+    }
+    return rows.map((row) => row.texts.join(" "));
+  }
+  ```
+
+  Copy it as it is and keep it strict: a pattern for the one shape you see today skips the
+  others, and a driver that skips a row passes when the app adds one it must not add. Measured,
+  one list printed `- listitem [ref=e4]: Plain`, `- listitem [ref=e5]` for a row without text,
+  `- listitem [ref=e6] [cursor=pointer]: Clickable` with a state, `- listitem "named" [ref=e9]: Titled`
+  with a name, and `- listitem [ref=e7]:` with its text on the lines below it (`- text: Child`,
+  `- button "Delete" [ref=e8]`). `texts(ctx, out, "listitem")` read them as `Plain`, `""`,
+  `Clickable`, `Titled` and `Child`: the text of the row and of what is inside it, never a name. A
+  link's or a button's own text is its name, so read rows of links by the role `link`. A line it
+  cannot read fails the drive with that line; extend the reader then, never skip the line. A text
+  that the snapshot quotes arrives with its quotes: have the driver type plain words.
+
 - Assert the state before the action as well as after it, and what must be gone with `excludes`.
   A check that would also pass on the untouched page proves nothing.
 - A snapshot prints every text trimmed, and each run of blanks in it as one blank: a field filled

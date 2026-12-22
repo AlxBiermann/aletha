@@ -1,49 +1,85 @@
 // The app entry of the verify-reference-app skill: `aletha verify doctor|drive` imports it and calls its
 // exports with the runner's ctx. Node builtins only, nothing from Aletha.
-import { existsSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-/** What `pnpm build` (vite build) reads: a change to any of them makes dist/ out of date. */
-const BUILD_INPUTS = ["src", "index.html", "vite.config.js", "package.json", "pnpm-lock.yaml"];
+const INSTALL = "run pnpm install --frozen-lockfile";
+const BUILD = "run pnpm run build";
 
-/** The newest modification time of a file, or of any file below a folder. */
-function newestMtime(path) {
-  const stat = statSync(path);
-  if (!stat.isDirectory()) return stat.mtimeMs;
-  let newest = 0;
-  for (const entry of readdirSync(path)) {
-    newest = Math.max(newest, newestMtime(join(path, entry)));
+/** What `vite build` reads; `public` and the `.env` files are Vite's defaults and may be absent. */
+const BUILD_INPUTS = [
+  "index.html",
+  "src",
+  "public",
+  "vite.config.js",
+  "package.json",
+  "pnpm-lock.yaml",
+  ".env",
+  ".env.local",
+  ".env.production",
+  ".env.production.local",
+];
+
+/** The first path at or below `path` (relative to `root`) modified after `time`, or undefined. */
+function newerThan(root, path, time) {
+  const stat = statSync(join(root, path), { throwIfNoEntry: false });
+  if (stat === undefined) return undefined;
+  if (stat.mtimeMs > time) return path;
+  if (!stat.isDirectory()) return undefined;
+  for (const name of readdirSync(join(root, path))) {
+    const newer = newerThan(root, join(path, name), time);
+    if (newer !== undefined) return newer;
   }
-  return newest;
+  return undefined;
 }
 
 /** Read-only: checks that what the app needs is there and names the fix for anything missing. */
 export function doctor(ctx) {
-  if (!existsSync(join(ctx.root, "node_modules/vite/bin/vite.js"))) {
-    ctx.fail("dependencies are not installed (node_modules/vite is missing); run pnpm install --frozen-lockfile");
+  // pnpm leaves a copy of the lockfile it installed from here.
+  const installed = join(ctx.root, "node_modules/.pnpm/lock.yaml");
+  if (!existsSync(installed) || !existsSync(join(ctx.root, "node_modules/vite"))) {
+    ctx.fail(`dependencies are not installed; ${INSTALL}`);
   }
-  const built = join(ctx.root, "dist/index.html");
-  if (!existsSync(built)) {
-    ctx.fail("the app is not built (dist/index.html is missing); run pnpm build");
+  if (!readFileSync(installed).equals(readFileSync(join(ctx.root, "pnpm-lock.yaml")))) {
+    ctx.fail(`node_modules was not installed from the current pnpm-lock.yaml; ${INSTALL}`);
   }
-  const builtAt = statSync(built).mtimeMs;
+  const page = statSync(join(ctx.root, "dist/index.html"), { throwIfNoEntry: false });
+  if (page === undefined) ctx.fail(`the app is not built (no dist/index.html); ${BUILD}`);
   for (const input of BUILD_INPUTS) {
-    const path = join(ctx.root, input);
-    if (existsSync(path) && newestMtime(path) > builtAt) {
-      ctx.fail(`the build in dist/ is older than ${input}; run pnpm build`);
-    }
+    const newer = newerThan(ctx.root, input, page.mtimeMs);
+    if (newer !== undefined) ctx.fail(`the build in dist is older than ${newer}; ${BUILD}`);
   }
 }
 
 /**
- * Starts the built app with Vite's preview server on 127.0.0.1 at a port the system picks, and
- * resolves to the address the server printed and the `stop()` of the runner.
+ * Serves the build through the runner (`ctx.start`, which owns the process) on a free loopback port
+ * and resolves to its URL and the `stop()` of what it started.
  */
 export async function launch(ctx) {
-  const server = await ctx.start("pnpm", ["preview", "--host", "127.0.0.1", "--port", "0", "--strictPort"], {
-    cwd: ctx.root,
-    ready: /Local:\s+(http:\/\/127\.0\.0\.1:\d+\/)/,
-    timeout: 30,
-  });
+  const server = await ctx.start(
+    "pnpm",
+    ["run", "preview", "--host", "127.0.0.1", "--port", "0"],
+    { ready: /Local:\s+(http:\/\/\S+)/ },
+  );
   return { url: server.match[1], stop: server.stop };
+}
+
+/** `web(label, args, expect)`: one `aletha drive web` call in the run's browser session. */
+export function browser(ctx) {
+  return (label, args, expect = {}) =>
+    ctx.aletha(["drive", "web", ...args, "--session", ctx.session], { label, ...expect });
+}
+
+const ROUNDS = 20;
+
+/**
+ * Snapshots until React has rendered the page after an `open` or `reload`, whose `load` event can
+ * come first; then asserts `expect` on a new snapshot and resolves to it.
+ */
+export async function rendered(web, label, expect) {
+  for (let round = 1; round <= ROUNDS; round += 1) {
+    const { out } = await web(`wait for the page, round ${round}`, ["snapshot"]);
+    if (out.includes('heading "Aletha reference app"')) break;
+  }
+  return web(label, ["snapshot"], expect);
 }

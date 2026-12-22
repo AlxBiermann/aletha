@@ -1,0 +1,23 @@
+deptrac:
+  paths: [./src]
+  layers:
+    - name: Domain
+      collectors:
+        - type: classLike
+          value: ^App\\Domain\\
+    - name: Controller
+      collectors:
+        - type: classLike
+          value: ^App\\Controller\\
+    - name: Kernel
+      collectors:
+        - type: classLike
+          value: ^App\\Kernel$
+    - name: Framework
+      collectors:
+        - type: classLike
+          value: ^(Symfony|Twig)\\
+  ruleset:
+    Domain: ~
+    Controller: [Domain, Framework]
+    Kernel: [Framework]

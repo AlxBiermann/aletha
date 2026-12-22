@@ -1,59 +1,74 @@
-// Todos: an empty or blank todo shows the alert and adds nothing; a todo is added with Enter or
-// the Add button, at the end of the list, the field is emptied and the alert hidden again.
-export default async function drive(ctx, app) {
-  const web = (label, args, expect = {}) =>
-    ctx.aletha(["drive", "web", ...args, "--session", ctx.session], { label, ...expect });
-  const alert = "Enter a todo first";
+import { browser } from "../app.mjs";
 
-  // Every todo in page order; a listitem without text reads as "" so an empty row is not skipped.
-  const todos = (out) =>
-    [...out.matchAll(/^\s*- listitem \[ref=\w+\](?:: (.*))?$/gm)].map((m) => m[1] ?? "");
-  // The text of the "New todo" field, "" when it is empty.
-  const field = (out) => {
-    const line = /^\s*- textbox "New todo"(?: \[[^\]]+\])*(?:: (.*))?$/m.exec(out);
-    if (!line) ctx.fail('the snapshot holds no textbox "New todo"');
-    return line[1] ?? "";
-  };
-  // `added`: a todo was just added, so the field must be empty again. After a refused submit the
-  // field keeps what was typed, and blanks print as no text, so it is not compared there.
-  const expectState = async (label, { items, alertShown, added = false }) => {
-    const { out } = await web(label, ["snapshot"], alertShown ? { includes: [alert] } : { excludes: [alert] });
-    const listed = todos(out);
-    if (JSON.stringify(listed) !== JSON.stringify(items)) {
-      ctx.fail(`${label}: expected the todos ${JSON.stringify(items)}, the page lists ${JSON.stringify(listed)}`);
+const FIELD = 'role=textbox[name="New todo"]';
+const ADD = 'role=button[name="Add"]';
+const ALERT = "Enter a todo first";
+
+const LINE = /^( *)- ('?)([a-z-]+)(?: "(?:[^"\\]|\\.)*")?(?: \[[^\]]*\])*\2(?::(?: (.*))?)?$/;
+
+/** The text of each `role` element in the snapshot `out`, in order; `""` where it has none. */
+export function texts(ctx, out, role) {
+  const rows = [];
+  for (const line of out.trimEnd().split("\n")) {
+    if (/^ *- \/[a-z-]+: /.test(line)) continue; // a property, such as a link's `/url`
+    const element = LINE.exec(line);
+    if (!element) return ctx.fail(`cannot read the snapshot line: ${line}`);
+    const [, { length: depth }, , name, text = ""] = element;
+    for (const row of rows) {
+      row.open &&= depth > row.depth;
+      if (row.open && text) row.texts.push(text);
     }
-    if (added && field(out) !== "") ctx.fail(`${label}: the field "New todo" still holds "${field(out)}"`);
-  };
+    if (name === role) rows.push({ depth, open: true, texts: text ? [text] : [] });
+  }
+  return rows.map((row) => row.texts.join(" "));
+}
 
+/** Takes a snapshot and compares the text of every `role` element with the expected list. */
+async function expectTexts(ctx, label, expected) {
+  const { out } = await browser(ctx)(label, ["snapshot"]);
+  for (const [role, want] of Object.entries(expected)) {
+    const found = JSON.stringify(texts(ctx, out, role));
+    if (found !== JSON.stringify(want)) {
+      ctx.fail(`${label}: expected ${role} ${JSON.stringify(want)}, found ${found}`);
+    }
+  }
+}
+
+export default async function drive(ctx, app) {
+  const web = browser(ctx);
   await web("open the app", ["open", app.url]);
-  await expectState("the list starts empty, without the alert", { items: [], alertShown: false });
+  await expectTexts(ctx, "the list starts empty", { listitem: [], textbox: [""], alert: [] });
 
-  await web("submit the empty field", ["click", 'role=button[name="Add"]']);
-  await expectState("an empty todo shows the alert and adds nothing", { items: [], alertShown: true });
+  await web("name a todo", ["fill", FIELD, "Buy milk"]);
+  await expectTexts(ctx, "typing adds nothing yet", { listitem: [], textbox: ["Buy milk"] });
+  await web("add it with the button", ["click", ADD]);
+  await expectTexts(ctx, "the todo is listed", {
+    listitem: ["Buy milk"],
+    textbox: [""],
+    alert: [],
+  });
 
-  await web("name a todo", ["fill", 'role=textbox[name="New todo"]', "Buy milk"]);
+  await web("submit the empty field", ["click", ADD]);
+  await expectTexts(ctx, "an empty todo is refused", { listitem: ["Buy milk"], alert: [ALERT] });
+  await web("screenshot the refusal", ["screenshot", "--name", "todos-refused"]);
+
+  await web("name a second todo", ["fill", FIELD, "Walk the dog"]);
   await web("add it with Enter", ["press", "Enter"]);
-  await expectState("the todo is listed, the field emptied, the alert gone", {
-    items: ["Buy milk"],
-    alertShown: false,
-    added: true,
+  await expectTexts(ctx, "it is listed last and the message is gone", {
+    listitem: ["Buy milk", "Walk the dog"],
+    textbox: [""],
+    alert: [],
+  });
+  await web("screenshot the list", ["screenshot", "--name", "todos-listed"]);
+
+  await web("fill in blanks only", ["fill", FIELD, "   "]);
+  await web("submit the blanks", ["press", "Enter"]);
+  await expectTexts(ctx, "blanks are refused", {
+    listitem: ["Buy milk", "Walk the dog"],
+    alert: [ALERT],
   });
 
-  await web("type only blanks", ["fill", 'role=textbox[name="New todo"]', "   "]);
-  await web("submit the blanks", ["click", 'role=button[name="Add"]']);
-  await expectState("a blank todo shows the alert and adds nothing", {
-    items: ["Buy milk"],
-    alertShown: true,
-  });
-
-  await web("name a second todo", ["fill", 'role=textbox[name="New todo"]', "Walk the dog"]);
-  await web("add it with the button", ["click", 'role=button[name="Add"]']);
-  await expectState("the second todo is listed after the first, the alert gone", {
-    items: ["Buy milk", "Walk the dog"],
-    alertShown: false,
-    added: true,
-  });
-  await web("screenshot the list", ["screenshot", "--name", "todos"], { includes: ["artifact: screenshot"] });
-
+  await web("reload the page", ["reload"]);
+  await expectTexts(ctx, "the list starts over", { listitem: [], textbox: [""], alert: [] });
   await web("nothing was logged as an error", ["console", "error"], { includes: ["Errors: 0"] });
 }
