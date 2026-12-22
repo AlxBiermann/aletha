@@ -94,8 +94,11 @@ function claimAdmission(key: RunKey, context: FactoryContext): AuditEntry {
   const commit = key.head ?? "";
   const claimed = open.find((entry) => {
     const id = createHash("sha256").update(auditLine(entry)).digest("hex");
-    const claim = ["update-ref", `refs/aletha/admissions/${id}`, commit, commit.replace(/./g, "0")];
-    return gitRun(claim, cwd, env).ok;
+    const ref = `refs/aletha/admissions/${id}`;
+    const claim = gitRun(["update-ref", ref, commit, commit.replace(/./g, "0")], cwd, env);
+    if (claim.ok) return true;
+    if (gitRun(["rev-parse", "--verify", "--quiet", ref], cwd, env).ok) return false;
+    return refuse(`factory run: cannot claim the admission: ${claim.stderr.trim()}`);
   });
   if (claimed !== undefined) return claimed;
   const { automation, subject, run } = key;

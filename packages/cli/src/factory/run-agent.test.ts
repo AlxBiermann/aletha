@@ -134,15 +134,16 @@ function running(pid: number): boolean {
 /** The process ids and the worktree the hanging stub names once it runs. */
 async function hanging({ dir, pidFile }: Repository) {
   const written = () => existsSync(pidFile) && readFileSync(pidFile, "utf8").endsWith("\n");
-  if (!written()) {
-    await new Promise<void>((done) => {
-      const watcher = watch(dir, () => {
-        if (!written()) return;
-        watcher.close();
-        done();
-      });
-    });
-  }
+  await new Promise<void>((done) => {
+    const check = () => {
+      if (!written()) return;
+      watcher.close();
+      done();
+    };
+    const watcher = watch(dir, check);
+    // Written before the watcher was there: no event tells of it.
+    check();
+  });
   const [agent = "", child = "", tree = ""] = readFileSync(pidFile, "utf8").trim().split(" ");
   const ids = [Number(agent), Number(child)];
   pids.push(...ids);
@@ -430,6 +431,12 @@ describe("aletha factory run", { timeout: 60_000 }, () => {
     writeFileSync(join(repo.cwd, ".aletha/gate.json"), JSON.stringify({ schema: 1, checks: [] }));
     expect(refused(repo)).toContain("the checkout has changed files");
     repo.git("checkout", "--", ".aletha/gate.json");
+    // Git cannot create the claim: that is not an admission somebody used.
+    repo.git("update-ref", "refs/aletha", "HEAD");
+    const unclaimed = refused(repo);
+    expect(unclaimed).toContain("factory run: cannot claim the admission: ");
+    expect(unclaimed).toContain("refs/aletha");
+    repo.git("update-ref", "-d", "refs/aletha");
     // None of the refusals used the admission up.
     expect(runCli(RUN, { cwd: repo.cwd, env: repo.env }).status).toBe(0);
   });

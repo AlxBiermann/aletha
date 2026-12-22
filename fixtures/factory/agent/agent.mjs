@@ -110,8 +110,9 @@ const modes = {
     hang();
   },
   "greedy-hang"() {
-    useTokens(1_000_000);
+    // The tokens come last: the runner may end this process as soon as it can read them.
     hang();
+    useTokens(1_000_000);
   },
 };
 

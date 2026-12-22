@@ -2,7 +2,7 @@
 covers:
   - "packages/core/src/automations*"
   - "packages/cli/src/factory/check*"
-    - "packages/cli/src/factory/config.ts"
+  - "packages/cli/src/factory/config.ts"
   - "packages/cli/src/factory/index.ts"
   - "fixtures/factory/automations/**"
 last_verified: 2026-12-22

@@ -1,7 +1,7 @@
 ---
 covers:
   - "packages/core/src/agent-result*"
-    - "packages/cli/src/factory/run.ts"
+  - "packages/cli/src/factory/run.ts"
   - "packages/cli/src/factory/credentials.ts"
   - "packages/cli/src/factory/run-agent*"
   - "fixtures/factory/agent/**"
