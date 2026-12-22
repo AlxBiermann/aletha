@@ -20,7 +20,7 @@ function sinceArg(value: string): Date {
 
 /**
  * `aletha usage record [--since <date-time>] [--allow-none]`: on a ticket branch, appends the token
- * usage of the work tree's Claude Code and omp sessions, omp subagent sessions included, to the
+ * usage of the work tree's Claude Code, omp and Codex sessions, omp subagent sessions included, to the
  * ticket's usage file without waiting for a stop, and imports the advisory calls staged for the
  * ticket branch in this work tree.
  */
@@ -31,7 +31,7 @@ export function usageCommand(): Command {
   usage
     .command("record")
     .description(
-      "on a ticket branch, append the token usage of each Claude Code and omp session, omp subagent sessions included, that ran in this work tree since the branch was created to the ticket's usage file, and import the advisory calls staged here for the branch, each once",
+      "on a ticket branch, append the token usage of each Claude Code, omp and Codex session, omp subagent sessions included, that ran in this work tree since the branch was created to the ticket's usage file, and import the advisory calls staged here for the branch, each once",
     )
     .option(
       "--since <date-time>",

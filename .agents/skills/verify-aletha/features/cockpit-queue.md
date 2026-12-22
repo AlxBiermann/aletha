@@ -27,7 +27,7 @@ status: verified
   `git fetch` that brings it, and is never judged on its evidence.
 - Checks: the three `aletha/*` groups and what the base requires must be there and green; a missing or
   neutral one is named. A group without a row in the default branch's `.aletha/gate.json` is named with
-  `aletha update` as its repair.
+  what to change in that file.
 - A head that shares no history with the base is named with that reason; the others are judged as usual.
 - Order: what holds up the main line, then what a reviewer can take, then what waits for its author;
   the oldest first.

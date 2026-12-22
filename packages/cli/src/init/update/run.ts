@@ -1,5 +1,7 @@
+import { GATE_CONFIG_PATH } from "@aletha/core";
 import type { FileStateName } from "@aletha/core";
 import type { InitOptions } from "../setup/inputs.ts";
+import { missingGroupLines, unrecordedLines } from "./open-steps.ts";
 import { planUpdate } from "./plan.ts";
 import type { UpdatePlan, UpdateResult } from "./plan.ts";
 import { writeUpdate } from "./write.ts";
@@ -19,11 +21,15 @@ const STATES: readonly FileStateName[] = [
 ];
 
 /** What `update --check` prints for a plan: each path's state, the counts, and what is behind. */
-function report({ states, verifyLines }: UpdatePlan): UpdateResult {
+function report(plan: UpdatePlan): UpdateResult {
+  const { states, verifyLines } = plan;
+  const missing = missingGroupLines(plan);
   const counts = STATES.map(
     (state) => `${String(states.filter((item) => item.state === state).length)} ${state}`,
   );
-  const behind = states.filter((item) => item.behind).map((item) => item.path);
+  const behind = states
+    .filter(({ behind, path }) => behind || (missing.length > 0 && path === GATE_CONFIG_PATH))
+    .map((item) => item.path);
   const last =
     behind.length === 0 ? "update: nothing is behind" : `update: behind: ${behind.join(", ")}`;
   return {
@@ -31,6 +37,8 @@ function report({ states, verifyLines }: UpdatePlan): UpdateResult {
     out: [
       ...states.map(({ state, path }) => `${state}: ${path}`),
       ...verifyLines,
+      ...unrecordedLines(plan),
+      ...missing,
       `update: ${counts.join(", ")}`,
       last,
     ],

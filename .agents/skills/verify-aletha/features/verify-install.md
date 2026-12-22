@@ -64,6 +64,9 @@ status: verified
   `verify install: <problem>; nothing written` line per problem, exit 1, after the missing
   template and before the root is checked. `aletha init` and `aletha update` read the same list
   through `generatorTemplate()`.
+- `install.ts` also holds what `aletha init` and `aletha update` copy besides the generator: the
+  skill `correct` (`TRACKED_SKILLS`, #1205; feature map `init`). `verify install` installs the
+  generator alone.
 - All or nothing: a folder, file or link of that name (also a link that does not resolve) is
   refused with
   `verify install: .agents/skills/create-verification-skill already exists; nothing written (remove it to install the generator again)`,

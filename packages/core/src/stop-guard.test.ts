@@ -4,6 +4,7 @@ import {
   MAX_STOP_ROUNDS,
   guardStop,
   normalizeReport,
+  parseGateConfig,
   parseStopState,
 } from "./index.ts";
 import type { StopDecision, StopGate, StopInput, StopState } from "./index.ts";
@@ -17,6 +18,26 @@ const ALLOW: StopDecision = { block: false, next: null };
 
 /** Claude Code honours eight stop-hook continuations in a row and overrides the ninth block. */
 const CLAUDE_CODE_CONTINUATIONS = 8;
+
+describe("stop.reflect of the gate config", () => {
+  const config = (stop: unknown) =>
+    parseGateConfig({ schema: 1, checks: [{ id: "x", run: "true" }], stop });
+
+  it("takes a whole number of minutes, and is absent when the config names none", () => {
+    expect(config({ reflect: { afterMinutes: 1 } }).stop?.reflect).toEqual({ afterMinutes: 1 });
+    expect(config({ rounds: 2 }).stop?.reflect).toBeUndefined();
+  });
+
+  it.each([0, -5, 1.5, "60", null, undefined])("refuses reflect after %j minutes", (minutes) => {
+    expect(() => config({ reflect: { afterMinutes: minutes } })).toThrow(
+      "stop.reflect.afterMinutes: must be a whole number of minutes, at least 1",
+    );
+  });
+
+  it("refuses reflect with another key", () => {
+    expect(() => config({ reflect: { afterMinutes: 60, block: true } })).toThrow("stop.reflect");
+  });
+});
 
 /** Feeds the stops one after another through the guard, saving each next state, as the hook does. */
 function run(

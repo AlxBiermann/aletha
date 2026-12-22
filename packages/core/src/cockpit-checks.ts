@@ -1,5 +1,5 @@
 import type { OpenCheck, OpenPull, OpenRequired } from "./cockpit-snapshot.ts";
-import { GATE_GROUPS, gateGroupName } from "./gate-group.ts";
+import { GATE_GROUPS, emptyGroupFix, gateGroupName } from "./gate-group.ts";
 import type { GateGroup } from "./gate-group.ts";
 
 // Whether the checks at a head carry a judgement on the evidence (K-3). Fail closed: what the base
@@ -48,7 +48,7 @@ function emptyGroupGaps(checks: readonly OpenCheck[], { emptyGroups }: ExpectedC
   return emptyGroups.map((group) => {
     const name = gateGroupName(group);
     const reported = checks.some((check) => check.name === name);
-    return `${name} ${reported ? "judged nothing" : "did not run"}: no row of .aletha/gate.json on the default branch is in the group ${group}; run aletha update there`;
+    return `${name} ${reported ? "judged nothing" : "did not run"}: no row of .aletha/gate.json on the default branch is in the group ${group}; ${emptyGroupFix(group)}`;
   });
 }
 

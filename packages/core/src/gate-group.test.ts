@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   GATE_GROUPS,
   GateConfigError,
+  buildGateResult,
   gateGroupName,
   groupConclusion,
   parseGateConfig,
+  parseGateResult,
 } from "./index.ts";
 
 const ON_EXEC =
@@ -85,9 +87,34 @@ describe("the group key of a gate check", () => {
 });
 
 describe("groupConclusion", () => {
-  it("is neutral for a group without checks", () => {
-    expect(groupConclusion([])).toBe("neutral");
+  it("is failure for a group without checks, which GitHub must not count as satisfied", () => {
+    expect(groupConclusion([])).toBe("failure");
   });
+
+  it.each(["neutral", "success", "skipped"])(
+    "a results file that claims %s for a group without checks is refused",
+    (conclusion) => {
+      const checks = parseGateConfig({
+        schema: 1,
+        checks: [{ id: "lint", run: "true", phase: "static", group: "guardrails" }],
+      }).checks;
+      const result = buildGateResult({
+        head: null,
+        config: { path: "gate.json", sha256: "ab".repeat(32) },
+        checks,
+        outcomes: [{ id: "lint", status: "pass", seconds: 0 }],
+      });
+      expect(result.groups.map((entry) => entry.conclusion)).toEqual([
+        "success",
+        "failure",
+        "failure",
+      ]);
+      const groups = result.groups.map((entry, at) =>
+        at === 1 ? { ...entry, conclusion } : entry,
+      );
+      expect(() => parseGateResult({ ...result, groups })).toThrow("groups.1.conclusion: must be ");
+    },
+  );
 
   it("is success only when every check ran green", () => {
     expect(groupConclusion(["pass"])).toBe("success");

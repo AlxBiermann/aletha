@@ -165,10 +165,10 @@ describe("aletha init --local: the user-level hooks and the pointer skill", SPAW
     );
     expect(report.slice(8, 13)).toEqual([
       `hooks: claude: stop and edit hook in ${paths.claude[0]}`,
-      `hooks: cursor: stop hook in ${paths.cursor[0]}; per-edit feedback is not wired for cursor`,
-      `hooks: codex: stop hook in ${paths.codex[0]}; per-edit feedback is not wired for codex`,
+      `hooks: cursor: stop and edit hook in ${paths.cursor[0]}`,
+      `hooks: codex: stop and edit hook in ${paths.codex[0]}`,
       `hooks: omp: stop and edit hook in ${paths.omp[0]}`,
-      "init: 16 created, 0 updated, 0 kept",
+      "init: 17 created, 0 updated, 0 kept",
     ]);
     expect(git(first.tree, "status", "--porcelain")).toBe("");
 
@@ -208,6 +208,13 @@ describe("aletha init --local: the user-level hooks and the pointer skill", SPAW
             timeout: 180,
           },
         ],
+        postToolUse: [
+          {
+            command: `cd "$CURSOR_PROJECT_DIR" && ${CLI} hook edit --harness cursor --local`,
+            timeout: 30,
+            matcher: "Write",
+          },
+        ],
       },
     });
     const omp = readFileSync(paths.omp[0], "utf8");
@@ -233,7 +240,7 @@ describe("aletha init --local: the user-level hooks and the pointer skill", SPAW
     const second = repo(at, "other");
     const again = init(at, second, ALL);
     expect(again.code).toBe(0);
-    expect(again.out).toContain("init: 8 created, 0 updated, 8 kept");
+    expect(again.out).toContain("init: 9 created, 0 updated, 8 kept");
     expect(again.out).toEqual(
       expect.arrayContaining(
         ORDER.flatMap((harness) => paths[harness].map((path) => `kept: ${path}`)),
@@ -283,7 +290,7 @@ describe("aletha init --local: the user-level hooks and the pointer skill", SPAW
     const result = init(at, repo(at, "app"));
     expect(result.code).toBe(0);
     expect(result.out.filter((line) => line.startsWith("hooks: "))).toEqual([
-      `hooks: cursor: stop hook in ${join(at.user, ".cursor/hooks.json")}; per-edit feedback is not wired for cursor`,
+      `hooks: cursor: stop and edit hook in ${join(at.user, ".cursor/hooks.json")}`,
     ]);
     const next = result.out.slice(result.out.indexOf("next:") + 1);
     expect(next).toContain(`   claude: ${CLI} hook stop --harness claude --local`);
@@ -306,7 +313,7 @@ describe("aletha init --local: the user-level hooks and the pointer skill", SPAW
       expect.arrayContaining([
         `updated: ${hooks}`,
         `updated: ${skill}`,
-        "init: 0 created, 2 updated, 8 kept",
+        "init: 0 created, 2 updated, 9 kept",
       ]),
     );
     expect(stopCommand("codex", hooks)).toBe("aletha hook stop --harness codex --local");

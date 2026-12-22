@@ -46,6 +46,12 @@ export type LocalGateInput = Pick<InitialGateInput, "cli" | "scripts" | "presets
   readonly typescript?: boolean | null;
 };
 
+/**
+ * The built-in rows of `initialGateConfig` that presume files in git: `map-drift` judges tracked
+ * maps, and the fix of `evidence` says to commit the bundle.
+ */
+const TRACKED_ONLY: readonly string[] = ["map-drift", "evidence"];
+
 const CACHE = "$ALETHA_GATE_JUDGE/.aletha/.cache";
 const BASELINE = "$ALETHA_GATE_JUDGE/.aletha/baseline.json";
 
@@ -99,7 +105,7 @@ export function localGateConfig({
   scripts,
   typescript = false,
   presets = [],
-}: LocalGateInput): InitialGateConfig & {
+}: LocalGateInput): Pick<InitialGateConfig, "schema" | "checks"> & {
   readonly stop: { readonly next: string; readonly handoff: string };
 } {
   const { checks } = initialGateConfig({
@@ -112,7 +118,7 @@ export function localGateConfig({
     checks: [
       ...checks.filter(({ use }) => use === undefined),
       ...(typescript === null ? [] : [localRatchet(cli.trim(), { typescript, presets })]),
-      ...checks.filter(({ use, id }) => use !== undefined && id !== "map-drift"),
+      ...checks.filter(({ use, id }) => use !== undefined && !TRACKED_ONLY.includes(id)),
       { id: "evidence", use: "aletha/evidence" },
       { id: "review", use: "aletha/review" },
     ],

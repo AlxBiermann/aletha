@@ -32,37 +32,78 @@ const INSTALL = "corepack enable && pnpm install --frozen-lockfile --ignore-scri
 const GATE = `        run: ${CLI} gate run --phase static --root ../pr --results "$RUNNER_TEMP/aletha-gate.json"\n`;
 const PUBLISH = `        run: ${CLI} gate publish --results "$RUNNER_TEMP/aletha-gate-results/aletha-gate.json" --sha "$HEAD_SHA"\n`;
 const ARTIFACT = "          name: aletha-gate-results-${{ github.run_attempt }}\n";
+/** The ID of `judge`'s own upload, and the download that takes it and nothing else. */
+const RESULTS_ID = "    outputs:\n      results-id: ${{ steps.results.outputs.artifact-id }}\n";
+const TAKE_BY_ID =
+  "        with:\n          artifact-ids: ${{ needs.judge.outputs.results-id }}\n" +
+  "          path: ${{ runner.temp }}/aletha-gate-results\n";
+const ONLY_WITH_ID = "        if: ${{ needs.judge.outputs.results-id != '' }}\n";
 const TOKEN = "        env:\n          GITHUB_TOKEN: ${{ github.token }}\n";
 const INSTALL_BASE = `        working-directory: base\n        run: ${INSTALL}\n`;
 const INSTALL_PR = `        working-directory: pr\n        run: ${INSTALL}\n`;
 const JUDGE = "  judge:\n    name: aletha/judge\n";
-const JUDGE_PERMISSIONS = "    permissions:\n      contents: read\n    steps:\n";
+const JUDGE_PERMISSIONS = "    permissions:\n      contents: read\n    # What `publish` takes";
 const PUBLISH_JOB =
   "  publish:\n    name: aletha/publish\n    needs: judge\n    if: ${{ !cancelled() }}\n";
 const PUBLISH_PERMISSIONS =
   "    permissions:\n      contents: read\n      checks: write\n    steps:\n";
 
-/** The two jobs' texts of a rendering: what `publish` holds must not reach the pull request. */
-function jobsApart(args, cwd) {
+/** `pr/` on a branch of the head branch's name, at the commit the event names or not at all. */
+const HEAD_BRANCH =
+  '        run: test "$(git rev-parse HEAD)" = "$HEAD_SHA" && git switch --quiet --force-create "$HEAD_REF"\n';
+const PROOFS_JOB = "  evidence:\n    name: aletha/proofs\n";
+const LINK_JOB = "  evidence-link:\n    name: aletha/evidence-link\n    needs: evidence\n";
+const RERUN = `          ${CLI} evidence rerun --check 2>&1 | tee "$RUNNER_TEMP/aletha-proofs.txt"\n`;
+const COMMENT = `        run: ${CLI} evidence comment --page-url "$PAGE_URL" --sha "$HEAD_SHA" --pr "$PR_NUMBER"\n`;
+const BROWSERS = "pnpm exec playwright install --with-deps chromium";
+
+/** The rendering of `args`, split into its jobs' texts by id. */
+function jobTexts(args, cwd) {
   const { code, out } = aletha(args, cwd);
-  const at = out.indexOf("\n  publish:\n");
-  if (code !== 0 || at === -1) throw new DriveFailure("the rendering has no publish job");
-  const [judge, publish] = [out.slice(0, at), out.slice(at)];
+  const [, ...parts] = out.slice(out.indexOf("\njobs:\n")).split(/\n(?= {2}[a-z-]+:\n)/);
+  const jobs = Object.fromEntries(parts.map((text) => [/^ {2}([a-z-]+):/.exec(text)?.[1], text]));
+  if (code !== 0 || Object.keys(jobs).join() !== "judge,publish,evidence,evidence-link") {
+    throw new DriveFailure(`the rendering has the jobs ${Object.keys(jobs).join()}`);
+  }
+  return jobs;
+}
+
+/** What a job that reads the pull request must not hold, and what one with a token must not reach. */
+function jobsApart(args, cwd) {
+  const jobs = jobTexts(args, cwd);
   const problems = [];
-  if (/^ +[a-z-]+: write$/m.test(judge)) problems.push("judge has a write permission");
-  if (judge.includes("github.token")) problems.push("judge is handed the token");
-  if (!/^ {6}checks: write$/m.test(publish)) problems.push("publish lacks checks: write");
-  if (
-    /path: pr$|working-directory: pr$|\.\.\/pr|ref: \$\{\{ github\.event\.pull_request/m.test(
-      publish,
-    )
-  ) {
-    problems.push("publish reaches the pull request's tree");
+  for (const id of ["judge", "evidence"]) {
+    if (/^ +[a-z-]+: write$/m.test(jobs[id])) problems.push(`${id} has a write permission`);
+    if (jobs[id].includes("github.token")) problems.push(`${id} is handed the token`);
+    if (!jobs[id].includes(HEAD_BRANCH)) problems.push(`${id} does not name the head branch`);
   }
-  if (/setup-(?:go|java|php|python|rust-toolchain|uv)|Install pr\//.test(publish)) {
-    problems.push("publish has a toolchain step");
+  for (const [id, scope] of [
+    ["publish", "checks"],
+    ["evidence-link", "pull-requests"],
+  ]) {
+    const writes = jobs[id].match(/^ {6}[a-z-]+: write$/gm)?.map((line) => line.trim());
+    if (writes?.join() !== `${scope}: write`) problems.push(`${id} writes ${writes?.join()}`);
+    if (
+      /path: pr$|working-directory: pr$|\.\.\/pr|ref: \$\{\{ github\.event\.pull_request/m.test(
+        jobs[id],
+      )
+    ) {
+      problems.push(`${id} reaches the pull request's tree`);
+    }
+    if (/setup-(?:go|java|php|python|rust-toolchain|uv)|Install pr\//.test(jobs[id])) {
+      problems.push(`${id} has a toolchain step`);
+    }
   }
-  console.log("## the job with checks: write never checks out, installs or reads pr/");
+  if (!jobs.publish.includes(TAKE_BY_ID) || !jobs.publish.includes(ONLY_WITH_ID)) {
+    problems.push("publish does not take the results by the ID of judge's upload");
+  }
+  if (jobs.publish.includes("aletha-gate-results-")) problems.push("publish names the artifact");
+  for (const [id, text] of Object.entries(jobs)) {
+    const nodes = text.split("actions/setup-node@").length - 1;
+    const uncached = text.split("          package-manager-cache: false\n").length - 1;
+    if (nodes !== uncached) problems.push(`${id} lets setup-node cache`);
+  }
+  console.log("## no job with a write permission checks out, installs or reads pr/");
   if (problems.length > 0) throw new DriveFailure(problems.join("; "));
   console.log("ok\n");
 }
@@ -320,7 +361,7 @@ export default function drive() {
   const dir = makeTempDir();
   const both = ["gate", "workflow", "--cli", CLI, "--install", INSTALL];
   expectRun({
-    label: "prints the two-job workflow for this repo's CLI and install command",
+    label: "prints the four-job workflow for this repo's CLI and install command",
     args: both,
     cwd: dir,
     exit: 0,
@@ -334,12 +375,30 @@ export default function drive() {
       `${ARTIFACT}          path: \${{ runner.temp }}/aletha-gate.json\n`,
       PUBLISH_JOB,
       PUBLISH_PERMISSIONS,
-      `${ARTIFACT}          path: \${{ runner.temp }}/aletha-gate-results\n`,
+      RESULTS_ID,
+      TAKE_BY_ID,
       TOKEN,
       PUBLISH,
+      HEAD_BRANCH,
+      PROOFS_JOB,
+      RERUN,
+      LINK_JOB,
+      COMMENT,
     ],
   });
   jobsApart(both, dir);
+  expectRun({
+    label: "--browsers installs the browser in the job that runs the proofs",
+    args: [...both, "--browsers", BROWSERS],
+    cwd: dir,
+    exit: 0,
+    includes: [
+      `        working-directory: pr\n        run: ${BROWSERS}\n      - name: Run the proofs`,
+    ],
+  });
+  if (jobTexts([...both, "--browsers", BROWSERS], dir).judge.includes("playwright")) {
+    throw new DriveFailure("judge installs a browser");
+  }
   expectRun({
     label: "without --install the file has the two command lines and no install step",
     args: ["gate", "workflow", "--cli", CLI],

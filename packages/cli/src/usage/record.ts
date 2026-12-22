@@ -20,9 +20,9 @@ import { findSubagentSessions } from "./subagents.ts";
 export interface RecordSessionsOptions {
   /** Where the command runs: inside the ticket's work tree. */
   readonly cwd: string;
-  /** Environment of git, and `CLAUDE_CONFIG_DIR`. Default: `process.env`. */
+  /** Environment of git, `CLAUDE_CONFIG_DIR` and `CODEX_HOME`. Default: `process.env`. */
   readonly env?: NodeJS.ProcessEnv;
-  /** The home folder holding `.omp/` (and `.claude/`). Default: the user's home folder. */
+  /** The home folder holding `.omp/` (and `.claude/`, `.codex/`). Default: the user's home folder. */
   readonly home?: string;
   /** Sessions that began before this time are left out. Default: when the branch was created. */
   readonly since?: Date;
@@ -142,7 +142,7 @@ function recordEach(
   now: Date,
 ): string[] {
   return sessions.flatMap(({ id, file, format }) => {
-    const key = format === "claude" ? "transcript_path" : "session_file";
+    const key = format === "omp" ? "session_file" : "transcript_path";
     const stdin = JSON.stringify({ session_id: id, [key]: file });
     const root = where.state;
     const note = recordUsage({ harness: format, stdin, cwd: where.root, root, ticket, now });
@@ -216,7 +216,7 @@ export function bindAdvisoryUsage(
 }
 
 /**
- * Appends the token usage of every Claude Code and omp session that ran in the work tree's top
+ * Appends the token usage of every Claude Code, omp and Codex session that ran in the work tree's top
  * level, and of every omp subagent session of it (`findSubagentSessions`), that began at or after
  * `since` to the ticket's usage file, as the stop hook would at a stop of each (`recordUsage`): a
  * session whose totals equal its last line gets no new one. The policy and the usage file are the

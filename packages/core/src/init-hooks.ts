@@ -2,21 +2,12 @@ import { DEFAULT_BUDGET_SECONDS } from "./gate-config.ts";
 import { ompModule } from "./init-hooks-omp.ts";
 import type { OmpTimeouts } from "./init-hooks-omp.ts";
 
-/** The harnesses `planStopHook` plans a stop-hook file for: those `aletha hook stop` speaks to. */
+/**
+ * The harnesses `planStopHook` and `planEditHook` plan hooks for: those `aletha hook stop` and
+ * `aletha hook edit` speak to.
+ */
 export const STOP_HOOK_HARNESSES = ["claude", "omp", "cursor", "codex"] as const;
 export type StopHookHarness = (typeof STOP_HOOK_HARNESSES)[number];
-
-/**
- * The harnesses `planEditHook` plans an edit hook for: those `aletha hook edit` speaks to. Cursor
- * and Codex get none.
- */
-export const EDIT_HOOK_HARNESSES = ["claude", "omp"] as const;
-export type EditHookHarness = (typeof EDIT_HOOK_HARNESSES)[number];
-
-/** Whether `harness` gets an edit hook from `planEditHook`. */
-export function hasEditHook(harness: StopHookHarness): harness is EditHookHarness {
-  return (EDIT_HOOK_HARNESSES as readonly string[]).includes(harness);
-}
 
 export interface StopHookRequest {
   readonly harness: StopHookHarness;
@@ -40,7 +31,7 @@ export interface StopHookPlan {
 }
 
 export interface EditHookRequest {
-  readonly harness: EditHookHarness;
+  readonly harness: StopHookHarness;
   /** The command line that runs the CLI in the target repo, such as `npx aletha`: one line. */
   readonly cli: string;
   /** The hook file's present text, or null when the repo has none. */
@@ -75,8 +66,6 @@ const OMP_TIMEOUTS: OmpTimeouts = {
 };
 /** The end of the start hook's command line in Claude Code's file. */
 const START_SUFFIX = " hook start --harness claude";
-/** The Claude Code tools that write files, as the `PostToolUse` matcher names them. */
-const EDIT_MATCHER = "Write|Edit|MultiEdit|NotebookEdit";
 
 type JsonObject = Record<string, unknown>;
 
@@ -123,17 +112,23 @@ const claudeStart: JsonLayout = {
   timeout: START_TIMEOUT_SECONDS,
 };
 
+/** Where a harness keeps its post-edit hook, and the `matcher` of the tools that write files. */
+interface EditLayout extends JsonLayout {
+  readonly matcher: string;
+}
+
 /**
  * Claude Code's post-tool hooks (https://code.claude.com/docs/en/hooks, "PostToolUse"): the same
  * file; `hooks.PostToolUse` is a list of matcher groups, each with a `matcher` of tool names and
  * its `hooks`.
  */
-const claudeEdit: JsonLayout = {
+const claudeEdit: EditLayout = {
   path: ".claude/settings.json",
   event: "PostToolUse",
   grouped: true,
   versioned: false,
   timeout: EDIT_TIMEOUT_SECONDS,
+  matcher: "Write|Edit|MultiEdit|NotebookEdit",
 };
 
 /**
@@ -168,6 +163,36 @@ const JSON_LAYOUTS: Readonly<Record<Exclude<StopHookHarness, "omp">, JsonLayout>
   claude,
   cursor,
   codex,
+};
+
+/**
+ * Cursor's post-tool hooks (https://cursor.com/docs/hooks, "postToolUse" and "Matcher
+ * Configuration", read on 2026-12-21): the same file; a handler's `matcher` is tested against the
+ * tool type, `Write` for a file edit. `afterFileEdit` names the file too, but has no output, so it
+ * could not tell the agent anything.
+ */
+const cursorEdit: EditLayout = {
+  ...cursor,
+  event: "postToolUse",
+  timeout: EDIT_TIMEOUT_SECONDS,
+  matcher: "Write",
+};
+
+/**
+ * Codex's post-tool hooks (https://learn.chatgpt.com/docs/hooks, "PostToolUse" and "Tool
+ * coverage", read on 2026-12-21): the same file; file edits go through the tool `apply_patch`.
+ */
+const codexEdit: EditLayout = {
+  ...codex,
+  event: "PostToolUse",
+  timeout: EDIT_TIMEOUT_SECONDS,
+  matcher: "^apply_patch$",
+};
+
+const EDIT_LAYOUTS: Readonly<Record<Exclude<StopHookHarness, "omp">, EditLayout>> = {
+  claude: claudeEdit,
+  cursor: cursorEdit,
+  codex: codexEdit,
 };
 
 /** omp loads every module under `.omp/hooks/pre/`; this one is Aletha's own. */
@@ -336,33 +361,42 @@ export function planStopHook(request: StopHookRequest): StopHookPlan {
   return { path, content: planJson(claudeStart, `${cli}${START_SUFFIX}`, START_SUFFIX, content) };
 }
 
+/** `entry` with the layout's matcher: on the matcher group, or for Cursor on the handler itself. */
+function editEntry(layout: EditLayout, command: string): JsonObject {
+  const { matcher } = layout;
+  const plain = entry(layout, command);
+  return layout.grouped ? { matcher, ...plain } : { ...plain, matcher };
+}
+
 /**
- * Merges the Claude Code `PostToolUse` group that runs `command` into `existing`: one matcher
- * group for the file-writing tools, after the groups the file has. A handler there whose command
- * ends with `suffix` already runs `hook edit`: no group is added, and as for the stop hook its
- * command is set to `command` when the CLI line differs; its matcher, timeout and other keys stay.
- * With every such handler on `command` the file comes back unchanged.
+ * Merges the post-edit entry that runs `command` into `existing`: one matcher group (Cursor: one
+ * handler with a matcher) for the file-writing tools, after the entries the file has. A handler
+ * there whose command ends with `suffix` already runs `hook edit`: no entry is added, and as for
+ * the stop hook its command is set to `command` when the CLI line differs; its matcher, timeout
+ * and other keys stay. With every such handler on `command` the file comes back unchanged.
  */
 function planEditJson(
-  layout: JsonLayout,
+  layout: EditLayout,
   command: string,
   suffix: string,
   existing: string | null,
 ): string {
-  const group = {
-    matcher: EDIT_MATCHER,
-    hooks: [{ type: "command", command, timeout: layout.timeout }],
-  };
-  if (existing === null) return serialize({ hooks: { [layout.event]: [group] } });
+  const added = editEntry(layout, command);
+  if (existing === null) {
+    const hooks = { [layout.event]: [added] };
+    return serialize(layout.versioned ? { version: 1, hooks } : { hooks });
+  }
   const root = parseRoot(layout.path, existing);
   const list = hookList(layout, root);
   const ours = handlers(layout, list).filter(
     (handler) => typeof handler.command === "string" && handler.command.endsWith(suffix),
   );
   const stale = ours.filter((handler) => handler.command !== command);
-  if (ours.length > 0 && stale.length === 0) return existing;
-  if (ours.length === 0) list.push(group);
+  const versionMissing = layout.versioned && !Object.hasOwn(root, "version");
+  if (ours.length > 0 && stale.length === 0 && !versionMissing) return existing;
+  if (ours.length === 0) list.push(added);
   for (const handler of stale) handler.command = command;
+  if (versionMissing) root.version = 1;
   return serialize(root);
 }
 
@@ -374,22 +408,24 @@ function planEditJson(
  * Claude Code: `.claude/settings.json` gets a `PostToolUse` group (matcher
  * `Write|Edit|MultiEdit|NotebookEdit`, timeout 30 s); every other key and hook stays. A handler
  * that already runs `hook edit --harness claude` keeps its place, matcher and timeout and gets the
- * current command line; with that one already, the file comes back byte for byte. omp: the module
- * `planStopHook` writes, which holds both handlers; `existing` is not read. Cursor and Codex get
- * no edit hook: their names are refused.
+ * current command line; with that one already, the file comes back byte for byte. Codex:
+ * `.codex/hooks.json` gets such a group with the matcher `^apply_patch$`; Cursor: `.cursor/hooks.json`
+ * a `postToolUse` handler with the matcher `Write`. omp: the module `planStopHook` writes, which
+ * holds both handlers; `existing` is not read.
  */
 export function planEditHook(request: EditHookRequest): StopHookPlan {
   const { harness, existing } = request;
-  if (!EDIT_HOOK_HARNESSES.includes(harness)) {
+  if (!STOP_HOOK_HARNESSES.includes(harness)) {
     throw new InitHookError([
-      `harness: ${JSON.stringify(harness)} is not a harness an edit hook is planned for; pass one of ${EDIT_HOOK_HARNESSES.join(", ")}`,
+      `harness: ${JSON.stringify(harness)} is not a harness an edit hook is planned for; pass one of ${STOP_HOOK_HARNESSES.join(", ")}`,
     ]);
   }
-  const path = harness === "omp" ? OMP_PATH : claudeEdit.path;
+  const path = stopHookPath(harness);
   const cli = oneLineCli(path, request);
   if (harness === "omp") return { path, content: ompModule(cli, true, OMP_TIMEOUTS) };
-  const suffix = " hook edit --harness claude";
-  return { path, content: planEditJson(claudeEdit, `${cli}${suffix}`, suffix, existing) };
+  const suffix = ` hook edit --harness ${harness}`;
+  const layout = EDIT_LAYOUTS[harness];
+  return { path, content: planEditJson(layout, `${cli}${suffix}`, suffix, existing) };
 }
 
 /** What a user-level hook's command line ends with: it gates only a repository with a local folder. */
@@ -399,7 +435,7 @@ const LOCAL_FLAG = " --local";
  * Cursor runs a user-level hook from `~/.cursor/`, not from the project
  * (https://docs.grok.com/build/agents-window/hooks, "Configuration": the working directory by hook
  * source, read on 2026-12-09), and gives every hook the workspace root as `CURSOR_PROJECT_DIR`
- * ("Environment variables"): the stop command changes there first.
+ * ("Environment variables"): both commands change there first.
  */
 const CURSOR_USER_PREFIX = 'cd "$CURSOR_PROJECT_DIR" && ';
 
@@ -413,32 +449,31 @@ export interface UserHookRequest {
   readonly existing: string | null;
 }
 
-/** The stop and, for Claude Code and omp, the edit command of a user-level hooks file. */
+/** The stop and the edit command of a user-level hooks file. */
 function userCommands(harness: StopHookHarness, cli: string) {
-  const line = cli.trim();
-  const stop = `${line} hook stop --harness ${harness}${LOCAL_FLAG}`;
+  const line = harness === "cursor" ? `${CURSOR_USER_PREFIX}${cli.trim()}` : cli.trim();
   return {
-    stop: harness === "cursor" ? `${CURSOR_USER_PREFIX}${stop}` : stop,
-    edit: hasEditHook(harness) ? `${line} hook edit --harness ${harness}${LOCAL_FLAG}` : null,
+    stop: `${line} hook stop --harness ${harness}${LOCAL_FLAG}`,
+    edit: `${line} hook edit --harness ${harness}${LOCAL_FLAG}`,
   };
 }
 
 /**
  * The command lines the user-level hooks of `harness` run for the CLI line `cli`: the stop hook
- * `<cli> hook stop --harness <harness> --local`, for Cursor behind a change into the workspace
- * root, then for Claude Code and omp the edit hook `<cli> hook edit --harness <harness> --local`.
- * `cli` is used without the blanks around it.
+ * `<cli> hook stop --harness <harness> --local`, then the edit hook
+ * `<cli> hook edit --harness <harness> --local`, for Cursor each behind a change into the workspace
+ * root. `cli` is used without the blanks around it.
  */
 export function userHookCommands(harness: StopHookHarness, cli: string): string[] {
   const { stop, edit } = userCommands(harness, cli);
-  return edit === null ? [stop] : [stop, edit];
+  return [stop, edit];
 }
 
 /**
  * Plans the text of the user-level hooks file of `harness` (`aletha init --local`): pure, with the
  * merge rules and refusals of `planStopHook` and `planEditHook`, `request.path` naming the file in
- * every refusal. The entries are `userHookCommands`: Claude Code's file gets the `Stop` and the
- * `PostToolUse` entry, Cursor's and Codex's the stop entry, with the project files' timeouts; no
+ * every refusal. The entries are `userHookCommands`: each JSON file gets the stop and the
+ * post-edit entry, with the project files' matchers and timeouts; no
  * start entry, since `aletha hook start` records into the work tree. An entry of an earlier run is
  * recognised by its ending, ` --local` included, so an entry without `--local` (a project-level
  * one copied there by hand) is never rewritten. omp's file is the module of `planStopHook` with
@@ -456,9 +491,8 @@ export function planUserHook(request: UserHookRequest): string {
   const { stop, edit } = userCommands(harness, cli);
   const stopSuffix = ` hook stop --harness ${harness}${LOCAL_FLAG}`;
   const content = planJson({ ...JSON_LAYOUTS[harness], path }, stop, stopSuffix, existing);
-  if (edit === null) return content;
   const editSuffix = ` hook edit --harness ${harness}${LOCAL_FLAG}`;
-  return planEditJson({ ...claudeEdit, path }, edit, editSuffix, content);
+  return planEditJson({ ...EDIT_LAYOUTS[harness], path }, edit, editSuffix, content);
 }
 
 /** The hook file `planStopHook` writes for `harness`, relative to the repo root. */

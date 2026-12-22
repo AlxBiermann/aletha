@@ -23,6 +23,7 @@ import { executeProof } from "./proof.ts";
 import { branchChangeKey, mergeBase } from "./change-key.ts";
 import { rewriteReason } from "./rewrite.ts";
 import { auditCommand } from "./audit.ts";
+import { commentCommand } from "./comment.ts";
 import type { EvidenceInvocation } from "./audit.ts";
 import { EvidenceFailure, shortHead, shownPath, sourceHash, ticketBranch } from "./repo.ts";
 
@@ -69,6 +70,7 @@ const USAGE = `usage:
   aletha evidence summary
   aletha evidence artifacts <P-id>
   aletha evidence page
+  aletha evidence comment --page-url <url> --sha <commit> --pr <number>
   aletha evidence audit [<issue>] [--allow-hosted-transcripts]`;
 
 /** The refusal off a ticket branch; `pattern` is `<branchPrefix><N>-…`. */
@@ -326,7 +328,7 @@ function exitCodeOf(name: string, action: () => number): number {
 }
 
 /**
- * `aletha evidence run|check|rerun|summary|artifacts|page|audit`. `run` takes its arguments verbatim (`passThroughOptions`),
+ * `aletha evidence run|check|rerun|summary|artifacts|page|comment|audit`. `run` takes its arguments verbatim (`passThroughOptions`),
  * so `--` and the command's own flags reach `parseRunArgs`; that needs positional options on every
  * ancestor command. `audit` asks through `invoke`, the bound invocation only program.ts supplies.
  */
@@ -388,5 +390,5 @@ export function evidenceCommand(invoke: EvidenceInvocation): Command {
     .action(() => {
       process.exitCode = exitCodeOf("page", buildEvidencePage);
     });
-  return evidence.addCommand(auditCommand(invoke));
+  return evidence.addCommand(commentCommand()).addCommand(auditCommand(invoke));
 }

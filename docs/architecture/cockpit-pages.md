@@ -83,7 +83,7 @@ rule; `cockpit queue`, the pages and the server's check before an approval all a
     `aletha/feature-map` and what the base requires. A skipped job nobody expects is no gap;
   - a group no row of the default branch's `.aletha/gate.json` is in, whatever it reports: nothing
     judged it, and an unproven group never counts as satisfied. The line names the group and
-    `aletha update`, since the repository repairs that and no pull request can;
+    what to change in that file (`emptyGroupFix`), since no pull request in the queue can repair it;
   - required checks GitHub did not show to the token;
   - a path of `neverAutomaticFiles`, and a change requested at this head.
 - **`neverAutomaticFiles`** is the policy's protected paths today. The list nothing can shorten

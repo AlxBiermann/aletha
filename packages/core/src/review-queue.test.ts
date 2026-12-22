@@ -330,7 +330,7 @@ describe("whether the evidence is enough", () => {
       })[0];
     const others = GREEN.filter(({ name }) => name !== "aletha/evidence");
     const why =
-      "no row of .aletha/gate.json on the default branch is in the group evidence; run aletha update there";
+      'no row of .aletha/gate.json on the default branch is in the group evidence; add the row `{ "id": "evidence", "use": "aletha/evidence", "group": "evidence" }`';
     for (const conclusion of ["neutral", "failure"] as const) {
       const item = one([...others, { name: "aletha/evidence", conclusion, counts: null }]);
       expect(item?.missing).toEqual([`aletha/evidence judged nothing: ${why}`]);

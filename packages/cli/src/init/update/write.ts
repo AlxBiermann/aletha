@@ -8,11 +8,12 @@ import {
 import type { InstalledEntry } from "@aletha/core";
 // A JSON import, as in `program.ts`: the promoted bundle inlines it.
 import packageJson from "../../../package.json" with { type: "json" };
-import { GENERATOR, installSkill } from "../../verify-skill/index.ts";
+import { TRACKED_SKILLS, installSkill, skillPath } from "../../verify-skill/index.ts";
 import { createFile, inspect, replaceFile } from "../setup/files.ts";
 import { hashOf } from "../setup/installed.ts";
-import { GENERATOR_PATH } from "../setup/plan.ts";
+import { trackedSkillOf } from "../setup/plan.ts";
 import { POLICY_PATH } from "../setup/render.ts";
+import { missingGroupLines, unrecordedLines } from "./open-steps.ts";
 import type { UpdatePlan, UpdateResult } from "./plan.ts";
 import type { PathState } from "./states.ts";
 
@@ -25,9 +26,7 @@ type Write = PathState & {
 const isWrite = (item: PathState): item is Write =>
   item.rendered !== null && (item.state === "will be replaced" || item.state === "will be created");
 
-const inGenerator = (path: string): boolean => path.startsWith(`${GENERATOR_PATH}/`);
-
-/** The text of a rendering; the generator skill's template files are Markdown, so UTF-8 as read. */
+/** The text of a rendering; a skill's template files are Markdown, so UTF-8 as read. */
 const textOf = (bytes: string | Uint8Array): string =>
   typeof bytes === "string" ? bytes : new TextDecoder().decode(bytes);
 
@@ -60,15 +59,21 @@ function manifestAfter({ installed, inputs, states }: UpdatePlan): string {
 }
 
 /**
- * The generator file whose write copies the whole skill with `installSkill`, as `init` does
- * when the skill's folder is absent and every file of it is new; null when each file is written
- * on its own.
+ * Per tracked skill whose folder is absent and whose every file is new, the file whose write copies
+ * the whole skill with `installSkill`, as `init` does; the files of any other skill are written on
+ * their own.
  */
-function wholeGenerator(root: string, states: readonly PathState[]): string | null {
-  const files = states.filter((item) => inGenerator(item.path));
-  const allNew = files.length > 0 && files.every((item) => item.state === "will be created");
-  if (!allNew || inspect(root, GENERATOR_PATH).kind !== "absent") return null;
-  return files[0]?.path ?? null;
+function wholeSkills(root: string, states: readonly PathState[]): ReadonlyMap<string, string> {
+  const whole = new Map<string, string>();
+  for (const skill of TRACKED_SKILLS.map(skillPath)) {
+    const files = states.filter(({ path }) => trackedSkillOf(path) === skill);
+    const [first] = files;
+    const allNew = files.every(({ state }) => state === "will be created");
+    if (first !== undefined && allNew && inspect(root, skill).kind === "absent") {
+      whole.set(skill, first.path);
+    }
+  }
+  return whole;
 }
 
 /**
@@ -86,15 +91,17 @@ function changedSinceRead(root: string, path: string, present: string | null): s
 /**
  * Writes `item` once its path is still what was read: replaced without following a link, created
  * exclusively, so an entry put there in between is never overwritten or written through. Inside a
- * skill copied whole, only `whole` writes. Returns the refusal, null when done; a file system
+ * skill copied whole, only its file in `whole` writes. Returns the refusal, null when done; a file system
  * error throws.
  */
-function write(root: string, item: Write, whole: string | null): string | null {
-  if (whole !== null && inGenerator(item.path)) {
-    if (item.path !== whole) return null;
-    const changed = changedSinceRead(root, GENERATOR_PATH, null);
+function write(root: string, item: Write, whole: ReadonlyMap<string, string>): string | null {
+  const name = TRACKED_SKILLS.find((skill) => skillPath(skill) === trackedSkillOf(item.path));
+  const first = name === undefined ? undefined : whole.get(skillPath(name));
+  if (name !== undefined && first !== undefined) {
+    if (item.path !== first) return null;
+    const changed = changedSinceRead(root, skillPath(name), null);
     if (changed !== null) return changed;
-    const result = installSkill(root, GENERATOR);
+    const result = installSkill(root, name);
     return result.ok ? null : result.refusal;
   }
   const changed = changedSinceRead(root, item.path, item.present);
@@ -122,8 +129,9 @@ function attempt(path: string, run: () => string | null): string | null {
 function keptLines(root: string, item: PathState): string[] {
   const { path, state, rendered, present } = item;
   if (state === "deleted locally") {
-    const keptSkill = inGenerator(path) && inspect(root, GENERATOR_PATH).kind !== "absent";
-    const how = keptSkill ? ` with the whole skill, once ${GENERATOR_PATH} is moved away` : "";
+    const skill = trackedSkillOf(path);
+    const keptSkill = skill !== null && inspect(root, skill).kind !== "absent";
+    const how = keptSkill ? ` with the whole skill, once ${skill} is moved away` : "";
     return [`deleted locally: ${path}: aletha init creates it again${how}`];
   }
   const line = `${state}: ${path}`;
@@ -206,7 +214,7 @@ export function writeUpdate(plan: UpdatePlan): UpdateResult {
   const { root, states } = plan;
   const manifest = manifestAfter(plan);
   const total = states.filter(isWrite).length + (plan.installed?.text === manifest ? 0 : 1);
-  const whole = wholeGenerator(root, states);
+  const whole = wholeSkills(root, states);
   const out: string[] = [];
   const written: string[] = [];
   for (const item of states) {
@@ -224,6 +232,7 @@ export function writeUpdate(plan: UpdatePlan): UpdateResult {
   if ("failure" in result) return stopped(out, result.failure, written.length, total);
   if (result.change !== "kept") written.push(INSTALLED_PATH);
   out.push(`${result.change}: ${INSTALLED_PATH}`);
+  out.push(...unrecordedLines(plan), ...missingGroupLines(plan));
   out.push(...protectedLine(root, written), ...closingLines(states, written));
   return { code: 0, out, err: [] };
 }

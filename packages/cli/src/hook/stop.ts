@@ -29,6 +29,7 @@ import {
   unfinishedNote,
 } from "./reason.ts";
 import { localSides } from "./local.ts";
+import { answersReminder, reminder } from "./reflect.ts";
 import { recordRound } from "./rounds.ts";
 import { isFileError, readRecord, readStopState, saveStopState } from "./state.ts";
 import { recordUsage } from "./usage.ts";
@@ -103,7 +104,7 @@ interface Steps {
 type Outcome =
   | { readonly kind: "pass" }
   | { readonly kind: "untouched"; readonly issue: number }
-  | { readonly kind: "green" }
+  | { readonly kind: "green"; readonly reflectAfter: number | undefined }
   | {
       readonly kind: "red";
       readonly report: string;
@@ -171,11 +172,17 @@ function policyOf(sides: Sides): Policy {
   );
 }
 
+/** `stop.reflect.afterMinutes` of the gate config; undefined when no session is asked to reflect. */
+function reflectionAge(stop: GateConfig["stop"]): number | undefined {
+  return stop?.reflect?.afterMinutes;
+}
+
 /**
  * What the hook takes from the gate config before the checks run: the steps after a red gate of
  * issue `issue` (the config's `stop.next`, `stop.handoff` and `stop.rounds`, else `ticketNext`,
  * `ticketHandoff` and the default rounds) and, with `stop.skip`, the checks the stop gate runs
- * (`only`: every check but those). The config is read as `gate run` reads it (`readGateConfig`,
+ * (`only`: every check but those), and with `stop.reflect` the age in minutes from which a green
+ * session is asked to reflect (`reflectAfter`). The config is read as `gate run` reads it (`readGateConfig`,
  * from the state's folder, the judge's directory; `configPath` undefined: `.aletha/gate.json`);
  * one it refuses has none of them here, and `runGate` reports why. The default texts name the
  * blocked marker as it is in the state's folder.
@@ -195,8 +202,13 @@ function ticketPlan(sides: Sides, configPath: string | undefined, issue: number)
     rounds: stopRounds({ stop }),
   };
   const skip = stop?.skip;
-  if (config === undefined || skip === undefined) return { steps };
-  return { steps, only: config.checks.map(({ id }) => id).filter((id) => !skip.includes(id)) };
+  const reflectAfter = reflectionAge(stop);
+  if (config === undefined || skip === undefined) return { steps, reflectAfter };
+  return {
+    steps,
+    reflectAfter,
+    only: config.checks.map(({ id }) => id).filter((id) => !skip.includes(id)),
+  };
 }
 
 /**
@@ -213,7 +225,7 @@ async function gateOutcome(
   runner: GateRunner,
 ): Promise<Outcome> {
   const config = sides.local ? undefined : (options.config ?? GATE_CONFIG_PATH);
-  const { steps, only } = ticketPlan(sides, config, issue);
+  const { steps, only, reflectAfter } = ticketPlan(sides, config, issue);
   const selected = {
     ...(options.base === undefined ? {} : { base: options.base }),
     ...(only === undefined ? {} : { only }),
@@ -221,7 +233,7 @@ async function gateOutcome(
   const env = options.env ?? process.env;
   try {
     const gate = await runner(config, { cwd: sides.tree, env, changed: true, ...selected });
-    if (gate.green) return { kind: "green" };
+    if (gate.green) return { kind: "green", reflectAfter };
     if (gate.outOfBudget !== undefined) return { kind: "unfinished", checks: gate.outOfBudget };
     return { kind: "red", report: gate.report, steps, red: gate.red };
   } catch (error) {
@@ -401,6 +413,20 @@ function localStop(options: StopHookOptions): { local: Sides | undefined } | { s
   return { local: { tree: found.tree, state: found.folder, local: true } };
 }
 
+/**
+ * What the harness is told: `verdict`, but for the one green stop of a long session that is asked
+ * to reflect (`reminder`). The loop guard and the rounds file see that stop as the green it is.
+ */
+function answered(
+  verdict: StopVerdict,
+  outcome: Outcome,
+  { state, session }: { readonly state: string; readonly session: string | undefined },
+): StopVerdict {
+  if (outcome.kind !== "green" || outcome.reflectAfter === undefined) return verdict;
+  const reason = reminder(state, session, outcome.reflectAfter);
+  return reason === null ? verdict : { block: true, reason };
+}
+
 /** The ticket's usage recorded under `root` (`recordUsage`): its stderr note; "" off a ticket. */
 function usageNote(options: StopHookOptions, root: string, ticket: UsageTicket | null): string {
   if (ticket === null) return "";
@@ -418,8 +444,9 @@ function usageNote(options: StopHookOptions, root: string, ticket: UsageTicket |
  * (no round counted, none cleared). On a ticket branch the session's token usage is appended to
  * the ticket's usage file too (`recordUsage`, #635), whatever the verdict, and a stop the gate
  * judged green or red adds its line to the ticket's rounds file after the guard's state is saved
- * (`recordRound`, #865). Never rejects: any failure becomes a red report that the loop guard
- * releases after its hand-over round, like a red gate. With `--local` (`options.local`) a session
+ * (`recordRound`, #865). A green session older than the gate config's `stop.reflect` is answered
+ * once with a reminder to reflect (`reminder`, #1206). Never rejects: any failure becomes a red
+ * report that the loop guard releases after its hand-over round, like a red gate. With `--local` (`options.local`) a session
  * outside a repository with a local folder in use ends silently before anything is read
  * (`localSides`), and one where that cannot be told ends with a note; otherwise the policy, the
  * gate config, the guard's state, the blocked marker, the usage and the rounds are the local
@@ -433,10 +460,11 @@ export async function stopHook(
   const allow = codec.render({ block: false });
   const side = localStop(options);
   if ("stderr" in side) return { stdout: allow, stderr: side.stderr };
-  const stop = codec.parse(options.stdin);
-  if (stop.aborted === true) return { stdout: allow, stderr: endLoop(options, side.local) };
-  const { sides, outcome, ticket } = await locate(options, runner, stop.session, side.local);
+  const input = codec.parse(options.stdin);
+  if (input.aborted === true) return { stdout: allow, stderr: endLoop(options, side.local) };
+  const { sides, outcome, ticket } = await locate(options, runner, input.session, side.local);
   const root = sides.state;
+  const stop = answersReminder(root, input.session) ? { ...input, active: false } : input;
   const usage = usageNote(options, root, ticket);
   const note = unguardedNote(outcome);
   if (note !== null) return { stdout: allow, stderr: `${usage}${note}` };
@@ -457,5 +485,6 @@ export async function stopHook(
           decision,
           verdict,
         });
-  return { stdout: codec.render(verdict), stderr: `${usage}${stderr}${round}` };
+  const shown = answered(verdict, outcome, { state: root, session: stop.session });
+  return { stdout: codec.render(shown), stderr: `${usage}${stderr}${round}` };
 }

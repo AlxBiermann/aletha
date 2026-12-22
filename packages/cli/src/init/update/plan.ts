@@ -1,4 +1,5 @@
 import {
+  GATE_CONFIG_PATH,
   INSTALLED_PATH,
   InstalledError,
   detectRepo,
@@ -10,12 +11,11 @@ import type { InstalledManifest } from "@aletha/core";
 // A JSON import, as in `program.ts`: the promoted bundle inlines the version it pins.
 import packageJson from "../../../package.json" with { type: "json" };
 import { readRepoFacts } from "../detect.ts";
-import { inspect, subfolders } from "../setup/files.ts";
+import { SKILLS, inspect, verifySkills } from "../setup/files.ts";
 import { pinnedCli, resolveInputs } from "../setup/inputs.ts";
 import type { InitInputs, InitOptions } from "../setup/inputs.ts";
-import { policyProblems } from "../setup/plan.ts";
+import { gateConfigProblems, policyProblems } from "../setup/plan.ts";
 import { POLICY_PATH, REPO_UNKNOWN } from "../setup/render.ts";
-import { SKILLS, VERIFY_SKILL } from "../setup/steps.ts";
 import { pathStates } from "./states.ts";
 import type { PathState } from "./states.ts";
 
@@ -138,12 +138,10 @@ function inputsFor(
 
 /** One line per `verify-*` skill: written for the repository, so never rendered from a template. */
 function verifySkillLines(root: string, cli: string): string[] {
-  return subfolders(root, SKILLS)
-    .filter((name) => VERIFY_SKILL.test(name))
-    .map(
-      (name) =>
-        `not updated: ${SKILLS}/${name}: written by the create-verification-skill skill for this repository, not copied from a template; to regenerate it run that skill, then ${cli} verify lint ${SKILLS}/${name} --require-verified`,
-    );
+  return verifySkills(root).map(
+    (name) =>
+      `not updated: ${SKILLS}/${name}: written by the create-verification-skill skill for this repository, not copied from a template; to regenerate it run that skill, then ${cli} verify lint ${SKILLS}/${name} --require-verified`,
+  );
 }
 
 /**
@@ -161,10 +159,18 @@ function policyRepo(root: string, inputs: InitInputs): string | readonly string[
   return repo ?? [`${POLICY_PATH}: ${REPO_UNKNOWN}`];
 }
 
+/** The lines `init` refuses the gate config with, when it is one `update` keeps and has to read. */
+function keptGateProblems(root: string, inputs: InitInputs, states: readonly PathState[]) {
+  const kept = states.some(
+    ({ path, state }) => path === GATE_CONFIG_PATH && state === "changed locally",
+  );
+  return kept ? gateConfigProblems(root, inputs) : [];
+}
+
 /**
  * Each path's state for `inputs`, or the lines that refuse the run: the paths' own refusals, then
- * those of a policy file that is there and that `init` would refuse (a policy that is no regular
- * file is refused by `pathStates`).
+ * those of a policy file that is there and of a changed gate config that `init` would refuse (one
+ * that is no regular file is refused by `pathStates`).
  */
 function statesFor(
   root: string,
@@ -174,7 +180,7 @@ function statesFor(
   const checked = pathStates(root, inputs, manifest);
   const policyFile = inspect(root, POLICY_PATH).kind === "file";
   const problems = [
-    ...("problems" in checked ? checked.problems : []),
+    ...("problems" in checked ? checked.problems : keptGateProblems(root, inputs, checked.states)),
     ...(policyFile ? policyProblems(root, inputs) : []),
   ];
   return "problems" in checked || problems.length > 0 ? refused(problems) : checked.states;

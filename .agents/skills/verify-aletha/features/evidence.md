@@ -127,6 +127,15 @@ status: verified
   `<stem>.chapters.json` is missing, a symlink, no regular file, outside the repo, over 25 MiB,
   invalid, or names another video (the file is checked before it is read). The first refusal in
   transcript order wins; nothing is written unless every entry passes.
+- `evidence comment --page-url <url> --sha <commit> --pr <number>` (#1202) writes the one comment on
+  a pull request that links its evidence page; the installed workflow runs it from the default branch
+  in the job `evidence-link` with `GITHUB_TOKEN`, `GITHUB_REPOSITORY`, `GITHUB_RUN_ID` and
+  `GITHUB_SERVER_URL` from the environment. The URL is untrusted: only an artifact of this run in this
+  repository passes, and the comment is built from ids alone. It updates the comment with its marker
+  that `github-actions[bot]` wrote, never another author's; with an empty URL that comment says there
+  is no page for this commit, and without one nothing is written. A refused input or request is one
+  `evidence comment: …` line and exit 1. `packages/cli/src/evidence/comment.test.ts` proves it against
+  a stub `fetch`; it needs GitHub, so it is not driven.
 - `evidence page` (no argument) writes `.aletha/.cache/evidence/<N>/evidence-<N>.html` and
   prints exactly `page: <path>`: one self-contained page with a header (issue,
   `git rev-parse --short HEAD`, the runs without artifacts by id), then per run with artifacts in

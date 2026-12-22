@@ -36,9 +36,7 @@ type ResultCheck = z.infer<typeof checkSchema>;
 const groupSchema = z.strictObject({
   group,
   name: z.string(),
-  conclusion: z.enum(["success", "failure", "neutral"], {
-    error: "must be one of success, failure, neutral",
-  }),
+  conclusion: z.enum(["success", "failure"], { error: "must be one of success, failure" }),
   // The ids of every check the config puts in the group, in file order.
   checks: z.array(id),
   // Those of them the run did not select.

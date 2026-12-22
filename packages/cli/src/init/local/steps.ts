@@ -1,8 +1,7 @@
 import { STOP_HOOK_HARNESSES, localGateConfig, userHookCommands } from "@aletha/core";
 import type { StopHookHarness } from "@aletha/core";
-import { inspect, subfolders } from "../setup/files.ts";
+import { SKILLS, inspect, verifySkills } from "../setup/files.ts";
 import { GENERATOR_PATH } from "../setup/plan.ts";
-import { SKILLS, VERIFY_SKILL } from "../setup/steps.ts";
 import type { LocalPlan } from "./plan.ts";
 
 /** One step: its first line, then the lines printed below it as they are. */
@@ -70,7 +69,7 @@ function trustStep(wired: readonly StopHookHarness[]): Step[] {
   if (!wired.includes("codex")) return [];
   return [
     [
-      "Codex runs a new user hook only once you trust it: open /hooks in Codex and trust the Aletha stop hook.",
+      "Codex runs a new user hook only once you trust it: open /hooks in Codex and trust the Aletha hooks.",
     ],
   ];
 }
@@ -78,7 +77,7 @@ function trustStep(wired: readonly StopHookHarness[]): Step[] {
 /** The `verify-<app>` skill is the generator's to write, into the local folder. */
 function verifyStep(cli: string, folder: string): Step {
   const skills = `${word(folder)}/${SKILLS}`;
-  const [skill] = subfolders(folder, SKILLS).filter((name) => VERIFY_SKILL.test(name));
+  const [skill] = verifySkills(folder);
   const lint = `${cli} verify lint ${skills}/${skill ?? "verify-<app>"} --require-verified`;
   if (skill !== undefined)
     return [`Check that ${skills}/${skill} has a recorded passing run:`, lint];

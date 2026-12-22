@@ -1,0 +1,19 @@
+{
+  "conversation_id": "conv-123",
+  "generation_id": "gen-456",
+  "model": "default",
+  "hook_event_name": "postToolUse",
+  "cursor_version": "3.31.15",
+  "workspace_roots": ["/workspace"],
+  "user_email": null,
+  "transcript_path": null,
+  "tool_name": "Write",
+  "tool_input": {
+    "file_path": "/workspace/src/todo.txt",
+    "content": "a TODO\n"
+  },
+  "tool_output": "{\"success\":true}",
+  "tool_use_id": "abc123",
+  "cwd": "/workspace",
+  "duration": 12
+}

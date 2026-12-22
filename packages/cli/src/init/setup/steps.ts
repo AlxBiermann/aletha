@@ -1,26 +1,35 @@
 import {
+  GATE_CONFIG_PATH,
+  GATE_GROUPS,
   METRICS_WORKFLOW_PATH,
   STOP_HOOK_HARNESSES,
-  hasEditHook,
+  gateGroupName,
   ratchetCommands,
   ratchetDependencies,
   stopHookPath,
 } from "@aletha/core";
 import type { SarifStep } from "@aletha/core";
 import packageJson from "../../../package.json" with { type: "json" };
+import { TRACKED_SKILLS, skillPath } from "../../verify-skill/index.ts";
 import { agentsSection, agentsTextInput } from "./agents-text.ts";
-import { inspect, subfolders } from "./files.ts";
+import { SKILLS, inspect, verifySkills } from "./files.ts";
+import { missingGroups } from "./groups.ts";
 import type { InitInputs } from "./inputs.ts";
-import { CLAUDE_SKILLS_PATH, GENERATOR_PATH, wiresEditHook } from "./plan.ts";
+import { CLAUDE_SKILLS_PATH } from "./plan.ts";
 import type { Action, Note } from "./plan.ts";
-import { AGENTS_PATH, PLUGIN, lintPresets, ratchetSteps } from "./render.ts";
+import {
+  AGENTS_PATH,
+  PLUGIN,
+  hasEditRows,
+  lintPresets,
+  ownPullRequestTemplate,
+  ratchetSteps,
+} from "./render.ts";
 
-export const SKILLS = ".agents/skills";
 const BASELINE = ".aletha/baseline.json";
 const PINNED_PLUGIN = `${PLUGIN}@${packageJson.version}`;
-const CHECK_RUNS = "aletha/guardrails, aletha/evidence and aletha/feature-map";
-/** A folder name that is printed and put into a command: a skill's name, nothing else. */
-export const VERIFY_SKILL = /^verify-[a-z0-9]+(-[a-z0-9]+)*$/;
+/** The check runs `gate publish` creates, and the job that is red on every red static row. */
+const CHECK_RUNS = `${GATE_GROUPS.map(gateGroupName).join(", ")} and aletha/judge`;
 
 /** What the next steps are derived from: the root after the run, the inputs, and what the run did. */
 export interface StepsInput {
@@ -34,7 +43,7 @@ export interface StepsInput {
 type Step = readonly [string, ...string[]];
 
 /** `word` as one word of a POSIX shell command. */
-function quote(word: string): string {
+export function quote(word: string): string {
   return `'${word.replaceAll("'", "'\\''")}'`;
 }
 
@@ -112,7 +121,7 @@ function baselineStep({ root, inputs }: StepsInput): Step[] {
 
 /** The `verify-<app>` skill is the generator skill's to write; the CLI checks what it wrote. */
 function verifyStep({ root, inputs }: StepsInput): Step {
-  const [skill] = subfolders(root, SKILLS).filter((name) => VERIFY_SKILL.test(name));
+  const [skill] = verifySkills(root);
   const lint = `${inputs.cli} verify lint ${SKILLS}/${skill ?? "verify-<app>"} --require-verified`;
   if (skill !== undefined)
     return [`Check that ${SKILLS}/${skill} has a recorded passing run:`, lint];
@@ -138,18 +147,27 @@ function harnessStep({ inputs }: StepsInput): Step[] {
  * `--root .`, so the command renders their toolchain steps as `init` would have written them.
  */
 function workflowStep({ inputs }: StepsInput): Step {
-  const { cli, javascript, detection } = inputs;
+  const { cli, javascript, browsers, detection } = inputs;
   if (detection.ci.value === "github-actions") {
     return [
       `Once .github/workflows/aletha.yml is on the default branch, make ${CHECK_RUNS} required checks in the branch ruleset.`,
     ];
   }
   const installWords = javascript === null ? "" : ` --install ${quote(javascript.install)}`;
+  const browserWords = browsers === null ? "" : ` --browsers ${quote(browsers)}`;
   const rootWords = detection.buildTools.length === 0 ? "" : " --root .";
   return [
     `No GitHub Actions workflow was found, so none was written. The required checks ${CHECK_RUNS} need this workflow as .github/workflows/aletha.yml:`,
-    `${cli} gate workflow --cli ${quote(cli)}${installWords}${rootWords}`,
+    `${cli} gate workflow --cli ${quote(cli)}${installWords}${browserWords}${rootWords}`,
   ];
+}
+
+/** One step per published group without a check: what to change in the gate config `init` kept. */
+function groupSteps({ root }: StepsInput): Step[] {
+  return missingGroups(root).map(({ group, fix }) => [
+    `No check of ${GATE_CONFIG_PATH} is in the group ${group}, so ${gateGroupName(group)} fails on every pull request. init keeps your file; under its checks:`,
+    fix,
+  ]);
 }
 
 /** The daily metrics run, on GitHub Actions only: `init` writes no second workflow by itself. */
@@ -183,7 +201,7 @@ function rivalsStep({ inputs }: StepsInput): Step[] {
   ];
 }
 
-function noteSteps({ inputs, notes }: StepsInput): Step[] {
+function noteSteps({ root, inputs, notes }: StepsInput): Step[] {
   const steps: Step[] = [];
   if (notes.includes("agents-kept")) {
     steps.push([
@@ -196,10 +214,17 @@ function noteSteps({ inputs, notes }: StepsInput): Step[] {
     ]);
   }
   if (notes.includes("claude-skills-kept")) {
-    const name = GENERATOR_PATH.slice(SKILLS.length + 1);
     steps.push([
       `${CLAUDE_SKILLS_PATH} is a folder of your own and was not touched; Claude Code reads skills only from it. Link each skill under ${SKILLS} there, starting with:`,
-      `ln -s ../../${GENERATOR_PATH} ${CLAUDE_SKILLS_PATH}/${name}`,
+      ...TRACKED_SKILLS.map(
+        (name) => `ln -s ../../${skillPath(name)} ${CLAUDE_SKILLS_PATH}/${name}`,
+      ),
+    ]);
+  }
+  if (notes.includes("pr-template-kept")) {
+    steps.push([
+      `${ownPullRequestTemplate(root) ?? "The pull-request template"} is yours and was not touched. Have it ask for the proofs, the output of:`,
+      `${inputs.cli} evidence summary`,
     ]);
   }
   return steps;
@@ -226,18 +251,14 @@ function gateStep({ inputs }: StepsInput): Step {
 }
 
 /**
- * One line per wired harness, after the paths: which hooks its file holds. A harness without an
- * edit hook (Cursor, Codex) says that per-edit feedback is not wired for it; on a root without
+ * One line per wired harness, after the paths: which hooks its file holds. On a root without
  * `package.json` no gate row takes edited files, so no harness gets the edit hook.
  */
 export function hookLines(inputs: InitInputs): string[] {
   return inputs.harnesses.map((harness) => {
     const path = stopHookPath(harness);
-    if (wiresEditHook(harness, inputs)) return `hooks: ${harness}: stop and edit hook in ${path}`;
-    const why = hasEditHook(harness)
-      ? "no edit hook: no row of the gate takes edited files"
-      : `per-edit feedback is not wired for ${harness}`;
-    return `hooks: ${harness}: stop hook in ${path}; ${why}`;
+    if (hasEditRows(inputs)) return `hooks: ${harness}: stop and edit hook in ${path}`;
+    return `hooks: ${harness}: stop hook in ${path}; no edit hook: no row of the gate takes edited files`;
   });
 }
 
@@ -251,6 +272,7 @@ export function nextSteps(input: StepsInput): string[] {
     verifyStep(input),
     ...harnessStep(input),
     workflowStep(input),
+    ...groupSteps(input),
     ...metricsStep(input),
     ...rivalsStep(input),
     ...noteSteps(input),
