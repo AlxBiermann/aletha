@@ -6,7 +6,7 @@
     <title>The gate: Aletha docs</title>
     <meta
       name="description"
-      content="The 18 checks of .aletha/gate.json, their two phases, the stop hook with its three rounds, and the same gate before every push and in CI, where the default branch judges the pull request."
+      content="The 19 checks of .aletha/gate.json, their two phases, the stop hook with its three rounds, and the same gate before every push and in CI, where the default branch judges the pull request."
     />
     <meta name="theme-color" content="#000000" />
     <link
@@ -47,7 +47,7 @@
           <h2>Start</h2>
           <ul>
             <li><a href="what-is.html">What Aletha is</a></li>
-            <li><a href="install.html">Install (pre-release)</a></li>
+            <li><a href="install.html">Install</a></li>
             <li>
               <a href="first-day.html">First day with <code>aletha init</code></a>
             </li>
@@ -75,7 +75,7 @@
       <nav class="toc" aria-labelledby="toc-title" data-toc>
         <h2 id="toc-title">On this page</h2>
         <ol>
-          <li><a href="#checks">The 18 checks</a></li>
+          <li><a href="#checks">The 19 checks</a></li>
           <li><a href="#phases">Two phases</a></li>
           <li><a href="#stop-hook">The stop hook</a></li>
           <li><a href="#everywhere">Same gate, four places</a></li>
@@ -100,7 +100,7 @@
         </header>
 
         <section class="dsec" id="checks" aria-labelledby="checks-title">
-          <h2 id="checks-title">The 18 checks</h2>
+          <h2 id="checks-title">The 19 checks</h2>
           <p>In the order they run in this repository's <code>.aletha/gate.json</code>.</p>
           <div class="table-wrap">
             <table class="dtable">
@@ -245,12 +245,20 @@
                 <tr>
                   <td data-label="Check"><code>evidence</code></td>
                   <td data-label="What it checks">
-                    Every proof criterion has a captured, current proof; the frozen criteria and
-                    <code>summary.md</code> are valid.
+                    Every captured proof is valid and current for the change (built-in
+                    <code>aletha/evidence</code>).
                   </td>
                   <td data-label="Why">
                     Done means proven. See <a href="evidence.html">Evidence</a>.
                   </td>
+                </tr>
+                <tr>
+                  <td data-label="Check"><code>proof-rules</code></td>
+                  <td data-label="What it checks">
+                    This repository's own rules on top: no proof runs the test suite, and the frozen
+                    criteria and <code>summary.md</code> are valid.
+                  </td>
+                  <td data-label="Why">The suite runs once, and the owner reads one summary.</td>
                 </tr>
                 <tr>
                   <td data-label="Check"><code>review</code></td>
@@ -279,7 +287,7 @@
             <dt><code>static</code></dt>
             <dd>
               Reads the judged tree as data and starts pinned tools; the only code of the tree that
-              may load is protected config. 17 of the 18 checks.
+              may load is protected config. 18 of the 19 checks.
             </dd>
             <dt><code>exec</code></dt>
             <dd>
@@ -409,7 +417,7 @@
                 <tr>
                   <td data-label="Where">Pre-push hook</td>
                   <td data-label="What runs">
-                    <code>pnpm gate</code>, all 18 checks (<code>.githooks/pre-push</code>)
+                    <code>pnpm gate</code>, all 19 checks (<code>.githooks/pre-push</code>)
                   </td>
                   <td data-label="What it stops">
                     a push on a red gate, and any push to <code>main</code>
@@ -577,7 +585,7 @@
             In this repository <code>pnpm gate</code> starts the launcher
             <code>tools/gate/launch.mjs</code>, and the stop hooks run
             <code>aletha hook stop</code> from the vendored bundle
-            <code>tools/vendor/aletha.mjs</code>. No package is published yet; see
+            <code>tools/vendor/aletha.mjs</code>. Another repository runs the npm package; see
             <a href="install.html">Install</a>.
           </p>
           <h3>Next</h3>
@@ -594,7 +602,7 @@
     </div>
 
     <footer class="foot">
-      <span>Aletha, pre-release</span>
+      <span>Aletha, early release</span>
       <nav aria-label="Footer">
         <a href="index.html">Home</a>
         <a href="https://github.com/AlxBiermann/aletha">GitHub</a>

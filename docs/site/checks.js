@@ -1,5 +1,6 @@
-// The 18 check ids of this repository's `.aletha/gate.json`, in file order. The stop hook leaves
-// `test` out; in the example run `evidence` is the red one.
+// 18 of the 19 check ids of this repository's `.aletha/gate.json`, in file order: the board of three
+// columns leaves out `proof-rules`. The stop hook leaves `test` out; in the example run `evidence`
+// is the red one.
 export const CHECKS = [
   "format",
   "lint",
