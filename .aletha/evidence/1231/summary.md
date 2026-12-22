@@ -10,7 +10,7 @@ You asked for the open parts of the guardrails and the correction loop that a us
 - The gate has the built-in check `aletha/rule-table`; `init` plans it with the table, `update` names it as missing where the table is there without it.
 - A new `AGENTS.md` says how to work with the rules; an existing one is never touched.
 - `aletha correct session --opt-in` keeps what the person typed and the answer before it, replaces secrets of a known shape, and writes a file only you can read.
-- `aletha correct propose` names `correct table --write` where the table is in use.
+- `aletha correct propose` names `correct table --write` where the table is in use; the PRD's status table has G-1, L-3 and L-4 as built.
 
 ## After merge
 
@@ -25,7 +25,7 @@ none
 - "Enforced" means that the named check, job, hook or file exists, not that it tests the rule.
 - A repository set up by an older version whose own `AGENTS.md` differs needs one more `aletha update` after adding a gate row by hand, because the text names the rows.
 - This repository's own table and its check stay as they are; the docs say what moving them needs.
-- `tools/lib/bundle-callers.test.mjs` and `docs/site/cli.html` are protected, so this pull request waits for you.
+- `tools/lib/bundle-callers.test.mjs`, `docs/prd.md` and `docs/site/cli.html` are protected, so this pull request waits for you.
 - Reviewed under the two-pass rule for batches (orchestrator's decision of 2026-12-22): one full review, then only the changes since.
 
 ## Untested until merge

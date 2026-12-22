@@ -1,0 +1,23 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "plugins": ["@stryker-mutator/vitest-runner"],
+  "testRunner": "vitest",
+  "vitest": { "configFile": "vitest.config.ts", "dir": "packages/core/src" },
+  "mutate": ["packages/core/src/**/*.ts", "!packages/core/src/**/*.test.ts"],
+  "coverageAnalysis": "perTest",
+  "ignoreStatic": true,
+  "reporters": ["json", "clear-text"],
+  "clearTextReporter": { "allowColor": false, "reportTests": false, "reportMutants": false },
+  "jsonReporter": { "fileName": ".aletha/.cache/mutation/report.json" },
+  "tempDirName": ".aletha/.cache/mutation/sandbox",
+  "cleanTempDir": "always",
+  "ignorePatterns": [
+    "**",
+    "!packages/core/**",
+    "!fixtures/level/**",
+    "!vitest.config.ts",
+    "!package.json",
+    "!tsconfig.base.json",
+    "node_modules"
+  ]
+}
