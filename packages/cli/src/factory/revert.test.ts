@@ -1,69 +1,20 @@
-import { writeFileSync } from "node:fs";
-import { join } from "node:path";
 import { auditText, changeRows, parseAuditLog } from "@aletha/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { readFirstParentLog } from "../metrics/index.ts";
-import { factoryRepo, factoryScene, githubStub, initScratchGit } from "../testing/index.ts";
+import { factoryMainLine, factoryRepo, factoryScene, githubStub } from "../testing/index.ts";
 import { reported } from "./config.ts";
 import { runRevert } from "./revert.ts";
 import type { RevertOptions } from "./revert.ts";
 
-const { removeScenes, scene, tempDir } = factoryScene;
-const { commitFiles, gitAtTime } = factoryRepo;
+const { removeScenes } = factoryScene;
+const { commitFiles } = factoryRepo;
+const { RESULT, mainLine, measured } = factoryMainLine;
 const { greenChecks, stubPull } = githubStub;
 afterEach(removeScenes);
 
-const RESULT = "result.json";
 const LOG = "audit/2026-12.jsonl";
 
-type Scene = ReturnType<typeof scene>;
-
-/** A scene with a bare remote; `land` merges one more change, as pull request #30, on both. */
-function mainLine(files: Record<string, string> = { "src/part-1.ts": "broken\n" }) {
-  const run = scene({ changes: 3, snapshot: null });
-  const remote = tempDir();
-  const git = (cwd: string, ...args: string[]) =>
-    gitAtTime(args, { cwd, env: run.env, at: run.context.now() });
-  initScratchGit({ cwd: remote, env: run.env, bare: true, quiet: true, branch: "main" });
-  git(run.cwd, "remote", "add", "origin", remote);
-  const green = run.github.tip;
-  run.github.statuses.set(green, [{ context: "aletha/main-line", state: "success" }]);
-  const land = (subject: string, change: Record<string, string>) => {
-    const commit = commitFiles([subject], change, { ...run, at: run.context.now() });
-    git(run.cwd, "push", "-q", "origin", "main");
-    run.github.tip = commit;
-    return commit;
-  };
-  const commit = land("Break the shop (#30)", files);
-  run.github.add(stubPull(30, { state: "MERGED", mergeCommit: commit, issues: [12] }));
-  // GitHub's squash: the branch's tree as one commit on the main line, in the caller's words.
-  run.github.onMerge = (pull, title, message) => {
-    const work = tempDir();
-    git(work, "clone", "-q", remote, ".");
-    git(work, "merge", "-q", "--squash", `origin/${pull.headRef}`);
-    git(work, "commit", "-q", "-m", title, "-m", message);
-    git(work, "push", "-q", "origin", "main");
-    return git(work, "rev-parse", "HEAD");
-  };
-  // The stub learns the head from the remote, as GitHub does.
-  const { fetch } = run.context;
-  run.context.fetch = (url, init) => {
-    for (const pull of run.github.pulls.values()) {
-      if (pull.state !== "OPEN" || !pull.headRef.startsWith("aletha/")) continue;
-      pull.head = git(remote, "rev-parse", `refs/heads/${pull.headRef}`);
-    }
-    return fetch(url, init);
-  };
-  return { ...run, git, remote, green, commit, land };
-}
 type MainLine = ReturnType<typeof mainLine>;
-
-function measured(run: Scene, commit: string, runs = ["fail", "fail"], redSince = "09:58:00.000") {
-  const steps = [{ id: "drive:cart", runs }];
-  const since = runs[0] === "fail" ? `2026-12-22T${redSince}Z` : null;
-  const result = { schema: 1, run: "local", commit, redSince: since, steps };
-  writeFileSync(join(run.cwd, RESULT), JSON.stringify(result));
-}
 
 const revert = (run: MainLine, options: Partial<RevertOptions> = {}) =>
   reported(run.context, () =>
@@ -253,9 +204,11 @@ describe("hands over", () => {
     const before = [...run.github.writes];
     expect(await revert(run)).toBe(1);
     expect(run.github.writes).toEqual(before);
-    expect(run.err.at(-1)).toBe(
-      `a person looks at the pull request from ${branch(run)} and merges or closes it`,
-    );
+    expect(run.err.at(-2)).toContain(`look at the pull request from ${branch(run)} and merge or`);
+    // Whoever closed the issue too early, or a run that was cut off: the next one opens it again.
+    run.github.issues.splice(0);
+    expect(await revert(run)).toBe(1);
+    expect(run.github.issues.map(({ labels }) => labels)).toEqual([["main-red"]]);
   });
 
   it("a migration, a flake and a run without a result file, before anything is pushed", async () => {
@@ -284,13 +237,31 @@ describe("hands over", () => {
     expect(body).toContain(`- #30 ${run.commit}\n- #31 ${commit}\n`);
   });
 
-  it("nothing while the audit log cannot be written", async () => {
+  it("a main line that is still red after the revert, at the revert and at a later merge", async () => {
     const run = mainLine();
     measured(run, run.commit);
-    run.github.faults.set(`PUT contents/${LOG}`, () => ({ status: 403, json: { message: "no" } }));
-    expect(await revert(run)).toBe(1);
+    expect(await revert(run)).toBe(0);
+    const reverted = run.github.tip;
+    run.git(run.cwd, "pull", "-q", "--ff-only", "origin", "main");
+    const later = run.land("Later (#40)", { "src/other.ts": "export {};\n" });
+    for (const commit of [reverted, later]) {
+      run.github.issues.splice(0);
+      measured(run, commit);
+      expect(await revert(run, { commit })).toBe(1);
+      expect(run.github.issues[0]?.body).toContain("the main line is still red after");
+    }
+  });
+
+  it("only by the default branch's own rules: off there is off, whatever is checked out", async () => {
+    const run = mainLine();
+    const on = run.git(run.cwd, "rev-parse", "HEAD");
+    const off = JSON.stringify({ schema: 1, automations: {} });
+    run.land("Switch it off (#41)", { ".aletha/automations.json": off });
+    run.git(run.cwd, "checkout", "-q", on);
+    measured(run, run.commit);
+    expect(await revert(run)).toBe(0);
     expect(run.github.writes).toEqual([]);
-    expect(run.git(run.remote, "branch", "--list", "aletha/*")).toBe("");
+    expect(run.out).toEqual(["revert is not on at the default branch: nothing was done"]);
   });
 });
 

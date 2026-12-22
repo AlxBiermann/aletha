@@ -12,7 +12,7 @@ export interface Rules {
   readonly automations: Automations | null;
   readonly read: LevelRead;
   /** The open issue of the watch, null for none. */
-  readonly demotionIssue: number | null;
+  readonly demotionIssue: number | "unread" | null;
   readonly on: string;
 }
 
@@ -30,8 +30,9 @@ export async function judgePull(
   number: number,
 ): Promise<JudgedPull> {
   const { pull, branch, tip } = await readPull(target, number);
-  // Another base is refused by itself; its files are not the default branch's to compare.
-  const files = pull.base === branch ? await changedFiles(target, tip, pull) : [];
+  // Another base or a fork is refused by itself; nobody has to compare its files.
+  const own = pull.base === branch && !pull.crossRepository;
+  const files = own ? await changedFiles(target, tip, pull) : [];
   const decision = mergeDecision({
     ...rules,
     level: read.level,

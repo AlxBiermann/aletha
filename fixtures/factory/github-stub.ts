@@ -50,7 +50,7 @@ export interface StubAnswer {
   readonly json: unknown;
 }
 
-interface Body {
+export interface Body {
   readonly [key: string]: unknown;
   readonly query?: string;
   readonly variables?: Readonly<Record<string, unknown>>;
@@ -145,10 +145,14 @@ export class GithubStub {
   readonly statuses = new Map<string, { context: string; state: string }[]>();
   /** The files of the branch `aletha/audit`; null before the branch exists. */
   audit: Map<string, string> | null = new Map();
+  /** What `GET /git/commits` says of a merge; `onMerge` may set it for a merge onto another tip. */
+  readonly landed = new Map<string, { parent: string; message: string }>();
   /** Every call that changes something but the audit log, in order. */
   readonly writes: string[] = [];
   /** Answers instead of the stub, by `<METHOD> <path after the repository>` or `<mutation>`. */
   readonly faults = new Map<string, () => StubAnswer | null>();
+  /** Looks at every call first; `undefined` lets the stub answer, null breaks the connection. */
+  intercept: (name: string, body: Body) => StubAnswer | null | undefined = () => undefined;
   /** Makes the merge commit; default: one in memory. */
   onMerge: (pull: StubPull, title: string, message: string) => string = (pull) =>
     stubSha(`merge of ${pull.head}`);
@@ -183,6 +187,8 @@ export class GithubStub {
     const body = text === null ? {} : (JSON.parse(text) as Body);
     const path = url.pathname.replace(`/repos/${this.repo}`, "").replace(/^\//, "");
     const name = body.query === undefined ? `${method} ${path}` : this.#operation(body.query);
+    const caught = this.intercept(name, body);
+    if (caught !== undefined) return caught;
     const fault = this.faults.get(name);
     if (fault !== undefined) return fault();
     if (body.query !== undefined) return this.#graphql(name, body.variables ?? {});
@@ -214,16 +220,25 @@ export class GithubStub {
   }
 
   #rest(method: string, path: string, url: URL, body: Body): StubAnswer {
+    if (method === "GET" && path.startsWith("git/commits/")) {
+      const { parent, message } = this.landed.get(path.slice(-40)) ?? { parent: "", message: "" };
+      return ok({ message, parents: parent === "" ? [] : [{ sha: parent }] });
+    }
     if (path.startsWith("contents/") || path.startsWith("git/")) {
       return this.#audit(method, path, body);
     }
     const [kind = "", first = "", second = ""] = path.split("/");
+    if (kind === "pulls" && method === "GET") {
+      const ref = url.searchParams.get("head")?.split(":")[1];
+      return ok([...this.pulls.values()].filter((pull) => pull.headRef === ref));
+    }
     if (kind === "pulls") return this.#pulls(method, Number(first), body);
     if (kind === "issues") return this.#issues(method, Number(first), second, url, body);
     if (kind === "compare") {
       const head = first.split("...")[1];
       const pull = [...this.pulls.values()].find((candidate) => candidate.head === head);
-      return ok({ files: pull?.files ?? [] });
+      const status = head === this.tip ? "identical" : pull === undefined ? "diverged" : "ahead";
+      return ok({ status, files: pull?.files ?? [] });
     }
     if (kind === "commits") return ok({ statuses: this.statuses.get(first) ?? [] });
     if (kind === "statuses") {
@@ -251,7 +266,10 @@ export class GithubStub {
     if (body.sha !== pull.head) return no(409, "Head branch was modified. Review and try again.");
     if (pull.mergeState === "BLOCKED") return no(405, "Repository rule violations found");
     const { commit_title: title, commit_message: message } = body;
+    const words = `${String(title ?? pull.title)}\n\n${String(message ?? "")}`;
+    const before = this.tip;
     this.tip = this.onMerge(pull, String(title ?? pull.title), String(message ?? ""));
+    if (!this.landed.has(this.tip)) this.landed.set(this.tip, { parent: before, message: words });
     Object.assign(pull, { state: "MERGED", mergeCommit: this.tip, armed: false });
     this.writes.push(`merge #${String(number)} ${String(body.merge_method)}`);
     return ok({ sha: this.tip, merged: true, message: "Pull Request successfully merged" });

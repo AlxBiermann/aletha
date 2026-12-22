@@ -43,3 +43,21 @@ export function parseNumber(json: unknown): number {
   if (result.success) return result.data.number;
   throw new GithubResponseError(issueLines(result.error.issues));
 }
+
+export const ATTENTION_LABEL = "aletha-factory";
+const ATTENTION_MARKER = "<!-- aletha:factory -->";
+
+/** The issue for what a merge run left in a state only a person can settle. */
+export function attentionNotice(problems: readonly string[]): { title: string; body: string } {
+  const lines = [
+    ATTENTION_MARKER,
+    "A merge run of the factory could not finish something it had begun:",
+    "",
+    ...problems.map((problem) => `- ${problem}`),
+    "",
+    "Look at each pull request named here, then close this issue.",
+  ];
+  return { title: "A merge run needs a person", body: `${lines.join("\n")}\n` };
+}
+
+export const isAttentionNotice = (body: string): boolean => body.startsWith(ATTENTION_MARKER);

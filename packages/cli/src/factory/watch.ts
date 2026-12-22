@@ -11,17 +11,17 @@ import {
   levelWindow,
   recoveryNotice,
 } from "@aletha/core";
-import type { DemotionCause, OpenPull } from "@aletha/core";
+import type { DemotionCause } from "@aletha/core";
 import { readFirstParentLog } from "../metrics/index.ts";
-import { acting, actorOf, disarmed } from "./act.ts";
-import type { Actor } from "./act.ts";
+import { acting, actorOf, disarmAll, failed } from "./act.ts";
+import type { Actor, Disarmed } from "./act.ts";
 import type { RemoteOptions } from "./audit.ts";
 import { FactoryFailure, headCommit, readAutomations } from "./config.ts";
 import type { FactoryContext } from "./config.ts";
 import { comment, editIssue, findIssue, notify } from "./issue.ts";
 import { readLevel } from "./judged-level.ts";
 import type { LevelRead } from "./judged-level.ts";
-import { logLine, openPulls } from "./remote.ts";
+import { logLine, onDefaultBranch, openPulls } from "./remote.ts";
 
 export interface WatchOptions extends RemoteOptions {
   readonly github: string;
@@ -40,7 +40,7 @@ interface Watch {
 }
 
 /** What made the numbers what they are: the reverts from git, the flaky attempts from the snapshot. */
-function causeOf({ actor, read, commit }: Watch, why: string): DemotionCause {
+function causeOf({ actor, read, commit }: Watch, why: string): Omit<DemotionCause, "stillArmed"> {
   const { context, target } = actor;
   const { evaluation, demotions, today } = read.now;
   const first = levelWindow(evaluation, today).start;
@@ -59,41 +59,61 @@ function causeOf({ actor, read, commit }: Watch, why: string): DemotionCause {
   };
 }
 
-/** Disarms `pull` and prints it; whether nothing of it is left armed. */
-async function switchedOff({ actor, dryRun }: Watch, pull: OpenPull, why: string) {
-  const { context } = actor;
-  const subject = `#${String(pull.number)}`;
+/** Disarms every armed pull request, prints how each ended, and returns that. */
+async function disarmArmed({ actor, dryRun }: Watch, why: string): Promise<Disarmed[]> {
+  const { context, target } = actor;
+  const armed = (await openPulls(target)).filter((pull) => pull.armed);
   if (dryRun) {
-    context.log(`disarm ${subject}: dry run`);
-    return true;
+    for (const { number } of armed) context.log(`disarm #${String(number)}: dry run`);
+    return [];
   }
-  const problem = await disarmed(actor, pull, why);
-  if (problem === null) context.log(`disarm ${subject}: ${why}`);
-  else context.error(logLine(`disarm ${subject}: ${problem}`));
-  return problem === null;
+  const ends = await disarmAll(actor, armed, why);
+  for (const { number, armed: still, unrecorded } of ends) {
+    const subject = `disarm #${String(number)}`;
+    if (still === null) context.log(`${subject}: ${why}`);
+    else context.error(logLine(`${subject}: it may still be armed: ${still}`));
+    if (unrecorded !== null) context.error(logLine(`${subject}: not recorded: ${unrecorded}`));
+  }
+  return ends;
 }
 
-/** Disarms every armed pull request, then opens or updates the issue. */
-async function switchOff(watch: Watch, reason: { code: string; text: string }): Promise<number> {
-  const { actor, commit, dryRun } = watch;
-  const { context, target } = actor;
-  let failed = 0;
-  for (const pull of (await openPulls(target)).filter(({ armed }) => armed)) {
-    // The text can name who confirmed a level: the log gets Aletha's own words only.
-    const why = reason.code === "demoted" ? "the demotion rule holds" : "level 3 is not in force";
-    if (!(await switchedOff(watch, pull, why))) failed += 1;
+/** The pull requests to disarm, or none known: the issue is opened all the same. */
+async function disarmKnown(watch: Watch, why: string): Promise<Disarmed[] | null> {
+  try {
+    return await disarmArmed(watch, why);
+  } catch (error) {
+    watch.actor.context.error(logLine(`factory watch: nothing was disarmed: ${failed(error)}`));
+    return null;
   }
-  context.log(logLine(`auto-merge is off: ${reason.text}`));
-  if (dryRun) {
-    context.log(`issue ${DEMOTION_LABEL}: dry run`);
-    return 0;
-  }
-  const notice = demotionNotice(causeOf(watch, reason.text));
+}
+
+/** Opens or updates the issue; false when the log lacks that. */
+async function tell(watch: Watch, why: string, stillArmed: DemotionCause["stillArmed"]) {
+  const { actor, commit } = watch;
+  const notice = demotionNotice({ ...causeOf(watch, why), stillArmed });
   const label = DEMOTION_LABEL;
   const told = await notify(actor, { ...notice, label, isOwn: isDemotionNotice, commit });
-  if ("refused" in told) throw new FactoryFailure(logLine(`factory watch: ${told.refused}`));
-  context.log(`issue ${DEMOTION_LABEL}: #${String(told.value)}`);
-  return failed === 0 ? 0 : 1;
+  actor.context.log(`issue ${label}: #${String(told.number)}`);
+  if (told.unrecorded === null) return true;
+  actor.context.error(logLine(`factory watch: ${told.unrecorded}`));
+  return false;
+}
+
+/** Disarms every armed pull request, then opens or updates the issue, whatever failed before it. */
+async function switchOff(watch: Watch, reason: { code: string; text: string }): Promise<number> {
+  const { context } = watch.actor;
+  // The text can name who confirmed a level: the log gets Aletha's own words only.
+  const why = reason.code === "demoted" ? "the demotion rule holds" : "level 3 is not in force";
+  const ends = await disarmKnown(watch, why);
+  context.log(logLine(`auto-merge is off: ${reason.text}`));
+  if (watch.dryRun) {
+    context.log(`issue ${DEMOTION_LABEL}: dry run`);
+    return ends === null ? 1 : 0;
+  }
+  const still = ends?.filter(({ armed }) => armed !== null).map(({ number }) => number) ?? null;
+  const recorded = await tell(watch, reason.text, still);
+  const settled = ends?.every(({ armed, unrecorded }) => armed === null && unrecorded === null);
+  return recorded && settled === true ? 0 : 1;
 }
 
 /** Says once in the open issue that the cause is gone; closing it is a person's. */
@@ -113,9 +133,12 @@ async function recovered({ actor, commit, dryRun }: Watch, why: string): Promise
     await editIssue(target, number, notice.body);
     return { value: number, done: `commented on #${String(number)}` };
   });
-  if ("refused" in told) throw new FactoryFailure(logLine(`factory watch: ${told.refused}`));
+  if (!("value" in told)) {
+    const problem = "refused" in told ? told.refused : told.unknown;
+    throw new FactoryFailure(logLine(`factory watch: ${problem}`));
+  }
   context.log(`issue ${DEMOTION_LABEL}: #${String(number)} has a comment, the cause is gone`);
-  return 0;
+  return told.unrecorded === null ? 0 : 1;
 }
 
 /**
@@ -129,6 +152,10 @@ export async function runWatch(options: WatchOptions, context: FactoryContext): 
     context.log(`watch is ${state}: nothing was judged`);
     return 0;
   }
+  const commit = headCommit(context.cwd, context.env);
+  if (!(await onDefaultBranch(actor.target, commit))) {
+    throw new FactoryFailure("factory watch: the checkout is not on the default branch");
+  }
   const read = readLevel(options.github, actor.target.repo, context);
   if (read.snapshot === null) {
     const { unread } = read.level;
@@ -137,7 +164,7 @@ export async function runWatch(options: WatchOptions, context: FactoryContext): 
   const watch: Watch = {
     actor: { ...actor, level: read.level.level },
     read,
-    commit: headCommit(context.cwd, context.env),
+    commit,
     dryRun: options.dryRun === true,
   };
   const on = context.now().toISOString().slice(0, 10);

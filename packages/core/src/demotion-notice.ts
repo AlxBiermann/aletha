@@ -21,6 +21,8 @@ export interface DemotionCause {
   /** The changes of the window that a revert undid. */
   readonly reverted: readonly ChangeRow[];
   readonly flaky: readonly CiAttempt[];
+  /** The pull requests GitHub did not disarm; null when it did not even list the armed ones. */
+  readonly stillArmed: readonly number[] | null;
   /** `https://github.com/<owner>/<name>`. */
   readonly repoUrl: string;
 }
@@ -56,16 +58,28 @@ const revertedLine = ({ commit, pr, revertedBy }: ChangeRow): string => {
   return `- ${change}, reverted by ${short(revertedBy ?? "")}`;
 };
 
+/** What is left armed: a person has to know what can still merge. */
+function armedLine(stillArmed: DemotionCause["stillArmed"]): string {
+  const press = "press **Disable auto-merge** there";
+  if (stillArmed === null) {
+    return `GitHub did not list the armed pull requests, which can still merge: ${press}.`;
+  }
+  if (stillArmed.length === 0) return "Every armed pull request was disarmed.";
+  const numbers = stillArmed.map((number) => `#${String(number)}`).join(", ");
+  return `GitHub did not disarm ${numbers}, which can still merge: ${press}.`;
+}
+
 /** The issue's title and body; equal causes give equal text, so a second run changes nothing. */
 export function demotionNotice(cause: DemotionCause): { title: string; body: string } {
-  const { why, demotions, reverted, flaky, repoUrl } = cause;
+  const { why, demotions, reverted, flaky, stillArmed, repoUrl } = cause;
   const attempts = flaky.map(
     ({ runId, attempt }) =>
       `- [run ${String(runId)}](${repoUrl}/actions/runs/${String(runId)}), attempt ${String(attempt)}`,
   );
   const lines = [
     marker("off"),
-    `Auto-merge is off: ${why}. Every armed pull request was disarmed; until this issue is closed a person merges.`,
+    `Auto-merge is off: ${why}. Until this issue is closed a person merges.`,
+    armedLine(stillArmed),
     ...listed("The demotion rule", triggerLines(demotions)),
     ...listed("Reverted changes in the window", reverted.map(revertedLine)),
     ...listed("Attempts that were green only on a second try", attempts),

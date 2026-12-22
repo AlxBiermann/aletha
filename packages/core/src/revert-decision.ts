@@ -124,8 +124,14 @@ function searched(input: RevertInput): RevertDecision {
     const reasons = ["several changes were merged between the last green and the first red result"];
     return { action: "human", reasons, candidates };
   }
-  if (change.revertedBy !== null) {
-    return { action: "none", why: `it was already reverted by ${short(change.revertedBy)}` };
+  const { revertedBy } = change;
+  if (revertedBy !== null) {
+    // The measured commit already holds the revert and is red all the same: that was not the cause.
+    if (upTo.some((landed) => landed.commit === revertedBy)) {
+      const reasons = [`the main line is still red after ${short(revertedBy)} reverted it`];
+      return { action: "human", reasons, candidates: after };
+    }
+    return { action: "none", why: `it was already reverted by ${short(revertedBy)}` };
   }
   const reasons = humanReasons(input, change);
   if (reasons.length > 0) return { action: "human", reasons, candidates };

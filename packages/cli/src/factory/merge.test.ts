@@ -145,7 +145,8 @@ describe("merges one", () => {
     run.github.tip = factoryRepo.gitAtTime(["rev-parse", "HEAD"], { ...run, at: new Date() });
     expect(await merge(run, { workflowToken: true })).toBe(1);
     expect(run.github.pull(8).state).toBe("MERGED");
-    expect(run.err.at(-1)).toContain("the post-merge run did not start");
+    expect(run.err[0]).toContain("the post-merge run after #8 did not start");
+    expect(run.github.issues[0]?.body).toContain("the post-merge run after #8 did not start");
   });
 });
 
@@ -248,6 +249,91 @@ describe("merges nothing", () => {
     expect(run.github.writes).toEqual([]);
   });
 
+  it("while it cannot read one: the others are judged, its own arming ends, a fork is not compared", async () => {
+    const run = scene();
+    run.github.audit?.set(LOG, earlier("arm", "#7") + earlier("arm", "#9"));
+    const open = { armed: true, mergeState: "BLOCKED" };
+    run.github.add(
+      stubPull(6, { fork: true }),
+      stubPull(7, open),
+      stubPull(8),
+      stubPull(9, { ...open, threads: [false] }),
+    );
+    const missing = () => ({ status: 404, json: { message: "Not Found" } });
+    for (const number of [6, 7]) {
+      const { head } = run.github.pull(number);
+      run.github.faults.set(`GET compare/${run.github.tip}...${head}`, missing);
+    }
+    expect(await merge(run)).toBe(1);
+    expect(run.github.writes).toEqual(["disarm #7", "disarm #9", "merge #8 squash"]);
+    expect(run.out[0]).toBe("wait #7: it could not be read: GitHub refused it with 404; disarmed");
+    expect(run.out).toContain("wait #6: its head is in another repository");
+  });
+
+  it("more after a merge that landed on another commit than the judged one", async () => {
+    const run = scene();
+    run.github.add(stubPull(7), stubPull(8));
+    const merged = stubSha("merge of 7");
+    run.github.onMerge = () => {
+      const parent = stubSha("someone merged paused: true");
+      run.github.landed.set(merged, { parent, message: "Change 7" });
+      return merged;
+    };
+    expect(await merge(run)).toBe(0);
+    expect(run.github.writes).toEqual(["merge #7 squash"]);
+    expect(run.out[1]).toBe("wait #8: the default branch moved; the next run judges it");
+  });
+
+  it("more after a revert, which can lift the rate over the threshold", async () => {
+    const run = scene();
+    run.github.add(stubPull(7, { title: 'Revert "Change 25" (#25)' }), stubPull(8));
+    expect(await merge(run)).toBe(0);
+    expect(run.github.writes).toEqual(["merge #7 squash"]);
+    expect(run.out[1]).toBe("wait #8: a revert was merged; the next run judges the level again");
+  });
+
+  it("more once the watch opened its issue during the run, and disarms what the run armed", async () => {
+    const run = scene({ policy: withMode("native") });
+    const waits = { mergeState: "BLOCKED" };
+    run.github.add(stubPull(7, waits), stubPull(8, waits), stubPull(9));
+    let armed = 0;
+    run.github.intercept = (name) => {
+      if (name !== "enable" || (armed += 1) > 1) return undefined;
+      const body = "<!-- aletha:demotion off -->\n";
+      const labels = ["aletha-demotion"];
+      run.github.issues.push({
+        number: 41,
+        title: "x",
+        labels,
+        body,
+        bot: true,
+        association: "NONE",
+      });
+      return undefined;
+    };
+    expect(await merge(run)).toBe(0);
+    expect(run.github.writes).toEqual(["arm #7", "disarm #7"]);
+    expect(run.out.slice(1, 3)).toEqual([
+      "wait #8: the watch switched auto-merge off",
+      "wait #9: switched off until a person closes #41",
+    ]);
+  });
+
+  it("later by itself: it does not arm where the branch does not require the gate's checks", async () => {
+    const run = scene({ policy: withMode("native") });
+    const [first, ...rest] = greenChecks();
+    const checks = [{ name: "aletha/guardrails", ...first, required: false }, ...rest];
+    run.github.audit?.set(LOG, earlier("arm", "#9"));
+    run.github.add(
+      stubPull(7, { mergeState: "BLOCKED", checks }),
+      stubPull(9, { mergeState: "BLOCKED", armed: true, checks }),
+    );
+    expect(await merge(run)).toBe(0);
+    expect(run.github.writes).toEqual(["disarm #9"]);
+    const why = "the default branch does not require aletha/guardrails, so GitHub would merge";
+    expect(run.out.every((line) => line.includes(why))).toBe(true);
+  });
+
   it("while GitHub does not know or a rule waits in poll mode, and in a dry run", async () => {
     const run = scene();
     run.github.add(
@@ -324,9 +410,25 @@ describe("disarms", () => {
       });
       expect(await merge(run)).toBe(1);
       expect([run.github.pull(8).armed, run.github.pull(9).armed]).toEqual([true, false]);
-      expect(run.github.log().slice(2)).toEqual(["merge disarm #8 failed", "merge disarm #9 done"]);
+      expect(run.github.log().slice(2)).toEqual([
+        "merge disarm #8 failed",
+        "merge disarm #9 done",
+        "merge notify #901 done",
+      ]);
       expect(run.err[0]).toContain("factory merge: #8 may still be armed");
     }
+  });
+
+  it("still knows its arming of an earlier month, because it renews the line", async () => {
+    const run = scene({ policy: withMode("native") });
+    const before = earlier("arm", "#9", "done", stubPull(9).head).replace(
+      "2026-12-22",
+      "2026-11-30",
+    );
+    run.github.audit?.set("audit/2026-11.jsonl", before);
+    run.github.add(stubPull(9, armed));
+    await merge(run);
+    expect(run.github.audit?.get(LOG)).toContain("still armed, judged again at this head");
   });
 
   it("never what a person armed, nor again what it disarmed", async () => {

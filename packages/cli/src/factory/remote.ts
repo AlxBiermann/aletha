@@ -7,13 +7,16 @@ import {
   PULL_QUERY,
   graphqlError,
   parseChangedFiles,
+  parseDefaultBranch,
+  parseLandedCommit,
   parseObjectSha,
+  parseOnBranch,
   parseOpenPulls,
   parsePullAnswer,
   printable,
 } from "@aletha/core";
 import type { OpenPull, Policy, PullState } from "@aletha/core";
-import { GithubFailure, TransientFailure } from "../github/index.ts";
+import { GithubFailure, RateLimited } from "../github/index.ts";
 import type { AuditTarget } from "./audit.ts";
 
 /** How often a pull request is read again while GitHub still computes whether it can merge. */
@@ -92,6 +95,32 @@ async function mutate(
   if (problem !== null) throw new GithubFailure([`factory: GitHub: ${problem.message}`], 422);
 }
 
+/** GitHub's complete no; anything else leaves open what it did. */
+const isAnswer = ({ status }: GithubFailure) => status !== null && status >= 400 && status < 500;
+
+/** The merge commit of `number` when it is known to be merged, else null. */
+async function mergeCommitOf(target: AuditTarget, number: number): Promise<string | null> {
+  try {
+    const { pull } = await readPull(target, number);
+    return pull.state === "MERGED" ? pull.mergeCommit : null;
+  } catch (error) {
+    if (error instanceof GithubFailure || error instanceof RateLimited) return null;
+    throw error;
+  }
+}
+
+/** The commit `sha` as K-2 reads it, and what it landed on. */
+export async function landedCommit({ api, path }: AuditTarget, sha: string) {
+  return (await api.get(api.url(`${path}/git/commits/${sha}`), parseLandedCommit)).value;
+}
+
+/** Whether the default branch holds `commit`: only its rules count. */
+export async function onDefaultBranch({ api, path }: AuditTarget, commit: string) {
+  const { value: branch } = await api.get(api.url(path), parseDefaultBranch);
+  const url = api.url(`${path}/compare/${encodeURIComponent(branch)}...${commit}`);
+  return (await api.get(url, parseOnBranch)).value;
+}
+
 type Method = Policy["autoMerge"]["method"];
 
 /** Arms GitHub's auto-merge for exactly `pull.head`. */
@@ -124,10 +153,10 @@ export async function mergePull(
   try {
     return await api.put(api.url(`${path}/pulls/${String(number)}/merge`), body, parseObjectSha);
   } catch (error) {
-    if (!(error instanceof TransientFailure)) throw error;
-    const { pull: after } = await readPull(target, number);
-    if (after.state !== "MERGED" || after.mergeCommit === null) throw error;
-    return after.mergeCommit;
+    if (!(error instanceof GithubFailure) || isAnswer(error)) throw error;
+    const merged = await mergeCommitOf(target, number);
+    if (merged === null) throw error;
+    return merged;
   }
 }
 

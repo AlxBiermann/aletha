@@ -33,8 +33,7 @@ describe("demotes", () => {
     expect(run.github.log()).toEqual([
       "watch disarm #7 done",
       "watch disarm #9 done",
-      `watch notify ${run.github.tip} intended`,
-      `watch notify ${run.github.tip} done`,
+      "watch notify #901 done",
     ]);
     const body = run.github.issues[0]?.body ?? "";
     expect(body).toContain("Auto-merge is off: the demotion rule holds.");
@@ -77,6 +76,8 @@ describe("demotes", () => {
     });
     expect(await watch(run)).toBe(1);
     expect(run.github.writes).toEqual(["disarm #9", "issue #901 aletha-demotion"]);
+    expect(run.github.issues[0]?.body).toContain("GitHub did not disarm #7, which can still merge");
+    expect(run.github.issues[0]?.body).not.toContain("Every armed");
     expect(run.github.log().slice(0, 2)).toEqual([
       "watch disarm #7 failed",
       "watch disarm #9 done",
@@ -99,6 +100,17 @@ describe("demotes", () => {
     expect(good.github.comments.get(901)?.[0]).toContain("Proposal:");
     await reported(good.context, () => runMerge({ github: SNAPSHOT }, good.context));
     expect(good.out.at(-1)).toContain("switched off until a person closes #901");
+  });
+});
+
+describe("refuses", () => {
+  it("a checkout that is not on the default branch: its rules are nobody's", async () => {
+    const run = scene(DEMOTED);
+    run.github.add(stubPull(7, armed));
+    run.github.tip = "f".repeat(40);
+    expect(await watch(run)).toBe(1);
+    expect(run.err).toEqual(["factory watch: the checkout is not on the default branch"]);
+    expect(run.github.writes).toEqual([]);
   });
 });
 

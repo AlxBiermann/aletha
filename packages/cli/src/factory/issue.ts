@@ -2,8 +2,8 @@
 // revert write for a person (docs/architecture/factory.md).
 import { parseNumber, parseWritten } from "@aletha/core";
 import type { Written } from "@aletha/core";
-import { acting } from "./act.ts";
-import type { Acted, Actor } from "./act.ts";
+import { tryRecord } from "./act.ts";
+import type { Actor } from "./act.ts";
 import type { AuditTarget } from "./audit.ts";
 
 /** An open issue the factory wrote. */
@@ -77,27 +77,33 @@ export interface Notice {
   readonly commit: string;
 }
 
+/** The issue that says it now, and why the log does not hold that; null when it does. */
+interface Told {
+  readonly number: number;
+  readonly unrecorded: string | null;
+}
+
+async function write(target: AuditTarget, open: OwnIssue | null, notice: Notice): Promise<number> {
+  const { label, title, body } = notice;
+  if (open !== null) {
+    await editIssue(target, open.number, body);
+    return open.number;
+  }
+  const { api, path } = target;
+  return api.post(api.url(`${path}/issues`), { title, body, labels: [label] }, parseNumber);
+}
+
 /**
  * Opens the issue of `notice`, or brings the open one up to date; nothing when it says the same
- * already. Returns the issue's number, or GitHub's refusal.
+ * already. The line comes after it, as after a disarming: a log that cannot be written must not keep
+ * a person from being told. Throws when GitHub does not take the issue.
  */
-export async function notify(actor: Actor, notice: Notice): Promise<Acted<number>> {
-  const { target } = actor;
-  const { label, title, body, isOwn, commit } = notice;
-  const open = await findIssue(target, label, isOwn);
-  if (open?.body === body) return { value: open.number };
-  const act = { action: "notify" as const, subject: commit, head: commit };
-  return acting(actor, act, `tells a person in an issue labelled ${label}`, async () => {
-    if (open !== null) {
-      await editIssue(target, open.number, body);
-      return { value: open.number, done: `updated #${String(open.number)}` };
-    }
-    const issue = { title, body, labels: [label] };
-    const number = await target.api.post(
-      target.api.url(`${target.path}/issues`),
-      issue,
-      parseNumber,
-    );
-    return { value: number, done: `opened #${String(number)}` };
-  });
+export async function notify(actor: Actor, notice: Notice): Promise<Told> {
+  const { label, isOwn, commit } = notice;
+  const open = await findIssue(actor.target, label, isOwn);
+  if (open?.body === notice.body) return { number: open.number, unrecorded: null };
+  const number = await write(actor.target, open, notice);
+  const act = { action: "notify" as const, subject: `#${String(number)}`, head: commit };
+  const unrecorded = await tryRecord(actor, act, "done", `tells a person, labelled ${label}`);
+  return { number, unrecorded };
 }

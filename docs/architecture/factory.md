@@ -21,8 +21,8 @@ None of them has run on GitHub yet: they are proven against a stub of its API an
    (owner's decision of 2026-12-21). When the level falls, K-4 switches auto-merge off. The
    audit log holds the level in force at each merge; `null` where none was, or none was evaluated.
 4. **One audit log.** One line per action on the branch `aletha/audit`. An action that cannot be
-   recorded does not happen. The one exception is disarming: it only stops something, so it happens
-   first and is recorded after.
+   recorded does not happen. Two exceptions: disarming, which only stops something, and telling a person.
+   Both happen first and are recorded after.
 5. **Trust boundary.** A job with a write token never checks out or runs a pull request's code. A job
    that runs an agent has no write token and no secret but the agent's own key. Text from a signal
    is data, never an instruction to the factory.
@@ -278,7 +278,9 @@ and prints `merge #<n>` or `wait #<n>: <reasons>`.
 
 - **The rules are the default branch's.** The policy and the automations file have to be those of the checked-out
   commit, and that has to be the branch's tip; after a merge of its own the run
-  goes on from that merge commit. When someone else merged meanwhile, everything waits for the next run.
+  goes on from that merge commit, but only when it landed on the judged tip and is no revert, which can change
+  the level. When someone else merged meanwhile, everything waits for the next run. The merge that raced with
+  that commit is made: GitHub has no way to ask for a base.
 - **The level** is today's (`levelNow` in `packages/cli/src/level/level.ts`), from a `metrics fetch` snapshot
   at most two days old. The numbers are those of the last whole day of the snapshot; reverts, a
   confirmation and the end of an override count today.
@@ -289,15 +291,18 @@ and prints `merge #<n>` or `wait #<n>: <reasons>`.
   approval waits for one. An objection that arrives in the seconds between the reading and the merge is
   not seen; only a rule of GitHub's (required reviews, resolved conversations) covers those.
 - **`mode`.** `poll` merges what GitHub calls ready. `native` also arms GitHub's auto-merge with
-  `expectedHeadOid` while a rule still waits. GitHub keeps it armed when someone with write access
+  `expectedHeadOid` while a rule still waits, and only when the default branch requires the three gate checks:
+  otherwise GitHub would merge a later push without them. GitHub keeps it armed when someone with write access
   pushes ([automatically merging](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/incorporating-changes-from-a-pull-request/automatically-merging-a-pull-request)),
   so the workflow also runs when the gate _starts_ on a new head and disarms it until that head is green.
   Between the push and that run GitHub's own required checks are the only guard; they are not green yet
   on a new head. GitHub makes that merge, so the log holds the arming, not the merge. With
   `--workflow-token` and the post-merge run in use nothing is armed: GitHub's merge would start no run.
-  Use `poll` where the default branch requires no check.
-- **What it armed** it knows from the audit log of this and the last month. It never touches what a person
-  armed.
+- **What it armed** it knows from the audit log of this and the last month, and writes the line again in a new
+  month. It never touches what a person armed. An
+  arming no run looked at for two months counts as a person's.
+- **The watch's issue** is read again right before each merge and arming, and after the last one: what this run
+  armed meanwhile is disarmed. Merge and watch also share one concurrency group.
 - **After a merge** with `--workflow-token` it starts the post-merge workflow. When GitHub refuses that, the
   exit is 1: the main line is not watched.
 
@@ -312,6 +317,7 @@ runs and the way back.
 - **Back on is a person's.** While the issue is open nothing merges by itself. When the cause is gone the
   issue gets one comment; closing it is the decision. `.aletha/policy.json` is never written.
 - **An outsider's issue** with the same words is ignored: only one written by a bot or a member counts.
+- **The checkout** has to be a commit of the default branch, or it refuses.
 - A level that cannot be judged is exit 1 and changes nothing: the merge run already merges nothing then
   and disarms what it armed.
 
@@ -319,7 +325,7 @@ runs and the way back.
 
 `revertDecision` (`packages/core/src/revert-decision.ts`) is pure. A step is red when it failed twice in a row on the
 same commit. It chooses the first red change after the last green one, only when every change between them
-was measured. With two merges between green and red both are named and none is reverted.
+was measured. A main line that is still red after that change was reverted goes to a person. With two merges between green and red both are named and none is reverted.
 
 A person decides, and gets every reason, when the change is a revert, was pushed without a pull request, or
 touches a protected or never automatic path (a reverted migration can lose data); when a later change
@@ -335,7 +341,7 @@ revert puts back what a person approved before. Nothing is reverted when a later
 1. checks the result file, and refuses one that is invalid, of another commit or of another run, before any
    request; no file means "not measured";
 2. records the result as the commit status `aletha/main-line`: what the next run knows of this commit;
-3. clones the checkout, fetches the default branch's tip and decides;
+3. clones the checkout, fetches the default branch's tip and decides by the policy and automations file there;
 4. takes the change up in the audit log, once ever, in one step with the check that nobody did before;
 5. commits the revert with the line `This reverts commit <sha>.`, which [K-2](metrics.md) resolves it by,
    pushes `aletha/revert-<sha7>` and opens the pull request; an existing branch is never pushed over;
@@ -356,8 +362,9 @@ proof, a revert is red and goes to a person.
 ## The post-merge run
 
 `aletha factory smoke --results <file>` measures one commit: the gate's checks of the phase `exec`, then every
-feature with a recorded pass, each red step once more. It has 240 seconds; a step that was cut off is not
-measured, never red. The file is strict JSON without free text (`packages/core/src/smoke-result.ts`), because the
+feature with a recorded pass, each red step once more. It has 240 seconds; a step that was cut off, killed
+or could not start (a missing program, exit 126 or 127, a failed doctor, a refusal of `verify drive`) is not
+measured, never red: the runner's fault reverts nobody's change. The file is strict JSON without free text (`packages/core/src/smoke-result.ts`), because the
 job that wrote it ran merged code.
 
 A main line whose checks take longer than that is never green for the automation, and every merge ends in the
@@ -379,11 +386,53 @@ issue: give `phase: "exec"` to the checks that fit, or leave `revert` off.
   ([metrics-daily-run.md](metrics-daily-run.md)) the level is unknown and nothing merges.
 - With `GITHUB_TOKEN` opening the revert also needs the repository setting "Allow GitHub Actions to create
   and approve pull requests". The commands never approve.
-- `act` queues with `queue: max`
+- `merge` and `watch` share the concurrency group `aletha-factory`, so a switch-off waits for a merge run under way
+  and the next merge run sees it.
+- They and `act` queue with `queue: max`
   ([concurrency](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#concurrency)):
   the default would drop a waiting run, and with it a commit's result.
 - The App's step is `packages/core/src/app-token-step.ts`; #1233 uses it for the gate workflow. The variable
   holds the App's client ID.
+
+## When a call fails
+
+A call can break off with GitHub having done it or not. Whatever fails after a line, an arming or a merge, the
+command ends in a state named here. An act whose outcome is unknown keeps its `intended` line without an
+outcome; an arming is then undone. An issue is written also when the log cannot be. The exit code 1 turns the
+workflow run red, which is all that is left when GitHub takes no issue either. `failures.test.ts` runs every
+row.
+
+| Command  | Call that fails                  | End state                                                                            | Issue             | Exit |
+| -------- | -------------------------------- | ------------------------------------------------------------------------------------ | ----------------- | ---- |
+| `merge`  | read a pull request              | not merged; disarmed when this automation armed it; the others are judged            | –                 | 1    |
+| `merge`  | read the watch's issue           | counts as switched off: nothing merges, its own armed ones are disarmed              | –                 | 0    |
+| `merge`  | read the audit log               | nothing merges; what may not merge is disarmed, also what a person armed             | `aletha-factory`  | 1    |
+| `merge`  | write the line before a merge    | not merged                                                                           | –                 | 1    |
+| `merge`  | merge                            | looked up; still unknown: the post-merge run starts, nothing more merges in this run | `aletha-factory`  | 1    |
+| `merge`  | read what the merge landed on    | merged; nothing more merges in this run                                              | –                 | 0    |
+| `merge`  | write the line after a merge     | merged, the post-merge run started; nothing more merges in this run                  | `aletha-factory`  | 1    |
+| `merge`  | start the post-merge run         | merged; a person starts the run                                                      | `aletha-factory`  | 1    |
+| `merge`  | arm                              | disarmed                                                                             | –                 | 0    |
+| `merge`  | write the line after an arming   | disarmed                                                                             | –                 | 0    |
+| `merge`  | disarm                           | this one may be armed; the others are disarmed                                       | `aletha-factory`  | 1    |
+| `merge`  | write the line after a disarming | disarmed                                                                             | `aletha-factory`  | 1    |
+| `watch`  | list the armed pull requests     | nothing disarmed; `merge` stops for the issue and disarms its own                    | `aletha-demotion` | 1    |
+| `watch`  | disarm                           | this one may be armed and the issue names it; the others are disarmed                | `aletha-demotion` | 1    |
+| `watch`  | write a line                     | all disarmed                                                                         | `aletha-demotion` | 1    |
+| `watch`  | write the issue                  | all disarmed; `merge` reads the same level and merges nothing                        | –                 | 1    |
+| `revert` | record the result                | nothing reverted                                                                     | `main-red`        | 1    |
+| `revert` | take the change up               | nothing reverted                                                                     | `main-red`        | 1    |
+| `revert` | clone the repository             | nothing reverted                                                                     | `main-red`        | 1    |
+| `revert` | push the branch                  | nothing opened                                                                       | `main-red`        | 1    |
+| `revert` | open the pull request            | looked up; still unknown: the issue names the branch                                 | `main-red`        | 1    |
+| `revert` | read its checks                  | not merged; the revert stays open                                                    | `main-red`        | 1    |
+| `revert` | merge it                         | looked up; still unknown: the issue names the revert                                 | `main-red`        | 1    |
+| `revert` | write the line after the merge   | reverted, the author was told                                                        | –                 | 1    |
+| `revert` | tell the author                  | reverted                                                                             | –                 | 1    |
+| `revert` | write the issue                  | not reverted; the next red run finds the claim and opens the issue                   | –                 | 1    |
+
+A run that is killed leaves its `intended` line. The next merge run treats an arming of that kind as its own;
+the next red run opens the issue for a revert that was taken up and told nobody.
 
 ## What the next tickets build on
 

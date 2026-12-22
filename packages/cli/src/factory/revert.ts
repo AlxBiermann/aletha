@@ -1,27 +1,24 @@
 // `aletha factory revert`: reverts the one change that turned the main line red, through an ordinary
 // pull request, and hands it back to its author (F-2; docs/architecture/factory.md, "The revert
 // command"). Everything doubtful goes to a person in one issue.
-import { resolve } from "node:path";
 import {
   LOOK_BACK,
   MAIN_RED_LABEL,
   REVERT_MINUTES,
-  SmokeResultError,
   automation,
   handBackComment,
   isMainRedNotice,
   mainLineStatus,
   mainRedNotice,
+  openPullNumber,
   parseDefaultBranch,
   parseMainLineState,
   parseNumber,
-  parseSmokeResult,
   revertBranch,
   revertDecision,
   revertPullBody,
   revertTitle,
   revertsLine,
-  smokeVerdict,
 } from "@aletha/core";
 import type {
   AuditEntry,
@@ -30,16 +27,17 @@ import type {
   PullState,
   RedResult,
   RevertDecision,
-  SmokeVerdict,
 } from "@aletha/core";
 import { TransientFailure } from "../github/index.ts";
-import { acting, actorOf, entryOf, isRefusal, record } from "./act.ts";
+import { acting, actorOf, entryOf, failed, isRefusal, tryRecord } from "./act.ts";
 import type { Actor } from "./act.ts";
 import { recordAudit } from "./audit.ts";
 import type { AuditTarget, RemoteOptions } from "./audit.ts";
-import { FactoryFailure, readAutomations, readResultFile, runId } from "./config.ts";
+import { readAutomations, readFactoryPolicy } from "./config.ts";
 import type { FactoryContext } from "./config.ts";
-import { commentOnce, notify } from "./issue.ts";
+import { commentOnce, findIssue, notify } from "./issue.ts";
+import { logUrl, readMeasured } from "./revert-input.ts";
+import type { Measured } from "./revert-input.ts";
 import { READY, logLine, mergePull, readPull } from "./remote.ts";
 import { commitRevert, landedChanges, pushRevert, withBench } from "./revert-git.ts";
 import type { Bench, Landed } from "./revert-git.ts";
@@ -54,71 +52,21 @@ export interface RevertOptions extends RemoteOptions {
 /** Between two looks at the revert's checks. */
 const CHECK_WAIT_MS = 10_000;
 
-/** What was measured on the commit. */
-interface Measured {
-  readonly verdict: SmokeVerdict;
-  readonly failed: readonly string[];
-  readonly redSince: Date | null;
-}
-
-interface Run {
+/** Who acts and what was measured: enough to tell a person, whatever failed. */
+interface Case {
   readonly actor: Actor;
-  readonly policy: Policy;
   readonly options: RevertOptions;
   readonly measured: Measured;
   readonly red: RedResult;
+  /** How far the revert got: what the issue names when a call fails. */
+  readonly progress: { change: MainChange | null; pull: number | null; reverted: boolean };
+}
+
+interface Run extends Case {
+  readonly policy: Policy;
   /** The default branch. */
   readonly branch: string;
   readonly bench: Bench;
-}
-
-/** Why the result is not this run's: another commit's, another run's or from another time. */
-function foreign(
-  result: ReturnType<typeof parseSmokeResult>,
-  commit: string,
-  { env, now }: FactoryContext,
-): string | null {
-  if (result.commit !== commit) return `it measured ${result.commit}, not ${commit}`;
-  // A re-run of the job that acts keeps the run's id and has a later attempt.
-  const [id] = runId(env).split(".");
-  if (result.run.split(".")[0] !== id) return `it is of the run ${result.run}`;
-  const since = result.redSince === null ? 0 : Date.parse(result.redSince);
-  return since > now().getTime() ? "its red result lies in the future" : null;
-}
-
-/**
- * The result file of the job that ran the merged code. No file is "not measured"; one that is there
- * and invalid or foreign is a refusal: nothing is asked of GitHub on its word.
- */
-function readMeasured({ results, commit }: RevertOptions, context: FactoryContext): Measured {
-  const read = readResultFile(resolve(context.cwd, results));
-  if ("problem" in read) {
-    if (read.problem !== "no result file") {
-      throw new FactoryFailure(`factory revert: ${read.problem}`);
-    }
-    return { verdict: "unmeasured", failed: [], redSince: null };
-  }
-  let result: ReturnType<typeof parseSmokeResult>;
-  try {
-    result = parseSmokeResult(read.json);
-  } catch (error) {
-    if (!(error instanceof SmokeResultError)) throw error;
-    const lines = error.issues.slice(0, 20).map((issue) => `  ${logLine(issue)}`);
-    throw new FactoryFailure("factory revert: the result file is invalid:", ...lines);
-  }
-  const problem = foreign(result, commit, context);
-  if (problem !== null) {
-    throw new FactoryFailure(`factory revert: the result file is not this run's: ${problem}`);
-  }
-  const redSince = result.redSince === null ? null : new Date(result.redSince);
-  return { ...smokeVerdict(result), redSince };
-}
-
-/** The log of this run on GitHub; null outside of Actions. */
-function logUrl(repo: string, { env }: FactoryContext): string | null {
-  const id = env.GITHUB_RUN_ID;
-  if (id === undefined || !/^[1-9][0-9]*$/.test(id)) return null;
-  return `${env.GITHUB_SERVER_URL ?? "https://github.com"}/${repo}/actions/runs/${id}`;
 }
 
 const stateOf = async ({ api, path }: AuditTarget, commit: string) =>
@@ -145,45 +93,64 @@ async function withStates(run: Run, landed: readonly Landed[]): Promise<MainChan
 
 type HandOver = Pick<Parameters<typeof mainRedNotice>[0], "reasons" | "candidates" | "pull">;
 
-/** Tells a person in the one issue; always exit 1. */
-async function handOver(run: Run, how: HandOver): Promise<number> {
-  const { actor, options, red } = run;
+/** Tells a person in the one issue; always exit 1. Throws only when GitHub does not take the issue. */
+async function handOver({ actor, options, red }: Case, how: HandOver): Promise<number> {
   const { context } = actor;
   for (const reason of how.reasons) context.error(logLine(`a person decides: ${reason}`));
   if (options.dryRun === true) return 1;
   const notice = { ...mainRedNotice({ red, ...how }), label: MAIN_RED_LABEL };
   const told = await notify(actor, { ...notice, isOwn: isMainRedNotice, commit: options.commit });
-  if ("refused" in told) throw new FactoryFailure(logLine(`factory revert: ${told.refused}`));
-  context.error(`issue ${MAIN_RED_LABEL}: #${String(told.value)}`);
+  context.error(`issue ${MAIN_RED_LABEL}: #${String(told.number)}`);
+  if (told.unrecorded !== null) context.error(logLine(`factory revert: ${told.unrecorded}`));
   return 1;
 }
 
-/** Takes the change up in the log, once ever: a second run finds the line and stops. */
-async function claim({ actor }: Run, change: MainChange): Promise<void> {
+/**
+ * Takes the change up in the log, once ever: the time an earlier run did, null when this one does now.
+ * Checked and written in one step, so two runs never both do.
+ */
+async function claim({ actor }: Run, change: MainChange): Promise<string | null> {
   const act = { action: "revert" as const, subject: change.commit, head: change.commit };
   const reason = "first red change after a green one, failed twice";
   const intended = entryOf(actor, act, { outcome: "intended", reason });
-  await recordAudit(actor.target, intended, (log: readonly AuditEntry[]) => {
-    const taken = log.findIndex(
+  const written = await recordAudit(actor.target, intended, (log: readonly AuditEntry[]) => {
+    const taken = log.find(
       ({ action, subject }) => action === "revert" && subject === change.commit,
     );
-    if (taken < 0) return intended;
-    throw new FactoryFailure(
-      `factory revert: ${change.commit} was taken up before, on ${log[taken]?.at ?? ""}; nothing is reverted twice`,
-      `a person looks at the pull request from ${revertBranch(change.commit)} and merges or closes it`,
-    );
+    if (taken === undefined) return intended;
+    // `recordAudit` writes what it is given: the second claim is a refusal in the log, no claim.
+    return { ...intended, action: "refuse", outcome: "done", reason: `taken up on ${taken.at}` };
   });
+  return written.action === "refuse" ? written.reason : null;
 }
 
 /** Closes the claim as failed and hands over. */
-async function stopped(run: Run, change: MainChange, reason: string, pull: number | null) {
+async function stopped(run: Case, change: MainChange, reason: string): Promise<number> {
   const act = { action: "revert" as const, subject: change.commit, head: change.commit };
-  await record(run.actor, act, "failed", reason);
-  return handOver(run, { reasons: [reason], candidates: [change], pull });
+  const problem = await tryRecord(run.actor, act, "failed", reason);
+  if (problem !== null) run.actor.context.error(logLine(`factory revert: ${problem}`));
+  return handOver(run, { reasons: [reason], candidates: [change], pull: run.progress.pull });
+}
+
+/**
+ * A change an earlier run took up. That run told a person, unless it was cut off: an open issue stays as
+ * it is, because it can name the open revert; without one there is one now.
+ */
+async function takenBefore(run: Run, change: MainChange, when: string): Promise<number> {
+  const { context, target } = run.actor;
+  const branch = revertBranch(change.commit);
+  const reason = `${change.commit} was ${when}; nothing is reverted twice: look at the pull request from ${branch} and merge or close it`;
+  const open = await findIssue(target, MAIN_RED_LABEL, isMainRedNotice);
+  if (open === null) {
+    return handOver(run, { reasons: [reason], candidates: [change], pull: null });
+  }
+  context.error(logLine(`a person decides: ${reason}`));
+  context.error(`issue ${MAIN_RED_LABEL}: #${String(open.number)} is open`);
+  return 1;
 }
 
 /** Minutes since the first red result, one decimal. */
-function minutesSince({ measured, actor }: Run): number {
+function minutesSince({ measured, actor }: Case): number {
   const since = measured.redSince ?? actor.context.now();
   return Math.round((actor.context.now().getTime() - since.getTime()) / 6000) / 10;
 }
@@ -235,17 +202,33 @@ async function waitForChecks(run: Run, number: number, head: string): Promise<st
   }
 }
 
-/** Opens the pull request of the pushed branch; its number, or why GitHub refused it. */
+/** The open pull request from the revert's branch; null for none. */
+async function openedPull({ actor }: Run, change: MainChange): Promise<number | null> {
+  const { api, path, repo } = actor.target;
+  const owner = repo.slice(0, repo.indexOf("/"));
+  const query = { head: `${owner}:${revertBranch(change.commit)}`, state: "open" };
+  return (await api.get(api.url(`${path}/pulls`, query), openPullNumber)).value;
+}
+
+/** Opens the pull request of the pushed branch; its number, or why there is none. */
 async function openPull(run: Run, change: MainChange, title: string, head: string) {
   const { actor, options, red, branch } = run;
   const { api, path } = actor.target;
   const act = { action: "open-pr" as const, subject: change.commit, head };
-  return acting(actor, act, "opens the revert", async () => {
+  const opened = await acting(actor, act, "opens the revert", async () => {
     const body = revertPullBody(change, red, options.workflowToken === true);
     const pull = { title, body, head: revertBranch(change.commit), base: branch };
     const number = await api.post(api.url(`${path}/pulls`), pull, parseNumber);
     return { value: number, done: `opened #${String(number)}` };
   });
+  if ("value" in opened) return { number: opened.value };
+  if ("refused" in opened) {
+    actor.context.error(logLine(opened.refused));
+    return { stop: "GitHub refused to open the revert's pull request" };
+  }
+  const number = await openedPull(run, change);
+  const stop = `GitHub did not say whether it opened the revert of ${revertBranch(change.commit)}`;
+  return number === null ? { stop } : { number };
 }
 
 /** Tells the author on the change's own pull request, once. */
@@ -271,16 +254,19 @@ async function mergeRevert(run: Run, change: MainChange, pull: Pull): Promise<nu
   try {
     await mergePull(actor.target, { number, head }, how);
   } catch (error) {
-    if (!isRefusal(error)) throw error;
-    const reason = `GitHub refused to merge the revert with ${String(error.status)}`;
-    return stopped(run, change, reason, number);
+    const reason = isRefusal(error)
+      ? `GitHub refused to merge the revert with ${String(error.status)}`
+      : `whether the revert was merged is not known: ${failed(error)}`;
+    return stopped(run, change, reason);
   }
+  run.progress.reverted = true;
   const act = { action: "revert" as const, subject: change.commit, head };
   const took = `${minutesSince(run).toFixed(1)} minutes after the first red result`;
-  await record(actor, act, "done", `reverted by #${String(number)}, ${took}`);
+  const unrecorded = await tryRecord(actor, act, "done", `reverted by #${String(number)}, ${took}`);
   actor.context.log(`reverted ${change.commit} by #${String(number)}, ${took}`);
+  if (unrecorded !== null) actor.context.error(logLine(`factory revert: ${unrecorded}`));
   await handBack(run, change, number);
-  return 0;
+  return unrecorded === null ? 0 : 1;
 }
 
 /** The revert's pull request. */
@@ -297,23 +283,23 @@ async function revertChange(run: Run, change: MainChange, subject: string): Prom
     actor.context.log(`dry run: would revert ${change.commit} (#${String(change.pr)})`);
     return 0;
   }
-  await claim(run, change);
+  const before = await claim(run, change);
+  if (before !== null) return takenBefore(run, change, before);
+  run.progress.change = change;
   const head = commitRevert(bench, change.commit, title);
-  if (head === null) return stopped(run, change, "the revert does not apply cleanly", null);
+  if (head === null) return stopped(run, change, "the revert does not apply cleanly");
   const unpushed = pushRevert(bench, change.commit);
-  if (unpushed !== null) return stopped(run, change, unpushed, null);
+  if (unpushed !== null) return stopped(run, change, unpushed);
   const opened = await openPull(run, change, title, head);
-  if ("refused" in opened) {
-    actor.context.error(logLine(opened.refused));
-    return stopped(run, change, "GitHub refused to open the revert's pull request", null);
-  }
-  const number = opened.value;
+  if ("stop" in opened) return stopped(run, change, opened.stop);
+  const { number } = opened;
+  run.progress.pull = number;
   if (options.workflowToken === true) {
     const reason = "the revert was opened with GITHUB_TOKEN: a person approves its workflows";
-    return stopped(run, change, reason, number);
+    return stopped(run, change, reason);
   }
   const against = await waitForChecks(run, number, head);
-  if (against !== null) return stopped(run, change, against, number);
+  if (against !== null) return stopped(run, change, against);
   return mergeRevert(run, change, { number, head, title });
 }
 
@@ -348,22 +334,49 @@ async function decide(run: Run): Promise<number> {
   return revertChange(run, change, subject);
 }
 
+/** Reads the rules from the default branch's own tip, then decides; `null` when `revert` is off there. */
+async function byMergedRules(found: Case, branch: string): Promise<number | null> {
+  const { actor } = found;
+  const { context, target } = actor;
+  // `auditTarget` refused already when there is none.
+  const token = context.env.GITHUB_TOKEN ?? context.env.GH_TOKEN ?? "";
+  return withBench(context, { repo: target.repo, branch, token }, async (bench) => {
+    if (automation(readAutomations(bench.dir), "revert").state !== "on") return null;
+    const { policy, sha256 } = readFactoryPolicy(bench.dir);
+    return decide({ ...found, actor: { ...actor, policy: sha256 }, policy, branch, bench });
+  });
+}
+
+/** Ends a run a call broke off: reverted already, green, or a person is told how far it got. */
+async function brokenOff(found: Case, error: unknown): Promise<number> {
+  const { actor, measured, progress } = found;
+  const why = failed(error);
+  actor.context.error(logLine(`factory revert: ${why}`));
+  if (progress.reverted || measured.verdict === "green") return 1;
+  const reason = `the revert could not go on: ${why}`;
+  if (progress.change !== null) return stopped(found, progress.change, reason);
+  return handOver(found, { reasons: [reason], candidates: [], pull: null });
+}
+
 /** Exit 0: the main line is green, or is again by the revert; 1: a person has to look. */
 export async function runRevert(options: RevertOptions, context: FactoryContext): Promise<number> {
   const measured = readMeasured(options, context);
-  const { policy, actor } = actorOf("revert", options, context);
+  const { actor } = actorOf("revert", options, context);
   const { state } = automation(readAutomations(context.cwd), "revert");
   if (state !== "on") {
     context.log(`revert is ${state}: nothing was done`);
     return 0;
   }
   const { api, path, repo } = actor.target;
-  const { value: branch } = await api.get(api.url(path), parseDefaultBranch);
-  const { commit } = options;
-  const red = { commit, failed: measured.failed, logUrl: logUrl(repo, context) };
-  // `auditTarget` refused already when there is none.
-  const token = context.env.GITHUB_TOKEN ?? context.env.GH_TOKEN ?? "";
-  return withBench(context, { repo, branch, token }, (bench) =>
-    decide({ actor, policy, options, measured, red, branch, bench }),
-  );
+  const red = { commit: options.commit, failed: measured.failed, logUrl: logUrl(repo, context) };
+  const progress = { change: null, pull: null, reverted: false };
+  const found: Case = { actor, options, measured, red, progress };
+  try {
+    const { value: branch } = await api.get(api.url(path), parseDefaultBranch);
+    const code = await byMergedRules(found, branch);
+    if (code === null) context.log("revert is not on at the default branch: nothing was done");
+    return code ?? 0;
+  } catch (error) {
+    return brokenOff(found, error);
+  }
 }

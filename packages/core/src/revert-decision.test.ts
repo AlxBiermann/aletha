@@ -115,6 +115,17 @@ describe("leaves it to a human", () => {
     expect(only(more)).toMatchObject({ reasons: [reason] });
   });
 
+  it("a main line that is still red after the revert, at the revert itself and later", () => {
+    const undone = change(2, "red", { revertedBy: sha(3) });
+    const revert = change(3, "red", { kind: "revert" });
+    const history = [change(1, "green"), undone, revert, change(4, "red")];
+    for (const at of [3, 4]) {
+      expect(outcome(history, at)).toMatchObject({
+        reasons: ["the main line is still red after 3333333 reverted it"],
+      });
+    }
+  });
+
   it("a later change on the same files", () => {
     expect(only({}, [change(3, "unknown", { files: ["src/2.ts"] })])).toMatchObject({
       reasons: ["3333333 changed the same files later"],

@@ -21,9 +21,11 @@ status: verified
 - `aletha factory merge [--pr <n>] [--dry-run] [--github <snapshot>]` judges the open pull requests of the repository one at a time and prints one line each: `merge #<n>` or `wait #<n>: <every reason>`. Exit 0 also when nothing merges.
 - It merges only with the automation `merge` on and not paused, `autoMerge.enabled`, level 3 in force today (or `autoMerge.override`), no demotion and no open `aletha-demotion` issue; on the default branch, no draft, no fork; every changed file, also under its earlier name, inside `agentPaths` and neither protected nor never automatic; the three gate checks and every required check `success` at exactly the head; no request for changes and no open review thread. What was not read counts against it.
 - Never automatic on any level, whatever the policy says: CI configuration, infrastructure, migrations, auth, deploy, and Aletha's own rules (`NEVER_AUTO_MERGE`).
-- `autoMerge.mode` `poll` merges what is ready. `native` also arms GitHub's auto-merge for that head while a rule still waits (an approval, a branch that is behind).
+- `autoMerge.mode` `poll` merges what is ready. `native` also arms GitHub's auto-merge for that head while a rule still waits (an approval, a branch that is behind), but only where the default branch requires the three gate checks.
 - A pull request it armed and that no longer qualifies is disarmed before anything else, also when the level is unknown or everything is paused. One that a person armed is left alone.
-- Each merge and arming has an `intended` line in the audit log before it and its outcome after it. A line that cannot be written stops the merge.
+- Each merge and arming has an `intended` line in the audit log before it and its outcome after it. An `intended` line that cannot be written stops the merge. After a merge onto another commit than the judged one, or of a revert, the rest waits for the next run.
+- One pull request that cannot be read is a `wait` and exit 1; the others are judged. The watch's issue is read again before each merge.
+- What only a person can settle (it may still be armed, it may have been merged, the post-merge run did not start, the log lacks an act) goes into one issue labelled `aletha-factory`, and the exit is 1. Every failing call and its end state: `docs/architecture/factory.md`, "When a call fails".
 - GitHub's no (403, 405, 409) is a `wait` and is not tried again. It never approves and never uses a bypass.
 - `--workflow-token` says that the token is a workflow's `GITHUB_TOKEN`: after a merge it starts `aletha-factory-revert.yml`, when that is installed and on, because the merge starts nothing; for the same reason it then arms nothing.
 

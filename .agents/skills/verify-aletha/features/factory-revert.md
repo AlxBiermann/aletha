@@ -21,9 +21,9 @@ status: verified
 - It reverts exactly one change: the first red one after the last green one, when it failed twice and everything in between was measured. The revert is a pull request from `aletha/revert-<sha7>`; it is merged at its head once its required checks are green, within 10 minutes of the first red result.
 - The revert's commit holds `This reverts commit <sha>.`, so the revert rate counts it. The audit log holds the minutes.
 - The original pull request gets one comment for its author: the failing steps, the log, the revert, what to prove first, and its ticket.
-- A person decides, in one issue labelled `main-red`, and the exit is 1: a flake; a commit that was not measured; several candidates; a change that is a revert, was pushed directly, or touches a protected or never automatic path; a later change of the same files; the third revert within 24 hours; a conflict; a red or late check of the revert; anything GitHub refuses.
+- A person decides, in one issue labelled `main-red`, and the exit is 1: a flake; a commit that was not measured; several candidates; a change that is a revert, was pushed directly, or touches a protected or never automatic path; a later change of the same files; the third revert within 24 hours; a conflict; a red or late check of the revert; a main line still red after the revert; anything GitHub refuses or does not answer.
 - A result file that is invalid, of another commit or another run is refused before any request. A missing one is "not measured".
-- The same commit is never taken up twice: the audit log decides.
+- The same commit is never taken up twice: the audit log decides. A second call makes sure an issue is open. The policy and the automations file are those of the default branch's tip.
 - `--workflow-token`: the pull request was opened with `GITHUB_TOKEN`, whose checks GitHub holds back, so it goes to a person at once.
 
 ## How to get to it (user POV)

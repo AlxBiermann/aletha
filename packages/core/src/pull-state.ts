@@ -298,3 +298,25 @@ export function parseChangedFiles(json: unknown, expected: number): readonly str
     before === undefined ? [filename] : [filename, before],
   );
 }
+
+const landedSchema = z.object({
+  message: z.string(),
+  parents: z.array(z.object({ sha: commitSha })),
+});
+
+/** `GET /git/commits/<sha>`: what the commit landed on, and its message as K-2 reads it. */
+export function parseLandedCommit(json: unknown): {
+  readonly parent: string | null;
+  readonly subject: string;
+  readonly body: string;
+} {
+  const { message, parents } = answered(landedSchema, json);
+  const [subject = "", ...rest] = message.split("\n");
+  return { parent: parents[0]?.sha ?? null, subject, body: rest.join("\n").trim() };
+}
+
+/** Whether the head of `GET /compare/<branch>...<head>` is a commit the branch holds. */
+export function parseOnBranch(json: unknown): boolean {
+  const { status } = answered(z.object({ status: z.string() }), json);
+  return status === "identical" || status === "behind";
+}

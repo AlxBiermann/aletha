@@ -41,12 +41,7 @@ export default async function drive() {
       includes: ["disarm #7: the demotion rule holds", "issue aletha-demotion: #901"],
     });
     const writes = ["disarm #7", "disarm #9", "issue #901 aletha-demotion"];
-    const log = [
-      "watch disarm #7 done",
-      "watch disarm #9 done",
-      `watch notify ${tip} intended`,
-      `watch notify ${tip} done`,
-    ];
+    const log = ["watch disarm #7 done", "watch disarm #9 done", "watch notify #901 done"];
     stub.expectDone(writes, log);
     const [issue] = github.issues;
     console.log(`the issue:\n${issue.body}`);

@@ -1,8 +1,9 @@
 // Acting with the audit log around it: the `intended` line before, the outcome after
 // (docs/architecture/factory.md, "The audit log").
-import { AUTOMATIONS_PATH } from "@aletha/core";
-import type { AuditEntry } from "@aletha/core";
-import { GithubFailure } from "../github/index.ts";
+import { AUTOMATIONS_PATH, AuditLogError, printable } from "@aletha/core";
+import type { AuditEntry, OpenPull } from "@aletha/core";
+import { GithubFailure, RateLimited } from "../github/index.ts";
+import { MetricsFailure } from "../metrics/index.ts";
 import { DEFAULT_POLICY_PATH } from "../policy/index.ts";
 import { auditTarget, recordAudit } from "./audit.ts";
 import type { AuditTarget, RemoteOptions } from "./audit.ts";
@@ -77,42 +78,96 @@ export const isRefusal = (error: unknown): error is GithubFailure =>
   error.status >= 400 &&
   error.status < 500;
 
-/** What the log says about an error of GitHub's, never its words. */
-const failureReason = (error: GithubFailure): string =>
-  isRefusal(error)
-    ? `GitHub refused it with ${String(error.status)}`
-    : "GitHub gave no usable answer";
-
 /**
- * Switches off the auto-merge of one pull request, then records it: a log that cannot be written must
- * not keep a merge armed that nobody allows any more. Returns null, or why it may still be armed: one
- * that GitHub does not disarm (merged meanwhile, say) keeps no other one armed.
+ * Why a call to GitHub, git or the log failed, in one line of Aletha's own words; null for an error
+ * that is none of these: a bug, which goes on up.
  */
-export async function disarmed(
-  actor: Actor,
-  pull: { readonly id: string; readonly number: number; readonly head: string },
-  why: string,
-): Promise<string | null> {
-  const act = { action: "disarm" as const, subject: `#${String(pull.number)}`, head: pull.head };
-  try {
-    await disarm(actor.target, pull.id);
-  } catch (error) {
-    if (!(error instanceof GithubFailure)) throw error;
-    await record(actor, act, "failed", failureReason(error));
-    return error.lines[0] ?? failureReason(error);
+export function failureWords(error: unknown): string | null {
+  if (isRefusal(error)) return `GitHub refused it with ${String(error.status)}`;
+  if (error instanceof GithubFailure) return "GitHub gave no usable answer";
+  if (error instanceof RateLimited) return "GitHub's rate limit is reached";
+  if (error instanceof AuditLogError) return "the audit log is invalid";
+  if (error instanceof FactoryFailure || error instanceof MetricsFailure) {
+    return printable(error.lines[0] ?? "it was refused");
   }
-  await record(actor, act, "done", why);
   return null;
 }
 
-/** What `run` gave, or GitHub's refusal in its own words. */
-export type Acted<T> = { readonly value: T } | { readonly refused: string };
+/** `failureWords`, where any other error is thrown again. */
+export function failed(error: unknown): string {
+  const words = failureWords(error);
+  if (words === null) throw error;
+  return words;
+}
+
+/** Records what already happened; null, or why the log does not hold it. */
+export async function tryRecord(
+  actor: Actor,
+  act: Act,
+  outcome: AuditEntry["outcome"],
+  reason: string,
+): Promise<string | null> {
+  try {
+    await record(actor, act, outcome, reason);
+    return null;
+  } catch (error) {
+    return failed(error);
+  }
+}
+
+/** A pull request as a disarming needs it. */
+export type Armed = Pick<OpenPull, "id" | "number" | "head">;
+
+/** How the disarming of one pull request ended. */
+export interface Disarmed {
+  readonly number: number;
+  /** Why it may still be armed; null when it is not. */
+  readonly armed: string | null;
+  /** Why the log does not hold it; null when it does. */
+  readonly unrecorded: string | null;
+}
 
 /**
- * Runs `run` after its `intended` line is in the log and records how it ended. GitHub's refusal is
- * an answer and is returned. No usable answer is recorded as failed and thrown. A rate limit is
- * thrown as it is: the log could not be written either, and an `intended` line without an outcome
- * says that nobody knows.
+ * Switches off the auto-merge of every one of `pulls`, and only then writes the lines: neither a
+ * refusal nor a log that cannot be written keeps another one armed that nobody allows any more.
+ */
+export async function disarmAll(
+  actor: Actor,
+  pulls: readonly Armed[],
+  why: string,
+): Promise<Disarmed[]> {
+  const ends: { pull: Armed; armed: string | null }[] = [];
+  for (const pull of pulls) {
+    try {
+      await disarm(actor.target, pull.id);
+      ends.push({ pull, armed: null });
+    } catch (error) {
+      ends.push({ pull, armed: failed(error) });
+    }
+  }
+  const all: Disarmed[] = [];
+  for (const { pull, armed } of ends) {
+    const { number, head } = pull;
+    const act = { action: "disarm" as const, subject: `#${String(number)}`, head };
+    const outcome = armed === null ? ("done" as const) : ("failed" as const);
+    const unrecorded = await tryRecord(actor, act, outcome, armed ?? why);
+    all.push({ number, armed, unrecorded });
+  }
+  return all;
+}
+
+/**
+ * How an act ended. `unrecorded`: why the log lacks the outcome, null when it has it. `unknown`: GitHub
+ * gave no usable answer, so it may have happened; the log keeps the `intended` line without an outcome.
+ */
+export type Acted<T> =
+  | { readonly value: T; readonly unrecorded: string | null }
+  | { readonly refused: string }
+  | { readonly unknown: string };
+
+/**
+ * Runs `run` after its `intended` line is in the log and records how it ended. Throws only when that
+ * line could not be written, and then nothing was done.
  */
 export async function acting<T>(
   actor: Actor,
@@ -125,12 +180,11 @@ export async function acting<T>(
   try {
     ended = await run();
   } catch (error) {
-    if (!(error instanceof GithubFailure)) throw error;
-    const reason = failureReason(error);
-    await record(actor, act, "failed", reason);
-    if (!isRefusal(error)) throw error;
-    return { refused: error.lines[0] ?? reason };
+    const words = failed(error);
+    // A rate limit is an answer as well: the call did nothing.
+    if (!isRefusal(error) && !(error instanceof RateLimited)) return { unknown: words };
+    await tryRecord(actor, act, "failed", words);
+    return { refused: error instanceof GithubFailure ? (error.lines[0] ?? words) : words };
   }
-  await record(actor, act, "done", ended.done);
-  return { value: ended.value };
+  return { value: ended.value, unrecorded: await tryRecord(actor, act, "done", ended.done) };
 }
