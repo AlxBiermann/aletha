@@ -50943,7 +50943,7 @@ function declared(root, name) {
 * the default) and the manifest does not have it: every command `init` writes needs it.
 */
 function cliInstall(root, { cli, javascript }) {
-	if (javascript === null || cli !== javascript.eslint.replace(/eslint$/, "aletha")) return [];
+	if (cli !== javascript?.eslint.replace(/eslint$/, "aletha")) return [];
 	return declared(root, "aletha") === void 0 ? [`aletha@${package_default.version}`] : [];
 }
 /** The CLI, ESLint and the plugin with `package.json`, then only linters that need a separate install. */
