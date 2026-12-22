@@ -133,6 +133,17 @@
       "transcript": ".aletha/evidence/1197/P12.txt",
       "sourceHash": "f9abe5bd8d813c6c905ce0ba7136e252e656c770d10a1f9c3db51f879c5a2fec",
       "changeHash": "daf11ff0733e8be820c565639e47e198bca3a2010240207284fab02b911247c0"
+    },
+    {
+      "id": "P13",
+      "claim": "every static gate check is green on the merged tree",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1197/P13.txt",
+      "sourceHash": "f9abe5bd8d813c6c905ce0ba7136e252e656c770d10a1f9c3db51f879c5a2fec",
+      "changeHash": "daf11ff0733e8be820c565639e47e198bca3a2010240207284fab02b911247c0"
     }
   ]
 }
