@@ -1,73 +1,77 @@
 {
   "schema": 1,
-  "capturedOn": "2026-12-21",
+  "capturedOn": "2026-12-22",
   "platform": "darwin arm64, Node v24.14.1",
   "cases": {
     "vite-react": {
       "inputs": {
         "app": "dbb823e3f08cc42d1fc7e9d3f2c804dbb5d5a4eaa415663ed628f97457b31b44",
-        "fault": "241865bfa8b132c3374967b97cb2de70df2c1752e5f42e7b65351b4ff0c3944d",
-        "skill": "620a22c3282701e2a4a0b05842ed92e8c4a2fa5deaafb8fe7a04604a7f5e38e4"
+        "fault": "824181130c603c1576ec1a11fdd5a0f84548deab1ffccc0b1db281c0226b8dfd",
+        "skill": "2d00bf0235adc9c7059a09e391716975d46ba51d7401c31ab9d2438859ef128e"
       },
       "control": {
         "build": 0,
         "exit": 0,
+        "step": "nothing was logged as an error",
         "verdict": "verify drive todos: ok",
         "failures": []
       },
       "changed": {
         "build": 0,
         "exit": 1,
+        "step": "a blank todo is refused",
         "verdict": "verify drive todos: failed",
-        "failures": [
-          "✖ todos: the alert is shown again and nothing was added: expected output to contain \"- alert\"; expected output to contain \"Enter a todo first\""
-        ]
+        "failures": ["✖ todos: alert texts are [], expected [\"Enter a todo first\"]"]
       },
-      "seconds": 25
+      "seconds": 91
     },
     "next": {
       "inputs": {
         "app": "a2e9bd61f3e7764b49d62ad43180eefd5e58f33cd1d45a0b499ad5af802a9af5",
-        "fault": "8975d18e4af73b8622f253e997d30cb076dde47d9eb35e914b9f40343b1cd66a",
-        "skill": "d4aa4dea3cdfd418637445dcd4caea2f28ea18f4d11f19560f7434f8a43effaf"
+        "fault": "d5a97362d15b6b3975039277b18a8631efcc6ad3483589d45151b1de73b69950",
+        "skill": "37ded19a3c69c7c8b7b506783ae8d7c408a176219350ce5aec662fc80407f00f"
       },
       "control": {
         "build": 0,
         "exit": 0,
+        "step": "nothing was logged as an error",
         "verdict": "verify drive todos: ok",
         "failures": []
       },
       "changed": {
         "build": 0,
         "exit": 1,
+        "step": "blanks are refused, the list is unchanged",
         "verdict": "verify drive todos: failed",
         "failures": [
-          "✖ todos: the blanks are refused: expected output to contain \"Enter a todo first\""
+          "✖ todos: blanks are refused, the list is unchanged: expected output to contain \"Enter a todo first\""
         ]
       },
-      "seconds": 44
+      "seconds": 86
     },
     "electron": {
       "inputs": {
         "app": "c3230d5bcc29060753494700ffe179493ec7e1e024c10e4a0643761d043ecc8a",
-        "fault": "1abd29a8df1f7108ef5fd255e22da75325f06d60c571f92a9d6873bbff1ccccf",
-        "skill": "ce602a9631fdfea5fd437cadf28d6b036466998f1ed5b4b66f7d32e7fcb5ac47"
+        "fault": "d0d3890429d06af25ae005df2fffb714b62ed9d7326e4fbd154c9def0c1f79d8",
+        "skill": "1bef46f45200ae0ae4e9be7403d64fdfe4364416ea2fc955b8c61329bb99bdd3"
       },
       "control": {
         "build": null,
         "exit": 0,
+        "step": "nothing was logged as an error",
         "verdict": "verify drive counter: ok",
         "failures": []
       },
       "changed": {
         "build": null,
         "exit": 1,
+        "step": "the counter shows 1",
         "verdict": "verify drive counter: failed",
         "failures": [
           "✖ counter: the counter shows 1: expected output to contain \"button \\\"Count: 1\\\"\"; expected output not to contain \"button \\\"Count: 0\\\"\""
         ]
       },
-      "seconds": 74
+      "seconds": 20
     }
   }
 }

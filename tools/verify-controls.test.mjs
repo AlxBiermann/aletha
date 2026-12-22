@@ -29,14 +29,20 @@ const FAULT = {
   find: "alert();\n",
   replace: "",
   build: ["run", "build"],
+  step: "the alert is shown",
   failure: FAILURE,
 };
 const RECORDS = "fixtures/verify-controls/records.json";
-const OK = { code: 0, stdout: "## step\nverify drive alert: ok\n" };
-const failed = (...failures) => ({
+const ENDED = ["## stop pnpm", "killed by SIGTERM", "## close the browser session", "exit 0"];
+const OK = {
+  code: 0,
+  stdout: ["## the alert is shown", ...ENDED, "verify drive alert: ok", ""].join("\n"),
+};
+const failedAt = (step, ...failures) => ({
   code: 1,
-  stdout: [...failures, "verify drive alert: failed", ""].join("\n"),
+  stdout: [`## ${step}`, ...ENDED, ...failures, "verify drive alert: failed", ""].join("\n"),
 });
+const failed = (...failures) => failedAt(FAULT.step, ...failures);
 
 let top;
 let root;
@@ -124,7 +130,12 @@ describe("counterexample verdicts", () => {
     ["a build that fails", { build: (side) => (side === "changed" ? 2 : 0) }, "its build exited 2"],
     ["a launch that fails", { answer: onChanged(failed(LAUNCH)) }, LAUNCH],
     ["a timeout", { answer: onChanged(failed(TIMEOUT)) }, TIMEOUT],
-    ["another failing step", { answer: onChanged(failed("✖ alert: other")) }, "✖ alert: other"],
+    [
+      "the same words at another step",
+      { answer: onChanged(failedAt("an earlier check", FAILURE)) },
+      '(after "an earlier check")',
+    ],
+    ["another failure", { answer: onChanged(failed("✖ alert: other")) }, "✖ alert: other"],
     [
       "a second failure beside the targeted one",
       { answer: onChanged(failed(FAILURE, "✖ stop: the session did not close")) },

@@ -77,7 +77,7 @@ async function drive(root, fault, dir, exec) {
   let build = null;
   if (fault.build !== null) {
     build = (await step(exec, "pnpm", fault.build, { cwd: dir, env: ENV, timeout: BUILD_MS })).code;
-    if (build !== 0) return { build, exit: null, verdict: null, failures: [] };
+    if (build !== 0) return { build, exit: null, step: null, verdict: null, failures: [] };
   }
   const skill = join(root, fault.skill);
   const args = [BIN, "verify", "drive", fault.feature, "--skill", skill, "--root", dir];

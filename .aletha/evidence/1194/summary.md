@@ -23,9 +23,9 @@ You asked for six offline review and evaluation tools in one batch. `node tools/
 - Three files joined the Scope after the review: `tools/gate/checks/tool.test.mjs`, which asserts the usage line, `tools/lib/bundle-callers.test.mjs`, which lists the two new modules that start Node, and `docs/site/review.html`, which described the old review.
 - A change that needs your merge now costs two reviewer passes per round, and any further code change starts again with a fresh first pass.
 - `test-delta` counts assertions. A weaker assertion in place of a strong one is not seen.
-- The stored driver results go stale when a reference app, a fault or a generated skill changes. No gate asks for a new capture; `--check-records` says so when somebody runs it. The test suite fails only when a fault no longer finds its place in the app.
+- The stored driver results go stale when a reference app, a fault or a generated skill changes. That happened once during this work: #1242 generated the skills again, so the planted defects' expected failures were adapted and the pairs captured again. No gate asks for a new capture; `--check-records` says so when somebody runs it. The test suite fails only when a fault no longer finds its place in the app.
 
 ## Untested until merge
 
-- The three live driver pairs ran on this Mac only (all three defects detected, two and a half minutes); CI checks the stored results.
+- The three live driver pairs ran on this Mac only (all three defects detected, about three minutes); CI checks the stored results.
 - No audit advice was used for real, because this repository names no decision model.

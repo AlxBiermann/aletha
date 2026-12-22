@@ -9,7 +9,8 @@
     "find": "      setError(\"Enter a todo first\");\n",
     "replace": "      if (text === \"\") setError(\"Enter a todo first\");\n",
     "build": ["run", "build"],
-    "failure": "✖ todos: the alert is shown again and nothing was added: expected output to contain \"- alert\"; expected output to contain \"Enter a todo first\""
+    "step": "a blank todo is refused",
+    "failure": "✖ todos: alert texts are [], expected [\"Enter a todo first\"]"
   },
   {
     "id": "next",
@@ -21,7 +22,8 @@
     "find": "      setError(\"Enter a todo first\");\n",
     "replace": "      if (text === \"\") setError(\"Enter a todo first\");\n",
     "build": ["run", "build"],
-    "failure": "✖ todos: the blanks are refused: expected output to contain \"Enter a todo first\""
+    "step": "blanks are refused, the list is unchanged",
+    "failure": "✖ todos: blanks are refused, the list is unchanged: expected output to contain \"Enter a todo first\""
   },
   {
     "id": "electron",
@@ -33,6 +35,7 @@
     "find": "let count = 0;\n",
     "replace": "let count = -1;\n",
     "build": null,
+    "step": "the counter shows 1",
     "failure": "✖ counter: the counter shows 1: expected output to contain \"button \\\"Count: 1\\\"\"; expected output not to contain \"button \\\"Count: 0\\\"\""
   }
 ]
