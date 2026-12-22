@@ -137,3 +137,4 @@ next to a draft map is ignored.
 - `packages/core/src/verify-skill-run-processes.ts`, under this map's `verify-skill*` glob, holds
   the process record and the plan of `aletha verify cleanup` (feature `verify-drive`); its
   `session` field (#523) changes nothing `verify lint` does.
+- The module's `index.ts` also exports the environment and the clock of a run since #1228, for `aletha factory run`; `verify lint` uses neither.

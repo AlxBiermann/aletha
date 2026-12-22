@@ -32,6 +32,10 @@ export type { AdmittedValues, LintReport } from "./baseline-admit.ts";
 export * from "./baseline-upgrade.ts";
 export * from "./sarif.ts";
 export * from "./message-contract.ts";
+export * from "./agent-budget.ts";
+export * from "./agent-result.ts";
+export * from "./audit-log.ts";
+export * from "./automations.ts";
 export { CONTEXT_LINES, changeKey, fileHunks, staleReason } from "./change-key.ts";
 export type { ChangeSide, ChangedFile } from "./change-key.ts";
 export { CodeownersError, codeownersDifference, renderCodeowners } from "./codeowners.ts";
@@ -309,21 +313,7 @@ export type { BaselinePoint } from "./metrics-baseline.ts";
 export { queueHistory } from "./metrics-corrections.ts";
 export type { QueueHistory } from "./metrics-corrections.ts";
 export { changesText } from "./metrics-changes-text.ts";
-export {
-  changesCi,
-  ciAttempts,
-  ciCounts,
-  ciData,
-  ciGap,
-  ciMinutes,
-  ciMinutesGap,
-  pullCovered,
-  pullOfChange,
-  pullRuns,
-  runSeconds,
-  windowSeconds,
-} from "./metrics-ci.ts";
-export type { CiData } from "./metrics-ci.ts";
+export * from "./metrics-ci.ts";
 export {
   changeLeadTime,
   changesLeadTime,
