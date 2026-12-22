@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { RatchetInputError, parseSarifResults, type SarifFileResult } from "@aletha/core";
 import { excludedGlobs, suppressionRun, type Skip } from "./suppressions.ts";
@@ -135,20 +135,26 @@ const SYMFONY: { readonly globs: readonly string[]; readonly skip: Skip } = {
     (path.startsWith("var/") && path.endsWith(".php")) || path === "config/reference.php",
 };
 
-/** Whether `composer.json` of `root` requires `symfony/framework-bundle`, as every Symfony app's. */
+/** The value of `key` in `value`, or undefined when it is no object that has it. */
+function member(value: unknown, key: string): unknown {
+  if (typeof value !== "object" || value === null) return undefined;
+  return Object.entries(value).find(([name]) => name === key)?.[1];
+}
+
+/**
+ * Whether `root` is a Symfony app: its `composer.json` requires `symfony/framework-bundle`, as
+ * every one's does. Without a manifest Composer can read, it is none.
+ */
 function isSymfonyApp(root: string): boolean {
-  let manifest: unknown;
+  const path = join(root, "composer.json");
+  if (!existsSync(path)) return false;
   try {
-    manifest = JSON.parse(readFileSync(join(root, "composer.json"), "utf8"));
+    const manifest: unknown = JSON.parse(readFileSync(path, "utf8"));
+    return member(member(manifest, "require"), "symfony/framework-bundle") !== undefined;
   } catch (error) {
-    // No manifest, or one Composer cannot read either: nothing is skipped.
     if (error instanceof SyntaxError) return false;
-    if (error instanceof Error && "code" in error && error.code === "ENOENT") return false;
     throw error;
   }
-  if (typeof manifest !== "object" || manifest === null || !("require" in manifest)) return false;
-  const { require } = manifest;
-  return typeof require === "object" && require !== null && "symfony/framework-bundle" in require;
 }
 
 /** The languages of the rules in `rulesDir`: the folders of `rules/`. */
