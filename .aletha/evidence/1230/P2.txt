@@ -1,11 +1,11 @@
 
  RUN  v5.1.0 /Users/alexanderbiermann/Develop/trellis-worktrees/1230
 
-(node:56255) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(node:26682) ExperimentalWarning: SQLite is an experimental feature and might change at any time
 (Use `node --trace-warnings ...` to show where the warning was created)
 
  Test Files  1 passed (1)
-      Tests  11 passed (11)
-   Start at  04:00:13
-   Duration  1.12s (tests 85%, import 10%, transform 5%)
+      Tests  14 passed (14)
+   Start at  04:47:27
+   Duration  1.23s (tests 88%, import 8%, transform 5%)
 

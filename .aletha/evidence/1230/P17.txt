@@ -80,7 +80,7 @@ $ aletha drive tty wait ^pid \d+$
 ok: wait /^pid \d+$/
 exit 0
 $ aletha drive tty screen
-| pid 23462
+| pid 73448
 cursor: row 2, column 1 of 80x24
 exit 0
 $ aletha drive tty close

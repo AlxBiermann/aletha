@@ -1,6 +1,6 @@
 ## the generator goes into the working directory's skills folder
 $ aletha verify install   (cwd: temp copy)
-installed: .agents/skills/create-verification-skill (10 files)
+installed: .agents/skills/create-verification-skill (11 files)
 exit 0
 ok
 
@@ -12,6 +12,7 @@ ok
 .agents/skills/create-verification-skill/references/next.md
 .agents/skills/create-verification-skill/references/no-driver.md
 .agents/skills/create-verification-skill/references/python.md
+.agents/skills/create-verification-skill/references/spring.md
 .agents/skills/create-verification-skill/references/tty.md
 .agents/skills/create-verification-skill/references/vue.md
 .agents/skills/create-verification-skill/references/web.md
@@ -28,7 +29,7 @@ ok
 
 ## --root names the repository from elsewhere; the report stays relative to it
 $ aletha verify install --root app   (cwd: temp copy)
-installed: .agents/skills/create-verification-skill (10 files)
+installed: .agents/skills/create-verification-skill (11 files)
 exit 0
 ok
 
@@ -40,6 +41,7 @@ ok
 .agents/skills/create-verification-skill/references/next.md
 .agents/skills/create-verification-skill/references/no-driver.md
 .agents/skills/create-verification-skill/references/python.md
+.agents/skills/create-verification-skill/references/spring.md
 .agents/skills/create-verification-skill/references/tty.md
 .agents/skills/create-verification-skill/references/vue.md
 .agents/skills/create-verification-skill/references/web.md
@@ -68,7 +70,7 @@ ok
 
 ## a fresh install for the skills lint
 $ aletha verify install   (cwd: temp copy)
-installed: .agents/skills/create-verification-skill (10 files)
+installed: .agents/skills/create-verification-skill (11 files)
 exit 0
 ok
 
