@@ -9,7 +9,7 @@ import {
   isDemotionNotice,
   isRevertCommit,
 } from "@aletha/core";
-import type { MergeReason, OpenPull } from "@aletha/core";
+import type { MergeReason, ListedPull } from "@aletha/core";
 import { acting, failed } from "./act.ts";
 import type { Actor } from "./act.ts";
 import type { RemoteOptions } from "./audit.ts";
@@ -38,7 +38,7 @@ export interface MergeRun {
   readonly open: string[];
 }
 
-export const name = ({ number }: Pick<OpenPull, "number">) => `#${String(number)}`;
+export const name = ({ number }: Pick<ListedPull, "number">) => `#${String(number)}`;
 export const texts = (reasons: readonly MergeReason[]) =>
   reasons.map(({ text }) => text).join("; ");
 

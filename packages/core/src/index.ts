@@ -37,15 +37,7 @@ export * from "./agent-budget.ts";
 export * from "./agent-result.ts";
 export * from "./audit-log.ts";
 export * from "./automations.ts";
-export * from "./demotion-notice.ts";
-export * from "./factory-issue.ts";
-export * from "./factory-workflow.ts";
-export * from "./merge-decision.ts";
-export * from "./never-auto-merge.ts";
-export * from "./pull-state.ts";
-export * from "./revert-decision.ts";
-export * from "./revert-notice.ts";
-export * from "./smoke-result.ts";
+export * from "./factory.ts";
 export { CONTEXT_LINES, changeKey, fileHunks, staleReason } from "./change-key.ts";
 export type { ChangeSide, ChangedFile } from "./change-key.ts";
 export { CodeownersError, codeownersDifference, renderCodeowners } from "./codeowners.ts";
@@ -219,18 +211,20 @@ export {
   videoChaptersPath,
 } from "./evidence-artifacts.ts";
 export type { ArtifactFileState, EvidenceArtifact } from "./evidence-artifacts.ts";
+export * from "./cockpit.ts";
 export { GateWorkflowError, renderGateWorkflow } from "./gate-workflow.ts";
 export { METRICS_WORKFLOW_PATH, renderMetricsWorkflow } from "./metrics-workflow.ts";
 export {
   NO_PAGE,
   SIGNATURE_BYTES,
   checkedPage,
+  dataUri,
   evidencePagePath,
   plannedPage,
   renderEvidencePage,
   unreadableRefusal,
 } from "./evidence-page.ts";
-export type { CheckedMedia, PageMedia, PageProbe } from "./evidence-page.ts";
+export type { CheckedMedia, PageMedia, PageProbe, ShownMedia } from "./evidence-page.ts";
 export * from "./check-run.ts";
 export { renderEvidenceSummary } from "./evidence-summary.ts";
 export { InitHookError, STOP_HOOK_HARNESSES } from "./init-hooks.ts";

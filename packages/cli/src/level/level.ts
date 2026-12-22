@@ -70,7 +70,7 @@ function policyIn(files: TreeFiles, cwd: string): LevelPolicy {
 
 type Summary = ReturnType<typeof readSummary>;
 
-/** What the command prints: the levels of a row, and the one in force on its day. */
+/** What the command and the cockpit show: the levels of a row, and the one in force on its day. */
 interface Judgement {
   readonly evaluation: LevelEvaluation;
   readonly effective: EffectiveLevel;
@@ -94,6 +94,11 @@ function judgeOf({ sha, spec, snapshot }: Summary, cwd: string) {
     const evaluation = evaluateLevels(table, row, signals);
     return { evaluation, effective: effectiveLevel({ evaluation, policy, on }) };
   };
+}
+
+/** `judgeOf` for one row on its own day. */
+export function judge(summary: Summary, row: SummaryRow, cwd: string): Judgement {
+  return judgeOf(summary, cwd)(row);
 }
 
 /** What an automation asks before it acts: see `levelNow`. */
@@ -133,9 +138,9 @@ export function levelNow({ ref, github, measured, today }: NowOptions, cwd: stri
   const summary = readSummary(ref, input, cwd, github);
   const [first, last] = [summary.rows[0], summary.rows.at(-1)];
   if (first === undefined || last === undefined) throw new Error("level: the summary has no row");
-  const judge = judgeOf(summary, cwd);
-  const { evaluation, effective } = judge(first, today);
-  const demotions = [evaluation.demotion, judge(last).evaluation.demotion];
+  const judged = judgeOf(summary, cwd);
+  const { evaluation, effective } = judged(first, today);
+  const demotions = [evaluation.demotion, judged(last).evaluation.demotion];
   return { evaluation, effective, demotions, today: last };
 }
 
@@ -176,7 +181,7 @@ export function runLevel(options: LevelOptions, cwd = process.cwd()): number {
     const summary = readSummary(options.ref, input, cwd, options.github ?? null);
     const row = summary.rows[0];
     if (row === undefined) throw new Error("level: the summary of one day has no row");
-    const judgement = judgeOf(summary, cwd)(row);
+    const judgement = judge(summary, row, cwd);
     process.stdout.write(render(judgement, row, summary.snapshot?.line ?? null, options.format));
     return 0;
   } catch (error) {

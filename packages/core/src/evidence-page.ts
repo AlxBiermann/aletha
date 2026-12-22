@@ -8,6 +8,7 @@ import {
   videoChaptersPath,
 } from "./evidence-artifacts.ts";
 import type { ArtifactFileState, ArtifactKind, EvidenceArtifact } from "./evidence-artifacts.ts";
+import { printable } from "./policy.ts";
 import { VideoChaptersError } from "./video-chapters.ts";
 import type { VideoChapter } from "./video-chapters.ts";
 
@@ -281,7 +282,7 @@ const ESCAPES: Readonly<Record<string, string>> = {
 };
 
 /** `text` safe as HTML text and as a double-quoted attribute value. */
-function escapeHtml(text: string): string {
+export function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (c) => ESCAPES[c] ?? c);
 }
 
@@ -304,14 +305,26 @@ const STYLE = [
   ".note{color:#59636e;font-size:.9rem}",
 ].join("");
 
-function dataUri(media: PageMedia): string {
+/** One artifact as a page shows it: `src` is a URL the page's own code made, never the bundle's. */
+export interface ShownMedia {
+  readonly kind: ArtifactKind;
+  readonly path: string;
+  readonly src: string;
+  readonly chapters: readonly VideoChapter[];
+}
+
+/** `text` as `escapeHtml` gives it, with control and direction characters shown as `\\u{…}`. */
+const shownHtml = (text: string) => escapeHtml(printable(text));
+
+/** The embedded contents of `media` as a URL. */
+export function dataUri(media: Pick<PageMedia, "kind" | "base64">): string {
   return `data:${MIME[media.kind]};base64,${media.base64}`;
 }
 
 function chapterList(chapters: readonly VideoChapter[]): string {
   if (chapters.length === 0) return `<p class="note">No chapters.</p>`;
   const items = chapters.map(
-    (c) => `<li><code>${chapterTime(c.atMs)}</code> ${escapeHtml(c.title)}</li>`,
+    (c) => `<li><code>${chapterTime(c.atMs)}</code> ${shownHtml(c.title)}</li>`,
   );
   return [
     `<p class="note">Chapters (times approximate: measured by Aletha, not the video clock; the titles are also shown in the video). Drag the timeline to a time; the page has no script to jump there.</p>`,
@@ -319,17 +332,22 @@ function chapterList(chapters: readonly VideoChapter[]): string {
   ].join("\n");
 }
 
-function mediaHtml(id: string, media: PageMedia): string {
-  const name = escapeHtml(fileName(media.path));
-  const caption = `<figcaption><code>${escapeHtml(media.path)}</code></figcaption>`;
+/**
+ * One artifact of run `id` as a figure: a video with controls and its chapters as text, a
+ * screenshot, or a trace to download. Shared with the cockpit's evidence view.
+ */
+export function mediaHtml(id: string, media: ShownMedia): string {
+  const src = escapeHtml(media.src);
+  const name = shownHtml(fileName(media.path));
+  const caption = `<figcaption><code>${shownHtml(media.path)}</code></figcaption>`;
   switch (media.kind) {
     case "video":
-      return `<figure><video controls preload="metadata" src="${dataUri(media)}"></video>\n${caption}\n${chapterList(media.chapters)}</figure>`;
+      return `<figure><video aria-label="Video ${name} of ${escapeHtml(id)}" controls preload="metadata" src="${src}"></video>\n${caption}\n${chapterList(media.chapters)}</figure>`;
     case "screenshot":
-      return `<figure><img src="${dataUri(media)}" alt="${escapeHtml(id)} ${name}">\n${caption}</figure>`;
+      return `<figure><img src="${src}" alt="${escapeHtml(id)} ${name}">\n${caption}</figure>`;
     case "trace": {
       const download = `${escapeHtml(id)}-${name}`;
-      return `<figure><a href="${dataUri(media)}" download="${download}">Download trace ${name}</a>\n${caption}\n<p class="note">Open it with <code>npx playwright show-trace ${download}</code>.</p></figure>`;
+      return `<figure><a href="${src}" download="${download}">Download trace ${name}</a>\n${caption}\n<p class="note">Open it with <code>npx playwright show-trace ${download}</code>.</p></figure>`;
     }
   }
 }
@@ -342,7 +360,7 @@ function runHtml({ run, media }: PageRun): string {
     `<p>${escapeHtml(run.claim)}</p>`,
     `<pre><code>${escapeHtml(run.command)}</code></pre>`,
     `<p class="note">Exit ${String(run.exitCode)} (expected ${String(run.expectExit)})</p>`,
-    ...media.map((m) => mediaHtml(run.id, m)),
+    ...media.map((m) => mediaHtml(run.id, { ...m, src: dataUri(m) })),
     `</section>`,
   ].join("\n");
 }

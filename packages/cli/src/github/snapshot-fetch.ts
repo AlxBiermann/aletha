@@ -41,6 +41,17 @@ function refuse(caller: GithubCaller, ...lines: string[]): never {
   throw new GithubFailure(lines.map((line) => `${caller.command}: ${line}`));
 }
 
+/** `--max-calls` as a whole number from 1 on; null when it is not given. */
+export function callBudget(caller: GithubCaller, value: string | undefined): number | null {
+  if (value === undefined) return null;
+  const number = /^\d+$/.test(value) ? Number(value) : Number.NaN;
+  if (Number.isSafeInteger(number) && number >= 1) return number;
+  return refuse(
+    caller,
+    `--max-calls must be a whole number from 1 on, got ${JSON.stringify(value)}`,
+  );
+}
+
 /** Trimmed stdout of a reading git command in `cwd`, or null when it fails. */
 function gitOutput(caller: GithubCaller, args: readonly string[], cwd: string): string | null {
   const result = spawnSync("git", ["--no-pager", ...args], {

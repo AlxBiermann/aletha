@@ -6,6 +6,8 @@ import type { LevelOptions } from "./level.ts";
 // What the factory's automations ask before they merge, and the watch before it switches off.
 export { levelNow } from "./level.ts";
 export type { LevelNow } from "./level.ts";
+// What the cockpit's overview renders: the judgement the command prints.
+export { judge as judgeLevels } from "./level.ts";
 
 /**
  * `aletha level [--ref <ref>] [--until <date>] [--window <days>] [--min-sample <n>]

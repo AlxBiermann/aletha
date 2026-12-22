@@ -34,7 +34,7 @@ export const PULL_QUERY = `query($owner: String!, $name: String!, $number: Int!)
 }`;
 
 /** The open pull requests, 100 a page; `$cursor` is the page before's `next`. */
-export const OPEN_PULLS_QUERY = `query($owner: String!, $name: String!, $cursor: String) {
+export const LISTED_PULLS_QUERY = `query($owner: String!, $name: String!, $cursor: String) {
   repository(owner: $owner, name: $name) {
     pullRequests(states: OPEN, orderBy: {field: CREATED_AT, direction: ASC}, first: 100, after: $cursor) {
       pageInfo { hasNextPage endCursor }
@@ -100,7 +100,7 @@ export interface PullState {
 }
 
 /** An open pull request as the list names it. */
-export interface OpenPull {
+export interface ListedPull {
   /** GraphQL's id, which disarming takes. */
   readonly id: string;
   readonly number: number;
@@ -254,9 +254,9 @@ export function parsePullAnswer(json: unknown): {
   return { branch: name, tip: target.oid, pull: pullOf(pullRequest) };
 }
 
-/** One page of `OPEN_PULLS_QUERY`. */
+/** One page of `LISTED_PULLS_QUERY`. */
 export function parseOpenPulls(json: unknown): {
-  readonly pulls: readonly OpenPull[];
+  readonly pulls: readonly ListedPull[];
   readonly next: string | null;
 } {
   const { nodes, pageInfo: page } = answered(openSchema, json).data.repository.pullRequests;

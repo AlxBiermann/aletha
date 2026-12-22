@@ -212,15 +212,6 @@ function previousPath(at: string): string {
   return auditPath(day.toISOString());
 }
 
-/** The entries of the month of `at` and of the month before, oldest first; none without a log. */
-export async function readAudit(target: AuditTarget, at: string): Promise<AuditEntry[]> {
-  const entries: AuditEntry[] = [];
-  for (const file of [previousPath(at), auditPath(at)]) {
-    entries.push(...parseAuditLog((await readLog(target, file))?.text ?? ""));
-  }
-  return entries;
-}
-
 /**
  * Appends `entry` to the log and returns the entry written. With `decide`, the entry is chosen on
  * the lines of this month, as they are at the write, and of the month before (it keeps

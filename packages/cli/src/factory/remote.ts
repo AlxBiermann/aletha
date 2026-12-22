@@ -2,7 +2,7 @@
 // Reads are retried by the client; everything that changes something is sent once.
 import {
   DISARM_MUTATION,
-  OPEN_PULLS_QUERY,
+  LISTED_PULLS_QUERY,
   PULL_QUERY,
   graphqlError,
   parseChangedFiles,
@@ -14,7 +14,7 @@ import {
   parsePullAnswer,
   printable,
 } from "@aletha/core";
-import type { OpenPull, Policy, PullState } from "@aletha/core";
+import type { ListedPull, Policy, PullState } from "@aletha/core";
 import { GithubFailure, RateLimited } from "../github/index.ts";
 import type { AuditTarget } from "./audit.ts";
 
@@ -41,11 +41,11 @@ function variables({ repo }: AuditTarget, more: Readonly<Record<string, unknown>
 }
 
 /** The open pull requests, oldest first. */
-export async function openPulls(target: AuditTarget): Promise<OpenPull[]> {
-  const pulls: OpenPull[] = [];
+export async function openPulls(target: AuditTarget): Promise<ListedPull[]> {
+  const pulls: ListedPull[] = [];
   let cursor: string | null = null;
   do {
-    const body = { query: OPEN_PULLS_QUERY, variables: variables(target, { cursor }) };
+    const body = { query: LISTED_PULLS_QUERY, variables: variables(target, { cursor }) };
     const page: ReturnType<typeof parseOpenPulls> = await target.api.graphql(
       target.graphql,
       body,

@@ -187,6 +187,17 @@ the one place that answers "which level is in force on the day `on`":
   `proposed: level <n>` with the lines to add; `--format json` holds it as `inForce`. The command
   still decides nothing and exits 0.
 
+## The overview page
+
+`aletha cockpit page --out <file> [--github <file>] [--on <date>] [--ref <ref>]` writes the levels and
+the numbers as one HTML file (K-1, K-2). `renderCockpitOverview` in
+`packages/core/src/cockpit-overview.ts` renders what `judgeLevels` and `readSummary` return, with the
+words of `criterionReading` and the decimals of `metrics summary`, so page and commands cannot
+disagree. It uses the table's window and smallest sample. Per number it shows the last value and a
+line over 30 days with a table of the same values; the volume of pull requests stands apart as
+context and no goal. How the pages are made safe and accessible:
+[Cockpit pages](cockpit-pages.md#pages).
+
 ## Promotion, demotion, override
 
 - **Promotion:** Aletha proposes it once all criteria hold over the stated period; the tech lead

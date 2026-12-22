@@ -97,6 +97,8 @@ status: verified
   (followed by the rate-limit or `--max-calls` line when the jobs calls also stopped), exit 0. On
   the PR list, a runs listing or an attempt it exits 1 and writes nothing, as before. Every retry
   counts against `--max-calls`; a retry beyond the budget is not sent and not waited for.
+- `graphqlError` also says whether every error of a GraphQL answer has a refusing type: only `factory watch`
+  asks, for its one mutation. This command sends queries and reads the message and the rate limit.
 - A rate limit (429; 403 with no requests left or `retry-after`; GraphQL `RATE_LIMITED`) on the
   PR list, a runs listing or an attempt stops at once, without retry, naming the call, the calls
   made and the reset time, and exits 1. When whole UTC days were complete (only in the per-day
@@ -244,3 +246,6 @@ and a 403 that is no rate limit on the same call in a fresh directory (exit 1, t
   `metrics fetch` reads no bundle.
 - The client has a `put` since #1215 and a refusal carries GitHub's status; `metrics fetch` writes nothing to GitHub.
 - The wait before a retry is `pause` in `packages/cli/src/github/pause.ts` since #1228, shared with `aletha factory`; it blocks as before.
+- #1229 moved the check of `--max-calls` to `packages/cli/src/github/snapshot-fetch.ts` (`callBudget`),
+  and the reading of a branch's required checks to `required-checks.ts` beside it, both shared with
+  `cockpit fetch`. The refusal and the fetch are unchanged.

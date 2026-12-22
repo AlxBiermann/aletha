@@ -68,7 +68,7 @@ export async function takenBefore(run: Case, change: MainChange, when: string): 
   const branch = revertBranch(change.commit);
   const reason = `${change.commit} was ${when}; nothing is reverted twice: look for the pull request from ${branch} and merge or close it`;
   const open = await findIssue(target, MAIN_RED_LABEL, isMainRedNotice);
-  if (open === null || !open.body.includes(change.commit)) {
+  if (open?.body.includes(change.commit) !== true) {
     return handOver(run, { reasons: [reason], candidates: [change] });
   }
   context.error(logLine(`a person decides: ${reason}`));

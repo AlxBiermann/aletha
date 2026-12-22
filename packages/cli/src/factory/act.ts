@@ -3,7 +3,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { AUTOMATIONS_PATH, AuditLogError, printable } from "@aletha/core";
-import type { AuditEntry, OpenPull } from "@aletha/core";
+import type { AuditEntry, ListedPull } from "@aletha/core";
 import { GithubFailure, RateLimited } from "../github/index.ts";
 import { MetricsFailure } from "../metrics/index.ts";
 import { DEFAULT_POLICY_PATH } from "../policy/index.ts";
@@ -131,7 +131,7 @@ export async function tryRecord(
 }
 
 /** A pull request as a disarming needs it. */
-export type Armed = Pick<OpenPull, "id" | "number" | "head">;
+export type Armed = Pick<ListedPull, "id" | "number" | "head">;
 
 /** How the disarming of one pull request ended. */
 export interface Disarmed {

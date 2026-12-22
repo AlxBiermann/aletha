@@ -47,7 +47,10 @@ function nameOf(name: string, body: githubStub.Body): string {
     const entry = JSON.parse(text.trim().split("\n").at(-1) ?? "{}") as Record<string, string>;
     return `LINE ${String(entry.action)} ${String(entry.outcome)}`;
   }
-  if (name === "query") return `query ${String(body.variables?.number ?? "open")}`;
+  if (name === "query") {
+    const number = body.variables?.number;
+    return `query ${typeof number === "number" ? String(number) : "open"}`;
+  }
   return name.replaceAll(/[0-9a-f]{40}/g, "<sha>");
 }
 
@@ -353,7 +356,7 @@ describe("when a call fails", () => {
       return undefined;
     };
     await go();
-    const command = /merg/i.test(name) ? "merge" : /revert/.test(name) ? "revert" : "watch";
+    const command = /merg/i.test(name) ? "merge" : name.startsWith("revert") ? "revert" : "watch";
     const known = Object.entries(CASES).filter(([row]) => row.startsWith(command));
     const without = [...seen].filter((call) => !known.some(([, { calls }]) => calls.test(call)));
     expect(seen.size).toBeGreaterThan(5);

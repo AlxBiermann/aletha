@@ -3,7 +3,7 @@
 // merge a later head nobody judged; it never approves, never bypasses a rule and never tries again what
 // GitHub refused.
 import { ATTENTION_LABEL, attentionNotice, isAttentionNotice } from "@aletha/core";
-import type { Automations, OpenPull } from "@aletha/core";
+import type { Automations, ListedPull } from "@aletha/core";
 import { GithubFailure, RateLimited } from "../github/index.ts";
 import { actorOf, failed } from "./act.ts";
 import { FactoryFailure, headCommit, readAutomations } from "./config.ts";
@@ -18,7 +18,7 @@ import { logLine, openPulls } from "./remote.ts";
 export type { MergeOptions } from "./merge-act.ts";
 
 /** The pull requests to judge, oldest first. */
-async function targets({ actor, options }: MergeRun): Promise<OpenPull[]> {
+async function targets({ actor, options }: MergeRun): Promise<ListedPull[]> {
   const pulls = await openPulls(actor.target);
   if (options.pr === undefined) return pulls;
   const named = pulls.filter(({ number }) => number === options.pr);
@@ -27,7 +27,7 @@ async function targets({ actor, options }: MergeRun): Promise<OpenPull[]> {
 }
 
 /** Judges one pull request and acts; what cannot be read waits, and the next one is judged. */
-async function judge(run: MergeRun, pull: OpenPull): Promise<string> {
+async function judge(run: MergeRun, pull: ListedPull): Promise<string> {
   try {
     const judged = await judgePull(run.actor.target, run.rules, pull.number);
     if (judged.decision.merge) return await allowed(run, judged);
