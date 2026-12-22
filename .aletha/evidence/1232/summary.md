@@ -14,15 +14,18 @@ its API and scratch repositories only.
 - #1216: `autoMerge.enabled` no longer needs an override when the policy names level 3 or 4. Both policy
   readers follow the same rule.
 - #1217: `aletha factory merge` merges, or arms GitHub's auto-merge, at exactly the checked commit and
-  writes the audit log before and after. It never approves and never bypasses a rule.
+  writes the audit log before and after. It never approves and never bypasses a rule. After a merge it
+  goes on only while it stands on the rules it judged by.
 - #1218: `aletha factory workflow merge|watch|revert` prints the workflow files, with your own GitHub App
   as an option. `aletha factory check` names an automation without its file.
 - #1219: `aletha factory watch` disarms every armed pull request on a demotion and opens one issue with the
-  cause. Nothing merges by itself until a person closes that issue.
+  cause, which names any that GitHub did not disarm. Until a person closes it no merge run merges.
 - #1220, #1221: `aletha factory revert` reverts the one change that turned the main line red, through an
-  ordinary pull request, and tells its author. Every doubt goes to a person in one issue.
+  ordinary pull request, and tells its author. Every doubt goes to a person in one issue, also when a
+  call to GitHub breaks off halfway.
 - #1222: `aletha factory smoke` runs the tests and the verified features after a merge, in a job without
-  a secret and without write access. A red step runs twice, so that a flake is no reason to revert.
+  a secret and without write access. A red step runs twice, so that a flake is no reason to revert,
+  and what could not start on the runner is not measured.
 
 ## After merge
 
@@ -34,11 +37,16 @@ none
   pull request opened with the workflow token, so then the command opens the revert and an issue, and
   a person approves the checks and merges.
 - #1219: the watch disarms every armed pull request, also one that a person armed, as the issue asks.
-- #1217: disarming is recorded after it happened, not before: a log that cannot be written must not keep a
-  merge armed. Everything else needs its line first.
+- #1217: disarming and telling a person are recorded after they happened, not before: a log that cannot be
+  written must not keep a merge armed or a person uninformed. Everything else needs its line first.
+- #1217, #1219, #1221: `docs/architecture/factory.md` lists 26 calls that can fail with the state each leaves
+  behind and who is told; a test runs every row. When GitHub takes no issue either, only the red
+  workflow run tells.
+- #1217: a change someone else merges in the second between the check and the merge is not seen before
+  that one merge; the run stops after it.
 - #1217: GitHub keeps an armed pull request armed when someone with write access pushes. The workflow
   disarms it when the gate starts on the new commit; for the seconds before, GitHub's required checks
-  are the only guard. With the workflow token and the post-merge run in use nothing is armed.
+  are the only guard, so it arms only where the three gate checks are required. With the workflow token and the post-merge run in use nothing is armed.
 - #1217: a comparison of 300 or more files, and a repository whose ruleset requires a workflow instead of
   a check, wait for a person.
 - #1220: the third revert within 24 hours goes to a person. The issue text allows three, its proof
@@ -47,8 +55,8 @@ none
   adapter for one.
 - #1216: paths are recognised by common names. Auth code under another name must be listed in
   `protectedPaths`; the documentation says so.
-- #1216: this repository's own ship tool reads only `autoMerge.enabled`, not the level. Its policy keeps the
-  owner's override, so nothing changes here.
+- #1216: this repository's own ship tool evaluates no level: without the owner's override it now leaves the
+  merge to a person. The policy keeps the override, so nothing changes here.
 - Files outside the ticket's first Scope were added to it: shared modules, the maps of changed files, and
   four public pages under `docs/site/` that said this was not built.
 

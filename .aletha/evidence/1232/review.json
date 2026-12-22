@@ -1,0 +1,128 @@
+{
+  "schema": 1,
+  "issue": 1232,
+  "reviewer": "omp task Review1232 (two passes)",
+  "changedHash": "a33e386d36236432061aed3dcc54e321bb390aa0e894cec84b370b4e1d853d06",
+  "verdict": "changes-requested",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/core/src/revert-decision.ts",
+      "line": 127,
+      "summary": "A main line that is still red after the revert is silently dropped: with G green, A red, R reverting A and R itself (or any later merge C) measured red twice, the first red change is A, its revertedBy is set, and the decision is `none: it was already reverted`, exit 0, no issue, for every later merge until one is green. Fix: `none` only when the revert is later than the measured commit; when the revert is at or before it, hand over to a person (`still red after the revert`), with a rejecting case in core and in revert.test.ts.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/factory/revert.ts",
+      "line": 300,
+      "summary": "After the claim every error that is no 4xx leaves the command without the main-red issue: a dropped connection or 5xx on `POST pulls` or `PUT merge`, a rate limit, a failing `git ls-remote` are rethrown, exit 1, no issue, and the claim makes every later run stop at `was taken up before`, again without an issue, so one hiccup ends the revert for good and tells nobody. Fix: from the claim on, end every GithubFailure, RateLimited and FactoryFailure in the hand-over (best effort for the audit line), and let a second call that finds a claim without a `done` line make sure the issue is open; add a transient-failure case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/factory/smoke.ts",
+      "line": 73,
+      "summary": "What could not start counts as red and reverts an innocent change: every non-zero end is `fail`, also a failed `doctor` (browser not installed on the runner), a refusal of `verify drive`, and a gate check whose program is missing, was killed or `cannot run`; both runs fail alike, so the verdict is red, although smoke-result.ts defines `could not start` as `unmeasured`, never a reason to revert. Fix: let the steps answer pass, fail or unmeasured (doctor failure and refusals, spawn error, exit 126/127, killed by a signal are unmeasured) and prove each.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/factory/act.ts",
+      "line": 104,
+      "summary": "When the audit log cannot be written, only the first armed pull request is disarmed: `disarmed` throws from its `record` call after the first one, which ends the loop of `factory watch` (watch.ts:84) and of `factory merge`, so the others stay armed after a demotion and no issue is opened, against `a log that cannot be written must not keep a merge armed`. Fix: disarm all first, collect the failed records as problems, then exit 1; test with two or more armed pull requests.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/factory/merge.ts",
+      "line": 171,
+      "summary": "One pull request that cannot be read ends the run for all others: a 404, 5xx or unexpected field of one `GET compare` or pull query throws out of `runMerge`, so later armed pull requests that no longer qualify stay armed, and an outsider's fork with a comparison GitHub does not compute blocks every newer merge on each run. Fix: catch a GithubFailure per pull request, print it as `wait`, treat an own armed one as unread and disarm it, exit 1 at the end; do not compare the files of a cross-repository head (merge-input.ts:34).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/factory/merge.ts",
+      "line": 158,
+      "summary": "The switch-off races with a merge run under way: the demotion issue, the level and the rules are read once at the start, and merge and watch have different concurrency groups (factory-workflow.ts:162 and 206), so after the watch disarmed everything and opened its issue the running merge arms and merges the rest. Fix: one shared concurrency group with `queue: max` for merge and watch, and read the watch's issue again right before each merge or arming.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/factory/merge.ts",
+      "line": 74,
+      "summary": "After its own merge the run goes on with the old rules and level: `run.tip` becomes the merge commit without a look at its parent, so a policy or `paused: true` somebody merged between the reading and the merge is skipped for all later pull requests, and when the merged one is a revert that lifts the revert rate over the threshold the next one still merges although the rule holds at that commit. Fix: go on only when the merge commit's first parent is the tip that was judged, and end the run after merging a revert; test both.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/factory/merge.ts",
+      "line": 109,
+      "summary": "In native mode it arms although the default branch does not require the three gate checks: they are green at the judged head only, and after a later push GitHub merges as soon as its own rules (a review, one quick check) are met, without gate, agentPaths or never-automatic list. Fix: arm only when each of the three gate checks has `required: true` at the head (already read as PullCheck.required), else wait and say why; add the rejecting case and the sentence in factory.md.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/core/src/never-auto-merge.ts",
+      "line": 113,
+      "summary": "The never-automatic list misses the plain names themselves: `bin/deploy`, `deploy`, `bin/migrate`, and `src/auth`, `src/migrations`, `infra` or `k8s` as a submodule or symlink match no glob, because the folder globs need a path below them and the file globs a dot, dash or underscore; a pull request that bumps the submodule `src/auth` and edits `src/bin/deploy` merges. Fix: add the bare name (`**/deploy`, `**/auth`, `**/migrate`, `**/migrations`, `**/infra`, …) for every folder glob, best derived from it, plus the nested forms of `azure-pipelines`, with cases.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/factory/merge-input.ts",
+      "line": 59,
+      "summary": "Ownership of an arming is lost after one to two months: only this and the last month of the log are read and the line is not renewed while the head stays, so a pull request armed in October that gets an auth file in December is refused but stays armed. Fix: write the `still armed` line again when the arming is from an earlier month, or search the log back to `autoMergeRequest.enabledAt`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/factory/merge.ts",
+      "line": 75,
+      "summary": "When the merge succeeded but its `done` line cannot be written, the post-merge run is never started and the message names only the audit log, so the merge is not watched. Fix: start the post-merge run as soon as the merge is known, before or regardless of the `done` line.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/factory/revert.ts",
+      "line": 354,
+      "summary": "`factory revert` and `factory watch` (watch.ts:126) take policy and automations from whatever commit is checked out and never compare it with the default branch's tip, unlike `factory merge`: run by hand on a branch that switches `revert` on, it opens a revert although the default branch has it off. Fix: read the rules from the fetched tip (`bench.tip`), or refuse a checkout that is not on the default branch.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/demotion-notice.ts",
+      "line": 68,
+      "summary": "The issue says `Every armed pull request was disarmed` also when GitHub refused to disarm one, so the person it informs believes nothing can merge. Fix: pass the numbers that may still be armed and name them.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/lib/policy.mjs",
+      "line": 283,
+      "summary": "An expired `level:3` override or a confirmed level that is not in force now makes `autoMerge.enabled` valid without an owner's record, and this repository's `ship`, which evaluates no level (tools/ticket/plan.mjs:131), would then arm by itself; nothing changes today because the policy has its override. Fix: let `humanReason` send a policy without `autoMerge.override` to a person.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/factory-workflow.ts",
+      "line": 200,
+      "summary": "The revert workflow starts on every push to every branch and only skips its jobs, and each such run then starts a full watch run (checkout with history, install, snapshot) through `workflow_run: completed`. Fix: skip the watch job when `github.event.workflow_run.conclusion` is `skipped`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/factory/check.ts",
+      "line": 33,
+      "summary": "The comment of `runCheck` runs past the line width in one line; wrap it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/1232/summary.md",
+      "line": null,
+      "summary": "Three sentences do not hold at this commit: `Every doubt goes to a person in one issue` (not after an error behind the claim, nor for a main line still red after the revert), `disarms every armed pull request on a demotion` (only the first when the log cannot be written) and `Nothing merges by itself until a person closes that issue` (a merge run under way goes on). Fix the code, then check the sentences again; also name that the ownership of an arming is read from this and the last month of the log only, if that stays.",
+      "resolution": "fixed"
+    }
+  ]
+}
