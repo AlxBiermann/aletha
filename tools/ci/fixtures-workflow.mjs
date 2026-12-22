@@ -33,6 +33,8 @@ export function stepsFor(id, tool) {
   );
 }
 
+/** The labels of the steps that drive a fixture's generated skill, the last ones of the job. */
+export const DRIVE_STEPS = ["pnpm/action-setup", "Generated verify skill"];
 export const step = (id, name) => workflow.jobs[id].steps.find((s) => s.name === name);
 export const label = (s) => s.name ?? s.uses.split("@")[0];
 

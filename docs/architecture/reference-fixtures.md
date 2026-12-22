@@ -102,8 +102,9 @@ keep the app and smoke contract but use [native manifests](#fixtures-outside-jav
   naming the install. It needs no browser. Electron serves no HTTP: its smoke checks the window
   over the Chrome DevTools Protocol instead (**Electron** below).
 - **CI job `fixtures`** (`.github/workflows/fixtures.yml`, protected): on `pull_request` and push
-  to `main` when `fixtures/reference/**` or the workflow changes, weekly and by hand (runner image
-  drift). `discover` pairs each folder with its package manager (see [Discovery](#fixtures-outside-javascript)).
+  to `main` when `fixtures/reference/**`, `fixtures/verify-generated/**`, the verify skill runner or
+  the web driver (`packages/cli/src/verify-skill/**`, `packages/cli/src/verify/**`) or the workflow
+  changes, weekly and by hand (runner image drift). `discover` pairs each folder with its package manager (see [Discovery](#fixtures-outside-javascript)).
   `fixtures` runs one matrix job per folder with `fail-fast: false`, checkout without persisted
   credentials and pinned setup actions. JavaScript fixtures run `pnpm install --frozen-lockfile --ignore-scripts`
   with the network (pnpm's lockfile verification against its supply-chain policies runs there),
@@ -142,9 +143,22 @@ keep the app and smoke contract but use [native manifests](#fixtures-outside-jav
   because an install only warns about a lock that does not match `composer.json`. Then it runs
   `composer install --no-interaction --no-progress --no-scripts --no-plugins` in the fixture and
   `node smoke.mjs`.
-  All paths require exit 0 and `smoke ok: <name>` as the last line
-  within 10 minutes. The job runs PR code (the fixture's packages and
-  `smoke.mjs`) and has nothing worth stealing: no secret, no cache, `contents: read` only, and no
+  All paths require exit 0 and `smoke ok: <name>` as the last line.
+  **The generated skill (#375).** After the smoke the job's last step, `Generated verify skill`,
+  installs the root workspace, runs `aletha verify lint` on the one `verify-*` folder of
+  `fixtures/verify-generated/<name>/` (none: it says so and is green; two: red), installs the proof
+  browser as `gate-exec` does, and runs `aletha verify drive` for every feature `verify list` prints
+  as `verified`, one after the other because Vite's preview locks the checkout. It is green only
+  when each command exits 0 and its last line is its own `ok` line; an empty feature list is red. A
+  feature that is still a draft is named and not driven; a skill of drafts only gets `verify lint`
+  and the doctor. A drive runs in the fixture's folder and drops the variables the smoke set for its
+  temp folders, so for uv, Go and Cargo the step installs again there (`uv sync` into `.venv`,
+  `go mod download`, `cargo build --locked`) with nothing but `HOME` and `PATH`, the environment a
+  drive has; the pnpm and Composer installs are in place already. For any other package manager it
+  prints that the skill was linted and not driven, by name: add its install to the step's `case`.
+  `tools/ci/fixtures-verify.test.mjs` runs the step with fakes.
+  The job has 10 minutes. It runs PR code (the fixture's packages,
+  `smoke.mjs` and the skill) and has nothing worth stealing: no secret, no cache, `contents: read` only, and no
   step gets the token. It is advisory, not a required check: a path-filtered workflow never
   reports on a PR that does not touch it, and a required check that never reports blocks the
   merge.
@@ -236,8 +250,8 @@ keep the app and smoke contract but use [native manifests](#fixtures-outside-jav
   proof in `gate-exec`. A drive
   (`aletha verify drive <feature> --skill <folder> --root fixtures/reference/<fixture>`) needs the
   fixture's install, its build where the stack has one, and the browser: it runs locally, where the
-  committed run record is its evidence, and belongs in the `fixtures` job, which has the install,
-  never in `gate-exec`; no job drives these skills yet.
+  committed run record is its evidence, and in the `fixtures` job, which has the install (#375,
+  **CI job `fixtures`**), never in `gate-exec`.
 - **Electron** (#168). `fixtures/reference/electron/` has no bundler and no build: `main.js` (ES
   module), `preload.cjs`, `index.html`, `renderer.js`, `styles.css`. The window runs with
   `contextIsolation: true`, `nodeIntegration: false` and `sandbox: true`, denies new windows,
@@ -290,10 +304,9 @@ keep the app and smoke contract but use [native manifests](#fixtures-outside-jav
   `pnpm --dir fixtures/reference/electron install --frozen-lockfile --ignore-scripts`, then
   `pnpm --dir fixtures/reference/electron exec install-electron` (about 120 MB once), then
   `node packages/cli/src/bin.ts verify drive <feature> --skill fixtures/verify-generated/electron/verify-reference-app --root fixtures/reference/electron`.
-  The drives need that install and the binary, so they run locally and the committed run records
-  are their evidence; the gate only lints the folder and its records
-  (`verify lint --require-verified`). All drives so far ran on macOS: the start under `xvfb-run`
-  on Linux is unproven until the `fixtures` job drives this skill (#375).
+  The drives need that install and the binary, so they run locally and in the `fixtures` job, on
+  Linux under `xvfb-run` (#375); the gate only lints the folder and its records
+  (`verify lint --require-verified`).
 - **Angular** (#812). `fixtures/reference/angular/` is the app built with Angular 22.3
   (`@angular/core` 22.3.2, `@angular/build` and `@angular/cli` 22.3.0, TypeScript 6.0): standalone
   components with signals, no zone.js (`provideZonelessChangeDetection()`), no router, no SSR, no
@@ -332,7 +345,7 @@ keep the app and smoke contract but use [native manifests](#fixtures-outside-jav
   `pnpm --dir fixtures/reference/angular install --frozen-lockfile --ignore-scripts`, then
   `NG_CLI_ANALYTICS=false pnpm --dir fixtures/reference/angular run build`, then
   `node packages/cli/src/bin.ts verify drive <feature> --skill fixtures/verify-generated/angular/verify-reference-app --root fixtures/reference/angular`.
-  The drives run locally; CI checks the recorded passes without rebuilding the app.
+  The drives run locally and in the `fixtures` job (#375).
 - **Vue** (#827). `fixtures/reference/vue/` uses Vue 3.5.47, Vite 8.4.2 and `@vitejs/plugin-vue`
   6.1.1. Its two single-file components use JavaScript in `<script setup>`: `src/App.vue` derives
   the counter label with `computed` and uses `watch` only to write to `localStorage` and toggle
@@ -353,7 +366,7 @@ keep the app and smoke contract but use [native manifests](#fixtures-outside-jav
   `pnpm --dir fixtures/reference/vue install --frozen-lockfile --ignore-scripts`, then
   `pnpm --dir fixtures/reference/vue run build`, then
   `node packages/cli/src/bin.ts verify drive <feature> --skill fixtures/verify-generated/vue/verify-reference-app --root fixtures/reference/vue`.
-  CI checks the recorded passes without installing the fixture.
+  The `fixtures` job runs them too (#375).
 - **Solid** (#841). `fixtures/reference/solid/` is the app built with Solid 1.9 (`solid-js`
   1.9.20) and Vite (`vite` 8.4.2, `vite-plugin-solid` 2.11.17), no SolidStart. Solid 1, not 2:
   the stable `vite-plugin-solid` peers on `solid-js` `^1.7.2` (its Solid 2 line is `3.0.0-next`).
@@ -382,7 +395,7 @@ keep the app and smoke contract but use [native manifests](#fixtures-outside-jav
   `pnpm --dir fixtures/reference/solid install --frozen-lockfile --ignore-scripts`, then
   `pnpm --dir fixtures/reference/solid run build`, then
   `node packages/cli/src/bin.ts verify drive <feature> --skill fixtures/verify-generated/solid/verify-reference-app --root fixtures/reference/solid`.
-  The drives run locally. CI checks the recorded passes without installing the fixture.
+  The drives run locally and in the `fixtures` job (#375).
 - **Generated verify skill: Python** (#818, generated again by #1172).
   `fixtures/verify-generated/python-web/verify-reference-app/` records four Chromium drives:
   `counter`, `todos`, `dark-mode` and the stack's `health`, which opens `/api/health` and compares
@@ -400,7 +413,7 @@ keep the app and smoke contract but use [native manifests](#fixtures-outside-jav
   line. To drive it here, copy the fixture's tracked files to `<copy>`, run
   `uv sync --frozen --no-install-workspace --no-build` there, then
   `node packages/cli/src/bin.ts verify drive <feature> --skill fixtures/verify-generated/python-web/verify-reference-app --root <copy>`.
-  The drives run locally. CI checks the recorded passes without installing the fixture.
+  The drives run locally and in the `fixtures` job (#375).
 - **Generated verify skills: Go, Rust and PHP** (#848, #852, #854).
   `fixtures/verify-generated/go-web/verify-reference-app/`, `…/rust-web/verify-reference-app/` and
   `…/php-web/verify-reference-app/` each record four drives: the counter, the todos and the dark

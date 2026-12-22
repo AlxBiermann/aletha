@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   ALL,
+  DRIVE_STEPS,
   LISTED,
   discover,
   fake,
@@ -158,7 +159,10 @@ function expectIsolation({ calls, root }, prefix) {
 
 describe("Go jobs", () => {
   it.each([
-    ["fixtures", ["actions/checkout", "actions/setup-go", "actions/setup-node", "Smoke"]],
+    [
+      "fixtures",
+      ["actions/checkout", "actions/setup-go", "actions/setup-node", "Smoke", ...DRIVE_STEPS],
+    ],
     ["audit", ["actions/checkout", "actions/setup-go", "Go audit"]],
   ])("routes %s to the pinned Go toolchain without credentials or a shared cache", (id, names) => {
     const steps = stepsFor(id, "go");
