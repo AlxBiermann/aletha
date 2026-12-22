@@ -1,5 +1,12 @@
 import { resolve } from "node:path";
-import { diffRows, parseDbSnapshot, parseJson, renderRowDiff, rowProblems } from "@aletha/core";
+import {
+  diffRows,
+  parseDbSnapshot,
+  parseJson,
+  renderRowDiff,
+  repeatsKey,
+  rowProblems,
+} from "@aletha/core";
 import type { DbSource, Row } from "@aletha/core";
 import { Command } from "commander";
 import { openPostgres } from "./db-postgres.ts";
@@ -123,6 +130,11 @@ function readTable(db: Database, name: string): { name: string; key: string[]; r
   if (rows.length > MAX_TABLE_ROWS) {
     throw new DriveError(
       `table ${name} has more than ${String(MAX_TABLE_ROWS)} rows; use drive db query on the rows that matter`,
+    );
+  }
+  if (repeatsKey(rows, key)) {
+    throw new DriveError(
+      `table ${name} has rows with the same primary key (NULL in it), so a diff cannot tell them apart; use drive db query`,
     );
   }
   return { name, key: [...key], rows };

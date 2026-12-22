@@ -29,7 +29,11 @@ status: verified
   saved values. The session's file is `http-session.json` in its output folder, mode 0600.
 - The values of `authorization`, `proxy-authorization`, `cookie`, `set-cookie` and of each
   `--secret-header <name>` are printed as `***`, also where the body or a failure line repeats them
-  (a cookie's value from 8 characters on), and in the command line of a verify run's transcript.
+  (a cookie's value from 8 characters on), in the spelling of JSON, a URL or a form, before a long text
+  is cut, and in the command line of a verify run's transcript. Of an object or a list that
+  `--save-secret` keeps, each text and number inside is hidden.
+- A number JavaScript would round, such as an id above 2^53, is read as its text: it is printed in
+  quotes and equal only to the same digits.
 - Only `127.0.0.1`, `localhost` and `[::1]` are reached, checked before any request; a redirect is
   followed on an allowed origin only (at most five), to another one without the secret headers.
   `--allow-origin <origin>` widens both, `--no-redirect` judges the redirect itself. No proxy setting of

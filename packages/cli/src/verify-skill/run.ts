@@ -237,14 +237,12 @@ const SESSION_NAMES: Readonly<Record<VerifySessionDriver, string>> = {
 
 /**
  * Closes the run's session (`runSession`) in every driver it used through `ctx.aletha`, once a run
- * got to launch, so no browser, terminal or cookie outlives it. A run that used none has its
- * browser session closed too: a driver can open one through `ctx.run`. A session that is not open
- * is no error.
+ * got to launch, so no browser, terminal or cookie outlives it, and always in the browser, which a
+ * driver can open through `ctx.run` as well. A session that is not open is no error.
  */
 async function closeSessions(scope: CallScope, session: string): Promise<void> {
-  const { drivers } = scope.state;
-  const used: VerifySessionDriver[] = drivers.size === 0 ? ["web"] : [...drivers];
-  for (const driver of used) await closeSession(scope, session, driver);
+  const drivers = new Set<VerifySessionDriver>([...scope.state.drivers, "web"]);
+  for (const driver of drivers) await closeSession(scope, session, driver);
 }
 
 /**

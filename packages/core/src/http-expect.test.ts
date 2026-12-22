@@ -3,6 +3,7 @@ import {
   fillSaved,
   httpProblems,
   jsonEqual,
+  parseJson,
   parseJsonExpectation,
   parseJsonPointer,
   parseSave,
@@ -56,6 +57,13 @@ describe("--expect-json and --save", () => {
     expect(jsonEqual([1, 2], [2, 1])).toBe(false);
     expect(jsonEqual({ a: null }, { b: null })).toBe(false);
     expect(jsonEqual({ "0": 1 }, [1])).toBe(false);
+  });
+
+  it("keeps a number JavaScript would round as its text, and every other as a number", () => {
+    const text = "[9007199254740993,1e400,0.30000000000000004,1.50,-0,123456789012345678901]";
+    expect(parseJson(text)).toEqual([
+      ...["9007199254740993", "1e400", 0.30000000000000004, 1.5, -0, "123456789012345678901"],
+    ]);
   });
 
   it("names pointer, expected and got, and a missing member as nothing", () => {
@@ -129,6 +137,8 @@ describe("secrets", () => {
       "drive http --header authorization: *** --header=x-key: *** --secret-header x-key --header accept: a/b",
     );
     expect(maskHttpArgs(args("web"))).toEqual(args("web"));
+    const forgotten = ["drive", "http", "--header", "Authorization Bearer t0k"];
+    expect(maskHttpArgs(forgotten).join(" ")).toBe("drive http --header ***");
   });
 });
 

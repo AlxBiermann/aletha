@@ -173,6 +173,24 @@ describe("verifyCleanupPlan: the browser session a run recorded", () => {
     }
   });
 
+  it("closes the browser session a CLI before #1230 recorded as used, and no unused one", () => {
+    const old = (name: string, wasUsed: boolean) => {
+      const recorded = JSON.parse(withSession(name).record) as object;
+      const record = JSON.stringify({ ...recorded, session: { ...session, used: wasUsed } });
+      return { ...withSession(name), record };
+    };
+    const plan = (candidate: ReturnType<typeof old>) =>
+      verifyCleanupPlan([candidate], table(), SKILL);
+    expect(plan(old("aletha-verify-a", true)).close).toEqual([
+      { dir: "aletha-verify-a", session: { ...session, drivers: ["web"] } },
+    ]);
+    expect(plan(old("aletha-verify-b", false))).toEqual({
+      stop: [],
+      close: [],
+      remove: ["aletha-verify-b"],
+    });
+  });
+
   it("reads a record without a session (a CLI before #523) and refuses a session name or folder it could not close", () => {
     const old = JSON.stringify({ schema: 1, skill: SKILL, owner: owned, groups: [] });
     const bad = [

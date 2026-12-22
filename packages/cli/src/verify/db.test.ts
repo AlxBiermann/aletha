@@ -151,6 +151,28 @@ describe("aletha drive db snapshot and diff", () => {
   });
 });
 
+describe("aletha drive db snapshot of a table it cannot compare", () => {
+  it("refuses rows that share a key with NULL in it", () => {
+    const { cwd, change } = app();
+    change("CREATE TABLE tags (name TEXT PRIMARY KEY); INSERT INTO tags VALUES (NULL), (NULL)");
+    const { code, out } = db(cwd, ["snapshot", "s", ...SOURCE, "--table", "tags"]);
+    expect(code).toBe(1);
+    expectOneLine(
+      out,
+      "drive db: table tags has rows with the same primary key (NULL in it), so a diff cannot tell them apart; use drive db query",
+    );
+  });
+
+  it("gives one line when the engine fails while it reads the rows", () => {
+    const { cwd, change } = app();
+    change(`CREATE TABLE bad (id INTEGER PRIMARY KEY, raw TEXT);
+      INSERT INTO bad (raw) VALUES ('no json'); ALTER TABLE bad ADD COLUMN name AS (raw ->> '$.name')`);
+    const { code, out } = db(cwd, ["snapshot", "s", ...SOURCE, "--table", "bad"]);
+    expect(code).toBe(1);
+    expectOneLine(out, "drive db: table bad: malformed JSON");
+  });
+});
+
 /** A `psql` that logs its arguments, input and PG variables, and answers `reply`. */
 function stubPsql(reply: { stdout?: string; stderr?: string; status?: number }) {
   const bin = tempDir();
@@ -218,6 +240,21 @@ describe("aletha drive db on PostgreSQL", () => {
     expect(input).toMatch(/^BEGIN TRANSACTION READ ONLY;\n/);
     expect(input).toContain("EXECUTE aletha_query(:'p1', NULL);\nROLLBACK;\n");
     expect(input).not.toContain("SELECT id FROM t");
+  });
+
+  it("keeps every digit of a bigint and a numeric, so neighbouring ids stay two rows", () => {
+    const cwd = tempDir();
+    const rows =
+      '[{"id":9007199254740992,"n":0.12345678901234567},{"id":9007199254740993,"n":1.5}]';
+    const env = { PATH: stubPsql({ stdout: rows }).path, DB: URL_VALUE };
+    const query = ["query", "SELECT 1", "--postgres-env", "DB"];
+    expect(db(cwd, [...query, "--expect", rows], env).out).toBe(
+      '  {"id":9007199254740992,"n":"0.12345678901234567"}\n  {"id":"9007199254740993","n":1.5}\nrows: 2\n',
+    );
+    const wrong = rows.replace("9007199254740993", "9007199254740992");
+    expect(db(cwd, [...query, "--expect", wrong], env).stderr).toBe(
+      'drive db: row 2, column id: expected 9007199254740992, got "9007199254740993"\n',
+    );
   });
 
   it("never prints the URL or its password, also when psql does", () => {

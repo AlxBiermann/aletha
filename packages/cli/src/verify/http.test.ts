@@ -197,6 +197,29 @@ describe("aletha drive http: what it refuses", () => {
     expectOneLine(gone.out, `drive http: nothing listens at ${silent.url}; start the app first`);
   });
 
+  it("ends a redirect loop and refuses a body above 4 MiB", async () => {
+    const cwd = tempDir();
+    const loop = await serve((_, response) => response.writeHead(302, { location: "/" }).end());
+    const looped = await http(cwd, "GET", loop.url);
+    expectOneLine(looped.out, `drive http: more than 5 redirects from ${loop.url}`);
+    expect(loop.seen).toHaveLength(6);
+    const large = await serve((_, response) => response.end("x".repeat(4 * 1024 * 1024 + 1)));
+    expectOneLine((await http(cwd, "GET", large.url)).out, "drive http: the body is above 4 MiB");
+  });
+
+  it("tells two ids apart that a JavaScript number would round to one", async () => {
+    const cwd = tempDir();
+    const api = await serve((_, response) => response.end('{"id":9007199254740993}'));
+    const wrong = await http(cwd, "GET", api.url, "--expect-json", "/id=9007199254740992");
+    expect(wrong.out).toContain(
+      'drive http: /id: expected 9007199254740992, got "9007199254740993"\n',
+    );
+    const right = ["--expect-json", "/id=9007199254740993", "--save", "id=/id"];
+    expect((await http(cwd, "GET", api.url, ...right)).code).toBe(0);
+    await http(cwd, "GET", `${api.url}/%{id}`);
+    expect(api.seen.at(-1)?.line).toBe("GET /9007199254740993");
+  });
+
   it("uses no proxy of the environment", async () => {
     const cwd = tempDir();
     const api = await serve(json({ ok: true }));
@@ -260,6 +283,86 @@ describe("aletha drive http: a session", () => {
       ...["--expect-json", '/headers/authorization="other"'],
     );
     expect(out).toContain('drive http: /headers/authorization: expected "other", got "***"\n');
+  });
+
+  /** A credential longer than what a failure line shows, as a JWT is. */
+  const LONG = `eyJ-${"0123456789".repeat(30)}`;
+  const echo = (body: unknown) => json(body, 200, { "x-echo": LONG });
+
+  it("hides a saved secret longer than a failure line, before the line is cut", async () => {
+    const cwd = tempDir();
+    const api = await serve(echo({ token: LONG }));
+    const save = ["--save-secret", "token=/token"];
+    const first = await http(cwd, "GET", api.url, ...save, "--expect-json", '/token="x"');
+    expect(first.out).toContain('drive http: /token: expected "x", got "***"\n');
+    await http(cwd, "GET", api.url, ...save);
+    const unquoted = await http(cwd, "GET", api.url, "--expect-json", "/token=%{token}");
+    expect(unquoted.out).toMatch(/^drive http: --expect-json: takes .*, got "\/token=\*\*\*"\n$/);
+    expect(first.out + unquoted.out).not.toContain("eyJ-");
+  });
+
+  it("hides a secret header longer than a failure line, before the line is cut", async () => {
+    const cwd = tempDir();
+    const api = await serve(echo({}));
+    const { out } = await http(
+      ...[cwd, "GET", api.url, "--header", `X-Echo: ${LONG}`],
+      ...["--secret-header", "x-echo", "--expect-header", "x-echo: other"],
+    );
+    expect(out).toContain('drive http: header x-echo: expected "other", got "***"\n');
+    expect(out).not.toContain("eyJ-");
+  });
+
+  it("hides a secret that crosses the column at which a body line is cut", async () => {
+    const cwd = tempDir();
+    const api = await serve((_, response) => response.end(`${"-".repeat(1990)}${LONG}`));
+    const header = ["--header", `Authorization: Bearer ${LONG}`];
+    const { out } = await http(cwd, "GET", api.url, ...header);
+    expect(out).toContain(`  ${"-".repeat(1990)}***\n`);
+    expect(out).not.toContain("eyJ-");
+  });
+
+  it("hides each text and number of an object saved as a secret", async () => {
+    const cwd = tempDir();
+    const cred = { pass: "hunter-two", pins: [48151623] };
+    const api = await serve(json({ cred, shown: "ok" }));
+    const { code, out } = await http(cwd, "GET", api.url, "--save-secret", "c=/cred");
+    expect(code).toBe(0);
+    expect(out).toContain('"pass": "***"');
+    expect(out).toContain('"shown": "ok"');
+    expect(out).not.toMatch(/hunter-two|48151623/);
+  });
+
+  it("hides a secret as a URL and a form write it, and a header without its colon", async () => {
+    const cwd = tempDir();
+    const secret = "it's+a secret/x";
+    const form = new URLSearchParams([["t", secret]]).toString();
+    const api = await serve((_, response) => response.end(form));
+    const auth = ["--header", `Authorization: ${secret}`];
+    const url = new URL(`${api.url}/?t=${encodeURIComponent(secret)}&u=${secret}`);
+    const { out } = await http(cwd, "GET", url.href, ...auth);
+    expect(out).toContain("/?t=***&u=***\n");
+    expect(out).toContain("\n  t=***\n");
+    const broken = await http(cwd, "GET", api.url, "--header", "Authorization Bearer t0ken-x");
+    expectOneLine(
+      broken.out,
+      'drive http: --header takes "<name>: <value>"; one has no colon or no name',
+    );
+  });
+
+  it("sends no secret header along to another origin, but the other headers", async () => {
+    const cwd = tempDir();
+    const other = await serve(json({ ok: true }));
+    const api = await serve((_, response) =>
+      response.writeHead(307, { location: `${other.url}/next` }).end(),
+    );
+    const { code } = await http(
+      ...[cwd, "GET", api.url, "--header", "Authorization: Bearer abc", "--header", "X-Key: k"],
+      ...["--secret-header", "x-key", "--header", "X-Plain: p"],
+    );
+    const headers = other.seen[0]?.headers ?? {};
+    expect([code, headers["x-plain"]]).toEqual([0, "p"]);
+    expect(Object.keys(headers)).not.toEqual(expect.arrayContaining(["authorization"]));
+    expect(headers["x-key"]).toBeUndefined();
   });
 
   it("keeps two sessions apart, and close forgets one", async () => {

@@ -1,9 +1,8 @@
 import { spawnSync } from "node:child_process";
-import { maskSecrets } from "@aletha/core";
+import { maskSecrets, parseJson } from "@aletha/core";
 import type { Row } from "@aletha/core";
 import type { Database, TableRows } from "./db-rows.ts";
 import { DriveError } from "./failure.ts";
-import { parseReply } from "./playwright.ts";
 
 const LOOPBACK_HOSTS = ["127.0.0.1", "localhost", "[::1]"];
 /** The most bytes of rows `psql` may answer with. */
@@ -24,8 +23,8 @@ const URL_OPTIONS: Readonly<Record<string, string>> = {
  * nor this file reads it: a write is PostgreSQL's error, a `COMMIT` in it too.
  */
 const PREPARE = `DO $aletha$ BEGIN
-  EXECUTE 'PREPARE aletha_query AS SELECT coalesce(json_agg(r), ''[]'') FROM ('
-    || current_setting('aletha.query') || E'\\n) r';
+  EXECUTE 'PREPARE aletha_query AS SELECT coalesce(json_agg(aletha_row), ''[]'') FROM ('
+    || current_setting('aletha.query') || E'\\n) aletha_row';
 END $aletha$;`;
 
 /** The input of `psql`: one read-only transaction that prints the rows as one JSON array. */
@@ -160,7 +159,7 @@ function run(
     throw new DriveError(`cannot run psql: ${hide(result.error.message)}`);
   }
   if (result.status !== 0) throw new DriveError(hide(failure(result.stderr, result.status)));
-  const rows = parseReply(result.stdout);
+  const rows = parseJson(result.stdout);
   if (!Array.isArray(rows)) throw new DriveError("psql answered with something else than rows");
   return rows as Row[];
 }

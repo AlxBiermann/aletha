@@ -15,14 +15,15 @@ status: verified
 ## Sub-features
 
 - `aletha drive db query "<select>" --sqlite <file>` prints each row as one line of JSON and then
-  `rows: <n>`; from the 101st row on it only counts them. `--param <json>` fills `?1`, `?2` in order. An
-  integer JSON cannot hold is printed as text, a blob as `x'<hex>'`.
+  `rows: <n>`; from the 101st row on it only counts them. `--param <json>` fills `?1`, `?2` in order. A
+  number JavaScript would round is printed as text and compared by its digits, a blob as `x'<hex>'`.
 - `--expect <json>` compares the rows, in order and with every column, and `--expect-rows <n>` their
   number: exit 1 and a line such as `drive db: row 1, column done: expected 1, got 0` per difference.
 - `drive db snapshot <name> --table <t>… --sqlite <file>` keeps the rows of tables (at most 10000 each)
   in the session's output folder as `db-<name>.json`, mode 0600. `drive db diff <name>` reads the tables
   again and prints per table `table todos: 1 added, 0 removed, 1 changed` and a line per row (`+`, `-`,
-  `~ id=2: done 1 -> 0`), keyed by the primary key. A table without one is refused.
+  `~ id=2: done 1 -> 0`), keyed by the primary key. A table without one is refused, and
+  so is one whose rows repeat a key (SQLite allows several NULLs in it).
 - Read only by the engine, not by reading the SQL. SQLite is opened read-only with `query_only`, and its
   authorizer denies all but reading rows, so `VACUUM INTO` and `ATTACH` fail too. PostgreSQL runs the
   text inside a `READ ONLY` transaction, as a value the server executes: a write and a `COMMIT` in it are

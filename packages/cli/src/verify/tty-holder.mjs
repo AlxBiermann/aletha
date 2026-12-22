@@ -50,7 +50,7 @@ const child = spawn("/bin/sh", ["-c", LAUNCH, "sh", ...scriptArgs()], {
 });
 
 /** What descriptor 3 told so far. */
-const told = { shell: null, device: null, code: null, script: null };
+const told = { terminal: null, code: null, script: null };
 let errors = "";
 
 /** The visible screen: one string per row without trailing blanks, and where the cursor is. */
@@ -70,7 +70,13 @@ function screen() {
 }
 
 function writeState(ended) {
-  const state = { schema: 1, pid: process.pid, command: spec.command, ended };
+  const state = {
+    schema: 1,
+    pid: process.pid,
+    command: spec.command,
+    terminal: told.terminal,
+    ended,
+  };
   writeFileSync(`${STATE}.next`, JSON.stringify(state), { mode: 0o600 });
   renameSync(`${STATE}.next`, STATE);
 }
@@ -83,14 +89,25 @@ let ended = null;
 let resolveEnded;
 const end = new Promise((resolve) => (resolveEnded = resolve));
 
-/** `ps`'s name of the terminal: its device without `/dev/`. */
-const ttyName = () => told.device?.replace(/^\/dev\//, "");
+/** When process `pid` started, as `verify-skill/ps.ts` reads it; null when it is gone. */
+function startTime(pid) {
+  const env = { ...process.env, LC_ALL: "C", TZ: "UTC" };
+  const { stdout } = spawnSync("ps", ["-o", "lstart=", "-p", String(pid)], {
+    env,
+    encoding: "utf8",
+  });
+  return stdout?.trim().replace(/\s+/g, " ") || null;
+}
 
 function processesOfTerminal() {
-  if (told.device === null) return [];
-  const listed = spawnSync("ps", ["-t", ttyName(), "-o", "pid="], { encoding: "utf8" });
+  if (told.terminal === null) return [];
+  const { device, shell } = told.terminal;
+  // `ps` names a terminal by its device without `/dev/`.
+  const listed = spawnSync("ps", ["-t", device.replace(/^\/dev\//, ""), "-o", "pid="], {
+    encoding: "utf8",
+  });
   const pids = (listed.stdout ?? "").split("\n").map(Number);
-  return [...new Set([told.shell, ...pids])].filter((pid) => pid > 1);
+  return [...new Set([shell, ...pids])].filter((pid) => pid > 1);
 }
 
 function signal(pid, name) {
@@ -111,8 +128,11 @@ async function stop() {
   const grace = AbortSignal.timeout(GRACE_MS);
   const over = new Promise((resolve) => grace.addEventListener("abort", resolve));
   await Promise.race([end, over]);
-  for (const pid of new Set([...pids, ...processesOfTerminal()])) signal(pid, "SIGKILL");
-  if (ended === null) signal(-child.pid, "SIGKILL");
+  for (const pid of pids) signal(pid, "SIGKILL");
+  // Once the terminal is closed, its device can belong to another one: it is not listed again then.
+  if (ended !== null) return;
+  for (const pid of processesOfTerminal()) signal(pid, "SIGKILL");
+  signal(-child.pid, "SIGKILL");
 }
 
 function write(bytes) {
@@ -125,7 +145,7 @@ function resize({ cols: width, rows: height }) {
   const flag = process.platform === "linux" ? "-F" : "-f";
   const size = ["cols", String(width), "rows", String(height)];
   terminal.resize(width, height);
-  const { status } = spawnSync("stty", [flag, told.device, ...size], { stdio: "ignore" });
+  const { status } = spawnSync("stty", [flag, told.terminal.device, ...size], { stdio: "ignore" });
   return { ok: status === 0 };
 }
 
@@ -210,7 +230,8 @@ function onLine(line) {
   const [, word, rest] = /^(\w+) (.*)$/.exec(line) ?? [];
   if (word === "tty") {
     const [, shell, device] = /^(\d+) (.*)$/.exec(rest);
-    Object.assign(told, { shell: Number(shell), device });
+    told.terminal = { device, shell: Number(shell), started: startTime(shell) };
+    writeState(null);
     answerStart({ ok: true });
   }
   if (word === "exit") told.code = Number(rest);
@@ -235,7 +256,7 @@ terminal.onData((answer) => {
 child.on("close", () => {
   terminal.write("", () => {
     ended = { code: told.code, screen: screen() };
-    if (told.device === null) {
+    if (told.terminal === null) {
       answerStart({ ok: false, script: told.script, errors });
       leave();
     }
@@ -249,7 +270,5 @@ for (const name of ["SIGTERM", "SIGINT", "SIGHUP"]) process.on(name, () => void 
 
 process.umask(0o177);
 rmSync(SOCKET, { force: true });
-server.listen(SOCKET, () => {
-  if (ended === null) writeState(null);
-});
+server.listen(SOCKET);
 touch();

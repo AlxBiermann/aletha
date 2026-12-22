@@ -12,10 +12,11 @@ import {
   parseJsonPointer,
   parseSave,
   readJsonPointer,
+  secretTexts,
   showJson,
   MASK,
 } from "@aletha/core";
-import type { FillPlace, HttpExpectations, Parsed, SaveRequest } from "@aletha/core";
+import type { FillPlace, Hide, HttpExpectations, Parsed, SaveRequest } from "@aletha/core";
 import { Command } from "commander";
 import { timeoutSeconds } from "./attach-endpoint.ts";
 import {
@@ -75,8 +76,7 @@ type Fill = (text: string, place: FillPlace, option: string) => string;
 function headerPair(text: string, option: string, fill: Fill): [string, string] {
   const header = parseHeader(text);
   if (header === null) {
-    const name = /^[^:]*/.exec(text)?.[0] ?? "";
-    throw new DriveError(`${option} takes "<name>: <value>", got ${JSON.stringify(name)}`);
+    throw new DriveError(`${option} takes "<name>: <value>"; one has no colon or no name`);
   }
   const value = fill(header.value, "header", option);
   if (/[\0\r\n]/.test(value)) {
@@ -127,13 +127,13 @@ function filledBody(
 }
 
 /** What the options ask of the answer, their placeholders filled. */
-function expectations(options: HttpOptions, fill: Fill): HttpExpectations {
+function expectations(options: HttpOptions, fill: Fill, hide: Hide): HttpExpectations {
   const { expectStatus: status } = options;
   return {
     status: status === undefined ? undefined : wholeNumber(status, "--expect-status", [100, 599]),
     headers: options.expectHeader.map((text) => headerPair(text, "--expect-header", fill)),
     json: options.expectJson.map((text) =>
-      take(parseJsonExpectation(fill(text, "json", "--expect-json")), "--expect-json"),
+      take(parseJsonExpectation(fill(text, "json", "--expect-json"), hide), "--expect-json"),
     ),
   };
 }
@@ -150,7 +150,8 @@ function plan(method: string, target: string, options: HttpOptions, session: Htt
   checkTarget(url, origins, "the URL");
   const headers = new Map(options.header.map((text) => headerPair(text, "--header", fill)));
   const body = filledBody(options, method, headers, fill);
-  const expected = expectations(options, fill);
+  const hide: Hide = (text) => maskSecrets(text, savedSecrets(session));
+  const expected = expectations(options, fill, hide);
   const saves = [
     ...options.save.map((text) => ({ ...take(parseSave(text), "--save"), secret: false })),
     ...options.saveSecret.map((text) => ({
@@ -177,11 +178,15 @@ function bodyText(body: Buffer): string | null {
   return text.includes("\uFFFD") || text.includes("\0") ? null : text;
 }
 
-/** The body as printed: JSON indented, control characters dropped, long ones cut. */
-function bodyLines(body: Buffer, text: string | null, json: unknown): string[] {
+/**
+ * The body as printed: JSON indented, secrets hidden, control characters dropped, and only then
+ * long lines cut.
+ */
+function bodyLines(body: Buffer, text: string | null, json: unknown, hide: Hide): string[] {
   if (text === null) return [`(${String(body.length)} bytes that are no text)`];
   if (text === "") return [];
-  const lines = (json === undefined ? text.trimEnd() : JSON.stringify(json, null, 2)).split("\n");
+  const whole = json === undefined ? text.trimEnd() : JSON.stringify(json, null, 2);
+  const lines = hide(whole).split("\n");
   const shown = lines
     .slice(0, MAX_BODY_LINES)
     .map((line) => line.replace(/[^\P{Cc}\t]/gu, ""))
@@ -197,30 +202,39 @@ function headerLine(mark: string, name: string, value: string, secret: boolean):
   return `${mark} ${name}: ${cookie}${MASK}`;
 }
 
-const asText = (value: unknown): string =>
-  typeof value === "string" ? value : JSON.stringify(value);
-
 /** The secret values an earlier call saved. */
 function savedSecrets({ saved }: HttpSession): string[] {
-  return [...saved.values()].filter(({ secret }) => secret).map(({ value }) => asText(value));
+  return [...saved.values()]
+    .filter(({ secret }) => secret)
+    .flatMap(({ value }) => secretTexts(value));
 }
 
-/** Everything the output must not repeat: secret headers, secret saved values, cookies. */
-function secretsOf(
-  { request, saves }: Call,
-  session: HttpSession,
-  reply: HttpReply,
-  json: unknown,
-): string[] {
-  const headers = [...request.headers, ...reply.headers]
-    .filter(([name]) => isSecretHeader(name, request.secretHeaders) && name !== "set-cookie")
+/** The secrets among the headers of a request or an answer. */
+function secretsIn(headers: Iterable<readonly [string, string]>, named: readonly string[]) {
+  return [...headers]
+    .filter(([name]) => isSecretHeader(name, named) && name !== "set-cookie")
     .flatMap(([name, value]) => headerSecrets(name, value));
+}
+
+/** What the output of a call must not repeat before its answer is there. */
+function sentSecrets({ request }: Call, session: HttpSession): string[] {
+  return [
+    ...savedSecrets(session),
+    ...secretsIn(request.headers, request.secretHeaders),
+    ...cookieSecrets(session.cookies.map(({ value }) => value)),
+  ];
+}
+
+/** What it must not repeat of the answer: secret headers, values `--save-secret` keeps, cookies. */
+function answeredSecrets({ request, saves }: Call, reply: HttpReply, json: unknown): string[] {
   const saved = saves
     .filter(({ secret }) => secret)
-    .map(({ pointer }) => readJsonPointer(json, parseJsonPointer(pointer) ?? []))
-    .filter((value) => value !== undefined);
-  const cookies = [...session.cookies, ...reply.cookies].map(({ value }) => value);
-  return [...headers, ...savedSecrets(session), ...saved.map(asText), ...cookieSecrets(cookies)];
+    .map(({ pointer }) => readJsonPointer(json, parseJsonPointer(pointer) ?? []));
+  return [
+    ...secretsIn(reply.headers, request.secretHeaders),
+    ...saved.flatMap(secretTexts),
+    ...cookieSecrets(reply.cookies.map(({ value }) => value)),
+  ];
 }
 
 /** The transcript of one exchange. A body line is indented, so none can pass for a line of ours. */
@@ -236,10 +250,8 @@ function printExchange(call: Call, reply: HttpReply, lines: readonly string[], h
   for (const [name, value] of reply.headers) {
     if (named.includes(name)) console.log(hide(headerLine("<", name, value, secret(name))));
   }
-  for (const line of lines) console.log(hide(`  ${line}`));
+  for (const line of lines) console.log(`  ${line}`);
 }
-
-type Hide = (text: string) => string;
 
 /** The saved values after the answer, or a line per pointer that names nothing in it. */
 function savedValues(call: Call, session: HttpSession, json: unknown) {
@@ -263,19 +275,21 @@ function joined(headers: HttpReply["headers"]): Map<string, string> {
   return map;
 }
 
-/** Plans and sends the call; a refusal does not repeat a secret saved value either. */
+/** Plans and sends the call; a refusal does not repeat a secret either. */
 async function exchange(
   method: string,
   target: string,
   options: HttpOptions,
   session: HttpSession,
 ): Promise<{ call: Call; reply: HttpReply }> {
+  let secrets = savedSecrets(session);
   try {
     const call = plan(method, target, options, session);
+    secrets = sentSecrets(call, session);
     return { call, reply: await sendRequest(call.request, session.cookies, Date.now()) };
   } catch (error) {
     if (!(error instanceof DriveError)) throw error;
-    throw new DriveError(maskSecrets(error.message, savedSecrets(session)));
+    throw new DriveError(maskSecrets(error.message, secrets));
   }
 }
 
@@ -286,19 +300,19 @@ async function send(method: string, target: string, options: HttpOptions): Promi
   const { call, reply } = await exchange(method, target, options, session);
   const text = bodyText(reply.body);
   const json = text === null ? undefined : parseJson(text);
-  const secrets = secretsOf(call, session, reply, json);
+  const secrets = [...sentSecrets(call, session), ...answeredSecrets(call, reply, json)];
   const hide: Hide = (line) => maskSecrets(line, secrets);
-  printExchange(call, reply, bodyLines(reply.body, text, json), hide);
+  printExchange(call, reply, bodyLines(reply.body, text, json, hide), hide);
   const { saved, problems: unsaved } = savedValues(call, session, json);
   const answer = { status: reply.status, headers: joined(reply.headers), json };
-  const problems = [...httpProblems(answer, call.expected), ...unsaved].map(hide);
+  const problems = [...httpProblems(answer, call.expected, hide), ...unsaved];
   const kept = problems.length === 0 ? saved : session.saved;
   writeSession(out, session, { cookies: reply.cookies, saved: kept });
   if (problems.length === 0) {
     for (const { name } of call.saves) {
       const value = saved.get(name);
       console.log(
-        `saved: ${name} = ${value?.secret === true ? MASK : hide(showJson(value?.value))}`,
+        `saved: ${name} = ${value?.secret === true ? MASK : showJson(value?.value, hide)}`,
       );
     }
   }

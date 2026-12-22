@@ -91,7 +91,7 @@ export function openSqlite(file: string): Database {
       if (columns.length === 0) throw new DriveError(`${file} has no table ${name}`);
       const key = columns.filter(({ pk }) => pk !== 0).map((column) => String(column.name));
       const rows = (limit: number): Row[] =>
-        read(db, `SELECT * FROM "${name}" LIMIT ${String(limit)}`);
+        refusing(`table ${name}`, () => read(db, `SELECT * FROM "${name}" LIMIT ${String(limit)}`));
       return { key, rows };
     });
   return {

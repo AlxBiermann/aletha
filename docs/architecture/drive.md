@@ -367,9 +367,11 @@ state entry and names `perf start`.
   host only.
 - **Secrets.** The output masks the values of `authorization`, `proxy-authorization`, `cookie`,
   `set-cookie`, of each `--secret-header` and of what `--save-secret` kept, wherever they show up, also as
-  JSON or a URL writes them. A cookie's value counts from 8 characters on: masking `1` would blank digits
+  JSON, a URL or a form writes them, and before a long text is cut. A cookie's value counts from 8 characters on: masking `1` would blank digits
   all over an answer. The runner prints a call's command line, so it hides the same headers there
   (`maskHttpArgs`). A `--body` is shown as given; `--body-file` is the way around it.
+- **Numbers** a double would round are read as their text (`parseJson`), here and in `drive db`, so two
+  neighbouring ids above 2^53 never compare as equal.
 - **Not here:** streaming answers, uploads other than text, client certificates.
 
 ## Database
@@ -434,7 +436,9 @@ about 100 bytes, so holder and client use it from inside the folder.
   drops `FORCE_COLOR`.
 
 **Closing.** `ps -t <terminal>` lists the processes of the terminal. They get `SIGHUP` and, after two
-seconds, `SIGKILL`; a process that ignores the hang-up is gone as well. One that started a session of its own
+seconds, `SIGKILL`; a process that ignores the hang-up is gone as well. The state file names the device
+and the shell that leads the terminal, by PID and start time. So `close` also ends the shell's process
+group after the holder was killed or the command ended, unless that PID belongs to another process by now. One that started a session of its own
 has left the terminal and stays, as with the runner's process groups.
 
 **Limits.** Colours and other attributes are not read. Rows that scrolled off are not either: give the

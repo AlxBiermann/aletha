@@ -13,6 +13,11 @@ export interface RowDiff {
 const keyOf = (row: Row, key: readonly string[]): string =>
   JSON.stringify(key.map((column) => row[column] ?? null));
 
+/** Whether two rows have the same key: SQLite allows several NULLs in a primary key. */
+export function repeatsKey(rows: readonly Row[], key: readonly string[]): boolean {
+  return new Set(rows.map((row) => keyOf(row, key))).size < rows.length;
+}
+
 /** The rows of `after` that are new, those of `before` that are gone, and those that differ. */
 export function diffRows(
   before: readonly Row[],

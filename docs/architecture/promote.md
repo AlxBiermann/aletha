@@ -151,7 +151,7 @@
   text: the CLI starting its own entry (`process.execPath` with `process.argv[1]`) in
   `packages/cli/src/gate/run.ts` (`gate run` built-ins), `verify-skill/run-command.ts` and
   `verify-skill/cleanup.ts`; `aletha drive tty` starting `tty-holder.mjs`, the script beside the
-  CLI that owns a session's terminal (`const NODE = process.execPath;` in
+  CLI that owns a session's terminal (`const holder = spawn(process.execPath, [holderFile, JSON.stringify(spec)], {` in
   `packages/cli/src/verify/tty-start.ts`, #1230; the vendored bundle has no such file beside it and
   no gate path drives a terminal); `aletha rules` naming the `npx` next to the running Node
   (`const NPX = join(dirname(process.execPath), "npx");` in `packages/cli/src/rules/run.ts`,

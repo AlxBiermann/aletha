@@ -35,7 +35,7 @@ status: verified
   `verify doctor failed: <name>`, exit 1.
 - `aletha verify drive <feature>` runs doctor, `launch(ctx)`, the driver `drive(ctx, app)` and
   `stop()`, then closes the run's session `<skill>-<feature>-<8 hex>` in each driver `ctx.aletha`
-  used (`web`, `http`, `tty`, #1230; `web` when it used none) once the run got to `launch` and
+  used (`http`, `tty`, #1230) and always in `web` once the run got to `launch`, and
   removes the run's temp dirs; SIGINT, SIGTERM and SIGHUP to the CLI close the session too once a
   call used it (#523). `launch` may resolve to `url: null` for an app without an address. The last line is `verify drive <feature>: ok`
   (exit 0) or, after one `✖ <step>: <message>` line per failure, `verify drive <feature>: failed`
@@ -190,7 +190,8 @@ the output must name `HTTPS_PROXY` without its password.
   killed with SIGKILL left them running after `verify cleanup` until #523. The run's process
   record names the session in every dir from the run's start (`session: { name, cwd, drivers }`)
   and adds a driver to `drivers` before its first call through `ctx.aletha` runs; `verify cleanup`
-  closes the session with `aletha drive <driver> close` for each in that folder, never by PID, unless a run
+  closes the session with `aletha drive <driver> close` for each (a record of a CLI before #1230,
+  with `used` in place of `drivers`, means `web`) in that folder, never by PID, unless a run
   that still runs records the same name. The daemon's socket lies under the OS temp dir (`<TMPDIR>/pw-<hash>/`), so the
   close needs the run's `TMPDIR`, which cleanup has (it found the record there); on macOS a long
   scratch `TMPDIR` makes the daemon refuse to start (`Daemon process exited with code 1`), which

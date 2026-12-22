@@ -220,8 +220,9 @@ for a drive `launch`, the feature id and `stop` (whenever `launch` resolved to s
 `stop`). After the child ended the CLI kills the rest of its group, closes the session
 `<skill name>-<feature>-<8 hex>` in each driver `ctx.aletha` used (`web`, `http`, `tty`) with
 `aletha drive <driver> close` once the run got to `launch` (a session that is not open is no error;
-a failed close fails the step `stop`), and removes the temp dirs. A run that used none has `drive web
-close` tried, whose failure is only shown, so a skill without Playwright needs none. The first
+a failed close fails the step `stop`), and removes the temp dirs. `drive web close` always runs, since
+a driver can open a browser through `ctx.run`; its failure is only shown when `ctx.aletha` did not use
+`drive web`, so a skill without Playwright needs none. The first
 `drive http` call of a run drops what a killed run left in its session; the session's output directory stays as the evidence.
 `--timeout <seconds>` (default 300) bounds the whole run with an `AbortSignal.timeout`, no timer
 of its own: at the budget every group is killed and the run fails with
@@ -309,7 +310,8 @@ with `LC_ALL=C` and `TZ=UTC`. Every dir of a drive also names the run's session
 (`session`: its name, the root its calls run in, and `drivers`), and the dir that lists the groups
 adds a driver to `drivers` just before the first call of it through `ctx.aletha` (#523, #1230):
 Playwright's daemon with its browser and the holder of a terminal lead process groups of their own,
-so no recorded group holds them. A group
+so no recorded group holds them. A record of a CLI before #1230 has `used` in place of `drivers` and
+means `web`. A group
 or session that cannot be recorded (no `ps`, no temp dir) fails the run once, naming why. The run
 removes its dirs when it ends; only a CLI killed with SIGKILL (or a crash of the machine) leaves
 them.

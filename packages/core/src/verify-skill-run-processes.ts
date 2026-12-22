@@ -40,6 +40,14 @@ const sessionSchema = z.strictObject({
   drivers: z.array(z.enum(VERIFY_SESSION_DRIVERS)),
 });
 
+/** The session as a CLI before #1230 recorded it: `used` once a `drive web` call used it. */
+const webSessionSchema = z
+  .strictObject({ ...sessionSchema.omit({ drivers: true }).shape, used: z.boolean() })
+  .transform(({ used, ...session }): VerifyRecordedSession => ({
+    ...session,
+    drivers: used ? ["web"] : [],
+  }));
+
 const verifyProcessRecordSchema = z.strictObject({
   schema: z.literal(1),
   /** Real path of the skill folder the run ran. */
@@ -52,7 +60,7 @@ const verifyProcessRecordSchema = z.strictObject({
    * A drive's session, in every dir of the run from its start, so a cleanup never closes the
    * session of a run that still runs. Null for `doctor`; a record of a CLI before #523 has none.
    */
-  session: sessionSchema.nullable().optional(),
+  session: z.union([sessionSchema, webSessionSchema]).nullable().optional(),
 });
 
 export type VerifyProcessRecord = z.infer<typeof verifyProcessRecordSchema>;
@@ -131,7 +139,7 @@ function startSeconds(started: string): number | null {
 }
 
 /** Whether two `lstart` readings name the same moment, within `START_TOLERANCE_SECONDS`. */
-function sameStart(a: string, b: string): boolean {
+export function sameStart(a: string, b: string): boolean {
   const [first, second] = [startSeconds(a), startSeconds(b)];
   if (first === null || second === null) return a === b;
   return Math.abs(first - second) <= START_TOLERANCE_SECONDS;

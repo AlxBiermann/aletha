@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -193,6 +193,43 @@ describe("aletha drive tty: the session", () => {
     expect([alive(child), alive(String(state.pid))]).toEqual(["", ""]);
     expect(readdirSync(session(cwd))).toEqual([]);
     expect(ok(cwd, "close")).toBe("closed: session aletha was not open\n");
+  });
+
+  it("ends a command that ignores the hang-up although the session's holder was killed", () => {
+    const cwd = folder();
+    sh(cwd, "trap '' HUP TERM; echo pid $$; while :; do sleep 1; done");
+    ok(cwd, "wait", "^pid \\d+$");
+    const pid = /pid (\d+)/.exec(ok(cwd, "screen"))?.[1] ?? "";
+    const file = join(session(cwd), "tty-state.json");
+    process.kill((JSON.parse(readFileSync(file, "utf8")) as { pid: number }).pid, "SIGKILL");
+    expect(alive(pid)).not.toBe("");
+    expect(ok(cwd, "close")).toBe("closed: session aletha\n");
+    expect(alive(pid)).toMatch(/^Z?$/);
+  });
+
+  it("ends a background process that outlived its command", () => {
+    const cwd = folder();
+    sh(cwd, "trap '' HUP; sleep 600 >/dev/null 2>&1 & echo pid $!");
+    ok(cwd, "exit-code", "--expect", "0");
+    const pid = /pid (\d+)/.exec(ok(cwd, "screen"))?.[1] ?? "";
+    expect(alive(pid)).not.toBe("");
+    ok(cwd, "close");
+    expect(alive(pid)).toMatch(/^Z?$/);
+  });
+
+  it("leaves a process alone that has the shell's PID by now", () => {
+    const cwd = folder();
+    sh(cwd, "true");
+    ok(cwd, "exit-code");
+    const other = spawn("sleep", ["600"], { detached: true, stdio: "ignore" });
+    const file = join(session(cwd), "tty-state.json");
+    const state = JSON.parse(readFileSync(file, "utf8")) as { terminal: object };
+    const terminal = { ...state.terminal, shell: other.pid, started: "Thu Jan 1 00:00:00 1970" };
+    writeFileSync(file, JSON.stringify({ ...state, terminal }));
+    ok(cwd, "close");
+    const survived = alive(String(other.pid));
+    other.kill("SIGKILL");
+    expect(survived).not.toBe("");
   });
 
   it("ends itself and its command once nobody called it for the idle time", () => {

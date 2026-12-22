@@ -46,7 +46,7 @@ export const ADMITTED_CODE = Object.freeze([
   }),
   Object.freeze({
     source: "packages/cli/src/verify/tty-start.ts",
-    line: "const NODE = process.execPath;",
+    line: "const holder = spawn(process.execPath, [holderFile, JSON.stringify(spec)], {",
   }),
   Object.freeze({
     source: "packages/cli/src/rules/run.ts",

@@ -24,7 +24,8 @@ none
 - The helper leads a process group of its own and is closed by its session, as Playwright's daemon is. The ticket wanted it in the run's group, but the runner ends that group after each call.
 - Beyond the ticket: `--expect-header`, `--save-secret` and `--no-redirect`, and a verify run passes on variables named `ALETHA_DB_…`, so that a skill can reach a PostgreSQL test database.
 - CI tests the PostgreSQL path with a stand-in for `psql`. The real server was tried by hand, see the comment.
-- `aletha verify cleanup` skips what a killed drive of an older CLI left behind, because the run's record changed its format. Such a leftover browser ends by itself after 15 idle minutes; a leftover app server and the `aletha-verify-*` folder in the temp folder have to be removed by hand.
+- `references/tty.md` got two sentences after the last cold run, from the review: a password typed with `send` shows in the transcript, and which close blocks a run prints.
+- `aletha drive tty close` does not reach a daemon, nor a background job that an interactive shell started before it ended.
 - The public page `docs/site/cli.html` now lists the three drivers. It joined the ticket's Scope after the start, and you have uncommitted edits elsewhere in that file.
 - This PR changes files that #1198, #1199, #1226 and #1227 change too, by a few lines each.
 

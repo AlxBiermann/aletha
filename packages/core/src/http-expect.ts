@@ -44,10 +44,17 @@ export function jsonEqual(a: unknown, b: unknown): boolean {
   );
 }
 
-/** A JSON value on one line, cut to `SHOWN_CHARS`; `nothing` for an absent one. */
-export function showJson(value: unknown): string {
+/** Hides the secrets in a text (`maskSecrets`). */
+export type Hide = (text: string) => string;
+const HIDE_NOTHING: Hide = (text) => text;
+
+/**
+ * A JSON value on one line, cut to `SHOWN_CHARS`; `nothing` for an absent one. Secrets are hidden
+ * before the cut, which would leave the start of a longer one.
+ */
+export function showJson(value: unknown, hide: Hide = HIDE_NOTHING): string {
   if (value === undefined) return "nothing";
-  const text = JSON.stringify(value);
+  const text = hide(JSON.stringify(value));
   return text.length > SHOWN_CHARS ? `${text.slice(0, SHOWN_CHARS)}…` : text;
 }
 
@@ -55,10 +62,31 @@ export function showJson(value: unknown): string {
 export type Parsed<T> =
   { readonly ok: true; readonly value: T } | { readonly ok: false; readonly reason: string };
 
-/** `text` as JSON, or undefined when it is not JSON. */
+/** `JSON.parse` whose reviver also gets the source text of a value, as V8 passes it. */
+const parseWithSource = JSON.parse as (
+  text: string,
+  reviver: (key: string, value: unknown, context: { readonly source?: string }) => unknown,
+) => unknown;
+
+/** The digits a double keeps of every decimal number. */
+const EXACT_DIGITS = 15;
+
+/** The number `source` writes; its text when a double would round it (an id above 2^53). */
+function exactNumber(value: number, source: string): number | string {
+  const digits = source.replace(/e.*$/i, "").replace(/\D/g, "").replace(/^0+/, "");
+  const exact = digits.length <= EXACT_DIGITS || String(value) === source;
+  return exact && Number.isFinite(value) ? value : source;
+}
+
+/**
+ * `text` as JSON, or undefined when it is not JSON. A number JavaScript would round is kept as its
+ * text, so two different ids never compare as equal.
+ */
 export function parseJson(text: string): unknown {
   try {
-    return JSON.parse(text) as unknown;
+    return parseWithSource(text, (_, value, { source }) =>
+      typeof value === "number" && source !== undefined ? exactNumber(value, source) : value,
+    );
   } catch (error) {
     if (error instanceof SyntaxError) return undefined;
     throw error;
@@ -75,14 +103,17 @@ export interface JsonExpectation {
  * Reads `<pointer>=<json>`. The pointer ends at the first `=` the rest of which is JSON, so a
  * member whose name holds a `=` can be named too.
  */
-export function parseJsonExpectation(text: string): Parsed<JsonExpectation> {
-  const form = `takes <pointer>=<json>, e.g. /title="Buy milk", got ${showJson(text)}`;
+export function parseJsonExpectation(
+  text: string,
+  hide: Hide = HIDE_NOTHING,
+): Parsed<JsonExpectation> {
+  const form = `takes <pointer>=<json>, e.g. /title="Buy milk", got ${showJson(text, hide)}`;
   for (let at = text.indexOf("="); at !== -1; at = text.indexOf("=", at + 1)) {
     const expected = parseJson(text.slice(at + 1));
     if (expected === undefined) continue;
     const pointer = text.slice(0, at);
     if (parseJsonPointer(pointer) !== null) return { ok: true, value: { pointer, expected } };
-    return { ok: false, reason: `${showJson(pointer)} is no JSON pointer; ${form}` };
+    return { ok: false, reason: `${showJson(pointer, hide)} is no JSON pointer; ${form}` };
   }
   return { ok: false, reason: form };
 }
@@ -110,9 +141,14 @@ export function parseSave(text: string): Parsed<SaveRequest> {
 /** Where a saved value is put: it is escaped so that it stays one value there. */
 export type FillPlace = "url" | "header" | "json" | "text";
 
+/** `encodeURIComponent`, with half of a surrogate pair, which it throws on, replaced. */
+export function encodePart(text: string): string {
+  return encodeURIComponent(text.replace(/\p{Surrogate}/gu, "\uFFFD"));
+}
+
 function escaped(value: unknown, place: FillPlace): string {
   const text = typeof value === "string" ? value : JSON.stringify(value);
-  if (place === "url") return encodeURIComponent(text);
+  if (place === "url") return encodePart(text);
   return place === "json" && typeof value === "string" ? JSON.stringify(value).slice(1, -1) : text;
 }
 
@@ -153,19 +189,23 @@ export interface HttpExpectations {
 }
 
 /** The members of a JSON body that differ from what `--expect-json` names. */
-function jsonProblems(body: unknown, expected: readonly JsonExpectation[]): string[] {
+function jsonProblems(body: unknown, expected: readonly JsonExpectation[], hide: Hide): string[] {
   if (expected.length === 0) return [];
   if (body === undefined) return ["the body is not JSON, so no --expect-json can hold"];
   return expected.flatMap(({ pointer, expected: value }) => {
     const got = readJsonPointer(body, parseJsonPointer(pointer) ?? []);
     if (jsonEqual(got, value)) return [];
     const at = pointer === "" ? "the whole body" : pointer;
-    return [`${at}: expected ${showJson(value)}, got ${showJson(got)}`];
+    return [`${hide(at)}: expected ${showJson(value, hide)}, got ${showJson(got, hide)}`];
   });
 }
 
 /** One line per expectation the answer does not meet: what was read, expected, got. */
-export function httpProblems(answer: HttpAnswer, expected: HttpExpectations): string[] {
+export function httpProblems(
+  answer: HttpAnswer,
+  expected: HttpExpectations,
+  hide: Hide = HIDE_NOTHING,
+): string[] {
   const problems: string[] = [];
   if (expected.status !== undefined && expected.status !== answer.status) {
     problems.push(`status: expected ${String(expected.status)}, got ${String(answer.status)}`);
@@ -173,8 +213,9 @@ export function httpProblems(answer: HttpAnswer, expected: HttpExpectations): st
   for (const [name, value] of expected.headers) {
     const got = answer.headers.get(name);
     if (got !== value) {
-      problems.push(`header ${name}: expected ${showJson(value)}, got ${showJson(got)}`);
+      const shown = `expected ${showJson(value, hide)}, got ${showJson(got, hide)}`;
+      problems.push(`header ${name}: ${shown}`);
     }
   }
-  return [...problems, ...jsonProblems(answer.json, expected.json)];
+  return [...problems, ...jsonProblems(answer.json, expected.json, hide)];
 }

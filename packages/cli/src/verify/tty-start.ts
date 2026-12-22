@@ -7,8 +7,6 @@ import { makeOutDir } from "./drive-state.ts";
 import { DriveError } from "./failure.ts";
 import { IDLE_TIMEOUT_MS, ancestors, parseReply } from "./playwright.ts";
 
-/** The Node that runs the CLI also runs the session's holder. */
-const NODE = process.execPath;
 const HOLDER = "tty-holder.mjs";
 const XTERM = "node_modules/@xterm/headless/lib-headless/xterm-headless.mjs";
 
@@ -80,7 +78,7 @@ export async function startHolder(out: string, start: TtyCommand, cliDir: string
   const xterm = findXterm(cwd, cliDir);
   makeOutDir(out);
   const spec = { ...start, cwd, xterm, idleMs: IDLE_TIMEOUT_MS };
-  const holder = spawn(NODE, [holderFile, JSON.stringify(spec)], {
+  const holder = spawn(process.execPath, [holderFile, JSON.stringify(spec)], {
     cwd: out,
     detached: true,
     env: terminalEnvironment(process.env),

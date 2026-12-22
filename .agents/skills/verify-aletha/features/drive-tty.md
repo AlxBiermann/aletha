@@ -30,7 +30,8 @@ status: verified
 - `exit-code [--expect <n>] [--timeout <seconds>]` waits for the end and prints `exit: <n>`. The last
   screen and the exit code can be read until `close` or the next `start`.
 - `close` ends every process of the terminal: `SIGHUP`, as a closed window sends, then `SIGKILL` after two
-  seconds. A session nobody calls for 15 minutes closes itself.
+  seconds. It also ends what a finished command left in the background, and the command of a session whose
+  holder was killed. A session nobody calls for 15 minutes closes itself.
 - One line and exit 1 for a session that is not open, an unknown key, a bad pattern or size, and a missing
   `@xterm/headless` or `script`, each with its install.
 
@@ -56,4 +57,5 @@ the session's holder is left.
   choice and what macOS and Linux do differently.
 - A `wait` on a text that was on the screen before the key returns at once: wait for what the key changes.
 - A process that starts a session of its own (a daemon) leaves the terminal, and `close` does not reach it.
+  Nor does it reach a job an interactive shell put into a group of its own, once that shell has ended.
 - Driven on macOS 27 and, in the image `node:24-bookworm`, on Linux on 2026-12-22.

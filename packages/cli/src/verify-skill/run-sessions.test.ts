@@ -75,7 +75,11 @@ describe("aletha verify drive: the sessions of the drivers a run used", () => {
     const { code, out } = run.verify("drive", "counter");
     expect(out).toMatch(/verify drive counter: ok\n$/);
     expect(code).toBe(0);
-    expect(titles(out)).toEqual(["close the HTTP session", "close the terminal session"]);
+    expect(titles(out)).toEqual([
+      "close the HTTP session",
+      "close the terminal session",
+      "close the browser session",
+    ]);
     expect(out).toContain('--header "authorization: ***"');
     expect(out).not.toContain("s3cret");
     expect(out).toMatch(/\| closed: session verify-ok-counter-[0-9a-f]{8}\n/);

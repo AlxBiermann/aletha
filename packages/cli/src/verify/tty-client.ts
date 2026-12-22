@@ -1,8 +1,11 @@
+import { spawnSync } from "node:child_process";
 import { connect } from "node:net";
 import { rmSync } from "node:fs";
 import { join } from "node:path";
-import { parseTtyReply, parseTtyState } from "@aletha/core";
+import { parseTtyReply, parseTtyState, sameStart } from "@aletha/core";
 import type { TtyEnded, TtyReply, TtyState } from "@aletha/core";
+import { killGroup } from "../process/index.ts";
+import { processTable } from "../verify-skill/index.ts";
 import { readState, removeState } from "./drive-state.ts";
 import { DriveError } from "./failure.ts";
 import { parseReply } from "./playwright.ts";
@@ -84,11 +87,48 @@ export async function callSession(session: TtySession, request: TtyRequest): Pro
   );
 }
 
+/**
+ * Ends what a terminal without its holder left running: the group its shell led (a command that
+ * ignored the hang-up, a background process of one that ended), and, while that shell runs, every
+ * process on its device. A shell PID that belongs to another process by now is left alone.
+ */
+function endLeftovers({ device, shell, started }: TtyState["terminal"]): void {
+  const table = processTable();
+  if (table === null) throw new DriveError("ps could not list the processes the session left");
+  const leader = table.get(shell);
+  const leads = leader !== undefined && !leader.zombie;
+  if (leads && (started === null || !sameStart(leader.started, started))) return;
+  if (leads) {
+    for (const pid of processesOn(device)) killProcess(pid);
+  }
+  if ([...table.values()].some(({ pgid, zombie }) => pgid === shell && !zombie)) killGroup(shell);
+}
+
+/** The processes on the terminal `device`; `ps` names it without `/dev/`. */
+function processesOn(device: string): number[] {
+  const args = ["-t", device.replace(/^\/dev\//, ""), "-o", "pid="];
+  const { stdout } = spawnSync("ps", args, { encoding: "utf8" });
+  return stdout
+    .split("\n")
+    .map(Number)
+    .filter((pid) => pid > 1);
+}
+
+/** SIGKILL to one process; one that is gone already needs nothing more. */
+function killProcess(pid: number): void {
+  try {
+    process.kill(pid, "SIGKILL");
+  } catch (error) {
+    if (!(error instanceof Error && "code" in error && error.code === "ESRCH")) throw error;
+  }
+}
+
 /** Ends the session: its command and every process of its terminal. True when it was open. */
 export async function closeSession({ name, out }: TtySession): Promise<boolean> {
   const state = stateOf({ name, out });
   if (state === null) return false;
-  if (state.ended === null) await ask(out, { action: "close" });
+  const closed = state.ended === null ? await ask(out, { action: "close" }) : null;
+  if (closed === null) endLeftovers(state.terminal);
   rmSync(join(out, SOCKET), { force: true });
   removeState(out, STATE_FILE);
   return true;

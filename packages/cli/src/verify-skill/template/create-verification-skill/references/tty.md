@@ -109,6 +109,8 @@ The session goes before the other arguments: after `start`, everything behind `-
 - One terminal per session: a second `start` ends the first command. A journey over a restart is a
   second `start` with the same data folder. The session's name is the same in every run of a feature
   from one folder, so two drives of one feature never run at the same time.
+- The transcript shows the text of `send` as it is, also at a prompt that hides what is typed: type a
+  password made for the test, never a real one.
 - Colour, bold and inverse text are not printed. A state only a colour shows is one a driver cannot
   read: that promise stays a draft (step 3 of the generator).
 - A program killed by Ctrl-C reports 130 when it handles the key itself or the shell reports the signal.
@@ -116,8 +118,8 @@ The session goes before the other arguments: after `start`, everything behind `-
   `sh -c '<command>; read line; echo "read $line"'`, press `Ctrl-C`, then type a line and wait for it.
 - The runner ends the terminal and every process in it when the run ends, so a driver never calls
   `close`. Leave a program with its own key all the same: that key is part of the journey. The transcript
-  has no stop block then, but one titled `close the terminal session` (after a drive that opened none,
-  `close the browser session`, whose failure says nothing); look for the command itself with `pgrep`.
+  has no stop block then, but one titled `close the terminal session` and one titled `close the browser
+session`, whose failure says nothing here; look for the command itself with `pgrep`.
 
 ## What goes into the generated skill
 

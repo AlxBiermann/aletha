@@ -75,6 +75,15 @@ const ttyStateSchema = z.strictObject({
   /** The process that holds the terminal. */
   pid: z.number(),
   command: z.array(z.string()),
+  /**
+   * What the terminal runs in, for a close after its holder is gone: its device, and the shell that
+   * leads its processes with its start time (`ps` `lstart`; null when it ended before it was read).
+   */
+  terminal: z.strictObject({
+    device: z.string(),
+    shell: z.number().int().min(2),
+    started: z.string().nullable(),
+  }),
   ended: ttyEndedSchema.nullable(),
 });
 
