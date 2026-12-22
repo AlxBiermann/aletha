@@ -2,7 +2,7 @@
 covers:
   - "packages/core/src/review*"
   - "packages/cli/src/review/**"
-last_verified: 2026-12-18
+last_verified: 2026-12-22
 status: verified
 ---
 
@@ -32,6 +32,10 @@ a new commit. The `task` drive covers the same gate row with a separate local fo
 
 ## Gotchas
 
+- A record may hold `rounds` (#1257): `kind` (`one-pass`, `two-pass`, `delta`), `commit` and
+  `changedHash` of each review round, oldest first, ending with the record's own `changedHash`.
+  `check` refuses a malformed list and never asks for one; `fixtures/review/cases.json` holds the
+  cases.
 - Record `changedHash`, not the proof field name `changeHash` or a commit ID. A stale record
   requires another review, not just another hash. A `changes-requested` verdict can pass when
   each blocker and major finding has a resolution.
