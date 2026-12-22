@@ -4,6 +4,6 @@
 
  Test Files  4 passed (4)
       Tests  141 passed (141)
-   Start at  03:41:07
-   Duration  23.48s (tests 99%, import 1%)
+   Start at  03:58:43
+   Duration  18.55s (tests 98%, import 1%, transform 1%)
 

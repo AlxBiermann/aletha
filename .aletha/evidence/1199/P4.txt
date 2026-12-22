@@ -13,17 +13,17 @@
  ✓ |spawning| tools/gate/checks/test-workers.test.mjs > test worker count > refuses ALETHA_TEST_WORKERS=" 4", naming the variable 0ms
  ✓ |spawning| tools/gate/checks/test-workers.test.mjs > test worker count > refuses ALETHA_TEST_WORKERS="50%", naming the variable 0ms
  ✓ |spawning| tools/gate/checks/test-workers.test.mjs > test worker count > refuses ALETHA_TEST_WORKERS="007", naming the variable 0ms
- ✓ |spawning| tools/gate/checks/test-workers.test.mjs > the test row: node tools/gate/checks/test.mjs --root <dir> > is red on a bad ALETHA_TEST_WORKERS before vitest starts, naming the variable 37ms
- ✓ |spawning| tools/gate/checks/test-workers.test.mjs > the test row: node tools/gate/checks/test.mjs --root <dir> > runs the judged tree's vitest in it, with its worker count, colour off; red shows what it printed 235ms
- ✓ |spawning| tools/gate/checks/test-workers.test.mjs > the test row: node tools/gate/checks/test.mjs --root <dir> > exits 0 and prints nothing when vitest passes 70ms
- ✓ |spawning| tools/gate/checks/test-workers.test.mjs > the test row: node tools/gate/checks/test.mjs --root <dir> > is red when the judged tree has no vitest, and names it 34ms
- ✓ |spawning| tools/gate/checks/test-workers.test.mjs > the test row: node tools/gate/checks/test.mjs --root <dir> > failure excerpt: a passing test's long report does not push the failed assertion out of the 40 lines 778ms
- ✓ |spawning| tools/gate/checks/test-workers.test.mjs > the test row: node tools/gate/checks/test.mjs --root <dir> > failure excerpt: an unhandled error next to a passing report is red and shown 330ms
- ✓ |spawning| tools/gate/checks/test-workers.test.mjs > the test row: node tools/gate/checks/test.mjs --root <dir> > runs two rows started at once one after the other 2387ms
- ✓ |spawning| tools/gate/checks/test-workers.test.mjs > the test row: node tools/gate/checks/test.mjs --root <dir> > says what it waits for while a live holder has the lock, then runs 344ms
+ ✓ |spawning| tools/gate/checks/test-workers.test.mjs > the test row: node tools/gate/checks/test.mjs --root <dir> > is red on a bad ALETHA_TEST_WORKERS before vitest starts, naming the variable 45ms
+ ✓ |spawning| tools/gate/checks/test-workers.test.mjs > the test row: node tools/gate/checks/test.mjs --root <dir> > runs the judged tree's vitest in it, with its worker count, colour off; red shows what it printed 282ms
+ ✓ |spawning| tools/gate/checks/test-workers.test.mjs > the test row: node tools/gate/checks/test.mjs --root <dir> > exits 0 and prints nothing when vitest passes 87ms
+ ✓ |spawning| tools/gate/checks/test-workers.test.mjs > the test row: node tools/gate/checks/test.mjs --root <dir> > is red when the judged tree has no vitest, and names it 42ms
+ ✓ |spawning| tools/gate/checks/test-workers.test.mjs > the test row: node tools/gate/checks/test.mjs --root <dir> > failure excerpt: a passing test's long report does not push the failed assertion out of the 40 lines 840ms
+ ✓ |spawning| tools/gate/checks/test-workers.test.mjs > the test row: node tools/gate/checks/test.mjs --root <dir> > failure excerpt: an unhandled error next to a passing report is red and shown 357ms
+ ✓ |spawning| tools/gate/checks/test-workers.test.mjs > the test row: node tools/gate/checks/test.mjs --root <dir> > runs two rows started at once one after the other 2382ms
+ ✓ |spawning| tools/gate/checks/test-workers.test.mjs > the test row: node tools/gate/checks/test.mjs --root <dir> > says what it waits for while a live holder has the lock, then runs 346ms
 
  Test Files  1 passed (1)
       Tests  20 passed (20)
-   Start at  03:41:38
-   Duration  4.30s (tests 100%)
+   Start at  03:59:07
+   Duration  4.48s (tests 100%)
 

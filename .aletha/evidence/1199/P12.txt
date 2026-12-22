@@ -4,6 +4,6 @@
 
  Test Files  2 passed (2)
       Tests  87 passed (87)
-   Start at  03:42:35
-   Duration  9.96s (tests 100%)
+   Start at  03:59:44
+   Duration  7.16s (tests 100%)
 
