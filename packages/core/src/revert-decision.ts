@@ -107,26 +107,30 @@ function sinceGreen({ commit, changes }: RevertInput): RevertDecision | readonly
   return { action: "human", reasons, candidates: upTo.slice(-LOOK_BACK) };
 }
 
+/** Why a person looks at `after`, whose last one is red, when nothing in it was reverted. */
+function unsure(after: readonly MainChange[]): string {
+  const first = after.find(({ state }) => state === "red");
+  if (first === undefined || first !== after[0]) {
+    return "several changes were merged between the last green and the first red result";
+  }
+  return `the main line was red before this change already, since ${short(first.commit)}`;
+}
+
 /** The measured commit is not the first one after the last green: what a person has to know. */
 function laterRed(after: readonly MainChange[]): RevertDecision {
-  const undone = after.find(({ revertedBy }) => revertedBy !== null);
-  const by = undone?.revertedBy ?? null;
-  // Measured before the revert landed: the next result, with the revert, says more.
-  if (by !== null && !after.some(({ commit }) => commit === by)) {
-    return {
-      action: "none",
-      why: `${short(undone?.commit ?? "")} was already reverted by ${short(by)}`,
-    };
+  const [undone] = after.flatMap(({ commit, revertedBy: by }) =>
+    by === null ? [] : [{ commit, by }],
+  );
+  if (undone === undefined) {
+    return { action: "human", reasons: [unsure(after)], candidates: after };
   }
-  const first = after.find(({ state }) => state === "red");
-  const reasons = [
-    by !== null
-      ? `the main line is still red after ${short(by)} reverted a change`
-      : first !== after[0]
-        ? "several changes were merged between the last green and the first red result"
-        : `the main line was red before this change already, since ${short(first?.commit ?? "")}`,
-  ];
-  return { action: "human", reasons, candidates: after };
+  const by = short(undone.by);
+  if (after.some(({ commit }) => commit === undone.by)) {
+    const reasons = [`the main line is still red after ${by} reverted a change`];
+    return { action: "human", reasons, candidates: after };
+  }
+  // Measured before the revert landed: the next result, with the revert, says more.
+  return { action: "none", why: `${short(undone.commit)} was already reverted by ${by}` };
 }
 
 /**
