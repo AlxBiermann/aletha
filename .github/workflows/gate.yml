@@ -30,8 +30,8 @@ concurrency:
 # each such `name:` is the job's id except on that edit. (GitHub may show the raw expression as the
 # name of a skipped job; that is no required name either.) The verdict of the head's own run stays.
 jobs:
-  # One of the three required checks (with `gate-exec` and `workflow-lint`). It judges the PR head (pr/) with the default branch's gate (base/): its
-  # launcher, vendored bundle, .aletha/gate.json, policy and the Stage 0 scripts the rows call
+  # One of the three required checks (with `gate-exec` and `workflow-lint`). It judges the PR head
+  # (pr/) with the default branch's gate (base/): its launcher, vendored bundle, .aletha/gate.json, policy and the Stage 0 scripts the rows call
   # (#387), never the PR's own; a PR that drops a row from its .aletha/gate.json or changes its
   # launcher or bundle is judged by the default branch's. It runs only the static phase: no PR test
   # file, no proof command, no PR script. What it does load from pr/ is protected: the tool
@@ -145,8 +145,9 @@ jobs:
           overwrite: true
           retention-days: 1
 
-  # A required check. Runs the PR's tests and proof commands, which can print anything: it guards against honest mistakes, not a deliberate PR. No `run:` step gets a
-  # token; the upload action authenticates with the runner's runtime token.
+  # A required check. Runs the PR's tests and proof commands, which can print anything: it guards
+  # against honest mistakes, not a deliberate PR. No `run:` step gets a token; the upload action
+  # authenticates with the runner's runtime token.
   gate-exec:
     name: "${{ (github.event.action == 'edited' && !github.event.changes.base) && 'gate-exec (not re-run: text edit)' || 'gate-exec' }}"
     # Pull requests and dispatched runs, never a push to main: the merged tree is the PR head this
