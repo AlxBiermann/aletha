@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "feature": "dark-mode",
+  "verdict": "ok",
+  "date": "2026-12-22",
+  "aletha": "0.1.0",
+  "files": {
+    "app.mjs": "37e540e59991f584504bc7b28e716100cb2731ba750fbe20a9a9f457eccd8675",
+    "drivers/dark-mode.mjs": "e908e710a10376ffac589cd0d510eff2e03527e52aee9ca7bc9a31d62f834a1c",
+    "features/dark-mode.md": "386b9bf35f087e70f98f2a2e2e311ff7e45347e1c614b00ebee601baaa9e3cb1"
+  }
+}
