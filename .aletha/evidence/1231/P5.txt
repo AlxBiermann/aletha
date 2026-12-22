@@ -3,7 +3,7 @@
 
 
  Test Files  2 passed (2)
-      Tests  41 passed (41)
-   Start at  08:09:03
-   Duration  1.36s (tests 80%, import 12%, transform 8%)
+      Tests  45 passed (45)
+   Start at  09:21:27
+   Duration  3.22s (tests 80%, import 10%, transform 9%)
 

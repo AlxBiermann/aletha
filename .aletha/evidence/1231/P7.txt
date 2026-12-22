@@ -328,6 +328,25 @@ module.exports = {
         ],
       },
     },
+    {
+      name: "electron-unresolved-import",
+      severity: "error",
+      comment:
+        "dependency-cruiser cannot tell where this import leads, so it could cross a process boundary unseen. Fix: for a path alias, name the tsconfig that holds its `paths` as `options.tsConfig.fileName` in this file, or import by relative path; for a package, install it and name it in package.json.",
+      from: {
+        path: [
+          "^fixtures/depcruise-electron/[^/]+/src/main/",
+          "^fixtures/depcruise-electron/[^/]+/src/preload/",
+          "^fixtures/depcruise-electron/[^/]+/src/renderer/",
+          "^fixtures/depcruise-electron/[^/]+/src/shared/",
+        ],
+      },
+      to: {
+        couldNotResolve: true,
+        pathNot: "^(electron(/|$)|(virtual|data|https?):|~icons/)",
+        dependencyTypesNot: ["npm", "npm-dev", "npm-optional", "npm-peer"],
+      },
+    },
   ],
   options: {
     builtInModules: {
@@ -337,18 +356,23 @@ module.exports = {
       path: "node_modules",
     },
     tsPreCompilationDeps: true,
+    enhancedResolveOptions: {
+      exportsFields: ["exports"],
+      conditionNames: ["import", "require", "node", "default", "types"],
+      mainFields: ["module", "main", "types", "typings"],
+    },
   },
 };
 exit 0
 
 ## the rendered file: a well-layered app passes
-$ depcruise --config /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-NrBIA3/dependency-cruiser.cjs --output-type err-long fixtures/depcruise-electron/good   (cwd: temp copy)
+$ depcruise --config /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ZjMz2A/dependency-cruiser.cjs --output-type err-long fixtures/depcruise-electron/good   (cwd: temp copy)
 
 ✔ no dependency violations found (8 modules, 7 dependencies cruised)
 exit 0
 
 ## the rendered file: an app with one crossing per rule fails with all nine, each with its fix
-$ depcruise --config /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-NrBIA3/dependency-cruiser.cjs --output-type err-long fixtures/depcruise-electron/bad   (cwd: temp copy)
+$ depcruise --config /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ZjMz2A/dependency-cruiser.cjs --output-type err-long fixtures/depcruise-electron/bad   (cwd: temp copy)
 
   error electron-shared-no-process-code: fixtures/depcruise-electron/bad/src/shared/channels.js → fixtures/depcruise-electron/bad/src/renderer/view.js
     Shared code runs in every process, so it imports no process's code and no
