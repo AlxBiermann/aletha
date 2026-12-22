@@ -8,7 +8,7 @@ You asked for the PRD to follow your decisions of 2026-12-21, for the contract o
 - PRD status table: one row for each requirement, built, partly built or open, with the ticket that builds the open part.
 - `docs/architecture/cockpit.md` is the contract of `aletha cockpit serve`: what it reads and never stores, the threats of a loopback server, why an approval is a person's act.
 - `pnpm promote --check --lagging` accepts a bundle that lags behind `main` when it equals a build of the commit that promoted it.
-- The same check refuses a changed byte, a bundle built from other sources, a later source change of the branch and an inlined dependency that moved, each by name.
+- The same check refuses a changed byte, a bundle built from other sources, a later source change that alters the bundle, and an inlined dependency that moved or that the commit's lockfile does not resolve.
 - The workflow `mutation` runs StrykerJS over `packages/core` on Sundays and by hand, with read permission and no secret. It has no floor and is no required check.
 - The README says that 0.1.0 is on npm.
 
@@ -18,7 +18,8 @@ You asked for the PRD to follow your decisions of 2026-12-21, for the contract o
 
 ## Risks and deviations
 
-- The proof of `--lagging` in a pull request runs that pull request's own `tools/`. It counts only while the pull request leaves `tools/promote*.mjs` alone, as before with `--check`.
+- The ticket asks that every later change to a bundled source came in by a merge of `main`. The check also accepts a later change of the branch itself when both bundles stay the same byte for byte, for example a changed test file. Otherwise such a branch could never turn green, because a new promote would have nothing to commit.
+- The proof of `--lagging` in a pull request runs that pull request's own `tools/`. It counts only while the pull request leaves `tools/promote*.mjs`, `tools/lib/sh.mjs` and the `promote` script alone, as before with `--check`.
 - StrykerJS adds 152 packages to the root dev dependencies. None has an install script, none is in a published package, and `pnpm audit` finds nothing high.
 - The whole package was not measured, only samples: 690 mutants in 52 s and 1424 in 2 min 38 s, of 19 802. The time limit of 180 minutes on a hosted runner is an estimate.
 - Open question for you: the PRD's business model still says that customers pay for the GitHub App with cockpit, while there is no hosted App or cockpit now. The line is unchanged, because it is a pricing decision.

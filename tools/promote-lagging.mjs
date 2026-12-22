@@ -162,6 +162,55 @@ function inlined(code) {
   return new Set([...code.matchAll(STORE_MODULE)].map((match) => match[1]));
 }
 
+/** `<name>@<version>` of a pnpm store folder: `+` stands for `/`, peers follow the first `_`. Pure. */
+function storePackage(folder) {
+  const at = folder.indexOf("@", 1);
+  const version = folder.slice(at + 1).split("_")[0];
+  return { name: folder.slice(0, at).replace("+", "/"), version };
+}
+
+/** The text of the top-level section `name` of a pnpm lockfile. Pure. */
+function lockSection(lockfile, name) {
+  const [, rest = ""] = `\n${lockfile}`.split(`\n${name}:\n`);
+  return rest.split(/^(?=\S)/m)[0];
+}
+
+/**
+ * What a pnpm lockfile resolves: `direct`, the versions the workspace packages under `packages/`
+ * get of each dependency they name, and `packages`, every `<name>@<version>` it holds. Pure.
+ */
+function lockedVersions(lockfile) {
+  const direct = new Map();
+  for (const importer of lockSection(lockfile, "importers").split(/^(?= {2}\S)/m)) {
+    if (!importer.startsWith("  packages/")) continue;
+    const entries = importer.matchAll(
+      /^ {6}'?([^\s':]+)'?:\n {8}specifier: .*\n {8}version: ([^\s(]+)/gm,
+    );
+    for (const [, name, version] of entries) {
+      direct.set(name, (direct.get(name) ?? new Set()).add(version));
+    }
+  }
+  const keys = lockSection(lockfile, "packages").matchAll(/^ {2}'?([^\s':]+)'?:/gm);
+  return { direct, packages: new Set([...keys].map((match) => match[1])) };
+}
+
+/**
+ * The packages the bundle text `code` inlines in a version that the lockfile of `commit` does not
+ * resolve, as `<name>@<version>`: the build then took them from another commit's install. A
+ * package that `packages/` depends on directly must have the version resolved there.
+ */
+export function unlockedDependencies(root, commit, code) {
+  const lockfile = git(root, ["show", `${commit}:pnpm-lock.yaml`]);
+  const { direct, packages } = lockedVersions(lockfile);
+  return [...inlined(code)]
+    .map(storePackage)
+    .filter(({ name, version }) => {
+      const versions = direct.get(name);
+      return versions === undefined ? !packages.has(`${name}@${version}`) : !versions.has(version);
+    })
+    .map(({ name, version }) => `${name}@${version}`);
+}
+
 /**
  * Why a build of `commit` with this checkout's dependencies can give other bytes than
  * `committed` although the sources are right: the inlined packages that moved, else that the

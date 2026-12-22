@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "issue": 1236,
+  "reviewer": "omp task Review1236",
+  "changedHash": "a7e3ddd96b3c46320e224a527b13c8b1b24f6eccfd8696033030a5604060ecee",
+  "verdict": "changes-requested",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "tools/promote-lagging.mjs",
+      "line": 117,
+      "summary": "A bundle that inlines a dependency version the promoting commit's lockfile does not hold is accepted: every tree is built with the dependencies of the checkout and the lockfile of the stated commit is never compared on success, so a branch that commits the bundle with dep 1.1.0 inlined while its lockfile says 1.0.0 and bumps the lockfile in a later commit of its own gets exit 0 and the line `up to date (… sources of <promoting commit>)` (reproduced; the same through a merge of main that moves the dependency). P7 asks that later branch sources and moved lockfile dependencies are refused, and promote.md sends the reviewer to the source diff up to that commit, where the new dependency is missing. Fix: refuse, naming the package, when a store module the committed bundle inlines (name@version) is not resolved by `git show <commit>:pnpm-lock.yaml` of the promoting commit, with a rejecting test for the branch's own bump.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "docs/architecture/cockpit.md",
+      "line": 48,
+      "summary": "The contract says another user of the machine is kept out because every request without a session is refused, but the session is a cookie on 127.0.0.1, and cookies and SameSite ignore the port: a page of any other server on 127.0.0.1 counts as same-site, and as soon as the reviewer's browser opens one that another user runs, that server receives the cookie, can read a page with the session's token and approve with the reviewer's GitHub token; such a page can also frame the cockpit, and `no frame` does not say framing is refused. Fix: scope the cookie to a random path of the session (or bind the session to something no other port receives), require `frame-ancestors 'none'`, accept only the printed address as `Host`, and say in the table that SameSite does not separate ports.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/cockpit.md",
+      "line": 59,
+      "summary": "`The server asks the rule again before it sends` does not say over which data; the pages come from snapshots, so a rule asked again over the same snapshot approves although a check turned red or the base branch changed since, at an unchanged head. Fix: say that head, base, checks and changed paths are fetched from GitHub again and the rule judges those.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/promote.md",
+      "line": 73,
+      "summary": "The reviewer's command still reads `git diff <that>..HEAD`, while the new bullet says to read up to the commit the check printed and not to the PR head; when the branch changed a source later the check prints two commits and the text does not say which counts. Fix: put `<the newest commit the check printed>` into the command and add `package.json` and `pnpm-workspace.yaml`, which the check treats as sources, to its paths.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/promote.md",
+      "line": 77,
+      "summary": "The re-run in gate-exec is said to count only while `tools/promote*.mjs` is unchanged, but the PR's `promote` script in package.json and `tools/lib/sh.mjs` decide the result as well. Fix: name both.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/prd.md",
+      "line": 328,
+      "summary": "`lokal beim Team` can be read as a server the team hosts, which is the self-hosting the question asks about; the decision is the reviewer's own machine. Fix: `lokal auf dem Rechner der prüfenden Person`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/1236/summary.md",
+      "line": 11,
+      "summary": "The bullet says the check refuses `a later source change of the branch and an inlined dependency that moved`, but a later change of the branch that leaves the bundle's bytes alone passes (tested and documented in promote.md, while the ticket asks that every later change to a bundled source came in by a merge of main), and a dependency the branch itself moved after the bundle passes too (first finding). Fix: say `a later source change that alters the bundle` and name the deviation from the ticket's wording under Risks and deviations; the dependency half becomes true with the fix of the first finding.",
+      "resolution": "fixed"
+    }
+  ]
+}

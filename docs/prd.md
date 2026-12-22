@@ -325,7 +325,7 @@ Das größte Risiko ist, dass Harness-Anbieter Stufen und Gates selbst einbauen.
 - [ ] Soll Aletha pstack bündeln oder nur als Abhängigkeit installieren? Die MIT-Lizenz erlaubt beides. Klären mit den Maintainern.
 - [ ] Welches Preismodell passt: je Repo, je Seat oder je gemergtem PR?
 - [ ] Welche Schwellen für Stufenwechsel sind richtig? In der Beta mit 10 oder mehr Teams kalibrieren.
-- [x] Braucht das MVP schon Self-Hosting für regulierte Kunden? Nein. Das Cockpit läuft zuerst lokal beim Team, gehostet wird nichts. Eine gehostete Form kommt später.
+- [x] Braucht das MVP schon Self-Hosting für regulierte Kunden? Nein. Das Cockpit läuft zuerst lokal auf dem Rechner der prüfenden Person, gehostet wird nichts. Eine gehostete Form kommt später.
 - [ ] Ist der Name „Aletha“ markenrechtlich frei?
 
 ## Quellen

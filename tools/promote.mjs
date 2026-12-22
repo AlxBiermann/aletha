@@ -28,7 +28,12 @@ import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { COMMENT_LINE, codeRuns } from "./promote-code.mjs";
-import { laggingSources, movedDependencies, sourceTree } from "./promote-lagging.mjs";
+import {
+  laggingSources,
+  movedDependencies,
+  sourceTree,
+  unlockedDependencies,
+} from "./promote-lagging.mjs";
 import { literalSpans, loadTypescript, spanAt } from "./promote-parse.mjs";
 import { ROOT, run } from "./lib/sh.mjs";
 
@@ -407,6 +412,17 @@ function failed(errors) {
   return 1;
 }
 
+/** One message per bundle in `built` that inlines a package `commit`'s lockfile does not resolve. */
+function unlockedErrors(built, root, commit) {
+  return built.flatMap(({ path, bytes }) => {
+    const names = unlockedDependencies(root, commit, bytes.toString("utf8"));
+    if (names.length === 0) return [];
+    return [
+      `${path} inlines ${names.join(", ")}, which pnpm-lock.yaml of ${commit} does not resolve`,
+    ];
+  });
+}
+
 /** `--check --lagging`: compares the committed bundles with builds of the branch's own sources. */
 function checkLagging(scratch, root, via) {
   const { commits, error } = laggingSources(root);
@@ -416,6 +432,8 @@ function checkLagging(scratch, root, via) {
     if (errors) return failed([...errors, `the sources are those of ${commit}`]);
     const code = checkAll(built, root, `sources of ${commit}, ${via}`, commit);
     if (code !== 0) return code;
+    const unlocked = unlockedErrors(built, root, commit);
+    if (unlocked.length > 0) return failed(unlocked);
   }
   return 0;
 }

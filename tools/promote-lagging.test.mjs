@@ -29,10 +29,33 @@ const ENV = {
   GIT_CONFIG_NOSYSTEM: "1",
 };
 const manifest = (name) => JSON.stringify({ name, type: "module", exports: "./src/index.ts" });
+/** A lockfile in which the CLI depends on `dep` at `version`; `others` are further packages. */
+const lock = (version, others = []) =>
+  [
+    "lockfileVersion: '9.0'",
+    "",
+    "importers:",
+    "",
+    "  packages/cli:",
+    "    dependencies:",
+    "      dep:",
+    "        specifier: ^1.0.0",
+    `        version: ${version}`,
+    "",
+    "packages:",
+    "",
+    ...[`dep@${version}`, ...others].flatMap((name) => [
+      `  ${name}:`,
+      "    resolution: {integrity: sha512-x}",
+      "",
+    ]),
+    "snapshots:",
+    "",
+  ].join("\n");
 const FILES = {
   ".gitignore": "node_modules\n",
   "package.json": '{ "private": true, "type": "module" }\n',
-  "pnpm-lock.yaml": "dep: 1.0.0\n",
+  "pnpm-lock.yaml": lock("1.0.0"),
   "tsconfig.base.json": '{ "compilerOptions": { "module": "NodeNext" } }\n',
   "packages/cli/package.json": manifest("@aletha/cli"),
   "packages/cli/tsconfig.json": '{ "extends": "../../tsconfig.base.json" }\n',
@@ -132,7 +155,7 @@ const NEWER = { [CORE]: 'export const core: string = ["new core"].join();\n' };
 describe("promote --check --lagging", () => {
   it("accepts the promoted bundle after main's newer sources were merged, the strict check does not", () => {
     const promoted = promoteAndCommit();
-    mainMoves({ ...NEWER, "pnpm-lock.yaml": "dep: 1.0.0\nunrelated: 2.0.0\n" });
+    mainMoves({ ...NEWER, "pnpm-lock.yaml": lock("1.0.0", ["unrelated@2.0.0"]) });
     git("merge", "-q", "--no-edit", MAIN);
     const judged = lagging();
     expect(judged.out).toMatch(
@@ -206,12 +229,31 @@ describe("promote --check --lagging", () => {
 
   it("refuses when an inlined dependency moved, naming both versions", () => {
     promoteAndCommit();
-    mainMoves({ "pnpm-lock.yaml": "dep: 1.1.0\n" });
+    mainMoves({ "pnpm-lock.yaml": lock("1.1.0") });
     git("merge", "-q", "--no-edit", MAIN);
     installDep("1.1.0");
     const judged = lagging();
     expect(judged.code).toBe(1);
     expect(judged.out).toContain("inlined dependencies moved: dep@1.0.0 became dep@1.1.0");
+  });
+
+  it("refuses a bundle built with a dependency its own commit's lockfile does not resolve", () => {
+    installDep("1.1.0");
+    const promoted = promoteAndCommit();
+    const refusal = `promote: ${BUNDLE} inlines dep@1.1.0, which pnpm-lock.yaml of ${promoted} does not resolve`;
+    commit({ "pnpm-lock.yaml": lock("1.1.0") });
+    expect(lagging()).toMatchObject({ code: 1, out: expect.stringContaining(refusal) });
+    git("reset", "-q", "--hard", "HEAD~1");
+    mainMoves({ "pnpm-lock.yaml": lock("1.1.0") });
+    git("merge", "-q", "--no-edit", MAIN);
+    expect(lagging()).toMatchObject({ code: 1, out: expect.stringContaining(refusal) });
+  });
+
+  it("refuses a version the lockfile holds only for something else", () => {
+    write({ "pnpm-lock.yaml": lock("1.0.0", ["dep@1.1.0"]) });
+    installDep("1.1.0");
+    promoteAndCommit();
+    expect(lagging()).toMatchObject({ code: 1, out: expect.stringContaining("dep@1.1.0, which") });
   });
 
   it("refuses a branch that changes no bundle", () => {

@@ -70,11 +70,13 @@
   that adds a foreign import fails its own test run instead of the next promote. A reviewer of a
   promote PR reads the source diff since the last
   promote (`git log -1 --format=%h origin/main -- tools/vendor/` names it; then
-  `git diff <that>..HEAD -- packages pnpm-lock.yaml '*tsconfig*.json'`), not the bundle text,
+  `git diff <that>..<commit> -- packages package.json pnpm-lock.yaml pnpm-workspace.yaml '*tsconfig*.json'`,
+  `<commit>` being the last one `--lagging` printed, the newest whose sources it built), not the bundle text,
   and confirms that the bundle is that source's build: `pnpm promote --check --lagging` on the PR head after
   `pnpm install --frozen-lockfile --ignore-scripts` (no lifecycle scripts from unprotected
   `packages/*/package.json`, as in CI), or the PR's re-run of that proof in `gate-exec`, which
-  counts only while the PR leaves `tools/promote*.mjs` unchanged, since `gate-exec` runs PR code.
+  counts only while the PR leaves `tools/promote*.mjs`, `tools/lib/sh.mjs` and the `promote` script in
+  `package.json` unchanged, since `gate-exec` runs PR code.
   The module comments map every hunk of the bundle to a source file.
 - **A promote branch behind `main` (#903).** A promote ticket proves
   `pnpm promote --check --lagging`, not `--check`: `--check` builds the newest sources, so each merge
@@ -95,11 +97,13 @@
     counts whole. Uncommitted changes to the bundles or their sources are refused by name.
   - The build uses the dependencies of the checkout. When `main` moved one that a bundle inlines, the
     bytes differ and the check names both versions (`inlined dependencies moved: …`): promote again.
-    A lockfile change that touches no inlined package passes.
+    A lockfile change that touches no inlined package passes. Each inlined package must also have the
+    version that the stated commit's own lockfile resolves (`… inlines dep@1.1.0, which pnpm-lock.yaml
+of … does not resolve`), so a dependency installed ahead of its lockfile change is refused.
   - So a merge of `main` leaves proof, review (its change key holds only the branch's own hunks) and
     bundle valid, unless `main` changed a bundle too. The bundle then lags `main`, as every promoted
     one may. The check prints the commit it built; the PR's summary names it, and the reviewer reads
-    the source diff up to that commit, not to the PR head.
+    the source diff up to that commit, not to the PR head. When it prints two, the last one counts.
 - **The one admitted import.** `aletha verify host`, the child process of
   `aletha verify doctor|drive`, loads a verify skill's `app.mjs` and drivers with
   `await import(pathToFileURL(join(spec.skill, file)).href)` in
