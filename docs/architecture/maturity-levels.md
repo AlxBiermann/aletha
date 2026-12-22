@@ -142,7 +142,9 @@ status (`met`, `open`, `not measured`) and the measured value, then the reached 
   flake rate, but levels 0 and 1 are open, so nothing is reached. That is the measured result,
   and no signal is loosened to change it: it changes when this repository's features are driven
   with `--record` and its gate, hooks and workflow use the product's own forms
-  ([self-hosting.md](self-hosting.md)).
+  ([self-hosting.md](self-hosting.md)). The [daily run](metrics-daily-run.md) shows the judgement of
+  each day, with a GitHub snapshot, so there `required checks active` is judged by the checks `main`
+  requires.
 - **A repository that has the files** reaches level 1 as soon as one change with evidence is in
   the window, and is then held at level 2 by the sample: with fewer than 20 changes in the
   window `evidence share ≥ 90 %` reads `sample too small`, and without a snapshot of at least 20

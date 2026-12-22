@@ -4,10 +4,19 @@
 // `gate:actions-pinned` keeps every workflow inside a line grammar without flow mappings or
 // multi-line plain scalars, which these helpers rely on.
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { initScratchGit } from "../../fixtures/git/scratch.ts";
 import { workflowProblems } from "../gate/checks/actions-pinned.mjs";
 import { ROOT } from "../lib/sh.mjs";
 
@@ -200,7 +209,7 @@ describe(PATH, () => {
     expect(field(stepNamed("Fetch the GitHub snapshot"), "id")).toBe("fetch");
   });
 
-  it("checks both CSV headers and summary.json pinned to schema 6, and fails on each wrong one", () => {
+  it("checks both CSV headers, summary.json and level.json pinned to their schemas, and fails on each wrong one", () => {
     const docs = readFileSync(join(ROOT, "docs", "architecture", "metrics.md"), "utf8");
     const contract = (first) => new RegExp(`^ {4}(${first},[a-z0-9_,]+)$`, "m").exec(docs)[1];
     const check = script(stepNamed("Check the CSV headers"));
@@ -215,10 +224,17 @@ describe(PATH, () => {
     const row = (columns) => Object.fromEntries(columns.map((column) => [column, null]));
     const rows = (n, schema = 6, columns = schema6) =>
       JSON.stringify({ schema, rows: Array.from({ length: n }, () => row(columns)) });
+    // The workflow pins the schema `aletha level` writes today.
+    const LEVEL_SCHEMA = JSON.parse(
+      readFileSync(join(ROOT, "fixtures", "level", "json", "guarded.json"), "utf8"),
+    ).schema;
+    const level = (schema, date = null, levels = [{ level: 0 }]) =>
+      JSON.stringify({ schema, date, levels });
     const good = {
       "summary.csv": `${contract("date")}\n2026-11-23,30\n`,
       "changes.csv": `${contract("merged_at")}\n`,
       "summary.json": rows(30),
+      "level.json": level(LEVEL_SCHEMA),
     };
     expect(runCheck(check, good)).toEqual({ code: 0, out: "" });
     const swapped = contract("date").replace("date,window_days", "window_days,date");
@@ -234,6 +250,11 @@ describe(PATH, () => {
       [{ ...good, "summary.json": rows(30, 6, schema6.slice(0, 29)) }, "::error::summary.json is"],
       [{ ...good, "summary.json": rows(30, 6, [...schema6, "x"]) }, "::error::summary.json is"],
       [{ ...good, "summary.json": rows(30, 6, [schema6.join(",")]) }, "::error::summary.json is"],
+      [{ ...good, "level.json": undefined }, "::error::level.json is not"],
+      [{ ...good, "level.json": "" }, "::error::level.json is not"],
+      [{ ...good, "level.json": level(LEVEL_SCHEMA - 1) }, "::error::level.json is not"],
+      [{ ...good, "level.json": level(LEVEL_SCHEMA, "2026-11-22") }, "::error::level.json is not"],
+      [{ ...good, "level.json": level(LEVEL_SCHEMA, null, []) }, "::error::level.json is not"],
     ];
     for (const [files, error] of bad) {
       const result = runCheck(check, files);
@@ -242,7 +263,7 @@ describe(PATH, () => {
     }
   });
 
-  it("uploads the two CSVs and the JSON summary for 90 days, never the snapshot", () => {
+  it("uploads the two CSVs, the JSON summary and the levels for 90 days, never the snapshot", () => {
     const upload = stepNamed("Upload the CSVs");
     expect(field(upload, "uses")).toMatch(/^actions\/upload-artifact@/);
     const names = steps().map((s) => field(s, "name"));
@@ -251,6 +272,7 @@ describe(PATH, () => {
       "${{ runner.temp }}/metrics-out/summary.csv",
       "${{ runner.temp }}/metrics-out/changes.csv",
       "${{ runner.temp }}/metrics-out/summary.json",
+      "${{ runner.temp }}/metrics-out/level.json",
     ]);
     const settings = mapping(upload, "with");
     expect(settings).toMatchObject({
@@ -278,6 +300,89 @@ describe(PATH, () => {
       '"${metrics[@]}" summary --ref HEAD --until "$UNTIL" --window 30 "${github[@]}" > "$out/latest.txt"',
     );
   });
+});
+
+const UNTIL = "2026-11-04";
+
+/**
+ * Runs the steps `names` in order with the source CLI, as the runner does, on a scratch repository
+ * with one commit and the snapshot fixture `snapshot`: the exit code and output of the first that
+ * fails, the files they wrote, and the job summary.
+ */
+function runSteps(names, snapshot) {
+  const temp = mkdtempSync(join(tmpdir(), "aletha-metrics-steps-"));
+  try {
+    const repo = join(temp, "repo");
+    mkdirSync(join(temp, "metrics"));
+    mkdirSync(repo);
+    const fixture = join(ROOT, "fixtures", "metrics", "github", snapshot);
+    writeFileSync(join(temp, "metrics", "github.json"), readFileSync(fixture));
+    const env = {
+      PATH: `${dirname(process.execPath)}${delimiter}${process.env.PATH ?? ""}`,
+      HOME: temp,
+      RUNNER_TEMP: temp,
+      GITHUB_STEP_SUMMARY: join(temp, "step-summary.md"),
+      GIT_CONFIG_GLOBAL: "/dev/null",
+      GIT_CONFIG_NOSYSTEM: "1",
+      GIT_AUTHOR_NAME: "t",
+      GIT_AUTHOR_EMAIL: "t@example.invalid",
+      GIT_AUTHOR_DATE: `${UNTIL}T10:00:00Z`,
+      GIT_COMMITTER_NAME: "t",
+      GIT_COMMITTER_EMAIL: "t@example.invalid",
+      GIT_COMMITTER_DATE: `${UNTIL}T10:00:00Z`,
+      TODAY: "2026-11-05",
+      UNTIL,
+    };
+    initScratchGit({ cwd: repo, env, quiet: true, branch: "main" });
+    const git = (...args) => spawnSync("git", args, { cwd: repo, env, encoding: "utf8" });
+    git("remote", "add", "origin", "https://github.com/acme/widgets.git");
+    expect(git("commit", "-q", "--allow-empty", "-m", "feat: a (#1)").status).toBe(0);
+    symlinkSync(join(ROOT, "packages"), join(repo, "packages"));
+    for (const name of names) {
+      const result = spawnSync(
+        "bash",
+        ["-eo", "pipefail", "-c", script(stepNamed(name)).join("\n")],
+        { cwd: repo, env, encoding: "utf8" },
+      );
+      if (result.status !== 0) {
+        return { code: result.status, out: `${name}: ${result.stdout}${result.stderr}` };
+      }
+    }
+    const out = join(temp, "metrics-out");
+    const files = readdirSync(out).map((name) => [name, readFileSync(join(out, name), "utf8")]);
+    const summary = readFileSync(env.GITHUB_STEP_SUMMARY, "utf8");
+    return { code: 0, out: "", files: Object.fromEntries(files), summary };
+  } finally {
+    rmSync(temp, { recursive: true, force: true });
+  }
+}
+
+describe("the levels in the daily run", () => {
+  const STEPS = ["Compute the CSVs", "Check the CSV headers", "Job summary"];
+
+  it("come from the real CLI, pass the check step and name the checks GitHub says main requires", () => {
+    const result = runSteps(STEPS, "required-delos.json");
+    expect(result).toMatchObject({ code: 0, out: "" });
+    const level = JSON.parse(result.files["level.json"]);
+    const criteria = level.levels.flatMap(({ criteria }) => criteria);
+    expect(level.date).toBe(UNTIL);
+    expect(criteria.find(({ id }) => id === "required-checks")).toMatchObject({
+      status: "met",
+      value: 1,
+      detail: 'main requires "Delos" (ruleset), says the GitHub snapshot',
+    });
+    expect(level.inForce.requiredChecksUnread).toBeNull();
+    expect(result.summary).toContain(`## Levels on ${UNTIL}\n`);
+    expect(result.summary).toContain('main requires "Delos" (ruleset), says the GitHub snapshot');
+  }, 60_000);
+
+  it("say so when the snapshot could not read the required checks", () => {
+    const result = runSteps(STEPS, "required-unread.json");
+    expect(result).toMatchObject({ code: 0, out: "" });
+    const { inForce } = JSON.parse(result.files["level.json"]);
+    expect(inForce.requiredChecksUnread).toMatch(/^GitHub did not let the snapshot's token read/);
+    expect(result.summary).toMatch(/^unread: the required checks/m);
+  }, 60_000);
 });
 
 /**
