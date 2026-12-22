@@ -3,7 +3,7 @@
 
 
  Test Files  2 passed (2)
-      Tests  58 passed (58)
-   Start at  06:02:10
-   Duration  5.46s (tests 99%, import 1%)
+      Tests  61 passed (61)
+   Start at  06:26:52
+   Duration  8.57s (tests 99%)
 
