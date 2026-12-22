@@ -108,8 +108,8 @@
       "expectOutput": "^gate: GREEN$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/1271/P10.txt",
-      "sourceHash": "530962be90605e0fabd868a2ca880d143f843a84262785b90548572b58356005",
-      "changeHash": "4b3186bf87a1ac95ed7b13e16f9e3adf95e287759fb11fa5bdee177503fd6e57"
+      "sourceHash": "fc5b00bc8c22bd7fe6cf6f98e758ab55c7698ea007755e4d37609bb67854da04",
+      "changeHash": "023ed536af6dfc08cd24df391f07882c52ebb1047f535375911bc95c0e1d4635"
     },
     {
       "id": "P11",
