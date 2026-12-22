@@ -163,7 +163,8 @@ those five files `current` and says `update: nothing is behind`, exit 0. Then a 
 (`pyproject.toml`, `uv.lock`) set up with the harness codex, and two configs added to it one by
 one, `mypy.ini` then `.importlinter`: before each, `update --check` names `.aletha/gate.json`
 `current` and nothing behind, exit 0; with the config added it names `.aletha/gate.json`
-`will be replaced` and behind, exit 1; `update` prints `replaced: .aletha/gate.json`, and the
+`will be replaced` and it and `AGENTS.md`, whose table names the new row, behind, exit 1; `update`
+prints `replaced: .aletha/gate.json` and `replaced: AGENTS.md`, and the
 written config's first rows are `pytest=uv run pytest`,
 `mypy=uv run --no-sync mypy --no-incremental .` and, after `.importlinter`,
 `import-linter=uv run --no-sync lint-imports --config .importlinter --no-cache`.

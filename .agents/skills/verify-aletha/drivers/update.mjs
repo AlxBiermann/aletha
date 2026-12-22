@@ -147,7 +147,7 @@ const ADDED_CONFIGS = [
 /**
  * A uv root set up before it had `mypy.ini` or `.importlinter`: each config added makes the
  * rendered gate config gain its row, so `.aletha/gate.json` is behind, which it was not before;
- * `update` replaces it with the row after the ones before it.
+ * `update` replaces it with the row after the ones before it, and the table of `AGENTS.md` with it.
  */
 function driveConfiguredTools() {
   const dir = makeTempDir();
@@ -167,19 +167,26 @@ function driveConfiguredTools() {
       includes: ["current: .aletha/gate.json\n", "update: nothing is behind\n"],
     });
     writeFileSync(join(dir, path), text);
-    expectCheck(`with ${path} added the gate config is behind`, dir, {
+    expectCheck(`with ${path} added the gate config and the table of AGENTS.md are behind`, dir, {
       exit: 1,
-      includes: ["will be replaced: .aletha/gate.json\n", "update: behind: .aletha/gate.json\n"],
+      includes: [
+        "will be replaced: .aletha/gate.json\n",
+        "update: behind: .aletha/gate.json, AGENTS.md\n",
+      ],
     });
     expectRun({
       label: `update writes the gate config with the row of ${path}`,
       args: ["update"],
       cwd: dir,
       exit: 0,
-      includes: ["replaced: .aletha/gate.json\n"],
+      includes: ["replaced: .aletha/gate.json\n", "replaced: AGENTS.md\n"],
     });
     expected.push(row);
     expectFirstRows(dir, expected);
+    const token = `\`gate:${row.slice(0, row.indexOf("="))}\``;
+    if (!readFileSync(join(dir, "AGENTS.md"), "utf8").includes(token)) {
+      throw new DriveFailure(`the table of AGENTS.md does not name ${token}`);
+    }
   }
 }
 
