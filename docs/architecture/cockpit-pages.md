@@ -2,8 +2,7 @@
 
 What a reviewer needs to judge a pull request without its diff (PRD K-1, K-3): five commands of
 `aletha cockpit`. One goes online, the others read files and git objects. None of them opens a
-port, signs in or approves: the local server and the approval are #1237, which builds on the
-functions named here.
+port, signs in or approves: that is [`cockpit serve`](cockpit.md), which shows the same pages.
 
 | Command          | Reads                                       | Writes                                            |
 | ---------------- | ------------------------------------------- | ------------------------------------------------- |
@@ -142,23 +141,22 @@ Pure code in core renders each page as one HTML file without script. The look is
   header, a skip link, visible focus, words next to every colour, lamps and lines hidden from
   assistive technology with the same facts as text, no scrolling in two directions at 320 pixels.
   `COCKPIT_COLOURS` is the only place with colours, and a test computes the contrast of each. The
-  check on the running cockpit is #1237.
+  check on the running cockpit is in [Cockpit](cockpit.md#accessibility).
 
-## What the server builds on
+## What the server adds
 
-For `aletha cockpit serve` (#1237):
+`aletha cockpit serve` ([Cockpit](cockpit.md)) shows these pages from the same functions:
 
-- **State:** `readOpenState` and `queueOf` in `packages/cli/src/cockpit/repository.ts` read the
-  snapshot, the policy and the heads; `runOpenFetch` fetches again. Read the state anew for every
-  request that changes something.
-- **Pages:** `overviewPage` in `page.ts` and `evidenceView` in `review.ts`. Each renderer takes
-  `CockpitLinks`, so routes replace file names.
-- **Media:** a `MediaView` with `needs: "served"` and a `src` per item, for example
-  `/media/<pull>/<index>`; `cockpitCsp` then admits the page's own origin. Never put a path of the
-  bundle into a URL.
-- **Approval:** `renderEvidenceView` takes a `decision`, the server's forms as `Html`. It stands in
-  place of the link to GitHub only while `onEvidenceAlone` holds, and `form-action` becomes
-  `'self'`. Before it sends anything the server asks `reviewQueue` again and compares `headSha`
-  with GitHub's. The review it creates starts with `EVIDENCE_REVIEW_MARKER`.
-- **Header:** send `cockpitCsp` as a header too, with `frame-ancestors 'none'`, which a `meta`
-  element cannot carry.
+- **State:** `readOpenState` and `queueOf` in `packages/cli/src/cockpit/repository.ts`, read anew for
+  every page. What it found out about a head is kept while the process runs (`HeadMemo`), because a
+  commit never changes; an approval does not use it.
+- **Links:** each renderer takes `CockpitLinks`, so routes below the session's path replace file names.
+- **Media:** a `MediaView` with `needs: "served"`: the address is `media/<pull>-<head>/<index>`, never a
+  path of the bundle, and answers byte ranges, which Safari asks for before it plays a video.
+- **Forms:** `renderEvidenceView` takes a `decision`, the forms as `Html`
+  (`packages/core/src/cockpit-forms.ts`). They stand in place of the link to GitHub only while
+  `onEvidenceAlone` holds. `renderReviewQueue` takes the sample's form, and queue and overview take the
+  button that fetches again.
+- **Policy:** `SERVED_CSP` admits the page's own origin for media and forms, still no script. It is sent
+  as a header with `frame-ancestors 'none'`, which a `meta` element cannot carry. The referrer policy is
+  `same-origin`, see the threats in [Cockpit](cockpit.md#threats-of-a-loopback-server).
