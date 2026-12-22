@@ -63,11 +63,11 @@ measured clear-no misses reviews held-out band=0.05-0.95: not measured (origin s
  ↓ |spawning| packages/cli/src/correct/screen-replay.test.ts > screening replay refusals > refuses observations that leave out an item: no partial score
  ↓ |spawning| packages/cli/src/correct/screen-replay.test.ts > count missed corrections > counts each outcome apart and moves only at the band boundaries
  ↓ |spawning| packages/cli/src/correct/screen-replay.test.ts > count missed corrections > measures misses only from approved recordings of answered labelled corrections
- ✓ |spawning| packages/cli/src/correct/screen-replay.test.ts > frozen screening replay > replays the frozen corpus twice to the same aggregate, printed by provenance only 24ms
+ ✓ |spawning| packages/cli/src/correct/screen-replay.test.ts > frozen screening replay > replays the frozen corpus twice to the same aggregate, printed by provenance only 22ms
  ✓ |spawning| packages/cli/src/correct/screen-replay.test.ts > frozen screening replay > sends the synthetic controls' expected requests, keyless, to a loopback stub through the local adapter 25ms
 
  Test Files  1 passed (1)
       Tests  2 passed | 24 skipped (26)
-   Start at  03:59:14
-   Duration  401ms (import 50%, transform 34%, tests 15%, worker 1%)
+   Start at  04:28:41
+   Duration  402ms (import 50%, transform 35%, tests 14%, worker 1%)
 
