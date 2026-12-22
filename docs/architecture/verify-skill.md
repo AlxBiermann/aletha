@@ -249,11 +249,12 @@ a driver can open a browser through `ctx.run`; its failure is only shown when `c
 `drive http` call of a run drops what a killed run left in its session; the session's output directory stays as the evidence.
 `--timeout <seconds>` (default 300 for `drive` and 30 for `doctor`, #1207: a doctor starts no app, so one that hangs should not hold a session for five minutes) bounds the whole run with an `AbortSignal.timeout`, no timer
 of its own: at the budget every group is killed and the run fails with
-`✖ timeout: no verdict after <s> s`. The doctors under
-`fixtures/verify-generated/` only read files; Python's also runs `uv sync … --check`, Go's
-`go list` and PHP's `php -r`. On 2026-12-22 those of the six JavaScript apps and of Python each ended
-in under 2 s with the dependencies installed (macOS, Electron without its binary, Angular without
-a build); Go, Rust and PHP were not measured. SIGINT, SIGTERM and SIGHUP kill the groups, close the
+`✖ timeout: no verdict after <s> s`. The doctors under `fixtures/verify-generated/`
+build, download and start nothing: they read files and at most ask a tool for its version or, offline,
+for what is installed (`uv sync … --check`, `go list`, `cargo tree`). On 2026-12-22 those of the six
+JavaScript apps, of Python, of the HTTP API and of the terminal app each ended in under 2 s (macOS;
+Electron without its binary, Angular without a build); Go, Rust, PHP and Spring were not measured.
+SIGINT, SIGTERM and SIGHUP kill the groups, close the
 session in each driver a call used (the same `aletha drive <driver> close`, synchronous in the
 handler) and remove the temp dirs before the signal is raised again (#523).
 
