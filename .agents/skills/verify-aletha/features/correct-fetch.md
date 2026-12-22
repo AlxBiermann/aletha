@@ -201,3 +201,5 @@ asked.
   checks without its GitHub target. The capture's order, texts and requests are unchanged, and the
   `correct-fetch` drive ran again unchanged. `collect --github` now also hands the captured texts
   to screening, which asks nothing until its bands are calibrated (map `correct.md`).
+- #1229 moved the check of `--max-calls` from `metrics fetch` to `packages/cli/src/github/snapshot-fetch.ts`,
+  so that `cockpit fetch` shares it. `correct fetch` has no such option and is unchanged.

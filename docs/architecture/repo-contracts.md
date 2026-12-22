@@ -12,6 +12,7 @@ until they run the bundle, a Stage 0 script under `tools/` validates the file.
 | `.github/CODEOWNERS`                               | Gates (`cli/src/gate`)          | rendered by `core/src/codeowners.ts` | `gate:codeowners`                                                                               |
 | `.github/repo-settings.json`                       | Gates (`cli/src/gate`)          | none yet (Stage 0 only)              | `tools/setup/github.mjs`                                                                        |
 | `.github/ruleset-main.json`                        | Gates (`cli/src/gate`)          | none yet (Stage 0 only)              | `tools/lib/ruleset.mjs`                                                                         |
+| `.aletha/.cache/cockpit/open.json` (git-ignored)   | Cockpit (`cli/src/cockpit`)     | `core/src/cockpit-snapshot.ts`       | none (written by `aletha cockpit fetch`)                                                        |
 | `.aletha/.cache/corrections/github.json`           | Loop (`cli/src/correct`)        | `core/src/correction-github.ts`      | none (git-ignored; by `correct fetch`)                                                          |
 | `.aletha/.cache/metrics/github.json` (git-ignored) | Cockpit (`cli/src/metrics`)     | `core/src/github-snapshot.ts`        | none (written by `aletha metrics fetch`)                                                        |
 | `.aletha/baseline.json`                            | Guardrails (`cli/src/ratchet`)  | `core/src/baseline.ts`               | Stage 1: `gate:ratchet`                                                                         |
@@ -22,6 +23,7 @@ until they run the bundle, a Stage 0 script under `tools/` validates the file.
 | `.aletha/policy.json`                              | Gates (`cli/src/gate`)          | `core/src/policy.ts`                 | `tools/lib/policy.mjs`                                                                          |
 | `.aletha/proposals/<class>.json`                   | Loop (`cli/src/correct`)        | `core/src/correction-proposal.ts`    | none (`aletha correct propose`; outside `agentPaths`)                                           |
 | `.aletha/ratchet-upgrade.json` (optional)          | Guardrails (`cli/src/ratchet`)  | `core/src/baseline-upgrade.ts`       | none (`ratchet plan-upgrade` prints a proposal only)                                            |
+| `.aletha/samples.jsonl`                            | Cockpit (`cli/src/cockpit`)     | `core/src/sample-draw.ts`            | none (`aletha cockpit sample record`; outside `agentPaths`)                                     |
 | `AGENTS.md` (rule table)                           | Loop (`cli/src/correct`)        | none yet (Stage 0 only)              | `gate:agents-md` (`tools/gate/checks/agents-md.mjs`)                                            |
 
 JSON contracts carry a `schema` version; a breaking change raises it.

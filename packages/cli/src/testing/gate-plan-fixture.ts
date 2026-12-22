@@ -4,6 +4,7 @@ import {
   GATE_CONFIG_PATH,
   RATCHET_ESLINT_CONFIG_PATH,
   initialGateConfig,
+  initialPolicy,
   presetsForStacks,
   ratchetDependencies,
   ratchetEslintConfig,
@@ -34,7 +35,7 @@ interface PlanOptions {
   readonly typescript?: boolean;
 }
 
-/** Write the planned gate and ESLint config; link only the parsers this repository installs. */
+/** Write the planned gate, policy and ESLint config; link only the parsers this repository installs. */
 export function writePlan(
   dir: string,
   stacks: readonly string[],
@@ -50,6 +51,8 @@ export function writePlan(
     sarifSteps,
   });
   writeFileSync(join(dir, GATE_CONFIG_PATH), `${JSON.stringify(config, null, 2)}\n`);
+  const policy = initialPolicy({ repo: "acme/x" });
+  writeFileSync(join(dir, ".aletha/policy.json"), `${JSON.stringify(policy, null, 2)}\n`);
   const eslintConfig = { presets, typescript, plugin: PLUGIN };
   writeFileSync(join(dir, RATCHET_ESLINT_CONFIG_PATH), ratchetEslintConfig(eslintConfig));
   writeFileSync(join(dir, ".aletha/corrections.jsonl"), "");

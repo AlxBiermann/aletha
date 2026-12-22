@@ -104,3 +104,4 @@ changes (the `not measured: findings` line); and the refusals of `--window 0` an
   equals `--window 3660`. The rename of the evidence root on 2026-11-25 moved 142 review records
   in one commit; `--until 2026-11-25 --window 1` counts only the records merged that day, not the
   moved ones.
+- #1229 only added exports to `packages/cli/src/metrics/index.ts` for `cockpit sample`.

@@ -92,6 +92,17 @@ export function removePage(root: string, issue: number): void {
 }
 
 /**
+ * The media `runs` registered, by run, checked by `checkedPage` and read in full from `roots`, and
+ * the runs without media. Any refusal is an `EvidenceFailure`, and nothing is returned then.
+ */
+export function embeddedMedia(roots: ArtifactRoots, runs: readonly EvidenceRun[]) {
+  const plan = plannedPage(runs);
+  const checked = checkedPage(plan.media, probeOf(roots));
+  if ("refusal" in checked) throw new EvidenceFailure(checked.refusal);
+  return { media: embedded(roots, checked.media), withoutMedia: plan.withoutMedia };
+}
+
+/**
  * Builds the page of `issue` from `runs` (the validated bundle) at `commit` under the state root
  * of `roots` and returns its state-root-relative path, or null when no run registered artifacts
  * (nothing written). Any refusal throws an `EvidenceFailure` before the page is written.
@@ -102,16 +113,14 @@ export function writePage(
   runs: readonly EvidenceRun[],
   commit: string,
 ): string | null {
-  const plan = plannedPage(runs);
-  if (plan.media.length === 0) return null;
-  const checked = checkedPage(plan.media, probeOf(roots));
-  if ("refusal" in checked) throw new EvidenceFailure(checked.refusal);
-  const pageRuns = [...embedded(roots, checked.media)].map(([run, media]) => ({ run, media }));
+  const { media: byRun, withoutMedia } = embeddedMedia(roots, runs);
+  if (byRun.size === 0) return null;
+  const pageRuns = [...byRun].map(([run, media]) => ({ run, media }));
   const html = renderEvidencePage({
     issue,
     commit,
     runs: pageRuns,
-    withoutMedia: plan.withoutMedia,
+    withoutMedia,
   });
   const page = evidencePagePath(issue);
   const file = join(roots.state, page);

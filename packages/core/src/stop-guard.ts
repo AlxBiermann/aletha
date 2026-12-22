@@ -42,6 +42,8 @@ function stopText(placeholders: readonly string[]) {
     });
 }
 
+const AFTER_MINUTES = "must be a whole number of minutes, at least 1";
+
 const ROUNDS = `must be a whole number from 1 to ${String(MAX_STOP_ROUNDS)}`;
 
 /**
@@ -50,13 +52,20 @@ const ROUNDS = `must be a whole number from 1 to ${String(MAX_STOP_ROUNDS)}`;
  * but the last (`{issue}`). `rounds`: the blocks in a row a session gets, 1 to 8. `handoff`: the
  * last round's step, which tells the agent to stop fixing and hand over (`{issue}`, `{rounds}`).
  * `skip`: ids of checks the stop gate does not run, left to the gate before the merge; that each
- * is a check of the config, none twice and not every check, `gate-config.ts` checks.
+ * is a check of the config, none twice and not every check, `gate-config.ts` checks. `reflect`: a
+ * session older than `afterMinutes` is asked once, on a green gate, to look back at what was
+ * corrected twice; without it no session is asked.
  */
 export const stopConfigSchema = z.strictObject({
   next: stopText(["{issue}"]).optional(),
   rounds: z.number().int(ROUNDS).min(1, ROUNDS).max(MAX_STOP_ROUNDS, ROUNDS).optional(),
   handoff: stopText(["{issue}", "{rounds}"]).optional(),
   skip: z.array(z.string()).min(1, "must name at least one check").optional(),
+  reflect: z
+    .strictObject({
+      afterMinutes: z.number({ error: AFTER_MINUTES }).int(AFTER_MINUTES).min(1, AFTER_MINUTES),
+    })
+    .optional(),
 });
 
 export type StopConfig = z.infer<typeof stopConfigSchema>;

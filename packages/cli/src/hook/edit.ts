@@ -2,16 +2,13 @@ import { isAbsolute, join, resolve } from "node:path";
 import { GATE_CONFIG_PATH, hasEdit } from "@aletha/core";
 import { GateRefusal, readGateConfig, runGate } from "../gate/index.ts";
 import { decodeHookInput, hookObject } from "./codecs.ts";
+import type { Harness } from "./codecs.ts";
 import { localSides } from "./local.ts";
 import { capReport } from "./reason.ts";
 
 // `aletha hook edit`: PRD J2 step 3, format and lint after every edit. A harness calls it after a
 // tool changed files; it runs the `edit` rows of the gate config over those files (`gate run
 // --edited`) and answers with their findings as context. It never blocks: the edit has happened.
-
-/** The harnesses `aletha hook edit --harness` speaks to. */
-export const EDIT_HARNESSES = ["claude", "omp"] as const;
-export type EditHarness = (typeof EDIT_HARNESSES)[number];
 
 /** The first line of the context a red run hands the agent. */
 export const EDIT_HEADER = "aletha: format and lint on the files you just edited";
@@ -21,8 +18,11 @@ export const EDIT_BUDGET_SECONDS = 20;
 
 /** One harness's post-edit contract: the edited paths in its stdin, the findings as its stdout. */
 interface EditCodec {
-  /** The paths the tool edited; none when it failed, edited nothing, or is another tool. */
-  readonly parse: (stdin: string | Record<string, unknown>) => readonly string[];
+  /**
+   * The paths the tool edited; none when it failed, edited nothing, or is another tool. A string:
+   * why an edit's event does not tell which file it was, for stderr.
+   */
+  readonly parse: (stdin: string | Record<string, unknown>) => readonly string[] | string;
   /** The context for the agent (`null`: nothing to say) as the harness reads it. */
   readonly render: (context: string | null) => string;
 }
@@ -79,8 +79,8 @@ const PAYLOAD_PATHS =
   /^(?:\[([^\]\n#]+)#[0-9A-Za-z]{4}\]|\*\*\* (?:(?:Add|Update|Edit) File|Move to): (.+))$/gm;
 
 /**
- * The files an omp `edit` payload names in its own text (`input.input`): the hashline headers
- * and the `apply_patch` headers, for an event that carries no derived `path`/`paths`.
+ * The files an edit's payload names in its own text: the `apply_patch` headers (Codex, and omp in
+ * that mode), and omp's hashline headers, for an event that carries no derived `path`/`paths`.
  */
 function payloadPaths(payload: unknown): string[] {
   if (typeof payload !== "string") return [];
@@ -89,7 +89,7 @@ function payloadPaths(payload: unknown): string[] {
   );
 }
 
-/** The session's working directory in an omp event: `cwd` when it is an absolute path, else none. */
+/** The session's working directory in an event: `cwd` when it is an absolute path, else none. */
 function sessionCwd(input: Readonly<Record<string, unknown>>): string | undefined {
   const [cwd] = stringAt(input, "cwd");
   return cwd !== undefined && isAbsolute(cwd) ? cwd : undefined;
@@ -113,19 +113,64 @@ const omp: EditCodec = {
     const listed = Array.isArray(args.paths) ? args.paths : [];
     const paths = listed.filter((path): path is string => typeof path === "string" && path !== "");
     const named = [...stringAt(args, "path"), ...paths];
-    const cwd = sessionCwd(input);
-    const edited = named.length > 0 ? named : payloadPaths(args.input);
-    return [...new Set(cwd === undefined ? edited : edited.map((path) => resolve(cwd, path)))];
+    return resolved(sessionCwd(input), named.length > 0 ? named : payloadPaths(args.input));
   },
   render: (context) =>
     `${JSON.stringify(context === null ? {} : { additionalContext: context })}\n`,
 };
 
+/** `paths` against `cwd`, the event's working directory when it named an absolute one, each once. */
+function resolved(cwd: string | undefined, paths: readonly string[]): string[] {
+  return [...new Set(cwd === undefined ? paths : paths.map((path) => resolve(cwd, path)))];
+}
+
+/**
+ * Cursor's `postToolUse` (https://cursor.com/docs/hooks, read on 2026-12-21): `tool_name` is
+ * `Write` for a file edit, `cwd` the working directory; a failed tool fires `postToolUseFailure`
+ * instead. The page shows no input of `Write`. Its companion on third-party hooks says scripts for
+ * Claude Code's `Write` and `Edit` run on it unchanged, so the file is read from their key,
+ * `file_path`; an edit without it is named on stderr. Context goes in `additional_context`.
+ */
+const cursor: EditCodec = {
+  parse(stdin) {
+    const input = hookObject(stdin);
+    if (input.hook_event_name !== "postToolUse" || input.tool_name !== "Write") return [];
+    const paths = stringAt(input.tool_input, "file_path");
+    if (paths.length === 0) return "Cursor's Write event names no file_path; nothing run";
+    return resolved(sessionCwd(input), paths);
+  },
+  render: (context) =>
+    `${JSON.stringify(context === null ? {} : { additional_context: context })}\n`,
+};
+
+/**
+ * What `apply_patch` answers when it changed nothing. The page does not say whether a failed patch
+ * fires the hook; its answer, which the event carries as `tool_response`, does tell.
+ */
+const FAILED_PATCH = /^(?:apply_patch verification failed|Exit code: [1-9])/m;
+
+/**
+ * Codex's `PostToolUse` (https://learn.chatgpt.com/docs/hooks, read on 2026-12-21): `tool_name` is
+ * `apply_patch` for a file edit, the patch is in `tool_input.command`, whose file headers are
+ * relative to `cwd`, the session's working directory. Context goes in
+ * `hookSpecificOutput.additionalContext`; no output says nothing.
+ */
+const codex: EditCodec = {
+  parse(stdin) {
+    const input = hookObject(stdin);
+    const { tool_name: tool, tool_response: response } = input;
+    if (tool !== "apply_patch") return [];
+    if (typeof response === "string" && FAILED_PATCH.test(response)) return [];
+    return resolved(sessionCwd(input), payloadPaths(objectOf(input.tool_input).command));
+  },
+  render: claude.render,
+};
+
 /** The post-edit codec of each harness. */
-export const EDIT_CODECS: Readonly<Record<EditHarness, EditCodec>> = { claude, omp };
+export const EDIT_CODECS: Readonly<Record<Harness, EditCodec>> = { claude, omp, cursor, codex };
 
 export interface EditHookOptions {
-  readonly harness: EditHarness;
+  readonly harness: Harness;
   readonly stdin: string;
   /** Where the config resolves and the checks run. Default: the process's working directory. */
   readonly cwd?: string;
@@ -213,6 +258,7 @@ export async function editHook(
   const input = decodeHookInput(options.stdin);
   if (typeof input === "string") return silent(`stdin is ${input}; nothing run`);
   const edited = codec.parse(input);
+  if (typeof edited === "string") return silent(edited);
   if (edited.length === 0) return silent(null);
   try {
     const context = await editContext(options, edited, runner, side.folder);

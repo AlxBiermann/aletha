@@ -6,7 +6,7 @@ covers:
   - "packages/core/src/stop-guard*"
   - "packages/cli/src/gate/run*"
   - "packages/cli/src/process/**"
-last_verified: 2026-12-18
+last_verified: 2026-12-22
 status: verified
 ---
 
@@ -42,7 +42,8 @@ status: verified
   `1.5` are refused with `stop.rounds: must be a whole number from 1 to 8`, a string at
   `stop.rounds` as not a number. `handoff`: the same rules as `next`, with the placeholders
   `{issue}` and `{rounds}` (`stop.handoff: unknown placeholder {branch}; only {issue} and {rounds} are replaced`).
-  `skip` (#209): ids of the config's checks, at least one (an empty list is refused with
+  `reflect` (#1206): `{ "afterMinutes": <whole number from 1> }`, read by the stop hook only; `0`,
+  `1.5` and a missing number are refused. `skip` (#209): ids of the config's checks, at least one (an empty list is refused with
   `stop.skip: must name at least one check`); checked against the checks in
   `packages/core/src/gate-config.ts`, an id that is no check is refused at its entry
   (`stop.skip.0: no check has the id "nope"`), and so is a second mention
@@ -332,9 +333,9 @@ status: verified
   when it has one, `reason` for a skip and `lines` for a red check (the lines the report prints
   under its `✖ <id>`); `groups`, the three in order, each with `group`, `name`, `conclusion`,
   `checks` (every check of the config in the group, in file order) and `missing` (those the run
-  did not select). A group's `conclusion` is `neutral` when the config has no check in it,
-  `success` only when every one of its checks ran green, else `failure`: one is red (also one the
-  budget left unrun), missing (`--only`, `--phase`) or skipped (`--changed` found none of its
+  did not select). A group's `conclusion` is `success` only when the config has a
+  check in it and every one ran green, else `failure`: the group is empty (#1200), or one is red
+  (also one the budget left unrun), missing (`--only`, `--phase`) or skipped (`--changed` found none of its
   files changed). The gate's own exit code still counts a skip as green. `parseGateResult` refuses
   an unknown key, a missing group or another order, a stored `green` or `conclusion` that the
   file's own checks do not imply, a check with a result that its group does not list, a check of
@@ -456,12 +457,12 @@ a group, `lint` and `ratchet` green in `guardrails`, `proofs` red in `evidence` 
 check with a group): `groups.json` prints the same red report with and without
 `--results result.json`, and no file without it; the file has no commit (the copy is no git
 repository), `green: false`, `aletha/guardrails` `success`, `aletha/evidence` `failure` and
-`aletha/feature-map` `neutral`. With `--only lint` the gate is green and the file says `failure`
+`aletha/feature-map` `failure` (no check of the config is in it). With `--only lint` the gate is green and the file says `failure`
 for `guardrails` (missing `ratchet`) and `evidence` (missing `proofs`). `group-invalid.json` with
 `--results result.json` over a stale `result.json` is refused at `checks.0.group` and
 `checks.1.group` and leaves no file; `--results out/result.json` is refused for the missing
 directory. `red.json --results` prints exactly the red report. Made a git repository,
-`green.json --results` names the copy's `HEAD` as `head`, all three groups `neutral`. The driver
+`green.json --results` names the copy's `HEAD` as `head`, all three groups `failure`, since `green.json` has no group. The driver
 prints the file's commit as `HEAD`, `none` or `another commit`, never the id.
 
 Last, `--record pre-push`, in a sixth copy of `fixtures/gate/` whose `record/` (only

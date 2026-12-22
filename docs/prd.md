@@ -189,11 +189,11 @@ Stand der Hauptlinie am 22.12.2026. Die Nummern nennen die Tickets, die den offe
 
 | ID | Stand | Gebaut als, oder was offen ist |
 | --- | --- | --- |
-| V-1 | teilweise | `aletha verify install`, `lint`, `doctor` und `drive`, erzeugte Skills für alle 13 Referenz-Repos. Offen: Doctor in höchstens 30 Sekunden (#1226), der Electron-Skill in CI (#1250) |
-| V-2 | teilweise | `aletha drive web`, auch für laufende Electron-Apps (`attach`). Offen: Screenshot eines versteckten Electron-Fensters unter Linux (#1250) |
+| V-1 | teilweise | `aletha verify install`, `lint`, `doctor` und `drive`, erzeugte Skills für alle 13 Referenz-Repos. Offen: der Electron-Skill in CI (#1263) |
+| V-2 | teilweise | `aletha drive web`, auch für laufende Electron-Apps (`attach`). Offen: Screenshot eines versteckten Electron-Fensters unter Linux (#1263) |
 | V-3 | gebaut | `aletha map lint` |
 | V-4 | gebaut | `aletha map drift` |
-| V-5 | teilweise | `aletha evidence run`, `rerun` und `page`; in diesem Repo verlinkt der PR die Belegseite. Offen: Belegpflicht und Belegseite in Repos, die `aletha init` einrichtet (#1226) |
+| V-5 | gebaut | `aletha evidence run`, `rerun` und `page`. `aletha init` richtet Belegpflicht, Wiederholung der Belege in CI und den Link zur Belegseite im PR ein |
 | V-6 | teilweise | `aletha map stale` nennt veraltete Maps. Offen: der tägliche Lauf mit PR (#1233) |
 | V-7 | teilweise | `aletha drive http`, `db` und `tty`, Referenz-Repos `http-api` und `cli-tui`. Offen: Android-Emulator (#1237) |
 | V-8 | gebaut | `@aletha/verify-next`, `verify-electron`, `verify-angular` und `verify-spring` |
@@ -202,14 +202,14 @@ Stand der Hauptlinie am 22.12.2026. Die Nummern nennen die Tickets, die den offe
 | G-3 | teilweise | `aletha metrics summary` misst die Baseline täglich. Offen: Pakete für Agenten (#1231), der wöchentliche Lauf (#1233) |
 | G-4 | gebaut | `aletha init` mit ruff und import-linter oder golangci-lint und depguard, Referenz-Repos `python-web` und `go-web` |
 | G-5 | gebaut | Preset `test` in `eslint-plugin-aletha` |
-| G-6 | teilweise | `aletha init` und `aletha rules` für Java/Spring, Rust und PHP, Referenz-Repos `spring`, `rust-web` und `php-web`. Offen: Der PHP-Ratchet zählt Code, den Symfony erzeugt (#1234) |
+| G-6 | teilweise | `aletha init` und `aletha rules` für Java/Spring, Rust und PHP, Referenz-Repos `spring`, `rust-web` und `php-web`. Offen: Der PHP-Ratchet zählt Code, den Symfony erzeugt (#1263) |
 | G-7 | gebaut | Presets `angular`, `vue` und `solid`, je ein Referenz-Repo |
 | L-1 | gebaut | `aletha correct add`, `fetch` und `collect` |
 | L-2 | gebaut | `aletha correct report` und `propose` |
 | L-3 | offen | Durchsetzungstabelle automatisch pflegen (#1231) |
 | L-4 | teilweise | `aletha correct transcript --opt-in` wertet eine Session lokal aus. Offen: die Session-Dateien der Harnesses lesen (#1231) |
 | H-1 | gebaut | `aletha hook stop` für Claude Code, Cursor, Codex und omp |
-| H-2 | teilweise | `aletha gate workflow` und `gate publish`. Offen: In Repos aus `aletha init` werden die drei Checks nicht rot (#1226), eigene GitHub App (#1233) |
+| H-2 | teilweise | `aletha gate workflow` und `gate publish`, eine Gruppe ohne Check wird rot. Offen: eigene GitHub App (#1233) |
 | H-3 | gebaut | `aletha gate protected-paths` und `gate codeowners` |
 | H-4 | gebaut | `aletha init --local` |
 | H-5 | gebaut | `aletha task` |
@@ -217,9 +217,9 @@ Stand der Hauptlinie am 22.12.2026. Die Nummern nennen die Tickets, die den offe
 | F-2 | offen | Auto-Revert (#1232) |
 | F-3 | offen | Signale aus Sentry und Stufe 4 (#1233), Triage, Repro und Fix (#1238). Der Agentenlauf `aletha factory run` steht |
 | F-4 | offen | Release-Fuzzing (#1238) |
-| K-1 | teilweise | `aletha level`. Offen: die Anzeige im Cockpit (#1229, #1237), die Kriterien für Stufe 4 (#1233) |
-| K-2 | teilweise | `aletha metrics summary` und `changes`, täglicher Lauf mit `aletha metrics workflow`. Offen: Tokenkosten aus Codex und Cursor (#1226) |
-| K-3 | offen | Queue, Stichprobe und Belegansicht (#1229), Freigabe im lokalen Cockpit (#1237) |
+| K-1 | teilweise | `aletha level`, als Seite mit `aletha cockpit page`. Offen: die Anzeige im laufenden Cockpit (#1237), die Kriterien für Stufe 4 (#1233) |
+| K-2 | gebaut | `aletha metrics summary` und `changes`, täglicher Lauf mit `aletha metrics workflow`. Tokenkosten aus Claude Code, Codex und omp; Cursor dokumentiert keine Zahlen |
+| K-3 | teilweise | `aletha cockpit queue`, `review` und `sample`. Offen: die Freigabe im lokalen Cockpit (#1237) |
 | K-4 | teilweise | `aletha level` meldet die Rückstufung. Offen: Abschaltung und Benachrichtigung (#1232) |
 
 ## Reifegradmodell und Freischaltlogik

@@ -43,7 +43,7 @@ A name cited as `docs/architecture.md, "<name>"` is listed with the file that ho
 - [one-command.md](architecture/one-command.md): One command (pre-push, stop hook), the CI jobs `gate` and `gate-exec`, Red main line (`main-red`).
 - [gate-exec-time.md](architecture/gate-exec-time.md): `gate-exec` time (#204): measurements, the test suite once (#226, #229), compile cache (#303).
 - [base-judges-pr.md](architecture/base-judges-pr.md): Base judges PR (Bootstrap), Still exposed.
-- [gate-workflow.md](architecture/gate-workflow.md): the pull-request workflow a repository installs (H-2, #466): What the file does, Why two jobs, The hand-over, Where the token is, Install without lifecycle scripts, Fork pull requests, What the two jobs close, Still exposed.
+- [gate-workflow.md](architecture/gate-workflow.md): the pull-request workflow a repository installs (H-2, #466): What the file does, Why two jobs to judge and publish, The head branch's name, The evidence jobs, The hand-over, Where the token is, Install without lifecycle scripts, Fork pull requests, What the split of jobs closes, Still exposed.
 - [protected-paths.md](architecture/protected-paths.md): Protected paths: Code-owner model, This repo's lists, Driver files, Where the rule runs.
 - [init-policy.md](architecture/init-policy.md): The first policy of a repository (`initialPolicy`, J1): what it holds, `INITIAL_PROTECTED_PATHS`, what a repository adds later, when `autoMerge.override` is required.
 - [init-installed.md](architecture/init-installed.md): What Aletha installed (`.aletha/installed.json`, #739, J1): the format, version 1; `readInstalled`, `parseInstalled`, `renderInstalled`; untouched or changed (`fileState`).
@@ -79,6 +79,7 @@ A name cited as `docs/architecture.md, "<name>"` is listed with the file that ho
 - [metrics-mutation.md](architecture/metrics-mutation.md): Mutation score of `packages/core` (workflow `mutation`, weekly, no floor).
 - [maturity-levels.md](architecture/maturity-levels.md): Maturity levels: promotion, demotion, override.
 - [cockpit.md](architecture/cockpit.md): Cockpit (K-1, K-3): the local server on loopback, the reviewer's own token, what is never stored, threats and answers, approving on evidence, WCAG 2.1 AA, a hosted form later.
+- [cockpit-pages.md](architecture/cockpit-pages.md): Cockpit data and pages (K-1, K-3): `aletha cockpit fetch`, `queue`, `sample`, `page`, `review`; the queue's rule, the draw, the pages' safety, what the local server builds on.
 - [level-signals.md](architecture/level-signals.md): Level signals (K-1): the five signals read from the repository's files (`repoSignals`), what each shows and does not show, this repository measured.
 - [this-repo.md](architecture/this-repo.md): This repo vs. the product: Auto-merge override, Solo preset with an admin bypass, Stage 0 tools, Protected instruction surface, Required checks bound to GitHub Actions.
 - [actions-out-of-minutes.md](architecture/actions-out-of-minutes.md): Actions out of minutes (2026-11-23 to 2026-12-01), part of This repo vs. the product.

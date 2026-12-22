@@ -1,6 +1,6 @@
 // Driver of features/hook-edit.md: `aletha hook edit`. Contract: ../SKILL.md.
 import { spawnSync } from "node:child_process";
-import { copyFileSync, cpSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   BIN,
@@ -18,6 +18,8 @@ export const fixtures = [
   "hook/edit/.aletha/gate.json",
   "hook/edit/src/clean.txt",
   "hook/edit/src/todo.txt",
+  "hook/input/cursor-edit.json",
+  "hook/input/codex-edit.json",
   "policy/cases/valid/tracker-local-without-board.json",
 ];
 
@@ -155,8 +157,49 @@ export default function drive() {
       err: "aletha hook edit: gate: no config at .aletha/gate.json; create it or pass --config\n",
     });
   });
+  withFixtures(["hook/edit"], driveCursorCodex);
   withFixtures(["hook/edit"], driveLocal);
   withFixtures(["hook/edit"], driveLocalTracked);
+}
+
+/** A documented post-edit event of `harness` with `fields` changed, about a file of `dir`. */
+function documented(harness, dir, fields) {
+  const text = readFileSync(join(FIXTURES, "hook/input", `${harness}-edit.json`), "utf8");
+  return JSON.stringify({ ...JSON.parse(text.replaceAll("/workspace", dir)), ...fields });
+}
+
+/**
+ * Cursor's `postToolUse` of a `Write` and Codex's `PostToolUse` of an `apply_patch`: a finding
+ * comes back in the harness's own context field, never as a block; a clean file and a failed patch
+ * say nothing.
+ */
+function driveCursorCodex(dir) {
+  const cursor = (file) => ({ tool_input: { file_path: join(dir, file), content: "x" } });
+  const patch = (file) => ({
+    tool_input: {
+      command: `*** Begin Patch\n*** Update File: ${file}\n@@\n-a\n+b\n*** End Patch\n`,
+    },
+  });
+  const context = { hookEventName: "PostToolUse", additionalContext: RED };
+  const report = {
+    cursor: `${JSON.stringify({ additional_context: RED })}\n`,
+    codex: `${JSON.stringify({ hookSpecificOutput: context })}\n`,
+  };
+  for (const [label, harness, fields, out] of [
+    ["a Write with a finding", "cursor", cursor("src/todo.txt"), report.cursor],
+    ["a Write of a clean file says nothing", "cursor", cursor("src/clean.txt"), "{}\n"],
+    ["a patch with a finding", "codex", patch("src/todo.txt"), report.codex],
+    ["a patch of a clean file says nothing", "codex", patch("src/clean.txt"), ""],
+    [
+      "a patch that failed runs nothing",
+      "codex",
+      { ...patch("src/todo.txt"), tool_response: "apply_patch verification failed: no such line" },
+      "",
+    ],
+  ]) {
+    const stdin = documented(harness, dir, fields);
+    expectEdit({ label: `${harness}: ${label}`, args: ["--harness", harness], dir, stdin, out });
+  }
 }
 
 /** `git status --porcelain` of `dir` is empty: the hook wrote nothing into the work tree. */

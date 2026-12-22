@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "checks": [
+    { "id": "skills", "phase": "static", "run": "true", "fix": "none", "group": "guardrails" },
+    { "id": "evidence", "use": "aletha/evidence", "group": "evidence" },
+    { "id": "feature-map", "use": "aletha/map-lint", "group": "feature-map" }
+  ]
+}

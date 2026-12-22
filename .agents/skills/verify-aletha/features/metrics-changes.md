@@ -230,3 +230,5 @@ earlier lines count again) and the whole text
   same record apart from the `transcript` paths) does not get it as evidence. The unit tests
   (`-t "former evidence root"`) cover this with a stand-in root `.former/evidence/`; the driver
   runs with today's single root.
+- #1229 exports `readChanges` and `readSnapshot` for `cockpit sample`, and a read snapshot names its
+  repository. The output of `metrics changes` is unchanged.

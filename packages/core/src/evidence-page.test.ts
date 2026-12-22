@@ -141,7 +141,9 @@ describe("renderEvidencePage", () => {
 
   it("embeds each kind with its MIME type and the trace hint with the downloaded name", () => {
     expect(html).toContain(`<img src="data:image/png;base64,AAAA"`);
-    expect(html).toContain(`<video controls preload="metadata" src="data:video/webm;base64,GkXf">`);
+    expect(html).toContain(
+      `<video aria-label="Video walk.webm of P1" controls preload="metadata" src="data:video/webm;base64,GkXf">`,
+    );
     expect(html).toContain(`<a href="data:application/zip;base64,UEsF"`);
     expect(html).toContain("<code>npx playwright show-trace P1-&quot;flow&lt;&#39;.zip</code>");
     expect(html).toContain("<h1>Evidence for #7</h1>");

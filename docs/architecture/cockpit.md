@@ -1,9 +1,8 @@
 # Cockpit
 
 The contract of `aletha cockpit serve` and of an approval given in it (PRD K-1, K-3), written before
-the server: #1237 builds it, #1229 builds the data and the pages it serves
-(`docs/architecture/cockpit-pages.md` there, with the interfaces the server calls). Nothing on this
-page exists in the product yet.
+the server, which #1237 builds. The data, the queue's rule, the pages and the interfaces the server
+calls exist (#1229): [Cockpit data and pages](cockpit-pages.md).
 
 Decided by the owner on 2026-12-21: the cockpit runs on the reviewer's machine, bound to loopback,
 with the reviewer's own token for GitHub from the environment. No hosting, no account. The only traffic

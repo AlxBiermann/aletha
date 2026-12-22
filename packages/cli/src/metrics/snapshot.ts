@@ -5,10 +5,11 @@ import type { CiData, GithubSnapshot, RequiredChecks } from "@aletha/core";
 import { MetricsFailure, originUrl } from "./git.ts";
 
 /**
- * A checked `--github` snapshot: its CI data, the checks the default branch requires (undefined:
+ * A checked `--github` snapshot: its repository (`<owner>/<name>`), its CI data, the checks the default branch requires (undefined:
  * the snapshot does not hold them) and the line text output starts with.
  */
 export interface LoadedSnapshot {
+  readonly repo: string;
   readonly requiredChecks: RequiredChecks | undefined;
   readonly ci: CiData;
   readonly line: string;
@@ -73,6 +74,6 @@ function checkRepo(command: string, snapshot: GithubSnapshot, cwd: string): stri
  */
 export function readSnapshot(command: string, file: string, cwd: string): LoadedSnapshot {
   const snapshot = parseSnapshot(command, file, readJson(command, file, cwd));
-  const { requiredChecks } = snapshot;
-  return { line: checkRepo(command, snapshot, cwd), ci: ciData(snapshot), requiredChecks };
+  const { repo, requiredChecks } = snapshot;
+  return { repo, line: checkRepo(command, snapshot, cwd), ci: ciData(snapshot), requiredChecks };
 }
