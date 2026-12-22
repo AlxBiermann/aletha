@@ -21,6 +21,8 @@ status: verified
 - `aletha factory log [--since <date>] [--automation <name>] [--format text|csv]` prints the log from local git objects, offline: `origin/aletha/audit`, else a local `aletha/audit`. Without the branch it names the `git fetch` to run. One invalid line refuses the whole log, naming file, line and key.
 - The repository is `--repo`, else `GITHUB_REPOSITORY`, else the policy's `board.repo`; the token is `GITHUB_TOKEN`, else `GH_TOKEN`, and needs `contents: write`.
 
+- `factory merge`, `factory watch` and `factory revert` write their lines the same way; `merge` also reads the log of this and the last month to know which pull requests it armed.
+
 ## How to get to it (user POV)
 
 `git fetch origin aletha/audit:refs/remotes/origin/aletha/audit`, then `aletha factory log`. `admit` and `settle` are the first and last job of an agent run in a workflow (`docs/architecture/factory.md`, "The agent runner"). During development the command is `node packages/cli/src/bin.ts factory log`.

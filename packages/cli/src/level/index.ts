@@ -3,6 +3,10 @@ import { Command, Option } from "commander";
 import { LEVEL_FORMATS, runLevel } from "./level.ts";
 import type { LevelOptions } from "./level.ts";
 
+// What the factory's automations ask before they merge, and the watch before it switches off.
+export { levelNow } from "./level.ts";
+export type { LevelNow } from "./level.ts";
+
 /**
  * `aletha level [--ref <ref>] [--until <date>] [--window <days>] [--min-sample <n>]
  * [--github <file>] [--format text|json]` (K-1): the maturity levels with their criteria, judged on the numbers of
