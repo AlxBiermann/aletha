@@ -231,7 +231,7 @@ Aletha kennt fünf Stufen. Jede Stufe schaltet mehr Autonomie frei, aber nur, we
 Die Stufen 0 bis 2 bauen Vertrauen auf, erst Stufe 3 parallelisiert. Steigt die Revert-Rate, fällt das Repo auf Stufe 2 zurück.
 
 - **Aufstieg:** Aletha schlägt den Aufstieg vor, sobald alle Kriterien über den genannten Zeitraum erfüllt sind. Die Tech Lead bestätigt ihn.
-- **Kriterien für Stufe 4:** Über 30 Tage liegt die Revert-Rate bei höchstens 2 % und die Flake-Rate unter 1 %, bei mindestens 50 Änderungen. Dazu kommen mindestens 20 automatische Merges, keine Rückstufung und eine Auto-Revert-Übung im Audit-Log.
+- **Kriterien für Stufe 4:** In 30 Tagen liegt die Revert-Rate bei höchstens 2 % über mindestens 50 Änderungen und die Flake-Rate unter 1 %. Im selben Zeitraum gibt es mindestens 20 automatische Merges, keine Rückstufung und eine Auto-Revert-Übung im Audit-Log.
 - **Rückstufung:** Sie greift automatisch, wenn die Revert-Rate über 30 Tage die Schwelle überschreitet oder die Flake-Rate über 2 % steigt. Auto-Merge wird sofort abgeschaltet.
 - **Override:** Nur Admins dürfen eine Stufe überspringen. Jeder Override steht im Audit-Log und läuft nach 14 Tagen ab.
 - **Geltungsbereich:** Die Stufe gilt je Repo und nicht je Organisation. Geschützte Pfade bleiben auf jeder Stufe bei Menschen.

@@ -9,12 +9,12 @@
 // discovered. Same sources and lockfile, same bytes, on every platform: `--check` builds every
 // bundle into a temp directory, writes nothing, and exits 1 naming each committed bundle that
 // differs from that build; with `--lagging` it builds the sources the branch promoted, not newer
-// ones a merge of `main` brought (promote-lagging.mjs). The bundles change only in a human-merged PR, since `tools/` is
-// protected; a package change without a promote leaves the gate on the promoted version. Every
-// build passes a guard (`foreignImports`) that refuses a load of anything but a Node builtin and
-// the one admitted import, and code that compiles text or starts Node with another script but the
-// admitted lines (promote-code.mjs); it tells code from string and template literal text with the
-// TypeScript parser (promote-parse.mjs).
+// ones a merge of `main` brought (promote-lagging.mjs). The bundles change only in a human-merged
+// PR, since `tools/` is protected; a package change without a promote leaves the gate on the
+// promoted version. Every build passes a guard (`foreignImports`) that refuses a load of anything
+// but a Node builtin and the one admitted import, and code that compiles text or starts Node with
+// another script but the admitted lines (promote-code.mjs); it tells code from string and template
+// literal text with the TypeScript parser (promote-parse.mjs).
 import {
   existsSync,
   mkdirSync,
