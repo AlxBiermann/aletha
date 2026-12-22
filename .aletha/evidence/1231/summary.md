@@ -21,6 +21,7 @@ none
 - P2 changed: a fixed file changes only its own packet, except that two halves of a folder that then fit into one packet become one. Under both limits the first wording cannot always hold.
 - Of the agent's texts, `correct session` keeps only the last one before each turn of the person. The ticket says "the visible text"; the analysis reads no other one, so less private text is written.
 - Redaction finds secrets with a known shape only. The help, the docs and the feature map say so.
+- In a turn over 1,048,576 characters that another `--redact` pattern then shrinks, the first words of a `--redact` match of several words can stay (#1274).
 - The session formats are the harnesses' own and carry no promise. `docs/architecture/correction-loop.md` names the versions; Codex's older shape was read from its source, not from files. A format without a typed turn is refused.
 - The `boundaries` row cannot see a `.vue` or `.svelte` file among readable ones while its compiler is missing, a script an `.html` file loads, or a path put together at run time. An alias only the bundler knows is red until a tsconfig holds it. So is a package that does not resolve and that only a workspace's own `package.json` names, not the root's.
 - "Enforced" means that the named check, job, hook or file exists, not that it tests the rule.

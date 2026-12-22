@@ -2,8 +2,8 @@
   "schema": 1,
   "issue": 1231,
   "reviewer": "omp task (Review1231B)",
-  "changedHash": "ded7dde7752da908ffc2dfe9358cda0bc3b6b81b4da4b6b6bdfbf9d09c035718",
-  "verdict": "changes-requested",
+  "changedHash": "17167054a7b5d2877d561fd69ea81476643935e28d1cee88badd9aafa45e8944",
+  "verdict": "approve",
   "findings": [
     {
       "severity": "major",
@@ -207,6 +207,13 @@
       "line": null,
       "summary": "The summary says `correct session` keeps what the person typed; a message typed while Claude Code works is left out without a note, and the proofs hold no such line. Its limits also do not name packages of package.json that do not resolve, which turn the `boundaries` row red. Fix: true once the two major findings are fixed; otherwise name both under Risks and deviations.",
       "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/correct/session.ts",
+      "line": 168,
+      "summary": "`wholeWords` cuts before the word at the matcher's limit, so a `--redact` match that contains a blank can still be split: `--redact \"John Smith\" --redact \"x+\"` on 1,048,570 `x` followed by ` John Smith and the rest` writes `[redacted] John […]`, marked as cut and owner-only; the comment above `redactor` says no part of a match stays. Fix: refuse `--redact` on such a turn, or drop a wide margin (for example 2,048 characters) before the cut.",
+      "resolution": "ticket:#1274"
     }
   ],
   "rounds": [
@@ -219,6 +226,11 @@
       "kind": "two-pass",
       "commit": "be1750d57ed39ba1b03d76cad5c43e27bf14741d",
       "changedHash": "ded7dde7752da908ffc2dfe9358cda0bc3b6b81b4da4b6b6bdfbf9d09c035718"
+    },
+    {
+      "kind": "delta",
+      "commit": "9e070f9f99e2c697a5580ff3df8d5a3c49995802",
+      "changedHash": "17167054a7b5d2877d561fd69ea81476643935e28d1cee88badd9aafa45e8944"
     }
   ]
 }
