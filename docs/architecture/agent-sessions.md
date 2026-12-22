@@ -151,7 +151,8 @@
     outside or in an `--image` that has it; apt, PyPI, crates.io or any other registry; web pages;
     a harness's telemetry and update check. Network and proxy are both named
     `aletha-egress-<pid of the launcher>`. They start before the session's container and go after
-    it, also when it fails; what a killed launcher left behind is removed at the next start. A
+    it, also when it fails; what a killed launcher left behind is removed at the next start, the
+    network once its session's container has ended. A
     refused request is a line in `docker logs aletha-egress-<pid>` while the session runs.
 
   - **Not controlled:** what goes through an allowed host. A session can push to any repository the
