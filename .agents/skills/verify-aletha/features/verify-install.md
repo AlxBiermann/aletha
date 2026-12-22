@@ -3,7 +3,7 @@ covers:
   - "packages/cli/src/verify-skill/install*"
   - "packages/cli/src/verify-skill/template/create-verification-skill/**"
   - "packages/verify-*/src/**"
-last_verified: 2026-12-21
+last_verified: 2026-12-22
 status: verified
 ---
 
@@ -52,8 +52,14 @@ status: verified
   the configured browser output served through the runner on `127.0.0.1` at port 0 with
   JavaScript and CSS types, a read-only `doctor` that compares the oldest output with the
   sources, the Angular and TypeScript configuration, the manifest and the lockfile, and which of
-  these were that fixture's). Every install gets all three, whatever the root holds: the
-  interview picks, no option or policy key filters. A verifier `verifierReferences` refuses (its
+  these were that fixture's). `references/spring.md` comes from `@aletha/verify-spring` (#1148;
+  `packages/verify-spring/`), never a template file either: what #850's runs on the Spring Boot
+  fixture measured (the JDK read from `java -version`, the wrapper's clean build, the jar on
+  `127.0.0.1` at port 0, the port from Tomcat's line and readiness from the application's, a
+  temp folder for the JVM, a jar compared with the sources, a route as a feature). It covers a web
+  UI, not a database behind an API. `spring` is the one verifier id that is no detected stack.
+  Every install gets all four, whatever the root holds: the interview picks, no option or policy
+  key filters. A verifier `verifierReferences` refuses (its
   reference also a template file, listed twice, or failing the schema) is refused with one
   `verify install: <problem>; nothing written` line per problem, exit 1, after the missing
   template and before the root is checked. `aletha init` and `aletha update` read the same list
