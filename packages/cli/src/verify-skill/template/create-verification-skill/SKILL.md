@@ -66,7 +66,7 @@ the repository cannot show (a credential, which of two apps matters), and ask ev
   the docs. Existing end-to-end tests are the best source of real flows and stable handles.
 
 **Stop here if the checkout does not build or start as it is.** Run the install and the build the
-interview found once, in the checkout. On a surface `aletha drive web` drives, the start is tried
+interview found once, in the checkout. On a surface `aletha drive` drives, the start is tried
 by the first drive (step 3), through the runner, which stops it again: never start the app
 yourself in the background. A surface without a driver you start once in the foreground and stop
 as its docs say. When the install or the build fails, or the start block of the first drive shows
@@ -80,13 +80,16 @@ which holds whatever files the folder contains:
 
 - `references/web.md` for every surface `aletha drive web` drives: a web UI, and a desktop app
   built on Chromium once a session is attached to it.
-- `references/no-driver.md` for a surface it cannot drive, such as a terminal UI or a mobile app.
+- `references/http.md` for an HTTP API, a surface without a page: its requests, and the database
+  state they leave.
+- `references/tty.md` when the product is a command: a command line or a terminal UI.
+- `references/no-driver.md` for a surface none of these drives, such as a mobile app.
 - `references/python.md` in addition, when the repository's root holds a `pyproject.toml`: how a
   Python environment is installed, checked by `doctor` and started, and why a route the server
   answers by itself is a feature too.
 - `references/<framework>.md` in addition, when the folder holds one for the framework the
   interview found. The file is named after the framework in lower case; list the folder to see
-  which exist. It holds only what differs for that framework; without one, the two above are all
+  which exist. It holds only what differs for that framework; without one, the files above are all
   there is. How a session is attached to a desktop app is written only in its framework's
   reference: while the folder holds none for it, that app is a surface without a driver.
 
@@ -155,9 +158,10 @@ The body has exactly these six sections, in this order, none empty:
   the check of the install. For each missing piece it calls
   `ctx.fail("<what is missing>; <the command that fixes it>")`. It installs nothing, builds
   nothing and starts nothing.
-- `launch(ctx)` brings the app to a usable state and resolves to `{ url, stop }`. When the app
-  keeps data or a browser profile, give it an empty directory from `await ctx.tempDir()`, which
-  the runner removes after the run; an app that keeps none needs none. Run migrations and seed
+- `launch(ctx)` brings the app to a usable state and resolves to `{ url, stop }`, `url` null for an
+  app without an address, such as a command. When the app keeps data or a browser profile, give it
+  an empty directory from `await ctx.tempDir()`, which the runner removes after the run; an app
+  that keeps none needs none. Run migrations and seed
   commands with `ctx.run`; start every server with `ctx.start(command, args, { cwd, env, ready, timeout })`.
   `cwd` is the app's root unless you set it, and must be a folder inside it. `ready` is a regular
   expression tried on each line of standard output and standard error, a trailing carriage
@@ -251,12 +255,13 @@ records every failure when it happens and decides alone. `ctx.aletha(args, expec
 transcript. `ctx.session` is the name of the run's driver session. The reference for the surface
 shows a complete driver.
 
-On a surface `aletha drive web` drives, explore the app through the runner, never by starting it
+On a surface `aletha drive` drives, explore the app through the runner, never by starting it
 yourself: once the lint is clean (step 2), give the first feature a driver that only opens the
-page (or attaches) and takes a snapshot, and run `aletha verify drive <feature>` without
-`--record`. The transcript holds the snapshot (the address shows as `<url>`), and the runner
-stops the app (measured on a Vite app: no process of it was left). Grow the driver from there; a
-call a reference says to run by hand (a `style`, a `metrics`) goes into it the same way.
+page (or attaches) and takes a snapshot, sends one request, or starts the command and prints its
+screen, and run `aletha verify drive <feature>` without `--record`. The transcript holds what the
+call printed (the address shows as `<url>`), and the runner stops the app (measured on a Vite app:
+no process of it was left). Grow the driver from there; a call a reference says to run by hand (a
+`style`, a `metrics`) goes into it the same way.
 
 What a good driver does:
 
