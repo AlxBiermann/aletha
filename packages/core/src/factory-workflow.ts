@@ -1,15 +1,7 @@
 import { APP_TOKEN, appCredentials, appTokenStep } from "./app-token-step.ts";
 import type { AppCredentials, Permission } from "./app-token-step.ts";
-import {
-  DOWNLOAD,
-  GateWorkflowError,
-  NODE_STEP,
-  UPLOAD,
-  checkout,
-  installProblems,
-  problems,
-  yamlScalar,
-} from "./gate-workflow.ts";
+import { NODE_STEP, UPLOAD, checkout, yamlScalar } from "./gate-workflow-steps.ts";
+import { DOWNLOAD, GateWorkflowError, installProblems, problems } from "./gate-workflow.ts";
 import { METRICS_SNAPSHOT_FILE, ON_DEFAULT_BRANCH, restoreSnapshot } from "./metrics-workflow.ts";
 
 // The workflow files that run the factory's automations (docs/architecture/factory.md, "The

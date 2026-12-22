@@ -22,6 +22,7 @@ export const fixtures = REFERENCES.map((name) => `reference/${name}/package.json
 /** What an install or a build leaves in a reference fixture; `init --local` needs none of it. */
 const UNTRACKED = ["node_modules", "dist", ".next"];
 const CREATED = [
+  ".agents/skills/correct",
   ".agents/skills/create-verification-skill",
   ".agents/skills/groom-task",
   ".agents/skills/work-task",
@@ -100,18 +101,18 @@ function referenceRepo(name) {
 
 /** Show that lint saw the task skills in this repository's local folder, not elsewhere. */
 function expectTaskSkills(name, folder, run) {
-  for (const skill of ["groom-task", "work-task", "review-task"]) {
+  for (const skill of ["correct", "groom-task", "work-task", "review-task"]) {
     const file = join(folder, ".agents/skills", skill, "SKILL.md");
     if (!readFileSync(file, "utf8").includes(`name: ${skill}\n`)) {
       throw new DriveFailure(`${name}: ${file} does not name ${skill}`);
     }
   }
   expect({
-    label: `${name}: skills lint checks the generator, groom-task, work-task and review-task`,
+    label: `${name}: skills lint checks the generator, correct, groom-task, work-task and review-task`,
     args: ["skills", "lint"],
     ...run,
     exit: 0,
-    includes: ["skills ok: 4 skill(s)\n"],
+    includes: ["skills ok: 5 skill(s)\n"],
   });
 }
 
@@ -207,11 +208,12 @@ function driveReference(name) {
     ...run,
     exit: 0,
     includes: [
-      `ci: none\nlocal folder: ${folder}\n${CREATED.map((path) => `created: ${path}\n`).join("")}init: 8 created, 0 updated, 0 kept\nnext:\n1. `,
+      `ci: none\nlocal folder: ${folder}\n${CREATED.map((path) => `created: ${path}\n`).join("")}init: 9 created, 0 updated, 0 kept\nnext:\n1. `,
       `   npm install --prefix "${folder}" eslint eslint-plugin-aletha`,
       `${CLI} ratchet update --init --eslint-json`,
       `   claude: ${CLI} hook stop --harness claude --local\n`,
       `   codex: ${CLI} hook stop --harness codex --local\n`,
+      `   codex: ${CLI} hook edit --harness codex --local\n`,
       `   ${CLI} gate run\n`,
     ],
   });
@@ -272,7 +274,7 @@ function driveReference(name) {
     ...run,
     exit: 0,
     includes: [
-      `${CREATED.map((path) => `kept: ${path}\n`).join("")}init: 0 created, 0 updated, 8 kept\n`,
+      `${CREATED.map((path) => `kept: ${path}\n`).join("")}init: 0 created, 0 updated, 9 kept\n`,
     ],
   });
   if (name === "vite-react" && second.includes("ratchet update --init")) {
@@ -318,10 +320,10 @@ function driveUserLevel() {
     includes: [
       all.map((path) => `created: ${path}\n`).join(""),
       `hooks: claude: stop and edit hook in ${paths.claude[0]}\n`,
-      `hooks: cursor: stop hook in ${paths.cursor[0]}; per-edit feedback is not wired for cursor\n`,
-      `hooks: codex: stop hook in ${paths.codex[0]}; per-edit feedback is not wired for codex\n`,
+      `hooks: cursor: stop and edit hook in ${paths.cursor[0]}\n`,
+      `hooks: codex: stop and edit hook in ${paths.codex[0]}\n`,
       `hooks: omp: stop and edit hook in ${paths.omp[0]}\n`,
-      "init: 16 created, 0 updated, 0 kept\n",
+      "init: 17 created, 0 updated, 0 kept\n",
       `claude: add ${JSON.stringify(home)} to sandbox.filesystem.allowWrite in ${paths.claude[0]}\n`,
       "open /hooks in Codex",
     ],
@@ -329,13 +331,16 @@ function driveUserLevel() {
   expectUntouched("user level", first, config);
   for (const harness of HARNESSES) {
     const text = readFileSync(paths[harness][0], "utf8");
-    if (!text.includes(`hook stop --harness ${harness} --local`) || text.includes("hook start")) {
+    const wired = ["stop", "edit"].every((hook) =>
+      text.includes(`hook ${hook} --harness ${harness} --local`),
+    );
+    if (!wired || text.includes("hook start")) {
       throw new DriveFailure(
-        `${harness}: the user-level file lacks the --local stop entry or has a start entry`,
+        `${harness}: the user-level file lacks the --local stop or edit entry or has a start entry`,
       );
     }
   }
-  console.log("each user-level file runs hook stop --local and no hook start\n");
+  console.log("each user-level file runs hook stop --local, hook edit --local and no hook start\n");
   expect({
     label: "user level: a second repository keeps the user-level files",
     args,
@@ -345,7 +350,7 @@ function driveUserLevel() {
     exit: 0,
     includes: [
       all.map((path) => `kept: ${path}\n`).join(""),
-      "init: 8 created, 0 updated, 8 kept\n",
+      "init: 9 created, 0 updated, 8 kept\n",
     ],
   });
   expect({

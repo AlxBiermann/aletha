@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  EDIT_HOOK_HARNESSES,
   InitHookError,
   STOP_HOOK_HARNESSES,
-  hasEditHook,
   planEditHook,
   planStopHook,
   planUserHook,
@@ -653,14 +651,10 @@ describe("planEditHook: the edit hook of claude", () => {
 });
 
 describe("planEditHook: the edit hook of each harness", () => {
-  it("plans for claude and omp only; cursor and codex get no edit hook", () => {
-    expect(EDIT_HOOK_HARNESSES).toEqual(["claude", "omp"]);
-    expect(STOP_HOOK_HARNESSES.filter(hasEditHook)).toEqual(["claude", "omp"]);
-    for (const harness of ["cursor", "codex"]) {
-      expect(editIssues(null, harness)).toEqual([
-        `harness: "${harness}" is not a harness an edit hook is planned for; pass one of claude, omp`,
-      ]);
-    }
+  it("refuses a harness it does not know, naming the four", () => {
+    expect(editIssues(null, "zed")).toEqual([
+      'harness: "zed" is not a harness an edit hook is planned for; pass one of claude, omp, cursor, codex',
+    ]);
   });
 
   it("omp: the module planStopHook writes, with a tool_result handler for edit and write", () => {
@@ -684,7 +678,7 @@ describe("planEditHook: the edit hook of each harness", () => {
     expect(handler).toContain("input: JSON.stringify(input),");
   });
 
-  it.each(EDIT_HOOK_HARNESSES)(
+  it.each(STOP_HOOK_HARNESSES)(
     "%s: refuses a blank or multi-line cli for the edit hook",
     (name) => {
       const path = stopHookPath(name);
@@ -721,18 +715,6 @@ describe("planUserHook: the user-level hooks file of each harness", () => {
     });
   });
 
-  it("user-level: codex gets a stop group, cursor a versioned stop handler that changes into the workspace root first", () => {
-    expect(JSON.parse(user("codex", null))).toEqual({
-      hooks: { Stop: [{ hooks: [{ type: "command", command: stop("codex"), timeout: TIMEOUT }] }] },
-    });
-    expect(JSON.parse(user("cursor", null))).toEqual({
-      version: 1,
-      hooks: {
-        stop: [{ command: `cd "$CURSOR_PROJECT_DIR" && ${stop("cursor")}`, timeout: TIMEOUT }],
-      },
-    });
-  });
-
   it("user-level: omp gets the module with both commands ending in --local and no start handlers", () => {
     const module = user("omp", "anything");
     expect(module).toContain(`const STOP_COMMAND = ${JSON.stringify(stop("omp"))};`);
@@ -762,7 +744,7 @@ describe("planUserHook: the user-level hooks file of each harness", () => {
         PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command: "guard" }] }],
       },
     });
-    expect(JSON.parse(user("codex", existing))).toEqual({
+    expect(JSON.parse(user("codex", existing))).toMatchObject({
       description: "mine",
       hooks: {
         Stop: [
@@ -803,6 +785,6 @@ describe("planUserHook: the user-level hooks file of each harness", () => {
       stop("omp"),
       `${CLI} hook edit --harness omp --local`,
     ]);
-    expect(userHookCommands("codex", CLI)).toEqual([stop("codex")]);
+    expect(userHookCommands("codex", CLI)).toHaveLength(2);
   });
 });

@@ -14,8 +14,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { initScratchGit } from "../testing/index.ts";
+import type { Harness } from "./codecs.ts";
 import { EDIT_CODECS, EDIT_HEADER, editHook } from "./edit.ts";
-import type { EditHarness } from "./edit.ts";
 
 const FIXTURE = resolve(import.meta.dirname, "../../../../fixtures/hook/edit");
 const LOCAL_POLICY = resolve(
@@ -56,7 +56,7 @@ const red: Runner = () => Promise.resolve({ report: RED, green: false, red: ["x"
 const green: Runner = () => Promise.resolve({ report: "✔ x\n\ngate: GREEN", green: true, red: [] });
 const unreachable: Runner = () => Promise.reject(new Error("the gate must not run"));
 
-async function hook(harness: EditHarness, stdin: string, runner?: Runner, cwd = repo()) {
+async function hook(harness: Harness, stdin: string, runner?: Runner, cwd = repo()) {
   return editHook({ harness, stdin, cwd, budgetSeconds: 10 }, runner);
 }
 
@@ -312,7 +312,7 @@ describe("hook edit --local", () => {
     return { tree, folder, home, env: { ...env, ALETHA_HOME: home } };
   }
 
-  const local = (harness: EditHarness, stdin: string, cwd: string, hookEnv: NodeJS.ProcessEnv) =>
+  const local = (harness: Harness, stdin: string, cwd: string, hookEnv: NodeJS.ProcessEnv) =>
     editHook({ harness, stdin, cwd, env: hookEnv, local: true, budgetSeconds: 10 });
 
   it("local: reports a finding of the local folder's edit row over the work tree's file", async () => {

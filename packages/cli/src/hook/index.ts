@@ -3,8 +3,7 @@ import { DEFAULT_BASE, GATE_CONFIG_PATH } from "@aletha/core";
 import { Command, InvalidArgumentError, Option } from "commander";
 import { HARNESSES } from "./codecs.ts";
 import type { Harness } from "./codecs.ts";
-import { EDIT_BUDGET_SECONDS, EDIT_HARNESSES, editHook } from "./edit.ts";
-import type { EditHarness } from "./edit.ts";
+import { EDIT_BUDGET_SECONDS, editHook } from "./edit.ts";
 import { START_HARNESSES, startHook } from "./start.ts";
 import type { StartHarness } from "./start.ts";
 import { stopHook } from "./stop.ts";
@@ -103,7 +102,7 @@ export function hookCommand(): Command {
 }
 
 interface EditFlags {
-  readonly harness: EditHarness;
+  readonly harness: Harness;
   readonly config: string;
   readonly budget: number;
   readonly local?: true | undefined;
@@ -116,7 +115,7 @@ function budgetArg(value: string): number {
 }
 
 /**
- * `aletha hook edit --harness claude|omp [--config <path>] [--budget <s>] [--local]`: format and
+ * `aletha hook edit --harness claude|omp|cursor|codex [--config <path>] [--budget <s>] [--local]`: format and
  * lint feedback a harness asks for after a tool edited files. Exit 0; the findings, if any, are on
  * stdout in the harness's format.
  */
@@ -127,7 +126,7 @@ function editCommand(): Command {
     )
     .addOption(
       new Option("--harness <name>", "the harness calling the hook, which sets the JSON format")
-        .choices(EDIT_HARNESSES)
+        .choices(HARNESSES)
         .makeOptionMandatory(),
     )
     .option("--config <path>", "gate config, relative to the working directory", GATE_CONFIG_PATH)

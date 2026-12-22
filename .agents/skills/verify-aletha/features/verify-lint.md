@@ -133,7 +133,7 @@ next to a draft map is ignored.
 - The record cases record with a browserless driver so this drive needs no Playwright; the real
   browser record runs in the `verify-drive` drive.
 - `packages/cli/src/verify-skill/index.ts` also exports `installSkill` for `aletha init`
-  (#468) and `generatorTemplate`, the template's files and bytes that `init` records in
+  (#468) and `skillTemplate`, the files and bytes of the skills `init` installs that `init` records in
   `.aletha/installed.json` (#743); those lines change nothing `verify lint` does. Their feature
   is `init`.
 - `packages/core/src/verify-skill-run-processes.ts`, under this map's `verify-skill*` glob, holds

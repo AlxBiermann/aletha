@@ -89,7 +89,7 @@ describe("buildGateResult", () => {
         {
           group: "feature-map",
           name: "aletha/feature-map",
-          conclusion: "neutral",
+          conclusion: "failure",
           checks: [],
           missing: [],
         },
@@ -134,7 +134,7 @@ describe("buildGateResult", () => {
       missing: ["ratchet"],
     });
     expect(result.groups[1]).toMatchObject({ conclusion: "failure", missing: ["proofs"] });
-    expect(result.groups[2]).toMatchObject({ conclusion: "neutral", missing: [] });
+    expect(result.groups[2]).toMatchObject({ conclusion: "failure", missing: [] });
   });
 
   it("makes a group red whose check was skipped, although the gate counts a skip as green", () => {
@@ -149,16 +149,16 @@ describe("buildGateResult", () => {
     expect(result.groups.map((group) => group.conclusion)).toEqual([
       "failure",
       "success",
-      "neutral",
+      "failure",
     ]);
     expect(result.groups[0]?.missing).toEqual([]);
   });
 
-  it("is green in every group that has checks when all of them ran green", () => {
+  it("is green in every group whose checks all ran green, and red in the group without one", () => {
     expect(conclusions([pass("format"), pass("lint"), pass("ratchet"), pass("proofs")])).toEqual([
       "aletha/guardrails=success",
       "aletha/evidence=success",
-      "aletha/feature-map=neutral",
+      "aletha/feature-map=failure",
     ]);
   });
 
@@ -220,7 +220,7 @@ describe("parseGateResult", () => {
           Object.assign(file.groups[2] ?? {}, { conclusion: "success" });
         }),
       ),
-    ).toEqual(["groups.2.conclusion: must be neutral, as its checks imply"]);
+    ).toEqual(["groups.2.conclusion: must be failure, as its checks imply"]);
   });
 
   it("refuses success for a group with a missing check", () => {
@@ -261,7 +261,7 @@ describe("parseGateResult", () => {
     expect(
       issuesOf(
         changed((file) => {
-          Object.assign(file.groups[1] ?? {}, { checks: [], conclusion: "neutral" });
+          Object.assign(file.groups[1] ?? {}, { checks: [], conclusion: "failure" });
         }),
       ),
     ).toEqual([

@@ -24,10 +24,11 @@ import { afterAll, describe, expect, it } from "vitest";
 import workspace from "../../../../package.json" with { type: "json" };
 import packageJson from "../../package.json" with { type: "json" };
 import { runGate } from "../gate/index.ts";
-import { gatePlanFixture, initScratchGit } from "../testing/index.ts";
+import { consumerFixture, gatePlanFixture, initScratchGit } from "../testing/index.ts";
 import { runInit } from "./setup/run.ts";
 
 const { BIN, LINES, NODE, REPO_ROOT, quote, writePlan } = gatePlanFixture;
+const { ENV } = consumerFixture;
 
 const REACT_FIXTURES = join(REPO_ROOT, "fixtures/eslint-plugin/react");
 const BASELINE = ".aletha/baseline.json";
@@ -39,19 +40,6 @@ const SCRATCH = realpathSync(mkdtempSync(join(tmpdir(), "aletha-init-gate-")));
 afterAll(() => {
   rmSync(SCRATCH, { recursive: true, force: true });
 });
-
-/** The environment without inherited `GIT_*` variables or user git config, with a fixed identity. */
-const ENV: NodeJS.ProcessEnv = {
-  ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_"))),
-  GIT_CONFIG_GLOBAL: "/dev/null",
-  GIT_CONFIG_NOSYSTEM: "1",
-  GIT_AUTHOR_NAME: "probe",
-  GIT_AUTHOR_EMAIL: "probe@example.invalid",
-  GIT_COMMITTER_NAME: "probe",
-  GIT_COMMITTER_EMAIL: "probe@example.invalid",
-  NO_COLOR: "1",
-  FORCE_COLOR: "0",
-};
 
 /** Every test here starts ESLint and the CLI as child processes, several times. */
 const SPAWNS = { timeout: 60_000 };

@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readInstalled, renderGateWorkflow, renderInstalled } from "@aletha/core";
 import { afterAll, describe, expect, it } from "vitest";
-import { GENERATOR_FILES } from "../../testing/index.ts";
+import { GENERATOR_FILES, TRACKED_SKILL_FILES } from "../../testing/index.ts";
 import { runInit } from "../setup/run.ts";
 import { movedCli } from "./plan.ts";
 import { runUpdate } from "./run.ts";
@@ -37,16 +37,17 @@ const HOOK_FILES = [
   ".codex/hooks.json",
 ];
 const NODE_FILES = [
-  ...GENERATOR_FILES,
+  ...TRACKED_SKILL_FILES,
   ...HOOK_FILES,
   POLICY,
   ".aletha/gate.json",
   "eslint.config.ratchet.mjs",
   WORKFLOW,
+  ".github/pull_request_template.md",
   "AGENTS.md",
 ];
-// The Cargo cases have one hook, policy, gate, Clippy preset, workflow and AGENTS.md.
-const CARGO_COUNT = GENERATOR_FILES.length + 6;
+// The Cargo cases have one hook, policy, gate, Clippy preset, workflow, PR template and AGENTS.md.
+const CARGO_COUNT = TRACKED_SKILL_FILES.length + 7;
 
 /** A fresh folder with `files` (path to text). */
 function folder(files: Readonly<Record<string, string>>): string {
@@ -271,7 +272,7 @@ describe("aletha update --check", () => {
     );
     const md5 = check(dir);
     expect(md5.err).toEqual([
-      'update: .aletha/installed.json: files[".agents/skills/create-verification-skill/SKILL.md"].written: expected sha256: and 64 lower-case hex digits',
+      'update: .aletha/installed.json: files[".agents/skills/correct/SKILL.md"].written: expected sha256: and 64 lower-case hex digits',
     ]);
     expect(md5.code).toBe(1);
   });
@@ -317,8 +318,8 @@ describe("aletha update --check", () => {
     it("names the files that hold an older release behind", () => {
       const result = check(pinned("npx --yes aletha@0.0.1"));
       expect(result.out.slice(-2)).toEqual([
-        `update: ${String(CARGO_COUNT - 4)} current, 4 will be replaced, 0 changed locally, 0 deleted locally, 0 will be created`,
-        `update: behind: ${SETTINGS}, .aletha/gate.json, ${WORKFLOW}, AGENTS.md`,
+        `update: ${String(CARGO_COUNT - 5)} current, 5 will be replaced, 0 changed locally, 0 deleted locally, 0 will be created`,
+        `update: behind: ${SETTINGS}, .aletha/gate.json, ${WORKFLOW}, .github/pull_request_template.md, AGENTS.md`,
       ]);
       expect(result.code).toBe(1);
     });

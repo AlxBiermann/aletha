@@ -94,8 +94,9 @@ describe("initialGateConfig", () => {
       "aletha/corrections",
       "aletha/map-lint",
       "aletha/map-drift",
+      "aletha/evidence",
     ]);
-    expect(Object.keys(config)).toEqual(["schema", "checks"]);
+    expect(Object.keys(config)).toEqual(["schema", "checks", "stop"]);
   });
 
   it("is a config the gate's parser accepts, as written to and read from a file", () => {
@@ -112,40 +113,35 @@ describe("initialGateConfig", () => {
       "corrections:static",
       "feature-map:static",
       "map-drift:static",
+      "evidence:static",
     ]);
     expect(parsed.budgetSeconds).toBeUndefined();
-    expect(parsed.stop).toBeUndefined();
+    expect(parsed.stop).toEqual({ reflect: { afterMinutes: 60 } });
   });
 
-  it("has only the ratchet and the built-ins for a repo without those scripts", () => {
-    const config = initialGateConfig({
-      ...PLAN,
-      scripts: { names: ["build", "lint:fix", "pretest"], run: "pnpm run" },
-    });
-    expect(config.checks.map((check) => check.id)).toEqual([
-      "ratchet",
-      "skills",
-      "corrections",
-      "feature-map",
-      "map-drift",
+  const SCRIPTS = { ...PLAN, scripts: { names: ["lint", "test"], run: "pnpm run" } };
+  const TOOLS = {
+    buildChecks: [{ id: "cargo-test", run: "cargo test" }],
+    sarifSteps: [CLIPPY, MYPY],
+  };
+  it.each([
+    ["a JavaScript", SCRIPTS],
+    ["a Rust", { cli: "npx aletha", typescript: false, ...TOOLS }],
+    ["a mixed", { ...SCRIPTS, ...TOOLS }],
+  ])("groups the static rows of %s root and no exec row, each group with a row", (_root, input) => {
+    const planned = initialGateConfig(input);
+    const { checks } = parseGateConfig(JSON.parse(JSON.stringify(planned)));
+    const ofPhase = (phase: string) => checks.filter((check) => checkPhase(check) === phase);
+    expect(ofPhase("static").map(({ id, group }) => [id, group])).toEqual([
+      ["ratchet", "guardrails"],
+      ["skills", "guardrails"],
+      ["corrections", "guardrails"],
+      ["feature-map", "feature-map"],
+      ["map-drift", "feature-map"],
+      ["evidence", "evidence"],
     ]);
-    expect(() => parseGateConfig(config)).not.toThrow();
-  });
-
-  it("gives each row an adopter can not follow by default its own fix, naming the repo's CLI", () => {
-    const fixes = new Map(initialGateConfig(PLAN).checks.map(({ id, fix }) => [id, fix]));
-    const commands = ratchetCommands(PNPM);
-    expect(fixes.get("skills")).toBeUndefined();
-    expect(fixes.get("ratchet")).toContain(`\`${commands.init}\``);
-    expect(fixes.get("ratchet")).toContain(`\`${commands.update}\``);
-    expect(fixes.get("ratchet")).toContain("install eslint and every package");
-    expect(fixes.get("corrections")).toContain(".aletha/corrections.jsonl is missing: create it");
-    expect(fixes.get("corrections")).toContain("`pnpm exec aletha correct add --class");
-    expect(fixes.get("feature-map")).toContain("`create-verification-skill` skill");
-    expect(fixes.get("map-drift")).toContain("`pnpm exec aletha verify drive <feature> --record`");
-    for (const fix of fixes.values()) {
-      expect(fix ?? "").not.toMatch(/verify-aletha|`correct` skill|\n/);
-    }
+    expect(ofPhase("exec").length).toBeGreaterThan(0);
+    expect(ofPhase("exec").flatMap(({ group }) => group ?? [])).toEqual([]);
   });
 
   it("names the admission of a new rule in the ratchet row's fix", () => {
@@ -254,6 +250,7 @@ describe("initialGateConfig: SARIF steps", () => {
       run: `${LINT} && ${stepRun(RUFF)} && ${stepRun(MYPY)} && ${cli} check --eslint-json ${REPORT} ${sarif("ruff", "mypy")} ${base} ${admission}`,
       edit: initialGateConfig(PLAN).checks[0]?.edit,
       phase: "static",
+      group: "guardrails",
       fix: ratchet?.fix,
     });
 

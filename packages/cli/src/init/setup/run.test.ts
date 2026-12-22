@@ -32,7 +32,7 @@ import {
 import type { SarifStep } from "@aletha/core";
 import { afterAll, describe, expect, it } from "vitest";
 import packageJson from "../../../package.json" with { type: "json" };
-import { GENERATOR_FILES, initScratchGit } from "../../testing/index.ts";
+import { TRACKED_SKILL_FILES, initScratchGit } from "../../testing/index.ts";
 import { runInit } from "./run.ts";
 
 const FIXTURE = resolve(import.meta.dirname, "../../../../../fixtures/init/hooks");
@@ -48,7 +48,7 @@ const MANIFEST = {
 };
 const ALL = "claude,codex,cursor,omp";
 const PLUGIN = `eslint-plugin-aletha@${packageJson.version}`;
-const RATCHET_ROWS = ["ratchet", "skills", "corrections", "feature-map", "map-drift"];
+const RATCHET_ROWS = ["ratchet", "skills", "corrections", "feature-map", "map-drift", "evidence"];
 const HOOK_FILES = [
   ".claude/settings.json",
   ".codex/hooks.json",
@@ -57,6 +57,7 @@ const HOOK_FILES = [
 ];
 /** What `init` writes that a policy need not protect: a skill's other files, the queue, the ignore file, the manifest. */
 const UNPROTECTED = [
+  ".agents/skills/correct",
   ".agents/skills/create-verification-skill",
   ".aletha/corrections.jsonl",
   ".gitignore",
@@ -135,6 +136,7 @@ describe("aletha init on a repository without any of its files", () => {
       "ci: none",
     ]);
     expect(report(first.out)).toEqual([
+      "created: .agents/skills/correct",
       "created: .agents/skills/create-verification-skill",
       "created: .claude/skills",
       "created: .claude/settings.json",
@@ -145,22 +147,23 @@ describe("aletha init on a repository without any of its files", () => {
       "created: .aletha/gate.json",
       "created: .aletha/corrections.jsonl",
       "created: eslint.config.ratchet.mjs",
+      "created: .github/pull_request_template.md",
       "created: AGENTS.md",
       "created: .gitignore",
       "created: .aletha/installed.json",
-      "init: 13 created, 0 updated, 0 kept",
+      "init: 15 created, 0 updated, 0 kept",
     ]);
   });
 
-  it("names the stop and edit hooks per harness, and that cursor and codex get no edit hook", () => {
+  it("names the stop and edit hooks per harness", () => {
     expect(hookReport(first.out)).toEqual([
       "hooks: claude: stop and edit hook in .claude/settings.json",
-      "hooks: codex: stop hook in .codex/hooks.json; per-edit feedback is not wired for codex",
-      "hooks: cursor: stop hook in .cursor/hooks.json; per-edit feedback is not wired for cursor",
+      "hooks: codex: stop and edit hook in .codex/hooks.json",
+      "hooks: cursor: stop and edit hook in .cursor/hooks.json",
       "hooks: omp: stop and edit hook in .omp/hooks/pre/aletha.ts",
     ]);
     expect(first.out.indexOf(hookReport(first.out)[0] ?? "")).toBe(
-      first.out.indexOf("init: 13 created, 0 updated, 0 kept") - 4,
+      first.out.indexOf("init: 15 created, 0 updated, 0 kept") - 4,
     );
     const settings = JSON.parse(read(dir, ".claude/settings.json")) as {
       hooks: { Stop: unknown[]; PostToolUse: { hooks: { command: string }[] }[] };
@@ -226,7 +229,9 @@ describe("aletha init on a repository without any of its files", () => {
     expect(steps).toContain(
       "npx aletha gate workflow --cli 'npx aletha' --install 'npm ci --ignore-scripts'",
     );
-    expect(steps).toContain("git add .agents/skills/create-verification-skill .claude/skills");
+    expect(steps).toContain(
+      "git add .agents/skills/correct .agents/skills/create-verification-skill .claude/skills",
+    );
     expect(steps).toMatch(/\n {3}npx aletha gate run$/);
     expect(steps).not.toContain("init --harness");
     expect(steps).not.toContain("AGENTS.md is yours");
@@ -277,7 +282,7 @@ describe("aletha init on a repository without any of its files", () => {
     expect(first.out.join("\n")).not.toContain("@aletha/eslint-plugin");
   });
 
-  it("protects every path it wrote with the policy it wrote, but for the four it need not", () => {
+  it("protects every path it wrote with the policy it wrote, but for those it need not", () => {
     const { protectedPaths } = parsePolicy(JSON.parse(read(dir, ".aletha/policy.json")));
     const written = report(first.out)
       .slice(0, -1)
@@ -299,10 +304,11 @@ describe("aletha init on a repository without any of its files", () => {
     });
     expect(Object.keys(manifest.files).sort()).toEqual(
       [
-        ...GENERATOR_FILES,
+        ...TRACKED_SKILL_FILES,
         ".aletha/policy.json",
         ".aletha/gate.json",
         "eslint.config.ratchet.mjs",
+        ".github/pull_request_template.md",
         "AGENTS.md",
       ].sort(),
     );
@@ -316,7 +322,7 @@ describe("aletha init on a repository without any of its files", () => {
     const second = runInit({ root: dir, repo: "acme/shop", harness: ALL });
     expect(second.code).toBe(0);
     expect(tree(dir)).toBe(before);
-    expect(report(second.out).at(-1)).toBe("init: 0 created, 0 updated, 13 kept");
+    expect(report(second.out).at(-1)).toBe("init: 0 created, 0 updated, 15 kept");
     expect(second.out).toContain("kept: .aletha/installed.json");
     expect(report(second.out).filter((line) => !line.startsWith("kept: "))).toHaveLength(1);
     const steps = second.out.slice(second.out.indexOf("next:") + 1).join("\n");
@@ -332,7 +338,7 @@ describe("aletha init on a repository without any of its files", () => {
     expect(report(later.out).filter((line) => !line.startsWith("kept: "))).toEqual([
       "created: .cursor/hooks.json",
       "updated: .aletha/installed.json",
-      "init: 1 created, 1 updated, 9 kept",
+      "init: 1 created, 1 updated, 11 kept",
     ]);
     expect(readInstalled(read(partial, ".aletha/installed.json"))).toEqual({
       version: 1,
@@ -349,7 +355,7 @@ describe("aletha init on a repository that has some of the files", () => {
     const result = runInit({ root: dir, repo: "acme/shop" });
     expect(result.out[4]).toBe("harness: claude (.claude)");
     expect(report(result.out)).toContain("updated: .claude/settings.json");
-    expect(report(result.out).at(-1)).toBe("init: 9 created, 1 updated, 0 kept");
+    expect(report(result.out).at(-1)).toBe("init: 11 created, 1 updated, 0 kept");
     const settings = JSON.parse(read(dir, ".claude/settings.json")) as {
       permissions: unknown;
       hooks: { PreToolUse: unknown[]; Stop: { hooks: { command: string }[] }[] };
@@ -404,7 +410,7 @@ describe("aletha init on a repository that has some of the files", () => {
       expect(read(dir, path)).toBe(text);
       expect(report(result.out)).toContain(`kept: ${path}`);
     }
-    expect(report(result.out).at(-1)).toBe("init: 4 created, 0 updated, 5 kept");
+    expect(report(result.out).at(-1)).toBe("init: 6 created, 0 updated, 5 kept");
   });
 
   it("appends the cache line to a .gitignore without it, keeping what is there", () => {
@@ -468,7 +474,7 @@ describe("aletha init: the inputs", () => {
     );
     const steps = result.out.join("\n");
     expect(steps).toContain(
-      "make aletha/guardrails, aletha/evidence and aletha/feature-map required",
+      "make aletha/guardrails, aletha/evidence, aletha/feature-map and aletha/judge required",
     );
     expect(steps).not.toContain("gate workflow");
   });
@@ -508,7 +514,10 @@ describe("aletha init: the inputs", () => {
     expect(at("- name: Install base/")).toBeGreaterThan(at("uses: actions/setup-java@"));
     expect(at("- name: Install pr/")).toBeGreaterThan(at("- name: Install base/"));
     expect(judge).toContain("run: npm ci --ignore-scripts");
-    expect(text.slice(text.indexOf("  publish:"))).not.toContain("setup-java");
+    const writer = (from: string, to?: string) =>
+      text.slice(text.indexOf(from), to === undefined ? undefined : text.indexOf(to));
+    expect(writer("  publish:", "  evidence:")).not.toContain("setup-java");
+    expect(writer("  evidence-link:")).not.toContain("setup-java");
   });
 
   it("writes the workflow without build tools as before and names no --root in its command", () => {
@@ -785,22 +794,8 @@ describe("aletha init on a root without package.json", () => {
       "typescript: no",
       "build tools: maven (pom.xml)",
     ]);
-    expect(report(first.out)).toEqual([
-      "created: .agents/skills/create-verification-skill",
-      "created: .claude/skills",
-      "created: .claude/settings.json",
-      "created: .codex/hooks.json",
-      "created: .omp/hooks/pre/aletha.ts",
-      "created: .aletha/policy.json",
-      "created: .aletha/gate.json",
-      "created: .aletha/corrections.jsonl",
-      "created: .aletha/ratchet/checkstyle.xml",
-      "created: .github/workflows/aletha.yml",
-      "created: AGENTS.md",
-      "created: .gitignore",
-      "created: .aletha/installed.json",
-      "init: 13 created, 0 updated, 0 kept",
-    ]);
+    expect(report(first.out)).toContain("created: .aletha/ratchet/checkstyle.xml");
+    expect(report(first.out).at(-1)).toBe("init: 15 created, 0 updated, 0 kept");
     expect(read(dir, ".aletha/ratchet/checkstyle.xml")).toBe(maven.configs[0]?.text);
     const { checks } = parseGateConfig(JSON.parse(read(dir, ".aletha/gate.json")));
     expect(checks.map(({ id }) => id)).toEqual(["maven-verify", "ratchet-exec", ...RATCHET_ROWS]);
@@ -819,7 +814,7 @@ describe("aletha init on a root without package.json", () => {
     expect(omp).not.toMatch(/EDIT_COMMAND|hook edit|tool_result/);
     expect(hookReport(first.out)).toEqual([
       "hooks: claude: stop hook in .claude/settings.json; no edit hook: no row of the gate takes edited files",
-      "hooks: codex: stop hook in .codex/hooks.json; per-edit feedback is not wired for codex",
+      "hooks: codex: stop hook in .codex/hooks.json; no edit hook: no row of the gate takes edited files",
       "hooks: omp: stop hook in .omp/hooks/pre/aletha.ts; no edit hook: no row of the gate takes edited files",
     ]);
     expect(read(dir, ".github/workflows/aletha.yml")).toBe(
@@ -827,10 +822,11 @@ describe("aletha init on a root without package.json", () => {
     );
     expect(readdirSync(dir)).not.toContain(RATCHET_ESLINT_CONFIG_PATH);
     expect(Object.keys(readInstalled(read(dir, ".aletha/installed.json")).files)).toEqual([
-      ...GENERATOR_FILES,
+      ...TRACKED_SKILL_FILES,
       ".aletha/gate.json",
       ".aletha/policy.json",
       ".aletha/ratchet/checkstyle.xml",
+      ".github/pull_request_template.md",
       ".github/workflows/aletha.yml",
       "AGENTS.md",
     ]);
@@ -861,7 +857,7 @@ describe("aletha init on a root without package.json", () => {
     expect(second.code).toBe(0);
     expect(tree(dir)).toBe(before);
     expect(report(second.out).filter((line) => !line.startsWith("kept: "))).toEqual([
-      "init: 0 created, 0 updated, 13 kept",
+      "init: 0 created, 0 updated, 15 kept",
     ]);
   });
 

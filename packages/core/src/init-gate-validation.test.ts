@@ -45,6 +45,7 @@ describe("initialGateConfig without eslint", () => {
       "corrections",
       "feature-map",
       "map-drift",
+      "evidence",
     ]);
   });
 
@@ -60,6 +61,7 @@ describe("initialGateConfig without eslint", () => {
       "corrections",
       "feature-map",
       "map-drift",
+      "evidence",
     ]);
   });
 });

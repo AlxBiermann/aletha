@@ -1,12 +1,5 @@
-import {
-  GateWorkflowError,
-  NODE_STEP,
-  UPLOAD,
-  checkout,
-  installProblems,
-  problems,
-  yamlScalar,
-} from "./gate-workflow.ts";
+import { NODE_STEP, UPLOAD, checkout, yamlScalar } from "./gate-workflow-steps.ts";
+import { GateWorkflowError, installProblems, problems } from "./gate-workflow.ts";
 import { SUMMARY_SCHEMA_LATEST } from "./metrics-summary.ts";
 
 // The daily metrics run a repository installs (K-2; docs/architecture/metrics-daily-run.md, "The

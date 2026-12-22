@@ -1,11 +1,23 @@
 // The pull-request workflow a repository installs to get the check runs `aletha/guardrails`,
 // `aletha/evidence` and `aletha/feature-map` (H-2; docs/architecture/gate-workflow.md). The text
 // is rendered, not copied, because how a repository starts the CLI differs; the shape is fixed
-// here: two jobs. `judge` reads the pull request and has no write permission; `publish` holds
-// `checks: write` and never checks out or installs the pull request. Only the artifact crosses,
-// into a directory of its own. What that closes and what it does not is in the doc's "Still
-// exposed".
+// here: two pairs of jobs. `judge` and `evidence` read the pull request and have no write
+// permission; `publish` holds `checks: write`, `evidence-link` holds `pull-requests: write`, and
+// neither checks out or installs the pull request. Only an artifact and its URL cross. What that
+// closes and what it does not is in the doc's "Still exposed".
 
+import { evidenceJob, evidenceLinkJob } from "./gate-workflow-evidence.ts";
+import {
+  BASE_CHECKOUT,
+  NODE_STEP,
+  PR_CHECKOUT,
+  UPLOAD,
+  checkout,
+  envBlock,
+  installStep,
+  yamlScalar,
+} from "./gate-workflow-steps.ts";
+import type { ToolchainSteps } from "./gate-workflow-steps.ts";
 import type { BuildToolName } from "./init-detect.ts";
 
 /** How a repository starts the CLI, installs a checkout and which build tools it has. */
@@ -16,6 +28,8 @@ interface GateWorkflowOptions {
   readonly install?: string | undefined;
   /** Ids of the build tool table of `init-detect.ts` (`BuildToolName`), each at most once. */
   readonly buildTools?: readonly string[] | undefined;
+  /** The command that installs the browser the proofs drive, run in `pr/`; none: no such step. */
+  readonly browsers?: string | undefined;
   /** The names at the repository's root; a toolchain row picks its version file from them. */
   readonly rootEntries?: readonly string[] | undefined;
 }
@@ -31,11 +45,7 @@ export class GateWorkflowError extends Error {
   }
 }
 
-// The pins of this repository's own workflows; a test compares them. `download-artifact` has no
-// user here: v8.0.2 is the release paired with `upload-artifact` v7.0.2.
-const CHECKOUT = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1";
-const SETUP_NODE = "actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0";
-export const UPLOAD = "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2";
+// The release paired with `upload-artifact` v7.0.2; no workflow of this repository has a user of it.
 export const DOWNLOAD =
   "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2";
 const RESULTS = '"$RUNNER_TEMP/aletha-gate.json"';
@@ -51,10 +61,13 @@ const HEADER = [
   "# request's tree (pr/), static phase only, and publishes the check runs aletha/guardrails,",
   "# aletha/evidence and aletha/feature-map. The repository's tests keep their own job.",
   "# Two jobs: `judge` reads the pull request and cannot write; `publish` can create check runs",
-  "# and never checks out or installs the pull request. Only the artifact crosses, into a",
-  "# directory of its own.",
+  "# and never checks out or installs the pull request. Only the artifact `judge` uploaded crosses,",
+  "# taken by its ID, into a directory of its own.",
+  "# Two more for the evidence: `evidence` runs the ticket's proofs again without a token and",
+  "# uploads their page; `evidence-link` can comment and never checks out the pull request.",
   "# A pull request from a fork gets a read-only token whatever this file asks for: `judge` still",
-  "# judges it, `publish` cannot create check runs, and none appear.",
+  "# judges it and `evidence` still runs its proofs, `publish` cannot create check runs, and none",
+  "# appear; it gets no comment.",
   "name: aletha",
   "",
   "on:",
@@ -69,7 +82,6 @@ const HEADER = [
 const SCRIPTS_OFF = /(?:^|\s)(?:--ignore-scripts|--mode[= ]skip-build)(?:\s|$)/;
 
 const NOT_PRINTABLE_ASCII = /[^\x20-\x7e]/;
-const PLAIN_START = /^(?:[A-Za-z_/$]|\.\.?\/)/;
 
 /** The refusal lines for one input. */
 export function problems(key: string, value: string): string[] {
@@ -85,42 +97,6 @@ export function problems(key: string, value: string): string[] {
   }
   return found;
 }
-
-/**
- * `text` (printable ASCII) as a one-line YAML scalar: plain when YAML reads it back unchanged,
- * else single-quoted, so no part of a command becomes a comment, a mapping or another type.
- */
-export function yamlScalar(text: string): string {
-  const plain =
-    PLAIN_START.test(text) && !text.includes(": ") && !text.includes(" #") && !/[: ]$/.test(text);
-  return plain ? text : `'${text.replaceAll("'", "''")}'`;
-}
-
-export function checkout(name: string, lines: readonly string[]): string[] {
-  return [`      - name: ${name}`, `        uses: ${CHECKOUT}`, "        with:", ...lines];
-}
-
-/** The step that installs the checkout in `directory`, or none. */
-function installStep(install: string | undefined, directory: string): string[] {
-  if (install === undefined) return [];
-  return [
-    `      - name: Install ${directory}/`,
-    `        working-directory: ${directory}`,
-    `        run: ${yamlScalar(install)}`,
-  ];
-}
-
-export const NODE_STEP = [
-  `      - uses: ${SETUP_NODE}`,
-  "        with:",
-  "          node-version: 24",
-];
-
-const BASE_CHECKOUT = [
-  "          ref: ${{ github.event.repository.default_branch }}",
-  "          path: base",
-  "          persist-credentials: false",
-] as const;
 
 /** How `judge` sets up one build tool's toolchain and installs its dependencies in `pr/`. */
 interface Toolchain {
@@ -316,19 +292,6 @@ function buildToolProblems(buildTools: readonly string[]): string[] {
   });
 }
 
-/** The toolchain steps of `judge`: setups after Node 24, installs in `pr/` before the gate. */
-interface ToolchainSteps {
-  readonly setups: readonly string[];
-  readonly installs: readonly string[];
-  /** The gate step's `env:` lines; empty: no `env:` block. */
-  readonly gateEnv: readonly string[];
-}
-
-/** A step's `env:` block of `lines`; none for none. */
-function envBlock(lines: readonly string[] = []): string[] {
-  return lines.length === 0 ? [] : ["        env:", ...lines.map((line) => `          ${line}`)];
-}
-
 /** The setup step of `row`: its pinned action, `with:` inputs and `env:`. */
 function setupStep(row: Toolchain, entries: ReadonlySet<string>): string[] {
   const inputs = row.with(entries).map((input) => `          ${input}`);
@@ -374,14 +337,12 @@ function judgeJob(cli: string, install: string | undefined, toolchain: Toolchain
     "    timeout-minutes: 10",
     "    permissions:",
     "      contents: read",
+    "    # What `publish` takes: this upload and no other. Empty when nothing was uploaded.",
+    "    outputs:",
+    "      results-id: ${{ steps.results.outputs.artifact-id }}",
     "    steps:",
     "      # The pull request is data: nothing below takes its gate config or its CLI from pr/.",
-    ...checkout("Check out the pull request into pr/", [
-      "          ref: ${{ github.event.pull_request.head.sha }}",
-      "          path: pr",
-      "          fetch-depth: 0",
-      "          persist-credentials: false",
-    ]),
+    ...PR_CHECKOUT,
     "      # The judge is the default branch's tip, not the branch the pull request targets.",
     ...checkout("Check out the judge into base/", BASE_CHECKOUT),
     ...NODE_STEP,
@@ -395,6 +356,7 @@ function judgeJob(cli: string, install: string | undefined, toolchain: Toolchain
     `        run: ${yamlScalar(`${cli} gate run --phase static --root ../pr --results ${RESULTS}`)}`,
     "      # After a red gate too: that is when the red check runs are needed.",
     "      - name: Hand the results to the publishing job",
+    "        id: results",
     "        if: ${{ !cancelled() }}",
     `        uses: ${UPLOAD}`,
     "        with:",
@@ -410,8 +372,9 @@ function judgeJob(cli: string, install: string | undefined, toolchain: Toolchain
 function publishJob(cli: string, install: string | undefined): string[] {
   return [
     "  # Holds `checks: write`, so it never checks out or installs the pull request: it runs the",
-    "  # default branch's CLI on the results file of this attempt's `judge`. No results file (the",
-    "  # gate was refused): the download fails and nothing is published.",
+    "  # default branch's CLI on the results file `judge` uploaded, taken by the upload's ID: every",
+    "  # job of the run can replace an artifact under its name, and a replaced one has another ID.",
+    "  # No such file (the gate was refused, or it was replaced): red, and nothing is published.",
     "  publish:",
     "    name: aletha/publish",
     "    needs: judge",
@@ -425,10 +388,12 @@ function publishJob(cli: string, install: string | undefined): string[] {
     ...checkout("Check out the default branch into base/", BASE_CHECKOUT),
     ...NODE_STEP,
     ...installStep(install, "base"),
+    "      # Without an ID the action would take every artifact of the run.",
     "      - name: Take the results from the judging job",
+    "        if: ${{ needs.judge.outputs.results-id != '' }}",
     `        uses: ${DOWNLOAD}`,
     "        with:",
-    `          name: ${ARTIFACT}`,
+    "          artifact-ids: ${{ needs.judge.outputs.results-id }}",
     "          path: ${{ runner.temp }}/aletha-gate-results",
     "      # The only `run:` step with the token.",
     "      - name: Publish the check runs",
@@ -437,6 +402,7 @@ function publishJob(cli: string, install: string | undefined): string[] {
     "          GITHUB_TOKEN: ${{ github.token }}",
     "          HEAD_SHA: ${{ github.event.pull_request.head.sha }}",
     `        run: ${yamlScalar(`${cli} gate publish --results ${RECEIVED} --sha "$HEAD_SHA"`)}`,
+    "",
   ];
 }
 
@@ -458,19 +424,27 @@ export function installProblems(install: string, why: string): string[] {
  * The exact text of the workflow file (`.github/workflows/aletha.yml`), `\n`-terminated; the same
  * inputs give the same bytes. Throws `GateWorkflowError` when an input is blank, holds a character
  * outside printable ASCII or holds `${{`, when `install` leaves lifecycle scripts on, and when
- * `buildTools` names an unknown id or one id twice. Build tools change `judge` only.
+ * `buildTools` names an unknown id or one id twice. Build tools change `judge` and `evidence`
+ * only, `browsers` changes `evidence` only.
  */
 export function renderGateWorkflow(options: GateWorkflowOptions): string {
-  const { cli, install, buildTools = [], rootEntries = [] } = options;
+  const { cli, install, browsers, buildTools = [], rootEntries = [] } = options;
   const issues = [
     ...problems("cli", cli),
     ...(install === undefined
       ? []
       : installProblems(install, "the judging job runs it in the pull request's tree")),
+    ...(browsers === undefined ? [] : problems("browsers", browsers)),
     ...buildToolProblems(buildTools),
   ];
   if (issues.length > 0) throw new GateWorkflowError(issues);
   const toolchain = toolchainSteps(buildTools, rootEntries);
-  const lines = [...HEADER, ...judgeJob(cli, install, toolchain), ...publishJob(cli, install)];
+  const lines = [
+    ...HEADER,
+    ...judgeJob(cli, install, toolchain),
+    ...publishJob(cli, install),
+    ...evidenceJob({ cli, install, browsers }, toolchain),
+    ...evidenceLinkJob(cli, install),
+  ];
   return `${lines.join("\n")}\n`;
 }

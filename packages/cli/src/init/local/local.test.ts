@@ -27,6 +27,7 @@ const REFERENCE = join(REPO_ROOT, "fixtures/reference/vite-react");
 /** What an install or a build leaves in a reference fixture; `init --local` needs none of it. */
 const UNTRACKED = ["node_modules", "dist", ".next"];
 const CREATED = [
+  ".agents/skills/correct",
   ".agents/skills/create-verification-skill",
   ".agents/skills/groom-task",
   ".agents/skills/work-task",
@@ -178,7 +179,7 @@ describe("aletha init --local on a reference fixture", SPAWNS, () => {
     expect(report).toEqual([
       `local folder: ${at.folder}`,
       ...CREATED.map((path) => `created: ${path}`),
-      "init: 8 created, 0 updated, 0 kept",
+      "init: 9 created, 0 updated, 0 kept",
     ]);
     expect(snapshot(at.tree)).toBe(before);
     expect(git(at.tree, "status", "--porcelain")).toBe("");
@@ -222,7 +223,7 @@ describe("aletha init --local on a reference fixture", SPAWNS, () => {
     const written = contents(at.folder);
     const second = init(at);
     expect(second.code).toBe(0);
-    expect(second.out).toContain("init: 0 created, 0 updated, 8 kept");
+    expect(second.out).toContain("init: 0 created, 0 updated, 9 kept");
     expect(second.out.filter((line) => line.startsWith("kept: "))).toEqual(
       CREATED.map((path) => `kept: ${path}`),
     );
@@ -239,7 +240,7 @@ describe("aletha init --local on a reference fixture", SPAWNS, () => {
       expect(readFileSync(join(skills, name, "SKILL.md"), "utf8")).toContain(`name: ${name}\n`);
     }
     const lint = runCli(["skills", "lint"], { cwd: at.tree, env: at.env });
-    expect([lint.status, lint.output]).toEqual([0, "skills ok: 4 skill(s)\n"]);
+    expect([lint.status, lint.output]).toEqual([0, "skills ok: 5 skill(s)\n"]);
     const checklist = join(skills, "review-task/references/checklist.md");
     expect(readFileSync(checklist, "utf8")).toContain("## Trust boundary");
     writeFileSync(checklist, "my checklist\n");
@@ -281,7 +282,9 @@ describe("aletha init --local on a reference fixture", SPAWNS, () => {
     expect(next).toContain(
       '   cursor: cd "$CURSOR_PROJECT_DIR" && node /opt/aletha.ts hook stop --harness cursor --local',
     );
-    expect(next.some((line) => line.includes("hook edit --harness cursor"))).toBe(false);
+    expect(next).toContain(
+      '   cursor: cd "$CURSOR_PROJECT_DIR" && node /opt/aletha.ts hook edit --harness cursor --local',
+    );
     expect(next).toContain(
       `   node /opt/aletha.ts verify lint ${at.folder}/.agents/skills/verify-<app> --require-verified`,
     );

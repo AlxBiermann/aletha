@@ -43,7 +43,7 @@ A name cited as `docs/architecture.md, "<name>"` is listed with the file that ho
 - [one-command.md](architecture/one-command.md): One command (pre-push, stop hook), the CI jobs `gate` and `gate-exec`, Red main line (`main-red`).
 - [gate-exec-time.md](architecture/gate-exec-time.md): `gate-exec` time (#204): measurements, the test suite once (#226, #229), compile cache (#303).
 - [base-judges-pr.md](architecture/base-judges-pr.md): Base judges PR (Bootstrap), Still exposed.
-- [gate-workflow.md](architecture/gate-workflow.md): the pull-request workflow a repository installs (H-2, #466): What the file does, Why two jobs, The hand-over, Where the token is, Install without lifecycle scripts, Fork pull requests, What the two jobs close, Still exposed.
+- [gate-workflow.md](architecture/gate-workflow.md): the pull-request workflow a repository installs (H-2, #466): What the file does, Why two jobs to judge and publish, The head branch's name, The evidence jobs, The hand-over, Where the token is, Install without lifecycle scripts, Fork pull requests, What the split of jobs closes, Still exposed.
 - [protected-paths.md](architecture/protected-paths.md): Protected paths: Code-owner model, This repo's lists, Driver files, Where the rule runs.
 - [init-policy.md](architecture/init-policy.md): The first policy of a repository (`initialPolicy`, J1): what it holds, `INITIAL_PROTECTED_PATHS`, what a repository adds later, when `autoMerge.override` is required.
 - [init-installed.md](architecture/init-installed.md): What Aletha installed (`.aletha/installed.json`, #739, J1): the format, version 1; `readInstalled`, `parseInstalled`, `renderInstalled`; untouched or changed (`fileState`).

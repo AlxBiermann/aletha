@@ -96,6 +96,7 @@ export type {
   ProposalQueueVerdict,
 } from "./correction-proposal.ts";
 export { INITIAL_PROTECTED_PATHS, initialPolicy } from "./init-policy.ts";
+export { renderPullRequestTemplate } from "./pr-template.ts";
 export type { InitialPolicyAnswers } from "./init-policy.ts";
 export { localGateConfig, localPolicy } from "./init-local.ts";
 export {
@@ -230,11 +231,10 @@ export {
   unreadableRefusal,
 } from "./evidence-page.ts";
 export type { CheckedMedia, PageMedia, PageProbe } from "./evidence-page.ts";
-export { checkRunRequests } from "./check-run.ts";
-export type { CheckRunRequest } from "./check-run.ts";
+export * from "./check-run.ts";
 export { renderEvidenceSummary } from "./evidence-summary.ts";
-export { EDIT_HOOK_HARNESSES, InitHookError, STOP_HOOK_HARNESSES } from "./init-hooks.ts";
-export { hasEditHook, planEditHook, planStopHook, planUserHook } from "./init-hooks.ts";
+export { InitHookError, STOP_HOOK_HARNESSES } from "./init-hooks.ts";
+export { planEditHook, planStopHook, planUserHook } from "./init-hooks.ts";
 export { stopHookPath, stopHookWired, userHookCommands } from "./init-hooks.ts";
 export type { StopHookHarness, StopHookPlan, StopHookRequest } from "./init-hooks.ts";
 export type { AdvisoryUsage } from "./advisory-usage.ts";
@@ -271,8 +271,8 @@ export type {
   PlanContext,
   ResultLine,
 } from "./gate-config.ts";
-export { GATE_GROUPS, gateGroupName, groupConclusion } from "./gate-group.ts";
-export type { GateGroup, GroupConclusion, MemberStatus } from "./gate-group.ts";
+export * from "./evidence-comment.ts";
+export * from "./gate-group.ts";
 export { GateResultError, buildGateResult, parseGateResult } from "./gate-result.ts";
 export type { CheckOutcome, GateResult, GateResultInput } from "./gate-result.ts";
 export {

@@ -16,6 +16,7 @@ import type {
 } from "@aletha/core";
 // A JSON import, as in `program.ts`: the promoted bundle inlines the version it pins.
 import packageJson from "../../../package.json" with { type: "json" };
+import { verifySkills } from "./files.ts";
 
 /** The options of `aletha init`, as typed. */
 export interface InitOptions {
@@ -46,6 +47,11 @@ export interface InitInputs {
    * npm install step.
    */
   readonly javascript: JavaScriptInputs | null;
+  /**
+   * The command that installs the browser of the repository's proofs in the gate workflow: with a
+   * `verify-<app>` skill in a root whose `package.json` names Playwright; else null.
+   */
+  readonly browsers: string | null;
   /** The names at the root, as the detection read them; the workflow's toolchain steps use them. */
   readonly rootEntries: readonly string[];
   readonly harnesses: readonly StopHookHarness[];
@@ -184,6 +190,31 @@ function cliAndJavascript(
   };
 }
 
+const PLAYWRIGHT = ["playwright", "@playwright/test"];
+
+/** Whether a parsed `package.json` depends on Playwright, whose command then runs in the root. */
+function hasPlaywright(packageJson: unknown): boolean {
+  if (typeof packageJson !== "object" || packageJson === null) return false;
+  const lists: unknown[] = [
+    Reflect.get(packageJson, "dependencies"),
+    Reflect.get(packageJson, "devDependencies"),
+  ];
+  return lists.some(
+    (list) =>
+      typeof list === "object" &&
+      list !== null &&
+      PLAYWRIGHT.some((name) => Object.hasOwn(list, name)),
+  );
+}
+
+/** `InitInputs.browsers`: the runner has no browser, and its libraries come with `--with-deps`. */
+function browserInstall({ root, detection, packageJson: manifest }: InitSource): string | null {
+  if (!detection.packageJson || verifySkills(root).length === 0) return null;
+  if (!hasPlaywright(manifest)) return null;
+  const { exec } = PACKAGE_MANAGERS[detection.packageManager.value];
+  return `${exec} playwright install --with-deps --only-shell chromium`;
+}
+
 /** What `resolveInputs` reads besides the options. */
 export interface InitSource {
   readonly root: string;
@@ -222,6 +253,7 @@ export function resolveInputs(
     inputs: {
       cli,
       javascript,
+      browsers: browserInstall(source),
       rootEntries: entries,
       harnesses: named.harnesses,
       repo: options.repo ?? originRepo(root),

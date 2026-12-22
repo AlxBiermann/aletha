@@ -8,8 +8,8 @@ import { lintCommand } from "./lint.ts";
 import { listCommand } from "./list.ts";
 import { newCommand } from "./new.ts";
 
-export { GENERATOR, generatorTemplate, installSkill, skillPath } from "./install.ts";
-export type { TemplateSkill } from "./install.ts";
+export { GENERATOR, TRACKED_SKILLS, installSkill, skillPath, skillTemplate } from "./install.ts";
+export type { TemplateSkill, TrackedSkill } from "./install.ts";
 // What an agent run of the factory shares with a run of a skill: the environment without tokens,
 // and the clock its budget and its polls come from.
 export { SYSTEM_CLOCK, settlesBefore } from "./process.ts";

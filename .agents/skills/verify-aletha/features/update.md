@@ -2,6 +2,8 @@
 covers:
   - "packages/cli/src/init/update/**"
   - "packages/cli/src/init/setup/render.ts"
+  - "packages/cli/src/init/setup/groups.ts"
+  - "fixtures/init/release-0.1.0.json"
 last_verified: 2026-12-22
 status: verified
 ---
@@ -31,18 +33,24 @@ status: verified
   `npx --yes aletha@<release>` (plain `<major>.<minor>.<patch>` without leading zeros, not
   `0.0.0`, `init`'s rule) older than the running version (major, minor, patch as numbers) becomes
   `npx --yes aletha@<running version>`: every templated file holding it (hook file, gate config,
-  workflow, `AGENTS.md`) renders with it, so untouched ones are `will be replaced` (behind) and
+  workflow, pull-request template, `AGENTS.md`) renders with it, so untouched ones are `will be replaced` (behind) and
   replaced on a write, and the manifest records the new line. A newer or equal release, `@0.0.0`,
   a prerelease, any other line and a `--cli` given stay as they are; the drive keeps one other
   form, and `packages/cli/src/init/update/check.test.ts` asserts the rest (`npx -y aletha@0.0.1`,
   `npx aletha@1`, `pnpm exec aletha`, `@00.0.1`, `0.9.0` to `0.10.0`).
 - A manifest that is not JSON or that `readInstalled` refuses (a hash `md5:0`):
   `update: .aletha/installed.json: ` and the issue, exit 1.
-- The paths, in `init`'s report order: each file of the generator skill's template, each wired
+- The paths, in `init`'s report order: each file of the skill `correct` (#1205)
+  and of the generator skill's template, each wired
   harness's hook file, `.aletha/policy.json`, `.aletha/gate.json`, `eslint.config.ratchet.mjs`
   (with `package.json`), each detected build tool's lint preset config (`.aletha/ratchet/ruff.toml`
   on a uv, Poetry or pip root without rival lockfiles, #802), `.github/workflows/aletha.yml` (with
-  CI `github-actions`), `AGENTS.md`. On a Python root the rendered `.aletha/gate.json` holds the
+  CI `github-actions`), `.github/pull_request_template.md` (#1203; not when the repository has a
+  template at another place GitHub reads, or `.github` is no real folder), `AGENTS.md`. A folder
+  `correct` that no manifest entry and no file with the template's text shows to be Aletha's is the
+  repository's own skill: it is neither compared nor added to. A root set up by 0.1.0 has the gate
+  config (groups, the `evidence` row, `stop.reflect`), the workflow and the hook files of Cursor and
+  Codex behind, and the template and the skill `will be created`. On a Python root the rendered `.aletha/gate.json` holds the
   `ratchet` row with the ruff step and `AGENTS.md` names its `update` and `admit` commands, so on a
   root `init` set up before #802 both are behind and `.aletha/ratchet/ruff.toml` is
   `will be created`. After the update the `ratchet` row is red until ruff is installed and the
@@ -76,6 +84,13 @@ status: verified
   the paths behind (exit 1) or `update: nothing is behind` (exit 0). Behind: `will be replaced`,
   `will be created`, and `changed locally` unless the manifest records the current rendering (a
   file edited after `init` is not behind; on a repository without a manifest it is).
+- For each published group a kept gate config has no check in:
+  `missing: .aletha/gate.json: no check is in the group <group>, so aletha/<group> fails on every pull request: under checks <what to add>`.
+  With one such line `--check` exits 1 and names the config behind, also when the manifest records
+  it as the repository's own. A kept gate config the gate refuses refuses the run.
+- Without a manifest (0.1.0 wrote none) two `unrecorded:` lines name the changed files kept, and the
+  way to today's text: move them out of the repository, then `init` with the CLI line and repository
+  of this run.
 - Without `--check`: each path is inspected again from the root right before its write and
   written only while it is what was read (same text, or still absent); a folder on the way that
   became a link or a file edited since planning stops the run. `will be replaced` is written with
@@ -87,6 +102,8 @@ status: verified
   `init` keeps gets no diff. `deleted locally` is not written:
   `deleted locally: <path>: aletha init creates it again` (inside a generator skill that is
   there: `… with the whole skill, once .agents/skills/create-verification-skill is moved away`).
+- A tracked skill whose folder is gone though the manifest records a file of it was deleted: every file
+  of it is `deleted locally` and none is written, also one the template got since.
 - Then `.aletha/installed.json`, last: a written or `current` file records its hash as `written`
   and `rendered`; a `changed locally` file records the rendering it was shown as `rendered`
   (keeping its `written`, or without an entry with that rendering as `written` too), so `--check`
@@ -116,11 +133,11 @@ Run `node .agents/skills/verify-aletha/scripts/drive.mjs update`. In a copy of
 `fixtures/init/detect/cargo/` with an empty `.github/workflows/ci.yml` it runs `init` with
 `--cli "npx --yes aletha@0.0.0" --repo acme/crate --harness claude` and adds a folder
 `.agents/skills/verify-crate`. Each `update` run is checked to leave every path, its bytes and its
-mtime as they were. Right after `init`: every path `current` (all eleven generator files including
+mtime as they were. Right after `init`: every path `current` (the three files of `correct`, all eleven generator files including
 `references/http.md`, `references/tty.md`, `references/vue.md`, `references/python.md`,
 `references/angular.md` and `references/spring.md`, `.claude/settings.json`,
-policy, gate config, the clippy preset's `.aletha/ratchet/clippy.toml`, workflow, `AGENTS.md`), the
-`not updated:` line of `verify-crate`, `update: 17 current, 0 will be replaced, …`,
+policy, gate config, the clippy preset's `.aletha/ratchet/clippy.toml`, workflow, pull-request template, `AGENTS.md`), the
+`not updated:` line of `verify-crate`, `update: 21 current, 0 will be replaced, …`,
 `update: nothing is behind`, exit 0. With a line
 appended to `AGENTS.md`: `changed locally: AGENTS.md` and still exit 0. With the workflow replaced
 by `gate workflow --cli …` (no build tools, what an older Aletha wrote) and its manifest entry
@@ -134,12 +151,12 @@ line, exit 0. `update --check` after it: `update: nothing is behind`, exit 0. A 
 leaves the tree as it was and reports `kept: .aletha/installed.json`. Last a manifest `{` with
 `update: .aletha/installed.json: (root): not JSON: `, exit 1. Then, in a second Cargo copy, `init`
 with `--cli "npx --yes aletha@0.0.1"`: `update --check` names `.claude/settings.json`,
-`.aletha/gate.json`, `.github/workflows/aletha.yml` and `AGENTS.md` `will be replaced` and behind,
-exit 1; `update` replaces those four and `updated: .aletha/installed.json`, the manifest's
+`.aletha/gate.json`, `.github/workflows/aletha.yml`, `.github/pull_request_template.md` and
+`AGENTS.md` `will be replaced` and behind, exit 1; `update` replaces those five and `updated: .aletha/installed.json`, the manifest's
 `inputs.cli` is `npx --yes aletha@<version>` with the `version` of `packages/cli/package.json`,
 and `update --check` after it says `update: nothing is behind`, exit 0. Last, in a third Cargo
 copy set up with `--cli "pnpm dlx aletha@0.0.1"`, a line of another form: `update --check` names
-those four files `current` and says `update: nothing is behind`, exit 0. Then a uv root
+those five files `current` and says `update: nothing is behind`, exit 0. Then a uv root
 (`pyproject.toml`, `uv.lock`) set up with the harness codex, and two configs added to it one by
 one, `mypy.ini` then `.importlinter`: before each, `update --check` names `.aletha/gate.json`
 `current` and nothing behind, exit 0; with the config added it names `.aletha/gate.json`
@@ -150,6 +167,11 @@ written config's first rows are `pytest=uv run pytest`,
 On a Solid root with React but no Vite, `init` writes no React preset. Adding Vite to
 `devDependencies` leaves Solid first, but `update --check` reports `eslint.config.ratchet.mjs`
 behind (exit 1) and `update` writes the React preset before Solid.
+
+Last the files the published 0.1.0 wrote (`fixtures/init/release-0.1.0.json`), without a manifest:
+`update` keeps `.aletha/gate.json` and prints both `unrecorded:` lines and the three `missing:` lines;
+`update --check` after it exits 1 with `update: behind: .aletha/gate.json`; with the files it names
+moved away and `init` run, `update --check` says `update: nothing is behind`.
 
 ## Gotchas
 

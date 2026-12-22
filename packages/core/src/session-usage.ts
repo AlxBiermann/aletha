@@ -3,6 +3,7 @@ import { hasCallFields, parseAdvisoryUsage } from "./advisory-usage.ts";
 import type { AdvisoryUsage } from "./advisory-usage.ts";
 import { EVIDENCE_ROOT, evidenceUsagePath } from "./evidence.ts";
 import { issueLines } from "./github-snapshot.ts";
+import { codexCalls } from "./session-usage-codex.ts";
 
 // Token usage of an agent session (#256, #634): read from the harness's own session file as plain
 // counts per model, and kept as one line per session in a usage file
@@ -10,7 +11,7 @@ import { issueLines } from "./github-snapshot.ts";
 // usage fields and the model name are read; no content of a session leaves this module.
 
 /** The harnesses whose session files `sessionUsage` reads. */
-export const USAGE_HARNESSES = ["claude", "omp"] as const;
+export const USAGE_HARNESSES = ["claude", "omp", "codex"] as const;
 export type UsageHarness = (typeof USAGE_HARNESSES)[number];
 
 const count = z.int().nonnegative();
@@ -21,7 +22,7 @@ const modelUsageSchema = z.strictObject({
   output: count,
   cacheRead: count,
   cacheWrite: count,
-  /** USD as the harness reported it; null when it reported none (Claude Code never does). */
+  /** USD as the harness reported it; null when it reported none (Codex never does). */
   cost: z.number().nonnegative().nullable(),
 });
 
@@ -210,6 +211,7 @@ const used = (call: Call): boolean =>
 /** The calls of a session file of `harness`; for Claude Code its own totals when they cover all. */
 function callsOf(harness: UsageHarness, lines: readonly Json[]): Call[] {
   if (harness === "omp") return ompCalls(lines);
+  if (harness === "codex") return codexCalls(lines);
   return claudeCostState(lines) ?? claudeCalls(lines);
 }
 
@@ -217,7 +219,8 @@ function callsOf(harness: UsageHarness, lines: readonly Json[]): Call[] {
  * The totals of one session file of `harness` per model, in the order of each model's first call
  * that used tokens. A call without tokens and cost (Claude Code's `<synthetic>` error messages) is
  * left out; a line of another shape is skipped, never thrown on. A model's `cost` is the sum of
- * its calls' costs, or null when one of them reported none.
+ * its calls' costs, or null when one of them reported none. Throws a `CodexUsageError` for a Codex
+ * file whose counts contradict each other.
  */
 export function sessionUsage(harness: UsageHarness, text: string): ModelUsage[] {
   const calls = callsOf(harness, jsonLines(text)).filter(used);

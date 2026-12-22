@@ -21,17 +21,26 @@ function issuesOf(input: Parameters<typeof renderGateWorkflow>[0]): readonly str
   throw new Error("expected renderGateWorkflow to throw");
 }
 
+/** The jobs `judge` and `publish` of a rendering: what stands before the two of the evidence. */
+const gateJobs = (text: string): string => text.slice(0, text.indexOf("\n  evidence:\n"));
+const NAME_BRANCH =
+  'test "$(git rev-parse HEAD)" = "$HEAD_SHA" && git switch --quiet --force-create "$HEAD_REF"';
+
+/** The commands of `gateJobs`, without the step that names the head branch in `pr/`. */
 const runLines = (text: string): string[] =>
-  text.split("\n").flatMap((line) => {
-    const match = /^ {8}run: (.*)$/.exec(line);
-    return match?.[1] === undefined ? [] : [match[1]];
-  });
+  gateJobs(text)
+    .replace(NAME_BRANCH, "")
+    .split("\n")
+    .flatMap((line) => {
+      const match = /^ {8}run: (.+)$/.exec(line);
+      return match?.[1] === undefined ? [] : [match[1]];
+    });
 
 describe("renderGateWorkflow", () => {
   it("gives the same bytes for the same inputs, newline-terminated", () => {
     const text = renderGateWorkflow({ cli: CLI, install: INSTALL });
     expect(renderGateWorkflow({ cli: CLI, install: INSTALL })).toBe(text);
-    expect(text.endsWith('--sha "$HEAD_SHA"\n')).toBe(true);
+    expect(text.endsWith('--pr "$PR_NUMBER"\n')).toBe(true);
     expect(text.endsWith("\n\n")).toBe(false);
   });
 
@@ -88,6 +97,7 @@ describe("renderGateWorkflow", () => {
 
   it("refuses a blank input", () => {
     expect(issuesOf({ cli: "" })).toEqual(["cli: must not be blank"]);
+    expect(issuesOf({ cli: CLI, browsers: " " })).toEqual(["browsers: must not be blank"]);
     expect(issuesOf({ cli: CLI, install: " " })).toEqual(["install: must not be blank"]);
   });
 
@@ -544,12 +554,12 @@ describe("renderGateWorkflow with build tools", () => {
     for (const line of env) {
       expect(line).toMatch(/^ {10}[A-Z_]+: (?:true|false|\$\{\{ runner\.temp \}\}\/[a-z-]+)$/);
     }
-    expect(text.split("github.token")).toHaveLength(2);
+    expect(gateJobs(text).split("github.token")).toHaveLength(2);
     expect(text).not.toContain("secrets");
   });
 
   it("renders the publish job byte for byte the same: publish without toolchain", () => {
-    const publishOf = (text: string) => text.slice(text.indexOf("\n  publish:\n"));
+    const publishOf = (text: string) => gateJobs(text).slice(text.indexOf("\n  publish:\n"));
     for (const extra of [{}, { install: INSTALL }]) {
       const plain = renderGateWorkflow({ cli: CLI, ...extra });
       const tooled = renderGateWorkflow({
