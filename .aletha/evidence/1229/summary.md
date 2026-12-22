@@ -21,7 +21,7 @@ none
 
 - "Never automatic" paths are the policy's protected paths until #1216 brings its fixed list; one function, `neverAutomaticFiles`, takes it.
 - The queue is stricter than the ticket: a head the clone cannot compare, a missing or edited `criteria.json`, an independent review that asks for changes or read another change, and an expected check that did not run rule out a judgement on evidence alone.
-- Expected checks are the three `aletha/*` groups and what the base branch requires. A repository whose gate config has no row in a group cannot judge on evidence until it runs `aletha update`; the page says so.
+- Expected checks are the three `aletha/*` groups and what the base branch requires. A repository whose gate config has no row in a group cannot judge on evidence until its gate config has a check in every group; the page names the group and the rows to add.
 - An approval by an account without write access takes a merged change out of the sample, because the metrics snapshot does not tell them apart (#1259).
 - "Blocks the main line" means a branch of GitHub's Revert button, or a branch other open pull requests are based on. A repair of a red `main` under another name is not recognised.
 - The goal on the evidence view is the author's summary, marked as such; the ticket is a link, since its text is not fetched.
