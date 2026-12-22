@@ -62,7 +62,7 @@ A name cited as `docs/architecture.md, "<name>"` is listed with the file that ho
 
 ## Factory
 
-- [factory.md](architecture/factory.md): Factory (F-1 to F-4, K-4, V-6, G-3): GitHub Actions as the backend, what `GITHUB_TOKEN` does not start, `.aletha/automations.json`, the audit log on `aletha/audit`, token budgets, the agent runner (`aletha factory`).
+- [factory.md](architecture/factory.md): Factory (F-1 to F-4, K-4, V-6, G-3): GitHub Actions as the backend, what `GITHUB_TOKEN` does not start, `.aletha/automations.json`, the audit log on `aletha/audit`, token budgets, the agent runner, auto-merge with what never merges by itself, the switch-off after a demotion, auto-revert with the post-merge run, and their workflows (`aletha factory`).
 
 ## Fixtures, metrics, levels
 

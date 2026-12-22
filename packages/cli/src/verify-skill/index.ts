@@ -15,6 +15,9 @@ export type { TemplateSkill } from "./install.ts";
 export { SYSTEM_CLOCK, settlesBefore } from "./process.ts";
 export type { Clock } from "./process.ts";
 export { runEnvironment } from "./run.ts";
+// What the post-merge run of the factory drives.
+export { verifyRun } from "./run-command.ts";
+export { verifiedFeatures } from "./verified.ts";
 
 /** `aletha verify …`: checks and runs a generated `verify-<app>` skill (V-1). */
 export function verifyCommand(): Command {

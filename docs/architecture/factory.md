@@ -3,8 +3,9 @@
 The factory lets Aletha act on a repository by itself: auto-merge (F-1), auto-revert (F-2), signal
 automations (F-3), release fuzzing (F-4), the switch-off after a demotion (K-4), the daily feature-map
 care (V-6) and handing cleanup batches to an agent (G-3). This section is the contract those
-automations share (#1213). What exists today is the ground they stand on: the automations file, the
-audit log, the token budget and the agent runner (#1228). No automation is built yet.
+automations share (#1213). Built are the ground they stand on (the automations file, the audit log, the
+token budget and the agent runner, #1228) and three automations: `merge`, `watch` and `revert` (#1232).
+None of them has run on GitHub yet: they are proven against a stub of its API and scratch remotes.
 
 ## Decisions
 
@@ -17,16 +18,18 @@ audit log, the token budget and the agent runner (#1228). No automation is built
    nothing runs. `"paused": true` stops all of them: the one kill switch.
 3. **Level.** Auto-merge (F-1) and parallel agents need level 3 in force, signals (F-3) and fuzzing
    (F-4) level 4 ([maturity-levels.md](maturity-levels.md)). Level 4 gets its criteria in #1233
-   (owner's decision of 2026-12-21). When the level falls, K-4 switches auto-merge off. Nothing in
-   this section evaluates a level yet: the audit log has a field for it, `null` until #1232 fills it.
+   (owner's decision of 2026-12-21). When the level falls, K-4 switches auto-merge off. The
+   audit log holds the level in force at each merge; `null` where none was, or none was evaluated.
 4. **One audit log.** One line per action on the branch `aletha/audit`. An action that cannot be
-   recorded does not happen.
+   recorded does not happen. The one exception is disarming: it only stops something, so it happens
+   first and is recorded after.
 5. **Trust boundary.** A job with a write token never checks out or runs a pull request's code. A job
    that runs an agent has no write token and no secret but the agent's own key. Text from a signal
    is data, never an instruction to the factory.
 6. **Tokens.** What `GITHUB_TOKEN` does not start is in "Tokens" below.
 7. **Never automatic, on every level:** infrastructure, migrations, auth, deploy and CI
-   configuration. A repository names those paths in `protectedPaths`; an agent run that touches one
+   configuration. `NEVER_AUTO_MERGE` finds them by their common names for a merge and a revert ("The merge
+   decision"); a repository names its own in `protectedPaths`; an agent run that touches one
    fails, and a pull request that touches one waits for a human.
 
 ## Tokens: what `GITHUB_TOKEN` does not start
@@ -57,6 +60,10 @@ What the factory does about it:
   press **Approve workflows to run**, and records that in the audit log's `reason`. It never approves
   its own runs. F-2's "revert in at most 10 minutes" is therefore reachable without a person only
   with the team's own App token.
+- **What works without an App:** merging, arming and disarming, the watch, the post-merge run (started by
+  the merge run) and finding the change to revert. A merge does not start other `on: push` workflows, a
+  deployment for example. **What does not:** a revert without a person. `aletha factory workflow`
+  renders the App's token with `--app-id-var` and `--app-key-secret`.
 - The App's token exists only in the job that opens the pull request, never in one that runs an agent.
 
 ## The automations file
@@ -80,9 +87,9 @@ repository whose policy is older adds the path to `protectedPaths` before it swi
 
 | Name      | What it will do               | Requirement | Runs an agent |
 | --------- | ----------------------------- | ----------- | ------------- |
-| `merge`   | arm and disarm auto-merge     | F-1, K-4    | no            |
-| `watch`   | watch the main line           | F-2         | no            |
-| `revert`  | open the revert pull request  | F-2         | no            |
+| `merge`   | merge or arm what may merge   | F-1         | no            |
+| `watch`   | switch auto-merge off         | K-4         | no            |
+| `revert`  | revert what broke main        | F-2         | no            |
 | `maps`    | daily feature-map care        | V-6         | yes           |
 | `cleanup` | cleanup batches               | G-3         | yes           |
 | `signals` | triage, repro, fix            | F-3         | yes           |
@@ -99,7 +106,8 @@ repository whose policy is older adds the path to `protectedPaths` before it swi
 - Extending it: every automation has its own entry in the schema's `automations` object, so #1233 adds
   `sources` to `signals` there.
 
-`aletha factory check` prints one line per automation, or one line per problem and exit 1.
+`aletha factory check` prints one line per automation, or one line per problem and exit 1. One that is on
+and whose rendered workflow is missing gets a second line that names the file.
 
 ## The audit log
 
@@ -114,7 +122,7 @@ F-1's acceptance is that every action is in the audit log.
   `reason` (one line, no control characters, at most 300 characters) and, on the outcome of an
   `agent-run`, `tokens`. `reason` is Aletha's own words: never text of a pull request, an agent or a
   signal.
-- **Actions** are a list, `AUDIT_ACTIONS`: `merge`, `disarm`, `notify`, `revert`, `open-pr`, `agent-run`,
+- **Actions** are a list, `AUDIT_ACTIONS`: `merge`, `arm`, `disarm`, `notify`, `revert`, `open-pr`, `agent-run`,
   `refuse`. A new one (#1233 adds `drill`) is one more entry.
 - **Two writers.** `recordAudit` reads the file with its blob SHA through the contents API, appends one
   line and writes with that SHA. GitHub answers 409 when the file moved meanwhile ([contents API](https://docs.github.com/en/rest/repos/contents#create-or-update-file-contents)); then
@@ -125,7 +133,8 @@ F-1's acceptance is that every action is in the audit log.
   sent again blindly, the next read decides whether the line is there. Only a complete 4xx or a rate
   limit says that nothing was written. A resend carries the SHA of that read, so the lost write and the new one cannot both land.
 - **No record, no action.** An action writes `intended` first and its outcome after it. `recordAudit`
-  throws when the line is not in the log; whoever acts calls it first and does not catch.
+  throws when the line is not in the log; whoever acts calls it first and does not catch. An
+  `intended` line without an outcome means that nobody knows how it ended (a rate limit, a killed job).
 - **Reading.** `aletha factory log [--since <date>] [--automation <name>] [--format text|csv]` reads local
   git objects, offline, from `origin/aletha/audit`, else a local `aletha/audit`. A missing branch says
   how to fetch it. An invalid line refuses the whole log: a budget must not be computed from a part.
@@ -218,9 +227,162 @@ afterwards, not everything. A process that leaves the group outlives it. So job 
 that is thrown away, and nothing it writes is trusted further than a pull request's code is. On a
 person's own machine the agent also reaches what that person is logged in to.
 
+## The merge decision
+
+`mergeDecision` (`packages/core/src/merge-decision.ts`) is pure and answers for one pull request at one head.
+It merges only with no reason against it, and names every reason. What was not read is a reason.
+
+| Condition                                                                                                               | Code                                                 |
+| ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `automations.merge` is on, nothing is paused                                                                            | `automation`                                         |
+| `autoMerge.enabled`                                                                                                     | `auto-merge-off`                                     |
+| no open issue of the watch                                                                                              | `switched-off`                                       |
+| level 3 is in force today, or `autoMerge.override` holds                                                                | `level`                                              |
+| the demotion rule does not hold; it beats every override                                                                | `demoted`                                            |
+| open, no draft, head in this repository, base is the default branch                                                     | `state`, `base`                                      |
+| every changed file was listed, also under its earlier name                                                              | `files-unread`                                       |
+| all of them inside `agentPaths`; a policy without `agentPaths` allows nothing                                           | `outside-agent-paths`                                |
+| none matches `protectedPaths`                                                                                           | `protected-path`                                     |
+| none is never automatic                                                                                                 | `never-automatic`                                    |
+| the required checks were read from both of GitHub's sources                                                             | `checks-unread`                                      |
+| `aletha/guardrails`, `aletha/evidence`, `aletha/feature-map` and each required check are `success` at exactly this head | `check`                                              |
+| nobody's last review requests changes, every review thread is resolved, both lists are complete                         | `changes-requested`, `open-thread`, `reviews-unread` |
+
+- **`neutral` and `skipped` are not green.** Several reports of one name have to be green all. A required
+  check that names a GitHub App counts only from that App. A ruleset that requires a _workflow_ names it
+  by its path, which no check carries: such a repository never merges by itself.
+- **Never automatic** is `NEVER_AUTO_MERGE` (`packages/core/src/never-auto-merge.ts`): globs at any depth,
+  case ignored, and no policy can shorten the list.
+
+  | Kind             | Names, among others                                                                                                                           |
+  | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+  | CI configuration | `.github/`, `.gitlab-ci*`, `.circleci/`, `.buildkite/`, `Jenkinsfile*`, `azure-pipelines*`                                                    |
+  | infrastructure   | `Dockerfile*`, `docker-compose*`, `compose*.yml`, `*.tf`, `terraform/`, `infra/`, `helm/`, `Chart.yaml`, `k8s/`, `kubernetes/`, `ansible/`    |
+  | migrations       | `migrations/`, `migrate/`, `alembic/`, `flyway/`, `liquibase/`, `V*__*.sql`, `schema.prisma`, `schema.rb`                                     |
+  | auth             | `auth/`, `authn/`, `authz/`, `oauth/`, `saml/`, `sso/`, `iam/`, `rbac/`, `permissions/`, `login/`, `auth.*`, `*-auth.*`, `authguard*`, `jwt*` |
+  | deploy           | `deploy/`, `deployments/`, `deploy.*`, `deploy-*`, `Procfile*`, `fly*.toml`, `vercel.json`, `wrangler.*`, `app.yaml`                          |
+  | rules            | `.aletha/policy.json`, `.aletha/automations.json`, `.aletha/gate.json`, `CODEOWNERS`                                                          |
+
+  **Names are a heuristic.** Auth code in `src/sessions/` is not found: add the path to `protectedPaths`.
+
+- **Who opened it** does not matter: the paths and the checks decide, for a person's pull request too.
+- **Switching it on** needs `autoMerge.enabled` and either the confirmed level 3 or an override
+  ([init-policy.md](init-policy.md)), and `merge` in the automations file. Both files need a person.
+
+## The merge command
+
+`aletha factory merge [--pr <n>] [--dry-run]` judges the open pull requests one at a time, armed ones first,
+and prints `merge #<n>` or `wait #<n>: <reasons>`.
+
+- **The rules are the default branch's.** The checkout has to be its tip; after a merge of its own the run
+  goes on from that merge commit. When someone else merged meanwhile, everything waits for the next run.
+- **The level** is today's (`levelNow` in `packages/cli/src/level/level.ts`), from a `metrics fetch` snapshot
+  at most two days old. The numbers are those of the last whole day of the snapshot; reverts, a
+  confirmation and the end of an override count today.
+- **Merging** is `PUT /pulls/{n}/merge` with the judged head as `sha`, by `autoMerge.method`. GitHub answers 409
+  when the head moved and 405 when a rule stands against it
+  ([merge a pull request](https://docs.github.com/en/rest/pulls/pulls#merge-a-pull-request)): a `wait`, never
+  a second try. A lost answer is looked up. The command never approves; a repository that requires an
+  approval waits for one. An objection that arrives in the seconds between the reading and the merge is
+  not seen; only a rule of GitHub's (required reviews, resolved conversations) covers those.
+- **`mode`.** `poll` merges what GitHub calls ready. `native` also arms GitHub's auto-merge with
+  `expectedHeadOid` while a rule still waits. GitHub keeps it armed when someone with write access
+  pushes ([automatically merging](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/incorporating-changes-from-a-pull-request/automatically-merging-a-pull-request)),
+  so the workflow also runs when the gate _starts_ on a new head and disarms it until that head is green.
+  Between the push and that run GitHub's own required checks are the only guard; they are not green yet
+  on a new head. GitHub makes that merge, so the log holds the arming, not the merge. With
+  `--workflow-token` and the post-merge run in use nothing is armed: GitHub's merge would start no run.
+  Use `poll` where the default branch requires no check.
+- **What it armed** it knows from the audit log of this and the last month. It never touches what a person
+  armed.
+- **After a merge** with `--workflow-token` it starts the post-merge workflow. When GitHub refuses that, the
+  exit is 1: the main line is not watched.
+
+## The watch
+
+`aletha factory watch` acts on the same answer as the merge decision (`levelAllowsMerge`): when the demotion rule
+holds, or level 3 is not in force while auto-merge is on, it disarms every armed pull request, whoever
+armed it, and opens one issue labelled `aletha-demotion` with the trigger, the reverted changes, the flaky
+runs and the way back.
+
+- **At once:** no merge depends on the watch having run. The merge decision reads the numbers itself.
+- **Back on is a person's.** While the issue is open nothing merges by itself. When the cause is gone the
+  issue gets one comment; closing it is the decision. `.aletha/policy.json` is never written.
+- **An outsider's issue** with the same words is ignored: only one written by a bot or a member counts.
+- A level that cannot be judged is exit 1 and changes nothing: the merge run already merges nothing then
+  and disarms what it armed.
+
+## The revert decision
+
+`revertDecision` (`packages/core/src/revert-decision.ts`) is pure. A step is red when it failed twice in a row on the
+same commit. It chooses the first red change after the last green one, only when every change between them
+was measured. With two merges between green and red both are named and none is reverted.
+
+A person decides, and gets every reason, when the change is a revert, was pushed without a pull request, or
+touches a protected or never automatic path (a reverted migration can lose data); when a later change
+touched the same files; when two reverts were merged in the last 24 hours already, so the third of a day
+is not automatic; for a flake; for a commit that was not measured; and when no green commit is known, so
+also for the first merges after switching it on. Nothing is reverted when a later commit is green.
+
+## The revert command
+
+`aletha factory revert --commit <sha> --results <file>`:
+
+1. checks the result file, and refuses one that is invalid, of another commit or of another run, before any
+   request; no file means "not measured";
+2. records the result as the commit status `aletha/main-line`: what the next run knows of this commit;
+3. clones the checkout, fetches the default branch's tip and decides;
+4. takes the change up in the audit log, once ever, in one step with the check that nobody did before;
+5. commits the revert with the line `This reverts commit <sha>.`, which [K-2](metrics.md) resolves it by,
+   pushes `aletha/revert-<sha7>` and opens the pull request; an existing branch is never pushed over;
+6. waits until GitHub calls it ready with at least one required check, all of them `success`, and no
+   objection of a reviewer, then merges at that head; the audit line holds the minutes since the first
+   red result;
+7. comments once on the original pull request, for its author: the failing steps, the log, what to prove
+   first, and the ticket. No tracker state is changed: the product has no adapter for a remote tracker,
+   so the comment names the ticket.
+
+Everything else ends in one issue labelled `main-red`, updated and not doubled, that names the reasons, the
+candidates and the open revert, and in exit 1. That includes ten minutes that were not enough: nothing is
+bypassed, and the revert stays open for a person. With `--workflow-token` that is every revert, at once.
+
+The three gate checks judge a revert like any pull request. Where the evidence check asks every branch for a
+proof, a revert is red and goes to a person.
+
+## The post-merge run
+
+`aletha factory smoke --results <file>` measures one commit: the gate's checks of the phase `exec`, then every
+feature with a recorded pass, each red step once more. It has 240 seconds; a step that was cut off is not
+measured, never red. The file is strict JSON without free text (`packages/core/src/smoke-result.ts`), because the
+job that wrote it ran merged code.
+
+A main line whose checks take longer than that is never green for the automation, and every merge ends in the
+issue: give `phase: "exec"` to the checks that fit, or leave `revert` off.
+
+## The workflows
+
+`aletha factory workflow <merge|watch|revert> --cli "<command>"` renders them
+(`packages/core/src/factory-workflow.ts`); the inputs and refusals are those of `gate workflow`.
+
+| File                        | Runs                                                                                  | Jobs                                                                                                     |
+| --------------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `aletha-factory-merge.yml`  | when the workflow `aletha` starts or ends, hourly, by hand                            | one, with the write token                                                                                |
+| `aletha-factory-watch.yml`  | after `aletha-metrics` and `aletha-factory-revert`, daily, by hand                    | one, with the write token                                                                                |
+| `aletha-factory-revert.yml` | on a push to the default branch, by hand; the merge run starts it with `GITHUB_TOKEN` | `check` runs the code: 6 minutes, `contents: read`, no secret; `act` reverts and reads only the artifact |
+
+- The job that writes checks out the default branch, never a pull request, and has the token in one step.
+- `merge` and `watch` restore the snapshot the daily metrics run saved. Without that workflow
+  ([metrics-daily-run.md](metrics-daily-run.md)) the level is unknown and nothing merges.
+- With `GITHUB_TOKEN` opening the revert also needs the repository setting "Allow GitHub Actions to create
+  and approve pull requests". The commands never approve.
+- `act` queues with `queue: max`
+  ([concurrency](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#concurrency)):
+  the default would drop a waiting run, and with it a commit's result.
+- The App's step is `packages/core/src/app-token-step.ts`; #1233 uses it for the gate workflow. The variable
+  holds the App's client ID.
+
 ## What the next tickets build on
 
-- #1232 (auto-merge, demotion, auto-revert): `automation()`, `recordAudit()`, the `level` field.
-- #1233 (manifest, gate workflow, signals, drills): the `automations` object, `AUDIT_ACTIONS`, the three
-  jobs above.
+- #1233 (manifest, gate workflow, signals, drills): the `automations` object, `AUDIT_ACTIONS`, `appTokenStep`, the
+  three jobs above.
 - #1238 (agent-driven automations): `admit`, `run`, `settle` and the result file.

@@ -1,4 +1,10 @@
-import { AUTOMATIONS_PATH, AUTOMATION_NAMES, DEFAULT_API_URL, isIsoDate } from "@aletha/core";
+import {
+  AUTOMATIONS_PATH,
+  AUTOMATION_NAMES,
+  DEFAULT_API_URL,
+  GITHUB_SNAPSHOT_PATH,
+  isIsoDate,
+} from "@aletha/core";
 import type { AgentAutomation } from "@aletha/core";
 import { Command, InvalidArgumentError, Option } from "commander";
 import { runAdmit, runSettle } from "./admit.ts";
@@ -9,8 +15,17 @@ import { agentAutomationArg, defaultContext, reported } from "./config.ts";
 import type { FactoryContext } from "./config.ts";
 import { LOG_FORMATS, runLog } from "./log.ts";
 import type { LogOptions } from "./log.ts";
+import { runMerge } from "./merge.ts";
+import type { MergeOptions } from "./merge.ts";
+import { runRevert } from "./revert.ts";
+import type { RevertOptions } from "./revert.ts";
 import { runRun } from "./run.ts";
 import type { RunOptions } from "./run.ts";
+import { SMOKE_SECONDS, runSmoke } from "./smoke.ts";
+import type { SmokeOptions } from "./smoke.ts";
+import { runWatch } from "./watch.ts";
+import type { WatchOptions } from "./watch.ts";
+import { workflowCommand } from "./workflow.ts";
 
 /** Runs `command` in this process's context and sets the exit code. */
 async function act(command: (context: FactoryContext) => number | Promise<number>): Promise<void> {
@@ -99,13 +114,90 @@ function budgetCommand(): Command {
     .action(({ on }: { on?: string }) => act((context) => runBudget(on, context)));
 }
 
+function wholeArg(what: string) {
+  return (value: string): number => {
+    if (/^[1-9][0-9]{0,8}$/.test(value)) return Number(value);
+    throw new InvalidArgumentError(what);
+  };
+}
+
+function commitArg(value: string): string {
+  if (/^[0-9a-f]{40}$/.test(value)) return value;
+  throw new InvalidArgumentError("a full commit id");
+}
+
+/** A command that changes something on GitHub, with `--dry-run`. */
+function actingCommand(name: string, description: string): Command {
+  return remoteOptions(new Command(name).description(description)).option(
+    "--dry-run",
+    "print what it would do; change nothing",
+  );
+}
+
+const snapshotOption = (command: Command) =>
+  command.option(
+    "--github <file>",
+    "snapshot of `metrics fetch`, at most two days old, the level is judged by",
+    GITHUB_SNAPSHOT_PATH,
+  );
+
+const workflowTokenOption = (command: Command) =>
+  command.option(
+    "--workflow-token",
+    "the token is GITHUB_TOKEN of a workflow, whose merges and pull requests start no workflow",
+  );
+
+function mergeCommands(): Command[] {
+  const merge = workflowTokenOption(
+    snapshotOption(
+      actingCommand(
+        "merge",
+        "merge the open pull requests that may merge without a person, or arm GitHub's auto-merge, one line each",
+      ),
+    ),
+  )
+    .option("--pr <n>", "judge this pull request only", wholeArg("the number of a pull request"))
+    .action((options: MergeOptions) => act((context) => runMerge(options, context)));
+  const watch = snapshotOption(
+    actingCommand(
+      "watch",
+      "switch auto-merge off when the level or the demotion rule says so, and open one issue that says why",
+    ),
+  ).action((options: WatchOptions) => act((context) => runWatch(options, context)));
+  return [merge, watch];
+}
+
+function mainLineCommands(): Command[] {
+  const smoke = new Command("smoke")
+    .description(
+      "measure the main line after a merge: the gate's exec phase and every verified feature, a red one twice; in a job without a token",
+    )
+    .requiredOption("--results <file>", "where the result is written as JSON")
+    .option(
+      "--seconds <n>",
+      `seconds for all steps; what they do not reach is not measured (default: ${String(SMOKE_SECONDS)})`,
+      wholeArg("a whole number of seconds"),
+    )
+    .action((options: SmokeOptions) => act((context) => runSmoke(options, context)));
+  const revert = workflowTokenOption(
+    actingCommand(
+      "revert",
+      "revert the change that turned the main line red through a pull request, or tell a person; exit 1 when a person has to look",
+    ),
+  )
+    .requiredOption("--commit <sha>", "the commit of the main line that was measured", commitArg)
+    .requiredOption("--results <file>", "the result file of factory smoke; it may be missing")
+    .action((options: RevertOptions) => act((context) => runRevert(options, context)));
+  return [smoke, revert];
+}
+
 /** `aletha factory …`: what the automations of the factory share (docs/architecture/factory.md). */
 export function factoryCommand(): Command {
   const factory = new Command("factory").description(
     "automations that act on the repository: switches, audit log, token budget, agent runs",
   );
-  for (const command of [checkCommand(), logCommand(), budgetCommand(), ...agentCommands()]) {
-    factory.addCommand(command);
-  }
+  const own = [checkCommand(), logCommand(), budgetCommand(), workflowCommand()];
+  const acts = [...mergeCommands(), ...mainLineCommands(), ...agentCommands()];
+  for (const command of [...own, ...acts]) factory.addCommand(command);
   return factory;
 }
