@@ -114,9 +114,9 @@ describe("aletha init on an Electron repository", { timeout: 60_000 }, () => {
   });
 
   it("is red when nothing of one process can be read", async () => {
-    const { "src/renderer/view.js": _view, ...others } = SOURCES;
     const { dir } = initialised({
-      ...others,
+      "src/main/index.js": SOURCES["src/main/index.js"],
+      "src/preload/index.js": SOURCES["src/preload/index.js"],
       "src/renderer/App.svelte": '<script>import "../main/index.js";</script>\n',
     });
     install(dir);
