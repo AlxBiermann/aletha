@@ -1,3 +1,5 @@
 $ node tools/promote.mjs --check --lagging
-promote: tools/vendor/aletha.mjs is up to date (2304771 bytes, sha256 4cbee1b463040119cbcdb47fedc130299f4eb0a7fabc4a997efa146a965c01a2; sources of 94eff9380e17cf49112c9ae744bcbc82a26be18c, rolldown 1.2.19)
-promote: tools/vendor/eslint-plugin.mjs is up to date (88392 bytes, sha256 cf7e21e4eacb99827ccb467eadd0efd282f24e9be808b1f886d9a3b0b8c817cc; sources of 94eff9380e17cf49112c9ae744bcbc82a26be18c, rolldown 1.2.19)
+promote: tools/vendor/aletha.mjs is up to date (2304749 bytes, sha256 0f097e191d7a6a45c3fffb152a8ded8c29b0dbae2c3945723630d74e1d1bd207; sources of 9021554d294d8abe7f754142ebe7c85862de301c, rolldown 1.2.19)
+promote: tools/vendor/eslint-plugin.mjs is up to date (88392 bytes, sha256 cf7e21e4eacb99827ccb467eadd0efd282f24e9be808b1f886d9a3b0b8c817cc; sources of 9021554d294d8abe7f754142ebe7c85862de301c, rolldown 1.2.19)
+promote: tools/vendor/aletha.mjs is up to date (2304749 bytes, sha256 0f097e191d7a6a45c3fffb152a8ded8c29b0dbae2c3945723630d74e1d1bd207; sources of 8ee2125b8811fad8ec84d89d11fc2b4b5c00acf8, rolldown 1.2.19)
+promote: tools/vendor/eslint-plugin.mjs is up to date (88392 bytes, sha256 cf7e21e4eacb99827ccb467eadd0efd282f24e9be808b1f886d9a3b0b8c817cc; sources of 8ee2125b8811fad8ec84d89d11fc2b4b5c00acf8, rolldown 1.2.19)
