@@ -673,12 +673,14 @@ describe("canonicalModulePaths", () => {
 });
 
 describe("main", () => {
-  it("rejects an unknown argument before building", () => {
-    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+  it("rejects an unknown argument, and --lagging without --check, before building", () => {
+    const out = captureConsole();
     expect(main(["--force"])).toBe(1);
-    expect(error).toHaveBeenCalledWith(
-      'promote: unknown argument "--force"; usage: pnpm promote [--check]',
-    );
-    error.mockRestore();
+    expect(main(["--lagging"])).toBe(1);
+    const usage = "usage: pnpm promote [--check [--lagging]]";
+    expect(out.errors()).toEqual([
+      `promote: unknown argument "--force"; ${usage}`,
+      `promote: unknown argument "--lagging"; ${usage}`,
+    ]);
   });
 });
