@@ -2,7 +2,7 @@
   "schema": 1,
   "issue": 1263,
   "reviewer": "omp task subagent Review1263 (anthropic/claude-opus-5-6)",
-  "changedHash": "6ad676cf768b7b587578eb09da28fc864939ac51a2586dce77b280996ae0ad32",
+  "changedHash": "cb649591b28b269eac075d06be5379197005d7be533b846fc9c4b5714effbb16",
   "verdict": "approve",
   "findings": [
     {
@@ -38,7 +38,7 @@
       "file": "packages/cli/src/process/group.ts",
       "line": 201,
       "summary": "During the second of grace the output of a process that left the group still counts: a check whose shell exited 0 becomes `overflow` (red) when such a process prints more than the cap meanwhile (reproduced with a small cap), and collect then signals the group of a leader that was already reaped. It needs 32 MiB within a second, so it is only theoretical. Fix: no overflow once the leader has exited; keep what fits.",
-      "resolution": "wontfix: dropping output after the exit can cut a command's own last output silently (the finding after it), which is worse than a false overflow that needs 256 MiB within a second"
+      "resolution": "wontfix: cutting a command's own last output silently is worse than a false overflow that needs 256 MiB within a second"
     },
     {
       "severity": "nit",
