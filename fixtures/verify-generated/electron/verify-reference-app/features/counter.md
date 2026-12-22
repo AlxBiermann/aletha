@@ -1,8 +1,8 @@
 ---
 covers:
-  - renderer.js
   - index.html
-last_verified: 2026-11-26
+  - renderer.js
+last_verified: 2026-12-21
 status: verified
 ---
 
@@ -10,26 +10,27 @@ status: verified
 
 ## Sub-features
 
-- The counter button starts at `Count: 0`.
-- Each click on it adds one to the number on the button.
-- The count lives only in the page: it starts over at `Count: 0` when the page loads again.
+- A fresh start shows the button `Count: 0`.
+- Every click on the button adds one to the number it shows.
+- The count is not kept: when the page loads again it starts over at `Count: 0`.
 
 ## How to get to it (user POV)
 
-The button `Count: 0` stands under the version line at the top of the app's only window. A user
-clicks it and its label counts up.
+Start the app. The button is near the top of its one window, below the line with the Electron
+version.
 
 ## Driving it with aletha verify
 
-`drivers/counter.mjs` attaches to the app, asserts `button "Count: 0"`, clicks the button twice
-(target `role=button[name=/^Count: /]`, since its name changes with each click) and asserts
-`Count: 1` and then `Count: 2`, each time without the previous label. It saves the screenshot
-`counter-2`, reloads the page and asserts `button "Count: 0"` again, then `console error` with
-`Errors: 0`.
+The driver attaches to the running app, asserts `Count: 0`, clicks the button three times and
+asserts `Count: 1`, `Count: 2` and `Count: 3`, each in a new snapshot that no longer holds the
+number before. It saves the screenshot `counter-3`, reloads the page, asserts `Count: 0` and that
+the console holds no error.
 
 ## Gotchas
 
-- The snapshot prints the button's line in single quotes as a whole (`'button "Count: 0" [ref=e5]'`),
-  because its name holds a colon and a blank; `includes: ['button "Count: 0"']` still matches.
-- The button's name changes with each click, so a target with a fixed name finds it only once;
-  the driver uses the regular expression `/^Count: /`.
+- The button's name is its count, so a target that names the count matches only once: the driver
+  clicks `role=button[name=/^Count: /]`.
+- The snapshot prints the button's line in single quotes as a whole, because its name holds a
+  colon. `button "Count: 0"` is still found inside that line.
+- The drivers of `dark-mode` and `electron-version` use this counter to show that a reload
+  happened. When the count is ever stored, they need another sign.

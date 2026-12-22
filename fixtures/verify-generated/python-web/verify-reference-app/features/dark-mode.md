@@ -4,7 +4,7 @@ covers:
   - reference_app/static/app.js
   - reference_app/static/styles.css
   - reference_app/web.py
-last_verified: 2026-12-19
+last_verified: 2026-12-21
 status: verified
 ---
 
@@ -12,30 +12,30 @@ status: verified
 
 ## Sub-features
 
-- A fresh browser shows the light theme: the checkbox "Dark mode" is unchecked, the page's
-  background is `rgb(255, 255, 255)` and its text `rgb(26, 26, 26)`.
-- Checking "Dark mode" switches to the dark theme: background `rgb(26, 26, 26)`, text
-  `rgb(240, 240, 240)`.
-- Dark mode stays on over a reload: the checkbox is still checked and the theme still dark.
-- Unchecking it switches back to the light theme, and that stays over a reload too.
+- On a first visit the checkbox is off and the page is light.
+- Switching it on turns the page dark at once: background, text colour, colour scheme and accent.
+- Switching it off turns all four back to light.
+- The choice is kept over a reload of the page, on as well as off.
 
 ## How to get to it (user POV)
 
-Open the app's start page. The checkbox "Dark mode" is at the bottom of the page; checking it
-turns the page dark, and the browser remembers the choice the next time the page loads.
+Open the app's start page. The checkbox "Dark mode" is the last control, below the todos.
 
 ## Driving it with aletha verify
 
-The driver opens the start page and asserts the light theme (unchecked box, both colours of
-`html`). It checks the box and asserts the dark theme, saves the screenshot `dark-mode`, clicks
-the counter to `Count: 1`, reloads, asserts `Count: 0` (the page really loaded again) and the dark
-theme. It unchecks the box, asserts the light theme, clicks the counter, reloads, asserts
-`Count: 0` and the light theme again. It ends by asserting the console holds no error.
+The driver asserts the light page, switches dark mode on, asserts the dark page, reloads and
+asserts it again; then the same for switching it off. Each of these five assertions checks the
+checkbox and all four CSS properties that `:root` and `:root.dark` set. Before each reload it
+clicks the counter, and the count back at 0 shows that the page loaded again. It saves the
+screenshots `dark-mode-on` and `dark-mode-off`.
 
 ## Gotchas
 
-- The theme is set by `:root` and `:root.dark` in `styles.css`, so the colours are read with
-  `style html background-color` and `style html color`; `body` has no background of its own.
-- The setting is kept in `localStorage` under `dark-mode` (`on` or `off`). A second `open` starts
-  an empty browser profile and would lose it, so persistence is driven with `reload`.
-- Every theme assertion checks the checkbox state and both colours.
+- The rules are on the root element: read the styles from `html`.
+- The app ignores the system's colour preference; only the checkbox decides.
+- The setting is in `localStorage`, so only `reload` shows that it is kept: a second `open` starts
+  a browser with an empty profile.
+- The colours are written into the driver as computed values (`#1a1a1a` is `rgb(26, 26, 26)`). A
+  change of the palette in `styles.css` needs the same change there.
+- This is the longest drive, about two minutes of the 300 seconds a run may take: every action is
+  a process of its own.

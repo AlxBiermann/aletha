@@ -6,6 +6,7 @@ message: >-
   completion (`stream_select` on the stream, a promise or `Fiber` resumed by the event, the queue's
   blocking pop); for a deadline, pass a timeout to the call that waits (`stream_select(…, $seconds)`,
   the HTTP client's `timeout` option).
+ignores: ["vendor/**"]
 utils:
   global-sleep:
     regex: "(?i)^\\\\?(?:sleep|usleep|time_nanosleep|time_sleep_until)$"

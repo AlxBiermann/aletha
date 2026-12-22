@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 1195,
+  "reviewer": "omp task Review1195",
+  "changedHash": "99c2585758b3f90d48d2134ffc8f58fc9331e7babd0a40380def4a9c3578a170",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/cli/src/rules/rules.test.ts",
+      "line": 59,
+      "summary": "No rejecting case shows that the PHP rules still scan a vendor/ below the root: with ignores changed to **/vendor/** all 13 tests pass; add a fixture such as fixtures/rules/php/src/vendor/Own.php with findings and list it under php.found.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/1195/summary.md",
+      "line": null,
+      "summary": "The summary neither links the fixtures and audit jobs of go-web and php-web that the ticket's Goal requires before owner approval nor says they are pending; add the four links once the PR has run.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".github/workflows/fixtures.yml",
+      "line": 164,
+      "summary": "The committed-vendor check assumes Composer's default folder, so config.vendor-dir in the owner-protected composer.json would move it past the check; optionally refuse config.vendor-dir in discovery.",
+      "resolution": "fixed"
+    }
+  ]
+}
