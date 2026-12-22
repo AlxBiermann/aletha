@@ -24,7 +24,7 @@ none
 - "Blocks the main line" means a branch of GitHub's Revert button, or a branch other open pull requests are based on. A repair of a red `main` under another name is not recognised.
 - The goal on the evidence view is the author's summary, marked as such; the ticket is a link, since its text is not fetched.
 - `aletha cockpit page` reads the whole history like `aletha level`; on this repository it took about a minute on a busy machine.
-- The public site (`docs/site/cli.html`) does not list the new commands yet: it is a protected path and would hold this pull request for you.
+- The public site (`docs/site/cli.html`) does not list the new commands yet: it is a protected path and would hold this pull request for you (#1258).
 
 ## Untested until merge
 
