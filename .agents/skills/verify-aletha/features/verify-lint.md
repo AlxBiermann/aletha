@@ -140,3 +140,5 @@ next to a draft map is ignored.
   the process record and the plan of `aletha verify cleanup` (feature `verify-drive`); its
   `session` field (#523) changes nothing `verify lint` does.
 - The module's `index.ts` also exports the environment and the clock of a run since #1228, for `aletha factory run`; `verify lint` uses neither.
+- The lint checks that `app.mjs` exists, not what `launch` resolves to: that an app without an address
+  says `url: null` (#1230) is the runner's check, so a skill for a command lints like any other.

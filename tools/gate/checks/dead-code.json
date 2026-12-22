@@ -18,6 +18,11 @@
       "reason": "the aletha bin (packages/cli/package.json), bundled by pnpm promote"
     },
     {
+      "glob": "packages/cli/src/verify/tty-holder.mjs",
+      "kind": "script",
+      "reason": "the process that owns the terminal of an aletha drive tty session, started by tty-start.ts and copied into the npm package (tools/package.mjs)"
+    },
+    {
       "glob": "tools/ci/evidence-comment.mjs",
       "kind": "script",
       "reason": "run by the evidence comment job of .github/workflows/gate.yml"

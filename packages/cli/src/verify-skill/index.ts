@@ -18,6 +18,8 @@ export { runEnvironment } from "./run.ts";
 // What the post-merge run of the factory drives.
 export { verifyRun } from "./run-command.ts";
 export { verifiedFeatures } from "./verified.ts";
+// What `drive tty` identifies the processes of a terminal with.
+export { processTable } from "./ps.ts";
 
 /** `aletha verify …`: checks and runs a generated `verify-<app>` skill (V-1). */
 export function verifyCommand(): Command {

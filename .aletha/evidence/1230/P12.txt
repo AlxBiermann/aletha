@@ -1,0 +1,4 @@
+fixtures/verify-generated/cli-tui/verify-reference-cli/features/keep-a-list.md:6 status verified without a recorded passing run of these files (changed since the recorded run: app.mjs); run aletha verify drive keep-a-list --record
+fixtures/verify-generated/cli-tui/verify-reference-cli/features/remove-a-todo.md:6 status verified without a recorded passing run of these files (changed since the recorded run: app.mjs); run aletha verify drive remove-a-todo --record
+fixtures/verify-generated/cli-tui/verify-reference-cli/features/tick-off-full-screen.md:7 status verified without a recorded passing run of these files (changed since the recorded run: app.mjs); run aletha verify drive tick-off-full-screen --record
+verify lint: 3 finding(s) in verify-reference-cli

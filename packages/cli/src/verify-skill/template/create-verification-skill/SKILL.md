@@ -31,7 +31,7 @@ does not see them. Then:
   Use that path wherever a step below names `.agents/skills/verify-<app>`. `aletha verify list`,
   `doctor` and `drive` find the skill there by themselves and still launch the app in the
   repository.
-- Nothing is committed: skip step 4.6 and the `.gitignore` change `references/web.md` asks for,
+- Nothing is committed: skip step 4.6 and the `.gitignore` change the surface's reference asks for,
   and change no file of the repository for the skill.
 - A map's `covers` globs are paths of the repository, as always.
 
@@ -66,7 +66,7 @@ the repository cannot show (a credential, which of two apps matters), and ask ev
   the docs. Existing end-to-end tests are the best source of real flows and stable handles.
 
 **Stop here if the checkout does not build or start as it is.** Run the install and the build the
-interview found once, in the checkout. On a surface `aletha drive web` drives, the start is tried
+interview found once, in the checkout. On a surface `aletha drive` drives, the start is tried
 by the first drive (step 3), through the runner, which stops it again: never start the app
 yourself in the background. A surface without a driver you start once in the foreground and stop
 as its docs say. When the install or the build fails, or the start block of the first drive shows
@@ -80,13 +80,16 @@ which holds whatever files the folder contains:
 
 - `references/web.md` for every surface `aletha drive web` drives: a web UI, and a desktop app
   built on Chromium once a session is attached to it.
-- `references/no-driver.md` for a surface it cannot drive, such as a terminal UI or a mobile app.
+- `references/http.md` for an HTTP API, a surface without a page: its requests, and the database
+  state they leave.
+- `references/tty.md` when the product is a command: a command line or a terminal UI.
+- `references/no-driver.md` for a surface none of these drives, such as a mobile app.
 - `references/python.md` in addition, when the repository's root holds a `pyproject.toml`: how a
   Python environment is installed, checked by `doctor` and started, and why a route the server
   answers by itself is a feature too.
 - `references/<framework>.md` in addition, when the folder holds one for the framework the
   interview found. The file is named after the framework in lower case; list the folder to see
-  which exist. It holds only what differs for that framework; without one, the two above are all
+  which exist. It holds only what differs for that framework; without one, the files above are all
   there is. How a session is attached to a desktop app is written only in its framework's
   reference: while the folder holds none for it, that app is a surface without a driver.
 
@@ -145,7 +148,8 @@ The body has exactly these six sections, in this order, none empty:
   file: a run record binds only `app.mjs`, the driver and the map, so a change elsewhere would
   leave the record current. The skill has no `scripts/` folder and no manifest of its own.
 
-**`app.mjs`.** It exports two functions; both get the runner's `ctx`.
+**`app.mjs`.** It exports these two functions, which get the runner's `ctx`, and whatever helpers
+the drivers import from it.
 
 - `doctor(ctx)` answers "is this checkout worth driving?" and only reads: dependencies installed,
   the build there and not older than its inputs, required files and configuration in place. The
@@ -155,9 +159,10 @@ The body has exactly these six sections, in this order, none empty:
   the check of the install. For each missing piece it calls
   `ctx.fail("<what is missing>; <the command that fixes it>")`. It installs nothing, builds
   nothing and starts nothing.
-- `launch(ctx)` brings the app to a usable state and resolves to `{ url, stop }`. When the app
-  keeps data or a browser profile, give it an empty directory from `await ctx.tempDir()`, which
-  the runner removes after the run; an app that keeps none needs none. Run migrations and seed
+- `launch(ctx)` brings the app to a usable state and resolves to `{ url, stop }`, `url` null for an
+  app without an address, such as a command. When the app keeps data or a browser profile, give it
+  an empty directory from `await ctx.tempDir()`, which the runner removes after the run; an app
+  that keeps none needs none. Run migrations and seed
   commands with `ctx.run`; start every server with `ctx.start(command, args, { cwd, env, ready, timeout })`.
   `cwd` is the app's root unless you set it, and must be a folder inside it. `ready` is a regular
   expression tried on each line of standard output and standard error, a trailing carriage
@@ -211,7 +216,9 @@ export async function launch(ctx) {
 The `--` of `npm run seed -- --data` is npm's; pnpm takes options without it and hands a `--` on
 to the script (measured with pnpm 11.25 on `vite preview`: `pnpm run preview -- --port 0` ran
 `vite preview -- --port 0`, which ignored the port; `npm run preview --port 0` ran
-`vite preview 0`).
+`vite preview 0`). `pnpm run` also installs first when it finds the install missing or outdated,
+which wrote a `node_modules` into a checkout whose package has no dependency; `pnpm
+--config.verify-deps-before-run=false run <script>` does not, and `doctor` names what is missing.
 
 **`features/README.md`** is finished as the skeleton wrote it. It holds the format of a feature
 map and how to add a feature. Never add a table or a line per feature: the folder is the list,
@@ -224,8 +231,9 @@ configuration. Notes that help the next agent go into the six sections or into a
 
 ## 3. Seed the feature map
 
-Pick the three to five features a user of this app could not do without. Each one is two files
-with the same id (kebab-case): the map `features/<id>.md` and the driver `drivers/<id>.mjs`.
+Pick the three to five features a user of this app could not do without, fewer when it has fewer.
+Each one is two files with the same id (kebab-case): the map `features/<id>.md` and the driver
+`drivers/<id>.mjs`.
 
 **The map** describes the feature from the user's point of view; its format is in
 `features/README.md`. Frontmatter: `covers` (globs of the source files that implement the
@@ -247,16 +255,19 @@ by throwing. `ctx.fail` does not return, in a driver as in `doctor` and `launch`
 it runs. A driver never prints a verdict and never catches a failed expectation: the runner
 records every failure when it happens and decides alone. `ctx.aletha(args, expect)` runs the CLI and
 `ctx.run(command, args, expect)` any other command, both in the app's root; `expect` is
-`{ label, exit, includes, excludes }`, and each call prints its command and output into the run's
-transcript. `ctx.session` is the name of the run's driver session. The reference for the surface
-shows a complete driver.
+`{ label, exit, includes, excludes }`, each call resolves to `{ code, out }`, and prints its command
+and output into the run's transcript. The whole `ctx` works in a driver as in `doctor` and `launch`:
+a journey over a restart is `await app.stop()`, then a second `ctx.start` on the same data.
+`ctx.session` is the name of the run's driver session. The reference for the surface shows a
+complete driver.
 
-On a surface `aletha drive web` drives, explore the app through the runner, never by starting it
+On a surface `aletha drive` drives, explore the app through the runner, never by starting it
 yourself: once the lint is clean (step 2), give the first feature a driver that only opens the
-page (or attaches) and takes a snapshot, and run `aletha verify drive <feature>` without
-`--record`. The transcript holds the snapshot (the address shows as `<url>`), and the runner
-stops the app (measured on a Vite app: no process of it was left). Grow the driver from there; a
-call a reference says to run by hand (a `style`, a `metrics`) goes into it the same way.
+page (or attaches) and takes a snapshot, sends one request, or starts the command and prints its
+screen, and run `aletha verify drive <feature>` without `--record`. The transcript holds what the
+call printed (the address shows as `<url>`), and the runner stops the app (measured on a Vite app:
+no process of it was left). Grow the driver from there; a call a reference says to run by hand (a
+`style`, a `metrics`) goes into it the same way.
 
 What a good driver does:
 
@@ -330,7 +341,7 @@ app itself is at fault, keep the failing feature as a draft and describe the fau
 5. `aletha verify lint .agents/skills/verify-<app> --require-verified`. It passes once one
    feature has a recorded passing run of the files as they are now.
 6. Commit the skill folder with its run records `features/*.run.json`, the `.gitignore` change
-   `references/web.md` asks for, and this generator's folder
+   the surface's reference asks for, and this generator's folder
    `.agents/skills/create-verification-skill/`: both skills are files of the repository. In local
    mode commit nothing.
 

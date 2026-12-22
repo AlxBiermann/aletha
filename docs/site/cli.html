@@ -186,7 +186,8 @@
             <dt><code>cleanup</code></dt>
             <dd>
               <p>
-                Stops processes, browser sessions and temp folders that killed runs left behind.
+                Stops processes, closes browser, HTTP and terminal sessions, and removes temp
+                folders that killed runs left behind.
               </p>
               <p>Options: <code>--dry-run</code>.</p>
             </dd>
@@ -256,6 +257,104 @@
 <span class="prompt">$</span> aletha drive web snapshot
 <span class="prompt">$</span> aletha drive web screenshot --name start
 <span class="prompt">$</span> aletha drive web close</code></pre>
+
+          <h3><code>aletha drive http</code></h3>
+          <p>
+            Sends requests to an app on this machine and judges the answers. It takes
+            <code>--session</code> and <code>--out</code> as <code>drive web</code> does.
+          </p>
+          <dl class="terms">
+            <dt><code>&lt;METHOD&gt; &lt;url&gt;</code></dt>
+            <dd>
+              <p>
+                Sends one request, prints status, headers and body, and exits 1 with one line for
+                each expectation that does not hold.
+              </p>
+              <p>
+                Options: <code>--header</code>, <code>--body</code>, <code>--body-file</code>;
+                <code>--expect-status</code>, <code>--expect-header</code>,
+                <code>--expect-json &lt;pointer&gt;=&lt;json&gt;</code>;
+                <code>--save &lt;name&gt;=&lt;pointer&gt;</code> keeps a value that later calls
+                write as <code>%{name}</code>, <code>--save-secret</code> keeps it out of the
+                output; <code>--secret-header</code>, <code>--no-redirect</code>,
+                <code>--allow-origin</code>, <code>--timeout</code> (default 30 s).
+              </p>
+            </dd>
+            <dt><code>close</code></dt>
+            <dd><p>Forgets the session's cookies and saved values.</p></dd>
+          </dl>
+
+          <h3><code>aletha drive db</code></h3>
+          <p>
+            Reads the state a request left in a SQLite or PostgreSQL database. The database engine
+            refuses every write. Use test data, never production.
+          </p>
+          <dl class="terms">
+            <dt><code>query &lt;select&gt;</code></dt>
+            <dd>
+              <p>Prints the rows as JSON.</p>
+              <p>
+                Options: <code>--sqlite &lt;file&gt;</code>, or
+                <code>--postgres-env &lt;NAME&gt;</code> for the variable that holds the URL (needs
+                <code>psql</code>); <code>--allow-host</code>, <code>--param</code>,
+                <code>--expect</code>, <code>--expect-rows</code>.
+              </p>
+            </dd>
+            <dt><code>snapshot &lt;name&gt;</code>, <code>diff &lt;name&gt;</code></dt>
+            <dd>
+              <p>Keep the rows of tables, then print the rows added, removed and changed since.</p>
+              <p>Options: <code>snapshot --table &lt;name&gt;</code>, repeatable.</p>
+            </dd>
+          </dl>
+          <p>Example, against an app on an example port:</p>
+          <pre
+            class="term-block"
+          ><code><span class="prompt">$</span> aletha drive db snapshot before --table todos --sqlite app.db
+<span class="prompt">$</span> aletha drive http POST http://localhost:3000/todos --body '{"title":"Buy milk"}' --expect-status 201
+<span class="prompt">$</span> aletha drive db diff before</code></pre>
+
+          <h3><code>aletha drive tty</code></h3>
+          <p>
+            Runs a command in a terminal of its own, types into it and reads its visible screen. It
+            needs the system's <code>script</code> command (macOS, or util-linux on Linux) and
+            <code>@xterm/headless</code> in the project; Windows is not supported.
+          </p>
+          <dl class="terms">
+            <dt><code>start -- &lt;command&gt;</code></dt>
+            <dd>
+              <p>Starts the command.</p>
+              <p>Options: <code>--cols</code> (default 80), <code>--rows</code> (default 24).</p>
+            </dd>
+            <dt>
+              <code>send &lt;text&gt;</code>, <code>press &lt;key&gt;</code>,
+              <code>resize &lt;cols&gt; &lt;rows&gt;</code>
+            </dt>
+            <dd>
+              <p>Type text, press a key such as <code>Enter</code>, or change the size.</p>
+            </dd>
+            <dt><code>wait &lt;regex&gt;</code>, <code>screen</code>, <code>exit-code</code></dt>
+            <dd>
+              <p>
+                Wait until the screen matches, print it, or wait for the end and print the exit
+                code.
+              </p>
+              <p>
+                Options: <code>--timeout</code> (default 30 s) for <code>wait</code> and
+                <code>exit-code</code>; <code>--expect</code> for <code>screen</code> and
+                <code>exit-code</code>.
+              </p>
+            </dd>
+            <dt><code>close</code></dt>
+            <dd><p>Ends the command and every process of its terminal.</p></dd>
+          </dl>
+          <p>Example:</p>
+          <pre
+            class="term-block"
+          ><code><span class="prompt">$</span> aletha drive tty start -- npm run setup
+<span class="prompt">$</span> aletha drive tty wait 'Project name'
+<span class="prompt">$</span> aletha drive tty send demo
+<span class="prompt">$</span> aletha drive tty press Enter
+<span class="prompt">$</span> aletha drive tty close</code></pre>
 
           <h3><code>aletha map</code></h3>
           <p>

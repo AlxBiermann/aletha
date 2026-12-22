@@ -1,0 +1,17 @@
+{
+  "name": "aletha-reference-cli",
+  "description": "Aletha reference CLI: a todo list for the terminal",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.25.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "bin": {
+    "todo": "todo.mjs"
+  },
+  "scripts": {
+    "todo": "node todo.mjs",
+    "smoke": "node smoke.mjs"
+  }
+}

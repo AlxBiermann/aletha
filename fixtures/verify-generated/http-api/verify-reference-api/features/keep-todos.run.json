@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "feature": "keep-todos",
+  "verdict": "ok",
+  "date": "2026-12-22",
+  "aletha": "0.1.0",
+  "files": {
+    "app.mjs": "fd00ac257d1381f6aa12dfc7e5ea54474abaf0697d7a27d22fee4b2cc0f10e9f",
+    "drivers/keep-todos.mjs": "04775be7b481405e558ea2ceca004e2b128c4e628f23b6fbb324c9bedc60d049",
+    "features/keep-todos.md": "254abd97f47784099281c4349fb07b0476cb7c0614c5819894c56a5135319270"
+  }
+}

@@ -7,7 +7,8 @@
 // neither package has a dependency; the plugin names `eslint` as its peer. Next to the CLI bundle
 // lie the data folders the CLI reads relative to its own module
 // (`packages/cli/src/verify-skill/template/` as `template/`: `verify new`, the generator install of
-// `init`; `packages/cli/src/rules/ast-grep/` as `ast-grep/`: `aletha rules`). Each package holds
+// `init`; `packages/cli/src/rules/ast-grep/` as `ast-grep/`: `aletha rules`), and the script it
+// starts, `tty-holder.mjs` (`aletha drive tty`). Each package holds
 // the repo's `README.md`, `LICENSE` and `NOTICE`, and a `package.json` naming exactly its entries.
 // A failed build writes nothing; an existing package folder is refused, never overwritten.
 import {
@@ -36,10 +37,12 @@ export const PLUGIN_MAIN = "index.mjs";
 const TEMPLATE = "packages/cli/src/verify-skill/template";
 /** Repo-relative folder of Aletha's own ast-grep rules, copied into the CLI package as `ast-grep/`. */
 const RULES = "packages/cli/src/rules/ast-grep";
+/** The script that owns the terminal of an `aletha drive tty` session, copied beside the bundle. */
+const HOLDER = "tty-holder.mjs";
 /** Repo-relative files copied into each package as they are. */
 const DOCS = ["README.md", "LICENSE", "NOTICE"];
 /** The CLI package's `files`: every entry but `package.json`, which npm always packs. */
-export const FILES = [BIN, "template", "ast-grep", ...DOCS];
+export const FILES = [BIN, HOLDER, "template", "ast-grep", ...DOCS];
 /** The plugin package's `files`, likewise. */
 export const PLUGIN_FILES = [PLUGIN_MAIN, ...DOCS];
 const REPOSITORY = "https://github.com/AlxBiermann/aletha";
@@ -90,7 +93,7 @@ export function pluginManifest(version) {
   };
 }
 
-/** The packages: folder name, bundle file and its mode, promote build, manifest, data folders. */
+/** The packages: folder name, bundle file and its mode, promote build, manifest, what is copied. */
 const PACKAGES = [
   {
     name: PACKAGE,
@@ -98,9 +101,10 @@ const PACKAGES = [
     mode: 0o755,
     build: CLI_BUNDLE,
     manifest,
-    folders: [
+    copies: [
       { from: TEMPLATE, to: "template" },
       { from: RULES, to: "ast-grep" },
+      { from: `packages/cli/src/verify/${HOLDER}`, to: HOLDER },
     ],
   },
   {
@@ -109,7 +113,7 @@ const PACKAGES = [
     build: PLUGIN_BUILD,
     manifest: pluginManifest,
     mode: 0o644,
-    folders: [],
+    copies: [],
   },
 ];
 
@@ -138,7 +142,7 @@ function buildAll(root) {
 function writeOne(dir, pkg, version, root) {
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, pkg.file), pkg.bytes, { mode: pkg.mode });
-  for (const { from, to } of pkg.folders) {
+  for (const { from, to } of pkg.copies) {
     cpSync(join(root, from), join(dir, to), {
       recursive: true,
       filter: (source) => !basename(source).startsWith("."),

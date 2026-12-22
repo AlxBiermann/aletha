@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "feature": "refused-requests",
+  "verdict": "ok",
+  "date": "2026-12-22",
+  "aletha": "0.1.0",
+  "files": {
+    "app.mjs": "fd00ac257d1381f6aa12dfc7e5ea54474abaf0697d7a27d22fee4b2cc0f10e9f",
+    "drivers/refused-requests.mjs": "79ec458f03f1001c8d972b235c06d3f462723d29bcfa4c096c070718c685fbab",
+    "features/refused-requests.md": "083c0d9ba32536564c8023c2f2863e547416c01de1609df950dbceff7dd147ab"
+  }
+}

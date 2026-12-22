@@ -103,7 +103,7 @@ function closeSessions(
     const closed = closeSessionNow(options.cli, session, options.env);
     if (closed.state === "failed") {
       kept.add(dir);
-      const by = `aletha drive web close --session ${session.name}`;
+      const by = `aletha drive ${closed.driver} close --session ${session.name}`;
       lines.push(
         `could not close ${named} (${closed.reason}); kept ${dir} for the next cleanup; or close it in ${session.cwd}: ${by}`,
       );
@@ -115,7 +115,7 @@ function closeSessions(
 }
 
 /**
- * Stops the recorded process groups, closes the recorded browser sessions and removes the temp
+ * Stops the recorded process groups, closes the recorded driver sessions and removes the temp
  * dirs that earlier runs of `skill` left behind (`verifyCleanupPlan`), or with `dryRun` only
  * lists them. A dir whose session could not be closed stays, so the next cleanup tries again.
  */
@@ -181,7 +181,7 @@ function cleanup(options: TargetOptions & { dryRun?: boolean }): number {
 export function cleanupCommand(): Command {
   const command = new Command("cleanup")
     .description(
-      "stop the process groups, close the browser session and remove the temp dirs that killed runs of a verify skill left behind, only those whose owner process is gone",
+      "stop the process groups, close the driver sessions and remove the temp dirs that killed runs of a verify skill left behind, only those whose owner process is gone",
     )
     .option("--dry-run", "list what would be stopped, closed and removed; change nothing");
   return targetOptions(command).action((options: TargetOptions & { dryRun?: boolean }) => {
