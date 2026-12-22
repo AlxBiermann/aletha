@@ -50,4 +50,10 @@ automations invalid: .aletha/automations.json
 exit 1
 ok
 
+## a named file that is not there is a refusal, not off
+$ aletha factory check automation.json   (cwd: temp copy)
+factory check: no file automation.json
+exit 1
+ok
+
 drive factory-check: ok

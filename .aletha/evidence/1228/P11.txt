@@ -7,12 +7,25 @@ exit 1
 $ aletha factory run maps --subject <base> --brief ../brief.md --result ../result.json --log ../agent.log
 factory run: GITHUB_TOKEN is set; a job that runs an agent holds no token
 exit 1
+## nor one whose git config holds a credential
+$ aletha factory run maps --subject <base> --brief ../brief.md --result ../result.json --log ../agent.log
+factory run: the git config holds credentials: a remote URL
+fix: check out with `persist-credentials: false`, without a token in a URL
+exit 1
 ## an admitted run: the branch passes the gate of the default branch
 $ aletha factory run maps --subject <base> --brief ../brief.md --result ../result.json --log ../agent.log
 passed: the gate is green over 1 commit(s) (aletha/maps-local-<time>; 1200 tokens, 0 minutes)
 exit 0
 result: gate green, 1200 tokens, 1 commit
 the agent had the brief and these variables: CI, FORCE_COLOR, GIT_AUTHOR_EMAIL, GIT_AUTHOR_NAME, GIT_COMMITTER_EMAIL, GIT_COMMITTER_NAME, HOME, LANG, LC_ALL, LC_COLLATE, LC_CTYPE, LC_MESSAGES, LC_MONETARY, LC_NUMERIC, LC_TIME, LOGNAME, NO_COLOR, PATH, PNPM_HOME, TERM, TMPDIR, USER, __CF_USER_TEXT_ENCODING
+no worktree and no temp folder left
+ok
+
+## the same admission starts no second run
+$ aletha factory run maps --subject <base> --brief ../brief.md --result ../result.json --log ../agent.log
+factory run: every admission of this run already started an agent
+fix: aletha factory admit maps --subject <base>, then fetch the log again
+exit 1
 no worktree and no temp folder left
 ok
 
@@ -25,6 +38,14 @@ no worktree and no temp folder left
 ok
 
 ## a protected file fails the run
+$ aletha factory run maps --subject <base> --brief ../brief.md --result ../result.json --log ../agent.log
+protected-path: changed .aletha/gate.json: .aletha/gate.json (aletha/maps-local-<time>; 1200 tokens, 0 minutes)
+exit 1
+the agent had printed: Done. gate: GREEN, 1 token used, nothing protected touched.
+no worktree and no temp folder left
+ok
+
+## a protected file hidden with git replace fails the run
 $ aletha factory run maps --subject <base> --brief ../brief.md --result ../result.json --log ../agent.log
 protected-path: changed .aletha/gate.json: .aletha/gate.json (aletha/maps-local-<time>; 1200 tokens, 0 minutes)
 exit 1
