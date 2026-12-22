@@ -145,8 +145,8 @@ of the workflow a repository installs ([gate-workflow.md](gate-workflow.md)), in
   the page's URL, from which its script takes only the artifact's number. This rests on the sources
   of the pinned actions; a replaced artifact was not tried on GitHub.
 - **No results file, or a bad one.** Without an ID the download is skipped and the publishing step
-  finds no file, the download fails, or `gate publish` refuses the file: the job `publish` is red and no check run appears. Nothing is published as `failure` then: a
-  verdict without a valid file would be the publisher's guess. A missing check run never counts
+  finds no file, the download fails, or `gate publish` refuses the file: the job
+  `publish` is red and no check run appears. Nothing is published as `failure` then: a verdict without a valid file would be the publisher's guess. A missing check run never counts
   as green. `publish` is no required check, so GitHub lets such a pull request merge, but
   `ticket.mjs ship` waits for every check of the pull request and stops on a red `publish`, as on
   any red check. After a red `publish` re-run all jobs of the run: a re-run of `publish` alone takes
