@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -212,6 +212,113 @@ describe("aletha ratchet check --base --admit-new-rules-if-changed", () => {
     });
   });
 
+  describe("reads :(glob)<pattern> as a glob", () => {
+    const GLOB = ":(glob)**/Cargo.toml";
+    const MEMBER = "crates/a/Cargo.toml";
+
+    /** `branch(THREE)` whose base also holds a root and a member manifest and `crates/a/lib.rs`. */
+    function workspace(): string {
+      const dir = branch(THREE);
+      git(dir, "switch", "-q", "main");
+      mkdirSync(join(dir, "crates/a"), { recursive: true });
+      const files = ["Cargo.toml", MEMBER, "crates/a/lib.rs"];
+      for (const file of files) writeFileSync(join(dir, file), "old\n");
+      git(dir, "add", ...files);
+      git(dir, "commit", "-qm", "a workspace", "--", ...files);
+      git(dir, "update-ref", BASE, "HEAD");
+      git(dir, "switch", "-q", "feature");
+      git(dir, "merge", "-q", "--ff-only", "main");
+      return dir;
+    }
+
+    const edit = (dir: string, file: string) => {
+      writeFileSync(join(dir, file), "new\n");
+    };
+
+    it.each<[string, (dir: string) => void]>([
+      [
+        "a committed edit of a member's manifest",
+        (dir) => {
+          edit(dir, MEMBER);
+          git(dir, "commit", "-qm", "member lints", "--", MEMBER);
+        },
+      ],
+      [
+        "a staged edit of a member's manifest",
+        (dir) => {
+          edit(dir, MEMBER);
+          git(dir, "add", MEMBER);
+        },
+      ],
+      [
+        "an edit of a member's manifest in the working tree",
+        (dir) => {
+          edit(dir, MEMBER);
+        },
+      ],
+      [
+        "an untracked manifest of a new member",
+        (dir) => {
+          mkdirSync(join(dir, "crates/b"));
+          edit(dir, "crates/b/Cargo.toml");
+        },
+      ],
+      [
+        "a deleted member's manifest",
+        (dir) => {
+          rmSync(join(dir, MEMBER));
+        },
+      ],
+      [
+        "an edit of the root manifest",
+        (dir) => {
+          edit(dir, "Cargo.toml");
+        },
+      ],
+    ])("a glob admits on %s", (_, change) => {
+      const dir = workspace();
+      change(dir);
+      expect(ifChanged(dir, THREE, GLOB)).toEqual({ code: 0, out: ADMITTED(GLOB) });
+    });
+
+    it("a glob does not admit on another file's change, nor does its text without the prefix", () => {
+      const dir = workspace();
+      edit(dir, "crates/a/lib.rs");
+      expect(ifChanged(dir, THREE, GLOB)).toEqual({ code: 1, out: NOT_ADMITTED(GLOB) });
+      edit(dir, MEMBER);
+      expect(ifChanged(dir, THREE, "**/Cargo.toml")).toEqual({
+        code: 1,
+        out: NOT_ADMITTED("**/Cargo.toml"),
+      });
+    });
+
+    it("a glob is matched below the working directory", () => {
+      const dir = workspace();
+      mkdirSync(join(dir, "sub"));
+      const reports = ["--eslint-json", `../${THREE}`, "--baseline", `../${BASELINE}`];
+      const check = ["ratchet", "check", ...reports, "--base", BASE, IF_CHANGED, GLOB];
+      edit(dir, MEMBER);
+      expect(runCli(check, { cwd: join(dir, "sub"), env: ENV }).status).toBe(1);
+      edit(dir, "sub/Cargo.toml");
+      expect(runCli(check, { cwd: join(dir, "sub"), env: ENV }).status).toBe(0);
+    });
+
+    it("refuses a glob for everything or outside the working directory, and other pathspec magic", () => {
+      const dir = workspace();
+      edit(dir, MEMBER);
+      const refused = [
+        ...[":(glob)", ":(glob)**", ":(glob)**/*", ":(glob)*/[a-z]*", ":(glob)/Cargo.toml"],
+        ...[":(glob)../**/Cargo.toml", ":(glob)a/../../Cargo.toml", ":(glob)crates/"],
+        ...[":(top)Cargo.toml", ":(glob,icase)**/cargo.toml", ":!Cargo.lock", ":/Cargo.toml"],
+      ];
+      const { code, out } = ifChanged(dir, THREE, GLOB, ...refused);
+      expect(code).toBe(1);
+      expect(out.trimEnd().split("\n").slice(1)).toEqual(
+        refused.map((path) => `  ${JSON.stringify(path)}`),
+      );
+    });
+  });
+
   it("refuses --admit-new-rules-if-changed without --base, next to an option it excludes, and with a path outside or at the working directory", () => {
     const dir = branch(THREE);
     const clash = (option: string, why: string) => ({
@@ -235,7 +342,7 @@ describe("aletha ratchet check --base --admit-new-rules-if-changed", () => {
     expect(ratchet(dir, THREE, "--base", BASE, ...paths)).toEqual({
       code: 1,
       out:
-        `ratchet check: ${IF_CHANGED}: path(s) empty, starting with -, absolute, the working directory itself or outside it; list paths below it\n` +
+        `ratchet check: ${IF_CHANGED}: path(s) empty, starting with -, absolute, the working directory itself or outside it; list paths below it, or globs as :(glob)<pattern>, the only pathspec magic taken\n` +
         '  "/etc/passwd"\n  "../x"\n  "a/../../x"\n  "."\n  "-x"\n',
     });
   });

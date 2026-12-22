@@ -14,12 +14,14 @@ import { GATE_CONFIG_PATH } from "./gate-config.ts";
 import { PACKAGE_MANAGERS } from "./init-detect.ts";
 import { RATCHET_ESLINT_CONFIG_PATH } from "./init-gate.ts";
 import { LINT_PRESET_ROWS } from "./lint-preset-rows.ts";
+import { matchingFiles } from "./policy-paths.ts";
 
 export const UPGRADE_PATH = ".aletha/ratchet-upgrade.json";
 export const UPGRADE_MAX_BYTES = 4 * 1024 * 1024;
 
-// The gate's admission folder is not a wildcard here. Only the exact files the presets use.
-const paths = new Set([
+// The gate's admission folder is not a wildcard here: only the exact files the presets use, and
+// the files a preset names by a glob (every `Cargo.toml`).
+const pins = [
   RATCHET_ESLINT_CONFIG_PATH,
   "package.json",
   ...Object.values(PACKAGE_MANAGERS).flatMap(({ lockfiles }) => lockfiles),
@@ -28,16 +30,25 @@ const paths = new Set([
     ...step.admission,
     ...(also?.step.admission ?? []),
   ]),
-]);
+];
+const globs = pins.filter((path) => path.includes("*"));
+const paths = new Set(pins.filter((path) => !path.includes("*")));
 
 // A preset can pin a plugin in the gate itself. Reviewing the gate is never a config-only upgrade.
 paths.delete(GATE_CONFIG_PATH);
+
+/** A glob's file as git names it: no empty, `.` or `..` segment. */
+function isPin(path: string): boolean {
+  if (paths.has(path)) return true;
+  const named = path.split("/").every((segment) => !/^\.{0,2}$/.test(segment));
+  return named && matchingFiles([path], globs).length > 0;
+}
 
 const oid = z
   .string()
   .regex(/^(?!0+$)[0-9a-f]{40}(?:[0-9a-f]{24})?$/, "expected a full Git object id");
 const change = z.strictObject({
-  path: z.string().refine((path) => paths.has(path), "not a ratchet config or linter pin"),
+  path: z.string().refine(isPin, "not a ratchet config or linter pin"),
   blob: oid,
 });
 const proposal = z.strictObject({

@@ -7,6 +7,7 @@
 import { parseBaseline } from "./baseline.ts";
 import { CORRECTIONS_PATH, isReservedClass, parseCorrectionQueue } from "./correction.ts";
 import { GATE_CONFIG_PATH, parseGateConfig } from "./gate-config.ts";
+import type { RequiredChecks } from "./github-snapshot.ts";
 import { STOP_HOOK_HARNESSES, stopHookPath, stopHookWired } from "./init-hooks.ts";
 import type { StopHookHarness } from "./init-hooks.ts";
 import { noText, none, oneLine, readJson, readWith, treeOf } from "./repo-signals-files.ts";
@@ -39,6 +40,10 @@ export const SIGNAL_LIMITS: Readonly<Record<RepoSignal, string>> = {
   "enforced-classes":
     "does not show that the named check exists, that it runs, or that it fails on the cited mistake; the prefixes gate:, ci: and hook: are a naming convention and are not compared with .aletha/gate.json, the workflows or the hook files",
 };
+
+/** What `gate-workflows` does not show when a GitHub snapshot decided it. */
+const REQUIRED_CHECKS_LIMIT =
+  "does not show that the checks are still required since the snapshot was fetched (`--until` and `--ref` do not move it), or that one of them ever ran or passed";
 
 const BASELINE_PATH = ".aletha/baseline.json";
 
@@ -290,11 +295,11 @@ const DETAIL_MAX = 600;
  * A signal's result with its detail on one line of at most `DETAIL_MAX` characters; a cut never
  * leaves half a surrogate pair.
  */
-function finish({ value, detail }: SignalResult): SignalResult {
+function finish({ value, detail, ...rest }: SignalResult): SignalResult {
   const line = oneLine(detail);
-  if (line.length <= DETAIL_MAX) return { value, detail: line };
+  if (line.length <= DETAIL_MAX) return { value, detail: line, ...rest };
   const cut = line.slice(0, DETAIL_MAX - 1).replace(/[\ud800-\udbff]$/, "");
-  return { value, detail: `${cut}…` };
+  return { value, detail: `${cut}…`, ...rest };
 }
 
 /**
@@ -316,4 +321,58 @@ export function repoSignals(
     "gate-workflows": finish(gateWorkflows(tree)),
     "enforced-classes": finish(enforcedClasses(tree)),
   };
+}
+
+/** `"Delos" (ruleset)` per required check, each name once with every source that requires it. */
+function requiredNames({ checks }: RequiredChecks): string[] {
+  const sources = new Map<string, Set<string>>();
+  for (const { context, source } of checks) {
+    sources.set(context, (sources.get(context) ?? new Set()).add(source));
+  }
+  return [...sources].map(([name, from]) => `"${name}" (${[...from].join(", ")})`);
+}
+
+/** `gate-workflows` as the snapshot decides it, or the `files` result, saying why that decides. */
+function judgeRequired(
+  files: SignalResult,
+  required: RequiredChecks | null | undefined,
+): SignalResult {
+  const byFiles = (why: string) => ({
+    ...files,
+    detail: `judged by the workflow files alone, ${why}: ${files.detail}`,
+  });
+  if (required === null) return byFiles("no GitHub snapshot given");
+  if (required === undefined) return byFiles("the GitHub snapshot holds no required checks");
+  const branch = required.branch ?? "the default branch";
+  const names = requiredNames(required);
+  if (names.length > 0) {
+    const detail = `${branch} requires ${names.join(", ")}, says the GitHub snapshot`;
+    return { value: names.length, detail, limit: REQUIRED_CHECKS_LIMIT };
+  }
+  if (required.unread.length > 0) {
+    return byFiles(
+      `GitHub did not let the snapshot's token read the ${required.unread.join(" and ")} of ${branch}`,
+    );
+  }
+  const workflow = files.value > 0 ? "a gate workflow is there" : "a gate workflow is missing too";
+  return {
+    value: 0,
+    detail: `a required status check is missing: no ruleset and no branch protection of ${branch} requires one, says the GitHub snapshot; ${workflow}: ${files.detail}`,
+    limit: REQUIRED_CHECKS_LIMIT,
+  };
+}
+
+/**
+ * `signals` with `gate-workflows` judged on the checks the default branch requires, whatever
+ * reports them: `required` as a GitHub snapshot holds it, undefined for a snapshot without them,
+ * null without a snapshot. When GitHub said it, the number of required checks is the value, 0
+ * also beside a workflow file; when a part was unread and the rest requires none, or without that
+ * data, the workflow files decide as before. The detail says which of the two decided.
+ */
+export function withRequiredChecks(
+  signals: Readonly<Record<RepoSignal, SignalResult>>,
+  required: RequiredChecks | null | undefined,
+): Readonly<Record<RepoSignal, SignalResult>> {
+  const files = signals["gate-workflows"];
+  return { ...signals, "gate-workflows": finish(judgeRequired(files, required)) };
 }

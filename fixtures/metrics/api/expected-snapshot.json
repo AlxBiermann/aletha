@@ -3,6 +3,17 @@
   "repo": "acme/widgets",
   "since": "2026-11-01",
   "fetchedAt": "(any)",
+  "requiredChecks": {
+    "branch": "main",
+    "checks": [
+      { "context": ".github/workflows/scan.yml", "integrationId": null, "source": "ruleset" },
+      { "context": "Delos", "integrationId": 90210, "source": "ruleset" },
+      { "context": "docs", "integrationId": null, "source": "branch protection" },
+      { "context": "gate", "integrationId": 15368, "source": "branch protection" },
+      { "context": "gate", "integrationId": 15368, "source": "ruleset" }
+    ],
+    "unread": []
+  },
   "pulls": [
     {
       "number": 10,

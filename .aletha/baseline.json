@@ -79,7 +79,7 @@
       "max-lines": [1159]
     },
     "packages/cli/src/metrics/fetch.test.ts": {
-      "max-lines": [722]
+      "max-lines": [704]
     },
     "packages/cli/src/ratchet/ratchet.test.ts": {
       "max-lines": [1245]

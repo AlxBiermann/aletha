@@ -71,7 +71,7 @@ function registerCheck(ratchet: Command): void {
       )
       .option(
         "--admit-new-rules-if-changed <paths...>",
-        "with --base: act as --admit-new-rules when one of these paths (from the working directory) differs from the merge base of HEAD and <ref>, working tree included; otherwise admit nothing",
+        "with --base: act as --admit-new-rules when one of these paths (from the working directory; :(glob)<pattern>, quoted, for every file git matches) differs from the merge base of HEAD and <ref>, working tree included; otherwise admit nothing",
       )
       .option(
         "--reviewed-upgrade <mode>",

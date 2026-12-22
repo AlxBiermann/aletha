@@ -14,6 +14,8 @@ export interface SignalResult {
   readonly value: number;
   /** What was found, or the first thing that is missing or invalid, naming the file. */
   readonly detail: string;
+  /** What the value does not show, when that differs from the signal's `SIGNAL_LIMITS`. */
+  readonly limit?: string;
 }
 
 /** The caller's sha256 of a text, in lowercase hex: core imports no `node:` module. */

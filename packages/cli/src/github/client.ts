@@ -21,14 +21,19 @@ const MAX_RETRIES = 10;
  */
 const TRY_TIMEOUT_MS = 20_000;
 
-/** A refusal of the client or the token lookup: the lines to print, each naming the command. */
+/**
+ * A refusal of the client or the token lookup: the lines to print, each naming the command, and
+ * the status when GitHub answered with an error (null: no such answer).
+ */
 export class GithubFailure extends Error {
   readonly lines: readonly string[];
+  readonly status: number | null;
 
-  constructor(lines: readonly string[]) {
+  constructor(lines: readonly string[], status: number | null = null) {
     super(lines.join("\n"));
     this.name = "GithubFailure";
     this.lines = lines;
+    this.status = status;
   }
 }
 
@@ -376,8 +381,12 @@ export class GithubApi {
 
   /** Refuses an answer with `first`, then the access the caller needs on 401 and 403. */
   #refuseAnswer(response: Response, first: string): never {
-    const denied = response.status === 401 || response.status === 403;
-    return this.#refuse(first, ...(denied ? [this.#options.access] : []));
+    const { status } = response;
+    const lines = status === 401 || status === 403 ? [first, this.#options.access] : [first];
+    throw new GithubFailure(
+      lines.map((line) => `${this.#options.command}: ${line}`),
+      status,
+    );
   }
 
   /**

@@ -13,6 +13,7 @@ export { configureScratchGit, initScratchGit } from "../../../../fixtures/git/sc
 export * as consumerFixture from "./consumer-repo.ts";
 export * from "./workflow-data.ts";
 export * as gatePlanFixture from "./gate-plan-fixture.ts";
+export * as metricsApi from "./metrics-api-stub.ts";
 export { metricsHistory } from "./metrics-history.ts";
 export * as screenReplay from "./screen-replay-fixture.ts";
 export * as screenScore from "./screen-replay-score.ts";

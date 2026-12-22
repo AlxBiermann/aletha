@@ -22,11 +22,14 @@ the numbers stay reproducible offline and in proofs.
   `GET /repos/{o}/{r}/actions/runs?created=>=<since>T00:00:00Z&per_page=100` paged by the `Link`
   header, and when GitHub counts more than 1000 (its cap per query) one listing per UTC day from
   the fetch's own day back to `--since` (a single day above 1000 is refused, naming it);
-  `GET …/actions/runs/{id}/attempts/{k}` for every earlier attempt of a re-run; then
+  `GET …/actions/runs/{id}/attempts/{k}` for every earlier attempt of a re-run; three calls for the
+  checks the default branch requires (#648): `GET /repos/{o}/{r}` for its name,
+  `GET …/rules/branches/{branch}?per_page=100` (the rules of every active ruleset that applies,
+  organisation ones too, paged by `Link`) and `GET …/branches/{branch}` (classic protection); then
   `GET …/actions/runs/{id}/jobs?filter=all&per_page=100` (paged by `Link`) for every finished run
   (every attempt has a conclusion) without jobs yet, newest run first: one call per run, the bulk
   of a fetch. This repository on 2026-11-23, since 2026-11-17: 82 merged PRs and 398 runs, two
-  re-run: 1 + 4 + 2 = 7 calls before the jobs, 398 jobs calls, 405 in all. A first fetch over 30
+  re-run: 1 + 4 + 2 = 7 calls before the jobs, 398 jobs calls, 405 in all (three more since #648). A first fetch over 30
   days at about 70 runs a day (2100 runs, so one listing per day): about 5 GraphQL pages + 32
   listings + some 10 to 20 attempts + 2100 jobs calls, about 2150, more than the 1000 requests an
   hour the Actions `GITHUB_TOKEN` gets per repository (5000 for a user token): it takes three
@@ -56,7 +59,13 @@ the numbers stay reproducible offline and in proofs.
   next fetch into the same file reuses what it got and continues. A job listing that is not final
   (a job without a start or end, a job of an attempt the listing did not name) adds no jobs to
   that run at all; a job listed again with the same name, start and end (one a "re-run failed
-  jobs" attempt took over) is kept once, at its first attempt. Any other error of a jobs call (a
+  jobs" attempt took over) is kept once, at its first attempt. A rate limit on a call for the
+  required checks stops there alike: the snapshot is written without `requiredChecks`, no jobs call
+  follows, a line says `required checks not read; fetch again for them`, exit 0. A 5xx or no
+  answer there after the retries leaves the key out with the same line, and the jobs calls go on.
+  A 403 or 404 on
+  one of them is no error: GitHub hides a protection the token may not read, so the source is
+  recorded as `unread`. Any other error of a jobs call (a
   404 for a run deleted after it was listed, a 401, a 403 that is no rate limit) exits 1 and
   writes nothing, like every other call, so the calls made so far are spent for nothing.
 - **Server errors and no answer** (#576): the client of `metrics fetch` retries a GET or GraphQL
@@ -103,6 +112,7 @@ the numbers stay reproducible offline and in proofs.
   missing one and a wrong value are named by key path):
 
       { schema: 1, repo: "<owner>/<name>", since: "YYYY-MM-DD", fetchedAt: "<UTC instant>",
+        requiredChecks?: { branch, checks: [{ context, integrationId, source }], unread: [] },
         pulls: [{ number, headRefName, headSha, createdAt, mergedAt, mergeCommit, firstCommitAt }],
         runs: [{ id, workflow, event, headSha, headBranch, createdAt,
                  attempts: [{ attempt, conclusion, startedAt,
@@ -119,13 +129,22 @@ the numbers stay reproducible offline and in proofs.
   attempt has finished; a job's `startedAt` and `completedAt` are timestamps (a wrong one is
   named by its path, `runs.0.attempts.0.jobs.0.completedAt`). Schema 2 was not needed: no key
   changed meaning, and an old reader of schema 1 would refuse the new key rather than misread it.
+  `requiredChecks` is optional for the same reason and says what the default branch `branch`
+  required when the snapshot was fetched. `source` is `ruleset` or `branch protection`;
+  `integrationId` is the GitHub App that must report the check, null when any may; a ruleset that
+  requires a workflow counts as the check of the workflow's path. `unread` names each source GitHub
+  did not let the token read: `checks` empty means "none required" only when `unread` is empty too,
+  and the key's absence means the fetch did not get that far or is older. `branch` is null when the
+  repository itself could not be read. Rules that ask for something else than a check
+  (`code_scanning`, `required_deployments`) are not listed.
   Keys are written in this order with two-space indent, jobs by start, then end, then name, so two
   fetches of the same data differ only in `fetchedAt`; the file is written to a temp file and
   renamed. GitHub clears a run's `pull_requests` once the branch is deleted, so readers match runs
   to PRs by `headBranch`/`headSha` and the PR's `headRefName`/`headSha` and time range, never by
   that field.
 
-- **Personal data**: no logins, names or e-mail addresses are requested or stored. The file does
+- **Personal data**: no logins, names or e-mail addresses are requested or stored; of the branch and
+  its rules only the checks' names, sources and app ids are kept. The file does
   hold branch names, commit SHAs and when commits and runs happened, so by default it is written
   to `.aletha/.cache/metrics/github.json` at the repository root, which git ignores; share or
   commit it only on purpose.

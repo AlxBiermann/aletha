@@ -9,7 +9,7 @@ import { builtinChecks } from "./init-gate-builtins.ts";
 import type { InitialGateCheck } from "./init-gate-builtins.ts";
 import { buildCheckIssues, checkedSteps, lineIssues, refuse } from "./init-gate-validation.ts";
 import type { InitialBuildCheck, RatchetCommandLines } from "./init-gate-validation.ts";
-import { reportsFolder, stepIntoReports } from "./init-sarif-step.ts";
+import { admissionArgument, reportsFolder, stepIntoReports } from "./init-sarif-step.ts";
 import type { SarifStep } from "./init-sarif-step.ts";
 
 export type { InitialGateCheck } from "./init-gate-builtins.ts";
@@ -304,7 +304,7 @@ export function ratchetCommands(lines: RatchetCommandLines): RatchetCommands {
   const eslint = lines.eslint?.trim();
   const ratchet = `${lines.cli.trim()} ratchet`;
   const admitted = admissionPaths(eslint !== undefined, steps);
-  const admission = `--admit-new-rules-if-changed ${admitted.join(" ")}`;
+  const admission = `--admit-new-rules-if-changed ${admitted.map(admissionArgument).join(" ")}`;
   const check = ({ run, reports }: RatchetInput) =>
     `${run} && ${ratchet} check ${reports} --base ${DEFAULT_BASE} ${admission}`;
   const statics = steps.filter(({ phase }) => phase === "static");

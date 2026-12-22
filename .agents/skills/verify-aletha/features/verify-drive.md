@@ -68,6 +68,11 @@ status: verified
   pair in its Evidence section (#770).
 - The skill's code runs in a child process of its own process group with a minimal environment
   (no tokens); whatever it leaves running in that group is killed when it ends.
+- Since #591 that environment, for `doctor`, `drive` and `cleanup` alike, holds the caller's
+  `HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY` (either case), `NODE_EXTRA_CA_CERTS`, `SSL_CERT_FILE`,
+  `CURL_CA_BUNDLE`, `REQUESTS_CA_BUNDLE` and `GIT_SSL_CAINFO`, so an app driven in a sandbox can
+  reach what its proxy allows. A proxy URL with credentials is left out, and the output starts
+  with `verify drive: HTTPS_PROXY not passed on: …`, never with its value.
 - `ctx.start(command, args, { cwd, env, ready, timeout })` starts an app process in a process
   group of its own, recorded before the call returns, and resolves to `{ match, output, stop }`
   once a line of its output matches the RegExp `ready`. Its transcript blocks are
@@ -151,8 +156,17 @@ drive against the broken page prints
 `features/counter.md is a draft; removed features/counter.run.json`, the record is gone and
 `list` shows `counter\tdraft`.
 
+The first run after the refusals drives a copy whose driver opens no page, with a dummy token, a
+plain `HTTP_PROXY`, an `HTTPS_PROXY` with a password, `NO_PROXY` and `NODE_EXTRA_CA_CERTS` set: the
+driver and a command it runs must list `HTTP_PROXY NODE_EXTRA_CA_CERTS NO_PROXY` and no more, and
+the output must name `HTTPS_PROXY` without its password.
+
 ## Gotchas
 
+- With `HTTP_PROXY` set, `NO_PROXY` must name `127.0.0.1` and `localhost`: a client that obeys the
+  proxy sends calls to the app there too. Checked with a dead proxy: curl to the app and
+  a direct Playwright `connectOverCDP("http://127.0.0.1:…")` fail without it, while
+  `aletha drive web open` and `attach` work. The runner does not add it.
 - The session name is `<skill name>-<feature>-<8 hex>`, the hex from the real paths of the skill
   folder and the root (`runSession` in `run.ts`): the same for every run of one skill and root,
   another for another folder. Playwright 1.65.1 keys a session by its name and a hash of the
