@@ -195,6 +195,18 @@ describe("aletha drive tty: the session", () => {
     expect(ok(cwd, "close")).toBe("closed: session aletha was not open\n");
   });
 
+  it("ends itself and its command once nobody called it for the idle time", () => {
+    const cwd = folder();
+    const xterm = join(CLI, "node_modules/@xterm/headless/lib-headless/xterm-headless.mjs");
+    const command = ["sh", "-c", "echo $$ > pid; sleep 600"];
+    const spec = JSON.stringify({ command, cwd, xterm, cols: 80, rows: 24, idleMs: 1000 });
+    const holder = join(CLI, "src/verify/tty-holder.mjs");
+    const env = { ...process.env, SHELL: "/bin/sh" };
+    const run = spawnSync(process.execPath, [holder, spec], { cwd, env, encoding: "utf8" });
+    expect([run.status, run.stdout]).toEqual([0, '{"ok":true}\n']);
+    expect(alive(readFileSync(join(cwd, "pid"), "utf8").trim())).toBe("");
+  });
+
   it("closes a session of the same name before it starts a new one", () => {
     const cwd = folder();
     sh(cwd, "echo first; read x");
