@@ -5,7 +5,7 @@ next: aletha correct transcript --opt-in --session claude.json, then rm .aletha/
 correct session: 1 match(es) replaced; other secrets may be left: read the file
 exit 0
 
-{"schema":1,"harness":"claude","session":"27f4f79c-7a87-4424-9f55-51e12597530d","turns":[{"turn":1,"date":"2026-12-01","role":"human","text":"Add a retry to the upload."},{"turn":2,"date":"2026-12-01","role":"agent","text":"The upload retries three times.\n\nTests pass."},{"turn":3,"date":"2026-12-01","role":"human","text":"No, never retry a failed payment."},{"turn":4,"date":"2026-12-01","role":"agent","text":"Payments are left out now."},{"turn":5,"date":"2026-12-01","role":"human","text":"Thanks, the key is [redacted] for the test."}]}
+{"schema":1,"harness":"claude","session":"f237e2dc-7610-46b9-992e-8196894e564c","turns":[{"turn":1,"date":"2026-12-01","role":"human","text":"Add a retry to the upload."},{"turn":2,"date":"2026-12-01","role":"agent","text":"The upload retries three times.\n\nTests pass."},{"turn":3,"date":"2026-12-01","role":"human","text":"No, never retry a failed payment."},{"turn":4,"date":"2026-12-01","role":"agent","text":"Payments are left out now."},{"turn":5,"date":"2026-12-01","role":"human","text":"Thanks, the key is [redacted] for the test."}]}
 ok: accepted by the session parser, chmod 600
 
 ## a file is never replaced
@@ -20,7 +20,7 @@ correct session: 4 turn(s), 2 of them yours, written to .aletha/.cache/correctio
 next: aletha correct transcript --opt-in --session omp.json, then rm .aletha/.cache/corrections/omp.json
 exit 0
 
-{"schema":1,"harness":"omp","session":"505349bb-c56d-4f98-8586-050f7bc47c1f","turns":[{"turn":1,"date":"2026-12-02","role":"human","text":"Rename the flag to --quiet."},{"turn":2,"date":"2026-12-02","role":"agent","text":"Renamed in four files."},{"turn":3,"date":"2026-12-02","role":"human","text":"You missed the docs again."},{"turn":4,"date":"2026-12-02","role":"agent","text":"The docs are renamed too."}]}
+{"schema":1,"harness":"omp","session":"ce0759eb-af19-4122-8d19-2afd64eb70db","turns":[{"turn":1,"date":"2026-12-02","role":"human","text":"Rename the flag to --quiet."},{"turn":2,"date":"2026-12-02","role":"agent","text":"Renamed in four files."},{"turn":3,"date":"2026-12-02","role":"human","text":"You missed the docs again."},{"turn":4,"date":"2026-12-02","role":"agent","text":"The docs are renamed too."}]}
 ok: accepted by the session parser, chmod 600
 
 ## a file is never replaced
@@ -35,7 +35,7 @@ correct session: 4 turn(s), 2 of them yours, written to .aletha/.cache/correctio
 next: aletha correct transcript --opt-in --session codex.json, then rm .aletha/.cache/corrections/codex.json
 exit 0
 
-{"schema":1,"harness":"codex","session":"8fb50d54-9291-441b-a6a8-3f1a8c5fb94c","turns":[{"turn":1,"date":"2026-12-03","role":"human","text":"Sort the list by date."},{"turn":2,"date":"2026-12-03","role":"agent","text":"The list is sorted by date."},{"turn":3,"date":"2026-12-03","role":"human","text":"Newest first, as I said."},{"turn":4,"date":"2026-12-03","role":"agent","text":"Newest first now."}]}
+{"schema":1,"harness":"codex","session":"14544f88-489a-4ab6-bdd7-ef0174b3ecda","turns":[{"turn":1,"date":"2026-12-03","role":"human","text":"Sort the list by date."},{"turn":2,"date":"2026-12-03","role":"agent","text":"The list is sorted by date."},{"turn":3,"date":"2026-12-03","role":"human","text":"Newest first, as I said."},{"turn":4,"date":"2026-12-03","role":"agent","text":"Newest first now."}]}
 ok: accepted by the session parser, chmod 600
 
 ## a file is never replaced
@@ -50,7 +50,7 @@ correct session: 4 turn(s), 2 of them yours, written to .aletha/.cache/correctio
 next: aletha correct transcript --opt-in --session codex.json, then rm .aletha/.cache/corrections/codex.json
 exit 0
 
-{"schema":1,"harness":"codex","session":"3beac608-9c8b-4578-8157-35e0a8ccc668","turns":[{"turn":1,"date":"2026-12-03","role":"human","text":"Sort the list by date."},{"turn":2,"date":"2026-12-03","role":"agent","text":"The list is sorted by date."},{"turn":3,"date":"2026-12-03","role":"human","text":"Newest first, as I said."},{"turn":4,"date":"2026-12-03","role":"agent","text":"Newest first now."}]}
+{"schema":1,"harness":"codex","session":"94b8d9c0-156e-47f9-8a5f-af97e2007170","turns":[{"turn":1,"date":"2026-12-03","role":"human","text":"Sort the list by date."},{"turn":2,"date":"2026-12-03","role":"agent","text":"The list is sorted by date."},{"turn":3,"date":"2026-12-03","role":"human","text":"Newest first, as I said."},{"turn":4,"date":"2026-12-03","role":"agent","text":"Newest first now."}]}
 ok: accepted by the session parser, chmod 600
 
 ## a file is never replaced

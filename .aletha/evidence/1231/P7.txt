@@ -167,6 +167,18 @@ exit 9
 ## aletha gate boundaries prints the config
 // Electron's process boundaries. Changed the layout? Write this file again with
 // `aletha gate boundaries --main <regex> --preload <regex> --renderer <regex>`.
+const { existsSync, readFileSync } = require("node:fs");
+
+const manifest = existsSync("package.json")
+  ? JSON.parse(readFileSync("package.json", "utf8"))
+  : {};
+const declared = Object.keys({
+  ...manifest.dependencies,
+  ...manifest.devDependencies,
+  ...manifest.optionalDependencies,
+  ...manifest.peerDependencies,
+}).map((name) => `^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(/|$)`);
+
 module.exports = {
   forbidden: [
     {
@@ -343,8 +355,10 @@ module.exports = {
       },
       to: {
         couldNotResolve: true,
-        pathNot: "^(electron(/|$)|(virtual|data|https?):|~icons/)",
-        dependencyTypesNot: ["npm", "npm-dev", "npm-optional", "npm-peer"],
+        pathNot: [
+          "^(electron(/|$)|(virtual|data|https?):|~icons/)",
+          ...declared,
+        ],
       },
     },
   ],
@@ -358,7 +372,15 @@ module.exports = {
     tsPreCompilationDeps: true,
     enhancedResolveOptions: {
       exportsFields: ["exports"],
-      conditionNames: ["import", "require", "node", "default", "types"],
+      conditionNames: [
+        "import",
+        "require",
+        "node",
+        "browser",
+        "style",
+        "default",
+        "types",
+      ],
       mainFields: ["module", "main", "types", "typings"],
     },
   },
@@ -366,13 +388,13 @@ module.exports = {
 exit 0
 
 ## the rendered file: a well-layered app passes
-$ depcruise --config /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ZjMz2A/dependency-cruiser.cjs --output-type err-long fixtures/depcruise-electron/good   (cwd: temp copy)
+$ depcruise --config /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-rDA3sU/dependency-cruiser.cjs --output-type err-long fixtures/depcruise-electron/good   (cwd: temp copy)
 
 ✔ no dependency violations found (8 modules, 7 dependencies cruised)
 exit 0
 
 ## the rendered file: an app with one crossing per rule fails with all nine, each with its fix
-$ depcruise --config /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ZjMz2A/dependency-cruiser.cjs --output-type err-long fixtures/depcruise-electron/bad   (cwd: temp copy)
+$ depcruise --config /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-rDA3sU/dependency-cruiser.cjs --output-type err-long fixtures/depcruise-electron/bad   (cwd: temp copy)
 
   error electron-shared-no-process-code: fixtures/depcruise-electron/bad/src/shared/channels.js → fixtures/depcruise-electron/bad/src/renderer/view.js
     Shared code runs in every process, so it imports no process's code and no
