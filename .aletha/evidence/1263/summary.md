@@ -1,6 +1,6 @@
 ## Summary
 
-Nine follow-ups from this run's reviews and CI. A pull request's own test code can no longer swap the results that our three check runs are made from. A big change that already had two full reviews now gets a third one only when a later fix touches a listed gate, token or merge path, or is larger than 200 lines. A red check no longer loses its output when several commands run at once. On Linux, screenshots of a hidden Electron window work, so the `fixtures` job drives that skill too. The PHP checks ignore files that Symfony writes itself.
+Eight follow-ups and half of a ninth from this run's reviews and CI. A pull request's own test code can no longer swap the results that our three check runs are made from. A big change that already had two full reviews now gets a third one only when a later fix touches a listed gate, token or merge path, or is larger than 200 lines. A red check no longer loses its output when several commands run at once. On Linux, screenshots of a hidden Electron window work, so the `fixtures` job drives that skill too. The PHP checks ignore files that Symfony writes itself.
 
 ## Changes
 
@@ -9,7 +9,7 @@ Nine follow-ups from this run's reviews and CI. A pull request's own test code c
 - #1246: `gate run` and `correct propose` take a command's output only after its pipes were read to the end. Before, 8 commands side by side on Linux lost it in 1484 of 1500 runs; now in none.
 - #1250: `aletha drive web attach` keeps a one-pixel screencast running, which makes Chromium draw a hidden window on Linux; the `fixtures` job drives all four features of the Electron skill.
 - #1234: in an app that requires `symfony/framework-bundle`, `aletha rules` and the PHPMD step skip the PHP below `var/` and `config/reference.php`; every other PHP repository is judged as before.
-- #1259: each approval in the metrics snapshot says whether the reviewer may write and whether it is for the merged head; the post-merge sample counts only approvals that are both.
+- #1259: each approval in the metrics snapshot says whether the reviewer may write and whether it is for the merged head. Nothing reads the two facts yet.
 - #1243: the Solid fixture uses `parse5` 8.1.1, without the known denial-of-service hole.
 - #1241, #1260: the review brief also spells out the two Unicode line separators; `verify-controls` never takes a driver's own step named `stop …`, or a missing step, for a caught fault.
 
@@ -25,6 +25,7 @@ none
 - A check that leaves a process running outside its group, with the output still open, now holds the gate for one second more.
 - A repository with a PHP gate from an older version keeps its PHPMD step until `aletha update` proposes the new one.
 - `parse5` is overridden in the fixture because no release of `babel-plugin-jsx-dom-expressions` takes a patched one; the app builds and passes its smoke and its drive.
+- #1259 stays open: the post-merge sample still counts every approval, because the file to change comes with #1229. The tested patch is a comment on #1259. The proof P9 was changed to the half that is here.
 - The trust quota does not use the two new facts about approvals: it asks whether a person read the change, not whether the approval was good enough to merge.
 - #1249 and #1250 rest on what the actions and Chromium do today; the Electron fix was driven in a Debian container and on macOS.
 

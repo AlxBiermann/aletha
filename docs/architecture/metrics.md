@@ -226,8 +226,7 @@ the revert rate turned round: a change a person read in full is no trust, howeve
   not seen. An approval of kind `diff` counts whoever gave it and on whichever head, also when the
   snapshot says that the reviewer may not write or that the head is older (#1259): the quota asks
   whether a person read the diff, not whether the approval was good enough to merge, and a count
-  that is too high here only makes the quota lower. The post-merge sample is the control and does
-  ask. No level criterion reads the columns.
+  that is too high here only makes the quota lower. No level criterion reads the columns.
 
 ### Days to a check
 
