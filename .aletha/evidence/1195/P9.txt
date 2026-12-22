@@ -1,0 +1,4 @@
+✖ go-web doctor: go unavailable; install Go and run go mod download in fixtures/reference/go-web
+go-web exit 1
+✖ php-web doctor: php unavailable; composer unavailable; fixture not installed; install PHP 8.5 and Composer 2 and run composer install --no-scripts in fixtures/reference/php-web
+php-web exit 1

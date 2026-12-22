@@ -1,0 +1,48 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color: #1a1a1a;
+  background: #ffffff;
+  accent-color: #006c63;
+}
+
+:root.dark {
+  color-scheme: dark;
+  color: #f0f0f0;
+  background: #1a1a1a;
+  accent-color: #83e5d4;
+}
+
+main {
+  max-width: 32rem;
+  margin: 2rem auto;
+  padding: 0 1rem;
+  overflow-wrap: anywhere;
+}
+
+section {
+  margin: 2rem 0;
+}
+
+form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem;
+}
+
+form label {
+  grid-column: 1 / -1;
+}
+
+button,
+#new-todo {
+  font: inherit;
+  padding: 0.5rem 0.75rem;
+}
+
+button {
+  cursor: pointer;
+}
+
+#todo-error {
+  font-weight: 600;
+}

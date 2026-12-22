@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "feature": "health",
+  "verdict": "ok",
+  "date": "2026-12-21",
+  "aletha": "0.1.0",
+  "files": {
+    "app.mjs": "7ab6f0db66ecbfacb9f9e1cade645575146771c12200b6a712abbcd67ad1ec80",
+    "drivers/health.mjs": "2d73be464b5d5d633dd3ad344fd87fa4e13f77a8e470cb90fbe45c94872a67ae",
+    "features/health.md": "ee351d6efaf6e3ddca449f5efd8faa48f83a1259ac7c23eae604e381b7782118"
+  }
+}

@@ -342,6 +342,36 @@
       "why": "the Rust reference app's source stays an agent path (#846)"
     },
     {
+      "file": "fixtures/reference/go-web/go.mod",
+      "needs": "fixtures/reference/*/go.mod",
+      "why": "a Go reference fixture's module file: its Go version, dependencies and tools (#844)"
+    },
+    {
+      "file": "fixtures/reference/go-web/go.sum",
+      "needs": "fixtures/reference/*/go.sum",
+      "why": "a Go reference fixture's checksums (#844)"
+    },
+    {
+      "file": "fixtures/reference/go-web/internal/web/web.go",
+      "needs": null,
+      "why": "the Go reference app's source stays an agent path (#844)"
+    },
+    {
+      "file": "fixtures/reference/php-web/composer.json",
+      "needs": "fixtures/reference/*/composer.json",
+      "why": "a PHP reference fixture's manifest (#847)"
+    },
+    {
+      "file": "fixtures/reference/php-web/composer.lock",
+      "needs": "fixtures/reference/*/composer.lock",
+      "why": "a PHP reference fixture's locked packages (#847)"
+    },
+    {
+      "file": "fixtures/reference/php-web/src/Kernel.php",
+      "needs": null,
+      "why": "the PHP reference app's source stays an agent path (#847)"
+    },
+    {
       "file": "fixtures/reference/vite-react/pnpm-lock.yaml",
       "needs": "**/pnpm-lock.yaml",
       "why": "a fixture's lockfile: what the fixtures job installs (#216)"

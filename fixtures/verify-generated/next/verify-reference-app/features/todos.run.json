@@ -2,11 +2,11 @@
   "schema": 1,
   "feature": "todos",
   "verdict": "ok",
-  "date": "2026-11-26",
-  "aletha": "0.0.0",
+  "date": "2026-12-21",
+  "aletha": "0.1.0",
   "files": {
-    "app.mjs": "2db1f6d5346047e1d64737f22896635b9b4575e9f17065819c7a9e0fc4ade26e",
-    "drivers/todos.mjs": "7cb5d6a1ca16c178dd2118163fe7450e33b44d3c4b1370a6a842d7eec35853be",
-    "features/todos.md": "dccebd845f7a4d1599f1bf3113b50b6ccc2aef6956c25165048ccdb00952df52"
+    "app.mjs": "209ff467da7d3337656b86df251e91dfb2d72e4cf0b4f9a659e300dfdb7b43ff",
+    "drivers/todos.mjs": "3b72c6c88bcabbc5dce7576490ebb5cfb56d52e68569c72e76e2296e75e71e51",
+    "features/todos.md": "bc518e1ba706f8999149f1cc87470488537665c6ab4eb92ff5feaa353cf50c76"
   }
 }

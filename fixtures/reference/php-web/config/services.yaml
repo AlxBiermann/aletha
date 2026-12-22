@@ -1,0 +1,5 @@
+services:
+  App\Controller\:
+    resource: ../src/Controller/
+    autowire: true
+    autoconfigure: true

@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "feature": "counter",
+  "verdict": "ok",
+  "date": "2026-12-21",
+  "aletha": "0.1.0",
+  "files": {
+    "app.mjs": "737c3d4fd6f5bba283c140840946afb36eb5614fc736370ebdd2172f73b4c4b5",
+    "drivers/counter.mjs": "4df44721b3be5b87733b7b57546eb424b3f3e8d818b34bebaeed9b5ce82d272d",
+    "features/counter.md": "3d24dad49c3199982b8284c23be862af225c2bf8b6bed30d0c7ebf8abf4b323e"
+  }
+}

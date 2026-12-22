@@ -1,7 +1,7 @@
 ---
 covers:
   - "packages/cli/src/rules/**"
-last_verified: 2026-12-18
+last_verified: 2026-12-22
 status: verified
 ---
 
@@ -64,10 +64,13 @@ status: verified
   `tools/vendor/` (`rules: no rules at <dir>: this build of aletha does not carry them; …`).
 - PHP (#816): `ast-grep/php/no-comments` (every comment except a `#!` line before `<?php` and a
   docblock of PHPStan type tags only), `ast-grep/php/no-imperative-timers` (`sleep`, `usleep`,
-  `time_nanosleep`, `time_sleep_until`) and `ast-grep/php/no-flake-workarounds`
-  (`markTestSkipped` and `markTestIncomplete` on `$this`, `self`, `static` or `parent` outside an
-  `if`), over `.php` files; suppressions in `.php` files are counted as well. What each rule
-  reports and misses: `docs/architecture/stack-packs.md`, "Rules per language".
+  `time_nanosleep`, `time_sleep_until`) and `ast-grep/php/no-flake-workarounds` (`markTestSkipped`
+  and `markTestIncomplete` on `$this`, `self`, `static` or `parent` outside an `if`), over `.php`
+  files; suppressions in `.php` files are counted as well. All three skip the root's `vendor/`
+  (rule `ignores: ["vendor/**"]`, #847: `composer install` fills it with the packages' own code),
+  which `fixtures/rules/php/vendor/` shows; a `vendor/` below the root is the repository's own
+  code and is scanned (`src/vendor/` there). What each rule reports and misses:
+  `docs/architecture/stack-packs.md`, "Rules per language".
 - Go (`rules/go/`, files `.go`): `ast-grep/go/no-comments` (every comment, `//nolint` included,
   except the toolchain directives in their shape: `//go:<known name>`, `//line <file>:<line>`,
   cgo's `//export <identifier>` and `// Code generated … DO NOT EDIT.` before the first
@@ -116,10 +119,11 @@ gives `timers.rs: ast-grep/rust/no-imperative-timers 6 > 5 allowed`, and one wit
 `thread::sleep(…); // ast-grep-ignore` gives 12 findings and
 `timers.rs: ast-grep/suppression 1 > 0 allowed`.
 
-The same on two copies of `fixtures/rules/php/`:
-12 findings in 3 files, the baseline counts `ast-grep/php/no-imperative-timers` in `timers.php`;
-`sleep(1);` appended gives `timers.php: ast-grep/php/no-imperative-timers 6 > 5 allowed`, and
-`sleep(1); // ast-grep-ignore` gives 13 findings and `timers.php: ast-grep/suppression 1 > 0 allowed`.
+The same on two copies of `fixtures/rules/php/`: 15 findings in 4 files, none from its `vendor/`
+and three from `src/vendor/Own.php`, the baseline counts `ast-grep/php/no-imperative-timers` in
+`timers.php`; `sleep(1);` appended gives
+`timers.php: ast-grep/php/no-imperative-timers 6 > 5 allowed`, and `sleep(1); // ast-grep-ignore`
+gives 16 findings and `timers.php: ast-grep/suppression 1 > 0 allowed`.
 
 The same on two copies of `fixtures/rules/go/`: 12 findings in 3 files, the baseline counts
 `ast-grep/go/no-imperative-timers` in `timers.go`; `func waitMore() { time.Sleep(time.Second) }`

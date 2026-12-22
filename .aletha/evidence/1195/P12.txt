@@ -1,0 +1,18 @@
+fixtures/verify-generated/go-web/verify-reference-app/features/counter.md:7 status verified without a recorded passing run of these files (changed since the recorded run: app.mjs); run aletha verify drive counter --record
+fixtures/verify-generated/go-web/verify-reference-app/features/dark-mode.md:8 status verified without a recorded passing run of these files (changed since the recorded run: app.mjs); run aletha verify drive dark-mode --record
+fixtures/verify-generated/go-web/verify-reference-app/features/health.md:7 status verified without a recorded passing run of these files (changed since the recorded run: app.mjs); run aletha verify drive health --record
+fixtures/verify-generated/go-web/verify-reference-app/features/todos.md:7 status verified without a recorded passing run of these files (changed since the recorded run: app.mjs); run aletha verify drive todos --record
+verify lint: 4 finding(s) in verify-reference-app
+go-web exit 1
+fixtures/verify-generated/rust-web/verify-reference-app/features/counter.md:7 status verified without a recorded passing run of these files (changed since the recorded run: app.mjs); run aletha verify drive counter --record
+fixtures/verify-generated/rust-web/verify-reference-app/features/dark-mode.md:8 status verified without a recorded passing run of these files (changed since the recorded run: app.mjs); run aletha verify drive dark-mode --record
+fixtures/verify-generated/rust-web/verify-reference-app/features/health.md:6 status verified without a recorded passing run of these files (changed since the recorded run: app.mjs); run aletha verify drive health --record
+fixtures/verify-generated/rust-web/verify-reference-app/features/todos.md:7 status verified without a recorded passing run of these files (changed since the recorded run: app.mjs); run aletha verify drive todos --record
+verify lint: 4 finding(s) in verify-reference-app
+rust-web exit 1
+fixtures/verify-generated/php-web/verify-reference-app/features/counter.md:7 status verified without a recorded passing run of these files (changed since the recorded run: app.mjs); run aletha verify drive counter --record
+fixtures/verify-generated/php-web/verify-reference-app/features/dark-mode.md:8 status verified without a recorded passing run of these files (changed since the recorded run: app.mjs); run aletha verify drive dark-mode --record
+fixtures/verify-generated/php-web/verify-reference-app/features/health.md:9 status verified without a recorded passing run of these files (changed since the recorded run: app.mjs); run aletha verify drive health --record
+fixtures/verify-generated/php-web/verify-reference-app/features/todos.md:7 status verified without a recorded passing run of these files (changed since the recorded run: app.mjs); run aletha verify drive todos --record
+verify lint: 4 finding(s) in verify-reference-app
+php-web exit 1
