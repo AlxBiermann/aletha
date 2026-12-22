@@ -13,6 +13,7 @@ import { dirname, join, resolve } from "node:path";
 import { ELECTRON_BOUNDARIES_PATH, parseGateConfig, readInstalled } from "@aletha/core";
 import { afterAll, describe, expect, it } from "vitest";
 import { runGate } from "../gate/index.ts";
+import { initScratchGit } from "../testing/index.ts";
 import { runInit } from "./setup/run.ts";
 import { runUpdate } from "./update/run.ts";
 
@@ -133,7 +134,7 @@ describe("aletha init on an Electron repository", { timeout: 60_000 }, () => {
     );
     const plan = (files: Readonly<Record<string, string>>, main: string) => {
       const dir = mkdtempSync(join(SCRATCH, "built-"));
-      spawnSync("git", ["init", "-q"], { cwd: dir, env: { PATH: process.env.PATH } });
+      initScratchGit({ cwd: dir, env: { PATH: process.env.PATH }, quiet: true });
       write(dir, {
         "package.json": JSON.stringify({ ...PACKAGE, main }),
         ".gitignore": "lib/\n",
