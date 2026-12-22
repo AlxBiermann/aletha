@@ -943,7 +943,7 @@ function driveResults() {
         groups: [
           "aletha/guardrails: success; checks [lint, ratchet]; missing []",
           "aletha/evidence: failure; checks [proofs]; missing []",
-          "aletha/feature-map: neutral; checks []; missing []",
+          "aletha/feature-map: failure; checks []; missing []",
         ],
       },
     );
@@ -962,7 +962,7 @@ function driveResults() {
       groups: [
         "aletha/guardrails: failure; checks [lint, ratchet]; missing [ratchet]",
         "aletha/evidence: failure; checks [proofs]; missing [proofs]",
-        "aletha/feature-map: neutral; checks []; missing []",
+        "aletha/feature-map: failure; checks []; missing []",
       ],
     });
     driveResultsRefused(dir);
@@ -991,9 +991,9 @@ function driveResults() {
         green: true,
         checks: ["always-green: pass, no group"],
         groups: [
-          "aletha/guardrails: neutral; checks []; missing []",
-          "aletha/evidence: neutral; checks []; missing []",
-          "aletha/feature-map: neutral; checks []; missing []",
+          "aletha/guardrails: failure; checks []; missing []",
+          "aletha/evidence: failure; checks []; missing []",
+          "aletha/feature-map: failure; checks []; missing []",
         ],
       },
     );

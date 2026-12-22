@@ -46,10 +46,10 @@ function readRoot(root: string): RootFacts | { readonly problem: string } {
 
 /**
  * `aletha gate workflow`: prints the pull-request workflow for a repository that starts the CLI
- * with `cli`, installs a checkout with `install` and has the build tools of `root`; returns the
- * exit code.
+ * with `cli`, installs a checkout with `install`, installs the browser of its proofs with
+ * `browsers` and has the build tools of `root`; returns the exit code.
  */
-function runWorkflow(cli: string, install: string | undefined, root: string | undefined): number {
+function runWorkflow({ cli, install, browsers, root }: WorkflowOptions): number {
   const facts = root === undefined ? { buildTools: [], rootEntries: [] } : readRoot(root);
   if ("problem" in facts) {
     console.error(`gate workflow: ${facts.problem}`);
@@ -57,7 +57,7 @@ function runWorkflow(cli: string, install: string | undefined, root: string | un
   }
   let text: string;
   try {
-    text = renderGateWorkflow({ cli, install, ...facts });
+    text = renderGateWorkflow({ cli, install, browsers, ...facts });
   } catch (error) {
     if (!(error instanceof GateWorkflowError)) throw error;
     for (const issue of error.issues) console.error(`gate workflow: ${issue}`);
@@ -70,15 +70,16 @@ function runWorkflow(cli: string, install: string | undefined, root: string | un
 interface WorkflowOptions {
   cli: string;
   install?: string | undefined;
+  browsers?: string | undefined;
   root?: string | undefined;
 }
 
-/** Adds `workflow --cli <command line> [--install <command>] [--root <dir>]` to `gate`. */
+/** Adds `workflow --cli <command line> [--install <command>] [--browsers <command>] [--root <dir>]` to `gate`. */
 export function addWorkflowCommand(gate: Command): void {
   gate
     .command("workflow")
     .description(
-      "print the pull-request workflow that judges with the default branch's gate and publishes the check runs",
+      "print the pull-request workflow that judges with the default branch's gate, publishes the check runs, runs the proofs again and links their page",
     )
     .requiredOption(
       "--cli <command line>",
@@ -89,10 +90,14 @@ export function addWorkflowCommand(gate: Command): void {
       "installs a checkout's dependencies; must name --ignore-scripts (or --mode=skip-build); run in base/ and in pr/",
     )
     .option(
-      "--root <dir>",
-      "the repository's root: the judging job sets up and installs the toolchains of the build tools its names show",
+      "--browsers <command>",
+      "installs the browser the ticket's proofs drive, in pr/ before they run again, for example: npx playwright install --with-deps --only-shell chromium",
     )
-    .action(({ cli, install, root }: WorkflowOptions) => {
-      process.exitCode = runWorkflow(cli, install, root);
+    .option(
+      "--root <dir>",
+      "the repository's root: the jobs that read the pull request set up and install the toolchains of the build tools its names show",
+    )
+    .action((options: WorkflowOptions) => {
+      process.exitCode = runWorkflow(options);
     });
 }

@@ -1,0 +1,15 @@
+{
+  "session_id": "thr_123",
+  "transcript_path": null,
+  "cwd": "/workspace",
+  "hook_event_name": "PostToolUse",
+  "model": "gpt-5-codex",
+  "turn_id": "turn_1",
+  "permission_mode": "default",
+  "tool_name": "apply_patch",
+  "tool_use_id": "call_1",
+  "tool_input": {
+    "command": "*** Begin Patch\n*** Update File: src/todo.txt\n@@\n-a\n+a TODO\n*** Add File: src/new.txt\n+new\n*** Delete File: src/old.txt\n*** End Patch\n"
+  },
+  "tool_response": "Exit code: 0\nWall time: 0.1 seconds\nOutput:\nSuccess. Updated the following files:\nM src/todo.txt\nA src/new.txt\nD src/old.txt\n"
+}

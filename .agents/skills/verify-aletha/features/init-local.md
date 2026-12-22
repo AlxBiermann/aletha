@@ -6,7 +6,7 @@ covers:
   - "packages/cli/src/verify-skill/template/review-task/**"
   - "packages/cli/src/verify-skill/skill-commands.test.ts"
   - "packages/core/src/init-local*"
-last_verified: 2026-12-18
+last_verified: 2026-12-22
 status: verified
 ---
 
@@ -21,8 +21,9 @@ status: verified
 - It prints the six detection lines of `init detect` first, then `local folder:` and the absolute
   path, one `created:` or `kept:` line per path relative to the local folder, the counts
   `init: A created, 0 updated, C kept`, `next:` and the numbered next steps. Exit 0.
-- The paths, in the order of the report: `.agents/skills/create-verification-skill` (the generator
-  skill); `.agents/skills/groom-task` (slice a requirement into Ready tasks);
+- The paths, in the order of the report: `.agents/skills/correct` (the correction
+  skill, #1205); `.agents/skills/create-verification-skill` (the generator skill);
+  `.agents/skills/groom-task` (slice a requirement into Ready tasks);
   `.agents/skills/work-task` (verify one task using its feature, bugfix or chore playbook);
   `.agents/skills/review-task` (independent review and checklist);
   `.aletha/policy.json` (core's `localPolicy`: `tracker.adapter` `local`, no `board`, the
@@ -70,8 +71,8 @@ status: verified
 - User level (#931): for each harness `--harness` names (comma-separated; default: those whose
   user-level folder exists: `CLAUDE_CONFIG_DIR` or `~/.claude`, `~/.cursor`, `CODEX_HOME` or
   `~/.codex`, `PI_CODING_AGENT_DIR` or `~/.omp/agent`), its user-level hooks file (core's
-  `planUserHook`: `hook stop --harness NAME --local`, and `hook edit --harness NAME --local` for
-  Claude Code and omp; Cursor's behind `cd "$CURSOR_PROJECT_DIR" &&`) and the pointer skill
+  `planUserHook`: `hook stop --harness NAME --local` and `hook edit --harness NAME --local`;
+  Cursor's behind `cd "$CURSOR_PROJECT_DIR" &&`) and the pointer skill
   folder `aletha-local` in its user-level skills folder, reported by absolute path after the
   local folder's paths, then one `hooks:` line per wired harness. Planned with the local folder's
   paths: a hooks file that is no JSON object, a symlink on the way, a file where the skill's
@@ -88,7 +89,7 @@ status: verified
 
 In the top folder of a git work tree without `.aletha/`, run `aletha init --local`. During
 development the command is `node packages/cli/src/bin.ts init --local --cli "node <checkout>/packages/cli/src/bin.ts"`.
-The user sees the detection, the local folder, eight `created:` lines with a ratchet and what to do next;
+The user sees the detection, the local folder, nine `created:` lines with a ratchet and what to do next;
 `git status` shows nothing new.
 
 ## Driving it with the CLI harness
@@ -100,25 +101,25 @@ read or written. For each reference fixture
 `node_modules`, `dist` and `.next` (one commit on `main`, no remote) and a temp `ALETHA_HOME`, and
 asserts: before the run `local path` names no local folder (exit 1, naming the folder);
 `init --local --cli "node BIN"` prints `local folder:` with the folder the key rule names,
-the eight `created:` lines and `init: 8 created, 0 updated, 0 kept`, and the baseline, hook and gate next
+the nine `created:` lines and `init: 9 created, 0 updated, 0 kept`, and the baseline, hook and gate next
 steps; `git status --porcelain` stays empty and `.git/config` unchanged; the policy is the local
 tracker on `refs/heads/main` without `board`; both stop steps use `node BIN task block` with
-the question or round report; `local path` now prints the folder (exit 0); the local `groom-task`,
+the question or round report; `local path` now prints the folder (exit 0); the local `correct`, `groom-task`,
 `work-task` and `review-task` folders each hold their `SKILL.md`, the review checklist is present
-and `skills lint` reports `skills ok: 4 skill(s)` (exit 0). The review row follows evidence;
+and `skills lint` reports `skills ok: 5 skill(s)` (exit 0). The review row follows evidence;
 `gate run --only skills,corrections,review` is green in the work tree; `gate run --only feature-map`
 is red with the row's fix naming the `create-verification-skill` skill. In `vite-react`, `ratchet`
 is red without the install. Link this checkout's ESLint and plugin in the local folder and run
 the printed command: the local baseline is created and the row passes. Commit a new React effect
 with a matching entry in the work tree's `eslint-suppressions.json`:
 the full and edit checks fail with its location and fix, and git status stays empty. A second init
-omits the baseline step there and reports eight `kept:` lines and `init: 0 created, 0 updated, 8 kept`
+omits the baseline step there and reports nine `kept:` lines and `init: 0 created, 0 updated, 9 kept`
 on each fixture. Then the user level:
 `init --local --harness claude,cursor,codex,omp` under one temp home prints the eight `created:`
-user-level paths, the four `hooks:` lines, `init: 16 created, 0 updated, 0 kept`, the sandbox step
+user-level paths, the four `hooks:` lines, `init: 17 created, 0 updated, 0 kept`, the sandbox step
 and the Codex trust step, leaves the repository untouched, and each written file runs
-`hook stop --harness NAME --local` and no `hook start`; a second repository reports the eight
-`kept:` paths and `init: 8 created, 0 updated, 8 kept`; `skills lint` passes the pointer skill.
+`hook stop --harness NAME --local`, `hook edit --harness NAME --local` and no `hook start`; a second repository reports the eight
+`kept:` paths and `init: 9 created, 0 updated, 8 kept`; `skills lint` passes the pointer skill.
 The Vue + Solid case (both presets, no React rules for Vite alone), a Nuxt `.vue` file as the
 only ESLint input (the baseline passes, then full and edit runs reject a derived watcher),
 the refusals, the three base cases and the kept files are pinned in

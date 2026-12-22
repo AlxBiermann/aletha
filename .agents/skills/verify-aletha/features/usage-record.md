@@ -10,10 +10,18 @@ status: verified
 ## Sub-features
 
 - `aletha usage record [--since <date-time>] [--allow-none]`, on a ticket branch, appends the
-  token usage of every Claude Code and omp session of the work tree, omp subagent sessions
-  included, to the ticket's usage file (`docs/architecture/usage.md`, #640, #764): one stdout line
+  token usage of every Claude Code, omp and Codex session of the work tree, omp and Codex subagent
+  sessions included, to the ticket's usage file (`docs/architecture/usage.md`, #640, #764): one stdout line
   `usage record: <n> sessions since <ISO time> read into <usage file>`. No session is a stderr
   warning and exit 1, exit 0 with `--allow-none`.
+- Codex (#1208): the files `rollout-*.jsonl` and `.jsonl.zst` under `<CODEX_HOME or
+~/.codex>/sessions/` whose header (the first line, the only one unpacked for it) has the work tree's top level as
+  `cwd`; the counts are the rises
+  of Codex's cumulative totals per model, without money. A file whose counts contradict each other,
+  or whose own part cannot be told from its parent's, records nothing and is named on stderr.
+- Cursor is not measured: where Cursor's Aletha stop hook is wired, in the work tree or the home
+  folder, the stderr line
+  `usage record: Cursor sessions are not measured: Cursor documents no file with their token counts`.
 - **Staging path (#1126).** A command that dispatched an advisory call (#1124) hands its usage
   over through `bindAdvisoryUsage({ cwd, env, home })` of the usage entry
   (`packages/cli/src/usage/index.ts`, also exported by the package entry). It binds the work tree,
@@ -77,8 +85,8 @@ files' bytes and the number of staged files:
 
 The cases the drive does not reach (other work trees, a branch created again, the window, each
 refusal, concurrent producers, the local folder) are in
-`packages/cli/src/usage/advisory.test.ts`; the session scans are in `record.test.ts` and
-`subagents.test.ts`.
+`packages/cli/src/usage/advisory.test.ts`; the session scans are in `record.test.ts`,
+`subagents.test.ts` and `codex-sessions.test.ts` (the synthetic `fixtures/usage/codex/`).
 
 ## Gotchas
 
@@ -87,8 +95,8 @@ refusal, concurrent producers, the local folder) are in
   times, or every call is "before the recording window".
 - `git rev-parse --show-toplevel` prints the real path: on macOS a temp folder under `/var` is
   `/private/var`, and the no-session warning names that one.
-- The session scan reads `<HOME>/.claude` and `<HOME>/.omp`: give the CLI an empty `HOME`, and
-  drop `CLAUDE_CONFIG_DIR` and `ALETHA_HOME`, or the run depends on the machine.
+- The session scan reads `<HOME>/.claude`, `<HOME>/.omp` and `<HOME>/.codex`: give the CLI an empty `HOME`, and
+  drop `CLAUDE_CONFIG_DIR`, `CODEX_HOME` and `ALETHA_HOME`, or the run depends on the machine.
 - A driver cannot resolve `@aletha/core`: the expected usage-file lines are built by hand in
   #1124's key order (`schema`, `callId`, `issue`, `at`, `provider`, `measurement`, `model`,
   `input`, `output`).

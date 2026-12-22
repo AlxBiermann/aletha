@@ -1,6 +1,6 @@
 # The edit hook
 
-`aletha hook edit --harness claude|omp` (`packages/cli/src/hook/edit.ts`, #623) is PRD J2 step 3:
+`aletha hook edit --harness claude|omp|cursor|codex` (`packages/cli/src/hook/edit.ts`, #623) is PRD J2 step 3:
 on every edit, format and lint run, and the messages name the fix. The stop hook reports the same
 findings only when the agent wants to end, after many edits; the edit hook reports them after the
 edit that caused them, while the agent still holds the change in mind.
@@ -26,9 +26,16 @@ edit that caused them, while the agent still holds the change in mind.
   itself. omp's `ast_edit` is left out: its result is a staged
   preview with the files unchanged, and the write that `resolve` does later emits no `ast_edit`
   result, so linting it would judge the old content; the stop hook still judges what `resolve`
-  wrote. Both harnesses take the findings as context next to the tool result
-  (`hookSpecificOutput.additionalContext`, `additionalContext`), never as a block: the edit has
-  happened, and blocking a tool result would only hide it. Cursor and Codex get no edit codec yet.
+  wrote. Every harness takes the findings as context next to the tool result
+  (`hookSpecificOutput.additionalContext`, `additionalContext`, Cursor's `additional_context`),
+  never as a block: the edit has happened, and blocking a tool result would only hide it.
+- **Cursor and Codex (#1204).** Cursor's `postToolUse` for the tool `Write` names the file in
+  `tool_input.file_path`; an event of `Write` without a path gives one stderr line. Codex's
+  `PostToolUse` for `apply_patch` holds the whole patch in `tool_input.command`: the files are
+  those of its `*** Add File:`, `*** Update File:` and `*** Move to:` headers, relative to the
+  event's `cwd`; a deleted file is left out. A patch Codex reports as failed
+  (`apply_patch verification failed`, or an exit code other than 0) edited nothing. Where the
+  pages were read, and what no page says, is in [init-hooks.md](init-hooks.md).
 - **Silence is the common answer.** No edited file, no `edit` row, a green run: the harness gets
   its empty answer. The hook decides "no `edit` row" by reading the config before it runs, with
   the core's `hasEdit`, the predicate `gate run --edited` selects with, so it never matches the

@@ -6,7 +6,6 @@ import {
   PolicyError,
   RATCHET_ESLINT_CONFIG_PATH,
   configRowChecks,
-  hasEditHook,
   initialGateConfig,
   initialPolicy,
   lintPresetsAt,
@@ -15,6 +14,7 @@ import {
   planStopHook,
   ratchetEslintConfig,
   renderGateWorkflow,
+  renderPullRequestTemplate,
 } from "@aletha/core";
 import type {
   InitialGateInput,
@@ -25,11 +25,13 @@ import type {
 } from "@aletha/core";
 import { DEFAULT_POLICY_PATH } from "../../policy/index.ts";
 import { OWN_RULES_ID, agentsMd, agentsTextInput } from "./agents-text.ts";
+import { entryNames, inspect } from "./files.ts";
 import type { InitInputs } from "./inputs.ts";
 
 export const POLICY_PATH = DEFAULT_POLICY_PATH;
 export const WORKFLOW_PATH = ".github/workflows/aletha.yml";
 export const AGENTS_PATH = "AGENTS.md";
+export const PR_TEMPLATE_PATH = ".github/pull_request_template.md";
 /** The ESLint plugin the ratchet config imports: the npm package `eslint-plugin-aletha` (#652). */
 export const PLUGIN = "eslint-plugin-aletha";
 
@@ -151,12 +153,46 @@ export function ratchetRendering(inputs: InitInputs): Rendering[] {
  * (no `package.json`) the judge installs no npm dependencies.
  */
 export function workflowRendering(inputs: InitInputs): Rendering[] {
-  const { detection, cli, javascript, rootEntries } = inputs;
+  const { detection, cli, javascript, browsers, rootEntries } = inputs;
   if (detection.ci.value !== "github-actions") return [];
   const buildTools = detection.buildTools.flatMap(({ value, rival }) => (rival ? [] : [value]));
   const render = () =>
-    renderGateWorkflow({ cli, install: javascript?.install, buildTools, rootEntries });
+    renderGateWorkflow({
+      cli,
+      install: javascript?.install,
+      browsers: browsers ?? undefined,
+      buildTools,
+      rootEntries,
+    });
   return [{ path: WORKFLOW_PATH, render }];
+}
+
+/** The names GitHub reads a template by, in any case: one file, or a folder of several. */
+const PR_TEMPLATE_NAME = /^pull_request_template(?:\.(?:md|txt))?$/i;
+
+/**
+ * The pull-request template of the repository at `root`, in any place GitHub reads one: the root,
+ * `docs/` and `.github/`, as a file or as a folder of templates; null when there is none.
+ */
+export function ownPullRequestTemplate(root: string): string | null {
+  for (const folder of [".github", "", "docs"]) {
+    const name = entryNames(root, folder).find((entry) => PR_TEMPLATE_NAME.test(entry));
+    if (name !== undefined) return folder === "" ? name : `${folder}/${name}`;
+  }
+  return null;
+}
+
+/**
+ * Aletha's pull-request template, unless the repository is on GitLab, which reads none there, has
+ * one of its own elsewhere, or its `.github` is no real folder: nothing is written through a link, and a template is no reason to
+ * refuse a set-up that needs nothing else there.
+ */
+export function pullRequestRendering(root: string, { cli, detection }: InitInputs): Rendering[] {
+  if (detection.ci.value === "gitlab-ci") return [];
+  const own = ownPullRequestTemplate(root);
+  const { kind } = inspect(root, ".github");
+  if ((own !== null && own !== PR_TEMPLATE_PATH) || !["absent", "folder"].includes(kind)) return [];
+  return [{ path: PR_TEMPLATE_PATH, render: () => renderPullRequestTemplate({ cli }) }];
 }
 
 export function agentsRendering(inputs: InitInputs): Rendering {
@@ -182,13 +218,12 @@ export interface HookWiring {
 
 /**
  * The hook file of `harness` for the text that is there (`existing`, null for none): the stop hook
- * by `planStopHook`, and with edit rows for a harness with an edit hook (Claude Code, omp) the
- * edit hook by `planEditHook` on top, both in the one file. Without edit rows omp's module is
- * written without its edit handler. Throws `InitHookError` for a file it cannot merge.
+ * by `planStopHook`, and with edit rows the edit hook by `planEditHook` on top, both in the one
+ * file. Without edit rows omp's module is written without its edit handler. Throws `InitHookError` for a file it cannot merge.
  */
 export function planHooks(wiring: HookWiring, existing: string | null): StopHookPlan {
   const { harness, cli, editRows } = wiring;
   const stop = planStopHook({ harness, cli, existing, withEdit: editRows });
-  if (!editRows || !hasEditHook(harness)) return stop;
+  if (!editRows) return stop;
   return planEditHook({ harness, cli, existing: stop.content });
 }

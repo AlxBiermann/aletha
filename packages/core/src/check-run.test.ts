@@ -83,10 +83,16 @@ describe("checkRunRequests", () => {
         name: "aletha/feature-map",
         head_sha: HEAD,
         status: "completed",
-        conclusion: "neutral",
+        conclusion: "failure",
         output: {
           title: "no check in group feature-map",
-          summary: "The gate config has no check in the group `feature-map`.",
+          summary: [
+            "The default branch's gate config has no check in the group `feature-map`: nothing was judged, so this check run fails.",
+            "",
+            'Under `checks` of `.aletha/gate.json`, add `"group": "feature-map"` to the rows `feature-map` and `map-drift`.',
+            "",
+            "The pull request that adds it is still judged by the default branch's config: merge that one past this check run.",
+          ].join("\n"),
         },
       },
     ]);
@@ -119,7 +125,7 @@ describe("checkRunRequests", () => {
     ).toEqual([
       ["aletha/guardrails", "success"],
       ["aletha/evidence", "failure"],
-      ["aletha/feature-map", "neutral"],
+      ["aletha/feature-map", "failure"],
     ]);
   });
 

@@ -9,7 +9,13 @@ import { VERIFIERS } from "./verifiers.ts";
 import { writeRoot } from "./write-root.ts";
 
 export const GENERATOR = "create-verification-skill";
-export type TemplateSkill = typeof GENERATOR | "groom-task" | "work-task" | "review-task";
+/**
+ * The skills a repository tracks: `aletha init` installs them, `aletha update` maintains them, and
+ * the installed manifest records their files.
+ */
+export const TRACKED_SKILLS = ["correct", GENERATOR] as const;
+export type TrackedSkill = (typeof TRACKED_SKILLS)[number];
+export type TemplateSkill = TrackedSkill | "groom-task" | "work-task" | "review-task";
 
 /** The same relative path in the work tree or in the local folder. */
 export function skillPath(name: TemplateSkill): string {
@@ -82,6 +88,16 @@ export function generatorTemplate(
       bytes: reference === undefined ? readFileSync(join(template, path)) : Buffer.from(reference),
     };
   });
+}
+
+/** The files `installSkill` writes for the tracked skill `name`, as `generatorTemplate` gives them. */
+export function skillTemplate(name: TrackedSkill): ReturnType<typeof generatorTemplate> {
+  if (name === GENERATOR) return generatorTemplate();
+  const template = join(TEMPLATES, name);
+  return templateFiles(template).map((path) => ({
+    path,
+    bytes: readFileSync(join(template, path)),
+  }));
 }
 
 /** Why `root` is no folder to install into (a link to a folder is one), or null when it is. */

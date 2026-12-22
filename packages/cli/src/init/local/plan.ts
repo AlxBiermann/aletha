@@ -13,7 +13,7 @@ import {
   sourceExtensions,
 } from "@aletha/core";
 import type { RatchetSources } from "@aletha/core";
-import { GENERATOR } from "../../verify-skill/index.ts";
+import { TRACKED_SKILLS } from "../../verify-skill/index.ts";
 import type { InitInputs } from "../setup/inputs.ts";
 import { planFile, planSkill, readerRefusals } from "../setup/plan.ts";
 import type { Action, Planned } from "../setup/plan.ts";
@@ -67,7 +67,7 @@ export function planLocal(
   const fix = (what: string) =>
     `correct the file in the local folder (${what}) or move it away, then run again`;
   const planned: Planned[] = [
-    planSkill(folder, GENERATOR),
+    ...TRACKED_SKILLS.map((name) => planSkill(folder, name)),
     planSkill(folder, "groom-task"),
     planSkill(folder, "work-task"),
     planSkill(folder, "review-task"),

@@ -1,0 +1,107 @@
+{
+  "schema": 1,
+  "issue": 1226,
+  "reviewer": "omp task Review1226B",
+  "changedHash": "e19f705c20e28e320d307a7679188c5a328d15832d87cad391e92b57e0cf025b",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "blocker",
+      "file": "packages/core/src/gate-workflow.ts",
+      "line": 388,
+      "summary": "publish downloads the results by artifact name, which the new evidence job, running pull request code in the same run, can overwrite with a forged green file; hand over judge's artifact-id, download by artifact-ids with a guard against an empty id, test both and correct gate-workflow.md.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": ".aletha/evidence/1226/summary.md",
+      "line": null,
+      "summary": "aletha update does not repair a repository set up by the published 0.1.0, which has no installed.json: gate.json and the workflow are kept as changed locally and update --check then says nothing is behind; make update name missing groups and --check fail on them, correct the summary and check-runs.md, and test from a 0.1.0 set-up without a manifest.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/usage/sessions.ts",
+      "line": null,
+      "summary": "codexHead reads and decompresses each recent Codex session file in full to get its first line; read only up to the first newline.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/gate-workflow.md",
+      "line": 23,
+      "summary": "The bullet on a refused gate still says the download fails and the publishing step does not run; now the download is skipped and the publishing step runs and ends red, so correct the sentence.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/init/update/write.ts",
+      "line": 69,
+      "summary": "`aletha update` restores a skill the user deleted on purpose and reports it as still deleted. Trigger: the manifest records the skill's files, its folder is gone, and the template has one file the manifest does not record. `wholeSkills` takes the folder as soon as one file is `will be created`; the base required every file to be. Reproduced: 12 files written, `2 created` and 10 `deleted locally` reported, the `git add` line names 2. Fix: take a skill whole only when its folder is absent and all its states are `will be created`; test a recorded, deleted skill plus one unrecorded template file.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": ".aletha/evidence/1226/summary.md",
+      "line": null,
+      "summary": "`After merge` misleads the owner about repositories on 0.1.0. It says `Until then all three checks fail there`. That holds only once a CLI with this change judges there. 0.1.0 writes a workflow that runs `npx aletha` from the default branch's install (fixtures/init/release-0.1.0.json), so until a release is published and that dependency is upgraded on the default branch the checks stay `neutral` and required checks stay satisfied, as docs/architecture/check-runs.md says. The package version is still 0.1.0, and no step names the release or the upgrade. The promote step has no command either, though the section must give one. Fix: say that the checks stay neutral until the upgrade and fail from then until the config is repaired; add the steps release (docs/architecture/release.md), upgrade the dependency, then the printed way out, then make `aletha/judge` a required check too; name `pnpm promote` in its own pull request.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/1226/summary.md",
+      "line": null,
+      "summary": "`Codex sessions count in the token cost` claims too much: only their tokens count. Codex reports no money, so the cost is null, and by docs/architecture/metrics.md `cost_per_change_usd` is empty when one change of the window has no cost. One recorded Codex session can so remove the USD figure that was there before. Fix: say that tokens count, that no USD is reported, and name this effect under Risks.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/session-usage-codex.ts",
+      "line": 119,
+      "summary": "A Codex session that once exceeded its context window loses its whole usage: Codex then sends a `token_count` with zero input, cached and output totals (`fill_to_context_window` in codex-rs/protocol/src/protocol.rs), which `added` refuses as a fall. Reproduced with a synthetic file, not seen in a real one; the loss is named on stderr. Fix: treat an all-zero total as a reset and keep what was counted, with a test; keep the error for any other fall.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/init/setup/plan.ts",
+      "line": 261,
+      "summary": "`init` writes `.github/pull_request_template.md` whatever the CI is. In a repository with only `.gitlab-ci.yml` (reproduced) no workflow is written, yet the template says that the check aletha/evidence and the job aletha/proofs enforce the proofs. Fix: plan the template only with CI `github-actions`, or render that sentence only then.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/features/init-local.md",
+      "line": 34,
+      "summary": "The map claims `stop.reflect` 60 minutes in the local gate config. `localGateConfig` writes only `next` and `handoff`, checked with a real `init --local`. Fix: remove the claim.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/drivers/hook-stop.mjs",
+      "line": 876,
+      "summary": "The comment of `driveReflect` says that a red gate gets no reminder, but no red stop is driven there (P19's transcript has five reflect cases, none red). Fix: add the case or shorten the comment.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/init.md",
+      "line": 86,
+      "summary": "The table shows `renderGateWorkflow` without `browsers`, which `init` now passes. Fix: add it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/metrics-workflow.ts",
+      "line": 1,
+      "summary": "This file and features/metrics-workflow.md are changed but not in the ticket's Scope. Fix: add both paths.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/verify-skill.md",
+      "line": 254,
+      "summary": "The new sentence says that the generated doctors ask `offline` what is installed and names `uv sync … --check` first. `go list` (GOPROXY=off) and `cargo tree` (--offline) are held offline; Python's command is `uv sync --frozen --no-install-workspace --no-build --check`, without `--offline`. I did not observe uv using the network. Fix: say `without installing anything` for uv, or add `--offline` in the fixture. Not worth another round: `wontfix` with that reason is fine with me.",
+      "resolution": "wontfix: one imprecise word in a description of fixtures; correcting it moves the change key and needs another review round"
+    }
+  ]
+}
