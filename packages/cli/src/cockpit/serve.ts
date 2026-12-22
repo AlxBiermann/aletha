@@ -55,6 +55,7 @@ function shownPage(running: Running, render: () => string | null, again: Refresh
   const missing = "value" in result;
   const outcome: Outcome = {
     good: false,
+    label: "Not shown",
     heading: missing ? "It does not wait for a person" : "This page cannot be shown",
     lines:
       "value" in result
@@ -66,19 +67,53 @@ function shownPage(running: Running, render: () => string | null, again: Refresh
   return page(outcomePage(running, outcome, again), missing ? 404 : 500);
 }
 
+/** A route for reading: its pattern, and what it answers to what the pattern caught; null: nothing. */
+interface Route {
+  readonly path: RegExp;
+  readonly answer: (
+    running: Running,
+    caught: readonly string[],
+    request: IncomingMessage,
+  ) => Reply | null;
+}
+
+const ROUTES: readonly Route[] = [
+  {
+    path: /^\/queue$/,
+    answer: (running) => shownPage(running, () => queuePage(running), "open"),
+  },
+  {
+    path: /^\/overview$/,
+    answer: (running) => shownPage(running, () => levelsPage(running), "merged"),
+  },
+  {
+    path: /^\/pull\/([1-9]\d{0,9})$/,
+    answer: (running, [number]) =>
+      shownPage(running, () => pullPage(running, Number(number)), "open"),
+  },
+  {
+    path: /^\/outcome\/(\d{1,6})$/,
+    answer: ({ outcomes }, [index]) => {
+      const text = outcomes[Number(index)];
+      return text === undefined ? null : page(text);
+    },
+  },
+  {
+    path: /^\/media\/(\d+-[0-9a-f]{40})\/(\d{1,4})$/,
+    answer: ({ shelf }, [head = "", index], request) => {
+      const file = shelf.get(head)?.[Number(index)];
+      return file === undefined ? null : media(request, file.type, file.bytes);
+    },
+  },
+];
+
 /** The route `below` the session's path, for reading. Nothing here changes anything. */
 function read(running: Running, request: IncomingMessage, below: string): Reply {
-  if (below === "/queue") return shownPage(running, () => queuePage(running), "open");
-  if (below === "/overview") return shownPage(running, () => levelsPage(running), "merged");
-  const pull = /^\/pull\/([1-9]\d{0,9})$/.exec(below)?.[1];
-  if (pull !== undefined) {
-    return shownPage(running, () => pullPage(running, Number(pull)), "open");
+  for (const { path, answer: reply } of ROUTES) {
+    const caught = path.exec(below);
+    const found = caught === null ? null : reply(running, caught.slice(1), request);
+    if (found !== null) return found;
   }
-  const outcome = running.outcomes[Number(/^\/outcome\/(\d{1,6})$/.exec(below)?.[1] ?? Number.NaN)];
-  if (outcome !== undefined) return page(outcome);
-  const [, head = "", index = ""] = /^\/media\/(\d+-[0-9a-f]{40})\/(\d{1,4})$/.exec(below) ?? [];
-  const file = running.shelf.get(head)?.[Number(index)];
-  if (file !== undefined) return media(request, file.type, file.bytes);
   return refusal(404, "there is no such page");
 }
 
@@ -169,6 +204,7 @@ export async function startCockpit(
     signed: token !== "",
     shelf: new Map(),
     own: [],
+    memo: new Map(),
     outcomes: [],
     last: Promise.resolve(),
   };

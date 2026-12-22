@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -229,6 +230,20 @@ function judgedHead(pull: OpenPull, policy: Policy, root: string): HeadJudgement
   return judgeHead(change, folder, io);
 }
 
+/** The commit `ref` names in the clone at `root`; null when git cannot say. */
+export function commitAt(root: string, ref: string): string | null {
+  const args = ["rev-parse", "--verify", "-q", "--end-of-options", `${ref}^{commit}`];
+  const result = spawnSync("git", args, { cwd: root, encoding: "utf8" });
+  return result.status === 0 ? result.stdout.trim() : null;
+}
+
+/**
+ * Judgements the running cockpit keeps from one page to the next, by everything they depend on: git
+ * objects never change, so the same head against the same base is judged the same. Holds those of
+ * the last state only.
+ */
+export type HeadMemo = Map<string, HeadJudgement>;
+
 /** Everything the offline commands know about the open pull requests. */
 export interface OpenState {
   readonly root: string;
@@ -250,6 +265,7 @@ export function readOpenState(
   command: string,
   file: string | undefined,
   { cwd }: Pick<CockpitContext, "cwd">,
+  memo?: HeadMemo,
 ): OpenState {
   const root = workTreeTop(cwd);
   const open = readOpen(command, file, root, cwd);
@@ -262,7 +278,7 @@ export function readOpenState(
     ]);
   }
   const gate = defaultText(command, open.defaultBranch, GATE_CONFIG_PATH, root);
-  return openState({ root, open, policy, gate });
+  return openState({ root, open, policy, gate }, memo);
 }
 
 /** What a state is made of: the pull requests and the two files of the default branch. */
@@ -271,12 +287,24 @@ interface OpenParts extends Pick<OpenState, "root" | "open" | "policy"> {
   readonly gate: string | undefined;
 }
 
-/** The state of `parts`: judges each head this clone holds. */
-export function openState({ root, open, policy, gate }: OpenParts): OpenState {
+/** The state of `parts`: judges each head this clone holds, or takes it from `memo`. */
+export function openState(
+  { root, open, policy, gate }: OpenParts,
+  memo: HeadMemo = new Map(),
+): OpenState {
   const waiting = open.pulls.filter(({ draft }) => !draft);
+  const base = commitAt(root, policy.base ?? DEFAULT_BASE);
+  const known = new Map(memo);
+  memo.clear();
+  const judged = (pull: OpenPull) => {
+    const key = `${pull.headSha} ${base ?? ""} ${String(pull.ticket?.number)} ${policy.branchPrefix}`;
+    const head = known.get(key) ?? headOf(pull, policy, root);
+    if (base !== null && typeof head === "object" && head !== null) memo.set(key, head);
+    return head;
+  };
   const heads = new Map(
     waiting.flatMap((pull) => {
-      const head = headOf(pull, policy, root);
+      const head = judged(pull);
       return head === null ? [] : [[pull.number, head] as const];
     }),
   );

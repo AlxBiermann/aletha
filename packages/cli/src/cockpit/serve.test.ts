@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
@@ -75,8 +75,8 @@ async function raw(port: number, text: string): Promise<string> {
 }
 
 /** Starts the cockpit against a stub; every response text is kept to look for the token in. */
-async function start(options: Partial<ServeOptions> = {}, token = TOKEN) {
-  const github = liveGithub(dir);
+async function start(options: Partial<ServeOptions> = {}, token = TOKEN, cwd = dir) {
+  const github = liveGithub(cwd);
   const calls: string[] = [];
   const stub: FetchFn = (url, init) => {
     const path = `${url.pathname}${url.search}`;
@@ -91,7 +91,7 @@ async function start(options: Partial<ServeOptions> = {}, token = TOKEN) {
   running = await startCockpit(
     { apiUrl: "https://api.github.com", media: [], ...options },
     {
-      cwd: dir,
+      cwd,
       env: token === "" ? {} : { GITHUB_TOKEN: token },
       fetch: stub,
       now: () => new Date(`${SCENE_DAY}T12:00:00Z`),
@@ -112,8 +112,8 @@ async function start(options: Partial<ServeOptions> = {}, token = TOKEN) {
 }
 
 /** Opens the session as the browser does; what every later request sends, and the form token. */
-async function opened(options: Partial<ServeOptions> = {}, token = TOKEN) {
-  const cockpit = await start(options, token);
+async function opened(options: Partial<ServeOptions> = {}, token = TOKEN, cwd = dir) {
+  const cockpit = await start(options, token, cwd);
   const first = await cockpit.get(cockpit.address.pathname);
   const queue = String(first.headers.location);
   const [cookie = ""] = String(first.headers["set-cookie"]).split(";");
@@ -332,6 +332,53 @@ describe("a form", () => {
     const { read, form, calls } = await opened();
     expect((await read(`/fetch?form=${form}&what=open`)).status).toBe(404);
     expect(calls).toEqual([]);
+  });
+});
+
+describe("a second look at a merged change", () => {
+  it("is recorded once by its form on the queue, and a finding gives the correction line", async () => {
+    const clone = join(mkdtempSync(join(tmpdir(), "aletha-serve-")), "clone");
+    cpSync(dir, clone, { recursive: true });
+    const at = "2026-12-18T10:00:00Z";
+    const env = { ...ENV, GIT_AUTHOR_DATE: at, GIT_COMMITTER_DATE: at };
+    const git = (...args: string[]) =>
+      execFileSync("git", ["-c", "commit.gpgsign=false", ...args], { cwd: clone, env }).toString();
+    git("checkout", "-q", "main");
+    git("commit", "-q", "--allow-empty", "-m", "Merged by itself (#9)");
+    const commit = git("rev-parse", "HEAD").trim();
+    const merged = {
+      number: 9,
+      headRefName: "agent/9-x",
+      headSha: "a".repeat(40),
+      createdAt: at,
+      mergedAt: at,
+      mergeCommit: commit,
+      firstCommitAt: null,
+      review: { mergedBy: "bot", approvals: [] },
+    };
+    mkdirSync(join(clone, ".aletha/.cache/metrics"), { recursive: true });
+    const snapshot9 = { schema: 1, repo: "acme/widgets", since: "2026-12-01", pulls: [merged] };
+    writeFileSync(
+      join(clone, ".aletha/.cache/metrics/github.json"),
+      JSON.stringify({ ...snapshot9, fetchedAt: `${SCENE_DAY}T08:00:00Z`, runs: [] }),
+    );
+    const { read, post, form } = await opened({}, "", clone);
+    expect((await read("/queue")).text).toContain(`name="commit" value="${commit}"`);
+    const fields = { form, commit, on: SCENE_DAY, outcome: "finding", note: "It's wrong." };
+    const outcomeOf = async () => {
+      const outcome = String((await post("/sample", fields)).headers.location);
+      return (await read(outcome.slice(outcome.indexOf("/outcome")))).text;
+    };
+    const told = await outcomeOf();
+    expect(told).toContain("The second look was recorded");
+    expect(told).toContain(
+      `--source &#39;https://github.com/acme/widgets/commit/${commit}&#39; --note &#39;It&#39;\\&#39;&#39;s wrong.&#39;`,
+    );
+    const file = readFileSync(join(clone, ".aletha/samples.jsonl"), "utf8");
+    expect(JSON.parse(file)).toMatchObject({ commit, outcome: "finding" });
+    expect(await outcomeOf()).toContain("The second look was not recorded");
+    expect(readFileSync(join(clone, ".aletha/samples.jsonl"), "utf8")).toBe(file);
+    rmSync(join(clone, ".."), { recursive: true, force: true });
   });
 });
 

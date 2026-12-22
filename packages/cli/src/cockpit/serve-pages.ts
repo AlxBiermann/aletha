@@ -28,7 +28,7 @@ import type { HeadMedia } from "./review.ts";
 import type { OpenFetchContext } from "./fetch.ts";
 import { TREND_DAYS, overviewPage } from "./page.ts";
 import { bundleDigest, dayOf, guarded, queueOf, readOpenState } from "./repository.ts";
-import type { OpenState } from "./repository.ts";
+import type { HeadMemo, OpenState } from "./repository.ts";
 import { mediaOf, mediaRoots, viewedPull } from "./review.ts";
 import { sampleView } from "./sample.ts";
 import type { CockpitSession } from "./session.ts";
@@ -65,6 +65,7 @@ export interface Served {
   /** By pull request and head, the media of the views shown last. */
   readonly shelf: Map<string, readonly ShelvedMedia[]>;
   readonly own: OwnReview[];
+  readonly memo: HeadMemo;
 }
 
 /** Heads whose media stay in memory: those of one view may hold 50 MiB. */
@@ -112,8 +113,8 @@ export const mergedSince = (on: string): string =>
 export const dayNow = ({ context }: Served): string => dayOf(COMMAND, undefined, context);
 
 /** The state of the snapshot, with the reviews this session sent after it was taken. */
-function stateNow({ context, own }: Served): OpenState {
-  const state = readOpenState(COMMAND, undefined, context);
+function stateNow({ context, own, memo }: Served): OpenState {
+  const state = readOpenState(COMMAND, undefined, context, memo);
   const later = own.filter(({ sentAt }) => Date.parse(sentAt) >= Date.parse(state.open.fetchedAt));
   const reviewed = (pull: OpenPull): OpenPull => {
     const given = later

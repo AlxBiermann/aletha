@@ -7,9 +7,8 @@ import type { Decision } from "./cockpit-review.ts";
 import type { QueueItem } from "./review-queue.ts";
 
 // What only the running cockpit has (`aletha cockpit serve`): its forms and the page that says what
-// one of them did. No script: a dialog opens by the button that names it (`commandfor`), and a
-// browser without that attribute shows the same dialog as a popover. The browser moves the focus
-// into it and back. docs/architecture/cockpit.md.
+// one of them did. No script: the browser opens a dialog by the button that names it (`commandfor`,
+// in every browser since the end of 2025) and moves the focus into it and back. docs/architecture/cockpit.md.
 
 /** Where a form goes, and the token of the session it carries. */
 export interface FormTarget {
@@ -50,25 +49,15 @@ const opener = (id: string, label: string, plain: boolean): Html =>
     class="${plain ? "plain" : "solid"}"
     commandfor="${id}"
     command="show-modal"
-    popovertarget="${id}"
   >
     ${label}
   </button>`;
 
 const canceller = (id: string): Html =>
-  html`<button
-    type="button"
-    class="plain"
-    commandfor="${id}"
-    command="close"
-    popovertarget="${id}"
-    popovertargetaction="hide"
-  >
-    Cancel
-  </button>`;
+  html`<button type="button" class="plain" commandfor="${id}" command="close">Cancel</button>`;
 
 const dialogHtml = ({ id, title, body }: Dialog): Html =>
-  html`<dialog id="${id}" popover aria-labelledby="${id}-title">
+  html`<dialog id="${id}" aria-labelledby="${id}-title">
     <div class="stack">
       <h3 id="${id}-title" tabindex="-1" autofocus>${title}</h3>
       ${body}
@@ -169,21 +158,38 @@ export function sampleForm({ action, token }: FormTarget, sample: OpenSample, on
 /** What a form did, or why it did nothing. */
 export interface Outcome {
   readonly good: boolean;
-  /** The one line that says it; also the page's title, which a browser announces. */
+  /** The word before the first line, when it is neither `Done` nor `Not done`. */
+  readonly label?: string;
+  /** What came of it, in a few words; also the page's title, which a browser announces. */
   readonly heading: string;
-  /** What happened, or each reason; `code` for a command to copy. */
+  /** What happened, or each reason; the first one is announced. */
   readonly lines: readonly string[];
   readonly code: { readonly about: string; readonly text: string } | null;
   /** Where to go on: addresses the cockpit made, with their labels. */
   readonly next: readonly { readonly href: string; readonly label: string }[];
 }
 
+/** The lines after the first one and the command to copy; nothing when there is neither. */
+function detailsHtml({ good, lines: [, ...more], code }: Outcome): Html | null {
+  if (more.length === 0 && code === null) return null;
+  return html`<section aria-labelledby="what">
+    <h2 id="what">${good ? "What else" : "What else is in the way"}</h2>
+    ${more.length === 0 ? null : points(more, !good)}
+    ${
+      code === null
+        ? null
+        : html`<p>${code.about}</p>
+            <pre><code>${code.text}</code></pre>`
+    }
+  </section>`;
+}
+
 /**
- * The page after a form was sent. The outcome is a live region, and the focus starts on it, since a
- * page that loads with a filled live region is not announced everywhere.
+ * The page after a form was sent. What came of it is a live region, and the focus starts on it,
+ * since a live region a page loads with is not announced everywhere.
  */
 export function renderOutcome(outcome: Outcome, links: CockpitLinks, action: Html | null): string {
-  const { good, heading, lines, code, next } = outcome;
+  const { good, heading, lines, next, label = good ? "Done" : "Not done" } = outcome;
   return cockpitPage({
     title: heading,
     heading,
@@ -191,19 +197,10 @@ export function renderOutcome(outcome: Outcome, links: CockpitLinks, action: Htm
     current: null,
     links,
     forms: action !== null,
-    verdict: html`<p class="state-line" role="${good ? "status" : "alert"}" tabindex="-1" autofocus>
-      <span class="state ${good ? "go" : "hold"}">${good ? "Done" : "Not done"}</span>: ${heading}.
+    verdict: html`<p role="${good ? "status" : "alert"}" tabindex="-1" autofocus>
+      <span class="state ${good ? "go" : "hold"}">${label}</span>. ${lines[0] ?? heading}
     </p>`,
-    main: html`<section aria-labelledby="what">
-        <h2 id="what">${good ? "What happened" : "Why"}</h2>
-        ${points(lines, !good)}
-        ${
-          code === null
-            ? null
-            : html`<p>${code.about}</p>
-                <pre><code>${code.text}</code></pre>`
-        }
-      </section>
+    main: html`${detailsHtml(outcome)}
       <section aria-labelledby="next">
         <h2 id="next">Go on</h2>
         ${points(next.map(({ href, label }) => link(href, label)))} ${action}

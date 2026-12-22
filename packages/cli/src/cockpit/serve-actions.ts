@@ -134,9 +134,7 @@ export async function review(
   return told(running, {
     good: true,
     heading: approved ? `${name} is approved` : `Changes are requested on ${name}`,
-    lines: [
-      `GitHub has your review of the head ${ask.head.slice(0, 10)}. The cockpit does not merge.`,
-    ],
+    lines: [`GitHub has your review of the head ${ask.head.slice(0, 10)}. Nothing was merged.`],
     code: approved
       ? null
       : {

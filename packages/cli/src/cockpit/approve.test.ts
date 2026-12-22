@@ -263,7 +263,8 @@ const REFUSED: readonly (readonly [string, () => void, string, Partial<ReviewAsk
 ];
 
 describe("nothing is sent", () => {
-  it.each(REFUSED)("for %s", async (_name, change, reason, extra = {}) => {
+  it.each(REFUSED.map((row) => ({ row, name: row[0] })))("for $name", async ({ row }) => {
+    const [, change, reason, extra = {}] = row;
     change();
     const outcome = await submit(extra);
     expect(reasons(outcome)).toContain(reason);

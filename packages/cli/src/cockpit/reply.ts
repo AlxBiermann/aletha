@@ -46,12 +46,15 @@ export const redirect = (location: string, headers: Reply["headers"] = {}): Repl
   headers: { ...headers, location },
 });
 
-/** The part of `size` bytes a `Range` header asks for; null for all of them, or for more than one part. */
+/**
+ * The first and the last byte a `Range` header asks for of `size` bytes; null for all of them, which
+ * a server may always send: for a range from the end, several ranges, or one out of reach.
+ */
 function rangeOf(header: string | undefined, size: number): readonly [number, number] | null {
-  const [, first = "", last = ""] = /^bytes=(\d*)-(\d*)$/.exec(header ?? "") ?? [];
-  if (first === "" && last === "") return null;
-  const start = first === "" ? Math.max(0, size - Number(last)) : Number(first);
-  const end = first === "" || last === "" ? size - 1 : Math.min(Number(last), size - 1);
+  const [, first, last = ""] = /^bytes=(\d+)-(\d*)$/.exec(header ?? "") ?? [];
+  if (first === undefined) return null;
+  const start = Number(first);
+  const end = last === "" ? size - 1 : Math.min(Number(last), size - 1);
   return start <= end ? [start, end] : null;
 }
 

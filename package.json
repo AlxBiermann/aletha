@@ -18,6 +18,7 @@
     "@stryker-mutator/core": "10.2.0",
     "@stryker-mutator/vitest-runner": "10.2.0",
     "@types/node": "^24",
+    "axe-core": "4.14.1",
     "dependency-cruiser": "^18",
     "eslint": "^10",
     "globals": "^17",

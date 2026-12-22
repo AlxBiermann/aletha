@@ -1,4 +1,3 @@
-import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { dataUri, renderEvidenceView, renderReviewQueue } from "@aletha/core";
@@ -13,8 +12,15 @@ import type {
 import { EvidenceFailure, embeddedMedia } from "../evidence/index.ts";
 import { workTreeTop } from "../local/index.ts";
 import { writePageFile } from "./files.ts";
-import { CockpitFailure, cockpitContext, dayOf, guarded, queueOf } from "./repository.ts";
-import { readOpenState } from "./repository.ts";
+import {
+  CockpitFailure,
+  cockpitContext,
+  commitAt,
+  dayOf,
+  guarded,
+  queueOf,
+  readOpenState,
+} from "./repository.ts";
 import type { CockpitContext, OpenState } from "./repository.ts";
 import { sampleView } from "./sample.ts";
 
@@ -39,21 +45,12 @@ function fileLinks(items: readonly QueueItem[]): CockpitLinks {
   return { overview: null, queue: "queue.html", pull };
 }
 
-/** The commit checked out in the work tree at `root`; null when git cannot say. */
-function checkedOut(root: string): string | null {
-  const result = spawnSync("git", ["rev-parse", "--verify", "-q", "HEAD^{commit}"], {
-    cwd: root,
-    encoding: "utf8",
-  });
-  return result.status === 0 ? result.stdout.trim() : null;
-}
-
 /** The checkouts media may come from, by the commit each has checked out. */
 export function mediaRoots(folders: readonly string[], root: string, cwd: string) {
   const roots = [root, ...folders.map((folder) => workTreeTop(resolve(cwd, folder)))];
   return new Map(
     roots.flatMap((top) => {
-      const sha = checkedOut(top);
+      const sha = commitAt(top, "HEAD");
       return sha === null ? [] : [[sha, top] as const];
     }),
   );
