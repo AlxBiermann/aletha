@@ -173,11 +173,8 @@ function writeTarget(path: string): { path: string; mode: number | undefined } {
 }
 
 /**
- * Writes the queue at `path` as `existing` plus `entries`, creating it and its directory when
- * missing: once, through a new temp file next to it renamed over it (a symlinked queue's target,
- * keeping its mode), so a failed write leaves the queue as it was and throws the cause. `check`
- * runs before the first write and again right before the rename; its throw ends the write too.
- * Without entries nothing is checked or written.
+ * Writes the queue at `path` as `existing` plus `entries` (`replaceText`). Without entries nothing
+ * is checked or written.
  */
 export function publishQueue(
   path: string,
@@ -185,13 +182,21 @@ export function publishQueue(
   entries: readonly Correction[],
   check: () => void = () => undefined,
 ): void {
-  if (entries.length === 0) return;
+  if (entries.length > 0) replaceText(path, existing + queueAppendix(existing, entries), check);
+}
+
+/**
+ * Writes `text` at `path`, creating the file and its directory when missing: once, through a new
+ * temp file next to it renamed over it (a symlinked file's target, keeping its mode), so a failed
+ * write leaves the file as it was and throws the cause. `check` runs before the first write and
+ * again right before the rename; its throw ends the write too.
+ */
+export function replaceText(path: string, text: string, check: () => void): void {
   check();
   const target = writeTarget(path);
   const temp = `${target.path}.${randomUUID()}.tmp`;
   try {
     mkdirSync(dirname(target.path), { recursive: true });
-    const text = existing + queueAppendix(existing, entries);
     writeFileSync(temp, text, { flag: "wx", mode: target.mode ?? 0o666 });
     // The umask may have taken bits of the mode away.
     if (target.mode !== undefined) chmodSync(temp, target.mode);
@@ -201,4 +206,12 @@ export function publishQueue(
     rmSync(temp, { force: true });
     throw error;
   }
+}
+
+/** Today's date in the local time zone, `YYYY-MM-DD`. */
+export function localToday(): string {
+  const now = new Date();
+  return [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+    .map((part, i) => String(part).padStart(i === 0 ? 4 : 2, "0"))
+    .join("-");
 }

@@ -10,6 +10,8 @@ import { DEFAULT_TIMEOUT, runPropose } from "./propose.ts";
 import type { ProposeOptions } from "./propose.ts";
 import { runCorrectSuggest } from "./suggest.ts";
 import type { SuggestOptions } from "./suggest.ts";
+import { runCorrectTable } from "./table.ts";
+import type { TableOptions } from "./table.ts";
 import { SESSION_FOLDER } from "./transcript-file.ts";
 import { runCorrectTranscript } from "./transcript.ts";
 import type { TranscriptOptions } from "./transcript.ts";
@@ -85,7 +87,7 @@ until aletha usage record imports it.
 The session file stays until you remove it: rm ${SESSION_FOLDER}/<name>.json`;
 
 /**
- * `aletha correct add|check|collect|report|propose|suggest [--file <path>]`, `aletha correct
+ * `aletha correct add|check|collect|report|table|propose|suggest [--file <path>]`, `aletha correct
  * transcript --opt-in --session <name.json>` and `aletha correct fetch [--repo <owner/name>]
  * --since <date> [--out <file>] [--api-url <url>]`.
  */
@@ -128,6 +130,7 @@ export function correctCommand(): Command {
     .action((options: { file?: string }) => {
       process.exitCode = runCorrect("report", options);
     });
+  correct.addCommand(tableCommand());
   correct.addCommand(proposeCommand());
   correct.addCommand(suggestCommand());
   correct.addCommand(transcriptCommand());
@@ -228,6 +231,21 @@ function checkCommand(): Command {
     )
     .action((options: { file?: string }) => {
       process.exitCode = runCorrectCheck(options);
+    });
+}
+
+/** `aletha correct table --write|--check [--root <dir>] [--file <path>]`. */
+function tableCommand(): Command {
+  return new Command("table")
+    .description(
+      "keep the enforcement table of AGENTS.md, the block between the lines <!-- aletha:rules --> and <!-- /aletha:rules -->: one row per queued class with a rule, a rule without an enforcer that exists marked **none** and queued once",
+    )
+    .option("--write", "bring the block and the queue up to date; nothing else of the file changes")
+    .option("--check", "write nothing; exit 1 when --write would change something")
+    .option("--root <dir>", "the folder holding AGENTS.md (default: the git repository root)")
+    .option("--file <path>", `${FILE_HELP}; with --root the one below that folder`)
+    .action((options: TableOptions) => {
+      process.exitCode = runCorrectTable(options);
     });
 }
 
