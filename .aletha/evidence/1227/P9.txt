@@ -1,0 +1,102 @@
+## a covered change before the verifying commit and an uncovered one after it: not stale
+$ aletha map stale   (cwd: temp copy)
+map stale: 0 of 1 verified map stale at dc7c7cae2f67 2026-12-01
+exit 0
+ok
+
+## a covered change later on the same day and one three days on: both named, exit 0
+$ aletha map stale   (cwd: temp copy)
+map stale: 1 of 1 verified map stale at 52f58a2a4ea2 2026-12-04
+.agents/skills/verify-demo/features/greet.md: 1 covered file changed in 2 commits in the 3 days since e54e21d557e5 2026-12-01
+  10832d859267 2026-12-01 feat: change src/greet/index.js
+  52f58a2a4ea2 2026-12-04 feat: change src/greet/index.js
+    src/greet/index.js
+fix: drive each stale feature again, correct its map and set `last_verified`
+exit 0
+ok
+
+## --format json holds the same
+$ aletha map stale --format json
+{
+  "schema": 1,
+  "at": {
+    "sha": "52f58a2a4ea28b9f06b6aa4c360613e4319c7dfe",
+    "date": "2026-12-04",
+    "subject": "feat: change src/greet/index.js"
+  },
+  "stale": [
+    {
+      "file": ".agents/skills/verify-demo/features/greet.md",
+      "verified": {
+        "sha": "e54e21d557e57df16a7123b1443bfa721edcfe63",
+        "date": "2026-12-01",
+        "subject": "docs: verify greet"
+      },
+      "days": 3,
+      "commits": [
+        {
+          "sha": "10832d859267a01839f7271380175c3465620e7f",
+          "date": "2026-12-01",
+          "subject": "feat: change src/greet/index.js"
+        },
+        {
+          "sha": "52f58a2a4ea28b9f06b6aa4c360613e4319c7dfe",
+          "date": "2026-12-04",
+          "subject": "feat: change src/greet/index.js"
+        }
+      ],
+      "files": [
+        "src/greet/index.js"
+      ]
+    }
+  ],
+  "gone": [],
+  "unverified": [],
+  "fresh": []
+}
+
+ok
+
+## verified again: not stale
+$ aletha map stale   (cwd: temp copy)
+map stale: 0 of 1 verified map stale at d6de460918d0 2026-12-05
+exit 0
+ok
+
+## --ref with the commit before: stale as it was then
+$ aletha map stale --ref 52f58a2a4ea28b9f06b6aa4c360613e4319c7dfe   (cwd: temp copy)
+map stale: 1 of 1 verified map stale at 52f58a2a4ea2 2026-12-04
+.agents/skills/verify-demo/features/greet.md: 1 covered file changed in 2 commits in the 3 days since e54e21d557e5 2026-12-01
+  10832d859267 2026-12-01 feat: change src/greet/index.js
+  52f58a2a4ea2 2026-12-04 feat: change src/greet/index.js
+    src/greet/index.js
+fix: drive each stale feature again, correct its map and set `last_verified`
+exit 0
+ok
+
+## a map whose code is gone and a draft, each on a line of its own
+$ aletha map stale   (cwd: temp copy)
+map stale: 0 of 1 verified map stale at ce588fcab7ec 2026-12-06
+.agents/skills/verify-demo/features/lost.md: its code is gone: no file matches its covers (src/lost/**)
+.agents/skills/verify-demo/features/greet.md: status draft, not judged
+fix: correct the covers of a map whose code is gone, or delete it
+exit 0
+ok
+
+## an unknown ref is refused
+$ aletha map stale --ref nope   (cwd: temp copy)
+map stale: unknown ref "nope"; name a branch, tag or commit of this repository
+exit 1
+ok
+
+## an invalid map is refused, naming it
+$ aletha map stale
+.agents/skills/verify-demo/features/greet.md:23 unexpected section "## Notes"; a feature map has exactly "## Sub-features", "## How to get to it (user POV)", "## Driving it with …", "## Gotchas"
+.agents/skills/verify-demo/features/greet.md:25 missing section "## Gotchas"
+map stale: 1 invalid map(s); nothing judged
+fix: correct what `aletha map lint` reports
+
+exit 1
+ok
+
+drive map-stale: ok

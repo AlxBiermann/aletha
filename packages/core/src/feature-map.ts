@@ -354,6 +354,18 @@ export function readFeatureMapCovers(text: string): FeatureMapCovers {
   return data === null ? { ok: false, findings } : { ok: true, covers: data.covers };
 }
 
+/** What a valid feature map says about itself, or the findings of `lintFeatureMap`. */
+export type FeatureMapHead =
+  | { ok: true; head: z.infer<typeof frontmatterSchema> }
+  | { ok: false; findings: FeatureMapFinding[] };
+
+/** The frontmatter of a feature-map file that `lintFeatureMap` accepts as a whole. */
+export function readFeatureMapHead(text: string): FeatureMapHead {
+  const findings = lintFeatureMap(text);
+  if (findings.length > 0) return { ok: false, findings };
+  return { ok: true, head: frontmatterSchema.parse(readFrontmatter(text).fields) };
+}
+
 interface Section {
   title: string;
   line: number;

@@ -309,7 +309,9 @@ status: verified
   `.agents/skills/` (real folders only), or instructions to run `create-verification-skill` when
   none is found or the folder cannot be listed; without a harness, `init --harness`; without
   GitHub Actions, `gate workflow` with the command lines to
-  pass and, on a root with build tools, `--root .`; `git add` with the written paths; `gate run`.
+  pass and, on a root with build tools, `--root .`; with GitHub Actions and without
+  `.github/workflows/aletha-metrics.yml`, `metrics workflow` for the daily metrics (#1210; a second
+  workflow `init` does not write); `git add` with the written paths; `gate run`.
 - It installs nothing and changes no manifest and no lockfile.
 
 ## How to get to it (user POV)
@@ -355,7 +357,7 @@ and `init`, and every preset in the written ratchet config: `node, react, solid,
 `fixtures/init/hooks/` and an empty workflow file: `AGENTS.md` is kept with the text to add, the
 hook file is `updated` and holds both stop hooks, its `PreToolUse` group and the edit hook, and
 the written workflow equals the output of
-`gate workflow` for the same command lines. Its `.aletha/installed.json` records the harness
+`gate workflow` for the same command lines, and the next steps name `metrics workflow`. Its `.aletha/installed.json` records the harness
 `claude` and has no entry for the kept `AGENTS.md`; a run with `--harness claude,cursor` reports
 `created: .cursor/hooks.json`, `updated: .aletha/installed.json`, and the manifest gains
 `cursor` and no entry; a manifest that is not JSON, and one with a hash `md5:0`, each stop the

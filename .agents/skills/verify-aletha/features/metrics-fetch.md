@@ -15,7 +15,7 @@ status: verified
 
 ## Sub-features
 
-- `aletha metrics fetch [--repo <owner/name>] --since <YYYY-MM-DD> [--out <file>] [--api-url <url>] [--max-calls <n>]`
+- `aletha metrics fetch [--repo <owner/name>] --since <YYYY-MM-DD> [--out <file>] [--api-url <url>] [--max-calls <n>] [--allow-rate-limit]`
   is the only metrics command that goes online. It writes one snapshot file of the merged PRs and
   the Actions workflow runs of a GitHub repository from `--since` (00:00 UTC) on; every
   computation reads that file, offline. `--repo` defaults to the `origin` remote's GitHub
@@ -44,7 +44,7 @@ status: verified
   schema or is of another repository gives nothing to reuse and is replaced, with a note.
 - Snapshot schema 1 (`parseGithubSnapshot` in `packages/core/src/github-snapshot.ts`): `repo`,
   `since`, `fetchedAt`, `pulls` (`number`, `headRefName`, `headSha`, `createdAt`, `mergedAt`,
-  `mergeCommit`, `firstCommitAt`) and `runs` (`id`, `workflow` (the file path), `event`,
+  `mergeCommit`, `firstCommitAt`, and optional `review`: `mergedBy` and `approvals`) and `runs` (`id`, `workflow` (the file path), `event`,
   `headSha`, `headBranch`, `createdAt`, `attempts` 1 to n with `conclusion`, `startedAt` and the
   optional `jobs`: `name`, `startedAt`, `completedAt`). A run has `jobs` on every attempt or on
   none, and only once every attempt has finished; a snapshot without any `jobs` (written before
@@ -56,6 +56,11 @@ status: verified
   Sorted (jobs by start, then end, then name), keys in that order: two fetches of the same data
   differ only in `fetchedAt`.
   Written to a temp file and renamed.
+- Reviews (#1211): each pull request's `review` holds `mergedBy` (`human`, `pr-author`, `bot` or
+  `unknown`) and its `approvals` by anyone but a bot (`state`, `submittedAt`, `kind`): `evidence` when
+  the first line of the review is `<!-- aletha:evidence-review -->`, else `diff`. Logins and review text
+  are read for that and never written. A snapshot without the key still parses. The trust quota of
+  `metrics summary --github` reads it.
 - Required checks (#648): the optional key `requiredChecks` holds `branch`, `checks` (`context`,
   `integrationId`, `source` `ruleset` or `branch protection`; a required workflow counts as the
   check of its path) and `unread`. A 403 or 404 on one of the three calls does not fail the fetch:
@@ -100,6 +105,13 @@ status: verified
   every run, those not reached without `jobs`, the last line is
   `rate limit reached: <n> runs without jobs; fetch again after <reset, UTC>`, and the exit code
   is 0. The next fetch into the same file reuses what it got and asks only for the rest.
+- `--allow-rate-limit` (#1210): a stop at GitHub's rate limit also prints
+  `::warning::metrics fetch stopped at the rate limit: <the command's lines>` on stdout and exits 0,
+  whether it wrote nothing, the complete days or runs without jobs. Every other failure, a stop at
+  `--max-calls` in a listing included, exits 1 as without it. With the flag a stop in a listing also
+  leaves a snapshot at `--out` in place that starts earlier than the complete days and was fetched
+  less than two days before, and says `nothing written: only … were complete` and that the file
+  `reaches back to 2026-11-01 and stays as it was`. Covered by `packages/cli/src/metrics/fetch-rate-limit.test.ts`.
 - `--max-calls <n>` (#288, #560) leaves REST headroom for other users of the token (the Actions
   token allows 1000 requests an hour per repository): the client counts every request, a
   followed redirect too, and does not send one beyond `n`; the fetch then stops as at a rate
@@ -143,10 +155,12 @@ in its environment. It asserts the exact output (`reused 0 runs`, `9 API calls`)
 requests in order with the token on each (the three for the required checks, then the jobs of run
 501, then 500) and the GraphQL
 cursors, the snapshot against `fixtures/metrics/api/expected-snapshot.json` but for `fetchedAt`,
-no token and no login (`octocat` is in the fixture's `actor`) in output or file; a second fetch
+no token and no login (`octocat` is in the fixture's `actor`, `octo-…` in the reviews) in output or
+file; a second fetch
 into the same file (`reused 2 runs`, `6 API calls`: no attempts or jobs call); that a 401, a
 runs response without `workflow_runs` and a redirect to another host each exit 1 with their
-exact message and leave the snapshot byte-identical; a 403 that is no rate limit on the rulesets
+exact message and leave the snapshot byte-identical; a rate limit on the PR list (exit 1; with
+`--allow-rate-limit` the same lines, the warning and exit 0); a 403 that is no rate limit on the rulesets
 (exit 0, the `required checks:` line, `unread` naming the ruleset, the checks of classic
 protection kept); a 403 rate limit on the jobs of run 500 in
 a fresh directory (exit 0, `jobs of 1 runs`,

@@ -16,6 +16,8 @@ export interface SignalResult {
   readonly detail: string;
   /** What the value does not show, when that differs from the signal's `SIGNAL_LIMITS`. */
   readonly limit?: string;
+  /** Why the source that should decide the value was not read, so that files stand in for it. */
+  readonly unread?: string;
 }
 
 /** The caller's sha256 of a text, in lowercase hex: core imports no `node:` module. */

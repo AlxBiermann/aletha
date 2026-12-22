@@ -13,10 +13,20 @@ import { HOTSPOTS_FORMATS, runHotspots } from "./hotspots.ts";
 import type { HotspotsOptions } from "./hotspots.ts";
 import { SUMMARY_FORMATS, runSummary } from "./summary.ts";
 import type { SummaryOptions } from "./summary.ts";
+import { workflowCommand } from "./workflow.ts";
 
-// What `aletha level` reads: the reader of `metrics summary`, the refusal it throws, the two
-// readers of a commit's tree (its regular files, the text of some of them) and their bounds.
-export { MetricsFailure, TREE_TEXT_BOUNDS, readTreeFiles, readTreeTexts } from "./git.ts";
+// What `aletha level` and `aletha map stale` read: the reader of `metrics summary`, the refusal it
+// throws, the readers of a commit's tree (its regular files, the text of some of them, their
+// bounds), of its first-parent history and of many versions of a file.
+export {
+  MetricsFailure,
+  TREE_TEXT_BOUNDS,
+  readBlobs,
+  readFirstParentLog,
+  readTreeFiles,
+  readTreeTexts,
+  resolveRef,
+} from "./git.ts";
 export { readSummary } from "./summary.ts";
 
 /**
@@ -26,7 +36,7 @@ export { readSummary } from "./summary.ts";
 function summaryCommand(): Command {
   return new Command("summary")
     .description(
-      "one row per UTC day: revert rate, evidence shares and, with --github, flake rate over a rolling window; offline",
+      "one row per UTC day over a rolling window: revert rate, evidence shares, days from a repeated correction to its check and, with --github, flake rate, lead time and trust quota; offline",
     )
     .option("--ref <ref>", "branch, tag or commit whose first-parent history to read", "main")
     .option("--until <YYYY-MM-DD>", "the last day, in UTC (default: today)")
@@ -39,7 +49,7 @@ function summaryCommand(): Command {
     )
     .option(
       "--github <file>",
-      `snapshot of \`metrics fetch\` (e.g. ${GITHUB_SNAPSHOT_PATH}): fills the flake rate`,
+      `snapshot of \`metrics fetch\` (e.g. ${GITHUB_SNAPSHOT_PATH}): fills the flake rate, lead time, CI minutes and trust quota`,
     )
     .addOption(
       new Option("--format <format>", "output format").choices(SUMMARY_FORMATS).default("text"),
@@ -75,10 +85,45 @@ function hotspotsCommand(): Command {
 }
 
 /**
+ * `aletha metrics fetch [--repo <owner/name>] --since <date> [--out <file>] [--api-url <url>]
+ * [--max-calls <n>] [--allow-rate-limit]`.
+ */
+function fetchCommand(): Command {
+  return new Command("fetch")
+    .description(
+      "write a snapshot of merged PRs and Actions runs from the GitHub API (token: GITHUB_TOKEN or GH_TOKEN); the only metrics command that goes online",
+    )
+    .option("--repo <owner/name>", "GitHub repository (default: the origin remote's)")
+    .requiredOption(
+      "--since <YYYY-MM-DD>",
+      "first UTC day: PRs merged and runs created from then on",
+    )
+    .option(
+      "--out <file>",
+      `snapshot file (default: ${GITHUB_SNAPSHOT_PATH} at the repository root)`,
+    )
+    .option(
+      "--api-url <url>",
+      "REST API base URL (GitHub Enterprise Server: https://<host>/api/v3)",
+      DEFAULT_API_URL,
+    )
+    .option(
+      "--max-calls <n>",
+      "send at most n API requests (≥ 1); the next one stops the fetch as GitHub's rate limit would, keeping what it got",
+    )
+    .option(
+      "--allow-rate-limit",
+      "when GitHub's rate limit stops the fetch, print a GitHub Actions warning and exit 0; anything else still fails",
+    )
+    .action(async (options: FetchOptions) => {
+      process.exitCode = await runFetch(options);
+    });
+}
+
+/**
  * `aletha metrics changes [--ref <ref>] [--github <file>] [--format text|csv]`, `aletha metrics
- * summary …` (`summaryCommand`), `aletha metrics hotspots …` (`hotspotsCommand`) and `aletha
- * metrics fetch [--repo <owner/name>] --since <date> [--out <file>] [--api-url <url>]
- * [--max-calls <n>]`.
+ * summary …` (`summaryCommand`), `aletha metrics hotspots …` (`hotspotsCommand`), `aletha metrics
+ * fetch …` (`fetchCommand`) and `aletha metrics workflow …` (`workflowCommand`).
  */
 export function metricsCommand(): Command {
   const metrics = new Command("metrics").description(
@@ -102,31 +147,7 @@ export function metricsCommand(): Command {
     });
   metrics.addCommand(summaryCommand());
   metrics.addCommand(hotspotsCommand());
-  metrics
-    .command("fetch")
-    .description(
-      "write a snapshot of merged PRs and Actions runs from the GitHub API (token: GITHUB_TOKEN or GH_TOKEN); the only metrics command that goes online",
-    )
-    .option("--repo <owner/name>", "GitHub repository (default: the origin remote's)")
-    .requiredOption(
-      "--since <YYYY-MM-DD>",
-      "first UTC day: PRs merged and runs created from then on",
-    )
-    .option(
-      "--out <file>",
-      `snapshot file (default: ${GITHUB_SNAPSHOT_PATH} at the repository root)`,
-    )
-    .option(
-      "--api-url <url>",
-      "REST API base URL (GitHub Enterprise Server: https://<host>/api/v3)",
-      DEFAULT_API_URL,
-    )
-    .option(
-      "--max-calls <n>",
-      "send at most n API requests (≥ 1); the next one stops the fetch as GitHub's rate limit would, keeping what it got",
-    )
-    .action(async (options: FetchOptions) => {
-      process.exitCode = await runFetch(options);
-    });
+  metrics.addCommand(fetchCommand());
+  metrics.addCommand(workflowCommand());
   return metrics;
 }

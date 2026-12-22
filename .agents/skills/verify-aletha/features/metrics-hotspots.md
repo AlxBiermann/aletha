@@ -5,7 +5,7 @@ covers:
   - "packages/cli/src/metrics/baseline.ts"
   - "packages/cli/src/metrics/index.ts"
   - "packages/cli/src/metrics/git.ts"
-last_verified: 2026-12-17
+last_verified: 2026-12-22
 status: verified
 ---
 

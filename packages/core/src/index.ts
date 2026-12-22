@@ -159,6 +159,8 @@ export * from "./decision.ts";
 export { ElectronBoundariesError, electronBoundaries } from "./electron-boundaries.ts";
 export type { ElectronBoundaryRule, ElectronLayout } from "./electron-boundaries.ts";
 export * from "./level.ts";
+export { effectiveLevel } from "./level-effective.ts";
+export type { EffectiveLevel, LevelPolicy } from "./level-effective.ts";
 export * from "./level-json.ts";
 export * from "./level-table.ts";
 export {
@@ -207,6 +209,7 @@ export {
 } from "./evidence-artifacts.ts";
 export type { ArtifactFileState, EvidenceArtifact } from "./evidence-artifacts.ts";
 export { GateWorkflowError, renderGateWorkflow } from "./gate-workflow.ts";
+export { METRICS_WORKFLOW_PATH, renderMetricsWorkflow } from "./metrics-workflow.ts";
 export {
   NO_PAGE,
   SIGNATURE_BYTES,
@@ -226,9 +229,16 @@ export { stopHookPath, stopHookWired, userHookCommands } from "./init-hooks.ts";
 export type { StopHookHarness, StopHookPlan, StopHookRequest } from "./init-hooks.ts";
 export type { AdvisoryUsage } from "./advisory-usage.ts";
 export * from "./session-usage.ts";
-export { lintFeatureMap, readFeatureMapCovers, readFeatureMapStates } from "./feature-map.ts";
+export {
+  lintFeatureMap,
+  readFeatureMapCovers,
+  readFeatureMapHead,
+  readFeatureMapStates,
+  readFrontmatter,
+} from "./feature-map.ts";
 export type { FeatureMapCovers, FeatureMapFinding } from "./feature-map.ts";
 export * from "./feature-map-drift.ts";
+export * from "./map-stale.ts";
 export * from "./state-map.ts";
 export {
   DEFAULT_BASE,
@@ -301,6 +311,8 @@ export type {
 } from "./metrics.ts";
 export { baselineAtDay, baselineViolations } from "./metrics-baseline.ts";
 export type { BaselinePoint } from "./metrics-baseline.ts";
+export { queueHistory } from "./metrics-corrections.ts";
+export type { QueueHistory } from "./metrics-corrections.ts";
 export { changesText } from "./metrics-changes-text.ts";
 export * from "./metrics-ci.ts";
 export {
@@ -322,8 +334,8 @@ export {
   summaryRows,
   summarySchema,
   summarySpec,
-  summaryText,
 } from "./metrics-summary.ts";
+export { summaryText } from "./metrics-summary-text.ts";
 export type { SummaryColumn, SummaryInput, SummaryRow, SummarySpec } from "./metrics-summary.ts";
 export { PolicyError, parsePolicy } from "./policy.ts";
 export type { Policy } from "./policy.ts";
