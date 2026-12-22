@@ -18,16 +18,18 @@ none
 
 ## Risks and deviations
 
-- **Open before you merge:** after the first review, with two passes, the CLI copy in `tools/vendor/` was built again. For that path our own rule asks for a fresh reviewer. Only the first reviewer looked at the change since, on the orchestrator's instruction, and approved it, but says that this does not replace the fresh review. Merge only after a fresh review, or if you accept the exception yourself. P1 proves that the copy is the build of the sources in this branch.
+- Two independent reviewers each judged the whole change in two passes. The second one was needed because the CLI copy in `tools/vendor/` was built again after the first. Between the two, that copy was built a third time, for a lint fix in #1273 without a change in behaviour. The second reviewer approved that last copy. The later text fixes in `docs/` went back to that reviewer as a change since.
 - #1273 joined the batch after the first review, by the orchestrator's decision.
 - `.aletha/gate.json` and `gate.yml` did not need a change: all three groups have checks. No check got a new group, because a re-run of an older pull request would then fail for a check its old workflow file does not name.
 - Old pull requests: each of the 30 changes merged since the last update was judged again as its own pull request with the old and the new copy, for the six checks that are built into the CLI. All 30 gave the same green report. After the merge of #1272 the last three merged changes were judged again, with the same result.
 - The new copy can remind a long session to reflect (`stop.reflect`). It is not switched on here, because the architecture text calls that your decision.
 - #1231 and #1237 add their own commands to the CLI page. They and this pull request change the same website files, so whoever merges later has to resolve that. The copy of the CLI lags behind them until the next update.
+- Until the next release, `aletha init` from a checkout needs `--cli aletha`: release 0.1.0 refuses the gate file that a newer `init` writes. The website says so.
+- A help text of `aletha cockpit sample` still words the old rule: #1275.
 - The website describes the sources on `main` and says what 0.1.0 lacks. The animated board on the start page still shows 18 of the 19 checks, since a nineteenth lamp would change its layout.
 - Your own uncommitted edits under `docs/site/` in the main checkout touch five of the same pages and may conflict when you pull.
 
 ## Untested until merge
 
-- The changed `metrics` workflow on GitHub: it runs only on `main`. Its compute, check and summary steps ran here with the real CLI on a small repository. The unchanged workflow ran green on today's `main` (run 51000974507).
+- The changed `metrics` workflow on GitHub: it runs only on `main`. Its compute, check and summary steps ran here with the real CLI on a small repository. The unchanged workflow ran green on `main` at acc7e245, before #1272 (run 51000974507).
 - The three check runs made by the new copy: this pull request is still judged by the copy on `main`.
