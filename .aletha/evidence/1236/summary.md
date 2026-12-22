@@ -19,7 +19,7 @@ You asked for the PRD to follow your decisions of 2026-12-21, for the contract o
 ## Risks and deviations
 
 - The proof of `--lagging` in a pull request runs that pull request's own `tools/`. It counts only while the pull request leaves `tools/promote*.mjs` alone, as before with `--check`.
-- StrykerJS adds 153 packages to the root dev dependencies. None has an install script, none is in a published package, and `pnpm audit` finds nothing high.
+- StrykerJS adds 152 packages to the root dev dependencies. None has an install script, none is in a published package, and `pnpm audit` finds nothing high.
 - The whole package was not measured, only samples: 690 mutants in 52 s and 1424 in 2 min 38 s, of 19 802. The time limit of 180 minutes on a hosted runner is an estimate.
 - The PRD's business model still says that the GitHub App with cockpit is what customers pay for. That is a pricing decision, so I left it.
 - A comment in `packages/core/src/init-detect.ts` and the website still carry the old state (GitLab from GA, "pre-release"). Both are outside this ticket.
