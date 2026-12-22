@@ -23,12 +23,13 @@ export default function drive() {
   });
   copyFileSync(join(FIXTURES, VALID), join(cwd, FILE));
   expectExact({
-    label: "a valid file: what is on, with the budget its own entry lowers",
+    label: "a valid file: what is on, its budget, and that nothing runs it yet",
     args,
     cwd,
     exit: 0,
     out: [
       "merge: on, at most 2000 tokens a run and 6000 a day",
+      "merge: nothing runs it: no .github/workflows/aletha-factory-merge.yml (print it with aletha factory workflow merge)",
       "watch: off",
       "revert: off",
       "maps: on, at most 1000 tokens a run and 3000 a day",
