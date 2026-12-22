@@ -161,7 +161,9 @@ describe("aletha correct table", () => {
   it("works at the root of the repository around the working directory", () => {
     const dir = folder({ "sub/x.txt": "" });
     initScratchGit({ cwd: dir, env: ENV, quiet: true });
-    expect(runCli(["correct", "table", "--write"], { cwd: join(dir, "sub"), env: ENV }).status).toBe(0);
+    expect(
+      runCli(["correct", "table", "--write"], { cwd: join(dir, "sub"), env: ENV }).status,
+    ).toBe(0);
     expect(read(dir, AGENTS)).toContain("swallowed-error");
   });
 

@@ -11,7 +11,7 @@ import {
 import type { SarifStep } from "@aletha/core";
 import packageJson from "../../../package.json" with { type: "json" };
 import { TRACKED_SKILLS, skillPath } from "../../verify-skill/index.ts";
-import { agentsSection, agentsTextInput } from "./agents-text.ts";
+import { agentsSection } from "./agents-text.ts";
 import { boundariesPackages, unknownLayoutStep } from "./electron.ts";
 import { SKILLS, inspect, verifySkills } from "./files.ts";
 import { missingGroups } from "./groups.ts";
@@ -21,11 +21,12 @@ import type { Action, Note } from "./plan.ts";
 import {
   AGENTS_PATH,
   PLUGIN,
+  agentsText,
   hasEditRows,
-  lintPresets,
   ownPullRequestTemplate,
   ratchetSteps,
 } from "./render.ts";
+import { ruleTableStep } from "./rule-table.ts";
 
 const BASELINE = ".aletha/baseline.json";
 const PINNED_PLUGIN = `${PLUGIN}@${packageJson.version}`;
@@ -208,10 +209,9 @@ function noteSteps({ root, inputs, notes }: StepsInput): Step[] {
     steps.push([
       `${AGENTS_PATH} is yours and was not touched. Add this to it:`,
       "",
-      ...agentsSection(
-        agentsTextInput({ ...inputs, presets: lintPresets(inputs), steps: ratchetSteps(inputs) }),
-      ),
+      ...agentsSection(agentsText(root, inputs, { ruleTable: false, keepsGate: true })),
       "",
+      `Then \`${inputs.cli} update\` adds the gate row that keeps the table between its two markers current.`,
     ]);
   }
   if (notes.includes("claude-skills-kept")) {
@@ -275,6 +275,7 @@ export function nextSteps(input: StepsInput): string[] {
     ...harnessStep(input),
     workflowStep(input),
     ...groupSteps(input),
+    ...ruleTableStep(input.root, input.inputs.cli),
     ...metricsStep(input),
     ...rivalsStep(input),
     ...noteSteps(input),

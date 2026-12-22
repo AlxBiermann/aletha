@@ -75,3 +75,10 @@ usually a protected path, so a person merges it: the merge accepts the proposal.
 Once the check is merged, set `rule` on every entry of the class to what enforces it, such as
 `gate:lint` or the check's file, in place of `null`. `aletha correct report` stops naming the class;
 a new entry of it later means that the check has a hole.
+
+When `AGENTS.md` has the lines `<!-- aletha:rules -->` and `<!-- /aletha:rules -->`, then run
+
+    aletha correct table --write
+
+It gives the class a row in the table between them. A rule it marks `**none**` has no check that
+exists: it is queued as `rule-without-enforcer` and waits for a check, or has to go.

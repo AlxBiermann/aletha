@@ -9,6 +9,7 @@ import type { Entry } from "../setup/files.ts";
 import type { InitInputs } from "../setup/inputs.ts";
 import { hashOf } from "../setup/installed.ts";
 import { trackedSkillOf } from "../setup/plan.ts";
+import { presentRuleTable } from "../setup/rule-table.ts";
 import {
   AGENTS_PATH,
   agentsRendering,
@@ -36,6 +37,9 @@ export interface PathState {
   /** Whether the manifest records the path: a file copied or rendered from a template, no hook file. */
   readonly recorded: boolean;
 }
+
+/** The states of a path `update` writes. */
+const WRITTEN: readonly FileStateName[] = ["will be created", "will be replaced"];
 
 /** A path's state, or the lines that refuse the run, each `<path>: <problem>` or the planner's. */
 type Checked = PathState | { readonly problems: readonly string[] };
@@ -179,6 +183,16 @@ function hookState(root: string, wiring: HookWiring): Checked {
 }
 
 /**
+ * Whether `AGENTS.md` holds the enforcement table after the run: it does already, or `update`
+ * writes the file, which nobody changed since Aletha wrote it.
+ */
+function willHoldRuleTable(root: string, manifest: InstalledManifest | null): boolean {
+  if (presentRuleTable(root) === true) return true;
+  const state = templatedState(root, AGENTS_PATH, "", manifest);
+  return "state" in state && WRITTEN.includes(state.state);
+}
+
+/**
  * Every path `init` writes from a template, in `init`'s report order, with its state; or the
  * lines that refuse the run. Reads the paths and writes nothing.
  */
@@ -189,19 +203,25 @@ export function pathStates(
 ): { readonly states: readonly PathState[] } | { readonly problems: readonly string[] } {
   const { harnesses, cli } = inputs;
   const editRows = hasEditRows(inputs);
+  const gateConfig = renderedState(
+    root,
+    gateConfigRendering(inputs, willHoldRuleTable(root, manifest)),
+    manifest,
+  );
+  const keepsGate = !("state" in gateConfig && WRITTEN.includes(gateConfig.state));
   const renderings = [
-    policyRendering(inputs),
-    gateConfigRendering(inputs),
     ...ratchetRendering(inputs),
     ...workflowRendering(inputs),
     ...pullRequestRendering(root, inputs),
-    agentsRendering(inputs),
+    agentsRendering(root, inputs, keepsGate),
   ];
   const checked: Checked[] = [
     ...TRACKED_SKILLS.filter((name) => !ownSkill(root, name, manifest)).flatMap((name) =>
       skillStates(root, name, manifest),
     ),
     ...harnesses.map((harness) => hookState(root, { harness, cli, editRows })),
+    renderedState(root, policyRendering(inputs), manifest),
+    gateConfig,
     ...renderings.map((rendering) => renderedState(root, rendering, manifest)),
   ];
   const problems = checked.flatMap((item) => ("problems" in item ? item.problems : []));

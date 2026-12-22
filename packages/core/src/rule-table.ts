@@ -145,12 +145,12 @@ const cellText = (text: string): string =>
 
 /** The rows as Markdown, padded as Prettier pads a table, a rule without a real enforcer marked. */
 export function renderRules(rows: readonly RuleRow[], facts: EnforcerFacts): string[] {
-  const cells = rows.map((row) => [
+  const cells = rows.map((row): readonly [string, string] => [
     row.class === null ? row.rule : `${row.rule} <!-- class: ${row.class} -->`,
     isReal(row.enforcers, facts) ? row.enforcers : `${NONE} ${row.enforcers}`.trim(),
   ]);
   const width = (column: 0 | 1) =>
-    Math.max(...[HEADER, ...cells].map((row) => Array.from(row[column] ?? "").length));
+    Math.max(...[HEADER, ...cells].map((row) => Array.from(row[column]).length));
   const widths = [width(0), width(1)];
   const line = (row: readonly string[]) =>
     `| ${row.map((cell, i) => cell + " ".repeat((widths[i] ?? 0) - Array.from(cell).length)).join(" | ")} |`;
@@ -210,26 +210,31 @@ function unfenced(text: string): string[] {
   });
 }
 
+/** The lines of `text` under its `## Rules` headings, up to the next heading of that level. */
+function underRules(text: string): string[] {
+  let inside = false;
+  return unfenced(text).filter((line) => {
+    if (/^#{1,2} /.test(line)) inside = /^## Rules\b/.test(line);
+    return inside;
+  });
+}
+
 /**
  * The bullets under a `## Rules` heading that name no enforcer that exists, each as one line. Only
  * `gate:`, `ci:` and `hook:` count here: a path in a sentence is mostly what the rule is about.
  */
 function looseRules(text: string, facts: EnforcerFacts): string[] {
-  const bullets: string[] = [];
-  let inside = false;
-  let open = false;
-  for (const line of unfenced(text)) {
-    if (/^#{1,2} /.test(line)) inside = /^## Rules\b/.test(line);
-    const bullet = /^[-*+] +(.+)$/.exec(line)?.[1];
-    if (inside && bullet !== undefined) bullets.push(bullet);
-    else if (open && /^\s+\S/.test(line)) bullets.push(`${bullets.pop() ?? ""} ${line.trim()}`);
-    open = inside && (bullet !== undefined || (open && /^\s+\S/.test(line)));
-  }
+  // A bullet and the indented lines after it.
+  const bullets = underRules(text)
+    .join("\n")
+    .matchAll(/^[-*+] +(.+(?:\n[ \t]+\S.*)*)/gm);
   const named = (rule: string) =>
     tokensOf(rule).some(
       (token) => /^(?:gate|ci|hook):/.test(token) && enforcerExists(token, facts),
     );
-  return bullets.filter((rule) => !named(rule)).map((rule) => rule.replace(/\s+/g, " ").trim());
+  return Array.from(bullets, ([, rule = ""]) => rule.replace(/\s+/g, " ").trim()).filter(
+    (rule) => !named(rule),
+  );
 }
 
 /** What `planRuleTable` reads. */

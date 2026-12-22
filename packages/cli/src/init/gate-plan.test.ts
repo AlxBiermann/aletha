@@ -668,7 +668,12 @@ describe("Aletha's own rules in the ratchet init plans", SPAWNS, () => {
     const manifest = JSON.stringify({ name: "app", scripts: { test: "node --test" } });
     const { dir } = initRoot("own-javascript", { "package.json": manifest });
     const written = readFileSync(join(dir, GATE_CONFIG_PATH), "utf8");
-    const lines = { cli: "npx aletha", eslint: "npx eslint", typescript: false };
+    const lines = {
+      cli: "npx aletha",
+      eslint: "npx eslint",
+      typescript: false,
+      ruleTable: true,
+    };
     const before = initialGateConfig({ ...lines, scripts: { names: ["test"], run: "npm run" } });
     expect(written).toBe(`${JSON.stringify(before, null, 2)}\n`);
     expect(written).not.toContain("rules --out");

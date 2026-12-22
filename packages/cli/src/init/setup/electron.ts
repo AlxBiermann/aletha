@@ -52,8 +52,9 @@ export function boundariesPlan(
   electron: ElectronSetup | null | undefined,
   cli: string,
 ): { readonly row: InitialGateCheck; readonly path: string; readonly text: string } | null {
-  if (electron == null || electron.sources === null) return null;
-  const { depcruise, sources } = electron;
+  const sources = electron?.sources ?? null;
+  if (!electron || sources === null) return null;
+  const { depcruise } = electron;
   return {
     row: boundariesRow({ cli, depcruise, sources }),
     path: ELECTRON_BOUNDARIES_PATH,
@@ -63,7 +64,7 @@ export function boundariesPlan(
 
 /** `dependency-cruiser` for an Electron repository whose gate has the row; nothing for any other. */
 export function boundariesPackages(electron: ElectronSetup | null | undefined): string[] {
-  return electron?.sources == null ? [] : ["dependency-cruiser"];
+  return electron?.sources ? ["dependency-cruiser"] : [];
 }
 
 const PLACEHOLDERS: ElectronSources = {
@@ -78,7 +79,7 @@ export function unknownLayoutStep(
   electron: ElectronSetup | null | undefined,
   cli: string,
 ): (readonly [string, ...string[]])[] {
-  if (electron == null || electron.sources !== null) return [];
+  if (electron?.sources !== null) return [];
   const { depcruise } = electron;
   const row = boundariesRow({ cli, depcruise, sources: PLACEHOLDERS });
   return [

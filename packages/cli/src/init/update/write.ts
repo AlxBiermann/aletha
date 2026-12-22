@@ -13,7 +13,7 @@ import { createFile, inspect, replaceFile } from "../setup/files.ts";
 import { hashOf } from "../setup/installed.ts";
 import { trackedSkillOf } from "../setup/plan.ts";
 import { POLICY_PATH } from "../setup/render.ts";
-import { missingGroupLines, unrecordedLines } from "./open-steps.ts";
+import { missingGroupLines, missingTableRowLines, unrecordedLines } from "./open-steps.ts";
 import type { UpdatePlan, UpdateResult } from "./plan.ts";
 import type { PathState } from "./states.ts";
 
@@ -232,7 +232,7 @@ export function writeUpdate(plan: UpdatePlan): UpdateResult {
   if ("failure" in result) return stopped(out, result.failure, written.length, total);
   if (result.change !== "kept") written.push(INSTALLED_PATH);
   out.push(`${result.change}: ${INSTALLED_PATH}`);
-  out.push(...unrecordedLines(plan), ...missingGroupLines(plan));
+  out.push(...unrecordedLines(plan), ...missingGroupLines(plan), ...missingTableRowLines(plan));
   out.push(...protectedLine(root, written), ...closingLines(states, written));
   return { code: 0, out, err: [] };
 }

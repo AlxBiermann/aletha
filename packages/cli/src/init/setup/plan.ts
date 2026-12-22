@@ -34,6 +34,7 @@ import {
   workflowRendering,
 } from "./render.ts";
 import type { HookWiring, Rendering } from "./render.ts";
+import { presentRuleTable } from "./rule-table.ts";
 
 export const GENERATOR_PATH = skillPath(GENERATOR);
 export const CLAUDE_SKILLS_PATH = ".claude/skills";
@@ -173,7 +174,10 @@ export function policyProblems(root: string, inputs: InitInputs): readonly strin
 function planGateConfig(root: string, inputs: InitInputs): Planned {
   const fix = "correct the file or move it away, then run again";
   return planFile(root, {
-    ...gateConfigRendering(inputs),
+    ...gateConfigRendering(
+      inputs,
+      presentRuleTable(root) ?? inspect(root, AGENTS_PATH).kind === "absent",
+    ),
     refusals: (text) => readerRefusals(text, parseGateConfig, fix),
   });
 }
@@ -252,7 +256,7 @@ function planAgents(root: string, inputs: InitInputs): Planned {
   if (entry.kind === "file" || entry.kind === "link") {
     return { action: { path: AGENTS_PATH, change: "kept" }, note: "agents-kept" };
   }
-  return planFile(root, agentsRendering(inputs));
+  return planFile(root, agentsRendering(root, inputs, true));
 }
 
 /**

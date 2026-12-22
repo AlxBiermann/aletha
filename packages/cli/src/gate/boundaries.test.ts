@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -13,13 +14,21 @@ afterAll(() => {
 });
 
 describe("aletha gate boundaries", () => {
-  it("prints a config that a folder without @aletha/core loads, with the preset's rules", async () => {
+  it("prints a config that a folder without @aletha/core loads, with the preset's rules", () => {
     const { status, stdout, stderr } = runCli(["gate", "boundaries", ...FLAGS]);
     expect([status, stderr]).toEqual([0, ""]);
     const file = join(SCRATCH, "dependency-cruiser.cjs");
     writeFileSync(file, stdout);
-    const loaded = (await import(file)) as { default: { forbidden: unknown } };
-    expect(loaded.default.forbidden).toEqual(electronBoundaries(LAYOUT));
+    const print = `JSON.stringify(require(${JSON.stringify(file)}))`;
+    const loaded = spawnSync(process.execPath, ["-p", print], { cwd: SCRATCH, encoding: "utf8" });
+    expect(JSON.parse(loaded.stdout)).toEqual({
+      forbidden: electronBoundaries(LAYOUT),
+      options: {
+        builtInModules: { add: ["electron"] },
+        doNotFollow: { path: "node_modules" },
+        tsPreCompilationDeps: true,
+      },
+    });
   });
 
   it("adds the shared-code rules with --shared", () => {

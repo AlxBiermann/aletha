@@ -1,5 +1,6 @@
 import { RATCHET_ESLINT_CONFIG_PATH, ratchetCommands } from "@aletha/core";
 import type { LintPreset, SarifStep } from "@aletha/core";
+import { ruleTableBlock } from "./rule-table.ts";
 
 /** The id of the ratchet step that runs Aletha's own rules (`aletha rules`); the text names its tool `aletha`. */
 export const OWN_RULES_ID = "aletha-rules";
@@ -24,6 +25,10 @@ export interface AgentsTextInput {
   readonly cli: string;
   /** The ratchet's commands; null for a repository without the ratchet, whose text names none. */
   readonly ratchet: RatchetText | null;
+  /** The ids of the gate rows the rules may name (`keptRows`). */
+  readonly rows: readonly string[];
+  /** Whether a harness is wired, so the stop hook holds a session. */
+  readonly stopHook: boolean;
 }
 
 const ESLINT_CONFIG = `\`${RATCHET_ESLINT_CONFIG_PATH}\``;
@@ -81,25 +86,28 @@ export function agentsTextInput(input: {
   readonly javascript: { readonly eslint: string } | null;
   readonly presets: readonly LintPreset[];
   readonly steps: readonly SarifStep[];
+  readonly harnesses: readonly unknown[];
+  readonly rows: readonly string[];
 }): AgentsTextInput {
-  const { cli, javascript, presets, steps } = input;
-  if (javascript === null && steps.length === 0) return { cli, ratchet: null };
+  const { cli, javascript, presets, steps, rows } = input;
+  const common = { cli, rows, stopHook: input.harnesses.length > 0 };
+  if (javascript === null && steps.length === 0) return { ...common, ratchet: null };
   const eslint = javascript === null ? {} : { eslint: javascript.eslint };
   const { update, admit } = ratchetCommands({ cli, ...eslint, sarifSteps: steps });
   return {
-    cli,
+    ...common,
     ratchet: { update, admit, ...admissionText(javascript !== null, presets, steps) },
   };
 }
 
 /**
- * The rules that the baseline only shrinks and that a new rule's counts are admitted only in a
- * change to the paths the `ratchet` row names, for a repository with the ratchet.
+ * How to lower the baseline, and that a new rule's counts are admitted only in a change to the
+ * paths the `ratchet` row names, for a repository with the ratchet.
  */
-function baselineRule(ratchet: RatchetText | null): string[] {
+function baselineSteps(ratchet: RatchetText | null): string[] {
   if (ratchet === null) return [];
   return [
-    "- The baseline `.aletha/baseline.json` only shrinks. After a violation was removed, lower it:",
+    "- After a violation was removed, lower the baseline `.aletha/baseline.json`:",
     `  \`${ratchet.update}\``,
     `- After upgrading ${ratchet.upgraded}${ratchet.configs === "" ? "" : ` or turning a rule on in ${ratchet.configs}`},`,
     "  admit the new rule's existing violations and commit the baseline in the same change:",
@@ -110,10 +118,11 @@ function baselineRule(ratchet: RatchetText | null): string[] {
 
 /**
  * What an agent in a repository set up by `init` has to know, as Markdown without a title: the
- * gate, the stop hook, how work is proven, and the rules no check can explain by itself.
+ * gate, the stop hook, how work is proven, the rules with what enforces each, and how to keep
+ * them.
  * `init` writes it as `AGENTS.md` under a title, or prints it for an `AGENTS.md` that exists.
  */
-export function agentsSection({ cli, ratchet }: AgentsTextInput): string[] {
+export function agentsSection({ cli, ratchet, rows, stopHook }: AgentsTextInput): string[] {
   return [
     "## The gate",
     "",
@@ -131,9 +140,17 @@ export function agentsSection({ cli, ratchet }: AgentsTextInput): string[] {
     "",
     "## Rules",
     "",
+    "A rule nobody enforces is a wish. This table names the enforcer of each one;",
+    `\`${cli} correct table --write\` keeps it, adds a row for each class of the correction queue that`,
+    "has a check, and marks a rule without one `**none**`. Rows you add stay.",
+    "",
+    ...ruleTableBlock(rows, stopHook),
+    "",
+    "## Working with the rules",
+    "",
     "- The paths under `protectedPaths` in `.aletha/policy.json` (hooks, CI, lint and compiler config,",
     "  manifests, this file) change only when the task is about them.",
-    ...baselineRule(ratchet),
+    ...baselineSteps(ratchet),
     "- A human corrected you, or the same mistake happened twice: record it with",
     `  \`${cli} correct add --class <class> --source <url> --note <sentence>\`. The \`correct\` skill`,
     "  says how, and how a class with two entries becomes a check.",

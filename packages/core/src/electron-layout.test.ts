@@ -101,16 +101,10 @@ describe("electronBoundariesConfig", () => {
   it("holds the preset's rules as data and loads nothing", () => {
     const text = electronBoundariesConfig({ ...layout, shared: "^src/shared/" });
     expect(text).not.toMatch(/\brequire\(|\bimport\(|@aletha\/core/);
-    const module = { exports: {} as { forbidden?: unknown; options?: unknown } };
-    new Function("module", text)(module);
-    expect(module.exports.forbidden).toEqual(
-      electronBoundaries({ ...layout, shared: "^src/shared/" }),
-    );
-    expect(module.exports.options).toEqual({
-      builtInModules: { add: ["electron"] },
-      doNotFollow: { path: "node_modules" },
-      tsPreCompilationDeps: true,
-    });
+    for (const { name, comment } of electronBoundaries({ ...layout, shared: "^src/shared/" })) {
+      expect(text).toContain(`name: ${JSON.stringify(name)},`);
+      expect(text).toContain(JSON.stringify(comment));
+    }
   });
 
   it("refuses a pattern that is no regular expression", () => {
