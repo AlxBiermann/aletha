@@ -4,6 +4,6 @@
 
  Test Files  2 passed (2)
       Tests  14 passed (14)
-   Start at  07:50:19
-   Duration  7.78s (tests 81%, transform 12%, import 7%)
+   Start at  08:08:58
+   Duration  2.26s (tests 86%, import 8%, transform 6%)
 

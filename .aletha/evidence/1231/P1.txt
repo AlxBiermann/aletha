@@ -1,64 +1,9 @@
 
  RUN  v5.1.0 /Users/alexanderbiermann/Develop/trellis-worktrees/1231
 
- ❯ |spawning| packages/cli/src/init/electron-boundaries.test.ts (6 tests | 1 failed) 5893ms
-   ❯ aletha init on an Electron repository (6)
-     × writes the rules and the row, records the file and names the package to install 55ms
 
-⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
-
- FAIL  |spawning| packages/cli/src/init/electron-boundaries.test.ts > aletha init on an Electron repository > writes the rules and the row, records the file and names the package to install
-AssertionError: expected 'stack: electron (dependency electron)…' to contain 'Until dependency-cruiser is installed…'
-
-- Expected
-+ Received
-
-- Until dependency-cruiser is installed, boundaries is red.
-+ stack: electron (dependency electron)
-+ package manager: npm (no packageManager field, no lockfile)
-+ typescript: no
-+ build tools: none
-+ harness: none
-+ ci: none
-+ created: .agents/skills/correct
-+ created: .agents/skills/create-verification-skill
-+ created: .aletha/policy.json
-+ created: .aletha/gate.json
-+ created: .aletha/corrections.jsonl
-+ created: eslint.config.ratchet.mjs
-+ created: .aletha/ratchet/dependency-cruiser.cjs
-+ created: .github/pull_request_template.md
-+ created: AGENTS.md
-+ created: .gitignore
-+ created: .aletha/installed.json
-+ init: 11 created, 0 updated, 0 kept
-+ next:
-+ 1. Install eslint, eslint-plugin-aletha@0.1.0, dependency-cruiser as dev dependencies (init changes no manifest), then create the baseline and commit .aletha/baseline.json:
-+    mkdir -p .aletha/.cache && rm -f .aletha/.cache/ratchet-eslint.json && { npx eslint --config eslint.config.ratchet.mjs --format json --output-file .aletha/.cache/ratchet-eslint.json . || [ "$?" -eq 1 ]; } && npx aletha ratchet update --init --eslint-json .aletha/.cache/ratchet-eslint.json
-+ 2. Run the `create-verification-skill` skill in your harness: it writes .agents/skills/verify-<app> and drives the app once. Then check the result:
-+    npx aletha verify lint .agents/skills/verify-<app> --require-verified
-+ 3. No harness is wired, so nothing holds a session on a red gate. Wire one (claude, omp, cursor, codex):
-+    npx aletha init --harness <name>
-+ 4. No GitHub Actions workflow was found, so none was written. The required checks aletha/guardrails, aletha/evidence, aletha/feature-map and aletha/judge need this workflow as .github/workflows/aletha.yml:
-+    npx aletha gate workflow --cli 'npx aletha' --install 'npm ci --ignore-scripts'
-+ 5. Commit what init wrote:
-+    git add .agents/skills/correct .agents/skills/create-verification-skill .aletha/policy.json .aletha/gate.json .aletha/corrections.jsonl eslint.config.ratchet.mjs .aletha/ratchet/dependency-cruiser.cjs .github/pull_request_template.md AGENTS.md .gitignore .aletha/installed.json && git commit -m "chore: set up aletha"
-+ 6. Run the gate. Until the baseline and the verify skill exist, ratchet, feature-map and map-drift are red, each with its fix:
-+    npx aletha gate run
-
- ❯ packages/cli/src/init/electron-boundaries.test.ts:78:17
-     76|     const { dir, out } = initialised(SOURCES);
-     77|     expect(out).toContain(`created: ${ELECTRON_BOUNDARIES_PATH}\n`);
-     78|     expect(out).toContain("Until dependency-cruiser is installed, boun…
-       |                 ^
-     79|     expect(out).toMatch(/1\. Install eslint, eslint-plugin-aletha@\S+,…
-     80|     expect(rowOf(dir)).toMatchObject({ phase: "static", group: "guardr…
-
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
-
-
- Test Files  1 failed | 1 passed (2)
-      Tests  1 failed | 8 passed (9)
-   Start at  07:49:18
-   Duration  7.16s (tests 78%, transform 14%, import 8%)
+ Test Files  2 passed (2)
+      Tests  9 passed (9)
+   Start at  08:08:47
+   Duration  2.04s (tests 84%, import 9%, transform 7%)
 

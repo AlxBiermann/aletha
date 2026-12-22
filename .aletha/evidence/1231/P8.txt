@@ -426,7 +426,7 @@ next:
    node <BIN> gate workflow --cli 'node <BIN>' --install 'corepack enable && pnpm install --frozen-lockfile --ignore-scripts'
 4. Commit what init wrote:
    git add .agents/skills/correct .agents/skills/create-verification-skill .claude/skills .claude/settings.json .codex/hooks.json .cursor/hooks.json .omp/hooks/pre/aletha.ts .aletha/policy.json .aletha/gate.json .aletha/corrections.jsonl eslint.config.ratchet.mjs .aletha/ratchet/dependency-cruiser.cjs .github/pull_request_template.md AGENTS.md .gitignore .aletha/installed.json && git commit -m "chore: set up aletha"
-5. Run the gate. Until the baseline and the verify skill exist, ratchet, feature-map and map-drift are red, each with its fix:
+5. Run the gate. Until dependency-cruiser is installed, boundaries is red. Until the baseline and the verify skill exist, ratchet, feature-map and map-drift are red, each with its fix:
    node <BIN> gate run
 exit 0
 ok
@@ -582,7 +582,7 @@ next:
    node <BIN> verify lint .agents/skills/verify-ok --require-verified
 3. No GitHub Actions workflow was found, so none was written. The required checks aletha/guardrails, aletha/evidence, aletha/feature-map and aletha/judge need this workflow as .github/workflows/aletha.yml:
    node <BIN> gate workflow --cli 'node <BIN>' --install 'corepack enable && pnpm install --frozen-lockfile --ignore-scripts'
-4. Run the gate. Until the baseline and the verify skill exist, ratchet, feature-map and map-drift are red, each with its fix:
+4. Run the gate. Until dependency-cruiser is installed, boundaries is red. Until the baseline and the verify skill exist, ratchet, feature-map and map-drift are red, each with its fix:
    node <BIN> gate run
 exit 0
 ok
