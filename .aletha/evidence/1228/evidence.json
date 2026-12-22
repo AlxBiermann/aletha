@@ -1,0 +1,137 @@
+{
+  "schema": 1,
+  "issue": 1228,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "#1213: the factory section is indexed once",
+      "command": "grep -c 'architecture/factory.md' docs/architecture.md",
+      "expectExit": 0,
+      "expectOutput": "^1$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1228/P1.txt",
+      "sourceHash": "28c2edca85e52915bda409f42984cb358cb6cd6751e9260ad555d2c22763a787",
+      "changeHash": "32b6c8ec978581db0025d4f5b90678097aa3776aedf8f7823862c1677cb53986"
+    },
+    {
+      "id": "P2",
+      "claim": "#1213: it names the requirement of every automation",
+      "command": "for id in F-1 F-2 F-3 F-4 K-4 V-6 G-3; do grep -q \"$id\" docs/architecture/factory.md || { echo \"missing $id\"; exit 1; }; done; echo \"all named\"",
+      "expectExit": 0,
+      "expectOutput": "^all named$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1228/P2.txt",
+      "sourceHash": "28c2edca85e52915bda409f42984cb358cb6cd6751e9260ad555d2c22763a787",
+      "changeHash": "32b6c8ec978581db0025d4f5b90678097aa3776aedf8f7823862c1677cb53986"
+    },
+    {
+      "id": "P3",
+      "claim": "#1213: it links what was checked at GitHub",
+      "command": "grep -Ec 'https://docs.github.com/' docs/architecture/factory.md",
+      "expectExit": 0,
+      "expectOutput": "^[1-9][0-9]*$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1228/P3.txt",
+      "sourceHash": "28c2edca85e52915bda409f42984cb358cb6cd6751e9260ad555d2c22763a787",
+      "changeHash": "32b6c8ec978581db0025d4f5b90678097aa3776aedf8f7823862c1677cb53986"
+    },
+    {
+      "id": "P4",
+      "claim": "#1214: wrong keys are refused at their key; absent is off, paused is paused, invalid is no state; the first policy protects the file",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/automations.test.ts packages/core/src/init-policy.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1228/P4.txt",
+      "sourceHash": "28c2edca85e52915bda409f42984cb358cb6cd6751e9260ad555d2c22763a787",
+      "changeHash": "32b6c8ec978581db0025d4f5b90678097aa3776aedf8f7823862c1677cb53986"
+    },
+    {
+      "id": "P5",
+      "claim": "#1215: concurrent writers lose no line; no record, no action; malformed lines are refused",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/factory/audit.test.ts packages/core/src/audit-log.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1228/P5.txt",
+      "sourceHash": "28c2edca85e52915bda409f42984cb358cb6cd6751e9260ad555d2c22763a787",
+      "changeHash": "32b6c8ec978581db0025d4f5b90678097aa3776aedf8f7823862c1677cb53986"
+    },
+    {
+      "id": "P6",
+      "claim": "#1223: what is left of a day; a run over its limit or unmeasured is ended; no start without room",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/agent-budget.test.ts packages/cli/src/factory/meter.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1228/P6.txt",
+      "sourceHash": "28c2edca85e52915bda409f42984cb358cb6cd6751e9260ad555d2c22763a787",
+      "changeHash": "32b6c8ec978581db0025d4f5b90678097aa3776aedf8f7823862c1677cb53986"
+    },
+    {
+      "id": "P7",
+      "claim": "#1224: brief on stdin, no token, verdict from facts, a signal kills the group and removes the worktree",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/factory/run-agent.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1228/P7.txt",
+      "sourceHash": "28c2edca85e52915bda409f42984cb358cb6cd6751e9260ad555d2c22763a787",
+      "changeHash": "32b6c8ec978581db0025d4f5b90678097aa3776aedf8f7823862c1677cb53986"
+    },
+    {
+      "id": "P8",
+      "claim": "#1214: factory check driven",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs factory-check",
+      "expectExit": 0,
+      "expectOutput": "drive factory-check: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1228/P8.txt",
+      "sourceHash": "28c2edca85e52915bda409f42984cb358cb6cd6751e9260ad555d2c22763a787",
+      "changeHash": "32b6c8ec978581db0025d4f5b90678097aa3776aedf8f7823862c1677cb53986"
+    },
+    {
+      "id": "P9",
+      "claim": "#1215: the log written against the API stub and read offline",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs factory-log",
+      "expectExit": 0,
+      "expectOutput": "drive factory-log: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1228/P9.txt",
+      "sourceHash": "28c2edca85e52915bda409f42984cb358cb6cd6751e9260ad555d2c22763a787",
+      "changeHash": "32b6c8ec978581db0025d4f5b90678097aa3776aedf8f7823862c1677cb53986"
+    },
+    {
+      "id": "P10",
+      "claim": "#1223: the budget printed from a log",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs factory-budget",
+      "expectExit": 0,
+      "expectOutput": "drive factory-budget: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1228/P10.txt",
+      "sourceHash": "28c2edca85e52915bda409f42984cb358cb6cd6751e9260ad555d2c22763a787",
+      "changeHash": "32b6c8ec978581db0025d4f5b90678097aa3776aedf8f7823862c1677cb53986"
+    },
+    {
+      "id": "P11",
+      "claim": "#1224: the runner driven with a stub agent",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs factory-run",
+      "expectExit": 0,
+      "expectOutput": "drive factory-run: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1228/P11.txt",
+      "sourceHash": "28c2edca85e52915bda409f42984cb358cb6cd6751e9260ad555d2c22763a787",
+      "changeHash": "32b6c8ec978581db0025d4f5b90678097aa3776aedf8f7823862c1677cb53986"
+    },
+    {
+      "id": "P12",
+      "claim": "the static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1228/P12.txt",
+      "sourceHash": "28c2edca85e52915bda409f42984cb358cb6cd6751e9260ad555d2c22763a787",
+      "changeHash": "32b6c8ec978581db0025d4f5b90678097aa3776aedf8f7823862c1677cb53986"
+    }
+  ]
+}

@@ -249,7 +249,17 @@ export class GithubApi {
     return this.#write("PATCH", url, body, parse);
   }
 
-  async #write<T>(method: "POST" | "PATCH", url: URL, body: object, parse: (json: unknown) => T) {
+  /** PUTs `body` once, as `post` does: a caller that got no answer reads before it sends again. */
+  async put<T>(url: URL, body: object, parse: (json: unknown) => T): Promise<T> {
+    return this.#write("PUT", url, body, parse);
+  }
+
+  async #write<T>(
+    method: "POST" | "PATCH" | "PUT",
+    url: URL,
+    body: object,
+    parse: (json: unknown) => T,
+  ) {
     const sent = await this.#send(method, url, JSON.stringify(body), false);
     const json = await this.#read(sent);
     const { call } = sent;
@@ -283,7 +293,12 @@ export class GithubApi {
    * Sends one request, following same-origin redirects of a GET; refuses any other redirect.
    * `retry`: a 5xx or no answer is retried as the class says.
    */
-  async #send(method: "GET" | "POST" | "PATCH", start: URL, body: string | null, retry: boolean) {
+  async #send(
+    method: "GET" | "POST" | "PATCH" | "PUT",
+    start: URL,
+    body: string | null,
+    retry: boolean,
+  ) {
     let url = start;
     for (let hops = 0; ; hops += 1) {
       const call = callName(method, url);
@@ -363,7 +378,7 @@ export class GithubApi {
     }
     if (!follow) {
       this.#refuse(
-        `${call}: ${status} redirect not followed (a POST or PATCH, or more than ${String(MAX_REDIRECTS)} in a row)`,
+        `${call}: ${status} redirect not followed (a POST, PATCH or PUT, or more than ${String(MAX_REDIRECTS)} in a row)`,
       );
     }
     return target;

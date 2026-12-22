@@ -1,0 +1,59 @@
+## without a file every automation is off
+$ aletha factory check   (cwd: temp copy)
+no .aletha/automations.json: every automation is off
+merge: off
+watch: off
+revert: off
+maps: off
+cleanup: off
+signals: off
+fuzz: off
+exit 0
+ok
+
+## a valid file: what is on, with the budget its own entry lowers
+$ aletha factory check   (cwd: temp copy)
+merge: on, at most 2000 tokens a run and 6000 a day
+watch: off
+revert: off
+maps: on, at most 1000 tokens a run and 3000 a day
+cleanup: on, at most 2000 tokens a run and 6000 a day
+signals: off
+fuzz: off
+exit 0
+ok
+
+## one switch pauses everything that is on
+$ aletha factory check paused.json   (cwd: temp copy)
+merge: paused
+watch: off
+revert: off
+maps: paused
+cleanup: paused
+signals: off
+fuzz: off
+exit 0
+ok
+
+## an invalid file is a refusal naming each key, never off
+$ aletha factory check   (cwd: temp copy)
+automations invalid: .aletha/automations.json
+  agent.command: expected an argument list such as ["claude", "-p"], one argument per entry, never a shell line
+  automations.deploy: unknown key
+exit 1
+ok
+
+## an automation cannot raise the common budget
+$ aletha factory check   (cwd: temp copy)
+automations invalid: .aletha/automations.json
+  automations.maps.budget.perRunTokens: must not raise the common budget of 2000
+exit 1
+ok
+
+## a named file that is not there is a refusal, not off
+$ aletha factory check automation.json   (cwd: temp copy)
+factory check: no file automation.json
+exit 1
+ok
+
+drive factory-check: ok

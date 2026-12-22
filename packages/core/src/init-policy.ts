@@ -20,6 +20,8 @@ export const INITIAL_PROTECTED_PATHS: readonly string[] = [
   ".aletha/policy.json",
   ".aletha/gate.json",
   ".aletha/ratchet/**",
+  // The switches of the factory and the agent it starts (docs/architecture/factory.md).
+  ".aletha/automations.json",
   // The public keys `aletha receipt check` trusts on the base ref (#585): pinning one needs a human.
   // The receipts under `.delos/receipts/` stay with the agent, which commits them with its change.
   ".delos/keys/**",
