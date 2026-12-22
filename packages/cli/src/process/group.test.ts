@@ -128,7 +128,7 @@ describe("runShell", () => {
     expect((await Promise.all(lanes)).flat()).toEqual([]);
   });
 
-  it("does not wait for a process that left the group and still holds the pipes", async () => {
+  it("does not wait for the end of a process that left the group and still holds the pipes", async () => {
     const script =
       "const { spawn } = require('node:child_process'); const child = spawn('sleep', ['300'], { detached: true, stdio: 'inherit' }); console.log(child.pid); child.unref();";
     const options = {

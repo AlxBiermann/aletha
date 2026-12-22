@@ -226,10 +226,10 @@ status: verified
   `not run: the gate's budget of <n> s was spent` and no fix line. The deadline is an
   `AbortSignal.timeout` whose abort kills the group (`spawn`'s own `signal` option would kill only
   the shell). When a check's shell exits, whatever it left running in its process group is killed
-  too, and the result is taken after one more poll of the event loop, with no grace period: that
-  poll reads all the shell printed before its exit, also when libuv reported the exit first, as it
-  does when another child of the same process ends at that moment (#1246), and a process that left
-  the group and holds the output pipes does not keep the gate waiting (#282).
+  too, and the result is taken when the output pipes are at their end, so it holds all the shell
+  printed before its exit, also when libuv reported the exit first, as it does when another child of
+  the same process ends at that moment (#1246). A process that left the group and holds the pipes
+  keeps the gate waiting for one second, not longer (#282).
   A SIGINT, SIGTERM or SIGHUP to the gate while a check runs kills the check's group
   first, then ends the gate by the same signal. The handlers are installed once, before the first
   fix or check is spawned, and removed after the last (#217): a signal at the very start of a
