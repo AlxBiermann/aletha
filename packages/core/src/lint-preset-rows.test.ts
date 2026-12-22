@@ -372,10 +372,15 @@ describe("LINT_PRESET_ROWS", () => {
       // PDepend skips every file below a folder named like a VCS folder: refuse such a root
       `root=$(pwd -P) && if printf '%s' "$root" | grep -Eiq '/(\\.git|\\.svn|cvs|\\.bzr|\\.hg|sccs)'; then`,
       'echo "phpmd would skip every file: a folder of $root starts with .git, .svn, CVS, .bzr, .hg or SCCS" >&2;',
+      "exit 1; fi",
+      // what Symfony writes into its app, decided at each run
+      `&& set -- && if node -e 'process.exit("symfony/framework-bundle" in require("./composer.json").require ? 0 : 1)' 2> /dev/null;`,
+      'then set -- --exclude "$root/var/*" --exclude "$root/config/reference.php"; fi',
       // the protected folder as working directory: no pdepend.yml of the root is read
-      'exit 1; fi && cd .aletha/ratchet && { GITHUB_ACTIONS=false "$root/vendor/bin/phpmd" analyze',
+      '&& cd .aletha/ratchet && { GITHUB_ACTIONS=false "$root/vendor/bin/phpmd" analyze',
       "--ruleset phpmd.yml --strict --quiet --ignore-violations-on-exit",
       ...excludes,
+      '"$@"',
       '--reportfile-sarif "$root/{reports}phpmd.sarif" --reportfile-text "$root/{reports}phpmd.txt" "$root"',
       // a parse error exits 3: its line of the text report goes to stderr, the exit stays
       `|| { status=$?; awk 'index($0, "\\t-\\t")' "$root/{reports}phpmd.txt" >&2; exit "$status"; }; }`,

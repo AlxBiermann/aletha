@@ -58,8 +58,8 @@ resolutions after the evidence. Keep secrets out of both.
   `--assessment <file>`, everything, including `summary.md`, earlier findings with their
   resolutions and the first assessment. An author's conclusion read first steers what a reviewer
   looks for; that is why the first brief only says that something is withheld. The assessment is
-  JSON (`schema`, `changedHash`, `findings`) and must name the current change key: after any
-  further change the first pass starts again. Its findings go into the final record by hand, where
+  JSON (`schema`, `changedHash`, `findings`) and must name the current change key: a further change
+  between the two passes starts the first one again. Its findings go into the final record by hand, where
   the unchanged validator asks for a resolution of each `major` and `blocker`. Other changes keep
   one pass and Markdown-only ones none. The diff is
   printed with `--text`, so neither a `.gitattributes` of the branch nor a NUL byte can take a file
@@ -67,6 +67,23 @@ resolutions after the evidence. Keep secrets out of both.
   that are not text are also named, to be opened in the repository. **Limit:** the helper controls what it prints, not what a
   reviewer opens; it is itself code of the branch, so a branch that changes it is reviewed with the
   main checkout's copy (`--root <worktree>`), and `tools/**` needs a human merge.
+- **Where the fresh passes end (#1257).** `review.json` lists its `rounds`, oldest first: `kind`
+  (`one-pass`, `two-pass`, `delta`), `commit` and `changedHash` of each. Both validators of the
+  record accept the list and accept a record without it. After a two-pass review, `brief`
+  (`tools/lib/review-rounds.mjs`) asks for a fresh independent pass again only when the change since
+  that review touches a path in `review.freshPassPaths` or is larger than `review.freshPassLines`,
+  both read from `origin/main`'s policy, never from the branch's. Otherwise it prints a delta round
+  for the same reviewer: the files whose own change (their entry in the change key) moved since the
+  last round, with everything else a full pass shows. The bound counts from the last two-pass
+  review, not from the last round, so small rounds add up to a fresh pass. What keeps it from being
+  decided asks for a fresh pass: no bound in the policy, no two-pass round, a commit that is not in
+  the branch, or one whose change key is not the recorded one. A malformed bound is an error.
+  `--escalate` still only raises. The numbers are this repository's own judgment after #1226, where
+  a second whole review found only fixes of a few lines outside the workflow and the gate.
+  **Limit:** as with the rest of the record, that a two-pass round really took place rests on the
+  author; the lines a merge of `main` brought into a moved file count too, which only errs towards
+  a fresh pass. The product reads the record (`correct collect`, hotspots) with its own validator,
+  so the bundle in `tools/vendor/` refuses a record with `rounds` until the next promote.
 - **Test delta (#1093, G-5).** `node tools/review.mjs test-delta` (`tools/lib/test-delta.mjs`)
   compares the Vitest files (`.test.ts`, `.test.mjs`) of the merge base with those of `HEAD` and
   names deleted files, removed cases and cases with fewer direct `expect` and `assert` calls, each

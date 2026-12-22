@@ -211,11 +211,11 @@ function initialized(command, cwd) {
 
 function preset() {
   const cwd = makeTempDir();
-  // What Symfony wrote on the first request: none of it is part of the app.
-  const generated = ["var", "config/reference.php", "config/schema.json"].map((path) =>
-    join(APP, path),
-  );
-  cpSync(APP, cwd, { recursive: true, filter: (path) => !generated.includes(path) });
+  // The smoke's requests made Symfony write PHP of its own, which the preset must not count.
+  for (const path of ["var/cache", "config/reference.php"]) {
+    if (!existsSync(join(APP, path))) throw new DriveFailure(`Symfony did not write ${path}`);
+  }
+  cpSync(APP, cwd, { recursive: true });
   initScratchGit({ cwd, env: ENV, branch: "main", quiet: true });
   const command = commands(cwd);
   initialized(command, cwd);

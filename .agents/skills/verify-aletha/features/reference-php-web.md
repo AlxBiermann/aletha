@@ -1,7 +1,7 @@
 ---
 covers:
   - "fixtures/reference/php-web/**"
-last_verified: 2026-12-21
+last_verified: 2026-12-22
 status: verified
 ---
 
@@ -44,7 +44,8 @@ and the checked box and background survive `reload`, unlike the counter and todo
 opens `/api/health` and reads `{"ok":true}` as the browser shows it. The driver closes each session,
 checks the browser list and waits for PHP to exit.
 
-In a fresh git copy, the driver runs this checkout's `init`, runs the printed baseline command (0
+In a fresh git copy, which holds what the smoke's requests made Symfony write (`var/cache/`,
+`config/reference.php`), the driver runs this checkout's `init`, runs the printed baseline command (0
 violations) and commits it as the base ref. The generated `phpunit`, `ratchet`, `ratchet-exec` (PHPMD
 and Psalm) and `deptrac` rows pass. In `src/Domain/Probe.php`, a method with five parameters turns
 `ratchet-exec` red with `PHPMD/CodeSizeRules/ExcessiveParameterList`, a method that returns a string
@@ -59,13 +60,13 @@ as `int` turns it red with `Psalm/InvalidReturnStatement`, and a reference to
 - The app runs with Symfony's `dev` environment and debug on, so a changed controller, route or
   template is live at the next request. The first request writes the compiled container to
   `var/cache/dev/`, `config/reference.php` and `config/schema.json`; the fixture's `.gitignore`
-  names all three, and the driver leaves them out of the copy it runs `init` in, because the PHP
-  preset's rules would count the generated PHP.
+  names all three. The PHP preset skips the generated PHP (#1234), so the driver leaves it in the
+  copy it runs `init` in: a baseline with 0 violations is the proof.
 - No `symfony/flex` or `symfony/runtime`: both are Composer plugins, and the CI job installs without
   plugins, so `public/index.php` creates the kernel itself.
 - `php -S` does not put its environment into `$_SERVER`, where Symfony reads `APP_CACHE_DIR`: the
   cache cannot be moved with that variable from outside. The tests set it in `$_SERVER`.
 - PHPMD and Psalm load the project's autoloader, so their ratchet row is `ratchet-exec`; `ratchet`
-  holds Aletha's own PHP rules, which skip the root's `vendor/`.
+  holds Aletha's own PHP rules, which skip the root's `vendor/` and what Symfony writes.
 - `drive.mjs doctor` checks the driver contract without needing PHP. Clean proof replay checks `init`
   and the refusal without a toolchain, not the browser or the PHP tools.

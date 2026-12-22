@@ -58,7 +58,9 @@ status: verified
   Written to a temp file and renamed.
 - Reviews (#1211): each pull request's `review` holds `mergedBy` (`human`, `pr-author`, `bot` or
   `unknown`) and its `approvals` by anyone but a bot (`state`, `submittedAt`, `kind`): `evidence` when
-  the first line of the review is `<!-- aletha:evidence-review -->`, else `diff`. Logins and review text
+  the first line of the review is `<!-- aletha:evidence-review -->`, else `diff`; `mayWrite` and
+  `onMergedHead` (#1259): whether the reviewer can push to the repository, and whether the approval
+  is for the merged head. In the fixtures both hold for pull request 12 and neither for 10. Logins and review text
   are read for that and never written. A snapshot without the key still parses. The trust quota of
   `metrics summary --github` reads it.
 - Required checks (#648): the optional key `requiredChecks` holds `branch`, `checks` (`context`,

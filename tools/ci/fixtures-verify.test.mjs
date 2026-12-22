@@ -102,14 +102,11 @@ describe("Generated verify skill", () => {
     );
   });
 
-  it("runs lint and the doctor for the Electron skill, and names the ticket that keeps it from its drives", () => {
+  it("drives the Electron skill like any other", () => {
     const { code, out, commands } = drives({ fixture: "electron" });
     const here = (command) => command.replaceAll("/app", "/electron");
     expect(code, out).toBe(0);
-    expect(commands).toEqual([ROOT_INSTALL, here(LINT), here(LIST), here(DOCTOR)]);
-    expect(out).toContain(
-      `::notice::${here(SKILL)} was checked by verify lint and the doctor but not driven: #1250`,
-    );
+    expect(commands.slice(-2)).toEqual([here(drive("counter")), here(drive("health-route"))]);
   });
 
   it("runs lint and the doctor for a draft skill", () => {

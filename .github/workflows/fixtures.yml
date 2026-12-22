@@ -452,11 +452,6 @@ jobs:
           esac
           verified=$(awk -F '\t' '$2 == "verified" { print $1 }' <<< "$features")
           awk -F '\t' -v skill="$skill" '$2 != "verified" { print "::notice::" skill ": " $1 " is a " $2 ", not driven" }' <<< "$features"
-          # #1250: a screenshot of a hidden Electron window times out on Linux, and each drive takes one.
-          if [[ "$FIXTURE" == electron ]]; then
-            echo "::notice::$skill was checked by verify lint and the doctor but not driven: #1250"
-            verified=""
-          fi
           if [[ -z "$verified" ]]; then
             check 'verify doctor ok: verify-.+' doctor --skill "$skill" --root "$root"
             exit 0

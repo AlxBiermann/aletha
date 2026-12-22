@@ -1,7 +1,7 @@
 ---
 covers:
   - "fixtures/reference/solid/**"
-last_verified: 2026-12-10
+last_verified: 2026-12-22
 status: verified
 ---
 
@@ -21,6 +21,9 @@ status: verified
   and stays so over a reload.
 - The app logs `console.info("reference app ready")` once on start; `aletha drive web console`
   lists it as `[INFO] reference app ready`.
+- `pnpm-workspace.yaml` overrides `parse5` with 8.1.1: `babel-plugin-jsx-dom-expressions` 0.40.14
+  asks for `^7`, whose releases have GHSA-wp8c-jm64-5g84 (#1243). The override goes once that plugin
+  takes a patched release itself.
 - The fixture carries no Aletha hints (no `.agents/`, feature map or `AGENTS.md`): this map and
   its driver live in the `verify-aletha` skill, outside the fixture, so V-1 finds the app on its
   own.

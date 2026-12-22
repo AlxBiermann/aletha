@@ -32,6 +32,8 @@
                 {
                   "state": "APPROVED",
                   "submittedAt": "2026-11-01T18:00:00Z",
+                  "authorCanPushToRepository": false,
+                  "commit": { "oid": "0909090909090909090909090909090909090909" },
                   "body": "Read the diff.\n<!-- aletha:evidence-review -->",
                   "author": {
                     "__typename": "User",

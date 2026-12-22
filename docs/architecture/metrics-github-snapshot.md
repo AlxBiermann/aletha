@@ -120,7 +120,8 @@ the numbers stay reproducible offline and in proofs. The open pull requests are 
       { schema: 1, repo: "<owner>/<name>", since: "YYYY-MM-DD", fetchedAt: "<UTC instant>",
         requiredChecks?: { branch, checks: [{ context, integrationId, source }], unread: [] },
         pulls: [{ number, headRefName, headSha, createdAt, mergedAt, mergeCommit, firstCommitAt,
-                  review?: { mergedBy, approvals: [{ state, submittedAt, kind }] } }],
+                  review?: { mergedBy, approvals: [{ state, submittedAt, kind,
+                                                      mayWrite?, onMergedHead? }] } }],
         runs: [{ id, workflow, event, headSha, headBranch, createdAt,
                  attempts: [{ attempt, conclusion, startedAt,
                               jobs?: [{ name, startedAt, completedAt }] }] }] }
@@ -149,7 +150,11 @@ the numbers stay reproducible offline and in proofs. The open pull requests are 
   `approvals` holds the approvals (`state` `APPROVED`) by anyone but a bot, by time, the first 100 of
   a pull request; `kind` is `evidence` when the first line of the review is
   `<!-- aletha:evidence-review -->` (`EVIDENCE_REVIEW_MARKER` in `github-snapshot-api.ts`), else
-  `diff`. The [trust quota](metrics.md#trust-quota) reads both.
+  `diff`. The [trust quota](metrics.md#trust-quota) reads both. `mayWrite` (GitHub's
+  `authorCanPushToRepository`) says whether the reviewer can push to the repository, as of the
+  fetch; `onMergedHead` whether the approval was given on the head that was merged and not on an
+  older one (#1259). Both are absent from a snapshot written before they were fetched. No
+  command reads them yet; the [trust quota](metrics.md#trust-quota) says why it does not.
   Keys are written in this order with two-space indent, jobs by start, then end, then name, so two
   fetches of the same data differ only in `fetchedAt`; the file is written to a temp file and
   renamed. GitHub clears a run's `pull_requests` once the branch is deleted, so readers match runs

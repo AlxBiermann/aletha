@@ -154,6 +154,12 @@ The PHP rules skip the root's `vendor/` (rule `ignores: ["vendor/**"]`, #847), w
 fixture `aletha rules` had counted 82877 findings in 7988 files there. As for Go, the suppression
 pass still reads the files.
 
+On a Symfony app (`symfony/framework-bundle` in the `require` of the root's `composer.json`) the
+command also skips the PHP the framework writes: `var/**/*.php` and `config/reference.php`, in the
+scan and in the suppression pass (#1234). One request on the fixture had given 267 findings in 121
+files. A `var/` of any other root is scanned, and so are other languages' files in a Symfony app's
+`var/`. The PHPMD step decides the same way ([init-gate.md](init-gate.md)).
+
 ## Packaging
 
 - **Inside `aletha`, no package per stack (owner, #675).** Detection, protected paths and gate

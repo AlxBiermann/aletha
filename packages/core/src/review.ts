@@ -75,6 +75,26 @@ const findingSchema = z.strictObject(
   { error: "must be an object" },
 );
 
+const HEX_64 = "must be 64 lowercase hex characters";
+const changeKey = z.string({ error: HEX_64 }).regex(/^[0-9a-f]{64}$/, HEX_64);
+const HEX_40 = "must be 40 lowercase hex characters";
+
+/** A review round: what it judged, and whether it started from nothing or from the round before. */
+const roundSchema = z.strictObject(
+  {
+    kind: z.enum(["one-pass", "two-pass", "delta"], {
+      error: "must be one of one-pass, two-pass, delta",
+    }),
+    commit: z.string({ error: HEX_40 }).regex(/^[0-9a-f]{40}$/, HEX_40),
+    changedHash: changeKey,
+  },
+  { error: "must be an object" },
+);
+
+const roundsSchema = z
+  .array(roundSchema, { error: "must be a list of rounds" })
+  .min(1, "must be a list of at least one round");
+
 /** The schema of the record of `issue`: its `issue` key must name it. */
 function recordSchema(issue: number): z.ZodType<ReviewRecord> {
   return z.strictObject(
@@ -82,12 +102,11 @@ function recordSchema(issue: number): z.ZodType<ReviewRecord> {
       schema: z.literal(1, { error: "must be 1" }),
       issue: z.literal(issue, { error: `must be ${String(issue)}, the issue of its folder` }),
       reviewer: nonBlank("must name the harness and agent that reviewed"),
-      changedHash: z
-        .string({ error: "must be 64 lowercase hex characters" })
-        .regex(/^[0-9a-f]{64}$/, "must be 64 lowercase hex characters"),
+      changedHash: changeKey,
       verdict: z.enum(["approve", "changes-requested"], {
         error: 'must be "approve" or "changes-requested"',
       }),
+      rounds: roundsSchema.optional(),
       findings: z.array(findingSchema, {
         error: "must be an array (empty when the reviewer found nothing)",
       }),
@@ -105,6 +124,8 @@ export interface ReviewRecord {
   reviewer: string;
   changedHash: string;
   verdict: "approve" | "changes-requested";
+  /** Oldest first; the last one is the round the record is about. Records before #1257 have none. */
+  rounds?: z.infer<typeof roundsSchema> | undefined;
   findings: ReviewFinding[];
 }
 
@@ -119,10 +140,14 @@ export class ReviewError extends Error {
   }
 }
 
+const firstKind = z.array(z.object({ kind: z.unknown() }).catch({ kind: undefined }));
+
 /** The facts the rules across fields need, read leniently from unvalidated input. */
 const crossFieldShape = z
   .object({
     verdict: z.unknown().optional(),
+    changedHash: z.unknown().optional(),
+    rounds: z.unknown().optional(),
     findings: z
       .array(
         z
@@ -133,7 +158,17 @@ const crossFieldShape = z
       .nullable()
       .catch(null),
   })
-  .catch({ verdict: undefined, findings: null });
+  .catch({ verdict: undefined, changedHash: undefined, rounds: undefined, findings: null });
+
+/** Rules across rounds: the first is no delta, the last of valid ones judged the record's change. */
+function roundIssues({ rounds, changedHash }: z.infer<typeof crossFieldShape>): [string, string][] {
+  if (firstKind.safeParse(rounds).data?.[0]?.kind === "delta") {
+    return [["rounds.0.kind", "cannot be delta: nothing was reviewed before"]];
+  }
+  const valid = roundsSchema.safeParse(rounds);
+  if (!valid.success || valid.data.at(-1)?.changedHash === changedHash) return [];
+  return [["rounds", "must end with the round of the record's changedHash"]];
+}
 
 /**
  * Rules across fields, as `[key, message]`: a blocker or major finding needs a resolution, and
@@ -141,9 +176,10 @@ const crossFieldShape = z
  * together with the schema's problems, as Stage 0 does.
  */
 function crossFieldIssues(input: unknown): [string, string][] {
-  const { verdict, findings } = crossFieldShape.parse(input);
-  if (findings === null) return [];
-  const issues: [string, string][] = [];
+  const facts = crossFieldShape.parse(input);
+  const { verdict, findings } = facts;
+  const issues = roundIssues(facts);
+  if (findings === null) return issues;
   findings.forEach((finding, i) => {
     const severity = finding?.severity;
     if (typeof severity !== "string" || !MUST_RESOLVE.includes(severity)) return;

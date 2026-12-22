@@ -2,7 +2,7 @@
 covers:
   - "packages/cli/src/verify/attach*"
   - "fixtures/reference/electron/**"
-last_verified: 2026-12-18
+last_verified: 2026-12-22
 status: verified
 ---
 
@@ -27,7 +27,9 @@ status: verified
   process's answer over IPC (`ipcMain.handle("app:version")`) to `window.app.version()`.
 - A window that is not shown (`--hidden`, the fixture's own argument for `show: false`) is driven
   like a shown one, and a video or trace recorded after a screenshot still holds frames, because
-  `attach` keeps focus emulation on.
+  `attach` keeps focus emulation on. On Linux it takes screenshots because `attach` also keeps a
+  screencast running (#1250): without one Chromium draws no frame of such a window under Xvfb, and
+  `screenshot` ended with `TimeoutError: Timeout 5000ms exceeded`.
 - `close` ends the session and leaves the app running; whoever started the app stops it. An
   action afterwards exits 1 with the line that names `open` and `attach`; `attach` to the port of
   an app that is gone exits 1 with the nothing-answers line.
@@ -144,8 +146,8 @@ a drive that passed. A start that fails (no `xvfb-run`, for example) is reported
 - Under `xvfb-run` the process the driver starts is the wrapper script, and a signal to it would
   leave Xvfb and Electron behind. There the driver finds the main process as the one process
   started from the binary with this run's profile and without `--type=`, and signals that PID;
-  `xvfb-run` then ends with its command. This Linux path has not run yet: Actions ran no job from
-  2026-11-23 to 2026-12-01, and no CI run has driven it since.
+  `xvfb-run` then ends with its command. The whole driver passed on Linux on 2026-12-22 (Debian 12
+  arm64 container, `--security-opt seccomp=unconfined` for Chromium's sandbox).
 - `--remote-debugging-port=0` together with the driver's own temp profile means several drives,
   or a drive next to the fixture's smoke, do not collide on a port or a profile.
 - macOS prints `sandbox_extension_issue_file_to_process failed … (Operation not permitted)` on

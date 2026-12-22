@@ -38,6 +38,8 @@
                 {
                   "state": "APPROVED",
                   "submittedAt": "2026-11-05T08:30:00Z",
+                  "authorCanPushToRepository": true,
+                  "commit": { "oid": "1212121212121212121212121212121212121212" },
                   "body": "<!-- aletha:evidence-review -->\nThe proofs hold.",
                   "author": {
                     "__typename": "User",
@@ -47,6 +49,8 @@
                 {
                   "state": "APPROVED",
                   "submittedAt": "2026-11-05T08:00:00Z",
+                  "authorCanPushToRepository": true,
+                  "commit": { "oid": "1212121212121212121212121212121212121212" },
                   "body": "LGTM",
                   "author": {
                     "__typename": "Bot",

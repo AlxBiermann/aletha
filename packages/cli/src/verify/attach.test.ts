@@ -251,6 +251,9 @@ describe("drive web attach", () => {
     const code = keep?.args[3] ?? "";
     expect(code).toContain("page.context().newCDPSession(page)");
     expect(code).toContain("'Emulation.setFocusEmulationEnabled', { enabled: true }");
+    expect(code).toContain(
+      "session.send('Page.startScreencast', { format: 'jpeg', maxWidth: 1, maxHeight: 1 })",
+    );
     expect(code).toContain("page.waitForLoadState('load')");
     expect(code).not.toContain("detach(");
   });

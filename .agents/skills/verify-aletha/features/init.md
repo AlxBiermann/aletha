@@ -235,7 +235,8 @@ status: verified
   refuses a root whose path has a folder starting with `.git`, `.svn`, `CVS`, `.bzr`, `.hg` or
   `SCCS`, then runs `"$root/vendor/bin/phpmd" analyze --ruleset phpmd.yml --strict --quiet --ignore-violations-on-exit`
   from `.aletha/ratchet`, with `--exclude "node_modules/*"` and `--exclude "$root/<folder>/*"` for
-  `vendor` and the build output folders, into `.aletha/.cache/ratchet-phpmd/phpmd.sarif` and
+  `vendor` and the build output folders, and in a Symfony app (`symfony/framework-bundle` in
+  `composer.json`, read at each run) `var/` and `config/reference.php` (#1234), into `.aletha/.cache/ratchet-phpmd/phpmd.sarif` and
   `phpmd.txt` (a parse error's line of the text report goes to stderr, the exit kept), then
   `ratchet check` with `--sarif .aletha/.cache/ratchet-phpmd/*.sarif`, admitting new rules on a
   change to `.aletha/ratchet`, `composer.json`, `composer.lock` and `.aletha/gate.json`; the
