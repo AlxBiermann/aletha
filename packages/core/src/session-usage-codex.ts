@@ -114,6 +114,8 @@ function added(
   { total, last }: { readonly total: Counts; readonly last: Counts | null },
   before: Counts | null,
 ): Counts {
+  // A context window that ran over: Codex sets its totals to zero and counts from there again.
+  if (isNone(total)) return NONE;
   if (before === null) return last ?? total;
   const step = minus(total, before);
   if (!falls(step)) return step;
@@ -134,8 +136,6 @@ export function codexCalls(lines: readonly Json[]): CodexCall[] {
     if (line.type === "turn_context") model = objectOf(line.payload).model ?? model;
     const count = tokenCount(line);
     if (count === null || timeOf(line) < copied) continue;
-    // A context window that ran over: Codex sets its totals to zero and counts from there again.
-    if (isNone(count.total)) before = NONE;
     const step = added(count, before);
     before = count.total;
     if (isNone(step)) continue;
