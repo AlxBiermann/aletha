@@ -1,5 +1,5 @@
 
   error verifier-pure: packages/verify-spring/src/index.ts → fs
 
-x 1 dependency violations (1 errors, 0 warnings). 785 modules, 4214 dependencies cruised.
+x 1 dependency violations (1 errors, 0 warnings). 829 modules, 4462 dependencies cruised.
 
