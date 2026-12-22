@@ -15,8 +15,9 @@ status: verified
 - The audit log is one JSON line per action in `audit/<yyyy-mm>.jsonl` on the branch `aletha/audit`, written through GitHub's contents API. The first record creates the branch: a commit without a parent that holds a `README.md`.
 - `aletha factory admit <automation> --subject <s>` records an agent run before it starts (`intended`), when the automation is on and the day's budget holds a whole run. Without room it writes a `refuse` line with the numbers and exits 1. The check and the write are one step: two runs that race for the last room are not both admitted.
 - `aletha factory settle <automation> --subject <s> --result <file>` records how the run ended, with the tokens and the failure code of the result file, never its text. A missing or invalid file, or another run's, is recorded as failed without tokens. Exit 0 once recorded.
-- When another writer changed the file first (409), it is read again and the line appended to the new text, at most five times. When a write gets no answer, the next read decides whether the line is there: it is written again only when it is not.
-- A line that cannot be recorded ends the command with exit 1 and the reason, and nothing was admitted.
+- When another writer changed the file first (409), it is read again after a short random wait and the line appended to the new text, at most five times. When a write gets no answer, or one that breaks off, the next read decides whether the line is there: it is written again only when it is not.
+- A line that cannot be recorded ends the command with exit 1 and GitHub's last answer, and nothing was admitted.
+- `admit` counts a run on the day it started, so it reads the file of the month before as well.
 - `aletha factory log [--since <date>] [--automation <name>] [--format text|csv]` prints the log from local git objects, offline: `origin/aletha/audit`, else a local `aletha/audit`. Without the branch it names the `git fetch` to run. One invalid line refuses the whole log, naming file, line and key.
 - The repository is `--repo`, else `GITHUB_REPOSITORY`, else the policy's `board.repo`; the token is `GITHUB_TOKEN`, else `GH_TOKEN`, and needs `contents: write`.
 

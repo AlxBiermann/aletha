@@ -41,6 +41,19 @@ describe("aletha factory check", () => {
     expect(folder.stderr).toContain("cannot read");
   });
 
+  it("refuses a named file that is missing, and reads an absolute path as one", () => {
+    const cwd = repository();
+    const typo = runCli(["factory", "check", ".aletha/automation.json"], { cwd });
+    expect([typo.status, typo.stdout, typo.stderr]).toEqual([
+      1,
+      "",
+      "factory check: no file .aletha/automation.json\n",
+    ]);
+    const invalid = runCli(["factory", "check", join(FIXTURES, "invalid.json")], { cwd });
+    expect([invalid.status, invalid.stdout]).toEqual([1, ""]);
+    expect(invalid.stderr).toContain("automations.deploy: unknown key");
+  });
+
   it("starts nothing for an automation that is off or without a log to look into", () => {
     const cwd = repository();
     cpSync(join(FIXTURES, "valid.json"), join(cwd, ".aletha/automations.json"));

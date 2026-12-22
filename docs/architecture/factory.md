@@ -117,12 +117,13 @@ F-1's acceptance is that every action is in the audit log.
 - **Actions** are a list, `AUDIT_ACTIONS`: `merge`, `disarm`, `notify`, `revert`, `open-pr`, `agent-run`,
   `refuse`. A new one (#1233 adds `drill`) is one more entry.
 - **Two writers.** `recordAudit` reads the file with its blob SHA through the contents API, appends one
-  line and writes with that SHA. GitHub answers 409 when the file moved meanwhile
-  ([contents API](https://docs.github.com/en/rest/repos/contents#create-or-update-file-contents)); then
-  it reads again, at most five times. Its third argument decides on the lines just read, so a check
+  line and writes with that SHA. GitHub answers 409 when the file moved meanwhile ([contents API](https://docs.github.com/en/rest/repos/contents#create-or-update-file-contents)); then
+  it reads again, at most five times, after a random wait that grows. A branch rule can answer 409
+  too, so the refusal after the last try holds GitHub's own words. Its third argument decides on the lines just read, so a check
   such as the budget and the write that depends on it cannot be split by another writer.
-- **No answer to a write.** The write is not sent again blindly: the next read decides whether the line
-  is there. A resend carries the SHA of that read, so the lost write and the new one cannot both land.
+- **No answer to a write,** or one that breaks off or is not JSON, whatever its status: the write is not
+  sent again blindly, the next read decides whether the line is there. Only a complete 4xx or a rate
+  limit says that nothing was written. A resend carries the SHA of that read, so the lost write and the new one cannot both land.
 - **No record, no action.** An action writes `intended` first and its outcome after it. `recordAudit`
   throws when the line is not in the log; whoever acts calls it first and does not catch.
 - **Reading.** `aletha factory log [--since <date>] [--automation <name>] [--format text|csv]` reads local
@@ -135,9 +136,11 @@ not, and without a ruleset also rewrite the branch. Protect it with a ruleset on
 history then shows every change. Do not require a pull request or status checks there: the contents
 API could no longer write. With an App of its own a team can also restrict updates to that App.
 
-The commits carry `[skip ci]`
-([skipping workflow runs](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/skip-workflow-runs)),
-because a push with an App's token would start every workflow that has no branch filter.
+A push to the branch starts no workflow: GitHub uses the workflow files
+[of the pushed commit](https://docs.github.com/en/actions/concepts/workflows-and-actions/workflows), and the
+branch has none. The commits carry `[skip ci]`
+([skipping workflow runs](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/skip-workflow-runs))
+as a precaution.
 
 ## Budgets
 
@@ -147,15 +150,15 @@ The PRD asks for a token budget per automation and per day, with a hard stop.
   together; an automation's own `perDayTokens` limits its part of the day.
 - Tokens are input, output, cache read and cache write added up, as in the cost per merged pull request
   ([usage.md](usage.md)).
-- `budgetLeft` (`packages/core/src/agent-budget.ts`) computes the day from the log's `agent-run` lines. A
-  run counts on the day it started. A run that started and never reported its tokens counts with its
+- `budgetLeft` (`packages/core/src/agent-budget.ts`) computes the day from the log's `agent-run` lines. A run counts on the day it started; `factory admit` therefore reads the month before, too. A run that started and never reported its tokens counts with its
   whole `perRunTokens`, so a crash cannot win budget.
 - Before a run starts, the day's rest must hold a whole `perRunTokens`. Otherwise a `refuse` line with the
   numbers is written instead of `intended`.
 - While it runs, `meterRun` reads the agent's own session files every few seconds (the readers of
   `aletha usage record`). Over the limit ends the run. No count for more than a minute ends it as
-  well: an unmeasured run has no hard limit, so an agent whose sessions Aletha cannot read cannot be
-  used here.
+  well, and so does a session file that cannot be read: an unmeasured run has no hard limit, so an agent
+  whose sessions Aletha cannot read cannot be used here. Without a count at the end the run is
+  `unmeasured` and counts with its whole limit, whatever was read before.
 - `aletha factory budget [--on <date>]` prints per automation the day's limit, the tokens used and what is
   left.
 
@@ -176,17 +179,29 @@ is three commands, so that the token and the agent never share a job:
 | 3. `settle` | `contents: write` | `aletha factory settle <automation> --subject <s> --result <file>`             | records the outcome and the tokens, also when there is no result file          |
 
 - **Job 2** checks out the default branch with `persist-credentials: false` and fetches
-  `aletha/audit`. `factory run` refuses to start without the open `intended` line of this very run and
-  attempt for the commit it stands on, with a GitHub token in its environment, with credentials that
-  `actions/checkout` left in the git config, or in a checkout with changed files.
+  `aletha/audit`. `factory run` refuses to start in a checkout with changed files, and with a credential it can see: in
+  the environment a token of GitHub (also of an Enterprise Server), the OIDC and runtime tokens of
+  Actions, and every `SLACK_*`, `SENTRY_*` and `LINEAR_*` variable; in the git config
+  `http.extraheader`, a URL with a user name or password (`remote.*.url`, `url.*.insteadOf`), and, set
+  in the repository, `core.sshCommand` (the SSH key of `actions/checkout`) and `credential.helper`. It
+  names where, never what. It cannot see a credential under a name of the team's own choosing.
+- **One admission, one run.** `factory run` needs an open `intended` line of this very run, attempt,
+  automation, subject and commit, and claims it with the ref `refs/aletha/admissions/<sha256 of the
+line>`, which git creates only once per repository. `local` names no run, so a local line is good
+  only on its own UTC day. `settle` closes the line only from the same commit. Two jobs with a clone
+  each and the same run, attempt and subject are not told apart: a workflow has one `run` job per
+  `admit`.
 - **The agent** gets the brief on stdin, a fresh git worktree on a new branch
   (`<branchPrefix><N>-<automation>-<run>` for an issue, else `aletha/<automation>-<run>`), the
   environment `aletha verify` gives a skill plus `agent.env`, a process group of its own and
   `timeoutMinutes`. A signal to `factory run` kills the group and removes the worktree.
-- **The verdict comes from facts,** never from what the agent printed (its output goes to `--log`, or
-  nowhere): the exit code, the budget, the commits on the branch, the changed files against
+- **The verdict comes from facts,** never from what the agent printed: the exit code, the budget, the commits on the branch, the changed files against
   `protectedPaths` and `agentPaths`, and the gate over the branch with the default branch's config.
-  `AGENT_FAILURES` names each way to fail. Uncommitted files are removed before the gate runs.
+  `AGENT_FAILURES` names each way to fail. Uncommitted files are removed before the gate runs. The agent can write to the repository its
+  worktree shares, so the runner's git ignores replace refs, grafts, hooks and diff settings.
+- **The log.** `--log` keeps the first 10 MiB of what the agent prints; without it the output is dropped.
+  An agent can print its own key: do not upload the file, or redact it first. Actions masks secrets
+  in its job log, not in an artifact.
 - **The result file** (`packages/core/src/agent-result.ts`, schema 1, strict) holds the branch, its commits,
   the gate, the tokens, the minutes, `failure` and `reason`. It comes from the job that ran the agent,
   so its readers treat it as untrusted: `settle` takes over the tokens and the failure code, not

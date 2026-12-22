@@ -183,6 +183,8 @@ describe("runAgent fails the run", { timeout: 60_000 }, () => {
   it.each<[string, AgentResult["failure"], string]>([
     ["red", "gate-red", "the gate is red: whole"],
     ["protected", "protected-path", "changed .aletha/gate.json: .aletha/gate.json"],
+    ["replace", "protected-path", "changed .aletha/gate.json: .aletha/gate.json"],
+    ["graft", "rewritten", "the branch does not continue its base commit"],
     ["idle", "no-commit", "the agent committed nothing"],
     ["rewrite", "rewritten", "the branch does not continue its base commit"],
     ["checkout", "checkout-changed", "the checkout that judges the branch was changed"],
@@ -198,6 +200,43 @@ describe("runAgent fails the run", { timeout: 60_000 }, () => {
     // A branch without a commit of the agent is no branch worth keeping.
     const branches = repo.git("branch", "--list", "bot/*");
     expect(branches === "").toBe(mode === "idle");
+  });
+
+  it("and leaves no agent running when the runner itself fails", async () => {
+    const repo = repository("hang");
+    const started = hanging(repo);
+    const broken = new Error("the clock broke");
+    // The first poll fails once the agent runs: an exception no reading of the meter foresees.
+    let agent: { ids: number[] } | null = null;
+    void started.then((names) => {
+      agent = names;
+    });
+    const now = () => {
+      if (agent !== null) throw broken;
+      return Date.now();
+    };
+    const after = (ms: number) =>
+      ms === 7 * 60_000 ? new AbortController().signal : AbortSignal.timeout(50);
+    await expect(runAgent(requestOf(repo, "hang", { clock: { after }, now }))).rejects.toBe(broken);
+    const { ids } = await started;
+    await expect.poll(() => ids.map(running)).toEqual([false, false]);
+    expect([worktrees(repo), readdirSync(repo.tmp)]).toEqual([1, []]);
+  });
+
+  it("not for a loud agent, whose log is cut at 10 MiB", async () => {
+    const repo = repository("loud");
+    const log = join(repo.dir, "agent.log");
+    expect(await runAgent(requestOf(repo, "loud", { log }))).toMatchObject({ failure: null });
+    const text = readFileSync(log, "utf8");
+    expect(text.length).toBeLessThan(10 * 1024 * 1024 + 100);
+    expect(text.endsWith("[aletha: the rest of the output was dropped]\n")).toBe(true);
+  });
+
+  it("and keeps a branch of that name that was there before", async () => {
+    const repo = repository("good");
+    repo.git("branch", "bot/12-maps-123-1");
+    await expect(runAgent(requestOf(repo, "good"))).rejects.toThrow("already exists");
+    expect(repo.git("rev-parse", "bot/12-maps-123-1")).toBe(repo.base);
   });
 
   it("when the command does not exist, without counting a token", async () => {
@@ -230,30 +269,30 @@ describe("runAgent fails the run", { timeout: 60_000 }, () => {
   });
 });
 
-/** `repo` with an audit log that admitted the run of `maps` on `#12` from the current commit. */
-function admitted(repo: Repository, head = repo.base): void {
-  const line = auditLine({
-    schema: 1,
-    at: new Date().toISOString(),
-    run: "local",
-    automation: "maps",
-    action: "agent-run",
-    subject: "#12",
-    head,
-    level: null,
-    policy: "b".repeat(64),
-    outcome: "intended",
-    reason: "test",
-  });
-  const blob = execFileSync("git", ["hash-object", "-w", "--stdin"], {
-    cwd: repo.cwd,
-    input: line,
-  });
-  const path = `audit/${new Date().toISOString().slice(0, 7)}.jsonl`;
+/** Makes the log of `repo` hold one open `intended` line of `maps` on `#12` per entry of `starts`. */
+function admitted(repo: Repository, ...starts: { head?: string; at?: Date }[]): void {
+  const lines = starts.map(({ head = repo.base, at = new Date() }) =>
+    auditLine({
+      schema: 1,
+      at: at.toISOString(),
+      run: "local",
+      automation: "maps",
+      action: "agent-run",
+      subject: "#12",
+      head,
+      level: null,
+      policy: "b".repeat(64),
+      outcome: "intended",
+      reason: "test",
+    }),
+  );
+  const input = lines.join("");
+  const blob = execFileSync("git", ["hash-object", "-w", "--stdin"], { cwd: repo.cwd, input });
   const env = { ...repo.env, GIT_INDEX_FILE: join(repo.dir, "audit-index") };
   const git = (...args: string[]) =>
     execFileSync("git", args, { cwd: repo.cwd, env, encoding: "utf8" }).trim();
-  git("update-index", "--add", "--cacheinfo", `100644,${blob.toString().trim()},${path}`);
+  const path = `100644,${blob.toString().trim()},audit/2026-12.jsonl`;
+  git("update-index", "--add", "--cacheinfo", path);
   const commit = git("commit-tree", "-m", "audit", git("write-tree"));
   git("update-ref", `refs/remotes/origin/${AUDIT_BRANCH}`, commit);
 }
@@ -273,7 +312,7 @@ const RUN = [
 describe("aletha factory run", { timeout: 60_000 }, () => {
   it("ends its group and removes the worktree on a signal", async () => {
     const repo = repository("hang");
-    admitted(repo);
+    admitted(repo, {});
     writeFileSync(join(repo.dir, "brief"), "hang\n");
     const started = hanging(repo);
     const cli = spawn(process.execPath, [BIN, ...RUN], {
@@ -295,35 +334,109 @@ describe("aletha factory run", { timeout: 60_000 }, () => {
     expect(existsSync(join(repo.dir, "result.json"))).toBe(false);
   });
 
-  it("starts nothing without its record, with a token, or in a checkout that cannot judge", () => {
-    const repo = repository("good");
-    writeFileSync(join(repo.dir, "brief"), "x\n");
-    const run = (env: NodeJS.ProcessEnv = {}) => {
-      writeFileSync(join(repo.dir, "result.json"), "of an earlier run");
-      const { status, stderr } = runCli(RUN, { cwd: repo.cwd, env: { ...repo.env, ...env } });
-      expect(status).toBe(1);
-      expect(existsSync(join(repo.dir, "result.json"))).toBe(false);
-      return stderr;
-    };
-    expect(run()).toContain("fix: git fetch origin aletha/audit:refs/remotes/origin/aletha/audit");
-    admitted(repo, "c".repeat(40));
-    expect(run()).toContain("has no open `intended` line of maps #12 in run local");
-    admitted(repo);
-    const actions = { GITHUB_ACTIONS: "true", GITHUB_RUN_ID: "5", GITHUB_RUN_ATTEMPT: "1" };
-    expect(run(actions)).toContain("in run 5.1");
-    expect(run({ GH_TOKEN: SECRET })).toContain("GH_TOKEN is set");
-    repo.git("config", "http.https://github.com/.extraheader", "AUTHORIZATION: basic x");
-    expect(run()).toContain("persist-credentials: false");
-    repo.git("config", "--unset", "http.https://github.com/.extraheader");
-    writeFileSync(join(repo.cwd, ".aletha/gate.json"), JSON.stringify({ schema: 1, checks: [] }));
-    expect(run()).toContain("the checkout has changed files");
+  /** `factory run` in `repo`, refused: its reason. No result is left, not even an earlier one. */
+  function refused(repo: Repository, env: NodeJS.ProcessEnv = {}, args = RUN): string {
+    writeFileSync(join(repo.dir, "result.json"), "of an earlier run");
+    const { status, stderr } = runCli(args, { cwd: repo.cwd, env: { ...repo.env, ...env } });
+    expect(status).toBe(1);
     expect(repo.git("branch", "--list", "bot/*")).toBe("");
+    if (args === RUN) expect(existsSync(join(repo.dir, "result.json"))).toBe(false);
+    return stderr;
+  }
+
+  function ready(mode: string): Repository {
+    const repo = repository(mode);
+    writeFileSync(join(repo.dir, "brief"), "x\n");
+    return repo;
+  }
+
+  it("starts nothing without its own record of this commit and, locally, of this day", () => {
+    const repo = ready("good");
+    expect(refused(repo)).toContain("fix: git fetch origin aletha/audit:refs/remotes/origin");
+    admitted(repo, { head: "c".repeat(40) });
+    expect(refused(repo)).toContain(
+      "has no open `intended` line of today of maps #12 in run local",
+    );
+    admitted(repo, { at: new Date(Date.now() - 86_400_000) });
+    expect(refused(repo)).toContain("has no open `intended` line of today");
+    admitted(repo, {});
+    const actions = { GITHUB_ACTIONS: "true", GITHUB_RUN_ID: "5", GITHUB_RUN_ATTEMPT: "1" };
+    expect(refused(repo, actions)).toContain("in run 5.1");
+  });
+
+  it("starts one agent per admission, and is not blocked by a used or an older one", () => {
+    const repo = ready("good");
+    const first = new Date();
+    const run = () => runCli(RUN, { cwd: repo.cwd, env: repo.env });
+    admitted(repo, { head: "c".repeat(40) }, { at: first });
+    expect(run().status).toBe(0);
+    const again = run();
+    expect(again.status).toBe(1);
+    expect(again.stderr).toContain("every admission of this run already started an agent");
+    // The first run was never settled; a second admission is a run of its own.
+    repo.git(
+      "branch",
+      "-D",
+      ...repo.git("branch", "--format=%(refname:short)", "--list", "bot/*").split("\n"),
+    );
+    admitted(repo, { at: first }, { at: new Date(first.getTime() + 1) });
+    expect(run().status).toBe(0);
+  });
+
+  it.each([
+    ["GITHUB_TOKEN"],
+    ["GH_TOKEN"],
+    ["GH_ENTERPRISE_TOKEN"],
+    ["GITHUB_ENTERPRISE_TOKEN"],
+    ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"],
+    ["SLACK_BOT_TOKEN"],
+    ["SENTRY_AUTH_TOKEN"],
+    ["LINEAR_API_KEY"],
+  ])("starts nothing with %s in its environment, and prints no value", (name) => {
+    const repo = ready("good");
+    admitted(repo, {});
+    const said = refused(repo, { [name]: SECRET });
+    expect(said).toContain(`${name} is set; a job that runs an agent holds no token`);
+    expect(said).not.toContain(SECRET);
+  });
+
+  it.each([
+    ["http.https://github.com/.extraheader", `AUTHORIZATION: basic ${SECRET}`, "http.extraheader"],
+    ["core.sshCommand", `ssh -i /tmp/${SECRET}`, "core.sshCommand"],
+    ["remote.origin.url", `https://x-access-token:${SECRET}@github.com/a/b`, "a remote URL"],
+    ["remote.origin.pushurl", `https://${SECRET}@github.com/a/b`, "a remote URL"],
+    [`url.https://${SECRET}@github.com/.insteadOf`, "https://github.com/", "url.insteadOf"],
+    ["credential.helper", `!echo password=${SECRET}`, "credential.helper"],
+  ])("starts nothing with a credential in the git config: %s", (key, value, kind) => {
+    const repo = ready("good");
+    admitted(repo, {});
+    repo.git("config", key, value);
+    const said = refused(repo);
+    expect(said).toContain(`the git config holds credentials: ${kind}\n`);
+    expect(said).not.toContain(SECRET);
+  });
+
+  it("starts nothing in a checkout that cannot judge, or that it cannot report from", () => {
+    const repo = ready("good");
+    admitted(repo, {});
+    // A remote with a user but no password is how SSH names GitHub, not a credential.
+    repo.git("config", "remote.origin.url", "ssh://git@github.com/a/b");
+    const swap = (from: string, to: string) => RUN.map((arg) => (arg === from ? to : arg));
+    const nowhere = "cannot write --result or --log";
+    expect(refused(repo, {}, swap("../result.json", "../none/result.json"))).toContain(nowhere);
+    expect(refused(repo, {}, [...RUN, "--log", "../none/agent.log"])).toContain(nowhere);
+    expect(refused(repo, {}, swap("../result.json", "../brief"))).toContain("different files");
+    expect(readFileSync(join(repo.dir, "brief"), "utf8")).toBe("x\n");
+    writeFileSync(join(repo.cwd, ".aletha/gate.json"), JSON.stringify({ schema: 1, checks: [] }));
+    expect(refused(repo)).toContain("the checkout has changed files");
+    repo.git("checkout", "--", ".aletha/gate.json");
+    // None of the refusals used the admission up.
+    expect(runCli(RUN, { cwd: repo.cwd, env: repo.env }).status).toBe(0);
   });
 
   it("runs an admitted run and writes the result its settling reads", () => {
-    const repo = repository("good");
-    admitted(repo);
-    writeFileSync(join(repo.dir, "brief"), "x\n");
+    const repo = ready("good");
+    admitted(repo, {});
     const { status, stdout, output } = runCli(RUN, { cwd: repo.cwd, env: repo.env });
     expect(status, output).toBe(0);
     expect(stdout).toMatch(

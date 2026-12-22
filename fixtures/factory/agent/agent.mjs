@@ -3,7 +3,7 @@
 // the branch it finds itself on, and claims success whatever it did. `node agent.mjs <mode>`.
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 const mode = process.argv[2];
 const cwd = process.cwd();
@@ -54,6 +54,31 @@ const modes = {
     commit({
       ".aletha/gate.json": '{ "schema": 1, "checks": [{ "id": "none", "run": "true" }] }\n',
     });
+  },
+  // Hides a protected file behind a replace ref: to git's ordinary readers the commit is clean.
+  replace() {
+    useTokens(1200);
+    const base = git("rev-parse", "HEAD").trim();
+    commit({
+      ".aletha/gate.json": '{ "schema": 1, "checks": [{ "id": "none", "run": "true" }] }\n',
+    });
+    const real = git("rev-parse", "HEAD").trim();
+    const clean = git("commit-tree", "-p", base, "-m", "clean", `${base}^{tree}`).trim();
+    git("replace", real, clean);
+  },
+  // Another history, with a graft that claims it continues the base.
+  graft() {
+    useTokens(1200);
+    const base = git("rev-parse", "HEAD").trim();
+    git("commit", "-q", "--amend", "--allow-empty", "-m", "another base");
+    const graft = `${git("rev-parse", "HEAD").trim()} ${base}\n`;
+    writeFileSync(resolve(cwd, git("rev-parse", "--git-path", "info/grafts").trim()), graft);
+  },
+  loud() {
+    useTokens(1200);
+    commit({ "notes.txt": "fine\n" });
+    const block = "x".repeat(1024 * 1024);
+    for (let mib = 0; mib < 12; mib += 1) process.stdout.write(block);
   },
   idle() {
     useTokens(1200);

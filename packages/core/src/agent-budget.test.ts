@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { budgetLeft, budgetRefusal, openRun, parseAutomations } from "./index.ts";
+import { budgetLeft, budgetRefusal, openRuns, parseAutomations } from "./index.ts";
 import type { AuditEntry, AutomationName } from "./index.ts";
 
 const CONFIG = parseAutomations({
@@ -90,14 +90,31 @@ describe("the budget refuses to start a run", () => {
   });
 });
 
-describe("openRun", () => {
-  it("finds the start of exactly this run until it has an outcome", () => {
-    const start = line({ head: "a".repeat(40) });
-    const key = { run: "1.1", automation: "maps", subject: "#1" } as const;
-    expect(openRun([start], key)).toEqual(start);
-    expect(openRun([start], { ...key, run: "1.2" })).toBeNull();
-    expect(openRun([start], { ...key, subject: "#2" })).toBeNull();
-    expect(openRun([start, line({ outcome: "failed" })], key)).toBeNull();
-    expect(openRun([line({ action: "refuse", outcome: "done" })], key)).toBeNull();
+describe("openRuns", () => {
+  const A = "a".repeat(40);
+  const key = { run: "1.1", automation: "maps", subject: "#1", head: A } as const;
+
+  it("finds the starts of exactly this run and commit that have no outcome", () => {
+    const start = line({ head: A });
+    expect(openRuns([start], key, DAY)).toEqual([start]);
+    expect(openRuns([start], { ...key, run: "1.2" }, DAY)).toEqual([]);
+    expect(openRuns([start], { ...key, subject: "#2" }, DAY)).toEqual([]);
+    expect(openRuns([start, line({ head: A, outcome: "failed" })], key, DAY)).toEqual([]);
+    expect(openRuns([line({ head: A, action: "refuse", outcome: "done" })], key, DAY)).toEqual([]);
+  });
+
+  it("is not blocked by an older open line of another commit, nor closed by its outcome", () => {
+    const old = line({ head: "c".repeat(40) });
+    const fresh = line({ head: A });
+    const ended = line({ head: "c".repeat(40), outcome: "failed", tokens: 1 });
+    expect(openRuns([old, fresh], key, DAY)).toEqual([fresh]);
+    expect(openRuns([old, fresh, ended], key, DAY)).toEqual([fresh]);
+  });
+
+  it("takes a local line only on its own day, and one of Actions over midnight", () => {
+    const local = line({ head: A, run: "local" });
+    expect(openRuns([local], { ...key, run: "local" }, DAY)).toEqual([local]);
+    expect(openRuns([local], { ...key, run: "local" }, "2026-12-23")).toEqual([]);
+    expect(openRuns([line({ head: A })], key, "2026-12-23")).toHaveLength(1);
   });
 });

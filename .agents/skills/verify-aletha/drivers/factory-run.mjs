@@ -110,6 +110,11 @@ const CASES = [
     label: "a protected file",
     expected: "protected-path: changed .aletha/gate.json",
   },
+  {
+    mode: "replace",
+    label: "a protected file hidden with git replace",
+    expected: "protected-path: changed .aletha/gate.json",
+  },
   { mode: "idle", label: "no commit", expected: "no-commit: the agent committed nothing" },
   {
     mode: "greedy",
@@ -137,6 +142,14 @@ export default function drive() {
     expected: "GITHUB_TOKEN is set; a job that runs an agent holds no token",
     env: { GITHUB_TOKEN: "dummy" },
   });
+  const url = "https://dummy-token@github.com/acme/widgets";
+  git(["remote", "add", "origin", url], good.cwd);
+  run(good, {
+    label: "nor one whose git config holds a credential",
+    exit: 1,
+    expected: "the git config holds credentials: a remote URL",
+  });
+  git(["remote", "remove", "origin"], good.cwd);
   run(good, {
     label: "an admitted run: the branch passes the gate of the default branch",
     exit: 0,
@@ -152,6 +165,12 @@ export default function drive() {
     `result: gate ${result.gate}, ${result.tokens} tokens, ${result.commits.length} commit`,
   );
   console.log(`the agent had the brief and these variables: ${names.filter(Boolean).join(", ")}`);
+  expectClean(good);
+  run(good, {
+    label: "the same admission starts no second run",
+    exit: 1,
+    expected: "every admission of this run already started an agent",
+  });
   expectClean(good);
   for (const { mode, label, expected } of CASES) {
     const repo = repository(mode);

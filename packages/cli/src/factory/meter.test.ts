@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -70,6 +70,23 @@ describe("meterRun", () => {
   });
 });
 
+describe("a session file nobody can read", () => {
+  it("makes the reading unknown, whatever the other sessions say", () => {
+    const files = { ".omp/agent/sessions/x/a.jsonl": omp("/w/tree", 500) };
+    expect(meter(files)).toMatchObject({ state: "within" });
+    const home = mkdtempSync(join(tmpdir(), "aletha-factory-meter-"));
+    temps.push(home);
+    const dir = join(home, ".omp/agent/sessions/x");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "a.jsonl"), omp("/w/tree", 500));
+    writeFileSync(join(dir, "b.jsonl"), omp("/w/tree", 500));
+    // Longer than the longest string: reading it as text throws without a system call failing.
+    truncateSync(join(dir, "b.jsonl"), 600 * 1024 * 1024);
+    const reading = meterRun({ home, root: "/w/tree", since: SINCE, env: {}, limit: 10_000 });
+    expect(reading).toEqual({ state: "unknown", tokens: null });
+  });
+});
+
 const known = (tokens: number, limit = 100): MeterReading => ({
   state: tokens > limit ? "spent" : "within",
   tokens,
@@ -137,6 +154,9 @@ describe("the watch ends the run", () => {
       });
     expect(await quick(known(101))).toMatchObject({ end: "budget-spent", stopped: false });
     expect(await quick(UNKNOWN)).toMatchObject({ end: "unmeasured", tokens: null });
+    // A count read before does not stand for a session that is gone or unreadable at the end.
+    const lost = await watched([known(90), known(95), UNKNOWN], 3);
+    expect(lost).toMatchObject({ end: "unmeasured", tokens: null });
     expect(await quick(known(100))).toMatchObject({ end: null, tokens: 100 });
   });
 });

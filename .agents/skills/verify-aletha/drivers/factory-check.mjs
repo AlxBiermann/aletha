@@ -71,4 +71,11 @@ export default function drive() {
     exit: 1,
     out: `automations invalid: ${FILE}\n  automations.maps.budget.perRunTokens: must not raise the common budget of 2000\n`,
   });
+  expectExact({
+    label: "a named file that is not there is a refusal, not off",
+    args: [...args, "automation.json"],
+    cwd,
+    exit: 1,
+    out: "factory check: no file automation.json\n",
+  });
 }

@@ -2,7 +2,15 @@
 // worktree, without a token, inside its time and token budget. The verdict comes from what this
 // process observes: the exit, the meter, git and the gate; never from what the agent printed.
 import type { SpawnOptions } from "node:child_process";
-import { closeSync, mkdtempSync, openSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  closeSync,
+  mkdtempSync,
+  openSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+  writeSync,
+} from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { humanMergeFiles, parseAgentResult } from "@aletha/core";
@@ -45,10 +53,12 @@ export interface AgentRunRequest {
   readonly now?: () => number;
 }
 
+/** What the worktree of a run needs removed; `created` once git made it and its branch. */
 interface Workplace {
   /** A private folder outside the repository, removed after the run. */
   readonly dir: string;
   readonly tree: string;
+  created: boolean;
 }
 
 /** Why the run failed, in the runner's words; a file name in it is the agent's. */
@@ -58,6 +68,9 @@ interface Failure {
 }
 
 const REASON_MAX = 300;
+/** Bytes of the agent's output that are kept. */
+const LOG_MAX = 10 * 1024 * 1024;
+const LOG_CUT = "\n[aletha: the rest of the output was dropped]\n";
 
 /** `text` as one printable line: a file name can hold anything. */
 function oneLine(text: string): string {
@@ -83,8 +96,8 @@ function agentEnvironment({ agent, automation, env }: AgentRunRequest): NodeJS.P
 
 /** Removes the worktree and its folder, and the branch when nothing was committed to it. */
 function removeWorkplace({ checkout, branch, base, env }: AgentRunRequest, place: Workplace): void {
-  gitRun(["worktree", "remove", "--force", place.tree], checkout, env);
   rmSync(place.dir, { recursive: true, force: true, maxRetries: 3 });
+  if (!place.created) return;
   gitRun(["worktree", "prune"], checkout, env);
   const tip = gitRun(["rev-parse", "--verify", `refs/heads/${branch}`], checkout, env);
   if (tip.stdout.trim() === base) gitRun(["branch", "-D", "--", branch], checkout, env);
@@ -100,7 +113,7 @@ function startAgent(
   const brief = join(dir, "brief");
   writeFileSync(brief, request.brief, { mode: 0o600 });
   const input = openSync(brief, "r");
-  const output = request.log === null ? "ignore" : openSync(request.log, "w");
+  const output = request.log === null ? "ignore" : "pipe";
   const env = agentEnvironment(request);
   try {
     const options: SpawnOptions = { cwd: tree, env, stdio: [input, output, output] };
@@ -109,8 +122,36 @@ function startAgent(
     return error instanceof Error ? error.message : String(error);
   } finally {
     closeSync(input);
-    if (output !== "ignore") closeSync(output);
   }
+}
+
+/**
+ * Writes the first `LOG_MAX` bytes the agent prints to `path` and drops the rest, which is still
+ * read so that the agent never blocks. Returns how to close it after the agent's exit.
+ */
+function keepOutput({ child }: Supervised, path: string): () => void {
+  const file = openSync(path, "w");
+  let room = LOG_MAX;
+  const keep = (chunk: Buffer): void => {
+    if (room <= 0) return;
+    const part = chunk.subarray(0, room);
+    room -= part.length;
+    try {
+      writeSync(file, room > 0 ? part : Buffer.concat([part, Buffer.from(LOG_CUT)]));
+    } catch (error) {
+      if (!(error instanceof Error) || !("code" in error)) throw error;
+      // A full disk ends the log, not the run: nothing is judged by it.
+      room = 0;
+    }
+  };
+  child?.stdout?.on("data", keep);
+  child?.stderr?.on("data", keep);
+  return () => {
+    room = 0;
+    child?.stdout?.destroy();
+    child?.stderr?.destroy();
+    closeSync(file);
+  };
 }
 
 /** What the runner saw of the agent's process. */
@@ -142,6 +183,7 @@ async function supervise(
     env: agentEnvironment(request),
     limit,
   };
+  const closeLog = request.log === null ? () => undefined : keepOutput(group, request.log);
   const watch = await watchRun({
     read: () => meterRun(query),
     exited: group.exited,
@@ -151,7 +193,8 @@ async function supervise(
     clock,
     now,
   });
-  const exit = await group.ended;
+  const exit = await group.exited;
+  closeLog();
   if (exit.error !== null) return { exit, watch: { ...watch, tokens: 0 }, timedOut: false };
   // A group the timeout killed ends by a signal; one that exited just before it has its own code.
   return { exit, watch, timedOut: timeout.aborted && exit.signal !== null };
@@ -194,8 +237,9 @@ function branchFailure(request: AgentRunRequest, commits: readonly string[] | nu
   }
   if (commits === null) return failed("rewritten", "the branch does not continue its base commit");
   if (commits.length === 0) return failed("no-commit", "the agent committed nothing");
-  const diff = ["diff", "--name-only", "-z", "--no-renames", "--no-ext-diff", base];
-  const listed = gitOut([...diff, `refs/heads/${branch}`, "--"], checkout, env);
+  // Plumbing, so that no diff setting the agent wrote into the shared config leaves a file out.
+  const diff = ["diff-tree", "-r", "--name-only", "-z", "--no-renames", "--ignore-submodules=none"];
+  const listed = gitOut([...diff, base, `refs/heads/${branch}`, "--"], checkout, env);
   const files = listed.split("\0").filter((file) => file !== "");
   const [first, ...more] = humanMergeFiles(files, policy);
   if (first === undefined) return null;
@@ -212,7 +256,11 @@ async function gateFailure(request: AgentRunRequest, tree: string): Promise<Fail
   gitOut(["checkout", "-q", "--force", branch, "--"], tree, env);
   gitOut(["clean", "-ffdq"], tree, env);
   try {
-    const options = { cwd: checkout, root: tree, env: runEnvironment(env) };
+    const options = {
+      cwd: checkout,
+      root: tree,
+      env: { ...runEnvironment(env), GIT_NO_REPLACE_OBJECTS: "1" },
+    };
     const { green, red } = await runGate(undefined, options);
     return green ? null : { failure: "gate-red", reason: `the gate is red: ${red.join(", ")}` };
   } catch (error) {
@@ -237,6 +285,7 @@ async function runIn(request: AgentRunRequest, place: Workplace, groups: Process
   const { checkout, base, branch, env, automation, subject, run, now = Date.now } = request;
   const started = now();
   gitOut(["worktree", "add", "-q", "-b", branch, place.tree, base], checkout, env);
+  place.created = true;
   const observed = await supervise(request, place, groups);
   const { reason, ...verdict } = await verdictOf(request, observed, place.tree);
   return parseAgentResult({
@@ -260,7 +309,7 @@ async function runIn(request: AgentRunRequest, place: Workplace, groups: Process
  */
 export async function runAgent(request: AgentRunRequest): Promise<AgentResult> {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "aletha-factory-")));
-  const place = { dir, tree: join(dir, "tree") };
+  const place = { dir, tree: join(dir, "tree"), created: false };
   const groups = new ProcessGroups();
   const release = forwardSignals(() => {
     groups.killAll();
@@ -269,6 +318,8 @@ export async function runAgent(request: AgentRunRequest): Promise<AgentResult> {
   try {
     return await runIn(request, place, groups);
   } finally {
+    // Whatever ended the run, an exception too: no agent goes on without its budget.
+    groups.killAll();
     removeWorkplace(request, place);
     release();
   }

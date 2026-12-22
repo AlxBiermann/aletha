@@ -77,8 +77,8 @@ function agentCommands(): Command[] {
 function checkCommand(): Command {
   return new Command("check")
     .description("print which automations are on, or each problem of the automations file")
-    .argument("[path]", "automations file", AUTOMATIONS_PATH)
-    .action((path: string) => act((context) => runCheck(path, context)));
+    .argument("[path]", `automations file (default: ${AUTOMATIONS_PATH})`)
+    .action((path: string | undefined) => act((context) => runCheck(path, context)));
 }
 
 function logCommand(): Command {

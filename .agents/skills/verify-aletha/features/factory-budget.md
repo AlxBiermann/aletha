@@ -15,7 +15,7 @@ status: verified
 - `budget.perDayTokens` is one day for all automations together; an automation's own `perDayTokens` limits its part. The line says so when the common day leaves less than the automation's own.
 - A run counts on the day it started, also when it ended in the next month. A run that never reported its tokens counts with its whole `perRunTokens`.
 - Without a budget in the file, without the log, or with an invalid line in it, the command prints no number and exits 1.
-- While an agent runs, the meter adds up input, output, cache read and cache write tokens of its session files. Over `perRunTokens` ends the run; so does more than a minute without a count.
+- While an agent runs, the meter adds up input, output, cache read and cache write tokens of its session files. Over `perRunTokens` ends the run; so does more than a minute without a count, which a session file that cannot be read is too.
 
 ## How to get to it (user POV)
 

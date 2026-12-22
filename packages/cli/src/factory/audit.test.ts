@@ -41,6 +41,8 @@ class Github {
   readonly onPut: ((apply: () => Response) => Response)[] = [];
   /** GitHub leaves the content of a file over 1 MB out of its answer. */
   large = false;
+  /** How many of the next GETs get a 503. */
+  failing = 0;
 
   constructor(files: Record<string, string> | null = null) {
     this.files = files === null ? null : new Map(Object.entries(files));
@@ -61,6 +63,10 @@ class Github {
   #answer(call: string, url: URL, body: { content: string; sha?: string; branch: string } | null) {
     const missing = Response.json({ message: "Not Found" }, { status: 404 });
     const file = url.pathname.split("/contents/")[1];
+    if (call.startsWith("GET ") && this.failing > 0) {
+      this.failing -= 1;
+      return Response.json({ message: "unavailable" }, { status: 503 });
+    }
     if (call.startsWith("GET contents/")) {
       expect(url.searchParams.get("ref")).toBe(AUDIT_BRANCH);
       const text = this.files?.get(file ?? "");
@@ -102,15 +108,20 @@ class Github {
 function contextOf(github: Github, cwd = ".", env: NodeJS.ProcessEnv = {}) {
   const out: string[] = [];
   const err: string[] = [];
+  const waits: number[] = [];
   const context: FactoryContext = {
     cwd,
     env: { PATH: process.env.PATH, GITHUB_TOKEN: TOKEN, ...env },
     fetch: github.fetch,
     now: () => new Date("2026-12-22T10:00:00Z"),
+    wait: (ms) => {
+      waits.push(ms);
+      return Promise.resolve();
+    },
     log: (line) => out.push(line),
     error: (line) => err.push(line),
   };
-  return { context, out, err };
+  return { context, out, err, waits };
 }
 
 const targetOf = (github: Github) =>
@@ -159,12 +170,23 @@ describe("concurrent writers", () => {
     expect(github.calls.filter((call) => call === "POST git/refs").length).toBeGreaterThan(1);
   });
 
-  it("are given up on after five more reads, and nothing is claimed", async () => {
+  it("wait longer before each of five more reads, then name GitHub's last answer", async () => {
     const github = new Github({ [FILE]: "" });
-    const conflict = () => Response.json({ message: "does not match" }, { status: 409 });
-    github.onPut.push(...Array.from({ length: 9 }, () => conflict));
-    await expect(recordAudit(targetOf(github), entry("#1"))).rejects.toThrow(FactoryFailure);
+    const rule = { message: "Repository rule violations found" };
+    github.onPut.push(
+      ...Array.from({ length: 9 }, () => () => Response.json(rule, { status: 409 })),
+    );
+    const { context, waits } = contextOf(github);
+    const target = auditTarget({}, parsePolicy(POLICY), context);
+    const failed = recordAudit(target, entry("#1"));
+    await expect(failed).rejects.toThrow(FactoryFailure);
+    await expect(failed).rejects.toThrow("409 Repository rule violations found");
     expect(github.calls.filter((call) => call.startsWith("GET contents"))).toHaveLength(6);
+    expect(waits).toHaveLength(5);
+    for (const [index, ms] of waits.entries()) {
+      expect(ms).toBeGreaterThan(0);
+      expect(ms).toBeLessThan(500 * 2 ** index);
+    }
     expect(github.text()).toBe("");
   });
 
@@ -221,6 +243,39 @@ describe("no record, no action", () => {
     expect(github.calls.filter((call) => call.startsWith("PUT"))).toHaveLength(1);
   });
 
+  it.each([200, 502])(
+    "an answer of status %i that breaks off after the write is settled by reading, too",
+    async (status) => {
+      const github = new Github({ [FILE]: "" });
+      github.onPut.push((apply) => {
+        apply();
+        const broken = new ReadableStream({
+          pull(controller) {
+            controller.error(new Error("terminated"));
+          },
+        });
+        return new Response(broken, { status });
+      });
+      const { admit, out } = repository(github);
+      expect(await admit()).toBe(0);
+      expect(out[0]).toMatch(/^admitted: /);
+      expect(subjects(github)).toEqual(["#5"]);
+      expect(github.calls.filter((call) => call.startsWith("PUT"))).toHaveLength(1);
+    },
+  );
+
+  it("an answer that is not JSON is settled by reading, and a read without one is repeated", async () => {
+    const github = new Github({ [FILE]: "" });
+    const { admit } = repository(github);
+    github.onPut.push((apply) => {
+      apply();
+      github.failing = 2;
+      return new Response("<html>");
+    });
+    expect(await admit()).toBe(0);
+    expect(subjects(github)).toEqual(["#5"]);
+  });
+
   it("an unknown answer to a write that got lost is written again, once", async () => {
     const github = new Github({ [FILE]: "" });
     github.onPut.push(offline);
@@ -242,6 +297,17 @@ describe("no record, no action", () => {
       reason,
     });
     expect(err[0]).toContain(reason);
+  });
+
+  it("a run of last month that ended in this one uses nothing of this month's days", async () => {
+    const start = entry("#1", { at: "2026-11-30T23:50:00.000Z" });
+    const end = entry("#1", { outcome: "done", tokens: 2500 });
+    const github = new Github({
+      "audit/2026-11.jsonl": auditLine(start),
+      [FILE]: auditLine(end),
+    });
+    expect(await repository(github).admit()).toBe(0);
+    expect(subjects(github)).toEqual(["#1", "#5"]);
   });
 
   it("two runs that race for the last room of a day are not both admitted", async () => {

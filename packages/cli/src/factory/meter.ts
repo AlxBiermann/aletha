@@ -18,7 +18,10 @@ export interface MeterQuery {
   readonly limit: number;
 }
 
-/** `unknown`: no session with a token count was found; `tokens` is null exactly then. */
+/**
+ * `unknown`: no session with a token count was found, or one could not be read; `tokens` is null
+ * exactly then.
+ */
 export interface MeterReading {
   readonly state: "within" | "spent" | "unknown";
   readonly tokens: number | null;
@@ -29,14 +32,14 @@ const POLL_MS = 5000;
 /** How long a run may go on without a reading before it ends as unmeasured. */
 const UNMEASURED_MS = 60_000;
 
-/** The tokens of one session file; 0 for a file the file system refuses (gone since the listing). */
-function tokensOf({ file, format }: SessionFile): number {
+/** The tokens of one session file; null when it cannot be read: gone, refused or too long. */
+function tokensOf({ file, format }: SessionFile): number | null {
   let text: string;
   try {
     text = readFileSync(file, "utf8");
   } catch (error) {
-    if (!(error instanceof Error) || !("syscall" in error)) throw error;
-    return 0;
+    if (!(error instanceof Error) || !("code" in error)) throw error;
+    return null;
   }
   return sessionUsage(format, text).reduce(
     (sum, model) => sum + model.input + model.output + model.cacheRead + model.cacheWrite,
@@ -48,8 +51,9 @@ function tokensOf({ file, format }: SessionFile): number {
 export function meterRun(query: MeterQuery): MeterReading {
   const nested = findSubagentSessions({ ...query, worktrees: [query.root] });
   const sessions = [...findSessions(query).sessions, ...nested.sessions];
-  const tokens = sessions.reduce((sum, session) => sum + tokensOf(session), 0);
-  if (tokens === 0) return { state: "unknown", tokens: null };
+  const counts = sessions.map(tokensOf);
+  const tokens = counts.reduce<number>((sum, count) => sum + (count ?? 0), 0);
+  if (tokens === 0 || counts.includes(null)) return { state: "unknown", tokens: null };
   return { state: tokens > query.limit ? "spent" : "within", tokens };
 }
 
@@ -67,7 +71,7 @@ export interface WatchResult {
   readonly end: "budget-spent" | "unmeasured" | null;
   /** Whether the watch ended the run; false when it exited by itself. */
   readonly stopped: boolean;
-  /** The highest count read; null when there was none. */
+  /** The highest count read; null for an unmeasured run, whatever was read before. */
   readonly tokens: number | null;
 }
 
@@ -92,10 +96,11 @@ export async function watchRun(run: WatchedRun): Promise<WatchResult> {
     run.stop();
     await run.exited;
     read();
-    return { end: spent ? "budget-spent" : "unmeasured", stopped: true, tokens: seen.tokens };
+    if (!spent) return { end: "unmeasured", stopped: true, tokens: null };
+    return { end: "budget-spent", stopped: true, tokens: seen.tokens };
   }
-  const spent = read() === "spent";
-  const { tokens } = seen;
-  if (spent) return { end: "budget-spent", stopped: false, tokens };
-  return { end: tokens === null ? "unmeasured" : null, stopped: false, tokens };
+  const last = read();
+  if (last === "unknown") return { end: "unmeasured", stopped: false, tokens: null };
+  const end = last === "spent" ? "budget-spent" : null;
+  return { end, stopped: false, tokens: seen.tokens };
 }

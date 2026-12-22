@@ -4,7 +4,7 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { resolve } from "node:path";
 import {
   AGENT_AUTOMATIONS,
   AUTOMATIONS_PATH,
@@ -22,7 +22,7 @@ import type {
   Policy,
 } from "@aletha/core";
 import { InvalidArgumentError } from "commander";
-import { GithubFailure, RateLimited } from "../github/index.ts";
+import { GithubFailure, RateLimited, pause } from "../github/index.ts";
 import type { FetchFn } from "../github/index.ts";
 import { DEFAULT_POLICY_PATH, readPolicyFile } from "../policy/index.ts";
 
@@ -32,6 +32,8 @@ export interface FactoryContext {
   readonly env: NodeJS.ProcessEnv;
   readonly fetch: FetchFn;
   readonly now: () => Date;
+  /** Waits `ms` before a call to GitHub is made again. */
+  readonly wait: (ms: number) => Promise<void>;
   readonly log: (line: string) => void;
   readonly error: (line: string) => void;
 }
@@ -42,6 +44,7 @@ export function defaultContext(): FactoryContext {
     env: process.env,
     fetch: (url, init) => fetch(url, init),
     now: () => new Date(),
+    wait: pause,
     log: (line) => {
       console.log(line);
     },
@@ -102,7 +105,7 @@ function readText(path: string): string | null {
  * automation off. A file that is there and cannot be used is a refusal, never off.
  */
 export function readAutomations(cwd: string, path = AUTOMATIONS_PATH): Automations | null {
-  const text = readText(join(cwd, path));
+  const text = readText(resolve(cwd, path));
   if (text === null) return null;
   const invalid = (issues: readonly string[]) =>
     new FactoryFailure(`automations invalid: ${path}`, ...issues.map((issue) => `  ${issue}`));
@@ -141,7 +144,7 @@ export function agentRunSettings(
 
 /** The policy at `cwd` and the sha256 of its file, which every line of the audit log names. */
 export function readFactoryPolicy(cwd: string): { policy: Policy; sha256: string } {
-  const path = join(cwd, DEFAULT_POLICY_PATH);
+  const path = resolve(cwd, DEFAULT_POLICY_PATH);
   const read = readPolicyFile(path);
   if ("problems" in read) {
     const problems = read.problems.map((problem) => `  ${problem}`);
@@ -160,13 +163,22 @@ export interface GitRun {
 
 /**
  * Git in `cwd`, whatever its exit, without the caller's redirects (`GIT_DIR`), without hooks and
- * file system monitors of the repository and without fetching a missing object.
+ * file system monitors of the repository and without fetching a missing object. An agent can write
+ * replace refs and grafts into the repository it shares: neither may change what is read.
  */
 export function gitRun(args: readonly string[], cwd: string, env: NodeJS.ProcessEnv): GitRun {
-  const safe = ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"];
+  const settings = ["core.hooksPath=/dev/null", "core.fsmonitor=false"];
+  // Naming a graft file makes git warn that grafts are deprecated.
+  settings.push("advice.graftFileDeprecated=false");
+  const safe = settings.flatMap((setting) => ["-c", setting]);
   const result = spawnSync("git", [...safe, ...args], {
     cwd,
-    env: { ...gitEnv(env), GIT_NO_LAZY_FETCH: "1" },
+    env: {
+      ...gitEnv(env),
+      GIT_NO_REPLACE_OBJECTS: "1",
+      GIT_GRAFT_FILE: "/dev/null",
+      GIT_NO_LAZY_FETCH: "1",
+    },
     encoding: "utf8",
     maxBuffer: 256 * 1024 * 1024,
   });

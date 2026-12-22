@@ -12,7 +12,7 @@ import {
   parseObjectSha,
 } from "@aletha/core";
 import type { AuditEntry, Policy } from "@aletha/core";
-import { GithubApi, GithubFailure, TransientFailure, githubToken } from "../github/index.ts";
+import { GithubApi, GithubFailure, githubToken } from "../github/index.ts";
 import type { GithubCaller } from "../github/index.ts";
 import { FactoryFailure } from "./config.ts";
 import type { FactoryContext } from "./config.ts";
@@ -25,6 +25,8 @@ const CALLER: GithubCaller = {
 };
 /** How often the file is read again after another writer came first or a write got no answer. */
 const MAX_REREADS = 5;
+/** The longest wait before the first of them; doubled each time, and the wait is a random part. */
+const REREAD_WAIT_MS = 500;
 
 const README = `# Audit log
 
@@ -35,6 +37,7 @@ Every action of \`aletha factory\` on this repository, one JSON line each, one f
 /** The repository whose log is written, and the client that writes it. */
 export interface AuditTarget {
   readonly api: GithubApi;
+  readonly wait: FactoryContext["wait"];
   /** `/repos/<owner>/<name>` */
   readonly path: string;
 }
@@ -50,7 +53,7 @@ export function auditTarget(
   policy: Policy,
   context: FactoryContext,
 ): AuditTarget {
-  const { env, fetch, now } = context;
+  const { env, fetch, now, wait } = context;
   const repo = options.repo ?? env.GITHUB_REPOSITORY ?? policy.board?.repo;
   if (repo === undefined || !REPO_NAME.test(repo)) {
     throw new FactoryFailure("factory: name the repository with --repo <owner/name>");
@@ -64,13 +67,23 @@ export function auditTarget(
     token,
     fetch,
     now: () => now().getTime(),
+    wait,
   });
-  return { api, path: `/repos/${repo}` };
+  return { api, wait, path: `/repos/${repo}` };
 }
 
 /** Whether GitHub answered with the error `status`. */
 const answered = (error: unknown, status: number): boolean =>
   error instanceof GithubFailure && error.status === status;
+
+/**
+ * Whether `error` leaves open what GitHub did: no answer, or one that broke off or cannot be read.
+ * A 4xx and a rate limit are answers: the call did nothing.
+ */
+function isUnknown(error: unknown): error is GithubFailure {
+  if (!(error instanceof GithubFailure)) return false;
+  return error.status === null || error.status < 400 || error.status > 499;
+}
 
 /** `read()`, or null when GitHub answers 404. */
 async function found<T>(read: () => Promise<T>): Promise<T | null> {
@@ -125,16 +138,21 @@ async function openLog(target: AuditTarget, file: string): Promise<LogFile> {
   return { text: "", sha: null };
 }
 
+/** How a write ended, with GitHub's words when it is not `written`. */
+type Answer =
+  { readonly state: "written" } | { readonly state: "raced" | "unknown"; readonly said: string };
+
 /**
- * Writes `log` with the line of `entry` appended, once. `raced`: another writer replaced the file
- * first (409; 422 when both created it), so the line is not there. `unknown`: no answer came.
+ * Writes `log` with the line of `entry` appended, once. `raced`: GitHub refused it for another
+ * version of the file (409; 422 when both created it), so the line is not there. `unknown`: no
+ * complete answer came, so it may be.
  */
 async function append(
   { api, path }: AuditTarget,
   file: string,
   log: LogFile,
   entry: AuditEntry,
-): Promise<"written" | "raced" | "unknown"> {
+): Promise<Answer> {
   const separator = log.text === "" || log.text.endsWith("\n") ? "" : "\n";
   const text = `${log.text}${separator}${auditLine(entry)}`;
   const { automation, action, outcome, subject } = entry;
@@ -146,19 +164,55 @@ async function append(
   };
   try {
     await api.put(api.url(`${path}/contents/${file}`), body, () => true);
-    return "written";
+    return { state: "written" };
   } catch (error) {
-    if (error instanceof TransientFailure) return "unknown";
-    if (answered(error, 409) || (log.sha === null && answered(error, 422))) return "raced";
-    throw error;
+    if (isUnknown(error)) return { state: "unknown", said: error.message };
+    if (!(error instanceof GithubFailure)) throw error;
+    const raced = error.status === 409 || (log.sha === null && error.status === 422);
+    if (!raced) throw error;
+    return { state: "raced", said: error.message };
   }
 }
 
 /**
+ * One read of the log and one write to it: the entry that is in the log, or what GitHub said
+ * instead. `unsettled` are the entries whose write got no answer: this read decides about them.
+ */
+async function tryRecord(
+  target: AuditTarget,
+  file: string,
+  unsettled: AuditEntry[],
+  decide: (month: string) => AuditEntry,
+): Promise<{ entry: AuditEntry } | { said: string }> {
+  let log: LogFile;
+  try {
+    log = await openLog(target, file);
+  } catch (error) {
+    if (!isUnknown(error)) throw error;
+    return { said: error.message };
+  }
+  const arrived = unsettled.find((sent) => `\n${log.text}`.includes(`\n${auditLine(sent)}`));
+  if (arrived !== undefined) return { entry: arrived };
+  const entry = decide(log.text);
+  const answer = await append(target, file, log, entry);
+  if (answer.state === "written") return { entry };
+  if (answer.state === "unknown") unsettled.push(entry);
+  return { said: answer.said };
+}
+
+/** The file of the month before `at`'s: a run of its last day may have ended in this month. */
+function previousPath(at: string): string {
+  const day = new Date(`${at.slice(0, 7)}-01T00:00:00Z`);
+  day.setUTCDate(0);
+  return auditPath(day.toISOString());
+}
+
+/**
  * Appends `entry` to the log and returns the entry written. With `decide`, the entry is chosen on
- * the month's lines as they are at the write (it keeps `entry.at`): a check and the write that
- * depends on it cannot be split by another writer. Throws when the line is not in the log; whoever
- * acts calls this first and lets it throw: no record, no action.
+ * the lines of this month, as they are at the write, and of the month before (it keeps
+ * `entry.at`): a check and the write that depends on it cannot be split by another writer. Throws
+ * when the line is not known to be in the log; whoever acts calls this first and lets it throw: no
+ * record, no action.
  */
 export async function recordAudit(
   target: AuditTarget,
@@ -166,18 +220,20 @@ export async function recordAudit(
   decide?: (log: readonly AuditEntry[]) => AuditEntry,
 ): Promise<AuditEntry> {
   const file = auditPath(entry.at);
+  const before = decide === undefined ? null : await readLog(target, previousPath(entry.at));
+  const earlier = parseAuditLog(before?.text ?? "");
+  const choose = (month: string) =>
+    decide === undefined ? entry : decide([...earlier, ...parseAuditLog(month)]);
   const unsettled: AuditEntry[] = [];
+  let said = "";
   for (let reads = 0; reads <= MAX_REREADS; reads += 1) {
-    const log = await openLog(target, file);
-    // This read decides whether a write without an answer arrived.
-    const arrived = unsettled.find((sent) => `\n${log.text}`.includes(`\n${auditLine(sent)}`));
-    if (arrived !== undefined) return arrived;
-    const next = decide === undefined ? entry : decide(parseAuditLog(log.text));
-    const answer = await append(target, file, log, next);
-    if (answer === "written") return next;
-    if (answer === "unknown") unsettled.push(next);
+    if (reads > 0) await target.wait(Math.random() * REREAD_WAIT_MS * 2 ** (reads - 1));
+    const tried = await tryRecord(target, file, unsettled, choose);
+    if ("entry" in tried) return tried.entry;
+    ({ said } = tried);
   }
   throw new FactoryFailure(
-    `factory: no line confirmed on ${AUDIT_BRANCH} after ${String(MAX_REREADS + 1)} writes: other writers came first, or GitHub did not answer`,
+    `factory: no line confirmed on ${AUDIT_BRANCH} after ${String(MAX_REREADS + 1)} tries; the last answer:`,
+    ...said.split("\n").map((line) => `  ${line}`),
   );
 }

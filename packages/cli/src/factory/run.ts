@@ -1,9 +1,10 @@
 // `aletha factory run`: the step of an agent run that has the agent and no token
 // (docs/architecture/factory.md, "The agent runner").
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { closeSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { GATE_CONFIG_PATH, openRun } from "@aletha/core";
-import type { AgentAutomation, AuditEntry } from "@aletha/core";
+import { GATE_CONFIG_PATH, auditLine, openRuns } from "@aletha/core";
+import type { AgentAutomation, AuditEntry, RunKey } from "@aletha/core";
 import { GateRefusal, readGateConfig } from "../gate/index.ts";
 import {
   FactoryFailure,
@@ -15,6 +16,7 @@ import {
   runId,
 } from "./config.ts";
 import type { FactoryContext } from "./config.ts";
+import { refuseCredentials } from "./credentials.ts";
 import { readAuditLog } from "./log.ts";
 import { runAgent } from "./run-agent.ts";
 
@@ -27,21 +29,6 @@ export interface RunOptions {
 
 function refuse(...lines: string[]): never {
   throw new FactoryFailure(...lines);
-}
-
-/** Refuses a job that holds a GitHub token: a process of the same user can read it. */
-function refuseTokens({ cwd, env }: FactoryContext): void {
-  const held = ["GITHUB_TOKEN", "GH_TOKEN"].filter((name) => (env[name] ?? "") !== "");
-  if (held.length > 0) {
-    refuse(`factory run: ${held.join(" and ")} is set; a job that runs an agent holds no token`);
-  }
-  const header = ["config", "--name-only", "--get-regexp", String.raw`^http\..*\.extraheader$`];
-  if (gitRun(header, cwd, env).ok) {
-    refuse(
-      "factory run: the git config holds credentials (http.<url>.extraheader)",
-      "fix: check out with `persist-credentials: false`",
-    );
-  }
 }
 
 /** Refuses a checkout that cannot judge: changed tracked files, or a gate config that is unusable. */
@@ -78,10 +65,52 @@ function briefText(path: string): string {
   }
 }
 
+/** The files of a run, each a different one, with the result removed and result and log writable. */
+function openFiles(options: RunOptions, cwd: string) {
+  const [brief, result] = [resolve(cwd, options.brief), resolve(cwd, options.result)];
+  const log = options.log === undefined ? null : resolve(cwd, options.log);
+  if (new Set([brief, result, log]).size < 3) {
+    refuse("factory run: --brief, --result and --log must be different files");
+  }
+  try {
+    rmSync(result, { force: true });
+    for (const file of log === null ? [result] : [result, log]) closeSync(openSync(file, "a"));
+    rmSync(result);
+  } catch (error) {
+    if (!(error instanceof Error) || !("code" in error)) throw error;
+    refuse(`factory run: cannot write --result or --log: ${error.message}`);
+  }
+  return { brief, result, log };
+}
+
+/**
+ * The recorded admission this run uses up: the first open `intended` line of `key` no run in this
+ * repository has claimed. The claim is a ref git creates only when it is not there, so an admission
+ * starts one run, also when two are started at once.
+ */
+function claimAdmission(key: RunKey, context: FactoryContext): AuditEntry {
+  const { cwd, env } = context;
+  const open = openRuns(readAuditLog(context), key, context.now().toISOString().slice(0, 10));
+  const commit = key.head ?? "";
+  const claimed = open.find((entry) => {
+    const id = createHash("sha256").update(auditLine(entry)).digest("hex");
+    const claim = ["update-ref", `refs/aletha/admissions/${id}`, commit, commit.replace(/./g, "0")];
+    return gitRun(claim, cwd, env).ok;
+  });
+  if (claimed !== undefined) return claimed;
+  const { automation, subject, run } = key;
+  const today = run === "local" ? " of today" : "";
+  const missing = `the audit log has no open \`intended\` line${today} of ${automation} ${subject} in run ${run} for ${commit}`;
+  return refuse(
+    `factory run: ${open.length === 0 ? missing : "every admission of this run already started an agent"}`,
+    `fix: aletha factory admit ${automation} --subject ${subject}, then fetch the log again`,
+  );
+}
+
 /**
  * Runs the agent of `name` and writes the result file. Refuses, before anything starts, without
- * the `intended` line `factory admit` wrote for this run and the commit checked out here: no
- * record, no action. Exit 0 when the branch passed.
+ * an unused `intended` line that `factory admit` wrote for this run and the commit checked out
+ * here: no record, no action. Exit 0 when the branch passed.
  */
 export async function runRun(
   name: AgentAutomation,
@@ -89,27 +118,20 @@ export async function runRun(
   context: FactoryContext,
 ): Promise<number> {
   const { cwd, env } = context;
-  const resultFile = resolve(cwd, options.result);
-  rmSync(resultFile, { force: true });
-  refuseTokens(context);
+  const files = openFiles(options, cwd);
+  refuseCredentials(context);
   const { agent, budget } = agentRunSettings(cwd, name);
   const { policy } = readFactoryPolicy(cwd);
   refuseJudge(context);
-  const { subject } = options;
-  const run = runId(env);
+  const brief = briefText(files.brief);
   const base = headCommit(cwd, env);
-  const admitted = openRun(readAuditLog(context), { run, automation: name, subject });
-  if (admitted?.head !== base) {
-    refuse(
-      `factory run: the audit log has no open \`intended\` line of ${name} ${subject} in run ${run} for ${base}`,
-      `fix: aletha factory admit ${name} --subject ${subject}, then fetch the log again`,
-    );
-  }
+  const key = { run: runId(env), automation: name, subject: options.subject, head: base };
+  const admitted = claimAdmission(key, context);
   const result = await runAgent({
     automation: name,
-    subject,
-    run,
-    brief: briefText(resolve(cwd, options.brief)),
+    subject: key.subject,
+    run: key.run,
+    brief,
     checkout: cwd,
     base,
     branch: branchOf(admitted, context.now(), policy.branchPrefix),
@@ -117,9 +139,9 @@ export async function runRun(
     limit: budget.perRunTokens,
     policy,
     env,
-    log: options.log === undefined ? null : resolve(cwd, options.log),
+    log: files.log,
   });
-  writeFileSync(resultFile, `${JSON.stringify(result, null, 2)}\n`);
+  writeFileSync(files.result, `${JSON.stringify(result, null, 2)}\n`);
   const used = `${String(result.tokens ?? "unknown")} tokens, ${String(result.minutes)} minutes`;
   context.log(`${result.failure ?? "passed"}: ${result.reason} (${result.branch}; ${used})`);
   return result.failure === null ? 0 : 1;

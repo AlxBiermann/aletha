@@ -13,11 +13,11 @@ interface LoggedRun {
   readonly open: boolean;
 }
 
-/** What identifies a run: its Actions run and attempt, its automation and its subject. */
-export type RunKey = Pick<AuditEntry, "run" | "automation" | "subject">;
+/** What identifies a run: its Actions run and attempt, automation, subject and commit. */
+export type RunKey = Pick<AuditEntry, "run" | "automation" | "subject" | "head">;
 
 const sameRun = (a: RunKey, b: RunKey): boolean =>
-  a.run === b.run && a.automation === b.automation && a.subject === b.subject;
+  a.run === b.run && a.automation === b.automation && a.subject === b.subject && a.head === b.head;
 
 /**
  * The agent runs of `log`, by start. An outcome closes the oldest open run of its key; an outcome
@@ -39,9 +39,15 @@ function agentRuns(log: readonly AuditEntry[]): LoggedRun[] {
   return runs;
 }
 
-/** The `intended` line of the run `key` that has no outcome yet; null when there is none. */
-export function openRun(log: readonly AuditEntry[], key: RunKey): AuditEntry | null {
-  return agentRuns(log).find(({ open, start }) => open && sameRun(start, key))?.start ?? null;
+/**
+ * The `intended` lines of the run `key` that have no outcome yet, oldest first. `local` names no
+ * run of its own, so a local line is good only on the UTC day `on` whose budget it was admitted to.
+ */
+export function openRuns(log: readonly AuditEntry[], key: RunKey, on: string): AuditEntry[] {
+  return agentRuns(log).flatMap(({ open, start }) => {
+    const current = key.run !== "local" || start.at.slice(0, 10) === on;
+    return open && current && sameRun(start, key) ? [start] : [];
+  });
 }
 
 /** An automation's tokens on one day. `left` also respects what the other automations used. */

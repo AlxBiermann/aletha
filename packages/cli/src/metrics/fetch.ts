@@ -26,6 +26,7 @@ import {
   GithubApi,
   GithubFailure,
   RateLimited,
+  pause,
   planSnapshotFetch,
   writeSnapshotFile,
 } from "../github/index.ts";
@@ -307,17 +308,6 @@ async function fetchSnapshot(api: GithubApi, plan: Plan, previous: Progress["pre
   progress.runs = jobs.runs;
   const snapshot = snapshotOf(plan, plan.since, pulls, progress);
   return { snapshot, reused: progress.reused, limit: jobs.limit, skipped: jobs.skipped };
-}
-
-/**
- * Blocks for `ms` before the client retries, as the ticket tools' polls do (`sleep` in
- * `tools/lib/sh.mjs`): no GitHub event says when a failed call may work again, the client sends
- * one request at a time, and a blocked thread keeps the process alive, where the unref'd timer of
- * an `AbortSignal.timeout` would let it exit.
- */
-function pause(ms: number): Promise<void> {
-  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-  return Promise.resolve();
 }
 
 function defaultContext(): FetchContext {
