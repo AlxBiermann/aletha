@@ -54,7 +54,7 @@ function repository() {
     ".aletha/policy.json": JSON.stringify({
       schema: 1,
       tracker: { adapter: "local" },
-      branchPrefix: "agent/",
+      branchPrefix: "task/",
       wip: { maxInProgress: 1 },
       protectedPaths: [".aletha/**"],
       autoMerge: { enabled: false, mode: "native", method: "squash" },

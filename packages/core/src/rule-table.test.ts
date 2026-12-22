@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  RULE_WITHOUT_ENFORCER,
   RuleTableError,
   parseCorrectionQueue,
   planRuleTable,
@@ -8,6 +7,7 @@ import {
   wiredHooks,
   workflowJobs,
 } from "./index.ts";
+import { RULE_WITHOUT_ENFORCER } from "./correction.ts";
 import type { Correction, EnforcerFacts } from "./index.ts";
 
 const FACTS: EnforcerFacts = {

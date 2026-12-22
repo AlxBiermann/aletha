@@ -55,7 +55,6 @@ export {
   CorrectionError,
   DISMISSED,
   MIN_OCCURRENCES,
-  RULE_WITHOUT_ENFORCER,
   UNCLASSIFIED,
   awaitingTriage,
   distinctOccurrences,
@@ -71,8 +70,7 @@ export {
   unenforcedClasses,
 } from "./correction.ts";
 export type { Correction, Occurrence } from "./correction.ts";
-export { workflowJobs, wiredHooks } from "./rule-enforcers.ts";
-export type { EnforcerFacts } from "./rule-enforcers.ts";
+export * from "./rule-enforcers.ts";
 export * from "./rule-table.ts";
 export * from "./correction-shortlist.ts";
 export * from "./correction-suggest.ts";
@@ -161,8 +159,7 @@ export * from "./correction-github-context.ts";
 export * from "./correction-screen-request.ts";
 export * from "./correction-screen-result.ts";
 export * from "./correction-transcript.ts";
-export { SESSION_HARNESSES, normalizeSession, sessionMessages } from "./session-turns.ts";
-export type { NormalizedSession, Redact, SessionHarness } from "./session-turns.ts";
+export * from "./session-turns.ts";
 export * from "./correction-transcript-advice.ts";
 export * from "./correction-transcript-labels.ts";
 export * from "./correction-transcript-replay.ts";

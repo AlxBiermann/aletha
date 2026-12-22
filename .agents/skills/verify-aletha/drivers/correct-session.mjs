@@ -36,7 +36,11 @@ const HARNESSES = {
   },
   omp: {
     id: "0199aaaa-0000-7000-8000-00000000omp1",
-    file: ".omp/agent/sessions/-work/2026-12-02_0199aaaa-0000-7000-8000-00000000omp1.jsonl",
+    file: join(
+      ".omp",
+      "agent",
+      "sessions/-work/2026-12-02_0199aaaa-0000-7000-8000-00000000omp1.jsonl",
+    ),
     turns: [
       ["human", "Rename the flag to --quiet."],
       ["agent", "Renamed in four files."],
