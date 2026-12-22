@@ -61,7 +61,8 @@ PATTERN]` (#1231) prints the same rules as a CommonJS config that loads nothing:
   resolves nowhere, such as a path alias, is an error; `--ts-config` names the file whose `paths` are
   followed.
 - `aletha init` writes that file to `.aletha/ratchet/dependency-cruiser.cjs` with the gate row
-  `boundaries` where it can tell the layout (map `init.md`).
+  `boundaries` where it can tell the layout (map `init.md`). Its first next step names
+  `dependency-cruiser` to install beside `aletha`, `eslint` and the plugin.
 
 ## How to get to it (user POV)
 
