@@ -239,6 +239,7 @@ It merges only with no reason against it, and names every reason. What was not r
 | no open issue of the watch                                                                                              | `switched-off`                                       |
 | level 3 is in force today, or `autoMerge.override` holds                                                                | `level`                                              |
 | the demotion rule does not hold; it beats every override                                                                | `demoted`                                            |
+| no `aletha/revert-*` branch: only `factory revert` or a person merges those                                             | `factory-revert`                                     |
 | open, no draft, head in this repository, base is the default branch                                                     | `state`, `base`                                      |
 | every changed file was listed, also under its earlier name                                                              | `files-unread`                                       |
 | all of them inside `agentPaths`; a policy without `agentPaths` allows nothing                                           | `outside-agent-paths`                                |
@@ -303,7 +304,7 @@ prints `merge #<n>` or `wait #<n>: <reasons>`.
   group.
 - **After every merge** it starts the post-merge workflow, when `revert` is on and the file is installed. A
   push does that only sometimes: never with `GITHUB_TOKEN`, nor when the merge's message holds `[skip ci]`,
-  which an author can write. With an App the same commit can so be measured twice, which changes nothing.
+  which an author can write. With an App the same commit is so measured twice; the two results count together ("The revert decision").
   When GitHub refuses the start, a person is told.
 - **One issue** labelled `aletha-factory` collects what only a person can settle; nothing is taken out of it
   before they close it.
@@ -316,18 +317,27 @@ armed it, and opens one issue labelled `aletha-demotion` with the trigger, the r
 runs and the way back.
 
 - **At once:** no merge depends on the watch having run. The merge decision reads the numbers itself.
-- **Back on is a person's.** While the issue is open nothing merges by itself. When the cause is gone the
+- **Back on is a person's.** While the issue is open nothing merges by itself: every run disarms what somebody
+  armed since, whatever the level is, also when it could not be judged. When the cause is gone the
   issue says so and gets one comment; closing it is the decision. `.aletha/policy.json` is never written.
 - **An outsider's issue** with the same words is ignored: only one written by a bot or a member counts.
 - **The checkout** has to be a commit of the default branch, or it refuses. When GitHub does not say so, it
   still switches off and is exit 1.
-- A level that cannot be judged is exit 1 and changes nothing: the merge run already merges nothing then.
+- **A level that cannot be judged** (no snapshot, or one older than two days) is exit 1. Without an open issue
+  nothing is disarmed: the merge run merges nothing then, but what a person armed GitHub still merges. The
+  red run says so; run `aletha-metrics` again, or press **Disable auto-merge** on those pull requests.
 
 ## The revert decision
 
 `revertDecision` (`packages/core/src/revert-decision.ts`) is pure. A step is red when it failed twice in a row on the
-same commit. It chooses the first red change after the last green one, only when every change between them
-was measured. A main line that is still red after that change was reverted goes to a person. With two merges between green and red both are named and none is reverted.
+same commit. A change is reverted only by the run of its own commit, and only when it is the one change since the last
+green one. A later red commit can have another cause, also when the main line was red before, so it goes to a
+person in an entry of its own that names its failing steps; so do two merges between green and red, and a main
+line that is still red after a revert.
+
+**The runs of one commit are a set.** Another run can measure it again (a push and a dispatch, a re-run): any
+green and any red one together are a flake, which stays one, and a run that measured nothing takes nothing
+back and reverts nothing (`combinedVerdict`).
 
 A person decides, and gets every reason, when the change is a revert, was pushed without a pull request, or
 touches a protected or never automatic path (a reverted migration can lose data); when a later change
@@ -345,15 +355,16 @@ revert puts back what a person approved before. Nothing is reverted when a later
    request; no file means "not measured";
 2. records the result as the commit status `aletha/main-line`: what the next run knows of this commit;
 3. clones the checkout, fetches the default branch's tip and decides by the policy and automations file there;
-4. takes the change up in the audit log, once ever, in one step with the check that nobody did before;
+4. takes the change up in the audit log, in one step with the check that nobody did in this or the last month;
 5. commits the revert with the line `This reverts commit <sha>.`, which [K-2](metrics.md) resolves it by,
    pushes `aletha/revert-<sha7>` and opens the pull request; an existing branch is never pushed over;
 6. waits until GitHub calls it ready with at least one required check, all of them `success`, no objection of a
-   reviewer and the same head and base; reads the automations file at the default branch's tip once more, so
-   that the kill switch stops it here too; then merges at that head. When `factory merge` or a person
-   merged it first, that counts. The audit line holds the minutes since the first red result;
+   reviewer and the same head and base; then fetches the default branch once more and takes the whole
+   decision again, with the policy and the automations file there: a kill switch, a fix, a revert or a change
+   on top that landed meanwhile stops it. Then it merges at that head. When a person merged it first,
+   that counts. The audit line holds the minutes since the first red result;
 7. comments once on the original pull request, for its author: the failing steps, the log, what to prove
-   first, and the ticket. No tracker state is changed: the product has no adapter for a remote tracker,
+   first, and the ticket. When a run was cut off before that, the next run of the commit does it. No tracker state is changed: the product has no adapter for a remote tracker,
    so the comment names the ticket.
 
 Before the fourth step it compares the change with the merge commit of the pull request its subject names; when
@@ -368,8 +379,9 @@ proof, a revert is red and goes to a person.
 
 ## The post-merge run
 
-`aletha factory smoke --results <file>` measures one commit: the gate's checks of the phase `exec`, then every
-feature with a recorded pass, each red step once more. It has 240 seconds; a step that was cut off, killed
+`aletha factory smoke --results <file>` measures one commit: each of the gate's checks of the phase `exec`, then
+every feature with a recorded pass. Each is a step of its own, and a red one runs once more: red is the same
+check twice. It has 240 seconds; a step that was cut off, killed
 or could not start (a missing program, exit 126 or 127, a failed doctor, a refusal of `verify drive`) is not
 measured, never red: the runner's fault reverts nobody's change. The file is strict JSON without free text (`packages/core/src/smoke-result.ts`), because the
 job that wrote it ran merged code.
@@ -413,48 +425,52 @@ outcome is unknown keeps its `intended` line without an outcome. `failures.test.
 row, and fails for a call the commands make that has none. A refusal of the merge itself (403, 405, 409) is an
 answer, a `wait`.
 
-| Command  | Call that fails                         | End state                                                                            | Issue             | Exit |
-| -------- | --------------------------------------- | ------------------------------------------------------------------------------------ | ----------------- | ---- |
-| `merge`  | list the open pull requests             | nothing is judged                                                                    | –                 | 1    |
-| `merge`  | read the watch's issue                  | counts as switched off: nothing merges                                               | –                 | 1    |
-| `merge`  | read a pull request                     | not merged; the others are judged                                                    | –                 | 1    |
-| `merge`  | read or start the audit log             | nothing merges, also when only the last month's file cannot be read                  | –                 | 1    |
-| `merge`  | write the line before a merge           | not merged                                                                           | –                 | 1    |
-| `merge`  | merge                                   | looked up; still unknown: the post-merge run starts, nothing more merges in this run | `aletha-factory`  | 1    |
-| `merge`  | start the post-merge run                | merged; a person starts the run                                                      | `aletha-factory`  | 1    |
-| `merge`  | write the line after a merge            | merged, the post-merge run started; nothing more merges in this run                  | `aletha-factory`  | 1    |
-| `merge`  | read what the merge landed on           | merged; nothing more merges in this run                                              | –                 | 1    |
-| `merge`  | write the issue                         | what it was about is in the run's output only                                        | –                 | 1    |
-| `merge`  | write the line after the issue          | told                                                                                 | `aletha-factory`  | 1    |
-| `watch`  | read the default branch                 | switched off all the same when it has to be; a recovery is not said                  | `aletha-demotion` | 1    |
-| `watch`  | list the armed pull requests            | nothing disarmed, the issue says so; `merge` stops for it                            | `aletha-demotion` | 1    |
-| `watch`  | disarm                                  | the issue names what may still be armed; the others are disarmed                     | `aletha-demotion` | 1    |
-| `watch`  | write a line                            | all disarmed                                                                         | `aletha-demotion` | 1    |
-| `watch`  | read or write the issue                 | all disarmed; `merge` reads the same level and merges nothing                        | –                 | 1    |
-| `watch`  | say in the issue that the cause is gone | the issue is as before; the next run says it                                         | –                 | 1    |
-| `watch`  | comment that the cause is gone          | the issue says it, nobody gets a notification                                        | –                 | 1    |
-| `revert` | read the default branch                 | nothing reverted                                                                     | `main-red`        | 1    |
-| `revert` | clone the repository                    | nothing reverted                                                                     | `main-red`        | 1    |
-| `revert` | record the result                       | nothing reverted                                                                     | `main-red`        | 1    |
-| `revert` | read the recorded results               | nothing reverted                                                                     | `main-red`        | 1    |
-| `revert` | read the change's pull request          | nothing reverted                                                                     | `main-red`        | 1    |
-| `revert` | take the change up                      | nothing reverted                                                                     | `main-red`        | 1    |
-| `revert` | push the branch                         | nothing opened                                                                       | `main-red`        | 1    |
-| `revert` | write the line before opening           | nothing opened; the issue names the pushed branch                                    | `main-red`        | 1    |
-| `revert` | open the pull request                   | looked up; still unknown: the issue names the branch                                 | `main-red`        | 1    |
-| `revert` | write the line after opening            | reverted, the author was told                                                        | –                 | 1    |
-| `revert` | read its checks                         | not merged; the issue names the revert                                               | `main-red`        | 1    |
-| `revert` | merge it                                | looked up; still unknown: the issue names the revert, the log has no outcome         | `main-red`        | 1    |
-| `revert` | write the line after the merge          | reverted, the author was told                                                        | –                 | 1    |
-| `revert` | tell the author                         | reverted; the issue asks a person to tell                                            | `main-red`        | 1    |
-| `revert` | read or write the issue                 | not reverted; the next run of this commit opens the issue                            | –                 | 1    |
-| `revert` | write the line after the issue          | told                                                                                 | `main-red`        | 1    |
+| Command  | Call that fails                           | End state                                                                            | Issue             | Exit |
+| -------- | ----------------------------------------- | ------------------------------------------------------------------------------------ | ----------------- | ---- |
+| `merge`  | list the open pull requests               | nothing is judged                                                                    | –                 | 1    |
+| `merge`  | read the watch's issue                    | counts as switched off: nothing merges                                               | –                 | 1    |
+| `merge`  | read a pull request                       | not merged; the others are judged                                                    | –                 | 1    |
+| `merge`  | read or start the audit log               | nothing merges, also when only the last month's file cannot be read                  | –                 | 1    |
+| `merge`  | write the line before a merge             | not merged                                                                           | –                 | 1    |
+| `merge`  | merge                                     | looked up; still unknown: the post-merge run starts, nothing more merges in this run | `aletha-factory`  | 1    |
+| `merge`  | start the post-merge run                  | merged; a person starts the run                                                      | `aletha-factory`  | 1    |
+| `merge`  | write the line after a merge              | merged, the post-merge run started; nothing more merges in this run                  | `aletha-factory`  | 1    |
+| `merge`  | read what the merge landed on             | merged; nothing more merges in this run                                              | –                 | 1    |
+| `merge`  | write the issue                           | what it was about is in the run's output only                                        | –                 | 1    |
+| `merge`  | write the line after the issue            | told                                                                                 | `aletha-factory`  | 1    |
+| `watch`  | read the default branch                   | switched off all the same when it has to be; a recovery is not said                  | `aletha-demotion` | 1    |
+| `watch`  | list the armed pull requests              | nothing disarmed, the issue says so; `merge` stops for it                            | `aletha-demotion` | 1    |
+| `watch`  | disarm                                    | the issue names what may still be armed; the others are disarmed                     | `aletha-demotion` | 1    |
+| `watch`  | write a line                              | all disarmed                                                                         | `aletha-demotion` | 1    |
+| `watch`  | read or write the issue                   | all disarmed; `merge` reads the same level and merges nothing                        | –                 | 1    |
+| `watch`  | say in the issue that the cause is gone   | the issue is as before; the next run says it                                         | –                 | 1    |
+| `watch`  | comment that the cause is gone            | the issue says it, nobody gets a notification                                        | –                 | 1    |
+| `revert` | read the default branch                   | nothing reverted                                                                     | `main-red`        | 1    |
+| `revert` | clone the repository                      | nothing reverted                                                                     | `main-red`        | 1    |
+| `revert` | record the result                         | nothing reverted                                                                     | `main-red`        | 1    |
+| `revert` | read the recorded results                 | nothing reverted                                                                     | `main-red`        | 1    |
+| `revert` | read the change's pull request            | nothing reverted                                                                     | `main-red`        | 1    |
+| `revert` | take the change up                        | nothing reverted                                                                     | `main-red`        | 1    |
+| `revert` | push the branch                           | nothing opened                                                                       | `main-red`        | 1    |
+| `revert` | write the line before opening             | nothing opened; the issue names the pushed branch                                    | `main-red`        | 1    |
+| `revert` | open the pull request                     | looked up; still unknown: the issue names the branch                                 | `main-red`        | 1    |
+| `revert` | write the line after opening              | reverted, the author was told                                                        | –                 | 1    |
+| `revert` | read its checks                           | not merged; the issue names the revert                                               | `main-red`        | 1    |
+| `revert` | read the main line again before the merge | not merged; the issue names the revert                                               | `main-red`        | 1    |
+| `revert` | merge it                                  | looked up; still unknown: the issue names the revert, the log has no outcome         | `main-red`        | 1    |
+| `revert` | write the line after the merge            | reverted, the author was told                                                        | –                 | 1    |
+| `revert` | tell the author                           | reverted; the issue asks a person to tell; another run of this commit tells          | `main-red`        | 1    |
+| `revert` | read or write the issue                   | as it was, reverted or not; the next run of this commit tells                        | –                 | 1    |
+| `revert` | write the line after the issue            | told                                                                                 | `main-red`        | 1    |
+
+The rows of `revert` are those of a red result. For a green one a failing call is exit 1 without an issue: the
+commit then counts as not measured, and the next red change goes to a person.
 
 A run that GitHub kills is red as well and leaves its `intended` line. The next run of the same commit opens the
 issue for a revert that was taken up and told nobody.
 
 The states of the three commands and the rules between them are `aletha-states` blocks in the feature maps
-`factory-merge`, `factory-watch` and `factory-revert`; `state-maps.test.ts` replays them against the code.
+`factory-merge`, `factory-watch` and `factory-revert`; `state-maps.test.ts` replays every edge against the code.
 
 ## What the next tickets build on
 

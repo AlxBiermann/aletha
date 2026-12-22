@@ -10,7 +10,8 @@ import { runRevert } from "./revert.ts";
 import { runWatch } from "./watch.ts";
 
 // The state machines of the feature maps `factory-merge`, `factory-watch` and `factory-revert`
-// against the commands: `aletha map states` checks their rules, this that the code does the same.
+// against the commands: `aletha map states` checks their rules, this replays every edge. State and
+// outcome are read from what the commands left on the stub and said, never from the map.
 const MAPS = resolve(import.meta.dirname, "../../../../.agents/skills/verify-aletha/features");
 const { SNAPSHOT, removeScenes, scene } = factoryScene;
 const { RESULT, mainLine, measured } = factoryMainLine;
@@ -19,9 +20,8 @@ const { stubPull } = githubStub;
 afterEach(removeScenes);
 
 function modelOf(name: string): StateMap {
-  const { model, findings } = readFeatureMapStates(
-    readFileSync(join(MAPS, `factory-${name}.md`), "utf8"),
-  );
+  const text = readFileSync(join(MAPS, `factory-${name}.md`), "utf8");
+  const { model, findings } = readFeatureMapStates(text);
   expect(findings).toEqual([]);
   if (model === null) throw new Error(`no states in factory-${name}`);
   expect(checkStateMap(model)).toMatchObject({ unreachable: [], violations: [] });
@@ -39,143 +39,220 @@ function ways({ initial, transitions }: StateMap): Map<string, readonly string[]
   return found;
 }
 
-const DEMOTION = { title: "x", labels: ["aletha-demotion"], bot: true, association: "NONE" };
+const edgesOf = ({ transitions }: StateMap, state: string) =>
+  transitions.filter(({ from }) => from === state);
+
+/** The commands with what they work on: `step` gives one event to them and says what they did. */
+interface World {
+  readonly state: () => Promise<string>;
+  readonly step: (event: string) => Promise<string>;
+}
+
+/** Every edge of `model` out of `state` as the code goes it, each in a world of its own. */
+async function replayed(
+  model: StateMap,
+  state: string,
+  make: () => World,
+): Promise<StateTransition[]> {
+  const before = ways(model);
+  const real: StateTransition[] = [];
+  for (const { from, event } of edgesOf(model, state)) {
+    const world = make();
+    for (const earlier of before.get(from) ?? []) await world.step(earlier);
+    const start = await world.state();
+    const outcome = await world.step(event);
+    real.push({ from: start, event, to: await world.state(), outcome });
+  }
+  return real;
+}
+
+const DEMOTION = {
+  number: 41,
+  title: "x",
+  body: "<!-- aletha:demotion off -->\nx\n",
+  labels: ["aletha-demotion"],
+  bot: true,
+  association: "NONE",
+};
 
 describe("merge", () => {
   const LOG = "audit/2026-12.jsonl";
+  const REVERT = "aletha/revert-1234567";
 
-  it("merges a qualifying pull request only in the states the map says", async () => {
-    const model = modelOf("merge");
-    const real: Pick<StateTransition, "from" | "outcome">[] = [];
-    for (const from of model.states) {
-      const paused = { ...factoryRepo.factoryAutomations, paused: from.includes("paused") };
-      const run = scene({ automations: paused });
-      const { github, context } = run;
-      if (from.includes("demoted")) {
-        github.issues.push({ number: 41, body: "<!-- aletha:demotion off -->\n", ...DEMOTION });
-      }
-      if (from.includes("log-broken")) github.audit?.set(LOG, "garbage\n");
-      github.add(stubPull(7));
-      await reported(context, () => runMerge({ github: SNAPSHOT }, context));
-      real.push({ from, outcome: github.pull(7).state === "MERGED" ? "merge" : "wait" });
-    }
-    const said = model.transitions.filter(({ event }) => event === "pull");
-    expect(said.map(({ from, outcome }) => ({ from, outcome }))).toEqual(real);
+  function world(): World {
+    const run = scene();
+    const { github, context } = run;
+    const go = (dryRun?: true) =>
+      reported(context, () => runMerge({ github: SNAPSHOT, dryRun }, context));
+    let next = 10;
+    const setPaused = (paused: boolean) => {
+      const text = JSON.stringify({ ...factoryRepo.factoryAutomations, paused });
+      const place = { ...run, at: context.now() };
+      const files = { ".aletha/automations.json": text, "src/last.ts": `${String((next += 1))}\n` };
+      github.tip = factoryRepo.commitFiles(["switch"], files, place);
+    };
+    const pull = async (change: object) => {
+      next += 1;
+      github.pulls.clear();
+      github.add(stubPull(next, change));
+      await go();
+      const { state, mergeCommit } = github.pull(next);
+      if (state !== "MERGED") return "wait";
+      // The next run starts from a checkout of the new tip.
+      expect(mergeCommit).toBe(github.tip);
+      github.tip = factoryRepo.gitAtTime(["rev-parse", "HEAD"], { ...run, at: context.now() });
+      return "merge";
+    };
+    const EVENTS: Record<string, () => Promise<string> | string> = {
+      pull: () => pull({}),
+      "factory-revert": () => pull({ headRef: REVERT }),
+      "pull-without-a-log": async () => {
+        const log = github.audit?.get(LOG) ?? "";
+        github.audit?.set(LOG, `${log}garbage\n`);
+        const outcome = await pull({});
+        github.audit?.set(LOG, log);
+        return outcome;
+      },
+      pause: () => {
+        setPaused(true);
+        return "switch";
+      },
+      resume: () => {
+        setPaused(false);
+        return "switch";
+      },
+      demotion: () => {
+        github.issues.splice(0, github.issues.length, { ...DEMOTION });
+        return "switch";
+      },
+      "person-closes": () => {
+        github.issues.splice(0);
+        return "switch";
+      },
+    };
+    return {
+      step: async (event) => (await EVENTS[event]?.()) ?? "no such event",
+      state: async () => {
+        github.pulls.clear();
+        github.add(stubPull(9));
+        run.out.splice(0);
+        await go(true);
+        const [said = ""] = run.out;
+        const reasons = [
+          ...(said.includes("the automation merge is paused") ? ["paused"] : []),
+          ...(said.includes("switched off until a person closes") ? ["demoted"] : []),
+        ];
+        if (reasons.length === 0) expect(said).toBe("merge #9: dry run, would merge");
+        return reasons.join("-and-") || "on";
+      },
+    };
+  }
+
+  const model = modelOf("merge");
+  it.each(model.states)("goes every edge out of %s as the map says", async (state) => {
+    expect(await replayed(model, state, world)).toEqual(edgesOf(model, state));
   });
 });
 
 describe("watch", () => {
-  type Issues = ReturnType<typeof scene>["github"]["issues"];
-  const OPTIONS = {
+  const OPTIONS: Readonly<Record<string, Parameters<typeof scene>[0]>> = {
     demoted: { reverted: 2 },
     good: {},
     unjudged: { snapshot: null },
-    "person-closes": {},
   };
 
-  /** One event with the issues the ones before left; what the watch did. */
-  async function step(event: string, issues: Issues): Promise<string> {
-    if (event === "person-closes") {
-      return issues.splice(0).length > 0 ? "merges-again" : "no-issue";
-    }
-    const { github, context } = scene(OPTIONS[event as keyof typeof OPTIONS]);
-    github.add(stubPull(9, { armed: true, mergeState: "BLOCKED" }));
-    github.issues.push(...issues);
-    const code = await reported(context, () => runWatch({ github: SNAPSHOT }, context));
-    const { writes } = github;
-    issues.splice(0, issues.length, ...github.issues);
-    if (code === 1) return "red-run";
-    if (writes.some((write) => /^(?:issue|edit)/.test(write)) && event === "demoted") {
-      return "disarm-and-tell";
-    }
-    if (writes.some((write) => write.startsWith("comment"))) return "say-it-is-gone";
-    return event === "demoted" ? "same-issue" : "nothing";
+  function world(): World {
+    const issues: ReturnType<typeof scene>["github"]["issues"] = [];
+    const run = async (event: string) => {
+      const { github, context } = scene(OPTIONS[event]);
+      github.add(stubPull(9, { armed: true, mergeState: "BLOCKED" }));
+      github.issues.push(...issues);
+      const code = await reported(context, () => runWatch({ github: SNAPSHOT }, context));
+      issues.splice(0, issues.length, ...github.issues);
+      const did = [
+        ...(github.pull(9).armed ? [] : ["disarm"]),
+        ...(github.writes.some((write) => write.startsWith("comment")) ? ["say-it-is-gone"] : []),
+        ...(event === "demoted" && github.writes.some((write) => /^(?:issue|edit)/.test(write))
+          ? ["tell"]
+          : []),
+        ...(code === 0 ? [] : ["red-run"]),
+      ];
+      return did.join("-and-") || "nothing";
+    };
+    return {
+      step: async (event) => {
+        if (event !== "person-closes") return run(event);
+        return issues.splice(0).length > 0 ? "merges-again" : "nothing";
+      },
+      state: () => {
+        const [issue] = issues;
+        const open = issue?.body.includes("recovered -->") === true ? "recovered" : "off";
+        return Promise.resolve(issue === undefined ? "quiet" : open);
+      },
+    };
   }
-  const stateOf = (issues: Issues) =>
-    issues[0] === undefined
-      ? "quiet"
-      : issues[0].body.includes("recovered -->")
-        ? "recovered"
-        : "off";
 
-  it("agrees on every edge", async () => {
-    const model = modelOf("watch");
-    const before = ways(model);
-    for (const transition of model.transitions) {
-      const issues: Issues = [];
-      for (const event of before.get(transition.from) ?? []) await step(event, issues);
-      expect(stateOf(issues)).toBe(transition.from);
-      const outcome = await step(transition.event, issues);
-      expect({ ...transition, to: stateOf(issues), outcome }).toEqual(transition);
-    }
+  const model = modelOf("watch");
+  it.each(model.states)("goes every edge out of %s as the map says", async (state) => {
+    expect(await replayed(model, state, world)).toEqual(edgesOf(model, state));
   });
 });
 
 describe("revert", () => {
-  type Run = ReturnType<typeof mainLine>;
-  const go = (run: Run) => {
-    const options = { commit: run.commit, results: RESULT };
-    return reported(run.context, () => runRevert(options, run.context));
-  };
-  /** The call that takes a revert out of each state, broken for good. */
-  const CALLS: Readonly<Record<string, RegExp>> = {
-    claimed: /^POST pulls$/,
-    pushed: /^POST pulls$/,
-    open: /^PUT pulls\/901\/merge$/,
-    merged: /^POST issues\/30\/comments$/,
-    telling: /^POST (?:pulls|issues)$/,
+  /** The calls that fail in each kind of run. */
+  const BROKEN: Readonly<Record<string, RegExp>> = {
+    "red-and-refused": /^PUT pulls\/\d+\/merge$/,
+    "red-and-cut-off": /^PUT pulls\/\d+\/merge$|^(?:POST|PATCH) issues(?:\/90\d)?$/,
+    "red-and-mute": /^(?:GET|POST) issues\/30\/comments$|^(?:POST|PATCH) issues(?:\/90\d)?$/,
   };
 
-  function started(from: string): Run {
+  function world(): World {
     const run = mainLine();
-    measured(run, run.commit);
-    if (from === "claimed") {
-      // Only pushing leads on from the claim, and that is git's.
-      run.git(run.cwd, "push", "-q", "origin", `main:aletha/revert-${run.commit.slice(0, 7)}`);
-    }
-    const breaks = CALLS[from];
-    run.github.intercept = (name) => (breaks?.test(name) === true ? null : undefined);
-    return run;
-  }
-  const merged = ({ github }: Run) => github.writes.some((write) => write.startsWith("merge"));
-  /** Where a run that ended stands. */
-  function stateOf(run: Run): string {
-    const told = run.github.issues.some(({ body }) => body.includes(run.commit));
-    if (told) return "person-told";
-    return merged(run) && run.github.comments.has(30) ? "reverted-and-told" : "red-run";
-  }
-
-  it("ends reverted and told, with an issue that names the change, or as a red run", async () => {
-    const { transitions } = modelOf("revert");
-    const next = (from: string, event: string) => {
-      const found = transitions.find((one) => one.from === from && one.event === event);
-      if (found === undefined) throw new Error(`no transition ${from} ${event}`);
-      return found.to;
+    const { github, context } = run;
+    let changes = 40;
+    const has = (part: string) => github.log().some((line) => line.includes(part));
+    const merged = () => github.writes.some((write) => write.startsWith("merge"));
+    const later = () => {
+      changes += 1;
+      run.git(run.cwd, "pull", "-q", "--ff-only", "origin", "main");
+      const file = `src/later-${String(changes)}.ts`;
+      const commit = run.land(`Later (#${String(changes)})`, { [file]: "export {};\n" });
+      return commit;
     };
-    for (const from of ["idle", ...Object.keys(CALLS)]) {
-      const run = started(from);
-      const code = await go(run);
-      // The broken call, then everything works; without one everything works from the start.
-      let state = from === "idle" ? next("idle", "red") : next(from, "fails");
-      while (next(state, "works") !== state) state = next(state, "works");
-      expect([from, stateOf(run)]).toEqual([from, state]);
-      expect(code).toBe(state === "reverted-and-told" ? 0 : 1);
-      expect([from, merged(run)]).toEqual([from, from === "idle" || from === "merged"]);
-    }
-  });
+    return {
+      step: async (event) => {
+        const commit = event === "later-red" ? later() : run.commit;
+        // A flake of the same commit: one run failed once and passed.
+        measured(run, commit, event === "doubt" ? ["fail", "pass"] : ["fail", "fail"]);
+        const no = { status: 405, json: { message: "no" } };
+        github.intercept = (name) => {
+          if (BROKEN[event]?.test(name) !== true) return undefined;
+          return event === "red-and-refused" ? no : null;
+        };
+        const before = { writes: github.writes.length, merged: merged() };
+        const options = { commit, results: RESULT };
+        const code = await reported(context, () => runRevert(options, context));
+        const wrote = github.writes.slice(before.writes);
+        if (merged() && !before.merged) return code === 0 ? "revert" : "revert-and-red-run";
+        if (wrote.some((write) => write.startsWith("comment on #30"))) return "tell-author";
+        if (wrote.some((write) => /^(?:issue|edit)/.test(write))) return "ask";
+        return code === 0 ? "nothing" : "red-run";
+      },
+      state: () => {
+        if (merged()) return Promise.resolve(github.comments.has(30) ? "reverted" : "untold");
+        const told = github.issues.some(({ body }) => body.includes(run.commit));
+        const taken = has(`revert revert ${run.commit} intended`) ? "cut-off" : "idle";
+        return Promise.resolve(told ? "person-told" : taken);
+      },
+    };
+  }
 
-  it("claims nothing for a flake or an unmeasured commit, and nothing twice", async () => {
-    modelOf("revert");
-    for (const runs of [["fail", "pass"], ["unmeasured"]]) {
-      const run = mainLine();
-      measured(run, run.commit, runs);
-      expect(await go(run)).toBe(1);
-      expect(stateOf(run)).toBe("person-told");
-      expect(run.github.log().filter((line) => line.startsWith("revert revert"))).toEqual([]);
-    }
-    const run = started("open");
-    for (let calls = 0; calls < 3; calls += 1) expect(await go(run)).toBe(1);
-    expect(run.github.writes.filter((write) => write.startsWith("open"))).toHaveLength(1);
-    expect(run.github.issues[0]?.body.split("<!-- aletha:entry -->")).toHaveLength(2);
-  });
+  const model = modelOf("revert");
+  it.each(model.states)(
+    "goes every edge out of %s as the map says",
+    { timeout: 120_000 },
+    async (state) => {
+      expect(await replayed(model, state, world)).toEqual(edgesOf(model, state));
+    },
+  );
 });

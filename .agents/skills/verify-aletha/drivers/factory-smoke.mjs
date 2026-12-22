@@ -92,14 +92,14 @@ export default function drive() {
     includes: ["verify drive counter: ok"],
   });
   commit(cwd, "the app");
-  const gate = (...runs) => ({ id: "gate:exec", runs });
+  const gate = (...runs) => ({ id: "gate:test", runs });
   const counter = (...runs) => ({ id: "drive:counter", runs });
   expectRun({
     label: "a green main line: the gate's exec phase and the verified feature",
     args: SMOKE,
     cwd,
     exit: 0,
-    includes: ["verify drive counter: ok", "gate:exec: pass", "drive:counter: pass", ": green"],
+    includes: ["verify drive counter: ok", "gate:test: pass", "drive:counter: pass", ": green"],
   });
   expectSteps(cwd, [gate("pass"), counter("pass")]);
 
@@ -109,7 +109,7 @@ export default function drive() {
     args: SMOKE,
     cwd,
     exit: 0,
-    includes: ["gate:exec: fail, then pass", ": flaky"],
+    includes: ["gate:test: fail, then pass", ": flaky"],
   });
   expectSteps(cwd, [gate("fail", "pass"), counter("pass")]);
 
@@ -134,7 +134,7 @@ export default function drive() {
     args: SMOKE,
     cwd,
     exit: 1,
-    includes: ["gate:exec: unmeasured", "drive:counter: unmeasured", ": unmeasured"],
+    includes: ["gate:test: unmeasured", "drive:counter: unmeasured", ": unmeasured"],
   });
   expectSteps(cwd, [gate("unmeasured"), counter("unmeasured")]);
 }

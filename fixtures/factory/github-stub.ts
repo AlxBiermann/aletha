@@ -142,7 +142,7 @@ export class GithubStub {
   readonly pulls = new Map<number, StubPull>();
   readonly issues: StubIssue[] = [];
   readonly comments = new Map<number, string[]>();
-  readonly statuses = new Map<string, { context: string; state: string }[]>();
+  readonly statuses = new Map<string, { context: string; state: string; description?: string }[]>();
   /** The files of the branch `aletha/audit`; null before the branch exists. */
   audit: Map<string, string> | null = new Map();
   /** What `GET /git/commits` says of a merge; `onMerge` may set it for a merge onto another tip. */
@@ -241,8 +241,9 @@ export class GithubStub {
     }
     if (kind === "commits") return ok({ statuses: this.statuses.get(first) ?? [] });
     if (kind === "statuses") {
-      const { context, state } = body;
-      this.statuses.set(first, [{ context: String(context), state: String(state) }]);
+      const { context, state, description } = body;
+      const status = { context: String(context), state: String(state) };
+      this.statuses.set(first, [{ ...status, description: String(description) }]);
       return ok({});
     }
     if (kind === "actions") {

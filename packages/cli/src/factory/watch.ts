@@ -11,7 +11,7 @@ import {
   levelWindow,
   recoveryNotice,
 } from "@aletha/core";
-import type { DemotionCause } from "@aletha/core";
+import type { DemotionCause, Policy } from "@aletha/core";
 import { readFirstParentLog } from "../metrics/index.ts";
 import { actorOf, disarmAll, failed, tryRecord } from "./act.ts";
 import type { Actor, Disarmed } from "./act.ts";
@@ -19,6 +19,7 @@ import type { RemoteOptions } from "./audit.ts";
 import { FactoryFailure, headCommit, readAutomations } from "./config.ts";
 import type { FactoryContext } from "./config.ts";
 import { comment, editIssue, findIssue, notify } from "./issue.ts";
+import type { OwnIssue } from "./issue.ts";
 import { readLevel } from "./judged-level.ts";
 import type { LevelRead } from "./judged-level.ts";
 import { logLine, onDefaultBranch, openPulls } from "./remote.ts";
@@ -31,12 +32,19 @@ export interface WatchOptions extends RemoteOptions {
 /** A level that was read. */
 type Judged = Extract<LevelRead, { snapshot: object }>;
 
-interface Watch {
+const UNJUDGED =
+  "factory watch: GitHub still merges what a person armed; run aletha-metrics, or disarm it by hand";
+
+/** What disarming needs; a level nobody could read is no reason to leave anything armed. */
+interface Switch {
   readonly actor: Actor;
-  readonly read: Judged;
   /** The commit judged. */
   readonly commit: string;
   readonly dryRun: boolean;
+}
+
+interface Watch extends Switch {
+  readonly read: Judged;
 }
 
 /** What made the numbers what they are: the reverts from git, the flaky attempts from the snapshot. */
@@ -60,7 +68,7 @@ function causeOf({ actor, read, commit }: Watch, why: string): Omit<DemotionCaus
 }
 
 /** Disarms every armed pull request, prints how each ended, and returns that. */
-async function disarmArmed({ actor, dryRun }: Watch, why: string): Promise<Disarmed[]> {
+async function disarmArmed({ actor, dryRun }: Switch, why: string): Promise<Disarmed[]> {
   const { context, target } = actor;
   const armed = (await openPulls(target)).filter((pull) => pull.armed);
   if (dryRun) {
@@ -78,7 +86,7 @@ async function disarmArmed({ actor, dryRun }: Watch, why: string): Promise<Disar
 }
 
 /** The pull requests to disarm, or none known: the issue is opened all the same. */
-async function disarmKnown(watch: Watch, why: string): Promise<Disarmed[] | null> {
+async function disarmKnown(watch: Switch, why: string): Promise<Disarmed[] | null> {
   try {
     return await disarmArmed(watch, why);
   } catch (error) {
@@ -86,6 +94,10 @@ async function disarmKnown(watch: Watch, why: string): Promise<Disarmed[] | null
     return null;
   }
 }
+
+/** Whether nothing is armed any more and the log holds that. */
+const settled = (ends: readonly Disarmed[] | null): boolean =>
+  ends?.every(({ armed, unrecorded }) => armed === null && unrecorded === null) === true;
 
 /** Opens or updates the issue; false when the log lacks that. */
 async function tell(watch: Watch, why: string, stillArmed: DemotionCause["stillArmed"]) {
@@ -112,29 +124,38 @@ async function switchOff(watch: Watch, reason: { code: string; text: string }): 
   }
   const still = ends?.filter(({ armed }) => armed !== null).map(({ number }) => number) ?? null;
   const recorded = await tell(watch, reason.text, still);
-  const settled = ends?.every(({ armed, unrecorded }) => armed === null && unrecorded === null);
-  return recorded && settled === true ? 0 : 1;
+  return recorded && settled(ends) ? 0 : 1;
 }
 
 /** Says once in the open issue that the cause is gone; closing it is a person's. */
-async function recovered({ actor, commit, dryRun }: Watch, why: string): Promise<number> {
-  const { context, target } = actor;
-  const open = await findIssue(target, DEMOTION_LABEL, isDemotionNotice);
-  const notice = open === null ? null : recoveryNotice(open.body, why);
-  if (open === null || notice === null) return 0;
+async function recovered(watch: Switch, open: OwnIssue, why: string): Promise<boolean> {
+  const { context, target } = watch.actor;
   const { number } = open;
-  if (dryRun) {
+  const notice = recoveryNotice(open.body, why);
+  if (notice === null) return true;
+  if (watch.dryRun) {
     context.log(`issue ${DEMOTION_LABEL}: dry run, the cause is gone`);
-    return 0;
+    return true;
   }
   await editIssue(target, number, notice.body);
   await comment(target, number, notice.comment);
   context.log(`issue ${DEMOTION_LABEL}: #${String(number)} says that the cause is gone`);
-  const act = { action: "notify" as const, subject: `#${String(number)}`, head: commit };
-  const unrecorded = await tryRecord(actor, act, "done", "says that the cause is gone");
-  if (unrecorded === null) return 0;
-  context.error(logLine(`factory watch: ${unrecorded}`));
-  return 1;
+  const act = { action: "notify" as const, subject: `#${String(number)}`, head: watch.commit };
+  const unrecorded = await tryRecord(watch.actor, act, "done", "says that the cause is gone");
+  if (unrecorded !== null) context.error(logLine(`factory watch: ${unrecorded}`));
+  return unrecorded === null;
+}
+
+/**
+ * While the watch's issue is open nothing merges by itself, whatever the level is now: what somebody
+ * armed since is disarmed. `gone`: why the cause is gone; null when that is not known.
+ */
+async function whileOpen(watch: Switch, gone: string | null): Promise<number> {
+  const open = await findIssue(watch.actor.target, DEMOTION_LABEL, isDemotionNotice);
+  if (open === null) return 0;
+  const ends = await disarmKnown(watch, `#${String(open.number)} is open`);
+  const said = gone === null || (await recovered(watch, open, gone));
+  return said && (watch.dryRun ? ends !== null : settled(ends)) ? 0 : 1;
 }
 
 /**
@@ -166,27 +187,34 @@ export async function runWatch(options: WatchOptions, context: FactoryContext): 
   }
   const commit = headCommit(context.cwd, context.env);
   const known = await standsOnDefault(actor, commit);
+  const base: Switch = { actor, commit, dryRun: options.dryRun === true };
   const read = readLevel(options.github, actor.target.repo, context);
   if (read.snapshot === null) {
+    await whileOpen(base, null);
     const { unread } = read.level;
-    throw new FactoryFailure(logLine(`factory watch: the level was not judged: ${unread}`));
+    throw new FactoryFailure(
+      logLine(`factory watch: the level was not judged: ${unread}`),
+      UNJUDGED,
+    );
   }
-  const watch: Watch = {
-    actor: { ...actor, level: read.level.level },
-    read,
-    commit,
-    dryRun: options.dryRun === true,
-  };
+  const code = await judged(
+    { ...base, actor: { ...actor, level: read.level.level }, read },
+    policy,
+    known,
+  );
+  return known ? code : 1;
+}
+
+/** Acts on a level that was read; a recovery is said only when the checkout is `known` to count. */
+async function judged(watch: Watch, policy: Policy, known: boolean): Promise<number> {
+  const { context } = watch.actor;
   const on = context.now().toISOString().slice(0, 10);
-  const verdict = levelAllowsMerge(policy, read.level, on);
+  const verdict = levelAllowsMerge(policy, watch.read.level, on);
   if (verdict.allowed) {
     context.log(logLine(`auto-merge may stay as it is: ${verdict.why}`));
-    return known ? recovered(watch, verdict.why) : 1;
+    return whileOpen(watch, known ? verdict.why : null);
   }
-  if (!policy.autoMerge.enabled && verdict.code !== "demoted") {
-    context.log("autoMerge.enabled is false: nothing to switch off");
-    return known ? 0 : 1;
-  }
-  const code = await switchOff(watch, verdict);
-  return known ? code : 1;
+  if (policy.autoMerge.enabled || verdict.code === "demoted") return switchOff(watch, verdict);
+  context.log("autoMerge.enabled is false: nothing to switch off");
+  return whileOpen(watch, null);
 }

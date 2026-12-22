@@ -24,7 +24,7 @@ export default async function drive() {
   const github = new GithubStub(tip);
   const armed = { armed: true, mergeState: "BLOCKED" };
   github.add(stubPull(7, armed), stubPull(8), stubPull(9, armed));
-  const stub = await serveGithub(github, BIN, ENV);
+  const stub = await serveGithub(github, { bin: BIN, env: ENV, Failure: DriveFailure });
   try {
     await stub.run(cwd, {
       label: "2 of 25 changes were reverted: a dry run names what it would switch off",

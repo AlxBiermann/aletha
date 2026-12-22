@@ -1,7 +1,7 @@
 // What `aletha factory revert` tells a person: one issue that keeps every entry until a person closes it
 // (docs/architecture/factory.md, "The revert command").
 import { MAIN_RED_LABEL, isMainRedNotice, mainRedNotice, revertBranch } from "@aletha/core";
-import type { MainChange, RedResult } from "@aletha/core";
+import type { MainChange, RedResult, SmokeVerdict } from "@aletha/core";
 import { failed, tryRecord } from "./act.ts";
 import type { Actor } from "./act.ts";
 import type { RemoteOptions } from "./audit.ts";
@@ -31,7 +31,10 @@ interface Progress {
 export interface Case {
   readonly actor: Actor;
   readonly options: RevertOptions;
+  /** What this run acts on: the result with those of the commit's other runs, once they were read. */
   readonly measured: Measured;
+  /** What all runs of the commit said together. */
+  readonly recorded: SmokeVerdict;
   readonly red: RedResult;
   readonly progress: Progress;
 }
@@ -61,14 +64,14 @@ export async function stopped(run: Case, change: MainChange, reason: string): Pr
 
 /**
  * A change an earlier run took up. That run told a person, unless it was cut off: the issue gets an entry
- * when it does not name the change yet.
+ * when it does not name the revert's branch yet. A flake it names does not say that.
  */
 export async function takenBefore(run: Case, change: MainChange, when: string): Promise<number> {
   const { context, target } = run.actor;
   const branch = revertBranch(change.commit);
   const reason = `${change.commit} was ${when}; nothing is reverted twice: look for the pull request from ${branch} and merge or close it`;
   const open = await findIssue(target, MAIN_RED_LABEL, isMainRedNotice);
-  if (open?.body.includes(change.commit) !== true) {
+  if (open?.body.includes(branch) !== true) {
     return handOver(run, { reasons: [reason], candidates: [change] });
   }
   context.error(logLine(`a person decides: ${reason}`));

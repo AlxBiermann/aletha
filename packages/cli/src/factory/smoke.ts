@@ -5,9 +5,9 @@ import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
   GATE_CONFIG_PATH,
-  GATE_STEP,
   checkPhase,
   driveStep,
+  gateStep,
   parseSmokeResult,
   smokeVerdict,
 } from "@aletha/core";
@@ -41,31 +41,34 @@ async function withGate<T>(read: () => T | Promise<T>): Promise<T> {
   }
 }
 
-async function runExecPhase(
-  cwd: string,
-  env: NodeJS.ProcessEnv,
+async function runCheck(
+  { cwd, env }: FactoryContext,
+  id: string,
   seconds: number,
 ): Promise<SmokeOutcome> {
-  const options = { cwd, env: runEnvironment(env), phase: "exec" as const, budgetSeconds: seconds };
+  const options = { cwd, env: runEnvironment(env), only: [id], budgetSeconds: seconds };
   const { report, green, unjudged } = await withGate(() => runGate(undefined, options));
   console.log(report);
   if (green) return "pass";
   return unjudged === true ? "unmeasured" : "fail";
 }
 
-/** Whether the gate has a check that only a run of the code can judge. */
-async function hasExecPhase(cwd: string): Promise<boolean> {
-  if (!existsSync(resolve(cwd, GATE_CONFIG_PATH))) return false;
+/** The gate's checks that only a run of the code can judge, in file order. */
+async function execChecks(cwd: string): Promise<string[]> {
+  if (!existsSync(resolve(cwd, GATE_CONFIG_PATH))) return [];
   const { checks } = await withGate(() => readGateConfig(GATE_CONFIG_PATH, cwd));
-  return checks.some((check) => checkPhase(check) === "exec");
+  return checks.filter((check) => checkPhase(check) === "exec").map(({ id }) => id);
 }
 
 /** The steps this repository has, and what is missing in words. */
-async function smokeSteps({ cwd, env, log }: FactoryContext): Promise<SmokeStep[]> {
-  const steps: SmokeStep[] = [];
-  if (await hasExecPhase(cwd)) {
-    steps.push({ id: GATE_STEP, run: (seconds) => runExecPhase(cwd, env, seconds) });
-  } else {
+async function smokeSteps(context: FactoryContext): Promise<SmokeStep[]> {
+  const { cwd, log } = context;
+  const checks = await execChecks(cwd);
+  const steps: SmokeStep[] = checks.map((id) => ({
+    id: gateStep(id),
+    run: (seconds) => runCheck(context, id, seconds),
+  }));
+  if (checks.length === 0) {
     log(`no check of the phase exec in ${GATE_CONFIG_PATH}: only the features guard the main line`);
   }
   const verified = verifiedFeatures(cwd);

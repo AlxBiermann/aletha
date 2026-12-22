@@ -11,7 +11,7 @@ status: verified
 
 ## Sub-features
 
-- `aletha factory smoke --results <file> [--seconds <n>]` measures the checked-out commit: the checks of the phase `exec` in `.aletha/gate.json`, then every feature of the repository's verify skill with a recorded pass (`verify drive`). A red step runs once more.
+- `aletha factory smoke --results <file> [--seconds <n>]` measures the checked-out commit: each check of the phase `exec` in `.aletha/gate.json` (step `gate:<check>`), then every feature of the repository's verify skill with a recorded pass (`verify drive`). A red step runs once more.
 - The result file is strict JSON: the run, the commit, per step the outcomes `pass`, `fail` or `unmeasured`, and when the first step was red. `factory revert` reads it as untrusted.
 - Red: a step failed twice. Flaky: it passed the second time; exit 0. Not measured: the time ran out (240 seconds by default), a step could not start (missing program, failed doctor) or was killed, or there was nothing to run; exit 1 and never a reason to revert.
 - Without a verified feature it says that only the checks guard the main line.

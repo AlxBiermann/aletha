@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { FACTORY_WORKFLOWS } from "@aletha/core";
 import { afterEach, describe, expect, it } from "vitest";
@@ -56,6 +56,7 @@ function nameOf(name: string, body: githubStub.Body): string {
 
 interface Scene {
   readonly github: Stub;
+  readonly context: ReturnType<typeof scene>["context"];
   readonly go: () => Promise<number>;
   readonly remote?: string;
 }
@@ -71,7 +72,7 @@ function merging(): Scene {
   const run = installed();
   run.github.add(stubPull(7), stubPull(8));
   const go = () => reported(run.context, () => runMerge({ github: SNAPSHOT }, run.context));
-  return { github: run.github, go };
+  return { github: run.github, context: run.context, go };
 }
 
 /** The first act on a repository: there is no log yet. */
@@ -94,7 +95,7 @@ const watching = (options: Parameters<typeof scene>[0]) => (): Scene => {
   const armed = { mergeState: "BLOCKED", armed: true };
   run.github.add(stubPull(1, armed), stubPull(2, armed));
   const go = () => reported(run.context, () => runWatch({ github: SNAPSHOT }, run.context));
-  return { github: run.github, go };
+  return { github: run.github, context: run.context, go };
 };
 const demoted = watching({ reverted: 2 });
 
@@ -111,7 +112,7 @@ function reverting(): Scene {
   measured(run, run.commit);
   const options = { commit: run.commit, results: RESULT };
   const go = () => reported(run.context, () => runRevert(options, run.context));
-  return { github: run.github, go, remote: run.remote };
+  return { github: run.github, context: run.context, go, remote: run.remote };
 }
 
 /** A revert GitHub refuses to merge, so that a person has to be told. */
@@ -306,6 +307,22 @@ const CASES: Readonly<Record<string, Case>> = {
     calls: /^query 901$/,
     state: says("look at the revert #901"),
   },
+  "revert: read the main line again before the merge": {
+    make: reverting,
+    calls: NONE,
+    // Gone from the last look at the checks on; the stub needs it back for the next request.
+    spoil: ({ context, remote = "" }) => {
+      const { fetch } = context;
+      context.fetch = async (url, init) => {
+        if (existsSync(`${remote}-away`)) renameSync(`${remote}-away`, remote);
+        const answer = await fetch(url, init);
+        const looked = typeof init.body === "string" && init.body.includes('"number":901');
+        if (looked) renameSync(remote, `${remote}-away`);
+        return answer;
+      };
+    },
+    state: says("look at the revert #901"),
+  },
   "revert: merge it": {
     make: reverting,
     calls: /^PUT pulls\/901\/merge$/,
@@ -392,6 +409,17 @@ describe("when a call fails", () => {
     expect(await go()).toBe(1);
     expect(body(github)).toContain("nothing is reverted twice");
     expect(merged(github)).toEqual([]);
+  });
+
+  it("a green result that cannot be recorded or read is exit 1 without an issue", async () => {
+    for (const call of [/^POST statuses/, /^GET $/, /^GET commits/]) {
+      const run = mainLine();
+      measured(run, run.commit, ["pass"]);
+      run.github.intercept = (name) => (call.test(name) ? null : undefined);
+      const options = { commit: run.commit, results: RESULT };
+      expect(await reported(run.context, () => runRevert(options, run.context))).toBe(1);
+      expect(run.github.issues).toEqual([]);
+    }
   });
 
   it("GitHub opened the revert and its answer got lost: it is found and merged", async () => {

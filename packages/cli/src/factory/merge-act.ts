@@ -138,8 +138,12 @@ async function waitsFor(run: MergeRun, { pull, tip }: JudgedPull): Promise<strin
     return `GitHub does not merge it now (${pull.mergeState.toLowerCase()})`;
   }
   // The watch may have switched it off since this run began.
-  if ((await readDemotionIssue(run.actor, run.problems)) === null) return null;
-  run.halt = "the watch switched auto-merge off";
+  const issue = await readDemotionIssue(run.actor, run.problems);
+  if (issue === null) return null;
+  run.halt =
+    issue === "unread"
+      ? "whether the watch switched it off was not read"
+      : "the watch switched auto-merge off";
   return run.halt;
 }
 

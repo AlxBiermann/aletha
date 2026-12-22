@@ -4,6 +4,7 @@
 import {
   LOOK_BACK,
   automation,
+  combinedVerdict,
   handBackComment,
   mainLineStatus,
   openPullNumber,
@@ -16,7 +17,7 @@ import {
   revertTitle,
   revertsLine,
 } from "@aletha/core";
-import type { AuditEntry, MainChange, Policy, RevertDecision } from "@aletha/core";
+import type { AuditEntry, MainChange, MainLineState, Policy, RevertDecision } from "@aletha/core";
 import {
   acting,
   actorOf,
@@ -52,6 +53,9 @@ interface Run extends Case {
 const stateOf = async ({ api, path }: AuditTarget, commit: string) =>
   (await api.get(api.url(`${path}/commits/${commit}/status`), parseMainLineState)).value;
 
+/** What a decision takes of a recorded state: a flake says nothing for sure. */
+const known = (state: MainLineState) => (state === "flaky" ? "unknown" : state);
+
 /** `landed` with the recorded results: from the measured commit back to a green one, and after it. */
 async function withStates(run: Run, landed: readonly Landed[]): Promise<MainChange[]> {
   const { actor, options, measured } = run;
@@ -60,10 +64,10 @@ async function withStates(run: Run, landed: readonly Landed[]): Promise<MainChan
   if (measured.verdict === "red" && at >= 0) {
     states.set(options.commit, "red");
     for (const { commit } of landed.slice(at + 1).slice(-LOOK_BACK)) {
-      states.set(commit, await stateOf(actor.target, commit));
+      states.set(commit, known(await stateOf(actor.target, commit)));
     }
     for (const { commit } of landed.slice(Math.max(0, at - LOOK_BACK), at).reverse()) {
-      const state = await stateOf(actor.target, commit);
+      const state = known(await stateOf(actor.target, commit));
       states.set(commit, state);
       if (state === "green") break;
     }
@@ -72,8 +76,8 @@ async function withStates(run: Run, landed: readonly Landed[]): Promise<MainChan
 }
 
 /**
- * Takes the change up in the log, once ever: the time an earlier run did, null when this one does now.
- * Checked and written in one step, so two runs never both do.
+ * Takes the change up in the log: the time an earlier run did, null when this one does now. Checked on
+ * this and the last month and written in one step, so two runs never both do.
  */
 async function claim({ actor }: Run, change: MainChange): Promise<string | null> {
   const act = { action: "revert" as const, subject: change.commit, head: change.commit };
@@ -126,8 +130,9 @@ async function handBack(run: Run, change: MainChange, pull: number): Promise<voi
   const { pull: original } = await readPull(actor.target, change.pr);
   const { author, issues } = original;
   const text = handBackComment(change, red, { pull, author, issues });
-  await commentOnce(actor.target, change.pr, text);
-  actor.context.log(`#${String(change.pr)} went back to its author`);
+  if (await commentOnce(actor.target, change.pr, text)) {
+    actor.context.log(`#${String(change.pr)} went back to its author`);
+  }
 }
 
 /** Writes down that the revert is on the main line and hands the change back to its author. */
@@ -176,11 +181,23 @@ async function mergeRevert(
   return settle(run, change, revert);
 }
 
-/** Whether `revert` is still on at the default branch's tip as it is now: the kill switch. */
-function stillOn({ bench, branch }: Run): boolean {
-  checkoutTip(bench, branch);
+/**
+ * Decides again on the default branch as it is now: the checks took minutes, and somebody can have pulled
+ * the kill switch, changed the policy, reverted, fixed forward or built on the change. The reasons
+ * against the revert; none when it is still right.
+ */
+async function against(run: Run, change: MainChange): Promise<readonly string[]> {
+  const bench = { ...run.bench, tip: checkoutTip(run.bench, run.branch) };
   requireCommittedRules({ cwd: bench.dir, env: bench.env });
-  return automation(readAutomations(bench.dir), "revert").state === "on";
+  if (automation(readAutomations(bench.dir), "revert").state !== "on") {
+    return ["revert was switched off while the checks of the revert ran"];
+  }
+  const { policy } = readFactoryPolicy(bench.dir);
+  const { decision } = await decisionOf({ ...run, bench, policy });
+  if (decision.action === "revert" && decision.change.commit === change.commit) return [];
+  const reasons = decision.action === "human" ? decision.reasons : [];
+  const why = decision.action === "none" ? decision.why : "it is not the change to revert any more";
+  return (reasons.length > 0 ? reasons : [why]).map((one) => `while its checks ran: ${one}`);
 }
 
 /** Waits for the checks of the open revert and merges it, unless somebody did or nobody may. */
@@ -193,9 +210,8 @@ async function bringIn(
   const now = await waitForChecks(run, revert);
   if ("stop" in now) return stopped(run, change, now.stop);
   if ("merged" in now) return settle(run, change, revert);
-  if (!stillOn(run)) {
-    return stopped(run, change, "revert was switched off while the checks of the revert ran");
-  }
+  const reasons = await against(run, change);
+  if (reasons.length > 0) return stopped(run, change, reasons.join("; "));
   return mergeRevert(run, change, revert, title);
 }
 
@@ -230,41 +246,82 @@ async function revertChange(run: Run, change: MainChange, subject: string): Prom
 }
 
 /** Records the measured result on the commit: the next run looks for the last green one. */
-async function recordState({ actor, options, measured, red }: Run): Promise<void> {
+async function recordState({ actor, options, recorded, red }: Run): Promise<void> {
   if (options.dryRun === true) return;
   const { api, path } = actor.target;
   const url = red.logUrl === null ? {} : { target_url: red.logUrl };
-  const body = { ...mainLineStatus(measured.verdict), ...url };
+  const body = { ...mainLineStatus(recorded), ...url };
   await api.post(api.url(`${path}/statuses/${options.commit}`), body, () => true);
 }
 
-async function decide(run: Run): Promise<number> {
-  const { actor, policy, options, measured, bench } = run;
-  const { context } = actor;
-  await recordState(run);
-  const landed = landedChanges(bench);
-  const decision: RevertDecision = revertDecision({
-    commit: options.commit,
-    verdict: measured.verdict,
+/** The decision on the default branch as `run.bench` holds it, with the changes it looked at. */
+async function decisionOf(run: Run): Promise<{ decision: RevertDecision; landed: Landed[] }> {
+  const landed = landedChanges(run.bench);
+  const decision = revertDecision({
+    commit: run.options.commit,
+    verdict: run.measured.verdict,
     changes: await withStates(run, landed),
-    policy,
-    now: context.now(),
+    policy: run.policy,
+    now: run.actor.context.now(),
   });
+  return { decision, landed };
+}
+
+/** Whether the pull request `change` names was merged as it: a subject alone proves nothing. */
+async function isFromPull({ actor }: Run, change: MainChange): Promise<boolean> {
+  if (change.pr === null) return true;
+  return (await readPull(actor.target, change.pr)).pull.mergeCommit === change.commit;
+}
+
+/**
+ * Tells the author when an earlier run reverted the change and was cut off before it did; nothing when
+ * they know, or when a person reverted it.
+ */
+async function handBackLate(
+  run: Run,
+  change: MainChange,
+  landed: readonly Landed[],
+): Promise<number> {
+  const by = landed.find(({ commit }) => commit === change.revertedBy)?.pr ?? null;
+  if (by === null || run.options.dryRun === true) return 0;
+  const { pull } = await readPull(run.actor.target, by);
+  if (pull.headRef !== revertBranch(change.commit)) return 0;
+  Object.assign(run.progress, { change, reverted: true });
+  await handBack(run, change, by);
+  return 0;
+}
+
+async function decide(run: Run): Promise<number> {
+  const { context } = run.actor;
+  await recordState(run);
+  const { decision, landed } = await decisionOf(run);
   if (decision.action === "none") {
     context.log(`nothing to revert: ${decision.why}`);
-    return 0;
+    return decision.undone === undefined ? 0 : handBackLate(run, decision.undone, landed);
   }
   if (decision.action === "human") return handOver(run, decision);
   const { change } = decision;
-  if (change.pr !== null) {
-    const { pull } = await readPull(actor.target, change.pr);
-    if (pull.mergeCommit !== change.commit) {
-      const reasons = [`its subject names #${String(change.pr)}, which was not merged as it`];
-      return handOver(run, { reasons, candidates: [change] });
-    }
+  if (!(await isFromPull(run, change))) {
+    const reasons = [`its subject names #${String(change.pr)}, which was not merged as it`];
+    return handOver(run, { reasons, candidates: [change] });
   }
   const subject = landed.find(({ commit }) => commit === change.commit)?.subject ?? change.commit;
   return revertChange(run, change, subject);
+}
+
+/**
+ * `found` with the verdict of all runs of its commit, this one included. A run that measured nothing
+ * reverts nothing: on a commit that was red it goes to a person.
+ */
+async function together(found: Case): Promise<Case> {
+  const { actor, measured, options } = found;
+  const recorded = combinedVerdict(await stateOf(actor.target, options.commit), measured.verdict);
+  const blind = measured.verdict === "unmeasured" && recorded === "red";
+  const verdict = blind ? measured.verdict : recorded;
+  if (verdict !== measured.verdict) {
+    actor.context.log(`this run: ${measured.verdict}; with the runs before it: ${verdict}`);
+  }
+  return { ...found, recorded, measured: { ...measured, verdict } };
 }
 
 /** Reads the rules from the default branch's own tip, then decides; `null` when `revert` is off there. */
@@ -293,8 +350,9 @@ export async function runRevert(options: RevertOptions, context: FactoryContext)
   const { api, path, repo } = actor.target;
   const red = { commit: options.commit, failed: measured.failed, logUrl: logUrl(repo, context) };
   const progress = { change: null, branch: null, pull: null, reverted: false };
-  const found: Case = { actor, options, measured, red, progress };
+  let found: Case = { actor, options, measured, recorded: measured.verdict, red, progress };
   try {
+    found = await together(found);
     const { value: branch } = await api.get(api.url(path), parseDefaultBranch);
     const code = await byMergedRules(found, branch);
     if (code === null) context.log("revert is not on at the default branch: nothing was done");

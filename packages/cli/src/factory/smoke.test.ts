@@ -41,7 +41,7 @@ describe("smoke results", () => {
   it("hold both runs of a red step, one run of a green one, and when it first was red", async () => {
     const run = small();
     const steps = [
-      step(run, "gate:exec", 5, [true]),
+      step(run, "gate:test", 5, [true]),
       step(run, "drive:cart", 5, [false, true]),
       step(run, "drive:pay", 5, [false, false]),
     ];
@@ -53,7 +53,7 @@ describe("smoke results", () => {
       commit: run.github.tip,
       redSince: "2026-12-22T10:00:10.000Z",
       steps: [
-        { id: "gate:exec", runs: ["pass"] },
+        { id: "gate:test", runs: ["pass"] },
         { id: "drive:cart", runs: ["fail", "pass"] },
         { id: "drive:pay", runs: ["fail", "fail"] },
       ],
@@ -70,7 +70,7 @@ describe("smoke results", () => {
   it("call a step the time limit ended not measured, never red, and start no later one", async () => {
     const run = small();
     const steps = [
-      step(run, "gate:exec", 20, [true]),
+      step(run, "gate:test", 20, [true]),
       step(run, "drive:cart", 10, [false]),
       step(run, "drive:pay", 10, [true]),
     ];
@@ -90,8 +90,25 @@ describe("smoke results", () => {
       const checks = [{ id: "test", phase: "exec", run: command }];
       writeFileSync(join(run.cwd, ".aletha/gate.json"), JSON.stringify({ schema: 1, checks }));
       const { code, written } = await smoke(run, undefined);
-      expect([code, written?.steps]).toEqual([1, [{ id: "gate:exec", runs: ["unmeasured"] }]]);
+      expect([code, written?.steps]).toEqual([1, [{ id: "gate:test", runs: ["unmeasured"] }]]);
     }
+  });
+
+  it("call two checks that failed once each a flake: red is the same check twice", async () => {
+    const run = small();
+    const flip = (name: string, failsOn: number) =>
+      `n=$(cat ${name}.n 2>/dev/null || echo 0); n=$((n+1)); echo $n > ${name}.n; test $n -ne ${String(failsOn)}`;
+    const checks = [
+      { id: "one", phase: "exec", run: flip("one", 1) },
+      { id: "two", phase: "exec", run: flip("two", 1) },
+    ];
+    writeFileSync(join(run.cwd, ".aletha/gate.json"), JSON.stringify({ schema: 1, checks }));
+    const { code, written } = await smoke(run, undefined);
+    expect(code).toBe(0);
+    expect(written?.steps).toEqual([
+      { id: "gate:one", runs: ["fail", "pass"] },
+      { id: "gate:two", runs: ["fail", "pass"] },
+    ]);
   });
 
   it("say what is missing: without a gate and a verified feature nothing is measured", async () => {
@@ -117,7 +134,7 @@ describe("refuses a result file", () => {
     run: "local",
     commit,
     redSince: "2026-12-22T09:58:00.000Z",
-    steps: [{ id: "gate:exec", runs: ["fail", "fail"] }],
+    steps: [{ id: "gate:test", runs: ["fail", "fail"] }],
   });
 
   async function judged(change: object | string, link = false) {

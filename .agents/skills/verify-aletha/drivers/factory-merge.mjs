@@ -11,7 +11,7 @@ import {
   writeFactorySnapshot,
 } from "../../../../fixtures/factory/repo.ts";
 import { serveGithub } from "../../../../fixtures/factory/server.ts";
-import { BIN, ENV, makeTempDir } from "../scripts/drive.mjs";
+import { BIN, DriveFailure, ENV, makeTempDir } from "../scripts/drive.mjs";
 
 export const fixtures = ["factory/github-stub.ts", "factory/repo.ts", "factory/server.ts"];
 
@@ -31,7 +31,7 @@ export default async function drive() {
     stubPull(8, { files: [{ filename: "src/auth/login.ts" }], threads: [false] }),
     stubPull(9, { mergeState: "BLOCKED" }),
   );
-  const stub = await serveGithub(github, BIN, ENV);
+  const stub = await serveGithub(github, { bin: BIN, env: ENV, Failure: DriveFailure });
   const reasons =
     "wait #8: never automatic (auth): src/auth/login.ts; 1 review thread(s) are open\n";
   try {

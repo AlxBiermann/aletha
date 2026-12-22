@@ -20,10 +20,11 @@ status: verified
 - The issue names the trigger with value and threshold, the reverted changes, the runs that were green only on a second try, and the way back. An open one is updated, never doubled; a run that finds the same changes nothing.
 - While the issue is open `factory merge` merges nothing. When the numbers are good again the issue gets one comment with the proposal; a person switches auto-merge on again by closing it. The policy is never written.
 - Each disarming and the issue have their line in the audit log after them. The issue names what GitHub did not disarm, and is opened also when the log cannot be written.
+- While the issue is open every run disarms what somebody armed since, also with good numbers and without a snapshot.
 - It refuses a checkout that is not on the default branch. When GitHub does not say so, it still switches off and is exit 1.
 - Exit 1 when the level could not be judged (no snapshot, one older than two days, another repository's), a pull request stayed armed or a line is missing. A demotion by itself is exit 0.
 
-The watch between its runs; `packages/cli/src/factory/state-maps.test.ts` replays every edge against the code:
+The watch between its runs, with one pull request a person armed before each; `packages/cli/src/factory/state-maps.test.ts` replays every edge against the code:
 
 ```aletha-states
 {
@@ -35,20 +36,21 @@ The watch between its runs; `packages/cli/src/factory/state-maps.test.ts` replay
     { "from": "quiet", "event": "demoted", "to": "off", "outcome": "disarm-and-tell" },
     { "from": "quiet", "event": "good", "to": "quiet", "outcome": "nothing" },
     { "from": "quiet", "event": "unjudged", "to": "quiet", "outcome": "red-run" },
-    { "from": "quiet", "event": "person-closes", "to": "quiet", "outcome": "no-issue" },
-    { "from": "off", "event": "demoted", "to": "off", "outcome": "same-issue" },
-    { "from": "off", "event": "good", "to": "recovered", "outcome": "say-it-is-gone" },
-    { "from": "off", "event": "unjudged", "to": "off", "outcome": "red-run" },
+    { "from": "quiet", "event": "person-closes", "to": "quiet", "outcome": "nothing" },
+    { "from": "off", "event": "demoted", "to": "off", "outcome": "disarm" },
+    { "from": "off", "event": "good", "to": "recovered", "outcome": "disarm-and-say-it-is-gone" },
+    { "from": "off", "event": "unjudged", "to": "off", "outcome": "disarm-and-red-run" },
     { "from": "off", "event": "person-closes", "to": "quiet", "outcome": "merges-again" },
     { "from": "recovered", "event": "demoted", "to": "off", "outcome": "disarm-and-tell" },
-    { "from": "recovered", "event": "good", "to": "recovered", "outcome": "nothing" },
-    { "from": "recovered", "event": "unjudged", "to": "recovered", "outcome": "red-run" },
+    { "from": "recovered", "event": "good", "to": "recovered", "outcome": "disarm" },
+    { "from": "recovered", "event": "unjudged", "to": "recovered", "outcome": "disarm-and-red-run" },
     { "from": "recovered", "event": "person-closes", "to": "quiet", "outcome": "merges-again" }
   ],
   "rules": [
-    { "name": "a-demotion-is-new-to-a-person-once", "event": "demoted", "outcome": "same-issue", "from": ["off"] },
-    { "name": "a-recovery-is-said-once", "event": "good", "outcome": "say-it-is-gone", "from": ["off"] },
-    { "name": "an-unjudged-level-is-never-good", "event": "unjudged", "outcome": "nothing", "from": [] }
+    { "name": "an-open-issue-leaves-nothing-armed", "event": "good", "outcome": "nothing", "from": ["quiet"] },
+    { "name": "nor-when-the-level-is-not-judged", "event": "unjudged", "outcome": "red-run", "from": ["quiet"] },
+    { "name": "a-recovery-is-said-once", "event": "good", "outcome": "disarm-and-say-it-is-gone", "from": ["off"] },
+    { "name": "only-a-person-lets-it-merge-again", "event": "good", "outcome": "merges-again", "from": [] }
   ]
 }
 ```

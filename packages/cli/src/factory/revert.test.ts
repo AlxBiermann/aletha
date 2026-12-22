@@ -1,4 +1,6 @@
 import { auditText, changeRows, parseAuditLog } from "@aletha/core";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { readFirstParentLog } from "../metrics/index.ts";
 import { factoryMainLine, factoryRepo, factoryScene, githubStub } from "../testing/index.ts";
@@ -76,7 +78,7 @@ describe("reverts one change", () => {
     measured(run, run.commit, ["pass"]);
     expect(await revert(run)).toBe(0);
     const [status] = run.github.statuses.get(run.commit) ?? [];
-    expect(status).toEqual({ context: "aletha/main-line", state: "success" });
+    expect(status).toMatchObject({ context: "aletha/main-line", state: "success" });
     expect([run.github.writes, run.github.log()]).toEqual([[], []]);
   });
 
@@ -119,12 +121,12 @@ describe("reverts one change", () => {
 
 describe("somebody else on the revert", () => {
   /** The revert's pull request waits; `then` happens during the second look at it. */
-  function waiting(then: (run: MainLine) => void, change = {}): MainLine {
-    const run = mainLine();
+  function waiting(then: (run: MainLine) => void, files?: Record<string, string>): MainLine {
+    const run = mainLine(files);
     measured(run, run.commit);
     const { github } = run;
     github.faults.set("POST pulls", () => {
-      const waits = { mergeState: "BLOCKED", checks: [], ...change };
+      const waits = { mergeState: "BLOCKED", checks: [] };
       github.add(stubPull(77, { headRef: branch(run), ...waits }));
       return { status: 201, json: { number: 77 } };
     });
@@ -195,6 +197,196 @@ describe("somebody else on the revert", () => {
     expect(run.github.writes.filter((write) => write.startsWith("merge"))).toEqual([]);
     expect(run.github.issues[0]?.body).toContain(why);
     expect(run.github.issues[0]?.body).toContain("look at the revert #77");
+  });
+});
+
+describe("decides again before it merges", () => {
+  /** A revert that waits once; `then` lands something meanwhile, and the checks turn green. */
+  function meanwhile(then: (run: MainLine) => void): MainLine {
+    const run = mainLine();
+    measured(run, run.commit);
+    run.github.faults.set("POST pulls", () => {
+      const waits = { mergeState: "BLOCKED", checks: [] };
+      run.github.add(stubPull(77, { headRef: branch(run), ...waits }));
+      return { status: 201, json: { number: 77 } };
+    });
+    const { wait } = run.context;
+    let looks = 0;
+    run.context.wait = (ms) => {
+      looks += 1;
+      if (looks === 1) {
+        then(run);
+        Object.assign(run.github.pull(77), { mergeState: "CLEAN", checks: greenChecks() });
+      }
+      return wait(ms);
+    };
+    return run;
+  }
+  const policyWith = (more: string) => ({
+    ...factoryRepo.factoryPolicy,
+    protectedPaths: [...factoryRepo.factoryPolicy.protectedPaths, more],
+  });
+
+  it.each<[string, (run: MainLine) => void, string]>([
+    [
+      "a later change of the same file",
+      (run) => {
+        run.land("Fix it forward (#32)", { "src/part-1.ts": "fixed\n" });
+      },
+      "changed the same files later",
+    ],
+    [
+      "a commit that is green again",
+      (run) => {
+        const fix = run.land("Fix it elsewhere (#32)", { "src/part-3.ts": "fixed\n" });
+        run.github.statuses.set(fix, [{ context: "aletha/main-line", state: "success" }]);
+      },
+      "the main line is green again",
+    ],
+    [
+      "a person's own revert",
+      (run) => {
+        const message = `Revert it (#33)\n\nThis reverts commit ${run.commit}.`;
+        run.land(message, { "src/part-1.ts": "export const part = 1;\n" });
+      },
+      "it was already reverted by",
+    ],
+    [
+      "a policy that protects the path",
+      (run) => {
+        const text = JSON.stringify(policyWith("src/part-1.ts"));
+        run.land("Protect it (#34)", { ".aletha/policy.json": text });
+      },
+      "it touches a protected path",
+    ],
+  ])("not after %s landed while its checks ran", async (_name, then, why) => {
+    const run = meanwhile(then);
+    expect(await revert(run)).toBe(1);
+    expect(run.github.pull(77).state).toBe("OPEN");
+    expect(run.github.issues[0]?.body).toContain("while its checks ran: ");
+    expect(run.github.issues[0]?.body).toContain(why);
+    expect(run.github.issues[0]?.body).toContain("look at the revert #77");
+  });
+
+  it("but after an unrelated change it still merges", async () => {
+    const run = meanwhile((made) => {
+      made.land("Something else (#35)", { "src/part-3.ts": "export const part = 33;\n" });
+    });
+    expect(await revert(run)).toBe(0);
+    expect(run.github.pull(77).state).toBe("MERGED");
+  });
+});
+
+describe("the runs of one commit", () => {
+  const results = (run: MainLine) => run.github.statuses.get(run.commit)?.[0]?.description;
+
+  it("green, then red twice: a flake for a person, not a revert", async () => {
+    const run = mainLine();
+    measured(run, run.commit, ["pass"]);
+    expect(await revert(run)).toBe(0);
+    measured(run, run.commit);
+    expect(await revert(run)).toBe(1);
+    expect(run.git(run.remote, "branch", "--list", "aletha/*")).toBe("");
+    expect(run.github.issues[0]?.body).toContain("it failed and passed on the same commit");
+    expect(results(run)).toBe("failed and passed on the same commit");
+  });
+
+  it("green, then cut off: it stays green and nobody is asked", async () => {
+    const run = mainLine();
+    measured(run, run.commit, ["pass"]);
+    await revert(run);
+    measured(run, run.commit, ["unmeasured"]);
+    expect(await revert(run)).toBe(0);
+    expect([results(run), run.github.issues]).toEqual([
+      "the tests and the verified features pass",
+      [],
+    ]);
+  });
+});
+
+describe("a run that measured nothing", () => {
+  it("reverts nothing on the word of an earlier red one, and leaves that recorded", async () => {
+    const run = mainLine();
+    run.github.statuses.set(run.commit, [{ context: "aletha/main-line", state: "failure" }]);
+    measured(run, run.commit, ["unmeasured"]);
+    expect(await revert(run)).toBe(1);
+    expect(run.github.log().filter((line) => line.startsWith("revert revert"))).toEqual([]);
+    expect(run.github.statuses.get(run.commit)?.[0]?.state).toBe("failure");
+    expect(run.github.issues[0]?.body).toContain("the commit was not measured");
+  });
+});
+
+describe("a later red commit", () => {
+  const STEPS = [
+    { id: "drive:cart", runs: ["pass"] },
+    { id: "drive:search", runs: ["fail", "fail"] },
+  ];
+  /** A fix for the red change lands and breaks another feature. */
+  function fixedForward(run: MainLine): string {
+    const commit = run.land("Fix the cart, break the search (#33)", { "src/part-3.ts": "x\n" });
+    run.github.add(stubPull(33, { state: "MERGED", mergeCommit: commit }));
+    const redSince = "2026-12-22T09:58:00.000Z";
+    const result = { schema: 1, run: "local", commit, redSince, steps: STEPS };
+    writeFileSync(join(run.cwd, RESULT), JSON.stringify(result));
+    return commit;
+  }
+
+  it.each<[string, string]>([
+    ["before the first one was taken up", "query"],
+    ["after its revert went to a person", "PUT pulls/901/merge"],
+  ])("%s: nothing is reverted, the issue names it and its step", async (_name, broken) => {
+    const run = mainLine();
+    measured(run, run.commit);
+    run.github.faults.set(broken, () => null);
+    expect(await revert(run)).toBe(1);
+    run.github.faults.clear();
+    const before = run.github.writes.length;
+    const commit = fixedForward(run);
+    expect(await revert(run, { commit })).toBe(1);
+    expect(run.github.writes.slice(before)).toEqual([expect.stringMatching(/^edit #90\d$/)]);
+    const body = run.github.issues[0]?.body ?? "";
+    expect(body).toContain(`The main line needs a person at ${commit}`);
+    expect(body).toContain("- `drive:search`");
+    expect(body).toContain("the main line was red before this change already");
+  });
+});
+
+describe("a run that was cut off", () => {
+  it("after the merge: the next run of the commit tells the author", async () => {
+    const run = mainLine();
+    measured(run, run.commit);
+    run.github.intercept = (name) => (/^(?:GET|POST) issues/.test(name) ? null : undefined);
+    expect(await revert(run)).toBe(1);
+    expect(run.github.comments.size).toBe(0);
+    run.github.intercept = () => undefined;
+    expect(await revert(run)).toBe(0);
+    expect(await revert(run)).toBe(0);
+    expect(run.github.comments.get(30)).toHaveLength(1);
+    expect(run.github.comments.get(30)?.[0]).toContain("reverted by #901");
+  });
+
+  it("after the push, with a flake of the commit in the issue: the branch is named once", async () => {
+    const run = mainLine();
+    const next = (id: string) => {
+      run.context.env.GITHUB_RUN_ID = id;
+      return revert(run);
+    };
+    // Another red commit's entry names this one as a candidate, but no branch.
+    const later = run.land("Later (#31)", { "src/part-2.ts": "export const part = 22;\n" });
+    measured(run, later);
+    expect(await revert(run, { commit: later })).toBe(1);
+    expect(run.github.issues[0]?.body).toContain(run.commit);
+    run.github.statuses.delete(later);
+    measured(run, run.commit);
+    run.github.intercept = (name) => (/^(?:POST pulls|PATCH issues)/.test(name) ? null : undefined);
+    expect(await next("4711")).toBe(1);
+    expect(run.github.issues[0]?.body).not.toContain(branch(run));
+    run.github.intercept = () => undefined;
+    expect(await next("4712")).toBe(1);
+    const told = run.github.issues[0]?.body;
+    expect(told).toContain(branch(run));
+    expect(await next("4713")).toBe(1);
+    expect(run.github.issues[0]?.body).toBe(told);
   });
 });
 

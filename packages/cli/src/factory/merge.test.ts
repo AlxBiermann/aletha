@@ -330,6 +330,15 @@ describe("merges nothing", () => {
 });
 
 describe("leaves alone", () => {
+  it("the revert of the factory: after a green fix, or with the revert switched off", async () => {
+    const run = scene();
+    const headRef = "aletha/revert-1234567";
+    run.github.add(stubPull(7, { headRef, title: 'Revert "Break it" (#30)' }), stubPull(8));
+    expect(await merge(run)).toBe(0);
+    expect(run.github.writes).toEqual(["merge #8 squash"]);
+    expect(run.out[0]).toContain("wait #7: only `factory revert`");
+  });
+
   it("what a person armed: it merges when it may, and else says why not", async () => {
     const run = scene();
     const armed = { armed: true };

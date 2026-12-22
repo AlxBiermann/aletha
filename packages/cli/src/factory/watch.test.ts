@@ -135,6 +135,39 @@ describe("while GitHub does not say where the checkout stands", () => {
   });
 });
 
+describe("while its issue is open", () => {
+  const issue = { number: 41, title: "x", labels: ["aletha-demotion"] };
+  const open = (body: string) => ({ ...issue, body, bot: true, association: "NONE" });
+
+  it.each<[string, Parameters<typeof scene>[0], number]>([
+    ["good numbers", {}, 0],
+    ["no snapshot", { snapshot: null }, 1],
+    [
+      "auto-merge off in the policy",
+      {
+        policy: { ...factoryPolicy, autoMerge: { enabled: false, mode: "poll", method: "squash" } },
+      },
+      0,
+    ],
+  ])("disarms what somebody armed since, in every run: %s", async (_name, options, code) => {
+    const run = scene(options);
+    run.github.issues.push(open("<!-- aletha:demotion off -->\nx\n"));
+    for (const number of [7, 9]) {
+      run.github.add(stubPull(number, armed));
+      expect(await watch(run)).toBe(code);
+      expect(run.github.pull(number).armed).toBe(false);
+    }
+  });
+
+  it("says that the cause is gone also in a body somebody edited in the browser", async () => {
+    const run = scene();
+    run.github.issues.push(open("<!-- aletha:demotion off -->\r\nmy note\r\n"));
+    expect(await watch(run)).toBe(0);
+    expect(run.github.comments.get(41)).toHaveLength(1);
+    expect(run.github.issues[0]?.body).toContain("my note");
+  });
+});
+
 describe("stays quiet", () => {
   it("after it said that the cause is gone, also when only half of that arrived", async () => {
     for (const call of ["PATCH issues/41", "POST issues/41/comments"]) {

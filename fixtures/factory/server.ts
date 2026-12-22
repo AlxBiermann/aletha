@@ -26,7 +26,10 @@ const actionsEnv = (url: string, repo: string) => ({
 });
 
 /** Starts the server; `run` prints a step's transcript and throws when it is not as expected. */
-export async function serveGithub(github: GithubStub, bin: string, env: NodeJS.ProcessEnv) {
+export async function serveGithub(
+  github: GithubStub,
+  { bin, env, Failure }: { bin: string; env: NodeJS.ProcessEnv; Failure: typeof Error },
+) {
   const foreign: string[] = [];
   const server = createServer((request, response) => {
     let text = "";
@@ -59,7 +62,7 @@ export async function serveGithub(github: GithubStub, bin: string, env: NodeJS.P
     if (code !== exit) problems.push(`exit ${String(code)}, not ${String(exit)}`);
     if (out.includes(TOKEN)) problems.push("the output holds the token");
     if (foreign.length > 0) problems.push(`requests without the token: ${foreign.join(", ")}`);
-    if (problems.length > 0) throw new Error(`${label}: ${problems.join("; ")}`);
+    if (problems.length > 0) throw new Failure(`${label}: ${problems.join("; ")}`);
     console.log("ok\n");
     return out;
   };
@@ -76,7 +79,7 @@ export async function serveGithub(github: GithubStub, bin: string, env: NodeJS.P
       [github.writes, github.log()],
       [writes, log],
     ].map((both) => JSON.stringify(both));
-    if (got !== want) throw new Error(`expected ${String(want)}, got ${String(got)}`);
+    if (got !== want) throw new Failure(`expected ${String(want)}, got ${String(got)}`);
   };
   const stop = () => {
     server.closeAllConnections();

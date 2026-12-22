@@ -63,7 +63,7 @@ function mainLine() {
 
 export default async function drive() {
   const { cwd, github, land } = mainLine();
-  const stub = await serveGithub(github, BIN, ENV);
+  const stub = await serveGithub(github, { bin: BIN, env: ENV, Failure: DriveFailure });
   const revert = (commit, ...more) => [
     ...["factory", "revert", "--commit", commit, "--results", RESULT],
     ...more,
