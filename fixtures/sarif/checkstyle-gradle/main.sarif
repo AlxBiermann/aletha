@@ -1,0 +1,59 @@
+{
+  "$schema": "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "downloadUri": "https://github.com/checkstyle/checkstyle/releases/",
+          "fullName": "Checkstyle",
+          "informationUri": "https://checkstyle.org/",
+          "language": "en",
+          "name": "Checkstyle",
+          "organization": "Checkstyle",
+          "rules": [
+            {
+              "id": "com.puppycrawl.tools.checkstyle.checks.sizes.ParameterNumberCheck",
+              "messageStrings": {
+                "maxParam": {
+                  "text": "More than {0,number,integer} parameters (found {1,number,integer})."
+                }
+              },
+              "shortDescription": {
+                "text": "ParameterNumber"
+              },
+              "fullDescription": {
+                "text": "<div>\n Checks the number of parameters of a method or constructor.\n <\/div>"
+              }
+            }
+          ],
+          "semanticVersion": "12.3.1",
+          "version": "12.3.1"
+        }
+      },
+      "results": [
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:/private/tmp/aletha-1198/checkstyle/main/src/main/java/Main.java"
+                },
+                "region": {
+                  "startColumn": 19,
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "id": "maxParam",
+            "text": "Konstruktor\/Methode hat 5 Parameter (Obergrenze ist 4)."
+          },
+          "ruleId": "com.puppycrawl.tools.checkstyle.checks.sizes.ParameterNumberCheck"
+        }
+      ]
+    }
+  ]
+}

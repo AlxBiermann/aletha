@@ -1,0 +1,170 @@
+[DEBUG] Configuring mojo execution 'org.apache.maven.plugins:maven-compiler-plugin:3.15.0:compile:default-compile' with basic configurator -->
+[DEBUG]   (f) compileSourceRoots = [/private/tmp/aletha-1198/sb/app/src/main/java]
+[DEBUG]   (f) failOnError = true
+[DEBUG]   (f) outputDirectory = /private/tmp/aletha-1198/sb/app/target/classes
+[DEBUG]   (f) project = MavenProject: example:app:1 @ /private/tmp/aletha-1198/sb/app/pom.xml
+[DEBUG] -- end configuration --
+[DEBUG] Configuring mojo execution 'org.codehaus.mojo:build-helper-maven-plugin:3.9.0:add-source:default-cli' with basic configurator -->
+[DEBUG]   (f) project = MavenProject: example:app:1 @ /private/tmp/aletha-1198/sb/app/pom.xml
+[DEBUG]   (f) sources = [/private/tmp/aletha-1198/sb/app/src/main/java]
+[DEBUG] -- end configuration --
+[DEBUG] Configuring mojo execution 'com.github.spotbugs:spotbugs-maven-plugin:4.10.5.0:spotbugs:default-cli' with basic configurator -->
+[DEBUG]   (s) addSourceDirs = true
+[DEBUG]   (s) classFilesDirectory = /private/tmp/aletha-1198/sb/app/target/classes
+[DEBUG]   (s) debug = false
+[DEBUG]   (s) effort = Default
+[DEBUG]   (s) excludeBugsFiles = []
+[DEBUG]   (s) excludeFilterFiles = []
+[DEBUG]   (s) failOnError = true
+[DEBUG]   (s) htmlOutput = false
+[DEBUG]   (s) includeFilterFiles = []
+[DEBUG]   (s) includeTests = false
+[DEBUG]   (f) locale = default
+[DEBUG]   (s) maxHeap = 512
+[DEBUG]   (s) nested = false
+[DEBUG]   (s) noClassOk = false
+[DEBUG]   (f) outputDirectory = /private/tmp/aletha-1198/sb/app/target/reports
+[DEBUG]   (f) project = MavenProject: example:app:1 @ /private/tmp/aletha-1198/sb/app/pom.xml
+[DEBUG]   (s) relaxed = false
+[DEBUG]   (s) sarifFullPath = false
+[DEBUG]   (s) sarifOutput = true
+[DEBUG]   (s) sarifOutputDirectory = /private/tmp/aletha-1198/sb/.aletha/.cache/ratchet-spotbugs
+[DEBUG]   (s) sarifOutputFilename = spotbugs-example@app@1.sarif
+[DEBUG]   (s) skip = false
+[DEBUG]   (s) skipEmptyReport = false
+[DEBUG]   (s) spotbugsXmlOutputDirectory = /private/tmp/aletha-1198/sb/app/target
+[DEBUG]   (s) spotbugsXmlOutputFilename = spotbugsXml.xml
+[DEBUG]   (s) systemPropertyVariables = {}
+[DEBUG]   (s) testClassFilesDirectory = /private/tmp/aletha-1198/sb/app/target/test-classes
+[DEBUG]   (s) threshold = Default
+[DEBUG]   (s) timeout = 600000
+[DEBUG]   (s) trace = false
+[DEBUG]   (s) xmlOutput = false
+[DEBUG]   (s) xmlOutputDirectory = /private/tmp/aletha-1198/sb/app/target
+[DEBUG] -- end configuration --
+[DEBUG] Configuring mojo execution 'org.apache.maven.plugins:maven-compiler-plugin:3.15.0:compile:default-compile' with basic configurator -->
+[DEBUG]   (f) compileSourceRoots = [/private/tmp/aletha-1198/sb/lib/src/main/java]
+[DEBUG]   (f) failOnError = true
+[DEBUG]   (f) outputDirectory = /private/tmp/aletha-1198/sb/lib/target/classes
+[DEBUG]   (f) project = MavenProject: example:lib:1 @ /private/tmp/aletha-1198/sb/lib/pom.xml
+[DEBUG] -- end configuration --
+[DEBUG] Configuring mojo execution 'org.codehaus.mojo:build-helper-maven-plugin:3.9.0:add-source:default-cli' with basic configurator -->
+[DEBUG]   (f) project = MavenProject: example:lib:1 @ /private/tmp/aletha-1198/sb/lib/pom.xml
+[DEBUG]   (f) sources = [/private/tmp/aletha-1198/sb/lib/src/main/java]
+[DEBUG] -- end configuration --
+[DEBUG] Configuring mojo execution 'com.github.spotbugs:spotbugs-maven-plugin:4.10.5.0:spotbugs:default-cli' with basic configurator -->
+[DEBUG]   (s) addSourceDirs = true
+[DEBUG]   (s) classFilesDirectory = /private/tmp/aletha-1198/sb/lib/target/classes
+[DEBUG]   (s) debug = false
+[DEBUG]   (s) effort = Default
+[DEBUG]   (s) excludeBugsFiles = []
+[DEBUG]   (s) excludeFilterFiles = []
+[DEBUG]   (s) failOnError = true
+[DEBUG]   (s) htmlOutput = false
+[DEBUG]   (s) includeFilterFiles = []
+[DEBUG]   (s) includeTests = false
+[DEBUG]   (f) locale = default
+[DEBUG]   (s) maxHeap = 512
+[DEBUG]   (s) nested = false
+[DEBUG]   (s) noClassOk = false
+[DEBUG]   (f) outputDirectory = /private/tmp/aletha-1198/sb/lib/target/reports
+[DEBUG]   (f) project = MavenProject: example:lib:1 @ /private/tmp/aletha-1198/sb/lib/pom.xml
+[DEBUG]   (s) relaxed = false
+[DEBUG]   (s) sarifFullPath = false
+[DEBUG]   (s) sarifOutput = true
+[DEBUG]   (s) sarifOutputDirectory = /private/tmp/aletha-1198/sb/.aletha/.cache/ratchet-spotbugs
+[DEBUG]   (s) sarifOutputFilename = spotbugs-example@lib@1.sarif
+[DEBUG]   (s) skip = false
+[DEBUG]   (s) skipEmptyReport = false
+[DEBUG]   (s) spotbugsXmlOutputDirectory = /private/tmp/aletha-1198/sb/lib/target
+[DEBUG]   (s) spotbugsXmlOutputFilename = spotbugsXml.xml
+[DEBUG]   (s) systemPropertyVariables = {}
+[DEBUG]   (s) testClassFilesDirectory = /private/tmp/aletha-1198/sb/lib/target/test-classes
+[DEBUG]   (s) threshold = Default
+[DEBUG]   (s) timeout = 600000
+[DEBUG]   (s) trace = false
+[DEBUG]   (s) xmlOutput = false
+[DEBUG]   (s) xmlOutputDirectory = /private/tmp/aletha-1198/sb/lib/target
+[DEBUG] -- end configuration --
+[DEBUG] Configuring mojo execution 'org.apache.maven.plugins:maven-compiler-plugin:3.15.0:compile:default-compile' with basic configurator -->
+[DEBUG]   (f) compileSourceRoots = [/private/tmp/aletha-1198/sb/tests/src/main/java]
+[DEBUG]   (f) failOnError = true
+[DEBUG]   (f) outputDirectory = /private/tmp/aletha-1198/sb/tests/target/classes
+[DEBUG]   (f) project = MavenProject: example:tests:1 @ /private/tmp/aletha-1198/sb/tests/pom.xml
+[DEBUG] -- end configuration --
+[DEBUG] Configuring mojo execution 'org.codehaus.mojo:build-helper-maven-plugin:3.9.0:add-source:default-cli' with basic configurator -->
+[DEBUG]   (f) project = MavenProject: example:tests:1 @ /private/tmp/aletha-1198/sb/tests/pom.xml
+[DEBUG]   (f) sources = [/private/tmp/aletha-1198/sb/tests/src/main/java]
+[DEBUG] -- end configuration --
+[DEBUG] Configuring mojo execution 'com.github.spotbugs:spotbugs-maven-plugin:4.10.5.0:spotbugs:default-cli' with basic configurator -->
+[DEBUG]   (s) addSourceDirs = true
+[DEBUG]   (s) classFilesDirectory = /private/tmp/aletha-1198/sb/tests/target/classes
+[DEBUG]   (s) debug = false
+[DEBUG]   (s) effort = Default
+[DEBUG]   (s) excludeBugsFiles = []
+[DEBUG]   (s) excludeFilterFiles = []
+[DEBUG]   (s) failOnError = true
+[DEBUG]   (s) htmlOutput = false
+[DEBUG]   (s) includeFilterFiles = []
+[DEBUG]   (s) includeTests = false
+[DEBUG]   (f) locale = default
+[DEBUG]   (s) maxHeap = 512
+[DEBUG]   (s) nested = false
+[DEBUG]   (s) noClassOk = false
+[DEBUG]   (f) outputDirectory = /private/tmp/aletha-1198/sb/tests/target/reports
+[DEBUG]   (f) project = MavenProject: example:tests:1 @ /private/tmp/aletha-1198/sb/tests/pom.xml
+[DEBUG]   (s) relaxed = false
+[DEBUG]   (s) sarifFullPath = false
+[DEBUG]   (s) sarifOutput = true
+[DEBUG]   (s) sarifOutputDirectory = /private/tmp/aletha-1198/sb/.aletha/.cache/ratchet-spotbugs
+[DEBUG]   (s) sarifOutputFilename = spotbugs-example@tests@1.sarif
+[DEBUG]   (s) skip = false
+[DEBUG]   (s) skipEmptyReport = false
+[DEBUG]   (s) spotbugsXmlOutputDirectory = /private/tmp/aletha-1198/sb/tests/target
+[DEBUG]   (s) spotbugsXmlOutputFilename = spotbugsXml.xml
+[DEBUG]   (s) systemPropertyVariables = {}
+[DEBUG]   (s) testClassFilesDirectory = /private/tmp/aletha-1198/sb/tests/target/test-classes
+[DEBUG]   (s) threshold = Default
+[DEBUG]   (s) timeout = 600000
+[DEBUG]   (s) trace = false
+[DEBUG]   (s) xmlOutput = false
+[DEBUG]   (s) xmlOutputDirectory = /private/tmp/aletha-1198/sb/tests/target
+[DEBUG] -- end configuration --
+[DEBUG] Configuring mojo execution 'org.codehaus.mojo:build-helper-maven-plugin:3.9.0:add-source:default-cli' with basic configurator -->
+[DEBUG]   (f) project = MavenProject: example:parent:1 @ /private/tmp/aletha-1198/sb/pom.xml
+[DEBUG]   (f) sources = [/private/tmp/aletha-1198/sb/src/main/java]
+[DEBUG] -- end configuration --
+[DEBUG] Configuring mojo execution 'com.github.spotbugs:spotbugs-maven-plugin:4.10.5.0:spotbugs:default-cli' with basic configurator -->
+[DEBUG]   (s) addSourceDirs = true
+[DEBUG]   (s) classFilesDirectory = /private/tmp/aletha-1198/sb/target/classes
+[DEBUG]   (s) debug = false
+[DEBUG]   (s) effort = Default
+[DEBUG]   (s) excludeBugsFiles = []
+[DEBUG]   (s) excludeFilterFiles = []
+[DEBUG]   (s) failOnError = true
+[DEBUG]   (s) htmlOutput = false
+[DEBUG]   (s) includeFilterFiles = []
+[DEBUG]   (s) includeTests = false
+[DEBUG]   (f) locale = default
+[DEBUG]   (s) maxHeap = 512
+[DEBUG]   (s) nested = false
+[DEBUG]   (s) noClassOk = false
+[DEBUG]   (f) outputDirectory = /private/tmp/aletha-1198/sb/target/reports
+[DEBUG]   (f) project = MavenProject: example:parent:1 @ /private/tmp/aletha-1198/sb/pom.xml
+[DEBUG]   (s) relaxed = false
+[DEBUG]   (s) sarifFullPath = false
+[DEBUG]   (s) sarifOutput = true
+[DEBUG]   (s) sarifOutputDirectory = /private/tmp/aletha-1198/sb/.aletha/.cache/ratchet-spotbugs
+[DEBUG]   (s) sarifOutputFilename = spotbugs-example@parent@1.sarif
+[DEBUG]   (s) skip = false
+[DEBUG]   (s) skipEmptyReport = false
+[DEBUG]   (s) spotbugsXmlOutputDirectory = /private/tmp/aletha-1198/sb/target
+[DEBUG]   (s) spotbugsXmlOutputFilename = spotbugsXml.xml
+[DEBUG]   (s) systemPropertyVariables = {}
+[DEBUG]   (s) testClassFilesDirectory = /private/tmp/aletha-1198/sb/target/test-classes
+[DEBUG]   (s) threshold = Default
+[DEBUG]   (s) timeout = 600000
+[DEBUG]   (s) trace = false
+[DEBUG]   (s) xmlOutput = false
+[DEBUG]   (s) xmlOutputDirectory = /private/tmp/aletha-1198/sb/target
+[DEBUG] -- end configuration --

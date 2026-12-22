@@ -59,6 +59,9 @@ importers:
       '@aletha/verify-next':
         specifier: workspace:*
         version: link:../verify-next
+      '@aletha/verify-spring':
+        specifier: workspace:*
+        version: link:../verify-spring
       commander:
         specifier: ^15.1.0
         version: 15.1.0
@@ -104,6 +107,12 @@ importers:
         version: link:../core
 
   packages/verify-next:
+    dependencies:
+      '@aletha/core':
+        specifier: workspace:*
+        version: link:../core
+
+  packages/verify-spring:
     dependencies:
       '@aletha/core':
         specifier: workspace:*
