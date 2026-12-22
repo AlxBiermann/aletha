@@ -26,7 +26,7 @@ status: verified
 - The same commit is never taken up twice: the audit log decides. A second call makes sure the issue names it. The issue gets one entry per event and keeps them all until it is closed. The policy and the automations file are those of the default branch's tip.
 - `--workflow-token`: the pull request was opened with `GITHUB_TOKEN`, whose checks GitHub holds back, so it goes to a person at once.
 
-One change of the main line, where `doubt` is a flake or an unmeasured commit; `works` and `fails` are the next call; `packages/cli/src/factory/state-maps.test.ts` replays every edge against the code:
+One change of the main line, where `doubt` is a flake or an unmeasured commit; `works` and `fails` are the next call; `packages/cli/src/factory/state-maps.test.ts` replays a failure in every state before the end, a doubt and repeated calls against the code:
 
 ```aletha-states
 {

@@ -28,7 +28,7 @@ status: verified
 - GitHub's no (403, 405, 409) is a `wait` and is not tried again. It never approves and never uses a bypass.
 - After every merge it starts `aletha-factory-revert.yml`, when that is installed and `revert` is on.
 
-What switches the merging off, for one qualifying `pull`; `packages/cli/src/factory/state-maps.test.ts` replays every edge against the code:
+What switches the merging off, for one qualifying `pull`; `packages/cli/src/factory/state-maps.test.ts` replays a `pull` in every state against the code:
 
 ```aletha-states
 {
