@@ -40,7 +40,15 @@ function history(since = "2026-12-01") {
             mergedBy: "bot",
             approvals:
               number === 15
-                ? [{ state: "APPROVED", submittedAt: "2026-12-14T10:00:00Z", kind: "diff" }]
+                ? [
+                    {
+                      state: "APPROVED",
+                      submittedAt: "2026-12-14T10:00:00Z",
+                      kind: "diff",
+                      mayWrite: true,
+                      onMergedHead: true,
+                    },
+                  ]
                 : [],
           },
         }),

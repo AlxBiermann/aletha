@@ -14,7 +14,8 @@ status: verified
 - `aletha cockpit sample [--on <date>] [--size <n>] [--window <days>] [--github <file>] [--ref <ref>]`
   prints the merged changes drawn for a second look: merged in the 7 whole days before `--on`,
   approved by nobody and not reviewed yet, in an order made by chance that is the same for everyone.
-  It writes nothing.
+  An approval counts only by an account that may write and for the merged head (#1259); a change
+  whose approval the snapshot says neither of is left out and counted as unknown. It writes nothing.
 - `aletha cockpit sample record <commit> --outcome ok|finding [--note "<sentence>"]` appends the
   outcome to `.aletha/samples.jsonl`. A finding needs a note and prints the `aletha correct add` line.
 - `--status` prints how many were drawn, reviewed and are open, and the share with a finding.
@@ -30,7 +31,8 @@ record each with the line the command prints. `.aletha/samples.jsonl` is committ
 ## Driving it with the CLI harness
 
 `node .agents/skills/verify-aletha/scripts/drive.mjs cockpit-sample` merges nine changes, one of them
-approved, and asserts: three drawn without the approved one, the same output twice, one `ok` and one
+approved and one approved by an account that may not write, and asserts: three of six drawn, which
+leaves out the approved one alone, the same output twice, one `ok` and one
 `finding` recorded, the three refusals with the file unchanged, and the status
 `3 drawn, 2 reviewed, 1 open; 1 of 2 with a finding (0.5000)`.
 

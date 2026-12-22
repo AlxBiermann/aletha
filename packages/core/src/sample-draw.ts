@@ -120,17 +120,25 @@ export interface Draw<C> {
 }
 
 /**
- * Whether a person approved `row` before its merge, by the pull requests of a `metrics fetch`
- * snapshot; an approval on the evidence counts as one. A direct push has no approval. Null when
- * the snapshot lacks the change's pull request or was written before approvals were fetched.
+ * Whether a person who may write approved the merged head of `row` before its merge, by the pull
+ * requests of a `metrics fetch` snapshot; an approval on the evidence counts as one. An approval by
+ * anyone else or of an older head does not: a second account of the author could give it. A direct
+ * push has no approval. Null when the snapshot lacks the change's pull request, was written before
+ * approvals were fetched, or does not say this of an approval that would decide.
  */
 export function approvedBefore(row: ChangeRow, pulls: readonly SnapshotPull[]): boolean | null {
   const pull = pullOfChange(pulls, row);
   if (pull === null) return row.pr === null ? false : null;
+  if (pull.review === undefined) return null;
   const merged = Date.parse(pull.mergedAt);
-  return (
-    pull.review?.approvals.some(({ submittedAt }) => Date.parse(submittedAt) <= merged) ?? null
-  );
+  const answers = pull.review.approvals
+    .filter(({ submittedAt }) => Date.parse(submittedAt) <= merged)
+    .map(({ mayWrite, onMergedHead }) => {
+      if (mayWrite === false || onMergedHead === false) return false;
+      return mayWrite === undefined || onMergedHead === undefined ? null : true;
+    });
+  if (answers.includes(true)) return true;
+  return answers.includes(null) ? null : false;
 }
 
 /** The first and the last day whose merges the draw of `on` holds. */

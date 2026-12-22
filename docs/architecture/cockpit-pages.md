@@ -100,11 +100,12 @@ rule; `cockpit queue`, the pages and the server's check before an approval all a
 draws merged changes for a second look (`packages/core/src/sample-draw.ts`, pure).
 
 - **Eligible:** first-parent commits merged in the `--window` (7) whole UTC days before `--on`
-  that no person approved before the merge, on the diff or on the evidence, and nobody had reviewed
-  before that day. The approvals come from the `metrics fetch` snapshot, which must cover the days;
-  a change it says nothing about is left out and counted. **Limit:** that snapshot holds approvals of
-  accounts without write access and of older heads too, and each takes a change out of the draw
-  (#1259).
+  that nobody who may write approved at the merged head before the merge, on the diff or on the
+  evidence, and nobody had reviewed before that day. The approvals come from the `metrics fetch`
+  snapshot, which must cover the days; a change it says nothing about is left out and counted. An
+  approval by an account without write access, or of an older head, does not take a change out
+  (#1259): a second account of the author could give it. A snapshot written before `metrics fetch`
+  stored both facts leaves such a change out as unknown; fetch it again.
 - **Draw:** ordered by sha256 of `<date>:<commit>`, so every change has the same chance and nobody
   picks. Only past days and outcomes from before `--on` count, so the list of a day never changes.
   [`orderPostMergeSample`](metrics.md#post-merge-sample-order-k-3) then orders the sample, which
