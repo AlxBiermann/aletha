@@ -388,13 +388,13 @@ module.exports = {
 exit 0
 
 ## the rendered file: a well-layered app passes
-$ depcruise --config /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-rDA3sU/dependency-cruiser.cjs --output-type err-long fixtures/depcruise-electron/good   (cwd: temp copy)
+$ depcruise --config /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-k4N2I6/dependency-cruiser.cjs --output-type err-long fixtures/depcruise-electron/good   (cwd: temp copy)
 
 ✔ no dependency violations found (8 modules, 7 dependencies cruised)
 exit 0
 
 ## the rendered file: an app with one crossing per rule fails with all nine, each with its fix
-$ depcruise --config /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-rDA3sU/dependency-cruiser.cjs --output-type err-long fixtures/depcruise-electron/bad   (cwd: temp copy)
+$ depcruise --config /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-k4N2I6/dependency-cruiser.cjs --output-type err-long fixtures/depcruise-electron/bad   (cwd: temp copy)
 
   error electron-shared-no-process-code: fixtures/depcruise-electron/bad/src/shared/channels.js → fixtures/depcruise-electron/bad/src/renderer/view.js
     Shared code runs in every process, so it imports no process's code and no
