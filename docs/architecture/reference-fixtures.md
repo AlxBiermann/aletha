@@ -432,7 +432,7 @@ keep the app and smoke contract but use [native manifests](#fixtures-outside-jav
   copy the fixture's tracked files to `<copy>`, run its install there (`go mod download`,
   `cargo build --locked` or `composer install --no-scripts`), then
   `node packages/cli/src/bin.ts verify drive <feature> --skill fixtures/verify-generated/<fixture>/verify-reference-app --root <copy>`.
-  The drives run locally. CI checks the recorded passes without a toolchain.
+  The drives run locally and in the `fixtures` job (#375).
 - **List rows** (#1172). The generator's `references/web.md` gives a function that reads every row
   of a list and fails on a line it cannot read. The skills that read rows with the pattern before
   it, which skipped a row with a state, a name or only children, were generated again from step 1:
