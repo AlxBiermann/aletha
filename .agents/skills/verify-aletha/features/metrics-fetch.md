@@ -244,3 +244,6 @@ and a 403 that is no rate limit on the same call in a fresh directory (exit 1, t
   `metrics fetch` reads no bundle.
 - The client has a `put` since #1215 and a refusal carries GitHub's status; `metrics fetch` writes nothing to GitHub.
 - The wait before a retry is `pause` in `packages/cli/src/github/pause.ts` since #1228, shared with `aletha factory`; it blocks as before.
+- #1229 moved the check of `--max-calls` to `packages/cli/src/github/snapshot-fetch.ts` (`callBudget`),
+  and the reading of a branch's required checks to `required-checks.ts` beside it, both shared with
+  `cockpit fetch`. The refusal and the fetch are unchanged.

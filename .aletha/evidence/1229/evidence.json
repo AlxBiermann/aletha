@@ -1,0 +1,190 @@
+{
+  "schema": 1,
+  "issue": 1229,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The snapshot of the open pull requests holds the documented keys and no body, diff, comment or login; invalid, missing and paged answers are read right; a rate limit leaves the older snapshot",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/cockpit/fetch.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1229/P1.txt",
+      "sourceHash": "7129fa201a3d6c9e52713679aa9a1bf7a94780de0eb753878759eb4bed13be9a",
+      "changeHash": "47859579b1fcaf88650df672c00e4183c2e38d42d59fe25d8aa0638092349d86"
+    },
+    {
+      "id": "P2",
+      "claim": "Each reason puts a pull request into the queue and an automatic one stays out; what rules out a judgement on evidence is named; an approval of an older head does not count; the order is stable",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/review-queue.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1229/P2.txt",
+      "sourceHash": "7129fa201a3d6c9e52713679aa9a1bf7a94780de0eb753878759eb4bed13be9a",
+      "changeHash": "47859579b1fcaf88650df672c00e4183c2e38d42d59fe25d8aa0638092349d86"
+    },
+    {
+      "id": "P3",
+      "claim": "One day gives one draw, reviewed and approved changes are not drawn, every change has the same chance over ten thousand draws, and an unknown commit, a second outcome and a finding without a note are refused",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/sample-draw.test.ts packages/cli/src/cockpit/sample.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1229/P3.txt",
+      "sourceHash": "7129fa201a3d6c9e52713679aa9a1bf7a94780de0eb753878759eb4bed13be9a",
+      "changeHash": "47859579b1fcaf88650df672c00e4183c2e38d42d59fe25d8aa0638092349d86"
+    },
+    {
+      "id": "P4",
+      "claim": "The overview holds every criterion and number as the commands print them, escapes markup, loads nothing, and its colours reach AA in both schemes",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/cockpit-overview.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1229/P4.txt",
+      "sourceHash": "7129fa201a3d6c9e52713679aa9a1bf7a94780de0eb753878759eb4bed13be9a",
+      "changeHash": "47859579b1fcaf88650df672c00e4183c2e38d42d59fe25d8aa0638092349d86"
+    },
+    {
+      "id": "P5",
+      "claim": "The evidence view shows every criterion with verdict and media and no diff; what is red or missing stands first and removes the offer; hostile text stays text",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/cockpit-review.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1229/P5.txt",
+      "sourceHash": "7129fa201a3d6c9e52713679aa9a1bf7a94780de0eb753878759eb4bed13be9a",
+      "changeHash": "47859579b1fcaf88650df672c00e4183c2e38d42d59fe25d8aa0638092349d86"
+    },
+    {
+      "id": "P6",
+      "claim": "The fetch is driven against a stub of the GitHub API",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs cockpit-fetch",
+      "expectExit": 0,
+      "expectOutput": "drive cockpit-fetch: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1229/P6.txt",
+      "sourceHash": "7129fa201a3d6c9e52713679aa9a1bf7a94780de0eb753878759eb4bed13be9a",
+      "changeHash": "47859579b1fcaf88650df672c00e4183c2e38d42d59fe25d8aa0638092349d86"
+    },
+    {
+      "id": "P7",
+      "claim": "The queue is printed from a snapshot and the heads of a clone",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs cockpit-queue",
+      "expectExit": 0,
+      "expectOutput": "drive cockpit-queue: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1229/P7.txt",
+      "sourceHash": "7129fa201a3d6c9e52713679aa9a1bf7a94780de0eb753878759eb4bed13be9a",
+      "changeHash": "47859579b1fcaf88650df672c00e4183c2e38d42d59fe25d8aa0638092349d86"
+    },
+    {
+      "id": "P8",
+      "claim": "Draw, record, the refusals and the status are driven",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs cockpit-sample",
+      "expectExit": 0,
+      "expectOutput": "drive cockpit-sample: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1229/P8.txt",
+      "sourceHash": "7129fa201a3d6c9e52713679aa9a1bf7a94780de0eb753878759eb4bed13be9a",
+      "changeHash": "47859579b1fcaf88650df672c00e4183c2e38d42d59fe25d8aa0638092349d86"
+    },
+    {
+      "id": "P9",
+      "claim": "The overview is written and opened in Chromium in light, dark and at 320 pixels, with the criteria aletha level prints",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs cockpit-page",
+      "expectExit": 0,
+      "expectOutput": "drive cockpit-page: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1229/P9.txt",
+      "sourceHash": "7129fa201a3d6c9e52713679aa9a1bf7a94780de0eb753878759eb4bed13be9a",
+      "changeHash": "47859579b1fcaf88650df672c00e4183c2e38d42d59fe25d8aa0638092349d86",
+      "artifacts": [
+        {
+          "kind": "screenshot",
+          "path": ".aletha/.cache/drive/cockpit/overview-light.png"
+        },
+        {
+          "kind": "screenshot",
+          "path": ".aletha/.cache/drive/cockpit/overview-dark.png"
+        },
+        {
+          "kind": "screenshot",
+          "path": ".aletha/.cache/drive/cockpit/overview-narrow.png"
+        }
+      ]
+    },
+    {
+      "id": "P10",
+      "claim": "The queue and the evidence views are opened in Chromium with fixture pull requests, a hostile one among them",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs cockpit-review",
+      "expectExit": 0,
+      "expectOutput": "drive cockpit-review: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1229/P10.txt",
+      "sourceHash": "7129fa201a3d6c9e52713679aa9a1bf7a94780de0eb753878759eb4bed13be9a",
+      "changeHash": "47859579b1fcaf88650df672c00e4183c2e38d42d59fe25d8aa0638092349d86",
+      "artifacts": [
+        {
+          "kind": "screenshot",
+          "path": ".aletha/.cache/drive/cockpit/queue-light.png"
+        },
+        {
+          "kind": "screenshot",
+          "path": ".aletha/.cache/drive/cockpit/queue-dark.png"
+        },
+        {
+          "kind": "screenshot",
+          "path": ".aletha/.cache/drive/cockpit/queue-narrow.png"
+        },
+        {
+          "kind": "screenshot",
+          "path": ".aletha/.cache/drive/cockpit/pull-11-light.png"
+        },
+        {
+          "kind": "screenshot",
+          "path": ".aletha/.cache/drive/cockpit/pull-11-dark.png"
+        },
+        {
+          "kind": "screenshot",
+          "path": ".aletha/.cache/drive/cockpit/pull-11-narrow.png"
+        },
+        {
+          "kind": "screenshot",
+          "path": ".aletha/.cache/drive/cockpit/pull-12-light.png"
+        },
+        {
+          "kind": "screenshot",
+          "path": ".aletha/.cache/drive/cockpit/pull-12-dark.png"
+        },
+        {
+          "kind": "screenshot",
+          "path": ".aletha/.cache/drive/cockpit/pull-12-narrow.png"
+        },
+        {
+          "kind": "screenshot",
+          "path": ".aletha/.cache/drive/cockpit/pull-16-light.png"
+        },
+        {
+          "kind": "screenshot",
+          "path": ".aletha/.cache/drive/cockpit/pull-16-dark.png"
+        },
+        {
+          "kind": "screenshot",
+          "path": ".aletha/.cache/drive/cockpit/pull-16-narrow.png"
+        }
+      ]
+    },
+    {
+      "id": "P11",
+      "claim": "The static phase of the gate is green on the reviewed change",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1229/P11.txt",
+      "sourceHash": "7129fa201a3d6c9e52713679aa9a1bf7a94780de0eb753878759eb4bed13be9a",
+      "changeHash": "47859579b1fcaf88650df672c00e4183c2e38d42d59fe25d8aa0638092349d86"
+    }
+  ]
+}
