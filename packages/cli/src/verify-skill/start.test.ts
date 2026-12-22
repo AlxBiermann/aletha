@@ -103,7 +103,7 @@ function harness(): Harness {
     current: "launch",
     done: false,
     url: null,
-    usedDriveWeb: false,
+    drivers: new Set(),
     artifacts: [],
   };
   const output = new RunOutput(

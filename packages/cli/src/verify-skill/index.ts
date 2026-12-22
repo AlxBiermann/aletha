@@ -15,6 +15,8 @@ export type { TemplateSkill, TrackedSkill } from "./install.ts";
 export { SYSTEM_CLOCK, settlesBefore } from "./process.ts";
 export type { Clock } from "./process.ts";
 export { runEnvironment } from "./run.ts";
+// What `drive tty` identifies the processes of a terminal with.
+export { processTable } from "./ps.ts";
 
 /** `aletha verify …`: checks and runs a generated `verify-<app>` skill (V-1). */
 export function verifyCommand(): Command {

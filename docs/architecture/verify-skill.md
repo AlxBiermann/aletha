@@ -195,7 +195,8 @@ real paths, the feature, the session, the drivers) as its first IPC message. Var
 `PATH`, `HOME`, `USER`, `LOGNAME`, `SHELL`, `TMPDIR`, `TZ`, `TERM`, `LANG`, `LC_*`, `CI`,
 `XDG_*_HOME`, `PNPM_HOME`, `COREPACK_HOME`, `NODE_COMPILE_CACHE`, `PLAYWRIGHT_BROWSERS_PATH`,
 `ALETHA_PLAYWRIGHT`, the way out of a sandbox (below), plus `NO_COLOR=1` and `FORCE_COLOR=0`; no token (`GH_TOKEN`, `GITHUB_TOKEN`
-and the enterprise names the proof environment drops) and no other `ALETHA_*` or `GIT_*`.
+and the enterprise names the proof environment drops) and no other `ALETHA_*` or `GIT_*` but
+`ALETHA_DB_*`, the database URLs `aletha drive db --postgres-env` reads (#1230).
 
 The way out of a sandbox (#591) is the proxy, `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` in
 either case, and the CA bundles `NODE_EXTRA_CA_CERTS`, `SSL_CERT_FILE`, `CURL_CA_BUNDLE`,
@@ -219,7 +220,8 @@ end; it forwards every `ctx` call to the CLI process, which executes it. The con
 sees:
 
 - `app.mjs`: `doctor(ctx)` (reads only; fails with `ctx.fail("<what is missing>; <fix>")`) and
-  `launch(ctx)`, resolving to `{ url, stop }`; `stop()` stops only what `launch` started. A server
+  `launch(ctx)`, resolving to `{ url, stop }`, `url` null for an app without an address, such as a
+  command (#1230); `stop()` stops only what `launch` started. A server
   is started with `ctx.start`, so the runner owns it; `stop` is then the `stop` `ctx.start` gave.
 - `drivers/<id>.mjs`: `export default async function drive(ctx, app)`, `app` being what `launch`
   resolved to. It passes by resolving; it fails by throwing, by `ctx.fail`, or by a failed
@@ -238,11 +240,13 @@ excludes? }`. Each prints a transcript block (`## <label>`, `$ <command>`, the o
 
 Steps: `doctor` (exports first, each missing one reported with its fix, then `doctor(ctx)`), and
 for a drive `launch`, the feature id and `stop` (whenever `launch` resolved to something with a
-`stop`). After the child ended the CLI kills the rest of its group, closes the browser session
-`<skill name>-<feature>-<8 hex>` with `aletha drive web close` once the run got to `launch` (a
-session that is not open is no error; a failed close fails the step `stop` when the run called
-`drive web` through `ctx.aletha`, and is only shown otherwise, so a skill without Playwright needs
-none), and removes the temp dirs; the session's output directory stays as the evidence.
+`stop`). After the child ended the CLI kills the rest of its group, closes the session
+`<skill name>-<feature>-<8 hex>` in each driver `ctx.aletha` used (`web`, `http`, `tty`) with
+`aletha drive <driver> close` once the run got to `launch` (a session that is not open is no error;
+a failed close fails the step `stop`), and removes the temp dirs. `drive web close` always runs, since
+a driver can open a browser through `ctx.run`; its failure is only shown when `ctx.aletha` did not use
+`drive web`, so a skill without Playwright needs none. The first
+`drive http` call of a run drops what a killed run left in its session; the session's output directory stays as the evidence.
 `--timeout <seconds>` (default 300 for `drive` and 30 for `doctor`, #1207: a doctor starts no app, so one that hangs should not hold a session for five minutes) bounds the whole run with an `AbortSignal.timeout`, no timer
 of its own: at the budget every group is killed and the run fails with
 `✖ timeout: no verdict after <s> s`. The doctors under
@@ -250,8 +254,8 @@ of its own: at the budget every group is killed and the run fails with
 `go list` and PHP's `php -r`. On 2026-12-22 those of the six JavaScript apps and of Python each ended
 in under 2 s with the dependencies installed (macOS, Electron without its binary, Angular without
 a build); Go, Rust and PHP were not measured. SIGINT, SIGTERM and SIGHUP kill the groups, close the
-browser session once a `drive web` call used it (the same `aletha drive web close`, synchronous in
-the handler) and remove the temp dirs before the signal is raised again (#523).
+session in each driver a call used (the same `aletha drive <driver> close`, synchronous in the
+handler) and remove the temp dirs before the signal is raised again (#523).
 
 **The verdict.** The CLI records every failure when it happens: a `ctx.fail`, a failed `expect`, a
 malformed call, a step's error. A pass (`verifyVerdict` in `core/src/verify-skill-run.ts`) needs
@@ -329,11 +333,12 @@ the skill's real path, the owner's PID and start time, and in the run's first di
 group the run spawned (the skill's host, each `ctx.aletha`, `ctx.run` and `ctx.start` process)
 with its leader's start time, rewritten by a rename as each one starts; the dir is the CLI's
 `mkdtemp` (mode 700), the files mode 600. Start times come from `ps -o pid=,pgid=,stat=,lstart=`
-with `LC_ALL=C` and `TZ=UTC`. Every dir of a drive also names the run's browser session
-(`session`: its name, the root its `drive web` calls run in, and `used`), and the dir that lists
-the groups sets `used` just before the first `drive web` call through `ctx.aletha` (#523):
-Playwright starts the session's daemon and its browser in a process group of their own, so no
-recorded group holds them. A group
+with `LC_ALL=C` and `TZ=UTC`. Every dir of a drive also names the run's session
+(`session`: its name, the root its calls run in, and `drivers`), and the dir that lists the groups
+adds a driver to `drivers` just before the first call of it through `ctx.aletha` (#523, #1230):
+Playwright's daemon with its browser and the holder of a terminal lead process groups of their own,
+so no recorded group holds them. A record of a CLI before #1230 has `used` in place of `drivers` and
+means `web`. A group
 or session that cannot be recorded (no `ps`, no temp dir) fails the run once, naming why. The run
 removes its dirs when it ends; only a CLI killed with SIGKILL (or a crash of the machine) leaves
 them.
@@ -346,8 +351,8 @@ cleanup kill this user's own processes. The pure `verifyCleanupPlan` decides the
 without the marker, without a valid record, of another skill, or whose marker does not name the
 record's owner is never touched; one whose owner runs (same PID and start time) stays. Of the
 rest, each recorded group is stopped (SIGKILL to the group) only while its leader is the recorded
-process (same PID, group id and start time), the session the run used is closed once (with
-`aletha drive web close --session <name>` run by the same CLI in the recorded root and with the
+process (same PID, group id and start time), the session the run used is closed once in each
+driver it names (with `aletha drive <driver> close --session <name>` run by the same CLI in the recorded root and with the
 run's environment, the way the run closes it, never by PID), and the folder is removed. A session
 no record names, such as one opened by hand with `aletha drive web --session`, is never closed,
 whatever its name, and neither is a name a run that still runs records: the name comes from the
@@ -361,7 +366,7 @@ still carry its id: the id alone does not prove it is the run's. The report list
 `verify cleanup: stopped <n> process group(s), removed <m> temp dir(s)`, exit 0; `--dry-run`
 prints `would stop …`, `would close session <name> of <dir>`, `would remove …` and changes
 nothing. A close that fails prints
-`could not close session <name> of <dir> (<why>); kept <dir> for the next cleanup; or close it in <root>: aletha drive web close --session <name>`,
+`could not close session <name> of <dir> (<why>); kept <dir> for the next cleanup; or close it in <root>: aletha drive <driver> close --session <name>`,
 keeps that folder for the next cleanup and makes the exit 1. A skill that no longer passes
 `verify lint` can still be cleaned up; a failing `ps` refuses with exit 1 and touches nothing.
 Dirs of a run with another `TMPDIR` are found only with that `TMPDIR`, which the close needs as
@@ -510,8 +515,9 @@ environment's interpreter, uvicorn's ready line, a route the server answers by i
 feature), read before the install runs. It is no verifier package because Python is a language, no
 framework: the reference holds for any Python root. Then
 `references/web.md` for everything `aletha drive web` drives (a web UI, and a
-Chromium-based desktop app once a session is attached), `references/no-driver.md` for a surface
-it cannot drive (the skill is written, `launch` or each driver fails with the reason, the skill
+Chromium-based desktop app once a session is attached), `references/http.md` for an HTTP API with its
+database and `references/tty.md` for a command line or terminal UI (#1230), `references/no-driver.md`
+for a surface none of them drives (the skill is written, `launch` or each driver fails with the reason, the skill
 stays a draft),
 and `references/<framework>.md` when the folder holds one for the framework the interview found.
 How a session is attached to a desktop app is in that framework's reference; while the folder

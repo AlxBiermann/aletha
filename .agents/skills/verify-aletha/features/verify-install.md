@@ -19,8 +19,8 @@ status: verified
   parent folders are created; other skills in `.agents/skills/` stay as they are.
 - The files are the regular files of the template folder
   `packages/cli/src/verify-skill/template/create-verification-skill/`, copied byte for byte:
-  `SKILL.md`, `references/web.md`, `references/no-driver.md`, `references/vue.md`,
-  `references/python.md` and every reference file a later ticket adds there. The Vue reference
+  `SKILL.md`, `references/web.md`, `references/http.md`, `references/tty.md`,
+  `references/no-driver.md`, `references/vue.md`, `references/python.md` and every reference file a later ticket adds there. The Vue reference
   (#832) covers Vite's preview lock and how to repair a missing dependency link or stale install
   marker with pnpm 11. The Python reference (#818), which `SKILL.md` names for a root with a
   `pyproject.toml`, covers a uv install named with its flags, a `doctor` that finds `uv` on the
@@ -92,6 +92,10 @@ status: verified
   `aletha verify new`, seed three to five features, prove with `verify lint`, `verify doctor`,
   `verify drive <feature> --record` and `verify lint --require-verified`, hand over) and sends
   the agent to its references by rule: `references/web.md` for what `aletha drive web` drives,
+  since #1230 `references/http.md` for an HTTP API (journeys of a caller, the database read with
+  `drive db` after each write, a rejecting case that stores nothing) and `references/tty.md` for a
+  command line or terminal UI (`url: null`, standard output and error told apart without a terminal,
+  waiting on the screen),
   `references/no-driver.md` for a surface without a driver, `references/<framework>.md` when the
   folder holds one, and without one for a desktop app's framework to `references/no-driver.md`.
   A new map is written with `status: draft`; the text never tells the agent to write

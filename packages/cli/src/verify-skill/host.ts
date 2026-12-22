@@ -222,15 +222,19 @@ async function doctorStep(spec: HostSpec, ctx: object, channel: Channel): Promis
   return { launch, drivers };
 }
 
-/** The `{ url, stop }` `launch` resolved to; throws naming what is missing. */
-function launched(value: unknown): { url: string; stop: () => unknown } {
-  const shape = "it must resolve to { url, stop }";
+/**
+ * The `{ url, stop }` `launch` resolved to; throws naming what is missing. An app without an
+ * address says so with `url: null`, so a forgotten `url` is still refused.
+ */
+function launched(value: unknown): { url: string | null; stop: () => unknown } {
+  const shape = "it must resolve to { url, stop }, url null for an app without an address";
   if (typeof value !== "object" || value === null) {
     throw new Error(`launch() resolved to ${String(value)}; ${shape}`);
   }
   const { url, stop } = value as { url?: unknown; stop?: unknown };
   if (typeof stop !== "function")
     throw new Error(`launch() resolved without a stop function; ${shape}`);
+  if (url === null) return { url, stop: stop as () => unknown };
   if (typeof url !== "string" || !/^https?:\/\/[^/\s]/.test(url)) {
     throw new Error(`launch() resolved without an http(s) url; ${shape}`);
   }

@@ -92,7 +92,8 @@ export const verifyChildMessageSchema = z.discriminatedUnion("type", [
     /** The error came from `ctx.fail` or a failed `expect`: the runner recorded it already. */
     recorded: z.boolean(),
   }),
-  z.strictObject({ type: z.literal("launched"), url: z.string() }),
+  /** Null for an app without an address, such as a command line. */
+  z.strictObject({ type: z.literal("launched"), url: z.string().nullable() }),
   z.strictObject({ type: z.literal("call"), id: z.number().int(), call: z.unknown() }),
   z.strictObject({ type: z.literal("done") }),
 ]);

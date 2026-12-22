@@ -1,5 +1,9 @@
 import { Command } from "commander";
 import { TIMEOUT_HELP } from "./attach-endpoint.ts";
+import { dbCommand } from "./db.ts";
+import { collect } from "./drive-options.ts";
+import { httpCommand } from "./http.ts";
+import { ttyCommand } from "./tty.ts";
 import { runWebAction } from "./web.ts";
 import type { WebAction, WebOptions } from "./web.ts";
 
@@ -106,8 +110,6 @@ const GROUPS: Record<string, string> = {
   perf: "record Chrome's performance trace of the session's page",
 };
 
-const collect = (value: string, previous: string[]) => [...previous, value];
-
 /** The command an action hangs below: `web` itself, or its group (`web video`), made once. */
 function parentOf(web: Command, action: WebAction): { parent: Command; name: string } {
   const [first = action, second] = action.split(" ");
@@ -147,14 +149,24 @@ function addAction(web: Command, spec: (typeof ACTIONS)[number]): void {
   });
 }
 
-/** `aletha drive web <action>`: drive a web page or a running app through Playwright CLI in its own session. */
+/**
+ * `aletha drive <driver> …`: one command per kind of app a skill can drive. Options are positional,
+ * so those of `drive http close` and of a command `drive tty start` runs reach the right command.
+ */
 export function driveCommand(): Command {
-  const drive = new Command("drive").description("drive an app through a real browser (V-2)");
+  const drive = new Command("drive")
+    .description(
+      "drive an app as its users do: a page, an HTTP API with its database, a command line",
+    )
+    .enablePositionalOptions();
   const web = drive
     .command("web")
     .description(
       "drive a web page in a headless Chromium session, or a running Chromium-based app, over Playwright CLI; options follow the action",
     );
   for (const spec of ACTIONS) addAction(web, spec);
-  return drive;
+  return drive
+    .addCommand(httpCommand())
+    .addCommand(dbCommand())
+    .addCommand(ttyCommand(import.meta.dirname));
 }

@@ -1,7 +1,10 @@
 import { stripVTControlCharacters } from "node:util";
 
-/** A refusal of `aletha drive web`: printed as one line `drive web: <message>`, exit 1. */
-export class DriveWebError extends Error {}
+/** A refusal of `aletha drive <driver>`: printed as one line `drive <driver>: <message>`, exit 1. */
+export class DriveError extends Error {}
+
+/** A refusal of `aletha drive web`, or of what every driver shares with it. */
+export class DriveWebError extends DriveError {}
 
 /** The command that installs the browser `aletha drive web` launches. */
 export const INSTALL_BROWSER = "pnpm exec playwright install --only-shell --no-remove chromium";

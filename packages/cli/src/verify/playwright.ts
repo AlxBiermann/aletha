@@ -8,7 +8,7 @@ import { DriveWebError, INSTALL_BROWSER } from "./failure.ts";
 export const IDLE_TIMEOUT_MS = 15 * 60 * 1000;
 
 /** `dir` and each of its ancestors, nearest first. */
-function ancestors(dir: string): string[] {
+export function ancestors(dir: string): string[] {
   const dirs = [dir];
   for (let parent = dirname(dir); parent !== dirs.at(-1); parent = dirname(parent)) {
     dirs.push(parent);
