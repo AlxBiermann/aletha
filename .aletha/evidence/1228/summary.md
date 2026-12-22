@@ -24,6 +24,7 @@ none
 - The log is not tamper-proof: whoever holds a token that may write contents can add a line. The section names the ruleset that protects its history.
 - The agent runs as the same user as the runner and can reach that user's home folder. The section says to use a machine that is thrown away.
 - `factory run` refuses to start with a GitHub, Actions, Slack, Sentry or Linear credential it can see. A secret under a name of the team's own choosing it cannot recognise.
+- Behind a proxy whose URL holds a user name or password the agent gets no proxy, and `factory run` does not say so yet; `aletha verify` does.
 - `aletha metrics fetch` takes its wait before a retry from a shared file now; its behaviour is the same.
 - The ticket was started next to #1197 and #1226 although their files overlap, with the owner's reason for parallel batches; expect small merges in shared files.
 

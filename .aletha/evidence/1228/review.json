@@ -2,7 +2,7 @@
   "schema": 1,
   "issue": 1228,
   "reviewer": "omp task Review1228",
-  "changedHash": "25d95f24573dffce550a838e87f500ef62ad5a71ca16eb0f29ba02463c3b9c2c",
+  "changedHash": "32b6c8ec978581db0025d4f5b90678097aa3776aedf8f7823862c1677cb53986",
   "verdict": "approve",
   "findings": [
     {
@@ -109,6 +109,13 @@
       "line": 97,
       "summary": "Any failed update-ref is reported as an admission already used; print git's error when the ref does not exist.",
       "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/factory/run-agent.ts",
+      "line": 88,
+      "summary": "A proxy variable with credentials is withheld from the agent without a message; print withheldProxyLine as aletha verify does.",
+      "resolution": "wontfix: only a message is missing, the variable is rightly withheld; the reviewer calls it optional, and it is named under Risks and deviations in summary.md"
     }
   ]
 }
