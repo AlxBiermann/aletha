@@ -96,6 +96,19 @@ export function inspect(root: string, path: string): Entry {
   }
 }
 
+/** Where every harness's skills are, `.claude/skills` through its link. */
+export const SKILLS = ".agents/skills";
+/** A folder name that is printed and put into a command: a skill's name, nothing else. */
+const VERIFY_SKILL = /^verify-[a-z0-9]+(-[a-z0-9]+)*$/;
+
+/** The names of the `verify-<app>` skills below `root`, sorted. */
+export function verifySkills(root: string): string[] {
+  return listed(root, SKILLS)
+    .filter((entry) => entry.isDirectory() && VERIFY_SKILL.test(entry.name))
+    .map(({ name }) => name)
+    .sort();
+}
+
 /** Creates the file with `text`; fails when anything is at the path already (`wx`). */
 export function createFile(root: string, path: string, text: string): void {
   const file = join(root, path);
@@ -123,23 +136,22 @@ export function createLink(root: string, path: string, target: string): void {
   symlinkSync(target, link);
 }
 
-/**
- * The names of the real folders in the folder at `path`, sorted; none when it is no real folder or
- * cannot be listed.
- */
-export function subfolders(root: string, path: string): string[] {
-  if (inspect(root, path).kind !== "folder") return [];
+/** The entries of the folder at `path` (the root for ""); none when it is no real folder or unlisted. */
+function listed(root: string, path: string): Dirent[] {
+  if (path !== "" && inspect(root, path).kind !== "folder") return [];
   const folder = join(root, path);
-  let entries: Dirent[];
   try {
-    entries = readdirSync(folder, { withFileTypes: true });
+    return readdirSync(folder, { withFileTypes: true });
   } catch (error) {
     if (!(error instanceof Error && "code" in error)) throw error;
     if ("path" in error || error.code === "ERR_ACCESS_DENIED") return [];
     throw error;
   }
-  return entries
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name)
+}
+
+/** The names of the entries in the folder at `path`, sorted; none when there is no such folder. */
+export function entryNames(root: string, path: string): string[] {
+  return listed(root, path)
+    .map(({ name }) => name)
     .sort();
 }

@@ -10,6 +10,8 @@ import { MessageChannel, SHARE_ENV, Worker, receiveMessageOnPort } from "node:wo
 import * as upgrade from "./ratchet-upgrade-fixture.ts";
 
 export { configureScratchGit, initScratchGit } from "../../../../fixtures/git/scratch.ts";
+export * as consumerFixture from "./consumer-repo.ts";
+export * from "./workflow-data.ts";
 export * as gatePlanFixture from "./gate-plan-fixture.ts";
 export * as metricsApi from "./metrics-api-stub.ts";
 export { metricsHistory } from "./metrics-history.ts";
@@ -31,6 +33,14 @@ export const GENERATOR_FILES = [
   ".agents/skills/create-verification-skill/references/tty.md",
   ".agents/skills/create-verification-skill/references/vue.md",
   ".agents/skills/create-verification-skill/references/web.md",
+] as const;
+
+/** The files of every skill `init` installs, in the manifest's order. */
+export const TRACKED_SKILL_FILES = [
+  ".agents/skills/correct/SKILL.md",
+  ".agents/skills/correct/references/proposals.md",
+  ".agents/skills/correct/references/triage.md",
+  ...GENERATOR_FILES,
 ] as const;
 
 /** How a call ended: what `spawnSync` reports, plus both streams in the order written. */

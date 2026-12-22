@@ -2,6 +2,7 @@
 covers:
   - "packages/core/src/metrics-workflow*"
   - "packages/core/src/gate-workflow.ts"
+  - "packages/core/src/gate-workflow-steps.ts"
   - "packages/cli/src/metrics/workflow*"
 last_verified: 2026-12-22
 status: verified
@@ -45,6 +46,9 @@ unsafe install and a missing `--cli`.
 
 ## Gotchas
 
+- The checkout, Node and upload steps are those of the pull-request workflow
+  (`packages/core/src/gate-workflow-steps.ts`), so its Node setup caches nothing here either
+  (`package-manager-cache: false`, #1226).
 - Nothing here runs on GitHub. `packages/cli/src/metrics/workflow.test.ts` parses the file with the
   reader this repository's own workflows are tested with and has bash parse its scripts; the scripts
   use GNU `date -d` and `jq`, which the `ubuntu-latest` image has.

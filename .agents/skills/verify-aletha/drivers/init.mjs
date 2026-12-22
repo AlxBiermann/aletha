@@ -47,8 +47,12 @@ export const fixtures = [
 
 /** What an install or a build leaves in a reference fixture; `init` needs none of it. */
 const UNTRACKED = ["node_modules", "dist", ".next"];
-/** As `with-copy.mjs` sets it: no pnpm command in a temp repository starts an install. */
-const RUN_ENV = { ...ENV, pnpm_config_verify_deps_before_run: "false" };
+/**
+ * As `with-copy.mjs` sets it: no pnpm command in a temp repository starts an install. When this
+ * drive is itself a proof, the temp repositories are not the one being proven: with the
+ * marker of that run emptied their own `evidence` row judges them.
+ */
+const RUN_ENV = { ...ENV, pnpm_config_verify_deps_before_run: "false", ALETHA_EVIDENCE_RUN: "" };
 const ALL_HARNESSES = "claude,codex,cursor,omp";
 const { version } = JSON.parse(readFileSync(join(ROOT, "packages/cli/package.json"), "utf8"));
 const PLUGIN = `eslint-plugin-aletha@${version}`;
@@ -57,9 +61,11 @@ const SETTINGS = ".claude/settings.json";
 const WORKFLOW = ".github/workflows/aletha.yml";
 const INSTALL = "corepack enable && pnpm install --frozen-lockfile --ignore-scripts";
 const MANIFEST = ".aletha/installed.json";
-const GENERATOR = ".agents/skills/create-verification-skill";
+const PR_TEMPLATE = ".github/pull_request_template.md";
+/** The skills `init` installs, in the order it reports them. */
+const SKILLS = [".agents/skills/correct", ".agents/skills/create-verification-skill"];
 const CREATED = [
-  ".agents/skills/create-verification-skill",
+  ...SKILLS,
   ".claude/skills",
   SETTINGS,
   ".codex/hooks.json",
@@ -69,6 +75,7 @@ const CREATED = [
   ".aletha/gate.json",
   ".aletha/corrections.jsonl",
   "eslint.config.ratchet.mjs",
+  PR_TEMPLATE,
   "AGENTS.md",
   ".gitignore",
   MANIFEST,
@@ -76,8 +83,8 @@ const CREATED = [
 /** The `hooks:` lines of a run over every harness, between the paths and the counts. */
 const HOOK_LINES = [
   `hooks: claude: stop and edit hook in ${SETTINGS}`,
-  "hooks: codex: stop hook in .codex/hooks.json; per-edit feedback is not wired for codex",
-  "hooks: cursor: stop hook in .cursor/hooks.json; per-edit feedback is not wired for cursor",
+  "hooks: codex: stop and edit hook in .codex/hooks.json",
+  "hooks: cursor: stop and edit hook in .cursor/hooks.json",
   "hooks: omp: stop and edit hook in .omp/hooks/pre/aletha.ts",
 ];
 const OMP_HOOK = ".omp/hooks/pre/aletha.ts";
@@ -162,7 +169,7 @@ function driveSetup(name, stack, dir) {
   if (readlinkSync(join(dir, ".claude/skills")) !== "../.agents/skills") {
     throw new DriveFailure(`${name}: .claude/skills is no link to ../.agents/skills`);
   }
-  if (existsSync(join(dir, ".github")) || existsSync(join(dir, "node_modules"))) {
+  if (existsSync(join(dir, WORKFLOW)) || existsSync(join(dir, "node_modules"))) {
     throw new DriveFailure(`${name}: init wrote a workflow without CI, or installed something`);
   }
   const ratchet = readFileSync(join(dir, "eslint.config.ratchet.mjs"), "utf8");
@@ -185,13 +192,13 @@ function driveSetup(name, stack, dir) {
     exit: 0,
     includes: [`policy ok: ${POLICY}\n`],
   });
-  expect(`${name}: the installed skill passes the skills lint`, ["skills", "lint"], dir, {
+  expect(`${name}: the installed skills pass the skills lint`, ["skills", "lint"], dir, {
     exit: 0,
-    includes: ["skills ok: 1 skill(s)\n"],
+    includes: ["skills ok: 2 skill(s)\n"],
   });
   expectManifest(name, dir, {
     inputs: { cli: CLI, harnesses: ["claude", "omp", "cursor", "codex"], repo: `acme/${name}` },
-    templated: [POLICY, ".aletha/gate.json", "eslint.config.ratchet.mjs", "AGENTS.md"],
+    templated: [POLICY, ".aletha/gate.json", "eslint.config.ratchet.mjs", PR_TEMPLATE, "AGENTS.md"],
   });
 }
 
@@ -203,15 +210,17 @@ const hashOnDisk = (dir, path) =>
 
 /**
  * Fails the drive unless `.aletha/installed.json` holds the run's `inputs` and an entry for each
- * file of the generator skill and each of `templated`, and nothing else, each entry's `written`
+ * file of the installed skills and each of `templated`, and nothing else, each entry's `written`
  * and `rendered` the SHA-256 of the file on disk.
  */
 function expectManifest(label, dir, { inputs, templated }) {
   const { inputs: recorded, files } = JSON.parse(readFileSync(join(dir, MANIFEST), "utf8"));
-  const skill = readdirSync(join(dir, GENERATOR), { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile())
-    .map((entry) => relative(dir, join(entry.parentPath, entry.name)).split(sep).join("/"));
-  const expected = [...skill, ...templated].sort();
+  const skills = SKILLS.flatMap((skill) =>
+    readdirSync(join(dir, skill), { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => relative(dir, join(entry.parentPath, entry.name)).split(sep).join("/")),
+  );
+  const expected = [...skills, ...templated].sort();
   const paths = Object.keys(files).sort();
   const stale = paths.filter(
     (path) =>
@@ -296,8 +305,13 @@ function driveHook(name, dir) {
   } catch {
     throw new DriveFailure(`${name}: the stop hook printed no JSON verdict: ${held.stdout}`);
   }
-  if (verdict.decision !== "block" || !/^gate: RED \(.*ratchet.*\)$/m.test(verdict.reason)) {
-    throw new DriveFailure(`${name}: expected Claude Code's block verdict naming ratchet`);
+  if (
+    verdict.decision !== "block" ||
+    !/^gate: RED \(.*ratchet.*, evidence\)$/m.test(verdict.reason)
+  ) {
+    throw new DriveFailure(
+      `${name}: expected Claude Code's block verdict naming ratchet and evidence`,
+    );
   }
   console.log("ok\n");
   git(["switch", "-q", "main"], dir);
@@ -318,6 +332,45 @@ function driveEditRows(name, dir) {
     );
   }
   console.log("ok\n");
+}
+
+/**
+ * Every static row of the written gate names the published check run it belongs to, each of the
+ * three has a row, and no other row has a group: with a group left out its required check fails.
+ */
+function driveGroups(name, dir) {
+  const { checks } = JSON.parse(readFileSync(join(dir, ".aletha/gate.json"), "utf8"));
+  const rows = checks
+    .filter((check) => check.group !== undefined || check.use !== undefined)
+    .map(({ id, group }) => `${id}: ${group}`);
+  const expected = [
+    "ratchet: guardrails",
+    "skills: guardrails",
+    "corrections: guardrails",
+    "feature-map: feature-map",
+    "map-drift: feature-map",
+    "evidence: evidence",
+  ];
+  console.log(`## ${name}: the published check of each static row\n${rows.join("\n")}`);
+  if (rows.join() !== expected.join()) {
+    throw new DriveFailure(`${name}: expected the groups ${expected.join(", ")}`);
+  }
+  console.log("ok\n");
+}
+
+/** A pull-request template of the repository's own, at another place GitHub reads, stays the only one. */
+function driveOwnTemplate() {
+  const dir = referenceRepo("next");
+  const own = "docs/PULL_REQUEST_TEMPLATE.md";
+  mkdirSync(join(dir, "docs"), { recursive: true });
+  writeFileSync(join(dir, own), "## Why\n");
+  expect("a pull-request template of the repository's own is kept", initArgs("next"), dir, {
+    exit: 0,
+    includes: [`kept: ${own}\n`, "evidence summary"],
+  });
+  if (existsSync(join(dir, PR_TEMPLATE)) || readFileSync(join(dir, own), "utf8") !== "## Why\n") {
+    throw new DriveFailure("init wrote a second pull-request template or changed the first");
+  }
 }
 
 /**
@@ -481,6 +534,7 @@ function driveReference(name, stack) {
   driveHook(name, dir);
   driveEditHooks(name, dir);
   driveEditRows(name, dir);
+  driveGroups(name, dir);
   expect(
     `${name}: a second run changes nothing`,
     initArgs(name, ["--harness", ALL_HARNESSES]),
@@ -516,7 +570,7 @@ function driveExisting() {
         `updated: ${SETTINGS}\n`,
         `created: ${WORKFLOW}\n`,
         "kept: AGENTS.md\n",
-        "init: 9 created, 1 updated, 1 kept\n",
+        "init: 11 created, 1 updated, 1 kept\n",
         "AGENTS.md is yours and was not touched. Add this to it:\n\n   ## The gate\n",
         `save this workflow as .github/workflows/aletha-metrics.yml:\n   ${CLI} metrics workflow --cli '${CLI}' --install '${INSTALL}'\n`,
       ],
@@ -554,7 +608,13 @@ function driveExisting() {
  * that is not JSON or holds an `md5:` hash stops the run with nothing written.
  */
 function driveManifestRuns(dir) {
-  const templated = [POLICY, ".aletha/gate.json", "eslint.config.ratchet.mjs", WORKFLOW];
+  const templated = [
+    POLICY,
+    ".aletha/gate.json",
+    "eslint.config.ratchet.mjs",
+    WORKFLOW,
+    PR_TEMPLATE,
+  ];
   const inputs = { cli: CLI, harnesses: ["claude"], repo: "acme/next" };
   expectManifest("existing files", dir, { inputs, templated });
   expect(
@@ -577,7 +637,7 @@ function driveManifestRuns(dir) {
   const md5 = readFileSync(join(dir, MANIFEST), "utf8").replace(/"sha256:[0-9a-f]{64}"/, '"md5:0"');
   for (const [label, text, issue] of [
     ["is not JSON", "{ not json", "(root): not JSON: "],
-    ["holds an md5: hash", md5, `files[".agents/skills/create-verification-skill/SKILL.md"].`],
+    ["holds an md5: hash", md5, `files[".agents/skills/correct/SKILL.md"].`],
   ]) {
     writeFileSync(join(dir, MANIFEST), text);
     const before = listing(dir);
@@ -658,7 +718,7 @@ function driveRefusals() {
 const CARGO_DETECTION =
   "stack: none (no package.json)\npackage manager: none (no package.json)\ntypescript: no\nbuild tools: cargo (Cargo.toml)\nharness: none\n";
 const CARGO_CREATED = [
-  ".agents/skills/create-verification-skill",
+  ...SKILLS,
   ".claude/skills",
   SETTINGS,
   ".codex/hooks.json",
@@ -668,6 +728,7 @@ const CARGO_CREATED = [
   ".aletha/corrections.jsonl",
   ".aletha/ratchet/clippy.toml",
   WORKFLOW,
+  PR_TEMPLATE,
   "AGENTS.md",
   ".gitignore",
   MANIFEST,
@@ -746,7 +807,7 @@ function expectCargoRows(dir) {
   const rows = checks.map(({ id, run }) => (run === undefined ? id : `${id}=${run}`)).join(", ");
   console.log(`## Cargo root: rows of .aletha/gate.json\n${rows}`);
   const ratchet = `${ownRulesStep(PINNED)} && ${PINNED} ratchet check --sarif ${OWN_RULES}/*.sarif --base refs/remotes/origin/main ${CARGO_ADMISSION}`;
-  const expected = `cargo-test=cargo test --locked, ${clippyExecRow(PINNED, true)}, ratchet=${ratchet}, skills, corrections, feature-map, map-drift`;
+  const expected = `cargo-test=cargo test --locked, ${clippyExecRow(PINNED, true)}, ratchet=${ratchet}, skills, corrections, feature-map, map-drift, evidence`;
   if (rows !== expected) throw new DriveFailure(`Cargo root: unexpected rows ${rows}`);
   const exec = checks.find((check) => check.id === "ratchet-exec");
   if ("phase" in exec || !exec.fix.includes(`install its tool (${CLIPPY_INSTALL})`)) {
@@ -815,7 +876,7 @@ function driveCargoRoot() {
     includes: [
       CARGO_DETECTION,
       `${CARGO_CREATED.map((path) => `created: ${path}`).join("\n")}\n`,
-      "init: 13 created, 0 updated, 0 kept\n",
+      "init: 15 created, 0 updated, 0 kept\n",
       "hooks: claude: stop hook in .claude/settings.json; no edit hook: no row of the gate takes edited files\n",
       "hooks: omp: stop hook in .omp/hooks/pre/aletha.ts; no edit hook: no row of the gate takes edited files\n",
     ],
@@ -836,7 +897,7 @@ function driveCargoRoot() {
   expectStartHooks("Cargo root", dir, PINNED);
   expectManifest("Cargo root", dir, {
     inputs: { cli: PINNED, harnesses: ["claude", "omp", "codex"], repo: "acme/crate" },
-    templated: [POLICY, ".aletha/gate.json", CLIPPY_CONFIG, WORKFLOW, "AGENTS.md"],
+    templated: [POLICY, ".aletha/gate.json", CLIPPY_CONFIG, WORKFLOW, PR_TEMPLATE, "AGENTS.md"],
   });
   expectClippyText(
     "Cargo root",
@@ -857,7 +918,7 @@ function driveCargoRoot() {
   );
   expect("a second run keeps every path", args, dir, {
     exit: 0,
-    includes: ["init: 0 created, 0 updated, 13 kept\n"],
+    includes: ["init: 0 created, 0 updated, 15 kept\n"],
   });
 }
 
@@ -1198,8 +1259,8 @@ function drivePythonRoot() {
     exit: 0,
     includes: [
       "build tools: uv (uv.lock)\n",
-      `created: .aletha/corrections.jsonl\ncreated: ${RUFF_CONFIG}\ncreated: AGENTS.md\n`,
-      "init: 9 created, 0 updated, 0 kept\n",
+      `created: .aletha/corrections.jsonl\ncreated: ${RUFF_CONFIG}\ncreated: ${PR_TEMPLATE}\ncreated: AGENTS.md\n`,
+      "init: 11 created, 0 updated, 0 kept\n",
       "1. Install ruff with `uv add --dev ruff` (init changes no manifest), then create the baseline and commit .aletha/baseline.json:\n",
       `   ${RUFF_STEP} && ${ownRulesStep(CLI)} && ${CLI} ratchet update --init --sarif .aletha/.cache/ratchet-ruff/*.sarif ${OWN_RULES}/*.sarif\n`,
       "Until the baseline and the verify skill exist, ratchet, feature-map and map-drift are red",
@@ -1237,7 +1298,7 @@ function drivePythonRoot() {
   );
   expectManifest("uv root", dir, {
     inputs: { cli: CLI, harnesses: ["codex"], repo: "acme/app" },
-    templated: [POLICY, ".aletha/gate.json", RUFF_CONFIG, "AGENTS.md"],
+    templated: [POLICY, ".aletha/gate.json", RUFF_CONFIG, PR_TEMPLATE, "AGENTS.md"],
   });
   const agents = readFileSync(join(dir, "AGENTS.md"), "utf8");
   const admission =
@@ -1248,7 +1309,7 @@ function drivePythonRoot() {
   console.log("ok: AGENTS.md names the admission paths, nothing names ESLint\n");
   expect("a second run keeps every path", args, dir, {
     exit: 0,
-    includes: ["init: 0 created, 0 updated, 9 kept\n"],
+    includes: ["init: 0 created, 0 updated, 11 kept\n"],
   });
 }
 
@@ -1469,7 +1530,7 @@ function driveGoRoot(manifest, text) {
     exit: 0,
     includes: [
       `build tools: go (${manifest})\n`,
-      `created: .aletha/corrections.jsonl\ncreated: ${GOLANGCI_CONFIG}\ncreated: AGENTS.md\n`,
+      `created: .aletha/corrections.jsonl\ncreated: ${GOLANGCI_CONFIG}\ncreated: ${PR_TEMPLATE}\ncreated: AGENTS.md\n`,
       `1. Install ${GOLANGCI_INSTALL} (init changes no manifest), then create the baseline and commit .aletha/baseline.json:\n`,
       `   ${GOLANGCI_STEP} && ${ownRulesStep(CLI)} && ${CLI} ratchet update --init --sarif .aletha/.cache/ratchet-golangci-lint/*.sarif ${OWN_RULES}/*.sarif\n`,
     ],
@@ -1523,7 +1584,7 @@ function driveComposerRoot() {
     exit: 0,
     includes: [
       "build tools: composer (composer.json)\n",
-      `created: .aletha/corrections.jsonl\ncreated: ${PHPMD_CONFIG}\ncreated: AGENTS.md\n`,
+      `created: .aletha/corrections.jsonl\ncreated: ${PHPMD_CONFIG}\ncreated: ${PR_TEMPLATE}\ncreated: AGENTS.md\n`,
       `1. Install ${PHPMD_INSTALL} (init changes no manifest), then create the baseline and commit .aletha/baseline.json:\n`,
       `   ${PHPMD_STEP} && ${ownRulesStep(CLI)} && ${CLI} ratchet update --init --sarif ${PHPMD_REPORTS}/*.sarif ${OWN_RULES}/*.sarif\n`,
     ],
@@ -1571,7 +1632,7 @@ function driveComposerPsalmRoot() {
   expect("a Composer root with psalm.xml.dist gets the Psalm step", args, dir, {
     exit: 0,
     includes: [
-      `created: .aletha/corrections.jsonl\ncreated: ${PHPMD_CONFIG}\ncreated: AGENTS.md\n`,
+      `created: .aletha/corrections.jsonl\ncreated: ${PHPMD_CONFIG}\ncreated: ${PR_TEMPLATE}\ncreated: AGENTS.md\n`,
       `1. Install ${PHPMD_INSTALL} and ${PSALM_INSTALL} (init changes no manifest), then create the baseline and commit .aletha/baseline.json:\n`,
       `   ${PHPMD_STEP} && ${PSALM_STEP} && ${ownRulesStep(CLI)} && ${CLI} ratchet update --init --sarif ${PHPMD_REPORTS}/*.sarif ${PSALM_REPORTS}/*.sarif ${OWN_RULES}/*.sarif\n`,
     ],
@@ -1610,6 +1671,7 @@ export default function drive() {
     "node, react, electron, solid, test",
   );
   driveExisting();
+  driveOwnTemplate();
   driveRefusals();
   driveCargoRoot();
   driveMavenRoot();

@@ -18,12 +18,33 @@ that runs both (`aletha gate workflow`, #466) is [gate-workflow.md](gate-workflo
   (`gate run --phase static --root <pr>`, [gate-runner.md](gate-runner.md)): it must never run
   the judged tree's code. Refusing the key in the schema, instead of dropping such a check at run
   time, means no config exists in which a required result depends on a check that job cannot run.
-- **One conclusion per group, fail closed** (`groupConclusion`). `neutral`: the config has no
-  check in the group. `success`: every check of the group ran green in this run. Else `failure`:
-  a check is red (also one the budget left unrun), was not selected (`--only`, `--phase`), or was
-  skipped (`--changed` found none of its files changed). A check that was not judged never counts
+- **One conclusion per group, fail closed** (`groupConclusion`). There are two. `success`: the
+  group has a check, and every check of it ran green in this run. Else `failure`: the config has no
+  check in the group, a check is red (also one the budget left unrun), was not selected (`--only`,
+  `--phase`), or was skipped (`--changed` found none of its files changed). A check that was not judged never counts
   as green, so a narrowed run cannot publish a green result for the whole group. The gate's exit
   code is unchanged by all this: it still counts a skip as green and knows nothing of groups.
+- **An empty group is a failure, never `neutral` (#1200).** By GitHub's documentation of protected
+  branches a required check is satisfied by `success`, `skipped` and `neutral`, so a required
+  `aletha/evidence` that was `neutral` would have let a pull request merge that nothing had judged
+  (read there on 2026-12-21; not tried on a pull request). The check run of an empty group is titled
+  `no check in group <group>`, and its summary names the rows to add to `.aletha/gate.json`. It also
+  says that the pull request that adds them is still judged by the default branch's config, so that
+  one stays red and a human merges it. `parseGateResult` refuses a file that claims any other
+  conclusion for the group. The schema number of the results file stays 1: one run of one CLI
+  version writes the file and reads it, and none is kept.
+- **A repository set up by 0.1.0** has a gate config without any group and without an `evidence`
+  row. 0.1.0 published all three check runs as `neutral`. The first pull request judged by a newer
+  CLI gets three failures, each with its row. 0.1.0 also wrote no `.aletha/installed.json`, so
+  `aletha update` cannot tell its files from edited ones and keeps them. It says so, names each
+  missing group with the row to add, and `update --check` stays red until every group has a check.
+  The way out it prints: move the kept files out of the repository, run `aletha init`, and put own
+  edits back by hand; or add the rows by hand. `aletha init` alone prints the missing groups as next
+  steps too ([init-gate.md](init-gate.md), "The published check of a row"). Repair the config in the
+  pull request that upgrades the CLI. Which CLI judges that one depends on how the workflow starts
+  it: as a dependency of the default branch it is still 0.1.0, which publishes `neutral` once more;
+  pinned in the workflow's command line it is the new one over the old config, which is red and
+  needs a human merge. Neither was run on GitHub.
 - **The results file.** `aletha gate run --results <file>` writes, after the checks, green or
   red: `schema` 1; `head`; `config`; `green`; `checks` (each selected check with status, seconds,
   group, a skip's reason, a red check's report lines); `groups` (the three, each with its
@@ -78,7 +99,7 @@ Feature map `gate-run`.
 - **What of the file reaches GitHub.** The ids of a group's checks (the schema bounds their alphabet to `a-z`, `0-9` and `-`; they are cut to 80 characters), their statuses as the fixed words `passed`, `failed`, `skipped` and `not run`, the conclusion, computed from those statuses again with `groupConclusion`, and the `lines` of the group's red checks. Those lines are the only free text. They stand inside a code fence, every backtick replaced by `'` (so they cannot close the fence and nothing of them is rendered as Markdown or HTML), control and format characters, line separators and lone surrogates replaced by a space (no escape sequence, no hidden reordering, one entry one line), each cut to 400 characters. The title is one line of at most 200 characters (`2 checks passed`; `1 of 2 checks failed: ratchet`; a check that was skipped or not run is named with that word; `no check in group feature-map`). The summary lists each check with its status, then each red check's lines; above 65535 bytes of UTF-8 (GitHub's limit is 65535 characters, and bytes are never fewer) it is cut at a line, an open fence is closed, and a closing note says so. Not sent: the file's `name`, `head`, `config`, `green`, a check's `seconds`, a skip's `reason`, and every check without a group.
 - **What the refusals do not prevent.** A forged file that is consistent and names the right head commit is published as it is: three green verdicts for a red tree, or a red check's report of the forger's wording. The refusals bound what such a file can do (three check runs of fixed names on that one commit, bounded text inside a fence, no other host, repository or commit), not whether its verdicts are true; that rests on what the judging job executes ([gate-workflow.md](gate-workflow.md), "Still exposed").
 - **The exit code, and a refused request.** `published aletha/<group>: <conclusion>` per created check run, and exit 0 when all three were created, whatever their conclusions: the job `judge` shows the gate's exit code, the job `publish` whether the verdicts arrived. A request GitHub refuses is printed as `gate publish: POST /repos/<owner>/<name>/check-runs: <status> <message>`, one that gets no answer as `… no response: <reason>` (the host was not reached) or `… <status> the response ended early: <reason>` (the connection ended while the answer was read), and the other groups are still sent: a check run that is missing leaves a required check pending, so one refusal must not withhold the other verdicts. These lines hold text the API sent, so they are printed like the problem lines above: printable ASCII, without `##[`. Then exit 1 with, after a 401 or 403, the access line once (`the token needs write access to Checks (in a workflow: permissions: { checks: write }); a pull request from a fork gets a read-only token`) and last `gate publish: not published: <names>`. Only a rate limit (429, or 403 with no requests left or a `retry-after`) ends the requests: it is printed with its reset time, and the groups not sent are named as not published. An answer that does not name the created check run (no numeric `id`), or that ended early, counts as not published, although GitHub may have created the check run; running the command again creates it anew.
-- **Without a results file.** When the gate was refused (an invalid config, an unknown flag), `judge` writes no file and uploads nothing; the download in `publish` fails and the publishing step does not run. Nothing is published, so a required check stays pending rather than green.
+- **Without a results file.** When the gate was refused (an invalid config, an unknown flag), `judge` writes no file and uploads nothing, so `publish` skips the download, and its publishing step finds no file and ends red. Nothing is published, so a required check stays pending rather than green.
 - **Fork pull requests.** Their token is read-only whatever the workflow asks for: each of the three requests is refused with 403, the command names the access and exits 1, and no check run appears. A repository that requires the three check runs cannot merge such a pull request through the workflow alone; an App (Beta) removes the limit.
 - **A second run on the same commit.** The command never looks for an existing check run and never updates one. Run again for the same commit (a re-run of the workflow, or a run after one that published only some groups), it creates the three check runs again, so the commit then carries two check runs of one name. By GitHub's documentation of check runs, the pull request shows the latest of a name and a required check takes that one; this was not run against GitHub.
 - **Proven against a stub.** Nothing here calls GitHub. The driver `gate-publish` prints the workflow, takes the gate step and the publishing step from its text, runs them as Actions runs a step in two separate directories with a copied file as the artifact, and reads what a local stub received; the unit tests use a stub `fetch`. The first run on GitHub Actions is #470.
@@ -122,17 +143,12 @@ of the workflow a repository installs ([gate-workflow.md](gate-workflow.md)), in
   any red check. Re-run all jobs of the run, not only `publish`: the artifact's name carries the
   run attempt, so a re-run of `publish` alone finds no file.
 - **A base without groups.** Rows and groups come from the default branch's `.aletha/gate.json`.
-  While it has none (the runs of #470's own pull request), each check run is `neutral`, titled
-  `no check in group <group>`, its summary saying the gate config has no check in the group: no
-  group was judged, which is no green verdict.
-- **A branch that is no ticket branch.** The `evidence` row skips there (nothing to check), and a
-  skipped check makes its group `failure` (fail closed), so `aletha/evidence` is `failure` on
-  every pull request of this repository whose branch does not start with `branchPrefix`, while
-  `gate` is green.
-- **Not on a push, a dispatch or a fork.** On a push to `main` the `evidence` row skips for the
-  same reason, so `aletha/evidence` would be `failure` on every commit; a fork's token cannot
-  write checks.
+  Without one in a group its check run is `failure`, as "An empty group" above says.
+- **A branch that is no ticket branch.** The `evidence` row passes there with its reason,
+  `evidence ok: branch "<branch>" is not <branchPrefix><N>-…`, so `aletha/evidence` is `success`:
+  the check asks for the bundle of a ticket and such a branch has none.
+- **Not on a push, a dispatch or a fork.** A push has no pull request to judge, and a fork's token
+  cannot write checks.
 - **Published, not required.** The ruleset on `main` requires `gate`, `gate-exec` and
   `workflow-lint` only. Requiring the three names is the owner's change to
-  `.github/ruleset-main.json`, applied with `node tools/setup/github.mjs --apply`; requiring
-  `aletha/evidence` blocks every pull request from a branch that is no ticket branch.
+  `.github/ruleset-main.json`, applied with `node tools/setup/github.mjs --apply`.

@@ -260,6 +260,9 @@ async function judge({ lines, cli }, { job, head }) {
   return file;
 }
 
+/** The ID of `judge`'s upload; without one the action would take every artifact of the run. */
+const RESULTS_ID = "needs.judge.outputs.results-id";
+
 /**
  * The job `publish` on its own runner: a `base/` checkout and no `pr/`, a second `RUNNER_TEMP`
  * that holds only the directory the download step names. Returns how to run the publishing step.
@@ -271,6 +274,11 @@ function publishJob({ lines, cli }, { origin }, stub) {
   const download = oneStep(lines, "publish", "downloads the artifact", (candidate) =>
     (field(candidate, "uses") ?? "").startsWith("actions/download-artifact@"),
   );
+  const taken = mapping(download, "with");
+  const byId = taken["artifact-ids"] === `\${{ ${RESULTS_ID} }}` && !("name" in taken);
+  if (!byId || field(download, "if") !== `\${{ ${RESULTS_ID} != '' }}`) {
+    throw new DriveFailure("publish does not take the results by the ID of judge's upload");
+  }
   const job = makeTempDir();
   git(["clone", "-q", "--branch", "main", origin, join(job, "base")], job);
   const temp = join(job, "runner-temp");
@@ -369,7 +377,7 @@ export default async function drive() {
       shown: publish.shown,
       result: await publish.start(repo.head),
       exit: 0,
-      expected: `${["success", "failure", "neutral"].map((conclusion, at) => `published ${NAMES[at]}: ${conclusion}`).join("\n")}\n`,
+      expected: `${["success", "failure", "failure"].map((conclusion, at) => `published ${NAMES[at]}: ${conclusion}`).join("\n")}\n`,
     });
     console.log(`stub received: ${received(stub, repo.head).join(", ")}`);
     const evidence = JSON.parse(stub.state.requests[1].body).output;

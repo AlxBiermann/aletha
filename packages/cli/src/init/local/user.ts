@@ -1,12 +1,6 @@
 import { existsSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
-import {
-  InitHookError,
-  STOP_HOOK_HARNESSES,
-  hasEditHook,
-  onOneLine,
-  planUserHook,
-} from "@aletha/core";
+import { InitHookError, STOP_HOOK_HARNESSES, onOneLine, planUserHook } from "@aletha/core";
 import type { StopHookHarness } from "@aletha/core";
 import { applyPlan } from "../setup/apply.ts";
 import { inspect } from "../setup/files.ts";
@@ -224,8 +218,7 @@ function planSkill(spot: Spot, cli: string): Planned {
 
 /** The `hooks:` line of a wired harness. */
 function hookLine(harness: StopHookHarness, path: string): string {
-  if (hasEditHook(harness)) return `hooks: ${harness}: stop and edit hook in ${path}`;
-  return `hooks: ${harness}: stop hook in ${path}; per-edit feedback is not wired for ${harness}`;
+  return `hooks: ${harness}: stop and edit hook in ${path}`;
 }
 
 /**

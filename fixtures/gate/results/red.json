@@ -36,7 +36,7 @@
     {
       "group": "feature-map",
       "name": "aletha/feature-map",
-      "conclusion": "neutral",
+      "conclusion": "failure",
       "checks": [],
       "missing": []
     }

@@ -6,7 +6,8 @@ covers:
   - "packages/cli/src/hook/reason.ts"
   - "packages/cli/src/hook/local*"
   - "fixtures/hook/edit/**"
-last_verified: 2026-12-17
+  - "fixtures/hook/input/*-edit.json"
+last_verified: 2026-12-22
 status: verified
 ---
 
@@ -14,7 +15,7 @@ status: verified
 
 ## Sub-features
 
-- `aletha hook edit --harness claude|omp [--config <path>] [--budget <s>]` (#623, PRD J2 step 3)
+- `aletha hook edit --harness claude|omp|cursor|codex [--config <path>] [--budget <s>]` (#623, PRD J2 step 3)
   reads a harness's post-edit event on stdin, runs the `edit` rows of `.aletha/gate.json`
   (`--config`, relative to the working directory) over the edited files in the same process (the
   run of `gate run --edited`, budget 20 s unless `--budget`), and answers in the harness's format.
@@ -34,6 +35,14 @@ status: verified
   `cwd` is ignored and the paths stay as given. `ast_edit` is no edit here: its result is a staged
   preview with the files unchanged, and the later `resolve` emits no `ast_edit` result. Findings:
   `{"additionalContext":"<context>"}`; nothing to say: `{}`.
+- Cursor (`postToolUse`, #1204): `tool_name` `Write` with `tool_input.file_path`; any other tool
+  runs nothing, and a `Write` that names no file gives one stderr line. Findings:
+  `{"additional_context":"<context>"}`; nothing to say: `{}`.
+- Codex (`PostToolUse`, #1204): `tool_name` `apply_patch`, the files from the patch's
+  `*** Add File:`, `*** Update File:` and `*** Move to:` headers in `tool_input.command`, relative
+  to the event's `cwd`; a deleted file is none. A `tool_response` that reports a failed patch
+  (`apply_patch verification failed`, an exit code other than 0) runs nothing. Findings come as
+  Claude Code's do; nothing to say: empty output.
 - The context of a red run: `aletha: format and lint on the files you just edited`, the gate
   report capped like the stop hook's reason (`capReport`), and, when every red row is one the
   budget cut off, `not finished within the budget: <ids>`.
@@ -59,7 +68,8 @@ status: verified
 A harness calls it, not a person: in Claude Code a `PostToolUse` hook with matcher
 `Write|Edit|MultiEdit|NotebookEdit` running `aletha hook edit --harness claude`; in omp a
 `tool_result` handler that passes `{toolName, input, isError, cwd}` to
-`aletha hook edit --harness omp` and returns its JSON. By hand:
+`aletha hook edit --harness omp` and returns its JSON; in Cursor a `postToolUse` hook with matcher
+`Write`; in Codex a `PostToolUse` hook with matcher `^apply_patch$`. By hand:
 `printf '%s' '{"tool_name":"Edit","tool_input":{"file_path":"src/a.ts"},"tool_response":{}}' | aletha hook edit --harness claude`.
 This repo wires it in #624; `aletha init` writes it for other repos in #625. A repo whose
 `.aletha/gate.json` has no `edit` row gets silence.
@@ -78,6 +88,11 @@ its payload's header (the report), the header `todo.txt` with `cwd` the copy's `
 with a config of one row without `edit`, omp's `write` (`{}`, no stderr); and with no config,
 Claude Code's `Edit` (empty, the gate's `no config at .aletha/gate.json` on stderr).
 
+Then, in a fresh copy, the documented events of `fixtures/hook/input/cursor-edit.json` and
+`codex-edit.json` with the copy's paths: Cursor's `Write` of `src/todo.txt` (the report as
+`additional_context`) and of `src/clean.txt` (`{}`), Codex's patch of `src/todo.txt` (the report as
+`additionalContext`), of `src/clean.txt` and one that failed (both empty).
+
 Then local mode: a copy without its `.aletha/`, which goes with a local policy
 (`fixtures/policy/cases/valid/tracker-local-without-board.json`) to the local folder
 `aletha local path` names under a temp `ALETHA_HOME`: omp's `--local` `edit` of `src/todo.txt` gets
@@ -88,6 +103,9 @@ without `--local` and says `{}` with it.
 
 ## Gotchas
 
+- No live Cursor or Codex session ran these hooks. That Cursor's `Write` has its path in
+  `tool_input.file_path` is inferred: its hooks page shows no input of that tool
+  (`docs/architecture/init-hooks.md`).
 - A harness's own timeout must leave room above `--budget` (20 s by default) for starting the
   CLI and reading the config; #624 gives Claude Code's hook 30 s.
 - The working directory is the harness's: a session started in a subdirectory finds no

@@ -106,7 +106,7 @@ describe("gate publish", () => {
     expect(out).toEqual([
       "published aletha/guardrails: success",
       "published aletha/evidence: failure",
-      "published aletha/feature-map: neutral",
+      "published aletha/feature-map: failure",
     ]);
     expect(seen.map(({ url, method, auth }) => [url, method, auth])).toEqual(
       NAMES.map(() => [
@@ -118,7 +118,7 @@ describe("gate publish", () => {
     expect(seen.map(({ body }) => body)).toMatchObject([
       { name: NAMES[0], head_sha: HEAD, status: "completed", conclusion: "success" },
       { name: NAMES[1], head_sha: HEAD, status: "completed", conclusion: "failure" },
-      { name: NAMES[2], head_sha: HEAD, status: "completed", conclusion: "neutral" },
+      { name: NAMES[2], head_sha: HEAD, status: "completed", conclusion: "failure" },
     ]);
   });
 
@@ -158,7 +158,7 @@ describe("gate publish", () => {
     expect(seen).toHaveLength(3);
     expect(out).toEqual([
       "published aletha/guardrails: success",
-      "published aletha/feature-map: neutral",
+      "published aletha/feature-map: failure",
     ]);
     expect(err).toEqual([
       `gate publish: ${CALL}: 500 boom`,

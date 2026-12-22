@@ -3,7 +3,7 @@
 // tree, so nothing of it is copied into a request unchecked. What reaches GitHub of it: the ids of
 // a group's checks (cut), their statuses, from which the conclusion is computed again, and the
 // report lines of its red checks, which stay inside a code fence they cannot close.
-import { GATE_GROUPS, gateGroupName, groupConclusion } from "./gate-group.ts";
+import { GATE_GROUPS, emptyGroupFix, gateGroupName, groupConclusion } from "./gate-group.ts";
 import type { GateGroup, GroupConclusion, MemberStatus } from "./gate-group.ts";
 import type { GateResult } from "./gate-result.ts";
 
@@ -117,7 +117,17 @@ function titleOf(group: GateGroup, members: readonly Member[]): string {
 function summaryLines(group: GateGroup, members: readonly Member[]): SummaryLine[] {
   const outside = (text: string): SummaryLine => ({ text, open: false });
   if (members.length === 0) {
-    return [outside(`The gate config has no check in the group \`${group}\`.`)];
+    return [
+      outside(
+        `The default branch's gate config has no check in the group \`${group}\`: nothing was judged, so this check run fails.`,
+      ),
+      outside(""),
+      outside(`Under \`checks\` of \`.aletha/gate.json\`, ${emptyGroupFix(group)}.`),
+      outside(""),
+      outside(
+        "The pull request that adds it is still judged by the default branch's config: merge that one past this check run.",
+      ),
+    ];
   }
   const lines = members.map(({ id, status }) =>
     outside(`- \`${cut(id, ID_MAX)}\`: ${wordOf(status)}`),
