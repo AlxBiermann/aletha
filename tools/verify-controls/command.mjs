@@ -106,7 +106,7 @@ export async function controlsCommand(argv, { root, exec, log }) {
   const code = summarize(results, log);
   if (options.capture && code === 0) {
     capture(root, results);
-    log(`captured: ${RECORDS_FILE}`);
+    log(`captured: ${RECORDS_FILE}; format it before you commit: pnpm gate --fix`);
   }
   return code;
 }
