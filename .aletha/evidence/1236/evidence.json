@@ -1,0 +1,125 @@
+{
+  "schema": 1,
+  "issue": 1236,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "(S1) GitLab is no longer promised for GA",
+      "command": "grep -c 'GitLab ab GA' docs/prd.md",
+      "expectExit": 1,
+      "expectOutput": "^0$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/1236/P1.txt",
+      "sourceHash": "06496acfbf4a9b795ca4f5dd7fc704602acbeebddc61370c17f9b60e7bd551a6",
+      "changeHash": "0a64c2b2e78887afd6f49fa7cc6d35df50c0e90ea999537a7adb464b2f2e9f34"
+    },
+    {
+      "id": "P2",
+      "claim": "(S1) Each decision is in the text",
+      "command": "for w in 'aletha cockpit serve' 'Android' 'eigene GitHub App' '20 automatische Merges'; do grep -q \"$w\" docs/prd.md || { echo \"missing: $w\"; exit 1; }; done; echo 'all worded'",
+      "expectExit": 0,
+      "expectOutput": "^all worded$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1236/P2.txt",
+      "sourceHash": "06496acfbf4a9b795ca4f5dd7fc704602acbeebddc61370c17f9b60e7bd551a6",
+      "changeHash": "0a64c2b2e78887afd6f49fa7cc6d35df50c0e90ea999537a7adb464b2f2e9f34"
+    },
+    {
+      "id": "P3",
+      "claim": "(S2) Every requirement has a status row",
+      "command": "node -e 'const t = require(\"node:fs\").readFileSync(\"docs/prd.md\", \"utf8\"); const [head, tail] = t.split(\"### Stand der Umsetzung\"); const status = tail.split(\"\\n## \")[0]; const ids = [...head.matchAll(/^\\| ([VGLHFK]-\\d+) \\|/gm)].map((m) => m[1]); const missing = ids.filter((id) => !new RegExp(\"\\\\b\" + id + \"\\\\b\").test(status)); console.log(ids.length + \" requirements, missing: \" + missing.length); process.exit(ids.length > 30 && missing.length === 0 ? 0 : 1)'",
+      "expectExit": 0,
+      "expectOutput": "missing: 0$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1236/P3.txt",
+      "sourceHash": "06496acfbf4a9b795ca4f5dd7fc704602acbeebddc61370c17f9b60e7bd551a6",
+      "changeHash": "0a64c2b2e78887afd6f49fa7cc6d35df50c0e90ea999537a7adb464b2f2e9f34"
+    },
+    {
+      "id": "P4",
+      "claim": "(S2) The README no longer waits for the release",
+      "command": "grep -c 'until .v0.1.0. is on npm' README.md",
+      "expectExit": 1,
+      "expectOutput": "^0$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/1236/P4.txt",
+      "sourceHash": "06496acfbf4a9b795ca4f5dd7fc704602acbeebddc61370c17f9b60e7bd551a6",
+      "changeHash": "0a64c2b2e78887afd6f49fa7cc6d35df50c0e90ea999537a7adb464b2f2e9f34"
+    },
+    {
+      "id": "P5",
+      "claim": "(S3) The section is indexed",
+      "command": "grep -c 'architecture/cockpit.md' docs/architecture.md",
+      "expectExit": 0,
+      "expectOutput": "^1$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1236/P5.txt",
+      "sourceHash": "06496acfbf4a9b795ca4f5dd7fc704602acbeebddc61370c17f9b60e7bd551a6",
+      "changeHash": "0a64c2b2e78887afd6f49fa7cc6d35df50c0e90ea999537a7adb464b2f2e9f34"
+    },
+    {
+      "id": "P6",
+      "claim": "(S3) It names what is never stored and the threats",
+      "command": "for w in 'source code' 'loopback' 'Host' 'own token'; do grep -qi \"$w\" docs/architecture/cockpit.md || { echo \"missing: $w\"; exit 1; }; done; echo 'all named'",
+      "expectExit": 0,
+      "expectOutput": "^all named$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1236/P6.txt",
+      "sourceHash": "06496acfbf4a9b795ca4f5dd7fc704602acbeebddc61370c17f9b60e7bd551a6",
+      "changeHash": "0a64c2b2e78887afd6f49fa7cc6d35df50c0e90ea999537a7adb464b2f2e9f34"
+    },
+    {
+      "id": "P7",
+      "claim": "(#903) A bundle built from the branch's last promote commit passes after `main` with newer `packages/` sources was merged in, and one with a changed byte, one built from uncommitted or later branch sources, and one whose lockfile dependencies moved are refused, each named; The strict check still refuses a bundle that lags",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/promote-lagging.test.mjs tools/promote.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1236/P7.txt",
+      "sourceHash": "06496acfbf4a9b795ca4f5dd7fc704602acbeebddc61370c17f9b60e7bd551a6",
+      "changeHash": "0a64c2b2e78887afd6f49fa7cc6d35df50c0e90ea999537a7adb464b2f2e9f34"
+    },
+    {
+      "id": "P8",
+      "claim": "(#903) The documentation names the form a promote ticket proves",
+      "command": "grep -c 'promote --check --lagging' docs/architecture/promote.md",
+      "expectExit": 0,
+      "expectOutput": "^[1-9][0-9]*$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1236/P8.txt",
+      "sourceHash": "06496acfbf4a9b795ca4f5dd7fc704602acbeebddc61370c17f9b60e7bd551a6",
+      "changeHash": "0a64c2b2e78887afd6f49fa7cc6d35df50c0e90ea999537a7adb464b2f2e9f34"
+    },
+    {
+      "id": "P9",
+      "claim": "(#615) The workflow runs weekly and by hand on `main` only, with read permission, pinned actions, a time limit and no secret, and uploads the report; The summary line is computed from Stryker's report, and a report without mutants or of another schema is refused, never read as 100 %",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ci/mutation-workflow.test.mjs tools/ci/mutation-score.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1236/P9.txt",
+      "sourceHash": "06496acfbf4a9b795ca4f5dd7fc704602acbeebddc61370c17f9b60e7bd551a6",
+      "changeHash": "0a64c2b2e78887afd6f49fa7cc6d35df50c0e90ea999537a7adb464b2f2e9f34"
+    },
+    {
+      "id": "P10",
+      "claim": "(#615) Stryker is a root dev dependency only",
+      "command": "node -e 'const p = require(\"./packages/core/package.json\"); process.exit(JSON.stringify(p).includes(\"stryker\") ? 1 : 0)'",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1236/P10.txt",
+      "sourceHash": "06496acfbf4a9b795ca4f5dd7fc704602acbeebddc61370c17f9b60e7bd551a6",
+      "changeHash": "0a64c2b2e78887afd6f49fa7cc6d35df50c0e90ea999537a7adb464b2f2e9f34"
+    },
+    {
+      "id": "P11",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1236/P11.txt",
+      "sourceHash": "06496acfbf4a9b795ca4f5dd7fc704602acbeebddc61370c17f9b60e7bd551a6",
+      "changeHash": "0a64c2b2e78887afd6f49fa7cc6d35df50c0e90ea999537a7adb464b2f2e9f34"
+    }
+  ]
+}
