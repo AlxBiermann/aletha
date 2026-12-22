@@ -177,36 +177,42 @@ function lockSection(lockfile, name) {
 
 /**
  * What a pnpm lockfile resolves: `direct`, the versions the workspace packages under `packages/`
- * get of each dependency they name, and `packages`, every `<name>@<version>` it holds. Pure.
+ * get of each dependency they name, and `packages`, the entry of every `<name>@<version>`. Pure.
  */
 function lockedVersions(lockfile) {
   const direct = new Map();
   for (const importer of lockSection(lockfile, "importers").split(/^(?= {2}\S)/m)) {
     if (!importer.startsWith("  packages/")) continue;
-    const entries = importer.matchAll(
+    const dependencies = importer.matchAll(
       /^ {6}'?([^\s':]+)'?:\n {8}specifier: .*\n {8}version: ([^\s(]+)/gm,
     );
-    for (const [, name, version] of entries) {
+    for (const [, name, version] of dependencies) {
       direct.set(name, (direct.get(name) ?? new Set()).add(version));
     }
   }
-  const keys = lockSection(lockfile, "packages").matchAll(/^ {2}'?([^\s':]+)'?:/gm);
-  return { direct, packages: new Set([...keys].map((match) => match[1])) };
+  const entries = lockSection(lockfile, "packages").split(/^(?= {2}\S)/m);
+  const packages = new Map(
+    entries.map((entry) => [/^ {2}'?([^\s':]+)'?:/.exec(entry)?.[1], entry.trim()]),
+  );
+  return { direct, packages };
 }
 
 /**
- * The packages the bundle text `code` inlines in a version that the lockfile of `commit` does not
- * resolve, as `<name>@<version>`: the build then took them from another commit's install. A
- * package that `packages/` depends on directly must have the version resolved there.
+ * The packages the bundle text `code` inlines that the lockfile of `commit` does not resolve as the
+ * one of HEAD does, as `<name>@<version>`: the build then took them from another install. A package
+ * that `packages/` depends on directly must have the version resolved there, and every one the same
+ * entry (integrity, tarball) in both lockfiles.
  */
 export function unlockedDependencies(root, commit, code) {
-  const lockfile = git(root, ["show", `${commit}:pnpm-lock.yaml`]);
-  const { direct, packages } = lockedVersions(lockfile);
+  const [stated, head] = [commit, "HEAD"].map((ref) =>
+    lockedVersions(git(root, ["show", `${ref}:pnpm-lock.yaml`])),
+  );
   return [...inlined(code)]
     .map(storePackage)
     .filter(({ name, version }) => {
-      const versions = direct.get(name);
-      return versions === undefined ? !packages.has(`${name}@${version}`) : !versions.has(version);
+      const entry = stated.packages.get(`${name}@${version}`);
+      if (entry === undefined || entry !== head.packages.get(`${name}@${version}`)) return true;
+      return stated.direct.get(name)?.has(version) === false;
     })
     .map(({ name, version }) => `${name}@${version}`);
 }

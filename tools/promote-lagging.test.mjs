@@ -240,13 +240,19 @@ describe("promote --check --lagging", () => {
   it("refuses a bundle built with a dependency its own commit's lockfile does not resolve", () => {
     installDep("1.1.0");
     const promoted = promoteAndCommit();
-    const refusal = `promote: ${BUNDLE} inlines dep@1.1.0, which pnpm-lock.yaml of ${promoted} does not resolve`;
+    const refusal = `promote: ${BUNDLE} inlines dep@1.1.0, which pnpm-lock.yaml of ${promoted} does not resolve as HEAD does`;
     commit({ "pnpm-lock.yaml": lock("1.1.0") });
     expect(lagging()).toMatchObject({ code: 1, out: expect.stringContaining(refusal) });
     git("reset", "-q", "--hard", "HEAD~1");
     mainMoves({ "pnpm-lock.yaml": lock("1.1.0") });
     git("merge", "-q", "--no-edit", MAIN);
     expect(lagging()).toMatchObject({ code: 1, out: expect.stringContaining(refusal) });
+  });
+
+  it("refuses an inlined package whose lockfile entry changed at the same version", () => {
+    promoteAndCommit();
+    commit({ "pnpm-lock.yaml": lock("1.0.0").replace("sha512-x", "sha512-y") });
+    expect(lagging()).toMatchObject({ code: 1, out: expect.stringContaining("dep@1.0.0, which") });
   });
 
   it("refuses a version the lockfile holds only for something else", () => {

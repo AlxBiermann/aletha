@@ -412,13 +412,13 @@ function failed(errors) {
   return 1;
 }
 
-/** One message per bundle in `built` that inlines a package `commit`'s lockfile does not resolve. */
+/** One message per bundle in `built` that inlines a package `commit`'s lockfile resolves otherwise. */
 function unlockedErrors(built, root, commit) {
   return built.flatMap(({ path, bytes }) => {
     const names = unlockedDependencies(root, commit, bytes.toString("utf8"));
     if (names.length === 0) return [];
     return [
-      `${path} inlines ${names.join(", ")}, which pnpm-lock.yaml of ${commit} does not resolve`,
+      `${path} inlines ${names.join(", ")}, which pnpm-lock.yaml of ${commit} does not resolve as HEAD does`,
     ];
   });
 }

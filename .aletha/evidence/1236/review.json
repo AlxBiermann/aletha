@@ -2,7 +2,7 @@
   "schema": 1,
   "issue": 1236,
   "reviewer": "omp task Review1236",
-  "changedHash": "a7e3ddd96b3c46320e224a527b13c8b1b24f6eccfd8696033030a5604060ecee",
+  "changedHash": "467e97666a4910f986aea63c5a90350b55ab570eba8e07ff015165b3b94d1118",
   "verdict": "changes-requested",
   "findings": [
     {
@@ -52,6 +52,20 @@
       "file": ".aletha/evidence/1236/summary.md",
       "line": 11,
       "summary": "The bullet says the check refuses `a later source change of the branch and an inlined dependency that moved`, but a later change of the branch that leaves the bundle's bytes alone passes (tested and documented in promote.md, while the ticket asks that every later change to a bundled source came in by a merge of main), and a dependency the branch itself moved after the bundle passes too (first finding). Fix: say `a later source change that alters the bundle` and name the deviation from the ticket's wording under Risks and deviations; the dependency half becomes true with the fix of the first finding.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "docs/architecture/cockpit.md",
+      "line": 49,
+      "summary": "The new row asks for `Referrer-Policy: no-referrer` while the cross-site row refuses every POST whose Origin is not exactly the cockpit's own: under no-referrer a browser sends `Origin: null` with a form POST (reproduced in Chromium), so every approval from a page's form is refused, and the obvious way out, admitting `null`, would admit sandboxed frames of any site. Fix: `Referrer-Policy: same-origin`, which keeps the Origin and still sends no Referer to another port (reproduced), and say that `Origin: null` is refused.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/promote-lagging.mjs",
+      "line": 202,
+      "summary": "The lockfile check compares name and version only: when the branch changes the resolution (integrity, tarball, patch) of an inlined package at an unchanged version in a later commit of its own, the bundle still passes for the promoting commit whose lockfile names other bytes (reproduced with another integrity and tarball). The reviewer's range now ends at the last printed commit and holds the lockfile, so the change is visible. Fix: also ask that the lockfile entry of each inlined package is the same in the stated commit and in HEAD, or name the limit in promote.md.",
       "resolution": "fixed"
     }
   ]

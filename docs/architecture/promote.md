@@ -98,8 +98,9 @@
   - The build uses the dependencies of the checkout. When `main` moved one that a bundle inlines, the
     bytes differ and the check names both versions (`inlined dependencies moved: …`): promote again.
     A lockfile change that touches no inlined package passes. Each inlined package must also have the
-    version that the stated commit's own lockfile resolves (`… inlines dep@1.1.0, which pnpm-lock.yaml
-of … does not resolve`), so a dependency installed ahead of its lockfile change is refused.
+    version that the stated commit's own lockfile resolves, with the same lockfile entry (integrity,
+    tarball) as at HEAD (`… inlines dep@1.1.0, which pnpm-lock.yaml of … does not resolve as HEAD does`), so
+    a dependency installed ahead of its lockfile change is refused. A pnpm patch is not compared.
   - So a merge of `main` leaves proof, review (its change key holds only the branch's own hunks) and
     bundle valid, unless `main` changed a bundle too. The bundle then lags `main`, as every promoted
     one may. The check prints the commit it built; the PR's summary names it, and the reviewer reads
