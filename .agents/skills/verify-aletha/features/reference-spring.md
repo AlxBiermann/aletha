@@ -49,8 +49,8 @@ baseline command (0 violations) and commits it as the base ref. The generated `m
 `ratchet` and `ratchet-exec` rows pass, the last one with Checkstyle and SpotBugs run by the
 wrapper. Then one class `Probe` in `domain` at a time: a method with five parameters turns
 `ratchet-exec` red with `Checkstyle/maxParam`, an ignored return value turns it red with
-`SpotBugs/RV_RETURN_VALUE_IGNORED`, and a reference to `HealthController` turns `maven-verify` red
-in the ArchUnit test.
+`SpotBugs/RV_RETURN_VALUE_IGNORED`, and a reference to `HealthController` turns `maven-verify` red.
+The gate prints the start of a long log, so `BoundaryTest` then runs alone and names the rule.
 
 ## Gotchas
 

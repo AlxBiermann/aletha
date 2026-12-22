@@ -142,6 +142,14 @@ keep the app and smoke contract but use [native manifests](#fixtures-outside-jav
   because an install only warns about a lock that does not match `composer.json`. Then it runs
   `composer install --no-interaction --no-progress --no-scripts --no-plugins` in the fixture and
   `node smoke.mjs`.
+  Maven fixtures (#851) have a `pom.xml`, a `mvnw`, a `.mvn/wrapper/maven-wrapper.properties` with one
+  `distributionSha256Sum` and nothing else in `.mvn/` (an extension or option there would change what
+  runs), and a `.java-version` that names one JDK. `discover` refuses a nested `pom.xml` and a POM with
+  modules, profiles, repositories or a `systemPath`, which the audit could not follow. The job sets the
+  JDK up with the gate workflow's pinned `actions/setup-java` (`temurin`, the fixture's
+  `.java-version`, an empty token, no `cache` input). The smoke step starts with an empty wrapper home
+  and Maven repository under the runner's temp directory, requires `java` to be the version
+  `.java-version` names, runs `./mvnw -B package -DskipTests` in the fixture, then `node smoke.mjs`.
   All paths require exit 0 and `smoke ok: <name>` as the last line
   within 10 minutes. The job runs PR code (the fixture's packages and
   `smoke.mjs`) and has nothing worth stealing: no secret, no cache, `contents: read` only, and no
@@ -177,6 +185,14 @@ keep the app and smoke contract but use [native manifests](#fixtures-outside-jav
   installed. An advisory is red with one line each (id, package, title); abandoned packages are not.
   Any other failure, and exit 0 without a report, is red and says there is no advisory. An advisory
   that does not apply is ignored in the fixture's protected `composer.json` (`config.audit.ignore`).
+  Maven has no audit of its own (#851), so the job downloads OSV-Scanner 2.8.0's Linux binary, refuses
+  it unless its sha256 is the pinned one, and runs `osv-scanner scan source --all-packages` on the
+  `pom.xml` from a fresh folder with an empty config of its own, so no `osv-scanner.toml` of the pull
+  request can ignore an advisory. The scanner resolves the POM as Maven does, with the versions its
+  parent manages, and asks osv.dev about every compile, runtime and test dependency (77 packages for
+  `spring`, the list `mvn dependency:list` prints). Maven's plugins are not covered. An advisory is
+  red with one line each (id, package, version, summary); a failed scanner, a report without packages
+  and a dependency without a resolved version are red and say there is no finding.
   Since #357 a second schedule,
   `cron: "27 5 * * 0,2-6"`, covers the six days the weekly one (`17 5 * * 1`) does not: the audits
   run daily, the smokes (`fixtures`, skipped on that cron by `github.event.schedule`) weekly as
@@ -532,6 +548,26 @@ red on a method with five parameters and on a wrong return type, and `deptrac` r
 and a Symfony reference in `App\Domain` ([feature
 map](../../.agents/skills/verify-aletha/features/reference-php-web.md)). For the ratchet to judge
 the app alone, Aletha's own PHP rules skip Composer's `vendor/` at the root, as PHPMD does.
+
+**Java** (#845). `fixtures/reference/spring/` is a Spring Boot 4.2.1 app on JDK 21 (`.java-version`),
+one Maven module built through a wrapper (`mvnw`, 3.3.4) that commits no jar: it downloads Maven
+3.9.16 and checks it against `distributionSha256Sum`. `spring-boot-starter-parent` manages every
+version but ArchUnit's; Maven has no lockfile. Spring serves `index.html`, `app.js` and `styles.css`
+from the jar and nothing else, and `GET /api/health` answers `{"ok":true}` from a `@RestController`
+over `…domain`, which also holds the todo rule as a tested mirror of the page's (`app.js` enforces it;
+the server keeps no todos). The boundary is the ArchUnit test `BoundaryTest`: `…domain` depends
+neither on `…web` nor on Spring. Java's boundaries are such a test, run by `maven-verify`, not a row
+of their own. The sources hold no comment, because `java/no-comments` counts each one. The owner
+reviews `pom.xml`, `mvnw` and everything in `.mvn/`; `.java-version`, sources and `smoke.mjs` stay
+agent paths. The build is `./mvnw -B package -DskipTests`; the smoke never builds. It starts
+`java -jar target/reference-app.jar --server.port=0 --server.address=127.0.0.1`, one process, reads the
+port from Spring Boot's line `Tomcat started on port <port> (http)` and waits for
+`Started ReferenceApplication in`. Build it in a scratch copy: the root `format` and `lint` would read
+`target/` inside this checkout. The `reference-spring` driver drives the page and `/api/health` in
+Chromium, then runs `init` in a fresh copy, makes the baseline and shows `maven-verify`, `ratchet` and
+`ratchet-exec` (Checkstyle and SpotBugs) green, then `ratchet-exec` red on a method with five
+parameters and on an ignored return value, and `maven-verify` red on a use of `…web` in `…domain`
+([feature map](../../.agents/skills/verify-aletha/features/reference-spring.md)).
 
 **Local verification.** In a scratch copy, run the install above in
 `fixtures/reference/python-web/`, then `node smoke.mjs`. From the copy root run

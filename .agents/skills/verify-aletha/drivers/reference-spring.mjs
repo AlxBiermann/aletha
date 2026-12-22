@@ -236,10 +236,11 @@ function preset() {
     "import com.example.reference.web.HealthController;\n\n",
     "static final Class<?> WEB = HealthController.class;",
   );
-  gate("maven-verify", 1, [
-    "resides in a package '..domain..'",
-    "com.example.reference.web.HealthController",
-    "gate: RED (maven-verify)",
+  gate("maven-verify", 1, ["✖ maven-verify", "gate: RED (maven-verify)"]);
+  // The gate prints the start of a long log: the boundary test alone names the reason.
+  command("./mvnw", ["-B", "-q", "test", "-Dtest=BoundaryTest"], 1, [
+    "Rule 'no classes that reside in a package '..domain..' should depend on",
+    "references class object <com.example.reference.web.HealthController> in (Probe.java:6)",
   ]);
 }
 
