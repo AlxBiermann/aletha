@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 1197,
+  "reviewer": "omp task Review1197",
+  "changedHash": "c9cc2d0d02752ae096a72831a2172a5163fd8fc057a8c2b2e97de0eaeed63ed7",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/cli/src/rules/ast-grep/rules/rust/no-clippy-bypass.yml",
+      "line": 29,
+      "summary": "The rule misses equivalent bypasses that rustc confirms and the docs do not list (not(r#clippy), a comment between not and its parenthesis, cfg_attr(clippy, cfg(any())), cfg_attr(clippy, path = \"empty.rs\")); accept r#, skip the comment, add a cfg_attr(clippy, cfg|path) branch and add each form as an invalid case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/metrics/fetch.ts",
+      "line": 252,
+      "summary": "A lasting 5xx on one of the three optional required-checks calls fails the whole fetch with nothing written; catch TransientFailure in readRequiredChecks, leave the key absent, go on to the jobs calls and add a test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/verify-skill.md",
+      "line": 184,
+      "summary": "The docs, the verify-drive map and summary.md say drive web attach fails behind a proxy without NO_PROXY, but it passes the ws: socket and works; name curl and a direct http: connectOverCDP as the affected clients instead.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/site/cli.html",
+      "line": 654,
+      "summary": "The public CLI reference lacks aletha level --format and still says --github only fills the flake rate; update the option table.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/state-map-block.ts",
+      "line": 16,
+      "summary": "A misspelt, differently cased or four-space-indented aletha-states fence passes map lint silently as ordinary code; say so in the docs and point to map states, which refuses it.",
+      "resolution": "fixed"
+    }
+  ]
+}

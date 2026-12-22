@@ -80,6 +80,8 @@ export interface LevelEvaluation {
   /** Whether the triggered demotion rule lowered `reached`. */
   readonly capped: boolean;
   readonly demotion: DemotionResult;
+  /** Per signal the table reads, in its order, what the signal does not show; empty when unread. */
+  readonly signalLimits: Readonly<Partial<Record<RepoSignal, string>>>;
 }
 
 /** Whether `value <op> threshold` holds. */
@@ -162,6 +164,20 @@ function highestReached(levels: readonly LevelResult[]): number | null {
   return reached;
 }
 
+/** What each signal the table's criteria read does not show; none when no signal was read. */
+function limitsOf(
+  levels: readonly LevelResult[],
+  signals: LevelSignals | null,
+): LevelEvaluation["signalLimits"] {
+  const limits: Partial<Record<RepoSignal, string>> = {};
+  if (signals === null) return limits;
+  for (const { measure } of levels.flatMap((level) => level.criteria)) {
+    if (measure === null || !("signal" in measure)) continue;
+    limits[measure.signal] = signals[measure.signal].limit ?? SIGNAL_LIMITS[measure.signal];
+  }
+  return limits;
+}
+
 /**
  * Judges `row`, one day of `metrics summary`, and `signals`, what `repoSignals` returned for the
  * judged tree (`null` when no tree was read: every signal criterion is then not measured), against
@@ -190,6 +206,7 @@ export function evaluateLevels(
     reached: capped ? table.demotion.to : uncapped,
     capped,
     demotion: { to: table.demotion.to, triggered, triggers },
+    signalLimits: limitsOf(levels, signals),
   };
 }
 
@@ -199,10 +216,11 @@ function printed(column: LevelColumn, value: number): string {
   return decimals === undefined ? String(value) : value.toFixed(decimals);
 }
 
-/** The first day of the window of `days` days that ends on `date`. */
-function windowStart(date: string, days: number): string {
-  const end = Date.parse(`${date}T00:00:00Z`);
-  return new Date(end - (days - 1) * 86_400_000).toISOString().slice(0, 10);
+/** The days of the window `row` was computed over, and its first day; it ends on `row.date`. */
+export function levelWindow(evaluation: LevelEvaluation, row: SummaryRow) {
+  const days = row.window_days ?? evaluation.windowDays;
+  const end = Date.parse(`${row.date}T00:00:00Z`);
+  return { days, start: new Date(end - (days - 1) * 86_400_000).toISOString().slice(0, 10) };
 }
 
 function criterionLine(criterion: CriterionResult): string {
@@ -258,18 +276,13 @@ function demotionLine(demotion: DemotionResult): string {
   return `demotion to level ${String(demotion.to)}: ${verdict} (${triggers})`;
 }
 
-/**
- * What the signals the table read do not show, one line each in table order, under a line that
- * says what a signal is; nothing when no signal was read.
- */
-function signalLimitLines(criteria: readonly CriterionResult[]): string[] {
-  const read = criteria.flatMap(({ measure, detail }) =>
-    measure !== null && "signal" in measure && detail !== null ? [measure.signal] : [],
-  );
-  if (read.length === 0) return [];
+/** `signalLimits`, one line each, under a line that says what a signal is; nothing when empty. */
+function signalLimitLines({ signalLimits }: LevelEvaluation): string[] {
+  const limits = Object.entries(signalLimits);
+  if (limits.length === 0) return [];
   return [
     "repository signals are files at the judged commit; not shown:",
-    ...[...new Set(read)].map((signal) => `  ${signal}: ${SIGNAL_LIMITS[signal]}`),
+    ...limits.map(([signal, limit]) => `  ${signal}: ${limit}`),
   ];
 }
 
@@ -281,7 +294,7 @@ function signalLimitLines(criteria: readonly CriterionResult[]): string[] {
  * was computed from.
  */
 export function levelText(evaluation: LevelEvaluation, row: SummaryRow): string {
-  const days = row.window_days ?? evaluation.windowDays;
+  const { days, start } = levelWindow(evaluation, row);
   const criteria = evaluation.levels.flatMap((level) => level.criteria);
   const emptyColumn = criteria.some(
     ({ measure, status }) => measure !== null && "reads" in measure && status === "not measured",
@@ -291,13 +304,13 @@ export function levelText(evaluation: LevelEvaluation, row: SummaryRow): string 
       ? "changes not measured"
       : `${String(row.changes)} ${row.changes === 1 ? "change" : "changes"}`;
   return [
-    `${row.date}: ${String(days)} ${days === 1 ? "day" : "days"}, ${windowStart(row.date, days)} to ${row.date}, ${changes}`,
+    `${row.date}: ${String(days)} ${days === 1 ? "day" : "days"}, ${start} to ${row.date}, ${changes}`,
     ...evaluation.levels.flatMap(levelLines),
     reachedLine(evaluation),
     demotionLine(evaluation.demotion),
     ...(emptyColumn
       ? ["empty columns: `aletha metrics summary` with the same options says why"]
       : []),
-    ...signalLimitLines(criteria),
+    ...signalLimitLines(evaluation),
   ].join("\n");
 }

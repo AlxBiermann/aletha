@@ -1,0 +1,19 @@
+{
+  "name": "main",
+  "commit": {
+    "sha": "c12c12c12c12c12c12c12c12c12c12c12c12c12c",
+    "author": { "login": "octocat" }
+  },
+  "protected": true,
+  "protection": {
+    "enabled": true,
+    "required_status_checks": {
+      "enforcement_level": "non_admins",
+      "contexts": ["gate", "docs"],
+      "checks": [
+        { "context": "gate", "app_id": 15368 },
+        { "context": "docs", "app_id": null }
+      ]
+    }
+  }
+}

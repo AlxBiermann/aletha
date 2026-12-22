@@ -1,8 +1,17 @@
 import { describe, expect, it } from "vitest";
+import capped from "../../../fixtures/level/json/capped.json" with { type: "json" };
+import invalidKey from "../../../fixtures/level/json/invalid-unknown-key.json" with { type: "json" };
+import invalidSchema from "../../../fixtures/level/json/invalid-schema.json" with { type: "json" };
+import guarded from "../../../fixtures/level/json/guarded.json" with { type: "json" };
+import notMeasured from "../../../fixtures/level/json/not-measured.json" with { type: "json" };
+import open from "../../../fixtures/level/json/open.json" with { type: "json" };
+import smallSample from "../../../fixtures/level/json/small-sample.json" with { type: "json" };
 import {
   REPO_SIGNALS,
   SIGNAL_LIMITS,
   evaluateLevels,
+  levelJson,
+  levelJsonSchema,
   levelTable,
   levelText,
   parseLevelTable,
@@ -442,5 +451,74 @@ describe("levelText", () => {
     expect(header(row({ changes: null }))).toBe(
       "2026-11-25: 30 days, 2026-10-27 to 2026-11-25, changes not measured",
     );
+  });
+});
+
+describe("levelJson", () => {
+  const SNAPSHOT = "github snapshot: acme/widgets from 2026-10-01, fetched 2026-11-25T12:00:00Z";
+  const flaky = { ci_runs: 50, flake_rate: 0.04 };
+
+  /** A conformance case: what its file was made of. */
+  interface Case {
+    readonly row: SummaryRow;
+    readonly signals: LevelSignals | null;
+    readonly line: string | null;
+    readonly table?: typeof measured;
+    readonly expected: unknown;
+  }
+
+  it.each<[string, Case]>([
+    ["open: no level reached", { row: row(), signals: REPO, line: null, expected: open }],
+    [
+      "guarded: level 1 reached, the flake rate triggers the demotion",
+      {
+        row: row({ ...flaky, changes: 40 }),
+        signals: signals(),
+        line: SNAPSHOT,
+        expected: guarded,
+      },
+    ],
+    [
+      "capped: the demotion rule lowers the reached level (another table)",
+      {
+        row: row({ ...allMet, ci_minutes: 100.1 }),
+        signals: TWO,
+        line: SNAPSHOT,
+        table: measured,
+        expected: capped,
+      },
+    ],
+    [
+      "small-sample: rates over 3 changes",
+      {
+        row: row({ ...flaky, changes: 3, evidence_share: null }),
+        signals: REPO,
+        line: SNAPSHOT,
+        expected: smallSample,
+      },
+    ],
+    [
+      "not-measured: empty columns, no tree read",
+      {
+        row: row({ changes: null, window_days: null, date: "2026-03-01" }),
+        signals: null,
+        line: null,
+        expected: notMeasured,
+      },
+    ],
+  ])("prints the json conformance case %s", (_name, input) => {
+    const { row: summary, table = levelTable(), expected } = input;
+    const json = levelJson(evaluateLevels(table, summary, input.signals), summary, input.line);
+    expect(json).toBe(`${JSON.stringify(expected, null, 2)}\n`);
+    expect(levelJsonSchema.parse(expected)).toEqual(expected);
+  });
+
+  it.each([
+    ["an unknown key", invalidKey, ["levels", 0, "criteria", 0]],
+    ["another schema number", invalidSchema, ["schema"]],
+  ])("the json schema refuses %s", (_name, input, path) => {
+    expect(levelJsonSchema.safeParse(input).error?.issues.map((issue) => issue.path)).toEqual([
+      path,
+    ]);
   });
 });

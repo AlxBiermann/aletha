@@ -2,6 +2,7 @@ import { lstatSync } from "node:fs";
 import {
   DEFAULT_BASE,
   LINT_CONFIG_PATHS,
+  admitsPath,
   compareCounts,
   onOneLine,
   serializeBaseline,
@@ -52,7 +53,7 @@ export function requireReviewedPath(baseline: string, fail: (message: string) =>
 function checkPaths(changes: readonly { path: string }[], paths: readonly string[]): void {
   for (const { path } of changes) {
     const preset = paths.includes(".aletha/ratchet") && LINT_CONFIG_PATHS.includes(path);
-    if (!paths.includes(path) && !preset) {
+    if (!paths.some((listed) => admitsPath(listed, path)) && !preset) {
       refuse(`${path} is not in this row's --admit-new-rules-if-changed list`);
     }
   }

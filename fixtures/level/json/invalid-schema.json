@@ -1,0 +1,195 @@
+{
+  "schema": 2,
+  "date": "2026-11-25",
+  "windowDays": 30,
+  "windowStart": "2026-10-27",
+  "changes": 158,
+  "githubSnapshot": null,
+  "levels": [
+    {
+      "level": 0,
+      "name": "Verified",
+      "unlocks": [],
+      "met": false,
+      "criteria": [
+        {
+          "id": "verify-skill-ran",
+          "text": "the verify skill ran end to end",
+          "measure": {
+            "signal": "verified-features",
+            "op": ">=",
+            "threshold": 1
+          },
+          "status": "open",
+          "value": 0,
+          "smallSample": null,
+          "detail": "verified-features detail"
+        },
+        {
+          "id": "evidence-merged",
+          "text": "first PR with evidence merged",
+          "measure": {
+            "reads": "evidence_changes",
+            "op": ">=",
+            "threshold": 1
+          },
+          "status": "met",
+          "value": 157,
+          "smallSample": null,
+          "detail": null
+        }
+      ]
+    },
+    {
+      "level": 1,
+      "name": "Guarded",
+      "unlocks": [],
+      "met": false,
+      "criteria": [
+        {
+          "id": "presets-baseline",
+          "text": "presets in baseline mode",
+          "measure": {
+            "signal": "ratchet-baseline",
+            "op": ">=",
+            "threshold": 1
+          },
+          "status": "open",
+          "value": 0,
+          "smallSample": null,
+          "detail": "ratchet-baseline detail"
+        },
+        {
+          "id": "stop-gate",
+          "text": "stop gate active",
+          "measure": {
+            "signal": "stop-hooks",
+            "op": ">=",
+            "threshold": 1
+          },
+          "status": "open",
+          "value": 0,
+          "smallSample": null,
+          "detail": "stop-hooks detail"
+        },
+        {
+          "id": "required-checks",
+          "text": "required checks active",
+          "measure": {
+            "signal": "gate-workflows",
+            "op": ">=",
+            "threshold": 1
+          },
+          "status": "open",
+          "value": 0,
+          "smallSample": null,
+          "detail": "gate-workflows detail"
+        }
+      ]
+    },
+    {
+      "level": 2,
+      "name": "Proven",
+      "unlocks": [],
+      "met": false,
+      "criteria": [
+        {
+          "id": "evidence-share",
+          "text": "evidence share ≥ 90 %",
+          "measure": {
+            "reads": "evidence_share",
+            "op": ">=",
+            "threshold": 0.9
+          },
+          "status": "met",
+          "value": 0.9937,
+          "smallSample": null,
+          "detail": null
+        },
+        {
+          "id": "correction-class-enforced",
+          "text": "≥ 1 correction class enforced as a check",
+          "measure": {
+            "signal": "enforced-classes",
+            "op": ">=",
+            "threshold": 1
+          },
+          "status": "met",
+          "value": 5,
+          "smallSample": null,
+          "detail": "enforced-classes detail"
+        },
+        {
+          "id": "flake-rate",
+          "text": "flake rate < 2 %",
+          "measure": {
+            "reads": "flake_rate",
+            "op": "<",
+            "threshold": 0.02
+          },
+          "status": "not measured",
+          "value": null,
+          "smallSample": null,
+          "detail": null
+        }
+      ]
+    },
+    {
+      "level": 3,
+      "name": "Parallel",
+      "unlocks": ["auto-merge on a path allowlist", "parallel agents"],
+      "met": true,
+      "criteria": [
+        {
+          "id": "revert-rate",
+          "text": "revert rate ≤ 2 % over 30 days",
+          "measure": {
+            "reads": "revert_rate",
+            "op": "<=",
+            "threshold": 0.02
+          },
+          "status": "met",
+          "value": 0,
+          "smallSample": null,
+          "detail": null
+        }
+      ]
+    },
+    {
+      "level": 4,
+      "name": "Factory",
+      "unlocks": ["signal automations", "release fuzzing"],
+      "met": false,
+      "criteria": []
+    }
+  ],
+  "reached": null,
+  "capped": false,
+  "demotion": {
+    "to": 2,
+    "triggered": false,
+    "triggers": [
+      {
+        "reads": "revert_rate",
+        "op": ">",
+        "threshold": 0.02,
+        "status": "not triggered",
+        "value": 0
+      },
+      {
+        "reads": "flake_rate",
+        "op": ">",
+        "threshold": 0.02,
+        "status": "not measured",
+        "value": null
+      }
+    ]
+  },
+  "signalLimits": {
+    "verified-features": "does not show which revision of the app the recorded run drove, that the feature still passes, or that the command wrote the record (a record written by hand with the right hashes passes)",
+    "ratchet-baseline": "does not show which rules or presets the ESLint config applies (it is code and is never run), which tool writes the SARIF file or that any linter in the row produces the named report (the flag is matched in the text, the producer is not judged), that the row's command really reaches `aletha ratchet check`, or that the baseline came from a lint run of this tree",
+    "stop-hooks": "does not show that anyone uses the harness, that it loads project hooks on a developer's machine (trust prompts, hooks switched off), that the command resolves there, or that a session was ever held by the gate",
+    "gate-workflows": "does not show that a ruleset or branch protection requires the check runs (a repository setting, not a file: the criterion's word \"required\" is not proven), that Actions is enabled, or that the workflow ever ran or passed",
+    "enforced-classes": "does not show that the named check exists, that it runs, or that it fails on the cited mistake; the prefixes gate:, ci: and hook: are a naming convention and are not compared with .aletha/gate.json, the workflows or the hook files"
+  }
+}

@@ -42,7 +42,8 @@ table has no `null`:
   included, is counted in that window.
 - **Signals:** a signal criterion is `met` or `open` by the signal's `value` and carries the
   signal's `detail`, the one line that names what was found or the first thing that is missing.
-  On a signal, `met` means "the files are in the judged tree", never "the setting is on":
+  On a signal, `met` means "the files are in the judged tree", never "the setting is on", but for
+  `gate-workflows` with a GitHub snapshot, which says which checks are required (#648):
   [level-signals.md](level-signals.md) says per signal what it does not show (a ruleset that
   requires the checks, a harness that loads the hook, a check that exists). When no tree was read
   (`evaluateLevels` with `signals` `null`) every signal criterion is `not measured`. The schema
@@ -73,7 +74,7 @@ table has no `null`:
 
 ## `aletha level`
 
-`aletha level [--ref <ref>] [--until <YYYY-MM-DD>] [--window <days>] [--min-sample <n>] [--github <file>]`
+`aletha level [--ref <ref>] [--until <YYYY-MM-DD>] [--window <days>] [--min-sample <n>] [--github <file>] [--format text|json]`
 prints the table judged for one day: per level one line and one line per criterion with its
 status (`met`, `open`, `not measured`) and the measured value, then the reached level and the
 demotion rule, then one line per signal that says what the signal does not show. Defaults: ref
@@ -82,8 +83,9 @@ demotion rule, then one line per signal that says what the signal does not show.
 - **Reader of the row:** `packages/cli/src/level/level.ts` calls `readSummary`, the reader of
   [`metrics summary`](metrics.md), for the one row of `--until`. It parses no output of another
   command, so `level` and `metrics summary --min-sample 20` print the same values for the same
-  options. With `--github` a snapshot of `aletha metrics fetch` fills the flake rate, and the
-  output starts with the snapshot's line.
+  options. With `--github` a snapshot of `aletha metrics fetch` fills the flake rate and decides
+  "required checks active" by the checks the default branch requires, and the output starts with
+  the snapshot's line.
 - **Reader of the tree:** the signals are read from the tree of the commit `--ref` resolves to
   (the `sha` `readSummary` returns), never from the working directory: a file that is edited,
   deleted or added but not committed changes nothing, and an older commit is judged by the files
@@ -112,7 +114,17 @@ demotion rule, then one line per signal that says what the signal does not show.
   demotion line (and the `empty columns:` line when a column criterion is `not measured`) comes
   `repository signals are files at the judged commit; not shown:` and per signal the table reads
   one line with its text of `SIGNAL_LIMITS`, so that a `[met]` on a signal is read as "the files
-  are there". Text is the only format; the PRD row K-1 names no export.
+  are there".
+- **JSON** (#649): `--format json` prints the evaluation the text is rendered from, one document
+  with `schema: 1`, two-space indent and a final newline: `date`, `windowDays`, `windowStart`,
+  `changes`, `githubSnapshot` (the snapshot's line, or null), `levels` (each criterion with
+  `measure`, `status`, `value`, `smallSample`, `detail`), `reached`, `capped`, `demotion` and
+  `signalLimits` (only signals that were read). Values are the row's, so text and JSON cannot
+  disagree. `levelJsonSchema` in `packages/core/src/level-json.ts` describes it: strict, so a new
+  or changed key gets a new `schema` number. `fixtures/level/json/` holds conformance cases to copy:
+  valid documents (`open`, `guarded`, `capped`, `small-sample`, `not-measured`) and `invalid-*`
+  ones a reader must refuse. Wording inside `text` and `detail` may change; read the ids, statuses
+  and numbers. Exit codes and stderr are those of the text.
 - **Offline and read-only:** git objects, and the `--github` file. It runs nothing from the
   repository.
 - **Exit codes:** 0 whenever the levels were printed, whatever they say: the command displays and

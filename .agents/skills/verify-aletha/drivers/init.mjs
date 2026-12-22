@@ -686,7 +686,7 @@ function clippyStep(locked) {
 }
 /** What both ratchet rows of a Cargo root admit new rules on. */
 const CARGO_ADMISSION =
-  "--admit-new-rules-if-changed .aletha/ratchet Cargo.toml .cargo/config.toml rust-toolchain.toml rust-toolchain .aletha/gate.json";
+  "--admit-new-rules-if-changed .aletha/ratchet ':(glob)**/Cargo.toml' .cargo/config.toml rust-toolchain.toml rust-toolchain .aletha/gate.json";
 /** The `ratchet-exec` row of a Cargo root with the CLI `cli`: clippy, then its judgement. */
 function clippyExecRow(cli, locked) {
   return `ratchet-exec=${clippyStep(locked)} && ${cli} ratchet check --sarif ${CLIPPY_REPORTS}/*.sarif --base refs/remotes/origin/main ${CARGO_ADMISSION}`;

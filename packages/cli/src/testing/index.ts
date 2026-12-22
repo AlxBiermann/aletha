@@ -11,6 +11,7 @@ import * as upgrade from "./ratchet-upgrade-fixture.ts";
 
 export { configureScratchGit, initScratchGit } from "../../../../fixtures/git/scratch.ts";
 export * as gatePlanFixture from "./gate-plan-fixture.ts";
+export * as metricsApi from "./metrics-api-stub.ts";
 export { metricsHistory } from "./metrics-history.ts";
 export * as screenReplay from "./screen-replay-fixture.ts";
 export * as screenScore from "./screen-replay-score.ts";

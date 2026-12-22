@@ -1,11 +1,11 @@
 import { GITHUB_SNAPSHOT_PATH, levelTable } from "@aletha/core";
-import { Command } from "commander";
-import { runLevel } from "./level.ts";
+import { Command, Option } from "commander";
+import { LEVEL_FORMATS, runLevel } from "./level.ts";
 import type { LevelOptions } from "./level.ts";
 
 /**
  * `aletha level [--ref <ref>] [--until <date>] [--window <days>] [--min-sample <n>]
- * [--github <file>]` (K-1): the maturity levels with their criteria, judged on the numbers of
+ * [--github <file>] [--format text|json]` (K-1): the maturity levels with their criteria, judged on the numbers of
  * `aletha metrics summary` for the same options and on the repository signals of the tree of the
  * commit `--ref` names.
  */
@@ -28,7 +28,10 @@ export function levelCommand(): Command {
     )
     .option(
       "--github <file>",
-      `snapshot of \`metrics fetch\` (e.g. ${GITHUB_SNAPSHOT_PATH}): fills the flake rate`,
+      `snapshot of \`metrics fetch\` (e.g. ${GITHUB_SNAPSHOT_PATH}): fills the flake rate and decides which checks are required`,
+    )
+    .addOption(
+      new Option("--format <format>", "output format").choices(LEVEL_FORMATS).default("text"),
     )
     .action((options: LevelOptions) => {
       process.exitCode = runLevel(options);

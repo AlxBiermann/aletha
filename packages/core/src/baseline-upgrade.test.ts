@@ -171,18 +171,25 @@ describe("upgrade snapshots", () => {
     "package.json\n",
     "./package.json",
     "PACKAGE.JSON",
+    "**/cargo.toml",
+    "../Cargo.toml",
+    "./Cargo.toml",
+    "/Cargo.toml",
+    "crates/a/Cargo.lock",
   ])("rejects non-preset path %s on output and input", (path) => {
     const bad = { ...input, changes: [{ path, blob }] };
     expect(() => planBaselineUpgrade(base, before, bad)).toThrow(/config or linter pin/);
     expect(() => read({ schema: 1, ...bad })).toThrow(/config or linter pin/);
   });
 
-  it("includes preset configs, secondary tool inputs, root pins and full SHA-256 ids", () => {
+  it("includes preset configs, every manifest a preset's glob names, secondary tool inputs, root pins and full SHA-256 ids", () => {
     const paths = [
       ".aletha/ratchet/checkstyle.init.gradle",
       ".aletha/ratchet/checkstyle.xml",
       ".aletha/ratchet/ruff.toml",
       ".aletha/ratchet/spotbugs.init.gradle",
+      "Cargo.toml",
+      "crates/a/Cargo.toml",
       "go.sum",
       "npm-shrinkwrap.json",
       "package.json",

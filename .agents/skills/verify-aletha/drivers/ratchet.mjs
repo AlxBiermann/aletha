@@ -1,5 +1,5 @@
 // Driver of features/ratchet.md: `aletha ratchet`. Contract: ../SKILL.md.
-import { readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   BIN,
@@ -455,6 +455,24 @@ function driveIfChangedMoves(dir) {
     out: admitted("parse-error.json", "differs"),
   });
   git(["checkout", "--", "parse-error.json"], dir);
+  mkdirSync(join(dir, "crates/a"), { recursive: true });
+  writeFileSync(join(dir, "crates/a/Cargo.toml"), '[lints.clippy]\nall = "warn"\n');
+  console.log("$ echo '[lints.clippy]…' > crates/a/Cargo.toml   (untracked)\n");
+  expectExact({
+    label: "if-changed: a glob admits on a change to a nested file it matches",
+    args: [...THREE_AT_BASE, BASE, IF_CHANGED, ":(glob)**/Cargo.toml"],
+    cwd: dir,
+    exit: 0,
+    out: admitted(":(glob)**/Cargo.toml", "differs"),
+  });
+  expectRun({
+    label: "if-changed: without :(glob) the same text is a literal path, absent here",
+    args: [...THREE_AT_BASE, BASE, IF_CHANGED, "**/Cargo.toml"],
+    cwd: dir,
+    exit: 1,
+    includes: ["is admitted only along with a change to **/Cargo.toml, in a change"],
+  });
+  rmSync(join(dir, "crates"), { recursive: true });
   const written = readFileSync(join(dir, BASELINE), "utf8");
   const known = ["--eslint-json", "existing-rule-new-file.json"];
   expectRun({
@@ -499,13 +517,23 @@ function driveIfChangedRefusals(dir) {
   });
   expectExact({
     label:
-      "if-changed: a path outside the working directory, the directory itself and one starting with - are refused",
-    args: [...THREE_AT_BASE, BASE, IF_CHANGED, "../eslint.config.js", ".", `${IF_CHANGED}=-x`],
+      "if-changed: a path or glob outside the working directory, one for everything in it, other pathspec magic and one starting with - are refused",
+    args: [
+      ...THREE_AT_BASE,
+      BASE,
+      IF_CHANGED,
+      "../eslint.config.js",
+      ".",
+      ":(glob)**",
+      ":(glob)../*.js",
+      ":!x",
+      `${IF_CHANGED}=-x`,
+    ],
     cwd: dir,
     exit: 1,
     out:
-      `ratchet check: ${IF_CHANGED}: path(s) empty, starting with -, absolute, the working directory itself or outside it; list paths below it\n` +
-      '  "../eslint.config.js"\n  "."\n  "-x"\n',
+      `ratchet check: ${IF_CHANGED}: path(s) empty, starting with -, absolute, the working directory itself or outside it; list paths below it, or globs as :(glob)<pattern>, the only pathspec magic taken\n` +
+      '  "../eslint.config.js"\n  "."\n  ":(glob)**"\n  ":(glob)../*.js"\n  ":!x"\n  "-x"\n',
   });
   const clashes = [
     [[ADMIT], "--admit-new-rules admits new rules whatever the change"],

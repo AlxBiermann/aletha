@@ -18,7 +18,7 @@ covers:
   - "fixtures/hook/repo/**"
   - "fixtures/hook/input/**"
   - "fixtures/usage/**"
-last_verified: 2026-12-19
+last_verified: 2026-12-22
 status: verified
 ---
 
@@ -261,6 +261,38 @@ local folder is unknown, so the stop goes through ungated` on stderr. Otherwise 
   trust hooks", "Where Codex looks for hooks" and "Large hook output", read 2026-11-22; the page
   describes the current release, `rust-v0.171.0` (openai/codex, 2026-11-20). No Codex or Cursor
   binary ran: the codecs follow the documented contracts.
+- The loop guard as a state machine (#1096), checked by `aletha map lint` and compared edge by edge
+  with `guardStop` in `packages/cli/src/map/states.test.ts`. Its bounds: one session whose harness
+  sends no `active`, no saved state at the start, `stop.rounds` 3, and at each stop either the same
+  red report or a green gate. Left out: other sessions, `active`, a red report that changes, other
+  round counts, `blocked-<N>`, a budget cut-off, and a harness or a state file that fails.
+
+```aletha-states
+{
+  "schema": 1,
+  "states": ["clear", "blocked-once", "blocked-twice", "hand-over-requested"],
+  "initial": "clear",
+  "events": ["red", "green"],
+  "transitions": [
+    { "from": "clear", "event": "red", "to": "blocked-once", "outcome": "block" },
+    { "from": "clear", "event": "green", "to": "clear", "outcome": "release" },
+    { "from": "blocked-once", "event": "red", "to": "blocked-twice", "outcome": "block" },
+    { "from": "blocked-once", "event": "green", "to": "clear", "outcome": "release" },
+    { "from": "blocked-twice", "event": "red", "to": "hand-over-requested", "outcome": "hand-over" },
+    { "from": "blocked-twice", "event": "green", "to": "clear", "outcome": "release" },
+    { "from": "hand-over-requested", "event": "red", "to": "clear", "outcome": "release" },
+    { "from": "hand-over-requested", "event": "green", "to": "clear", "outcome": "release" }
+  ],
+  "rules": [
+    {
+      "name": "red-is-released-only-after-the-hand-over",
+      "event": "red",
+      "outcome": "release",
+      "from": ["hand-over-requested"]
+    }
+  ]
+}
+```
 
 ## How to get to it (user POV)
 

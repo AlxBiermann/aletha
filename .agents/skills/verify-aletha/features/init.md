@@ -53,7 +53,7 @@ status: verified
   gate accepts admitted counts only in a change to the ratchet config, the root `package.json` or
   its pnpm, npm, Yarn or Bun lockfile, #795, and with a lint preset to a file under
   `.aletha/ratchet/` or the preset's admission paths, `pyproject.toml` and the lockfile for ruff,
-  `go.mod` and `go.sum` for golangci-lint, `Cargo.toml`, `.cargo/config.toml`,
+  `go.mod` and `go.sum` for golangci-lint, `**/Cargo.toml`, `.cargo/config.toml`,
   `rust-toolchain.toml` and `rust-toolchain` for clippy, `composer.json` and `composer.lock` for
   PHPMD, with `psalm.xml` and `psalm.xml.dist` for Psalm, `pom.xml` for Checkstyle and SpotBugs on Maven; with a build tool they name `aletha` among what is
   upgraded and `.aletha/gate.json` among those paths, #821, and without ESLint and a lint preset
@@ -209,7 +209,8 @@ status: verified
   `rm -rf .aletha/.cache/ratchet-clippy && mkdir -p .aletha/.cache/ratchet-clippy && ( CLIPPY_CONF_DIR=.aletha/ratchet cargo clippy --locked --workspace --all-targets --message-format=json -- --cap-lints warn --force-warn clippy::cognitive_complexity --force-warn clippy::too_many_arguments --force-warn clippy::too_many_lines --force-warn clippy::excessive_nesting > .aletha/.cache/ratchet-clippy/clippy.json && clippy-sarif --input .aletha/.cache/ratchet-clippy/clippy.json --output .aletha/.cache/ratchet-clippy/clippy.sarif )`
   (`cargo clippy` without `--locked` on a root without `Cargo.lock`), then `ratchet check` with
   `--sarif .aletha/.cache/ratchet-clippy/*.sarif`, admitting new rules on a change to
-  `.aletha/ratchet`, `Cargo.toml`, `.cargo/config.toml`, `rust-toolchain.toml`, `rust-toolchain`
+  `.aletha/ratchet`, any `Cargo.toml` (the quoted glob `':(glob)**/Cargo.toml'`, so a workspace
+  member's manifest too, #997), `.cargo/config.toml`, `rust-toolchain.toml`, `rust-toolchain`
   and `.aletha/gate.json`; the `ratchet` row runs only the `aletha-rules` step, with the same
   admission paths. A compile error ends the row red before any log. The baseline next step and
   the row's `fix` name the install: a `rust-toolchain.toml` that pins the toolchain with clippy,
@@ -372,7 +373,7 @@ lines (`.aletha/ratchet/clippy.toml` after the corrections file), the counts and
 `ratchet-exec=` with the clippy step above (`--locked`) and `ratchet check` over its log, without
 `phase` and with a fix naming the install, `ratchet=` with the `aletha-rules` step run by
 `npx --yes aletha@<version>`, both admitting on
-`.aletha/ratchet Cargo.toml .cargo/config.toml rust-toolchain.toml rust-toolchain .aletha/gate.json`,
+`.aletha/ratchet ':(glob)**/Cargo.toml' .cargo/config.toml rust-toolchain.toml rust-toolchain .aletha/gate.json`,
 `skills`, `corrections`, `feature-map`, `map-drift`, the config holding the four thresholds, no
 ESLint config, a workflow with the
 `actions-rust-lang/setup-rust-toolchain` step and the step `Install pr/ (cargo)` running

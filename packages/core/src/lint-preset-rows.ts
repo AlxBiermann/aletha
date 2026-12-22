@@ -285,15 +285,15 @@ function clippyRun(cargo: string): string {
 
 /**
  * clippy at the version the toolchain file pins, and clippy-sarif, which no file of the
- * repository pins. Admission: the toolchain files, `Cargo.toml` (its `[lints]` table turns lints
- * on) and Cargo's config (its `rustflags`).
+ * repository pins. Admission: the toolchain files, every `Cargo.toml` (the `[lints]` table of the
+ * root and of each workspace member turns lints on) and Cargo's config (its `rustflags`).
  */
 function clippy(cargo: string): LintStep {
   return {
     id: "clippy",
     run: clippyRun(cargo),
     phase: "exec",
-    admission: ["Cargo.toml", ".cargo/config.toml", "rust-toolchain.toml", "rust-toolchain"],
+    admission: ["**/Cargo.toml", ".cargo/config.toml", "rust-toolchain.toml", "rust-toolchain"],
     install:
       'a `rust-toolchain.toml` that pins the toolchain with clippy (`channel = "<version>"`, `components = ["clippy"]`) and `cargo install --locked clippy-sarif@<version>` on every machine and runner that runs the gate (no file of the repository pins clippy-sarif)',
   };
