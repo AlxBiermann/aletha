@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 1271,
+  "reviewer": "omp task Review1271",
+  "changedHash": "8949e3d89a249dc1418b6e1bfadc5033f89f1981707efa9a94e211984084d19b",
+  "verdict": "approve",
+  "rounds": [
+    {
+      "kind": "two-pass",
+      "commit": "2830815cbba5be707a1888dbfa94ac15f228c8de",
+      "changedHash": "8949e3d89a249dc1418b6e1bfadc5033f89f1981707efa9a94e211984084d19b"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "docs/site/first-day.html",
+      "line": 523,
+      "summary": "A reader who follows step 1 after `npx aletha init` installs eslint, eslint-plugin-aletha and typescript-eslint but not `aletha`; the baseline command init prints there (`pnpm exec aletha ratchet update --init …`), the hooks and the gate rows then fail with `Command \"aletha\" not found`. The page drops the callout that said this path was not available yet, and install.html:138 says init prints `aletha` among the dependencies, which it does not. Add `aletha` to the packages of step 1 and correct that sentence on the install page.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/site/first-day.html",
+      "line": 110,
+      "summary": "The note on what release 0.1.0 lacks reads as complete but omits things this page tells the reader to use through `npx aletha`: step 4 runs `aletha metrics workflow` (0.1.0: `unknown command 'workflow'`), the options `--local` and `--base` do not exist there, and 0.1.0 detects angular, nuxt, vue and solid as `node`. Name them in the note, or say as cli.html does that the list is not complete.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/site/first-day.html",
+      "line": 287,
+      "summary": "The list says its paths stand in the order of the report, but puts `create-verification-skill` before the new entry `correct`; init prints `correct` first, as the sample output below the list shows. Swap the two entries.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/cockpit/sample.ts",
+      "line": 163,
+      "summary": "With the new rule a change approved by an account without write access or at an older head is counted under `without a person's approval`, and a change left out because the snapshot lacks `mayWrite` or `onMergedHead` is explained as `the snapshot does not say who approved them`; both lines describe the old rule. Say `without an approval that counts` and `does not say whether their approvals count`.",
+      "resolution": "wontfix: the text of the output is outside this ticket, and a change to it would make the promoted bundle due again; #1273 covers it"
+    }
+  ]
+}
