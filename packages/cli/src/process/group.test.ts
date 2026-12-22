@@ -148,20 +148,6 @@ describe("runShell", () => {
   });
 });
 
-describe("runShell: a process that left the group", () => {
-  it("cannot turn a finished command into an overflow with what it prints after the exit", async () => {
-    const script =
-      "const { spawn } = require('node:child_process'); const child = spawn('sh', ['-c', 'while kill -0 $LEADER 2> /dev/null; do sleep 0.01; done; seq 1 2000; exec sleep 300'], { detached: true, stdio: 'inherit' }); console.log(child.pid); child.unref();";
-    const env = { ...process.env, NODE: process.execPath, SCRIPT: script };
-    const options = { cwd: "/", env, maxChars: 1000 };
-    const scope = { groups: new ProcessGroups(), budget: new AbortController().signal };
-    const run = await runShell('export LEADER=$$; "$NODE" -e "$SCRIPT"; exit 0', options, scope);
-    seen.push(Number.parseInt(run.output, 10));
-    expect(run).toMatchObject({ code: 0, overflow: false });
-    expect(run.output).toMatch(/^[1-9]\d*\n/);
-  });
-});
-
 describe("forwardSignals", () => {
   it("a SIGTERM to the parent kills its whole group, members that ignore SIGTERM included, and ends the parent by SIGTERM", async () => {
     const { child, exited } = parent(

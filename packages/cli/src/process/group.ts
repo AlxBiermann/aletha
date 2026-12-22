@@ -189,13 +189,8 @@ export async function runShell(
   const captured = { output: "", overflow: false };
   const collect = (chunk: string): void => {
     if (captured.overflow) return;
-    const output = captured.output + chunk;
-    if (output.length <= options.maxChars) {
-      captured.output = output;
-      return;
-    }
-    // After the exit only a process that left the group still prints: its output judges nothing.
-    if (group.hasExited()) return;
+    captured.output += chunk;
+    if (captured.output.length <= options.maxChars) return;
     captured.overflow = true;
     captured.output = "";
     killGroup(child.pid);

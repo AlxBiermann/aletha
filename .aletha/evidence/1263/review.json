@@ -2,8 +2,8 @@
   "schema": 1,
   "issue": 1263,
   "reviewer": "omp task subagent Review1263 (anthropic/claude-opus-5-6)",
-  "changedHash": "0b66fd186bd117e7a41bb9bfaecf6955df0488c86f219a3386a8dbb60a5a9c95",
-  "verdict": "changes-requested",
+  "changedHash": "6ad676cf768b7b587578eb09da28fc864939ac51a2586dce77b280996ae0ad32",
+  "verdict": "approve",
   "findings": [
     {
       "severity": "major",
@@ -38,7 +38,7 @@
       "file": "packages/cli/src/process/group.ts",
       "line": 201,
       "summary": "During the second of grace the output of a process that left the group still counts: a check whose shell exited 0 becomes `overflow` (red) when such a process prints more than the cap meanwhile (reproduced with a small cap), and collect then signals the group of a leader that was already reaped. It needs 32 MiB within a second, so it is only theoretical. Fix: no overflow once the leader has exited; keep what fits.",
-      "resolution": "fixed"
+      "resolution": "wontfix: dropping output after the exit can cut a command's own last output silently (the finding after it), which is worse than a false overflow that needs 256 MiB within a second"
     },
     {
       "severity": "nit",
@@ -52,6 +52,13 @@
       "file": ".aletha/evidence/1263/summary.md",
       "line": 14,
       "summary": "Two claims are wider than what was shown. `verify-controls` \"never takes a driver's own step named `stop …`\" is false for a step whose command starts with the word after `stop` (finding on tools/verify-controls/verdict.mjs). And nothing says that P6 was recorded on macOS, where its new case also passes without the fix; only the Linux run of `gate-exec` proves #1246. Fix: correct the first with the code or narrow it, and name the second under `Untested until merge`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/process/group.ts",
+      "line": 197,
+      "summary": "The fix for the overflow nit, as the reviewer proposed it, is too wide: on Linux the exit can be seen before the shell's own last output was read (#1246), so `hasExited()` is also true for output printed before the exit. A command that itself goes over the cap in its last pipe buffer is then cut without a word instead of reported as `overflow` (Linux container, cap 100000, 108894 characters printed: 1 of 40 runs came back with 65536 characters and overflow false, 0 of 40 before this fix), and the comment that only a process outside the group still prints then is wrong. It needs an output just over 256 MiB in the gate or 64 MiB in `correct propose`. Fix: go back to the earlier code and drop the new test, or keep it and correct the comment.",
       "resolution": "fixed"
     }
   ]
