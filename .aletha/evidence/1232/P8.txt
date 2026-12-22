@@ -1,0 +1,93 @@
+## a dry run names what would merge and every reason against the rest
+$ aletha factory merge --github .snapshot.json --dry-run
+merge #7: dry run, would merge
+wait #8: never automatic (auth): src/auth/login.ts; 1 review thread(s) are open
+wait #9: GitHub does not merge it now (blocked)
+exit 0
+ok
+
+changed on GitHub:
+
+the audit log holds:
+
+
+## a real run merges that one at its head and records it before and after
+$ aletha factory merge --github .snapshot.json
+merge #7: e78831f417d0efc27bcfc7bd1d6aeda5a512f113
+wait #8: never automatic (auth): src/auth/login.ts; 1 review thread(s) are open
+wait #9: GitHub does not merge it now (blocked)
+exit 0
+ok
+
+changed on GitHub:
+  merge #7 squash
+the audit log holds:
+  merge merge #7 intended
+  merge merge #7 done
+
+## the checkout is behind now: nothing merges from it
+$ aletha factory merge --github .snapshot.json
+wait #8: never automatic (auth): src/auth/login.ts; 1 review thread(s) are open
+wait #9: the default branch moved since the checkout; the next run judges it
+wait #10: the default branch moved since the checkout; the next run judges it
+exit 0
+ok
+
+## in native mode GitHub's auto-merge is armed while a rule waits
+$ aletha factory merge --github .snapshot.json --pr 9
+merge #9: armed, GitHub merges it once its rules are met
+exit 0
+ok
+
+changed on GitHub:
+  merge #7 squash
+  arm #9
+the audit log holds:
+  merge merge #7 intended
+  merge merge #7 done
+  merge arm #9 intended
+  merge arm #9 done
+
+## with a snapshot of three days ago the level is unknown: what it armed is disarmed
+$ aletha factory merge --github .snapshot.json
+wait #9: the level was not evaluated: the snapshot was fetched 2026-12-19T05:01:22Z, more than two days ago; which checks the default branch requires was not read; disarmed
+wait #8: the level was not evaluated: the snapshot was fetched 2026-12-19T05:01:22Z, more than two days ago; never automatic (auth): src/auth/login.ts; which checks the default branch requires was not read; 1 review thread(s) are open
+exit 0
+ok
+
+changed on GitHub:
+  merge #7 squash
+  arm #9
+  disarm #9
+the audit log holds:
+  merge merge #7 intended
+  merge merge #7 done
+  merge arm #9 intended
+  merge arm #9 done
+  merge disarm #9 done
+
+## rules nobody merged are not judged by
+$ aletha factory merge --github .snapshot.json
+factory: .aletha/policy.json or .aletha/automations.json differs from the checked-out commit; only merged rules count
+exit 1
+ok
+
+## an automations file that cannot be read is a refusal, never off
+$ aletha factory merge --github .snapshot.json
+automations invalid: .aletha/automations.json
+  (root): not JSON
+exit 1
+ok
+
+changed on GitHub:
+  merge #7 squash
+  arm #9
+  disarm #9
+the audit log holds:
+  merge merge #7 intended
+  merge merge #7 done
+  merge arm #9 intended
+  merge arm #9 done
+  merge disarm #9 done
+
+drive factory-merge: ok

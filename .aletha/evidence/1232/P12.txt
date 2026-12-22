@@ -1,0 +1,234 @@
+## without a gate and a verified feature nothing guards the main line: not measured
+$ aletha factory smoke --results result.json   (cwd: temp copy)
+no check of the phase exec in .aletha/gate.json: only the features guard the main line
+no verified feature: only the checks guard the main line
+main line at 82937b5ecd62eed5e638593963c811aae7aaf4a5: unmeasured
+exit 1
+ok
+
+result.json: [], red since null
+
+## the feature is driven and recorded
+$ aletha verify drive counter --record   (cwd: temp copy)
+## start node
+$ node serve.mjs
+| listening on <url>
+ready
+## read the page
+$ node -e "fetch(process.argv[1]).then((r) => r.text()).then(console.log)" <url>
+| <!doctype html>
+| <html lang="en">
+|   <head>
+|     <meta charset="utf-8" />
+|     <title>Counter</title>
+|   </head>
+|   <body>
+|     <button id="count" type="button">Count: 0</button>
+|     <script>
+|       let count = 0;
+|       const button = document.getElementById("count");
+|       button.addEventListener("click", () => {
+|         count += 1;
+|         button.textContent = `Count: ${count}`;
+|       });
+|     </script>
+|   </body>
+| </html>
+| 
+exit 0
+## stop node
+$ node serve.mjs
+killed by SIGTERM
+## close the browser session
+$ aletha drive web close --session verify-ok-counter-7a3bdf65
+| closed: session verify-ok-counter-7a3bdf65 was not open
+exit 0
+recorded features/counter.run.json: features/counter.md is verified, last_verified 2026-12-22
+verify drive counter: ok
+exit 0
+ok
+
+## a green main line: the gate's exec phase and the verified feature
+$ aletha factory smoke --results result.json   (cwd: temp copy)
+✔ test
+
+gate: GREEN
+## start node
+$ node serve.mjs
+| listening on <url>
+ready
+## read the page
+$ node -e "fetch(process.argv[1]).then((r) => r.text()).then(console.log)" <url>
+| <!doctype html>
+| <html lang="en">
+|   <head>
+|     <meta charset="utf-8" />
+|     <title>Counter</title>
+|   </head>
+|   <body>
+|     <button id="count" type="button">Count: 0</button>
+|     <script>
+|       let count = 0;
+|       const button = document.getElementById("count");
+|       button.addEventListener("click", () => {
+|         count += 1;
+|         button.textContent = `Count: ${count}`;
+|       });
+|     </script>
+|   </body>
+| </html>
+| 
+exit 0
+## stop node
+$ node serve.mjs
+killed by SIGTERM
+## close the browser session
+$ aletha drive web close --session verify-ok-counter-7a3bdf65
+| closed: session verify-ok-counter-7a3bdf65 was not open
+exit 0
+verify drive counter: ok
+gate:exec: pass
+drive:counter: pass
+main line at 6e1f38ae14a90e23033c73e5556acde7b528c169: green
+exit 0
+ok
+
+result.json: [{"id":"gate:exec","runs":["pass"]},{"id":"drive:counter","runs":["pass"]}], red since null
+
+## a test that fails once and passes again is a flake, not red
+$ aletha factory smoke --results result.json   (cwd: temp copy)
+✖ test
+
+✖ test
+(no output)
+
+gate: RED (test)
+✔ test
+
+gate: GREEN
+## start node
+$ node serve.mjs
+| listening on <url>
+ready
+## read the page
+$ node -e "fetch(process.argv[1]).then((r) => r.text()).then(console.log)" <url>
+| <!doctype html>
+| <html lang="en">
+|   <head>
+|     <meta charset="utf-8" />
+|     <title>Counter</title>
+|   </head>
+|   <body>
+|     <button id="count" type="button">Count: 0</button>
+|     <script>
+|       let count = 0;
+|       const button = document.getElementById("count");
+|       button.addEventListener("click", () => {
+|         count += 1;
+|         button.textContent = `Count: ${count}`;
+|       });
+|     </script>
+|   </body>
+| </html>
+| 
+exit 0
+## stop node
+$ node serve.mjs
+killed by SIGTERM
+## close the browser session
+$ aletha drive web close --session verify-ok-counter-7a3bdf65
+| closed: session verify-ok-counter-7a3bdf65 was not open
+exit 0
+verify drive counter: ok
+gate:exec: fail, then pass
+drive:counter: pass
+main line at 6e1f38ae14a90e23033c73e5556acde7b528c169: flaky
+exit 0
+ok
+
+result.json: [{"id":"gate:exec","runs":["fail","pass"]},{"id":"drive:counter","runs":["pass"]}], red since 2026-12-22T05:01:47.695Z
+
+## a broken feature is driven twice and red
+$ aletha factory smoke --results result.json   (cwd: temp copy)
+✔ test
+
+gate: GREEN
+## start node
+$ node serve.mjs
+| listening on <url>
+ready
+## read the page
+$ node -e "fetch(process.argv[1]).then((r) => r.text()).then(console.log)" <url>
+| <!doctype html>
+| <html lang="en">
+|   <head>
+|     <meta charset="utf-8" />
+|     <title>Counter</title>
+|   </head>
+|   <body>
+|     <button id="count" type="button">Oops</button>
+|     <script>
+|       let count = 0;
+|       const button = document.getElementById("count");
+|       button.addEventListener("click", () => {
+|         count += 1;
+|         button.textContent = `Count: ${count}`;
+|       });
+|     </script>
+|   </body>
+| </html>
+| 
+exit 0
+## stop node
+$ node serve.mjs
+killed by SIGTERM
+## close the browser session
+$ aletha drive web close --session verify-ok-counter-7a3bdf65
+| closed: session verify-ok-counter-7a3bdf65 was not open
+exit 0
+✖ counter: read the page: expected output to contain "Count: 0"
+verify drive counter: failed
+## start node
+$ node serve.mjs
+| listening on <url>
+ready
+## read the page
+$ node -e "fetch(process.argv[1]).then((r) => r.text()).then(console.log)" <url>
+| <!doctype html>
+| <html lang="en">
+|   <head>
+|     <meta charset="utf-8" />
+|     <title>Counter</title>
+|   </head>
+|   <body>
+|     <button id="count" type="button">Oops</button>
+|     <script>
+|       let count = 0;
+|       const button = document.getElementById("count");
+|       button.addEventListener("click", () => {
+|         count += 1;
+|         button.textContent = `Count: ${count}`;
+|       });
+|     </script>
+|   </body>
+| </html>
+| 
+exit 0
+## stop node
+$ node serve.mjs
+killed by SIGTERM
+## close the browser session
+$ aletha drive web close --session verify-ok-counter-7a3bdf65
+| closed: session verify-ok-counter-7a3bdf65 was not open
+exit 0
+✖ counter: read the page: expected output to contain "Count: 0"
+verify drive counter: failed
+gate:exec: pass
+drive:counter: fail, then fail
+main line at 2a3f7bbdf44a2440d29a201aed2d7cf21a8013bc: red
+exit 1
+ok
+
+result.json: [{"id":"gate:exec","runs":["pass"]},{"id":"drive:counter","runs":["fail","fail"]}], red since 2026-12-22T05:01:49.680Z
+
+drive factory-smoke: ok
