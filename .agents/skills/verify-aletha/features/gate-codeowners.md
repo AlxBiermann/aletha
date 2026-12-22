@@ -129,3 +129,4 @@ index.
   rendering never reads those keys.
 - The rendering does not depend on `--policy`: the header always names `.aletha/policy.json`, so
   Stage 0 and the CLI produce the same bytes for the same policy.
+- #1231 registered `aletha gate boundaries` beside it (map `depcruise-electron-preset.md`).

@@ -45,7 +45,8 @@ status: verified
   harness's hook file, `.aletha/policy.json`, `.aletha/gate.json`, `eslint.config.ratchet.mjs`
   (with `package.json`), each detected build tool's lint preset config (`.aletha/ratchet/ruff.toml`
   on a uv, Poetry or pip root without rival lockfiles, #802), `.github/workflows/aletha.yml` (with
-  CI `github-actions`), `.github/pull_request_template.md` (#1203; not when the repository has a
+  CI `github-actions`), on an Electron app with a layout `init` can tell
+  `.aletha/ratchet/dependency-cruiser.cjs` (#1231), `.github/pull_request_template.md` (#1203; not when the repository has a
   template at another place GitHub reads, or `.github` is no real folder), `AGENTS.md`. A folder
   `correct` that no manifest entry and no file with the template's text shows to be Aletha's is the
   repository's own skill: it is neither compared nor added to. A root set up by 0.1.0 has the gate
@@ -86,6 +87,8 @@ status: verified
   file edited after `init` is not behind; on a repository without a manifest it is).
 - For each published group a kept gate config has no check in:
   `missing: .aletha/gate.json: no check is in the group <group>, so aletha/<group> fails on every pull request: under checks <what to add>`.
+  Likewise, when `AGENTS.md` holds the enforcement table and no check of a kept config is the
+  built-in `aletha/rule-table`, one `missing:` line with that row (#1231).
   With one such line `--check` exits 1 and names the config behind, also when the manifest records
   it as the repository's own. A kept gate config the gate refuses refuses the run.
 - Without a manifest (0.1.0 wrote none) two `unrecorded:` lines name the changed files kept, and the
@@ -187,3 +190,7 @@ moved away and `init` run, `update --check` says `update: nothing is behind`.
   adoption of a repository without a manifest and the whole generator skill created are asserted
   in `packages/cli/src/init/update/run.test.ts`. None is driven here; which entries `init` keeps
   and which it refuses is in the `init` map.
+- The table in `AGENTS.md` names only rows the kept gate config has (#1231). A row added there by
+  hand changes the rendered text, so an edited `AGENTS.md` is behind until one more `update`
+  records it. The row `rule-table` is rendered only where `AGENTS.md` holds the block or is still
+  to be created.

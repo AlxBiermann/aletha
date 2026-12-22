@@ -468,3 +468,5 @@ consumption lands, replay fails and later `ruff/C901` growth is red.
   takes the next option as one (`--sarif --baseline b.json` reads `--baseline` as a log), and an
   argument after the files is read as a log too; both are then refused as unreadable, never
   ignored.
+- `aletha ratchet packets` cuts the baseline into work packets and writes no baseline; it has its
+  own map, `ratchet-packets.md` (#1231).
