@@ -132,6 +132,8 @@ export interface VerifyRunResult {
   readonly verdict: VerifyVerdict;
   /** What the run's `drive web` calls wrote (`RunState.artifacts`), printed before the verdict. */
   readonly artifacts: readonly EvidenceArtifact[];
+  /** The skill's process was killed, by the system or at the end of the budget. */
+  readonly killed: boolean;
 }
 
 /**
@@ -345,7 +347,9 @@ export async function runVerify(
     release();
   }
   const verdict = verifyVerdict({ ...state, exit, timedOutAfter });
-  return { skill: target.lint.name, feature, session, verdict, artifacts: state.artifacts };
+  const { artifacts } = state;
+  const killed = timedOutAfter !== null || exit.signal !== null;
+  return { skill: target.lint.name, feature, session, verdict, artifacts, killed };
 }
 
 /**

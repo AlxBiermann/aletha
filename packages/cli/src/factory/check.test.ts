@@ -27,6 +27,24 @@ describe("aletha factory check", () => {
     expect(lines.every((line) => line.endsWith(": off"))).toBe(true);
   });
 
+  it("names an automation that is on and whose missing workflow nothing runs", () => {
+    const cwd = repository();
+    const file = join(cwd, ".aletha/automations.json");
+    const on = { enabled: true };
+    const automations = { merge: on, watch: on, revert: { enabled: false } };
+    writeFileSync(file, JSON.stringify({ schema: 1, automations }));
+    mkdirSync(join(cwd, ".github/workflows"), { recursive: true });
+    writeFileSync(join(cwd, ".github/workflows/aletha-factory-watch.yml"), "name: x\n");
+    const { status, stdout } = runCli(["factory", "check"], { cwd });
+    expect(status).toBe(0);
+    expect(stdout.split("\n").slice(0, 4)).toEqual([
+      "merge: on",
+      "merge: nothing runs it: no .github/workflows/aletha-factory-merge.yml (print it with aletha factory workflow merge)",
+      "watch: on",
+      "revert: off",
+    ]);
+  });
+
   it("refuses a file that is not JSON or cannot be read instead of calling it off", () => {
     const cwd = repository();
     const file = join(cwd, ".aletha/automations.json");

@@ -101,10 +101,11 @@ function boundsOf(text: string): MobileBounds | null {
   return right > left && bottom > top ? { left, top, right, bottom } : null;
 }
 
-/** What names `node`: what it shows, a text field's hint, its accessibility id and resource id. */
-function wordsOf(node: Attributes) {
-  const { text = "", hint = "" } = node;
-  return { text, hint, description: node["content-desc"] ?? "", id: node["resource-id"] ?? "" };
+/** What `node` says about itself; a text it does not have is empty. */
+function attributesIn(node: Attributes) {
+  const { text = "", hint = "", class: className = "" } = node;
+  const { "content-desc": description = "", "resource-id": id = "" } = node;
+  return { text, hint, description, id, className, bounds: boundsOf(node.bounds ?? "") };
 }
 
 function statesOf(node: Attributes): string[] {
@@ -121,12 +122,10 @@ function elementOf(
   ref: string,
   depth: number,
 ): MobileElement | null {
-  const { text, hint, description, id } = wordsOf(node);
-  const bounds = boundsOf(node.bounds ?? "");
+  const { text, hint, description, id, className, bounds } = attributesIn(node);
   const texts = [...new Set([text, description, hint].filter((entry) => entry !== ""))];
   const acts = [node.clickable, node.checkable, node["long-clickable"]].includes("true");
   if (bounds === null || (texts.length === 0 && !acts)) return null;
-  const className = node.class ?? "";
   const role = roleOf(className);
   const field = role === "textbox";
   return {

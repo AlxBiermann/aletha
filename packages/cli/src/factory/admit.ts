@@ -1,6 +1,5 @@
 // The two steps of an agent run that hold the token: `aletha factory admit` before the job that
 // runs the agent, `aletha factory settle` after it (docs/architecture/factory.md, "The agent runner").
-import { lstatSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
   AgentResultError,
@@ -12,7 +11,13 @@ import {
 import type { AgentAutomation, AgentResult, AuditEntry } from "@aletha/core";
 import { auditTarget, recordAudit } from "./audit.ts";
 import type { RemoteOptions } from "./audit.ts";
-import { agentRunSettings, headCommit, readFactoryPolicy, runId } from "./config.ts";
+import {
+  agentRunSettings,
+  headCommit,
+  readFactoryPolicy,
+  readResultFile,
+  runId,
+} from "./config.ts";
 import type { FactoryContext } from "./config.ts";
 
 export interface AdmitOptions extends RemoteOptions {
@@ -22,9 +27,6 @@ export interface AdmitOptions extends RemoteOptions {
 export interface SettleOptions extends AdmitOptions {
   readonly result: string;
 }
-
-/** Bytes of a result file that are read. */
-const RESULT_MAX = 1024 * 1024;
 
 /** The run's line but for what happened, and the log it goes to. */
 function openRecord(name: AgentAutomation, options: AdmitOptions, context: FactoryContext) {
@@ -76,14 +78,13 @@ export async function runAdmit(
 
 /** The result file as `parseAgentResult` accepts it for this very run, or why it is not used. */
 function readResult(path: string, entry: Pick<AuditEntry, "run" | "automation" | "subject">) {
-  const stat = lstatSync(path, { throwIfNoEntry: false });
-  if (stat === undefined) return "no result file";
-  if (!stat.isFile() || stat.size > RESULT_MAX) return "the result is no regular file up to 1 MiB";
+  const read = readResultFile(path);
+  if ("problem" in read) return read.problem;
   let result: AgentResult;
   try {
-    result = parseAgentResult(JSON.parse(readFileSync(path, "utf8")));
+    result = parseAgentResult(read.json);
   } catch (error) {
-    if (!(error instanceof SyntaxError) && !(error instanceof AgentResultError)) throw error;
+    if (!(error instanceof AgentResultError)) throw error;
     return "the result file is invalid";
   }
   const { run, automation, subject } = entry;

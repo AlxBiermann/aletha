@@ -720,8 +720,10 @@
             <h3>The demotion rule</h3>
             <p>
               Back to level 2 when the revert rate over 30 days exceeds 2 % or the flake rate rises
-              above 2 %. <code>aletha level</code> reports when it holds; switching auto-merge off
-              by itself is not built yet. Protected paths stay with humans at every level.
+              above 2 %. <code>aletha level</code> reports when it holds;
+              <code>aletha factory watch</code>
+              switches auto-merge off and says why in an issue. Protected paths stay with humans at
+              every level.
             </p>
           </div>
         </div>
@@ -784,9 +786,10 @@
             <div class="modules__later">
               <dt>Factory</dt>
               <dd>
-                Not built: auto-revert, signal automations and release fuzzing come after the MVP.
+                Off by default and not yet run on GitHub: auto-merge, its switch-off and
+                auto-revert. Not built: signal automations and release fuzzing.
               </dd>
-              <dd class="cmds">no command yet</dd>
+              <dd class="cmds"><code>aletha factory</code></dd>
             </div>
           </dl>
           <div class="harnesses">

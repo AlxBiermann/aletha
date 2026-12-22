@@ -11,7 +11,13 @@ import {
   signalPaths,
   withRequiredChecks,
 } from "@aletha/core";
-import type { EffectiveLevel, LevelEvaluation, LevelPolicy, SummaryRow } from "@aletha/core";
+import type {
+  DemotionResult,
+  EffectiveLevel,
+  LevelEvaluation,
+  LevelPolicy,
+  SummaryRow,
+} from "@aletha/core";
 import {
   MetricsFailure,
   TREE_TEXT_BOUNDS,
@@ -71,11 +77,11 @@ interface Judgement {
 }
 
 /**
- * The levels of `row`, of the tree of the commit `summary` was read from and of its snapshot, and
- * the level in force on the row's day by that tree's policy. The signals' paths come from the
- * commit's listing and the texts from its blobs; the working directory is never read.
+ * How to judge a row of `summary`: its levels by the tree of the commit the summary was read from
+ * and by its snapshot, and the level in force on a day by that tree's policy. The signals' paths
+ * come from the commit's listing and the texts from its blobs; the working directory is never read.
  */
-export function judge({ sha, spec, snapshot }: Summary, row: SummaryRow, cwd: string): Judgement {
+function judgeOf({ sha, spec, snapshot }: Summary, cwd: string) {
   const builtIn = levelTable();
   const table = { ...builtIn, minSample: Math.max(builtIn.minSample, spec.minSample) };
   const files = readTreeFiles(sha, cwd);
@@ -83,9 +89,59 @@ export function judge({ sha, spec, snapshot }: Summary, row: SummaryRow, cwd: st
   const texts = readTreeTexts(files, signalPaths(paths), cwd, TREE_TEXT_BOUNDS);
   const required = snapshot === null ? null : snapshot.requiredChecks;
   const signals = withRequiredChecks(repoSignals({ paths, texts }, sha256), required);
-  const evaluation = evaluateLevels(table, row, signals);
-  const effective = effectiveLevel({ evaluation, policy: policyIn(files, cwd), on: row.date });
-  return { evaluation, effective };
+  const policy = policyIn(files, cwd);
+  return (row: SummaryRow, on = row.date): Judgement => {
+    const evaluation = evaluateLevels(table, row, signals);
+    return { evaluation, effective: effectiveLevel({ evaluation, policy, on }) };
+  };
+}
+
+/** `judgeOf` for one row on its own day. */
+export function judge(summary: Summary, row: SummaryRow, cwd: string): Judgement {
+  return judgeOf(summary, cwd)(row);
+}
+
+/** What an automation asks before it acts: see `levelNow`. */
+interface NowOptions {
+  /** The commit of the default branch to judge. */
+  readonly ref: string;
+  /** The snapshot file of `metrics fetch`. */
+  readonly github: string;
+  /** The last day the snapshot holds completely, at most `today`. */
+  readonly measured: string;
+  readonly today: string;
+}
+
+/** The level in force today, the evaluation of the measured day, and each demotion rule judged. */
+export interface LevelNow extends Judgement {
+  /** The rule on the measured day, and on today, whose reverts count at once. */
+  readonly demotions: readonly DemotionResult[];
+  /** Today's row. */
+  readonly today: SummaryRow;
+}
+
+/**
+ * The level in force on the day `today` for a command that acts on it, with the table's window and
+ * sample. The numbers are those of `measured`, because CI runs of a day still going on are
+ * incomplete; a confirmation, an override and its end count on `today`. Reverts are read from git, so
+ * the demotion rule is judged on `today` too. Throws the reader's `MetricsFailure`.
+ */
+export function levelNow({ ref, github, measured, today }: NowOptions, cwd: string): LevelNow {
+  const { windowDays, minSample } = levelTable();
+  const days = (Date.parse(today) - Date.parse(measured)) / 86_400_000 + 1;
+  const input = {
+    until: today,
+    window: String(windowDays),
+    days: String(days),
+    minSample: String(minSample),
+  };
+  const summary = readSummary(ref, input, cwd, github);
+  const [first, last] = [summary.rows[0], summary.rows.at(-1)];
+  if (first === undefined || last === undefined) throw new Error("level: the summary has no row");
+  const judged = judgeOf(summary, cwd);
+  const { evaluation, effective } = judged(first, today);
+  const demotions = [evaluation.demotion, judged(last).evaluation.demotion];
+  return { evaluation, effective, demotions, today: last };
 }
 
 /** The output of a judgement in `format`; text starts with the snapshot's line, when given. */
