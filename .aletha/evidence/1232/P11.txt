@@ -1,5 +1,5 @@
 ## a green commit is recorded, nothing is reverted
-$ aletha factory revert --commit bf9a4b7dea935f1386aab1218627980b7d8ea6f3 --results result.json
+$ aletha factory revert --commit bd92af4a6327f79145b11f9e108fe627b312d908 --results result.json
 nothing to revert: the main line is green
 exit 0
 ok
@@ -10,24 +10,24 @@ the audit log holds:
 
 
 ## the next one is red twice: reverted by one pull request, with the minutes
-$ aletha factory revert --commit 2f7567b3841127b21847319c5d37e42f8879d725 --results result.json
-reverted 2f7567b3841127b21847319c5d37e42f8879d725 by #901, 1.5 minutes after the first red result
+$ aletha factory revert --commit f57c4360c9fe4614a549878c6e532983d627581b --results result.json
+reverted f57c4360c9fe4614a549878c6e532983d627581b by #901, 1.5 minutes after the first red result
 #31 went back to its author
 exit 0
 ok
 
 changed on GitHub:
-  open #901 from aletha/revert-2f7567b
+  open #901 from aletha/revert-f57c436
   merge #901 squash
   comment on #31
 the audit log holds:
-  revert revert 2f7567b3841127b21847319c5d37e42f8879d725 intended
-  revert open-pr 2f7567b3841127b21847319c5d37e42f8879d725 intended
-  revert open-pr 2f7567b3841127b21847319c5d37e42f8879d725 done
-  revert revert 2f7567b3841127b21847319c5d37e42f8879d725 done
+  revert revert f57c4360c9fe4614a549878c6e532983d627581b intended
+  revert open-pr f57c4360c9fe4614a549878c6e532983d627581b intended
+  revert open-pr f57c4360c9fe4614a549878c6e532983d627581b done
+  revert revert f57c4360c9fe4614a549878c6e532983d627581b done
 
 the comment on #31:
-<!-- aletha:reverted 2f7567b3841127b21847319c5d37e42f8879d725 -->
+<!-- aletha:reverted f57c4360c9fe4614a549878c6e532983d627581b -->
 @agent-of-acme this change was reverted by #901: the main line was red after its merge.
 
 Failed twice:
@@ -42,53 +42,53 @@ The work is open again: #12.
 ## K-2 counts it: the change is reverted by that commit
 $ aletha metrics changes --ref HEAD --format csv
 merged_at,commit,pr,kind,evidence,evidence_issues,media_evidence,reverted_by,started_at,opened_at,lead_time_hours,ci_runs,ci_flaky_runs,ci_minutes,tokens,tokens_by_model,cost_usd,stop_red_rounds,test_red_runs,handoff
-2026-12-22T00:10:49Z,ac4bcb43a16ea9f0ff4f324097bdba6768e626a9,1,change,no,,no,,,,,,,,,,,,,
-2026-12-22T01:10:49Z,62c8b1dd633be78805dfd7f3ed92664af27a15d2,2,change,no,,no,,,,,,,,,,,,,
-2026-12-22T02:10:49Z,a01c292fe5453a29d4a7b99e671a42a8abf5ff31,3,change,no,,no,,,,,,,,,,,,,
-2026-12-22T05:10:49Z,bf9a4b7dea935f1386aab1218627980b7d8ea6f3,30,change,no,,no,,,,,,,,,,,,,
-2026-12-22T05:10:49Z,2f7567b3841127b21847319c5d37e42f8879d725,31,change,no,,no,0a62cfba5f635b334d5eac92fbf77e4b4684e8de,,,,,,,,,,,,
-2026-12-22T05:10:51Z,0a62cfba5f635b334d5eac92fbf77e4b4684e8de,901,revert,no,,no,,,,,,,,,,,,,
+2026-12-22T00:58:12Z,f82e19ca8616ba4a8034a71854a571e25f6f864a,1,change,no,,no,,,,,,,,,,,,,
+2026-12-22T01:58:12Z,6bfbd21cb3bd05763c7d5bee69eb702e898476d8,2,change,no,,no,,,,,,,,,,,,,
+2026-12-22T02:58:12Z,23a4543bf7a82f57ed8c64803a301d8649b522ad,3,change,no,,no,,,,,,,,,,,,,
+2026-12-22T05:58:12Z,bd92af4a6327f79145b11f9e108fe627b312d908,30,change,no,,no,,,,,,,,,,,,,
+2026-12-22T05:58:12Z,f57c4360c9fe4614a549878c6e532983d627581b,31,change,no,,no,87a439f5580795c451e5fa21a4fd3f6411552c14,,,,,,,,,,,,
+2026-12-22T05:58:14Z,87a439f5580795c451e5fa21a4fd3f6411552c14,901,revert,no,,no,,,,,,,,,,,,,
 exit 0
 ok
 
 ## a second call for the same commit reverts nothing
-$ aletha factory revert --commit 2f7567b3841127b21847319c5d37e42f8879d725 --results result.json
-nothing to revert: it was already reverted by 0a62cfb
+$ aletha factory revert --commit f57c4360c9fe4614a549878c6e532983d627581b --results result.json
+nothing to revert: it was already reverted by 87a439f
 exit 0
 ok
 
 changed on GitHub:
-  open #901 from aletha/revert-2f7567b
+  open #901 from aletha/revert-f57c436
   merge #901 squash
   comment on #31
 the audit log holds:
-  revert revert 2f7567b3841127b21847319c5d37e42f8879d725 intended
-  revert open-pr 2f7567b3841127b21847319c5d37e42f8879d725 intended
-  revert open-pr 2f7567b3841127b21847319c5d37e42f8879d725 done
-  revert revert 2f7567b3841127b21847319c5d37e42f8879d725 done
+  revert revert f57c4360c9fe4614a549878c6e532983d627581b intended
+  revert open-pr f57c4360c9fe4614a549878c6e532983d627581b intended
+  revert open-pr f57c4360c9fe4614a549878c6e532983d627581b done
+  revert revert f57c4360c9fe4614a549878c6e532983d627581b done
 
 ## a migration goes to a person, in one issue
-$ aletha factory revert --commit dc79dce9ae31d196c2c0bd9391309e5227d7df34 --results result.json
+$ aletha factory revert --commit cb008464670f71a8b13b3005b7d9c2fc51fbd268 --results result.json
 a person decides: it touches migrations, which no automation changes
 issue main-red: #902
 exit 1
 ok
 
 ## a result of another commit is refused before any request
-$ aletha factory revert --commit dc79dce9ae31d196c2c0bd9391309e5227d7df34 --results result.json
-factory revert: the result file is not this run's: it measured 2f7567b3841127b21847319c5d37e42f8879d725, not dc79dce9ae31d196c2c0bd9391309e5227d7df34
+$ aletha factory revert --commit cb008464670f71a8b13b3005b7d9c2fc51fbd268 --results result.json
+factory revert: the result file is not this run's: it measured f57c4360c9fe4614a549878c6e532983d627581b, not cb008464670f71a8b13b3005b7d9c2fc51fbd268
 exit 1
 ok
 
 ## no result file is not measured, never red
-$ aletha factory revert --commit dc79dce9ae31d196c2c0bd9391309e5227d7df34 --results result.json --dry-run
+$ aletha factory revert --commit cb008464670f71a8b13b3005b7d9c2fc51fbd268 --results result.json --dry-run
 a person decides: the commit was not measured: nothing ran, or it was cut off
 exit 1
 ok
 
 the issue:
 <!-- aletha:main-red -->
-The main line needs a person at dc79dce9ae31d196c2c0bd9391309e5227d7df34. Nothing was reverted by itself:
+The main line needs a person at cb008464670f71a8b13b3005b7d9c2fc51fbd268. Nothing was reverted by itself:
 
 - it touches migrations, which no automation changes
 
@@ -100,7 +100,7 @@ Log: https://github.com/acme/shop/actions/runs/4711
 
 Changes to look at, oldest first:
 
-- #32 dc79dce9ae31d196c2c0bd9391309e5227d7df34
+- #32 cb008464670f71a8b13b3005b7d9c2fc51fbd268
 
 What to do: fix it forward, or revert the change that caused it with a pull request.
 Close this issue when the main line is green again.

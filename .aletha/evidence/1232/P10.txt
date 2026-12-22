@@ -28,12 +28,12 @@ changed on GitHub:
 the audit log holds:
   watch disarm #7 done
   watch disarm #9 done
-  watch notify 4c6d74b17b57f8aa78ab02b45c54fcb04a78177f intended
-  watch notify 4c6d74b17b57f8aa78ab02b45c54fcb04a78177f done
+  watch notify #901 done
 
 the issue:
 <!-- aletha:demotion off -->
-Auto-merge is off: the demotion rule holds. Every armed pull request was disarmed; until this issue is closed a person merges.
+Auto-merge is off: the demotion rule holds. Until this issue is closed a person merges.
+Every armed pull request was disarmed.
 
 The demotion rule:
 
@@ -41,8 +41,8 @@ The demotion rule:
 
 Reverted changes in the window:
 
-- #24 (0e8fdf1), reverted by b6d23a2
-- #25 (cacaf02), reverted by 4c6d74b
+- #24 (d7c2d71), reverted by 25ba12d
+- #25 (80b56c3), reverted by 037947f
 
 The way back: fix what caused it. `aletha level --github <snapshot>` shows the numbers. When they
 are good again, a comment says so here. While this issue is open `aletha factory merge` merges
@@ -62,8 +62,7 @@ changed on GitHub:
 the audit log holds:
   watch disarm #7 done
   watch disarm #9 done
-  watch notify 4c6d74b17b57f8aa78ab02b45c54fcb04a78177f intended
-  watch notify 4c6d74b17b57f8aa78ab02b45c54fcb04a78177f done
+  watch notify #901 done
 
 ## the merge run agrees, and stops for the open issue too
 $ aletha factory merge --github .snapshot.json --pr 8
@@ -73,7 +72,7 @@ ok
 
 ## without a current snapshot nothing is judged, and it says so
 $ aletha factory watch --github .snapshot.json
-factory watch: the level was not judged: the snapshot was fetched 2026-12-19T05:10:43Z, more than two days ago
+factory watch: the level was not judged: the snapshot was fetched 2026-12-19T05:58:08Z, more than two days ago
 exit 1
 ok
 
@@ -84,7 +83,6 @@ changed on GitHub:
 the audit log holds:
   watch disarm #7 done
   watch disarm #9 done
-  watch notify 4c6d74b17b57f8aa78ab02b45c54fcb04a78177f intended
-  watch notify 4c6d74b17b57f8aa78ab02b45c54fcb04a78177f done
+  watch notify #901 done
 
 drive factory-watch: ok

@@ -18,10 +18,11 @@ on:
 permissions:
   contents: read
 
-# Never two at once, and none is cancelled in the middle.
+# A merge and a watch run never at once, none is cancelled, and no waiting one is dropped.
 concurrency:
-  group: aletha-factory-merge
+  group: aletha-factory
   cancel-in-progress: false
+  queue: max
 
 jobs:
   merge:
@@ -38,8 +39,8 @@ jobs:
       checks: read
       # the commit statuses at the head
       statuses: read
-      # the watch's issue that switches auto-merge off
-      issues: read
+      # to read the watch's issue, and to tell a person what a run left open
+      issues: write
       # to start the post-merge run, which a merge with this token does not
       actions: write
     steps:
@@ -51,6 +52,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - name: Install
         run: npm ci --ignore-scripts
@@ -87,15 +89,17 @@ on:
 permissions:
   contents: read
 
-# Never two at once, and none is cancelled in the middle.
+# A merge and a watch run never at once, none is cancelled, and no waiting one is dropped.
 concurrency:
-  group: aletha-factory-watch
+  group: aletha-factory
   cancel-in-progress: false
+  queue: max
 
 jobs:
   watch:
     name: aletha/factory-watch
-    if: github.event_name == 'schedule' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    # A post-merge run on another branch is skipped as a whole: nothing to watch then.
+    if: (github.event_name == 'schedule' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) && github.event.workflow_run.conclusion != 'skipped'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -110,6 +114,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - name: Restore the metrics snapshot
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -171,6 +176,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - name: Install what the app needs
         run: npm ci && npx playwright install chromium
@@ -218,6 +224,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       # No file is an answer too: the commit was not measured.
       - name: Take the results
