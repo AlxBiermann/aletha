@@ -340,6 +340,7 @@ function mergeLine({ facts, hits, autoMerge, codeOwner }) {
   const human = `not armed: this PR waits for an approval and a merge by ${owner}`;
   if (hits.length > 0) return `${human} (it changes protected paths or paths outside agentPaths)`;
   if (!autoMerge.enabled) return `${human} (autoMerge.enabled is false)`;
+  if (autoMerge.override === undefined) return `${human} (autoMerge has no override)`;
   const { who, author, unchecked } = armingIdentity(facts);
   const when = autoMerge.mode === "poll" ? "merged by" : "armed by";
   const conditions = `the \`${PROTECTED_CHECK}\` check passes and the ruleset on \`${RULESET_BRANCH}\` matches \`${EXPECTED_RULESET_FILE}\`${unchecked}`;

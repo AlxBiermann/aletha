@@ -8,8 +8,7 @@ import { protectedFiles } from "./policy-paths.ts";
 export type NeverAutomaticKind =
   "CI configuration" | "infrastructure" | "migrations" | "auth" | "deploy" | "rules";
 
-/** Globs per kind, matched at any depth with case ignored, as `protectedPaths` are. */
-export const NEVER_AUTO_MERGE: Readonly<Record<NeverAutomaticKind, readonly string[]>> = {
+const NAMES: Readonly<Record<NeverAutomaticKind, readonly string[]>> = {
   "CI configuration": [
     "**/.github/**",
     "**/.gitlab/**",
@@ -24,7 +23,9 @@ export const NEVER_AUTO_MERGE: Readonly<Record<NeverAutomaticKind, readonly stri
     "**/.travis.y*ml",
     "**/.drone.*",
     "**/appveyor.y*ml",
-    "**/azure-pipelines*",
+    "**/azure-pipelines*/**",
+    "**/.azure-pipelines*/**",
+    "**/.azuredevops/**",
     "**/bitbucket-pipelines*",
     "**/cloudbuild*",
     "**/Jenkinsfile*",
@@ -138,13 +139,26 @@ export const NEVER_AUTO_MERGE: Readonly<Record<NeverAutomaticKind, readonly stri
   ],
 };
 
+/** A folder's glob also names the entry itself: a script `bin/deploy`, a submodule or a symlink `src/auth`. */
+const withBareName = (glob: string) => (glob.endsWith("/**") ? [glob, glob.slice(0, -3)] : [glob]);
+
+/** Globs per kind, matched at any depth with case ignored, as `protectedPaths` are. */
+export const NEVER_AUTO_MERGE: Readonly<Record<NeverAutomaticKind, readonly string[]>> = {
+  "CI configuration": NAMES["CI configuration"].flatMap(withBareName),
+  infrastructure: NAMES.infrastructure.flatMap(withBareName),
+  migrations: NAMES.migrations.flatMap(withBareName),
+  auth: NAMES.auth.flatMap(withBareName),
+  deploy: NAMES.deploy.flatMap(withBareName),
+  rules: NAMES.rules,
+};
+
 /** A file no automation merges, and why. */
 export interface NeverAutomatic {
   readonly file: string;
   readonly kind: NeverAutomaticKind;
 }
 
-const KINDS = Object.keys(NEVER_AUTO_MERGE) as NeverAutomaticKind[];
+const KINDS = Object.keys(NAMES) as NeverAutomaticKind[];
 
 /** The `files` that never merge by themselves, each once per kind it belongs to. */
 export function neverAutomatic(files: readonly string[]): NeverAutomatic[] {

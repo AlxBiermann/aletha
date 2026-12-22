@@ -61,7 +61,7 @@ export interface MergeInput {
   /** What the default branch requires, from the metrics snapshot; undefined when it has none. */
   readonly required: RequiredChecks | undefined;
   /** The open issue of the watch (K-4): switched off until a person closes it. Null: none. */
-  readonly demotionIssue: number | null;
+  readonly demotionIssue: number | "unread" | null;
   /** The day, `YYYY-MM-DD` in UTC. */
   readonly on: string;
 }
@@ -111,6 +111,15 @@ export function levelAllowsMerge(
   return no("level", `${needs}, ${force} is: ${level.why}`);
 }
 
+function switchedOff(issue: MergeInput["demotionIssue"]): MergeReason[] {
+  if (issue === null) return [];
+  return [
+    issue === "unread"
+      ? reason("switched-off", "whether the watch switched it off was not read")
+      : reason("switched-off", `switched off until a person closes #${String(issue)}`),
+  ];
+}
+
 function switchReasons({ policy, automations, demotionIssue }: MergeInput): MergeReason[] {
   const { state } = automation(automations, "merge");
   return [
@@ -118,10 +127,16 @@ function switchReasons({ policy, automations, demotionIssue }: MergeInput): Merg
     ...(policy.autoMerge.enabled
       ? []
       : [reason("auto-merge-off", "autoMerge.enabled is false in the policy")]),
-    ...(demotionIssue === null
-      ? []
-      : [reason("switched-off", `switched off until a person closes #${String(demotionIssue)}`)]),
+    ...switchedOff(demotionIssue),
   ];
+}
+
+/** Aletha's checks the base branch does not require of `pull`: GitHub would merge a later head without. */
+export function unrequiredChecks(pull: PullState): string[] {
+  const required = pull.checks.filter((check) => check.required && check.head === pull.head);
+  return GATE_GROUPS.map(gateGroupName).filter(
+    (name) => !required.some((check) => check.name === name),
+  );
 }
 
 function pullReasons({ pull, defaultBranch }: MergeInput): MergeReason[] {
