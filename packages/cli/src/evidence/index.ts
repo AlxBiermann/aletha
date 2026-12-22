@@ -48,6 +48,8 @@ export type { TicketRepo };
 export { EvidenceFailure, judgeRoot, shownPath, ticketBranch } from "./repo.ts";
 // The evidence audit's read-only preparation (#1109); it depends on no provider and sends nothing.
 export { prepareEvidenceAudit } from "./audit-source.ts";
+// What replaces secrets before `aletha correct session` writes a person's own words.
+export { MATCH_CHARS, boundedReplace, replaceSecrets, unsafePattern } from "./audit-scan.ts";
 export type {
   EvidenceAuditOptions,
   EvidenceAuditPreparation,

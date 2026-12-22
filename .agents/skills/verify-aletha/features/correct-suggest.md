@@ -7,7 +7,7 @@ covers:
   - "packages/core/src/correction-suggest.ts"
   - "fixtures/corrections/suggest/**"
   - "fixtures/decide/doctor-policy.json"
-last_verified: 2026-12-21
+last_verified: 2026-12-22
 status: verified
 ---
 
@@ -251,3 +251,5 @@ personal data or link may be in it (the test refuses `http` links and any key bu
   a turn of a private session (map `correct-transcript.md`), and moved the decision lines and the
   rule for showing a model ID to `packages/cli/src/correct/model-id.ts`. `suggest` prints and asks
   as before, and the `correct-suggest` drive ran again unchanged.
+- #1231 registered `correct session` and `correct table`, which ask no model; `suggest` is
+  unchanged.

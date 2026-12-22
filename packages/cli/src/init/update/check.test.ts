@@ -137,7 +137,7 @@ describe("aletha update --check", () => {
     expect(result.code).toBe(1);
   });
 
-  it("names an AGENTS.md edited or deleted after init changed locally or deleted locally, not behind", () => {
+  it("names an AGENTS.md edited or deleted after init changed or deleted locally, and drops the gate row of a deleted one", () => {
     const dir = initialized();
     writeFileSync(join(dir, "AGENTS.md"), `${read(dir, "AGENTS.md")}\nOur own rule.\n`);
     const edited = check(dir);
@@ -148,10 +148,10 @@ describe("aletha update --check", () => {
     const deleted = check(dir);
     expect(deleted.out).toContain("deleted locally: AGENTS.md");
     expect(deleted.out.slice(-2)).toEqual([
-      `update: ${String(NODE_FILES.length - 1)} current, 0 will be replaced, 0 changed locally, 1 deleted locally, 0 will be created`,
-      "update: nothing is behind",
+      `update: ${String(NODE_FILES.length - 2)} current, 1 will be replaced, 0 changed locally, 1 deleted locally, 0 will be created`,
+      "update: behind: .aletha/gate.json",
     ]);
-    expect(deleted.code).toBe(0);
+    expect(deleted.code).toBe(1);
   });
 
   it("names a policy changed locally and behind on a repository without a manifest", () => {

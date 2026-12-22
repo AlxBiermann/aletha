@@ -1,5 +1,6 @@
 import { Command } from "commander";
 import { DEFAULT_POLICY_PATH } from "../policy/index.ts";
+import { addBoundariesCommand } from "./boundaries.ts";
 import { runCodeowners } from "./codeowners.ts";
 import { checkProtectedPaths } from "./protected-paths.ts";
 import { addPublishCommand } from "./publish.ts";
@@ -11,7 +12,8 @@ export { runGate } from "./run.ts";
 
 /**
  * `aletha gate protected-paths --files-from <file> [-z] [--policy <path>]`,
- * `aletha gate codeowners [--policy <path>] [--check <file>]` and
+ * `aletha gate codeowners [--policy <path>] [--check <file>]`, `aletha gate boundaries …`
+ * (`boundaries.ts`) and
  * `aletha gate run [--config <path>] [--root <dir>] [--only a,b] …` (defined in `run.ts`).
  */
 export function gateCommand(): Command {
@@ -43,6 +45,7 @@ export function gateCommand(): Command {
     .action(({ policy, check }: { policy: string; check?: string | undefined }) => {
       process.exitCode = runCodeowners(policy, check);
     });
+  addBoundariesCommand(gate);
   addRunCommand(gate);
   addWorkflowCommand(gate);
   addPublishCommand(gate);

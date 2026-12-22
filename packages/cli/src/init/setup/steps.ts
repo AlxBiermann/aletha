@@ -11,7 +11,8 @@ import {
 import type { SarifStep } from "@aletha/core";
 import packageJson from "../../../package.json" with { type: "json" };
 import { TRACKED_SKILLS, skillPath } from "../../verify-skill/index.ts";
-import { agentsSection, agentsTextInput } from "./agents-text.ts";
+import { agentsSection } from "./agents-text.ts";
+import { boundariesPackages, unknownLayoutStep } from "./electron.ts";
 import { SKILLS, inspect, verifySkills } from "./files.ts";
 import { missingGroups } from "./groups.ts";
 import type { InitInputs } from "./inputs.ts";
@@ -20,11 +21,12 @@ import type { Action, Note } from "./plan.ts";
 import {
   AGENTS_PATH,
   PLUGIN,
+  agentsText,
   hasEditRows,
-  lintPresets,
   ownPullRequestTemplate,
   ratchetSteps,
 } from "./render.ts";
+import { presentRuleTable, ruleTableStep } from "./rule-table.ts";
 
 const BASELINE = ".aletha/baseline.json";
 const PINNED_PLUGIN = `${PLUGIN}@${packageJson.version}`;
@@ -85,7 +87,7 @@ function linterInstalls(
   if (javascript === null) return linters;
   const packages = ["eslint"];
   if (!update) packages.push(PINNED_PLUGIN);
-  packages.push(...ratchetDependencies(javascript));
+  packages.push(...ratchetDependencies(javascript), ...boundariesPackages(javascript.electron));
   const kind = packages.length === 1 ? "a dev dependency" : "dev dependencies";
   return [`${packages.join(", ")} as ${kind}`, ...linters];
 }
@@ -204,13 +206,14 @@ function rivalsStep({ inputs }: StepsInput): Step[] {
 function noteSteps({ root, inputs, notes }: StepsInput): Step[] {
   const steps: Step[] = [];
   if (notes.includes("agents-kept")) {
+    const hasTable = presentRuleTable(root) === true;
+    const text = agentsText(root, inputs, { ruleTable: hasTable, keepsGate: true });
+    const update = `Then \`${inputs.cli} update\` adds the gate row that keeps the table between its two markers current.`;
     steps.push([
       `${AGENTS_PATH} is yours and was not touched. Add this to it:`,
       "",
-      ...agentsSection(
-        agentsTextInput({ ...inputs, presets: lintPresets(inputs), steps: ratchetSteps(inputs) }),
-      ),
-      "",
+      ...agentsSection({ ...text, hasTable }),
+      ...(hasTable ? [] : ["", update]),
     ]);
   }
   if (notes.includes("claude-skills-kept")) {
@@ -247,7 +250,10 @@ function gateStep({ inputs }: StepsInput): Step {
     inputs.javascript === null && ratchetSteps(inputs).length === 0
       ? "Until the verify skill exists, feature-map and map-drift are red"
       : "Until the baseline and the verify skill exist, ratchet, feature-map and map-drift are red";
-  return [`Run the gate. ${red}, each with its fix:`, `${inputs.cli} gate run`];
+  const boundaries = inputs.javascript?.electron?.sources
+    ? "Until dependency-cruiser is installed, boundaries is red. "
+    : "";
+  return [`Run the gate. ${boundaries}${red}, each with its fix:`, `${inputs.cli} gate run`];
 }
 
 /**
@@ -269,10 +275,12 @@ export function hookLines(inputs: InitInputs): string[] {
 export function nextSteps(input: StepsInput): string[] {
   const steps: Step[] = [
     ...baselineStep(input),
+    ...unknownLayoutStep(input.inputs.javascript?.electron, input.inputs.cli),
     verifyStep(input),
     ...harnessStep(input),
     workflowStep(input),
     ...groupSteps(input),
+    ...ruleTableStep(input.root, input.inputs.cli),
     ...metricsStep(input),
     ...rivalsStep(input),
     ...noteSteps(input),

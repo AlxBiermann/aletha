@@ -24,10 +24,13 @@ import { ROOT } from "./sh.mjs";
  * tree's files as bytes, loading none of them; and `receipt check` (#881), the built-in
  * `aletha/delos-receipt`, which reads the receipt and bundle files and asks git for the base's
  * policy and keys; and `review check` (#938), which reads the review as data and computes the
- * evidence change key. Neither loads code of the tree it judges. Never `verify`.
+ * evidence change key; and `correct table --check` (#1231), the built-in `aletha/rule-table`, which
+ * reads the tree's AGENTS.md, queue, gate config, workflows and hook files as text. None loads code
+ * of the tree it judges. Never `verify`.
  */
 const ALLOWED = [
   "correct check",
+  "correct table",
   "evidence check",
   "evidence rerun",
   "evidence run",
@@ -115,6 +118,10 @@ const BUILTIN_ARGS = {
   "aletha/map-lint": ["args: (check, _base, stateRoot) => [", "map lint"],
   "aletha/map-drift": ['args: (_check, base) => ["map", "drift", "--base", base],', "map drift"],
   "aletha/corrections": ["args: (_check, _base, stateRoot) => [", "correct check"],
+  "aletha/rule-table": [
+    'args: () => ["correct", "table", "--check", "--root", "."],',
+    "correct table",
+  ],
   "aletha/skills": ["args: (_check, _base, stateRoot) =>", "skills lint"],
   "aletha/codeowners": [
     'args: () => ["gate", "codeowners", "--check", ".github/CODEOWNERS"],',
@@ -130,7 +137,7 @@ const BUILTIN_ARGS = {
 /** How often `BUILTINS` occurs in its module: a new use of the table fails here first. */
 const BUILTINS_WORDS = 6;
 /** The sha256 of the table, from `const BUILTINS = {` through its `} satisfies …;` line. */
-const BUILTINS_HASH = "bc23ba4193f5d7206f5304338fc271a611a3099d8698b279bc96f9f05ce7a576";
+const BUILTINS_HASH = "053297e88a839069f18548af63092f09087a3114767916b2924f8bad3d6ca7a4";
 
 const lineAt = (text, index) => text.slice(0, index).split("\n").length;
 const wordCount = (text, word) =>

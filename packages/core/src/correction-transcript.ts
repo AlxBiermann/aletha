@@ -61,13 +61,19 @@ function bytesOf(text: string, width: (code: number) => number, start = 0): numb
   return bytes;
 }
 
+/** UTF-8 bytes of `text` as `JSON.stringify` encodes it, its quotes included. */
+export const transcriptTextBytes = (text: string): number => bytesOf(text, jsonWidth, 2);
+
+/** Whether `text` has nothing to read, which no turn may hold. */
+export const isBlankTurn = (text: string): boolean => BLANK.test(text);
+
 const textSchema = z
   .string()
-  .refine((text) => !BLANK.test(text), "must not be blank")
+  .refine((text) => !isBlankTurn(text), "must not be blank")
   .refine((text) => !text.includes("\0"), "must not contain NUL")
   .refine((text) => !LONE_SURROGATE.test(text), "must not contain a lone surrogate")
   .refine(
-    (text) => bytesOf(text, jsonWidth, 2) <= TRANSCRIPT_TEXT_MAX_BYTES,
+    (text) => transcriptTextBytes(text) <= TRANSCRIPT_TEXT_MAX_BYTES,
     `must take at most ${String(TRANSCRIPT_TEXT_MAX_BYTES)} UTF-8 bytes JSON-encoded`,
   );
 

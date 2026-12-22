@@ -1,0 +1,99 @@
+## the packets: [["lib/hot.go"],["src/big.ts"],["src/a.ts","src/b.ts"]]
+## text: a heading per packet, its files, rules, a known fix and the tests by name
+$ aletha ratchet packets   (cwd: temp copy)
+packet-c2d23ed9d4: 2 violations in 1 file, 1 change
+  lib/hot.go
+  ast-grep/go/no-comments: 2. Fix: say it in code (a clearer name, an extracted function, a type, or a test that pins the behaviour); put a tool setting in the tool's config (`.golangci.yml`, `go.mod`); record the reason for a decision in the commit message or the architecture doc.
+packet-ebd82bc310: 12 violations in 1 file, 0 changes
+  src/big.ts
+  complexity: 12
+packet-1b6ddeb1bb: 4 violations in 2 files, 0 changes
+  src/a.ts
+  src/b.ts
+  complexity: 3
+  max-lines: 1
+  tests: src/a.test.ts
+ratchet packets: 3 packet(s), 18 violation(s)
+exit 0
+ok
+
+## src/b.ts is fixed: packet-c2d23ed9d4 packet-ebd82bc310 packet-1b6ddeb1bb → packet-c2d23ed9d4 packet-ebd82bc310 packet-072fc23b94
+ok
+
+## tasks: one file per packet
+$ aletha ratchet packets --format tasks --out packets   (cwd: temp copy)
+packets/packet-c2d23ed9d4.md
+packets/packet-ebd82bc310.md
+packets/packet-1b6ddeb1bb.md
+exit 0
+ok
+
+# Baseline packet-1b6ddeb1bb: remove 4 violations in src
+
+## Goal
+
+Bring 2 files of `.aletha/baseline.json` to zero violations without changing what the code does. Fix each finding at its cause; never suppress a rule or raise the baseline.
+
+- `complexity`: 3
+- `max-lines`: 1
+
+Then lower the baseline: `lint && npx aletha ratchet update --eslint-json r.json`
+
+## Proof criteria
+
+- [ ] **P1** The files' tests pass unedited, and `git diff --exit-code refs/remotes/origin/main -- 'src/a.test.ts'` exits 0.
+- [ ] **P2** The baseline has no entry for the files: `test -f .aletha/baseline.json && ! grep -qF -e '"src/a.ts": {' -e '"src/b.ts": {' .aletha/baseline.json` exits 0.
+- [ ] **P3** The gate is green: `npx aletha gate run --phase static` exits 0.
+
+## Scope
+
+- `src/a.ts`
+- `src/b.ts`
+- `.aletha/baseline.json` shared: only lower counts
+
+## Blocked by
+
+none
+
+## Playbook
+
+chore
+
+## aletha task new accepts packet-1b6ddeb1bb.md as Ready
+$ aletha task new packets/packet-1b6ddeb1bb.md --status Ready   (cwd: temp copy)
+#1
+exit 0
+ok
+
+## aletha task new accepts packet-c2d23ed9d4.md as Ready
+$ aletha task new packets/packet-c2d23ed9d4.md --status Ready   (cwd: temp copy)
+#2
+exit 0
+ok
+
+## aletha task new accepts packet-ebd82bc310.md as Ready
+$ aletha task new packets/packet-ebd82bc310.md --status Ready   (cwd: temp copy)
+#3
+exit 0
+ok
+
+## without a baseline it says how to get one
+$ aletha ratchet packets   (cwd: temp copy)
+ratchet packets: cannot read .aletha/baseline.json: ENOENT: no such file or directory, open '.aletha/baseline.json'
+fix: run it in the repository's root; the `ratchet` row of the gate names the command that creates the first baseline
+exit 1
+ok
+
+## an empty baseline says so
+$ aletha ratchet packets   (cwd: temp copy)
+ratchet packets: .aletha/baseline.json is empty: nothing is left to fix
+exit 0
+ok
+
+## --format tasks needs a folder
+$ aletha ratchet packets --format tasks   (cwd: temp copy)
+ratchet packets: --format tasks and --out <dir> go together: the folder the task files are written into
+exit 1
+ok
+
+drive ratchet-packets: ok

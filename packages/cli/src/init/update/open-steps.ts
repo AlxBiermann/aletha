@@ -1,6 +1,7 @@
 import { GATE_CONFIG_PATH, gateGroupName } from "@aletha/core";
 import { missingGroups } from "../setup/groups.ts";
 import { trackedSkillOf } from "../setup/plan.ts";
+import { ruleTableStep } from "../setup/rule-table.ts";
 import { quote } from "../setup/steps.ts";
 import type { UpdatePlan } from "./plan.ts";
 
@@ -19,6 +20,18 @@ export function missingGroupLines(plan: UpdatePlan): string[] {
   return missingGroups(plan.root).map(
     ({ group, fix }) =>
       `missing: ${GATE_CONFIG_PATH}: no check is in the group ${group}, so ${gateGroupName(group)} fails on every pull request: under checks ${fix}`,
+  );
+}
+
+/**
+ * The row to add when `AGENTS.md` holds the enforcement table and the kept gate config has no check
+ * that keeps it current. No path is behind for it: the row is the repository's to add.
+ */
+export function missingTableRowLines(plan: UpdatePlan): string[] {
+  if (!keepsGateConfig(plan)) return [];
+  return ruleTableStep(plan.root, plan.inputs.cli).map(
+    ([, row = ""]) =>
+      `missing: ${GATE_CONFIG_PATH}: AGENTS.md holds the enforcement table, but no check keeps it current: under checks add ${row}`,
   );
 }
 

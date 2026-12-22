@@ -9,6 +9,8 @@ export type { AdvisoryCall, StageOutcome } from "./advisory.ts";
 // What the factory's meter reads while an agent runs: the session files of its work tree.
 export { findSessions } from "./sessions.ts";
 export type { SessionFile } from "./sessions.ts";
+// One session file by its id or path, for `aletha correct session`.
+export { namedSession } from "./named-session.ts";
 export { findSubagentSessions } from "./subagents.ts";
 
 /** `--since` as a date-time; refused when `Date` cannot read it. */

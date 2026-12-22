@@ -251,3 +251,4 @@ and a 403 that is no rate limit on the same call in a fresh directory (exit 1, t
 - #1229 moved the check of `--max-calls` to `packages/cli/src/github/snapshot-fetch.ts` (`callBudget`),
   and the reading of a branch's required checks to `required-checks.ts` beside it, both shared with
   `cockpit fetch`. The refusal and the fetch are unchanged.
+- #1231 only added the export `readHotspots` to `packages/cli/src/metrics/index.ts`, for `ratchet packets`.

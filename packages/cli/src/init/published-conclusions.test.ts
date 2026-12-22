@@ -304,6 +304,8 @@ describe("aletha update on a repository the published 0.1.0 set up", () => {
       };
       return JSON.stringify({ ...config, checks: [...config.checks, added] });
     });
+    // Today's AGENTS.md text names Aletha's rows the kept config has: update records it once more.
+    expect(runUpdate({ root: dir, ...AT }).code).toBe(0);
     expect(runUpdate({ root: dir, check: true })).toMatchObject({ code: 0, err: [] });
     edit(dir, GATE, () => '{ "schema": 1 }');
     const refused = runUpdate({ root: dir, check: true });

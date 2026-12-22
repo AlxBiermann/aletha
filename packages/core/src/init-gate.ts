@@ -13,6 +13,7 @@ import { admissionArgument, reportsFolder, stepIntoReports } from "./init-sarif-
 import type { SarifStep } from "./init-sarif-step.ts";
 
 export type { InitialGateCheck } from "./init-gate-builtins.ts";
+export { ruleTableRow } from "./init-gate-builtins.ts";
 export { InitGateError } from "./init-gate-validation.ts";
 export type { InitialBuildCheck, RatchetCommandLines } from "./init-gate-validation.ts";
 
@@ -176,6 +177,10 @@ export interface InitialGateInput extends RatchetSources {
   readonly buildChecks?: readonly InitialBuildCheck[];
   /** The ratchet's SARIF linters (`RatchetCommandLines.sarifSteps`); none when absent. */
   readonly sarifSteps?: readonly SarifStep[];
+  /** The row of the process boundaries (`boundariesRow`), after the ratchet's; none when absent. */
+  readonly boundaries?: InitialGateCheck;
+  /** Whether `AGENTS.md` holds the enforcement table, which the row `rule-table` keeps current. */
+  readonly ruleTable?: boolean;
 }
 
 export interface RatchetEslintInput {
@@ -436,7 +441,7 @@ function ratchetRows(input: InitialGateInput): InitialGateCheck[] {
  * The first `.aletha/gate.json` of a repository: one row per script among `lint`, `typecheck` and
  * `test` it has (`scripts`), then the build tools' rows as given (both phase `exec`: they run its
  * code), the ratchet's rows (`ratchetRows`: `ratchet-exec` with an `exec` step, `ratchet` with
- * `eslint` or a `static` step), then the built-ins `skills`, `corrections`, `feature-map`,
+ * `eslint` or a `static` step), the `boundaries` row as given, then the built-ins `skills`, `corrections`, with `ruleTable` `rule-table`, `feature-map`,
  * `map-drift` and `evidence`. Every static row has the `group` of the check run it decides, so each
  * of `GATE_GROUPS` has at least one row in every plan. Only the `ratchet` row with ESLint has an `edit` command: a package script and a
  * build tool take no file list, and a built-in has none. No `budgetSeconds`, and of `stop`
@@ -446,7 +451,7 @@ function ratchetRows(input: InitialGateInput): InitialGateCheck[] {
  * another row's.
  */
 export function initialGateConfig(input: InitialGateInput): InitialGateConfig {
-  const { scripts, cli, eslint, buildChecks = [] } = input;
+  const { scripts, cli, eslint, buildChecks = [], boundaries, ruleTable = false } = input;
   refuse(
     lineIssues({
       ...(scripts === undefined ? {} : { "scripts.run": scripts.run }),
@@ -461,7 +466,11 @@ export function initialGateConfig(input: InitialGateInput): InitialGateConfig {
           id: script,
           run: `${scripts.run.trim()} ${script}`,
         }));
-  const tail = [...ratchetRows(input), ...builtinChecks(cli.trim())];
+  const tail = [
+    ...ratchetRows(input),
+    ...(boundaries === undefined ? [] : [boundaries]),
+    ...builtinChecks(cli.trim(), ruleTable),
+  ];
   refuse(
     buildCheckIssues(
       buildChecks,

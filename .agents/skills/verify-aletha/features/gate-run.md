@@ -58,7 +58,7 @@ status: verified
   `checks.<i>.run` (`required unless use names a built-in check`), both at `checks.<i>.use`.
   `use` is `aletha/map-lint`, `aletha/map-drift`, `aletha/corrections`, `aletha/skills`,
   `aletha/codeowners`, `aletha/evidence`, `aletha/review` or `aletha/delos-receipt`; any other value is refused at `checks.<i>.use`
-  (`unknown built-in check "<name>"; known: aletha/codeowners, aletha/corrections, aletha/delos-receipt, aletha/evidence, aletha/map-drift, aletha/map-lint, aletha/review, aletha/skills`).
+  (`unknown built-in check "<name>"; known: aletha/codeowners, aletha/corrections, aletha/delos-receipt, aletha/evidence, aletha/map-drift, aletha/map-lint, aletha/review, aletha/rule-table, aletha/skills`).
   Options: `dir` (only with `aletha/map-lint`, the `[dir]` of `aletha map lint`; default: every
   `.agents/skills/verify-*/features/*.md`) and `base` (only with `aletha/map-drift`, the `--base`
   of `aletha map drift`), each refused elsewhere (`only with use <name>`), not blank and not
@@ -108,6 +108,9 @@ status: verified
   (#983: `receipt check: .delos/keys/** is not a protected path in .aletha/policy.json on refs/remotes/origin/main. Fix: …`).
   Pinned in `packages/cli/src/gate/run-builtin.test.ts` and
   `packages/core/src/gate-config.test.ts`; the driver of this feature does not run it.
+- `aletha/rule-table` runs `correct table --check --root .` (#1231): green on `rule table ok: `, red
+  with the command's lines, and with a fix naming `correct table --write`. The map
+  `correct-table.md` drives it.
 - `aletha/corrections` runs `correct check --file .aletha/corrections.jsonl`, `aletha/skills`
   runs `skills lint --root .`, `aletha/codeowners` runs `gate codeowners --check .github/CODEOWNERS`, the
   same way (running CLI, own process group, budget, fail closed). Result lines:

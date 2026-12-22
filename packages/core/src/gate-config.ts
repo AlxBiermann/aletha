@@ -170,6 +170,14 @@ const BUILTINS = {
     resultLine: /^corrections ok: [0-9]+ line\(s\)$/m,
     fix: "line format: see the `correct` skill",
   },
+  // Judges the enforcement table of the tree it runs in, as data: its AGENTS.md, queue, gate
+  // config, workflows and hook files; nothing they name runs (L-3).
+  "aletha/rule-table": {
+    args: () => ["correct", "table", "--check", "--root", "."],
+    resultLine: /^rule table ok: [0-9]+ rule\(s\) in AGENTS\.md, /m,
+    fix: "aletha correct table --write",
+    omit: /^fix: aletha correct table --write$/,
+  },
   "aletha/skills": {
     // In local mode without `--root`: `skills lint` then lints the state root's skills and shows
     // their absolute paths (#927); `--root .` would lint the judged tree's.

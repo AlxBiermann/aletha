@@ -197,17 +197,17 @@ Stand der Hauptlinie am 22.12.2026. Die Nummern nennen die Tickets, die den offe
 | V-6 | teilweise | `aletha map stale` nennt veraltete Maps. Offen: der tägliche Lauf mit PR (#1233) |
 | V-7 | teilweise | `aletha drive http`, `db` und `tty`, Referenz-Repos `http-api` und `cli-tui`. Offen: Android-Emulator (#1237) |
 | V-8 | gebaut | `@aletha/verify-next`, `verify-electron`, `verify-angular` und `verify-spring` |
-| G-1 | teilweise | `eslint-plugin-aletha` mit Presets für React, Electron und Node. Offen: Prozessgrenzen von Electron für fremde Repos (#1231) |
+| G-1 | gebaut | `eslint-plugin-aletha` mit Presets für React, Electron und Node, Prozessgrenzen von Electron mit `aletha init` und `aletha gate boundaries` |
 | G-2 | gebaut | `aletha ratchet check` und `update` |
-| G-3 | teilweise | `aletha metrics summary` misst die Baseline täglich. Offen: Pakete für Agenten (#1231), der wöchentliche Lauf (#1233) |
+| G-3 | teilweise | `aletha metrics summary` misst die Baseline täglich, `aletha ratchet packets` schneidet sie in Pakete für Agenten. Offen: der wöchentliche Lauf (#1233) |
 | G-4 | gebaut | `aletha init` mit ruff und import-linter oder golangci-lint und depguard, Referenz-Repos `python-web` und `go-web` |
 | G-5 | gebaut | Preset `test` in `eslint-plugin-aletha` |
 | G-6 | teilweise | `aletha init` und `aletha rules` für Java/Spring, Rust und PHP, Referenz-Repos `spring`, `rust-web` und `php-web`. Offen: Der PHP-Ratchet zählt Code, den Symfony erzeugt (#1263) |
 | G-7 | gebaut | Presets `angular`, `vue` und `solid`, je ein Referenz-Repo |
 | L-1 | gebaut | `aletha correct add`, `fetch` und `collect` |
 | L-2 | gebaut | `aletha correct report` und `propose` |
-| L-3 | offen | Durchsetzungstabelle automatisch pflegen (#1231) |
-| L-4 | teilweise | `aletha correct transcript --opt-in` wertet eine Session lokal aus. Offen: die Session-Dateien der Harnesses lesen (#1231) |
+| L-3 | gebaut | `aletha correct table` und die Gate-Zeile `rule-table`, die `aletha init` einrichtet |
+| L-4 | gebaut | `aletha correct session` liest eine Session aus Claude Code, omp oder Codex, `aletha correct transcript` wertet sie lokal aus, beides nur mit `--opt-in`. Cursor dokumentiert kein Format für seine Sessions |
 | H-1 | gebaut | `aletha hook stop` für Claude Code, Cursor, Codex und omp |
 | H-2 | teilweise | `aletha gate workflow` und `gate publish`, eine Gruppe ohne Check wird rot. Offen: eigene GitHub App (#1233) |
 | H-3 | gebaut | `aletha gate protected-paths` und `gate codeowners` |

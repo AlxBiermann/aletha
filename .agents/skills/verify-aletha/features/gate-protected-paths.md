@@ -123,3 +123,4 @@ exits 1 naming `Packages/a.ts` and `.gitignore` as outside `agentPaths` and the 
   as `agentPaths`) also decides which changed files a gate check's `files` globs select in
   `aletha gate run --changed` (`features/gate-run.md`). A change to the glob semantics changes
   both features; drive both.
+- #1231 registered `aletha gate boundaries` beside it (map `depcruise-electron-preset.md`).
