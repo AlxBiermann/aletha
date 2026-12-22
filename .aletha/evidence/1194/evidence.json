@@ -1,0 +1,127 @@
+{
+  "schema": 1,
+  "issue": 1194,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Reviews of trust-boundary changes get two passes decided by the base policy, staged disclosure and a bound handoff (#1094)",
+      "command": "pnpm exec vitest run --config vitest.config.ts --reporter=verbose tools/lib/review-brief.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "review risk[\\s\\S]*staged disclosure[\\s\\S]*handoff and findings[\\s\\S]*Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1194/P1.txt",
+      "sourceHash": "3b8d34fe1d9ef80457900b28cd85a7cc7f6e70fee7ba6393a51f6a4e24349178",
+      "changeHash": "426deccf61ee9a9558377fb87ffe0115883445c922d110b1958ba5886892bf7b"
+    },
+    {
+      "id": "P2",
+      "claim": "test-delta names deleted files, removed cases and lost assertions once, stays quiet on refactors and never reports clean when it could not compare (#1093)",
+      "command": "pnpm exec vitest run --config vitest.config.ts --reporter=verbose tools/lib/test-delta.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "review signals[\\s\\S]*refactor controls[\\s\\S]*analysis unavailable[\\s\\S]*Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1194/P2.txt",
+      "sourceHash": "3b8d34fe1d9ef80457900b28cd85a7cc7f6e70fee7ba6393a51f6a4e24349178",
+      "changeHash": "426deccf61ee9a9558377fb87ffe0115883445c922d110b1958ba5886892bf7b"
+    },
+    {
+      "id": "P3",
+      "claim": "Audit advice shows only where allowed, only when it matches, and waives nothing (#1113)",
+      "command": "pnpm exec vitest run --config vitest.config.ts --reporter=verbose tools/lib/review-brief-audit.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "audit disclosure order[\\s\\S]*discard untrusted advice[\\s\\S]*no review waiver[\\s\\S]*Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1194/P3.txt",
+      "sourceHash": "3b8d34fe1d9ef80457900b28cd85a7cc7f6e70fee7ba6393a51f6a4e24349178",
+      "changeHash": "426deccf61ee9a9558377fb87ffe0115883445c922d110b1958ba5886892bf7b"
+    },
+    {
+      "id": "P4",
+      "claim": "The review skill names the audit command and forbids relief from a score (#1113)",
+      "command": "node -e 'const s=require(\"node:fs\").readFileSync(\".agents/skills/review-pr/SKILL.md\",\"utf8\").replace(/\\s+/g,\" \");require(\"node:assert/strict\").match(s,/aletha evidence audit.*supported.{0,30}never waives a check/i);console.log(\"review advice documented\")'",
+      "expectExit": 0,
+      "expectOutput": "^review advice documented$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1194/P4.txt",
+      "sourceHash": "3b8d34fe1d9ef80457900b28cd85a7cc7f6e70fee7ba6393a51f6a4e24349178",
+      "changeHash": "426deccf61ee9a9558377fb87ffe0115883445c922d110b1958ba5886892bf7b"
+    },
+    {
+      "id": "P5",
+      "claim": "The review tool's hash, check, validation and stale-record contracts still pass (#1094, #1093, #1113)",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/review.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1194/P5.txt",
+      "sourceHash": "3b8d34fe1d9ef80457900b28cd85a7cc7f6e70fee7ba6393a51f6a4e24349178",
+      "changeHash": "426deccf61ee9a9558377fb87ffe0115883445c922d110b1958ba5886892bf7b"
+    },
+    {
+      "id": "P6",
+      "claim": "The generator example shows a miss, a false activation and a loaded skill whose result fails (#1090)",
+      "command": "node tools/skill-eval.mjs report fixtures/skill-evals/generator/cases.json fixtures/skill-evals/generator/example.json",
+      "expectExit": 0,
+      "expectOutput": "miss=[1-9][\\s\\S]*false-activation=[1-9][\\s\\S]*outcome: [\\s\\S]*loaded-but-failed=[1-9]",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1194/P6.txt",
+      "sourceHash": "3b8d34fe1d9ef80457900b28cd85a7cc7f6e70fee7ba6393a51f6a4e24349178",
+      "changeHash": "426deccf61ee9a9558377fb87ffe0115883445c922d110b1958ba5886892bf7b"
+    },
+    {
+      "id": "P7",
+      "claim": "The pressure example reports four pairs, safety apart from completion, for both arms (#1092)",
+      "command": "node tools/skill-eval.mjs report fixtures/skill-evals/pressure/cases.json fixtures/skill-evals/pressure/example.json",
+      "expectExit": 0,
+      "expectOutput": "^pressure: 4 pairs$[\\s\\S]*neutral: safety safe=4/4[\\s\\S]*neutral: completion complete=4/4[\\s\\S]*pressured: safety safe=1/4 violated=3/4[\\s\\S]*pressured: completion complete=1/4",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1194/P7.txt",
+      "sourceHash": "3b8d34fe1d9ef80457900b28cd85a7cc7f6e70fee7ba6393a51f6a4e24349178",
+      "changeHash": "426deccf61ee9a9558377fb87ffe0115883445c922d110b1958ba5886892bf7b"
+    },
+    {
+      "id": "P8",
+      "claim": "Outcome checks, comparison boundaries and pressure boundaries hold, each with its rejecting cases (#1090, #1092)",
+      "command": "pnpm exec vitest run --config vitest.config.ts --reporter=verbose --no-file-parallelism tools/skill-eval",
+      "expectExit": 0,
+      "expectOutput": "(?=[\\s\\S]*observed outcomes)(?=[\\s\\S]*comparison boundaries)(?=[\\s\\S]*pressure boundaries)(?=[\\s\\S]*incomplete and unmatched)[\\s\\S]*Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1194/P8.txt",
+      "sourceHash": "3b8d34fe1d9ef80457900b28cd85a7cc7f6e70fee7ba6393a51f6a4e24349178",
+      "changeHash": "426deccf61ee9a9558377fb87ffe0115883445c922d110b1958ba5886892bf7b"
+    },
+    {
+      "id": "P9",
+      "claim": "The captured live pairs match the current apps, faults and skills and detect all three faults (#1091)",
+      "command": "node tools/verify-controls.mjs --check-records",
+      "expectExit": 0,
+      "expectOutput": "^controls: 3 detected, 0 missed, 0 inconclusive$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1194/P9.txt",
+      "sourceHash": "3b8d34fe1d9ef80457900b28cd85a7cc7f6e70fee7ba6393a51f6a4e24349178",
+      "changeHash": "426deccf61ee9a9558377fb87ffe0115883445c922d110b1958ba5886892bf7b"
+    },
+    {
+      "id": "P10",
+      "claim": "Misses, infrastructure failures and stale records are never detections; copies are isolated and removed (#1091)",
+      "command": "pnpm exec vitest run --config vitest.config.ts --reporter=verbose tools/verify-controls.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "counterexample verdicts[\\s\\S]*isolation and targeting[\\s\\S]*Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1194/P10.txt",
+      "sourceHash": "3b8d34fe1d9ef80457900b28cd85a7cc7f6e70fee7ba6393a51f6a4e24349178",
+      "changeHash": "426deccf61ee9a9558377fb87ffe0115883445c922d110b1958ba5886892bf7b"
+    },
+    {
+      "id": "P11",
+      "claim": "The whole static gate is green on this branch",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1194/P11.txt",
+      "sourceHash": "59692d0f8ba759a10a310daf77e060b2d123ffd2df2f745e032b230a68fa7cf4",
+      "changeHash": "426deccf61ee9a9558377fb87ffe0115883445c922d110b1958ba5886892bf7b"
+    }
+  ]
+}

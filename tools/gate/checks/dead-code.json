@@ -153,6 +153,16 @@
       "reason": "node tools/review.mjs: the review-pr skill; check --root: the review row of .aletha/gate.json (the judge's copy, #395)"
     },
     {
+      "glob": "tools/skill-eval.mjs",
+      "kind": "script",
+      "reason": "node tools/skill-eval.mjs report: scores recorded skill sessions offline (fixtures/skill-evals)"
+    },
+    {
+      "glob": "tools/verify-controls.mjs",
+      "kind": "script",
+      "reason": "node tools/verify-controls.mjs: drives the generated drivers against planted faults (docs/architecture/verify-skill.md)"
+    },
+    {
       "glob": "tools/setup/github.mjs",
       "kind": "script",
       "reason": "node tools/setup/github.mjs: repository settings, run by the owner"
@@ -181,6 +191,11 @@
       "glob": "packages/cli/src/verify/drive-web-harness.ts",
       "kind": "support",
       "reason": "test harness of aletha drive web, shared by its test files"
+    },
+    {
+      "glob": "tools/lib/review-brief-fixture.mjs",
+      "kind": "support",
+      "reason": "scratch branches shared by the tests of review.mjs brief and test-delta"
     },
     {
       "glob": "tools/ticket/body-fixture.mjs",

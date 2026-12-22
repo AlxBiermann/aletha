@@ -1,0 +1,7 @@
+vite-react todos: detected (a todo of blanks only is dropped without a new alert)
+  ✖ todos: alert texts are [], expected ["Enter a todo first"] (after "a blank todo is refused")
+next todos: detected (a todo of blanks only is dropped without a new alert)
+  ✖ todos: blanks are refused, the list is unchanged: expected output to contain "Enter a todo first" (after "blanks are refused, the list is unchanged")
+electron counter: detected (the first click leaves the counter at zero)
+  ✖ counter: the counter shows 1: expected output to contain "button \"Count: 1\""; expected output not to contain "button \"Count: 0\"" (after "the counter shows 1")
+controls: 3 detected, 0 missed, 0 inconclusive
