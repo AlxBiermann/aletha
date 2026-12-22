@@ -1,0 +1,20 @@
+artifact: screenshot .aletha/.cache/drive/cockpit/approve-refused.png
+ok: a head that moved after it was shown is refused, with a link to the new state
+artifact: screenshot .aletha/.cache/drive/cockpit/approve-dialog.png
+artifact: screenshot .aletha/.cache/drive/cockpit/approve-sent.png
+<!-- aletha:evidence-review -->
+Approved on the evidence at <head>, without a review of the diff.
+
+Criteria that were shown, each with a proof that passed on this head:
+
+- P1: `The greeting names the visitor`
+- P2: `An empty name is refused`
+
+The judgement rests on the evidence record with the sha256 <sha256>.
+
+ok: one approval of the head that was shown was sent, and the queue no longer holds it
+artifact: screenshot .aletha/.cache/drive/cockpit/approve-request.png
+ok: a request for changes carries the sentence, and the page offers the correction line
+ok: no diff was opened, nothing was merged and the token is on no page
+
+drive cockpit-approve: ok

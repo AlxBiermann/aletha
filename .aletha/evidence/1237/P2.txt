@@ -1,0 +1,10 @@
+
+ RUN  v5.1.0 /Users/alexanderbiermann/Develop/trellis-worktrees/1237
+
+Automatic merge went well; stopped before committing as requested
+
+ Test Files  1 passed (1)
+      Tests  25 passed (25)
+   Start at  11:04:31
+   Duration  14.06s (tests 89%, transform 6%, import 5%)
+
