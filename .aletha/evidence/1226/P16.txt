@@ -1,0 +1,99 @@
+## vite-react: init sets the repository up
+$ aletha init --repo acme/vite-react --cli "node <BIN>" --harness claude,codex,cursor,omp   (cwd: temp repository)
+stack: vite-react (dependencies vite and react)
+package manager: pnpm (packageManager pnpm@11.25.0)
+typescript: no
+build tools: none
+harness: none
+ci: none
+created: .agents/skills/correct
+created: .agents/skills/create-verification-skill
+created: .claude/skills
+created: .claude/settings.json
+created: .codex/hooks.json
+created: .cursor/hooks.json
+created: .omp/hooks/pre/aletha.ts
+created: .aletha/policy.json
+created: .aletha/gate.json
+created: .aletha/corrections.jsonl
+created: eslint.config.ratchet.mjs
+created: .github/pull_request_template.md
+created: AGENTS.md
+created: .gitignore
+created: .aletha/installed.json
+hooks: claude: stop and edit hook in .claude/settings.json
+hooks: codex: stop and edit hook in .codex/hooks.json
+hooks: cursor: stop and edit hook in .cursor/hooks.json
+hooks: omp: stop and edit hook in .omp/hooks/pre/aletha.ts
+init: 15 created, 0 updated, 0 kept
+next:
+1. Install eslint, eslint-plugin-aletha@0.1.0 as dev dependencies (init changes no manifest), then create the baseline and commit .aletha/baseline.json:
+   mkdir -p .aletha/.cache && rm -f .aletha/.cache/ratchet-eslint.json && { pnpm exec eslint --config eslint.config.ratchet.mjs --format json --output-file .aletha/.cache/ratchet-eslint.json . || [ "$?" -eq 1 ]; } && node <BIN> ratchet update --init --eslint-json .aletha/.cache/ratchet-eslint.json
+2. Run the `create-verification-skill` skill in your harness: it writes .agents/skills/verify-<app> and drives the app once. Then check the result:
+   node <BIN> verify lint .agents/skills/verify-<app> --require-verified
+3. No GitHub Actions workflow was found, so none was written. The required checks aletha/guardrails, aletha/evidence, aletha/feature-map and aletha/judge need this workflow as .github/workflows/aletha.yml:
+   node <BIN> gate workflow --cli 'node <BIN>' --install 'corepack enable && pnpm install --frozen-lockfile --ignore-scripts'
+4. Commit what init wrote:
+   git add .agents/skills/correct .agents/skills/create-verification-skill .claude/skills .claude/settings.json .codex/hooks.json .cursor/hooks.json .omp/hooks/pre/aletha.ts .aletha/policy.json .aletha/gate.json .aletha/corrections.jsonl eslint.config.ratchet.mjs .github/pull_request_template.md AGENTS.md .gitignore .aletha/installed.json && git commit -m "chore: set up aletha"
+5. Run the gate. Until the baseline and the verify skill exist, ratchet, feature-map and map-drift are red, each with its fix:
+   node <BIN> gate run
+exit 0
+ok
+
+## vite-react: the written policy is valid
+$ aletha policy check .aletha/policy.json   (cwd: temp repository)
+policy ok: .aletha/policy.json
+exit 0
+ok
+
+## vite-react: the installed skills pass the skills lint
+$ aletha skills lint   (cwd: temp repository)
+skills ok: 2 skill(s)
+exit 0
+ok
+
+## vite-react: .aletha/installed.json
+inputs: {"cli":"node <BIN>","harnesses":["claude","omp","cursor","codex"],"repo":"acme/vite-react"}
+files: .agents/skills/correct/SKILL.md, .agents/skills/correct/references/proposals.md, .agents/skills/correct/references/triage.md, .agents/skills/create-verification-skill/SKILL.md, .agents/skills/create-verification-skill/references/angular.md, .agents/skills/create-verification-skill/references/electron.md, .agents/skills/create-verification-skill/references/next.md, .agents/skills/create-verification-skill/references/no-driver.md, .agents/skills/create-verification-skill/references/python.md, .agents/skills/create-verification-skill/references/vue.md, .agents/skills/create-verification-skill/references/web.md, .aletha/gate.json, .aletha/policy.json, .github/pull_request_template.md, AGENTS.md, eslint.config.ratchet.mjs
+ok: each entry holds the SHA-256 of the file on disk
+
+## vite-react: the gate accepts the config; skills and corrections are green
+$ aletha gate run --only skills,corrections   (cwd: temp repository)
+✔ skills
+✔ corrections
+
+gate: GREEN
+exit 0
+ok
+
+## vite-react: feature-map is red with its own fix until a verify skill exists
+$ aletha gate run --only feature-map   (cwd: temp repository)
+✖ feature-map
+
+✖ feature-map
+map lint: no feature-map files in .agents/skills/verify-*/features
+fix: a repository without a verify-<app> skill has no feature map yet: run the `create-verification-skill` skill in your harness; otherwise repair what each finding names in the map file: frontmatter (covers, last_verified, status), the four H2 sections in order, no placeholders
+
+gate: RED (feature-map)
+exit 1
+ok
+
+## vite-react: with a committed verify skill the map rows are green
+$ aletha gate run --only feature-map,map-drift   (cwd: temp repository)
+✔ feature-map
+✔ map-drift
+
+gate: GREEN
+exit 0
+ok
+
+## vite-react: on main the written stop hook lets the session end
+$ printf '{}' | node <BIN> hook stop --harness claude
+exit 0
+ok
+
+## vite-react: on a ticket branch it holds the session on the red gate
+$ printf '{}' | node <BIN> hook stop --harness claude
+{"decision":"block","reason":"✖ ratchet\n✔ skills\n✔ corrections\n✔ feature-map\n✔ map-drift\n✔ evidence\n\n✖ ratchet\nundefined\n[ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL] Command \"eslint\" not found\neslint json invalid: .aletha/.cache/ratchet-eslint.json\n  ENOENT: no such file or directory, open '.aletha/.cache/ratchet-eslint.json'\nfix: ESLint did not run or left no report: install eslint and every package eslint.config.ratchet.mjs imports; no baseline yet: create it with `mkdir -p .aletha/.cache && rm -f .aletha/.cache/ratchet-eslint.json && { pnpm exec eslint --config eslint.config.ratchet.mjs --format json --output-file .aletha/.cache/ratchet-eslint.json . || [ \"$?\" -eq 1 ]; } && node <BIN> ratchet update --init --eslint-json .aletha/.cache/ratchet-eslint.json` and commit .aletha/baseline.json; a count above the baseline: each finding's message names its fix, apply it at the cause; after a violation was removed, lower the baseline with `mkdir -p .aletha/.cache && rm -f .aletha/.cache/ratchet-eslint.json && { pnpm exec eslint --config eslint.config.ratchet.mjs --format json --output-file .aletha/.cache/ratchet-eslint.json . || [ \"$?\" -eq 1 ]; } && node <BIN> ratchet update --eslint-json .aletha/.cache/ratchet-eslint.json`; after upgrading eslint-plugin-aletha or turning a rule on in eslint.config.ratchet.mjs, admit the new rule's existing violations with `mkdir -p .aletha/.cache && rm -f .aletha/.cache/ratchet-eslint.json && { pnpm exec eslint --config eslint.config.ratchet.mjs --format json --output-file .aletha/.cache/ratchet-eslint.json . || [ \"$?\" -eq 1 ]; } && node <BIN> ratchet update --eslint-json .aletha/.cache/ratchet-eslint.json --admit-new-rules` and commit .aletha/baseline.json in the same change\n\ngate: RED (ratchet)\n\nFix the cause; the session can end once the gate is green. Blocked on a human decision: record it as your workflow says (`.aletha/.cache/blocked-1` lets the session stop)."}
+exit 0
+✖ vite-react: expected Claude Code's block verdict naming ratchet and evidence

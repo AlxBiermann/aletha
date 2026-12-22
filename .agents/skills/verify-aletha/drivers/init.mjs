@@ -47,8 +47,12 @@ export const fixtures = [
 
 /** What an install or a build leaves in a reference fixture; `init` needs none of it. */
 const UNTRACKED = ["node_modules", "dist", ".next"];
-/** As `with-copy.mjs` sets it: no pnpm command in a temp repository starts an install. */
-const RUN_ENV = { ...ENV, pnpm_config_verify_deps_before_run: "false" };
+/**
+ * As `with-copy.mjs` sets it: no pnpm command in a temp repository starts an install. When this
+ * drive is itself a proof, the temp repositories are not the one being proven: with the
+ * marker of that run emptied their own `evidence` row judges them.
+ */
+const RUN_ENV = { ...ENV, pnpm_config_verify_deps_before_run: "false", ALETHA_EVIDENCE_RUN: "" };
 const ALL_HARNESSES = "claude,codex,cursor,omp";
 const { version } = JSON.parse(readFileSync(join(ROOT, "packages/cli/package.json"), "utf8"));
 const PLUGIN = `eslint-plugin-aletha@${version}`;

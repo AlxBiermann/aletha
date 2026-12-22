@@ -1,0 +1,14 @@
+Usage: aletha verify doctor [options]
+
+check that a verify skill can run here: verify lint, the exports of app.mjs and
+the drivers, then the skill's doctor(ctx)
+
+Options:
+  --skill <dir>        the skill folder (default: the only
+                       .agents/skills/verify-*/ folder of the root, or of the
+                       local folder in local mode)
+  --root <dir>         the app's repository root (default: the working
+                       directory)
+  --timeout <seconds>  seconds the whole run may take; then its processes are
+                       killed and it fails (default: "30")
+  -h, --help           display help for command
