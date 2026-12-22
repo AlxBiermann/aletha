@@ -1,3 +1,5 @@
+import { withEntry } from "./factory-issue.ts";
+import type { Journal } from "./factory-issue.ts";
 import { printable } from "./policy.ts";
 import type { MainChange } from "./revert-decision.ts";
 
@@ -13,9 +15,12 @@ export const REVERT_MINUTES = 10;
 /** The branch of the revert of `commit`; one per commit, never pushed over. */
 export const revertBranch = (commit: string) => `aletha/revert-${commit.slice(0, 7)}`;
 
-/** `Revert "<subject>"`, on one line. */
+/** What GitHub reads in a commit message as "start no workflow". */
+const SKIP = /\[(skip ci|ci skip|no ci|skip actions|actions skip)\]/gi;
+
+/** `Revert "<subject>"`, on one line, and without the words that would keep its checks from running. */
 export function revertTitle(subject: string): string {
-  const line = printable(subject);
+  const line = printable(subject).replaceAll(SKIP, "($1)");
   return `Revert "${line.length <= TITLE_MAX ? line : `${line.slice(0, TITLE_MAX - 1)}…`}"`;
 }
 
@@ -29,8 +34,16 @@ export interface RedResult {
   readonly logUrl: string | null;
 }
 
+/** Steps listed; the rest is counted. */
+const LISTED = 20;
+
+const steps = (failed: readonly string[]) => [
+  ...failed.slice(0, LISTED).map((id) => `- \`${id}\``),
+  ...(failed.length > LISTED ? [`- and ${String(failed.length - LISTED)} more`] : []),
+];
+
 const failedList = ({ failed, logUrl }: RedResult): string[] => [
-  ...(failed.length === 0 ? [] : ["Failed twice:", "", ...failed.map((id) => `- \`${id}\``), ""]),
+  ...(failed.length === 0 ? [] : ["Failed twice:", "", ...steps(failed), ""]),
   ...(logUrl === null ? [] : [`Log: ${logUrl}`, ""]),
 ];
 
@@ -60,21 +73,30 @@ export function revertPullBody(
 
 export interface MainRed {
   readonly red: RedResult;
-  /** Why nothing was merged. */
+  /** Why a person decides. */
   readonly reasons: readonly string[];
   readonly candidates: readonly Pick<MainChange, "commit" | "pr">[];
   /** The open pull request of the revert, null for none. */
   readonly pull: number | null;
+  /** The revert's branch once it is pushed, null before. */
+  readonly branch: string | null;
 }
 
-/** The one issue for a person: what is wrong with the main line and what to do. */
-export function mainRedNotice({ red, reasons, candidates, pull }: MainRed): {
-  title: string;
-  body: string;
-} {
-  const lines = [
-    MAIN_RED_MARKER,
-    `The main line needs a person at ${red.commit}. Nothing was reverted by itself:`,
+function whatToDo({ pull, branch }: MainRed): string {
+  if (pull !== null) {
+    return `What to do: look at the revert #${String(pull)}; approve its workflows if they wait, then merge or close it.`;
+  }
+  if (branch !== null) {
+    return `What to do: the revert is on the branch \`${branch}\`; open and merge its pull request, or delete it.`;
+  }
+  return "What to do: fix it forward, or revert the change that caused it with a pull request.";
+}
+
+/** The one issue for a person: what is wrong with the main line and what to do, one entry per event. */
+export function mainRedNotice(found: MainRed): Journal {
+  const { red, reasons, candidates } = found;
+  const entry = [
+    `The main line needs a person at ${red.commit}:`,
     "",
     ...reasons.map((reason) => `- ${reason}`),
     "",
@@ -89,13 +111,17 @@ export function mainRedNotice({ red, reasons, candidates, pull }: MainRed): {
           ),
           "",
         ]),
-    pull === null
-      ? "What to do: fix it forward, or revert the change that caused it with a pull request."
-      : `What to do: look at the revert #${String(pull)}; approve its workflows if they wait, then merge or close it.`,
-    "Close this issue when the main line is green again.",
-    "",
-  ];
-  return { title: "The main line needs a person", body: lines.join("\n") };
+    whatToDo(found),
+  ].join("\n");
+  const frame = {
+    marker: MAIN_RED_MARKER,
+    intro: "What `aletha factory revert` left for a person, oldest first.",
+    end: "Close this issue when the main line is green again and every revert named here is settled.",
+  };
+  return {
+    title: "The main line needs a person",
+    body: (open) => withEntry(frame, entry, open),
+  };
 }
 
 export const isMainRedNotice = (body: string): boolean => body.startsWith(MAIN_RED_MARKER);

@@ -11,11 +11,10 @@ export const PULL_QUERY = `query($owner: String!, $name: String!, $number: Int!)
   repository(owner: $owner, name: $name) {
     defaultBranchRef { name target { oid } }
     pullRequest(number: $number) {
-      id number title state isDraft isCrossRepository headRefName headRefOid baseRefName
+      number title state isDraft isCrossRepository headRefName headRefOid baseRefName
       changedFiles mergeStateStatus
       author { login }
       mergeCommit { oid }
-      autoMergeRequest { enabledAt }
       closingIssuesReferences(first: 10) { nodes { number } }
       latestOpinionatedReviews(first: 100) { pageInfo { hasNextPage } nodes { state } }
       reviewThreads(first: 100) { pageInfo { hasNextPage } nodes { isResolved } }
@@ -41,13 +40,6 @@ export const OPEN_PULLS_QUERY = `query($owner: String!, $name: String!, $cursor:
       pageInfo { hasNextPage endCursor }
       nodes { id number headRefOid baseRefName autoMergeRequest { enabledAt } }
     }
-  }
-}`;
-
-/** Arms GitHub's auto-merge for one head: GitHub refuses it when the head is another by now. */
-export const ARM_MUTATION = `mutation($id: ID!, $head: GitObjectID!, $method: PullRequestMergeMethod!) {
-  enablePullRequestAutoMerge(input: {pullRequestId: $id, expectedHeadOid: $head, mergeMethod: $method}) {
-    pullRequest { number }
   }
 }`;
 
@@ -83,8 +75,6 @@ const MERGE_STATES = [
 export type MergeState = (typeof MERGE_STATES)[number];
 
 export interface PullState {
-  /** GraphQL's id, which arming and disarming take. */
-  readonly id: string;
   readonly number: number;
   readonly title: string;
   readonly state: "OPEN" | "CLOSED" | "MERGED";
@@ -97,7 +87,6 @@ export interface PullState {
   /** Null for an account that was deleted. */
   readonly author: string | null;
   readonly mergeCommit: string | null;
-  readonly armed: boolean;
   /** The issues it closes. */
   readonly issues: readonly number[];
   readonly changedFiles: number;
@@ -112,6 +101,7 @@ export interface PullState {
 
 /** An open pull request as the list names it. */
 export interface OpenPull {
+  /** GraphQL's id, which disarming takes. */
   readonly id: string;
   readonly number: number;
   readonly head: string;
@@ -146,7 +136,6 @@ const commitSchema = z.object({
 });
 
 const pullSchema = z.object({
-  id: z.string().min(1),
   number: z.int().positive(),
   title: z.string(),
   state: z.enum(["OPEN", "CLOSED", "MERGED"]),
@@ -159,7 +148,6 @@ const pullSchema = z.object({
   mergeStateStatus: z.enum(MERGE_STATES),
   author: z.object({ login: z.string() }).nullable(),
   mergeCommit: z.object({ oid: commitSha }).nullable(),
-  autoMergeRequest: armedSchema,
   closingIssuesReferences: z.object({ nodes: z.array(z.object({ number: z.int() })) }),
   latestOpinionatedReviews: listOf(z.object({ state: z.string() })),
   reviewThreads: listOf(z.object({ isResolved: z.boolean() })),
@@ -235,7 +223,6 @@ function pullOf(pull: PullNode): PullState {
   const contexts = commit?.statusCheckRollup?.contexts.nodes ?? [];
   const reviews = pull.latestOpinionatedReviews.nodes;
   return {
-    id: pull.id,
     number: pull.number,
     title: pull.title,
     state: pull.state,
@@ -246,7 +233,6 @@ function pullOf(pull: PullNode): PullState {
     base: pull.baseRefName,
     author: pull.author?.login ?? null,
     mergeCommit: pull.mergeCommit?.oid ?? null,
-    armed: pull.autoMergeRequest !== null,
     issues: pull.closingIssuesReferences.nodes.map(({ number }) => number),
     changedFiles: pull.changedFiles,
     mergeState: pull.mergeStateStatus,

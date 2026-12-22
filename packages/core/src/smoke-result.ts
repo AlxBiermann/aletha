@@ -71,7 +71,7 @@ export function parseSmokeResult(input: unknown): SmokeResult {
   throw new SmokeResultError(issueLines(result.error.issues));
 }
 
-/** `red`: a step failed twice. `flaky`: failed once, then passed; the main line is green. */
+/** `red`: a step failed twice. `flaky`: failed once, then passed: neither green nor red. */
 export type SmokeVerdict = "green" | "flaky" | "red" | "unmeasured";
 
 /** The verdict of a result, and the steps that failed twice. Nothing measured is not green. */
@@ -89,9 +89,10 @@ export function smokeVerdict({ steps }: Pick<SmokeResult, "steps">): {
 /** The commit status that keeps a commit's result, so that the next run knows it. */
 export const MAIN_LINE_STATUS = "aletha/main-line";
 
+/** A flake is no green: a later red change could be innocent, so it is a candidate too. */
 const STATUS_STATES = {
   green: "success",
-  flaky: "success",
+  flaky: "error",
   red: "failure",
   unmeasured: "error",
 } as const satisfies Record<SmokeVerdict, string>;

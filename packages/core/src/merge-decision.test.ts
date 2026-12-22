@@ -35,7 +35,6 @@ const check = (name: string, change: Partial<PullCheck> = {}): PullCheck => ({
 const names = [...GATE_GROUPS.map(gateGroupName), REQUIRED];
 
 const pull: PullState = {
-  id: "PR_1",
   number: 1,
   title: "Change",
   state: "OPEN",
@@ -46,7 +45,6 @@ const pull: PullState = {
   base: "main",
   author: "agent",
   mergeCommit: null,
-  armed: false,
   issues: [],
   changedFiles: 1,
   mergeState: "CLEAN",
@@ -194,6 +192,28 @@ describe("never automatic", () => {
     ["ops/k8s", "infrastructure"],
     ["ci/azure-pipelines/build.yml", "CI configuration"],
     [".azure-pipelines/build.yml", "CI configuration"],
+    ["ci/build.sh", "CI configuration"],
+    ["src/authenticate.ts", "auth"],
+    ["src/authorize.ts", "auth"],
+    ["src/requireAuth.ts", "auth"],
+    ["src/middleware/withAuth.test.ts", "auth"],
+    ["src/AuthContext.tsx", "auth"],
+    ["src/authservice.py", "auth"],
+    ["src/OAuth2Client.java", "auth"],
+    ["src/permission.ts", "auth"],
+    ["src/user_session.rb", "auth"],
+    ["src/sessions/store.ts", "auth"],
+    ["src/passwordReset.ts", "auth"],
+    ["db/migrate.ts", "migrations"],
+    ["src/db/migrations.ts", "migrations"],
+    ["src/migrations.py", "migrations"],
+    ["src/runMigration.ts", "migrations"],
+    ["src/PaymentService.ts", "payments"],
+    ["src/billing/plan.ts", "payments"],
+    ["src/readSecret.ts", "secrets"],
+    ["src/cryptoBox.ts", "secrets"],
+    ["config/.env.production", "secrets"],
+    ["src/k8sClient.ts", "infrastructure"],
     [".aletha/automations.json", "rules"],
     [".github/CODEOWNERS", "rules"],
   ])("%s at level 4 with a policy that allows it (%s)", (file, kind) => {
@@ -209,12 +229,18 @@ describe("never automatic", () => {
   });
 
   it("but not names that only look alike", () => {
-    const files = ["src/authors/list.ts", "src/author.ts", "src/deployed-at.ts", "src/charts/a.ts"];
+    const files = [
+      ...["src/authors/list.ts", "src/author.ts", "src/authoring/a.ts", "src/coAuthor.ts"],
+      ...["src/authority.ts", "src/deployed-at.ts", "src/charts/a.ts", "src/obsession.ts"],
+      ...["src/immigrant.ts", "src/secretary.ts", "src/tokenizer.ts", "src/environment.ts"],
+    ];
     expect(codes({ ...at4, files })).toBe("merge");
   });
 
   it("each kind has names", () => {
-    for (const patterns of Object.values(NEVER_AUTO_MERGE)) expect(patterns).not.toHaveLength(0);
+    for (const { globs, words } of Object.values(NEVER_AUTO_MERGE)) {
+      expect(globs.length > 0 || words !== null).toBe(true);
+    }
   });
 });
 

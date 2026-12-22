@@ -91,17 +91,21 @@ export function demotionNotice(cause: DemotionCause): { title: string; body: str
   return { title: "Auto-merge is switched off", body: `${lines.join("\n")}\n` };
 }
 
-/** The comment once the cause is gone, and the body with the state changed; null when it is known. */
+/**
+ * The comment once the cause is gone, and the body that says the same and is written first: a run
+ * that breaks off in between neither comments twice nor leaves it unsaid. Null when it is known.
+ */
 export function recoveryNotice(
   body: string,
   why: string,
 ): { comment: string; body: string } | null {
-  if (!body.startsWith(marker("off"))) return null;
+  const off = `${marker("off")}\n`;
+  if (!body.startsWith(off)) return null;
   const comment = [
     `The cause is gone (${why}). Proposal: look at the numbers with \`aletha level\`, then close this issue.`,
     "Until then nothing merges by itself; afterwards the merge run judges every pull request anew.",
   ].join("\n");
-  return { comment, body: body.replace(marker("off"), marker("recovered")) };
+  return { comment, body: `${marker("recovered")}\n${comment}\n\n${body.slice(off.length)}` };
 }
 
 /** Whether `body` is an issue of the watch. */

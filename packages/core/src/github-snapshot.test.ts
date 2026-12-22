@@ -294,6 +294,7 @@ describe("the API mapping", () => {
       {
         message: "Could not resolve",
         rateLimited: false,
+        refused: true,
       },
     );
     expect(
@@ -302,6 +303,8 @@ describe("the API mapping", () => {
         errors: [{ type: "RATE_LIMITED", message: "API rate limit exceeded" }],
       }),
     ).toMatchObject({ rateLimited: true });
+    const timeout = { message: "Something went wrong while executing your query." };
+    expect(graphqlError({ errors: [timeout] })).toMatchObject({ refused: false });
   });
 });
 

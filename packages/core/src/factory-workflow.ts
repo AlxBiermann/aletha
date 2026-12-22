@@ -52,7 +52,7 @@ const CONTENTS: Permission = {
 const PULLS: Permission = {
   name: "pull-requests",
   access: "write",
-  why: "to merge, arm and disarm",
+  why: "to merge",
 };
 const CHECKS: Permission = { name: "checks", access: "read", why: "the checks at the head" };
 const STATUSES: Permission = {
@@ -68,7 +68,7 @@ const NOTICE: Permission = {
 const ACTIONS: Permission = {
   name: "actions",
   access: "write",
-  why: "to start the post-merge run, which a merge with this token does not",
+  why: "to start the post-merge run, whatever the merge's message says",
 };
 
 const permissionLines = (permissions: readonly Permission[]) => [
@@ -78,10 +78,10 @@ const permissionLines = (permissions: readonly Permission[]) => [
 
 /**
  * The permissions of a job that acts: its own token's, or, with an App, only the checkout's, since the
- * App's token does the rest. `own` are needed only without an App.
+ * App's token does the rest.
  */
-function access({ app }: Render, needs: readonly Permission[], own: readonly Permission[]) {
-  if (app === null) return { job: permissionLines([...needs, ...own]), token: [] };
+function access({ app }: Render, needs: readonly Permission[]) {
+  if (app === null) return { job: permissionLines(needs), token: [] };
   return { job: permissionLines([CONTENTS_READ]), token: appTokenStep(app, needs) };
 }
 
@@ -123,7 +123,7 @@ const head = (name: string, about: readonly string[], on: readonly string[]) => 
 ];
 
 /**
- * The merge and the watch never act side by side, or one arms what the other just switched off. Waiting
+ * The merge and the watch never act side by side, or one merges what the other just switched off. Waiting
  * runs queue: with GitHub's default a merge run would push a waiting watch out.
  */
 const ONE_AT_A_TIME = [
@@ -136,20 +136,21 @@ const ONE_AT_A_TIME = [
 ];
 
 function mergeWorkflow(render: Render): string[] {
-  const { job, token } = access(render, [CONTENTS, PULLS, CHECKS, STATUSES, NOTICE], [ACTIONS]);
+  const needs = [CONTENTS, PULLS, CHECKS, STATUSES, NOTICE, ACTIONS];
+  const { job, token } = access(render, needs);
   const command = `${render.cli} factory merge --github ${METRICS_SNAPSHOT_FILE}`;
   return [
     ...head(
       "merge",
       [
-        "Merges the pull requests that may merge without a person, or arms GitHub's auto-merge, and",
-        "disarms what no longer may. No pull request is checked out: it is read through the API.",
+        "Merges the pull requests that may merge without a person, at the head that was judged. No",
+        "pull request is checked out: it is read through the API.",
       ],
       [
-        "  # As soon as the gate starts on a new head, to disarm it, and when it has judged it.",
+        "  # When the gate has judged a head.",
         "  workflow_run:",
         "    workflows: [aletha]",
-        "    types: [requested, completed]",
+        "    types: [completed]",
         "  # A sweep, for what no gate run announces: a closed review thread, a new level.",
         "  schedule:",
         '    - cron: "17 * * * *"',
@@ -168,7 +169,7 @@ function mergeWorkflow(render: Render): string[] {
     "      # Without a snapshot of the last two days the level is unknown and nothing merges.",
     ...restoreSnapshot("Restore the metrics snapshot"),
     ...token,
-    ...step("Merge what may merge", `${command}${tokenFlag(render)}`, tokenEnv(render)),
+    ...step("Merge what may merge", command, tokenEnv(render)),
   ];
 }
 
@@ -178,11 +179,11 @@ function watchWorkflow(render: Render): string[] {
     access: "write",
     why: "the issue that says why",
   };
-  const { job, token } = access(
-    render,
-    [{ ...CONTENTS, why: "the audit log, and to disarm" }, { ...PULLS, why: "to disarm" }, issues],
-    [],
-  );
+  const { job, token } = access(render, [
+    { ...CONTENTS, why: "the audit log, and to disarm" },
+    { ...PULLS, why: "to disarm" },
+    issues,
+  ]);
   return [
     ...head(
       "watch",
@@ -258,17 +259,13 @@ function checkJob({ cli, install, appInstall }: Render): string[] {
 }
 
 function actJob(render: Render): string[] {
-  const { job, token } = access(
-    render,
-    [
-      { ...CONTENTS, why: "the audit log, the revert's branch, and to merge it" },
-      { ...PULLS, why: "to open the revert, merge it and tell the author" },
-      CHECKS,
-      { ...STATUSES, access: "write", why: "the commit's result, which the next run reads" },
-      { name: "issues", access: "write", why: "the issue when a person has to act" },
-    ],
-    [],
-  );
+  const { job, token } = access(render, [
+    { ...CONTENTS, why: "the audit log, the revert's branch, and to merge it" },
+    { ...PULLS, why: "to open the revert, merge it and tell the author" },
+    CHECKS,
+    { ...STATUSES, access: "write", why: "the commit's result, which the next run reads" },
+    { name: "issues", access: "write", why: "the issue when a person has to act" },
+  ]);
   const file = `"$RUNNER_TEMP/${ARTIFACT}/${RESULTS}"`;
   const command = `${render.cli} factory revert --commit "$GITHUB_SHA" --results ${file}`;
   return [

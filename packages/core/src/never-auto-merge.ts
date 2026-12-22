@@ -1,156 +1,128 @@
 import { protectedFiles } from "./policy-paths.ts";
 
 // F-1: what no automation merges, on any level (PRD, non-goals): infrastructure, migrations, auth,
-// deploy and CI configuration, and the files that decide what Aletha may do. Names are a heuristic:
-// a repository adds its own paths in `protectedPaths`; nothing takes one of these away. Pure.
+// deploy and CI configuration, what handles money and secrets, and the files that decide what Aletha
+// may do. Names are a heuristic: a repository adds its own paths in `protectedPaths`; nothing takes one
+// of these away. Pure.
 
 /** The kinds of path that never merge by themselves. */
 export type NeverAutomaticKind =
-  "CI configuration" | "infrastructure" | "migrations" | "auth" | "deploy" | "rules";
+  | "CI configuration"
+  | "infrastructure"
+  | "migrations"
+  | "auth"
+  | "deploy"
+  | "payments"
+  | "secrets"
+  | "rules";
 
-const NAMES: Readonly<Record<NeverAutomaticKind, readonly string[]>> = {
-  "CI configuration": [
-    "**/.github/**",
-    "**/.gitlab/**",
-    "**/.gitlab-ci*",
-    "**/.gitea/**",
-    "**/.forgejo/**",
-    "**/.circleci/**",
-    "**/.buildkite/**",
-    "**/.teamcity/**",
-    "**/.woodpecker/**",
-    "**/.woodpecker.*",
-    "**/.travis.y*ml",
-    "**/.drone.*",
-    "**/appveyor.y*ml",
-    "**/azure-pipelines*/**",
-    "**/.azure-pipelines*/**",
-    "**/.azuredevops/**",
-    "**/bitbucket-pipelines*",
-    "**/cloudbuild*",
-    "**/Jenkinsfile*",
-  ],
-  infrastructure: [
-    "**/Dockerfile*",
-    "**/*.dockerfile",
-    "**/Containerfile*",
-    "**/.dockerignore",
-    "**/docker/**",
-    "**/docker-compose*",
-    "**/compose*.y*ml",
-    "**/*.tf",
-    "**/*.tf.json",
-    "**/*.tfvars",
-    "**/*.hcl",
-    "**/terraform/**",
-    "**/infra/**",
-    "**/infrastructure/**",
-    "**/helm/**",
-    "**/Chart.y*ml",
-    "**/helmfile*",
-    "**/k8s/**",
-    "**/kubernetes/**",
-    "**/kustomization.y*ml",
-    "**/ansible/**",
-    "**/cloudformation/**",
-    "**/pulumi*",
-    "**/cdk.json",
-    "**/serverless.*",
-    "**/nginx*",
-    "**/Caddyfile*",
-  ],
-  migrations: [
-    "**/migrations/**",
-    "**/migration/**",
-    "**/migrate/**",
-    "**/alembic/**",
-    "**/flyway/**",
-    "**/liquibase/**",
-    "**/*.migration.*",
-    "**/*-migration.*",
-    "**/*_migration.*",
-    "**/V*__*.sql",
-    "**/schema.prisma",
-    "**/schema.rb",
-    "**/structure.sql",
-  ],
-  auth: [
-    "**/auth/**",
-    "**/authn/**",
-    "**/authz/**",
-    "**/authentication/**",
-    "**/authorization/**",
-    "**/oauth/**",
-    "**/oauth2/**",
-    "**/oidc/**",
-    "**/saml/**",
-    "**/sso/**",
-    "**/iam/**",
-    "**/rbac/**",
-    "**/permissions/**",
-    "**/login/**",
-    "**/auth.*",
-    "**/auth-*",
-    "**/auth_*",
-    "**/*-auth.*",
-    "**/*_auth.*",
-    "**/*.auth.*",
-    "**/authn*",
-    "**/authz*",
-    "**/authentication*",
-    "**/authorization*",
-    "**/authservice*",
-    "**/authcontroller*",
-    "**/authguard*",
-    "**/authmiddleware*",
-    "**/authprovider*",
-    "**/oauth*",
-    "**/oidc*",
-    "**/saml*",
-    "**/jwt*",
-    "**/permissions.*",
-    "**/login.*",
-  ],
-  deploy: [
-    "**/deploy/**",
-    "**/deployment/**",
-    "**/deployments/**",
-    "**/deploy.*",
-    "**/deploy-*",
-    "**/deploy_*",
-    "**/*-deploy.*",
-    "**/*_deploy.*",
-    "**/deployment.*",
-    "**/Procfile*",
-    "**/fly*.toml",
-    "**/vercel.json",
-    "**/netlify.toml",
-    "**/render.y*ml",
-    "**/railway.*",
-    "**/wrangler.*",
-    "**/app.y*ml",
-    "**/ecosystem.config.*",
-  ],
-  rules: [
-    "**/.aletha/policy.json",
-    "**/.aletha/automations.json",
-    "**/.aletha/gate.json",
-    "**/CODEOWNERS",
-  ],
+interface Names {
+  /** Matched at any depth with case ignored, as `protectedPaths` are. */
+  readonly globs: readonly string[];
+  /** Matched against each lower-case word of each file and folder name (`wordsOf`). */
+  readonly words: RegExp | null;
+}
+
+export const NEVER_AUTO_MERGE: Readonly<Record<NeverAutomaticKind, Names>> = {
+  "CI configuration": {
+    globs: [
+      "**/.github/**",
+      "**/.gitlab/**",
+      "**/.gitlab-ci*",
+      "**/.gitea/**",
+      "**/.forgejo/**",
+      "**/.circleci/**",
+      "**/.buildkite/**",
+      "**/.teamcity/**",
+      "**/.woodpecker/**",
+      "**/.woodpecker.*",
+      "**/.travis.y*ml",
+      "**/.drone.*",
+      "**/appveyor.y*ml",
+      "**/azure-pipelines*",
+      "**/azure-pipelines*/**",
+      "**/.azure-pipelines*",
+      "**/.azure-pipelines*/**",
+      "**/.azuredevops/**",
+      "**/bitbucket-pipelines*",
+      "**/cloudbuild*",
+      "**/Jenkinsfile*",
+      "**/ci/**",
+      "**/action.y*ml",
+    ],
+    words: null,
+  },
+  infrastructure: {
+    globs: [
+      "**/compose*.y*ml",
+      "**/*.tf",
+      "**/*.tf.json",
+      "**/*.tfvars",
+      "**/*.hcl",
+      "**/*.bicep",
+      "**/Chart.y*ml",
+      "**/kustomization.y*ml",
+      "**/cdk.json",
+      "**/serverless.*",
+    ],
+    words:
+      /^(?:infra|infrastructure|terraform|docker|dockerfile|dockerignore|containerfile|helm|helmfile|k8s|kubernetes|ansible|cloudformation|pulumi|nginx|caddyfile)$/,
+  },
+  migrations: {
+    globs: ["**/V*__*.sql", "**/schema.prisma", "**/schema.rb", "**/structure.sql"],
+    words: /^(?:migrat(?:e|es|ed|ing|ion|ions|or|ors)|alembic|flyway|liquibase)$/,
+  },
+  auth: {
+    globs: [],
+    // Every word that starts or ends with "auth", but not "author", "authoring" or "authority".
+    words:
+      /^(?:auth(?!or(?!i[sz]))|oauth|oidc|jwt|saml|passw(?:or)?d)|auth$|^(?:sso|iam|rbac|acl|sessions?|permissions?|logins?|logout|signin|signup|credentials?)$/,
+  },
+  deploy: {
+    globs: [
+      "**/Procfile*",
+      "**/fly*.toml",
+      "**/vercel.json",
+      "**/netlify.toml",
+      "**/render.y*ml",
+      "**/railway.*",
+      "**/wrangler.*",
+      "**/app.y*ml",
+      "**/ecosystem.config.*",
+    ],
+    words: /^(?:deploy|deploys|deployer|deployments?)$/,
+  },
+  payments: { globs: [], words: /^(?:payments?|payouts?|billing)$/ },
+  secrets: {
+    globs: ["**/.env", "**/.env.*"],
+    words: /^(?:secrets?|crypto|cryptography|keystore|(?:en|de)crypt(?:ion|or|er)?)$/,
+  },
+  rules: {
+    globs: [
+      "**/.aletha/policy.json",
+      "**/.aletha/automations.json",
+      "**/.aletha/gate.json",
+      "**/CODEOWNERS",
+    ],
+    words: null,
+  },
 };
 
-/** A folder's glob also names the entry itself: a script `bin/deploy`, a submodule or a symlink `src/auth`. */
-const withBareName = (glob: string) => (glob.endsWith("/**") ? [glob, glob.slice(0, -3)] : [glob]);
-
-/** Globs per kind, matched at any depth with case ignored, as `protectedPaths` are. */
-export const NEVER_AUTO_MERGE: Readonly<Record<NeverAutomaticKind, readonly string[]>> = {
-  "CI configuration": NAMES["CI configuration"].flatMap(withBareName),
-  infrastructure: NAMES.infrastructure.flatMap(withBareName),
-  migrations: NAMES.migrations.flatMap(withBareName),
-  auth: NAMES.auth.flatMap(withBareName),
-  deploy: NAMES.deploy.flatMap(withBareName),
-  rules: NAMES.rules,
-};
+/**
+ * The words of the file and folder names of `path` in lower case, camelCase split and unsplit (`K8S`):
+ * `src/requireAuth.ts` is `src`, `require`, `auth`, `ts` and `requireauth`. A number at a word's end is
+ * dropped (`oauth2`).
+ */
+function wordsOf(path: string): string[] {
+  const plain = path.normalize("NFKC");
+  const split = plain
+    .replaceAll(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replaceAll(/([A-Z])([A-Z][a-z])/g, "$1 $2");
+  return `${plain} ${split}`
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .map((word) => word.replace(/\d+$/, ""));
+}
 
 /** A file no automation merges, and why. */
 export interface NeverAutomatic {
@@ -158,11 +130,17 @@ export interface NeverAutomatic {
   readonly kind: NeverAutomaticKind;
 }
 
-const KINDS = Object.keys(NAMES) as NeverAutomaticKind[];
+const KINDS = Object.keys(NEVER_AUTO_MERGE) as NeverAutomaticKind[];
+
+function isKind(file: string, kind: NeverAutomaticKind): boolean {
+  const { globs, words } = NEVER_AUTO_MERGE[kind];
+  if (protectedFiles([file], globs).length > 0) return true;
+  return words !== null && wordsOf(file).some((word) => words.test(word));
+}
 
 /** The `files` that never merge by themselves, each once per kind it belongs to. */
 export function neverAutomatic(files: readonly string[]): NeverAutomatic[] {
   return KINDS.flatMap((kind) =>
-    protectedFiles(files, NEVER_AUTO_MERGE[kind]).map(({ file }) => ({ file, kind })),
+    files.filter((file) => isKind(file, kind)).map((file) => ({ file, kind })),
   );
 }

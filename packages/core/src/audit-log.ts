@@ -13,7 +13,6 @@ export const AUDIT_BRANCH = "aletha/audit";
 /** What the factory can do. A new action is one more entry here. */
 export const AUDIT_ACTIONS = [
   "merge",
-  "arm",
   "disarm",
   "notify",
   "revert",

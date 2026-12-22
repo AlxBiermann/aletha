@@ -131,14 +131,6 @@ function switchReasons({ policy, automations, demotionIssue }: MergeInput): Merg
   ];
 }
 
-/** Aletha's checks the base branch does not require of `pull`: GitHub would merge a later head without. */
-export function unrequiredChecks(pull: PullState): string[] {
-  const required = pull.checks.filter((check) => check.required && check.head === pull.head);
-  return GATE_GROUPS.map(gateGroupName).filter(
-    (name) => !required.some((check) => check.name === name),
-  );
-}
-
 function pullReasons({ pull, defaultBranch }: MergeInput): MergeReason[] {
   const found: MergeReason[] = [];
   if (pull.state !== "OPEN") found.push(reason("state", `it is ${pull.state.toLowerCase()}`));
