@@ -30,7 +30,8 @@ function missingWorkflow(config: Automations | null, name: AutomationName, cwd: 
 }
 
 /**
- * Prints one line per automation, and one more when it is on and its workflow is missing. An invalid file throws the refusal naming each problem, and so
+ * Prints one line per automation, and one more when it is on and its workflow is missing.
+ * An invalid file throws the refusal naming each problem, and so
  * does a missing one that was named: only the repository's own file may be absent.
  */
 export function runCheck(path: string | undefined, context: FactoryContext): number {

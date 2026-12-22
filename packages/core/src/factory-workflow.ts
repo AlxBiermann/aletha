@@ -70,8 +70,8 @@ const STATUSES: Permission = {
 };
 const NOTICE: Permission = {
   name: "issues",
-  access: "read",
-  why: "the watch's issue that switches auto-merge off",
+  access: "write",
+  why: "to read the watch's issue, and to tell a person what a run left open",
 };
 const ACTIONS: Permission = {
   name: "actions",
@@ -130,12 +130,16 @@ const head = (name: string, about: readonly string[], on: readonly string[]) => 
   "",
 ];
 
-/** Two runs never act side by side, and none is cut off in the middle of an act. */
-const oneAtATime = (name: string) => [
-  "# Never two at once, and none is cancelled in the middle.",
+/**
+ * The merge and the watch never act side by side, or one arms what the other just switched off. Waiting
+ * runs queue: with GitHub's default a merge run would push a waiting watch out.
+ */
+const ONE_AT_A_TIME = [
+  "# A merge and a watch run never at once, none is cancelled, and no waiting one is dropped.",
   "concurrency:",
-  `  group: aletha-factory-${name}`,
+  "  group: aletha-factory",
   "  cancel-in-progress: false",
+  "  queue: max",
   "",
 ];
 
@@ -159,7 +163,7 @@ function mergeWorkflow(render: Render): string[] {
         '    - cron: "17 * * * *"',
       ],
     ),
-    ...oneAtATime("merge"),
+    ...ONE_AT_A_TIME,
     "jobs:",
     "  merge:",
     "    name: aletha/factory-merge",
@@ -203,11 +207,12 @@ function watchWorkflow(render: Render): string[] {
         '    - cron: "47 6 * * *"',
       ],
     ),
-    ...oneAtATime("watch"),
+    ...ONE_AT_A_TIME,
     "jobs:",
     "  watch:",
     "    name: aletha/factory-watch",
-    `    if: ${ON_DEFAULT_BRANCH}`,
+    "    # A post-merge run on another branch is skipped as a whole: nothing to watch then.",
+    `    if: (${ON_DEFAULT_BRANCH}) && github.event.workflow_run.conclusion != 'skipped'`,
     "    runs-on: ubuntu-latest",
     "    timeout-minutes: 15",
     ...job,

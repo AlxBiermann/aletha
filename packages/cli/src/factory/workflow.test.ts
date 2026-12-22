@@ -66,7 +66,11 @@ describe("merge workflow as data", () => {
     expect(readFileSync(join(REPO_ROOT, "packages/core/src/gate-workflow.ts"), "utf8")).toContain(
       '"name: aletha"',
     );
-    expect(concurrency).toEqual({ group: "aletha-factory-merge", "cancel-in-progress": "false" });
+    // One group with the watch: no merge run goes on while the watch switches off.
+    const group = { group: "aletha-factory", "cancel-in-progress": "false", queue: "max" };
+    expect(concurrency).toEqual(group);
+    expect(parse(plain("watch")).concurrency).toEqual(group);
+    expect(jobOf(plain("watch")).if).toContain("github.event.workflow_run.conclusion != 'skipped'");
   });
 
   it("holds each permission once, under a comment that says why", () => {
@@ -76,7 +80,7 @@ describe("merge workflow as data", () => {
       "pull-requests": "write",
       checks: "read",
       statuses: "read",
-      issues: "read",
+      issues: "write",
       actions: "write",
     });
     const lines = text.slice(text.indexOf("    permissions:\n")).split("\n").slice(1, 13);
@@ -106,7 +110,7 @@ describe("merge workflow as data", () => {
       "permission-pull-requests": "write",
       "permission-checks": "read",
       "permission-statuses": "read",
-      "permission-issues": "read",
+      "permission-issues": "write",
     });
     const last = job.steps.at(-1);
     expect(last?.env).toEqual({ GITHUB_TOKEN: "${{ steps.app-token.outputs.token }}" });
