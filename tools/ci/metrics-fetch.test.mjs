@@ -33,7 +33,7 @@ const WROTE =
 
 describe("fetchVerdict", () => {
   it("passes a complete fetch", () => {
-    const stdout = `${FETCHED}\nreused 0 runs\n6 API calls\n`;
+    const stdout = `${FETCHED}\nreused 0 runs\n9 API calls\n`;
     expect(fetchVerdict({ code: 0, stdout, stderr: "" })).toEqual({
       code: 0,
       stop: null,
@@ -43,7 +43,7 @@ describe("fetchVerdict", () => {
   });
 
   it("passes a fetch the rate limit stopped in the jobs calls, with a warning", () => {
-    const stdout = `${FETCHED}\nreused 0 runs\n6 API calls\n${JOBS_LIMIT}\n`;
+    const stdout = `${FETCHED}\nreused 0 runs\n9 API calls\n${JOBS_LIMIT}\n`;
     expect(fetchVerdict({ code: 0, stdout, stderr: "" })).toEqual({
       code: 0,
       stop: "jobs",
@@ -175,7 +175,10 @@ const NO_PULLS =
   '{"data":{"repository":{"pullRequests":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[]}}}}';
 const OK = (text) => [200, {}, text];
 
-/** The fixture API of the `metrics-fetch` driver: 2 PR pages, 1 runs page, 1 attempt, 2 jobs. */
+/**
+ * The fixture API of the `metrics-fetch` driver: 2 PR pages, 1 runs page, 1 attempt, 3 for the
+ * required checks, 2 jobs.
+ */
 function fixtureAnswer(method, url, body) {
   if (method === "POST" && url === "/graphql") {
     const { variables } = JSON.parse(body);
@@ -187,6 +190,11 @@ function fixtureAnswer(method, url, body) {
   if (url === "/repos/acme/widgets/actions/runs/501/attempts/1") {
     return OK(fixture("run-501-attempt-1.json"));
   }
+  if (url === "/repos/acme/widgets") return OK(fixture("repository.json"));
+  if (url === "/repos/acme/widgets/rules/branches/main?per_page=100") {
+    return OK(fixture("branch-rules.json"));
+  }
+  if (url === "/repos/acme/widgets/branches/main") return OK(fixture("branch.json"));
   if (url === JOBS(501)) return OK(fixture("run-501-jobs.json"));
   if (url === JOBS(500)) return OK(fixture("run-500-jobs.json"));
   return [404, {}, '{"message":"Not Found"}'];
@@ -310,7 +318,7 @@ function aged(snapshot, since, days) {
 describe("metrics-fetch.mjs around the CLI", () => {
   it("exits 0 on a complete fetch, writes no note, and ends the rows yesterday", async () => {
     const { code, out, note, rowsEnd, output, yesterday } = await wrapFetch("2026-11-01");
-    expect(out).toBe(`${FETCHED}\nreused 0 runs\n6 API calls\nmetrics-fetch: complete\n`);
+    expect(out).toBe(`${FETCHED}\nreused 0 runs\n9 API calls\nmetrics-fetch: complete\n`);
     expect(code).toBe(0);
     expect(note).toBeNull();
     expect(yesterday).toContain(rowsEnd);
@@ -324,7 +332,7 @@ describe("metrics-fetch.mjs around the CLI", () => {
       url === JOBS(500) ? LIMITED : fixtureAnswer(method, url, body);
     const { code, out, note } = await wrapFetch("2026-11-01");
     expect(out).toBe(
-      `${FETCHED.replace("jobs of 2 runs", "jobs of 1 runs")}\nreused 0 runs\n6 API calls\n${JOBS_LIMIT}\n::warning::metrics fetch stopped at the rate limit: ${JOBS_LIMIT}\nmetrics-fetch: ${NEXT.jobs}\n`,
+      `${FETCHED.replace("jobs of 2 runs", "jobs of 1 runs")}\nreused 0 runs\n9 API calls\n${JOBS_LIMIT}\n::warning::metrics fetch stopped at the rate limit: ${JOBS_LIMIT}\nmetrics-fetch: ${NEXT.jobs}\n`,
     );
     expect(code).toBe(0);
     expect(note).toBe(`${limitNote([JOBS_LIMIT], "jobs").join("\n")}\n`);

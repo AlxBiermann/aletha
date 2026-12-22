@@ -67,6 +67,56 @@ share one implementation: `lintMarkdownContract` in `core/src/feature-map.ts` ta
 schema, the required sections and the file kind. A path that is no folder with a `SKILL.md` is
 refused with one line `verify lint: cannot read <dir>: <reason>`.
 
+### State machine maps
+
+A driver checks one journey. For a stateful feature a map may also declare the machine and what
+must never happen in it (#1096): one fenced block `aletha-states` under `## Sub-features`, data
+only.
+
+```aletha-states
+{
+  "schema": 1,
+  "states": ["open", "paid"],
+  "initial": "open",
+  "events": ["pay", "cancel"],
+  "transitions": [
+    { "from": "open", "event": "pay", "to": "paid", "outcome": "charge" },
+    { "from": "open", "event": "cancel", "to": "open", "outcome": "ignore" },
+    { "from": "paid", "event": "pay", "to": "paid", "outcome": "refuse" },
+    { "from": "paid", "event": "cancel", "to": "open", "outcome": "refund" }
+  ],
+  "rules": [
+    { "name": "refund-only-paid-orders", "event": "cancel", "outcome": "refund", "from": ["paid"] }
+  ]
+}
+```
+
+Every state has exactly one transition per event; an event that changes nothing stays in its state
+with an outcome that says so. A rule reads: `event` may give `outcome` only in the states of `from`
+(none: never). It is the only form of rule. `core/src/state-map.ts` holds the schema and the walk:
+breadth first from `initial`, judging every transition of a reached state, so a broken rule comes
+with a shortest event trace, ties in the order the transitions are declared. A state no path
+reaches is a finding of its own, and its transitions break no rule.
+
+    aletha map states .agents/skills/verify-web/features/order.md
+    aletha map states .agents/skills/verify-web/features/order.md --mermaid
+
+The first prints the counts, the second a Mermaid `stateDiagram-v2`. `map lint` and `verify lint`
+report the same findings and accept a map without a block. The block is part of the map, so editing
+it makes a recorded run stale.
+
+A misspelt fence (`aletha-state`, `Aletha-States`) and a block indented by four spaces are ordinary
+code to both lints, which say nothing; `map states` refuses such a map, so run it once after adding
+a block.
+
+Limits: the check judges the declared graph, never the code, and a machine that passes marks no
+feature verified. A trace is a question to the code: replay it there before calling it a bug. One
+machine per map, no guards, data or time, no rule over several steps; what a model leaves out
+(other sessions, a harness or a disk that fails) belongs in the text beside it. The first model is
+the stop guard's, in `verify-aletha`'s `features/hook-stop.md`: `cli/src/map/states.test.ts`
+compares each of its edges with `guardStop`, and replays the trace of the early release fixed in
+#343 against the real guard, which asks for the hand-over instead.
+
 ## `aletha verify new`
 
 `aletha verify new <app> [--root <dir>]` (#351) writes the skeleton the generator skill starts
@@ -121,8 +171,25 @@ leads its own process group, runs with a minimal environment and gets the run (s
 real paths, the feature, the session, the drivers) as its first IPC message. Variables that pass:
 `PATH`, `HOME`, `USER`, `LOGNAME`, `SHELL`, `TMPDIR`, `TZ`, `TERM`, `LANG`, `LC_*`, `CI`,
 `XDG_*_HOME`, `PNPM_HOME`, `COREPACK_HOME`, `NODE_COMPILE_CACHE`, `PLAYWRIGHT_BROWSERS_PATH`,
-`ALETHA_PLAYWRIGHT`, plus `NO_COLOR=1` and `FORCE_COLOR=0`; no token (`GH_TOKEN`, `GITHUB_TOKEN`
+`ALETHA_PLAYWRIGHT`, the way out of a sandbox (below), plus `NO_COLOR=1` and `FORCE_COLOR=0`; no token (`GH_TOKEN`, `GITHUB_TOKEN`
 and the enterprise names the proof environment drops) and no other `ALETHA_*` or `GIT_*`.
+
+The way out of a sandbox (#591) is the proxy, `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` in
+either case, and the CA bundles `NODE_EXTRA_CA_CERTS`, `SSL_CERT_FILE`, `CURL_CA_BUNDLE`,
+`REQUESTS_CA_BUNDLE` and `GIT_SSL_CAINFO`. The skill's process gets them, and so does what it
+starts and Playwright's launcher; `aletha verify cleanup` closes a session with the same
+environment. A proxy URL can hold a user name and a password, and a run's output becomes evidence,
+so one with credentials is left out and one line names the variable, never its value
+(`verify drive: HTTPS_PROXY not passed on: …`). What a program does with them is its own:
+
+- Chromium reads the proxy variables on Linux only and takes no CA from the environment, so a page
+  that needs the sandbox's CA needs it in the system's or the user's trust store.
+- `NO_PROXY` must name `127.0.0.1` and `localhost` when `HTTP_PROXY` is set. The runner does not
+  add them, and a client that obeys the proxy (curl, or a driver's own
+  Playwright `connectOverCDP` on an `http:` address) otherwise sends its calls to the app there.
+  `aletha drive web open` and `attach` do not need it.
+- Node's own `fetch` reads the proxy variables only with `NODE_USE_ENV_PROXY=1`, which does not
+  pass: an app that needs it gets it in the `env` of `ctx.start`.
 
 The child imports `app.mjs` and every driver and runs the steps, reporting each step's begin and
 end; it forwards every `ctx` call to the CLI process, which executes it. The contract the skill

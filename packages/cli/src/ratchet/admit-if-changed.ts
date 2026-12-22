@@ -1,17 +1,19 @@
 import { createHash } from "node:crypto";
 import { lstatSync, readFileSync, readlinkSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
-import { UPGRADE_PATH } from "@aletha/core";
+import { ADMISSION_GLOB, UPGRADE_PATH } from "@aletha/core";
 import type { LintReport } from "@aletha/core";
 import { git, gitBytes, resolveCommit } from "./base.ts";
 import type { Admission, BaseRef } from "./base.ts";
 import { RatchetFailure } from "./failure.ts";
 
 const OPTION = "--admit-new-rules-if-changed";
-const QUIET_DIFF = ["--literal-pathspecs", "diff", "--quiet", "--no-ext-diff"];
+const QUIET_DIFF = ["diff", "--quiet", "--no-ext-diff"];
+/** Global git option under which a pathspec is a path: no wildcard, no magic. */
+const LITERAL = "--literal-pathspecs";
 const SUBMODULE = "160000";
 const SYMLINK = "120000";
-const REFUSED_PATHS = `ratchet check: ${OPTION}: path(s) empty, starting with -, absolute, the working directory itself or outside it; list paths below it`;
+const REFUSED_PATHS = `ratchet check: ${OPTION}: path(s) empty, starting with -, absolute, the working directory itself or outside it; list paths below it, or globs as ${ADMISSION_GLOB}<pattern>, the only pathspec magic taken`;
 
 /** The options `--admit-new-rules-if-changed` depends on, as one ratchet run holds them. */
 interface IfChangedUsage {
@@ -40,16 +42,35 @@ const CLASHES: readonly (readonly [string, (usage: IfChangedUsage) => boolean, s
   ],
 ];
 
+/** A listed path as git takes it: the options before its command and the pathspec after `--`. */
+interface Pathspec {
+  readonly options: readonly string[];
+  readonly spec: string;
+}
+
 /**
- * `path` as a git pathspec relative to the working directory (POSIX), or `null` for a path that is
- * empty, starts with `-` (git would read an option), is absolute, or is the working directory
- * itself (any change would admit) or outside it.
+ * The pathspec of the glob `pattern`, or `null` for one that names nothing (only wildcards: any
+ * change would admit) or has an empty, `.` or `..` segment (absolute, or out of the working
+ * directory).
  */
-function pathspec(path: string): string | null {
-  if (path === "" || path.startsWith("-") || isAbsolute(path)) return null;
+function globPathspec(pattern: string): Pathspec | null {
+  if (!/[^*?/]/.test(pattern.replace(/\[[^\]]*\]/g, ""))) return null;
+  if (pattern.split("/").some((segment) => /^\.{0,2}$/.test(segment))) return null;
+  return { options: [], spec: `${ADMISSION_GLOB}${pattern}` };
+}
+
+/**
+ * `path` as a git pathspec relative to the working directory (POSIX): after `:(glob)` a pattern,
+ * else a literal path, a `*` in it included. `null` for a path that is empty, starts with `-` (git
+ * would read an option) or with another pathspec magic (`:!`, `:(top)`), is absolute, or is the
+ * working directory itself (any change would admit) or outside it.
+ */
+function pathspec(path: string): Pathspec | null {
+  if (path.startsWith(ADMISSION_GLOB)) return globPathspec(path.slice(ADMISSION_GLOB.length));
+  if (path === "" || /^[-:]/.test(path) || isAbsolute(path)) return null;
   const rel = relative(process.cwd(), resolve(path));
   if (rel === "" || rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return null;
-  return rel.split(sep).join("/");
+  return { options: [LITERAL], spec: rel.split(sep).join("/") };
 }
 
 /**
@@ -78,6 +99,13 @@ export function refuseAdmitIfChanged(usage: IfChangedUsage): void {
   }
 }
 
+/** `pathspec` of a path `refuseAdmitIfChanged` let through. */
+function checkedPathspec(path: string): Pathspec {
+  const checked = pathspec(path);
+  if (checked === null) throw new RatchetFailure([REFUSED_PATHS, `  ${JSON.stringify(path)}`]);
+  return checked;
+}
+
 /** The merge base of `HEAD` and `ref`'s commit, or `null` when they have none. */
 function mergeBase({ ref, commit, read }: BaseRef): string | null {
   const result = git(["merge-base", "HEAD", commit ?? resolveCommit(ref)], read);
@@ -99,9 +127,10 @@ function gitOut(args: readonly string[], path: string, read: BaseRef["read"]): s
   return result.stdout;
 }
 
-/** Whether `git diff --quiet` with `args` finds a difference (exit 1); any other failure refuses. */
-function diffFinds(args: readonly string[], path: string, read: BaseRef["read"]): boolean {
-  const result = git([...QUIET_DIFF, ...args], read);
+/** Whether `git diff --quiet` of `sides` finds a difference (exit 1); any other failure refuses. */
+function diffFinds(sides: readonly string[], path: string, read: BaseRef["read"]): boolean {
+  const { options, spec } = checkedPathspec(path);
+  const result = git([...options, ...QUIET_DIFF, ...sides, "--", spec], read);
   if (result.status === 1 && (read === undefined || result.stderr === "")) return true;
   if (result.ok) return false;
   throw new RatchetFailure([
@@ -174,13 +203,10 @@ function fileDiffers(
   return true;
 }
 
-/** Whether a tracked file under `spec` differs in the working tree from the index (`fileDiffers`). */
-function workTreeDiffers(spec: string, path: string, read: BaseRef["read"]): boolean {
-  const listed = gitOut(
-    ["--literal-pathspecs", "ls-files", "-z", "--stage", "--", spec],
-    path,
-    read,
-  );
+/** Whether a tracked file under `path` differs in the working tree from the index (`fileDiffers`). */
+function workTreeDiffers(path: string, read: BaseRef["read"]): boolean {
+  const { options, spec } = checkedPathspec(path);
+  const listed = gitOut([...options, "ls-files", "-z", "--stage", "--", spec], path, read);
   return listed
     .split("\0")
     .filter((entry) => entry !== "")
@@ -195,17 +221,18 @@ function workTreeDiffers(spec: string, path: string, read: BaseRef["read"]): boo
  * Whether `path` differs from `commit`, working tree included: the trees of `commit` and `HEAD`,
  * `HEAD` and the index (object ids, no conversion), the index and the working tree
  * (`workTreeDiffers`), or an untracked file git does not ignore. A path absent on both sides is
- * unchanged; present on one side only (added, deleted, renamed) changed.
+ * unchanged; present on one side only (added, deleted, renamed) changed. A glob differs when one
+ * file it matches does.
  */
 function differs(commit: string, path: string, read: BaseRef["read"]): boolean {
-  const spec = pathspec(path) ?? path;
-  if (diffFinds([commit, "HEAD", "--", spec], path, read)) return true;
-  if (diffFinds(["--cached", "HEAD", "--", spec], path, read)) return true;
-  const others = ["--literal-pathspecs", "ls-files", "-z", "--others"];
+  if (diffFinds([commit, "HEAD"], path, read)) return true;
+  if (diffFinds(["--cached", "HEAD"], path, read)) return true;
+  const { options, spec } = checkedPathspec(path);
+  const others = [...options, "ls-files", "-z", "--others"];
   // An ignored local approval is still a proposal edit, not an ordinary config change.
   if (read === undefined || path !== UPGRADE_PATH) others.push("--exclude-standard");
   if (gitOut([...others, "--", spec], path, read) !== "") return true;
-  return workTreeDiffers(spec, path, read);
+  return workTreeDiffers(path, read);
 }
 
 /** A proposal edited on either side of a divergent history is not a new-rule admission. */

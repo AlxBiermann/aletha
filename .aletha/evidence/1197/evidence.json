@@ -1,0 +1,149 @@
+{
+  "schema": 1,
+  "issue": 1197,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "#1096: every reachable transition is judged, the shortest trace is picked, ties follow declaration order",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/state-map.test.ts -t \"reachable transitions\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1197/P1.txt",
+      "sourceHash": "ef1ae93d227e13e79d256159ac5ab8062b98886e17975227d37a8f9c87b3e85e",
+      "changeHash": "c9cc2d0d02752ae096a72831a2172a5163fd8fc057a8c2b2e97de0eaeed63ed7"
+    },
+    {
+      "id": "P2",
+      "claim": "#1096: both lints reject each fault of a model at its line, and the stop model agrees with guardStop on all eight edges",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/map/states.test.ts -t \"feature map contract|stop guard replay\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +([2-9]|[1-9][0-9]+) passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1197/P2.txt",
+      "sourceHash": "ef1ae93d227e13e79d256159ac5ab8062b98886e17975227d37a8f9c87b3e85e",
+      "changeHash": "c9cc2d0d02752ae096a72831a2172a5163fd8fc057a8c2b2e97de0eaeed63ed7"
+    },
+    {
+      "id": "P3",
+      "claim": "#1096: map states prints counts, the diagram and the shortest trace, and refuses an absent and an unsafe model",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs map-states",
+      "expectExit": 0,
+      "expectOutput": "drive map-states: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1197/P3.txt",
+      "sourceHash": "ef1ae93d227e13e79d256159ac5ab8062b98886e17975227d37a8f9c87b3e85e",
+      "changeHash": "c9cc2d0d02752ae096a72831a2172a5163fd8fc057a8c2b2e97de0eaeed63ed7"
+    },
+    {
+      "id": "P4",
+      "claim": "#995: the Rust rule reports each bypass and passes the allowed forms",
+      "command": "node_modules/.bin/ast-grep test -c packages/cli/src/rules/ast-grep/sgconfig.yml -t packages/cli/src/rules/rule-tests --skip-snapshot-tests",
+      "expectExit": 0,
+      "expectOutput": "PASS rust/no-clippy-bypass",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1197/P4.txt",
+      "sourceHash": "ef1ae93d227e13e79d256159ac5ab8062b98886e17975227d37a8f9c87b3e85e",
+      "changeHash": "c9cc2d0d02752ae096a72831a2172a5163fd8fc057a8c2b2e97de0eaeed63ed7"
+    },
+    {
+      "id": "P5",
+      "claim": "#995: every rule has a test, a fixture and a message with its fix",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/rules/rules.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1197/P5.txt",
+      "sourceHash": "ef1ae93d227e13e79d256159ac5ab8062b98886e17975227d37a8f9c87b3e85e",
+      "changeHash": "c9cc2d0d02752ae096a72831a2172a5163fd8fc057a8c2b2e97de0eaeed63ed7"
+    },
+    {
+      "id": "P6",
+      "claim": "#997: a glob admits on any manifest's change and on no other file's; wider globs and other magic are refused",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/ratchet/admit-if-changed.test.ts packages/cli/src/ratchet/reviewed-upgrade.test.ts -t \"glob\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +([2-9]|[1-9][0-9]+) passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1197/P6.txt",
+      "sourceHash": "ef1ae93d227e13e79d256159ac5ab8062b98886e17975227d37a8f9c87b3e85e",
+      "changeHash": "c9cc2d0d02752ae096a72831a2172a5163fd8fc057a8c2b2e97de0eaeed63ed7"
+    },
+    {
+      "id": "P7",
+      "claim": "#997: the clippy row admits on the quoted glob, and a glob outside the written policy is refused",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-gate.test.ts packages/core/src/lint-preset-rows.test.ts -t \"admission glob\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +([2-9]|[1-9][0-9]+) passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1197/P7.txt",
+      "sourceHash": "ef1ae93d227e13e79d256159ac5ab8062b98886e17975227d37a8f9c87b3e85e",
+      "changeHash": "c9cc2d0d02752ae096a72831a2172a5163fd8fc057a8c2b2e97de0eaeed63ed7"
+    },
+    {
+      "id": "P8",
+      "claim": "#648: the fetch stores the required checks of rulesets and classic protection, unreadable is unknown, old snapshots parse",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/metrics/fetch.test.ts packages/core/src/github-snapshot.test.ts -t \"required checks\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +([2-9]|[1-9][0-9]+) passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1197/P8.txt",
+      "sourceHash": "ef1ae93d227e13e79d256159ac5ab8062b98886e17975227d37a8f9c87b3e85e",
+      "changeHash": "c9cc2d0d02752ae096a72831a2172a5163fd8fc057a8c2b2e97de0eaeed63ed7"
+    },
+    {
+      "id": "P9",
+      "claim": "#648: level judges required checks from the snapshot, names the missing half, and falls back to the workflow files",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/level/level.test.ts -t \"required checks\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +([3-9]|[1-9][0-9]+) passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1197/P9.txt",
+      "sourceHash": "ef1ae93d227e13e79d256159ac5ab8062b98886e17975227d37a8f9c87b3e85e",
+      "changeHash": "c9cc2d0d02752ae096a72831a2172a5163fd8fc057a8c2b2e97de0eaeed63ed7"
+    },
+    {
+      "id": "P10",
+      "claim": "#649: the JSON equals the evaluation behind the text, passes the schema and the conformance cases",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/level/level.test.ts packages/core/src/level.test.ts -t \"json\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +([3-9]|[1-9][0-9]+) passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1197/P10.txt",
+      "sourceHash": "ef1ae93d227e13e79d256159ac5ab8062b98886e17975227d37a8f9c87b3e85e",
+      "changeHash": "c9cc2d0d02752ae096a72831a2172a5163fd8fc057a8c2b2e97de0eaeed63ed7"
+    },
+    {
+      "id": "P11",
+      "claim": "#591: driver, command, app and browser launcher see the proxy and CA variables; tokens and proxy credentials stay out",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify-skill/run.test.ts -t \"proxy and CA variables|outside the allowlist\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +([3-9]|[1-9][0-9]+) passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1197/P11.txt",
+      "sourceHash": "ef1ae93d227e13e79d256159ac5ab8062b98886e17975227d37a8f9c87b3e85e",
+      "changeHash": "c9cc2d0d02752ae096a72831a2172a5163fd8fc057a8c2b2e97de0eaeed63ed7"
+    },
+    {
+      "id": "P12",
+      "claim": "#995, #997, #648, #649, #591, #1096: the changed commands, driven",
+      "command": "for f in rules ratchet init metrics-fetch level verify-drive verify-install map-lint map-drift verify-lint hook-stop; do out=$(node .agents/skills/verify-aletha/scripts/drive.mjs \"$f\" 2>&1) || { echo \"$out\"; exit 1; }; echo \"$out\" | tail -n 1; done",
+      "expectExit": 0,
+      "expectOutput": "drive hook-stop: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1197/P12.txt",
+      "sourceHash": "ef1ae93d227e13e79d256159ac5ab8062b98886e17975227d37a8f9c87b3e85e",
+      "changeHash": "c9cc2d0d02752ae096a72831a2172a5163fd8fc057a8c2b2e97de0eaeed63ed7"
+    },
+    {
+      "id": "P13",
+      "claim": "every static gate check is green on the merged tree",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1197/P13.txt",
+      "sourceHash": "ef1ae93d227e13e79d256159ac5ab8062b98886e17975227d37a8f9c87b3e85e",
+      "changeHash": "c9cc2d0d02752ae096a72831a2172a5163fd8fc057a8c2b2e97de0eaeed63ed7"
+    }
+  ]
+}

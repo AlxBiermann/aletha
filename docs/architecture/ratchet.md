@@ -155,9 +155,13 @@
     histories) nothing is admitted and
     `ratchet base: no merge base of HEAD and <ref>: new rules are not admitted` comes first.
     Git runs without the variables that point it elsewhere (`gitEnv`, `GIT_DIR` and kin).
-    Refused, nothing judged: without `--base`; next to `--admit-new-rules`, `--files` or
+    A path is literal, a `*` in it included. `:(glob)<pattern>` (#997) is a glob as git reads it,
+    below the working directory: `:(glob)**/Cargo.toml` differs when any `Cargo.toml` does, at any
+    depth, vendored ones included. It is the only pathspec magic taken; in a shell it needs
+    quotes. Refused, nothing judged: without `--base`; next to `--admit-new-rules`, `--files` or
     `--admit-from`; a path that is empty, starts with `-`, is absolute, or is the working
-    directory itself (any change would admit) or outside it. The code is
+    directory itself (any change would admit) or outside it; a glob for everything (`:(glob)**`)
+    or with an empty, `.` or `..` segment; another magic (`:!`, `:(top)`). The code is
     `packages/cli/src/ratchet/admit-if-changed.ts`; #785 makes
     `aletha init`'s ratchet row pass it.
   - A branch behind `main` whose baseline is above `main`'s for entries it did not touch (`main`
@@ -242,8 +246,8 @@ This path is manual, not `init --local`, and not a change to generated defaults.
    full row, not a PR-resolved `npx` or `PATH` lookup. In the examples `aletha` means
    that same trusted build, available by absolute path outside the candidate.
 2. In protected `.aletha/gate.json`, keep every linter, its phase, report cleanup, exit
-   handling, `--base refs/remotes/origin/main` and the complete literal
-   `--admit-new-rules-if-changed` list. Append just these options to the full `check`
+   handling, `--base refs/remotes/origin/main` and the complete
+   `--admit-new-rules-if-changed` list (paths and `:(glob)` patterns as they stand). Append just these options to the full `check`
    commands. Leave `edit` / `check --files` alone.
 
    | Rows present | `ratchet` (static)               | `ratchet-exec` (exec)            |

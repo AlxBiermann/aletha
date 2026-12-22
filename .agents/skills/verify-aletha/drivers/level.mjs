@@ -19,6 +19,8 @@ export const fixtures = [
   "metrics/history/1/P1.txt",
   "metrics/history/1/P2.txt",
   "metrics/github/snapshot.json",
+  "metrics/github/required-delos.json",
+  "metrics/github/required-none.json",
   "level/repo/.agents/skills/verify-app/app.mjs",
   "level/repo/.agents/skills/verify-app/drivers/counter.mjs",
   "level/repo/.agents/skills/verify-app/features/counter.md",
@@ -40,7 +42,11 @@ const REVERT = "revert rate ≤ 2 % over 30 days:";
 const QUIET =
   "demotion to level 2: not triggered (revert_rate sample too small; flake_rate not measured)";
 
-/** The criterion lines of the five signals when the temp repository holds all their files. */
+/** What the signal `gate-workflows` found in the workflow file. */
+const WORKFLOW =
+  'a pull_request trigger, "gate run --results" and "gate publish --results" in .github/workflows/aletha.yml';
+
+/** The criterion lines of the signals that rest on files when the temp repository holds all their files. */
 const SIGNALS = {
   verified:
     "  [met] the verify skill ran end to end: verified-features 1 (needs >= 1): 1 of 1 feature map(s) under .agents/skills/verify-<app>/features/<id>.md verified by their run record",
@@ -48,11 +54,14 @@ const SIGNALS = {
     '  [met] presets in baseline mode: ratchet-baseline 1 (needs >= 1): .aletha/baseline.json is valid, check "ratchet" of .aletha/gate.json runs ratchet check with --eslint-json, eslint.config.ratchet.mjs exists',
   hooks:
     "  [met] stop gate active: stop-hooks 1 (needs >= 1): the stop command is wired for claude (.claude/settings.json)",
-  workflows:
-    '  [met] required checks active: gate-workflows 1 (needs >= 1): a pull_request trigger, "gate run --results" and "gate publish --results" in .github/workflows/aletha.yml',
   classes:
     "  [met] ≥ 1 correction class enforced as a check: enforced-classes 1 (needs >= 1): .aletha/corrections.jsonl: a gate:, ci: or hook: rule on loose-parse",
 };
+
+/** The `gate-workflows` detail when the workflow files decide: `why` no snapshot does. */
+const byFiles = (why) =>
+  `  [met] required checks active: gate-workflows 1 (needs >= 1): judged by the workflow files alone, ${why}: ${WORKFLOW}`;
+const NO_SNAPSHOT = byFiles("no GitHub snapshot given");
 
 const NO_RECORD = `  [open] the verify skill ran end to end: verified-features 0 (needs >= 1): ${SKILL}/features/counter.md: status verified without a run record that backs it (no record features/counter.run.json); none of 1 feature map(s) is verified by a run record`;
 
@@ -82,6 +91,7 @@ function report({
   ...rest
 }) {
   const { revert, reached, demotion = QUIET, empty = true, baseline = SIGNALS.baseline } = rest;
+  const { workflows = NO_SNAPSHOT } = rest;
   const guarded = baseline.startsWith("  [met]") ? 3 : 2;
   return [
     window,
@@ -91,7 +101,7 @@ function report({
     `level 1 Guarded: ${guarded} of 3 criteria met`,
     baseline,
     SIGNALS.hooks,
-    SIGNALS.workflows,
+    workflows,
     `level 2 Proven: ${met[1]} of 3 criteria met`,
     share,
     SIGNALS.classes,
@@ -310,6 +320,7 @@ function driveGithub(repo) {
     share: `${SHARE} ${small}`,
     revert: `  [open] ${REVERT} ${small}`,
     reached: "none (level 0 is open)",
+    workflows: byFiles("the GitHub snapshot holds no required checks"),
   };
   expectExact({
     label:
@@ -337,6 +348,49 @@ function driveGithub(repo) {
       window: "2026-11-02: 30 days, 2026-10-04 to 2026-11-02, 1 change",
     })}`,
   });
+}
+
+/**
+ * The snapshots `required-*.json` hold what `main` requires: `Delos`, the check of a GitHub App,
+ * meets the criterion; none required holds it open beside the workflow file. Then the JSON of the
+ * same evaluation, against the text.
+ */
+function driveRequiredChecks(repo) {
+  const run = (name, ...args) => {
+    cpSync(join(FIXTURES, `metrics/github/${name}.json`), join(repo, "github.json"));
+    const github = ["level", ...UNTIL, "--github", "github.json", ...args];
+    const { code, out } = aletha(github, repo);
+    if (code !== 0) throw new DriveFailure(`level with ${name}.json: exit ${code}\n${out}`);
+    console.log(`$ aletha ${github.join(" ")}   (${name}.json, cwd: temp copy)`);
+    return out;
+  };
+  const cases = [
+    [
+      "required-delos",
+      '  [met] required checks active: gate-workflows 1 (needs >= 1): main requires "Delos" (ruleset), says the GitHub snapshot',
+    ],
+    [
+      "required-none",
+      `  [open] required checks active: gate-workflows 0 (needs >= 1): a required status check is missing: no ruleset and no branch protection of main requires one, says the GitHub snapshot; a gate workflow is there: ${WORKFLOW}`,
+    ],
+  ];
+  for (const [name, line] of cases) {
+    const text = run(name);
+    if (!text.split("\n").includes(line)) {
+      throw new DriveFailure(`${name}: expected the line ${JSON.stringify(line)} in\n${text}`);
+    }
+    if (!text.includes("  gate-workflows: does not show that the checks are still required")) {
+      throw new DriveFailure(`${name}: the limit is not the snapshot's:\n${text}`);
+    }
+    console.log(`${line}\nok\n`);
+    const json = JSON.parse(run(name, "--format", "json"));
+    const criterion = json.levels[1].criteria.find(({ id }) => id === "required-checks");
+    const shown = `  [${criterion.status}] ${criterion.text}: ${criterion.measure.signal} ${criterion.value} (needs ${criterion.measure.op} ${criterion.measure.threshold}): ${criterion.detail}`;
+    if (json.schema !== 1 || shown !== line || !text.startsWith(`${json.githubSnapshot}\n`)) {
+      throw new DriveFailure(`${name}: the JSON does not say what the text says: ${shown}`);
+    }
+    console.log(`the JSON (schema 1) holds the same snapshot line, status, value and detail\nok\n`);
+  }
 }
 
 /** The `ratchet` row of the fixture's gate config with `run` in place of its own. */
@@ -407,6 +461,7 @@ export default function drive() {
   driveSignals(repo);
   driveSample(repo);
   driveGithub(repo);
+  driveRequiredChecks(repo);
   driveRatchetInputs(repo);
   expectExact({
     label: "an impossible date is refused with the reader's line, naming the option",
@@ -414,6 +469,13 @@ export default function drive() {
     cwd: repo,
     exit: 1,
     out: 'metrics summary: --until must be a real date YYYY-MM-DD from 1970-01-01 on, got "2026-02-30"\n',
+  });
+  expectExact({
+    label: "an unknown --format is a usage error naming the two",
+    args: ["level", "--format", "xml"],
+    cwd: repo,
+    exit: 1,
+    out: "error: option '--format <format>' argument 'xml' is invalid. Allowed choices are text, json.\n",
   });
   expectExact({
     label: "a --github file that does not exist is refused, naming the file and the fix",

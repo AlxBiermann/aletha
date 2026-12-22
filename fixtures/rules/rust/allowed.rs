@@ -25,6 +25,12 @@ struct Handle(*mut u8);
 // SAFETY: the handle is only used from one thread at a time.
 unsafe impl Send for Handle {}
 
+#[cfg(clippy)]
+fn only_under_clippy() {}
+
+#[cfg_attr(not(test), doc = "not(clippy) in a text hides nothing")]
+fn mentioned() {}
+
 #[cfg(test)]
 mod tests {
     #[test]

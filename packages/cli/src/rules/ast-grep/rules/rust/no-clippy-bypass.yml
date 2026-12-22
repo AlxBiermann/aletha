@@ -1,0 +1,69 @@
+id: rust/no-clippy-bypass
+language: rust
+severity: warning
+message: >-
+  This attribute takes code out of clippy's count: a `cfg` condition on `clippy` hides or swaps it,
+  `clippy::cognitive_complexity` raises the threshold for one function. Fix: delete the attribute
+  and fix what clippy reports then.
+utils:
+  clippy-condition:
+    kind: identifier
+    regex: "^(r#)?clippy$"
+    not: { precedes: { regex: "^::$", stopBy: { not: { matches: comment } } } }
+  comment:
+    any: [{ kind: block_comment }, { kind: line_comment }]
+rule:
+  any:
+    - kind: attribute_item
+    - kind: inner_attribute_item
+  has:
+    kind: attribute
+    any:
+      - has:
+          nthChild: 1
+          kind: scoped_identifier
+          all:
+            - has: { field: path, regex: "^(r#)?clippy$" }
+            - has: { field: name, regex: "^(r#)?(cognitive|cyclomatic)_complexity$" }
+      - all:
+          - has: { nthChild: 1, kind: identifier, regex: "^(r#)?(cfg|cfg_attr)$" }
+          - has:
+              field: arguments
+              kind: token_tree
+              any:
+                - has:
+                    stopBy: end
+                    matches: clippy-condition
+                    inside:
+                      stopBy: end
+                      kind: token_tree
+                      follows:
+                        kind: identifier
+                        regex: "^(r#)?not$"
+                        stopBy: { not: { matches: comment } }
+                - has:
+                    stopBy: end
+                    kind: identifier
+                    regex: "^(r#)?(cognitive|cyclomatic)_complexity$"
+                    precedes: { regex: "^=$", stopBy: { not: { matches: comment } } }
+                    follows:
+                      regex: "^::$"
+                      stopBy: { not: { matches: comment } }
+                      follows:
+                        kind: identifier
+                        regex: "^(r#)?clippy$"
+                        stopBy: { not: { matches: comment } }
+      - all:
+          - has: { nthChild: 1, kind: identifier, regex: "^(r#)?cfg_attr$" }
+          - has:
+              field: arguments
+              kind: token_tree
+              has:
+                kind: identifier
+                regex: "^(r#)?(cfg|path)$"
+                follows:
+                  stopBy: end
+                  any:
+                    - matches: clippy-condition
+                    - kind: token_tree
+                      has: { stopBy: end, matches: clippy-condition }
