@@ -1,0 +1,34 @@
+[
+  {
+    "type": "deletion",
+    "ruleset_source_type": "Repository",
+    "ruleset_source": "acme/widgets",
+    "ruleset_id": 7
+  },
+  {
+    "type": "required_status_checks",
+    "parameters": {
+      "strict_required_status_checks_policy": true,
+      "do_not_enforce_on_create": false,
+      "required_status_checks": [
+        { "context": "gate", "integration_id": 15368 },
+        { "context": "Delos", "integration_id": 90210 }
+      ]
+    },
+    "ruleset_source_type": "Repository",
+    "ruleset_source": "acme/widgets",
+    "ruleset_id": 7
+  },
+  {
+    "type": "workflows",
+    "parameters": {
+      "do_not_enforce_on_create": false,
+      "workflows": [
+        { "path": ".github/workflows/scan.yml", "ref": "refs/heads/main", "repository_id": 2 }
+      ]
+    },
+    "ruleset_source_type": "Organization",
+    "ruleset_source": "acme",
+    "ruleset_id": 8
+  }
+]

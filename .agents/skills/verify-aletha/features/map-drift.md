@@ -2,7 +2,7 @@
 covers:
   - "packages/core/src/feature-map*"
   - "packages/cli/src/map/**"
-last_verified: 2026-12-18
+last_verified: 2026-12-22
 status: verified
 ---
 
@@ -56,6 +56,8 @@ too or when only `src/other.js` changed.
 - `map drift` and `map lint` cover the same files, so a change to either command drifts both maps:
   drive both and touch both map files. `verify-lint` covers `packages/core/src/feature-map*` too,
   and `skills-lint` reads its frontmatter parser (`readFrontmatter`) through `skill.ts`.
+- The comparison itself is `packages/core/src/feature-map-drift.ts`; it reads no state machine
+  block, so a map whose block is malformed still drifts or passes by its `covers`.
 - Globs follow `path.matchesGlob`: `*` does not match a leading dot, so `src/*` misses `src/.env`.
 - The drive and its tests strip inherited `GIT_*` variables; a git hook sets `GIT_DIR`, which would
   point the temp repo's git commands at this repo.

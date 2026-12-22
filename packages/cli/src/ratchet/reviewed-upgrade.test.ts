@@ -268,6 +268,14 @@ describe("refuses an untrusted transition", () => {
     }
     refuse(cwd, /uv.lock is not in this row/, check("exec+static", EXEC, [CONFIG, PRESET]));
   });
+
+  it("takes an approved edit that a glob of the trusted row matches, only behind :(glob)", () => {
+    const { cwd } = consumer();
+    const listed = (pin: string) => check("static+exec", STATIC, [CONFIG, PRESET, pin]);
+    expect(accept(cwd, listed(":(glob)**/uv.lock"))).toContain("reviewed upgrade at");
+    refuse(cwd, /uv.lock is not in this row/, listed("**/uv.lock"));
+    refuse(cwd, /uv.lock is not in this row/, listed(":(glob)*/uv.lock"));
+  });
 });
 
 describe("refuses a mismatch", () => {

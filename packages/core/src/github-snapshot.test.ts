@@ -9,6 +9,9 @@ import {
   graphqlUrl,
   nextLink,
   parseAttempt,
+  parseBranchProtection,
+  parseBranchRules,
+  parseDefaultBranch,
   parseJobsPage,
   parseGithubSnapshot,
   parsePullsPage,
@@ -486,5 +489,90 @@ describe("jobs", () => {
     expect(reusableRun(previous, listed(3, "success"))).toBeNull();
     expect(reusableRun(base.runs[1], listed(2, "success"))).toBeNull();
     expect(reusableRun(undefined, listed(1, "success"))).toBeNull();
+  });
+});
+
+describe("the required checks of the default branch", () => {
+  const delos = { context: "Delos", integrationId: 90210, source: "ruleset" } as const;
+  const docs = { context: "docs", integrationId: null, source: "branch protection" } as const;
+  const BOTH = ["ruleset", "branch protection"] as const;
+
+  it("parses a snapshot from before the required checks were fetched, one that holds them, and tells unknown from none", () => {
+    const old = snapshot();
+    expect(old.requiredChecks).toBeUndefined();
+    for (const requiredChecks of [
+      { branch: "main", checks: [delos, docs], unread: [] },
+      { branch: "main", checks: [], unread: [] },
+      { branch: "main", checks: [], unread: ["branch protection"] },
+      { branch: null, checks: [], unread: [...BOTH] },
+    ]) {
+      expect(parseGithubSnapshot({ ...old, requiredChecks }).requiredChecks).toEqual(
+        requiredChecks,
+      );
+    }
+  });
+
+  it("refuses required checks with an unknown key or source, and a missing branch that hides none unread", () => {
+    const at = (requiredChecks: unknown) => issuesOf({ ...snapshot(), requiredChecks });
+    const main = { branch: "main", checks: [], unread: [] };
+    expect(at({ ...main, checks: [{ ...delos, app: "delos" }] })).toEqual([
+      "requiredChecks.checks.0.app: unknown key",
+    ]);
+    expect(at({ ...main, unread: ["workflow"] })[0]).toMatch(/^requiredChecks\.unread\.0: /);
+    expect(at({ ...main, branch: null })).toEqual([
+      "requiredChecks: must name both sources as unread and hold no checks while `branch` is null",
+    ]);
+  });
+
+  it("writes the required checks sorted, each once per source and app", () => {
+    const { requiredChecks } = buildGithubSnapshot({
+      ...snapshot(),
+      requiredChecks: {
+        branch: "main",
+        checks: [docs, delos, { ...delos, integrationId: null }, delos],
+        unread: [],
+      },
+    });
+    expect(requiredChecks?.checks).toEqual([delos, { ...delos, integrationId: null }, docs]);
+  });
+
+  it("maps the rules of a branch: required checks and workflows, no other rule", () => {
+    const rule = (contexts: unknown[]) => ({
+      type: "required_status_checks",
+      parameters: { required_status_checks: contexts },
+    });
+    expect(parseDefaultBranch({ default_branch: "trunk", id: 1 })).toBe("trunk");
+    expect(
+      parseBranchRules([
+        { type: "deletion" },
+        rule([{ context: "Delos", integration_id: 90210 }, { context: "lint" }]),
+        { type: "workflows", parameters: { workflows: [{ path: ".github/workflows/x.yml" }] } },
+      ]),
+    ).toEqual([
+      delos,
+      { context: "lint", integrationId: null, source: "ruleset" },
+      { context: ".github/workflows/x.yml", integrationId: null, source: "ruleset" },
+    ]);
+    expect(() => parseBranchRules([{ type: "required_status_checks" }])).toThrow(
+      GithubResponseError,
+    );
+  });
+
+  it("maps the required checks of classic protection: any app is null, protection left out is unknown", () => {
+    const branch = (required: unknown) => ({ protection: { required_status_checks: required } });
+    expect(
+      parseBranchProtection(
+        branch({
+          contexts: ["docs", "gate"],
+          checks: [
+            { context: "docs", app_id: -1 },
+            { context: "gate", app_id: 15368 },
+          ],
+        }),
+      ),
+    ).toEqual([docs, { context: "gate", integrationId: 15368, source: "branch protection" }]);
+    expect(parseBranchProtection(branch({ contexts: ["docs"] }))).toEqual([docs]);
+    expect(parseBranchProtection({ protection: { enabled: false } })).toEqual([]);
+    expect(parseBranchProtection({ name: "main", protected: true })).toBeNull();
   });
 });

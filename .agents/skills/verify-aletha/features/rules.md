@@ -31,7 +31,12 @@ status: verified
   `sleep` the file imports from either, aliases included; `tokio::time::timeout` passes),
   `rust/no-flake-workarounds` (`#[ignore]`, `#[ignore = "…"]` and
   `#[cfg_attr(<condition>, ignore)]` whose condition is `test`, `all()`, `any(test)` or
-  `all(test)`; any other condition passes). A `// ast-grep-ignore` counts as
+  `all(test)`; any other condition passes), `rust/no-clippy-bypass` (#995: a `cfg` or `cfg_attr`
+  attribute, outer or inner, with `clippy` inside a `not(…)` at any depth, a `cfg_attr` whose
+  condition names `clippy` and which applies `cfg` or `path`, and
+  `clippy::cognitive_complexity = "…"` or its old name `cyclomatic_complexity`, also inside
+  `cfg_attr`; `#[cfg(clippy)]`, a string that mentions it and the macro `cfg!(…)` pass; `r#` names and comments in between change nothing). A
+  `// ast-grep-ignore` counts as
   `ast-grep/suppression` as in Python.
 - Files: no ignore file hides one (`--no-ignore vcs|dot|exclude|global|parent`: no `.gitignore`,
   `.ignore` or `.git/info/exclude` line, which no policy protects), hidden folders are scanned
@@ -113,10 +118,10 @@ gives `Timers.java: ast-grep/java/no-imperative-timers 6 > 5 allowed`, and one w
 `Thread.sleep(1); // ast-grep-ignore` gives 15 findings and
 `Timers.java: ast-grep/suppression 1 > 0 allowed`.
 
-The same on two copies of `fixtures/rules/rust/`: 11 findings in 3 files, the baseline counts
+The same on two copies of `fixtures/rules/rust/`: 14 findings in 4 files, the baseline counts
 `ast-grep/rust/no-imperative-timers` in `timers.rs`; a function with `thread::sleep(…);` appended
 gives `timers.rs: ast-grep/rust/no-imperative-timers 6 > 5 allowed`, and one with
-`thread::sleep(…); // ast-grep-ignore` gives 12 findings and
+`thread::sleep(…); // ast-grep-ignore` gives 15 findings and
 `timers.rs: ast-grep/suppression 1 > 0 allowed`.
 
 The same on two copies of `fixtures/rules/php/`: 15 findings in 4 files, none from its `vendor/`

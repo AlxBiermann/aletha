@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { InitGateError } from "./init-gate-validation.ts";
 import { ratchetCommands } from "./init-gate.ts";
 import { LINT_CONFIG_PATHS, LINT_PRESET_ROWS, lintPresetAt } from "./lint-preset-rows.ts";
 
@@ -156,6 +157,37 @@ describe("LINT_PRESET_ROWS", () => {
     ]);
   });
 
+  it("runs clippy in the exec row alone, with every Cargo.toml as its quoted admission glob", () => {
+    const step = LINT_PRESET_ROWS.cargo?.step;
+    if (step === undefined) throw new Error("cargo has no lint preset");
+    const { check, checkExec } = ratchetCommands({ cli: "npx aletha", sarifSteps: [step] });
+    expect(check).toBeUndefined();
+    expect(checkExec?.split(" --admit-new-rules-if-changed ")[1]).toBe(
+      ".aletha/ratchet ':(glob)**/Cargo.toml' .cargo/config.toml rust-toolchain.toml rust-toolchain",
+    );
+  });
+
+  it("refuses an admission glob that is no pattern of the written policy, character for character", () => {
+    const step = LINT_PRESET_ROWS.cargo?.step;
+    if (step === undefined) throw new Error("cargo has no lint preset");
+    const admission = ["**/Cargo.toml", "**/Cargo.*", "crates/*/Cargo.toml", "**/cargo.toml", "**"];
+    let issues: readonly string[] = [];
+    try {
+      ratchetCommands({ cli: "npx aletha", sarifSteps: [{ ...step, admission }] });
+    } catch (error) {
+      if (!(error instanceof InitGateError)) throw error;
+      issues = error.issues;
+    }
+    expect(issues).toEqual(
+      admission
+        .slice(1)
+        .map(
+          (glob) =>
+            `sarifSteps.0.admission: the glob "${glob}" is no pattern of the policy init writes: name one of INITIAL_PROTECTED_PATHS exactly`,
+        ),
+    );
+  });
+
   it("gives cargo the clippy step: every target of the workspace, --locked only with Cargo.lock, phase exec", () => {
     const row = LINT_PRESET_ROWS.cargo;
     if (row === undefined) throw new Error("cargo has no lint preset");
@@ -170,7 +202,7 @@ describe("LINT_PRESET_ROWS", () => {
       id: "clippy",
       run: run("cargo clippy"),
       phase: "exec",
-      admission: ["Cargo.toml", ".cargo/config.toml", "rust-toolchain.toml", "rust-toolchain"],
+      admission: ["**/Cargo.toml", ".cargo/config.toml", "rust-toolchain.toml", "rust-toolchain"],
       install:
         'a `rust-toolchain.toml` that pins the toolchain with clippy (`channel = "<version>"`, `components = ["clippy"]`) and `cargo install --locked clippy-sarif@<version>` on every machine and runner that runs the gate (no file of the repository pins clippy-sarif)',
     };
@@ -179,12 +211,6 @@ describe("LINT_PRESET_ROWS", () => {
       steps: [{ ...step, run: run("cargo clippy --locked") }],
       config: row.config,
     });
-    // an exec step: the ratchet-exec row runs it, the static ratchet row does not exist
-    const { check, checkExec } = ratchetCommands({ cli: "npx aletha", sarifSteps: [row.step] });
-    expect(check).toBeUndefined();
-    expect(checkExec?.split(" --admit-new-rules-if-changed ")[1]).toBe(
-      ".aletha/ratchet Cargo.toml .cargo/config.toml rust-toolchain.toml rust-toolchain",
-    );
     // a row without `instead` is the same at every root
     const uv = LINT_PRESET_ROWS.uv;
     expect(uv && lintPresetAt(uv, ["Cargo.lock"])).toEqual({

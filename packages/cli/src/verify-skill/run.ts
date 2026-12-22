@@ -31,7 +31,8 @@ import type { VerifyTarget } from "./target.ts";
  * manager, the locale and Playwright need. Everything else stays out, tokens above all
  * (`GH_TOKEN`, `GITHUB_TOKEN` and the other names the proof environment drops), the App's
  * `ALETHA_*` and a hook's `GIT_*`; `ALETHA_PLAYWRIGHT` (where `drive web` finds Playwright)
- * passes.
+ * passes, and so do the way out of a sandbox (`NO_PROXY`, the CA bundles, and `PROXY_URLS`
+ * without credentials).
  */
 const PASSED = new Set([
   "PATH",
@@ -49,14 +50,42 @@ const PASSED = new Set([
   "NODE_COMPILE_CACHE",
   "PLAYWRIGHT_BROWSERS_PATH",
   "ALETHA_PLAYWRIGHT",
+  // The CA bundles Node, OpenSSL, curl, Python's requests and git trust: a sandbox's proxy may
+  // sign with its own CA (#591).
+  "NODE_EXTRA_CA_CERTS",
+  "SSL_CERT_FILE",
+  "CURL_CA_BUNDLE",
+  "REQUESTS_CA_BUNDLE",
+  "GIT_SSL_CAINFO",
+  "NO_PROXY",
+  "no_proxy",
 ]);
+
+/** The proxy a sandbox routes its traffic through: a URL, which can hold a user and password. */
+const PROXY_URLS = ["HTTP_PROXY", "http_proxy", "HTTPS_PROXY", "https_proxy"];
+
+/** Whether a proxy URL (its scheme may be missing) holds a user name or a password. */
+const hasCredentials = (value: string | undefined): boolean => value?.includes("@") === true;
+
+/**
+ * The line that names the proxy variables of `env` a run does not pass on because their URL holds
+ * credentials, which the run's output could carry into the evidence; null when there is none.
+ */
+export function withheldProxyLine(env: NodeJS.ProcessEnv): string | null {
+  const withheld = PROXY_URLS.filter((name) => hasCredentials(env[name]));
+  if (withheld.length === 0) return null;
+  return `${withheld.join(", ")} not passed on: a proxy URL with credentials could end up in the output; set one without a user name and password`;
+}
 
 /** The environment of a run and of the session close of `aletha verify cleanup`: the passed variables of `env`, colour off. */
 export function runEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const kept = Object.entries(env).filter(
     ([key, value]) =>
       value !== undefined &&
-      (PASSED.has(key) || key.startsWith("LC_") || /^XDG_[A-Z]+_HOME$/.test(key)),
+      (PASSED.has(key) ||
+        key.startsWith("LC_") ||
+        /^XDG_[A-Z]+_HOME$/.test(key) ||
+        (PROXY_URLS.includes(key) && !hasCredentials(value))),
   );
   return { ...Object.fromEntries(kept), NO_COLOR: "1", FORCE_COLOR: "0" };
 }
@@ -203,6 +232,18 @@ async function closeSession(scope: CallScope, session: string): Promise<void> {
   }
 }
 
+/** The report of the run, on stdout; it starts with the proxy variables the run leaves out. */
+function runOutput(state: RunState, feature: string | null): RunOutput {
+  const output = new RunOutput(
+    (text) => process.stdout.write(text),
+    () => state.url,
+  );
+  const withheld = withheldProxyLine(process.env);
+  const command = feature === null ? "doctor" : "drive";
+  if (withheld !== null) output.line(`verify ${command}: ${withheld}`);
+  return output;
+}
+
 /**
  * Runs the skill's doctor, and for a feature also launch, the driver and stop, in a child process
  * of its own process group with the minimal environment, the budget and the run's cleanup: the
@@ -238,10 +279,7 @@ export async function runVerify(
     if (used !== null) closeSessionNow(options.cli, used, env);
   });
   const budget = clock.after(options.timeoutSeconds * 1000);
-  const output = new RunOutput(
-    (text) => process.stdout.write(text),
-    () => state.url,
-  );
+  const output = runOutput(state, feature);
   const scope = { cli: options.cli, root: target.root, env, dirs, clock };
   const callScope: CallScope = { ...scope, state, resources, budget, output };
   const drivers = target.lint.features.map(({ id }) => ({ id, file: `drivers/${id}.mjs` }));

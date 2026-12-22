@@ -330,6 +330,103 @@ describe("aletha verify drive: the run's process", () => {
     expect(code).toBe(0);
   });
 
+  describe("the way out of a sandbox", () => {
+    const REACH = {
+      HTTP_PROXY: "http://proxy.invalid:3128",
+      http_proxy: "http://proxy.invalid:3128",
+      HTTPS_PROXY: "http://proxy.invalid:3129",
+      https_proxy: "proxy.invalid:3129",
+      NO_PROXY: "127.0.0.1,localhost",
+      no_proxy: "127.0.0.1,localhost",
+      NODE_EXTRA_CA_CERTS: "/ca/node.pem",
+      SSL_CERT_FILE: "/ca/ssl.pem",
+      CURL_CA_BUNDLE: "/ca/curl.pem",
+      REQUESTS_CA_BUNDLE: "/ca/requests.pem",
+      GIT_SSL_CAINFO: "/ca/git.pem",
+    };
+    /** Not on the list, though they name a proxy or a CA. */
+    const OTHERS = { ALL_PROXY: "http://proxy.invalid:1", SSL_CERT_DIR: "/ca", GH_TOKEN: "s3cret" };
+    /** An expression for the sorted `NAME=value` of every variable the test sets. */
+    const SEEN = `JSON.stringify(${JSON.stringify(
+      Object.keys({ ...REACH, ...OTHERS }).sort(),
+    )}.filter((name) => name in process.env).map((name) => name + '=' + process.env[name]))`;
+
+    /** Drives a skill whose driver, command, started app and browser launcher print what they see. */
+    function seen(env: NodeJS.ProcessEnv) {
+      const run = setup({
+        "drivers/counter.mjs": driver(
+          [
+            `  console.log('driver ' + ${SEEN});`,
+            `  await node(${JSON.stringify(`console.log('command ' + ${SEEN})`)});`,
+            `  const app2 = await ctx.start(process.execPath, ['-e', ${JSON.stringify(`console.log('app ' + ${SEEN}); setInterval(() => {}, 1000)`)}], { ready: /^app / });`,
+            "  await app2.stop();",
+            "  await ctx.aletha(['drive', 'web', 'open', app.url, '--session', ctx.session]);",
+          ].join("\n"),
+        ),
+      });
+      const playwright = join(run.parent, "playwright");
+      const log = join(run.parent, "launcher.txt");
+      writeFileSync(
+        playwright,
+        [
+          "#!/usr/bin/env node",
+          "const [, , , , action] = process.argv;",
+          `if (action === "open") require("node:fs").writeFileSync(${JSON.stringify(log)}, ${SEEN});`,
+          "if (action === \"close\") console.log(`Browser '${process.argv[3].slice(3)}' is not open.`);",
+          "",
+        ].join("\n"),
+        { mode: 0o755 },
+      );
+      const { code, out } = drive(run, [], { ...env, ALETHA_PLAYWRIGHT: playwright });
+      const shown = (who: string) => new RegExp(`^\\| ${who} (.*)$`, "m").exec(out)?.[1];
+      const launcher = readFileSync(log, "utf8");
+      return { code, out, env: [shown("driver"), shown("command"), shown("app"), launcher] };
+    }
+
+    const listed = (env: Record<string, string>) =>
+      JSON.stringify(
+        Object.entries(env)
+          .map(([name, value]) => `${name}=${value}`)
+          .sort(),
+      );
+
+    it("passes the proxy and CA variables to the driver, a command, a started app and the browser launcher, no other", () => {
+      const result = seen({ ...REACH, ...OTHERS });
+      expect(result.out).not.toMatch(/s3cret|not passed on/);
+      expect(result.env).toEqual(Array(4).fill(listed(REACH)));
+      expect(result.code).toBe(0);
+    });
+
+    it("leaves out proxy and CA variables whose proxy URL holds credentials, naming them without the value", () => {
+      const { http_proxy: plain, NO_PROXY: none } = REACH;
+      const result = seen({
+        HTTP_PROXY: "http://user:s3cret@proxy.invalid:3128",
+        https_proxy: "user:s3cret@proxy.invalid:3129",
+        http_proxy: plain,
+        NO_PROXY: none,
+      });
+      expect(result.out).not.toContain("s3cret");
+      expect(result.out.split("\n")[0]).toBe(
+        "verify drive: HTTP_PROXY, https_proxy not passed on: a proxy URL with credentials could end up in the output; set one without a user name and password",
+      );
+      expect(result.env).toEqual(Array(4).fill(listed({ http_proxy: plain, NO_PROXY: none })));
+      expect(result.code).toBe(0);
+    });
+
+    it.each(["doctor", "cleanup"])("%s names withheld proxy and CA variables too", (command) => {
+      const run = setup();
+      const args = command === "cleanup" ? ["--dry-run"] : [];
+      const { code, out } = verify(
+        run.parent,
+        [command, "--skill", "verify-ok", "--root", "app", ...args],
+        { HTTPS_PROXY: "http://s3cret@proxy.invalid" },
+      );
+      expect(out).toContain(`verify ${command}: HTTPS_PROXY not passed on: `);
+      expect(out).not.toContain("s3cret");
+      expect(code).toBe(0);
+    });
+  });
+
   it("kills what the skill left running in its process group, so the run ends", () => {
     const run = setup({
       "drivers/counter.mjs": driver(

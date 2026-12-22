@@ -4,6 +4,7 @@ import { lintFeatureMap } from "@aletha/core";
 import { Command } from "commander";
 import { driftMaps } from "./drift.ts";
 import { DEFAULT_LOCATION, defaultFeatureFiles, featureFiles } from "./files.ts";
+import { mapStates } from "./states.ts";
 
 /**
  * Lints the feature-map files in `dir` (default: every verify skill) under `root` (default: the
@@ -42,7 +43,10 @@ function lintMaps(dir: string | undefined, root: string | undefined): number {
   return 0;
 }
 
-/** `aletha map lint [dir] [--root <dir>]` and `aletha map drift --base <ref>`. */
+/**
+ * `aletha map lint [dir] [--root <dir>]`, `aletha map drift --base <ref>` and
+ * `aletha map states <map.md> [--mermaid]`.
+ */
 export function mapCommand(): Command {
   const map = new Command("map").description("inspect the feature map of the verify skills");
   map
@@ -66,6 +70,16 @@ export function mapCommand(): Command {
     .requiredOption("--base <ref>", "compare `git diff <ref>...HEAD` (for example origin/main)")
     .action(({ base }: { base: string }) => {
       process.exitCode = driftMaps(base);
+    });
+  map
+    .command("states")
+    .description(
+      "check the state machine of one feature map (its aletha-states block): every reachable transition against its rules, with a shortest event trace to a broken one",
+    )
+    .argument("<map.md>", "the feature-map file")
+    .option("--mermaid", "print the machine as a Mermaid stateDiagram-v2 instead of its counts")
+    .action((file: string, { mermaid }: { mermaid?: boolean }) => {
+      process.exitCode = mapStates(file, mermaid === true);
     });
   return map;
 }
