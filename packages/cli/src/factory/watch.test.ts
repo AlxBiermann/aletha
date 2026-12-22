@@ -72,7 +72,8 @@ describe("demotes", () => {
       run.github.faults.delete("disable");
       if (!first) return null;
       first = false;
-      return { status: 200, json: { errors: [{ message: "Can't disable auto-merge" }] } };
+      const refusal = { type: "UNPROCESSABLE", message: "Can't disable auto-merge" };
+      return { status: 200, json: { errors: [refusal] } };
     });
     expect(await watch(run)).toBe(1);
     expect(run.github.writes).toEqual(["disarm #9", "issue #901 aletha-demotion"]);
@@ -96,7 +97,7 @@ describe("demotes", () => {
     good.github.add(stubPull(7));
     expect(await watch(good)).toBe(0);
     expect(await watch(good)).toBe(0);
-    expect(good.github.writes).toEqual(["comment on #901", "edit #901"]);
+    expect(good.github.writes).toEqual(["edit #901", "comment on #901"]);
     expect(good.github.comments.get(901)?.[0]).toContain("Proposal:");
     await reported(good.context, () => runMerge({ github: SNAPSHOT }, good.context));
     expect(good.out.at(-1)).toContain("switched off until a person closes #901");
@@ -114,7 +115,43 @@ describe("refuses", () => {
   });
 });
 
+describe("while GitHub does not say where the checkout stands", () => {
+  it("still switches off, which only stops something, and exits 1", async () => {
+    const run = scene(DEMOTED);
+    run.github.add(stubPull(7, armed));
+    run.github.faults.set("GET ", () => null);
+    expect(await watch(run)).toBe(1);
+    expect(run.github.writes).toEqual(["disarm #7", "issue #901 aletha-demotion"]);
+  });
+
+  it("does not take a switch-off back", async () => {
+    const run = scene();
+    const body = "<!-- aletha:demotion off -->\nx\n";
+    const issue = { number: 41, title: "x", labels: ["aletha-demotion"], body };
+    run.github.issues.push({ ...issue, bot: true, association: "NONE" });
+    run.github.faults.set("GET ", () => null);
+    expect(await watch(run)).toBe(1);
+    expect(run.github.writes).toEqual([]);
+  });
+});
+
 describe("stays quiet", () => {
+  it("after it said that the cause is gone, also when only half of that arrived", async () => {
+    for (const call of ["PATCH issues/41", "POST issues/41/comments"]) {
+      const run = scene();
+      const body = "<!-- aletha:demotion off -->\nx\n";
+      const issue = { number: 41, title: "x", labels: ["aletha-demotion"], body };
+      run.github.issues.push({ ...issue, bot: true, association: "NONE" });
+      run.github.faults.set(call, () => null);
+      expect(await watch(run)).toBe(1);
+      run.github.faults.clear();
+      expect(await watch(run)).toBe(0);
+      expect(await watch(run)).toBe(0);
+      expect(run.github.comments.get(41) ?? []).toHaveLength(call.startsWith("PATCH") ? 1 : 0);
+      expect(run.github.issues[0]?.body).toContain("The cause is gone");
+    }
+  });
+
   it.each<[string, Parameters<typeof scene>[0]]>([
     ["a sample below the minimum", { changes: 5, reverted: 2 }],
     ["a flake rate the snapshot does not cover", { snapshot: { flaky: 9, days: 10 } }],

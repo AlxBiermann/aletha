@@ -21,7 +21,7 @@ status: verified
 - `aletha factory log [--since <date>] [--automation <name>] [--format text|csv]` prints the log from local git objects, offline: `origin/aletha/audit`, else a local `aletha/audit`. Without the branch it names the `git fetch` to run. One invalid line refuses the whole log, naming file, line and key.
 - The repository is `--repo`, else `GITHUB_REPOSITORY`, else the policy's `board.repo`; the token is `GITHUB_TOKEN`, else `GH_TOKEN`, and needs `contents: write`.
 
-- `factory merge`, `factory watch` and `factory revert` write their lines the same way; `merge` also reads the log of this and the last month to know which pull requests it armed.
+- `factory merge`, `factory watch` and `factory revert` write their lines the same way; before a merge it reads this and the last month, and merges nothing over a log nobody can read.
 
 ## How to get to it (user POV)
 

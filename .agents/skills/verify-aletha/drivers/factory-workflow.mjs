@@ -39,9 +39,9 @@ export default function drive() {
     cwd,
     exit: 0,
     includes: [
-      "    workflows: [aletha]\n    types: [requested, completed]\n",
+      "    workflows: [aletha]\n    types: [completed]\n",
       "          ref: ${{ github.event.repository.default_branch }}\n",
-      `        run: ${CLI} factory merge --github "$RUNNER_TEMP/aletha-metrics/github.json" --workflow-token\n`,
+      `        run: ${CLI} factory merge --github "$RUNNER_TEMP/aletha-metrics/github.json"\n`,
     ],
   });
   expectRun({

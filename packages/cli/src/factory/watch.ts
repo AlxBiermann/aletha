@@ -13,7 +13,7 @@ import {
 } from "@aletha/core";
 import type { DemotionCause } from "@aletha/core";
 import { readFirstParentLog } from "../metrics/index.ts";
-import { acting, actorOf, disarmAll, failed } from "./act.ts";
+import { actorOf, disarmAll, failed, tryRecord } from "./act.ts";
 import type { Actor, Disarmed } from "./act.ts";
 import type { RemoteOptions } from "./audit.ts";
 import { FactoryFailure, headCommit, readAutomations } from "./config.ts";
@@ -127,18 +127,30 @@ async function recovered({ actor, commit, dryRun }: Watch, why: string): Promise
     context.log(`issue ${DEMOTION_LABEL}: dry run, the cause is gone`);
     return 0;
   }
+  await editIssue(target, number, notice.body);
+  await comment(target, number, notice.comment);
+  context.log(`issue ${DEMOTION_LABEL}: #${String(number)} says that the cause is gone`);
   const act = { action: "notify" as const, subject: `#${String(number)}`, head: commit };
-  const told = await acting(actor, act, "says that the cause is gone", async () => {
-    await comment(target, number, notice.comment);
-    await editIssue(target, number, notice.body);
-    return { value: number, done: `commented on #${String(number)}` };
-  });
-  if (!("value" in told)) {
-    const problem = "refused" in told ? told.refused : told.unknown;
-    throw new FactoryFailure(logLine(`factory watch: ${problem}`));
+  const unrecorded = await tryRecord(actor, act, "done", "says that the cause is gone");
+  if (unrecorded === null) return 0;
+  context.error(logLine(`factory watch: ${unrecorded}`));
+  return 1;
+}
+
+/**
+ * Whether the checkout is a commit of the default branch: false when GitHub did not say. Then the watch
+ * still switches off, which only stops something, and does nothing else. Refuses a foreign one.
+ */
+async function standsOnDefault({ target, context }: Actor, commit: string): Promise<boolean> {
+  let on: boolean;
+  try {
+    on = await onDefaultBranch(target, commit);
+  } catch (error) {
+    context.error(logLine(`factory watch: the default branch was not read: ${failed(error)}`));
+    return false;
   }
-  context.log(`issue ${DEMOTION_LABEL}: #${String(number)} has a comment, the cause is gone`);
-  return told.unrecorded === null ? 0 : 1;
+  if (on) return true;
+  throw new FactoryFailure("factory watch: the checkout is not on the default branch");
 }
 
 /**
@@ -153,9 +165,7 @@ export async function runWatch(options: WatchOptions, context: FactoryContext): 
     return 0;
   }
   const commit = headCommit(context.cwd, context.env);
-  if (!(await onDefaultBranch(actor.target, commit))) {
-    throw new FactoryFailure("factory watch: the checkout is not on the default branch");
-  }
+  const known = await standsOnDefault(actor, commit);
   const read = readLevel(options.github, actor.target.repo, context);
   if (read.snapshot === null) {
     const { unread } = read.level;
@@ -171,11 +181,12 @@ export async function runWatch(options: WatchOptions, context: FactoryContext): 
   const verdict = levelAllowsMerge(policy, read.level, on);
   if (verdict.allowed) {
     context.log(logLine(`auto-merge may stay as it is: ${verdict.why}`));
-    return recovered(watch, verdict.why);
+    return known ? recovered(watch, verdict.why) : 1;
   }
   if (!policy.autoMerge.enabled && verdict.code !== "demoted") {
     context.log("autoMerge.enabled is false: nothing to switch off");
-    return 0;
+    return known ? 0 : 1;
   }
-  return switchOff(watch, verdict);
+  const code = await switchOff(watch, verdict);
+  return known ? code : 1;
 }

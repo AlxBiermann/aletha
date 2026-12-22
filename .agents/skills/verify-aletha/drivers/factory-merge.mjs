@@ -69,23 +69,20 @@ export default async function drive() {
     github.tip = head();
     github.pull(10).state = "CLOSED";
     await stub.run(cwd, {
-      label: "in native mode GitHub's auto-merge is armed while a rule waits",
+      label: "native mode is for ship: nothing is armed while a rule waits",
       args: [...MERGE, "--pr", "9"],
       exit: 0,
-      includes: ["merge #9: armed"],
+      includes: ["autoMerge.mode native is not used here", "wait #9: GitHub does not merge it now"],
     });
-    const armed = [...merged, "merge arm #9 intended", "merge arm #9 done"];
-    stub.expectDone(["merge #7 squash", "arm #9"], armed);
+    stub.expectDone(["merge #7 squash"], merged);
 
     writeFactorySnapshot(join(cwd, SNAPSHOT), now, { hoursOld: 72 });
     await stub.run(cwd, {
-      label: "with a snapshot of three days ago the level is unknown: what it armed is disarmed",
+      label: "with a snapshot of three days ago the level is unknown and nothing merges",
       args: MERGE,
       exit: 0,
-      includes: ["wait #9: the level was not evaluated", "more than two days ago", "; disarmed\n"],
+      includes: ["wait #9: the level was not evaluated", "more than two days ago"],
     });
-    const writes = ["merge #7 squash", "arm #9", "disarm #9"];
-    stub.expectDone(writes, [...armed, "merge disarm #9 done"]);
 
     writeFileSync(join(cwd, ".aletha/automations.json"), "{");
     await stub.run(cwd, {
@@ -101,7 +98,7 @@ export default async function drive() {
       exit: 1,
       includes: ["automations invalid: .aletha/automations.json"],
     });
-    stub.expectDone(writes, [...armed, "merge disarm #9 done"]);
+    stub.expectDone(["merge #7 squash"], merged);
   } finally {
     await stub.stop();
   }

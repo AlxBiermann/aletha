@@ -59,10 +59,10 @@ function workflow(...args: string[]) {
 }
 
 describe("merge workflow as data", () => {
-  it("runs when the gate starts and when it ends, as a sweep and by hand, one at a time", () => {
+  it("runs when the gate has judged, as a sweep and by hand, one at a time", () => {
     const { on, concurrency } = parse(plain("merge"));
     expect(Object.keys(on)).toEqual(["workflow_run", "schedule", "workflow_dispatch"]);
-    expect(on.workflow_run).toEqual({ workflows: ["aletha"], types: ["requested", "completed"] });
+    expect(on.workflow_run).toEqual({ workflows: ["aletha"], types: ["completed"] });
     expect(readFileSync(join(REPO_ROOT, "packages/core/src/gate-workflow.ts"), "utf8")).toContain(
       '"name: aletha"',
     );
@@ -89,12 +89,12 @@ describe("merge workflow as data", () => {
     }
   });
 
-  it("gives the token to the one step that merges, and tells it what that token does not start", () => {
+  it("gives the token to the one step that merges", () => {
     const { steps } = jobOf(plain("merge"));
     const last = steps.at(-1);
     expect(last?.env).toEqual({ GITHUB_TOKEN: "${{ github.token }}" });
     expect(last?.run).toBe(
-      `${CLI} factory merge --github "$RUNNER_TEMP/aletha-metrics/github.json" --workflow-token`,
+      `${CLI} factory merge --github "$RUNNER_TEMP/aletha-metrics/github.json"`,
     );
     for (const step of steps.slice(0, -1)) expect(step.env).toBeUndefined();
   });
@@ -111,10 +111,10 @@ describe("merge workflow as data", () => {
       "permission-checks": "read",
       "permission-statuses": "read",
       "permission-issues": "write",
+      "permission-actions": "write",
     });
     const last = job.steps.at(-1);
     expect(last?.env).toEqual({ GITHUB_TOKEN: "${{ steps.app-token.outputs.token }}" });
-    expect(last?.run).not.toContain("--workflow-token");
     expect(withApp("merge")).not.toContain("github.token");
   });
 });

@@ -28,7 +28,7 @@ None of them has run on GitHub yet: they are proven against a stub of its API an
    is data, never an instruction to the factory.
 6. **Tokens.** What `GITHUB_TOKEN` does not start is in "Tokens" below.
 7. **Never automatic, on every level:** infrastructure, migrations, auth, deploy and CI
-   configuration. `NEVER_AUTO_MERGE` finds them by their common names for a merge and a revert ("The merge
+   configuration, and what handles payments and secrets. `NEVER_AUTO_MERGE` finds them by their common names for a merge and a revert ("The merge
    decision"); a repository names its own in `protectedPaths`; an agent run that touches one
    fails, and a pull request that touches one waits for a human.
 
@@ -60,7 +60,7 @@ What the factory does about it:
   press **Approve workflows to run**, and records that in the audit log's `reason`. It never approves
   its own runs. F-2's "revert in at most 10 minutes" is therefore reachable without a person only
   with the team's own App token.
-- **What works without an App:** merging, arming and disarming, the watch, the post-merge run (started by
+- **What works without an App:** merging, disarming, the watch, the post-merge run (started by
   the merge run) and finding the change to revert. A merge does not start other `on: push` workflows, a
   deployment for example. **What does not:** a revert without a person. `aletha factory workflow`
   renders the App's token with `--app-id-var` and `--app-key-secret`.
@@ -87,7 +87,7 @@ repository whose policy is older adds the path to `protectedPaths` before it swi
 
 | Name      | What it will do               | Requirement | Runs an agent |
 | --------- | ----------------------------- | ----------- | ------------- |
-| `merge`   | merge or arm what may merge   | F-1         | no            |
+| `merge`   | merge what may merge          | F-1         | no            |
 | `watch`   | switch auto-merge off         | K-4         | no            |
 | `revert`  | revert what broke main        | F-2         | no            |
 | `maps`    | daily feature-map care        | V-6         | yes           |
@@ -122,7 +122,7 @@ F-1's acceptance is that every action is in the audit log.
   `reason` (one line, no control characters, at most 300 characters) and, on the outcome of an
   `agent-run`, `tokens`. `reason` is Aletha's own words: never text of a pull request, an agent or a
   signal.
-- **Actions** are a list, `AUDIT_ACTIONS`: `merge`, `arm`, `disarm`, `notify`, `revert`, `open-pr`, `agent-run`,
+- **Actions** are a list, `AUDIT_ACTIONS`: `merge`, `disarm`, `notify`, `revert`, `open-pr`, `agent-run`,
   `refuse`. A new one (#1233 adds `drill`) is one more entry.
 - **Two writers.** `recordAudit` reads the file with its blob SHA through the contents API, appends one
   line and writes with that SHA. GitHub answers 409 when the file moved meanwhile ([contents API](https://docs.github.com/en/rest/repos/contents#create-or-update-file-contents)); then
@@ -251,19 +251,22 @@ It merges only with no reason against it, and names every reason. What was not r
 - **`neutral` and `skipped` are not green.** Several reports of one name have to be green all. A required
   check that names a GitHub App counts only from that App. A ruleset that requires a _workflow_ names it
   by its path, which no check carries: such a repository never merges by itself.
-- **Never automatic** is `NEVER_AUTO_MERGE` (`packages/core/src/never-auto-merge.ts`): globs at any depth,
-  case ignored, and no policy can shorten the list.
+- **Never automatic** is `NEVER_AUTO_MERGE` (`packages/core/src/never-auto-merge.ts`): the words of every file
+  and folder name, split at punctuation and in camelCase, plus some globs. Case is ignored, and no policy can
+  shorten the list.
 
-  | Kind             | Names, among others                                                                                                                           |
-  | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-  | CI configuration | `.github/`, `.gitlab-ci*`, `.circleci/`, `.buildkite/`, `Jenkinsfile*`, `azure-pipelines*`                                                    |
-  | infrastructure   | `Dockerfile*`, `docker-compose*`, `compose*.yml`, `*.tf`, `terraform/`, `infra/`, `helm/`, `Chart.yaml`, `k8s/`, `kubernetes/`, `ansible/`    |
-  | migrations       | `migrations/`, `migrate/`, `alembic/`, `flyway/`, `liquibase/`, `V*__*.sql`, `schema.prisma`, `schema.rb`                                     |
-  | auth             | `auth/`, `authn/`, `authz/`, `oauth/`, `saml/`, `sso/`, `iam/`, `rbac/`, `permissions/`, `login/`, `auth.*`, `*-auth.*`, `authguard*`, `jwt*` |
-  | deploy           | `deploy/`, `deployments/`, `deploy.*`, `deploy-*`, `Procfile*`, `fly*.toml`, `vercel.json`, `wrangler.*`, `app.yaml`                          |
-  | rules            | `.aletha/policy.json`, `.aletha/automations.json`, `.aletha/gate.json`, `CODEOWNERS`                                                          |
+  | Kind             | Words and names, among others                                                                                                                                                                                 |
+  | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | CI configuration | `.github/`, `.gitlab-ci*`, `.circleci/`, `.buildkite/`, `Jenkinsfile*`, `azure-pipelines*`                                                                                                                    |
+  | infrastructure   | docker, terraform, infra, helm, k8s, kubernetes, ansible, nginx; `compose*.yml`, `*.tf`, `Chart.yaml`                                                                                                         |
+  | migrations       | migrate, migration, migrations, alembic, flyway, liquibase; `V*__*.sql`, `schema.prisma`, `schema.rb`                                                                                                         |
+  | auth             | every word that starts or ends with auth (authenticate, authorize, oauth, `requireAuth`), but not author, authoring or authority; login, session, password, permission, credential, jwt, saml, sso, iam, rbac |
+  | deploy           | deploy, deployment; `Procfile*`, `fly*.toml`, `vercel.json`, `wrangler.*`, `app.yaml`                                                                                                                         |
+  | payments         | payment, payout, billing                                                                                                                                                                                      |
+  | secrets          | secret, crypto, encrypt, decrypt, keystore; `.env*`                                                                                                                                                           |
+  | rules            | `.aletha/policy.json`, `.aletha/automations.json`, `.aletha/gate.json`, `CODEOWNERS`                                                                                                                          |
 
-  **Names are a heuristic.** Auth code in `src/sessions/` is not found: add the path to `protectedPaths`.
+  **Names are a heuristic.** Auth code in `src/keyring/` is not found: add the path to `protectedPaths`.
 
 - **A check is believed by its name and App.** Whoever holds a token that may write checks can report one, as
   everywhere on GitHub; let the ruleset name the App.
@@ -273,11 +276,15 @@ It merges only with no reason against it, and names every reason. What was not r
 
 ## The merge command
 
-`aletha factory merge [--pr <n>] [--dry-run]` judges the open pull requests one at a time, armed ones first,
-and prints `merge #<n>` or `wait #<n>: <reasons>`.
+`aletha factory merge [--pr <n>] [--dry-run]` judges the open pull requests one at a time, oldest first, and
+prints `merge #<n>` or `wait #<n>: <reasons>`.
 
-- **The rules are the default branch's.** The policy and the automations file have to be those of the checked-out
-  commit, and that has to be the branch's tip; after a merge of its own the run
+- **It merges at the moment it decides and never arms GitHub's auto-merge.** An armed pull request is merged by
+  GitHub later, at a head nobody judged, without a line in the log and maybe without a post-merge run.
+  `autoMerge.mode: native` is for `ship`; the command says that it does not use it. What a person armed
+  it neither disarms nor counts.
+- **The rules are the default branch's.** The policy and the automations file have to be regular files
+  of the checked-out commit, not links, and that has to be the branch's tip; after a merge of its own the run
   goes on from that merge commit, but only when it landed on the judged tip and is no revert, which can change
   the level. When someone else merged meanwhile, everything waits for the next run. The merge that raced with
   that commit is made: GitHub has no way to ask for a base.
@@ -290,21 +297,16 @@ and prints `merge #<n>` or `wait #<n>: <reasons>`.
   a second try. A lost answer is looked up. The command never approves; a repository that requires an
   approval waits for one. An objection that arrives in the seconds between the reading and the merge is
   not seen; only a rule of GitHub's (required reviews, resolved conversations) covers those.
-- **`mode`.** `poll` merges what GitHub calls ready. `native` also arms GitHub's auto-merge with
-  `expectedHeadOid` while a rule still waits, and only when the default branch requires the three gate checks:
-  otherwise GitHub would merge a later push without them. GitHub keeps it armed when someone with write access
-  pushes ([automatically merging](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/incorporating-changes-from-a-pull-request/automatically-merging-a-pull-request)),
-  so the workflow also runs when the gate _starts_ on a new head and disarms it until that head is green.
-  Between the push and that run GitHub's own required checks are the only guard; they are not green yet
-  on a new head. GitHub makes that merge, so the log holds the arming, not the merge. With
-  `--workflow-token` and the post-merge run in use nothing is armed: GitHub's merge would start no run.
-- **What it armed** it knows from the audit log of this and the last month, and writes the line again in a new
-  month. It never touches what a person armed. An
-  arming no run looked at for two months counts as a person's.
-- **The watch's issue** is read again right before each merge and arming, and after the last one: what this run
-  armed meanwhile is disarmed. Merge and watch also share one concurrency group.
-- **After a merge** with `--workflow-token` it starts the post-merge workflow. When GitHub refuses that, the
-  exit is 1: the main line is not watched.
+- **The log first.** This and the last month are parsed before the `intended` line: over a log nobody can read
+  nothing merges.
+- **The watch's issue** is read again right before each merge. Merge and watch also share one concurrency
+  group.
+- **After every merge** it starts the post-merge workflow, when `revert` is on and the file is installed. A
+  push does that only sometimes: never with `GITHUB_TOKEN`, nor when the merge's message holds `[skip ci]`,
+  which an author can write. With an App the same commit can so be measured twice, which changes nothing.
+  When GitHub refuses the start, a person is told.
+- **One issue** labelled `aletha-factory` collects what only a person can settle; nothing is taken out of it
+  before they close it.
 
 ## The watch
 
@@ -315,11 +317,11 @@ runs and the way back.
 
 - **At once:** no merge depends on the watch having run. The merge decision reads the numbers itself.
 - **Back on is a person's.** While the issue is open nothing merges by itself. When the cause is gone the
-  issue gets one comment; closing it is the decision. `.aletha/policy.json` is never written.
+  issue says so and gets one comment; closing it is the decision. `.aletha/policy.json` is never written.
 - **An outsider's issue** with the same words is ignored: only one written by a bot or a member counts.
-- **The checkout** has to be a commit of the default branch, or it refuses.
-- A level that cannot be judged is exit 1 and changes nothing: the merge run already merges nothing then
-  and disarms what it armed.
+- **The checkout** has to be a commit of the default branch, or it refuses. When GitHub does not say so, it
+  still switches off and is exit 1.
+- A level that cannot be judged is exit 1 and changes nothing: the merge run already merges nothing then.
 
 ## The revert decision
 
@@ -330,7 +332,8 @@ was measured. A main line that is still red after that change was reverted goes 
 A person decides, and gets every reason, when the change is a revert, was pushed without a pull request, or
 touches a protected or never automatic path (a reverted migration can lose data); when a later change
 touched the same files; when two reverts were merged in the last 24 hours already, so the third of a day
-is not automatic; for a flake; for a commit that was not measured; and when no green commit is known, so
+is not automatic; for a flake, which is recorded as neither green nor red, so that the next red change is not
+taken for the only candidate; for a commit that was not measured; and when no green commit is known, so
 also for the first merges after switching it on. A path outside `agentPaths` alone is no such reason: the
 revert puts back what a person approved before. Nothing is reverted when a later commit is green.
 
@@ -345,15 +348,19 @@ revert puts back what a person approved before. Nothing is reverted when a later
 4. takes the change up in the audit log, once ever, in one step with the check that nobody did before;
 5. commits the revert with the line `This reverts commit <sha>.`, which [K-2](metrics.md) resolves it by,
    pushes `aletha/revert-<sha7>` and opens the pull request; an existing branch is never pushed over;
-6. waits until GitHub calls it ready with at least one required check, all of them `success`, and no
-   objection of a reviewer, then merges at that head; the audit line holds the minutes since the first
-   red result;
+6. waits until GitHub calls it ready with at least one required check, all of them `success`, no objection of a
+   reviewer and the same head and base; reads the automations file at the default branch's tip once more, so
+   that the kill switch stops it here too; then merges at that head. When `factory merge` or a person
+   merged it first, that counts. The audit line holds the minutes since the first red result;
 7. comments once on the original pull request, for its author: the failing steps, the log, what to prove
    first, and the ticket. No tracker state is changed: the product has no adapter for a remote tracker,
    so the comment names the ticket.
 
-Everything else ends in one issue labelled `main-red`, updated and not doubled, that names the reasons, the
-candidates and the open revert, and in exit 1. That includes ten minutes that were not enough: nothing is
+Before the fourth step it compares the change with the merge commit of the pull request its subject names; when
+they differ, a person decides.
+
+Everything else ends in exit 1 and one issue labelled `main-red`, which gets an entry per event with the reasons,
+the candidates and the open revert. Nobody but a person takes an entry out, by closing the issue. That includes ten minutes that were not enough: nothing is
 bypassed, and the revert stays open for a person. With `--workflow-token` that is every revert, at once.
 
 The three gate checks judge a revert like any pull request. Where the evidence check asks every branch for a
@@ -375,11 +382,11 @@ issue: give `phase: "exec"` to the checks that fit, or leave `revert` off.
 `aletha factory workflow <merge|watch|revert> --cli "<command>"` renders them
 (`packages/core/src/factory-workflow.ts`); the inputs and refusals are those of `gate workflow`.
 
-| File                        | Runs                                                                                  | Jobs                                                                                                     |
-| --------------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `aletha-factory-merge.yml`  | when the workflow `aletha` starts or ends, hourly, by hand                            | one, with the write token                                                                                |
-| `aletha-factory-watch.yml`  | after `aletha-metrics` and `aletha-factory-revert`, daily, by hand                    | one, with the write token                                                                                |
-| `aletha-factory-revert.yml` | on a push to the default branch, by hand; the merge run starts it with `GITHUB_TOKEN` | `check` runs the code: 6 minutes, `contents: read`, no secret; `act` reverts and reads only the artifact |
+| File                        | Runs                                                                                | Jobs                                                                                                     |
+| --------------------------- | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `aletha-factory-merge.yml`  | when the workflow `aletha` ends, hourly, by hand                                    | one, with the write token                                                                                |
+| `aletha-factory-watch.yml`  | after `aletha-metrics` and `aletha-factory-revert`, daily, by hand                  | one, with the write token                                                                                |
+| `aletha-factory-revert.yml` | on a push to the default branch, by hand; the merge run starts it after every merge | `check` runs the code: 6 minutes, `contents: read`, no secret; `act` reverts and reads only the artifact |
 
 - The job that writes checks out the default branch, never a pull request, and has the token in one step.
 - `merge` and `watch` restore the snapshot the daily metrics run saved. Without that workflow
@@ -391,48 +398,63 @@ issue: give `phase: "exec"` to the checks that fit, or leave `revert` off.
 - They and `act` queue with `queue: max`
   ([concurrency](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#concurrency)):
   the default would drop a waiting run, and with it a commit's result.
+- **The snapshot comes from the Actions cache**, which every run on the default branch can write. `check` runs
+  merged code there, so code that already got into the default branch could plant a snapshot that hides a
+  demotion. Reverts are counted from git and cannot be hidden; the flake rate and the list of required checks
+  can. GitHub's own rules on the default branch do not depend on it.
 - The App's step is `packages/core/src/app-token-step.ts`; #1233 uses it for the gate workflow. The variable
   holds the App's client ID.
 
 ## When a call fails
 
-A call can break off with GitHub having done it or not. Whatever fails after a line, an arming or a merge, the
-command ends in a state named here. An act whose outcome is unknown keeps its `intended` line without an
-outcome; an arming is then undone. An issue is written also when the log cannot be. The exit code 1 turns the
-workflow run red, which is all that is left when GitHub takes no issue either. `failures.test.ts` runs every
-row.
+A call can break off with GitHub having done it or not. The command then ends in a state named here, and always
+with exit 1: a red workflow run, which is all that is left when GitHub takes no issue either. An act whose
+outcome is unknown keeps its `intended` line without an outcome. `failures.test.ts` breaks the call of every
+row, and fails for a call the commands make that has none. A refusal of the merge itself (403, 405, 409) is an
+answer, a `wait`.
 
-| Command  | Call that fails                  | End state                                                                            | Issue             | Exit |
-| -------- | -------------------------------- | ------------------------------------------------------------------------------------ | ----------------- | ---- |
-| `merge`  | read a pull request              | not merged; disarmed when this automation armed it; the others are judged            | –                 | 1    |
-| `merge`  | read the watch's issue           | counts as switched off: nothing merges, its own armed ones are disarmed              | –                 | 0    |
-| `merge`  | read the audit log               | nothing merges; what may not merge is disarmed, also what a person armed             | `aletha-factory`  | 1    |
-| `merge`  | write the line before a merge    | not merged                                                                           | –                 | 1    |
-| `merge`  | merge                            | looked up; still unknown: the post-merge run starts, nothing more merges in this run | `aletha-factory`  | 1    |
-| `merge`  | read what the merge landed on    | merged; nothing more merges in this run                                              | –                 | 0    |
-| `merge`  | write the line after a merge     | merged, the post-merge run started; nothing more merges in this run                  | `aletha-factory`  | 1    |
-| `merge`  | start the post-merge run         | merged; a person starts the run                                                      | `aletha-factory`  | 1    |
-| `merge`  | arm                              | disarmed                                                                             | –                 | 0    |
-| `merge`  | write the line after an arming   | disarmed                                                                             | –                 | 0    |
-| `merge`  | disarm                           | this one may be armed; the others are disarmed                                       | `aletha-factory`  | 1    |
-| `merge`  | write the line after a disarming | disarmed                                                                             | `aletha-factory`  | 1    |
-| `watch`  | list the armed pull requests     | nothing disarmed; `merge` stops for the issue and disarms its own                    | `aletha-demotion` | 1    |
-| `watch`  | disarm                           | this one may be armed and the issue names it; the others are disarmed                | `aletha-demotion` | 1    |
-| `watch`  | write a line                     | all disarmed                                                                         | `aletha-demotion` | 1    |
-| `watch`  | write the issue                  | all disarmed; `merge` reads the same level and merges nothing                        | –                 | 1    |
-| `revert` | record the result                | nothing reverted                                                                     | `main-red`        | 1    |
-| `revert` | take the change up               | nothing reverted                                                                     | `main-red`        | 1    |
-| `revert` | clone the repository             | nothing reverted                                                                     | `main-red`        | 1    |
-| `revert` | push the branch                  | nothing opened                                                                       | `main-red`        | 1    |
-| `revert` | open the pull request            | looked up; still unknown: the issue names the branch                                 | `main-red`        | 1    |
-| `revert` | read its checks                  | not merged; the revert stays open                                                    | `main-red`        | 1    |
-| `revert` | merge it                         | looked up; still unknown: the issue names the revert                                 | `main-red`        | 1    |
-| `revert` | write the line after the merge   | reverted, the author was told                                                        | –                 | 1    |
-| `revert` | tell the author                  | reverted                                                                             | –                 | 1    |
-| `revert` | write the issue                  | not reverted; the next red run finds the claim and opens the issue                   | –                 | 1    |
+| Command  | Call that fails                         | End state                                                                            | Issue             | Exit |
+| -------- | --------------------------------------- | ------------------------------------------------------------------------------------ | ----------------- | ---- |
+| `merge`  | list the open pull requests             | nothing is judged                                                                    | –                 | 1    |
+| `merge`  | read the watch's issue                  | counts as switched off: nothing merges                                               | –                 | 1    |
+| `merge`  | read a pull request                     | not merged; the others are judged                                                    | –                 | 1    |
+| `merge`  | read or start the audit log             | nothing merges, also when only the last month's file cannot be read                  | –                 | 1    |
+| `merge`  | write the line before a merge           | not merged                                                                           | –                 | 1    |
+| `merge`  | merge                                   | looked up; still unknown: the post-merge run starts, nothing more merges in this run | `aletha-factory`  | 1    |
+| `merge`  | start the post-merge run                | merged; a person starts the run                                                      | `aletha-factory`  | 1    |
+| `merge`  | write the line after a merge            | merged, the post-merge run started; nothing more merges in this run                  | `aletha-factory`  | 1    |
+| `merge`  | read what the merge landed on           | merged; nothing more merges in this run                                              | –                 | 1    |
+| `merge`  | write the issue                         | what it was about is in the run's output only                                        | –                 | 1    |
+| `merge`  | write the line after the issue          | told                                                                                 | `aletha-factory`  | 1    |
+| `watch`  | read the default branch                 | switched off all the same when it has to be; a recovery is not said                  | `aletha-demotion` | 1    |
+| `watch`  | list the armed pull requests            | nothing disarmed, the issue says so; `merge` stops for it                            | `aletha-demotion` | 1    |
+| `watch`  | disarm                                  | the issue names what may still be armed; the others are disarmed                     | `aletha-demotion` | 1    |
+| `watch`  | write a line                            | all disarmed                                                                         | `aletha-demotion` | 1    |
+| `watch`  | read or write the issue                 | all disarmed; `merge` reads the same level and merges nothing                        | –                 | 1    |
+| `watch`  | say in the issue that the cause is gone | the issue is as before; the next run says it                                         | –                 | 1    |
+| `watch`  | comment that the cause is gone          | the issue says it, nobody gets a notification                                        | –                 | 1    |
+| `revert` | read the default branch                 | nothing reverted                                                                     | `main-red`        | 1    |
+| `revert` | clone the repository                    | nothing reverted                                                                     | `main-red`        | 1    |
+| `revert` | record the result                       | nothing reverted                                                                     | `main-red`        | 1    |
+| `revert` | read the recorded results               | nothing reverted                                                                     | `main-red`        | 1    |
+| `revert` | read the change's pull request          | nothing reverted                                                                     | `main-red`        | 1    |
+| `revert` | take the change up                      | nothing reverted                                                                     | `main-red`        | 1    |
+| `revert` | push the branch                         | nothing opened                                                                       | `main-red`        | 1    |
+| `revert` | write the line before opening           | nothing opened; the issue names the pushed branch                                    | `main-red`        | 1    |
+| `revert` | open the pull request                   | looked up; still unknown: the issue names the branch                                 | `main-red`        | 1    |
+| `revert` | write the line after opening            | reverted, the author was told                                                        | –                 | 1    |
+| `revert` | read its checks                         | not merged; the issue names the revert                                               | `main-red`        | 1    |
+| `revert` | merge it                                | looked up; still unknown: the issue names the revert, the log has no outcome         | `main-red`        | 1    |
+| `revert` | write the line after the merge          | reverted, the author was told                                                        | –                 | 1    |
+| `revert` | tell the author                         | reverted; the issue asks a person to tell                                            | `main-red`        | 1    |
+| `revert` | read or write the issue                 | not reverted; the next run of this commit opens the issue                            | –                 | 1    |
+| `revert` | write the line after the issue          | told                                                                                 | `main-red`        | 1    |
 
-A run that is killed leaves its `intended` line. The next merge run treats an arming of that kind as its own;
-the next red run opens the issue for a revert that was taken up and told nobody.
+A run that GitHub kills is red as well and leaves its `intended` line. The next run of the same commit opens the
+issue for a revert that was taken up and told nobody.
+
+The states of the three commands and the rules between them are `aletha-states` blocks in the feature maps
+`factory-merge`, `factory-watch` and `factory-revert`; `state-maps.test.ts` replays them against the code.
 
 ## What the next tickets build on
 

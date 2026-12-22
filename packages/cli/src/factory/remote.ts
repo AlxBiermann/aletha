@@ -1,7 +1,6 @@
 // The calls to GitHub that the merge, the watch and the revert share (docs/architecture/factory.md).
 // Reads are retried by the client; everything that changes something is sent once.
 import {
-  ARM_MUTATION,
   DISARM_MUTATION,
   OPEN_PULLS_QUERY,
   PULL_QUERY,
@@ -83,7 +82,7 @@ export async function changedFiles(
   return (await api.get(url, (json) => parseChangedFiles(json, pull.changedFiles))).value;
 }
 
-/** Sends a mutation once: the client would retry a query. An error in the answer is a refusal. */
+/** Sends a mutation once: the client would retry a query. */
 async function mutate(
   { api, graphql }: AuditTarget,
   query: string,
@@ -91,8 +90,10 @@ async function mutate(
 ): Promise<void> {
   const answer = await api.post(graphql, { query, variables: input }, (json) => json);
   const problem = graphqlError(answer);
-  // GraphQL refuses with 200; 422 is what its REST calls answer for the same.
-  if (problem !== null) throw new GithubFailure([`factory: GitHub: ${problem.message}`], 422);
+  if (problem === null) return;
+  // GraphQL refuses with 200; 422 is what its REST calls answer for the same. Without a refusal, a
+  // timeout for example, it may have run: no answer.
+  throw new GithubFailure([`factory: GitHub: ${problem.message}`], problem.refused ? 422 : null);
 }
 
 /** GitHub's complete no; anything else leaves open what it did. */
@@ -123,12 +124,7 @@ export async function onDefaultBranch({ api, path }: AuditTarget, commit: string
 
 type Method = Policy["autoMerge"]["method"];
 
-/** Arms GitHub's auto-merge for exactly `pull.head`. */
-export function arm(target: AuditTarget, pull: PullState, method: Method): Promise<void> {
-  const { id, head } = pull;
-  return mutate(target, ARM_MUTATION, { id, head, method: method.toUpperCase() });
-}
-
+/** Switches GitHub's auto-merge of one pull request off. */
 export function disarm(target: AuditTarget, id: string): Promise<void> {
   return mutate(target, DISARM_MUTATION, { id });
 }

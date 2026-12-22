@@ -196,11 +196,11 @@ export class GithubStub {
   }
 
   #operation(query: string): string {
-    return /(enable|disable)PullRequestAutoMerge/.exec(query)?.[1] ?? "query";
+    return query.includes("disablePullRequestAutoMerge") ? "disable" : "query";
   }
 
   #graphql(name: string, variables: Readonly<Record<string, unknown>>): StubAnswer {
-    if (name !== "query") return this.#arm(name === "enable", variables);
+    if (name === "disable") return this.#disarm(variables);
     const { number } = variables;
     if (typeof number !== "number") {
       const open = [...this.pulls.values()].filter(({ state }) => state === "OPEN");
@@ -211,11 +211,10 @@ export class GithubStub {
     return ok({ data: { repository: { defaultBranchRef, pullRequest } } });
   }
 
-  #arm(on: boolean, { id, head }: Readonly<Record<string, unknown>>): StubAnswer {
+  #disarm({ id }: Readonly<Record<string, unknown>>): StubAnswer {
     const pull = this.pull(Number(String(id).slice(3)));
-    if (on && head !== pull.head) return ok({ errors: [{ message: "Head oid does not match" }] });
-    pull.armed = on;
-    this.writes.push(`${on ? "arm" : "disarm"} #${String(pull.number)}`);
+    pull.armed = false;
+    this.writes.push(`disarm #${String(pull.number)}`);
     return ok({ data: {} });
   }
 

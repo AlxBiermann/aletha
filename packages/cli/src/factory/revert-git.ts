@@ -58,13 +58,18 @@ function originOf({ cwd, env }: Pick<FactoryContext, "cwd" | "env">, repo: strin
 function prepare(dir: string, context: Pick<FactoryContext, "cwd" | "env">, remote: Remote): Bench {
   const url = originOf(context, remote.repo);
   const env = gitEnvironment(url, remote.token, context.env);
-  const tracking = `refs/remotes/origin/${remote.branch}`;
   gitOut(["clone", "-q", "--shared", "--no-checkout", "--no-tags", context.cwd, dir], dir, env);
   gitOut(["remote", "set-url", "origin", url], dir, env);
-  const refspec = `+refs/heads/${remote.branch}:${tracking}`;
+  return { dir, env, tip: checkoutTip({ dir, env }, remote.branch) };
+}
+
+/** Fetches the remote's `branch` and checks its tip out; the tip. */
+export function checkoutTip({ dir, env }: Omit<Bench, "tip">, branch: string): string {
+  const tracking = `refs/remotes/origin/${branch}`;
+  const refspec = `+refs/heads/${branch}:${tracking}`;
   gitOut(["fetch", "-q", "--no-tags", "origin", refspec], dir, env);
   gitOut(["checkout", "-q", "--detach", tracking], dir, env);
-  return { dir, env, tip: gitOut(["rev-parse", "HEAD"], dir, env).trim() };
+  return gitOut(["rev-parse", "HEAD"], dir, env).trim();
 }
 
 /** Runs `work` in a fresh clone, which is removed afterwards. */

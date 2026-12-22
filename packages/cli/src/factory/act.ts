@@ -1,5 +1,7 @@
 // Acting with the audit log around it: the `intended` line before, the outcome after
 // (docs/architecture/factory.md, "The audit log").
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { AUTOMATIONS_PATH, AuditLogError, printable } from "@aletha/core";
 import type { AuditEntry, OpenPull } from "@aletha/core";
 import { GithubFailure, RateLimited } from "../github/index.ts";
@@ -24,9 +26,22 @@ export interface Actor {
 
 export type Act = Pick<AuditEntry, "action" | "subject" | "head">;
 
-/** Refuses rules nobody merged: a policy or automations file that is not the checked-out commit's. */
-function requireCommittedRules({ cwd, env }: FactoryContext): void {
+/**
+ * Refuses rules nobody merged: a policy or automations file that differs from the checked-out commit's,
+ * or that is no regular file there. A link's target is an ordinary file, which any change may rewrite.
+ */
+export function requireCommittedRules({ cwd, env }: Pick<FactoryContext, "cwd" | "env">): void {
   const files = [DEFAULT_POLICY_PATH, AUTOMATIONS_PATH];
+  const listed = gitOut(["ls-tree", "HEAD", "--", ...files], cwd, env).split("\n");
+  for (const file of files) {
+    const entry = listed.find((line) => line.endsWith(`\t${file}`));
+    const missing =
+      entry === undefined && (file === DEFAULT_POLICY_PATH || existsSync(join(cwd, file)));
+    if (!missing && (entry === undefined || entry.startsWith("100"))) continue;
+    throw new FactoryFailure(
+      `factory: ${file} is no regular file of the checked-out commit; only merged rules count`,
+    );
+  }
   const status = ["status", "--porcelain", "--untracked-files=all", "--ignored", "--", ...files];
   if (gitOut(status, cwd, env) === "") return;
   throw new FactoryFailure(
@@ -129,7 +144,7 @@ export interface Disarmed {
 
 /**
  * Switches off the auto-merge of every one of `pulls`, and only then writes the lines: neither a
- * refusal nor a log that cannot be written keeps another one armed that nobody allows any more.
+ * refusal nor a log that cannot be written keeps another one armed.
  */
 export async function disarmAll(
   actor: Actor,
@@ -175,7 +190,9 @@ export async function acting<T>(
   why: string,
   run: () => Promise<{ readonly value: T; readonly done: string }>,
 ): Promise<Acted<T>> {
-  await record(actor, act, "intended", why);
+  const intended = entryOf(actor, act, { outcome: "intended", reason: why });
+  // Chosen on the log's lines, which are parsed for it: a log nobody can read takes no new act.
+  await recordAudit(actor.target, intended, () => intended);
   let ended: Awaited<ReturnType<typeof run>>;
   try {
     ended = await run();

@@ -141,19 +141,11 @@ const snapshotOption = (command: Command) =>
     GITHUB_SNAPSHOT_PATH,
   );
 
-const workflowTokenOption = (command: Command) =>
-  command.option(
-    "--workflow-token",
-    "the token is GITHUB_TOKEN of a workflow, whose merges and pull requests start no workflow",
-  );
-
 function mergeCommands(): Command[] {
-  const merge = workflowTokenOption(
-    snapshotOption(
-      actingCommand(
-        "merge",
-        "merge the open pull requests that may merge without a person, or arm GitHub's auto-merge, one line each",
-      ),
+  const merge = snapshotOption(
+    actingCommand(
+      "merge",
+      "merge the open pull requests that may merge without a person, one line each",
     ),
   )
     .option("--pr <n>", "judge this pull request only", wholeArg("the number of a pull request"))
@@ -179,12 +171,14 @@ function mainLineCommands(): Command[] {
       wholeArg("a whole number of seconds"),
     )
     .action((options: SmokeOptions) => act((context) => runSmoke(options, context)));
-  const revert = workflowTokenOption(
-    actingCommand(
-      "revert",
-      "revert the change that turned the main line red through a pull request, or tell a person; exit 1 when a person has to look",
-    ),
+  const revert = actingCommand(
+    "revert",
+    "revert the change that turned the main line red through a pull request, or tell a person; exit 1 when a person has to look",
   )
+    .option(
+      "--workflow-token",
+      "the token is GITHUB_TOKEN of a workflow, whose pull requests start no checks by themselves",
+    )
     .requiredOption("--commit <sha>", "the commit of the main line that was measured", commitArg)
     .requiredOption("--results <file>", "the result file of factory smoke; it may be missing")
     .action((options: RevertOptions) => act((context) => runRevert(options, context)));

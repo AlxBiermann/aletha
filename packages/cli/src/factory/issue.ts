@@ -40,8 +40,11 @@ export async function findIssue(
   return { number: own.number, body: own.body };
 }
 
-export async function editIssue(target: AuditTarget, number: number, body: string): Promise<void> {
-  const { api, path } = target;
+export async function editIssue(
+  { api, path }: Pick<AuditTarget, "api" | "path">,
+  number: number,
+  body: string,
+): Promise<void> {
   await api.patch(api.url(`${path}/issues/${String(number)}`), { body }, () => true);
 }
 
@@ -71,7 +74,8 @@ export async function commentOnce(
 export interface Notice {
   readonly label: string;
   readonly title: string;
-  readonly body: string;
+  /** The whole text, or what makes it from the open issue's, so that nothing unsettled gets lost. */
+  readonly body: string | ((open: string | null) => string);
   readonly isOwn: (body: string) => boolean;
   /** The commit the notice is about. */
   readonly commit: string;
@@ -83,14 +87,14 @@ interface Told {
   readonly unrecorded: string | null;
 }
 
-async function write(target: AuditTarget, open: OwnIssue | null, notice: Notice): Promise<number> {
-  const { label, title, body } = notice;
-  if (open !== null) {
-    await editIssue(target, open.number, body);
-    return open.number;
-  }
-  const { api, path } = target;
-  return api.post(api.url(`${path}/issues`), { title, body, labels: [label] }, parseNumber);
+async function write(
+  { api, path }: Pick<AuditTarget, "api" | "path">,
+  open: OwnIssue | null,
+  issue: { readonly title: string; readonly body: string; readonly labels: readonly string[] },
+): Promise<number> {
+  if (open === null) return api.post(api.url(`${path}/issues`), issue, parseNumber);
+  await editIssue({ api, path }, open.number, issue.body);
+  return open.number;
 }
 
 /**
@@ -101,8 +105,9 @@ async function write(target: AuditTarget, open: OwnIssue | null, notice: Notice)
 export async function notify(actor: Actor, notice: Notice): Promise<Told> {
   const { label, isOwn, commit } = notice;
   const open = await findIssue(actor.target, label, isOwn);
-  if (open?.body === notice.body) return { number: open.number, unrecorded: null };
-  const number = await write(actor.target, open, notice);
+  const body = typeof notice.body === "string" ? notice.body : notice.body(open?.body ?? null);
+  if (open?.body === body) return { number: open.number, unrecorded: null };
+  const number = await write(actor.target, open, { title: notice.title, body, labels: [label] });
   const act = { action: "notify" as const, subject: `#${String(number)}`, head: commit };
   const unrecorded = await tryRecord(actor, act, "done", `tells a person, labelled ${label}`);
   return { number, unrecorded };

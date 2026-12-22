@@ -97,6 +97,16 @@ describe("reverts one change", () => {
     expect(run.git(run.cwd, "ls-tree", "--name-only", "origin/main", "src/side.ts")).toBe("");
   });
 
+  it("without the words in its subject that would keep the checks from running", async () => {
+    const run = mainLine();
+    run.github.statuses.set(run.commit, [{ context: "aletha/main-line", state: "success" }]);
+    const commit = run.land("Tidy [skip ci] (#31)", { "src/part-2.ts": "broken\n" });
+    run.github.add(stubPull(31, { state: "MERGED", mergeCommit: commit }));
+    measured(run, commit);
+    expect(await revert(run, { commit })).toBe(0);
+    expect(run.github.pull(901).title).toBe('Revert "Tidy (skip ci) (#31)"');
+  });
+
   it("in a dry run only in words", async () => {
     const run = mainLine();
     measured(run, run.commit);
@@ -104,6 +114,87 @@ describe("reverts one change", () => {
     expect(run.out).toEqual([`dry run: would revert ${run.commit} (#30)`]);
     expect([run.github.writes, run.github.log()]).toEqual([[], []]);
     expect(run.git(run.remote, "branch", "--list", "aletha/*")).toBe("");
+  });
+});
+
+describe("somebody else on the revert", () => {
+  /** The revert's pull request waits; `then` happens during the second look at it. */
+  function waiting(then: (run: MainLine) => void, change = {}): MainLine {
+    const run = mainLine();
+    measured(run, run.commit);
+    const { github } = run;
+    github.faults.set("POST pulls", () => {
+      const waits = { mergeState: "BLOCKED", checks: [], ...change };
+      github.add(stubPull(77, { headRef: branch(run), ...waits }));
+      return { status: 201, json: { number: 77 } };
+    });
+    const { wait } = run.context;
+    let looks = 0;
+    run.context.wait = (ms) => {
+      looks += 1;
+      if (looks === 1) then(run);
+      return wait(ms);
+    };
+    return run;
+  }
+  function mergedBySomebody({ github, commit }: MainLine): void {
+    const pull = github.pull(77);
+    github.tip = github.onMerge(pull, "Revert (#77)", `This reverts commit ${commit}.`);
+    Object.assign(pull, { state: "MERGED", mergeCommit: github.tip });
+  }
+
+  it("merged it while it waited: that is the revert, recorded and handed back", async () => {
+    const run = waiting(mergedBySomebody);
+    expect(await revert(run)).toBe(0);
+    expect(run.github.issues).toEqual([]);
+    expect(run.github.log().at(-1)).toBe(`revert revert ${run.commit} done`);
+    expect(run.github.comments.get(30)?.[0]).toContain("reverted by #77");
+  });
+
+  it("merged it a moment before: GitHub's 405 is looked at again", async () => {
+    const run = mainLine();
+    measured(run, run.commit);
+    run.github.faults.set("PUT pulls/901/merge", () => {
+      const pull = run.github.pull(901);
+      run.github.tip = run.github.onMerge(pull, "Revert (#901)", "x");
+      Object.assign(pull, { state: "MERGED", mergeCommit: run.github.tip });
+      return { status: 405, json: { message: "Pull Request is not mergeable" } };
+    });
+    expect(await revert(run)).toBe(0);
+    expect(run.github.issues).toEqual([]);
+  });
+
+  it.each<[string, (run: MainLine) => void, string]>([
+    [
+      "pulled the kill switch",
+      (run) => {
+        const paused = { ...factoryRepo.factoryAutomations, paused: true };
+        run.land("Pause (#50)", { ".aletha/automations.json": JSON.stringify(paused) });
+        Object.assign(run.github.pull(77), { mergeState: "CLEAN", checks: greenChecks() });
+      },
+      "revert was switched off while",
+    ],
+    [
+      "changed its base",
+      ({ github }) => {
+        const ready = { mergeState: "CLEAN", checks: greenChecks() };
+        Object.assign(github.pull(77), { base: "release", ...ready });
+      },
+      "someone changed the base of the revert",
+    ],
+    [
+      "closed it",
+      ({ github }) => {
+        github.pull(77).state = "CLOSED";
+      },
+      "someone closed the revert",
+    ],
+  ])("%s: it is not merged, and a person decides", async (_name, then, why) => {
+    const run = waiting(then);
+    expect(await revert(run)).toBe(1);
+    expect(run.github.writes.filter((write) => write.startsWith("merge"))).toEqual([]);
+    expect(run.github.issues[0]?.body).toContain(why);
+    expect(run.github.issues[0]?.body).toContain("look at the revert #77");
   });
 });
 
@@ -204,7 +295,7 @@ describe("hands over", () => {
     const before = [...run.github.writes];
     expect(await revert(run)).toBe(1);
     expect(run.github.writes).toEqual(before);
-    expect(run.err.at(-2)).toContain(`look at the pull request from ${branch(run)} and merge or`);
+    expect(run.err.at(-2)).toContain(`look for the pull request from ${branch(run)} and merge`);
     // Whoever closed the issue too early, or a run that was cut off: the next one opens it again.
     run.github.issues.splice(0);
     expect(await revert(run)).toBe(1);
@@ -225,7 +316,7 @@ describe("hands over", () => {
     for (const run of [migration, flaky, cut]) {
       expect(run.git(run.remote, "branch", "--list", "aletha/*")).toBe("");
     }
-    expect(flaky.github.statuses.get(flaky.commit)?.[0]?.state).toBe("success");
+    expect(flaky.github.statuses.get(flaky.commit)?.[0]?.state).toBe("error");
     expect(cut.github.statuses.get(cut.commit)?.[0]?.state).toBe("error");
   });
 
@@ -250,6 +341,49 @@ describe("hands over", () => {
       expect(await revert(run, { commit })).toBe(1);
       expect(run.github.issues[0]?.body).toContain("the main line is still red after");
     }
+  });
+
+  it("the change after a flake: either can be the cause", async () => {
+    const run = mainLine();
+    measured(run, run.commit, ["fail", "pass"]);
+    expect(await revert(run)).toBe(1);
+    const commit = run.land("Innocent (#31)", { "src/part-2.ts": "export const part = 22;\n" });
+    run.github.add(stubPull(31, { state: "MERGED", mergeCommit: commit }));
+    measured(run, commit);
+    expect(await handedOver(run, { commit })).toContain(`- #30 ${run.commit}\n- #31 ${commit}\n`);
+  });
+
+  it("the next event without losing the one before: the open revert stays in the issue", async () => {
+    const run = mainLine();
+    measured(run, run.commit);
+    run.github.faults.set("PUT pulls/901/merge", () => ({ status: 405, json: { message: "no" } }));
+    expect(await handedOver(run)).toContain("look at the revert #901");
+    const later = run.land("Other (#31)", { "src/part-2.ts": "export const part = 22;\n" });
+    measured(run, later, ["unmeasured"]);
+    const body = await handedOver(run, { commit: later });
+    expect(body).toContain("look at the revert #901");
+    expect(body).toContain(`- #30 ${run.commit}`);
+    expect(body).toContain(`The main line needs a person at ${later}`);
+  });
+
+  it("a subject that names a pull request the change did not come from", async () => {
+    const run = mainLine();
+    run.github.statuses.set(run.commit, [{ context: "aletha/main-line", state: "success" }]);
+    const commit = run.land("Tidy up (#5)", { "src/part-2.ts": "broken\n" });
+    run.github.add(stubPull(5, { state: "MERGED", mergeCommit: "e".repeat(40) }));
+    measured(run, commit);
+    expect(await handedOver(run, { commit })).toContain("its subject names #5, which was not");
+    expect(run.github.comments.size).toBe(0);
+  });
+
+  it("a merge nobody knows about, without an outcome in the log", async () => {
+    const run = mainLine();
+    measured(run, run.commit);
+    run.github.faults.set("PUT pulls/901/merge", () => null);
+    expect(await handedOver(run)).toContain("whether the revert was merged is not known");
+    expect(run.github.log().filter((line) => line.includes("revert revert"))).toEqual([
+      `revert revert ${run.commit} intended`,
+    ]);
   });
 
   it("only by the default branch's own rules: off there is off, whatever is checked out", async () => {
