@@ -41,6 +41,7 @@ const COPIED = [
   "tools/promote.mjs",
   "tools/promote-parse.mjs",
   "tools/promote-code.mjs",
+  "tools/promote-lagging.mjs",
   BUNDLE,
   POLICY_FILE,
 ];
