@@ -239,3 +239,4 @@ the output must name `HTTPS_PROXY` without its password.
   120 s and fails the drive with `playwright cli list: killed (SIGKILL) after 120 s`; on
   2026-11-26 one hung 15 minutes at load 14 to 22 (#505). The driver's other `spawnSync` calls
   have no deadline.
+- `aletha factory run` gives an agent the environment of a run (`runEnvironment`, exported by the module's `index.ts` since #1228): a variable added to that list reaches agents, too.

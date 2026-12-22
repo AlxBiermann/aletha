@@ -1,0 +1,121 @@
+{
+  "schema": 1,
+  "issue": 1228,
+  "reviewer": "omp task Review1228",
+  "changedHash": "32b6c8ec978581db0025d4f5b90678097aa3776aedf8f7823862c1677cb53986",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/cli/src/factory/run-agent.ts",
+      "line": 271,
+      "summary": "An exception while the agent runs (reproduced: a session file too long to read) removes the worktree but leaves the agent's process group running without budget or timeout; call groups.killAll() first in the finally and read an unreadable session file as unknown.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/factory/config.ts",
+      "line": 169,
+      "summary": "gitRun honours refs/replace, so an agent that runs git replace hides a protected-path change and the run passes; set GIT_NO_REPLACE_OBJECTS=1 as the other git readers do and add a rejecting case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/factory/run.ts",
+      "line": 101,
+      "summary": "An unsettled intended line of run local starts any number of runs on later days outside their budget, and an older open line at another head blocks a valid admission; match on head, make an admission single-use and refuse a local line of another UTC day.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/factory/audit.ts",
+      "line": 151,
+      "summary": "A 2xx or 5xx answer to the PUT whose body breaks off is thrown instead of settled by the next read, so admit fails although its line is in the log; treat every failure after sending as unknown except a rate limit or a complete 4xx.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/factory/run.ts",
+      "line": 34,
+      "summary": "factory run starts with GH_ENTERPRISE_TOKEN, ACTIONS_ID_TOKEN_REQUEST_TOKEN or signal tokens set, with core.sshCommand (the ssh-key of actions/checkout) or with a token in a remote URL; refuse each with a rejecting case and correct factory.md line 181.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/factory/check.ts",
+      "line": 18,
+      "summary": "factory check with an absolute path to an invalid file or with a mistyped path prints that every automation is off and exits 0; resolve the path and refuse a missing file that was named explicitly.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/factory/run.ts",
+      "line": 122,
+      "summary": "A missing folder of --result crashes with a stack trace after the agent spent its tokens and loses the result, and one of --log crashes too; check both before the start.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/factory/audit.ts",
+      "line": 175,
+      "summary": "admit reads only the current month's file, so a run started on the last day of a month and settled on the first counts on the first, unlike factory budget and factory.md; read the previous month too or ignore outcomes without a start.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/factory/audit.ts",
+      "line": 180,
+      "summary": "A 409 from branch protection is retried six times and reported as other writers coming first; include GitHub's last message in the refusal.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/factory/audit.ts",
+      "line": 61,
+      "summary": "Re-reads follow each other without a wait and GETs are not retried, so with more than six simultaneous writers the rest fail and a failed settle costs a whole run's budget; pass wait to the client and add a short random wait.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/factory/run-agent.ts",
+      "line": 103,
+      "summary": "The agent's output goes to the --log file without a size limit and may contain the agent's key, which the docs do not mention; cap the file and document that it must not be uploaded unredacted.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/factory.md",
+      "line": 140,
+      "summary": "A push to aletha/audit starts no workflow because GitHub uses the workflow files of the pushed commit and the branch has none; describe [skip ci] as a precaution.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "fixtures/factory/agent/agent.mjs",
+      "line": null,
+      "summary": "The greedy-hang stub reports its tokens before it writes its process ids, so the runner can kill it first and the test in P7 times out (2 of 7 runs); start hang() before useTokens and re-check the pid file after the watcher is installed.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/features/factory-run.md",
+      "line": 4,
+      "summary": "One covers entry here and one in factory-check.md line 5 is indented by four spaces instead of two; restore the indentation.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/factory/run.ts",
+      "line": 97,
+      "summary": "Any failed update-ref is reported as an admission already used; print git's error when the ref does not exist.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/factory/run-agent.ts",
+      "line": 88,
+      "summary": "A proxy variable with credentials is withheld from the agent without a message; print withheldProxyLine as aletha verify does.",
+      "resolution": "wontfix: only a message is missing, the variable is rightly withheld; the reviewer calls it optional, and it is named under Risks and deviations in summary.md"
+    }
+  ]
+}

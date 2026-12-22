@@ -235,6 +235,14 @@ describe("initialPolicy", () => {
     expect(protectedFiles(free, policy.protectedPaths)).toEqual([]);
   });
 
+  it("protects automations.json, which switches the factory on, and no other file of that name", () => {
+    const steering = [".aletha/automations.json", ".ALETHA/Automations.json"];
+    expect(protectedFiles(steering, policy.protectedPaths).map(({ file }) => file)).toEqual(
+      steering,
+    );
+    expect(protectedFiles(["src/automations.json"], policy.protectedPaths)).toEqual([]);
+  });
+
   it("leaves source and test-runner config of those languages to the agent", () => {
     const free = [
       "src/main/java/App.java",

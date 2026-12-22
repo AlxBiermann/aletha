@@ -6,6 +6,10 @@ import { recordSessions } from "./record.ts";
 export { bindAdvisoryUsage } from "./record.ts";
 export type { AdvisoryBinding } from "./record.ts";
 export type { AdvisoryCall, StageOutcome } from "./advisory.ts";
+// What the factory's meter reads while an agent runs: the session files of its work tree.
+export { findSessions } from "./sessions.ts";
+export type { SessionFile } from "./sessions.ts";
+export { findSubagentSessions } from "./subagents.ts";
 
 /** `--since` as a date-time; refused when `Date` cannot read it. */
 function sinceArg(value: string): Date {

@@ -5,6 +5,7 @@ import packageJson from "../package.json" with { type: "json" };
 import { correctCommand } from "./correct/index.ts";
 import { decideCommand, invocation } from "./decide/index.ts";
 import { evidenceCommand } from "./evidence/index.ts";
+import { factoryCommand } from "./factory/index.ts";
 import { gateCommand } from "./gate/index.ts";
 import { hookCommand } from "./hook/index.ts";
 import { initCommand, updateCommand } from "./init/index.ts";
@@ -38,6 +39,7 @@ export function createProgram(): Command {
     .addCommand(decideCommand())
     .addCommand(driveCommand())
     .addCommand(evidenceCommand(invocation))
+    .addCommand(factoryCommand())
     .addCommand(gateCommand())
     .addCommand(hookCommand())
     .addCommand(initCommand())
