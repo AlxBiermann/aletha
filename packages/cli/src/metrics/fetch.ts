@@ -32,6 +32,7 @@ import {
   GithubFailure,
   RateLimited,
   TransientFailure,
+  callBudget,
   pause,
   planSnapshotFetch,
   writeSnapshotFile,
@@ -110,14 +111,6 @@ class RateLimitStop extends MetricsFailure {}
 
 /** Whether GitHub stopped the calls, and not the caller's own `--max-calls`. */
 const isGithubLimit = (limit: RateLimited) => !(limit instanceof CallBudgetSpent);
-
-/** `--max-calls` as a whole number from 1 on; null when it is not given. */
-function callBudget(value: string | undefined): number | null {
-  if (value === undefined) return null;
-  const number = /^\d+$/.test(value) ? Number(value) : Number.NaN;
-  if (Number.isSafeInteger(number) && number >= 1) return number;
-  return refuse(`--max-calls must be a whole number from 1 on, got ${JSON.stringify(value)}`);
-}
 
 /** The merged PRs, page by page, until a page ends before `since`. */
 async function fetchPulls(api: GithubApi, plan: Plan): Promise<SnapshotPull[]> {
@@ -456,7 +449,7 @@ async function fetchLines(
   context: FetchContext,
   seen: (token: string) => void,
 ): Promise<string[]> {
-  const maxCalls = callBudget(options.maxCalls);
+  const maxCalls = callBudget(CALLER, options.maxCalls);
   const plan = planSnapshotFetch(CALLER, GITHUB_SNAPSHOT_PATH, options, context);
   seen(plan.token);
   const api = new GithubApi({

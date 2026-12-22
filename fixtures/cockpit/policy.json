@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "board": { "repo": "acme/widgets" },
+  "branchPrefix": "agent/",
+  "wip": { "maxInProgress": 3 },
+  "codeOwner": "acme-owner",
+  "protectedPaths": [".aletha/policy.json", "**/migrations/**"],
+  "agentPaths": ["src/**", "docs/**", ".aletha/evidence/**"],
+  "autoMerge": {
+    "enabled": true,
+    "mode": "native",
+    "method": "squash",
+    "override": {
+      "grantedBy": "acme-owner",
+      "grantedAt": "2026-11-01",
+      "reason": "Fixture: green pull requests on agent paths merge by themselves."
+    }
+  }
+}
