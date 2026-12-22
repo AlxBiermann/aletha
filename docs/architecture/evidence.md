@@ -232,8 +232,7 @@
   retention; it is found by marker and author and updated in place on every run, created only
   when there is a page, so a PR without media never gets one; with no page an existing comment
   is edited to say that `gate-exec` uploaded none for that head. A comment, not the PR body:
-  `gate.yml` runs on `edited`, so a body edit would restart `gate` and `gate-exec`, whose new
-  artifact would need another edit. **Clicks:** GitHub serves an unzipped artifact itself
+  `ship` writes the body and would drop the link at its next edit. **Clicks:** GitHub serves an unzipped artifact itself
   ([changelog 2026-02-26](https://github.blog/changelog/2026-02-26-github-actions-now-supports-uploading-and-downloading-non-zipped-artifacts)),
   so the comment's link should open the page and the browser's player plays the video (two
   clicks); not yet measured: no PR with media has run in CI since #241 (Actions ran no job from

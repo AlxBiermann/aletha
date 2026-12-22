@@ -145,6 +145,21 @@ function reviewSection({ reviewer, verdict, findings }: ReviewRecord): string {
   ].join("\n");
 }
 
+// Any white space counts, a line break or a folded trailer too: GitHub does not say what it reads.
+const SKIP_BRACKETED = /\[(?:skip\s+ci|ci\s+skip|no\s+ci|skip\s+actions|actions\s+skip)\]/gi;
+const SKIP_TRAILER = /\b(skip-checks)\s*:(\s*true)\b/gi;
+
+/**
+ * `text` with GitHub's skip instructions readable but inert (`[skip-ci]`, `skip-checks= true`). A
+ * squash commit can take the pull request's title and body as its message, and GitHub starts no
+ * workflow for a commit that holds one: a quoted instruction would silence the base branch's CI.
+ * https://docs.github.com/en/actions/how-tos/manage-workflow-runs/skip-workflow-runs
+ */
+function withoutSkips(text: string): string {
+  const hyphened = text.replace(SKIP_BRACKETED, (form) => form.replace(/\s+/, "-"));
+  return hyphened.replace(SKIP_TRAILER, "$1=$2");
+}
+
 /** The table and verification scope always survive. Remove whole transcripts, last first. */
 export function renderTaskPr(input: Description): { title: string; body: string } {
   const { goal, criteria, type } = taskSections(input.body);
@@ -165,7 +180,7 @@ export function renderTaskPr(input: Description): { title: string; body: string 
   const end = `</details>\n\nProofs were re-run in the author's work tree with \`aletha task done\` on ${input.verifiedAt}, not on a clean checkout.`;
   const tail = input.review ? `${end}\n\n${reviewSection(input.review)}` : end;
   const body = capped(start, tail, transcripts, input.runs);
-  return { title, body };
+  return { title: withoutSkips(title), body: withoutSkips(body) };
 }
 
 function capped(

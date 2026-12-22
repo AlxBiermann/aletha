@@ -14,7 +14,8 @@
 // Tier "isolated" (`--container`): the same environment inside a container that mounts only a
 // standalone clone (read-write) and a token directory the launcher keeps current (read-only), so
 // nothing of the owner's and not the App key is reachable (container.mjs, token-file.mjs). The
-// launcher runs from a checkout the container cannot write and runs nothing from the clone.
+// launcher runs from a checkout the container cannot write and runs nothing from the clone. The
+// container's only way out is a proxy that allows a short list of hosts (egress-proxy.mjs).
 // `doctor` reports which tier a session really is in (doctor.mjs). Node builtins only.
 // See docs/architecture/agent-sessions.md.
 import { spawn } from "node:child_process";
@@ -38,8 +39,12 @@ import {
   containerArgs,
   containerBaseEnv,
   dockerLine,
+  egressCalls,
+  egressEnv,
+  egressName,
   ensureImage,
   imageSource,
+  startEgress,
 } from "./container.mjs";
 import { doctor } from "./doctor.mjs";
 import {
@@ -394,7 +399,7 @@ function isolatedEnv(hostEnv, clone, identity) {
     headerUrls: [],
     node: IMAGE_NODE,
   });
-  return { ...env, [SESSION_ENV]: "isolated" };
+  return { ...env, ...egressEnv(), [SESSION_ENV]: "isolated" };
 }
 
 /**
@@ -412,37 +417,53 @@ function containerPlan(args, io) {
   return { root, clone, user, tty, keyNames: apiKeyNames(io.env), command: args.command };
 }
 
-/** `--container --dry-run`: the `docker run` line, with stand-ins for what only a launch knows. */
+/**
+ * `--container --dry-run`: the Docker calls of the network, the proxy and the session, with
+ * stand-ins for what only a launch knows.
+ */
 function dryRun(args, io, plan) {
-  const image = args.image ?? imageSource(plan.root).tag;
+  const own = imageSource(plan.root).tag;
+  const network = egressName(DRY_RUN.pid);
   const session = isolatedEnv(io.env, plan.clone, DRY_RUN.identity);
-  const argv = containerArgs({ ...plan, image, tokenDir: DRY_RUN.tokenDir, session });
-  io.stdout.write(`${DRY_RUN.note}\n${dockerLine(argv)}\n`);
+  const { tokenDir } = DRY_RUN;
+  const image = args.image ?? own;
+  const calls = [
+    ...egressCalls({ ...plan, name: network, image: own }),
+    containerArgs({ ...plan, image, tokenDir, network, session }),
+  ];
+  io.stdout.write(`${[DRY_RUN.note, ...calls.map(dockerLine)].join("\n")}\n`);
   return 0;
 }
 
 /**
  * `--container`: tier isolated (#132). Mints on the host, keeps the token file current while the
- * container runs, and removes it when the container ends.
+ * container runs, and removes it when the container ends; the network and the proxy that are the
+ * container's way out (#354) start before it and go after it.
  */
 async function containerSession(args, io) {
   const plan = containerPlan(args, io);
   if (args.dryRun) return dryRun(args, io, plan);
   const image = ensureImage(io, plan.root, args.image);
+  // The proxy needs Node, which an `--image` need not have: it runs in the launcher's own image.
+  const own = args.image === null ? image : ensureImage(io, plan.root, null);
   const source = io.tokenSource ?? ((env) => appTokenSource({ env, marginMs: RENEW_MARGIN_MS }));
   const tokens = source(io.env);
   const gh = realGh(io.env.PATH, join(plan.root, BIN_DIR));
   const agentDir = agentConfigDir(io.env.HOME || homedir());
   const identity = botIdentity(await tokens(), { env: io.env, gh, agentDir });
   const file = await startTokenFile({ tokens, stderr: io.stderr, parent: io.tokenParent });
+  let egress = null;
   try {
+    egress = startEgress(io, { ...plan, image: own });
     const session = isolatedEnv(io.env, plan.clone, identity);
-    const argv = containerArgs({ ...plan, image, tokenDir: file.dir, session });
+    const { network } = egress;
+    const argv = containerArgs({ ...plan, image, tokenDir: file.dir, network, session });
     io.stderr.write(
       `agent session: tier isolated: gh and git act as ${identity.login} (GitHub App ${identity.appId}); starting ${args.command[0]} in ${image}\n`,
     );
     return await (io.launch ?? launch)(["docker", ...argv], io.env);
   } finally {
+    egress?.stop();
     file.stop();
   }
 }
@@ -473,8 +494,8 @@ async function session(args, io) {
 /**
  * Runs the launcher and returns its exit code. `io` holds `env`, `stdout`, `stderr` and, for
  * tests, `root`, `node`, `tokenSource(env)`, `observeOwner`, `observeSession`, `launch`, and for
- * `--container` `user`, `docker(args)`, `dockerBuild(args, env)`, `tokenParent`; for `doctor`
- * `observe`.
+ * `--container` `user`, `pid`, `docker(args)`, `dockerBuild(args, env)`, `tokenParent`; for
+ * `doctor` `observe` and `probeEgress`.
  */
 export async function main(argv, io) {
   let args;
@@ -485,7 +506,7 @@ export async function main(argv, io) {
     return 2;
   }
   try {
-    if (args.doctor) return doctor({ ...io, root: io.root ?? ROOT });
+    if (args.doctor) return await doctor({ ...io, root: io.root ?? ROOT });
     if (args.container) return await containerSession(args, io);
     return await session(args, io);
   } catch (error) {

@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   ALL,
+  DRIVE_STEPS,
   LISTED,
   discover,
   fake,
@@ -135,7 +136,10 @@ function expectIsolation({ calls, root }, prefix) {
 
 describe("Composer jobs", () => {
   it.each([
-    ["fixtures", ["actions/checkout", "shivammathur/setup-php", "actions/setup-node", "Smoke"]],
+    [
+      "fixtures",
+      ["actions/checkout", "shivammathur/setup-php", "actions/setup-node", "Smoke", ...DRIVE_STEPS],
+    ],
     ["audit", ["actions/checkout", "shivammathur/setup-php", "composer audit"]],
   ])("routes %s to the pinned PHP without a token", (id, names) => {
     const steps = stepsFor(id, "composer");

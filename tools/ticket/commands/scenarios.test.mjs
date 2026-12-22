@@ -809,20 +809,20 @@ describe("ship runs the product gate through the launcher against a stub gh", ()
       scratch.gate(RED, 1);
       const red = ticket("ship");
       expect(red.stdout).toContain(`ship: running the gate\n${RED}`);
-      expect(red.stderr).toContain("ticket ship: gate is red\n");
-      expect(red.status).toBe(1);
+      expect(red).toMatchObject({ status: 1, stderr: expect.stringContaining("gate is red\n") });
 
       // The launcher fails closed on an exit 0 without `gate: GREEN`; ship reads no verdict either.
       scratch.gate("✔ evidence\n", 0);
       const silent = ticket("ship");
       expect(silent.stdout).toContain('gate run` exited 0 without "gate: GREEN" as its last line');
-      expect(silent.stderr).toContain(
-        "ticket ship: gate is red: the run ended without a verdict line\n",
-      );
+      expect(silent.stderr).toContain("gate is red: the run ended without a verdict line\n");
       expect(silent.status).toBe(1);
       expect(git("ls-remote", "origin", branch)).toBe("");
 
       scratch.gate("✔ evidence\n\ngate: GREEN\n", 0);
+      git("commit", "-q", "--allow-empty", "-m", "docs: quote [skip ci]");
+      expect(ticket("ship").stderr).toContain('HEAD commit holds "[skip ci]"');
+      git("commit", "-q", "--allow-empty", "-m", "chore: run the checks");
       const green = ticket("ship");
       expect(green.stdout).toContain("ship: running the gate\n✔ evidence\n\ngate: GREEN\n");
       expect(green.stdout).toContain(`ship: pushed ${branch}\n`);

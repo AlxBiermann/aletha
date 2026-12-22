@@ -39,9 +39,15 @@ export function workerArgs(env, cores) {
   return { args: [`--maxWorkers=${String(defaultWorkers(cores))}`] };
 }
 
-/** The `test` check's whole vitest argument list: `{ args }` or `{ error }` (`workerArgs`). */
+/**
+ * The `test` check's whole vitest argument list: `{ args }` or `{ error }` (`workerArgs`). The gate
+ * shows the first 40 lines of a red row, so only failing tests print their console output (#1181):
+ * a passing test's long report hid the failed assertion.
+ */
 export function vitestArgs(env, cores) {
   const workers = workerArgs(env, cores);
   if (workers.error) return workers;
-  return { args: ["run", ...VITEST_CONFIG, ...workers.args, "--reporter=dot"] };
+  return {
+    args: ["run", ...VITEST_CONFIG, ...workers.args, "--reporter=dot", "--silent=passed-only"],
+  };
 }

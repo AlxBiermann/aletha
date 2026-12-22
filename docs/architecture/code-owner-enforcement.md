@@ -195,8 +195,9 @@
     the merge it reads `reviewDecision`: `REVIEW_REQUIRED` 2 min after the checks went green
     ends in a refusal naming the job's summary and `can_approve_pull_request_reviews`
     (`mergeWaitDecision`, `tools/ticket/wait.mjs`). On the human path a `REVIEW_REQUIRED` PR
-    gets the line `waiting for: an approving review by @<codeOwner> (code owner); …`
-    (`humanMergeHint`).
+    gets the line `waiting for: an approving review by @<codeOwner> (code owner), …` and under it
+    `run: ` with the owner's command for his own shell (`humanMergeHint`): approve and squash, or
+    `--admin` when his own account opened the PR. The agent's command guard refuses both.
   - **Cancelling auto-merge says so (#264).** `ship` (on a PR from an earlier ship, on the human
     path, after a refusal) and `start` (resuming a red or pending PR) cancel a pending auto-merge,
     the owner's included (#42, #317). `disarmAutoMerge` (`tools/ticket/disarm.mjs`) reads the
