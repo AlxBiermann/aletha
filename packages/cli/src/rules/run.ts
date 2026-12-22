@@ -1,8 +1,8 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { RatchetInputError, parseSarifResults, type SarifFileResult } from "@aletha/core";
-import { excludedGlobs, suppressionRun } from "./suppressions.ts";
+import { excludedGlobs, suppressionRun, type Skip } from "./suppressions.ts";
 
 /** The `@ast-grep/cli` release the rules are written and tested against; the workspace pins the same. */
 export const AST_GREP_VERSION = "0.51.3";
@@ -57,11 +57,16 @@ const NPX = join(dirname(process.execPath), "npx");
  * `astGrep` path is made absolute against the working directory, so `--root` cannot turn it into a
  * file of the scanned repository. Without one the `npx` next to the running Node runs the pinned
  * release with `--prefix` at the rules folder: npx then neither runs an `@ast-grep/cli` from the
- * repository's `node_modules` nor reads its `.npmrc`.
+ * repository's `node_modules` nor reads its `.npmrc`. `generated` globs are skipped too.
  */
-export function astGrepInvocation(rulesDir: string, astGrep: string | undefined): Invocation {
+function astGrepInvocation(
+  rulesDir: string,
+  astGrep: string | undefined,
+  generated: readonly string[],
+): Invocation {
   const config = join(rulesDir, CONFIG);
-  const scan = ["scan", "-c", config, "--format", "sarif", ...NO_IGNORE, ...excludedGlobs(), "."];
+  const excluded = excludedGlobs(generated);
+  const scan = ["scan", "-c", config, "--format", "sarif", ...NO_IGNORE, ...excluded, "."];
   if (astGrep !== undefined) return { file: resolve(astGrep), args: scan };
   const pinned = `--package=@ast-grep/cli@${AST_GREP_VERSION}`;
   return { file: NPX, args: ["--yes", "--prefix", rulesDir, pinned, "ast-grep", ...scan] };
@@ -120,6 +125,32 @@ function refused(issues: readonly string[]): { ok: false; lines: string[] } {
   return { ok: false, lines: ["rules: ast-grep wrote no SARIF the ratchet reads:", ...lines] };
 }
 
+/**
+ * What Symfony writes into an app: the compiled container and templates below `var/`, and
+ * `config/reference.php`, on the first request in debug mode.
+ */
+const SYMFONY: { readonly globs: readonly string[]; readonly skip: Skip } = {
+  globs: ["/var/**/*.php", "/config/reference.php"],
+  skip: (path) =>
+    (path.startsWith("var/") && path.endsWith(".php")) || path === "config/reference.php",
+};
+
+/** Whether `composer.json` of `root` requires `symfony/framework-bundle`, as every Symfony app's. */
+function isSymfonyApp(root: string): boolean {
+  let manifest: unknown;
+  try {
+    manifest = JSON.parse(readFileSync(join(root, "composer.json"), "utf8"));
+  } catch (error) {
+    // No manifest, or one Composer cannot read either: nothing is skipped.
+    if (error instanceof SyntaxError) return false;
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") return false;
+    throw error;
+  }
+  if (typeof manifest !== "object" || manifest === null || !("require" in manifest)) return false;
+  const { require } = manifest;
+  return typeof require === "object" && require !== null && "symfony/framework-bundle" in require;
+}
+
 /** The languages of the rules in `rulesDir`: the folders of `rules/`. */
 function languagesOf(rulesDir: string): string[] {
   return readdirSync(join(rulesDir, "rules"), { withFileTypes: true })
@@ -135,16 +166,19 @@ interface Log {
 
 /**
  * ast-grep's `stdout` with a run of every suppression comment under `root` added, as the ratchet
- * reads it, or the reader's lines.
+ * reads it, or the reader's lines. Files `skip` names are left out.
  */
-function read(stdout: string, root: string, rulesDir: string): Step<Log> {
+function read(
+  stdout: string,
+  { root, rulesDir, skip }: { root: string; rulesDir: string; skip: Skip },
+): Step<Log> {
   let log: unknown;
   try {
     log = JSON.parse(stdout);
   } catch (error) {
     return refused([`stdout is no JSON: ${reasonOf(error).replace(/\s+/g, " ")}`]);
   }
-  const suppressions = suppressionRun(root, languagesOf(rulesDir));
+  const suppressions = suppressionRun(root, languagesOf(rulesDir), skip);
   const runs = typeof log === "object" && log !== null && "runs" in log ? log.runs : undefined;
   if (suppressions !== null && Array.isArray(runs)) runs.push(suppressions);
   try {
@@ -168,10 +202,10 @@ function scanned(options: RulesOptions, rulesDir: string): Step<Log> {
   if (statSync(root, { throwIfNoEntry: false })?.isDirectory() !== true) {
     return { ok: false, lines: [`rules: --root ${root}: no such folder`] };
   }
-  const stdout = scan(astGrepInvocation(rulesDir, options.astGrep), root);
-  if (!stdout.ok) return stdout;
   try {
-    return read(stdout.value, root, rulesDir);
+    const generated = isSymfonyApp(root) ? SYMFONY : { globs: [], skip: () => false };
+    const stdout = scan(astGrepInvocation(rulesDir, options.astGrep, generated.globs), root);
+    return stdout.ok ? read(stdout.value, { root, rulesDir, skip: generated.skip }) : stdout;
   } catch (error) {
     return { ok: false, lines: [`rules: cannot read the files under ${root}: ${reasonOf(error)}`] };
   }
