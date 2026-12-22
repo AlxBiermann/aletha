@@ -6,7 +6,7 @@ the server: #1237 builds it, #1229 builds the data and the pages it serves
 page exists in the product yet.
 
 Decided by the owner on 2026-12-21: the cockpit runs on the reviewer's machine, bound to loopback,
-with the reviewer's own GitHub token from the environment. No hosting, no account. The only traffic
+with the reviewer's own token for GitHub from the environment. No hosting, no account. The only traffic
 that leaves the machine is the reviewer's own calls to GitHub.
 
 ## What it reads
