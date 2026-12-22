@@ -120,6 +120,28 @@ function daysTo(since: string, at: string): number {
   return halfUp(Math.max(0, seconds), 86_400, ENFORCE_DECIMALS.enforce_days_p50);
 }
 
+/** The classes `classes` on the day `day`: those with a check by then, and those without. */
+function byCheck(classes: readonly RepeatedClass[], history: QueueHistory, day: string) {
+  const enforced: { readonly since: string; readonly at: string }[] = [];
+  const open: RepeatedClass[] = [];
+  for (const repeated of classes) {
+    const at = history.enforcedAt.get(repeated.name);
+    if (at === undefined || at.slice(0, 10) > day) open.push(repeated);
+    else enforced.push({ since: repeated.since, at });
+  }
+  return { enforced, open };
+}
+
+/** The classes of `open` that wait for more than `TARGET_DAYS` on `day`, by name. */
+function coverageOf(open: readonly RepeatedClass[], day: string): CorrectionCoverage {
+  const late = open.filter(
+    ({ since }) => Date.parse(day) - Date.parse(since) > TARGET_DAYS * 86_400_000,
+  );
+  const names = (ruled: boolean) =>
+    late.flatMap((repeated) => (repeated.ruled === ruled ? [repeated.name] : [])).sort();
+  return { [COVERAGE]: { waiting: names(false), prose: names(true) } };
+}
+
 /**
  * The correction columns of the window from `first` to `day`, on the queue as of the end of `day`.
  * A class counts on the day its first check landed: the median says how long the classes enforced
@@ -131,21 +153,14 @@ export function windowCorrections(
   first: string,
   day: string,
 ): WindowCorrections & CorrectionCoverage {
-  const classes = history === null ? null : (pointAtDay(history.points, day)?.classes ?? null);
-  if (history === null || classes === null) return NONE;
-  const days: number[] = [];
-  const open: RepeatedClass[] = [];
-  for (const repeated of classes) {
-    const at = history.enforcedAt.get(repeated.name);
-    if (at === undefined || at.slice(0, 10) > day) open.push(repeated);
-    else if (at.slice(0, 10) >= first) days.push(daysTo(repeated.since, at));
-  }
-  const late = open.filter(
-    ({ since }) => Date.parse(day) - Date.parse(since) > TARGET_DAYS * 86_400_000,
-  );
-  const names = (ruled: boolean) =>
-    late.flatMap((repeated) => (repeated.ruled === ruled ? [repeated.name] : [])).sort();
-  const coverage = { [COVERAGE]: { waiting: names(false), prose: names(true) } };
+  if (history === null) return NONE;
+  const classes = pointAtDay(history.points, day)?.classes ?? null;
+  if (classes === null) return NONE;
+  const { enforced, open } = byCheck(classes, history, day);
+  const coverage = coverageOf(open, day);
+  const days = enforced
+    .filter(({ at }) => at.slice(0, 10) >= first)
+    .map(({ since, at }) => daysTo(since, at));
   if (days.length === 0) return { ...NONE, ...coverage };
   return { classes_enforced: days.length, enforce_days_p50: nearestRank(days, 50), ...coverage };
 }
