@@ -275,7 +275,9 @@
             <code>pnpm exec aletha</code> finds no CLI. Run
             <code>aletha init --cli aletha</code> then; the stop hook reads
             <code>aletha hook stop --harness claude</code>. Those hooks and checks work only on
-            machines that have the launcher, not in CI.
+            machines that have the launcher, not in CI. Installing <code>aletha@0.1.0</code> instead
+            does not help: it refuses the <code>.aletha/gate.json</code> a newer
+            <code>init</code> writes.
           </p>
         </section>
 

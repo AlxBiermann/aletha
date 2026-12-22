@@ -236,7 +236,10 @@ exec node "$BIN" "$@"</code></pre>
               package; on a root without <code>package.json</code> it is
               <code>npx --yes aletha@&lt;version&gt;</code>, which runs that release from npm and
               not the checkout. <code>--cli aletha</code> writes <code>aletha</code> instead; those
-              hooks and checks then work only on machines with this launcher, not in CI.
+              hooks and checks then work only on machines with this launcher, not in CI. Use it with
+              a checkout until the next release: <code>init</code> of the checkout names
+              <code>aletha@0.1.0</code> to install, and that release refuses the
+              <code>.aletha/gate.json</code> the newer <code>init</code> wrote.
             </li>
             <li>
               <strong>The guardrail presets come from npm.</strong> The lint config
