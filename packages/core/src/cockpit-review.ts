@@ -45,6 +45,8 @@ export interface EvidenceViewInput {
   readonly media: MediaView;
   readonly links: CockpitLinks;
   readonly decision?: Decision;
+  /** The button of the running cockpit that fetches again. */
+  readonly refresh?: Html;
 }
 
 /** Transcript lines that stand open; the lines before them are folded. */
@@ -278,7 +280,7 @@ function sourcesHtml({ open, pull, item }: EvidenceViewInput): Html {
 
 /** The evidence view of one pull request; see `EvidenceViewInput`. */
 export function renderEvidenceView(input: EvidenceViewInput): string {
-  const { open, pull, item, head, media, links, decision } = input;
+  const { open, pull, item, head, media, links, decision, refresh } = input;
   const offered = onEvidenceAlone(item) ? decision : undefined;
   const pairs = head === null ? [] : pairsOf(head);
   return cockpitPage({
@@ -288,13 +290,14 @@ export function renderEvidenceView(input: EvidenceViewInput): string {
     current: null,
     links,
     ...("needs" in media ? { media: media.needs } : {}),
-    forms: offered?.forms ?? false,
+    forms: offered?.forms === true || refresh !== undefined,
     verdict: html`${pairs.length === 0 ? null : lamps([pairs.map(lampOf)])}
       <p>${judgementText(item)}: ${evidenceText(item.evidence)}.${threadsText(item)}</p>
       <p class="quiet">
         Head <code>${pull.headSha.slice(0, 10)}</code> into ${pull.base}, as GitHub had it at
         ${open.fetchedAt}. ${link(item.url, "Open it on GitHub")}
-      </p>`,
+      </p>
+      ${refresh ?? null}`,
     main: html`${decisionHtml(input)}
       <section aria-labelledby="goal">
         <h2 id="goal">Goal</h2>

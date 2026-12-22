@@ -198,9 +198,8 @@ function drawnChange({ sample, on }: DaySample, commit: string): ChangeRow {
   );
 }
 
-/** The line that queues the finding as a correction, with the merged commit as its source. */
-function correctionLine(repo: string, commit: string, note: string): string {
-  const source = `https://github.com/${repo}/commit/${commit}`;
+/** The line that queues `note` as a correction, with the page `source` it is about. */
+export function correctionLine(source: string, note: string): string {
   return `aletha correct add --class unclassified --source ${shellWord(source)} --note ${shellWord(note)}`;
 }
 
@@ -238,7 +237,7 @@ export function runRecord(
     context.log(`recorded ${outcome} for ${row.commit} (${pullText(row)}): ${SAMPLES_PATH}`);
     if (outcome === "finding") {
       context.log("queue it as a correction, with a class of its own if you know one:");
-      context.log(correctionLine(day.repo, row.commit, note));
+      context.log(correctionLine(`https://github.com/${day.repo}/commit/${row.commit}`, note));
     }
   });
 }

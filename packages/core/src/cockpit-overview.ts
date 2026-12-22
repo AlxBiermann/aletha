@@ -21,6 +21,8 @@ export interface OverviewInput {
   /** The line that names the `--github` snapshot; null without one. */
   readonly snapshot: string | null;
   readonly links: CockpitLinks;
+  /** The button of the running cockpit that fetches the merged pull requests again. */
+  readonly refresh?: Html;
 }
 
 type NumberColumn = Exclude<SummaryColumn, "date">;
@@ -257,13 +259,14 @@ function verdictHtml({ evaluation, effective, rows, snapshot }: OverviewInput): 
 
 /** The overview page of the last of `rows`; see `OverviewInput`. */
 export function renderCockpitOverview(input: OverviewInput): string {
-  const { evaluation, rows, links } = input;
+  const { evaluation, rows, links, refresh } = input;
   return cockpitPage({
     title: "Overview",
     heading: headingOf(evaluation),
     current: "overview",
     links,
-    verdict: verdictHtml(input),
+    forms: refresh !== undefined,
+    verdict: html`${verdictHtml(input)} ${refresh ?? null}`,
     main: html`<section aria-labelledby="levels">
         <h2 id="levels">Levels</h2>
         <div class="stack wide">${evaluation.levels.map(levelSection)}</div>

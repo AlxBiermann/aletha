@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
 import { levelTable, renderCockpitOverview } from "@aletha/core";
-import type { CockpitLinks } from "@aletha/core";
+import type { CockpitLinks, Html } from "@aletha/core";
 import { judgeLevels } from "../level/index.ts";
 import { readSummary } from "../metrics/index.ts";
 import { writePageFile } from "./files.ts";
@@ -10,7 +10,7 @@ import type { CockpitContext } from "./repository.ts";
 const COMMAND = "cockpit page";
 
 /** Days the lines of the page show. */
-const TREND_DAYS = 30;
+export const TREND_DAYS = 30;
 
 export interface PageOptions {
   readonly out: string;
@@ -22,12 +22,20 @@ export interface PageOptions {
 /** The page alone: no other page is written next to it. */
 const NO_LINKS: CockpitLinks = { overview: null, queue: null, pull: () => null };
 
+interface OverviewOptions {
+  readonly on: string;
+  readonly ref: string;
+  readonly github: string | undefined;
+  /** The running cockpit's button that fetches the merged pull requests again. */
+  readonly refresh?: Html;
+}
+
 /**
  * The overview of the day `on` as HTML, from the reader and the judgement `aletha level` uses with
  * its default window and sample, over the last `TREND_DAYS` days.
  */
 export function overviewPage(
-  { on, ref, github }: { on: string; ref: string; github: string | undefined },
+  { on, ref, github, refresh }: OverviewOptions,
   links: CockpitLinks,
   cwd: string,
 ): string {
@@ -38,7 +46,9 @@ export function overviewPage(
   if (last === undefined) throw new Error("cockpit page: the summary has no row");
   const { evaluation, effective } = judgeLevels(summary, last, cwd);
   const snapshot = summary.snapshot?.line ?? null;
-  return renderCockpitOverview({ evaluation, effective, rows: summary.rows, snapshot, links });
+  const { rows } = summary;
+  const button = refresh === undefined ? {} : { refresh };
+  return renderCockpitOverview({ evaluation, effective, rows, snapshot, links, ...button });
 }
 
 /** `aletha cockpit page --out <file>`: writes the overview; returns the exit code. */

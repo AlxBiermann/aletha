@@ -96,6 +96,16 @@ export const COCKPIT_STYLE = [
   "details>summary{cursor:pointer;font-weight:600}",
   "details[open]>summary{margin-bottom:.75rem}",
   "svg{display:block;max-width:100%;height:auto}",
+  "form{min-width:0}",
+  ".buttons{display:flex;flex-wrap:wrap;gap:.75rem}",
+  "button{min-height:2.75rem;padding:.5rem 1.25rem;border:2px solid currentColor;border-radius:0;background:none;color:inherit;font:inherit;font-weight:700;cursor:pointer}",
+  "button:hover{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.3em}",
+  "button.solid{border-color:var(--text);background:var(--text);color:var(--ground)}",
+  "button.solid:focus-visible{outline-color:var(--text)}",
+  "label{display:block;margin-bottom:.4rem;font-weight:600}",
+  "input{width:100%;min-height:2.75rem;padding:.5rem .75rem;border:2px solid var(--line);border-radius:0;background:var(--ground);color:var(--text);font:inherit}",
+  "dialog{width:min(42rem,calc(100vw - 2rem));max-width:none;max-height:calc(100vh - 2rem);margin:auto;padding:1.5rem;overflow:auto;border:3px solid var(--text);background:var(--ground);color:var(--text)}",
+  "dialog::backdrop{background:var(--band);opacity:.6}",
   ".lamps{width:auto}",
   ".lamp{fill:none;stroke:var(--line);stroke-width:2}",
   ".lamp.go{fill:var(--go);stroke:var(--go)}.lamp.hold{fill:var(--hold);stroke:var(--hold)}",
@@ -112,4 +122,4 @@ export const COCKPIT_STYLE = [
  * sha256 of `COCKPIT_STYLE` as a Content Security Policy source. A constant, since core has no
  * hash of its own; a test in the CLI computes it, so a changed style without it is red there.
  */
-export const COCKPIT_STYLE_HASH = "sha256-PyIcklE9bs69eVItMXpIEADl1FOHDJQjeRovBX2pc9Y=";
+export const COCKPIT_STYLE_HASH = "sha256-J8EfwCm4gXaoQP/0uZT/BwjsXO4EE8Rzp3dmnFv+BvE=";
