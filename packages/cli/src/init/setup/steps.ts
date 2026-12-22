@@ -26,7 +26,7 @@ import {
   ownPullRequestTemplate,
   ratchetSteps,
 } from "./render.ts";
-import { ruleTableStep } from "./rule-table.ts";
+import { presentRuleTable, ruleTableStep } from "./rule-table.ts";
 
 const BASELINE = ".aletha/baseline.json";
 const PINNED_PLUGIN = `${PLUGIN}@${packageJson.version}`;
@@ -206,12 +206,14 @@ function rivalsStep({ inputs }: StepsInput): Step[] {
 function noteSteps({ root, inputs, notes }: StepsInput): Step[] {
   const steps: Step[] = [];
   if (notes.includes("agents-kept")) {
+    const hasTable = presentRuleTable(root) === true;
+    const text = agentsText(root, inputs, { ruleTable: hasTable, keepsGate: true });
+    const update = `Then \`${inputs.cli} update\` adds the gate row that keeps the table between its two markers current.`;
     steps.push([
       `${AGENTS_PATH} is yours and was not touched. Add this to it:`,
       "",
-      ...agentsSection(agentsText(root, inputs, { ruleTable: false, keepsGate: true })),
-      "",
-      `Then \`${inputs.cli} update\` adds the gate row that keeps the table between its two markers current.`,
+      ...agentsSection({ ...text, hasTable }),
+      ...(hasTable ? [] : ["", update]),
     ]);
   }
   if (notes.includes("claude-skills-kept")) {

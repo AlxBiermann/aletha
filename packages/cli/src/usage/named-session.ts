@@ -1,5 +1,6 @@
-import { existsSync, realpathSync } from "node:fs";
-import { basename, join, resolve, sep } from "node:path";
+import { spawnSync } from "node:child_process";
+import { existsSync, lstatSync, realpathSync } from "node:fs";
+import { basename, join, resolve } from "node:path";
 import type { UsageHarness } from "@aletha/core";
 import { claudeHead, codexHead, entries, headObjects, ompHead } from "./sessions.ts";
 import type { Head, SessionQuery } from "./sessions.ts";
@@ -8,9 +9,9 @@ import type { Head, SessionQuery } from "./sessions.ts";
 // file names alone, so no other session is opened, and checked to have run in the work tree by the
 // first lines of the one file. No path, name or error of a harness's folder leaves this module.
 
-/** Why no file is named by it: `missing`, `several` files of one id, or `foreign`: of another work tree. */
+/** Why no file is named by it: `missing`, `irregular` (a link, folder or pipe), `several` files of one id, or `foreign`: of another work tree. */
 export type NamedSession =
-  { readonly file: string } | { readonly fault: "missing" | "several" | "foreign" };
+  { readonly file: string } | { readonly fault: "missing" | "irregular" | "several" | "foreign" };
 
 /** A session id as the harnesses make them: no separator, no pattern character. */
 const ID = /^[A-Za-z0-9][A-Za-z0-9_-]{3,127}$/;
@@ -50,11 +51,17 @@ const headOf = (harness: UsageHarness, file: string): Head => {
   return harness === "omp" ? ompHead(headObjects(file)) : claudeHead(headObjects(file));
 };
 
-/** Whether a session that ran in `cwd` ran in the work tree `root`, in its top folder or below. */
-function ranIn(cwd: string | null, root: string): boolean {
+/**
+ * Whether a session that ran in `cwd` ran in the work tree `root`: git says so, since another work
+ * tree, a submodule or a clone can lie below its top folder.
+ */
+function ranIn(cwd: string | null, { root, env }: Pick<SessionQuery, "env" | "root">): boolean {
   if (cwd === null || !existsSync(cwd)) return false;
-  const [real, top] = [realpathSync(cwd), realpathSync(root)];
-  return real === top || real.startsWith(`${top}${sep}`);
+  const clean = Object.fromEntries(Object.entries(env).filter(([key]) => !key.startsWith("GIT_")));
+  const args = ["rev-parse", "--show-toplevel"];
+  const { status, stdout } = spawnSync("git", args, { cwd, env: clean, encoding: "utf8" });
+  const top = stdout.replace(/\r?\n$/, "");
+  return status === 0 && existsSync(top) && realpathSync(top) === realpathSync(root);
 }
 
 /**
@@ -74,5 +81,7 @@ export function namedSession(
   const [file] = files;
   if (file === undefined || !existsSync(file)) return { fault: "missing" };
   if (files.length > 1) return { fault: "several" };
-  return ranIn(headOf(harness, file).cwd, query.root) ? { file } : { fault: "foreign" };
+  // Before its head is read: opening a pipe would wait for a writer, and a link leads elsewhere.
+  if (!lstatSync(file).isFile()) return { fault: "irregular" };
+  return ranIn(headOf(harness, file).cwd, query) ? { file } : { fault: "foreign" };
 }

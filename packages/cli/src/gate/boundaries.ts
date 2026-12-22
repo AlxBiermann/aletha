@@ -3,7 +3,8 @@ import type { ElectronLayout } from "@aletha/core";
 import type { Command } from "commander";
 
 /**
- * `aletha gate boundaries --main <regex> --preload <regex> --renderer <regex> [--shared <regex>]`:
+ * `aletha gate boundaries --main <regex> --preload <regex> --renderer <regex> [--shared <regex>]
+ * [--ts-config <file>]`:
  * prints the dependency-cruiser config `aletha init` writes for an Electron repository, for the
  * layout given; writes no file.
  */
@@ -17,9 +18,10 @@ export function addBoundariesCommand(gate: Command): void {
     .requiredOption("--preload <regex>", "paths of the preload script, such as '^src/preload/'")
     .requiredOption("--renderer <regex>", "paths of the page's code, such as '^src/renderer/'")
     .option("--shared <regex>", "paths of the code every process imports; adds its two rules")
-    .action((layout: ElectronLayout) => {
+    .option("--ts-config <file>", 'the tsconfig whose "paths" the imports use as aliases')
+    .action(({ tsConfig, ...layout }: ElectronLayout & { readonly tsConfig?: string }) => {
       try {
-        process.stdout.write(electronBoundariesConfig(layout));
+        process.stdout.write(electronBoundariesConfig(layout, tsConfig));
       } catch (error) {
         if (!(error instanceof ElectronBoundariesError)) throw error;
         for (const issue of error.issues) console.error(`gate boundaries: --${issue}`);

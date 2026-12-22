@@ -36,7 +36,8 @@ const typed = (content: unknown): string =>
 /**
  * The entries that lead to the last one of `entries` with an id, by each one's parent: a
  * conversation a person went back in keeps the turns it left as a side branch, which are no part
- * of it. All entries in file order when none has an id.
+ * of it. A parent the file does not hold is taken to be the entry before it in the file. All
+ * entries in file order when none has an id.
  */
 function activePath(entries: readonly Json[], id: string, parents: readonly string[]): Json[] {
   const named = entries.filter((entry) => typeof entry[id] === "string");
@@ -50,7 +51,8 @@ function activePath(entries: readonly Json[], id: string, parents: readonly stri
     path.push(entry);
     const fields = entry;
     const parent = parents.map((key) => fields[key]).find((value) => typeof value === "string");
-    entry = parent === undefined ? undefined : byId.get(parent);
+    entry =
+      parent === undefined ? undefined : (byId.get(parent) ?? named[named.indexOf(fields) - 1]);
   }
   return path.reverse();
 }

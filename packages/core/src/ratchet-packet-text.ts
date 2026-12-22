@@ -1,5 +1,6 @@
 // How `aletha ratchet packets` prints a packet: a line for a reader, or a task file for an agent
 // (`parseTaskFile`, `lintTaskBody`). docs/architecture/ratchet.md, "Work packets".
+import { isTestFile } from "./ratchet-packets.ts";
 import type { WorkPacket } from "./ratchet-packets.ts";
 
 /** What a task tells its agent beside the packet itself. */
@@ -52,8 +53,20 @@ function goneCommand(files: readonly string[]): string {
   return `test -f .aletha/baseline.json && ! grep -qF ${keys.join(" ")} .aletha/baseline.json`;
 }
 
-/** The criterion on the tests: those found by name, or that the agent has to look for them. */
-function testCriterion(tests: readonly string[], base: string): string {
+/**
+ * The criterion on the tests: those found by name, or that the agent has to look for them. A test
+ * the packet itself changes cannot stay unedited, so its cases have to.
+ */
+function testCriterion({ files, tests }: WorkPacket, base: string): string {
+  const own = files.filter(isTestFile);
+  const others = tests.filter((test) => !files.includes(test));
+  const cases = `The cases of ${own.map(code).join(", ")} are the same after the change, none removed, skipped or weakened, and pass`;
+  if (own.length > 0 && others.length === 0) return cases;
+  const unedited = uneditedCriterion(others, base);
+  return own.length === 0 ? unedited : `${cases}. ${unedited}`;
+}
+
+function uneditedCriterion(tests: readonly string[], base: string): string {
   if (tests.length === 0) {
     return "No test was found by name: the tests that cover these files, or new ones written before the change, pass before and after it";
   }
@@ -66,7 +79,7 @@ function testCriterion(tests: readonly string[], base: string): string {
  * the grammar `aletha task new` and `lintTaskBody` accept, whatever the paths and rule texts hold.
  */
 export function packetTask(packet: WorkPacket, { lower, cli, base }: PacketContext): string {
-  const { id, files, violations, rules, tests } = packet;
+  const { id, files, violations, rules } = packet;
   return [
     `# Baseline ${id}: remove ${count(violations, "violation")} in ${oneLine(folderOf(packet))}`,
     "",
@@ -83,7 +96,7 @@ export function packetTask(packet: WorkPacket, { lower, cli, base }: PacketConte
     "",
     "## Proof criteria",
     "",
-    `- [ ] **P1** ${testCriterion(tests, base)}.`,
+    `- [ ] **P1** ${testCriterion(packet, base)}.`,
     `- [ ] **P2** The baseline has no entry for the files: ${code(goneCommand(files))} exits 0.`,
     `- [ ] **P3** The gate is green: ${code(`${cli} gate run --phase static`)} exits 0.`,
     "",

@@ -92,6 +92,10 @@ function nameParts(name: string): readonly [stem: string, extension: string] {
 const TEST_STEM = /^(?:(.+)[._-](?:test|spec)|test_(.+)|(.+?)(?:Tests?|IT))$/;
 const TEST_FOLDER = /(?:^|\/)(?:tests?|specs?|__tests__)\//;
 
+/** Whether `file` is a test by its name. */
+export const isTestFile = (file: string): boolean =>
+  TEST_STEM.test(nameParts(file.slice(folderOf(file).length))[0]);
+
 /** The test files among `repoFiles` by the stem and extension of the file each names. */
 function testIndex(repoFiles: readonly string[]): ReadonlyMap<string, readonly string[]> {
   const index = new Map<string, string[]>();

@@ -53,4 +53,6 @@ baseline of four files in two folders and one commit more on `lib/hot.go` it ass
 - The history is read at `HEAD`: a change that is not committed ranks nothing.
 - Fix texts are known for Aletha's own rules only (`ownRuleFixes`); another
   linter's rule stands without one.
+- A packet that holds a test asks for the same cases, not for an unedited file: its `max-lines` entry
+  cannot go away otherwise.
 - Tests are found by file name (`a.test.ts`, `a_test.go`, `ATest.java`, …), not by import.

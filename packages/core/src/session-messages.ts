@@ -64,8 +64,11 @@ const HARNESS_ELEMENTS = [
   "user-prompt-submit-hook",
 ].join("|");
 const CLOSED_ELEMENT = new RegExp(`<(${HARNESS_ELEMENTS})(?:\\s[^>]*)?>[^]*?</\\1>`, "g");
-/** An element cut before its end: what follows it is the harness's. */
-const OPEN_ELEMENT = new RegExp(`<(?:${HARNESS_ELEMENTS})(?:\\s[^>]*)?>[^]*$`);
+/**
+ * A block that starts with an element cut before its end is the harness's. Elsewhere the name of an
+ * element is a word the person wrote.
+ */
+const OPEN_ELEMENT = new RegExp(`^\\s*<(?:${HARNESS_ELEMENTS})(?:\\s[^>]*)?>[^]*$`);
 /** The line Claude Code stores when a person stops the agent. */
 const INTERRUPTED = /^\[Request interrupted by user[^\]]*\]$/;
 

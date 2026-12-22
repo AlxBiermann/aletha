@@ -86,7 +86,7 @@ export function replaceSecrets(text: string): { readonly text: string; readonly 
 /** The longest pattern the matcher evaluates, in UTF-16 units. */
 const PATTERN_CHARS = 1_024;
 /** The longest text the matcher searches, in UTF-16 units. */
-const TEXT_CHARS = 1_048_576;
+export const MATCH_CHARS = 1_048_576;
 /** Milliseconds one search may take before the matcher gives up. */
 const MATCH_MS = 100;
 
@@ -121,13 +121,13 @@ const timedOut = (error: unknown): boolean =>
 /**
  * `text` with every match of `pattern` (flag `m`) replaced by `REDACTED`, under the limits of
  * `boundedMatcher`: in a V8 context of its own that holds only the strings, stopped after
- * `MATCH_MS`. Null for an unsafe pattern, a text over `TEXT_CHARS`, or a replacement not done in time.
+ * `MATCH_MS`. Null for an unsafe pattern, a text over `MATCH_CHARS`, or a replacement not done in time.
  */
 export function boundedReplace(
   pattern: string,
   text: string,
 ): { readonly text: string; readonly count: number } | null {
-  if (unsafePattern(pattern) || text.length > TEXT_CHARS) return null;
+  if (unsafePattern(pattern) || text.length > MATCH_CHARS) return null;
   const context = createContext(
     Object.assign(Object.create(null) as object, { pattern, text, mark: REDACTED }),
   );
@@ -143,13 +143,13 @@ export function boundedReplace(
 /**
  * A `BoundedMatcher`: the first match of `pattern` (flag `m`, as `runFailure`) in `text`, run in a
  * V8 context of its own that holds only the two strings, and stopped after `MATCH_MS`.
- * `"refused"` for an unsafe pattern (`unsafePattern`), a text longer than `TEXT_CHARS`, or a
+ * `"refused"` for an unsafe pattern (`unsafePattern`), a text longer than `MATCH_CHARS`, or a
  * search that did not finish in time.
  */
 export function boundedMatcher(): BoundedMatcher {
   const context = createContext(Object.create(null) as object);
   return (pattern, text): BoundedMatch => {
-    if (unsafePattern(pattern) || text.length > TEXT_CHARS) return "refused";
+    if (unsafePattern(pattern) || text.length > MATCH_CHARS) return "refused";
     Object.assign(context, { pattern, text });
     try {
       const found: unknown = SEARCH.runInContext(context, { timeout: MATCH_MS });

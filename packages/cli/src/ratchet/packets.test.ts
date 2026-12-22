@@ -121,6 +121,14 @@ describe("aletha ratchet packets", () => {
     expect(readFileSync(join(dir, "tasks", name), "utf8")).toBe("mine\n");
   });
 
+  it("refuses an --out it cannot write into, naming it", () => {
+    const dir = folder({ "src/a.ts": { complexity: 1 } });
+    writeFileSync(join(dir, "taken"), "");
+    const { status, stdout, stderr } = packets(dir, "--format", "tasks", "--out", "taken");
+    expect([status, stdout]).toEqual([1, ""]);
+    expect(stderr).toMatch(/\nratchet packets: cannot write into taken: .*\nfix: name a folder/);
+  });
+
   it("the baseline criterion of a task fails while an entry is left and passes without it", () => {
     const dir = folder({ "it's/a.ts": { complexity: 1 } });
     packets(dir, "--format", "tasks", "--out", "tasks");

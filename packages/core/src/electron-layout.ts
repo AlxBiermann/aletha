@@ -26,6 +26,9 @@ const EXTENSIONS = ["js", "mjs", "cjs", "jsx", "ts", "mts", "cts", "tsx"];
 /** The folders the templates of electron-vite and Electron Forge keep their sources in. */
 const SOURCE_FOLDERS = ["src/", "app/", "electron/", ""];
 
+/** Where Electron's build tools write: an `entry` there is what they made of the source. */
+const BUILD_FOLDERS = new Set(["out", "dist", "build", "release", ".vite", ".webpack"]);
+
 type Look = (path: string) => PathKind;
 
 /** The one folder or file `<base><role>`; null for none, or for more than one. */
@@ -50,7 +53,7 @@ function sourcesAt(base: string, look: Look, entry?: string): ElectronSources | 
 /** The sources next to the `main` entry of `package.json`, when that is a source file itself. */
 function sourcesOfEntry(entry: string, look: Look): ElectronSources | null {
   const path = entry.replace(/^(?:\.\/)+/, "");
-  if (look(path) !== "file") return null;
+  if (path.split("/").some((part) => BUILD_FOLDERS.has(part)) || look(path) !== "file") return null;
   const folder = path.slice(0, path.lastIndexOf("/") + 1);
   const inMain = /^((?:.*\/)?)main\/$/.exec(folder);
   return inMain === null ? sourcesAt(folder, look, path) : sourcesAt(inMain[1] ?? "", look, folder);
@@ -117,17 +120,45 @@ function literal(value: unknown, indent: string, lead: string): string {
 }
 
 /**
+ * An import that leads nowhere could cross a boundary unseen: a path alias dependency-cruiser was
+ * not told of. A package the manifest names is none, and a bundler's virtual modules have a scheme.
+ */
+const unresolvedImport = ({ main, preload, renderer, shared }: ElectronLayout) => ({
+  name: "electron-unresolved-import",
+  severity: "error",
+  comment:
+    "dependency-cruiser cannot tell where this import leads, so it could cross a process boundary unseen. Fix: for a path alias, name the tsconfig that holds its `paths` as `options.tsConfig.fileName` in this file, or import by relative path; for a package, install it and name it in package.json.",
+  from: { path: [main, preload, renderer, ...(shared === undefined ? [] : [shared])] },
+  to: {
+    couldNotResolve: true,
+    pathNot: "^(electron(/|$)|(virtual|data|https?):|~icons/)",
+    dependencyTypesNot: ["npm", "npm-dev", "npm-optional", "npm-peer"],
+  },
+});
+
+/**
  * The text of a dependency-cruiser config that holds the rules of `electronBoundaries` for
  * `layout`, and nothing to load: `electron` counts as built in, so a type-only import of it is
- * seen as one where the app's dependencies are not installed. Throws an `ElectronBoundariesError` for a layout it refuses.
+ * seen as one where the app's dependencies are not installed. `tsConfig` is the file whose `paths`
+ * are followed; an import that resolves nowhere is an error. Throws an `ElectronBoundariesError`
+ * for a layout it refuses.
  */
-export function electronBoundariesConfig(layout: ElectronLayout): string {
+export function electronBoundariesConfig(
+  layout: ElectronLayout,
+  tsConfig: string | null = null,
+): string {
   const config = {
-    forbidden: electronBoundaries(layout),
+    forbidden: [...electronBoundaries(layout), unresolvedImport(layout)],
     options: {
       builtInModules: { add: ["electron"] },
       doNotFollow: { path: "node_modules" },
       tsPreCompilationDeps: true,
+      ...(tsConfig === null ? {} : { tsConfig: { fileName: tsConfig } }),
+      enhancedResolveOptions: {
+        exportsFields: ["exports"],
+        conditionNames: ["import", "require", "node", "default", "types"],
+        mainFields: ["module", "main", "types", "typings"],
+      },
     },
   };
   return [
@@ -147,27 +178,34 @@ const shellWord = (word: string): string =>
 export interface BoundariesRowInput {
   /** The Aletha CLI, for example `pnpm exec aletha`. */
   readonly cli: string;
-  /** The repository's dependency-cruiser, for example `pnpm exec dependency-cruiser`. */
-  readonly depcruise: string;
+  /** What runs an installed package's command and fetches none, for example `pnpm exec`. */
+  readonly exec: string;
   readonly sources: ElectronSources;
 }
 
 /**
  * The gate row `boundaries`: dependency-cruiser with the written config over the sources. Red
- * too when a process's code is gone from the place its rules name, or when no module was
- * cruised: rules that match nothing would pass. dependency-cruiser exits with the number of
- * violations, which a shell cuts to 8 bits, so its closing line decides, not the exit code alone.
+ * too when a process's code is gone from the place its rules name, or when no module of a process
+ * was read: rules that match nothing would pass. One run gives the modules as JSON, which
+ * `depcruise-fmt` prints. The exit code is the number of violations, which a shell cuts to 8 bits,
+ * so the closing line decides.
  */
-export function boundariesRow({ cli, depcruise, sources }: BoundariesRowInput): InitialGateCheck {
+export function boundariesRow({ cli, exec, sources }: BoundariesRowInput): InitialGateCheck {
   const { main, preload, renderer, shared, targets } = sources;
   const paths = [main, preload, renderer, ...(shared === undefined ? [] : [shared])];
   const words = (list: readonly string[]) => list.map(shellWord).join(" ");
-  const cruise = `${depcruise} --config ${ELECTRON_BOUNDARIES_PATH} --output-type err-long ${words(targets)}`;
+  const cruise = `${exec} dependency-cruiser --config ${ELECTRON_BOUNDARIES_PATH} --output-type json ${words(targets)}`;
+  // How the JSON names a module: a file whole, one below a folder by its start.
+  const modules = [main, preload, renderer].map(
+    (path) => `"source": ${JSON.stringify(path).slice(0, path.endsWith("/") ? -1 : undefined)}`,
+  );
+  const print = `out=$(printf '%s\\n' "$json" | ${exec} depcruise-fmt --output-type err-long -); printf '%s\\n' "$out"; printf '%s\\n' "$out" | grep 'no dependency violations found (' > /dev/null`;
+  const read = `for module in ${words(modules)}; do printf '%s\\n' "$json" | grep -F "$module" > /dev/null || { printf 'no module was read: %s\\n' "$module"; exit 1; }; done`;
   return {
     id: "boundaries",
-    run: `ls -d ${words(paths)} > /dev/null && { out=$(${cruise}); code=$?; printf '%s\\n' "$out"; [ "$code" -eq 0 ] && printf '%s\\n' "$out" | grep -Eq 'no dependency violations found \\([1-9][0-9]* modules'; }`,
+    run: `ls -d ${words(paths)} > /dev/null && json=$(${cruise}) && { ${print}; } && ${read}`,
     phase: "static",
     group: "guardrails",
-    fix: `each crossing names its rule, why, and after \`Fix:\` what to do: move that import, never the rule; dependency-cruiser did not run: install \`dependency-cruiser\` as a dev dependency; the code of a process moved: write ${ELECTRON_BOUNDARIES_PATH} again with \`${cli} gate boundaries --main <regex> --preload <regex> --renderer <regex>\` and change the paths of this row`,
+    fix: `each crossing names its rule, why, and after \`Fix:\` what to do: move that import, never the rule; dependency-cruiser did not run: install \`dependency-cruiser\` as a dev dependency; no module was read: dependency-cruiser reads that process's files only with their compiler (\`typescript\`, \`svelte\`, \`vue\`) installed; the code of a process moved: write ${ELECTRON_BOUNDARIES_PATH} again with \`${cli} gate boundaries --main <regex> --preload <regex> --renderer <regex>\` and change the paths of this row`,
   };
 }

@@ -29,6 +29,8 @@ export interface AgentsTextInput {
   readonly rows: readonly string[];
   /** Whether a harness is wired, so the stop hook holds a session. */
   readonly stopHook: boolean;
+  /** Whether the file it is added to holds the enforcement table, so the text brings no second. */
+  readonly hasTable: boolean;
 }
 
 const ESLINT_CONFIG = `\`${RATCHET_ESLINT_CONFIG_PATH}\``;
@@ -88,9 +90,10 @@ export function agentsTextInput(input: {
   readonly steps: readonly SarifStep[];
   readonly harnesses: readonly unknown[];
   readonly rows: readonly string[];
+  readonly hasTable: boolean;
 }): AgentsTextInput {
-  const { cli, javascript, presets, steps, rows } = input;
-  const common = { cli, rows, stopHook: input.harnesses.length > 0 };
+  const { cli, javascript, presets, steps, rows, hasTable } = input;
+  const common = { cli, rows, hasTable, stopHook: input.harnesses.length > 0 };
   if (javascript === null && steps.length === 0) return { ...common, ratchet: null };
   const eslint = javascript === null ? {} : { eslint: javascript.eslint };
   const { update, admit } = ratchetCommands({ cli, ...eslint, sarifSteps: steps });
@@ -116,13 +119,29 @@ function baselineSteps(ratchet: RatchetText | null): string[] {
   ];
 }
 
+/** The section with the enforcement table; none for a file that has it. */
+function rulesSection({ cli, rows, stopHook, hasTable }: AgentsTextInput): string[] {
+  if (hasTable) return [];
+  return [
+    "## Rules",
+    "",
+    "A rule nobody enforces is a wish. This table names the enforcer of each one;",
+    `\`${cli} correct table --write\` keeps it, adds a row for each class of the correction queue that`,
+    "has a check, and marks a rule without one `**none**`. Rows you add stay.",
+    "",
+    ...ruleTableBlock(rows, stopHook),
+    "",
+  ];
+}
+
 /**
  * What an agent in a repository set up by `init` has to know, as Markdown without a title: the
  * gate, the stop hook, how work is proven, the rules with what enforces each, and how to keep
  * them.
  * `init` writes it as `AGENTS.md` under a title, or prints it for an `AGENTS.md` that exists.
  */
-export function agentsSection({ cli, ratchet, rows, stopHook }: AgentsTextInput): string[] {
+export function agentsSection(input: AgentsTextInput): string[] {
+  const { cli, ratchet } = input;
   return [
     "## The gate",
     "",
@@ -138,14 +157,7 @@ export function agentsSection({ cli, ratchet, rows, stopHook }: AgentsTextInput)
     "  No `verify-<app>` skill yet: run the `create-verification-skill` skill, which writes it.",
     `- Capture a proof for each claim: \`${cli} evidence run <id> "<claim>" -- <command>\`.`,
     "",
-    "## Rules",
-    "",
-    "A rule nobody enforces is a wish. This table names the enforcer of each one;",
-    `\`${cli} correct table --write\` keeps it, adds a row for each class of the correction queue that`,
-    "has a check, and marks a rule without one `**none**`. Rows you add stay.",
-    "",
-    ...ruleTableBlock(rows, stopHook),
-    "",
+    ...rulesSection(input),
     "## Working with the rules",
     "",
     "- The paths under `protectedPaths` in `.aletha/policy.json` (hooks, CI, lint and compiler config,",

@@ -47,6 +47,22 @@ const typedOf = (messages: ReturnType<typeof claude>) =>
   messages.filter((message) => message.text !== "");
 
 describe("sessionMessages: Claude Code", () => {
+  it("keeps the words after an element's name a person mentions, and drops a block that starts with a cut one", () => {
+    const mention = "No! The <channel> element of the feed must stay.";
+    expect(claude(user(mention))).toEqual([human(mention)]);
+    expect(typedOf(claude(user([text("<system-reminder>\ncut"), text("Mine")])))).toEqual([
+      human("Mine"),
+    ]);
+  });
+
+  it("goes on with the entry before it where a parent is not in the file", () => {
+    expect(claude(user("One"), agent("m1", "A"), user("Two", { parentUuid: "gone" }))).toEqual([
+      human("One"),
+      answer("A"),
+      human("Two"),
+    ]);
+  });
+
   it("gives the typed turns and the visible text in order, a message's blocks as one", () => {
     const messages = claude(
       user("One"),

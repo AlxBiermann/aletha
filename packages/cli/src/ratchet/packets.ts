@@ -99,6 +99,22 @@ function writeTasks(packets: readonly WorkPacket[], out: string): void {
     path: join(out, `${packet.id}.md`),
     text: packetTask(packet, context),
   }));
+  try {
+    writeFiles(files, out);
+  } catch (error) {
+    if (!(error instanceof Error && "code" in error)) throw error;
+    throw new RatchetFailure([
+      `${COMMAND}: cannot write into ${out}: ${errorText(error)}`,
+      "fix: name a folder with --out that you may write into",
+    ]);
+  }
+  for (const { path } of files) console.log(path);
+}
+
+function writeFiles(
+  files: readonly { readonly path: string; readonly text: string }[],
+  out: string,
+) {
   const missing = files.filter(({ path }) => !existsSync(path));
   const taken = files.filter(
     (file) => !missing.includes(file) && readFileSync(file.path, "utf8") !== file.text,
@@ -111,7 +127,6 @@ function writeTasks(packets: readonly WorkPacket[], out: string): void {
   }
   mkdirSync(out, { recursive: true });
   for (const { path, text } of missing) writeFileSync(path, text, { flag: "wx" });
-  for (const { path } of files) console.log(path);
 }
 
 function packetsJson(packets: readonly WorkPacket[], options: PacketsOptions): string {

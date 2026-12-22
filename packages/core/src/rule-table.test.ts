@@ -70,6 +70,27 @@ describe("planRuleTable: the rows", () => {
     expect([marked, rules]).toEqual([[], 1]);
   });
 
+  it.each([
+    "gate:lint.",
+    "`gate:lint`, see docs/x.md",
+    "gate:lint (e.g. no-empty)",
+    "(gate:lint) https://example.invalid/a.b",
+  ])("takes the enforcer out of the sentence %s", (rule) => {
+    const { text, marked } = settled(block(), queueOf([entry({ rule })]));
+    expect(rowsOf(text)[0]).toMatch(/\| `gate:lint` \|$/);
+    expect(marked).toEqual([]);
+  });
+
+  it("marks a class whose rule names only a file that is gone", () => {
+    const { marked } = settled(block(), queueOf([entry({ rule: "see tools/gone.mjs." })]));
+    expect(marked).toEqual(["Errors are handled, never swallowed."]);
+  });
+
+  it("says that a table is out of date when each of its rows is there in another form", () => {
+    const text = table("| Mine | `gate:lint` |", "| Mine | **none** `gate:lint` |");
+    expect(plan(text).stale).toEqual(["a row of the table is out of date"]);
+  });
+
   it("keeps a person's rows and the text a person gave a class's row, and updates its enforcers", () => {
     const text = table(
       "| Mine | see `ci:audit`, weekly |",

@@ -56,10 +56,9 @@ function install(dir: string): void {
   const tool = join(REPO_ROOT, "node_modules/dependency-cruiser");
   mkdirSync(join(dir, "node_modules/.bin"), { recursive: true });
   symlinkSync(tool, join(dir, "node_modules/dependency-cruiser"));
-  symlinkSync(
-    join(tool, "bin/dependency-cruiser.mjs"),
-    join(dir, "node_modules/.bin/dependency-cruiser"),
-  );
+  for (const bin of ["dependency-cruiser", "depcruise-fmt"]) {
+    symlinkSync(join(tool, `bin/${bin}.mjs`), join(dir, "node_modules/.bin", bin));
+  }
 }
 
 /** The shell command of the row. */
@@ -96,6 +95,58 @@ describe("aletha init on an Electron repository", { timeout: 60_000 }, () => {
       "error electron-renderer-no-main: src/renderer/view.js → src/main/index.js",
     );
     expect(crossed.report).toMatch(/Fix:\s+do\s+that\s+work\s+in\s+the\s+main\s+process/);
+  });
+
+  it.each([
+    ["the page's tsconfig holds", "tsconfig.web.json", "electron-renderer-no-main"],
+    ["no tsconfig holds", "aliases.json", "electron-unresolved-import"],
+  ])("is red on a crossing through a path alias that %s", async (_name, config, rule) => {
+    const { dir } = initialised({
+      ...SOURCES,
+      [config]: JSON.stringify({ compilerOptions: { paths: { "@main/*": ["./src/main/*"] } } }),
+      "src/renderer/env.ts": "export type Env = string;\n",
+      "src/renderer/view.js": 'import { version } from "@main/index";\nversion();\n',
+    });
+    install(dir);
+    const { green, report } = await gate(dir);
+    expect(green).toBe(false);
+    expect(report).toContain(`error ${rule}: src/renderer/view.js → `);
+  });
+
+  it("is red when nothing of one process can be read", async () => {
+    const { "src/renderer/view.js": _view, ...others } = SOURCES;
+    const { dir } = initialised({
+      ...others,
+      "src/renderer/App.svelte": '<script>import "../main/index.js";</script>\n',
+    });
+    install(dir);
+    const { green, report } = await gate(dir);
+    expect(green).toBe(false);
+    expect(report).toContain('no module was read: "source": "src/renderer/');
+  });
+
+  it("plans the same for the source after a build, whether git ignores the build or not", () => {
+    const built = Object.fromEntries(
+      ["out", "lib"].flatMap((out) =>
+        Object.keys(SOURCES).map((path) => [path.replace("src", out), ""]),
+      ),
+    );
+    const plan = (files: Readonly<Record<string, string>>, main: string) => {
+      const dir = mkdtempSync(join(SCRATCH, "built-"));
+      spawnSync("git", ["init", "-q"], { cwd: dir, env: { PATH: process.env.PATH } });
+      write(dir, {
+        "package.json": JSON.stringify({ ...PACKAGE, main }),
+        ".gitignore": "lib/\n",
+        ...files,
+      });
+      expect(runInit({ root: dir, repo: "acme/x" }).code).toBe(0);
+      return rowOf(dir);
+    };
+    for (const main of ["out/main/index.js", "lib/main/index.js"]) {
+      const clean = plan(SOURCES, main);
+      expect(clean).toBeDefined();
+      expect(plan({ ...SOURCES, ...built }, main)).toEqual(clean);
+    }
   });
 
   it("is red when a process's code is gone, with 256 crossings, and without the package", async () => {

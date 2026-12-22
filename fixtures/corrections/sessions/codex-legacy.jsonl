@@ -1,0 +1,9 @@
+{"timestamp":"2026-12-03T08:00:00.000Z","type":"session_meta","payload":{"id":"0199bbbb-0000-7000-8000-00000000cdx1","timestamp":"2026-12-03T08:00:00.000Z","cwd":"<WORKTREE>","originator":"codex_cli_rs","cli_version":"0.118.0","source":"cli"}}
+{"timestamp":"2026-12-03T08:00:01.000Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"<environment_context>synthetic</environment_context>"}]}}
+{"timestamp":"2026-12-03T08:00:02.000Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"Sort the list by date."}]}}
+{"timestamp":"2026-12-03T08:00:02.000Z","type":"event_msg","payload":{"type":"user_message","message":"Sort the list by date.","images":[],"local_images":[],"text_elements":[]}}
+{"timestamp":"2026-12-03T08:00:10.000Z","type":"event_msg","payload":{"type":"agent_message","message":"The list is sorted by date.","phase":"final_answer","memory_citation":null}}
+{"timestamp":"2026-12-03T08:01:00.000Z","type":"event_msg","payload":{"type":"user_message","message":"Sort it by synthetic name.","images":[],"local_images":[],"text_elements":[]}}
+{"timestamp":"2026-12-03T08:01:05.000Z","type":"event_msg","payload":{"type":"thread_rolled_back","num_turns":1}}
+{"timestamp":"2026-12-03T08:02:00.000Z","type":"event_msg","payload":{"type":"user_message","message":"Newest first, as I said.","images":[],"local_images":[],"text_elements":[]}}
+{"timestamp":"2026-12-03T08:02:10.000Z","type":"event_msg","payload":{"type":"agent_message","message":"Newest first now.","phase":"final_answer","memory_citation":null}}

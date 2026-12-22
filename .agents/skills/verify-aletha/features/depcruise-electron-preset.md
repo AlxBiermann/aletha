@@ -57,7 +57,9 @@ status: verified
 - `aletha gate boundaries --main PATTERN --preload PATTERN --renderer PATTERN [--shared
 PATTERN]` (#1231) prints the same rules as a CommonJS config that loads nothing: a repository
   needs dependency-cruiser and no Aletha package. A pattern that does not compile is refused with
-  its option's name, exit 1.
+  its option's name, exit 1. The file has one rule more, `electron-unresolved-import`: an import that
+  resolves nowhere, such as a path alias, is an error; `--ts-config` names the file whose `paths` are
+  followed.
 - `aletha init` writes that file to `.aletha/ratchet/dependency-cruiser.cjs` with the gate row
   `boundaries` where it can tell the layout (map `init.md`).
 
@@ -149,5 +151,5 @@ repo's dependency-cruiser (`node_modules/dependency-cruiser/bin/dependency-cruis
 - The fixture configs import `core` from its `.ts` sources through Node's type stripping; a
   consumer outside this repo uses the file `aletha gate boundaries` prints.
 - dependency-cruiser exits with the number of errors, so 256 errors exit 0. The row `init` writes
-  therefore also asks for the closing line `no dependency violations found (<n> modules, …)` with at
-  least one module; `packages/cli/src/init/electron-boundaries.test.ts` runs that row.
+  therefore also asks for the closing line `no dependency violations found (<n> modules, …)` and for a module of
+  each process in the JSON of the run; `packages/cli/src/init/electron-boundaries.test.ts` runs that row.

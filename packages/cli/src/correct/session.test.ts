@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import {
   chmodSync,
   existsSync,
@@ -140,6 +141,29 @@ describe("aletha correct session", () => {
     expect(existsSync(join(home, ".codex"))).toBe(true);
   });
 
+  it("reads a Codex file of the legacy history mode, without the turn that was taken back", () => {
+    const { tree, store, read, written } = machine();
+    store("codex", tree, "codex-legacy");
+    expect(read("codex").status).toBe(0);
+    expect(turnsIn(written())).toEqual(EXPECTED.codex);
+  });
+
+  it("applies --redact to a turn longer than its matcher takes", () => {
+    const { tree, home, read, written } = machine();
+    const lines = [
+      { type: "session", version: 3, id: "x", cwd: tree },
+      {
+        type: "message",
+        id: "a",
+        message: { role: "user", content: `acme ${"b ".repeat(600_000)}` },
+      },
+    ];
+    const file = put(join(home, "s.jsonl"), lines.map((line) => JSON.stringify(line)).join("\n"));
+    expect(read("omp", file, "--redact", "acme").status).toBe(0);
+    expect(written()).toContain("[redacted] b b");
+    expect(written()).not.toContain("acme");
+  });
+
   it("replaces every --redact match and says on stderr what it changed", () => {
     const { store, read, written } = machine();
     store("claude");
@@ -193,6 +217,13 @@ describe("aletha correct session", () => {
       store("omp", join(home, "other"));
       return read("omp");
     });
+    refused("did not run in this work tree", ({ tree, env, store, read }) => {
+      const nested = join(tree, ".claude/worktrees/other");
+      mkdirSync(nested, { recursive: true });
+      initScratchGit({ cwd: nested, env, quiet: true });
+      store("claude", nested);
+      return read("claude");
+    });
     refused("there is no such session", ({ read }) => read("claude"));
     refused("there is no such session", ({ read }) => read("omp", "*"));
     refused("more than one session file", ({ home, store, read }) => {
@@ -203,7 +234,12 @@ describe("aletha correct session", () => {
       store("codex", tree, "codex-subagent");
       return read("codex");
     });
-    refused("cannot be read", ({ home, store, read }) => {
+    refused("no regular file", ({ home, read }) => {
+      const pipe = join(home, "pipe.jsonl");
+      expect(spawnSync("mkfifo", [pipe]).status).toBe(0);
+      return read("omp", pipe);
+    });
+    refused("no regular file", ({ home, store, read }) => {
       const link = join(home, "link.jsonl");
       symlinkSync(store("omp"), link);
       return read("omp", link);

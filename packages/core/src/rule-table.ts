@@ -164,13 +164,19 @@ const newest = (entries: readonly Correction[]): Correction | undefined =>
     undefined,
   );
 
-/** The enforcers a queue entry's `rule` names, as code spans; its other words are no enforcer. */
-function enforcersOf(rule: string): string {
-  const words = rule.split(/\s+/).map((word) => word.replace(/^`|[`,;]+$/g, ""));
-  return words
-    .filter((word) => /^(?:gate|ci|hook):./.test(word) || /[./]/.test(word))
-    .map((word) => `\`${word}\``)
-    .join(" ");
+/**
+ * The enforcers a queue entry's `rule` names, as code spans: its `gate:`, `ci:` and `hook:` words
+ * and the files that are there. Without any, the words that look like a path, which are then
+ * marked. The rest of the sentence is no enforcer.
+ */
+function enforcersOf(rule: string, facts: EnforcerFacts): string {
+  const words = rule
+    .split(/\s+/)
+    .map((word) => word.replace(/^[`("'[<]+|[`)"'\]>,;:.]+$/g, ""))
+    .filter((word) => word !== "" && !word.includes("://"));
+  const named = words.filter((word) => /^(?:gate|ci|hook):./.test(word) || facts.isFile(word));
+  const found = named.length > 0 ? named : words.filter((word) => /[./]/.test(word));
+  return [...new Set(found)].map((word) => `\`${word}\``).join(" ");
 }
 
 /**
@@ -178,7 +184,11 @@ function enforcersOf(rule: string): string {
  * text and takes the enforcers of the newest such entry; a class without a row gets one with the
  * note of its newest entry, after the rows that are there.
  */
-function withClasses(rows: readonly RuleRow[], entries: readonly Correction[]): RuleRow[] {
+function withClasses(
+  rows: readonly RuleRow[],
+  entries: readonly Correction[],
+  facts: EnforcerFacts,
+): RuleRow[] {
   const classes = new Map<string, Correction[]>();
   for (const entry of entries) {
     if (isReservedClass(entry.class) || entry.class === RULE_WITHOUT_ENFORCER) continue;
@@ -189,7 +199,7 @@ function withClasses(rows: readonly RuleRow[], entries: readonly Correction[]): 
     const note = newest(of)?.note ?? "";
     return rule === null
       ? []
-      : [{ rule: cellText(note), class: name, enforcers: enforcersOf(rule) }];
+      : [{ rule: cellText(note), class: name, enforcers: enforcersOf(rule, facts) }];
   });
   const kept = rows.map((row) => {
     const fresh = row.class === null ? undefined : wanted.find((want) => want.class === row.class);
@@ -331,7 +341,7 @@ export function planRuleTable(input: RuleTableInput): RuleTablePlan {
   const { text, facts, queue } = input;
   const split = splitBlock(text);
   const present = parseRows(split);
-  const rows = withClasses(present, queue.entries);
+  const rows = withClasses(present, queue.entries, facts);
   const block = renderRules(rows, facts);
   const cells = (lines: readonly string[]) =>
     lines.filter((line) => line.trim() !== "").map((line) => cellsOf(line).join("\0"));
@@ -340,7 +350,8 @@ export function planRuleTable(input: RuleTableInput): RuleTablePlan {
   const current = wanted.join("\n") === found.join("\n");
   const differing = wanted
     .filter((line) => !found.includes(line))
-    .map((line) => line.replace("\0", " | "));
+    .map((line) => `the table lacks the row: ${line.replace("\0", " | ")}`);
+  const outdated = differing.length > 0 ? differing : ["a row of the table is out of date"];
   const loose = looseRules(split.before + split.after, facts);
   const marked = [
     ...rows.filter((row) => !isReal(row.enforcers, facts)).map(({ rule }) => rule),
@@ -354,9 +365,6 @@ export function planRuleTable(input: RuleTableInput): RuleTablePlan {
     queueText: changedQueue(queue.text, change),
     rules: rows.length,
     marked,
-    stale: [
-      ...(current ? [] : differing.map((line) => `the table lacks the row: ${line}`)),
-      ...change.stale,
-    ],
+    stale: [...(current ? [] : outdated), ...change.stale],
   };
 }

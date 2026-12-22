@@ -96,7 +96,8 @@ status: verified
   kept gate config without a check in a group a next step names the row or key to add, one per group.
 - The row `rule-table` (built-in, #1231) is planned where `AGENTS.md` holds the enforcement table or
   this run writes it. With the table there and a kept gate config without the row, the row is a next
-  step. The row `boundaries` runs dependency-cruiser over the Electron app; its package joins the
+  step. The row `boundaries` runs dependency-cruiser over the Electron app's source, never over build
+  output or what git ignores, and is red when nothing of one process was read; its package joins the
   install step. An Electron app whose layout is not found gets no row and no file: a next step names
   `gate boundaries` with its patterns and the row to add.
 - Each harness's hook file holds its stop hook and the edit hook

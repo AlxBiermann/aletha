@@ -19,7 +19,7 @@ import {
   sessionMessages,
 } from "@aletha/core";
 import type { NormalizedSession, Redact, SessionHarness, TranscriptHarness } from "@aletha/core";
-import { boundedReplace, replaceSecrets, unsafePattern } from "../evidence/index.ts";
+import { MATCH_CHARS, boundedReplace, replaceSecrets, unsafePattern } from "../evidence/index.ts";
 import { namedSession } from "../usage/index.ts";
 import {
   EXISTS,
@@ -63,6 +63,10 @@ const FAULTS = {
   missing: [
     "there is no such session",
     "name one session of this work tree by its id or the path of its file",
+  ],
+  irregular: [
+    "the session is no regular file",
+    "name the file itself, not a link, a folder or a pipe",
   ],
   several: ["more than one session file has that id", "name the file by its path"],
   foreign: [
@@ -160,12 +164,15 @@ function sessionText(file: string): string {
   }
 }
 
-/** Replaces the secret patterns' matches, then those of `patterns`; refuses one that takes too long. */
+/**
+ * Replaces the secret patterns' matches, then those of `patterns`; refuses one that takes too long.
+ * A turn longer than the matcher takes is cut first: far less of it is kept than that.
+ */
 function redactor(patterns: readonly string[]): Redact {
   return (text) => {
     let result = replaceSecrets(text);
     for (const [index, pattern] of patterns.entries()) {
-      const next = boundedReplace(pattern, result.text);
+      const next = boundedReplace(pattern, result.text.slice(0, MATCH_CHARS));
       if (next === null) {
         refuse(
           `--redact number ${String(index + 1)} did not finish on a turn in time`,

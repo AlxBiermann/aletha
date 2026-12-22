@@ -63,6 +63,52 @@ describe("sessionMessages: Codex", () => {
     ).toEqual(["Make it blue", "Make it blue", "# My own heading\n\ntext"]);
   });
 
+  const event = (type: string, more: object) => line("event_msg", { type, ...more });
+
+  it("reads the legacy history mode, whose messages are events", () => {
+    const wrapped = "# Context from my IDE setup:\n\n## x\n\n## My request for Codex:\nSort it\n";
+    expect(
+      read([
+        forModel("user", "<environment_context>x</environment_context>"),
+        event("user_message", { message: wrapped, images: [], local_images: [] }),
+        item({ type: "Plan", text: "x" }),
+        event("agent_message", { message: "Sorted", phase: "final_answer" }),
+        event("user_message", { message: "Again", local_images: [], text_elements: [] }),
+      ]),
+    ).toEqual([
+      ["human", "2026-12-03", "Sort it"],
+      ["agent", "2026-12-03", "Sorted"],
+      ["human", "2026-12-03", "Again"],
+    ]);
+  });
+
+  it("reads one shape of a file that holds both", () => {
+    const both = [typed("Sort it"), event("user_message", { message: "Sort it" })];
+    expect(
+      read([...both, answered("Sorted"), event("agent_message", { message: "Sorted" })]),
+    ).toEqual([
+      ["human", "2026-12-03", "Sort it"],
+      ["agent", "2026-12-03", "Sorted"],
+    ]);
+  });
+
+  it("leaves out the turns the person took back", () => {
+    const back = (turns: number) => event("thread_rolled_back", { num_turns: turns });
+    const texts = (turns: number) =>
+      read([
+        typed("One"),
+        answered("A"),
+        typed("Two"),
+        answered("B"),
+        typed("Three"),
+        back(turns),
+        typed("Four"),
+      ]).map(([, , text]) => text);
+    expect(texts(1)).toEqual(["One", "A", "Two", "B", "Four"]);
+    expect(texts(2)).toEqual(["One", "A", "Four"]);
+    expect(texts(9)).toEqual(["Four"]);
+  });
+
   it("reads nothing of a subagent's file, whose user is the agent that started it", () => {
     expect(read([typed("Do it")], { subagent: { thread_spawn: {} } })).toEqual([]);
   });

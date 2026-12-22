@@ -1,6 +1,7 @@
 // The turns of a Codex session file (`$CODEX_HOME/sessions/<yyyy>/<mm>/<dd>/rollout-….jsonl`), read
-// for `sessionMessages` (L-4). The shape was read from files of Codex 0.118.0 to 0.155.0-alpha.9.2;
-// Codex calls it no stable interface. Pure. docs/architecture/correction-loop.md, "Session readers".
+// for `sessionMessages` (L-4). Codex writes one of two shapes, its history modes: `paginated` was read
+// from files of 0.155.0-alpha.9.2, `legacy`, the only one up to 0.140.0, from the source of
+// 0.118.0, 0.140.0 and 0.154.0 (`rollout/src/policy.rs`). It calls neither stable. Pure. docs/architecture/correction-loop.md, "Session readers".
 import { dayOf, isObject, objectsOf, typedText } from "./session-messages.ts";
 import type { Json, SessionMessage } from "./session-messages.ts";
 
@@ -25,24 +26,58 @@ const isSubagent = (lines: readonly Json[]): boolean => {
   return isObject(header) && isObject(header.source);
 };
 
+/** A message as Codex stores it: the person's text blocks, or the agent's text. */
+interface Stored {
+  readonly role: "human" | "agent";
+  readonly texts: readonly string[];
+}
+
+/** The message of an `item_completed` event, the paginated shape. */
+function itemMessage({ type, item }: Json): Stored | null {
+  if (type !== "item_completed" || !isObject(item)) return null;
+  if (item.type !== "UserMessage" && item.type !== "AgentMessage") return null;
+  const texts = objectsOf(item.content).flatMap(({ text }) =>
+    typeof text === "string" ? [text] : [],
+  );
+  return { role: item.type === "UserMessage" ? "human" : "agent", texts };
+}
+
+/** The message of a `user_message` or `agent_message` event, the legacy shape. */
+function legacyMessage({ type, message }: Json): Stored | null {
+  if (typeof message !== "string") return null;
+  if (type === "user_message") return { role: "human", texts: [message] };
+  return type === "agent_message" ? { role: "agent", texts: [message] } : null;
+}
+
+/** `messages` without its last `turns` messages of the person and all that followed each. */
+function rolledBack(messages: readonly SessionMessage[], turns: unknown): SessionMessage[] {
+  const typed = messages.flatMap(({ role }, index) => (role === "human" ? [index] : []));
+  const count = typeof turns === "number" ? turns : 0;
+  return count < 1 ? [...messages] : messages.slice(0, typed.at(-count) ?? 0);
+}
+
 /**
- * The messages of a Codex session: its `UserMessage` and `AgentMessage` items, which hold the text
- * as the app shows it. The model's own view of the conversation, the `response_item` lines, is not
- * read: there Codex adds its instructions and the environment as further user messages.
+ * The messages of a Codex session, which hold the text as the app shows it: the items of a
+ * paginated file, else the events of a legacy one, never both. Turns the person took back are left
+ * out. The model's own view of the conversation, the `response_item` lines, is not read: there
+ * Codex adds its instructions and the environment as further user messages.
  */
 export function codexMessages(lines: readonly Json[]): SessionMessage[] {
   if (isSubagent(lines)) return [];
-  return lines.flatMap(({ type, timestamp, payload }): SessionMessage[] => {
-    if (type !== "event_msg" || !isObject(payload) || payload.type !== "item_completed") return [];
-    const { item } = payload;
-    if (!isObject(item)) return [];
-    const texts = objectsOf(item.content).flatMap(({ text }) =>
-      typeof text === "string" ? [text] : [],
-    );
-    const date = dayOf(timestamp);
-    if (item.type === "AgentMessage") return [{ role: "agent", date, text: texts.join("\n\n") }];
-    if (item.type !== "UserMessage") return [];
-    const typed = texts.map((text) => typedText(unwrapped(text))).filter((text) => text !== "");
-    return [{ role: "human", date, text: typed.join("\n\n") }];
-  });
+  const events = lines.flatMap(({ type, timestamp, payload }) =>
+    type === "event_msg" && isObject(payload) ? [{ timestamp, payload }] : [],
+  );
+  const paginated = events.some(({ payload }) => itemMessage(payload) !== null);
+  const stored = paginated ? itemMessage : legacyMessage;
+  let messages: SessionMessage[] = [];
+  for (const { timestamp, payload } of events) {
+    if (payload.type === "thread_rolled_back") messages = rolledBack(messages, payload.num_turns);
+    const message = stored(payload);
+    if (message === null) continue;
+    const { role, texts } = message;
+    const shown = role === "agent" ? texts : texts.map((text) => typedText(unwrapped(text)));
+    const text = shown.filter((part) => part !== "").join("\n\n");
+    messages.push({ role, date: dayOf(timestamp), text });
+  }
+  return messages;
 }

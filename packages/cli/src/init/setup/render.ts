@@ -227,7 +227,7 @@ export function agentsText(
   const planned = initialGateConfig(gateInput(inputs, ruleTable)).checks.map(({ id }) => id);
   const rows = keepsGate ? keptRows(root, planned) : planned;
   const [presets, steps] = [lintPresets(inputs), ratchetSteps(inputs)];
-  return agentsTextInput({ ...inputs, presets, steps, rows });
+  return agentsTextInput({ ...inputs, presets, steps, rows, hasTable: false });
 }
 
 export function agentsRendering(root: string, inputs: InitInputs, keepsGate: boolean): Rendering {

@@ -15,7 +15,7 @@ import { parseTranscriptSession } from "../../../../packages/core/src/index.ts";
 import { BIN, DriveFailure, ENV, FIXTURES, makeTempDir } from "../scripts/drive.mjs";
 
 const FOLDER = "corrections/sessions";
-export const fixtures = ["claude", "omp", "codex", "codex-subagent"].map(
+export const fixtures = ["claude", "omp", "codex", "codex-legacy", "codex-subagent"].map(
   (name) => `${FOLDER}/${name}.jsonl`,
 );
 
@@ -114,11 +114,11 @@ const argsFor = (harness, out = `${harness}.json`) => [
   out,
 ];
 
-function driveHarness(harness) {
+function driveHarness(harness, fixture = harness) {
   const at = machine();
-  at.store(harness);
+  at.store(harness, fixture);
   const { code, out } = session(
-    `a ${harness} session becomes a normalized one`,
+    `a ${fixture} session becomes a normalized one`,
     at,
     ...argsFor(harness),
   );
@@ -182,5 +182,6 @@ function driveRefusals() {
 
 export default function drive() {
   for (const harness of Object.keys(HARNESSES)) driveHarness(harness);
+  driveHarness("codex", "codex-legacy");
   driveRefusals();
 }

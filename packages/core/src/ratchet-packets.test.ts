@@ -160,6 +160,26 @@ describe("packetTask", () => {
     );
   });
 
+  it("asks a packet that holds a test for the same cases, not for an unedited file", () => {
+    const task = (files: Record<string, Record<string, number>>, repoFiles: readonly string[]) => {
+      const [packet] = packets(files, { repoFiles });
+      if (packet === undefined) throw new Error("no packet");
+      return packetTask(packet, CONTEXT);
+    };
+    const own = { "src/a.ts": { complexity: 1 }, "src/a.test.ts": { "max-lines": 1 } };
+    const alone = task(own, ["src/a.test.ts"]);
+    expect(lint(alone)).toEqual([]);
+    expect(alone).toContain("**P1** The cases of `src/a.test.ts` are the same after the change");
+    expect(alone).not.toContain("git diff");
+    const mixed = task({ ...own, "src/b.ts": { complexity: 1 } }, [
+      "src/a.test.ts",
+      "src/b.test.ts",
+    ]);
+    expect(lint(mixed)).toEqual([]);
+    expect(mixed).toContain("The cases of `src/a.test.ts` are the same");
+    expect(mixed).toContain("-- 'src/b.test.ts'`");
+  });
+
   it("stays a valid task for paths, rules and fixes with characters its grammar uses", () => {
     const hostile = [
       "app/[id]/page.tsx",

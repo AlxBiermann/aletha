@@ -21,14 +21,22 @@ describe("aletha gate boundaries", () => {
     writeFileSync(file, stdout);
     const print = `JSON.stringify(require(${JSON.stringify(file)}))`;
     const loaded = spawnSync(process.execPath, ["-p", print], { cwd: SCRATCH, encoding: "utf8" });
-    expect(JSON.parse(loaded.stdout)).toEqual({
-      forbidden: electronBoundaries(LAYOUT),
-      options: {
-        builtInModules: { add: ["electron"] },
-        doNotFollow: { path: "node_modules" },
-        tsPreCompilationDeps: true,
-      },
+    const { forbidden, options } = JSON.parse(loaded.stdout) as {
+      forbidden: { name: string; from: object }[];
+      options: object;
+    };
+    expect(forbidden.slice(0, -1)).toEqual(electronBoundaries(LAYOUT));
+    expect(forbidden.at(-1)).toMatchObject({
+      name: "electron-unresolved-import",
+      from: { path: Object.values(LAYOUT) },
     });
+    expect(options).toMatchObject({ builtInModules: { add: ["electron"] } });
+    expect(options).not.toHaveProperty("tsConfig");
+  });
+
+  it("names the tsconfig of --ts-config", () => {
+    const { stdout } = runCli(["gate", "boundaries", ...FLAGS, "--ts-config", "tsconfig.web.json"]);
+    expect(stdout).toContain('fileName: "tsconfig.web.json"');
   });
 
   it("adds the shared-code rules with --shared", () => {

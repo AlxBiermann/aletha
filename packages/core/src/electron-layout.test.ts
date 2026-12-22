@@ -80,6 +80,12 @@ describe("electronSources", () => {
       ["src/main/", "src/preload/", "src/renderer/", "app/main/", "app/preload/", "app/renderer/"],
     ],
     ["nothing it knows", "index.js", ["index.js", "lib/"]],
+    [
+      "what electron-vite built",
+      "./out/main/index.js",
+      ["out/main/index.js", "out/preload/", "out/renderer/"],
+    ],
+    ["what tsc built", "dist/main.js", ["dist/main.js", "dist/preload.js", "dist/renderer.js"]],
   ])("names no layout for %s", (_name, entry, paths) => {
     expect(electronSources(entry, holding(paths))).toBeNull();
   });
@@ -117,7 +123,7 @@ describe("electronBoundariesConfig", () => {
 describe("boundariesRow", () => {
   const row = boundariesRow({
     cli: "npx aletha",
-    depcruise: "npx --no -- dependency-cruiser",
+    exec: "npx --no --",
     sources: { main: "my app/m.js", preload: "p.js", renderer: "r/", targets: ["my app", "r"] },
   });
 
@@ -132,7 +138,7 @@ describe("boundariesRow", () => {
     expect(checks.slice(0, 3).map(({ id }) => id)).toEqual(["ratchet", "boundaries", "skills"]);
     expect(row).toMatchObject({ phase: "static", group: "guardrails" });
     expect(row.run).toContain(
-      `npx --no -- dependency-cruiser --config ${ELECTRON_BOUNDARIES_PATH} --output-type err-long 'my app' r)`,
+      `npx --no -- dependency-cruiser --config ${ELECTRON_BOUNDARIES_PATH} --output-type json 'my app' r)`,
     );
     expect(row.fix).toContain("install `dependency-cruiser` as a dev dependency");
     expect(row.fix).toContain("`npx aletha gate boundaries --main <regex>");

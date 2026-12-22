@@ -257,7 +257,8 @@ none of them and asks no model. `packages/core/src/ratchet-packets.ts` cuts,
 
 - **`--format tasks --out <dir>`** writes one `<id>.md` per packet, a task file `aletha task new`
   accepts as Ready: the goal with each rule's fix and the command that lowers the baseline (taken
-  from the gate's `ratchet` row), and three proof criteria: the files' tests pass unedited, the
+  from the gate's `ratchet` row), and three proof criteria: the files' tests pass unedited (for a test the
+  packet itself holds: its cases stay the same and pass), the
   baseline has no entry for the files, the gate is green. A file that is there with another text stops the run
   before the first is written.
 - **Limits.** The fix texts are those of Aletha's own rules; for a rule of ESLint or another

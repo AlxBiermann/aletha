@@ -472,13 +472,14 @@ read (`cli/src/correct/session.ts`; the formats are in `core/src/session-turns.t
 `session-turns-codex.ts`). It asks no model and sends nothing.
 
 - **Consent and place.** `--opt-in` per run, for the one session named. An id is looked up by file
-  name only, so no other session is opened; the file must have run in this work tree. Refused in
-  CI, in the gate, in a proof run and in local mode, as `correct transcript` is.
+  name only, so no other session is opened; the session must have run in this work tree by
+  git's word, so not in another work tree, submodule or clone inside it. Refused in CI, in the gate
+  and in a proof run. It reads no policy, so it runs in local mode too, unlike `correct transcript`.
 - **What is kept.** What the person typed, and before each such turn the last text the agent
   showed. Left out: thinking, tool calls and their output, system and harness text (reminders,
-  slash commands, IDE context, notices, hook messages), images, subagents, and branches of the
-  conversation that were left. A subagent's own session is refused.
-- **Bounds.** Those of the normalized form: a longer text is cut and marked `[cut]`, of more than
+  slash commands, IDE context, notices, hook messages), images, subagents, and turns the
+  person took back or left for another branch. A subagent's own session is refused.
+- **Bounds.** Those of the normalized form: a longer text is cut and marked ` […]`, of more than
   512 turns or 1 MiB the last ones stay, and the output says how many were cut or left out.
 - **Redaction.** The secret shapes of `evidence audit` and each `--redact` pattern are replaced by
   `[redacted]` before anything is cut or written. This is no guarantee: a password in a sentence
@@ -486,9 +487,11 @@ read (`cli/src/correct/session.ts`; the formats are in `core/src/session-turns.t
 - **Privacy.** The session gets a random id; the harness's id, the file's path and any text of the
   session appear in no output, error or log. The file is readable by its owner only, is never
   replaced, and is removed by hand after use.
-- **Formats** are the harnesses' own and carry no promise. They were read from Claude Code
-  2.1.299 to 2.1.334, omp 19.8.7 (session version 3) and Codex 0.118.0 to 0.155.0-alpha.9.2, all
-  on 2026-12-22. A later format in which no typed turn is found is refused, never guessed.
+- **Formats** are the harnesses' own and carry no promise. They were read on
+  2026-12-22: Claude Code from files of 2.1.299 to 2.1.334, omp from files of 19.8.7 (session
+  version 3), Codex in its paginated history mode from files of 0.155.0-alpha.9.2 and in its legacy
+  mode, the only one up to 0.140.0, from the source of 0.118.0, 0.140.0 and 0.154.0
+  (`codex-rs/rollout/src/policy.rs`). A later format in which no typed turn is found is refused, never guessed.
 - **Cursor is refused** with this reason and the way by hand: checked on 2026-12-22, its
   documentation says that it keeps chats in a local SQLite database, and names a transcript file to
   hooks (`transcript_path`) without documenting its format. Its shared transcripts exist on the
@@ -503,11 +506,11 @@ an `AGENTS.md` it creates (`core/src/rule-table.ts`, `cli/src/correct/table.ts`)
 - **Rows.** `Rule | Enforced by`. Rows a person wrote stay, with their text. Each queue class with
   a `rule` gets one row, tied to it by `<!-- class: <name> -->`: its text is the note of the
   class's newest entry until somebody words it better, its enforcers are those of the newest
-  `rule`.
+  `rule`: the `gate:`, `ci:` and `hook:` words of that sentence and the files it names.
 - **What enforces.** `` `gate:<id>` `` is a check of `.aletha/gate.json`, `` `ci:<job>` `` a job in
   `.github/workflows/`, `` `hook:<name>` `` a hook a harness file wires (`stop` is `aletha hook
 stop`, any other is the name of the script), and anything else a file of the repository. A rule
-  is enforced when at least one of them exists. That is all it proves: not that the check tests
+  is enforced when it names at least one and each one it names exists. That is all it proves: not that the check tests
   the rule.
 - **A rule without one** is marked `**none**` in its row and queued with the class
   `rule-without-enforcer` and the source `AGENTS.md: <rule>`. `correct report` lists that class

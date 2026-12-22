@@ -105,9 +105,11 @@ describe("a repository with an AGENTS.md of its own", { timeout: 60_000 }, () =>
     expect(runUpdate({ root: dir, check: true }).code).toBe(0);
   });
 
-  it("gets the row when the block is there already", () => {
+  it("gets the row when the block is there already, and is not told to add a second one", () => {
     const dir = repo({ [AGENTS]: "<!-- aletha:rules -->\n<!-- /aletha:rules -->\n" });
-    init(dir);
+    const out = init(dir);
+    expect(out).toContain("## Working with the rules");
+    expect(out).not.toMatch(/aletha:rules|## Rules/);
     expect(rowIds(dir)).toContain("rule-table");
   });
 

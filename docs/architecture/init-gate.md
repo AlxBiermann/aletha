@@ -57,7 +57,13 @@ Only the `ratchet` row with ESLint has an `edit` command, the one `gate run --ed
 For the stack `electron`, `init` looks for the folders of the main process, the preload script and the page (`electronSources` and `layoutOf` in `packages/core/src/electron-layout.ts`): next to the `main` entry of `package.json` when that is a source file, else in the one of `src/`, `app/`, `electron/` and the root that holds all of `main`, `preload` and `renderer`, each a folder or a single file, with a folder `shared` when it is there. With such a layout it writes two things:
 
 - `.aletha/ratchet/dependency-cruiser.cjs`, the text `aletha gate boundaries` prints for that layout: the rules of `electronBoundaries` as data, with dependency-cruiser as the only thing the file needs. It is a templated file, so `aletha update` renews it.
-- The static row `boundaries`, which runs the repository's dependency-cruiser with that config over the folder that holds them (over each of them when that is the root). dependency-cruiser's exit code is its number of errors, which a shell reads modulo 256, so the row also asks for the closing line that says no violation was found in at least one module, and that each path of the layout is there: a renamed folder is red, not an empty green.
+- The static row `boundaries`, which runs the repository's dependency-cruiser with that config over the folder that holds them (over each of them when that is the root). dependency-cruiser's exit code is its number of errors, which a shell reads modulo 256, so the row asks for the closing line that says no violation was found, that each path of the layout is there, and that at least one module of each process was read: a renamed folder, or a page whose files need a compiler that is not installed, is red and not an empty green.
+
+Build output is never taken as the layout: neither a folder a build tool writes (`out`, `dist`, `build`, `release`, `.vite`, `.webpack`) nor anything git ignores, so the files are the same before and after a build.
+
+A path alias would hide a crossing, so an import that resolves nowhere is an error too (`electron-unresolved-import`). `init` names the first of `tsconfig.web.json`, `tsconfig.json` and `tsconfig.node.json` with `paths` in the config; `gate boundaries --ts-config <file>` names another. Aliases that only the bundler's config holds stay red until a tsconfig has them. A package named in `package.json`, `virtual:` and `~icons/` imports are left alone.
+
+What the row cannot see: a `.vue` or `.svelte` file among readable ones while its compiler is not installed, a page script an `.html` file loads, and a path put together at run time.
 
 `dependency-cruiser` joins the dev dependencies the next step names; until it is installed the row is red. Where no layout is found nothing is guessed: a next step names `aletha gate boundaries --main <pattern> --preload <pattern> --renderer <pattern>`, whose output belongs in that file, and the row to add.
 
