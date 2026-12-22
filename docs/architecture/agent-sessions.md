@@ -72,8 +72,9 @@
   `main`), with a standalone clone beside it,
   `node tools/identity/agent-session.mjs --container --clone <dir> -- pnpm install --frozen-lockfile`
   once, then `node tools/identity/agent-session.mjs --container --clone <dir> -- omp` (or
-  `-- claude`) runs the harness in a container (Docker CLI; `--dry-run` prints the `docker run`
-  line and creates nothing, `--image <tag>` takes a local image). The image comes from the
+  `-- claude`) runs the harness in a container (Docker CLI; `--dry-run` prints the `docker` lines
+  of the network, the proxy and the session and creates nothing, `--image <tag>` takes a local
+  image for the session). The image comes from the
   launcher checkout's `tools/identity/container/Dockerfile` (Node 24 base pinned by digest; `git`,
   `gh`, `pnpm` and both harnesses, pinned versions; no credential, no repository), tagged
   `aletha-agent:<hash of the Dockerfile>` and built when missing. The guarantee: the session's
@@ -129,17 +130,43 @@
   - **Harness inside:** the harness, its shell tool, the stop hook and the command guard all run
     in the container (`.claude/settings.json` and `.omp/hooks/pre/aletha.ts` call `node` on the
     clone's files). A harness outside with a shell inside would leave its own tools on the host.
-  - **Not controlled:** the network. The container is on Docker's default bridge: it reaches
-    GitHub and the package registry, and any other host, including services the host publishes
-    (`host.docker.internal` under Docker Desktop). The Docker CLI cannot restrict egress to a list
-    of hosts without a proxy (#354). Also not controlled: an MCP server or plugin the harness is
-    configured with inside, and what the clone's files make a reviewer's machine do once a PR
-    from it merges (reviewed in the PR as always).
+  - **Network (#354).** The session's container is on an internal Docker network and on no other:
+    no route leaves it, its DNS answers no outside name, and the host has no address on it
+    (`gateway_mode_ipv4=isolated`, which needs Docker Engine 28 or later), so neither
+    `host.docker.internal` nor a port the host publishes is reachable. The only way out is a second
+    container on that network and on the default bridge, which runs the launcher checkout's
+    `tools/identity/egress-proxy.mjs` (Node builtins, mounted read-only, in the launcher's own image
+    also under `--image`). It opens a tunnel (`CONNECT`) to port 443 of these hosts and refuses
+    every other host, port, IP address and plain HTTP request with 403:
+    - `github.com`, `api.github.com`, `*.githubusercontent.com`, `registry.npmjs.org`;
+    - the API host of each model provider key variable the session gets: `api.anthropic.com`
+      (`ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN`), `api.openai.com` (`OPENAI_API_KEY`),
+      `generativelanguage.googleapis.com` (`GEMINI_API_KEY`), `openrouter.ai`
+      (`OPENROUTER_API_KEY`).
+
+    The session finds the proxy through `HTTPS_PROXY` and `HTTP_PROXY` (both spellings), with
+    `NO_PROXY=127.0.0.1,localhost` and `NODE_USE_ENV_PROXY=1` for Node's `fetch`; a tool that ignores
+    them reaches nothing. **What a session can no longer fetch:** everything else, such as the
+    Playwright browser (`cdn.playwright.dev`), so proofs and `aletha drive web` that need it run
+    outside or in an `--image` that has it; apt, PyPI, crates.io or any other registry; web pages;
+    a harness's telemetry and update check. Network and proxy are both named
+    `aletha-egress-<pid of the launcher>`. They start before the session's container and go after
+    it, also when it fails; what a killed launcher left behind is removed at the next start. A
+    refused request is a line in `docker logs aletha-egress-<pid>` while the session runs.
+
+  - **Not controlled:** what goes through an allowed host. A session can push to any repository the
+    App's token reaches and send data to GitHub, the npm registry or the model provider, and the
+    proxy sees the host a client names, not what the TLS inside the tunnel asks for. Also not
+    controlled: an MCP server or plugin the harness is configured with inside, and what the clone's
+    files make a reviewer's machine do once a PR from it merges (reviewed in the PR as always).
 - **Tier doctor (#132).** `node tools/identity/agent-session.mjs doctor` prints the claimed tier
   (`ALETHA_AGENT_SESSION`: `isolated`, `convention`, else `none`) and one line per observation,
   each read-only and without a secret: container (`/.dockerenv`, `/run/.containerenv`); `gh` first
   on `PATH` is the session's wrapper; the App token source (the launcher's token file, or the key
-  and whether it is readable); the git common dir inside the checkout; and the owner's sources:
+  and whether it is readable); the git common dir inside the checkout; the egress (#354):
+  `restricted` when a direct connection to a public address (1.1.1.1) fails and the proxy refuses
+  a host on no list (`example.com`), `open` when either works, else `unknown` (offline, or no
+  proxy), reported only and no condition of a tier; and the owner's sources:
   token variables other than an installation token (`ghs_`), by name; a stored `gh` login in the
   default config directory (`gh auth status` with `GH_CONFIG_DIR` and token variables unset, by
   login and storage); a readable `gh` `hosts.yml`; a macOS keychain item `gh:github.com`

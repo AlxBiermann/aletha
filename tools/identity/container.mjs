@@ -3,12 +3,15 @@
 // clone (standalone, apart from the launcher's own checkout) is the only writable host mount; the
 // token directory the launcher keeps current is mounted read-only; home and /tmp are tmpfs;
 // nothing else of the host is mounted and no host variable passes except the allowlist below.
+// Its network is an internal one whose only way out is the proxy container (egress-proxy.mjs) that
+// `startEgress` starts before the session and removes after it (#354).
 // See docs/architecture/agent-sessions.md.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 import { run } from "../lib/sh.mjs";
+import { EGRESS_PORT, PROVIDER_HOSTS, egressHosts } from "./egress-proxy.mjs";
 import { GITHUB_URL, firstLine, probePath } from "./session-check.mjs";
 import { CONTAINER_CONFIG_FILE, CONTAINER_TOKEN_DIR } from "./token-file.mjs";
 
@@ -28,14 +31,14 @@ const PASSED_VARS = ["TERM", "COLORTERM", "LANG", "LC_ALL"];
  * The model providers' API key variables a harness reads. Passed by name only (`--env NAME`), so
  * the Docker CLI copies the value from its own environment and argv never holds it.
  */
-export const API_KEY_VARS = [
-  "ANTHROPIC_API_KEY",
-  "CLAUDE_CODE_OAUTH_TOKEN",
-  "OPENAI_API_KEY",
-  "GEMINI_API_KEY",
-  "OPENROUTER_API_KEY",
-];
-/** The longest a `docker version` or `docker image inspect` call may take. */
+export const API_KEY_VARS = Object.keys(PROVIDER_HOSTS);
+/** The proxy's name on the session's network, and its file in its container. */
+const EGRESS_ALIAS = "aletha-egress";
+const EGRESS_FILE = "/egress-proxy.mjs";
+/** The label of every network and proxy container of a session; a name ends in the launcher's pid. */
+const EGRESS_LABEL = "aletha.egress";
+const EGRESS_NAME = /^aletha-egress-([1-9][0-9]*)$/;
+/** The longest a `docker` call other than the build and the session itself may take. */
 const DOCKER_TIMEOUT_MS = 30_000;
 /** Characters `docker run --mount` cannot take in a path without quoting. */
 const UNMOUNTABLE = /[,"\n]/;
@@ -43,7 +46,8 @@ const UNMOUNTABLE = /[,"\n]/;
 export const DRY_RUN = {
   identity: { login: "APP-SLUG[bot]", id: "BOT-ID" },
   tokenDir: "TOKEN-DIR",
-  note: "agent session: dry run; nothing is built, minted or created. TOKEN-DIR, APP-SLUG and BOT-ID stand for what a launch fills in",
+  pid: "PID",
+  note: "agent session: dry run; nothing is built, minted or created. TOKEN-DIR, APP-SLUG, BOT-ID and PID stand for what a launch fills in",
 };
 
 /** The image tag for the Dockerfile text: `aletha-agent:<first 12 hex of its sha256>`. Pure. */
@@ -72,14 +76,19 @@ function dockerBuild(args, env) {
   return spawnSync("docker", args, { stdio: ["ignore", 2, 2], env }).status ?? 1;
 }
 
+/** The Docker CLI of `io`, run to its end: `docker(args)` → `{ code, stdout, out }`. */
+function dockerCli(io) {
+  const opts = { env: io.env, replaceEnv: true, timeout: DOCKER_TIMEOUT_MS };
+  return io.docker ?? ((args) => run("docker", args, opts));
+}
+
 /**
  * The image to run: `explicit` (`--image`, must exist locally), else the tag of `root`'s
  * Dockerfile, built when missing. Refuses when the Docker daemon does not answer. `io.docker(args)`
  * and `io.dockerBuild(args, env)` replace the Docker CLI in tests.
  */
 export function ensureImage(io, root, explicit) {
-  const opts = { env: io.env, replaceEnv: true, timeout: DOCKER_TIMEOUT_MS };
-  const docker = io.docker ?? ((args) => run("docker", args, opts));
+  const docker = dockerCli(io);
   const server = docker(["version", "--format", "{{.Server.Version}}"]);
   if (server.code !== 0) {
     throw new Error(
@@ -211,14 +220,133 @@ export function apiKeyNames(hostEnv) {
   return API_KEY_VARS.filter((name) => hostEnv[name]);
 }
 
+/** The variables that lead a session's tools to the proxy (Node's `fetch` needs the last). Pure. */
+export function egressEnv() {
+  const proxy = `http://${EGRESS_ALIAS}:${String(EGRESS_PORT)}`;
+  const local = "127.0.0.1,localhost";
+  return {
+    HTTPS_PROXY: proxy,
+    https_proxy: proxy,
+    HTTP_PROXY: proxy,
+    http_proxy: proxy,
+    NO_PROXY: local,
+    no_proxy: local,
+    NODE_USE_ENV_PROXY: "1",
+  };
+}
+
+/** The name of the network and of the proxy container of the launcher process `pid`. */
+export const egressName = (pid) => `aletha-egress-${String(pid)}`;
+
+/**
+ * The Docker calls that open a session's way out, in order, pure: the internal network `name`
+ * (`isolated`: the host gets no address on it, so the host's own services are out of reach too;
+ * Docker Engine 28 or later), the proxy container of the same name on the default bridge with
+ * `root`'s egress-proxy.mjs, allowing the hosts of `keyNames`, its place on the network, and the
+ * wait until it listens. `image` is the launcher's own, so it has Node.
+ */
+export function egressCalls({ name, root, image, user, keyNames }) {
+  const script = join(root, "tools", "identity", "egress-proxy.mjs");
+  const isolated = ["ipv4", "ipv6"].flatMap((family) => [
+    "--opt",
+    `com.docker.network.bridge.gateway_mode_${family}=isolated`,
+  ]);
+  return [
+    ["network", "create", "--internal", ...isolated, "--label", EGRESS_LABEL, name],
+    [
+      "run",
+      "--detach",
+      "--rm",
+      "--init",
+      "--name",
+      name,
+      "--label",
+      EGRESS_LABEL,
+      "--user",
+      `${user.uid}:${user.gid}`,
+      "--read-only",
+      "--cap-drop",
+      "ALL",
+      "--security-opt",
+      "no-new-privileges",
+      "--network",
+      "bridge",
+      "--mount",
+      `type=bind,source=${script},target=${EGRESS_FILE},readonly`,
+      image,
+      IMAGE_NODE,
+      EGRESS_FILE,
+      ...egressHosts(keyNames),
+    ],
+    ["network", "connect", "--alias", EGRESS_ALIAS, name, name],
+    ["exec", name, IMAGE_NODE, EGRESS_FILE, "--ready"],
+  ];
+}
+
+/** Whether the process `pid` runs (another user's counts). */
+function isAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error.code === "EPERM";
+  }
+}
+
+/** Removes the proxy container `name` and its network; the last call's result. */
+function removeEgress(docker, name) {
+  docker(["rm", "--force", name]);
+  return docker(["network", "rm", name]);
+}
+
+/** Removes what a launcher that was killed left behind: names whose pid no longer runs, or is ours. */
+function sweepEgress(docker, pid) {
+  const filter = ["--filter", `label=${EGRESS_LABEL}`, "--format"];
+  const containers = docker(["ps", "--all", ...filter, "{{.Names}}"]).stdout;
+  const networks = docker(["network", "ls", ...filter, "{{.Name}}"]).stdout;
+  for (const name of new Set(`${containers}\n${networks}`.split("\n"))) {
+    const owner = Number(EGRESS_NAME.exec(name)?.[1] ?? 0);
+    if (owner !== 0 && (owner === pid || !isAlive(owner))) removeEgress(docker, name);
+  }
+}
+
+/**
+ * Opens the session's way out (`egressCalls` with `session`'s `root`, `image`, `user` and
+ * `keyNames`) and returns `{ network, stop() }`; `stop` removes the proxy and the network once the
+ * session's container is gone. A call that fails removes what the earlier ones made and throws.
+ */
+export function startEgress(io, session) {
+  const docker = dockerCli(io);
+  const pid = io.pid ?? process.pid;
+  const name = egressName(pid);
+  sweepEgress(docker, pid);
+  for (const args of egressCalls({ ...session, name })) {
+    const { code, out } = docker(args);
+    if (code === 0) continue;
+    removeEgress(docker, name);
+    throw new Error(
+      `the session's restricted network did not start: docker ${args.slice(0, 2).join(" ")} exited ${code}: ${firstLine(out)} (the isolated network needs Docker Engine 28 or later)`,
+    );
+  }
+  const stop = () => {
+    const { code, out } = removeEgress(docker, name);
+    if (code === 0) return;
+    io.stderr.write(
+      `agent session: the network ${name} is still there (${firstLine(out)}); remove it with docker network rm ${name}\n`,
+    );
+  };
+  return { network: name, stop };
+}
+
 /**
  * The `docker run` arguments, pure: `clone` mounted read-write at its own path (git's paths stay
  * valid) and as working directory, `tokenDir` read-only at /run/aletha, tmpfs home and /tmp
  * owned by `user` (`{ uid, gid }`, the host user, so files in the clone stay the owner's), a
  * read-only root filesystem, no capabilities, `session` by value and `keyNames` by name, then
- * `image` and `command`. The network is Docker's default bridge: egress is not restricted.
+ * `image` and `command`. `network` is the internal network of `startEgress`, the only one.
  */
-export function containerArgs({ clone, tokenDir, image, user, session, keyNames, tty, command }) {
+export function containerArgs(options) {
+  const { clone, tokenDir, network, image, user, session, keyNames, tty, command } = options;
   const env = Object.entries(session).flatMap(([name, value]) => ["--env", `${name}=${value}`]);
   const keys = keyNames.flatMap((name) => ["--env", name]);
   const owner = `uid=${user.uid},gid=${user.gid}`;
@@ -236,7 +364,7 @@ export function containerArgs({ clone, tokenDir, image, user, session, keyNames,
     "--security-opt",
     "no-new-privileges",
     "--network",
-    "bridge",
+    network,
     "--hostname",
     "aletha-agent",
     "--mount",
