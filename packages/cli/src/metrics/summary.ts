@@ -17,6 +17,7 @@ import type {
   SummarySpec,
 } from "@aletha/core";
 import { readBaselineChange } from "./baseline.ts";
+import { readQueueHistory } from "./corrections.ts";
 import { MetricsFailure, readBundleAt, readFirstParentLog, resolveRef } from "./git.ts";
 import { readSnapshot } from "./snapshot.ts";
 import type { LoadedSnapshot } from "./snapshot.ts";
@@ -78,7 +79,7 @@ export interface Summary {
 /**
  * The daily summary of the first-parent history of `ref` in the repository at `cwd`: the reader
  * `aletha metrics summary` prints and `aletha level` reads. Checks `input`, then the GitHub
- * snapshot `github` (a path from `cwd`; it fills the flake-rate and lead-time columns), before
+ * snapshot `github` (a path from `cwd`; it fills the flake-rate, lead-time, CI-minutes and trust columns), before
  * reading git, then refuses like `metrics changes` (outside a repository, shallow or partial clone,
  * unknown ref); every refusal is a `MetricsFailure` whose lines name the option or the fix.
  * Offline; runs nothing from the repository.
@@ -100,7 +101,10 @@ export function readSummary(
   const sha = resolveRef(COMMAND, ref, cwd);
   const commits = readFirstParentLog(sha, cwd);
   const changes = changeRows(commits, (commit, dir) => readBundleAt(commit, dir, cwd));
-  const rows = summaryRows(changes, spec, snapshot?.ci ?? null, readBaselines(commits, spec, cwd));
+  const rows = summaryRows(changes, spec, snapshot?.ci ?? null, {
+    baselines: readBaselines(commits, spec, cwd),
+    corrections: readQueueHistory(commits, cwd),
+  });
   return { sha, spec, rows, snapshot };
 }
 

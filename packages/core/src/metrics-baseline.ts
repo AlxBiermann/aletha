@@ -16,13 +16,20 @@ export function baselineViolations(counts: ViolationCounts): number {
 }
 
 /** Last point through the end of the UTC day, given oldest first, including ties. */
-export function baselineAtDay(points: readonly BaselinePoint[], day: string): number | null {
+export function pointAtDay<T extends { readonly committedAt: string }>(
+  points: readonly T[],
+  day: string,
+): T | null {
   const end = `${day}T23:59:59Z`;
   for (let i = points.length - 1; i >= 0; i--) {
     const point = points[i];
-    if (point && point.committedAt <= end) return point.violations;
+    if (point && point.committedAt <= end) return point;
   }
   return null;
+}
+
+export function baselineAtDay(points: readonly BaselinePoint[], day: string): number | null {
+  return pointAtDay(points, day)?.violations ?? null;
 }
 
 export function baselineLine(day: string, violations: number | null): string {

@@ -14,8 +14,32 @@
             "createdAt": "2026-11-01T08:00:00Z",
             "mergedAt": "2026-11-02T08:00:00Z",
             "updatedAt": "2026-11-02T08:00:00Z",
-            "mergeCommit": { "oid": "c10c10c10c10c10c10c10c10c10c10c10c10c10c" },
-            "commits": { "nodes": [] }
+            "mergeCommit": {
+              "oid": "c10c10c10c10c10c10c10c10c10c10c10c10c10c"
+            },
+            "commits": {
+              "nodes": []
+            },
+            "author": {
+              "login": "octo-lead"
+            },
+            "mergedBy": {
+              "__typename": "User",
+              "login": "octo-lead"
+            },
+            "reviews": {
+              "nodes": [
+                {
+                  "state": "APPROVED",
+                  "submittedAt": "2026-11-01T18:00:00Z",
+                  "body": "Read the diff.\n<!-- aletha:evidence-review -->",
+                  "author": {
+                    "__typename": "User",
+                    "login": "octo-dev"
+                  }
+                }
+              ]
+            }
           },
           {
             "number": 9,
@@ -24,8 +48,23 @@
             "createdAt": "2026-10-29T08:00:00Z",
             "mergedAt": "2026-10-30T08:00:00Z",
             "updatedAt": "2026-10-31T09:00:00Z",
-            "mergeCommit": { "oid": "c09c09c09c09c09c09c09c09c09c09c09c09c09c" },
-            "commits": { "nodes": [{ "commit": { "authoredDate": "2026-10-29T07:00:00Z" } }] }
+            "mergeCommit": {
+              "oid": "c09c09c09c09c09c09c09c09c09c09c09c09c09c"
+            },
+            "commits": {
+              "nodes": [
+                {
+                  "commit": {
+                    "authoredDate": "2026-10-29T07:00:00Z"
+                  }
+                }
+              ]
+            },
+            "author": null,
+            "mergedBy": null,
+            "reviews": {
+              "nodes": []
+            }
           }
         ]
       }

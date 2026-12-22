@@ -181,7 +181,7 @@ function expectRequests(stub, label, expected) {
 function expectSnapshot(file) {
   const text = readFileSync(file, "utf8");
   if (text.includes(TOKEN)) throw new DriveFailure("the snapshot holds the token");
-  if (text.includes("octocat")) throw new DriveFailure("the snapshot holds a login");
+  if (/octo|LGTM/.test(text)) throw new DriveFailure("the snapshot holds a login or a review");
   const actual = { ...JSON.parse(text), fetchedAt: "(any)" };
   const expected = JSON.parse(fixture("expected-snapshot.json"));
   if (JSON.stringify(actual) !== JSON.stringify(expected)) {

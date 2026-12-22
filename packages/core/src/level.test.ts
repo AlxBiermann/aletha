@@ -54,6 +54,11 @@ function row(extra: Partial<SummaryRow> = {}): SummaryRow {
     break_rate: null,
     red_rounds_per_change: null,
     baseline_violations: null,
+    trust_changes: null,
+    trust_sample: null,
+    trust_rate: null,
+    classes_enforced: null,
+    enforce_days_p50: null,
     ...extra,
   };
 }

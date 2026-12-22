@@ -306,6 +306,8 @@ export type {
 } from "./metrics.ts";
 export { baselineAtDay, baselineViolations } from "./metrics-baseline.ts";
 export type { BaselinePoint } from "./metrics-baseline.ts";
+export { queueHistory } from "./metrics-corrections.ts";
+export type { QueueHistory } from "./metrics-corrections.ts";
 export { changesText } from "./metrics-changes-text.ts";
 export {
   changesCi,
@@ -341,8 +343,8 @@ export {
   summaryRows,
   summarySchema,
   summarySpec,
-  summaryText,
 } from "./metrics-summary.ts";
+export { summaryText } from "./metrics-summary-text.ts";
 export type { SummaryColumn, SummaryInput, SummaryRow, SummarySpec } from "./metrics-summary.ts";
 export { PolicyError, parsePolicy } from "./policy.ts";
 export type { Policy } from "./policy.ts";

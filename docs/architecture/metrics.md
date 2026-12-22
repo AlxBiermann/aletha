@@ -128,7 +128,7 @@ min-sample 1, format text.
   from 1970-01-01 on; `--window` and `--days` whole numbers from 1 to 3660; `--min-sample` a whole
   number from 1 to 9007199254740991 (`Number.MAX_SAFE_INTEGER`); `--format` one of the three;
   `--schema` a schema below, written without a leading zero, with `--format json` only:
-  `--schema 5: supported 1, 2, 3, 4; omit --schema for the latest (4)` and
+  `--schema 7: supported 1, 2, 3, 4, 5, 6; omit --schema for the latest (6)` and
   `--schema applies to --format json only`. Then the refusals of `metrics changes`.
 - **Formats**, all rendered from the same computed rows: `csv` under the contract header below
   (rules as above; rates with exactly four decimals); `json`
@@ -142,14 +142,15 @@ min-sample 1, format text.
   `token_changes` and `cost_per_change_usd` (21, #645). Schema 3: through
   `red_rounds_per_change`, adding `rounds_changes`, `break_changes`, `break_rate` and
   `red_rounds_per_change` (25, #868). Schema 4: through `baseline_violations`, adding that
-  column (26, #885). Without `--schema` the JSON is the latest schema; a strict reader
-  (Delos, #650) pins the one it knows with `--schema <n>`, as the daily run pins `--schema 4`.
+  column (26, #885). Schema 5: through `trust_rate`, adding the three trust columns (29, #1211).
+  Schema 6: through `enforce_days_p50`, adding the two correction columns (31, #1212). Without `--schema` the JSON is the latest schema; a strict reader
+  (Delos, #650) pins the one it knows with `--schema <n>`, as the daily run pins `--schema 6`.
   Each addition to the CSV contract gets a new schema number in `SUMMARY_SCHEMAS`; a test in
   `metrics-summary.test.ts` fails until it has one. The CSV header has no schema.
 
 CSV contract of the summary; columns are never renamed, reordered or removed, only appended:
 
-    date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change,token_changes,cost_per_change_usd,rounds_changes,break_changes,break_rate,red_rounds_per_change,baseline_violations
+    date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change,token_changes,cost_per_change_usd,rounds_changes,break_changes,break_rate,red_rounds_per_change,baseline_violations,trust_changes,trust_sample,trust_rate,classes_enforced,enforce_days_p50
 
 The groups from `ci_runs` to `ci_minutes_per_change` are empty until a GitHub snapshot fills
 them: flake rate (`ci_runs`, `ci_flaky_runs`, `flake_rate`; [Flake rate](metrics-flake-rate.md)),
@@ -190,9 +191,60 @@ an invalid baseline gives an empty cell, not the last readable value. After the 
 text prints `baseline violations <n>` or
 `not measured: baseline violations (no readable .aletha/baseline.json at the last change on or before <D>)`.
 
+The trust columns ([Trust quota](#trust-quota), #1211) need a `--github` snapshot with reviews, the
+correction columns ([Days to a check](#days-to-a-check), #1212) come from git.
+
 A ticket that fills a group
 sets its columns in `summaryRows`, its decimals in `SUMMARY_DECIMALS`, and its text line in place
-of the `not measured:` line (`SNAPSHOT_LINES` for a group a snapshot fills).
+of the `not measured:` line (`SNAPSHOT_LINES` in `metrics-summary-text.ts` for a group a snapshot
+fills).
+
+### Trust quota
+
+The PRD's North Star: the share of merged pull requests that went through without a review of their
+diff and were not reverted within 14 days (`packages/core/src/metrics-trust.ts`, pure). It is not
+the revert rate turned round: a change a person read in full is no trust, however well it holds.
+
+- **Sample** (`trust_sample`): the window's changes (`kind` `change`) that are at least 14 days old
+  on the row's day and have a pull request in the snapshot (matched as for the lead time). A younger
+  change can still be reverted in time, so it is in neither number; nor is a direct push. A 30-day
+  window therefore judges its first 16 days.
+- **Numerator** (`trust_changes`): those of them
+  - without an approval of kind `diff` by a person before the merge. An approval is of kind
+    `evidence` when its first line is `<!-- aletha:evidence-review -->` (`EVIDENCE_REVIEW_MARKER`):
+    the reviewer says they looked at the proofs and not the diff. Every other approval is `diff`. A
+    bot's approval says nothing about a person and is not kept;
+  - not merged by a person without any approval: that is a review nobody recorded, not trust. A
+    merge by a bot without one counts, since that is auto-merge. A deleted account counts as a person;
+  - without a standing revert merged up to and including day 14 after the merge day. A revert on day
+    15 does not count here (it does in `revert_rate`), and a revert that was itself reverted by the
+    row's day does not either.
+- **Rate** (`trust_rate`): the numerator over the sample, four decimals, empty below `--min-sample`
+  pull requests. The three cells are empty, never `0`, without a snapshot, for a window it does not
+  cover and for one written before reviews were fetched.
+- **Limits**: the marker is the reviewer's word, not a proof, and a comment without an approval is
+  not seen. No level criterion reads the columns.
+
+### Days to a check
+
+The PRD's goal "corrections become structure" measures the median time from the second equal
+correction to the check in CI, at most 7 days (`packages/core/src/metrics-corrections.ts`, pure).
+It is read from the first-parent history of `.aletha/corrections.jsonl`, offline.
+
+- **Start**: the `date` of the class's second distinct occurrence (`occurrenceOf`: several entries
+  about one issue or pull request are one), entries taken by date.
+- **End**: the committer date of the first first-parent commit in which an entry of the class names
+  a check, a `gate:`, `ci:` or `hook:` word in its `rule` (`namesEnforcer`, as `aletha level` reads
+  it). A check that was there before the second occurrence gives 0 days.
+- **Columns**: `classes_enforced`, the classes whose check landed in the window, and
+  `enforce_days_p50`, the nearest-rank median of their days, one decimal. Both are empty without
+  such a class. `--min-sample` does not apply: a window holds few classes, and the count stands
+  beside the median.
+- **Not measured**: a class with one occurrence, the reserved classes, and a day whose last version of
+  the queue is missing, above 16 MiB or invalid (as for `baseline_violations`).
+- **Not hidden**: the text names the classes without a check whose second occurrence is more than 7
+  days ago, those without any rule as waiting and those with a rule that is prose apart, so the
+  median cannot look good by leaving work undone.
 
 ## Post-merge sample order (K-3)
 

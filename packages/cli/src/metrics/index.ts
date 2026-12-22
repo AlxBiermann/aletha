@@ -35,7 +35,7 @@ export { readSummary } from "./summary.ts";
 function summaryCommand(): Command {
   return new Command("summary")
     .description(
-      "one row per UTC day: revert rate, evidence shares and, with --github, flake rate over a rolling window; offline",
+      "one row per UTC day over a rolling window: revert rate, evidence shares, days from a repeated correction to its check and, with --github, flake rate, lead time and trust quota; offline",
     )
     .option("--ref <ref>", "branch, tag or commit whose first-parent history to read", "main")
     .option("--until <YYYY-MM-DD>", "the last day, in UTC (default: today)")
@@ -48,7 +48,7 @@ function summaryCommand(): Command {
     )
     .option(
       "--github <file>",
-      `snapshot of \`metrics fetch\` (e.g. ${GITHUB_SNAPSHOT_PATH}): fills the flake rate`,
+      `snapshot of \`metrics fetch\` (e.g. ${GITHUB_SNAPSHOT_PATH}): fills the flake rate, lead time, CI minutes and trust quota`,
     )
     .addOption(
       new Option("--format <format>", "output format").choices(SUMMARY_FORMATS).default("text"),
