@@ -35,7 +35,7 @@ A name cited as `docs/architecture.md, "<name>"` is listed with the file that ho
 - [hook-edit.md](architecture/hook-edit.md): The edit hook (`aletha hook edit`, J2 step 3): the `edit` rows over the edited files, a codec per harness, findings as context, never a block.
 - [session-start.md](architecture/session-start.md): The session-start record (`aletha hook start`, H-1): why not the edit hook, first record wins, what the fingerprint covers and leaves out, trust.
 - [security-checks.md](architecture/security-checks.md): Security checks: gate check or CI job (`gate:secrets`, `gate:actions-pinned`, `workflow-lint`, the root `audit` of `audit.yml`), Required checks, Which event runs which job.
-- [promote.md](architecture/promote.md): Stage 1 (the vendored bundle, `feature-map`, `map-drift`), Promote, Reproducible bundle.
+- [promote.md](architecture/promote.md): Stage 1 (the vendored bundle, `feature-map`, `map-drift`), Promote, Reproducible bundle, A promote branch behind main (`--check --lagging`).
 - [ratchet.md](architecture/ratchet.md): `ratchet` (G-2): thresholds, Limits, The `node` preset, Admitting a config change.
 - [stack-packs.md](architecture/stack-packs.md): Stack packs (G-4, G-6) and framework presets (G-7): the six parts of a stack pack, ast-grep as the engine for Aletha's own rules outside JS, Packaging, Framework presets, Fixtures outside JavaScript.
 - [eslint-plugin.md](architecture/eslint-plugin.md): Plugin bundle (#170) of `@aletha/eslint-plugin` and its presets' fixtures.
@@ -76,7 +76,9 @@ A name cited as `docs/architecture.md, "<name>"` is listed with the file that ho
 - [metrics-ci-minutes.md](architecture/metrics-ci-minutes.md): CI minutes.
 - [metrics-hotspots.md](architecture/metrics-hotspots.md): Hotspots (`aletha metrics hotspots`): the files most merged changes touch, with size and baseline violations.
 - [metrics-daily-run.md](architecture/metrics-daily-run.md): Daily metrics run (workflow `metrics`).
+- [metrics-mutation.md](architecture/metrics-mutation.md): Mutation score of `packages/core` (workflow `mutation`, weekly, no floor).
 - [maturity-levels.md](architecture/maturity-levels.md): Maturity levels: promotion, demotion, override.
+- [cockpit.md](architecture/cockpit.md): Cockpit (K-1, K-3): the local server on loopback, the reviewer's own token, what is never stored, threats and answers, approving on evidence, WCAG 2.1 AA, a hosted form later.
 - [level-signals.md](architecture/level-signals.md): Level signals (K-1): the five signals read from the repository's files (`repoSignals`), what each shows and does not show, this repository measured.
 - [this-repo.md](architecture/this-repo.md): This repo vs. the product: Auto-merge override, Solo preset with an admin bypass, Stage 0 tools, Protected instruction surface, Required checks bound to GitHub Actions.
 - [actions-out-of-minutes.md](architecture/actions-out-of-minutes.md): Actions out of minutes (2026-11-23 to 2026-12-01), part of This repo vs. the product.

@@ -71,11 +71,35 @@
   promote PR reads the source diff since the last
   promote (`git log -1 --format=%h origin/main -- tools/vendor/` names it; then
   `git diff <that>..HEAD -- packages pnpm-lock.yaml '*tsconfig*.json'`), not the bundle text,
-  and confirms that the bundle is that source's build: `pnpm promote --check` on the PR head after
+  and confirms that the bundle is that source's build: `pnpm promote --check --lagging` on the PR head after
   `pnpm install --frozen-lockfile --ignore-scripts` (no lifecycle scripts from unprotected
   `packages/*/package.json`, as in CI), or the PR's re-run of that proof in `gate-exec`, which
-  counts only while the PR leaves `tools/promote.mjs` unchanged, since `gate-exec` runs PR code.
+  counts only while the PR leaves `tools/promote*.mjs` unchanged, since `gate-exec` runs PR code.
   The module comments map every hunk of the bundle to a source file.
+- **A promote branch behind `main` (#903).** A promote ticket proves
+  `pnpm promote --check --lagging`, not `--check`: `--check` builds the newest sources, so each merge
+  of a `packages/` change into `main` turned an open promote PR red once its branch was updated, and
+  cost it a new bundle and a new review. With `--lagging` (`tools/promote-lagging.mjs`) the check
+  names the sources and builds those:
+  - The stated source is the newest commit of the branch (first parent, after the merge base with
+    `origin/main`) that changes a file under `tools/vendor/` by itself. Its `packages/`,
+    manifests, lockfile and `tsconfig.base.json` are written to a temp directory with the checkout's
+    installed dependencies, both bundles are built there, and the committed bytes must be equal.
+  - When the branch changed one of those files by itself after that commit, the bundles must also be
+    a build of the newest such commit. A changed test file therefore passes; a changed source that
+    ends up in a bundle does not, nor does any such commit on top of newer sources merged from
+    `main`: promote again. Commit sources before or with the bundle. If the
+    bundle came first, `git revert` its commit and promote again.
+  - A merge of `main` counts as the branch's own change only where it differs from git's own merge: a
+    conflict resolved by hand, or an edit inside the merge commit. A merge of any other branch
+    counts whole. Uncommitted changes to the bundles or their sources are refused by name.
+  - The build uses the dependencies of the checkout. When `main` moved one that a bundle inlines, the
+    bytes differ and the check names both versions (`inlined dependencies moved: …`): promote again.
+    A lockfile change that touches no inlined package passes.
+  - So a merge of `main` leaves proof, review (its change key holds only the branch's own hunks) and
+    bundle valid, unless `main` changed a bundle too. The bundle then lags `main`, as every promoted
+    one may. The check prints the commit it built; the PR's summary names it, and the reviewer reads
+    the source diff up to that commit, not to the PR head.
 - **The one admitted import.** `aletha verify host`, the child process of
   `aletha verify doctor|drive`, loads a verify skill's `app.mjs` and drivers with
   `await import(pathToFileURL(join(spec.skill, file)).href)` in
