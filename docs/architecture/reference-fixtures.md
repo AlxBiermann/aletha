@@ -436,6 +436,22 @@ keep the app and smoke contract but use [native manifests](#fixtures-outside-jav
   `cargo build --locked` or `composer install --no-scripts`), then
   `node packages/cli/src/bin.ts verify drive <feature> --skill fixtures/verify-generated/<fixture>/verify-reference-app --root <copy>`.
   The drives run locally. CI checks the recorded passes without a toolchain.
+- **Generated verify skill: Spring** (#850).
+  `fixtures/verify-generated/spring/verify-reference-app/` records four drives: the counter, the
+  todos and the dark mode in Chromium, and the stack's `health` with Node's `fetch`, which compares
+  status, content type and body. A first cold run without a Spring reference found the launch, the
+  two log lines and the route from the repository and the generator as it was; it also measured what
+  the text did not say: a removed resource stays in the jar without `clean`, macOS has a `java`
+  without a JDK, and Tomcat leaves temp folders of a killed server. Both runs' results are
+  `references/spring.md` (#1148); the committed skill comes from a second cold run with it.
+  `launch` starts the jar, `java -jar target/reference-app.jar`, on `127.0.0.1` at port 0 with a temp
+  folder of the run, reads the port from Tomcat's line and waits for `Started ReferenceApplication`.
+  The `doctor` only reads: `java -version`, the jar, and whether a file below `src/` or `.mvn/`,
+  `pom.xml` or `mvnw` is newer. On fresh copies, the todo drive fails without the page's guard
+  against empty todos and `health` fails without the route. To drive it here, copy the fixture's
+  tracked files to `<copy>`, run `./mvnw -B clean package -DskipTests` there, then
+  `node packages/cli/src/bin.ts verify drive <feature> --skill fixtures/verify-generated/spring/verify-reference-app --root <copy>`.
+  The drives run locally. CI checks the recorded passes without a JDK.
 - **List rows** (#1172). The generator's `references/web.md` gives a function that reads every row
   of a list and fails on a line it cannot read. The skills that read rows with the pattern before
   it, which skipped a row with a state, a name or only children, were generated again from step 1:
