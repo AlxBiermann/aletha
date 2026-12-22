@@ -212,6 +212,16 @@
       "changeHash": "e19f705c20e28e320d307a7679188c5a328d15832d87cad391e92b57e0cf025b"
     },
     {
+      "id": "P20",
+      "claim": "`pnpm gate --phase static` exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1226/P20.txt",
+      "sourceHash": "400fc4caa108fc26c606c89280bd83029a3054cc798835d274493a4a88fec9fc",
+      "changeHash": "e19f705c20e28e320d307a7679188c5a328d15832d87cad391e92b57e0cf025b"
+    },
+    {
       "id": "P21",
       "claim": "(#1202, review) A job that runs the pull request's code cannot swap the results `publish` takes: they are taken by the ID of `judge`'s own upload, never without one, a job with a token reads two checked outputs, and no job uses a cache",
       "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/gate/workflow.test.ts -t 'the evidence jobs'",
