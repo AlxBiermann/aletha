@@ -156,6 +156,8 @@ keep the app and smoke contract but use [native manifests](#fixtures-outside-jav
   `go mod download`, `cargo build --locked`) with nothing but `HOME` and `PATH`, the environment a
   drive has; the pnpm and Composer installs are in place already. For any other package manager it
   prints that the skill was linted and not driven, by name: add its install to the step's `case`.
+  The Electron skill gets lint and the doctor only: on Linux a screenshot of a hidden window times
+  out, and every drive takes one (#1250).
   `tools/ci/fixtures-verify.test.mjs` runs the step with fakes.
   The job has 10 minutes. It runs PR code (the fixture's packages,
   `smoke.mjs` and the skill) and has nothing worth stealing: no secret, no cache, `contents: read` only, and no
@@ -304,9 +306,11 @@ keep the app and smoke contract but use [native manifests](#fixtures-outside-jav
   `pnpm --dir fixtures/reference/electron install --frozen-lockfile --ignore-scripts`, then
   `pnpm --dir fixtures/reference/electron exec install-electron` (about 120 MB once), then
   `node packages/cli/src/bin.ts verify drive <feature> --skill fixtures/verify-generated/electron/verify-reference-app --root fixtures/reference/electron`.
-  The drives need that install and the binary, so they run locally and in the `fixtures` job, on
-  Linux under `xvfb-run` (#375); the gate only lints the folder and its records
-  (`verify lint --require-verified`).
+  The drives need that install and the binary, so they run locally and the committed run records
+  are their evidence; the gate only lints the folder and its records
+  (`verify lint --require-verified`). All passing drives ran on macOS: on Linux under `xvfb-run` the
+  app starts, attaches and answers, but the drivers' screenshots of the hidden window time out, so
+  the `fixtures` job runs the skill's doctor and no drive (#1250).
 - **Angular** (#812). `fixtures/reference/angular/` is the app built with Angular 22.3
   (`@angular/core` 22.3.2, `@angular/build` and `@angular/cli` 22.3.0, TypeScript 6.0): standalone
   components with signals, no zone.js (`provideZonelessChangeDetection()`), no router, no SSR, no

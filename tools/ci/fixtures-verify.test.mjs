@@ -28,14 +28,16 @@ const ANSWERS = {
 };
 
 /** The step for a fixture `app` of `tool` with the skill folders `skills`. */
-function drives({ tool = "pnpm", skills = ["verify-app"], answers = {}, install = 0 } = {}) {
-  const files = { [`${APP}/smoke.mjs`]: "" };
-  for (const name of skills) files[`fixtures/verify-generated/app/${name}/SKILL.md`] = "";
+function drives(options = {}) {
+  const { fixture = "app", tool = "pnpm", skills = ["verify-app"], answers = {} } = options;
+  const { install = 0 } = options;
+  const files = { [`fixtures/reference/${fixture}/smoke.mjs`]: "" };
+  for (const name of skills) files[`fixtures/verify-generated/${fixture}/${name}/SKILL.md`] = "";
   const cases = Object.entries({ ...ANSWERS, ...answers }).map(
     ([key, [text, code]]) => `${key}) printf '%s\\n' '${text}'; exit ${code} ;;`,
   );
   const result = runFixtureStep(
-    { fixture: "app", files, variables: ["CARGO_TARGET_DIR"] },
+    { fixture, files, variables: ["CARGO_TARGET_DIR"] },
     STEP.run,
     ({ bin, record }) => {
       // `drive <feature>` answers by its feature, every other command by its name.
@@ -97,6 +99,16 @@ describe("Generated verify skill", () => {
     expect(commands).toEqual([ROOT_INSTALL, LINT, LIST]);
     expect(out).toContain(
       `::notice::${SKILL} was checked by verify lint but not driven: this step has no install for bazel`,
+    );
+  });
+
+  it("runs lint and the doctor for the Electron skill, and names the ticket that keeps it from its drives", () => {
+    const { code, out, commands } = drives({ fixture: "electron" });
+    const here = (command) => command.replaceAll("/app", "/electron");
+    expect(code, out).toBe(0);
+    expect(commands).toEqual([ROOT_INSTALL, here(LINT), here(LIST), here(DOCTOR)]);
+    expect(out).toContain(
+      `::notice::${here(SKILL)} was checked by verify lint and the doctor but not driven: #1250`,
     );
   });
 
