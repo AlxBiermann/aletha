@@ -1,0 +1,2 @@
+waiting for: an approving review by @AlxBiermann (code owner), then "Squash and merge"
+run: gh pr review 600 -R AlxBiermann/aletha --approve && gh pr merge 600 -R AlxBiermann/aletha --squash

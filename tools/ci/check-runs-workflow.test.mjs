@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ROOT } from "../lib/sh.mjs";
 import { evaluate, truthy, unwrap } from "./workflow-expr.mjs";
-import { githubContext, simulate, strings } from "./workflow-sim.mjs";
+import { TEXT_EDITS, githubContext, simulate, strings } from "./workflow-sim.mjs";
 import { parseWorkflowYaml } from "./workflow-yaml.mjs";
 
 const SOURCE = readFileSync(join(ROOT, ".github", "workflows", "gate.yml"), "utf8");
@@ -166,7 +166,10 @@ function templateProblems(job) {
   return problems;
 }
 
-/** `publish` runs on this repository's pull requests, also after a red gate, and nowhere else. */
+/**
+ * `publish` runs on this repository's pull requests, also after a red gate, and nowhere else: not
+ * on an edit of the title or body alone, where the job `gate` it reads from is skipped (#96).
+ */
 function eventProblems(workflow) {
   const problems = [];
   for (const action of PULL_REQUEST_TYPES) {
@@ -178,6 +181,11 @@ function eventProblems(workflow) {
   }
   for (const [event, github] of Object.entries(OTHER_EVENTS)) {
     if (simulate(workflow, github).publish !== "skipped") problems.push(`publish runs on ${event}`);
+  }
+  for (const changes of TEXT_EDITS) {
+    const github = githubContext({ event: "pull_request", pr: { action: "edited", changes } });
+    if (simulate(workflow, github).publish !== "skipped")
+      problems.push("publish runs on a text-only edit");
   }
   return problems;
 }
@@ -248,8 +256,9 @@ function mutate(source, from, to) {
   return source.replace(from, to);
 }
 
+const GUARD = "!(github.event.action == 'edited' && !github.event.changes.base)";
 const PUBLISH_IF =
-  "    needs: gate\n    if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}\n";
+  "    needs: gate\n    if: ${{ !cancelled() && !(github.event.action == 'edited' && !github.event.changes.base) && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}\n";
 const SAME_REPO = " && github.event.pull_request.head.repo.full_name == github.repository";
 const PUBLISH_CHECKOUT =
   "          ref: ${{ github.event.repository.default_branch }}\n          path: base\n          persist-credentials: false\n      # The Node of the repo; no cache.";
@@ -274,8 +283,8 @@ describe(".github/workflows/gate.yml publishes the three check runs", () => {
     [
       "checks: write on the job that reads the pull request",
       [
-        "  gate:\n    runs-on: ubuntu-latest\n",
-        "  gate:\n    runs-on: ubuntu-latest\n    permissions:\n      contents: read\n      checks: write\n",
+        `    if: \${{ ${GUARD} }}\n    runs-on: ubuntu-latest\n`,
+        "    runs-on: ubuntu-latest\n    permissions:\n      contents: read\n      checks: write\n",
       ],
       "job gate has checks: write",
     ],
@@ -290,7 +299,7 @@ describe(".github/workflows/gate.yml publishes the three check runs", () => {
     [
       "write-all on another job",
       [
-        "    if: github.event_name != 'push'\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n    permissions:\n      contents: read\n    steps:",
+        `    if: github.event_name != 'push' && ${GUARD}\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n    permissions:\n      contents: read\n    steps:`,
         "    if: github.event_name != 'push'\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n    permissions: write-all\n    steps:",
       ],
       "job workflow-lint has checks: write-all",
@@ -358,6 +367,11 @@ describe(".github/workflows/gate.yml publishes the three check runs", () => {
         ),
       ],
       "publish runs on a push to main",
+    ],
+    [
+      "publish on a text-only edit",
+      [PUBLISH_IF, PUBLISH_IF.replace(`${GUARD} && `, "")],
+      "publish runs on a text-only edit",
     ],
     [
       "a publishing step other than the bundle's",

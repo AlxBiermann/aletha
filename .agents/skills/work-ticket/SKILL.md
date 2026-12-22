@@ -48,7 +48,9 @@ the cause. `references/gotchas.md` holds what no tool tells you; the steps cite 
 9. **Ship.** Commit what is left, then run `node tools/ticket.mjs ship` without a pipe. It merges
    `origin/main`, re-runs the proofs, commits `.aletha/evidence/<N>/`, pushes and waits for CI
    (and, when the PR may merge by itself, for the merge), and says what to do when it stops. A
-   conflict needs your hand, a re-review round and another `ship` (gotchas: "Ship").
+   conflict needs your hand, a re-review round and another `ship` (gotchas: "Ship"). On
+   `awaiting human merge`, give the owner a heads-up with the command of the `run:` line, verbatim;
+   it is for his shell, never yours.
 10. **Reflect** (five minutes at most):
     - A human corrected you, or the same gate or tool failure hit you twice: use the `correct` skill.
     - A repo fact was slow to find: put it where the next agent looks first (an error message, a

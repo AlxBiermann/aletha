@@ -26,6 +26,9 @@ const API_SECRET = "api-key-value";
 const APP_SECRET = "stub-installation-value";
 const IMAGE = "aletha-agent:test";
 const USER = { uid: 501, gid: 20 };
+/** The launcher's stand-in pid, and the network and proxy container named after it. */
+const PID = 424242;
+const EGRESS = `aletha-egress-${PID}`;
 
 let scratch;
 let launcher;
@@ -125,13 +128,14 @@ function tokenDirOf(args) {
 /**
  * Runs `--container --clone <dir>` from the launcher's checkout `root` (default: `launcher`) with
  * stubbed Docker and App; returns what docker run got. `exit` is the container's exit code, or an
- * Error the launch throws; `answers(args)` the Docker CLI's exit code per call (default 0); `image`
- * null leaves out `--image`.
+ * Error the launch throws; `answers(args)` the Docker CLI's exit code per call (default 0) and
+ * `prints(args)` its output; `engine` the daemon's version; `image` null leaves out `--image`. `docker` lists every Docker call,
+ * the session's `run` as `["session"]`.
  */
 async function launchContainer(
   dir,
   exit = 0,
-  { answers = () => 0, image = IMAGE, root = launcher } = {},
+  { answers = () => 0, prints = () => "", engine = "28.0.0", image = IMAGE, root = launcher } = {},
 ) {
   const home = mkdtempSync(join(scratch, "home-"));
   const docker = [];
@@ -145,10 +149,16 @@ async function launchContainer(
     stdout: collector(),
     stderr,
     user: USER,
+    pid: PID,
     tokenParent: scratch,
     docker: (args) => {
       docker.push(args);
-      return { code: answers(args), out: "Cannot connect to the Docker daemon", stdout: "" };
+      const code = answers(args);
+      return {
+        code,
+        out: "Cannot connect to the Docker daemon",
+        stdout: args[0] === "version" ? `${engine}\n` : prints(args),
+      };
     },
     dockerBuild: (args) => {
       built.push(args);
@@ -163,6 +173,7 @@ async function launchContainer(
       appId: 7,
     }),
     launch: (command) => {
+      docker.push(["session"]);
       launched = { command, tokenDirExisted: existsSync(tokenDirOf(command)) };
       if (exit instanceof Error) throw exit;
       return exit;
@@ -264,10 +275,11 @@ describe("container", () => {
 
   it("container: checks the daemon, then uses a local --image without building", async () => {
     const run = await launchContainer(clone("daemon"));
-    expect(run.docker).toEqual([
+    expect(run.docker.slice(0, 2)).toEqual([
       ["version", "--format", "{{.Server.Version}}"],
       ["image", "inspect", IMAGE],
     ]);
+    expect(run.built).toEqual([]);
     expect(run.err).toContain(
       `agent session: tier isolated: gh and git act as aletha-test[bot] (GitHub App 7); starting claude in ${IMAGE}`,
     );
@@ -282,6 +294,145 @@ describe("container", () => {
     const own = imageSource(launcher);
     expect(run.built).toEqual([["build", "--tag", own.tag, "--file", own.file, own.context]]);
     expect(run.launched.command.at(-2)).toBe(own.tag);
+  });
+
+  it.each(["27.5.1", "26.1.4", "", "unknown"])(
+    "egress: refuses Docker Engine %j, which would ignore the host's isolation, before anything is built or started",
+    async (engine) => {
+      const missing = (args) => (args[0] === "image" ? 1 : 0);
+      const run = await launchContainer(clone(`egress-engine-${engine}`), 0, {
+        engine,
+        answers: missing,
+        image: null,
+      });
+      expect(run.code).toBe(1);
+      expect(run.launched).toBeNull();
+      expect(run.built).toEqual([]);
+      expect(run.docker).toEqual([["version", "--format", "{{.Server.Version}}"]]);
+      expect(run.err).toMatch(
+        /^agent-session: Docker Engine .* update to Docker Engine 28 or later/,
+      );
+    },
+  );
+
+  it("egress: the session is on the internal network only, and its variables name the proxy", async () => {
+    const { launched } = await launchContainer(clone("egress-args"));
+    expect(valuesOf(launched.command, "--network")).toEqual([EGRESS]);
+    const env = valuesOf(launched.command, "--env");
+    for (const name of ["HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy"]) {
+      expect(env).toContain(`${name}=http://aletha-egress:3128`);
+    }
+    expect(env).toEqual(
+      expect.arrayContaining([
+        "NO_PROXY=127.0.0.1,localhost",
+        "no_proxy=127.0.0.1,localhost",
+        "NODE_USE_ENV_PROXY=1",
+      ]),
+    );
+  });
+
+  it("egress: the dry run names the internal network and the proxy, and starts nothing", async () => {
+    const stdout = collector();
+    const docker = [];
+    const dir = clone("egress-dry");
+    const code = await main(["--container", "--clone", dir, "--dry-run", "--", "claude"], {
+      root: launcher,
+      env: hostEnv(scratch),
+      stdout,
+      stderr: collector(),
+      user: USER,
+      docker: (args) => docker.push(args),
+    });
+    expect(code).toBe(0);
+    expect(docker).toEqual([]);
+    const [, network, proxy, connect, ready, session] = stdout.text().split("\n");
+    expect(network).toBe(
+      "docker network create --internal --opt com.docker.network.bridge.gateway_mode_ipv4=isolated --opt com.docker.network.bridge.gateway_mode_ipv6=isolated --label aletha.egress aletha-egress-PID",
+    );
+    // From the launcher's checkout, never the clone, and the provider host of the one key it has.
+    expect(proxy).toContain(
+      `--mount type=bind,source=${join(launcher, "tools", "identity", "egress-proxy.mjs")},target=/egress-proxy.mjs,readonly`,
+    );
+    expect(proxy).toMatch(
+      /\/egress-proxy\.mjs github\.com api\.github\.com '\*\.githubusercontent\.com' registry\.npmjs\.org api\.anthropic\.com$/,
+    );
+    expect(connect).toBe(
+      "docker network connect --alias aletha-egress aletha-egress-PID aletha-egress-PID",
+    );
+    expect(ready).toMatch(/^docker exec aletha-egress-PID .* --ready$/);
+    expect(session).toContain("--network aletha-egress-PID ");
+    expect(session).not.toContain("bridge");
+  });
+
+  it.each([
+    ["ends", 3],
+    ["fails", new Error("spawn failed")],
+  ])(
+    "egress: the proxy starts before the container and goes with its network when it %s",
+    async (how, exit) => {
+      const run = await launchContainer(clone(`egress-${how}`), exit);
+      const calls = run.docker.map((args) => args.slice(0, 2).join(" "));
+      expect(calls.slice(calls.indexOf("network create"))).toEqual([
+        "network create",
+        "run --detach",
+        "network connect",
+        `exec ${EGRESS}`,
+        "session",
+        "rm --force",
+        "network rm",
+      ]);
+      expect(run.docker.slice(-2)).toEqual([
+        ["rm", "--force", EGRESS],
+        ["network", "rm", EGRESS],
+      ]);
+    },
+  );
+
+  it.each(["network create", "run --detach", "network connect", `exec ${EGRESS}`])(
+    "egress: no session starts when docker %s fails, and nothing stays behind",
+    async (failing) => {
+      const answers = (args) => (args.slice(0, 2).join(" ") === failing ? 125 : 0);
+      const run = await launchContainer(clone(`egress-no-${failing.split(" ")[0]}`), 0, {
+        answers,
+      });
+      expect(run.code).toBe(1);
+      expect(run.launched).toBeNull();
+      expect(run.err).toContain(
+        `agent-session: the session's restricted network did not start: docker ${failing} exited 125`,
+      );
+      expect(run.docker.slice(-2)).toEqual([
+        ["rm", "--force", EGRESS],
+        ["network", "rm", EGRESS],
+      ]);
+    },
+  );
+
+  it("egress: names a network it could not remove", async () => {
+    const answers = (args) => (args[1] === "rm" ? 1 : 0);
+    const run = await launchContainer(clone("egress-stuck"), 0, { answers });
+    expect(run.code).toBe(0);
+    expect(run.err).toContain(`remove it with docker network rm ${EGRESS}`);
+  });
+
+  it("egress: removes what a killed launcher left, not what a running one uses", async () => {
+    const running = `aletha-egress-${process.pid}`;
+    // No process has this pid: the largest one Linux and macOS give out is smaller.
+    const dead = "aletha-egress-99999999";
+    const prints = (args) => {
+      if (args[0] === "ps") return `${running}\n${dead}\n`;
+      return args[1] === "ls" ? `${running}\n${dead}\nother\n` : "";
+    };
+    const run = await launchContainer(clone("egress-sweep"), 0, { prints });
+    const removed = run.docker.filter((args) => args.includes("rm")).map((args) => args.at(-1));
+    expect(removed).toEqual([dead, dead, EGRESS, EGRESS]);
+  });
+
+  it("egress: the proxy runs in the launcher's own image, whatever --image names", async () => {
+    const { docker, launched } = await launchContainer(clone("egress-image"));
+    const proxy = docker.find((args) => args[0] === "run");
+    expect(proxy).toContain(imageSource(launcher).tag);
+    expect(proxy).not.toContain(IMAGE);
+    expect(launched.command).toContain(IMAGE);
   });
 
   it("container: refuses before minting when the Docker daemon does not answer", async () => {
@@ -358,6 +509,18 @@ describe("container", () => {
     const comma = join(scratch, "a,b");
     mkdirSync(comma);
     expect(() => checkClone(comma, launcher, "o/r")).toThrow(/comma, quote or newline/);
+  });
+
+  it("container: the image takes gh from a pinned release checked per architecture, never from an apt repository", () => {
+    const dockerfile = readFileSync(imageSource(ROOT).file, "utf8");
+    expect(dockerfile).toMatch(/^ARG GH_VERSION=\d+\.\d+\.\d+$/m);
+    for (const arch of ["AMD64", "ARM64"]) {
+      expect(dockerfile).toMatch(new RegExp(`^ARG GH_SHA256_${arch}=[0-9a-f]{64}$`, "m"));
+    }
+    expect(dockerfile).toContain("https://github.com/cli/cli/releases/download/v${GH_VERSION}/");
+    expect(dockerfile).toContain("sha256sum --check --strict");
+    // GitHub's apt repository keeps only the newest version, so a pin on it stops building (#1248).
+    expect(dockerfile).not.toMatch(/cli\.github\.com\/packages|gh=\$/);
   });
 
   it("container: the image tag follows the Dockerfile's content; its pnpm is package.json's", () => {

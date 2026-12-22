@@ -35,12 +35,17 @@
   to the branch, `HTTP 403` a
   missing permission (until it is granted the owner clicks "Update branch"). While GitHub
   still reports the PR behind although `main` is already in its head, `ship` waits, within
-  the merge deadline. At most `CATCH_UP_LIMIT` (3) updates per `ship`; each head keeps the
+  the merge deadline. The other way round (#1119): when a first-parent commit of `main` since the
+  merge base has the exact tree of the watched head while GitHub shows the PR open and `BEHIND` or
+  `DIRTY`, GitHub most likely merged it and has not recorded that. `ship` then only waits for
+  `MERGED` on the clock already running, changes nothing, and at the deadline exits 1 with
+  auto-merge armed and the operator sent to GitHub before any other ship. At most
+  `CATCH_UP_LIMIT` (3) updates per `ship`; each head keeps the
   usual deadlines (10 min for checks to start, 15 to finish, 15 from green to merge). At the
   limit `ship` exits 1 and leaves auto-merge armed and the ticket In review: the PR can merge
   only after a later push makes it up to date, which re-runs every required check, `evidence`
   and `review` included. Every other refusal disarms as before, except a read that failed
-  until its deadline (below). `DIRTY`, `poll` mode and the
+  until its deadline (below). `DIRTY` (but for that identical tree), `poll` mode and the
   human path are unchanged; the human path returns after the checks, so the owner clicks
   "Update branch" on his PRs. A later `ship` first fast-forwards to (or merges)
   `origin/<branch>` when GitHub changed it (`syncBranch`), so it never pushes the old head or

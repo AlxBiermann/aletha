@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { bypassActors, rulesetIds } from "../lib/ruleset.mjs";
 import { run } from "../lib/sh.mjs";
 import { mergePrBody, prNeedsEdit } from "./body.mjs";
+import { withoutSkips } from "./skip-ci.mjs";
 import { overlapAuthors } from "./summary.mjs";
 
 const ISSUE_FIELDS = "number,title,body,state,url,labels,author,createdAt";
@@ -483,9 +484,12 @@ export function readLiveRuleset(repo, branch, { bypassActors: withActors = true 
  * Creates the PR or updates its title and body; hand-added body sections are kept. An open PR whose
  * title and body would not change is left alone (`prNeedsEdit`).
  */
-export function upsertPr(repo, branch, title, generatedBody) {
+export function upsertPr(repo, branch, generatedTitle, generatedBody) {
   const existing = openPr(repo, branch);
-  const body = existing ? mergePrBody(existing.body, generatedBody) : generatedBody;
+  const title = withoutSkips(generatedTitle);
+  const merged = existing ? mergePrBody(existing.body, generatedBody) : generatedBody;
+  // Both become the squash commit's message, where a skip instruction would silence main's CI.
+  const body = withoutSkips(merged);
   if (existing && !prNeedsEdit(existing, title, body)) return existing;
   return withTempFile(body, (bodyFile) => {
     if (existing) {

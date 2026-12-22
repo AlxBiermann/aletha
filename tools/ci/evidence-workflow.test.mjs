@@ -283,8 +283,9 @@ const LIST = `api --paginate --slurp repos/${REPO}/issues/7/comments`;
 describe(`${PATH}: evidence-link comments the page from base-branch code`, () => {
   it("needs gate-exec, runs unless cancelled, on pull requests from this repository only", () => {
     expect(jobKeys("evidence-link")).toEqual([
+      `    name: "\${{ (github.event.action == 'edited' && !github.event.changes.base) && 'evidence-link (not re-run: text edit)' || 'evidence-link' }}"`,
       "    needs: gate-exec",
-      "    if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}",
+      "    if: ${{ !cancelled() && !(github.event.action == 'edited' && !github.event.changes.base) && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}",
       "    runs-on: ubuntu-latest",
       "    timeout-minutes: 5",
       "    permissions:",
