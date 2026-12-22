@@ -211,3 +211,6 @@ of:
 - The demotion rule can be triggered while no level is reached; it caps a reached level above 2.
 - No fixture file may be named `eslint.config.*` (a protected name at any depth): the driver
   writes `eslint.config.ratchet.mjs` into the temp repo at run time.
+- #1229 took the measured value of a criterion (`criterionReading`) and of a trigger
+  (`triggerReading`) out of `levelText`, and exports `judgeLevels`, so that the overview of
+  `cockpit page` shows the same words. The output of `aletha level` is unchanged.

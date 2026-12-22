@@ -3,7 +3,7 @@
 // written. The evidence bundles are real records of each branch: `keyOf` gives the change key the
 // product computes for the checked-out branch.
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { initScratchGit } from "../git/scratch.ts";
 
@@ -14,6 +14,25 @@ export interface SceneOptions {
   readonly env: NodeJS.ProcessEnv;
   readonly keyOf: (dir: string) => string;
 }
+
+/** Runs the CLI in `cwd`, as the drives' `aletha` helper does. */
+type Cli = (
+  args: readonly string[],
+  cwd: string,
+) => { readonly code: number; readonly out: string };
+
+/** A `keyOf` for the drives: the change key the real `aletha evidence run` records on a branch. */
+export const recordedKey =
+  (aletha: Cli) =>
+  (dir: string): string => {
+    const { code, out } = aletha(["evidence", "run", "P1", "its key", "--", "true"], dir);
+    const folder = /\.aletha\/evidence\/\d+(?=\/P1\.txt)/.exec(out)?.[0];
+    if (code !== 0 || folder === undefined) throw new Error(`evidence run failed: ${out}`);
+    const record = readFileSync(join(dir, folder, "evidence.json"), "utf8");
+    rmSync(join(dir, folder), { recursive: true });
+    const { runs } = JSON.parse(record) as { runs: { changeHash: string }[] };
+    return runs[0]?.changeHash ?? "";
+  };
 
 /** The day the scene is looked at. */
 export const SCENE_DAY = "2026-12-21";
@@ -247,7 +266,8 @@ export function buildScene({ dir, env, keyOf }: SceneOptions): Record<number, st
     for (const [path, text] of Object.entries(branch.files)) write(dir, path, text);
     commit("The change");
     const issue = Number(/^agent\/(\d+)-/.exec(branch.branch)?.[1] ?? 0);
-    const evidence = writeEvidence(dir, issue, branch, keyOf(dir));
+    const key = branch.proofs === undefined ? "" : keyOf(dir);
+    const evidence = writeEvidence(dir, issue, branch, key);
     for (const [path, text] of Object.entries(branch.later ?? {})) write(dir, path, text);
     git("add", "-A");
     git("commit", "-q", "--allow-empty", "-m", "Its evidence");
