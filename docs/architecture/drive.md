@@ -1,9 +1,52 @@
-# Drivers (V-2)
+# Drivers (V-2, V-7)
+
+`aletha drive <driver>` reaches an app the way its users do. There are four drivers:
+
+| Driver | Surface                                                   | Keeps between two calls                 | Closed by                 |
+| ------ | --------------------------------------------------------- | --------------------------------------- | ------------------------- |
+| `web`  | a page, and an app built on Chromium                      | a browser and its daemon                | `aletha drive web close`  |
+| `http` | an HTTP API ([HTTP](#http))                               | cookies and saved values                | `aletha drive http close` |
+| `db`   | the database behind it, read only ([Database](#database)) | snapshots, which stay as evidence       | nothing to close          |
+| `tty`  | a command line and a terminal UI ([Terminal](#terminal))  | the terminal with the command that runs | `aletha drive tty close`  |
+
+## The shape of a driver
+
+What a new driver keeps (the Android driver of #1237 follows it):
+
+- **One command** `aletha drive <driver> <action>`, registered in `driveCommand()`
+  (`packages/cli/src/verify/index.ts`). Every call is a process of its own; what connects the calls is
+  the session.
+- **`--session <name>` and `--out <dir>`** on every action (`sessionOptions` and `sessionDir` in
+  `drive-options.ts`): a session's files go to `.aletha/.cache/drive/<session>/` (below, "Web
+  sessions"). State between two calls is one JSON file there, written by a rename and readable by the
+  user only (`drive-state.ts`), with its schema and parser in `packages/core/src/drive-state.ts`; a
+  file another version wrote is refused with the command that removes it.
+- **`runDrive("<driver>", action)`** prints each refusal (`DriveError`) and each expectation that did not
+  hold as one line `drive <driver>: …` on standard error and gives exit 1. No stack trace, no secret.
+- **`start` or `open` ends an older session of the name**, so a drive needs nothing an earlier one left;
+  **`close` is idempotent** and prints `closed: session <s>` or `closed: session <s> was not open`, exit 0.
+  A process that outlives a call leads a group of its own, ends itself after 15 idle minutes
+  (`IDLE_TIMEOUT_MS`), and is reached through the session's folder, never by its name or a port.
+- **The runner closes it.** A driver with something to close is entered in `VERIFY_SESSION_DRIVERS`
+  (`packages/core/src/verify-skill-run-processes.ts`) and in `SESSION_NAMES` (`verify-skill/run.ts`):
+  from then on `aletha verify drive` closes it at the run's end when `ctx.aletha` used it, the run's
+  process record names it, and `aletha verify cleanup` closes it after a killed run.
+- **Output from the app never starts at column 0**, where `aletha evidence artifacts` reads
+  `artifact:` lines: `http` indents a body, `tty` puts `| ` before a row. A file a driver writes for
+  a reviewer is printed as `artifact: <kind> <path>` and entered in `mediaKind`
+  (`verify-skill/calls.ts`), or the runner does not pass it on.
+- **Waiting is on an event** (output, a socket, a DevTools message) with a deadline from
+  `AbortSignal.timeout`, never a sleep.
+- **Loopback only**, unless an option names another target.
+- A generator reference `references/<surface>.md`, named by the generator's `SKILL.md`; a map and a
+  driver of the `verify-aletha` skill; a reference fixture and the generated skill for it.
+
+## Web and Electron
 
 V-2 asks for drivers for the web (Playwright CLI) and for Electron and performance (CDP), with
 click, type, snapshot, screenshot, video, console and trace over one CLI. That CLI is
 `aletha drive web <action>` (`packages/cli/src/verify/`, feature map `drive-web`). There is one
-driver, not two: a web page and an Electron app are driven through the same Playwright CLI session,
+driver for them, not two: a web page and an Electron app are driven through the same Playwright CLI session,
 and only the way the session starts differs.
 
 | Start                                | What it drives                                                                   | Who owns the process                                                                    |
@@ -311,3 +354,92 @@ state entry and names `perf start`.
 - Not run on Linux yet: `gate-exec` runs the `drive-web` driver there, and no `gate-exec` run has
   driven `perf` since Actions ran jobs again on 2026-12-01 (none ran from 2026-11-23,
   [Actions out of minutes](actions-out-of-minutes.md)).
+
+## HTTP
+
+`aletha drive http` (feature map `drive-http`) sends one request with `node:http` and judges the answer.
+
+- **Loopback.** The target must be `127.0.0.1`, `localhost` or `[::1]`, as for `attach`, or an origin of
+  `--allow-origin`. The check runs on the filled URL before any connection and again on every redirect.
+  `node:http` without an agent uses no proxy setting and follows nothing by itself.
+- **Redirects** are followed as browsers do: a `303`, and a `301` or `302` after a `POST`, becomes a `GET`
+  without its body. To another allowed origin no secret header goes along, and a cookie goes to its own
+  host only.
+- **Secrets.** The output masks the values of `authorization`, `proxy-authorization`, `cookie`,
+  `set-cookie`, of each `--secret-header` and of what `--save-secret` kept, wherever they show up, also as
+  JSON, a URL or a form writes them, and before a long text is cut. A cookie's value counts from 8 characters on: masking `1` would blank digits
+  all over an answer. The runner prints a call's command line, so it hides the same headers there
+  (`maskHttpArgs`). A `--body` is shown as given; `--body-file` is the way around it.
+- **Numbers** a double would round are read as their text (`parseJson`), here and in `drive db`, so two
+  neighbouring ids above 2^53 never compare as equal.
+- **Not here:** streaming answers, uploads other than text, client certificates.
+
+## Database
+
+`aletha drive db` (feature map `drive-db`) reads what a request left. It must not be able to write, and it
+does not read the SQL to find that out, because a parser of ours would be wrong somewhere.
+
+- **SQLite** through `node:sqlite`, opened with `readOnly`, `PRAGMA query_only` and an authorizer that
+  denies all but `SELECT`, column reads, functions and recursion. The first alone let `VACUUM INTO` write a
+  new file, the second still left an empty one (measured with Node 24.14, 2026-12-22). The module is loaded
+  on first use with `process.getBuiltinModule`: a static import prints an `ExperimentalWarning` for every
+  `aletha` command.
+- **PostgreSQL** through the `psql` on the `PATH`, so there is no client library to depend on. The query
+  reaches the server as a value (`set_config`), and a `DO` block prepares it there inside a `READ ONLY`
+  transaction. So neither `psql` reads it (no `\!`, no `:variable`), nor can it end the transaction:
+  PostgreSQL refuses transaction commands in `EXECUTE` and a switch to read-write after the first query.
+  Tried against `postgres:17` on 2026-12-22: `COMMIT`, `ROLLBACK`, `SET TRANSACTION READ WRITE`,
+  `SET LOCAL transaction_read_only`, `DELETE`, a `DO` block with a `COMMIT` and `nextval()`, each through a
+  query that closes the subquery early; no row changed. A superuser can still reach files of the server
+  (`COPY … TO`), so the URL belongs to a test database.
+- **The URL** comes from a variable the caller names and reaches `psql` as `PGHOST`, `PGPASSWORD` and so on,
+  so it is in no argument list, no output and no snapshot. The caller's own `PG…` variables are dropped
+  (`PGHOSTADDR` would move the connection past the host check), and so are `~/.pgpass` and `~/.psqlrc`.
+  Options of the URL are an allowlist (`sslmode`, `sslrootcert`, `application_name`).
+- A verify run passes on variables named `ALETHA_DB_…`, and only those, for this driver.
+
+## Terminal
+
+`aletha drive tty` (feature map `drive-tty`) runs a command in a terminal and reads its visible screen.
+
+**Where the terminal comes from.** Node has no PTY. Looked at on 2026-12-22:
+
+| Way                                | Why not, or what it costs                                                                                                                    |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `node-pty` 1.1.0                   | prebuilt for macOS and Windows only; elsewhere an `install` script compiles it, and CI installs without scripts                              |
+| `@lydell/node-pty`                 | has Linux binaries as optional packages, but only as `1.2.0-beta.19`, a republication by a third party                                       |
+| **`script`, the system's command** | **taken**: no dependency and no binary; part of macOS and, on Debian and Ubuntu, of the essential `bsdutils`; Alpine needs `util-linux-misc` |
+
+The cost of `script`: no Windows, and a small shell pipeline around it (below). The screen is read by
+`@xterm/headless` 6.0.0 (MIT, plain JavaScript, no dependency, no install script), found in the user's
+project as Playwright is, and pinned here as a dev dependency of the CLI.
+
+**The holder.** A terminal must outlive the call that started it, so `start` spawns
+`packages/cli/src/verify/tty-holder.mjs`, which owns the terminal and the screen and answers later calls on
+the Unix socket `tty.sock` in the session's folder (mode 0600). It is a plain file beside the CLI, copied
+into the npm package (`tools/package.mjs`), because it loads `@xterm/headless` with an `import()` the
+bundle's guard refuses. The vendored judge does not carry it; no gate path drives a terminal. When the
+command ends, the holder writes exit code and last screen to `tty-state.json` and ends too; later calls read
+that file. It also ends on `close`, on a signal and after 15 idle minutes. A socket's path is limited to
+about 100 bytes, so holder and client use it from inside the folder.
+
+**What was measured** on macOS 27 and on Linux (util-linux 2.38 to 2.41), 2026-12-22:
+
+- macOS's `script` refuses a socket as its input (`tcgetattr/ioctl: Operation not supported on socket`),
+  which is what Node gives a child, and a named pipe too. A `cat` in front of it makes it a pipe.
+- `script`'s exit code is not the command's in every case: after a signal macOS gives the bare signal
+  number, and on Linux a Ctrl-C that the command handled gave 130. So a shell inside the terminal reports
+  the code on descriptor 3, which the command does not get.
+- `stty -f <device>` (macOS) and `stty -F <device>` (Linux) from outside resize the terminal, and the
+  program gets its `SIGWINCH`.
+- With `NO_COLOR` and `FORCE_COLOR` both set, Node programs print a warning on a terminal; the session
+  drops `FORCE_COLOR`.
+
+**Closing.** `ps -t <terminal>` lists the processes of the terminal. They get `SIGHUP` and, after two
+seconds, `SIGKILL`; a process that ignores the hang-up is gone as well. The state file names the device
+and the shell that leads the terminal, by PID and start time. So `close` also ends the shell's process
+group after the holder was killed or the command ended, unless that PID belongs to another process by now. One that started a session of its own
+has left the terminal and stays, as with the runner's process groups.
+
+**Limits.** Colours and other attributes are not read. Rows that scrolled off are not either: give the
+terminal more rows. Not on Windows.

@@ -1,0 +1,187 @@
+## todos are added, an empty text is refused
+$ aletha drive tty start -- env TODO_FILE=todos.json node todo.mjs add Buy oat milk from the farm shop
+started: env TODO_FILE=todos.json node todo.mjs add "Buy oat milk from the farm shop" (session aletha, 80x24)
+exit 0
+$ aletha drive tty exit-code --expect 0
+exit: 0
+exit 0
+$ aletha drive tty screen
+| added 1: Buy oat milk from the farm shop
+cursor: row 2, column 1 of 80x24
+ended: with exit 0
+exit 0
+$ aletha drive tty start -- env TODO_FILE=todos.json node todo.mjs add Walk dog
+drive tty: closed stale session "aletha" before starting
+started: env TODO_FILE=todos.json node todo.mjs add "Walk dog" (session aletha, 80x24)
+exit 0
+$ aletha drive tty exit-code --expect 0
+exit: 0
+exit 0
+$ aletha drive tty screen
+| added 2: Walk dog
+cursor: row 2, column 1 of 80x24
+ended: with exit 0
+exit 0
+$ aletha drive tty start -- env TODO_FILE=todos.json node todo.mjs add Call Ada
+drive tty: closed stale session "aletha" before starting
+started: env TODO_FILE=todos.json node todo.mjs add "Call Ada" (session aletha, 80x24)
+exit 0
+$ aletha drive tty exit-code --expect 0
+exit: 0
+exit 0
+$ aletha drive tty screen
+| added 3: Call Ada
+cursor: row 2, column 1 of 80x24
+ended: with exit 0
+exit 0
+$ aletha drive tty start -- env TODO_FILE=todos.json node todo.mjs add  
+drive tty: closed stale session "aletha" before starting
+started: env TODO_FILE=todos.json node todo.mjs add " " (session aletha, 80x24)
+exit 0
+$ aletha drive tty exit-code --expect 2
+exit: 2
+exit 0
+$ aletha drive tty screen
+| the text of a todo must not be empty
+cursor: row 2, column 1 of 80x24
+ended: with exit 2
+exit 0
+todos.json: Buy oat milk from the farm shop, Walk dog, Call Ada
+
+## the prompt is answered both ways
+$ aletha drive tty start -- env TODO_FILE=todos.json node todo.mjs rm 3
+drive tty: closed stale session "aletha" before starting
+started: env TODO_FILE=todos.json node todo.mjs rm 3 (session aletha, 80x24)
+exit 0
+$ aletha drive tty wait ^remove "Call Ada"\? \[y/N\]
+ok: wait /^remove "Call Ada"\? \[y/N\]/
+exit 0
+$ aletha drive tty send n
+ok: send "n"
+exit 0
+$ aletha drive tty press Enter
+ok: press Enter
+exit 0
+$ aletha drive tty exit-code --expect 1
+exit: 1
+exit 0
+$ aletha drive tty screen --expect ^kept$
+| remove "Call Ada"? [y/N] n
+| kept
+cursor: row 3, column 1 of 80x24
+ended: with exit 1
+exit 0
+todos.json: Buy oat milk from the farm shop, Walk dog, Call Ada
+
+$ aletha drive tty start -- env TODO_FILE=todos.json node todo.mjs rm 3
+drive tty: closed stale session "aletha" before starting
+started: env TODO_FILE=todos.json node todo.mjs rm 3 (session aletha, 80x24)
+exit 0
+$ aletha drive tty wait ^remove "Call Ada"\? \[y/N\]
+ok: wait /^remove "Call Ada"\? \[y/N\]/
+exit 0
+$ aletha drive tty send y
+ok: send "y"
+exit 0
+$ aletha drive tty press Enter
+ok: press Enter
+exit 0
+$ aletha drive tty exit-code --expect 0
+exit: 0
+exit 0
+$ aletha drive tty screen --expect ^removed 3: Call Ada$
+| remove "Call Ada"? [y/N] y
+| removed 3: Call Ada
+cursor: row 3, column 1 of 80x24
+ended: with exit 0
+exit 0
+todos.json: Buy oat milk from the farm shop, Walk dog
+
+## the full-screen list is moved, toggled, resized and left
+$ aletha drive tty start --cols 50 --rows 10 -- env TODO_FILE=todos.json node todo.mjs ui
+drive tty: closed stale session "aletha" before starting
+started: env TODO_FILE=todos.json node todo.mjs ui (session aletha, 50x10)
+exit 0
+$ aletha drive tty wait ^> \[ \] Buy oat milk from the farm shop$
+ok: wait /^> \[ \] Buy oat milk from the farm shop$/
+exit 0
+$ aletha drive tty press ArrowDown
+ok: press ArrowDown
+exit 0
+$ aletha drive tty wait ^> \[ \] Walk dog$
+ok: wait /^> \[ \] Walk dog$/
+exit 0
+$ aletha drive tty press Space
+ok: press Space
+exit 0
+$ aletha drive tty wait ^> \[x\] Walk dog$
+ok: wait /^> \[x\] Walk dog$/
+exit 0
+$ aletha drive tty resize 20 8
+ok: resize 20 8
+exit 0
+$ aletha drive tty wait ^ {2}\[ \] Buy oat milk …$
+ok: wait /^ {2}\[ \] Buy oat milk …$/
+exit 0
+$ aletha drive tty screen
+| Aletha reference CLI
+|
+|   [ ] Buy oat milk …
+| > [x] Walk dog
+|
+| up/down move, space…
+cursor: row 6, column 20 of 20x8, full-screen view
+exit 0
+$ aletha drive tty press q
+ok: press q
+exit 0
+$ aletha drive tty exit-code --expect 0
+exit: 0
+exit 0
+todos.json: Buy oat milk from the farm shop, Walk dog (done)
+
+## a new start still shows the toggled todo
+$ aletha drive tty start -- env TODO_FILE=todos.json node todo.mjs list
+drive tty: closed stale session "aletha" before starting
+started: env TODO_FILE=todos.json node todo.mjs list (session aletha, 80x24)
+exit 0
+$ aletha drive tty exit-code --expect 0
+exit: 0
+exit 0
+$ aletha drive tty screen
+| 1. [ ] Buy oat milk from the farm shop
+| 2. [x] Walk dog
+cursor: row 3, column 1 of 80x24
+ended: with exit 0
+exit 0
+## Ctrl-C leaves a terminal that still echoes and reads lines
+$ aletha drive tty start -- sh -c TODO_FILE=todos.json node todo.mjs ui; echo "left with $?"; stty -a | grep -qw -- -icanon || read line; echo "read $line"
+drive tty: closed stale session "aletha" before starting
+started: sh -c "TODO_FILE=todos.json node todo.mjs ui; echo \"left with $?\"; stty -a | grep -qw -- -icanon || read line; echo \"read $line\"" (session aletha, 80x24)
+exit 0
+$ aletha drive tty wait ^> \[ \] Buy oat milk
+ok: wait /^> \[ \] Buy oat milk/
+exit 0
+$ aletha drive tty press Ctrl-C
+ok: press Ctrl-C
+exit 0
+$ aletha drive tty wait ^left with 130$
+ok: wait /^left with 130$/
+exit 0
+$ aletha drive tty send still here
+ok: send "still here"
+exit 0
+$ aletha drive tty press Enter
+ok: press Enter
+exit 0
+$ aletha drive tty exit-code --expect 0
+exit: 0
+exit 0
+$ aletha drive tty screen
+| left with 130
+| still here
+| read still here
+cursor: row 4, column 1 of 80x24
+ended: with exit 0
+exit 0
+drive reference-cli-tui: ok

@@ -1,0 +1,92 @@
+## a prompt is answered, and output and exit code are read
+$ aletha drive tty start -- sh -c printf "name? "; read name; echo "hello $name"; exit 3
+started: sh -c "printf \"name? \"; read name; echo \"hello $name\"; exit 3" (session aletha, 80x24)
+exit 0
+$ aletha drive tty wait ^name\?
+ok: wait /^name\?/
+exit 0
+$ aletha drive tty screen
+| name?
+cursor: row 1, column 7 of 80x24
+exit 0
+$ aletha drive tty send Ada
+ok: send "Ada"
+exit 0
+$ aletha drive tty press Enter
+ok: press Enter
+exit 0
+$ aletha drive tty exit-code --expect 3
+exit: 3
+exit 0
+$ aletha drive tty screen --expect ^hello Ada$
+| name? Ada
+| hello Ada
+cursor: row 3, column 1 of 80x24
+ended: with exit 3
+exit 0
+$ aletha drive tty screen --expect ^hello Bob$
+| name? Ada
+| hello Ada
+cursor: row 3, column 1 of 80x24
+ended: with exit 3
+drive tty: the screen above does not match /^hello Bob$/
+exit 1
+$ aletha drive tty send more
+drive tty: send "more": the command has ended with exit 3
+exit 1
+## a full-screen program is read as its visible screen, also after a resize
+$ aletha drive tty start --cols 40 --rows 10 -- /Users/alexanderbiermann/.local/share/fnm/node-versions/v24.14.1/installation/bin/node /Users/alexanderbiermann/Develop/trellis-worktrees/1230/fixtures/drive/tty/screen.mjs
+drive tty: closed stale session "aletha" before starting
+started: /Users/alexanderbiermann/.local/share/fnm/node-versions/v24.14.1/installation/bin/node /Users/alexanderbiermann/Develop/trellis-worktrees/1230/fixtures/drive/tty/screen.mjs (session aletha, 40x10)
+exit 0
+$ aletha drive tty wait ^size 40x10$
+ok: wait /^size 40x10$/
+exit 0
+$ aletha drive tty press ArrowUp
+ok: press ArrowUp
+exit 0
+$ aletha drive tty wait ^key up$
+ok: wait /^key up$/
+exit 0
+$ aletha drive tty resize 50 12
+ok: resize 50 12
+exit 0
+$ aletha drive tty wait ^size 50x12$
+ok: wait /^size 50x12$/
+exit 0
+$ aletha drive tty screen
+| size 50x12
+| key up
+cursor: row 2, column 7 of 50x12, full-screen view
+exit 0
+$ aletha drive tty wait ^never$ --timeout 1
+| size 50x12
+| key up
+cursor: row 2, column 7 of 50x12, full-screen view
+drive tty: 1 s went by and the screen above does not match /^never$/
+exit 1
+$ aletha drive tty press q
+ok: press q
+exit 0
+$ aletha drive tty exit-code --expect 4
+exit: 4
+exit 0
+## close ends every process of the terminal
+$ aletha drive tty start -- sh -c trap '' HUP; echo pid $$; while :; do sleep 1; done
+drive tty: closed stale session "aletha" before starting
+started: sh -c "trap '' HUP; echo pid $$; while :; do sleep 1; done" (session aletha, 80x24)
+exit 0
+$ aletha drive tty wait ^pid \d+$
+ok: wait /^pid \d+$/
+exit 0
+$ aletha drive tty screen
+| pid 42462
+cursor: row 2, column 1 of 80x24
+exit 0
+$ aletha drive tty close
+closed: session aletha
+exit 0
+$ aletha drive tty screen
+drive tty: session "aletha" is not open; run `aletha drive tty start --session aletha -- <command>`
+exit 1
+drive drive-tty: ok

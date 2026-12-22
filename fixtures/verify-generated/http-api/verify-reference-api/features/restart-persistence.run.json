@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "feature": "restart-persistence",
+  "verdict": "ok",
+  "date": "2026-12-22",
+  "aletha": "0.1.0",
+  "files": {
+    "app.mjs": "fd00ac257d1381f6aa12dfc7e5ea54474abaf0697d7a27d22fee4b2cc0f10e9f",
+    "drivers/restart-persistence.mjs": "6afc5feaa0c8c359004158134a3d929b5c581703286ec3672612eee3c2efcc07",
+    "features/restart-persistence.md": "a99d559aa011cc3f429b3d2ba645eb5f49c14e6bf0d2d7e269be3a0dddccedfc"
+  }
+}

@@ -416,6 +416,31 @@ keep the app and smoke contract but use [native manifests](#fixtures-outside-jav
   `pnpm --dir fixtures/reference/solid run build`, then
   `node packages/cli/src/bin.ts verify drive <feature> --skill fixtures/verify-generated/solid/verify-reference-app --root fixtures/reference/solid`.
   The drives run locally and in the `fixtures` job (#375).
+- **HTTP API** (#1230). `fixtures/reference/http-api/` is no page but the `Aletha reference API`: todos
+  over HTTP in a SQLite file, on `node:http` and `node:sqlite` alone (`server.mjs`, `store.mjs`). It has
+  no dependency, so its lockfile is empty and nothing is installed or built. `REFERENCE_DB` names the
+  database, which the app creates and seeds; `PORT` defaults to a free port, printed in the ready line.
+  Its smoke creates a todo, sees an empty title refused, and reads the todo back over HTTP and, after a
+  SIGTERM, from the file. The `reference-http-api` driver also runs a copy whose handler answers `201`
+  without storing: only `aletha drive db` finds that. Without an install, its smoke and that driver run
+  in `gate-exec` as well.
+- **Command line** (#1230). `fixtures/reference/cli-tui/` is the `Aletha reference CLI`, the command
+  `todo` on Node builtins alone: `add`, `list`, `rm` with a yes/no question, and `ui`, a full-screen list
+  moved with the arrow keys (`todo.mjs`, `store.mjs`, `ui.mjs`). `TODO_FILE` names the file that holds the
+  todos. No clock, no randomness, and no state only a colour shows. Its smoke goes through all four with
+  piped input; the `reference-cli-tui` driver uses a terminal (`aletha drive tty`).
+- **Generated verify skills: HTTP API and command line** (#1230).
+  `fixtures/verify-generated/http-api/verify-reference-api/` records `health-check`, `keep-todos`,
+  `refused-requests` and `restart-persistence`, driven with `aletha drive http` and `aletha drive db`;
+  `fixtures/verify-generated/cli-tui/verify-reference-cli/` records `keep-a-list`, `remove-a-todo` and
+  `tick-off-full-screen`, whose `launch` resolves to `url: null`. Each is the second cold run with the
+  generator's `references/http.md` and `references/tty.md`; what the first had to guess went into those
+  files and `SKILL.md` before (what `ctx.run` resolves to, that two drives of one feature never run at the
+  same time, a command's `bin` entry, broken JSON, pnpm installing before a script). Against the copy that
+  answers without storing, `keep-todos` fails. To drive one here, with nothing to install:
+  `node packages/cli/src/bin.ts verify drive <feature> --skill fixtures/verify-generated/http-api/verify-reference-api --root fixtures/reference/http-api`,
+  and the same with `cli-tui` and `verify-reference-cli`. The `fixtures` job drives all seven features on
+  Linux too (#375); it finds the skills by the fixture's folder.
 - **Generated verify skill: Python** (#818, generated again by #1172).
   `fixtures/verify-generated/python-web/verify-reference-app/` records four Chromium drives:
   `counter`, `todos`, `dark-mode` and the stack's `health`, which opens `/api/health` and compares
