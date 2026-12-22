@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   cpSync,
+  existsSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
@@ -17,6 +18,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import {
   LINT_PRESET_ROWS,
+  METRICS_WORKFLOW_PATH,
   RATCHET_ESLINT_CONFIG_PATH,
   STOP_HOOK_HARNESSES,
   checkPhase,
@@ -226,6 +228,7 @@ describe("aletha init on a repository without any of its files", () => {
     expect(steps).toContain(
       "npx aletha gate workflow --cli 'npx aletha' --install 'npm ci --ignore-scripts'",
     );
+    expect(steps).not.toContain("metrics workflow");
     expect(steps).toContain("git add .agents/skills/create-verification-skill .claude/skills");
     expect(steps).toMatch(/\n {3}npx aletha gate run$/);
     expect(steps).not.toContain("init --harness");
@@ -471,6 +474,14 @@ describe("aletha init: the inputs", () => {
       "make aletha/guardrails, aletha/evidence and aletha/feature-map required",
     );
     expect(steps).not.toContain("gate workflow");
+    const metrics =
+      "   pnpm exec aletha metrics workflow --cli 'pnpm exec aletha' --install 'corepack enable && pnpm install --frozen-lockfile --ignore-scripts'";
+    expect(result.out).toContain(metrics);
+    expect(existsSync(join(dir, METRICS_WORKFLOW_PATH))).toBe(false);
+    writeFileSync(join(dir, METRICS_WORKFLOW_PATH), "name: aletha-metrics\n");
+    expect(runInit({ root: dir, harness: "codex" }).out.join("\n")).not.toContain(
+      "metrics workflow",
+    );
   });
 
   it("gives Yarn 1 its own install words in the workflow", () => {

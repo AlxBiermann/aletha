@@ -209,6 +209,7 @@ export {
 } from "./evidence-artifacts.ts";
 export type { ArtifactFileState, EvidenceArtifact } from "./evidence-artifacts.ts";
 export { GateWorkflowError, renderGateWorkflow } from "./gate-workflow.ts";
+export { METRICS_WORKFLOW_PATH, renderMetricsWorkflow } from "./metrics-workflow.ts";
 export {
   NO_PAGE,
   SIGNATURE_BYTES,

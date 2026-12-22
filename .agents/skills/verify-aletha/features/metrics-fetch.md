@@ -15,7 +15,7 @@ status: verified
 
 ## Sub-features
 
-- `aletha metrics fetch [--repo <owner/name>] --since <YYYY-MM-DD> [--out <file>] [--api-url <url>] [--max-calls <n>]`
+- `aletha metrics fetch [--repo <owner/name>] --since <YYYY-MM-DD> [--out <file>] [--api-url <url>] [--max-calls <n>] [--allow-rate-limit]`
   is the only metrics command that goes online. It writes one snapshot file of the merged PRs and
   the Actions workflow runs of a GitHub repository from `--since` (00:00 UTC) on; every
   computation reads that file, offline. `--repo` defaults to the `origin` remote's GitHub
@@ -105,6 +105,10 @@ status: verified
   every run, those not reached without `jobs`, the last line is
   `rate limit reached: <n> runs without jobs; fetch again after <reset, UTC>`, and the exit code
   is 0. The next fetch into the same file reuses what it got and asks only for the rest.
+- `--allow-rate-limit` (#1210): a stop at GitHub's rate limit also prints
+  `::warning::metrics fetch stopped at the rate limit: <the command's lines>` on stdout and exits 0,
+  whether it wrote nothing, the complete days or runs without jobs. Every other failure, a stop at
+  `--max-calls` in a listing included, exits 1 as without it.
 - `--max-calls <n>` (#288, #560) leaves REST headroom for other users of the token (the Actions
   token allows 1000 requests an hour per repository): the client counts every request, a
   followed redirect too, and does not send one beyond `n`; the fetch then stops as at a rate
@@ -152,7 +156,8 @@ no token and no login (`octocat` is in the fixture's `actor`, `octo-…` in the 
 file; a second fetch
 into the same file (`reused 2 runs`, `6 API calls`: no attempts or jobs call); that a 401, a
 runs response without `workflow_runs` and a redirect to another host each exit 1 with their
-exact message and leave the snapshot byte-identical; a 403 that is no rate limit on the rulesets
+exact message and leave the snapshot byte-identical; a rate limit on the PR list (exit 1; with
+`--allow-rate-limit` the same lines, the warning and exit 0); a 403 that is no rate limit on the rulesets
 (exit 0, the `required checks:` line, `unread` naming the ruleset, the checks of classic
 protection kept); a 403 rate limit on the jobs of run 500 in
 a fresh directory (exit 0, `jobs of 1 runs`,

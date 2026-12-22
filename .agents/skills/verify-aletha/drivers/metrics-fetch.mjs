@@ -51,6 +51,11 @@ const fixture = (name) => readFileSync(join(FIXTURES, "metrics/api", name), "utf
 /** The stub's answer to one request in `mode`: `[status, headers, body]`. */
 function answer(mode, method, url, body) {
   if (mode === "401") return [401, {}, '{"message":"Bad credentials"}'];
+  if (mode === "limit") {
+    const reset = String(Date.parse(RESET) / 1000);
+    const headers = { "x-ratelimit-remaining": "0", "x-ratelimit-reset": reset };
+    return [403, headers, '{"message":"API rate limit exceeded"}'];
+  }
   if (method === "POST" && url === "/graphql") {
     const { variables } = JSON.parse(body);
     return [
@@ -274,6 +279,26 @@ export default async function drive() {
     });
     expectRequests(stub, "redirect", ["POST /graphql", "POST /graphql", `GET ${RUNS}`]);
     expectUnchanged(file, text, "redirect");
+
+    stub.state.mode = "limit";
+    const stopped = [
+      `metrics fetch: POST /graphql: 403 rate limit reached after 1 API calls; it resets at ${RESET}; not retried`,
+      `metrics fetch: nothing written: no part of the range was complete; snapshot.json stays as it was; run the same command again after ${RESET}`,
+    ];
+    await expectFetch(stub, {
+      label: "a rate limit on the PR list fails the fetch",
+      cwd: dir,
+      exit: 1,
+      out: `${stopped.join("\n")}\n`,
+    });
+    await expectFetch(stub, {
+      label: "--allow-rate-limit: the same stop is a warning and exit 0",
+      cwd: dir,
+      args: [...ARGS, "--allow-rate-limit"],
+      exit: 0,
+      out: `::warning::metrics fetch stopped at the rate limit: ${stopped.join(" ")}\n${stopped.join("\n")}\n`,
+    });
+    expectUnchanged(file, text, "rate limit");
 
     await driveRequiredChecks(stub);
     await driveJobsRateLimit(stub);

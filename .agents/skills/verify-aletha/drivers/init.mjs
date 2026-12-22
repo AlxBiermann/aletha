@@ -518,6 +518,7 @@ function driveExisting() {
         "kept: AGENTS.md\n",
         "init: 9 created, 1 updated, 1 kept\n",
         "AGENTS.md is yours and was not touched. Add this to it:\n\n   ## The gate\n",
+        `save this workflow as .github/workflows/aletha-metrics.yml:\n   ${CLI} metrics workflow --cli '${CLI}' --install '${INSTALL}'\n`,
       ],
     },
   );
