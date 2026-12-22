@@ -90,8 +90,8 @@ const timeOf = (line: Json): number =>
  */
 function copiedUntil(lines: readonly Json[]): number {
   const header = lines.find((line) => line.type === "session_meta");
-  const { forked_from_id: fork, source } = objectOf(header?.payload);
-  const child = typeof fork === "string" || objectOf(source).subagent !== undefined;
+  const { forked_from_id: origin, source } = objectOf(header?.payload);
+  const child = typeof origin === "string" || objectOf(source).subagent !== undefined;
   if (header === undefined || !child) return Number.NaN;
   const until = timeOf(header) + COPY_MS;
   if (
