@@ -42,7 +42,10 @@ afterAll(() => {
 
 /** The environment without inherited `GIT_*` variables or user git config, with a fixed identity. */
 const ENV: NodeJS.ProcessEnv = {
-  ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_"))),
+  // `GITHUB_HEAD_REF` names this repository's branch, which the planned evidence row would judge.
+  ...Object.fromEntries(
+    Object.entries(process.env).filter(([key]) => !/^(?:GIT_|GITHUB_|ALETHA_)/.test(key)),
+  ),
   GIT_CONFIG_GLOBAL: "/dev/null",
   GIT_CONFIG_NOSYSTEM: "1",
   GIT_AUTHOR_NAME: "probe",
