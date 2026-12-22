@@ -23,6 +23,7 @@
 - The dialogs work without a script and need a recent browser (Chrome 135, Firefox 144, Safari 26.2).
 - Android runs only locally: CI has no emulator, so the drives of the driver and the app ran on a Mac on 2026-12-22. CI tests the logic against a stand-in for `adb`.
 - The Android skill was written by hand along the generator's text, not by an agent new to Aletha as for the other apps.
+- The check of the Android build file does not read `settings.gradle` yet (#1279); that file is yours to review anyway.
 - Not built: a driver for iOS and scrolling on Android.
 - The app has no dependency, but the Android build plugin itself is not covered by the daily audit.
 - More than the ticket named: the actions `wait`, `colour` and `press enter`, which the three journeys need, and the queue's rule above. The list of files in the ticket was extended.

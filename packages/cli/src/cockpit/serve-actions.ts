@@ -133,9 +133,7 @@ export async function review(
   running.sending = null;
   const next = [onGithub, toQueue(running)];
   if ("standing" in result) {
-    const heading = approved
-      ? `${name} has an approval already`
-      : `Changes are requested on ${name} already`;
+    const heading = `${name} has such a review already`;
     const lines = result.standing;
     const outcome = { good: true, label: "Nothing sent", heading, lines, code: null, next };
     return told(running, outcome, "open");

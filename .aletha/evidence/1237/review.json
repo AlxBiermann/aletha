@@ -1,14 +1,19 @@
 {
   "schema": 1,
   "issue": 1237,
-  "reviewer": "omp task Review1237",
-  "changedHash": "5c257aa2b5f77895d52415294f9e4db63005412f72c099f81ecd7fcf6e75c545",
+  "reviewer": "omp task Review1237B",
+  "changedHash": "c119cf01e3d2310f43d092d0d775039436411af5dea61c7d59d375130894deff",
   "verdict": "changes-requested",
   "rounds": [
     {
       "kind": "two-pass",
       "commit": "51616c2f861b923270115986759c04eeb70e41d8",
       "changedHash": "5c257aa2b5f77895d52415294f9e4db63005412f72c099f81ecd7fcf6e75c545"
+    },
+    {
+      "kind": "two-pass",
+      "commit": "fcbdeae24b6be1baf791559441c080793a0b3586",
+      "changedHash": "c119cf01e3d2310f43d092d0d775039436411af5dea61c7d59d375130894deff"
     }
   ],
   "findings": [
@@ -108,6 +113,34 @@
       "file": "fixtures/cockpit/served.mjs",
       "line": 116,
       "summary": "A page that is too wide at 320 pixels fails the drive with a plain Error and a stack trace, not with the one line of a DriveFailure. Fix: let the drivers turn it into a DriveFailure.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/cockpit/serve.ts",
+      "line": 268,
+      "summary": "Started through npm (`npx aletha`, the form docs/site names for every command), one Ctrl-C while an approval is on its way ends the cockpit at once: GitHub has the approval, the terminal prints only `^C`, and the browser shows a connection error, so the reviewer is not told. Reproduced 4 of 4 in a pty with `npm exec -- node bin.ts cockpit serve` and a held POST: the review was sent, the server was gone, and neither `cockpit: #11 is approved` nor `cockpit: ended` was printed; plain node and `pnpm exec` waited and told. The signal handlers are `process.once`, so a second SIGINT from the same key press hits Node's default. docs/architecture/cockpit.md and features/cockpit-serve.md promise that the review is waited for and its outcome printed. Fix: keep the handlers installed; on the first signal print that a review is on its way and that another Ctrl-C ends without its answer; ignore repeats of the same key press (for example within a second); when a later one does end it, print that nobody knows whether the review is there. Test with two SIGINTs a few milliseconds apart.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/cockpit/serve-actions.ts",
+      "line": 138,
+      "summary": "When the approval is already on GitHub and the form is sent again, the page is headed `#11 was not approved` and ends with `No review was created.` Reproduced: the first POST lost its answer after GitHub kept the review (`Nobody knows whether #11 is approved`), the second try then said `#11 was not approved` while the reviewer's approval of that head stood; two POSTs of one form give the same page for the second. The reason only lists an approval as one of three possibilities (approve.ts:186). Fix: when the fresh reviews hold an approval of the shown head, say that this head already has an approval and that nothing more was sent.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".github/workflows/fixtures.yml",
+      "line": 205,
+      "summary": "check_gradle searches only build.gradle for `dependencies` and `apply`. A settings.gradle with `apply from: \"https://example.com/x.gradle\"` or a `buildscript` classpath passes discover (run against the real step: exit 0; the same line in build.gradle: exit 1), although reference-fixtures.md says discover refuses a build that applies a script or declares a dependency. The file needs the owner and the job holds no secret, so the effect is a missed check. Fix: apply the search to settings.gradle too, with a pattern that still admits dependencyResolutionManagement, and add both rejecting cases to fixtures-mobile.test.mjs.",
+      "resolution": "ticket:#1279"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/mobile-tree.ts",
+      "line": 200,
+      "summary": "describeElement quotes the app's text with JSON.stringify, which leaves C1 controls and bidi overrides as they are: a text with U+009B or U+202E reaches the terminal and the transcript raw in snapshot, tap and wait, while `logs` strips controls. Fix: escape \\p{Cc} and \\p{Cf} after JSON.stringify.",
       "resolution": "fixed"
     }
   ]
