@@ -42,8 +42,8 @@ file are those of [`metrics fetch`](metrics-github-snapshot.md), through the sam
 - **Required checks** per base branch come from its rulesets and its classic protection. A workflow a
   ruleset requires is left out: the rule names a file, and no check run says which file it is from.
 - **Ticket:** the number after `branchPrefix` of the default branch's policy, as the clone last
-  fetched it. Its author is `member`
-  (owner, member or collaborator), `app`, `stranger` or `unknown`.
+  fetched it. Its author is `member` (owner, member or collaborator), `app`, `stranger` or
+  `unknown`.
 - **Evidence** at the head, through the contents API: the folder's listing and `evidence.json`,
   parsed with `parseEvidenceBundle`. `valid` keeps per proof its id, exit codes, change key and
   number of screenshots and videos; `invalid` keeps the first problem; `none`. No other file is
@@ -53,7 +53,7 @@ file are those of [`metrics fetch`](metrics-github-snapshot.md), through the sam
 
 ## Review queue
 
-`reviewQueue({ open, policy, on, heads })` (`packages/core/src/review-queue.ts`, pure) is the one
+`reviewQueue({ open, policy, on, heads, emptyGroups })` (`packages/core/src/review-queue.ts`, pure) is the one
 rule; `cockpit queue`, the pages and the server's check before an approval all ask it.
 
 - **Who waits:** a pull request with a reason. A protected path; a path outside `agentPaths`; a level
