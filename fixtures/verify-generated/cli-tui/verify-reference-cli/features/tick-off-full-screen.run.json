@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "feature": "tick-off-full-screen",
+  "verdict": "ok",
+  "date": "2026-12-22",
+  "aletha": "0.1.0",
+  "files": {
+    "app.mjs": "33160ef13a943b5d6c1ccb8b2acf49a535f50b52f99401b125a7559f6ab16e4b",
+    "drivers/tick-off-full-screen.mjs": "126281001e7a2ab7f697eef4c010627039b4d0a9be6db62761540ce1341ceef9",
+    "features/tick-off-full-screen.md": "b2b619db10c453de57a06ee279f6a43a085191cdad68ae7fd008fd997e87c5c3"
+  }
+}
