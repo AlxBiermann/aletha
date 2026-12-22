@@ -1,6 +1,6 @@
 # PRD: Aletha – agentische Entwicklung nach dem „Trust first, then parallel“-Prinzip
 
-Nov 17, 2026 · Stand Dec 9, 2026 · @Alexander Biermann · Status: Entwurf · Arbeitstitel
+Nov 17, 2026 · Stand Dec 22, 2026 · @Alexander Biermann · Status: Entwurf · Arbeitstitel
 
 ## Überblick
 
@@ -87,9 +87,9 @@ Der Agent liest Skills und Regeln aus dem Repo, und die Gates prüfen jeden PR. 
 | Verify | Open Source: CLI und Skills | Ein Repo-Interview erzeugt den Verifikations-Skill. Framework-Wissen liegt in je einem Verifier-Paket pro Framework. Treiber sind Playwright CLI sowie Chrome DevTools und CDP. Dazu kommen Feature Map mit Schema und Beleg-Bundle |
 | Guardrails | Open Source: Lint-Pakete und Konfigurationen | Presets für React, Electron und Node mit Ursachen-Meldungen, ab Beta für Angular, Vue/Nuxt und SolidJS, ab GA Stack-Packs für Python, Go, Java/Spring, Rust und PHP. Dazu Baseline-Ratchet über ESLint und SARIF und dependency-cruiser-Regeln |
 | Loop | Open Source und Cockpit | Korrektur-Queue, `aletha correct`, Durchsetzungstabelle in AGENTS.md, Reflexion am Ende langer Sessions |
-| Gates | Open-Source-Hooks und GitHub App | Stop-Gate je Harness, Required Checks, geschützte Pfade, PR-Vorlage mit Belegpflicht |
-| Cockpit | SaaS oder Self-Hosting | Stufen und Gate-Status, Kennzahlen, Artefakt-Review, Stichproben nach dem Merge |
-| Factory | GitHub App mit Cursor Automations oder GitHub Actions | Auto-Merge mit Allowlist, Auto-Revert, Signal-Automationen, Release-Fuzzing |
+| Gates | Open-Source-Hooks und installierter GitHub-Actions-Workflow, auf Wunsch mit eigener GitHub App des Teams | Stop-Gate je Harness, Required Checks, geschützte Pfade, PR-Vorlage mit Belegpflicht |
+| Cockpit | Lokal mit `aletha cockpit serve`, eine gehostete Form folgt später | Stufen und Gate-Status, Kennzahlen, Artefakt-Review, Stichproben nach dem Merge |
+| Factory | Cursor Automations oder GitHub Actions, auf Wunsch mit eigener GitHub App des Teams | Auto-Merge mit Allowlist, Auto-Revert, Signal-Automationen, Release-Fuzzing |
 
 Der Einstieg ist `npx aletha init`. Danach nutzen Teams `aletha verify`, `aletha correct`, `aletha level` und `aletha metrics`.
 
@@ -125,7 +125,7 @@ Fünf Abläufe tragen das Produkt: Einstieg an Tag 1, die einzelne Aufgabe, der 
 
 ### J4 Äußerer Loop: vom Signal zum Fix (ab Stufe 4)
 
-1. Ein Signal kommt aus einem kuratierten Slack-Kanal, aus Sentry, Linear oder dem Support.
+1. Ein Signal kommt aus einem kuratierten Sentry-Projekt. Slack, Linear und der Support folgen als Quellen nach GA.
 2. Ein Triage-Agent dedupliziert und prüft anhand von Git-Historie und Doku, ob ein Bug oder Absicht vorliegt.
 3. Der Agent reproduziert den Fehler mit Beleg. Ohne Repro gibt es keinen Fix, stattdessen fragt der Agent nach.
 4. Der Fix läuft durch den inneren Loop. Der PR enthält ein Vorher-/Nachher-Video.
@@ -154,7 +154,7 @@ Das MVP braucht 15 P0-Anforderungen. Sie decken Verify, Guardrails, den Basis-Ko
 | V-4 | Drift-Erkennung zwischen Code und Feature Map | P0 · MVP | Ändert ein PR Pfade aus `covers`, aber nicht die Map, wird der Check rot |
 | V-5 | Ein Beleg-Bundle aus Video mit Kapiteln, Screenshots und `evidence.json` hängt am PR | P0 · MVP | Der Beleg ist im PR mit höchstens zwei Klicks abspielbar |
 | V-6 | Tägliche Map-Pflege als geplanter Lauf | P1 · Beta | Der Lauf öffnet einen PR, sobald sich die UI geändert hat |
-| V-7 | Weitere Treiber: HTTP mit DB-Zustand, PTY für CLI und TUI, Mobile-Simulator | P2 · GA | Je ein Referenz-Repo läuft grün |
+| V-7 | Weitere Treiber: HTTP mit DB-Zustand, PTY für CLI und TUI, Mobile-Simulator, zuerst der Android-Emulator über `adb` | P2 · GA | Je ein Referenz-Repo läuft grün |
 | V-8 | Framework-spezifische Verifier sind Plugins: je Framework ein Paket `@aletha/verify-<framework>` mit dem Wissen, das der Verifikations-Generator für diesen Stack braucht, im Paket `aletha` gebündelt; zuerst Next.js und Electron, danach Angular und Spring | P1 · Beta | Je Framework-Paket läuft sein Referenz-Repo grün; ein weiteres Framework kommt ohne Änderung am Generator-Skill dazu |
 | G-1 | Presets für React, Electron und Node: kein `useEffect` außerhalb der Framework-Schicht, keine imperativen Timer, keine Kommentare, Prozessgrenzen | P0 · MVP | Jede Regel liefert eine Meldung mit der Ursachen-Lösung |
 | G-2 | Baseline-Ratchet: Der Altbestand bleibt erlaubt, darf aber nur schrumpfen | P0 · MVP | CI wird rot bei einem neuen Verstoß oder einer wachsenden Baseline |
@@ -168,13 +168,13 @@ Das MVP braucht 15 P0-Anforderungen. Sie decken Verify, Guardrails, den Basis-Ko
 | L-3 | Die Durchsetzungstabelle in AGENTS.md wird automatisch gepflegt | P1 · Beta | Regeln ohne Durchsetzung sind markiert und liegen in der Queue |
 | L-4 | Transkript-Analyse für wiederkehrende Agentenfehler | P2 · GA | Opt-in, die Auswertung läuft lokal |
 | H-1 | Stop-Gate für Claude Code, Gegenstück für Cursor und Codex. Nach drei roten Runden in Folge hört der Agent auf zu reparieren und übergibt an einen Menschen | P0 · MVP | Der Agent kann bei rotem Gate nicht als fertig enden. Das Stop-Gate gibt eine rote Session erst frei, nachdem es die Übergabe verlangt hat. Am Merge wird nie durchgelassen |
-| H-2 | GitHub App mit Required Checks für Guardrails, Verify-Belege und Feature-Map-Lint | P0 · MVP | Die Checks sind in der Branch Protection auswählbar |
+| H-2 | Required Checks für Guardrails, Verify-Belege und Feature-Map-Lint aus dem installierten GitHub-Actions-Workflow. Ein Team kann dafür eine eigene GitHub App einsetzen, deren ID und Schlüssel in den Secrets des Repos liegen | P0 · MVP | Die Checks sind in der Branch Protection auswählbar |
 | H-3 | Geschützte Pfade: Hooks, Workflows, Lint- und Aletha-Konfiguration und die Regeln des Reviewers. CI urteilt mit den Gate-Werkzeugen und der Politik des Default-Branch, nie mit denen aus dem PR | P0 · MVP | Agenten-PRs auf diesen Pfaden brauchen eine CODEOWNERS-Freigabe. Ein PR, der ein Gate-Werkzeug oder die Politik lockert, wird noch nach dem Stand des Default-Branch geprüft |
 | H-4 | Lokaler Modus: `aletha init --local` legt alle Aletha-Dateien eines Repos im lokalen Ordner `~/.aletha/<repo>/` ab. Stop-Gate, Gate, Belege und Verify arbeiten ohne Remote, ohne GitHub und ohne Datei im Repo | P1 · Beta | Nach `init --local` und einer abgeschlossenen Aufgabe zeigt `git status` im Repo keine Änderung. Kein Befehl des Ablaufs außer `aletha task pr` öffnet eine Netzverbindung |
 | H-5 | Lokaler Aufgaben-Ablauf `aletha task`: Anforderung erfassen, in Aufgaben mit Beweiskriterien schneiden, starten mit eingefrorenen Kriterien und WIP-Limit, verifiziert abschließen. Auf Wunsch ein Draft-PR mit den Belegen in der Beschreibung | P1 · Beta | Eine Aufgabe wird nur `Done`, wenn jedes Kriterium einen aktuellen Beleg hat, das Gate grün ist und das Review-Protokoll vorliegt |
 | F-1 | Auto-Merge mit Pfad-Allowlist, erst ab Stufe 3 | P1 · Beta | Freischaltung nur bei erfüllten Gates, jede Aktion steht im Audit-Log |
 | F-2 | Auto-Revert bei roter Hauptlinie oder Smoke-Fehler nach dem Merge | P1 · Beta | Revert in höchstens 10 Minuten, der PR geht zurück an den Autor-Agenten |
-| F-3 | Signal-Automationen: Slack, Sentry, Linear → Triage → Repro → Fix | P2 · GA | Nur kuratierte Quellen, ohne Repro kein Fix-PR |
+| F-3 | Signal-Automationen: Sentry → Triage → Repro → Fix. Slack, Linear und der Support folgen nach GA | P2 · GA | Nur kuratierte Quellen, ohne Repro kein Fix-PR |
 | F-4 | Release-Fuzzing: Ein Agent nutzt die App wie ein Nutzer | P2 · GA | Jeder Fund wird ein PR mit Beleg |
 | K-1 | Stufenanzeige mit Gate-Status, im MVP per CLI, ab Beta im Cockpit | P0 · MVP | Jede Stufe zeigt erfüllte und offene Kriterien mit Messwert |
 | K-2 | Kennzahlen: Revert-Rate, Beleg-Anteil, Flake-Rate, Durchlaufzeit, Kosten je PR | P0 · MVP | Tägliche Aktualisierung, CSV-Export |
@@ -185,9 +185,42 @@ Die Präfixe stehen für V Verify, G Guardrails, L Loop, H Gates, F Factory und 
 
 ### Stand der Umsetzung
 
+Stand der Hauptlinie am 22.12.2026. Die Nummern nennen die Tickets, die den offenen Teil bauen.
+
 | ID | Stand | Gebaut als, oder was offen ist |
 | --- | --- | --- |
-| H-4, H-5 | offen | Tracker Lokaler Modus (#918) |
+| V-1 | teilweise | `aletha verify install`, `lint`, `doctor` und `drive`, erzeugte Skills für alle 13 Referenz-Repos. Offen: der Electron-Skill in CI (#1263) |
+| V-2 | teilweise | `aletha drive web`, auch für laufende Electron-Apps (`attach`). Offen: Screenshot eines versteckten Electron-Fensters unter Linux (#1263) |
+| V-3 | gebaut | `aletha map lint` |
+| V-4 | gebaut | `aletha map drift` |
+| V-5 | gebaut | `aletha evidence run`, `rerun` und `page`. `aletha init` richtet Belegpflicht, Wiederholung der Belege in CI und den Link zur Belegseite im PR ein |
+| V-6 | teilweise | `aletha map stale` nennt veraltete Maps. Offen: der tägliche Lauf mit PR (#1233) |
+| V-7 | teilweise | `aletha drive http`, `db` und `tty`, Referenz-Repos `http-api` und `cli-tui`. Offen: Android-Emulator (#1237) |
+| V-8 | gebaut | `@aletha/verify-next`, `verify-electron`, `verify-angular` und `verify-spring` |
+| G-1 | teilweise | `eslint-plugin-aletha` mit Presets für React, Electron und Node. Offen: Prozessgrenzen von Electron für fremde Repos (#1231) |
+| G-2 | gebaut | `aletha ratchet check` und `update` |
+| G-3 | teilweise | `aletha metrics summary` misst die Baseline täglich. Offen: Pakete für Agenten (#1231), der wöchentliche Lauf (#1233) |
+| G-4 | gebaut | `aletha init` mit ruff und import-linter oder golangci-lint und depguard, Referenz-Repos `python-web` und `go-web` |
+| G-5 | gebaut | Preset `test` in `eslint-plugin-aletha` |
+| G-6 | teilweise | `aletha init` und `aletha rules` für Java/Spring, Rust und PHP, Referenz-Repos `spring`, `rust-web` und `php-web`. Offen: Der PHP-Ratchet zählt Code, den Symfony erzeugt (#1263) |
+| G-7 | gebaut | Presets `angular`, `vue` und `solid`, je ein Referenz-Repo |
+| L-1 | gebaut | `aletha correct add`, `fetch` und `collect` |
+| L-2 | gebaut | `aletha correct report` und `propose` |
+| L-3 | offen | Durchsetzungstabelle automatisch pflegen (#1231) |
+| L-4 | teilweise | `aletha correct transcript --opt-in` wertet eine Session lokal aus. Offen: die Session-Dateien der Harnesses lesen (#1231) |
+| H-1 | gebaut | `aletha hook stop` für Claude Code, Cursor, Codex und omp |
+| H-2 | teilweise | `aletha gate workflow` und `gate publish`, eine Gruppe ohne Check wird rot. Offen: eigene GitHub App (#1233) |
+| H-3 | gebaut | `aletha gate protected-paths` und `gate codeowners` |
+| H-4 | gebaut | `aletha init --local` |
+| H-5 | gebaut | `aletha task` |
+| F-1 | teilweise | Audit-Log und Schalter mit `aletha factory log` und `check`. Offen: der Auto-Merge selbst (#1232) |
+| F-2 | offen | Auto-Revert (#1232) |
+| F-3 | offen | Signale aus Sentry und Stufe 4 (#1233), Triage, Repro und Fix (#1238). Der Agentenlauf `aletha factory run` steht |
+| F-4 | offen | Release-Fuzzing (#1238) |
+| K-1 | teilweise | `aletha level`, als Seite mit `aletha cockpit page`. Offen: die Anzeige im laufenden Cockpit (#1237), die Kriterien für Stufe 4 (#1233) |
+| K-2 | gebaut | `aletha metrics summary` und `changes`, täglicher Lauf mit `aletha metrics workflow`. Tokenkosten aus Claude Code, Codex und omp; Cursor dokumentiert keine Zahlen |
+| K-3 | teilweise | `aletha cockpit queue`, `review` und `sample`. Offen: die Freigabe im lokalen Cockpit (#1237) |
+| K-4 | teilweise | `aletha level` meldet die Rückstufung. Offen: Abschaltung und Benachrichtigung (#1232) |
 
 ## Reifegradmodell und Freischaltlogik
 
@@ -198,6 +231,7 @@ Aletha kennt fünf Stufen. Jede Stufe schaltet mehr Autonomie frei, aber nur, we
 Die Stufen 0 bis 2 bauen Vertrauen auf, erst Stufe 3 parallelisiert. Steigt die Revert-Rate, fällt das Repo auf Stufe 2 zurück.
 
 - **Aufstieg:** Aletha schlägt den Aufstieg vor, sobald alle Kriterien über den genannten Zeitraum erfüllt sind. Die Tech Lead bestätigt ihn.
+- **Kriterien für Stufe 4:** In 30 Tagen liegt die Revert-Rate bei höchstens 2 % über mindestens 50 Änderungen und die Flake-Rate unter 1 %. Im selben Zeitraum gibt es mindestens 20 automatische Merges, keine Rückstufung und eine Auto-Revert-Übung im Audit-Log.
 - **Rückstufung:** Sie greift automatisch, wenn die Revert-Rate über 30 Tage die Schwelle überschreitet oder die Flake-Rate über 2 % steigt. Auto-Merge wird sofort abgeschaltet.
 - **Override:** Nur Admins dürfen eine Stufe überspringen. Jeder Override steht im Audit-Log und läuft nach 14 Tagen ab.
 - **Geltungsbereich:** Die Stufe gilt je Repo und nicht je Organisation. Geschützte Pfade bleiben auf jeder Stufe bei Menschen.
@@ -211,10 +245,10 @@ Aletha schreibt Code in fremde Repos und schaltet Merges frei. Sicherheit und Ko
 | --- | --- |
 | Sicherheit | Tokens mit minimalen Rechten, keine Geheimnisse in Agenten-Umgebungen. Code-ändernde Automationen starten nur aus kuratierten Quellen, weil Texte aus Slack, Sentry oder Webhooks Prompt-Injection tragen können. Für ein gehostetes Decision Model liest Aletha den API-Schlüssel ausschließlich aus der Umgebung der Person, die den Befehl ausführt, und speichert ihn nicht. |
 | Selbstschutz | Agenten dürfen Hooks, Workflows, Lint-Konfiguration und Aletha-Politik nicht ändern. Jeder Override einer Stufe braucht eine Admin-Freigabe und steht im Audit-Log. |
-| Datenschutz | Das Cockpit speichert Metadaten, Kennzahlen und Belege, aber keinen Quellcode. Transkripte verlassen die Maschine nur per Opt-in. Telemetrie von Fremdtools ist standardmäßig aus, bei Chrome DevTools MCP etwa per `--no-usage-statistics` und `--no-performance-crux`. Es gibt eine EU-Hosting-Option. Ein gehostetes Decision Model erhält nur den im jeweiligen Anwendungsfall benannten Text; bei einem lokalen Modell bleibt der Text auf dem Gerät. |
+| Datenschutz | Das Cockpit speichert Metadaten, Kennzahlen und Belege, aber keinen Quellcode. Transkripte verlassen die Maschine nur per Opt-in. Telemetrie von Fremdtools ist standardmäßig aus, bei Chrome DevTools MCP etwa per `--no-usage-statistics` und `--no-performance-crux`. Das Cockpit läuft lokal mit dem GitHub-Token der prüfenden Person. Eine gehostete Form mit EU-Hosting-Option folgt später. Ein gehostetes Decision Model erhält nur den im jeweiligen Anwendungsfall benannten Text; bei einem lokalen Modell bleibt der Text auf dem Gerät. |
 | Browser-Isolation | Verifikationsläufe nutzen ein eigenes Browserprofil ohne echte Logins und Seed-Daten statt Produktionsdaten. |
 | Kosten | Token-Budget je Automation und je Tag, harte Abschaltung bei Überschreitung. Kosten je gemergtem PR sind sichtbar. Laut Tan geht der Großteil der Tokens in die Verifikation. Aufrufe des Decision Models zählen zu den Kosten je gemergtem PR. |
-| Kompatibilität | Claude Code, Cursor und Codex über den Agent-Skills-Standard und AGENTS.md. GitHub ab MVP, GitLab ab GA. Node 24+ für die CLI. Der lokale Modus (H-4) braucht weder GitHub noch ein Remote. |
+| Kompatibilität | Claude Code, Cursor und Codex über den Agent-Skills-Standard und AGENTS.md. GitHub ab MVP, GitLab nach GA. Node 24+ für die CLI. Der lokale Modus (H-4) braucht weder GitHub noch ein Remote. |
 | Performance | Stop-Gate auf geänderten Dateien lokal in höchstens 2 Minuten, CI-Gates in höchstens 10 Minuten, Doctor in höchstens 30 Sekunden. |
 | Zuverlässigkeit | Gate-Flakes werden gezählt. Eine Flake-Rate über 2 % sperrt den Aufstieg in die nächste Stufe. |
 | Kein Lock-in | Der Open-Source-Kern funktioniert ohne Cockpit. Skills, Map, Regeln und Kennzahlen liegen als Dateien im Repo und lassen sich exportieren. |
@@ -291,7 +325,7 @@ Das größte Risiko ist, dass Harness-Anbieter Stufen und Gates selbst einbauen.
 - [ ] Soll Aletha pstack bündeln oder nur als Abhängigkeit installieren? Die MIT-Lizenz erlaubt beides. Klären mit den Maintainern.
 - [ ] Welches Preismodell passt: je Repo, je Seat oder je gemergtem PR?
 - [ ] Welche Schwellen für Stufenwechsel sind richtig? In der Beta mit 10 oder mehr Teams kalibrieren.
-- [ ] Braucht das MVP schon Self-Hosting für regulierte Kunden?
+- [x] Braucht das MVP schon Self-Hosting für regulierte Kunden? Nein. Das Cockpit läuft zuerst lokal auf dem Rechner der prüfenden Person, gehostet wird nichts. Eine gehostete Form kommt später.
 - [ ] Ist der Name „Aletha“ markenrechtlich frei?
 
 ## Quellen

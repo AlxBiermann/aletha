@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "issue": 1263,
+  "reviewer": "omp task subagent Review1263 (anthropic/claude-opus-5-6)",
+  "changedHash": "2295418e13165950a68533e031de2555924bdddffad282fa1b550accab9872a1",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": ".aletha/policy.json",
+      "line": 70,
+      "summary": "#1257: `review.freshPassPaths` leaves out code that holds a token, gives an approval or decides what the gate judges, so after one two-pass review a change there of up to 200 lines gets only a delta round. `freshPassReason` returns null for tools/ci/ticket-author.mjs (its exit code lets github-actions[bot] approve a pull request, run with pull-requests: write), tools/ci/evidence-comment.mjs (feeds the job with the comment token), tools/ci/release-version.mjs (the guard before npm publish), tools/ticket.mjs (the entry of ship and of the gate job's coverage step; only tools/ticket/** is listed), .claude/settings.json and .omp/hooks/pre/aletha.ts (they wire the command guard; tools/hooks/** alone is listed), and package.json, pnpm-lock.yaml, eslint.config.js and .dependency-cruiser.cjs, which the `gate` job loads from the pull request. Only the author's own --escalate remains. Fix: add tools/ci/**, tools/ticket.mjs, tools/package.mjs, .claude/**, .omp/** and those config files, and add one of each to the list in the test `this repository's bound holds the gate`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/lib/review-rounds.mjs",
+      "line": 34,
+      "summary": "The two validators of `rounds` disagree on a value that is no string: `COMMIT.test(round.commit)` and `KEY.test(round.changedHash)` coerce, so Stage 0 accepts `\"commit\": [\"<40 hex>\"]` and `\"changedHash\": [\"<64 hex>\"]` while parseReviewRecord refuses rounds.0.commit and rounds.0.changedHash (run: Stage 0 gives []). The gate and ship then pass a record that `correct collect` rejects, against P3. Fix: check `typeof … === \"string\"` first, as changedHashError does, and add both cases to fixtures/review/cases.json.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/verify-controls/verdict.mjs",
+      "line": 10,
+      "summary": "#1260: isRunnersBlock still takes some driver steps for the runner's: a step labelled `stop docker` that runs `docker compose stop` is skipped, and with the fault's words after it `judge` answers `detected` at the step before (reproduced), which the Goal says never happens. The other way round, the runner's stop of a command with a blank or quote is not recognised, because the label prints it plain and the `$` line JSON-quotes it, so the step becomes `stop /Users/a b/app` and the pair is inconclusive. Fix: take a stop block as the runner's only when its `$` line equals the `$` line of an earlier `## start <same name>` block, and test both cases.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/review.ts",
+      "line": 213,
+      "summary": "roundIssues runs only when the whole record is valid, while Stage 0 reports the rounds' cross-field problems next to others: with an empty reviewer and a first round `delta` Stage 0 names reviewer and rounds.0.kind, the product only reviewer. Both refuse, but not by the same keys, and crossFieldIssues says it reports together as Stage 0 does. Fix: read rounds leniently as crossFieldShape does, or say in the comment that they come in a second run.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/process/group.ts",
+      "line": 201,
+      "summary": "During the second of grace the output of a process that left the group still counts: a check whose shell exited 0 becomes `overflow` (red) when such a process prints more than the cap meanwhile (reproduced with a small cap), and collect then signals the group of a leader that was already reaped. It needs 32 MiB within a second, so it is only theoretical. Fix: no overflow once the leader has exited; keep what fits.",
+      "resolution": "wontfix: cutting a command's own last output silently is worse than a false overflow that needs 256 MiB within a second"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/process/group.test.ts",
+      "line": 113,
+      "summary": "The case for #1246 passes on macOS without the fix (`await pipesRead` removed: 6 of 6 pass); only Linux shows the loss (node:24 container: 184 to 200 of 200 outputs lost without it, 0 with it). CI runs on Linux, so the regression is caught there, but a P6 run recorded on macOS does not show it. Fix: say so in the test's name or a comment, and in the summary.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/1263/summary.md",
+      "line": 14,
+      "summary": "Two claims are wider than what was shown. `verify-controls` \"never takes a driver's own step named `stop …`\" is false for a step whose command starts with the word after `stop` (finding on tools/verify-controls/verdict.mjs). And nothing says that P6 was recorded on macOS, where its new case also passes without the fix; only the Linux run of `gate-exec` proves #1246. Fix: correct the first with the code or narrow it, and name the second under `Untested until merge`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/process/group.ts",
+      "line": 197,
+      "summary": "The fix for the overflow nit, as the reviewer proposed it, is too wide: on Linux the exit can be seen before the shell's own last output was read (#1246), so `hasExited()` is also true for output printed before the exit. A command that itself goes over the cap in its last pipe buffer is then cut without a word instead of reported as `overflow` (Linux container, cap 100000, 108894 characters printed: 1 of 40 runs came back with 65536 characters and overflow false, 0 of 40 before this fix), and the comment that only a process outside the group still prints then is wrong. It needs an output just over 256 MiB in the gate or 64 MiB in `correct propose`. Fix: go back to the earlier code and drop the new test, or keep it and correct the comment.",
+      "resolution": "fixed"
+    }
+  ]
+}

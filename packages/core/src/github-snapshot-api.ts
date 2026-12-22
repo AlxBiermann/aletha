@@ -78,7 +78,11 @@ export const PULLS_QUERY = `query($owner: String!, $name: String!, $cursor: Stri
         author { login }
         mergedBy { __typename login }
         reviews(first: 100, states: APPROVED) {
-          nodes { state submittedAt body author { __typename login } }
+          nodes {
+            state submittedAt body authorCanPushToRepository
+            commit { oid }
+            author { __typename login }
+          }
         }
       }
     }
@@ -145,6 +149,9 @@ const pullNodeSchema = z.object({
         state: z.literal("APPROVED"),
         submittedAt: timestamp,
         body: z.string(),
+        authorCanPushToRepository: z.boolean(),
+        // GitHub names none when the commit is gone: then it was not the merged head.
+        commit: z.object({ oid: commitSha }).nullable(),
         author: actorSchema.nullable(),
       }),
     ),
@@ -168,15 +175,25 @@ export interface PullsPage {
   readonly next: string | null;
 }
 
-/** Who merged the PR `node` and its approvals by people: kinds and times, no login and no text. */
-function reviewOf({ author, mergedBy, reviews }: z.infer<typeof pullNodeSchema>): PullReview {
+/**
+ * Who merged the PR `node` and its approvals by people: kinds, times, whether the reviewer may write
+ * and whether the approval is for the merged head; no login and no text.
+ */
+function reviewOf(node: z.infer<typeof pullNodeSchema>): PullReview {
+  const { author, mergedBy, reviews, headRefOid } = node;
   const login = author?.login ?? null;
   const people = reviews.nodes.filter((review) => authorKind(review.author, login) !== "bot");
   return {
     mergedBy: authorKind(mergedBy, login),
-    approvals: people.map(({ state, submittedAt, body }) => {
+    approvals: people.map(({ state, submittedAt, body, commit, authorCanPushToRepository }) => {
       const marked = body.split(/\r?\n/, 1)[0]?.trim() === EVIDENCE_REVIEW_MARKER;
-      return { state, submittedAt, kind: marked ? "evidence" : "diff" };
+      return {
+        state,
+        submittedAt,
+        kind: marked ? "evidence" : "diff",
+        mayWrite: authorCanPushToRepository,
+        onMergedHead: commit?.oid === headRefOid,
+      };
     }),
   };
 }

@@ -317,7 +317,10 @@ describe(`${PATH}: evidence-link comments the page from base-branch code`, () =>
       "/tools/ci/",
       "/.nvmrc",
     ]);
-    expect(mapping(all[1], "with")).toEqual({ "node-version-file": "base/.nvmrc" });
+    expect(mapping(all[1], "with")).toEqual({
+      "node-version-file": "base/.nvmrc",
+      "package-manager-cache": "false",
+    });
     const job = block(LINES, "  evidence-link:").join("\n");
     expect(job).not.toMatch(/head\.sha|head\.ref|head_ref|github\.sha|merge/);
   });

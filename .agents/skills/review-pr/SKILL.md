@@ -45,7 +45,8 @@ review neither stale nor due again, but the next round's brief shows the new tex
 
 `brief` decides by `origin/main`'s policy: a change that needs a human merge (a protected path or
 one outside `agentPaths`, either side of a rename) gets two passes, everything else one. Add
-`--escalate` when an ordinary path holds a permission, merge or gate decision. Nothing lowers it.
+`--escalate` when an ordinary path holds a permission, merge or gate decision. Nothing lowers it
+for a first review; "Review again" says when a later round needs only the change since.
 
 1. **Independent pass.** On such a change the brief above says "pass 1 of 2" and holds neither
    the summary nor earlier findings. Give it to a fresh reviewer, and do not mention what was
@@ -97,8 +98,14 @@ Write `.aletha/evidence/<N>/review.json` with the hash you noted when you handed
 
     { "schema": 1, "issue": <N>, "reviewer": "<harness> <agent type or id>",
       "changedHash": "<the noted hash>", "verdict": "<as returned>",
+      "rounds": [{ "kind": "two-pass", "commit": "<the noted commit, 40 characters>",
+                   "changedHash": "<the noted hash>" }],
       "findings": [{ "severity": "major", "file": "tools/x.mjs", "line": 12,
                      "summary": "<as returned>", "resolution": "fixed" }] }
+
+`rounds` lists every round, oldest first, and ends with the one this record is about: `two-pass`
+(independent pass and reconciliation), `one-pass`, or `delta` ("Review again"). Add a round, never
+rewrite one: the next brief checks each commit against its hash, and the PR body shows the list.
 
 Copy findings and verdict as returned; never drop or soften one. Then answer each finding with a
 `resolution`, required for `blocker` and `major`, optional for `minor` and `nit`:
@@ -126,9 +133,23 @@ reviewed one: a fix or any other edit of yours, a merge of `main` that changed a
 within 3 lines of one of your hunks, or a conflict you resolved by hand. A merge of `main` that
 changed other files, or other parts of your files further away, keeps the review current: no new
 round. When it is stale, commit and print the brief again: it shows the earlier findings with your
-resolutions and the current summary. Add `git diff <reviewed commit>..HEAD -- . ':(exclude).aletha/evidence'`
-and name the hunks that came from `main`; on a change with two passes, only to the reconciliation,
-after a fresh reviewer's independent pass on the current change. Record its new verdict, its new
-findings and the new hash; keep the answered findings.
+resolutions and the current summary.
+
+On a change with two passes, `brief` decides what the round is and says so on stderr:
+
+- **"a delta round":** the brief holds what changed since the last round. Give it to the same
+  reviewer (or a fresh session when it cannot be resumed) and record the round as `delta`.
+- **"a fresh pass is due":** a fresh reviewer starts with the independent pass, then the
+  reconciliation, as in a first review. Due when the change since the last two-pass review touches
+  a path in `review.freshPassPaths` or is larger than `review.freshPassLines` lines, both in
+  `origin/main`'s `.aletha/policy.json`, or when `rounds` names no two-pass review that checks out.
+
+Ask for a fresh pass yourself, with `--escalate`, when a small fix on another path changes what a
+token reaches, what crosses between jobs, what counts as a passed check or what may merge.
+
+On a change with one pass, add `git diff <reviewed commit>..HEAD -- . ':(exclude).aletha/evidence'`
+and name the hunks that came from `main`; the round is `one-pass` again.
+
+Record the new verdict, the new findings, the new hash and the round; keep the answered findings.
 Repeat until a review needs no further code change. A fix you make without sending it back is
 unreviewed code.

@@ -9,9 +9,8 @@ Aletha has no model and no agent of its own. It works with the harness a team al
 Code, Cursor, Codex, omp). Its files live in the repository for a team, or in a
 [local folder](#local-mode-one-developer-no-github) for one developer.
 
-> **Status: pre-release.** From `v0.1.0` on, Aletha installs from npm: `npx aletha init` in your
-> repository (see [Install](#install)). A version tag publishes the packages `aletha` and
-> `eslint-plugin-aletha`; until `v0.1.0` is on npm, the CLI runs from a checkout, see
+> **Status: early release.** Version 0.1.0 is on npm: run `npx aletha init` in your repository (see
+> [Install](#install)). What was merged since then runs from a checkout until the next release, see
 > [Local usage](#local-usage). This repository is built by agents under the process it ships.
 
 ## Why
@@ -83,7 +82,8 @@ and says why in an issue. Protected paths stay with humans at every level. Detai
 
 ## What runs today
 
-The MVP covers levels 0 to 2. Everything below runs from the sources in this repository.
+The MVP covers levels 0 to 2. Everything below runs from the sources in this repository; the npm
+release holds what was merged before it.
 
 | Module     | What it does                                                                                                                                                                                      | Commands and packages                                                             |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
@@ -96,8 +96,7 @@ The MVP covers levels 0 to 2. Everything below runs from the sources in this rep
 
 ## Install
 
-From `v0.1.0` on, one command in the repository Aletha should set up installs it (Node 24 or
-newer):
+One command in the repository Aletha should set up installs it (Node 24 or newer):
 
 ```sh
 npx aletha init
@@ -111,15 +110,14 @@ without `package.json` (Cargo, Maven, Gradle, Python, Composer, Go) gets the pin
 `npx --yes aletha@<version>` of the `init` that ran instead, which needs Node 24 locally and in CI.
 A tag `v<version>` on `main` publishes both
 packages from GitHub Actions with npm provenance
-([docs/architecture/release.md](docs/architecture/release.md)). Until `npm view aletha version`
-prints `0.1.0` or newer, the names hold placeholder packages: use Local usage below.
+([docs/architecture/release.md](docs/architecture/release.md)).
 
 ## Local mode: one developer, no GitHub
 
 Use local mode in a Git repository when you want verified branches without asking your team to
 adopt Aletha. You need neither a remote nor CI. Start on the branch you want to work from.
 
-1. Install the CLI with `npm install -g aletha` (from `v0.1.0`, see [Install](#install)).
+1. Install the CLI with `npm install -g aletha`.
 2. Run `aletha init --local` in the repository. It installs hooks and the `aletha-local` pointer
    skill for harnesses whose user folders already exist. On a fresh machine, name the harness
    explicitly, for example `aletha init --local --harness claude`. Follow the printed steps:
@@ -150,7 +148,7 @@ Three limits matter:
 
 ## Local usage
 
-Before `v0.1.0` is on npm, and to run the CLI of a branch, a checkout of this repository gives you
+To run what is not released yet, or the CLI of a branch, a checkout of this repository gives you
 an `aletha` command in every directory (`node tools/package.mjs --out <dir>` writes the packages
 themselves). It needs `pnpm install` run once in the checkout and Node 24 or newer (`.nvmrc`,
 `engines`): it runs the TypeScript sources.
@@ -197,8 +195,7 @@ npm packages do not have:
   then work only on machines with this launcher, not in CI.
 - The ESLint plugin is the npm package `eslint-plugin-aletha` (the workspace package
   `@aletha/eslint-plugin`), and `aletha init` writes a ratchet config that imports it by that name.
-  Without the published package, the guardrail presets, and the `ratchet` check `init` sets up with
-  them, do not run elsewhere.
+  Another repository gets the published version of it, not the checkout's.
 
 ## Repository layout
 

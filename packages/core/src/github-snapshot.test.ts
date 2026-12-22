@@ -395,6 +395,32 @@ describe("jobs", () => {
     expect(parseGithubSnapshot(later).runs[1]?.attempts[1]?.jobs).toEqual([]);
   });
 
+  it("parses approvals from before it was fetched who may write, and refuses a fact that is no boolean", () => {
+    const withApproval = (facts: object) => ({
+      ...base,
+      pulls: base.pulls.map((item) => ({
+        ...item,
+        review: {
+          mergedBy: "human",
+          approvals: [
+            { state: "APPROVED", submittedAt: "2026-11-01T08:00:00Z", kind: "diff", ...facts },
+          ],
+        },
+      })),
+    });
+    const old = parseGithubSnapshot(withApproval({})).pulls[0]?.review?.approvals[0];
+    expect([old?.mayWrite, old?.onMergedHead]).toEqual([undefined, undefined]);
+    const facts = { mayWrite: false, onMergedHead: true };
+    expect(parseGithubSnapshot(withApproval(facts)).pulls[0]?.review?.approvals[0]).toMatchObject(
+      facts,
+    );
+    for (const key of ["mayWrite", "onMergedHead"]) {
+      expect(() => parseGithubSnapshot(withApproval({ [key]: "yes" }))).toThrow(
+        `pulls.0.review.approvals.0.${key}`,
+      );
+    }
+  });
+
   it("refuses jobs on some attempts only, jobs on an unfinished attempt, a job time that is no timestamp and an unknown job key, by key path", () => {
     expect(() => parseGithubSnapshot(withAttemptJobs([[], undefined]))).toThrow(
       new GithubSnapshotError(["runs.1.attempts: must have jobs on every attempt or on none"]),

@@ -1,0 +1,59 @@
+# Weekly mutation score of packages/core (docs/architecture/metrics-mutation.md): StrykerJS plants
+# small faults in the sources and counts how many the unit tests notice. A number to watch: no
+# floor, no required check, nothing is committed. Scheduled workflows run only from the default
+# branch, and the job runs only on main, so only merged code runs here.
+name: mutation
+
+on:
+  schedule:
+    - cron: "23 3 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutation
+  cancel-in-progress: false
+
+jobs:
+  mutation:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # Estimated, not measured on a hosted runner (docs/architecture/metrics-mutation.md, "Time").
+    timeout-minutes: 180
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Install
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      # Exits 0 whatever the score: stryker.config.json sets no `break` threshold. A test that is
+      # red without a planted fault, or a crash, fails the step.
+      - name: Run StrykerJS
+        run: pnpm exec stryker run
+      # Fail closed: a report that is no measurement exits 1 instead of reading as a score.
+      - name: Job summary
+        shell: bash
+        run: |
+          set -o pipefail
+          {
+            echo "## Mutation score of packages/core at $(git rev-parse --short HEAD)"
+            echo
+            node tools/ci/mutation-score.mjs .aletha/.cache/mutation/report.json
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          cp .aletha/.cache/mutation/report.json "$RUNNER_TEMP/mutation-report.json"
+      - name: Upload the report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-report
+          path: ${{ runner.temp }}/mutation-report.json
+          retention-days: 90
+          if-no-files-found: error

@@ -126,22 +126,31 @@ of the workflow a repository installs ([gate-workflow.md](gate-workflow.md)), in
   and only on pull requests of this repository, the step `Check-run results` runs the default
   branch's launcher over the grouped rows (`node base/tools/gate/launch.mjs --phase static --only <grouped rows> --root pr --results "$RUNNER_TEMP/aletha-gate.json"`)
   with `continue-on-error: true`, so it never decides `gate`. The next step uploads the file as
-  the artifact `aletha-gate-results-<attempt>`, also with `continue-on-error: true`. This job
+  the artifact `aletha-gate-results-<attempt>`, also with `continue-on-error: true`, and the job
+  hands over the upload's ID as its output `results-id`. This job
   loads the pull request's protected tool config and binaries, and code run there could write
   `$GITHUB_ENV` for every later step of the job, so it never gets a write permission.
 - **Job `publish`** (`needs: gate`, also after a red `gate`; pull requests of this repository
   only) is the only job with `checks: write`. It checks out only the default branch, installs
-  nothing, downloads the artifact into `$RUNNER_TEMP/aletha-gate-results`, and runs the default
-  branch's bundle in the step `aletha gate workflow` prints, the only step that gets the token.
+  nothing, downloads the artifact by that ID into `$RUNNER_TEMP/aletha-gate-results`, and runs the
+  default branch's bundle in the step `aletha gate workflow` prints, the only step that gets the token.
   The file is hostile input there ("Publishing" above). `tools/ci/check-runs-workflow.test.mjs`
   holds both jobs to this.
-- **No results file, or a bad one.** The download fails, or `gate publish` refuses the file: the
-  job `publish` is red and no check run appears. Nothing is published as `failure` then: a
-  verdict without a valid file would be the publisher's guess. A missing check run never counts
+- **By ID, not by name (#1249).** Artifact names belong to the whole run, and `gate-exec` runs the
+  pull request's tests and proofs in it: code there that gets the runner's runtime token can replace
+  the artifact under its name. A replaced one has another ID, so the download fails instead of
+  publishing three green check runs for a red tree. The other things a job can leave for a later one
+  are caches and outputs. No job with a write permission restores a cache (`setup-node` runs with
+  `package-manager-cache: false`, since it caches npm by itself). `evidence-link` reads one output,
+  the page's URL, from which its script takes only the artifact's number. This rests on the sources
+  of the pinned actions; a replaced artifact was not tried on GitHub.
+- **No results file, or a bad one.** Without an ID the download is skipped and the publishing step
+  finds no file, the download fails, or `gate publish` refuses the file: the job
+  `publish` is red and no check run appears. Nothing is published as `failure` then: a verdict without a valid file would be the publisher's guess. A missing check run never counts
   as green. `publish` is no required check, so GitHub lets such a pull request merge, but
   `ticket.mjs ship` waits for every check of the pull request and stops on a red `publish`, as on
-  any red check. Re-run all jobs of the run, not only `publish`: the artifact's name carries the
-  run attempt, so a re-run of `publish` alone finds no file.
+  any red check. After a red `publish` re-run all jobs of the run: a re-run of `publish` alone takes
+  the same upload again.
 - **A base without groups.** Rows and groups come from the default branch's `.aletha/gate.json`.
   Without one in a group its check run is `failure`, as "An empty group" above says.
 - **A branch that is no ticket branch.** The `evidence` row passes there with its reason,

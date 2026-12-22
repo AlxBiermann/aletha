@@ -357,6 +357,17 @@ const PHPMD_EXCLUDES = [
   .join(" ");
 
 /**
+ * Makes `"$@"` the excludes of what Symfony writes into an app that requires its framework bundle:
+ * `var/` (the compiled container and templates) and `config/reference.php`. Read at each run, since
+ * a repository can take Symfony up after `init`; `aletha rules` decides the same way. Without a
+ * `composer.json` that Node can read nothing more is excluded.
+ */
+const SYMFONY_EXCLUDES = [
+  `set -- && if node -e 'process.exit("symfony/framework-bundle" in require("./composer.json").require ? 0 : 1)' 2> /dev/null;`,
+  'then set -- --exclude "$root/var/*" --exclude "$root/config/reference.php"; fi',
+].join(" ");
+
+/**
  * `vendor/bin/phpmd` over the whole root, run from the ruleset's folder: PDepend reads a
  * `pdepend.yml` or `pdepend.yml.dist` of the working directory (its cache, code it imports), and
  * no policy protects one at the root, while `.aletha/ratchet/` is protected. `--ruleset` replaces
@@ -375,8 +386,8 @@ function phpmdRun(): string {
   return [
     `root=$(pwd -P) && if printf '%s' "$root" | grep -Eiq '${PDEPEND_SKIPPED}'; then`,
     `echo "phpmd would skip every file: a folder of $root starts with .git, .svn, CVS, .bzr, .hg or SCCS" >&2;`,
-    `exit 1; fi && cd ${folder} && { GITHUB_ACTIONS=false "$root/vendor/bin/phpmd" analyze`,
-    `--ruleset ${ruleset} --strict --quiet --ignore-violations-on-exit ${PHPMD_EXCLUDES}`,
+    `exit 1; fi && ${SYMFONY_EXCLUDES} && cd ${folder} && { GITHUB_ACTIONS=false "$root/vendor/bin/phpmd" analyze`,
+    `--ruleset ${ruleset} --strict --quiet --ignore-violations-on-exit ${PHPMD_EXCLUDES} "$@"`,
     `--reportfile-sarif ${report}.sarif" --reportfile-text ${report}.txt" "$root"`,
     `|| { status=$?; awk 'index($0, "\\t-\\t")' ${report}.txt" >&2; exit "$status"; }; }`,
   ].join(" ");

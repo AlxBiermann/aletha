@@ -44,6 +44,9 @@ jobs:
     if: ${{ !(github.event.action == 'edited' && !github.event.changes.base) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # What `publish` takes: this upload and no other. Empty when nothing was uploaded.
+    outputs:
+      results-id: ${{ steps.results.outputs.artifact-id }}
     steps:
       - name: Check out the PR head into pr/
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -75,6 +78,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: base/.nvmrc
+          package-manager-cache: false
       # Before anything is installed into pr/: a tracked node_modules path would put PR code into
       # the tools below (Node resolves packages from it, and no protected path matches it). No
       # bootstrap (#77): a base/ without tools/gate/launch.mjs fails here.
@@ -128,7 +132,7 @@ jobs:
       # (#470): the default branch's launcher, the judge of the static step above, runs the rows its
       # .aletha/gate.json groups and writes the results file that the job `publish` turns into check
       # runs. Neither step is the `gate` verdict (the static step above is): both
-      # `continue-on-error`, and without a file the download in `publish` fails and nothing is
+      # `continue-on-error`, and without a file `publish` takes none, ends red and nothing is
       # published. After a red static step too, when the red check runs matter, but only after the
       # install. Pull requests of this repository only, like `publish`. No token: the upload action
       # uses the runner's runtime token.
@@ -137,6 +141,7 @@ jobs:
         continue-on-error: true
         run: node base/tools/gate/launch.mjs --phase static --only lint,boundaries,feature-map,map-drift,ratchet,evidence --root pr --results "$RUNNER_TEMP/aletha-gate.json"
       - name: Hand the results to the publishing job
+        id: results
         if: ${{ !cancelled() && steps.install.outcome == 'success' && github.event.pull_request.head.repo.full_name == github.repository && github.event_name == 'pull_request' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         continue-on-error: true
@@ -288,6 +293,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: base/.nvmrc
+          package-manager-cache: false
       # Bootstrap: until evidence-comment.mjs is on the default branch (only the runs of the PR that
       # adds it), the job only says so.
       - name: Comment the evidence page
@@ -323,13 +329,14 @@ jobs:
   # The check runs aletha/guardrails, aletha/evidence and aletha/feature-map (#470), in the shape
   # of the workflow `aletha gate workflow` prints (#466). The only job that may write checks, so it
   # never checks out or installs the pull request: it runs the default branch's bundle on the
-  # results file `gate` uploaded, which it reads as hostile input (`gate publish` refuses a file
+  # results file `gate` uploaded, taken by the upload's ID: any job of the run, `gate-exec` with the
+  # pull request's tests among them, can replace an artifact under its name, and a replaced one has
+  # another ID (#1249). It reads the file as hostile input (`gate publish` refuses a file
   # that is no regular file, over 1 MiB, off its schema, or judged another commit;
   # docs/architecture/check-runs.md). After a red `gate` too. Pull requests of this repository
   # only: a fork's token cannot write checks, and on a push the `evidence` row skips, which makes
   # aletha/evidence `failure`. Not a required check: without a valid file the download or the
   # publishing step fails and no check run appears; `ticket.mjs ship` still stops on that red job.
-  # Re-run all jobs, not only this one: the artifact's name carries the run attempt.
   publish:
     name: "${{ (github.event.action == 'edited' && !github.event.changes.base) && 'publish (not re-run: text edit)' || 'publish' }}"
     needs: gate
@@ -346,14 +353,18 @@ jobs:
           ref: ${{ github.event.repository.default_branch }}
           path: base
           persist-credentials: false
-      # The Node of the repo; no cache.
+      # The Node of the repo; no cache, also not the one the action turns on by itself for npm: a
+      # `gate-exec` run could have saved it.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: base/.nvmrc
+          package-manager-cache: false
+      # Without an ID the action would take every artifact of the run.
       - name: Take the results from the judging job
+        if: ${{ needs.gate.outputs.results-id != '' }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: aletha-gate-results-${{ github.run_attempt }}
+          artifact-ids: ${{ needs.gate.outputs.results-id }}
           path: ${{ runner.temp }}/aletha-gate-results
       # The only `run:` step with the token.
       - name: Publish the check runs

@@ -10,13 +10,16 @@ import type { Context } from "./session.ts";
 // Aletha never starts or stops the app: `close` ends the session and leaves the app running.
 
 /**
- * Run once after Playwright attached. In a window that is not shown, one screenshot stops every
- * later screencast frame, so a video or a trace recorded after it holds none; focus emulation
- * keeps the page rendering. It lasts only while the CDP session that switched it on stays open,
- * so that session is never ended here. Then waits until the page has loaded.
+ * Run once after Playwright attached, for a window that is not shown. There one screenshot stops
+ * every later screencast frame, so a video or a trace recorded after it holds none; focus emulation
+ * keeps the page rendering. On Linux nothing draws such a window either, and a screenshot waits for
+ * a drawn frame until it times out (#1250); a screencast makes Chromium draw it. Nobody reads its
+ * frames, one pixel each, and Chromium sends only the first few without an answer. Both last while
+ * the CDP session that switched them on stays open, so that session is never ended here. Then waits
+ * until the page has loaded.
  */
 const KEEP_RENDERING =
-  "async page => { const session = await page.context().newCDPSession(page); await session.send('Emulation.setFocusEmulationEnabled', { enabled: true }); await page.waitForLoadState('load'); }";
+  "async page => { const session = await page.context().newCDPSession(page); await session.send('Emulation.setFocusEmulationEnabled', { enabled: true }); await session.send('Page.startScreencast', { format: 'jpeg', maxWidth: 1, maxHeight: 1 }); await page.waitForLoadState('load'); }";
 
 /**
  * The Playwright CLI config of an attached session: where its files go, nothing else. No

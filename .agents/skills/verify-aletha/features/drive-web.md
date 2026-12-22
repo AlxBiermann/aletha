@@ -59,8 +59,9 @@ status: verified
   `<playwright> cli -s=<session> attach --cdp=<socket> --config=<file> --idle-timeout=900000 --raw`
   with the checked socket URL (`ws://<host>:<port>/devtools/browser/<id>`), never the endpoint,
   then one `run-code` that opens a CDP session on the page, sends
-  `Emulation.setFocusEmulationEnabled { enabled: true }`, leaves that CDP session open and waits
-  for the page's `load` state, and prints `attached: <endpoint> (session <s>)`. A failure of
+  `Emulation.setFocusEmulationEnabled { enabled: true }` and
+  `Page.startScreencast { format: "jpeg", maxWidth: 1, maxHeight: 1 }` (#1250), leaves that CDP
+  session open and waits for the page's `load` state, and prints `attached: <endpoint> (session <s>)`. A failure of
   either Playwright call closes the session again and removes the config and the empty
   directories. Every other action works on the attached session unchanged; `close` ends the
   session and leaves the app running.

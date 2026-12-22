@@ -195,8 +195,9 @@
   spawns a command as the leader of a new process group and registers it in the caller's
   `ProcessGroups` in the same synchronous step, kills the rest of the group at the leader's exit
   and the whole group at the budget (an `AbortSignal`, no timer of its own, #282); `runShell` runs
-  `/bin/sh -c` on it with stderr into stdout, an output cap and the result taken at the shell's
-  exit (the gate and `propose`); `killGroup` is the one `process.kill(-pgid)` of the CLI;
+  `/bin/sh -c` on it with stderr into stdout, an output cap and the result taken once the shell
+  exited and its pipes were read to their end, or for one second when a process that left the group
+  holds them (#1246; the gate and `propose`); `killGroup` is the one `process.kill(-pgid)` of the CLI;
   `forwardSignals` installs the SIGINT, SIGTERM and SIGHUP handlers that kill the caller's groups
   and raise the signal again. Each caller keeps its own reporting, budgets and exit codes, and
   installs the handlers once before its first spawn and removes them after its last, never per
