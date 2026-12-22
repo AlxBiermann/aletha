@@ -5,8 +5,8 @@ $ aletha gate workflow --cli node tools/vendor/aletha.mjs --install corepack ena
 # request's tree (pr/), static phase only, and publishes the check runs aletha/guardrails,
 # aletha/evidence and aletha/feature-map. The repository's tests keep their own job.
 # Two jobs: `judge` reads the pull request and cannot write; `publish` can create check runs
-# and never checks out or installs the pull request. Only the artifact crosses, into a
-# directory of its own.
+# and never checks out or installs the pull request. Only the artifact `judge` uploaded crosses,
+# taken by its ID, into a directory of its own.
 # Two more for the evidence: `evidence` runs the ticket's proofs again without a token and
 # uploads their page; `evidence-link` can comment and never checks out the pull request.
 # A pull request from a fork gets a read-only token whatever this file asks for: `judge` still
@@ -29,6 +29,9 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+    # What `publish` takes: this upload and no other. Empty when nothing was uploaded.
+    outputs:
+      results-id: ${{ steps.results.outputs.artifact-id }}
     steps:
       # The pull request is data: nothing below takes its gate config or its CLI from pr/.
       - name: Check out the pull request into pr/
@@ -54,6 +57,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - name: Install base/
         working-directory: base
@@ -66,6 +70,7 @@ jobs:
         run: node tools/vendor/aletha.mjs gate run --phase static --root ../pr --results "$RUNNER_TEMP/aletha-gate.json"
       # After a red gate too: that is when the red check runs are needed.
       - name: Hand the results to the publishing job
+        id: results
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -75,8 +80,9 @@ jobs:
           retention-days: 1
 
   # Holds `checks: write`, so it never checks out or installs the pull request: it runs the
-  # default branch's CLI on the results file of this attempt's `judge`. No results file (the
-  # gate was refused): the download fails and nothing is published.
+  # default branch's CLI on the results file `judge` uploaded, taken by the upload's ID: every
+  # job of the run can replace an artifact under its name, and a replaced one has another ID.
+  # No such file (the gate was refused, or it was replaced): red, and nothing is published.
   publish:
     name: aletha/publish
     needs: judge
@@ -95,14 +101,17 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - name: Install base/
         working-directory: base
         run: corepack enable && pnpm install --frozen-lockfile --ignore-scripts
+      # Without an ID the action would take every artifact of the run.
       - name: Take the results from the judging job
+        if: ${{ needs.judge.outputs.results-id != '' }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: aletha-gate-results-${{ github.run_attempt }}
+          artifact-ids: ${{ needs.judge.outputs.results-id }}
           path: ${{ runner.temp }}/aletha-gate-results
       # The only `run:` step with the token.
       - name: Publish the check runs
@@ -140,6 +149,7 @@ jobs:
         run: test "$(git rev-parse HEAD)" = "$HEAD_SHA" && git switch --quiet --force-create "$HEAD_REF"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - name: Install pr/
         working-directory: pr
@@ -213,6 +223,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - name: Install base/
         working-directory: base
@@ -240,8 +251,8 @@ $ aletha gate workflow --cli node tools/vendor/aletha.mjs --install corepack ena
 # request's tree (pr/), static phase only, and publishes the check runs aletha/guardrails,
 # aletha/evidence and aletha/feature-map. The repository's tests keep their own job.
 # Two jobs: `judge` reads the pull request and cannot write; `publish` can create check runs
-# and never checks out or installs the pull request. Only the artifact crosses, into a
-# directory of its own.
+# and never checks out or installs the pull request. Only the artifact `judge` uploaded crosses,
+# taken by its ID, into a directory of its own.
 # Two more for the evidence: `evidence` runs the ticket's proofs again without a token and
 # uploads their page; `evidence-link` can comment and never checks out the pull request.
 # A pull request from a fork gets a read-only token whatever this file asks for: `judge` still
@@ -264,6 +275,9 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+    # What `publish` takes: this upload and no other. Empty when nothing was uploaded.
+    outputs:
+      results-id: ${{ steps.results.outputs.artifact-id }}
     steps:
       # The pull request is data: nothing below takes its gate config or its CLI from pr/.
       - name: Check out the pull request into pr/
@@ -289,6 +303,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - name: Install base/
         working-directory: base
@@ -301,6 +316,7 @@ jobs:
         run: node tools/vendor/aletha.mjs gate run --phase static --root ../pr --results "$RUNNER_TEMP/aletha-gate.json"
       # After a red gate too: that is when the red check runs are needed.
       - name: Hand the results to the publishing job
+        id: results
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -310,8 +326,9 @@ jobs:
           retention-days: 1
 
   # Holds `checks: write`, so it never checks out or installs the pull request: it runs the
-  # default branch's CLI on the results file of this attempt's `judge`. No results file (the
-  # gate was refused): the download fails and nothing is published.
+  # default branch's CLI on the results file `judge` uploaded, taken by the upload's ID: every
+  # job of the run can replace an artifact under its name, and a replaced one has another ID.
+  # No such file (the gate was refused, or it was replaced): red, and nothing is published.
   publish:
     name: aletha/publish
     needs: judge
@@ -330,14 +347,17 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - name: Install base/
         working-directory: base
         run: corepack enable && pnpm install --frozen-lockfile --ignore-scripts
+      # Without an ID the action would take every artifact of the run.
       - name: Take the results from the judging job
+        if: ${{ needs.judge.outputs.results-id != '' }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: aletha-gate-results-${{ github.run_attempt }}
+          artifact-ids: ${{ needs.judge.outputs.results-id }}
           path: ${{ runner.temp }}/aletha-gate-results
       # The only `run:` step with the token.
       - name: Publish the check runs
@@ -375,6 +395,7 @@ jobs:
         run: test "$(git rev-parse HEAD)" = "$HEAD_SHA" && git switch --quiet --force-create "$HEAD_REF"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - name: Install pr/
         working-directory: pr
@@ -451,6 +472,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - name: Install base/
         working-directory: base
@@ -475,8 +497,8 @@ $ aletha gate workflow --cli node tools/vendor/aletha.mjs   (cwd: temp copy)
 # request's tree (pr/), static phase only, and publishes the check runs aletha/guardrails,
 # aletha/evidence and aletha/feature-map. The repository's tests keep their own job.
 # Two jobs: `judge` reads the pull request and cannot write; `publish` can create check runs
-# and never checks out or installs the pull request. Only the artifact crosses, into a
-# directory of its own.
+# and never checks out or installs the pull request. Only the artifact `judge` uploaded crosses,
+# taken by its ID, into a directory of its own.
 # Two more for the evidence: `evidence` runs the ticket's proofs again without a token and
 # uploads their page; `evidence-link` can comment and never checks out the pull request.
 # A pull request from a fork gets a read-only token whatever this file asks for: `judge` still
@@ -499,6 +521,9 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+    # What `publish` takes: this upload and no other. Empty when nothing was uploaded.
+    outputs:
+      results-id: ${{ steps.results.outputs.artifact-id }}
     steps:
       # The pull request is data: nothing below takes its gate config or its CLI from pr/.
       - name: Check out the pull request into pr/
@@ -524,12 +549,14 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - name: Gate, static phase
         working-directory: base
         run: node tools/vendor/aletha.mjs gate run --phase static --root ../pr --results "$RUNNER_TEMP/aletha-gate.json"
       # After a red gate too: that is when the red check runs are needed.
       - name: Hand the results to the publishing job
+        id: results
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -539,8 +566,9 @@ jobs:
           retention-days: 1
 
   # Holds `checks: write`, so it never checks out or installs the pull request: it runs the
-  # default branch's CLI on the results file of this attempt's `judge`. No results file (the
-  # gate was refused): the download fails and nothing is published.
+  # default branch's CLI on the results file `judge` uploaded, taken by the upload's ID: every
+  # job of the run can replace an artifact under its name, and a replaced one has another ID.
+  # No such file (the gate was refused, or it was replaced): red, and nothing is published.
   publish:
     name: aletha/publish
     needs: judge
@@ -559,11 +587,14 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
+      # Without an ID the action would take every artifact of the run.
       - name: Take the results from the judging job
+        if: ${{ needs.judge.outputs.results-id != '' }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: aletha-gate-results-${{ github.run_attempt }}
+          artifact-ids: ${{ needs.judge.outputs.results-id }}
           path: ${{ runner.temp }}/aletha-gate-results
       # The only `run:` step with the token.
       - name: Publish the check runs
@@ -601,6 +632,7 @@ jobs:
         run: test "$(git rev-parse HEAD)" = "$HEAD_SHA" && git switch --quiet --force-create "$HEAD_REF"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - name: Run the proofs again
         working-directory: pr
@@ -671,6 +703,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       # The only `run:` step with the token. The URL comes from a job that ran the pull request's
       # code: the command refuses any but an artifact of this run.
@@ -720,14 +753,14 @@ exit 1
 ok
 
 ## --root on a Gradle root sets up the JDK of .java-version and installs nothing more
-$ aletha gate workflow --cli node tools/vendor/aletha.mjs --install corepack enable && pnpm install --frozen-lockfile --ignore-scripts --root /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-pbNGHL   (cwd: temp copy)
+$ aletha gate workflow --cli node tools/vendor/aletha.mjs --install corepack enable && pnpm install --frozen-lockfile --ignore-scripts --root /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-TkorMs   (cwd: temp copy)
 # Generated by `aletha gate workflow`; do not edit, render it again.
 # Judges a pull request with the default branch's gate config and CLI (base/) against the pull
 # request's tree (pr/), static phase only, and publishes the check runs aletha/guardrails,
 # aletha/evidence and aletha/feature-map. The repository's tests keep their own job.
 # Two jobs: `judge` reads the pull request and cannot write; `publish` can create check runs
-# and never checks out or installs the pull request. Only the artifact crosses, into a
-# directory of its own.
+# and never checks out or installs the pull request. Only the artifact `judge` uploaded crosses,
+# taken by its ID, into a directory of its own.
 # Two more for the evidence: `evidence` runs the ticket's proofs again without a token and
 # uploads their page; `evidence-link` can comment and never checks out the pull request.
 # A pull request from a fork gets a read-only token whatever this file asks for: `judge` still
@@ -750,6 +783,9 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+    # What `publish` takes: this upload and no other. Empty when nothing was uploaded.
+    outputs:
+      results-id: ${{ steps.results.outputs.artifact-id }}
     steps:
       # The pull request is data: nothing below takes its gate config or its CLI from pr/.
       - name: Check out the pull request into pr/
@@ -775,6 +811,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -791,6 +828,7 @@ jobs:
         run: node tools/vendor/aletha.mjs gate run --phase static --root ../pr --results "$RUNNER_TEMP/aletha-gate.json"
       # After a red gate too: that is when the red check runs are needed.
       - name: Hand the results to the publishing job
+        id: results
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -800,8 +838,9 @@ jobs:
           retention-days: 1
 
   # Holds `checks: write`, so it never checks out or installs the pull request: it runs the
-  # default branch's CLI on the results file of this attempt's `judge`. No results file (the
-  # gate was refused): the download fails and nothing is published.
+  # default branch's CLI on the results file `judge` uploaded, taken by the upload's ID: every
+  # job of the run can replace an artifact under its name, and a replaced one has another ID.
+  # No such file (the gate was refused, or it was replaced): red, and nothing is published.
   publish:
     name: aletha/publish
     needs: judge
@@ -820,14 +859,17 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - name: Install base/
         working-directory: base
         run: corepack enable && pnpm install --frozen-lockfile --ignore-scripts
+      # Without an ID the action would take every artifact of the run.
       - name: Take the results from the judging job
+        if: ${{ needs.judge.outputs.results-id != '' }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: aletha-gate-results-${{ github.run_attempt }}
+          artifact-ids: ${{ needs.judge.outputs.results-id }}
           path: ${{ runner.temp }}/aletha-gate-results
       # The only `run:` step with the token.
       - name: Publish the check runs
@@ -865,6 +907,7 @@ jobs:
         run: test "$(git rev-parse HEAD)" = "$HEAD_SHA" && git switch --quiet --force-create "$HEAD_REF"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -942,6 +985,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - name: Install base/
         working-directory: base
@@ -963,14 +1007,14 @@ ok
 ok
 
 ## --root on a Cargo root with Cargo.lock fetches --locked, after the Rust toolchain of pr/
-$ aletha gate workflow --cli node tools/vendor/aletha.mjs --install corepack enable && pnpm install --frozen-lockfile --ignore-scripts --root /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-IdLkgW   (cwd: temp copy)
+$ aletha gate workflow --cli node tools/vendor/aletha.mjs --install corepack enable && pnpm install --frozen-lockfile --ignore-scripts --root /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-aLH5LO   (cwd: temp copy)
 # Generated by `aletha gate workflow`; do not edit, render it again.
 # Judges a pull request with the default branch's gate config and CLI (base/) against the pull
 # request's tree (pr/), static phase only, and publishes the check runs aletha/guardrails,
 # aletha/evidence and aletha/feature-map. The repository's tests keep their own job.
 # Two jobs: `judge` reads the pull request and cannot write; `publish` can create check runs
-# and never checks out or installs the pull request. Only the artifact crosses, into a
-# directory of its own.
+# and never checks out or installs the pull request. Only the artifact `judge` uploaded crosses,
+# taken by its ID, into a directory of its own.
 # Two more for the evidence: `evidence` runs the ticket's proofs again without a token and
 # uploads their page; `evidence-link` can comment and never checks out the pull request.
 # A pull request from a fork gets a read-only token whatever this file asks for: `judge` still
@@ -993,6 +1037,9 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+    # What `publish` takes: this upload and no other. Empty when nothing was uploaded.
+    outputs:
+      results-id: ${{ steps.results.outputs.artifact-id }}
     steps:
       # The pull request is data: nothing below takes its gate config or its CLI from pr/.
       - name: Check out the pull request into pr/
@@ -1018,6 +1065,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
         with:
@@ -1037,6 +1085,7 @@ jobs:
         run: node tools/vendor/aletha.mjs gate run --phase static --root ../pr --results "$RUNNER_TEMP/aletha-gate.json"
       # After a red gate too: that is when the red check runs are needed.
       - name: Hand the results to the publishing job
+        id: results
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -1046,8 +1095,9 @@ jobs:
           retention-days: 1
 
   # Holds `checks: write`, so it never checks out or installs the pull request: it runs the
-  # default branch's CLI on the results file of this attempt's `judge`. No results file (the
-  # gate was refused): the download fails and nothing is published.
+  # default branch's CLI on the results file `judge` uploaded, taken by the upload's ID: every
+  # job of the run can replace an artifact under its name, and a replaced one has another ID.
+  # No such file (the gate was refused, or it was replaced): red, and nothing is published.
   publish:
     name: aletha/publish
     needs: judge
@@ -1066,14 +1116,17 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - name: Install base/
         working-directory: base
         run: corepack enable && pnpm install --frozen-lockfile --ignore-scripts
+      # Without an ID the action would take every artifact of the run.
       - name: Take the results from the judging job
+        if: ${{ needs.judge.outputs.results-id != '' }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: aletha-gate-results-${{ github.run_attempt }}
+          artifact-ids: ${{ needs.judge.outputs.results-id }}
           path: ${{ runner.temp }}/aletha-gate-results
       # The only `run:` step with the token.
       - name: Publish the check runs
@@ -1111,6 +1164,7 @@ jobs:
         run: test "$(git rev-parse HEAD)" = "$HEAD_SHA" && git switch --quiet --force-create "$HEAD_REF"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
         with:
@@ -1191,6 +1245,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - name: Install base/
         working-directory: base
@@ -1212,14 +1267,14 @@ ok
 ok
 
 ## --root on a Cargo root without Cargo.lock fetches nothing, after the Rust toolchain of pr/
-$ aletha gate workflow --cli node tools/vendor/aletha.mjs --install corepack enable && pnpm install --frozen-lockfile --ignore-scripts --root /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-dGWMm1   (cwd: temp copy)
+$ aletha gate workflow --cli node tools/vendor/aletha.mjs --install corepack enable && pnpm install --frozen-lockfile --ignore-scripts --root /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-4Iq4yp   (cwd: temp copy)
 # Generated by `aletha gate workflow`; do not edit, render it again.
 # Judges a pull request with the default branch's gate config and CLI (base/) against the pull
 # request's tree (pr/), static phase only, and publishes the check runs aletha/guardrails,
 # aletha/evidence and aletha/feature-map. The repository's tests keep their own job.
 # Two jobs: `judge` reads the pull request and cannot write; `publish` can create check runs
-# and never checks out or installs the pull request. Only the artifact crosses, into a
-# directory of its own.
+# and never checks out or installs the pull request. Only the artifact `judge` uploaded crosses,
+# taken by its ID, into a directory of its own.
 # Two more for the evidence: `evidence` runs the ticket's proofs again without a token and
 # uploads their page; `evidence-link` can comment and never checks out the pull request.
 # A pull request from a fork gets a read-only token whatever this file asks for: `judge` still
@@ -1242,6 +1297,9 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+    # What `publish` takes: this upload and no other. Empty when nothing was uploaded.
+    outputs:
+      results-id: ${{ steps.results.outputs.artifact-id }}
     steps:
       # The pull request is data: nothing below takes its gate config or its CLI from pr/.
       - name: Check out the pull request into pr/
@@ -1267,6 +1325,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
         with:
@@ -1283,6 +1342,7 @@ jobs:
         run: node tools/vendor/aletha.mjs gate run --phase static --root ../pr --results "$RUNNER_TEMP/aletha-gate.json"
       # After a red gate too: that is when the red check runs are needed.
       - name: Hand the results to the publishing job
+        id: results
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -1292,8 +1352,9 @@ jobs:
           retention-days: 1
 
   # Holds `checks: write`, so it never checks out or installs the pull request: it runs the
-  # default branch's CLI on the results file of this attempt's `judge`. No results file (the
-  # gate was refused): the download fails and nothing is published.
+  # default branch's CLI on the results file `judge` uploaded, taken by the upload's ID: every
+  # job of the run can replace an artifact under its name, and a replaced one has another ID.
+  # No such file (the gate was refused, or it was replaced): red, and nothing is published.
   publish:
     name: aletha/publish
     needs: judge
@@ -1312,14 +1373,17 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - name: Install base/
         working-directory: base
         run: corepack enable && pnpm install --frozen-lockfile --ignore-scripts
+      # Without an ID the action would take every artifact of the run.
       - name: Take the results from the judging job
+        if: ${{ needs.judge.outputs.results-id != '' }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: aletha-gate-results-${{ github.run_attempt }}
+          artifact-ids: ${{ needs.judge.outputs.results-id }}
           path: ${{ runner.temp }}/aletha-gate-results
       # The only `run:` step with the token.
       - name: Publish the check runs
@@ -1357,6 +1421,7 @@ jobs:
         run: test "$(git rev-parse HEAD)" = "$HEAD_SHA" && git switch --quiet --force-create "$HEAD_REF"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
         with:
@@ -1434,6 +1499,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - name: Install base/
         working-directory: base
@@ -1455,14 +1521,14 @@ ok
 ok
 
 ## --root: a uv root syncs uv.lock and points the gate step at that environment, after its setup step
-$ aletha gate workflow --cli node tools/vendor/aletha.mjs --install corepack enable && pnpm install --frozen-lockfile --ignore-scripts --root /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-LRtyxE   (cwd: temp copy)
+$ aletha gate workflow --cli node tools/vendor/aletha.mjs --install corepack enable && pnpm install --frozen-lockfile --ignore-scripts --root /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-6FetaL   (cwd: temp copy)
 # Generated by `aletha gate workflow`; do not edit, render it again.
 # Judges a pull request with the default branch's gate config and CLI (base/) against the pull
 # request's tree (pr/), static phase only, and publishes the check runs aletha/guardrails,
 # aletha/evidence and aletha/feature-map. The repository's tests keep their own job.
 # Two jobs: `judge` reads the pull request and cannot write; `publish` can create check runs
-# and never checks out or installs the pull request. Only the artifact crosses, into a
-# directory of its own.
+# and never checks out or installs the pull request. Only the artifact `judge` uploaded crosses,
+# taken by its ID, into a directory of its own.
 # Two more for the evidence: `evidence` runs the ticket's proofs again without a token and
 # uploads their page; `evidence-link` can comment and never checks out the pull request.
 # A pull request from a fork gets a read-only token whatever this file asks for: `judge` still
@@ -1485,6 +1551,9 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+    # What `publish` takes: this upload and no other. Empty when nothing was uploaded.
+    outputs:
+      results-id: ${{ steps.results.outputs.artifact-id }}
     steps:
       # The pull request is data: nothing below takes its gate config or its CLI from pr/.
       - name: Check out the pull request into pr/
@@ -1510,6 +1579,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
@@ -1531,6 +1601,7 @@ jobs:
         run: node tools/vendor/aletha.mjs gate run --phase static --root ../pr --results "$RUNNER_TEMP/aletha-gate.json"
       # After a red gate too: that is when the red check runs are needed.
       - name: Hand the results to the publishing job
+        id: results
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -1540,8 +1611,9 @@ jobs:
           retention-days: 1
 
   # Holds `checks: write`, so it never checks out or installs the pull request: it runs the
-  # default branch's CLI on the results file of this attempt's `judge`. No results file (the
-  # gate was refused): the download fails and nothing is published.
+  # default branch's CLI on the results file `judge` uploaded, taken by the upload's ID: every
+  # job of the run can replace an artifact under its name, and a replaced one has another ID.
+  # No such file (the gate was refused, or it was replaced): red, and nothing is published.
   publish:
     name: aletha/publish
     needs: judge
@@ -1560,14 +1632,17 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - name: Install base/
         working-directory: base
         run: corepack enable && pnpm install --frozen-lockfile --ignore-scripts
+      # Without an ID the action would take every artifact of the run.
       - name: Take the results from the judging job
+        if: ${{ needs.judge.outputs.results-id != '' }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: aletha-gate-results-${{ github.run_attempt }}
+          artifact-ids: ${{ needs.judge.outputs.results-id }}
           path: ${{ runner.temp }}/aletha-gate-results
       # The only `run:` step with the token.
       - name: Publish the check runs
@@ -1605,6 +1680,7 @@ jobs:
         run: test "$(git rev-parse HEAD)" = "$HEAD_SHA" && git switch --quiet --force-create "$HEAD_REF"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
@@ -1687,6 +1763,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - name: Install base/
         working-directory: base
@@ -1708,14 +1785,14 @@ ok
 ok
 
 ## --root: a uv root with a committed .venv sets up uv outside pr/, after its setup step
-$ aletha gate workflow --cli node tools/vendor/aletha.mjs --install corepack enable && pnpm install --frozen-lockfile --ignore-scripts --root /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-CWVt35   (cwd: temp copy)
+$ aletha gate workflow --cli node tools/vendor/aletha.mjs --install corepack enable && pnpm install --frozen-lockfile --ignore-scripts --root /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-9LZNzV   (cwd: temp copy)
 # Generated by `aletha gate workflow`; do not edit, render it again.
 # Judges a pull request with the default branch's gate config and CLI (base/) against the pull
 # request's tree (pr/), static phase only, and publishes the check runs aletha/guardrails,
 # aletha/evidence and aletha/feature-map. The repository's tests keep their own job.
 # Two jobs: `judge` reads the pull request and cannot write; `publish` can create check runs
-# and never checks out or installs the pull request. Only the artifact crosses, into a
-# directory of its own.
+# and never checks out or installs the pull request. Only the artifact `judge` uploaded crosses,
+# taken by its ID, into a directory of its own.
 # Two more for the evidence: `evidence` runs the ticket's proofs again without a token and
 # uploads their page; `evidence-link` can comment and never checks out the pull request.
 # A pull request from a fork gets a read-only token whatever this file asks for: `judge` still
@@ -1738,6 +1815,9 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+    # What `publish` takes: this upload and no other. Empty when nothing was uploaded.
+    outputs:
+      results-id: ${{ steps.results.outputs.artifact-id }}
     steps:
       # The pull request is data: nothing below takes its gate config or its CLI from pr/.
       - name: Check out the pull request into pr/
@@ -1763,6 +1843,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
@@ -1784,6 +1865,7 @@ jobs:
         run: node tools/vendor/aletha.mjs gate run --phase static --root ../pr --results "$RUNNER_TEMP/aletha-gate.json"
       # After a red gate too: that is when the red check runs are needed.
       - name: Hand the results to the publishing job
+        id: results
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -1793,8 +1875,9 @@ jobs:
           retention-days: 1
 
   # Holds `checks: write`, so it never checks out or installs the pull request: it runs the
-  # default branch's CLI on the results file of this attempt's `judge`. No results file (the
-  # gate was refused): the download fails and nothing is published.
+  # default branch's CLI on the results file `judge` uploaded, taken by the upload's ID: every
+  # job of the run can replace an artifact under its name, and a replaced one has another ID.
+  # No such file (the gate was refused, or it was replaced): red, and nothing is published.
   publish:
     name: aletha/publish
     needs: judge
@@ -1813,14 +1896,17 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - name: Install base/
         working-directory: base
         run: corepack enable && pnpm install --frozen-lockfile --ignore-scripts
+      # Without an ID the action would take every artifact of the run.
       - name: Take the results from the judging job
+        if: ${{ needs.judge.outputs.results-id != '' }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: aletha-gate-results-${{ github.run_attempt }}
+          artifact-ids: ${{ needs.judge.outputs.results-id }}
           path: ${{ runner.temp }}/aletha-gate-results
       # The only `run:` step with the token.
       - name: Publish the check runs
@@ -1858,6 +1944,7 @@ jobs:
         run: test "$(git rev-parse HEAD)" = "$HEAD_SHA" && git switch --quiet --force-create "$HEAD_REF"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
@@ -1940,6 +2027,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - name: Install base/
         working-directory: base
@@ -1961,14 +2049,14 @@ ok
 ok
 
 ## --root: a Poetry root takes .python-version, installs binaries only and points the gate step at that environment, after its setup step
-$ aletha gate workflow --cli node tools/vendor/aletha.mjs --install corepack enable && pnpm install --frozen-lockfile --ignore-scripts --root /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-A4h1cD   (cwd: temp copy)
+$ aletha gate workflow --cli node tools/vendor/aletha.mjs --install corepack enable && pnpm install --frozen-lockfile --ignore-scripts --root /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-91so68   (cwd: temp copy)
 # Generated by `aletha gate workflow`; do not edit, render it again.
 # Judges a pull request with the default branch's gate config and CLI (base/) against the pull
 # request's tree (pr/), static phase only, and publishes the check runs aletha/guardrails,
 # aletha/evidence and aletha/feature-map. The repository's tests keep their own job.
 # Two jobs: `judge` reads the pull request and cannot write; `publish` can create check runs
-# and never checks out or installs the pull request. Only the artifact crosses, into a
-# directory of its own.
+# and never checks out or installs the pull request. Only the artifact `judge` uploaded crosses,
+# taken by its ID, into a directory of its own.
 # Two more for the evidence: `evidence` runs the ticket's proofs again without a token and
 # uploads their page; `evidence-link` can comment and never checks out the pull request.
 # A pull request from a fork gets a read-only token whatever this file asks for: `judge` still
@@ -1991,6 +2079,9 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+    # What `publish` takes: this upload and no other. Empty when nothing was uploaded.
+    outputs:
+      results-id: ${{ steps.results.outputs.artifact-id }}
     steps:
       # The pull request is data: nothing below takes its gate config or its CLI from pr/.
       - name: Check out the pull request into pr/
@@ -2016,6 +2107,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -2038,6 +2130,7 @@ jobs:
         run: node tools/vendor/aletha.mjs gate run --phase static --root ../pr --results "$RUNNER_TEMP/aletha-gate.json"
       # After a red gate too: that is when the red check runs are needed.
       - name: Hand the results to the publishing job
+        id: results
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -2047,8 +2140,9 @@ jobs:
           retention-days: 1
 
   # Holds `checks: write`, so it never checks out or installs the pull request: it runs the
-  # default branch's CLI on the results file of this attempt's `judge`. No results file (the
-  # gate was refused): the download fails and nothing is published.
+  # default branch's CLI on the results file `judge` uploaded, taken by the upload's ID: every
+  # job of the run can replace an artifact under its name, and a replaced one has another ID.
+  # No such file (the gate was refused, or it was replaced): red, and nothing is published.
   publish:
     name: aletha/publish
     needs: judge
@@ -2067,14 +2161,17 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - name: Install base/
         working-directory: base
         run: corepack enable && pnpm install --frozen-lockfile --ignore-scripts
+      # Without an ID the action would take every artifact of the run.
       - name: Take the results from the judging job
+        if: ${{ needs.judge.outputs.results-id != '' }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: aletha-gate-results-${{ github.run_attempt }}
+          artifact-ids: ${{ needs.judge.outputs.results-id }}
           path: ${{ runner.temp }}/aletha-gate-results
       # The only `run:` step with the token.
       - name: Publish the check runs
@@ -2112,6 +2209,7 @@ jobs:
         run: test "$(git rev-parse HEAD)" = "$HEAD_SHA" && git switch --quiet --force-create "$HEAD_REF"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -2195,6 +2293,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - name: Install base/
         working-directory: base
@@ -2216,14 +2315,14 @@ ok
 ok
 
 ## --root: a pip root takes .python-version and installs requirements.txt binaries only, after its setup step
-$ aletha gate workflow --cli node tools/vendor/aletha.mjs --install corepack enable && pnpm install --frozen-lockfile --ignore-scripts --root /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-0G2mhS   (cwd: temp copy)
+$ aletha gate workflow --cli node tools/vendor/aletha.mjs --install corepack enable && pnpm install --frozen-lockfile --ignore-scripts --root /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-BVKQjL   (cwd: temp copy)
 # Generated by `aletha gate workflow`; do not edit, render it again.
 # Judges a pull request with the default branch's gate config and CLI (base/) against the pull
 # request's tree (pr/), static phase only, and publishes the check runs aletha/guardrails,
 # aletha/evidence and aletha/feature-map. The repository's tests keep their own job.
 # Two jobs: `judge` reads the pull request and cannot write; `publish` can create check runs
-# and never checks out or installs the pull request. Only the artifact crosses, into a
-# directory of its own.
+# and never checks out or installs the pull request. Only the artifact `judge` uploaded crosses,
+# taken by its ID, into a directory of its own.
 # Two more for the evidence: `evidence` runs the ticket's proofs again without a token and
 # uploads their page; `evidence-link` can comment and never checks out the pull request.
 # A pull request from a fork gets a read-only token whatever this file asks for: `judge` still
@@ -2246,6 +2345,9 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+    # What `publish` takes: this upload and no other. Empty when nothing was uploaded.
+    outputs:
+      results-id: ${{ steps.results.outputs.artifact-id }}
     steps:
       # The pull request is data: nothing below takes its gate config or its CLI from pr/.
       - name: Check out the pull request into pr/
@@ -2271,6 +2373,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -2289,6 +2392,7 @@ jobs:
         run: node tools/vendor/aletha.mjs gate run --phase static --root ../pr --results "$RUNNER_TEMP/aletha-gate.json"
       # After a red gate too: that is when the red check runs are needed.
       - name: Hand the results to the publishing job
+        id: results
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -2298,8 +2402,9 @@ jobs:
           retention-days: 1
 
   # Holds `checks: write`, so it never checks out or installs the pull request: it runs the
-  # default branch's CLI on the results file of this attempt's `judge`. No results file (the
-  # gate was refused): the download fails and nothing is published.
+  # default branch's CLI on the results file `judge` uploaded, taken by the upload's ID: every
+  # job of the run can replace an artifact under its name, and a replaced one has another ID.
+  # No such file (the gate was refused, or it was replaced): red, and nothing is published.
   publish:
     name: aletha/publish
     needs: judge
@@ -2318,14 +2423,17 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - name: Install base/
         working-directory: base
         run: corepack enable && pnpm install --frozen-lockfile --ignore-scripts
+      # Without an ID the action would take every artifact of the run.
       - name: Take the results from the judging job
+        if: ${{ needs.judge.outputs.results-id != '' }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: aletha-gate-results-${{ github.run_attempt }}
+          artifact-ids: ${{ needs.judge.outputs.results-id }}
           path: ${{ runner.temp }}/aletha-gate-results
       # The only `run:` step with the token.
       - name: Publish the check runs
@@ -2363,6 +2471,7 @@ jobs:
         run: test "$(git rev-parse HEAD)" = "$HEAD_SHA" && git switch --quiet --force-create "$HEAD_REF"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -2442,6 +2551,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - name: Install base/
         working-directory: base
@@ -2463,14 +2573,14 @@ ok
 ok
 
 ## --root: a pyproject.toml alone takes 3.x and installs nothing, after its setup step
-$ aletha gate workflow --cli node tools/vendor/aletha.mjs --install corepack enable && pnpm install --frozen-lockfile --ignore-scripts --root /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-qpJV2p   (cwd: temp copy)
+$ aletha gate workflow --cli node tools/vendor/aletha.mjs --install corepack enable && pnpm install --frozen-lockfile --ignore-scripts --root /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-KMCP8e   (cwd: temp copy)
 # Generated by `aletha gate workflow`; do not edit, render it again.
 # Judges a pull request with the default branch's gate config and CLI (base/) against the pull
 # request's tree (pr/), static phase only, and publishes the check runs aletha/guardrails,
 # aletha/evidence and aletha/feature-map. The repository's tests keep their own job.
 # Two jobs: `judge` reads the pull request and cannot write; `publish` can create check runs
-# and never checks out or installs the pull request. Only the artifact crosses, into a
-# directory of its own.
+# and never checks out or installs the pull request. Only the artifact `judge` uploaded crosses,
+# taken by its ID, into a directory of its own.
 # Two more for the evidence: `evidence` runs the ticket's proofs again without a token and
 # uploads their page; `evidence-link` can comment and never checks out the pull request.
 # A pull request from a fork gets a read-only token whatever this file asks for: `judge` still
@@ -2493,6 +2603,9 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+    # What `publish` takes: this upload and no other. Empty when nothing was uploaded.
+    outputs:
+      results-id: ${{ steps.results.outputs.artifact-id }}
     steps:
       # The pull request is data: nothing below takes its gate config or its CLI from pr/.
       - name: Check out the pull request into pr/
@@ -2518,6 +2631,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -2533,6 +2647,7 @@ jobs:
         run: node tools/vendor/aletha.mjs gate run --phase static --root ../pr --results "$RUNNER_TEMP/aletha-gate.json"
       # After a red gate too: that is when the red check runs are needed.
       - name: Hand the results to the publishing job
+        id: results
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -2542,8 +2657,9 @@ jobs:
           retention-days: 1
 
   # Holds `checks: write`, so it never checks out or installs the pull request: it runs the
-  # default branch's CLI on the results file of this attempt's `judge`. No results file (the
-  # gate was refused): the download fails and nothing is published.
+  # default branch's CLI on the results file `judge` uploaded, taken by the upload's ID: every
+  # job of the run can replace an artifact under its name, and a replaced one has another ID.
+  # No such file (the gate was refused, or it was replaced): red, and nothing is published.
   publish:
     name: aletha/publish
     needs: judge
@@ -2562,14 +2678,17 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - name: Install base/
         working-directory: base
         run: corepack enable && pnpm install --frozen-lockfile --ignore-scripts
+      # Without an ID the action would take every artifact of the run.
       - name: Take the results from the judging job
+        if: ${{ needs.judge.outputs.results-id != '' }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: aletha-gate-results-${{ github.run_attempt }}
+          artifact-ids: ${{ needs.judge.outputs.results-id }}
           path: ${{ runner.temp }}/aletha-gate-results
       # The only `run:` step with the token.
       - name: Publish the check runs
@@ -2607,6 +2726,7 @@ jobs:
         run: test "$(git rev-parse HEAD)" = "$HEAD_SHA" && git switch --quiet --force-create "$HEAD_REF"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -2683,6 +2803,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - name: Install base/
         working-directory: base
@@ -2704,14 +2825,14 @@ ok
 ok
 
 ## --root on a Composer root with .php-version and composer.lock takes the version file and installs, after PHP without a token
-$ aletha gate workflow --cli node tools/vendor/aletha.mjs --install corepack enable && pnpm install --frozen-lockfile --ignore-scripts --root /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-kkzZgY   (cwd: temp copy)
+$ aletha gate workflow --cli node tools/vendor/aletha.mjs --install corepack enable && pnpm install --frozen-lockfile --ignore-scripts --root /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-CCOPWn   (cwd: temp copy)
 # Generated by `aletha gate workflow`; do not edit, render it again.
 # Judges a pull request with the default branch's gate config and CLI (base/) against the pull
 # request's tree (pr/), static phase only, and publishes the check runs aletha/guardrails,
 # aletha/evidence and aletha/feature-map. The repository's tests keep their own job.
 # Two jobs: `judge` reads the pull request and cannot write; `publish` can create check runs
-# and never checks out or installs the pull request. Only the artifact crosses, into a
-# directory of its own.
+# and never checks out or installs the pull request. Only the artifact `judge` uploaded crosses,
+# taken by its ID, into a directory of its own.
 # Two more for the evidence: `evidence` runs the ticket's proofs again without a token and
 # uploads their page; `evidence-link` can comment and never checks out the pull request.
 # A pull request from a fork gets a read-only token whatever this file asks for: `judge` still
@@ -2734,6 +2855,9 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+    # What `publish` takes: this upload and no other. Empty when nothing was uploaded.
+    outputs:
+      results-id: ${{ steps.results.outputs.artifact-id }}
     steps:
       # The pull request is data: nothing below takes its gate config or its CLI from pr/.
       - name: Check out the pull request into pr/
@@ -2759,6 +2883,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
@@ -2781,6 +2906,7 @@ jobs:
         run: node tools/vendor/aletha.mjs gate run --phase static --root ../pr --results "$RUNNER_TEMP/aletha-gate.json"
       # After a red gate too: that is when the red check runs are needed.
       - name: Hand the results to the publishing job
+        id: results
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -2790,8 +2916,9 @@ jobs:
           retention-days: 1
 
   # Holds `checks: write`, so it never checks out or installs the pull request: it runs the
-  # default branch's CLI on the results file of this attempt's `judge`. No results file (the
-  # gate was refused): the download fails and nothing is published.
+  # default branch's CLI on the results file `judge` uploaded, taken by the upload's ID: every
+  # job of the run can replace an artifact under its name, and a replaced one has another ID.
+  # No such file (the gate was refused, or it was replaced): red, and nothing is published.
   publish:
     name: aletha/publish
     needs: judge
@@ -2810,14 +2937,17 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - name: Install base/
         working-directory: base
         run: corepack enable && pnpm install --frozen-lockfile --ignore-scripts
+      # Without an ID the action would take every artifact of the run.
       - name: Take the results from the judging job
+        if: ${{ needs.judge.outputs.results-id != '' }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: aletha-gate-results-${{ github.run_attempt }}
+          artifact-ids: ${{ needs.judge.outputs.results-id }}
           path: ${{ runner.temp }}/aletha-gate-results
       # The only `run:` step with the token.
       - name: Publish the check runs
@@ -2855,6 +2985,7 @@ jobs:
         run: test "$(git rev-parse HEAD)" = "$HEAD_SHA" && git switch --quiet --force-create "$HEAD_REF"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
@@ -2938,6 +3069,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - name: Install base/
         working-directory: base
@@ -2959,14 +3091,14 @@ ok
 ok
 
 ## --root on a Composer root with composer.json alone names no version file and installs nothing, after PHP without a token
-$ aletha gate workflow --cli node tools/vendor/aletha.mjs --install corepack enable && pnpm install --frozen-lockfile --ignore-scripts --root /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-e7mSBL   (cwd: temp copy)
+$ aletha gate workflow --cli node tools/vendor/aletha.mjs --install corepack enable && pnpm install --frozen-lockfile --ignore-scripts --root /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-LbUMK2   (cwd: temp copy)
 # Generated by `aletha gate workflow`; do not edit, render it again.
 # Judges a pull request with the default branch's gate config and CLI (base/) against the pull
 # request's tree (pr/), static phase only, and publishes the check runs aletha/guardrails,
 # aletha/evidence and aletha/feature-map. The repository's tests keep their own job.
 # Two jobs: `judge` reads the pull request and cannot write; `publish` can create check runs
-# and never checks out or installs the pull request. Only the artifact crosses, into a
-# directory of its own.
+# and never checks out or installs the pull request. Only the artifact `judge` uploaded crosses,
+# taken by its ID, into a directory of its own.
 # Two more for the evidence: `evidence` runs the ticket's proofs again without a token and
 # uploads their page; `evidence-link` can comment and never checks out the pull request.
 # A pull request from a fork gets a read-only token whatever this file asks for: `judge` still
@@ -2989,6 +3121,9 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+    # What `publish` takes: this upload and no other. Empty when nothing was uploaded.
+    outputs:
+      results-id: ${{ steps.results.outputs.artifact-id }}
     steps:
       # The pull request is data: nothing below takes its gate config or its CLI from pr/.
       - name: Check out the pull request into pr/
@@ -3014,6 +3149,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
@@ -3032,6 +3168,7 @@ jobs:
         run: node tools/vendor/aletha.mjs gate run --phase static --root ../pr --results "$RUNNER_TEMP/aletha-gate.json"
       # After a red gate too: that is when the red check runs are needed.
       - name: Hand the results to the publishing job
+        id: results
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -3041,8 +3178,9 @@ jobs:
           retention-days: 1
 
   # Holds `checks: write`, so it never checks out or installs the pull request: it runs the
-  # default branch's CLI on the results file of this attempt's `judge`. No results file (the
-  # gate was refused): the download fails and nothing is published.
+  # default branch's CLI on the results file `judge` uploaded, taken by the upload's ID: every
+  # job of the run can replace an artifact under its name, and a replaced one has another ID.
+  # No such file (the gate was refused, or it was replaced): red, and nothing is published.
   publish:
     name: aletha/publish
     needs: judge
@@ -3061,14 +3199,17 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - name: Install base/
         working-directory: base
         run: corepack enable && pnpm install --frozen-lockfile --ignore-scripts
+      # Without an ID the action would take every artifact of the run.
       - name: Take the results from the judging job
+        if: ${{ needs.judge.outputs.results-id != '' }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: aletha-gate-results-${{ github.run_attempt }}
+          artifact-ids: ${{ needs.judge.outputs.results-id }}
           path: ${{ runner.temp }}/aletha-gate-results
       # The only `run:` step with the token.
       - name: Publish the check runs
@@ -3106,6 +3247,7 @@ jobs:
         run: test "$(git rev-parse HEAD)" = "$HEAD_SHA" && git switch --quiet --force-create "$HEAD_REF"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
@@ -3185,6 +3327,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - name: Install base/
         working-directory: base
@@ -3206,14 +3349,14 @@ ok
 ok
 
 ## --root on a Go root without go.sum sets up Go after Node 24 and installs nothing in pr/
-$ aletha gate workflow --cli node tools/vendor/aletha.mjs --install corepack enable && pnpm install --frozen-lockfile --ignore-scripts --root /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-JA4AT8   (cwd: temp copy)
+$ aletha gate workflow --cli node tools/vendor/aletha.mjs --install corepack enable && pnpm install --frozen-lockfile --ignore-scripts --root /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-vEZ7jS   (cwd: temp copy)
 # Generated by `aletha gate workflow`; do not edit, render it again.
 # Judges a pull request with the default branch's gate config and CLI (base/) against the pull
 # request's tree (pr/), static phase only, and publishes the check runs aletha/guardrails,
 # aletha/evidence and aletha/feature-map. The repository's tests keep their own job.
 # Two jobs: `judge` reads the pull request and cannot write; `publish` can create check runs
-# and never checks out or installs the pull request. Only the artifact crosses, into a
-# directory of its own.
+# and never checks out or installs the pull request. Only the artifact `judge` uploaded crosses,
+# taken by its ID, into a directory of its own.
 # Two more for the evidence: `evidence` runs the ticket's proofs again without a token and
 # uploads their page; `evidence-link` can comment and never checks out the pull request.
 # A pull request from a fork gets a read-only token whatever this file asks for: `judge` still
@@ -3236,6 +3379,9 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+    # What `publish` takes: this upload and no other. Empty when nothing was uploaded.
+    outputs:
+      results-id: ${{ steps.results.outputs.artifact-id }}
     steps:
       # The pull request is data: nothing below takes its gate config or its CLI from pr/.
       - name: Check out the pull request into pr/
@@ -3261,6 +3407,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -3277,6 +3424,7 @@ jobs:
         run: node tools/vendor/aletha.mjs gate run --phase static --root ../pr --results "$RUNNER_TEMP/aletha-gate.json"
       # After a red gate too: that is when the red check runs are needed.
       - name: Hand the results to the publishing job
+        id: results
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -3286,8 +3434,9 @@ jobs:
           retention-days: 1
 
   # Holds `checks: write`, so it never checks out or installs the pull request: it runs the
-  # default branch's CLI on the results file of this attempt's `judge`. No results file (the
-  # gate was refused): the download fails and nothing is published.
+  # default branch's CLI on the results file `judge` uploaded, taken by the upload's ID: every
+  # job of the run can replace an artifact under its name, and a replaced one has another ID.
+  # No such file (the gate was refused, or it was replaced): red, and nothing is published.
   publish:
     name: aletha/publish
     needs: judge
@@ -3306,14 +3455,17 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - name: Install base/
         working-directory: base
         run: corepack enable && pnpm install --frozen-lockfile --ignore-scripts
+      # Without an ID the action would take every artifact of the run.
       - name: Take the results from the judging job
+        if: ${{ needs.judge.outputs.results-id != '' }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: aletha-gate-results-${{ github.run_attempt }}
+          artifact-ids: ${{ needs.judge.outputs.results-id }}
           path: ${{ runner.temp }}/aletha-gate-results
       # The only `run:` step with the token.
       - name: Publish the check runs
@@ -3351,6 +3503,7 @@ jobs:
         run: test "$(git rev-parse HEAD)" = "$HEAD_SHA" && git switch --quiet --force-create "$HEAD_REF"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -3428,6 +3581,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - name: Install base/
         working-directory: base
@@ -3449,14 +3603,14 @@ ok
 ok
 
 ## --root on a root with no build tool prints the plain file
-$ aletha gate workflow --cli node tools/vendor/aletha.mjs --root /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-vCX7UL   (cwd: temp copy)
+$ aletha gate workflow --cli node tools/vendor/aletha.mjs --root /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-twjbkz   (cwd: temp copy)
 # Generated by `aletha gate workflow`; do not edit, render it again.
 # Judges a pull request with the default branch's gate config and CLI (base/) against the pull
 # request's tree (pr/), static phase only, and publishes the check runs aletha/guardrails,
 # aletha/evidence and aletha/feature-map. The repository's tests keep their own job.
 # Two jobs: `judge` reads the pull request and cannot write; `publish` can create check runs
-# and never checks out or installs the pull request. Only the artifact crosses, into a
-# directory of its own.
+# and never checks out or installs the pull request. Only the artifact `judge` uploaded crosses,
+# taken by its ID, into a directory of its own.
 # Two more for the evidence: `evidence` runs the ticket's proofs again without a token and
 # uploads their page; `evidence-link` can comment and never checks out the pull request.
 # A pull request from a fork gets a read-only token whatever this file asks for: `judge` still
@@ -3479,6 +3633,9 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+    # What `publish` takes: this upload and no other. Empty when nothing was uploaded.
+    outputs:
+      results-id: ${{ steps.results.outputs.artifact-id }}
     steps:
       # The pull request is data: nothing below takes its gate config or its CLI from pr/.
       - name: Check out the pull request into pr/
@@ -3504,12 +3661,14 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - name: Gate, static phase
         working-directory: base
         run: node tools/vendor/aletha.mjs gate run --phase static --root ../pr --results "$RUNNER_TEMP/aletha-gate.json"
       # After a red gate too: that is when the red check runs are needed.
       - name: Hand the results to the publishing job
+        id: results
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -3519,8 +3678,9 @@ jobs:
           retention-days: 1
 
   # Holds `checks: write`, so it never checks out or installs the pull request: it runs the
-  # default branch's CLI on the results file of this attempt's `judge`. No results file (the
-  # gate was refused): the download fails and nothing is published.
+  # default branch's CLI on the results file `judge` uploaded, taken by the upload's ID: every
+  # job of the run can replace an artifact under its name, and a replaced one has another ID.
+  # No such file (the gate was refused, or it was replaced): red, and nothing is published.
   publish:
     name: aletha/publish
     needs: judge
@@ -3539,11 +3699,14 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
+      # Without an ID the action would take every artifact of the run.
       - name: Take the results from the judging job
+        if: ${{ needs.judge.outputs.results-id != '' }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: aletha-gate-results-${{ github.run_attempt }}
+          artifact-ids: ${{ needs.judge.outputs.results-id }}
           path: ${{ runner.temp }}/aletha-gate-results
       # The only `run:` step with the token.
       - name: Publish the check runs
@@ -3581,6 +3744,7 @@ jobs:
         run: test "$(git rev-parse HEAD)" = "$HEAD_SHA" && git switch --quiet --force-create "$HEAD_REF"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       - name: Run the proofs again
         working-directory: pr
@@ -3651,6 +3815,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: 24
       # The only `run:` step with the token. The URL comes from a job that ran the pull request's
       # code: the command refuses any but an artifact of this run.
@@ -3672,7 +3837,7 @@ exit 1
 ok
 
 ## --root on a root with uv.lock and poetry.lock is refused as the detection refuses it
-$ aletha gate workflow --cli node tools/vendor/aletha.mjs --root /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-WaMndK   (cwd: temp copy)
+$ aletha gate workflow --cli node tools/vendor/aletha.mjs --root /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-du7CR2   (cwd: temp copy)
 gate workflow: uv.lock (uv) and poetry.lock (poetry) are lockfiles of 2 package managers next to pyproject.toml: delete the stale one
 exit 1
 ok
