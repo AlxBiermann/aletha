@@ -1,4 +1,4 @@
-// Stage 1 promote: `pnpm promote [--check]`.
+// Stage 1 promote: `pnpm promote [--check [--lagging]]`.
 //
 // Bundles each product package the gate runs into a single ESM file under `tools/vendor/`, every
 // dependency inlined, which the gate loads instead of the `packages/` sources it judges: the CLI
@@ -8,12 +8,13 @@
 // no bundler config file is read, and each tsconfig is named explicitly (protected) instead of being
 // discovered. Same sources and lockfile, same bytes, on every platform: `--check` builds every
 // bundle into a temp directory, writes nothing, and exits 1 naming each committed bundle that
-// differs from that build. The bundles change only in a human-merged PR, since `tools/` is
-// protected; a package change without a promote leaves the gate on the promoted version. Every
-// build passes a guard (`foreignImports`) that refuses a load of anything but a Node builtin and
-// the one admitted import, and code that compiles text or starts Node with another script but the
-// admitted lines (promote-code.mjs); it tells code from string and template literal text with the
-// TypeScript parser (promote-parse.mjs).
+// differs from that build; with `--lagging` it builds the sources the branch promoted, not newer
+// ones a merge of `main` brought (promote-lagging.mjs). The bundles change only in a human-merged
+// PR, since `tools/` is protected; a package change without a promote leaves the gate on the
+// promoted version. Every build passes a guard (`foreignImports`) that refuses a load of anything
+// but a Node builtin and the one admitted import, and code that compiles text or starts Node with
+// another script but the admitted lines (promote-code.mjs); it tells code from string and template
+// literal text with the TypeScript parser (promote-parse.mjs).
 import {
   existsSync,
   mkdirSync,
@@ -27,6 +28,12 @@ import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { COMMENT_LINE, codeRuns } from "./promote-code.mjs";
+import {
+  laggingSources,
+  movedDependencies,
+  sourceTree,
+  unlockedDependencies,
+} from "./promote-lagging.mjs";
 import { literalSpans, loadTypescript, spanAt } from "./promote-parse.mjs";
 import { ROOT, run } from "./lib/sh.mjs";
 
@@ -54,7 +61,7 @@ export const PLUGIN_BUILD = Object.freeze({
 });
 /** Every bundle `promote` builds, in this order: `{ path, entry, tsconfig }`, repo-relative. */
 export const BUNDLES = [CLI_BUNDLE, PLUGIN_BUILD];
-const USAGE = "usage: pnpm promote [--check]";
+const USAGE = "usage: pnpm promote [--check [--lagging]]";
 
 // Each pattern consumes only where its candidate starts and looks ahead for the rest, so every
 // start is tried on its own: a candidate dropped as literal text cannot swallow the code after it.
@@ -354,8 +361,11 @@ function buildAll(scratch, root) {
   return errors.length > 0 ? { errors } : { built };
 }
 
-/** `--check`: compares each fresh build with its committed bundle; returns the exit code. */
-function checkAll(built, root, via) {
+/**
+ * `--check`: compares each fresh build with its committed bundle; returns the exit code. `commit`
+ * is the source commit `--lagging` built.
+ */
+function checkAll(built, root, via, commit) {
   let differs = 0;
   for (const { path, entry, bytes } of built) {
     const target = join(root, path);
@@ -368,6 +378,11 @@ function checkAll(built, root, via) {
     console.error(`promote: ${path} differs from a fresh build of ${entry} (${via})`);
     console.error(`  committed: ${committed === null ? "missing" : describe(committed)}`);
     console.error(`  fresh:     ${describe(bytes)}`);
+    const moved =
+      commit === undefined || committed === null
+        ? null
+        : movedDependencies(root, commit, committed.toString("utf8"), bytes.toString("utf8"));
+    if (moved !== null) console.error(`  ${moved}`);
     console.error("  fix: run `pnpm promote` and commit the bundle in a promote PR");
   }
   return differs > 0 ? 1 : 0;
@@ -384,26 +399,59 @@ function writeAll(built, root, via) {
   return 0;
 }
 
+const FLAGS = ["--check", "--lagging", "--"];
+
+/** The first argument `promote` does not take; `--lagging` counts as one without `--check`. */
+function unknownArgument(argv) {
+  if (argv.includes("--lagging") && !argv.includes("--check")) return "--lagging";
+  return argv.find((arg) => !FLAGS.includes(arg));
+}
+
+function failed(errors) {
+  for (const error of errors) console.error(`promote: ${error}`);
+  return 1;
+}
+
+/** One message per bundle in `built` that inlines a package `commit`'s lockfile resolves otherwise. */
+function unlockedErrors(built, root, commit) {
+  return built.flatMap(({ path, bytes }) => {
+    const names = unlockedDependencies(root, commit, bytes.toString("utf8"));
+    if (names.length === 0) return [];
+    return [
+      `${path} inlines ${names.join(", ")}, which pnpm-lock.yaml of ${commit} does not resolve as HEAD does`,
+    ];
+  });
+}
+
+/** `--check --lagging`: compares the committed bundles with builds of the branch's own sources. */
+function checkLagging(scratch, root, via) {
+  const { commits, error } = laggingSources(root);
+  if (error !== undefined) return failed([error]);
+  for (const commit of commits) {
+    const { built, errors } = buildAll(scratch, sourceTree(root, commit, scratch));
+    if (errors) return failed([...errors, `the sources are those of ${commit}`]);
+    const code = checkAll(built, root, `sources of ${commit}, ${via}`, commit);
+    if (code !== 0) return code;
+    const unlocked = unlockedErrors(built, root, commit);
+    if (unlocked.length > 0) return failed(unlocked);
+  }
+  return 0;
+}
+
 /**
- * `promote [--check]` in the repo at `root`; returns the exit code. Every bundle is built before
- * any is written, so a failed build writes nothing.
+ * `promote [--check [--lagging]]` in the repo at `root`; returns the exit code. Every bundle is
+ * built before any is written, so a failed build writes nothing.
  */
 export function main(argv, root = ROOT) {
-  const check = argv.includes("--check");
-  const unknown = argv.filter((arg) => arg !== "--check" && arg !== "--");
-  if (unknown.length > 0) {
-    console.error(`promote: unknown argument "${unknown[0]}"; ${USAGE}`);
-    return 1;
-  }
+  const unknown = unknownArgument(argv);
+  if (unknown !== undefined) return failed([`unknown argument "${unknown}"; ${USAGE}`]);
+  const via = `rolldown ${rolldownVersion(root) ?? "(unknown version)"}`;
   const scratch = mkdtempSync(join(tmpdir(), "aletha-promote-"));
   try {
+    if (argv.includes("--lagging")) return checkLagging(scratch, root, via);
     const { built, errors } = buildAll(scratch, root);
-    if (errors) {
-      for (const error of errors) console.error(`promote: ${error}`);
-      return 1;
-    }
-    const via = `rolldown ${rolldownVersion(root) ?? "(unknown version)"}`;
-    return check ? checkAll(built, root, via) : writeAll(built, root, via);
+    if (errors) return failed(errors);
+    return argv.includes("--check") ? checkAll(built, root, via) : writeAll(built, root, via);
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }

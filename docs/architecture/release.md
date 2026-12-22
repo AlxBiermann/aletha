@@ -34,7 +34,7 @@
     read-only global install works.
   - `README.md`, `LICENSE` and `NOTICE` of the repo root, copied when the package is built, so the
     package's README is the root README of that commit: its Install section names
-    `npx aletha init`, and Local usage the checkout before `v0.1.0` is on npm. Then a
+    `npx aletha init`, and Local usage the checkout for what is not released yet. Then a
     `package.json` with `name`,
     `version`, `bin`, `type: "module"`, `engines`, `license: "Apache-2.0"`, `repository`,
     `homepage` and a `files` list naming exactly these entries (npm packs `package.json` itself).
