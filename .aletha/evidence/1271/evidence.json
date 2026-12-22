@@ -101,6 +101,17 @@
       "changeHash": "58e2c5c662ca265f4e98e68aa27ffe0fc907210f418fd08ddb2c2a4ff979511e"
     },
     {
+      "id": "P10",
+      "claim": "The static gate is green on the reviewed change",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/1271/P10.txt",
+      "sourceHash": "dc405a719db768f5cb9b6ea6f1c752a281853d54bc1ce81edb6451cd05a81604",
+      "changeHash": "58e2c5c662ca265f4e98e68aa27ffe0fc907210f418fd08ddb2c2a4ff979511e"
+    },
+    {
       "id": "P11",
       "claim": "Step 1 of init names aletha with the default command only when the manifest lacks it",
       "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/run.test.ts -t \"names aletha to install\"",
