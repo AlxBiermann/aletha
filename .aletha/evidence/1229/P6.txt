@@ -1,0 +1,17 @@
+## fetch: two pages, a paged file list, a valid, a missing and an invalid bundle
+$ GITHUB_TOKEN=<dummy> aletha cockpit fetch --api-url <stub>
+fetched 3 open pull requests (2 with evidence) of acme/widgets: .aletha/.cache/cockpit/open.json
+9 API calls
+exit 0
+the snapshot equals fixtures/cockpit/api.ts but for fetchedAt: no body, comment, claim or login; only two evidence folders and their evidence.json were read
+ok
+
+## a rate limit leaves the older snapshot in place
+$ GITHUB_TOKEN=<dummy> aletha cockpit fetch --api-url <stub>
+cockpit fetch: POST /graphql: 429 rate limit reached after 1 API calls; it resets at a time GitHub did not name; not retried
+cockpit fetch: nothing written; .aletha/.cache/cockpit/open.json stays as it was; run the same command again after that
+exit 1
+.aletha/.cache/cockpit/open.json is byte-identical
+ok
+
+drive cockpit-fetch: ok

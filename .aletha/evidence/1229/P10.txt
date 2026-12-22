@@ -1,0 +1,38 @@
+## the queue and one evidence view per waiting pull request are written
+$ aletha cockpit review --on 2026-12-21 --out pages   (cwd: temp copy)
+page: pages/queue.html
+page: pages/pull-14.html
+page: pages/pull-11.html
+page: pages/pull-13.html
+page: pages/pull-16.html
+page: pages/pull-17.html
+page: pages/pull-12.html
+to compare every head with its evidence: git fetch origin main pull/17/head pull/18/head
+exit 0
+ok
+
+## the queue: its order, and the way to a view
+artifact: screenshot .aletha/.cache/drive/cockpit/queue-light.png
+artifact: screenshot .aletha/.cache/drive/cockpit/queue-dark.png
+artifact: screenshot .aletha/.cache/drive/cockpit/queue-narrow.png
+ok
+
+## #11, judged without its diff: criteria, proofs, a video that plays, a screenshot, the offer
+artifact: screenshot .aletha/.cache/drive/cockpit/pull-11-light.png
+artifact: screenshot .aletha/.cache/drive/cockpit/pull-11-dark.png
+artifact: screenshot .aletha/.cache/drive/cockpit/pull-11-narrow.png
+ok
+
+## #12: what is missing stands first, no offer
+artifact: screenshot .aletha/.cache/drive/cockpit/pull-12-light.png
+artifact: screenshot .aletha/.cache/drive/cockpit/pull-12-dark.png
+artifact: screenshot .aletha/.cache/drive/cockpit/pull-12-narrow.png
+ok
+
+## #16: markup, a script link and terminal codes stay text
+artifact: screenshot .aletha/.cache/drive/cockpit/pull-16-light.png
+artifact: screenshot .aletha/.cache/drive/cockpit/pull-16-dark.png
+artifact: screenshot .aletha/.cache/drive/cockpit/pull-16-narrow.png
+ok
+
+drive cockpit-review: ok

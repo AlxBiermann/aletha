@@ -1,0 +1,197 @@
+## the queue: a revert first, then ready ones by age, then one that waits for its author; a draft and an automatic one stay out
+$ aletha cockpit queue --on 2026-12-21   (cwd: temp copy)
+acme/widgets, fetched 2026-12-21T08:00:00Z: 6 of 8 open pull requests wait for a person
+#14 [holds up the main line: takes a change on main back] outside agentPaths: login.txt | missing: there is no evidence at this head | https://github.com/acme/widgets/pull/14
+#11 [ready] outside agentPaths: README.md | judge on evidence, 2 of 2 proofs passed | https://github.com/acme/widgets/pull/11
+#13 [ready] protected: src/migrations/0002_orders.sql | missing: needs a look at the diff: src/migrations/0002_orders.sql | https://github.com/acme/widgets/pull/13
+#16 [ready] outside agentPaths: notes.txt | judge on evidence, 1 of 1 proofs passed | https://github.com/acme/widgets/pull/16
+#17 [ready] ticket #117 was written by someone without write access | missing: this clone lacks the head, so its evidence was not compared: git fetch origin main pull/17/head | https://github.com/acme/widgets/pull/17
+#12 [waits for its author] outside agentPaths: tools.txt | missing: P1 is stale: it ran on another change than this head's (and 2 more) | https://github.com/acme/widgets/pull/12
+to compare every head with its evidence: git fetch origin main pull/17/head pull/18/head
+exit 0
+ok
+
+## the same as JSON, with everything #12 misses
+$ aletha cockpit queue --on 2026-12-21 --format json   (cwd: temp copy)
+{
+  "schema": 1,
+  "repo": "acme/widgets",
+  "url": "https://github.com/acme/widgets",
+  "fetchedAt": "2026-12-21T08:00:00Z",
+  "on": "2026-12-21",
+  "items": [
+    {
+      "number": 14,
+      "title": "Revert \"Broken login\"",
+      "url": "https://github.com/acme/widgets/pull/14",
+      "headSha": "7acdb7cf377ee43d9e04b70b1af95c40753b78df",
+      "author": "human",
+      "ageDays": 7,
+      "waitsFor": "reviewer",
+      "blocks": "takes a change on main back",
+      "reasons": [
+        {
+          "kind": "outside-agent-paths",
+          "text": "outside agentPaths: login.txt"
+        }
+      ],
+      "evidence": {
+        "state": "none",
+        "criteria": 0,
+        "passed": 0,
+        "media": 0
+      },
+      "redChecks": [],
+      "unresolvedThreads": 0,
+      "missing": [
+        "there is no evidence at this head"
+      ]
+    },
+    {
+      "number": 11,
+      "title": "Greet visitors by name",
+      "url": "https://github.com/acme/widgets/pull/11",
+      "headSha": "d084481dfc2fb96b47fc677eec1be2b250a3b186",
+      "author": "bot",
+      "ageDays": 10,
+      "waitsFor": "reviewer",
+      "blocks": null,
+      "reasons": [
+        {
+          "kind": "outside-agent-paths",
+          "text": "outside agentPaths: README.md"
+        }
+      ],
+      "evidence": {
+        "state": "current",
+        "criteria": 2,
+        "passed": 2,
+        "media": 2
+      },
+      "redChecks": [],
+      "unresolvedThreads": 0,
+      "missing": []
+    },
+    {
+      "number": 13,
+      "title": "Add a note to orders",
+      "url": "https://github.com/acme/widgets/pull/13",
+      "headSha": "cc49fb427f9245554a68c49823a5d30191e57db1",
+      "author": "bot",
+      "ageDays": 8,
+      "waitsFor": "reviewer",
+      "blocks": null,
+      "reasons": [
+        {
+          "kind": "protected-path",
+          "text": "protected: src/migrations/0002_orders.sql"
+        }
+      ],
+      "evidence": {
+        "state": "current",
+        "criteria": 1,
+        "passed": 1,
+        "media": 0
+      },
+      "redChecks": [],
+      "unresolvedThreads": 0,
+      "missing": [
+        "needs a look at the diff: src/migrations/0002_orders.sql"
+      ]
+    },
+    {
+      "number": 16,
+      "title": "<script>alert(1)</script> \"quoted\" & 'single'",
+      "url": "https://github.com/acme/widgets/pull/16",
+      "headSha": "2ae194d36775a2aa40e04ea7440aa5a700540a67",
+      "author": "unknown",
+      "ageDays": 5,
+      "waitsFor": "reviewer",
+      "blocks": null,
+      "reasons": [
+        {
+          "kind": "outside-agent-paths",
+          "text": "outside agentPaths: notes.txt"
+        }
+      ],
+      "evidence": {
+        "state": "current",
+        "criteria": 1,
+        "passed": 1,
+        "media": 0
+      },
+      "redChecks": [],
+      "unresolvedThreads": 0,
+      "missing": []
+    },
+    {
+      "number": 17,
+      "title": "An idea",
+      "url": "https://github.com/acme/widgets/pull/17",
+      "headSha": "dddddddddddddddddddddddddddddddddddddddd",
+      "author": "bot",
+      "ageDays": 4,
+      "waitsFor": "reviewer",
+      "blocks": null,
+      "reasons": [
+        {
+          "kind": "stranger-ticket",
+          "text": "ticket #117 was written by someone without write access"
+        }
+      ],
+      "evidence": {
+        "state": "unchecked",
+        "criteria": 1,
+        "passed": 1,
+        "media": 0
+      },
+      "redChecks": [],
+      "unresolvedThreads": 0,
+      "missing": [
+        "this clone lacks the head, so its evidence was not compared: git fetch origin main pull/17/head"
+      ]
+    },
+    {
+      "number": 12,
+      "title": "Say goodbye",
+      "url": "https://github.com/acme/widgets/pull/12",
+      "headSha": "e320b83402378278ab9126ef2b001f229f3a1b13",
+      "author": "bot",
+      "ageDays": 9,
+      "waitsFor": "author",
+      "blocks": null,
+      "reasons": [
+        {
+          "kind": "outside-agent-paths",
+          "text": "outside agentPaths: tools.txt"
+        }
+      ],
+      "evidence": {
+        "state": "incomplete",
+        "criteria": 2,
+        "passed": 0,
+        "media": 0
+      },
+      "redChecks": [
+        "aletha/guardrails (1 of 4 failed)"
+      ],
+      "unresolvedThreads": 2,
+      "missing": [
+        "P1 is stale: it ran on another change than this head's",
+        "P2 has no proof",
+        "red: aletha/guardrails (1 of 4 failed)"
+      ]
+    }
+  ]
+}
+exit 0
+ok
+
+## without a snapshot it says how to write one
+$ aletha cockpit queue --on 2026-12-21   (cwd: temp copy)
+cockpit queue: cannot read .aletha/.cache/cockpit/open.json: no such file
+fix: write it with `aletha cockpit fetch`
+exit 1
+ok
+
+drive cockpit-queue: ok
