@@ -110,6 +110,8 @@ describe("superviseGroup", () => {
 });
 
 describe("runShell", () => {
+  // Shows the loss on Linux, where CI runs it: without the wait for the pipes nearly every output
+  // is lost there, while on macOS the case passes then too.
   it("keeps the output of commands that run side by side: one's exit makes libuv report the others' before their output was read", async () => {
     const { signal } = new AbortController();
     const shell = (command: string) => {
@@ -143,6 +145,20 @@ describe("runShell", () => {
     seen.push(escaped);
     expect(run).toMatchObject({ code: 0, timedOut: false });
     expect(running(escaped)).toBe(true);
+  });
+});
+
+describe("runShell: a process that left the group", () => {
+  it("cannot turn a finished command into an overflow with what it prints after the exit", async () => {
+    const script =
+      "const { spawn } = require('node:child_process'); const child = spawn('sh', ['-c', 'while kill -0 $LEADER 2> /dev/null; do sleep 0.01; done; seq 1 2000; exec sleep 300'], { detached: true, stdio: 'inherit' }); console.log(child.pid); child.unref();";
+    const env = { ...process.env, NODE: process.execPath, SCRIPT: script };
+    const options = { cwd: "/", env, maxChars: 1000 };
+    const scope = { groups: new ProcessGroups(), budget: new AbortController().signal };
+    const run = await runShell('export LEADER=$$; "$NODE" -e "$SCRIPT"; exit 0', options, scope);
+    seen.push(Number.parseInt(run.output, 10));
+    expect(run).toMatchObject({ code: 0, overflow: false });
+    expect(run.output).toMatch(/^[1-9]\d*\n/);
   });
 });
 

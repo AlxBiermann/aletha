@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { BASE_REF } from "./bundle.mjs";
@@ -210,9 +210,27 @@ describe("the bound", () => {
       "tools/ticket/merge.mjs",
       "tools/hooks/command-guard.mjs",
       "tools/identity/token.mjs",
+      "tools/ticket.mjs",
+      ".claude/settings.json",
+      ".omp/hooks/pre/aletha.ts",
+      "package.json",
+      "pnpm-lock.yaml",
+      "eslint.config.js",
+      ".dependency-cruiser.cjs",
       "packages/core/src/gate-workflow.ts",
       "packages/core/src/evidence.ts",
     ]) {
+      expect(freshPassReason({ files: [file], lines: 1 }, own), file).toContain(file);
+    }
+  });
+
+  it("this repository's bound holds every script of tools/ that a workflow runs", () => {
+    const own = freshPassBound(loadPolicy());
+    const folder = join(ROOT, ".github/workflows");
+    const text = readdirSync(folder).map((name) => readFileSync(join(folder, name), "utf8"));
+    const scripts = new Set(text.join("\n").match(/tools\/[\w/-]+\.mjs/g));
+    expect(scripts).toContain("tools/ci/ticket-author.mjs");
+    for (const file of scripts) {
       expect(freshPassReason({ files: [file], lines: 1 }, own), file).toContain(file);
     }
   });

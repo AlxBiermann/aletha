@@ -34,18 +34,22 @@ const FAULT = {
   failure: FAILURE,
 };
 const RECORDS = "fixtures/verify-controls/records.json";
+/** What the runner prints around a drive; it quotes a path with a blank in the command line only. */
+const SERVER = ["## start /a b/serve", '$ "/a b/serve" --port 0', "ready"];
 const ENDED = [
-  ...["## stop pnpm", "$ pnpm run preview", "killed by SIGTERM"],
+  ...["## stop /a b/serve", '$ "/a b/serve" --port 0', "killed by SIGTERM"],
   ...["## close the browser session", "$ aletha drive web close", "exit 0"],
 ];
 const OK = {
   code: 0,
-  stdout: ["## the alert is shown", ...ENDED, "verify drive alert: ok", ""].join("\n"),
+  stdout: [...SERVER, "## the alert is shown", ...ENDED, "verify drive alert: ok", ""].join("\n"),
 };
-const failedAt = (step, ...failures) => ({
+const failedAt = (step, ...failures) =>
+  failedRunning("$ aletha drive web click #stop", step, failures);
+const failedRunning = (command, step, failures) => ({
   code: 1,
   stdout: [
-    ...["## the alert is shown", "exit 0", `## ${step}`, "$ aletha drive web click #stop"],
+    ...[...SERVER, "## the alert is shown", "exit 0", `## ${step}`, command],
     ...[...ENDED, ...failures, "verify drive alert: failed", ""],
   ].join("\n"),
 });
@@ -146,6 +150,11 @@ describe("counterexample verdicts", () => {
       "the same words at a later step the driver named after a stop",
       { answer: onChanged(failedAt("stop the timer", FAILURE)) },
       '(after "stop the timer")',
+    ],
+    [
+      "the same words at a later step that stops what its own command names",
+      { answer: onChanged(failedRunning("$ docker compose stop", "stop docker", [FAILURE])) },
+      '(after "stop docker")',
     ],
     ["another failure", { answer: onChanged(failed("✖ alert: other")) }, "✖ alert: other"],
     [

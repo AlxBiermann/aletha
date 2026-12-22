@@ -31,10 +31,10 @@ function roundErrors(round, i, file) {
   } else if (i === 0 && round.kind === "delta") {
     errors.push(`${where}: "kind" of the first round cannot be delta: nothing was reviewed before`);
   }
-  if (!COMMIT.test(round.commit)) {
+  if (typeof round.commit !== "string" || !COMMIT.test(round.commit)) {
     errors.push(`${where}: "commit" must be 40 lowercase hex characters`);
   }
-  if (!KEY.test(round.changedHash)) {
+  if (typeof round.changedHash !== "string" || !KEY.test(round.changedHash)) {
     errors.push(`${where}: "changedHash" must be 64 lowercase hex characters`);
   }
   return errors;

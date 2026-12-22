@@ -5,12 +5,15 @@
 
 /**
  * Whether the block at `i` is one the runner prints itself: the session's close, or the stop of a
- * process it started, whose command follows on the next line. A driver may name a step `stop …` too.
+ * process, which names the process and repeats the command line of its `start` block. A driver may
+ * name a step `stop …` too.
  */
 function isRunnersBlock(lines, i) {
   if (lines[i] === "## close the browser session") return true;
-  const stopped = /^## stop (.+)$/.exec(lines[i])?.[1];
-  return stopped !== undefined && `${lines[i + 1]} `.startsWith(`$ ${stopped} `);
+  const name = /^## stop (.+)$/.exec(lines[i])?.[1];
+  if (name === undefined) return false;
+  const start = `## start ${name}`;
+  return lines.slice(0, i).some((line, at) => line === start && lines[at + 1] === lines[i + 1]);
 }
 
 /**

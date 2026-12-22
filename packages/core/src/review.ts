@@ -140,10 +140,14 @@ export class ReviewError extends Error {
   }
 }
 
+const firstKind = z.array(z.object({ kind: z.unknown() }).catch({ kind: undefined }));
+
 /** The facts the rules across fields need, read leniently from unvalidated input. */
 const crossFieldShape = z
   .object({
     verdict: z.unknown().optional(),
+    changedHash: z.unknown().optional(),
+    rounds: z.unknown().optional(),
     findings: z
       .array(
         z
@@ -154,15 +158,15 @@ const crossFieldShape = z
       .nullable()
       .catch(null),
   })
-  .catch({ verdict: undefined, findings: null });
+  .catch({ verdict: undefined, changedHash: undefined, rounds: undefined, findings: null });
 
-/** Rules across valid rounds: the first is no delta, the last judged the record's change. */
-function roundIssues({ rounds, changedHash }: ReviewRecord): [string, string][] {
-  if (rounds === undefined) return [];
-  if (rounds[0]?.kind === "delta") {
+/** Rules across rounds: the first is no delta, the last of valid ones judged the record's change. */
+function roundIssues({ rounds, changedHash }: z.infer<typeof crossFieldShape>): [string, string][] {
+  if (firstKind.safeParse(rounds).data?.[0]?.kind === "delta") {
     return [["rounds.0.kind", "cannot be delta: nothing was reviewed before"]];
   }
-  if (rounds.at(-1)?.changedHash === changedHash) return [];
+  const valid = roundsSchema.safeParse(rounds);
+  if (!valid.success || valid.data.at(-1)?.changedHash === changedHash) return [];
   return [["rounds", "must end with the round of the record's changedHash"]];
 }
 
@@ -172,9 +176,10 @@ function roundIssues({ rounds, changedHash }: ReviewRecord): [string, string][] 
  * together with the schema's problems, as Stage 0 does.
  */
 function crossFieldIssues(input: unknown): [string, string][] {
-  const { verdict, findings } = crossFieldShape.parse(input);
-  if (findings === null) return [];
-  const issues: [string, string][] = [];
+  const facts = crossFieldShape.parse(input);
+  const { verdict, findings } = facts;
+  const issues = roundIssues(facts);
+  if (findings === null) return issues;
   findings.forEach((finding, i) => {
     const severity = finding?.severity;
     if (typeof severity !== "string" || !MUST_RESOLVE.includes(severity)) return;
@@ -210,7 +215,7 @@ export function parseReviewRecord(input: unknown, issue: number): ReviewRecord {
   const seen = new Set<string>();
   const issues: string[] = [];
   const found = [
-    ...(result.success ? roundIssues(result.data) : schemaIssues(result.error.issues)),
+    ...(result.success ? [] : schemaIssues(result.error.issues)),
     ...crossFieldIssues(input),
   ];
   for (const [key, message] of found) {

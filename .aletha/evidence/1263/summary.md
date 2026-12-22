@@ -20,6 +20,7 @@ none
 ## Risks and deviations
 
 - #1257 is your decision: the ticket proposed the bound, and merging this accepts it. To change it, edit `review.freshPassPaths` or `review.freshPassLines` in `.aletha/policy.json`.
+- This pull request had one review with two passes; its fixes went back to the same reviewer as a change since, by the orchestrator's rule of 2026-12-22.
 - That a two-pass review really took place rests on the author's record, as before. The tool checks that each named commit is in the branch and holds the recorded change.
 - The bundle in `tools/vendor/` does not know `rounds` yet: until the next promote its `correct collect` and hotspots skip a review record that has them. This pull request's own record has none, because `main`'s check judges it.
 - A check that leaves a process running outside its group, with the output still open, now holds the gate for one second more.
@@ -31,5 +32,6 @@ none
 
 ## Untested until merge
 
+- #1246: P6 was recorded on macOS, where its new case also passes without the fix. A stress run in a Linux container showed the loss and the cure; in CI `gate-exec` runs P6 on Linux.
 - A replaced artifact on GitHub: only the workflow's text and the pinned actions' sources show that the download fails then.
 - The `fixtures (electron)`, `fixtures (solid)` and `audit (solid)` jobs and the three check runs show their result on this PR.

@@ -419,6 +419,65 @@
         ]
       },
       "keys": ["rounds"]
+    },
+    {
+      "name": "a round whose commit is a list",
+      "set": {
+        "rounds": [
+          {
+            "kind": "two-pass",
+            "commit": ["cccccccccccccccccccccccccccccccccccccccc"],
+            "changedHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ]
+      },
+      "keys": ["rounds.0.commit"]
+    },
+    {
+      "name": "a round whose changedHash is a list",
+      "set": {
+        "rounds": [
+          {
+            "kind": "two-pass",
+            "commit": "cccccccccccccccccccccccccccccccccccccccc",
+            "changedHash": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]
+          },
+          {
+            "kind": "delta",
+            "commit": "cccccccccccccccccccccccccccccccccccccccc",
+            "changedHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ]
+      },
+      "keys": ["rounds.0.changedHash"]
+    },
+    {
+      "name": "a first round that is a delta beside another problem",
+      "set": {
+        "reviewer": "",
+        "rounds": [
+          {
+            "kind": "delta",
+            "commit": "cccccccccccccccccccccccccccccccccccccccc",
+            "changedHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ]
+      },
+      "keys": ["reviewer", "rounds.0.kind"]
+    },
+    {
+      "name": "rounds that end with another change beside another problem",
+      "set": {
+        "reviewer": "",
+        "rounds": [
+          {
+            "kind": "two-pass",
+            "commit": "cccccccccccccccccccccccccccccccccccccccc",
+            "changedHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          }
+        ]
+      },
+      "keys": ["reviewer", "rounds"]
     }
   ]
 }
