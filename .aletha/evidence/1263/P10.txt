@@ -145,7 +145,7 @@ ok
 
 ## metrics summary reads that snapshot and names what the run without jobs leaves out
 $ aletha metrics summary --ref HEAD --until 2026-11-04 --window 3 --github snapshot.json   (cwd: temp copy)
-github snapshot: acme/widgets from 2026-11-01, fetched 2026-12-22T06:27:14Z; not compared: no GitHub origin remote
+github snapshot: acme/widgets from 2026-11-01, fetched 2026-12-22T06:40:42Z; not compared: no GitHub origin remote
 
 2026-11-04: 3 days, 2026-11-02 to 2026-11-04
   changes 0
