@@ -588,7 +588,7 @@ ok
 
 ## correct check --file .aletha/corrections.jsonl alone: green
 $ aletha correct check --file .aletha/corrections.jsonl   (cwd: temp copy)
-corrections ok: 29 line(s)
+corrections ok: 31 line(s)
 exit 0
 ok
 
@@ -616,7 +616,7 @@ ok
 
 ## correct check --file .aletha/corrections.jsonl alone: broken
 $ aletha correct check --file .aletha/corrections.jsonl   (cwd: temp copy)
-.aletha/corrections.jsonl:30: invalid JSON (Unexpected token 'o', "not json" is not valid JSON)
+.aletha/corrections.jsonl:32: invalid JSON (Unexpected token 'o', "not json" is not valid JSON)
 exit 1
 ok
 
@@ -643,7 +643,7 @@ $ aletha gate run --config builtins-self-host.json   (cwd: temp copy)
 ✖ codeowners
 
 ✖ corrections
-.aletha/corrections.jsonl:30: invalid JSON (Unexpected token 'o', "not json" is not valid JSON)
+.aletha/corrections.jsonl:32: invalid JSON (Unexpected token 'o', "not json" is not valid JSON)
 fix: line format: see the `correct` skill
 
 ✖ skills
@@ -677,7 +677,7 @@ $ aletha gate run --config builtins-self-host.json --root judged   (cwd: temp co
 ✖ codeowners
 
 ✖ corrections
-.aletha/corrections.jsonl:30: invalid JSON (Unexpected token 'o', "not json" is not valid JSON)
+.aletha/corrections.jsonl:32: invalid JSON (Unexpected token 'o', "not json" is not valid JSON)
 fix: line format: see the `correct` skill
 
 ✖ skills
@@ -912,7 +912,7 @@ ok
 
 ## the red run is a line of the judged tree's rounds.jsonl; the green one is none
 $ cat record/.aletha/evidence/7/rounds.jsonl
-{"schema":1,"at":"2026-12-22T03:56:04.090Z","source":"pre-push","red":["always-red"]}
+{"schema":1,"at":"2026-12-22T04:58:30.483Z","source":"pre-push","red":["always-red"]}
 
 ok
 
@@ -984,13 +984,13 @@ red on purpose
 fix: make it green
 
 gate: RED (always-red)
-gate: rounds not recorded: EEXIST: file already exists, mkdir '/private/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-eqqpOK/record/.aletha/evidence/8'
+gate: rounds not recorded: EEXIST: file already exists, mkdir '/private/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-hynSAX/record/.aletha/evidence/8'
 exit 1
 ok
 
 ## the refused and unrecorded runs added nothing
 $ cat record/.aletha/evidence/7/rounds.jsonl
-{"schema":1,"at":"2026-12-22T03:56:04.090Z","source":"pre-push","red":["always-red"]}
+{"schema":1,"at":"2026-12-22T04:58:30.483Z","source":"pre-push","red":["always-red"]}
 
 ok
 
@@ -1023,18 +1023,18 @@ exit 1
 ok
 
 ## local mode: from a subfolder the local folder's row runs in the work tree's top level
-$ ALETHA_HOME=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-oJ78pX/home aletha gate run  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-toziAH/app/src/greet)
+$ ALETHA_HOME=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-frsJgy/home aletha gate run  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-HKd8nK/app/src/greet)
 ✖ where
 
 ✖ where
-cwd=/private/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-toziAH/app judge=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-oJ78pX/home/app-31d1c94e root=/private/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-toziAH/app
+cwd=/private/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-HKd8nK/app judge=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-frsJgy/home/app-442bdd13 root=/private/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-HKd8nK/app
 
 gate: RED (where)
 exit 1
 ok
 
 ## local mode: corrections, skills and feature-map are green on the local folder's files
-$ ALETHA_HOME=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-oJ78pX/home aletha gate run  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-toziAH/app/src)
+$ ALETHA_HOME=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-frsJgy/home aletha gate run  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-HKd8nK/app/src)
 ✔ corrections
 ✔ skills
 ✔ feature-map
@@ -1044,13 +1044,13 @@ exit 0
 ok
 
 ## local mode: a refused line in the local folder's queue turns corrections red
-$ ALETHA_HOME=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-oJ78pX/home aletha gate run  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-toziAH/app)
+$ ALETHA_HOME=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-frsJgy/home aletha gate run  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-HKd8nK/app)
 ✖ corrections
 ✔ skills
 ✔ feature-map
 
 ✖ corrections
-/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-oJ78pX/home/app-31d1c94e/.aletha/corrections.jsonl:1: invalid JSON (Unexpected token 'o', "not json" is not valid JSON)
+/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-frsJgy/home/app-442bdd13/.aletha/corrections.jsonl:1: invalid JSON (Unexpected token 'o', "not json" is not valid JSON)
 fix: line format: see the `correct` skill
 
 gate: RED (corrections)

@@ -33,7 +33,7 @@ exit 0
 ok
 
 ## omp: a relative header path resolves against the session's cwd, a subdirectory
-$ printf '{"toolName":"edit","input":{"input":"[todo.txt#1A2B]\nPUT 1.=1:\n+a TODO here\n"},"isError":false,"cwd":"/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-bNqfAK/src"}' | aletha hook edit --harness omp   (cwd: temp copy)
+$ printf '{"toolName":"edit","input":{"input":"[todo.txt#1A2B]\nPUT 1.=1:\n+a TODO here\n"},"isError":false,"cwd":"/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-JyGXnq/src"}' | aletha hook edit --harness omp   (cwd: temp copy)
 {"additionalContext":"aletha: format and lint on the files you just edited\n✖ no-todo\n\n✖ no-todo\nsrc/todo.txt: a TODO\nfix: resolve the TODO or file it as a ticket\n\ngate: RED (no-todo)"}
 exit 0
 ok
@@ -58,34 +58,34 @@ exit 0
 ok
 
 ## cursor: a Write with a finding
-$ printf '{"conversation_id":"conv-123","generation_id":"gen-456","model":"default","hook_event_name":"postToolUse","cursor_version":"3.31.15","workspace_roots":["/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-3kyd5x"],"user_email":null,"transcript_path":null,"tool_name":"Write","tool_input":{"file_path":"/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-3kyd5x/src/todo.txt","content":"x"},"tool_output":"{\"success\":true}","tool_use_id":"abc123","cwd":"/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-3kyd5x","duration":12}' | aletha hook edit --harness cursor   (cwd: temp copy)
+$ printf '{"conversation_id":"conv-123","generation_id":"gen-456","model":"default","hook_event_name":"postToolUse","cursor_version":"3.31.15","workspace_roots":["/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-382tdi"],"user_email":null,"transcript_path":null,"tool_name":"Write","tool_input":{"file_path":"/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-382tdi/src/todo.txt","content":"x"},"tool_output":"{\"success\":true}","tool_use_id":"abc123","cwd":"/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-382tdi","duration":12}' | aletha hook edit --harness cursor   (cwd: temp copy)
 {"additional_context":"aletha: format and lint on the files you just edited\n✖ no-todo\n\n✖ no-todo\nsrc/todo.txt: a TODO\nfix: resolve the TODO or file it as a ticket\n\ngate: RED (no-todo)"}
 exit 0
 ok
 
 ## cursor: a Write of a clean file says nothing
-$ printf '{"conversation_id":"conv-123","generation_id":"gen-456","model":"default","hook_event_name":"postToolUse","cursor_version":"3.31.15","workspace_roots":["/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-3kyd5x"],"user_email":null,"transcript_path":null,"tool_name":"Write","tool_input":{"file_path":"/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-3kyd5x/src/clean.txt","content":"x"},"tool_output":"{\"success\":true}","tool_use_id":"abc123","cwd":"/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-3kyd5x","duration":12}' | aletha hook edit --harness cursor   (cwd: temp copy)
+$ printf '{"conversation_id":"conv-123","generation_id":"gen-456","model":"default","hook_event_name":"postToolUse","cursor_version":"3.31.15","workspace_roots":["/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-382tdi"],"user_email":null,"transcript_path":null,"tool_name":"Write","tool_input":{"file_path":"/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-382tdi/src/clean.txt","content":"x"},"tool_output":"{\"success\":true}","tool_use_id":"abc123","cwd":"/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-382tdi","duration":12}' | aletha hook edit --harness cursor   (cwd: temp copy)
 {}
 exit 0
 ok
 
 ## codex: a patch with a finding
-$ printf '{"session_id":"thr_123","transcript_path":null,"cwd":"/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-3kyd5x","hook_event_name":"PostToolUse","model":"gpt-5-codex","turn_id":"turn_1","permission_mode":"default","tool_name":"apply_patch","tool_use_id":"call_1","tool_input":{"command":"*** Begin Patch\n*** Update File: src/todo.txt\n@@\n-a\n+b\n*** End Patch\n"},"tool_response":"Exit code: 0\nWall time: 0.1 seconds\nOutput:\nSuccess. Updated the following files:\nM src/todo.txt\nA src/new.txt\nD src/old.txt\n"}' | aletha hook edit --harness codex   (cwd: temp copy)
+$ printf '{"session_id":"thr_123","transcript_path":null,"cwd":"/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-382tdi","hook_event_name":"PostToolUse","model":"gpt-5-codex","turn_id":"turn_1","permission_mode":"default","tool_name":"apply_patch","tool_use_id":"call_1","tool_input":{"command":"*** Begin Patch\n*** Update File: src/todo.txt\n@@\n-a\n+b\n*** End Patch\n"},"tool_response":"Exit code: 0\nWall time: 0.1 seconds\nOutput:\nSuccess. Updated the following files:\nM src/todo.txt\nA src/new.txt\nD src/old.txt\n"}' | aletha hook edit --harness codex   (cwd: temp copy)
 {"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"aletha: format and lint on the files you just edited\n✖ no-todo\n\n✖ no-todo\nsrc/todo.txt: a TODO\nfix: resolve the TODO or file it as a ticket\n\ngate: RED (no-todo)"}}
 exit 0
 ok
 
 ## codex: a patch of a clean file says nothing
-$ printf '{"session_id":"thr_123","transcript_path":null,"cwd":"/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-3kyd5x","hook_event_name":"PostToolUse","model":"gpt-5-codex","turn_id":"turn_1","permission_mode":"default","tool_name":"apply_patch","tool_use_id":"call_1","tool_input":{"command":"*** Begin Patch\n*** Update File: src/clean.txt\n@@\n-a\n+b\n*** End Patch\n"},"tool_response":"Exit code: 0\nWall time: 0.1 seconds\nOutput:\nSuccess. Updated the following files:\nM src/todo.txt\nA src/new.txt\nD src/old.txt\n"}' | aletha hook edit --harness codex   (cwd: temp copy)
+$ printf '{"session_id":"thr_123","transcript_path":null,"cwd":"/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-382tdi","hook_event_name":"PostToolUse","model":"gpt-5-codex","turn_id":"turn_1","permission_mode":"default","tool_name":"apply_patch","tool_use_id":"call_1","tool_input":{"command":"*** Begin Patch\n*** Update File: src/clean.txt\n@@\n-a\n+b\n*** End Patch\n"},"tool_response":"Exit code: 0\nWall time: 0.1 seconds\nOutput:\nSuccess. Updated the following files:\nM src/todo.txt\nA src/new.txt\nD src/old.txt\n"}' | aletha hook edit --harness codex   (cwd: temp copy)
 exit 0
 ok
 
 ## codex: a patch that failed runs nothing
-$ printf '{"session_id":"thr_123","transcript_path":null,"cwd":"/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-3kyd5x","hook_event_name":"PostToolUse","model":"gpt-5-codex","turn_id":"turn_1","permission_mode":"default","tool_name":"apply_patch","tool_use_id":"call_1","tool_input":{"command":"*** Begin Patch\n*** Update File: src/todo.txt\n@@\n-a\n+b\n*** End Patch\n"},"tool_response":"apply_patch verification failed: no such line"}' | aletha hook edit --harness codex   (cwd: temp copy)
+$ printf '{"session_id":"thr_123","transcript_path":null,"cwd":"/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-382tdi","hook_event_name":"PostToolUse","model":"gpt-5-codex","turn_id":"turn_1","permission_mode":"default","tool_name":"apply_patch","tool_use_id":"call_1","tool_input":{"command":"*** Begin Patch\n*** Update File: src/todo.txt\n@@\n-a\n+b\n*** End Patch\n"},"tool_response":"apply_patch verification failed: no such line"}' | aletha hook edit --harness codex   (cwd: temp copy)
 exit 0
 ok
 
-local folder: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-8yiBAF/home/aletha-verify-qJPERg-6facf8d7
+local folder: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-IacVmU/home/aletha-verify-Hl5bTg-101e8a5a
 
 ## --local, omp: the local folder's edit row reports the work tree's file
 $ printf '{"toolName":"edit","input":{"path":"src/todo.txt"},"isError":false}' | aletha hook edit --harness omp --local   (cwd: temp copy)

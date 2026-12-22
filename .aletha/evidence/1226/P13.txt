@@ -3,7 +3,7 @@
 
 
  Test Files  2 passed (2)
-      Tests  13 passed (13)
-   Start at  04:54:42
-   Duration  889ms (tests 51%, import 27%, transform 21%, worker 1%)
+      Tests  14 passed (14)
+   Start at  05:57:52
+   Duration  566ms (tests 52%, import 28%, transform 20%)
 
