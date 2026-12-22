@@ -129,6 +129,10 @@ function humanReason({ authorLine, hits, autoMerge, protectedCheck, ruleset }) {
   const known = lines.filter((line) => line !== null);
   if (known.length > 0) return known.join("\n");
   if (!autoMerge.enabled) return "autoMerge.enabled is false in .aletha/policy.json";
+  // Without an owner's override the level decides (#1216), which these tools do not evaluate.
+  if (autoMerge.override === undefined) {
+    return "autoMerge has no override in .aletha/policy.json, and ship evaluates no level";
+  }
   if (protectedCheck !== null && protectedCheck !== "success") {
     return `check ${PROTECTED_CHECK} concluded ${protectedCheck} on the PR head`;
   }
@@ -142,7 +146,7 @@ function humanReason({ authorLine, hits, autoMerge, protectedCheck, ruleset }) {
  *   identity); an untrusted one takes the human path whatever the PR touches. Required unless
  *   `refused`: no plan settles without it;
  * - `hits`: protected files from `shipProtectedHits`;
- * - `autoMerge`: `policy.autoMerge` (`enabled`, `mode`);
+ * - `autoMerge`: `policy.autoMerge` (`enabled`, `mode`, `override`: without it a human merges);
  * - `protectedCheck`: conclusion of the `protected-paths` check on the PR head (it runs
  *   base-branch code), null while it has not completed;
  * - `ruleset`: the live ruleset of `main` against `.github/ruleset-main.json` as

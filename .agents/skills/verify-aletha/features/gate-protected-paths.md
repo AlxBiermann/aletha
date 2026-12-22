@@ -96,8 +96,8 @@ exits 1 naming `Packages/a.ts` and `.gitignore` as outside `agentPaths` and the 
 - Error lines for an invalid policy come from zod; assert on the key path only. The whole policy is
   validated, so an `identity.agent` other than `shared` or `app` (#125), a `tracker.adapter`
   other than `github-labels` or `github-project` (#127), an `overrides` entry without `until`
-  (#356) or auto-merge switched on without `autoMerge.override` (#463; with auto-merge off the
-  key is optional) refuses the check too. The unit tests' policy without `protectedPaths` is
+  (#356) or auto-merge switched on without `autoMerge.override` (#463; with auto-merge off, or
+  beside a level of 3 or 4 (#1216), the key is optional) refuses the check too. The unit tests' policy without `protectedPaths` is
   `fixtures/policy/invalid/.aletha/policy.json`, the one `policy check` and its driver use; there
   is no second copy under `packages/cli/` (#107).
 - Build the list with `--no-renames -z` and pass `-z`: plain `git diff --name-only` lists only the

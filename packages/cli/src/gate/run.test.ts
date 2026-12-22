@@ -379,11 +379,11 @@ describe("runGate", () => {
 
   it("reports a check that cannot start or is killed as red with the reason", async () => {
     const file = config("start", [nodeCheck("never", "process.exit(0)")]);
-    const missing = join(SCRATCH, "no-such-dir");
-    expect(await runGate(file, { cwd: missing })).toEqual({
+    expect(await runGate(file, { cwd: join(SCRATCH, "no-such-dir") })).toEqual({
       report: "✖ never\n\n✖ never\ncannot run: spawn /bin/sh ENOENT\n\ngate: RED (never)",
       green: false,
       red: ["never"],
+      unjudged: true,
     });
     const killed = config("killed", [{ id: "killed", run: "echo before; kill -9 $$" }]);
     expect((await runGate(killed, { cwd: SCRATCH })).report).toBe(

@@ -44,8 +44,9 @@ status: verified
   number from 0 to 4), `confirmedBy` (not empty) and `confirmedAt` (a real date), all required. Absent
   means none is confirmed. `aletha level` reads both.
 - `autoMerge.override` (`grantedBy`, `grantedAt`, `reason`) is required while `autoMerge.enabled`
-  is `true` and optional while it is `false` (#463): a policy with auto-merge off and no override
-  is valid, one with auto-merge on and no override is invalid, naming `autoMerge.override`. An
+  is `true` and the policy names no level that unlocks auto-merge (#463, #1216: `level.confirmed` of 3 or 4,
+  or an `overrides` entry `level:3` or `level:4`), and optional otherwise: a policy with auto-merge off and no override
+  is valid, one with auto-merge on, no such level and no override is invalid, naming `autoMerge.override`. An
   override that is present is checked either way (an empty `reason` is invalid with auto-merge off
   too).
 - Valid policy: prints `policy ok: .aletha/policy.json` and exits 0.

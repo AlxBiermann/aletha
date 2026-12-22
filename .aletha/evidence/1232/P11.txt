@@ -1,0 +1,113 @@
+## a green commit is recorded, nothing is reverted
+$ aletha factory revert --commit daab39454ecb56eacc198e7c2ba68170821e3c32 --results result.json
+nothing to revert: the main line is green
+exit 0
+ok
+
+changed on GitHub:
+
+the audit log holds:
+
+
+## the next one is red twice: reverted by one pull request, with the minutes
+$ aletha factory revert --commit a3b42fad73cf5861f5277fc5ccf313c06951cf32 --results result.json
+reverted a3b42fad73cf5861f5277fc5ccf313c06951cf32 by #901, 1.5 minutes after the first red result
+#31 went back to its author
+exit 0
+ok
+
+changed on GitHub:
+  open #901 from aletha/revert-a3b42fa
+  merge #901 squash
+  comment on #31
+the audit log holds:
+  revert revert a3b42fad73cf5861f5277fc5ccf313c06951cf32 intended
+  revert open-pr a3b42fad73cf5861f5277fc5ccf313c06951cf32 intended
+  revert open-pr a3b42fad73cf5861f5277fc5ccf313c06951cf32 done
+  revert revert a3b42fad73cf5861f5277fc5ccf313c06951cf32 done
+
+the comment on #31:
+<!-- aletha:reverted a3b42fad73cf5861f5277fc5ccf313c06951cf32 -->
+@agent-of-acme this change was reverted by #901: the main line was red after its merge.
+
+Failed twice:
+
+- `drive:cart`
+
+Log: https://github.com/acme/shop/actions/runs/4711
+
+Before it lands again: reproduce the failure, fix it, and add a proof that fails without the fix.
+The work is open again: #12.
+
+## K-2 counts it: the change is reverted by that commit
+$ aletha metrics changes --ref HEAD --format csv
+merged_at,commit,pr,kind,evidence,evidence_issues,media_evidence,reverted_by,started_at,opened_at,lead_time_hours,ci_runs,ci_flaky_runs,ci_minutes,tokens,tokens_by_model,cost_usd,stop_red_rounds,test_red_runs,handoff
+2026-12-22T03:06:05Z,0c05d75b857a981d6231cb015545d1580ca2dc08,1,change,no,,no,,,,,,,,,,,,,
+2026-12-22T04:06:05Z,be5862eaaa77b7a64e724af3e53b77846ae55702,2,change,no,,no,,,,,,,,,,,,,
+2026-12-22T05:06:05Z,afd3e1a23a79efac12f4e61d3b46ba85eece1efe,3,change,no,,no,,,,,,,,,,,,,
+2026-12-22T08:06:05Z,daab39454ecb56eacc198e7c2ba68170821e3c32,30,change,no,,no,,,,,,,,,,,,,
+2026-12-22T08:06:05Z,a3b42fad73cf5861f5277fc5ccf313c06951cf32,31,change,no,,no,5269265425682af16382d7264f1c26f3761aca7b,,,,,,,,,,,,
+2026-12-22T08:06:11Z,5269265425682af16382d7264f1c26f3761aca7b,901,revert,no,,no,,,,,,,,,,,,,
+exit 0
+ok
+
+## a second call for the same commit reverts nothing
+$ aletha factory revert --commit a3b42fad73cf5861f5277fc5ccf313c06951cf32 --results result.json
+nothing to revert: it was already reverted by 5269265
+exit 0
+ok
+
+changed on GitHub:
+  open #901 from aletha/revert-a3b42fa
+  merge #901 squash
+  comment on #31
+the audit log holds:
+  revert revert a3b42fad73cf5861f5277fc5ccf313c06951cf32 intended
+  revert open-pr a3b42fad73cf5861f5277fc5ccf313c06951cf32 intended
+  revert open-pr a3b42fad73cf5861f5277fc5ccf313c06951cf32 done
+  revert revert a3b42fad73cf5861f5277fc5ccf313c06951cf32 done
+
+## a migration goes to a person, in one issue
+$ aletha factory revert --commit c1db87a1cbd9a191c021d66f3c71023b11ac1da5 --results result.json
+a person decides: it touches migrations, which no automation changes
+issue main-red: #902
+exit 1
+ok
+
+## a result of another commit is refused before any request
+$ aletha factory revert --commit c1db87a1cbd9a191c021d66f3c71023b11ac1da5 --results result.json
+factory revert: the result file is not this run's: it measured a3b42fad73cf5861f5277fc5ccf313c06951cf32, not c1db87a1cbd9a191c021d66f3c71023b11ac1da5
+exit 1
+ok
+
+## no result file is not measured, never red
+$ aletha factory revert --commit c1db87a1cbd9a191c021d66f3c71023b11ac1da5 --results result.json --dry-run
+a person decides: the commit was not measured: nothing ran, or it was cut off
+exit 1
+ok
+
+the issue:
+<!-- aletha:main-red -->
+What `aletha factory revert` left for a person, oldest first.
+
+<!-- aletha:entry -->
+The main line needs a person at c1db87a1cbd9a191c021d66f3c71023b11ac1da5:
+
+- it touches migrations, which no automation changes
+
+Failed twice:
+
+- `drive:cart`
+
+Log: https://github.com/acme/shop/actions/runs/4711
+
+Changes to look at, oldest first:
+
+- #32 c1db87a1cbd9a191c021d66f3c71023b11ac1da5
+
+What to do: fix it forward, or revert the change that caused it with a pull request.
+
+<!-- aletha:end -->
+Close this issue when the main line is green again and every revert named here is settled.
+
+drive factory-revert: ok

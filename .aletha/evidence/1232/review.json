@@ -1,0 +1,408 @@
+{
+  "schema": 1,
+  "issue": 1232,
+  "reviewer": "omp task Review1232C",
+  "changedHash": "c35c60854f18c689d38eef2c630148d8cf64c25bc9322907001188ad4db64830",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/core/src/revert-decision.ts",
+      "line": 127,
+      "summary": "A main line that is still red after the revert is silently dropped: with G green, A red, R reverting A and R itself (or any later merge C) measured red twice, the first red change is A, its revertedBy is set, and the decision is `none: it was already reverted`, exit 0, no issue, for every later merge until one is green. Fix: `none` only when the revert is later than the measured commit; when the revert is at or before it, hand over to a person (`still red after the revert`), with a rejecting case in core and in revert.test.ts.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/factory/revert.ts",
+      "line": 300,
+      "summary": "After the claim every error that is no 4xx leaves the command without the main-red issue: a dropped connection or 5xx on `POST pulls` or `PUT merge`, a rate limit, a failing `git ls-remote` are rethrown, exit 1, no issue, and the claim makes every later run stop at `was taken up before`, again without an issue, so one hiccup ends the revert for good and tells nobody. Fix: from the claim on, end every GithubFailure, RateLimited and FactoryFailure in the hand-over (best effort for the audit line), and let a second call that finds a claim without a `done` line make sure the issue is open; add a transient-failure case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/factory/smoke.ts",
+      "line": 73,
+      "summary": "What could not start counts as red and reverts an innocent change: every non-zero end is `fail`, also a failed `doctor` (browser not installed on the runner), a refusal of `verify drive`, and a gate check whose program is missing, was killed or `cannot run`; both runs fail alike, so the verdict is red, although smoke-result.ts defines `could not start` as `unmeasured`, never a reason to revert. Fix: let the steps answer pass, fail or unmeasured (doctor failure and refusals, spawn error, exit 126/127, killed by a signal are unmeasured) and prove each.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/factory/act.ts",
+      "line": 104,
+      "summary": "When the audit log cannot be written, only the first armed pull request is disarmed: `disarmed` throws from its `record` call after the first one, which ends the loop of `factory watch` (watch.ts:84) and of `factory merge`, so the others stay armed after a demotion and no issue is opened, against `a log that cannot be written must not keep a merge armed`. Fix: disarm all first, collect the failed records as problems, then exit 1; test with two or more armed pull requests.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/factory/merge.ts",
+      "line": 171,
+      "summary": "One pull request that cannot be read ends the run for all others: a 404, 5xx or unexpected field of one `GET compare` or pull query throws out of `runMerge`, so later armed pull requests that no longer qualify stay armed, and an outsider's fork with a comparison GitHub does not compute blocks every newer merge on each run. Fix: catch a GithubFailure per pull request, print it as `wait`, treat an own armed one as unread and disarm it, exit 1 at the end; do not compare the files of a cross-repository head (merge-input.ts:34).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/factory/merge.ts",
+      "line": 158,
+      "summary": "The switch-off races with a merge run under way: the demotion issue, the level and the rules are read once at the start, and merge and watch have different concurrency groups (factory-workflow.ts:162 and 206), so after the watch disarmed everything and opened its issue the running merge arms and merges the rest. Fix: one shared concurrency group with `queue: max` for merge and watch, and read the watch's issue again right before each merge or arming.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/factory/merge.ts",
+      "line": 74,
+      "summary": "After its own merge the run goes on with the old rules and level: `run.tip` becomes the merge commit without a look at its parent, so a policy or `paused: true` somebody merged between the reading and the merge is skipped for all later pull requests, and when the merged one is a revert that lifts the revert rate over the threshold the next one still merges although the rule holds at that commit. Fix: go on only when the merge commit's first parent is the tip that was judged, and end the run after merging a revert; test both.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/factory/merge.ts",
+      "line": 109,
+      "summary": "In native mode it arms although the default branch does not require the three gate checks: they are green at the judged head only, and after a later push GitHub merges as soon as its own rules (a review, one quick check) are met, without gate, agentPaths or never-automatic list. Fix: arm only when each of the three gate checks has `required: true` at the head (already read as PullCheck.required), else wait and say why; add the rejecting case and the sentence in factory.md.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/core/src/never-auto-merge.ts",
+      "line": 113,
+      "summary": "The never-automatic list misses the plain names themselves: `bin/deploy`, `deploy`, `bin/migrate`, and `src/auth`, `src/migrations`, `infra` or `k8s` as a submodule or symlink match no glob, because the folder globs need a path below them and the file globs a dot, dash or underscore; a pull request that bumps the submodule `src/auth` and edits `src/bin/deploy` merges. Fix: add the bare name (`**/deploy`, `**/auth`, `**/migrate`, `**/migrations`, `**/infra`, …) for every folder glob, best derived from it, plus the nested forms of `azure-pipelines`, with cases.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/factory/merge-input.ts",
+      "line": 59,
+      "summary": "Ownership of an arming is lost after one to two months: only this and the last month of the log are read and the line is not renewed while the head stays, so a pull request armed in October that gets an auth file in December is refused but stays armed. Fix: write the `still armed` line again when the arming is from an earlier month, or search the log back to `autoMergeRequest.enabledAt`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/factory/merge.ts",
+      "line": 75,
+      "summary": "When the merge succeeded but its `done` line cannot be written, the post-merge run is never started and the message names only the audit log, so the merge is not watched. Fix: start the post-merge run as soon as the merge is known, before or regardless of the `done` line.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/factory/revert.ts",
+      "line": 354,
+      "summary": "`factory revert` and `factory watch` (watch.ts:126) take policy and automations from whatever commit is checked out and never compare it with the default branch's tip, unlike `factory merge`: run by hand on a branch that switches `revert` on, it opens a revert although the default branch has it off. Fix: read the rules from the fetched tip (`bench.tip`), or refuse a checkout that is not on the default branch.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/demotion-notice.ts",
+      "line": 68,
+      "summary": "The issue says `Every armed pull request was disarmed` also when GitHub refused to disarm one, so the person it informs believes nothing can merge. Fix: pass the numbers that may still be armed and name them.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/lib/policy.mjs",
+      "line": 283,
+      "summary": "An expired `level:3` override or a confirmed level that is not in force now makes `autoMerge.enabled` valid without an owner's record, and this repository's `ship`, which evaluates no level (tools/ticket/plan.mjs:131), would then arm by itself; nothing changes today because the policy has its override. Fix: let `humanReason` send a policy without `autoMerge.override` to a person.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/factory-workflow.ts",
+      "line": 200,
+      "summary": "The revert workflow starts on every push to every branch and only skips its jobs, and each such run then starts a full watch run (checkout with history, install, snapshot) through `workflow_run: completed`. Fix: skip the watch job when `github.event.workflow_run.conclusion` is `skipped`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/factory/check.ts",
+      "line": 33,
+      "summary": "The comment of `runCheck` runs past the line width in one line; wrap it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/1232/summary.md",
+      "line": null,
+      "summary": "Three sentences do not hold at this commit: `Every doubt goes to a person in one issue` (not after an error behind the claim, nor for a main line still red after the revert), `disarms every armed pull request on a demotion` (only the first when the log cannot be written) and `Nothing merges by itself until a person closes that issue` (a merge run under way goes on). Fix the code, then check the sentences again; also name that the ownership of an arming is read from this and the last month of the log only, if that stays.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/factory/merge-input.ts",
+      "line": 60,
+      "summary": "`ownArming` takes the last `arm` line only, so a `failed` arming after this automation's own `done` one makes the pull request count as armed by a person. Reproduced: two runs judge #9, the first arms it, a push moves the head, the second is refused (log: intended, intended, done, failed); the next run prints `wait #9: never automatic (auth): src/auth/x.ts`, exits 0 and leaves it armed, so GitHub merges it. Fix: a `failed` line cancels only its own `intended`; look for the last `done` or unsettled `intended` arming since the last `disarm done`, and add the rejecting case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/factory/remote.ts",
+      "line": 95,
+      "summary": "`mutate` turns every GraphQL error in a 200 answer into a 422 refusal, also GitHub's untyped `Something went wrong while executing your query … timeout`, which leaves open whether the mutation ran. Reproduced with an arming that took effect: logged `arm failed`, never disarmed, and in the next run it counts as a person's although it touches src/auth. Fix: only an error with a refusing `type` (UNPROCESSABLE, FORBIDDEN, NOT_FOUND, …) is a refusal; anything else is unknown, which already disarms.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/core/src/factory-workflow.ts",
+      "line": 129,
+      "summary": "In `native` mode a later push to an armed pull request is judged only by a merge run that waits in the serial group `aletha-factory` (`queue: max`, runs of up to 15 minutes, two per gate run of any pull request). When the gate of the new head ends first, GitHub merges it although it touches a never automatic path such as src/auth, which none of the three required checks looks at; the docs call that window `the few seconds in between`. Fix: arm only where a required check enforces the never automatic list, or let the disarming run outside the queue, and state the real window in docs/architecture/factory.md. (The timing is inferred from the rendered file, not observed on GitHub.)",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/core/src/never-auto-merge.ts",
+      "line": 100,
+      "summary": "The never automatic list misses the most common names of auth and migration files: `src/authenticate.ts`, `src/authorize.ts`, `src/requireAuth.ts`, `src/withAuth.ts`, `src/AuthContext.tsx`, `src/permission.ts`, `db/migrate.ts`, `src/db/migrations.ts` and `src/migrations.py` all merge without a person (run through `neverAutomatic`), although the PRD excludes auth and migrations on every level. Fix: add `authenticat*`, `authoriz*`, `authoris*`, `*Auth.*`, `AuthContext*`, `permission.*`, `migrate.*`, `migrations.*` with a refusing case each, keeping `author*` out.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/core/src/smoke-result.ts",
+      "line": 94,
+      "summary": "A flaky result is recorded as the status `success`, which the next run reads as the last green commit. Reproduced: change A fails once and passes (a person is asked), the innocent change B then fails twice on the same step, and the command reverts B, exit 0, while A stays. A flake is doubtful, and everything doubtful has to go to a person. Fix: record `flaky` so that `parseMainLineState` answers `unknown` for it; then both changes are candidates and a person decides. Add the case to revert-decision or revert.test.ts.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/factory/revert.ts",
+      "line": 160,
+      "summary": "While `factory revert` waits for checks, `factory merge` (triggered by the gate of that very pull request) or a person can merge the revert; `objection` calls every state but OPEN a stop. Reproduced with both commands on one stub: main is healed, but the log says `revert … failed`, the issue says `Nothing was reverted by itself` and `merge or close it`, no minutes are recorded, the author gets no comment, exit 1. Fix: a revert that is MERGED at the pushed head is success: record it, hand back, exit 0; the same for a 405 of the merge call after a second look.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/factory/revert.ts",
+      "line": 193,
+      "summary": "The kill switch does not stop a revert under way: the automations file is read once from the tip before the wait of up to ten minutes. Reproduced: `paused: true` lands on the default branch during the wait and the revert is merged all the same, exit 0. Fix: read `.aletha/automations.json` of the default branch's current tip again right before the merge and hand over when `revert` is not on.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/factory/issue.ts",
+      "line": 89,
+      "summary": "`notify` replaces the whole body of the open issue, so a later event erases what is still unsettled. Reproduced: the `main-red` issue names the open revert #901 of a red change; the next merge is only `not measured`, and the issue then names that innocent change with `revert the change that caused it`, while the red change and #901 are gone. The `aletha-factory` issue loses `#7 may have been merged` the same way. Fix: keep the open entries of the old body and add the new one, or comment instead of replacing.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/factory/merge-act.ts",
+      "line": 101,
+      "summary": "With the team's App the post-merge run depends on `on: push` alone, which GitHub skips when the merge commit's message holds `[skip ci]`, `[no ci]` or a `skip-checks` trailer. Reproduced: a pull request titled `Tidy up [skip ci]` is merged with exit 0, no dispatch and no word, so an author's text switches the watch over the main line off; docs/architecture/factory.md:56 says it never relies on `on: push`. Fix: dispatch after every merge (App token with `actions: write`, the same commit measured twice is harmless), or refuse such a title and message.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/factory/merge-act.ts",
+      "line": 217,
+      "summary": "An own arming stays although nothing may be armed any more: after the policy went from `native` to `poll`, and after the post-merge workflow was installed with `--workflow-token`, a pull request armed earlier prints `is armed already` and GitHub merges it, in the second case without a post-merge run. Fix: apply the `arms` condition of new armings to standing ones and disarm.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/factory/merge.ts",
+      "line": 94,
+      "summary": "An invalid `.aletha/policy.json` on the default branch ends the run before anything is disarmed: its own armed pull request that no longer qualifies stays armed, exit 1, no issue, while an invalid automations file disarms. The same holds when the open pull requests cannot be listed (line 110). Fix: disarm what the log says it armed, or tell a person in the issue.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/factory/act.ts",
+      "line": 28,
+      "summary": "The rules are read through a symlink: with `.aletha/policy.json` linked to a file inside `agentPaths`, a pull request that rewrites the target is an ordinary change and merges without a person, and uncommitted edits of the target pass `requireCommittedRules`. Reproduced both in a dry run. Fix: refuse a policy or automations file that is no regular file in the checked-out commit, as `gate codeowners` does.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/factory/act.ts",
+      "line": 178,
+      "summary": "Merges go on over an audit log with an invalid line: `record` appends without parsing the month. Reproduced: a garbage line, then a merge with exit 0, while `factory log` refuses the whole file, so the action is in a log nobody can read. Fix: parse the month before the `intended` line and refuse, as the claim of a revert does.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/factory/revert.ts",
+      "line": 260,
+      "summary": "When it is not known whether the revert was merged, the log gets `revert … failed`; docs/architecture/factory.md:400 says that an act with an unknown outcome keeps its `intended` line without one. Fix: write no outcome line in the unknown case, only the issue.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/factory/revert.ts",
+      "line": 237,
+      "summary": "The pull request of a change is taken from its commit subject and never checked. Reproduced: a commit `Tidy up (#5)` that did not come from #5 is reverted, and #5's author is told that their change was reverted and its ticket is open again; a direct push with such a subject passes as merged from a pull request. Fix: compare `mergeCommit` of that pull request with the change and hand over when they differ.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/factory/revert.ts",
+      "line": 159,
+      "summary": "`objection` does not look at the base: a revert whose base was changed to another branch during the wait is merged there and reported as `reverted`, exit 0, while the main line stays red. Fix: stop when `pull.base` is not the default branch.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/factory/watch.ts",
+      "line": 132,
+      "summary": "The recovery comments first and marks the issue after it: when the edit fails, every later run comments again (three runs, three comments), although the issue is to get one comment. Fix: edit the marker first, or use `commentOnce`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/factory-workflow.ts",
+      "line": 169,
+      "summary": "The merge and the watch take the snapshot (level, demotion numbers, required checks) from the Actions cache of the default branch, and the job `check` runs merged code in that same cache scope next to an action that holds the runtime token, so merged code could plant a newer `aletha-metrics-` entry and hide a demotion. Fix: take the snapshot from the artifact of the last successful `aletha-metrics` run through the API, or name the limit under the trust boundary. (Inferred, not reproduced.)",
+      "resolution": "wontfix: code already merged can write that cache; the limit is named in docs/architecture/factory.md, the revert rate is counted from git"
+    },
+    {
+      "severity": "major",
+      "file": "docs/architecture/factory.md",
+      "line": 405,
+      "summary": "The table \"When a call fails\" claims that every failing call ends in a state named there, and failures.test.ts only checks the rows that exist. Breaking every call of the three commands in turn gives states without a row: `merge` list the open pull requests (its own armed ones stay armed, no issue, exit 1); `merge` write the line of a standing arming (stays armed, exit 1); `merge` write the issue (only the exit tells); `watch` read the default branch or compare the checkout with it (after a demotion nothing is disarmed, no issue, exit 1); `watch` comment, edit or record the recovery (exit 1, the comment comes again); `revert` read the default branch, read the recorded results (main-red, 1); `revert` write the line before opening (the branch is pushed and the issue does not name it); `revert` write the line after opening (goes on, exit 0). The row `read the audit log` holds only for this month's file: with last month's unreadable merges go on, exit 0, no issue. Fix: add the rows with a case each, build the test from the calls the stub saw and not from the table, and let `watch` disarm or at least open its issue when its first two calls fail.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/factory/revert.ts",
+      "line": 224,
+      "summary": "`openPull` drops `unrecorded`: when the `open-pr done` line cannot be written, the revert is merged with exit 0 and nothing says that the log lacks it (reproduced: log intended, intended, done), although every action has to be in the audit log and the same loss after the merge is exit 1. Fix: print it and end with exit 1.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/1232/summary.md",
+      "line": 24,
+      "summary": "Three sentences do not hold at this commit: `Every doubt goes to a person in one issue` (a flaky change counts as green and the next one is reverted; the issue loses its earlier entry), `for the seconds before` (line 48: the disarming run waits in a serial queue, so it can be many minutes), and the 26 calls `with the state each leaves behind` (at least nine states are missing). Fix the code and check the sentences again, or name the limits under Risks.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/factory/revert-tell.ts",
+      "line": 71,
+      "summary": "`takenBefore` counts any mention of the commit in the open `main-red` issue as told. Reproduced: a commit is first flaky (entry), then measured red, the run pushes the revert branch and is cut off before it can open the pull request or edit the issue; the next run says `is open` and the issue never names `aletha/revert-<sha7>`, against docs/architecture/factory.md, `the next run of this commit opens the issue`. Every such run is still exit 1. Fix: look for the revert's branch or pull request in the entries, or always add the entry (`withEntry` drops an equal one), with a case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/1232/summary.md",
+      "line": 53,
+      "summary": "The sentence on the cache names only the flake rate as unsafe; docs/architecture/factory.md also names the list of required checks. Add it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/core/src/merge-decision.ts",
+      "line": 134,
+      "summary": "`factory merge` merges the revert that `factory revert` left for a person. Trigger: the revert's checks need more than 10 minutes, or the kill switch of `revert` is pulled while it waits; the main-red issue says that a person merges or closes it (factory.md:364 'the revert stays open for a person'). Then its checks turn green and the hourly or workflow_run merge run comes: nothing in mergeDecision knows a branch `aletha/revert-*`, so it is merged without anybody. Reproduced twice against the stub: (a) the fix #32 landed and its commit was measured green, the merge run then merged #77 and took the change out of a green main line; (b) `revert` was switched off on main, `factory revert` stopped for that, the merge run merged #77 anyway. Fix: mergeDecision refuses a head branch with the revert prefix (its own reason; one constant shared with revertBranch); only `factory revert` or a person merges it. Test both cases.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/factory/revert.ts",
+      "line": 180,
+      "summary": "The revert decision is not taken again after the wait of up to 10 minutes. Before the merge `stillOn` fetches the new tip and reads only the automations file. Trigger: a fix-forward that changes the same file lands while the revert's checks run and does not conflict textually. The decision's own rule (a later change of the same files goes to a person) held only at the start. Reproduced: X breaks line 3 of a file, #32 lands during the wait on line 51 of the same file and builds on X, the checks turn green, the revert #77 is merged on top, exit 0, no issue; main keeps #32 without what it uses. The same holds for two other reverts merged meanwhile, X already reverted by a person, and a changed policy. Fix: after the fetch in `stillOn` run landedChanges, withStates and revertDecision on the new tip and the policy there; go on only when it still answers `revert` for the same change, else `stopped`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/factory/revert.ts",
+      "line": 61,
+      "summary": "A commit that was already measured green is reverted when a second run of the same commit is red. With an App every merge starts two runs (push and dispatch), and anybody can press Re-run. withStates sets the measured commit to red and never reads the status recorded for it, and recordState overwrites success with failure. Reproduced: run 1 `pass` records success, run 2 `fail, fail` opens, merges and hands back the revert, exit 0. Green and red on one commit is a flake by the feature's own definition, and everything doubtful goes to a person. factory.md:306 says measuring twice 'changes nothing', which is false; a second run that is cut off also replaces success by error, opens the issue and removes the green anchor of the next decision. Fix: read the commit's own status before recording; success plus red goes to a person as a flake, and a green result is never replaced by unmeasured. Correct the sentence.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/core/src/revert-decision.ts",
+      "line": 120,
+      "summary": "A later red commit is always charged to the first red change, also when that change's failing step passes now. Trigger: X is red and a person was asked (its run broke off before the claim, or two reverts had been merged that day); the person fixes it forward with #33 as the issue proposes; #33 breaks another feature. The result file of #33 says `drive:cart` pass, `drive:search` fail twice. Reproduced: the run of #33 reverts X (#30), the repaired change, and main stays red. When X had been taken up before (the usual case) the run ends in takenBefore (revert-tell.ts:71), which writes nothing because the issue names X already: the issue is unchanged and names neither #33 nor `drive:search`, only the red run is left. Fix: revert only when the first red change is the measured commit itself (its own run already took it up or asked a person); for a later red commit hand over with an entry that names that commit and its failing steps.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/factory/watch.ts",
+      "line": 182,
+      "summary": "The watch leaves pull requests armed while its own issue is open. When the numbers are good again it returns before disarmAll, so a pull request armed after the demotion (by a person, or by ship in native mode, which reads no issue) stays armed and GitHub merges it. Reproduced: open issue, good numbers, #9 armed: exit 0, the issue is edited to 'Until then nothing merges by itself', #9 stays armed, in the next run as well. factory.md:319 and maturity-levels.md:212 promise that nothing merges by itself until a person closes the issue. Fix: when the issue is open, disarm every armed pull request also with an allowed level, then say that the cause is gone; the state map gets that outcome.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/factory/smoke.ts",
+      "line": 52,
+      "summary": "Two flakes of two different checks count as one step that failed twice. The whole exec phase is the one step gate:exec: check `one` fails in the first run and passes in the second, check `two` the other way round. Reproduced with a real gate.json: `gate:exec: fail, then fail`, main line red, which reverts the change. The run already returns which checks were red (`red`). By the documented rule each of them passed on the second run, a flake that goes to a person. Fix: red only when at least one check gave a red verdict in both runs, else flaky (or one step per check); test it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/factory/revert.ts",
+      "line": 83,
+      "summary": "'Once ever' (factory.md:348) holds for at most two months of the log: recordAudit gives the check only this month and the one before. Reproduced with the claim in October and today in December, the revert closed and its branch deleted by a person: the same change is taken up again and reverted. It needs a main line that is red all that time, so it is rare. Fix: with the fix of the later red commit only a run of the change's own commit gets here; else look for the pull request of the branch in every state. Correct the sentence either way.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/revert-decision.ts",
+      "line": 134,
+      "summary": "A revert that was merged but whose author and issue could not be written is lost by the next run: it answers 'it was already reverted by …', exit 0, no comment and no issue. Reproduced. factory.md:450 ('not reverted; the next run of this commit opens the issue') and :453 promise otherwise, and the state map has red-run --red--> telling. The first run was red, so somebody could see it. Fix: when the log holds an `intended` revert of the change by the factory and the comment is missing, call handBack again (commentOnce makes it safe); correct the rows.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/factory/watch.ts",
+      "line": 170,
+      "summary": "With an unread level (no snapshot, or older than two days) the watch disarms nothing and opens no issue, also when git alone shows five reverts in 25 changes. Reproduced: exit 1, #9 stays armed. factory.md:324 gives as reason that the merge run merges nothing then, which does not cover armed pull requests: GitHub merges those. Say this consequence and what a person does about it, or disarm as for a level that is not in force.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/factory.md",
+      "line": 438,
+      "summary": "The failure table is not complete and one row is wrong for a green result. Missing: the second `git fetch` before the merge of the revert (state: not merged, the issue names the revert, main-red, exit 1; reproduced), which failures.test.ts cannot notice because it lists API calls only. 'Record the result' and 'read the default branch' open no issue for a green commit (revert-tell.ts:84): exit 1 only, and the next red change then has two candidates. 'Read or write the issue' says 'not reverted', but it can be reverted. Fix the rows.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/demotion-notice.ts",
+      "line": 103,
+      "summary": "The recovery is never told once somebody edited the issue in the browser: GitHub's form sends CRLF [INFERENCE], and the comparison wants `-->\\n`. Reproduced with a CRLF body: no edit, no comment, in every later run. Merging stays off, so it is safe. Fix: compare the first line without its line end; withEntry has the same problem with its duplicates.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/never-auto-merge.ts",
+      "line": 79,
+      "summary": "`signin`, `signup` and `login` are found in signIn.ts, not in SignInForm.tsx, SignUpPage.tsx or LogInForm.tsx: the camelCase split gives sign, in, form and the unsplit word is signinform. src/signInForm.tsx has no kind (tested), so such a change merges by itself although the list names the word. Fix: also match two neighbouring words joined; add the cases to the test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/features/factory-revert.md",
+      "line": 62,
+      "summary": "The map says reverted-and-told --red--> telling (ask); the code answers nothing with exit 0 for the same commit, which the driver asserts ('a second call for the same commit reverts nothing'). Only a later commit that holds the revert asks. Changing that edge, red-run --red--> or person-told --doubt--> leaves state-maps.test.ts green, and in factory-merge.md so do demoted --person-closes--> and log-broken --pause-->: only the pull edges are replayed. Fix the edge (an own event for a later red commit), and let factory.md say which edges are replayed or replay them.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/factory/merge-act.ts",
+      "line": 142,
+      "summary": "When the watch's issue cannot be read right before a merge the line says 'the watch switched auto-merge off', which it did not. Use the words of `switchedOff` for `unread`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/init-policy.md",
+      "line": 70,
+      "summary": "'This repository's own ticket tools read `autoMerge.enabled` only' is no longer true: plan.mjs and body.mjs send a pull request to a person when `autoMerge.override` is missing.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/1232/summary.md",
+      "line": null,
+      "summary": "Sentences that do not hold at this commit: 'Every doubt goes to a person in one issue' (a commit measured green and then red, a changed file during the wait, two different flakes and a failure of a later commit are reverted or not named); 'A red step runs twice, so that a flake is no reason to revert' (not for two checks of gate:exec); 'The same commit is then tested twice' leaves out that the second result alone can revert it; 'lists the calls that can fail' (the fetch before the merge is missing); the states 'are replayed against the code' (for merge only the pulls, for revert not every edge). Fix the code and check the sentences again.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "fixtures/factory/server.ts",
+      "line": 62,
+      "summary": "A failed case of the merge, watch and revert drivers throws a plain Error (also line 79); SKILL.md asks for DriveFailure. Throw it from the drivers or pass the class in.",
+      "resolution": "fixed"
+    }
+  ]
+}

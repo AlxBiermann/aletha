@@ -277,6 +277,8 @@ status: verified
 - A check that cannot start (for example in a working directory that no longer exists) is red with
   `cannot run: <error>`; one killed by a signal is red with `killed by <signal>`; one printing more
   than 256 MiB is stopped (its group killed) and red with `stopped: printed more than 256 MiB`.
+  `runGate` marks a red run `unjudged` when no red check gave a verdict: only these ends, or an exit code
+  126, 127 or 129 to 192. `factory smoke` then reverts nothing; the report and the exit code are the same.
 - Refusals on stderr, exit 1, nothing run: `--fix` with `--root` (above); a `--root` that is not a directory (above); no config
   file (`gate: no config at <path>; create it or pass --config`); an unreadable, non-JSON or
   invalid file (`gate config invalid: <path>`, then one indented line per problem,

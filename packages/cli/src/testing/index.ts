@@ -11,6 +11,10 @@ import * as upgrade from "./ratchet-upgrade-fixture.ts";
 
 export { configureScratchGit, initScratchGit } from "../../../../fixtures/git/scratch.ts";
 export * as consumerFixture from "./consumer-repo.ts";
+export * as factoryMainLine from "../../../../fixtures/factory/main-line.ts";
+export * as factoryRepo from "../../../../fixtures/factory/repo.ts";
+export * as factoryScene from "../../../../fixtures/factory/context.ts";
+export * as githubStub from "../../../../fixtures/factory/github-stub.ts";
 export * from "./workflow-data.ts";
 export * as gatePlanFixture from "./gate-plan-fixture.ts";
 export * as metricsApi from "./metrics-api-stub.ts";

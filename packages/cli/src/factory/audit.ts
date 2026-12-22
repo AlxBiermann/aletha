@@ -6,6 +6,7 @@ import {
   auditLine,
   auditPath,
   checkApiUrl,
+  graphqlUrl,
   parseAuditLog,
   parseBlob,
   parseContentsFile,
@@ -21,7 +22,7 @@ const CALLER: GithubCaller = {
   command: "factory",
   userAgent: "aletha-factory",
   access:
-    "the token needs write access to Contents (in a workflow: permissions: { contents: write })",
+    "the token needs write access to Contents (in a workflow: permissions: { contents: write }), to act on a pull request also to Pull requests, to open an issue or set a status also to Issues and Commit statuses",
 };
 /** How often the file is read again after another writer came first or a write got no answer. */
 const MAX_REREADS = 5;
@@ -38,8 +39,12 @@ Every action of \`aletha factory\` on this repository, one JSON line each, one f
 export interface AuditTarget {
   readonly api: GithubApi;
   readonly wait: FactoryContext["wait"];
+  /** `<owner>/<name>` */
+  readonly repo: string;
   /** `/repos/<owner>/<name>` */
   readonly path: string;
+  /** GraphQL's URL. */
+  readonly graphql: URL;
 }
 
 export interface RemoteOptions {
@@ -69,7 +74,7 @@ export function auditTarget(
     now: () => now().getTime(),
     wait,
   });
-  return { api, wait, path: `/repos/${repo}` };
+  return { api, wait, repo, path: `/repos/${repo}`, graphql: new URL(graphqlUrl(url.base)) };
 }
 
 /** Whether GitHub answered with the error `status`. */

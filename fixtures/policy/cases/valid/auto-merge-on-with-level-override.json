@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "board": {
+    "repo": "example/app"
+  },
+  "branchPrefix": "agent/",
+  "wip": {
+    "maxInProgress": 1
+  },
+  "protectedPaths": [".aletha/policy.json"],
+  "autoMerge": {
+    "enabled": true,
+    "mode": "native",
+    "method": "squash"
+  },
+  "level": {
+    "confirmed": 2,
+    "confirmedBy": "example",
+    "confirmedAt": "2026-02-20"
+  },
+  "overrides": [
+    {
+      "rule": "level:3",
+      "grantedBy": "example",
+      "grantedAt": "2026-02-20",
+      "until": "2026-03-06",
+      "reason": "Fixture: a level override.",
+      "see": "docs/levels.md"
+    }
+  ]
+}

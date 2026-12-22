@@ -26,3 +26,27 @@ describe("shellResult: a check the budget cut off", () => {
     expect(notRun("y", 3)).toMatchObject({ unfinished: true });
   });
 });
+
+describe("shellResult: red without a verdict of the check", () => {
+  const ended = (change: object) =>
+    shellResult({ id: "x" }, { ...run, timedOut: false, code: 1, ...change }, 3);
+
+  it("is unjudged when it could not start, was killed or was stopped", () => {
+    for (const change of [
+      { code: null, error: "spawn /bin/sh ENOENT" },
+      { code: null, signal: "SIGKILL" },
+      { code: null, overflow: true },
+      { code: 126 },
+      { code: 127 },
+      { code: 137 },
+    ]) {
+      expect(ended(change)).toMatchObject({ status: "fail", unjudged: true });
+    }
+  });
+
+  it("is judged when it ended with a code of its own", () => {
+    for (const code of [1, 2, 125, 128, 255]) {
+      expect(ended({ code })).not.toHaveProperty("unjudged");
+    }
+  });
+});
