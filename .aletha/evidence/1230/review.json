@@ -2,8 +2,8 @@
   "schema": 1,
   "issue": 1230,
   "reviewer": "omp task Review1230",
-  "changedHash": "1c8dd91f80eaf2f4c0559bbec406e0ae029c8a97149be96622d6899ffbf71fc0",
-  "verdict": "changes-requested",
+  "changedHash": "fc764c8c7c98c563ba649dd67af05822ed449daf5bf257b0ac4bdbb096602914",
+  "verdict": "approve",
   "findings": [
     {
       "severity": "major",
@@ -109,6 +109,13 @@
       "line": 49,
       "summary": "The admitted line const NODE = process.execPath; does not say what is started, so any later spawn(NODE, …) in tty-start.ts passes the guard. Admit the spawn line that names the holder, if the bundler keeps it stable.",
       "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify/tty-client.ts",
+      "line": 104,
+      "summary": "When the terminal's shell is gone, endLeftovers kills the process group with its old PID without proof that it is still the session's: after PID reuse a leaderless group of another program (the rest of a pipeline) with that id would get SIGKILL, which verify cleanup avoids by leaving groups without their recorded leader alone. Very unlikely; record the group's members with their start times when the command ends, or name the risk in drive.md.",
+      "resolution": "wontfix: the shell's PID would have to be reused by a program that led a group of its own and ended before the rest of that group, all between the command's end and close; named under Risks and deviations in summary.md"
     }
   ]
 }

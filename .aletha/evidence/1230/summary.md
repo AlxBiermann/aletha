@@ -25,6 +25,7 @@ none
 - Beyond the ticket: `--expect-header`, `--save-secret` and `--no-redirect`, and a verify run passes on variables named `ALETHA_DB_…`, so that a skill can reach a PostgreSQL test database.
 - CI tests the PostgreSQL path with a stand-in for `psql`. The real server was tried by hand, see the comment.
 - `references/tty.md` got two sentences after the last cold run, from the review: a password typed with `send` shows in the transcript, and which close blocks a run prints.
+- `aletha drive tty close` ends the process group of a finished command by its number. Should the system have given that number to another program's group in the meantime, that group would be ended instead. This is very unlikely, and the reviewer did not block on it.
 - `aletha drive tty close` does not reach a daemon, nor a background job that an interactive shell started before it ended.
 - The public page `docs/site/cli.html` now lists the three drivers. It joined the ticket's Scope after the start, and you have uncommitted edits elsewhere in that file.
 - This PR changes files that #1198, #1199, #1226 and #1227 change too, by a few lines each.
