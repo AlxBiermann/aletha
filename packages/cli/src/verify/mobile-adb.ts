@@ -71,12 +71,12 @@ export class Device {
     this.serial = serial;
   }
 
-  /** Runs `words` in the device's shell; its bytes. A command that fails there is a refusal. */
+  /** Runs `words` in the device's shell; its bytes. `exec-out` hides a failing command. */
   bytes(...words: readonly string[]): Buffer {
     return this.#answer("exec-out", deviceCommand(words));
   }
 
-  /** As `bytes`, but the text; `exec-out` hides the exit code, which this one reads. */
+  /** As `bytes`, but the text, and a command that fails there is a refusal. */
   shell(...words: readonly string[]): string {
     return this.#answer("shell", deviceCommand(words)).toString("utf8");
   }

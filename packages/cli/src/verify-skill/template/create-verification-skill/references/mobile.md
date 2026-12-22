@@ -58,7 +58,7 @@ variable of Android. The build is no part of a run.
 | --------------------------------- | ------------------------------------------------------------------------------ |
 | `attach [device]`                 | attaches to the emulator that runs; name it when there are several             |
 | `install <apk>`                   | installs over an older one of the same id                                      |
-| `launch <id> [--clear]`           | starts the app anew; `--clear` removes its data first                          |
+| `launch <id> [--clear]`           | starts the app anew and waits for it; `--clear` removes its data first         |
 | `snapshot`                        | prints the screen: one element per line with role, name, states and ref        |
 | `tap <target>`, `wait <target>`   | taps one element; waits until one is there (10 seconds, `--timeout <s>`)       |
 | `type <text>`                     | types into the field that has the focus: tap it first                          |
@@ -82,6 +82,10 @@ variable of Android. The build is no part of a run.
   it stays a draft (step 3 of the generator).
 - `type` knows the printable characters of ASCII: Android's `input` cannot type `ü` or an emoji.
 - The colour of a text is not readable, its background is: `colour` on the screen for a dark mode.
+- After a key press or `type` Android marks the element that has the focus with a shade of its own,
+  until the next tap and in every app: a container that takes the focus, such as a `ScrollView`,
+  turns a whole white screen `#e0e0e0`. Read the colour of a smaller element then, or switch the mark
+  off in the layout (`android:defaultFocusHighlightEnabled="false"`).
 - When a system dialog is in front ("… isn't responding"), `snapshot` starts with
   `screen of android:`. On a busy machine `adb shell settings put global hide_error_dialogs 1` keeps
   them away; a person sets it on their emulator, a driver never does.

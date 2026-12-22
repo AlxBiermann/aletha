@@ -28,6 +28,8 @@ import type { AttachOptions, MobileSession } from "./mobile-session.ts";
 
 const TIMEOUT: [number, number] = [1, 600];
 const DEFAULT_TIMEOUT = "10";
+/** How long an app may take to be in front after it was started. */
+const LAUNCH_SECONDS = 10;
 const LEVELS = { error: "E", warning: "W", info: "I", debug: "D" } as const;
 
 type Timed = DriveOptions & { timeout: string };
@@ -109,6 +111,8 @@ function press({ device }: MobileSession, key: string): void {
     );
   }
   device.shell("input", "keyevent", MOBILE_KEYS[key as MobileKey]);
+  // An app that is left moves away for a while, and one started meanwhile would go with it.
+  screenNow(device);
   console.log(`ok: press ${key}`);
 }
 
@@ -146,6 +150,10 @@ function launch(session: MobileSession, app: string, clear: boolean): void {
   if (launchedAt === undefined) throw new DriveError("the device does not tell its time");
   const problem = launchProblem(device.shell("am", "start", "-S", "-W", "-n", activity));
   if (problem !== null) throw new DriveError(`cannot launch ${app}: ${problem}`);
+  // Android says so once the app has drawn, whatever is in front of it by then.
+  untilSeen(device, LAUNCH_SECONDS, (screen) =>
+    screen.packageName === id ? screen : `${id} was started, but ${screen.packageName} is in front`,
+  );
   session.keep({ app: { id, launchedAt }, refs: {} });
   console.log(`launched: ${id}${clear ? ", its data removed before" : ""}`);
 }

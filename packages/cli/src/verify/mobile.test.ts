@@ -257,6 +257,12 @@ describe("an app", () => {
     );
   });
 
+  it("that something else stays in front of is not launched", () => {
+    const { ok, refused } = device({ restless: 0, covered: true });
+    ok("attach");
+    expect(refused("launch", APP)).toContain(`${APP} was started, but android is in front`);
+  });
+
   it("is installed from a file that exists, and a refusal of the device is told", () => {
     const { ok, refused, cwd, set } = device();
     ok("attach");
@@ -291,6 +297,13 @@ describe("pictures", () => {
     expect(ok("colour", "Count: 0")).toBe("colour: #d6d7d7 (100 % of the pixels)\n");
     ok("tap", "Dark mode");
     expect(ok("colour", "Dark mode")).toBe("colour: #1a1a1a (100 % of the pixels)\n");
+  });
+
+  it("give the colour of a screen at rest only", () => {
+    const { ok, set, refused } = launched({ fading: 3 });
+    expect(ok("colour")).toContain("colour: #ffffff ");
+    set({ fading: 1000 });
+    expect(refused("colour")).toContain("the colour changes with every look");
   });
 
   it("are a video that starts at zero, one at a time", () => {

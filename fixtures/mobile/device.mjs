@@ -105,7 +105,7 @@ function start(activity) {
   }
   world.app = {
     ...world.app,
-    front: "com.example.reference",
+    front: world.covered ? "android" : "com.example.reference",
     count: 0,
     todos: [],
     typed: "",
@@ -119,7 +119,16 @@ function start(activity) {
 function pixels() {
   const raw = Buffer.alloc(16 + WIDTH * HEIGHT * 4);
   [WIDTH, HEIGHT, 1, 1].forEach((value, i) => raw.writeUInt32LE(value, 4 * i));
-  raw.fill(Buffer.from(world.app.dark ? "1a1a1aff" : "ffffffff", "hex"), 16);
+  const fading = world.fading > 0;
+  if (fading) world.fading -= 1;
+  if (fading) save();
+  raw.fill(
+    Buffer.from(
+      fading ? `${world.fading % 10}0e0e0ff` : world.app.dark ? "1a1a1aff" : "ffffffff",
+      "hex",
+    ),
+    16,
+  );
   // The counter, at 100 to 200, is a grey button.
   raw.fill(Buffer.from("d6d7d7ff", "hex"), 16 + 100 * WIDTH * 4, 16 + 200 * WIDTH * 4);
   return raw;

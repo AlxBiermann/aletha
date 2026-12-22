@@ -71,6 +71,9 @@ jobs:
             /fixtures/reference/*/mvnw
             /fixtures/reference/*/.mvn/wrapper/maven-wrapper.properties
             /fixtures/reference/*/.java-version
+            /fixtures/reference/*/*.gradle
+            /fixtures/reference/*/gradlew
+            /fixtures/reference/*/gradle/
       # Sparse checkout can hide both a symlink and a fixture missing all its project files.
       # Get the complete folder list and file modes from the index, not a filesystem glob.
       # Use the runner's isolated Python, never a module or interpreter from the checkout.
@@ -78,7 +81,7 @@ jobs:
         id: list
         shell: python3 -I {0}
         run: |
-          import json, os, re, subprocess, sys, tomllib
+          import hashlib, json, os, re, subprocess, sys, tomllib
           import xml.etree.ElementTree as ElementTree
           from pathlib import Path
 
@@ -173,6 +176,37 @@ jobs:
               if tags & {"modules", "profiles", "repositories", "pluginRepositories", "systemPath"}:
                   sys.exit(f"::error::{name}: pom.xml must not name modules, profiles, repositories or a systemPath: the fixture audit cannot follow them")
 
+          # Gradle runs the committed jar before anything is checked, so it has to be the one Gradle
+          # published for its 9.9.4 (services.gradle.org/versions). Every download has to be in
+          # verification-metadata.xml, no other file may add a build script, and the app declares no
+          # dependency: Gradle has no audit, and none of the scanners reads such a build.
+          GRADLE_WRAPPER = "621008afc4f5d59357fcf06ffa644dd5aade5e091bdc363742710445f73cdaf8"
+
+          def check_gradle(name, folder, tracked):
+              own = projects["gradle"]
+              scripts = "(.*\\.gradle(\\.kts)?|(.*/)?(gradle|local)\\.properties|(gradle|buildSrc)/.*)"
+              if any(re.fullmatch(scripts, path) and path not in own for path in tracked):
+                  sys.exit(f"::error::{name}: only build.gradle, settings.gradle and the wrapper may configure a Gradle fixture")
+              if hashlib.sha256((folder / "gradle/wrapper/gradle-wrapper.jar").read_bytes()).hexdigest() != GRADLE_WRAPPER:
+                  sys.exit(f"::error::{name}: gradle-wrapper.jar is not the one of the Gradle this workflow pins")
+              properties = (folder / "gradle/wrapper/gradle-wrapper.properties").read_text(encoding="utf-8")
+              if len(re.findall(r"^distributionSha256Sum=[0-9a-f]{64}$", properties, re.M)) != 1:
+                  sys.exit(f"::error::{name}: gradle-wrapper.properties must pin the distribution with one distributionSha256Sum")
+              if not re.fullmatch(r"[0-9]+(\.[0-9]+){0,2}\n?", (folder / ".java-version").read_text(encoding="utf-8")):
+                  sys.exit(f"::error::{name}: .java-version must hold one JDK version")
+              try:
+                  root = ElementTree.parse(folder / "gradle/verification-metadata.xml").getroot()
+              except ElementTree.ParseError:
+                  sys.exit(f"::error::{name}: verification-metadata.xml is not XML")
+              elements = [(str(e.tag).rpartition("}")[2], (e.text or "").strip()) for e in root.iter()]
+              tags = {tag for tag, _ in elements}
+              if ("verify-metadata", "true") not in elements or tags & {"trusted-artifacts", "trusted-keys", "ignored-keys"}:
+                  sys.exit(f"::error::{name}: verification-metadata.xml must check every download and trust none without a checksum")
+              if re.search(r"\b(dependencies|apply)\b", (folder / "build.gradle").read_text(encoding="utf-8")):
+                  sys.exit(f"::error::{name}: build.gradle must not declare dependencies or apply scripts: the fixture audit cannot follow them")
+
+          # A file two stacks have in common does not say which one it is.
+          SHARED = {".java-version"}
           projects = {
               "pnpm": {"package.json", "pnpm-workspace.yaml", "pnpm-lock.yaml"},
               "uv": {"pyproject.toml", "uv.lock"},
@@ -180,6 +214,15 @@ jobs:
               "go": {"go.mod", "go.sum"},
               "composer": {"composer.json", "composer.lock", ".php-version"},
               "maven": {"pom.xml", "mvnw", ".mvn/wrapper/maven-wrapper.properties", ".java-version"},
+              "gradle": {
+                  "build.gradle",
+                  "settings.gradle",
+                  "gradlew",
+                  "gradle/verification-metadata.xml",
+                  "gradle/wrapper/gradle-wrapper.jar",
+                  "gradle/wrapper/gradle-wrapper.properties",
+                  ".java-version",
+              },
           }
           fixtures = []
           for name in sorted(folders):
@@ -188,7 +231,7 @@ jobs:
               folder = Path("fixtures/reference", name)
               tracked = folders[name]
               files = {path.partition("/")[0] for path in tracked}
-              tools = [tool for tool, required in projects.items() if required & files]
+              tools = [tool for tool, required in projects.items() if (required - SHARED) & files]
               if len(tools) != 1 or not all(f in tracked and (folder / f).is_file() for f in projects[tools[0]]):
                   sys.exit(f"::error::{name} needs exactly one complete fixture project")
               if tools[0] == "cargo":
@@ -211,6 +254,8 @@ jobs:
                       sys.exit(f"::error::{name}: a committed vendor/ would replace the locked packages")
               if tools[0] == "maven":
                   check_maven(name, folder, tracked)
+              if tools[0] == "gradle":
+                  check_gradle(name, folder, tracked)
               fixtures.append({"fixture": name, "tool": tools[0]})
 
           result = json.dumps(fixtures)
@@ -276,8 +321,9 @@ jobs:
           coverage: none
           github-token: ""
       # The JDK of the fixture's .java-version (discover checked it). No `cache` input, so no cache.
+      # A Gradle fixture is an Android app: its SDK is the one of the runner image.
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        if: matrix.tool == 'maven'
+        if: matrix.tool == 'maven' || matrix.tool == 'gradle'
         with:
           distribution: temurin
           java-version-file: fixtures/reference/${{ matrix.fixture }}/.java-version
@@ -385,6 +431,19 @@ jobs:
             fi
             ./mvnw -B package -DskipTests
             smoke=(node smoke.mjs)
+          elif [[ "$TOOL" == gradle ]]; then
+            cd "fixtures/reference/$FIXTURE"
+            # Gradle's home (its distribution and every download) starts empty, outside the checkout.
+            # Gradle refuses a download that is not in gradle/verification-metadata.xml.
+            tmp=$(mktemp -d "$RUNNER_TEMP/gradle.XXXXXXXX")
+            export GRADLE_USER_HOME="$tmp/home"
+            version=$(tr -d '\n' < .java-version)
+            if [[ "$(java -version 2>&1 | head -n 1)" != *" version \"$version"[.\"]* ]]; then
+              echo "::error::java is not the $version that .java-version of $FIXTURE names"
+              exit 1
+            fi
+            ./gradlew --no-daemon --console=plain assembleDebug
+            smoke=(node smoke.mjs)
           else
             smoke=(xvfb-run -a pnpm --dir "fixtures/reference/$FIXTURE" run smoke)
           fi
@@ -445,6 +504,10 @@ jobs:
             uv) (cd "$root" && "${bare[@]}" uv sync --frozen --no-install-workspace --no-build) ;;
             go) (cd "$root" && "${bare[@]}" go mod download) ;;
             cargo) (cd "$root" && "${bare[@]}" cargo build --locked) ;;
+            gradle)
+              echo "::notice::$skill was checked by verify lint but not driven: this job has no Android emulator"
+              exit 0
+              ;;
             *)
               echo "::notice::$skill was checked by verify lint but not driven: this step has no install for $TOOL"
               exit 0
@@ -726,6 +789,15 @@ jobs:
               sys.exit(1)
           print(f"fixture {fixture}: OSV-Scanner found no vulnerability in {len(resolved)} packages")
           EOF
+      # Gradle has no audit of its own. discover refused an app that declares a dependency, so what
+      # ships is the platform's; the Android plugin and its tools are not covered, as Maven's are not.
+      - name: Gradle audit
+        if: matrix.tool == 'gradle'
+        shell: bash
+        env:
+          FIXTURE: ${{ matrix.fixture }}
+        run: |
+          echo "::notice::fixture $FIXTURE: the app has no dependency to audit; the Android Gradle plugin is not covered"
       # Fail closed, and tell a finding from no report: red with the severity counts when pnpm
       # exits non-zero after its `Severity:` line (its table above names package, advisory and
       # GHSA link); red without a finding when it exits non-zero without one (registry or audit

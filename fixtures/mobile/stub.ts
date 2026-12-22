@@ -23,8 +23,12 @@ export interface World {
   installs: boolean;
   /** Whether the image has the encoder a video needs. */
   encoder: boolean;
+  /** Whether a dialog of the system comes in front of every app. */
+  covered: boolean;
   /** How many looks at the screen fail because something on it moves. */
   restless: number;
+  /** How many pictures of the screen still show a window that fades in, each in another colour. */
+  fading: number;
   app: {
     front: string;
     count: number;
@@ -45,7 +49,9 @@ const EMULATOR: World = {
   },
   installs: true,
   encoder: true,
+  covered: false,
   restless: 0,
+  fading: 0,
   app: {
     front: "com.android.launcher3",
     count: 0,

@@ -40,7 +40,9 @@ export function checkDevice() {
     .find(({ status }) => status === 0);
   const problems = [];
   if (listed === undefined) problems.push("adb is not on the PATH and not in ANDROID_HOME");
-  else if (!/^emulator-\d+\tdevice$/m.test(listed.stdout)) problems.push("no emulator runs");
+  else if (!/^emulator-\d+\tdevice$/m.test(listed.stdout)) {
+    problems.push("adb lists no running emulator");
+  }
   if (!ANDROID_HOME || !existsSync(join(ANDROID_HOME, "platforms/android-36"))) {
     problems.push("ANDROID_HOME names no SDK with platforms;android-36 and build-tools;36.0.0");
   }

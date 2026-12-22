@@ -47,12 +47,26 @@ export function screenshot(session: MobileSession, name: string | undefined): vo
   console.log(`artifact: screenshot ${session.shown(file)}`);
 }
 
-/** Prints the most frequent colour inside `element`, or of the whole screen. */
-export function colour(session: MobileSession, element: MobileElement | null): void {
-  const raw = session.device.bytes("screencap");
-  const found = dominantColour(raw, element?.bounds ?? null);
-  if (found === null) throw new DriveError("the device gave no picture of its screen");
-  console.log(`colour: ${found.colour} (${String(Math.round(found.share * 100))} % of the pixels)`);
+/** Looks at the screen for its colour at most this often while one fades into another. */
+const LOOKS_MAX = 10;
+
+/**
+ * Prints the most frequent colour inside `element`, or of the whole screen, once two pictures in a
+ * row agree: a window that opens fades in, which the accessibility tree does not show.
+ */
+export function colour({ device }: MobileSession, element: MobileElement | null): void {
+  let before = "";
+  for (let looks = 0; looks < LOOKS_MAX; looks += 1) {
+    const found = dominantColour(device.bytes("screencap"), element?.bounds ?? null);
+    if (found === null) throw new DriveError("the device gave no picture of its screen");
+    if (found.colour === before) {
+      const share = String(Math.round(found.share * 100));
+      console.log(`colour: ${found.colour} (${share} % of the pixels)`);
+      return;
+    }
+    before = found.colour;
+  }
+  throw new DriveError("the colour changes with every look: something on the screen keeps moving");
 }
 
 /** The size of the video: the screen's, with a longer side the encoder takes; both sides even. */
