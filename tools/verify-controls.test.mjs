@@ -204,7 +204,7 @@ describe("counterexample verdicts", () => {
 
   it("a fault without a step is no detection, also against a record without one", async () => {
     await command(["--capture"]);
-    const { step: _, ...stepless } = FAULT;
+    const stepless = Object.fromEntries(Object.entries(FAULT).filter(([key]) => key !== "step"));
     writeFaults(stepless);
     await command([]);
     expect(output()).toContain("probe alert: inconclusive");

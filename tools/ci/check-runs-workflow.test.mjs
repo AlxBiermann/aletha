@@ -148,7 +148,8 @@ function cacheProblems(workflow) {
     for (const step of job.steps ?? []) {
       const action = String(step.uses ?? "");
       const automatic =
-        action.startsWith("actions/setup-node@") && step.with?.["package-manager-cache"] !== "false";
+        action.startsWith("actions/setup-node@") &&
+        step.with?.["package-manager-cache"] !== "false";
       if (action.startsWith("actions/cache") || step.with?.cache !== undefined || automatic) {
         problems.push(`${id} restores a cache in ${JSON.stringify(step.name ?? action)}`);
       }
