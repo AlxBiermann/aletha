@@ -1,10 +1,13 @@
+import { once } from "node:events";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { connect, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { initScratchGit } from "../../fixtures/git/scratch.ts";
 import { main } from "./agent-session.mjs";
-import { classify, observe } from "./doctor.mjs";
+import { classify, observe, probeEgress } from "./doctor.mjs";
+import { egressProxy } from "./egress-proxy.mjs";
 
 // Not token-shaped beyond the prefix on purpose: gate:secrets scans this file too.
 const OWNER_TOKEN = "gho_owner-stand-in";
@@ -31,6 +34,7 @@ function observed(over = {}, owner = {}) {
     app: { kind: "none" },
     commonDirInside: true,
     tokenVars: [],
+    egress: "restricted",
     ...over,
     owner: { ...NONE, ...owner },
   };
@@ -203,11 +207,74 @@ describe("doctor observe", () => {
       stdout,
       stderr: stdout,
       observe: () => observed({ claimed: "isolated" }),
+      probeEgress: async () => "open",
     };
     expect(await main(["doctor"], io)).toBe(1);
     const lines = chunks.join("").trim().split("\n");
     expect(lines.at(-2)).toMatch(/^doctor: claimed tier isolated does not hold: /);
     expect(lines.at(-1)).toBe("doctor: tier none; owner-capable credential reachable: no");
+    expect(lines).toContain("doctor: egress: open (this session reaches hosts of its own choice)");
     expect(await main(["doctor", "--now"], { ...io, stderr: { write: () => {} } })).toBe(2);
   });
+});
+
+describe("doctor egress", () => {
+  const servers = [];
+  afterEach(() => {
+    for (const server of servers.splice(0)) server.close();
+  });
+
+  /** `server` listening on a free loopback port, as `{ host, port }`. */
+  async function listening(server) {
+    servers.push(server);
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    return { host: "127.0.0.1", port: server.address().port };
+  }
+
+  /** A loopback port nothing listens on. */
+  async function closed() {
+    const server = createServer();
+    const target = await listening(server);
+    server.close();
+    await once(server, "close");
+    return target;
+  }
+
+  const proxied = ({ host, port }) => ({ HTTPS_PROXY: `http://${host}:${port}` });
+  const proxy = (allowed) =>
+    egressProxy({
+      allowed,
+      log: () => {},
+      dial: () => connect({ host: "127.0.0.1", port: servers[0].address().port }),
+    });
+
+  it("egress: restricted when no direct connection works and the session's proxy refuses", async () => {
+    const env = proxied(await listening(proxy(["github.com"])));
+    expect(await probeEgress({ env, direct: await closed() })).toBe("restricted");
+  });
+
+  it("egress: open when a direct connection works, or the proxy tunnels to a host on no list", async () => {
+    const direct = await listening(createServer());
+    const refusing = proxied(await listening(proxy(["github.com"])));
+    expect(await probeEgress({ env: refusing, direct })).toBe("open");
+    const tunnelling = proxied(await listening(proxy(["example.com"])));
+    expect(await probeEgress({ env: tunnelling, direct: await closed() })).toBe("open");
+  });
+
+  it("egress: unknown when offline without a proxy, or with one that does not answer", async () => {
+    const direct = await closed();
+    expect(await probeEgress({ env: {}, direct })).toBe("unknown");
+    expect(await probeEgress({ env: proxied(await closed()), direct })).toBe("unknown");
+  });
+
+  it.each(["restricted", "open", "unknown"])(
+    "egress: %s is one line of the report and changes no tier",
+    (egress) => {
+      const verdict = classify(observed({ ...ISOLATED, egress }));
+      expect(verdict).toMatchObject({ tier: "isolated", code: 0 });
+      const lines = verdict.lines.filter((line) => line.startsWith("doctor: egress: "));
+      expect(lines).toEqual([expect.stringMatching(`^doctor: egress: ${egress} \\(`)]);
+    },
+  );
 });

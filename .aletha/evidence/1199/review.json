@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 1199,
+  "reviewer": "omp task Review1199",
+  "changedHash": "975a760ee15a734d6fed02c65b3f399d4c353ce83bc7fb32ce24793e0abc6d70",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "tools/identity/container.mjs",
+      "line": 252,
+      "summary": "Host isolation fails open on Docker Engine before 28: 26.1.4 accepts the unknown gateway_mode_ipv4=isolated option (exit 0), the network keeps its gateway and a container on it reached a service of the Docker host, while startEgress reports no failure and the doctor does not probe that path; refuse a server major below 28 or an unreadable version in ensureImage, before anything is built or minted, with a rejecting test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket/skip-ci.mjs",
+      "line": 9,
+      "summary": "The patterns here and in packages/core/src/task-pr.ts:148 accept only spaces and tabs, so [skip<newline>ci] and the folded trailer skip-checks:<newline> true pass unchanged and are not refused in HEAD's message; use \\s+ and \\s* in both and add both forms as cases.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/catch-up.mjs",
+      "line": 168,
+      "summary": "Edited doc comments were not wrapped again (also tools/ticket/commands/ship.mjs:139); wrap them at the width of the rest.",
+      "resolution": "fixed"
+    }
+  ]
+}

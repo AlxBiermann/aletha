@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import {
   ALL,
   CARGO,
+  DRIVE_STEPS,
   JS,
   LISTED,
   PYTHON,
@@ -232,18 +233,21 @@ describe("Cargo jobs", () => {
       "Install",
       "Allow unprivileged user namespaces",
       "Smoke",
+      DRIVE_STEPS[1],
     ]);
     expect(stepsFor("fixtures", "uv").map(label)).toEqual([
       "actions/checkout",
       "astral-sh/setup-uv",
       "actions/setup-node",
       "Smoke",
+      ...DRIVE_STEPS,
     ]);
     expect(stepsFor("fixtures", "cargo").map(label)).toEqual([
       "actions/checkout",
       "actions-rust-lang/setup-rust-toolchain",
       "actions/setup-node",
       "Smoke",
+      ...DRIVE_STEPS,
     ]);
     expect(stepsFor("audit", "pnpm").map(label)).toEqual([
       "actions/checkout",

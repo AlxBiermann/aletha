@@ -172,6 +172,22 @@ function staleDecision({ view, pr, updates, catchUp }) {
 }
 
 /**
+ * The decision on an open PR whose exact tree main already holds: wait, and after the deadline
+ * refuse without touching the PR (`keepArmed`). Another ship would merge main, record new proofs and
+ * publish them as a change of their own, so the operator looks at GitHub first.
+ */
+function landedDecision({ elapsedMs, pr }) {
+  if (elapsedMs <= MERGE_TIMEOUT_MS) return { action: "wait" };
+  return {
+    ...refuse(
+      `main already holds the exact tree of PR #${pr}, but GitHub still shows it open after ${MERGE_TIMEOUT_MS / MINUTE_MS} min`,
+      `do not ship again yet: check PR #${pr} and the newest commits of main on GitHub first; when main has its squash commit, the change landed and only GitHub's record of the merge is missing. Auto-merge stays armed and the ticket In review`,
+    ),
+    keepArmed: true,
+  };
+}
+
+/**
  * What `ship` does while it waits for an armed PR to merge. `view`: `gh pr view --json
  * state,mergeStateStatus,reviewDecision`; `elapsedMs`: time since the checks of the current head
  * went green; `pr`, `repo` name it in messages; `updates`: catch-ups this `ship` made; `catchUp`:
@@ -179,12 +195,17 @@ function staleDecision({ view, pr, updates, catchUp }) {
  * `{ action: "wait" }`, `{ action: "update" }` or `{ action: "refuse", cause, next, keepArmed? }`.
  * A review still required after `REVIEW_GRACE_MS` means the approval that native auto-merge waits
  * for will not come: the `protected-paths` run did not give it, or GitHub does not count it.
+ * `landed`: main already holds the exact tree of the watched head (#1119), which says that GitHub
+ * lags behind its own merge: only `MERGED` ends the wait well, and nothing else but the deadline
+ * ends it (`landedDecision`).
  */
-export function mergeWaitDecision({ view, elapsedMs, pr, repo, updates = 0, catchUp = false }) {
+export function mergeWaitDecision(input) {
+  const { view, elapsedMs, pr, repo, updates = 0, catchUp = false, landed } = input;
   if (view.state === "MERGED") return { action: "merged" };
   if (view.state === "CLOSED") {
     return refuse(`PR #${pr} was closed without merging`, "reopen it, then ship again");
   }
+  if (landed) return landedDecision({ elapsedMs, pr });
   if (elapsedMs > MERGE_TIMEOUT_MS) {
     // Before a catch-up too: a PR that GitHub keeps reporting behind while main is already in
     // its head (`catchUpDecision` waits) ends here.

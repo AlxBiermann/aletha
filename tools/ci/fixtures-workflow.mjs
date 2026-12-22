@@ -33,6 +33,8 @@ export function stepsFor(id, tool) {
   );
 }
 
+/** The labels of the steps that drive a fixture's generated skill, the last ones of the job. */
+export const DRIVE_STEPS = ["pnpm/action-setup", "Generated verify skill"];
 export const step = (id, name) => workflow.jobs[id].steps.find((s) => s.name === name);
 export const label = (s) => s.name ?? s.uses.split("@")[0];
 
@@ -143,6 +145,7 @@ export function runFixtureStep({ fixture, files, variables }, script, setup, env
   const workspace = join(root, "workspace");
   const runnerTemp = join(root, "runner");
   const bin = join(root, "bin");
+  mkdirSync(workspace);
   write(workspace, files);
   mkdirSync(runnerTemp);
   mkdirSync(bin);

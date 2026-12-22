@@ -1,0 +1,179 @@
+{
+  "schema": 1,
+  "issue": 1199,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "An identical squash on main makes ship wait for MERGED, and a PR that stays open ends at the deadline",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/catch-up.test.mjs -t \"identical squash tree\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +([2-9]|[1-9][0-9]+) passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1199/P1.txt",
+      "sourceHash": "935379b2833794985702963cb8b32ab524c13899c7fb72c73349ce1b0cd0d110",
+      "changeHash": "975a760ee15a734d6fed02c65b3f399d4c353ce83bc7fb32ce24793e0abc6d70"
+    },
+    {
+      "id": "P2",
+      "claim": "Catch-up, wait, plan and PR body keep their rules and name the owner's command",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/catch-up.test.mjs tools/ticket/wait.test.mjs tools/ticket/plan.test.mjs tools/ticket/summary.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Test Files +4 passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1199/P2.txt",
+      "sourceHash": "935379b2833794985702963cb8b32ab524c13899c7fb72c73349ce1b0cd0d110",
+      "changeHash": "975a760ee15a734d6fed02c65b3f399d4c353ce83bc7fb32ce24793e0abc6d70"
+    },
+    {
+      "id": "P3",
+      "claim": "humanMergeHint prints the owner's approve-and-squash command",
+      "command": "node --input-type=module -e 'import { humanMergeHint } from \"./tools/ticket/plan.mjs\"; console.log(humanMergeHint(\"REVIEW_REQUIRED\", \"AlxBiermann\", \"aletha-ai-workflow-agent[bot]\", { pr: 600, repo: \"AlxBiermann/aletha\" }))'",
+      "expectExit": 0,
+      "expectOutput": "gh pr review 600 -R AlxBiermann/aletha --approve && gh pr merge 600 -R AlxBiermann/aletha --squash",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1199/P3.txt",
+      "sourceHash": "935379b2833794985702963cb8b32ab524c13899c7fb72c73349ce1b0cd0d110",
+      "changeHash": "975a760ee15a734d6fed02c65b3f399d4c353ce83bc7fb32ce24793e0abc6d70"
+    },
+    {
+      "id": "P4",
+      "claim": "The real test row shows the failed assertion within 40 lines after a passing test's long report",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/gate/checks/test-workers.test.mjs --reporter=verbose",
+      "expectExit": 0,
+      "expectOutput": "failure excerpt[\\s\\S]*Test Files +1 passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1199/P4.txt",
+      "sourceHash": "935379b2833794985702963cb8b32ab524c13899c7fb72c73349ce1b0cd0d110",
+      "changeHash": "975a760ee15a734d6fed02c65b3f399d4c353ce83bc7fb32ce24793e0abc6d70"
+    },
+    {
+      "id": "P5",
+      "claim": "A focused replay still prints its aggregate and its limitation",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/screen-replay.test.ts --reporter=verbose -t \"frozen screening replay\"",
+      "expectExit": 0,
+      "expectOutput": "screening replay: reviews=[0-9]+ lines=[1-9][0-9]*[\\s\\S]*clear-no misses=[0-9]+[\\s\\S]*not measured[\\s\\S]*Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1199/P5.txt",
+      "sourceHash": "935379b2833794985702963cb8b32ab524c13899c7fb72c73349ce1b0cd0d110",
+      "changeHash": "975a760ee15a734d6fed02c65b3f399d4c353ce83bc7fb32ce24793e0abc6d70"
+    },
+    {
+      "id": "P6",
+      "claim": "A text-only edit runs no job, a changed base every required one, and main-red counts bot-filed issues",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ci/workflows.test.mjs tools/ci/check-runs-workflow.test.mjs -t \"text-only edit|bot-filed main-red\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +([5-9]|[1-9][0-9]+) passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1199/P6.txt",
+      "sourceHash": "935379b2833794985702963cb8b32ab524c13899c7fb72c73349ce1b0cd0d110",
+      "changeHash": "975a760ee15a734d6fed02c65b3f399d4c353ce83bc7fb32ce24793e0abc6d70"
+    },
+    {
+      "id": "P7",
+      "claim": "The other rules of the gate workflow hold",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ci/workflows.test.mjs tools/ci/check-runs-workflow.test.mjs tools/ci/evidence-workflow.test.mjs tools/ci/workflow-judge.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Test Files +4 passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1199/P7.txt",
+      "sourceHash": "935379b2833794985702963cb8b32ab524c13899c7fb72c73349ce1b0cd0d110",
+      "changeHash": "975a760ee15a734d6fed02c65b3f399d4c353ce83bc7fb32ce24793e0abc6d70"
+    },
+    {
+      "id": "P8",
+      "claim": "The stale wording is gone and edited still starts the workflow",
+      "command": "! grep -q 'Advisory until the owner makes it required' .github/workflows/gate.yml && grep -Eq '^    types: \\[opened, synchronize, reopened, edited\\]$' .github/workflows/gate.yml",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1199/P8.txt",
+      "sourceHash": "935379b2833794985702963cb8b32ab524c13899c7fb72c73349ce1b0cd0d110",
+      "changeHash": "975a760ee15a734d6fed02c65b3f399d4c353ce83bc7fb32ce24793e0abc6d70"
+    },
+    {
+      "id": "P9",
+      "claim": "The isolated session has only the internal network and the proxy, and the doctor reports the egress",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/identity/container.test.mjs tools/identity/doctor.test.mjs -t \"egress\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +([3-9]|[1-9][0-9]+) passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1199/P9.txt",
+      "sourceHash": "935379b2833794985702963cb8b32ab524c13899c7fb72c73349ce1b0cd0d110",
+      "changeHash": "975a760ee15a734d6fed02c65b3f399d4c353ce83bc7fb32ce24793e0abc6d70"
+    },
+    {
+      "id": "P10",
+      "claim": "The proxy tunnels to listed hosts only",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/identity/egress-proxy.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +([6-9]|[1-9][0-9]+) passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1199/P10.txt",
+      "sourceHash": "935379b2833794985702963cb8b32ab524c13899c7fb72c73349ce1b0cd0d110",
+      "changeHash": "975a760ee15a734d6fed02c65b3f399d4c353ce83bc7fb32ce24793e0abc6d70"
+    },
+    {
+      "id": "P11",
+      "claim": "The fixtures step drives verified features, names what it does not drive and fails closed",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ci/fixtures-verify.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +([7-9]|[1-9][0-9]+) passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1199/P11.txt",
+      "sourceHash": "935379b2833794985702963cb8b32ab524c13899c7fb72c73349ce1b0cd0d110",
+      "changeHash": "975a760ee15a734d6fed02c65b3f399d4c353ce83bc7fb32ce24793e0abc6d70"
+    },
+    {
+      "id": "P12",
+      "claim": "The Cargo and Go fixture routes keep their steps",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ci/fixtures-cargo.test.mjs tools/ci/fixtures-go.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Test Files +2 passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1199/P12.txt",
+      "sourceHash": "935379b2833794985702963cb8b32ab524c13899c7fb72c73349ce1b0cd0d110",
+      "changeHash": "975a760ee15a734d6fed02c65b3f399d4c353ce83bc7fb32ce24793e0abc6d70"
+    },
+    {
+      "id": "P13",
+      "claim": "Both path filters cover the generated skills, the runner and the web driver",
+      "command": "for p in 'fixtures/verify-generated/\\*\\*' 'packages/cli/src/verify-skill/\\*\\*' 'packages/cli/src/verify/\\*\\*'; do test \"$(grep -c \"\\\"$p\\\"\" .github/workflows/fixtures.yml)\" -eq 2 || { echo \"path filter: $p\"; exit 1; }; done",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1199/P13.txt",
+      "sourceHash": "935379b2833794985702963cb8b32ab524c13899c7fb72c73349ce1b0cd0d110",
+      "changeHash": "975a760ee15a734d6fed02c65b3f399d4c353ce83bc7fb32ce24793e0abc6d70"
+    },
+    {
+      "id": "P14",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1199/P14.txt",
+      "sourceHash": "935379b2833794985702963cb8b32ab524c13899c7fb72c73349ce1b0cd0d110",
+      "changeHash": "975a760ee15a734d6fed02c65b3f399d4c353ce83bc7fb32ce24793e0abc6d70"
+    },
+    {
+      "id": "P15",
+      "claim": "Every skip instruction is inert in PR title and body and refused in HEAD's message",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/skip-ci.test.mjs packages/core/src/task-pr.test.ts -t \"skip instruction\"",
+      "expectExit": 0,
+      "expectOutput": "Test Files +2 passed[\\s\\S]*Tests +(2[2-9]|[3-9][0-9]) passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1199/P15.txt",
+      "sourceHash": "935379b2833794985702963cb8b32ab524c13899c7fb72c73349ce1b0cd0d110",
+      "changeHash": "975a760ee15a734d6fed02c65b3f399d4c353ce83bc7fb32ce24793e0abc6d70"
+    },
+    {
+      "id": "P16",
+      "claim": "The image takes gh from a pinned release with a checksum per architecture, and an engine before 28 is refused",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/identity/container.test.mjs -t \"pinned release|refuses Docker Engine\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +5 passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1199/P16.txt",
+      "sourceHash": "935379b2833794985702963cb8b32ab524c13899c7fb72c73349ce1b0cd0d110",
+      "changeHash": "975a760ee15a734d6fed02c65b3f399d4c353ce83bc7fb32ce24793e0abc6d70"
+    }
+  ]
+}

@@ -2,18 +2,25 @@ name: fixtures
 
 # Reference fixtures (docs/architecture/reference-fixtures.md): every folder
 # fixtures/reference/<name>/ installs from its own lockfile, builds and starts on a clean runner
-# (job `fixtures`), and its dependencies are checked for vulnerabilities (job `audit`).
+# (job `fixtures`), its generated verify skill still drives it (same job, #375), and its
+# dependencies are checked for vulnerabilities (job `audit`).
 # Advisory, not a required check: the path filter means it never reports on a PR that does not
 # touch a fixture or this file, and a required check that never reports blocks the merge.
 on:
   pull_request:
     paths:
       - "fixtures/reference/**"
+      - "fixtures/verify-generated/**"
+      - "packages/cli/src/verify-skill/**"
+      - "packages/cli/src/verify/**"
       - ".github/workflows/fixtures.yml"
   push:
     branches: [main]
     paths:
       - "fixtures/reference/**"
+      - "fixtures/verify-generated/**"
+      - "packages/cli/src/verify-skill/**"
+      - "packages/cli/src/verify/**"
       - ".github/workflows/fixtures.yml"
   # Weekly (both jobs) and by hand, to catch drift of the runner image (ubuntu-latest moves to new
   # Ubuntu releases); the audits also on the other six days, for advisories published while no
@@ -386,6 +393,78 @@ jobs:
             echo "::error::the smoke of $FIXTURE did not end with 'smoke ok: $FIXTURE'"
             exit 1
           fi
+      # The committed generated skill of the fixture (fixtures/verify-generated/, #375), against the
+      # app the steps above installed and built: PR code like the smoke, so again no secret, no
+      # cache and no token. pnpm for the root workspace, whose CLI and browser drive the skill.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: matrix.tool != 'pnpm'
+      # Fail closed: green only when `verify lint` and every drive end with their own `ok` line.
+      # One feature at a time: Vite's preview locks the checkout. A drive keeps HOME and PATH and
+      # drops what the smoke set, such as the temp folders of its caches, so a stack that installs
+      # there is installed again for the drive, in the environment a drive has.
+      - name: Generated verify skill
+        shell: bash
+        env:
+          FIXTURE: ${{ matrix.fixture }}
+          TOOL: ${{ matrix.tool }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          skills=("fixtures/verify-generated/$FIXTURE"/verify-*/)
+          if [[ ${#skills[@]} == 0 ]]; then
+            echo "::notice::$FIXTURE has no generated verify skill: nothing to drive"
+            exit 0
+          fi
+          if [[ ${#skills[@]} != 1 ]]; then
+            echo "::error::$FIXTURE has ${#skills[@]} generated verify skills, not one: ${skills[*]}"
+            exit 1
+          fi
+          skill=${skills[0]%/}
+          root="fixtures/reference/$FIXTURE"
+          verify=(node packages/cli/src/bin.ts verify)
+          # check <last line, extended regex> <verify arguments…>
+          check() {
+            local line=$1
+            shift
+            "${verify[@]}" "$@" 2>&1 < /dev/null | tee "$RUNNER_TEMP/verify.txt"
+            if ! tail -n 1 "$RUNNER_TEMP/verify.txt" | grep -aExq "$line"; then
+              echo "::error::$FIXTURE: verify $1 $2 exited 0 but its last line is not '$line'"
+              exit 1
+            fi
+          }
+          pnpm install --frozen-lockfile --ignore-scripts
+          check 'verify lint ok: verify-.+' lint "$skill"
+          features=$("${verify[@]}" list --skill "$skill")
+          if [[ -z "$features" ]]; then
+            echo "::error::$skill lists no feature"
+            exit 1
+          fi
+          bare=(env -i "HOME=$HOME" "PATH=$PATH")
+          case "$TOOL" in
+            pnpm | composer | maven) ;; # installed or built in the fixture's folder above
+            uv) (cd "$root" && "${bare[@]}" uv sync --frozen --no-install-workspace --no-build) ;;
+            go) (cd "$root" && "${bare[@]}" go mod download) ;;
+            cargo) (cd "$root" && "${bare[@]}" cargo build --locked) ;;
+            *)
+              echo "::notice::$skill was checked by verify lint but not driven: this step has no install for $TOOL"
+              exit 0
+              ;;
+          esac
+          verified=$(awk -F '\t' '$2 == "verified" { print $1 }' <<< "$features")
+          awk -F '\t' -v skill="$skill" '$2 != "verified" { print "::notice::" skill ": " $1 " is a " $2 ", not driven" }' <<< "$features"
+          # #1250: a screenshot of a hidden Electron window times out on Linux, and each drive takes one.
+          if [[ "$FIXTURE" == electron ]]; then
+            echo "::notice::$skill was checked by verify lint and the doctor but not driven: #1250"
+            verified=""
+          fi
+          if [[ -z "$verified" ]]; then
+            check 'verify doctor ok: verify-.+' doctor --skill "$skill" --root "$root"
+            exit 0
+          fi
+          pnpm exec playwright install --with-deps --only-shell chromium
+          for feature in $verified; do
+            check "verify drive $feature: ok" drive "$feature" --skill "$skill" --root "$root"
+          done
 
   # Audit each fixture's own dependencies. Not part of main-red:
   # a fixture is never shipped, and its advisory should not stop the board.

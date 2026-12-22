@@ -16,7 +16,7 @@ import {
   shipProtectedHits,
   shipRunsGate,
 } from "./plan.mjs";
-import { ownerTodos } from "./summary.mjs";
+import { MERGE_TODOS, ownerTodos } from "./summary.mjs";
 import { checksState, watchVerdict } from "./wait.mjs";
 
 const OWNER = "AlxBiermann";
@@ -189,6 +189,22 @@ describe("ship plan", () => {
       const plan = shipPlan({ ...green, author, ruleset: fine });
       expect(plan).toMatchObject({ path: "merge", arm: true, reason: null });
     }
+  });
+
+  it("the owner's to-do names his command once the PR has a number, on the path he can take", () => {
+    const target = { pr: 600, repo: "o/r" };
+    const plan = shipPlan({ ...green, hits: [hit], author: OWNED });
+    const first = (input) =>
+      ownerTodos({ plan, hits: [hit], codeOwner: OWNER, afterMerge: [], ...input })[0];
+    expect(first({ opener: APP.login, target })).toBe(
+      `${MERGE_TODOS.approve} Or in a terminal, once the branch is up to date and the checks are green: \`gh pr review 600 -R o/r --approve && gh pr merge 600 -R o/r --squash\`.`,
+    );
+    expect(first({ opener: OWNER, target })).toBe(
+      `${MERGE_TODOS.bypass} Or in a terminal: \`gh pr merge 600 -R o/r --squash --admin\`.`,
+    );
+    expect(first({ opener: APP.login })).toBe(MERGE_TODOS.approve);
+    const auto = shipPlan({ ...green, author: OWNED, ruleset: fine });
+    expect(first({ plan: auto, hits: [], opener: APP.login, target })).toBe(MERGE_TODOS.auto);
   });
 
   describe("ticket author", () => {
