@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { authorKind } from "./correction-github-api.ts";
+import { authorKind } from "./github-actor.ts";
 import {
   CORRECTION_PULLS_QUERY,
   CORRECTION_REVIEWS_QUERY,

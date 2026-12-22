@@ -9,14 +9,23 @@ import smallSample from "../../../fixtures/level/json/small-sample.json" with { 
 import {
   REPO_SIGNALS,
   SIGNAL_LIMITS,
+  effectiveLevel,
   evaluateLevels,
   levelJson,
   levelJsonSchema,
   levelTable,
   levelText,
   parseLevelTable,
+  withRequiredChecks,
 } from "./index.ts";
-import type { LevelEvaluation, LevelSignals, RepoSignal, SummaryRow } from "./index.ts";
+import type {
+  LevelEvaluation,
+  LevelPolicy,
+  LevelSignals,
+  RepoSignal,
+  RequiredChecks,
+  SummaryRow,
+} from "./index.ts";
 
 /** This repository's row of 2026-11-25 at `06c3696` without a snapshot; `extra` overrides. */
 function row(extra: Partial<SummaryRow> = {}): SummaryRow {
@@ -47,6 +56,11 @@ function row(extra: Partial<SummaryRow> = {}): SummaryRow {
     break_rate: null,
     red_rounds_per_change: null,
     baseline_violations: null,
+    trust_changes: null,
+    trust_sample: null,
+    trust_rate: null,
+    classes_enforced: null,
+    enforce_days_p50: null,
     ...extra,
   };
 }
@@ -106,6 +120,11 @@ function criterion(reads: string, op: string, threshold: number) {
 const allMet = row({ ci_runs: 40, flake_rate: 0.0199, revert_rate: 0.02, ci_minutes: 100 });
 const TWO = signals({ "verified-features": 2 });
 
+/** The text of `evaluation` on its row's day under `policy`. */
+function textOf(evaluation: LevelEvaluation, summary: SummaryRow, policy: LevelPolicy = null) {
+  return levelText(evaluation, summary, effectiveLevel({ evaluation, policy, on: summary.date }));
+}
+
 /** `<id> <status> <value>` of the criterion `id`. */
 function judged(evaluation: LevelEvaluation, id: string): string {
   const found = evaluation.levels
@@ -116,7 +135,7 @@ function judged(evaluation: LevelEvaluation, id: string): string {
 
 /** The line `levelText` prints for the criterion whose text is `text`. */
 function lineOf(summary: SummaryRow, text: string, read: LevelSignals | null = signals()) {
-  const lines = levelText(evaluateLevels(levelTable(), summary, read), summary).split("\n");
+  const lines = textOf(evaluateLevels(levelTable(), summary, read), summary).split("\n");
   return lines.find((line) => line.includes(`] ${text}:`));
 }
 
@@ -251,6 +270,28 @@ describe("evaluateLevels", () => {
     expect(evaluation.capped).toBe(true);
   });
 
+  it.each([
+    ["no snapshot", null],
+    ["a snapshot without the key", undefined],
+    ["a ruleset hidden behind a 403", { branch: "main", checks: [], unread: ["ruleset" as const] }],
+  ])("reaches level 3 on workflow files with %s, but assures level 0 only", (_name, required) => {
+    const summary = row({ ci_runs: 40, flake_rate: 0.001 });
+    const judge = (checks: RequiredChecks | null | undefined) =>
+      evaluateLevels(levelTable(), summary, withRequiredChecks(signals(), checks));
+    const evaluation = judge(required);
+    expect([evaluation.reached, evaluation.assured]).toEqual([3, 0]);
+    const policy = {
+      level: { confirmed: 3, confirmedBy: "alex", confirmedAt: "2026-11-20" },
+    };
+    const inForce = effectiveLevel({ evaluation, policy, on: summary.date });
+    expect(inForce.level).toBe(0);
+    expect(inForce.requiredChecksUnread).toBe(evaluation.unread);
+    expect(evaluation.unread).not.toBeNull();
+    const checks = [{ context: "gate", integrationId: null, source: "ruleset" as const }];
+    const read = judge({ branch: "main", checks, unread: [] });
+    expect([read.reached, read.assured, read.unread]).toEqual([3, 3, null]);
+  });
+
   it("does not raise a level below the demotion target, and leaves none as none", () => {
     const hot = { ...allMet, ci_minutes: 500 };
     const low = evaluateLevels(measured, row({ ...hot, evidence_share: 0 }), TWO);
@@ -295,7 +336,7 @@ describe("the minimum sample", () => {
     expect(lineOf(summary, share)).toBe(
       `  [open] ${share}: sample too small: changes 3 (needs >= 20)`,
     );
-    expect(levelText(evaluation, summary)).toContain(
+    expect(textOf(evaluation, summary)).toContain(
       "\ndemotion to level 2: not triggered (revert_rate sample too small; flake_rate not measured)\n",
     );
   });
@@ -328,7 +369,7 @@ describe("the minimum sample", () => {
       "flake_rate not measured null",
     ]);
     expect(small.demotion.triggered).toBe(false);
-    expect(levelText(small, reverted(3))).toContain(
+    expect(textOf(small, reverted(3))).toContain(
       "\ndemotion to level 2: not triggered (revert_rate sample too small; flake_rate not measured)\n",
     );
     const enough = evaluateLevels(levelTable(), reverted(20), signals());
@@ -350,6 +391,7 @@ describe("the minimum sample", () => {
 });
 
 describe("levelText", () => {
+  const NONE = "in force: none (no level is confirmed in .aletha/policy.json)";
   const limits = [
     "repository signals are files at the judged commit; not shown:",
     ...REPO_SIGNALS.map((signal) => `  ${signal}: ${SIGNAL_LIMITS[signal]}`),
@@ -357,7 +399,7 @@ describe("levelText", () => {
 
   it("renders this repository's row of 2026-11-25 with its signals, character for character", () => {
     const summary = row();
-    expect(levelText(evaluateLevels(levelTable(), summary, REPO), summary)).toBe(
+    expect(textOf(evaluateLevels(levelTable(), summary, REPO), summary)).toBe(
       [
         "2026-11-25: 30 days, 2026-10-27 to 2026-11-25, 158 changes",
         "level 0 Verified: 1 of 2 criteria met",
@@ -375,6 +417,7 @@ describe("levelText", () => {
         "  [met] revert rate ≤ 2 % over 30 days: revert_rate 0.0000 (needs <= 0.02)",
         "level 4 Factory: no criteria defined; unlocks signal automations, release fuzzing",
         "reached: none (level 0 is open)",
+        NONE,
         "demotion to level 2: not triggered (revert_rate 0.0000; flake_rate not measured)",
         "empty columns: `aletha metrics summary` with the same options says why",
         ...limits,
@@ -394,7 +437,7 @@ describe("levelText", () => {
       ci_runs: 25,
       flake_rate: 0.04,
     });
-    expect(levelText(evaluateLevels(levelTable(), summary, null), summary)).toBe(
+    expect(textOf(evaluateLevels(levelTable(), summary, null), summary)).toBe(
       [
         "2026-03-01: 1 day, 2026-03-01 to 2026-03-01, 3 changes",
         "level 0 Verified: 0 of 2 criteria met",
@@ -412,13 +455,14 @@ describe("levelText", () => {
         "  [open] revert rate ≤ 2 % over 30 days: sample too small: changes 3 (needs >= 20)",
         "level 4 Factory: no criteria defined; unlocks signal automations, release fuzzing",
         "reached: none (level 0 is open)",
+        NONE,
         "demotion to level 2: triggered (revert_rate sample too small; flake_rate 0.0400 > 0.02)",
       ].join("\n"),
     );
   });
 
   it("names only the signals the table reads, each once, in table order", () => {
-    const text = levelText(evaluateLevels(measured, allMet, TWO), allMet).split("\n");
+    const text = textOf(evaluateLevels(measured, allMet, TWO), allMet).split("\n");
     expect(text.slice(-2)).toEqual([
       "repository signals are files at the judged commit; not shown:",
       `  verified-features: ${SIGNAL_LIMITS["verified-features"]}`,
@@ -429,22 +473,27 @@ describe("levelText", () => {
   });
 
   it("names the reached level, and says when the demotion rule capped it", () => {
-    const reached = levelText(evaluateLevels(measured, allMet, null), allMet).split("\n");
-    expect(reached.at(-2)).toBe("reached: none (level 0 is open)");
+    const reached = textOf(evaluateLevels(measured, allMet, null), allMet).split("\n");
+    expect(reached.slice(-3, -1)).toEqual(["reached: none (level 0 is open)", NONE]);
     expect(reached.at(-1)).toBe("demotion to level 1: not triggered (ci_minutes 100.0)");
 
-    const met = levelText(evaluateLevels(measured, allMet, TWO), allMet).split("\n");
-    expect(met.at(-4)).toBe("reached: level 3 Parallel");
+    const met = textOf(evaluateLevels(measured, allMet, TWO), allMet).split("\n");
+    expect(met.slice(-7, -3)).toEqual([
+      "reached: level 3 Parallel",
+      NONE,
+      "proposed: level 3; the tech lead confirms it with this key in .aletha/policy.json:",
+      '  "level": { "confirmed": 3, "confirmedBy": "<login>", "confirmedAt": "2026-11-25" }',
+    ]);
 
     const hot = row({ ...allMet, ci_minutes: 100.1 });
-    const capped = levelText(evaluateLevels(measured, hot, TWO), hot).split("\n");
-    expect(capped.at(-4)).toBe("reached: level 1 Guarded (capped by the demotion rule)");
+    const capped = textOf(evaluateLevels(measured, hot, TWO), hot).split("\n");
+    expect(capped.at(-5)).toBe("reached: level 1 Guarded (capped by the demotion rule)");
     expect(capped.at(-3)).toBe("demotion to level 1: triggered (ci_minutes 100.1 > 100)");
   });
 
   it("counts one change in the singular and never prints an empty count as zero", () => {
     const header = (summary: SummaryRow) =>
-      levelText(evaluateLevels(levelTable(), summary, REPO), summary).split("\n")[0];
+      textOf(evaluateLevels(levelTable(), summary, REPO), summary).split("\n")[0];
     expect(header(row({ changes: 1 }))).toBe(
       "2026-11-25: 30 days, 2026-10-27 to 2026-11-25, 1 change",
     );
@@ -464,6 +513,7 @@ describe("levelJson", () => {
     readonly signals: LevelSignals | null;
     readonly line: string | null;
     readonly table?: typeof measured;
+    readonly policy?: LevelPolicy;
     readonly expected: unknown;
   }
 
@@ -475,6 +525,9 @@ describe("levelJson", () => {
         row: row({ ...flaky, changes: 40 }),
         signals: signals(),
         line: SNAPSHOT,
+        policy: {
+          level: { confirmed: 2, confirmedBy: "alex", confirmedAt: "2026-11-20" },
+        },
         expected: guarded,
       },
     ],
@@ -485,6 +538,18 @@ describe("levelJson", () => {
         signals: TWO,
         line: SNAPSHOT,
         table: measured,
+        policy: {
+          overrides: [
+            {
+              rule: "level:3",
+              grantedBy: "alex",
+              grantedAt: "2026-11-20",
+              until: "2026-12-01",
+              reason: "release week",
+              see: "docs/release.md",
+            },
+          ],
+        },
         expected: capped,
       },
     ],
@@ -507,8 +572,10 @@ describe("levelJson", () => {
       },
     ],
   ])("prints the json conformance case %s", (_name, input) => {
-    const { row: summary, table = levelTable(), expected } = input;
-    const json = levelJson(evaluateLevels(table, summary, input.signals), summary, input.line);
+    const { row: summary, table = levelTable(), policy = null, expected } = input;
+    const evaluation = evaluateLevels(table, summary, input.signals);
+    const effective = effectiveLevel({ evaluation, policy, on: summary.date });
+    const json = levelJson(evaluation, summary, effective, input.line);
     expect(json).toBe(`${JSON.stringify(expected, null, 2)}\n`);
     expect(levelJsonSchema.parse(expected)).toEqual(expected);
   });

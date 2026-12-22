@@ -254,3 +254,88 @@ export function readTreeTexts(
   }
   return Object.fromEntries(texts);
 }
+
+/** The most blob bytes `readBlobs` asks one `git cat-file --batch` for. */
+const BATCH_BYTES = 64 * 1024 * 1024;
+
+/** `git cat-file <mode>` over `names`, one per line; its output as bytes. */
+function catFile(mode: string, names: readonly string[], cwd: string): Buffer {
+  const result = spawnSync("git", [...SAFE, "cat-file", mode], {
+    cwd,
+    input: `${names.join("\n")}\n`,
+    env: { ...process.env, GIT_NO_LAZY_FETCH: "1" },
+    maxBuffer: 256 * 1024 * 1024,
+  });
+  if (result.error) throw new MetricsFailure([`metrics: cannot run git: ${result.error.message}`]);
+  if (result.status === 0) return result.stdout;
+  throw new MetricsFailure([
+    `metrics: \`git cat-file ${mode}\` failed: ${result.stderr.toString("utf8").trim()}`,
+  ]);
+}
+
+/** The blobs of one `--batch` output, in order: `<oid> blob <size>\n<bytes>\n` each. */
+function batchTexts(output: Buffer): string[] {
+  const texts: string[] = [];
+  for (let at = 0; at < output.length;) {
+    const end = output.indexOf(10, at);
+    const size = Number(output.toString("utf8", at, end).split(" ")[2]);
+    texts.push(output.toString("utf8", end + 1, end + 1 + size));
+    at = end + size + 2;
+  }
+  return texts;
+}
+
+/** An object name with the blob it names; `oid` null for no blob, or one too large to read. */
+interface NamedBlob {
+  readonly name: string;
+  readonly oid: string | null;
+  readonly size: number;
+}
+
+/** The blob of each of `names`, by one `git cat-file --batch-check`. */
+function findBlobs(names: readonly string[], cwd: string): NamedBlob[] {
+  const format = "--batch-check=%(objecttype) %(objectname) %(objectsize)";
+  const lines = catFile(format, names, cwd).toString("utf8").split("\n");
+  return names.map((name, index) => {
+    const [, oid, digits] = /^blob ([0-9a-f]+) (\d+)$/.exec(lines[index] ?? "") ?? [];
+    const size = Number(digits ?? 0);
+    if (oid === undefined || size > SIDE_FILE_MAX_BYTES) return { name, oid: null, size: 0 };
+    return { name, oid, size };
+  });
+}
+
+/** `blobs` in runs of at most `BATCH_BYTES`. */
+function batchesOf(blobs: readonly NamedBlob[]): NamedBlob[][] {
+  const batches: NamedBlob[][] = [];
+  let bytes = Infinity;
+  for (const blob of blobs) {
+    bytes += blob.size;
+    if (bytes > BATCH_BYTES) {
+      batches.push([]);
+      bytes = blob.size;
+    }
+    batches.at(-1)?.push(blob);
+  }
+  return batches;
+}
+
+/**
+ * The text of each of `names` (`<sha>:<path>`, without a line break) in their order; null for a
+ * path the commit lacks, one that is no blob and one above `SIDE_FILE_MAX_BYTES`. For many versions
+ * of a file: two git processes, more only beyond `BATCH_BYTES`, never one per name. A symlink's
+ * text is its target.
+ */
+export function* readBlobs(
+  names: readonly string[],
+  cwd: string,
+): Generator<{ readonly name: string; readonly text: string | null }> {
+  if (names.length === 0) return;
+  for (const batch of batchesOf(findBlobs(names, cwd))) {
+    const oids = batch.flatMap(({ oid }) => oid ?? []);
+    const texts = oids.length === 0 ? [] : batchTexts(catFile("--batch", oids, cwd));
+    let next = 0;
+    for (const { name, oid } of batch) {
+      yield { name, text: oid === null ? null : (texts[next++] ?? null) };
+    }
+  }
+}

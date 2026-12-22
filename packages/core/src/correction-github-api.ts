@@ -5,12 +5,8 @@
 // first comment, kept for human starts only. The HTTP calls live in the CLI.
 import { z } from "zod";
 import { REVIEW_STATES } from "./correction-github.ts";
-import type {
-  AuthorKind,
-  CollectedPull,
-  CorrectionReview,
-  CorrectionThread,
-} from "./correction-github.ts";
+import type { CollectedPull, CorrectionReview, CorrectionThread } from "./correction-github.ts";
+import { actorSchema, authorKind } from "./github-actor.ts";
 import { GithubResponseError } from "./github-snapshot-api.ts";
 import { issueLines, timestamp } from "./github-snapshot.ts";
 
@@ -97,22 +93,6 @@ export const CORRECTION_THREADS_QUERY = threadsQuery(THREAD_PAGE);
 
 /** `CORRECTION_THREADS_QUERY` that also asks each thread's first comment for `body` and `diffHunk`. */
 export const CORRECTION_CONTEXT_THREADS_QUERY = threadsQuery(CONTEXT_THREAD_PAGE);
-
-const actorSchema = z.object({ __typename: z.string().min(1), login: z.string().min(1) });
-type Actor = z.infer<typeof actorSchema>;
-
-/**
- * The kind of `actor` on a pull request by `prAuthor` (a login; null: a deleted account), in this
- * order: `unknown` without an actor (a deleted account), `bot` for `__typename` `Bot` or a login
- * ending in `[bot]`, `pr-author` for the pull request's author (logins compared
- * case-insensitively, as GitHub does), else `human`.
- */
-export function authorKind(actor: Actor | null, prAuthor: string | null): AuthorKind {
-  if (actor === null) return "unknown";
-  if (actor.__typename === "Bot" || actor.login.endsWith("[bot]")) return "bot";
-  if (prAuthor?.toLowerCase() === actor.login.toLowerCase()) return "pr-author";
-  return "human";
-}
 
 const pageInfoSchema = z.object({ hasNextPage: z.boolean(), endCursor: z.string().nullable() });
 

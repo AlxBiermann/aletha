@@ -47,6 +47,8 @@ and the key `status` for the others.
 
 ## Gotchas
 
+- `aletha map stale` refuses a map with any of these findings (`readFeatureMapHead`), and the state
+  of a commit is linted there, not the working directory.
 - Placeholder detection skips inline code and fenced code blocks, so write command syntax such as
   `aletha map lint [dir]` or `<file>` in backticks.
 - The frontmatter parser is a subset of YAML: `key: value` scalars, block lists (`- item`), flow

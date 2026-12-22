@@ -5,7 +5,12 @@
 // signal says that files are there, never that a setting is on: `SIGNAL_LIMITS` holds what each
 // one does not show.
 import { parseBaseline } from "./baseline.ts";
-import { CORRECTIONS_PATH, isReservedClass, parseCorrectionQueue } from "./correction.ts";
+import {
+  CORRECTIONS_PATH,
+  isReservedClass,
+  namesEnforcer,
+  parseCorrectionQueue,
+} from "./correction.ts";
 import { GATE_CONFIG_PATH, parseGateConfig } from "./gate-config.ts";
 import type { RequiredChecks } from "./github-snapshot.ts";
 import { STOP_HOOK_HARNESSES, stopHookPath, stopHookWired } from "./init-hooks.ts";
@@ -237,9 +242,6 @@ function gateWorkflows(tree: Tree): SignalResult {
   );
 }
 
-/** A word of a `rule` that names a gate check, a CI job or a hook: the prefix and a name. */
-const ENFORCER_WORD = /^(?:gate|ci|hook):\S/;
-
 /**
  * The number of classes in `.aletha/corrections.jsonl`, the reserved ones left out, with at least
  * one entry whose `rule` holds a blank-separated word that starts with `gate:`, `ci:` or `hook:`.
@@ -251,9 +253,7 @@ function enforcedClasses(tree: Tree): SignalResult {
   const queue = readWith(CORRECTIONS_PATH, () => parseCorrectionQueue(text));
   if (!queue.ok) return none(queue.detail);
   const enforced = queue.value.filter(
-    (entry) =>
-      !isReservedClass(entry.class) &&
-      (entry.rule ?? "").split(/\s+/).some((word) => ENFORCER_WORD.test(word)),
+    (entry) => !isReservedClass(entry.class) && namesEnforcer(entry.rule),
   );
   const classes = [...new Set(enforced.map((entry) => entry.class))].sort();
   if (classes.length === 0) {
@@ -339,6 +339,7 @@ function judgeRequired(
 ): SignalResult {
   const byFiles = (why: string) => ({
     ...files,
+    unread: why,
     detail: `judged by the workflow files alone, ${why}: ${files.detail}`,
   });
   if (required === null) return byFiles("no GitHub snapshot given");
@@ -367,7 +368,8 @@ function judgeRequired(
  * reports them: `required` as a GitHub snapshot holds it, undefined for a snapshot without them,
  * null without a snapshot. When GitHub said it, the number of required checks is the value, 0
  * also beside a workflow file; when a part was unread and the rest requires none, or without that
- * data, the workflow files decide as before. The detail says which of the two decided.
+ * data, the workflow files decide as before and `unread` says why. The detail says which of the two
+ * decided.
  */
 export function withRequiredChecks(
   signals: Readonly<Record<RepoSignal, SignalResult>>,

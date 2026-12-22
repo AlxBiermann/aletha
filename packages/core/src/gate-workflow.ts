@@ -34,7 +34,7 @@ interface GateWorkflowOptions {
   readonly rootEntries?: readonly string[] | undefined;
 }
 
-/** The inputs cannot be rendered; `issues` holds one `<key>: <message>` line per problem. */
+/** The inputs of a rendered workflow cannot be used; `issues` holds one `<key>: <message>` line per problem. */
 export class GateWorkflowError extends Error {
   readonly issues: readonly string[];
 
@@ -83,7 +83,7 @@ const SCRIPTS_OFF = /(?:^|\s)(?:--ignore-scripts|--mode[= ]skip-build)(?:\s|$)/;
 const NOT_PRINTABLE_ASCII = /[^\x20-\x7e]/;
 
 /** The refusal lines for one input. */
-function problems(key: string, value: string): string[] {
+export function problems(key: string, value: string): string[] {
   const found: string[] = [];
   if (value.trim() === "") found.push(`${key}: must not be blank`);
   const odd = NOT_PRINTABLE_ASCII.exec(value);
@@ -405,12 +405,15 @@ function publishJob(cli: string, install: string | undefined): string[] {
   ];
 }
 
-/** The refusal lines for the install command: those of any input, and lifecycle scripts off. */
-function installProblems(install: string): string[] {
+/**
+ * The refusal lines for the install command: those of any input, and lifecycle scripts off, for the
+ * reason `why`.
+ */
+export function installProblems(install: string, why: string): string[] {
   const found = problems("install", install);
   if (install.trim() !== "" && !SCRIPTS_OFF.test(install)) {
     found.push(
-      "install: must switch lifecycle scripts off (--ignore-scripts, or --mode=skip-build for Yarn 2+): the judging job runs it in the pull request's tree",
+      `install: must switch lifecycle scripts off (--ignore-scripts, or --mode=skip-build for Yarn 2+): ${why}`,
     );
   }
   return found;
@@ -427,7 +430,9 @@ export function renderGateWorkflow(options: GateWorkflowOptions): string {
   const { cli, install, browsers, buildTools = [], rootEntries = [] } = options;
   const issues = [
     ...problems("cli", cli),
-    ...(install === undefined ? [] : installProblems(install)),
+    ...(install === undefined
+      ? []
+      : installProblems(install, "the judging job runs it in the pull request's tree")),
     ...(browsers === undefined ? [] : problems("browsers", browsers)),
     ...buildToolProblems(buildTools),
   ];

@@ -642,7 +642,8 @@ ci: github-actions (.github/workflows/audit.yml)</span></code></pre>
           <h3><code>aletha level</code></h3>
           <p>
             Prints every maturity level's criteria with status and measured value, the level the
-            repository reaches, and whether the demotion rule holds. Offline.
+            repository reaches, the level in force by the confirmation in the policy, and whether
+            the demotion rule holds. Offline.
             <a href="levels.html">Maturity levels</a> explains the criteria.
           </p>
           <div class="table-wrap">
@@ -714,8 +715,9 @@ demotion to level 2: not triggered (revert_rate 0.0000; flake_rate not measured)
             <dt><code>summary</code></dt>
             <dd>
               <p>
-                One row per UTC day: revert rate, evidence share and, with a snapshot, flake rate
-                over a rolling window. Offline.
+                One row per UTC day over a rolling window: revert rate, evidence share, days from a
+                repeated correction to its check and, with a snapshot, flake rate and trust quota.
+                Offline.
               </p>
               <p>
                 Options: <code>--window</code>, <code>--days</code>, <code>--github</code>,
@@ -727,8 +729,16 @@ demotion to level 2: not triggered (revert_rate 0.0000; flake_rate not measured)
               <p>Writes a snapshot of merged pull requests and Actions runs from the GitHub API.</p>
               <p>
                 Options: <code>--since</code>, <code>--repo</code>, <code>--out</code>,
-                <code>--max-calls</code>.
+                <code>--max-calls</code>, <code>--allow-rate-limit</code>.
               </p>
+            </dd>
+            <dt><code>workflow</code></dt>
+            <dd>
+              <p>
+                Prints the daily GitHub Actions run that keeps the metrics of the default branch as
+                CSV and JSON.
+              </p>
+              <p>Options: <code>--cli</code>, <code>--install</code>.</p>
             </dd>
           </dl>
         </section>

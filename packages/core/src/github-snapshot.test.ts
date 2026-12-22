@@ -90,6 +90,9 @@ const pullNode = (number: number, mergedAt: string, updatedAt: string, authored:
   updatedAt,
   mergeCommit: { oid: sha("c") },
   commits: { nodes: authored.map((authoredDate) => ({ commit: { authoredDate } })) },
+  author: { login: "octo-agent" },
+  mergedBy: null,
+  reviews: { nodes: [] },
 });
 
 /** A run as `GET …/actions/runs` lists it, with fields the snapshot drops. */
@@ -243,6 +246,7 @@ describe("the API mapping", () => {
     );
     expect(first.pulls[0]).toEqual({
       ...pull(12, "2026-11-05T09:00:00Z", "2026-11-04T15:30:00Z"),
+      review: { mergedBy: "unknown", approvals: [] },
       createdAt: "2026-10-28T08:00:00Z",
       updatedAt: "2026-11-06T10:00:00Z",
     });

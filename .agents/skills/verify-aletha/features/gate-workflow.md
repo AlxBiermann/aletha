@@ -32,6 +32,9 @@ Run `node .agents/skills/verify-aletha/scripts/drive.mjs gate-workflow`. It runs
 
 ## Gotchas
 
+- `metrics workflow` (feature `metrics-workflow`, #1210) renders its file with the steps, pins and input
+  refusals of `packages/core/src/gate-workflow.ts` and
+  `gate-workflow-steps.ts`: a change to one of them drives both.
 - `evidence` runs the CLI and the commands of the pull request: it catches a proof that fails on a clean checkout, not a pull request that means to deceive. The required verdict is the `evidence` row in `judge`, run by the default branch's CLI.
 - A branch without the policy's prefix has no ticket: `aletha/evidence` and `aletha/proofs` pass on it with that reason.
 - The default branch's CLI must know `evidence comment`: in the pull request that upgrades a repository from 0.1.0 `aletha/evidence-link` is red once.

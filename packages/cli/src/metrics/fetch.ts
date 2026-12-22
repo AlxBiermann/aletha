@@ -37,7 +37,8 @@ import {
   writeSnapshotFile,
 } from "../github/index.ts";
 import type { FetchFn, GithubCaller, Reply, SnapshotFetchPlan } from "../github/index.ts";
-import { fetchJobs, previousRuns } from "./jobs.ts";
+import { fetchJobs, outlasts, previousRuns } from "./jobs.ts";
+import type { PreviousRuns } from "./jobs.ts";
 
 /** GitHub lists at most this many results of one `created` query. */
 const RESULT_CAP = 1000;
@@ -57,6 +58,11 @@ export interface FetchOptions {
   readonly apiUrl: string;
   /** `--max-calls <n>`: at most this many requests; the next one stops the fetch unsent. */
   readonly maxCalls?: string;
+  /**
+   * `--allow-rate-limit`: a stop at GitHub's rate limit is a warning and exit 0, and a stop leaves a
+   * longer snapshot at `--out` in place for up to two days.
+   */
+  readonly allowRateLimit?: boolean;
 }
 
 /**
@@ -88,12 +94,22 @@ interface Progress {
   runs: CollectedRun[];
   completeFrom: string | null;
   readonly previous: ReadonlyMap<number, SnapshotRun>;
+  /** What the snapshot at `--out` covers when a stop must not shorten it; else null. */
+  readonly keep: PreviousRuns["covers"];
   reused: number;
 }
 
+const prefixed = (lines: readonly string[]) => lines.map((line) => `metrics fetch: ${line}`);
+
 function refuse(...lines: string[]): never {
-  throw new MetricsFailure(lines.map((line) => `metrics fetch: ${line}`));
+  throw new MetricsFailure(prefixed(lines));
 }
+
+/** GitHub's rate limit stopped the fetch before its runs were complete; never `--max-calls`. */
+class RateLimitStop extends MetricsFailure {}
+
+/** Whether GitHub stopped the calls, and not the caller's own `--max-calls`. */
+const isGithubLimit = (limit: RateLimited) => !(limit instanceof CallBudgetSpent);
 
 /** `--max-calls` as a whole number from 1 on; null when it is not given. */
 function callBudget(value: string | undefined): number | null {
@@ -315,21 +331,30 @@ function stopWords(limit: RateLimited, calls: number) {
 }
 
 /**
- * After a rate limit or the `--max-calls` budget: writes the complete days if there are any, says
- * how to go on.
+ * After a rate limit or the `--max-calls` budget: writes the complete days if there are any, but
+ * not over a longer snapshot `progress.keep` protects, and says how to go on.
  */
 function stopAtRateLimit(limit: RateLimited, plan: Plan, calls: number, progress: Progress): never {
   const { first, again } = stopWords(limit, calls);
+  const stop = (...lines: string[]): never => {
+    throw new (isGithubLimit(limit) ? RateLimitStop : MetricsFailure)(prefixed(lines));
+  };
   const from = progress.completeFrom;
   if (progress.pulls === null || from === null) {
-    refuse(
+    return stop(
       first,
       `nothing written: no part of the range was complete; ${plan.out.shown} stays as it was; ${again}`,
     );
   }
+  if (outlasts(progress.keep, from, plan.fetchedAt)) {
+    return stop(
+      first,
+      `nothing written: only ${from} to ${plan.fetchedAt.slice(0, 10)} were complete; ${plan.out.shown} reaches back to ${String(progress.keep?.since)} and stays as it was; ${again}`,
+    );
+  }
   const snapshot = snapshotOf(plan, from, progress.pulls, progress);
   writeSnapshot(plan.out, snapshot);
-  refuse(
+  return stop(
     first,
     `wrote ${plan.out.shown} for ${from} to ${plan.fetchedAt.slice(0, 10)} only (${counts(snapshot)}); ${again} for the range from ${plan.since}`,
   );
@@ -365,15 +390,19 @@ function jobsLines(
 }
 
 /**
- * Fetches everything `plan` names, reusing finished runs of `previous`; on a rate limit or the
+ * Fetches everything `plan` names, reusing finished runs of `kept.previous`; on a rate limit or the
  * budget before the runs are complete, `stopAtRateLimit`. Either during the calls that come last,
  * for the required checks and the jobs, ends them: the snapshot keeps what they got, and the stop
  * is returned with it, as are the runs whose jobs call failed after the client's retries (kept
  * without jobs). A 5xx or no answer on the required checks leaves those out; anywhere else it
  * fails the fetch.
  */
-async function fetchSnapshot(api: GithubApi, plan: Plan, previous: Progress["previous"]) {
-  const progress: Progress = { pulls: null, runs: [], completeFrom: null, previous, reused: 0 };
+async function fetchSnapshot(
+  api: GithubApi,
+  plan: Plan,
+  kept: Pick<Progress, "previous" | "keep">,
+) {
+  const progress: Progress = { pulls: null, runs: [], completeFrom: null, reused: 0, ...kept };
   let pulls: SnapshotPull[];
   try {
     pulls = await fetchPulls(api, plan);
@@ -410,44 +439,77 @@ function defaultContext(): FetchContext {
 }
 
 /**
+ * What a stop at GitHub's rate limit prints under `--allow-rate-limit`: `lines` as one warning of
+ * GitHub Actions, which shows it on the run.
+ */
+function limitWarning(lines: readonly string[]): string {
+  const text = `metrics fetch stopped at the rate limit: ${lines.join(" ")}`;
+  return `::warning::${text.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A")}`;
+}
+
+/**
+ * Checks `options`, fetches, writes the snapshot and gives the lines to print. `seen` gets the
+ * token as soon as it is read, so a failure after that can blank it out.
+ */
+async function fetchLines(
+  options: FetchOptions,
+  context: FetchContext,
+  seen: (token: string) => void,
+): Promise<string[]> {
+  const maxCalls = callBudget(options.maxCalls);
+  const plan = planSnapshotFetch(CALLER, GITHUB_SNAPSHOT_PATH, options, context);
+  seen(plan.token);
+  const api = new GithubApi({
+    ...CALLER,
+    base: plan.base,
+    token: plan.token,
+    fetch: context.fetch,
+    now: () => context.now().getTime(),
+    wait: context.wait,
+    ...(maxCalls === null ? {} : { maxCalls }),
+  });
+  const previous = previousRuns(plan.out.path, `${plan.owner}/${plan.name}`);
+  const { snapshot, reused, limit, skipped } = await fetchSnapshot(api, plan, {
+    previous: previous.runs,
+    keep: options.allowRateLimit === true ? previous.covers : null,
+  });
+  writeSnapshot(plan.out, snapshot);
+  const note = previous.note === null ? "" : ` (${plan.out.shown} ${previous.note})`;
+  const lines = [
+    `fetched ${counts(snapshot)} of ${snapshot.repo} since ${snapshot.since}: ${plan.out.shown}`,
+    `reused ${String(reused)} runs${note}`,
+    `${String(api.calls)} API calls`,
+    ...requiredChecksLines(snapshot),
+    ...jobsLines(skipped, limit, snapshot),
+  ];
+  if (options.allowRateLimit === true && limit !== null && isGithubLimit(limit)) {
+    lines.push(limitWarning([jobsStopLine(limit, snapshot)]));
+  }
+  return lines;
+}
+
+/**
  * `aletha metrics fetch`: writes the snapshot and prints its counts; a refusal goes to `error`,
- * with the token blanked out. Returns the exit code.
+ * with the token blanked out. With `allowRateLimit` GitHub's rate limit is a warning on `log` and
+ * no failure; every other refusal, `--max-calls` among them, fails as without it. Returns the exit
+ * code.
  */
 export async function runFetch(
   options: FetchOptions,
   context: FetchContext = defaultContext(),
 ): Promise<number> {
   let token = "";
+  const blanked = (line: string) => (token === "" ? line : line.replaceAll(token, "***"));
   try {
-    const maxCalls = callBudget(options.maxCalls);
-    const plan = planSnapshotFetch(CALLER, GITHUB_SNAPSHOT_PATH, options, context);
-    token = plan.token;
-    const now = () => context.now().getTime();
-    const api = new GithubApi({
-      ...CALLER,
-      base: plan.base,
-      token,
-      fetch: context.fetch,
-      now,
-      wait: context.wait,
-      ...(maxCalls === null ? {} : { maxCalls }),
-    });
-    const previous = previousRuns(plan.out.path, `${plan.owner}/${plan.name}`);
-    const { snapshot, reused, limit, skipped } = await fetchSnapshot(api, plan, previous.runs);
-    writeSnapshot(plan.out, snapshot);
-    context.log(
-      `fetched ${counts(snapshot)} of ${snapshot.repo} since ${snapshot.since}: ${plan.out.shown}`,
-    );
-    const note = previous.note === null ? "" : ` (${plan.out.shown} ${previous.note})`;
-    context.log(`reused ${String(reused)} runs${note}`);
-    context.log(`${String(api.calls)} API calls`);
-    for (const line of [...requiredChecksLines(snapshot), ...jobsLines(skipped, limit, snapshot)])
-      context.log(line.replaceAll(token, "***"));
+    const lines = await fetchLines(options, context, (read) => (token = read));
+    for (const line of lines) context.log(blanked(line));
     return 0;
   } catch (error) {
     if (!(error instanceof MetricsFailure) && !(error instanceof GithubFailure)) throw error;
-    for (const line of error.lines)
-      context.error(token === "" ? line : line.replaceAll(token, "***"));
-    return 1;
+    const lines = error.lines.map(blanked);
+    for (const line of lines) context.error(line);
+    if (options.allowRateLimit !== true || !(error instanceof RateLimitStop)) return 1;
+    context.log(limitWarning(lines));
+    return 0;
   }
 }

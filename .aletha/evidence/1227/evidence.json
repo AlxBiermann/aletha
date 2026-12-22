@@ -1,0 +1,116 @@
+{
+  "schema": 1,
+  "issue": 1227,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "(#1209) The lower of confirmed and reached is in force, a demotion caps it, nothing confirmed gives none; an override holds until its last day; unread required checks do not count and nothing is proposed during a demotion; both policy readers refuse the same invalid levels",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/level-effective.test.ts packages/core/src/level.test.ts tools/lib/policy.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1227/P1.txt",
+      "sourceHash": "35e82d952926d12314c5b25d16252c18dce77022606888a5d721bb7d14742b6e",
+      "changeHash": "9d6fac578739ddba6e0c12584556565e062c9411728037483f5445d2d8629f24"
+    },
+    {
+      "id": "P2",
+      "claim": "(#1210) The rendered workflow keeps its limits, one token place and pinned actions, refuses unsafe inputs; --allow-rate-limit keeps a rate limit green and nothing else, and a longer snapshot in place",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/metrics/workflow.test.ts packages/cli/src/metrics/fetch-rate-limit.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1227/P2.txt",
+      "sourceHash": "35e82d952926d12314c5b25d16252c18dce77022606888a5d721bb7d14742b6e",
+      "changeHash": "9d6fac578739ddba6e0c12584556565e062c9411728037483f5445d2d8629f24"
+    },
+    {
+      "id": "P3",
+      "claim": "(#1211) The trust quota leaves out a diff approval, a revert on day 14 and a self-merge, keeps a revert on day 15; the snapshot stores approval kinds, neither text nor login",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/metrics-trust.test.ts packages/core/src/metrics-summary.test.ts packages/cli/src/metrics/fetch-reviews.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1227/P3.txt",
+      "sourceHash": "35e82d952926d12314c5b25d16252c18dce77022606888a5d721bb7d14742b6e",
+      "changeHash": "9d6fac578739ddba6e0c12584556565e062c9411728037483f5445d2d8629f24"
+    },
+    {
+      "id": "P4",
+      "claim": "(#1212) The median runs from the second distinct occurrence to the commit that names an enforcer; waiting classes, prose rules and an invalid queue give no value",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/metrics-corrections.test.ts packages/core/src/metrics-summary.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1227/P4.txt",
+      "sourceHash": "35e82d952926d12314c5b25d16252c18dce77022606888a5d721bb7d14742b6e",
+      "changeHash": "9d6fac578739ddba6e0c12584556565e062c9411728037483f5445d2d8629f24"
+    },
+    {
+      "id": "P5",
+      "claim": "(S1) A covered file changed after the verifying commit makes the map stale, also on the same day; a date that comes back verifies nothing; covers without a file, a draft and an invalid map are told apart",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/map/stale.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1227/P5.txt",
+      "sourceHash": "35e82d952926d12314c5b25d16252c18dce77022606888a5d721bb7d14742b6e",
+      "changeHash": "9d6fac578739ddba6e0c12584556565e062c9411728037483f5445d2d8629f24"
+    },
+    {
+      "id": "P6",
+      "claim": "(#1209) The level drive shows a proposal and a confirmed level",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs level",
+      "expectExit": 0,
+      "expectOutput": "drive level: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1227/P6.txt",
+      "sourceHash": "35e82d952926d12314c5b25d16252c18dce77022606888a5d721bb7d14742b6e",
+      "changeHash": "9d6fac578739ddba6e0c12584556565e062c9411728037483f5445d2d8629f24"
+    },
+    {
+      "id": "P7",
+      "claim": "(#1210) The workflow is printed by a driver of its own",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs metrics-workflow",
+      "expectExit": 0,
+      "expectOutput": "drive metrics-workflow: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1227/P7.txt",
+      "sourceHash": "35e82d952926d12314c5b25d16252c18dce77022606888a5d721bb7d14742b6e",
+      "changeHash": "9d6fac578739ddba6e0c12584556565e062c9411728037483f5445d2d8629f24"
+    },
+    {
+      "id": "P8",
+      "claim": "(#1211, #1212) The summary drive prints the trust quota and the days to a check",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs metrics-summary",
+      "expectExit": 0,
+      "expectOutput": "drive metrics-summary: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1227/P8.txt",
+      "sourceHash": "35e82d952926d12314c5b25d16252c18dce77022606888a5d721bb7d14742b6e",
+      "changeHash": "9d6fac578739ddba6e0c12584556565e062c9411728037483f5445d2d8629f24"
+    },
+    {
+      "id": "P9",
+      "claim": "(S1) map stale is driven on a scratch history",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs map-stale",
+      "expectExit": 0,
+      "expectOutput": "drive map-stale: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1227/P9.txt",
+      "sourceHash": "35e82d952926d12314c5b25d16252c18dce77022606888a5d721bb7d14742b6e",
+      "changeHash": "9d6fac578739ddba6e0c12584556565e062c9411728037483f5445d2d8629f24"
+    },
+    {
+      "id": "P10",
+      "claim": "The static phase of the gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1227/P10.txt",
+      "sourceHash": "64ab7acc9d3c291a28010383435e7e9c0545c1ead167f4e06f741b038fb21ae0",
+      "changeHash": "9d6fac578739ddba6e0c12584556565e062c9411728037483f5445d2d8629f24"
+    }
+  ]
+}
