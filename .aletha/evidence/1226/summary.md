@@ -28,6 +28,7 @@ Codex sessions count in the token cost.
 - The reminder's marker is a file per session beside its start record, not a field of the stop state as the ticket said: that state is one file per work tree and other sessions overwrite it.
 - `aletha/proofs` runs the pull request's CLI: it catches proofs that fail on a clean checkout, not a pull request that means to deceive. The bundle itself is judged by the default branch's CLI.
 - A branch without the policy's prefix has no ticket, so `aletha/evidence` passes on it.
+- A test of the gate runner this branch does not touch lost a row's output once under load and did not fail again: #1246.
 - Codex calls its session format no stable interface; a file whose counts contradict each other records nothing and says so.
 - With Cursor and Claude Code both wired, Cursor can show an edit's findings twice, as it also runs Claude Code's hooks.
 
