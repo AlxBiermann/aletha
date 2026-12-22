@@ -4,6 +4,6 @@
 
  Test Files  3 passed (3)
       Tests  409 passed (409)
-   Start at  06:00:36
-   Duration  336ms (import 44%, transform 40%, tests 14%, worker 1%)
+   Start at  06:09:51
+   Duration  327ms (import 50%, transform 35%, tests 14%, worker 1%)
 

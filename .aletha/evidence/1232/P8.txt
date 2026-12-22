@@ -50,8 +50,8 @@ the audit log holds:
 
 ## with a snapshot of three days ago the level is unknown: what it armed is disarmed
 $ aletha factory merge --github .snapshot.json
-wait #9: the level was not evaluated: the snapshot was fetched 2026-12-19T05:01:22Z, more than two days ago; which checks the default branch requires was not read; disarmed
-wait #8: the level was not evaluated: the snapshot was fetched 2026-12-19T05:01:22Z, more than two days ago; never automatic (auth): src/auth/login.ts; which checks the default branch requires was not read; 1 review thread(s) are open
+wait #9: the level was not evaluated: the snapshot was fetched 2026-12-19T05:10:30Z, more than two days ago; which checks the default branch requires was not read; disarmed
+wait #8: the level was not evaluated: the snapshot was fetched 2026-12-19T05:10:30Z, more than two days ago; never automatic (auth): src/auth/login.ts; which checks the default branch requires was not read; 1 review thread(s) are open
 exit 0
 ok
 

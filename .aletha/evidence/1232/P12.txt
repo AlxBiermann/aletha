@@ -2,7 +2,7 @@
 $ aletha factory smoke --results result.json   (cwd: temp copy)
 no check of the phase exec in .aletha/gate.json: only the features guard the main line
 no verified feature: only the checks guard the main line
-main line at 82937b5ecd62eed5e638593963c811aae7aaf4a5: unmeasured
+main line at 160991b9c47d2912c2cee25ad268821aacfcaff9: unmeasured
 exit 1
 ok
 
@@ -40,8 +40,8 @@ exit 0
 $ node serve.mjs
 killed by SIGTERM
 ## close the browser session
-$ aletha drive web close --session verify-ok-counter-7a3bdf65
-| closed: session verify-ok-counter-7a3bdf65 was not open
+$ aletha drive web close --session verify-ok-counter-940945af
+| closed: session verify-ok-counter-940945af was not open
 exit 0
 recorded features/counter.run.json: features/counter.md is verified, last_verified 2026-12-22
 verify drive counter: ok
@@ -83,13 +83,13 @@ exit 0
 $ node serve.mjs
 killed by SIGTERM
 ## close the browser session
-$ aletha drive web close --session verify-ok-counter-7a3bdf65
-| closed: session verify-ok-counter-7a3bdf65 was not open
+$ aletha drive web close --session verify-ok-counter-940945af
+| closed: session verify-ok-counter-940945af was not open
 exit 0
 verify drive counter: ok
 gate:exec: pass
 drive:counter: pass
-main line at 6e1f38ae14a90e23033c73e5556acde7b528c169: green
+main line at 4efdc34c41f85a114f0188c78acc3ea097daf37d: green
 exit 0
 ok
 
@@ -136,17 +136,17 @@ exit 0
 $ node serve.mjs
 killed by SIGTERM
 ## close the browser session
-$ aletha drive web close --session verify-ok-counter-7a3bdf65
-| closed: session verify-ok-counter-7a3bdf65 was not open
+$ aletha drive web close --session verify-ok-counter-940945af
+| closed: session verify-ok-counter-940945af was not open
 exit 0
 verify drive counter: ok
 gate:exec: fail, then pass
 drive:counter: pass
-main line at 6e1f38ae14a90e23033c73e5556acde7b528c169: flaky
+main line at 4efdc34c41f85a114f0188c78acc3ea097daf37d: flaky
 exit 0
 ok
 
-result.json: [{"id":"gate:exec","runs":["fail","pass"]},{"id":"drive:counter","runs":["pass"]}], red since 2026-12-22T05:01:47.695Z
+result.json: [{"id":"gate:exec","runs":["fail","pass"]},{"id":"drive:counter","runs":["pass"]}], red since 2026-12-22T05:11:04.846Z
 
 ## a broken feature is driven twice and red
 $ aletha factory smoke --results result.json   (cwd: temp copy)
@@ -183,8 +183,8 @@ exit 0
 $ node serve.mjs
 killed by SIGTERM
 ## close the browser session
-$ aletha drive web close --session verify-ok-counter-7a3bdf65
-| closed: session verify-ok-counter-7a3bdf65 was not open
+$ aletha drive web close --session verify-ok-counter-940945af
+| closed: session verify-ok-counter-940945af was not open
 exit 0
 ✖ counter: read the page: expected output to contain "Count: 0"
 verify drive counter: failed
@@ -218,17 +218,17 @@ exit 0
 $ node serve.mjs
 killed by SIGTERM
 ## close the browser session
-$ aletha drive web close --session verify-ok-counter-7a3bdf65
-| closed: session verify-ok-counter-7a3bdf65 was not open
+$ aletha drive web close --session verify-ok-counter-940945af
+| closed: session verify-ok-counter-940945af was not open
 exit 0
 ✖ counter: read the page: expected output to contain "Count: 0"
 verify drive counter: failed
 gate:exec: pass
 drive:counter: fail, then fail
-main line at 2a3f7bbdf44a2440d29a201aed2d7cf21a8013bc: red
+main line at b87245c6949a6a28b4b52663675763f5cb553e7d: red
 exit 1
 ok
 
-result.json: [{"id":"gate:exec","runs":["pass"]},{"id":"drive:counter","runs":["fail","fail"]}], red since 2026-12-22T05:01:49.680Z
+result.json: [{"id":"gate:exec","runs":["pass"]},{"id":"drive:counter","runs":["fail","fail"]}], red since 2026-12-22T05:11:08.963Z
 
 drive factory-smoke: ok
