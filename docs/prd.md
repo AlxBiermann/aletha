@@ -189,13 +189,13 @@ Stand der Hauptlinie am 22.12.2026. Die Nummern nennen die Tickets, die den offe
 
 | ID | Stand | Gebaut als, oder was offen ist |
 | --- | --- | --- |
-| V-1 | teilweise | `aletha verify install`, `lint`, `doctor` und `drive`, erzeugte Skills für alle elf Referenz-Repos. Offen: Doctor in höchstens 30 Sekunden (#1226), der Electron-Skill in CI (#1250) |
+| V-1 | teilweise | `aletha verify install`, `lint`, `doctor` und `drive`, erzeugte Skills für alle 13 Referenz-Repos. Offen: Doctor in höchstens 30 Sekunden (#1226), der Electron-Skill in CI (#1250) |
 | V-2 | teilweise | `aletha drive web`, auch für laufende Electron-Apps (`attach`). Offen: Screenshot eines versteckten Electron-Fensters unter Linux (#1250) |
 | V-3 | gebaut | `aletha map lint` |
 | V-4 | gebaut | `aletha map drift` |
 | V-5 | teilweise | `aletha evidence run`, `rerun` und `page`; in diesem Repo verlinkt der PR die Belegseite. Offen: Belegpflicht und Belegseite in Repos, die `aletha init` einrichtet (#1226) |
 | V-6 | teilweise | `aletha map stale` nennt veraltete Maps. Offen: der tägliche Lauf mit PR (#1233) |
-| V-7 | offen | HTTP, Datenbank und PTY (#1230), Android-Emulator (#1237) |
+| V-7 | teilweise | `aletha drive http`, `db` und `tty`, Referenz-Repos `http-api` und `cli-tui`. Offen: Android-Emulator (#1237) |
 | V-8 | gebaut | `@aletha/verify-next`, `verify-electron`, `verify-angular` und `verify-spring` |
 | G-1 | teilweise | `eslint-plugin-aletha` mit Presets für React, Electron und Node. Offen: Prozessgrenzen von Electron für fremde Repos (#1231) |
 | G-2 | gebaut | `aletha ratchet check` und `update` |
