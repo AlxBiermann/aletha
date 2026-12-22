@@ -283,7 +283,10 @@ describe("the Angular reference (#1146)", () => {
     .sort();
   /** The packages' own entries, not the registry under test. */
   const packages = new Map(
-    [angular, electron, next, spring].map(({ id, reference }) => [`references/${id}.md`, reference]),
+    [angular, electron, next, spring].map(({ id, reference }) => [
+      `references/${id}.md`,
+      reference,
+    ]),
   );
 
   it("installs the same generator with Angular in empty and mixed roots", () => {
