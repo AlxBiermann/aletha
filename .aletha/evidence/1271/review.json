@@ -38,7 +38,7 @@
       "file": "packages/cli/src/cockpit/sample.ts",
       "line": 163,
       "summary": "With the new rule a change approved by an account without write access or at an older head is counted under `without a person's approval`, and a change left out because the snapshot lacks `mayWrite` or `onMergedHead` is explained as `the snapshot does not say who approved them`; both lines describe the old rule. Say `without an approval that counts` and `does not say whether their approvals count`.",
-      "resolution": "wontfix: the text of the output is outside this ticket, and a change to it would make the promoted bundle due again; #1273 covers it"
+      "resolution": "fixed"
     }
   ]
 }
