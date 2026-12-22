@@ -3110,7 +3110,7 @@ function slugify(input) {
 	return input.toLowerCase().trim().replace(/[^\w\s-]/g, "").replace(/[\s_-]+/g, "-").replace(/^-+|-+$/g, "");
 }
 const captureStackTrace = "captureStackTrace" in Error ? Error.captureStackTrace : (..._args) => {};
-function isObject$3(data) {
+function isObject$4(data) {
 	return typeof data === "object" && data !== null && !Array.isArray(data);
 }
 const allowsEval = /* @__PURE__*/ cached(() => {
@@ -3124,12 +3124,12 @@ const allowsEval = /* @__PURE__*/ cached(() => {
 	}
 });
 function isPlainObject(o) {
-	if (isObject$3(o) === false) return false;
+	if (isObject$4(o) === false) return false;
 	const ctor = o.constructor;
 	if (ctor === void 0) return true;
 	if (typeof ctor !== "function") return true;
 	const prot = ctor.prototype;
-	if (isObject$3(prot) === false) return false;
+	if (isObject$4(prot) === false) return false;
 	if (Object.prototype.hasOwnProperty.call(prot, "isPrototypeOf") === false) return false;
 	return true;
 }
@@ -5017,7 +5017,7 @@ const $ZodObject = /*@__PURE__*/ $constructor("$ZodObject", (inst, def) => {
 		}
 		return propValues;
 	});
-	const isObject = isObject$3;
+	const isObject = isObject$4;
 	const catchall = def.catchall;
 	let value;
 	const memo = globalConfig.memoizer;
@@ -5155,7 +5155,7 @@ const $ZodObjectJIT = /*@__PURE__*/ $constructor("$ZodObjectJIT", (inst, def) =>
 		return doc.compile();
 	};
 	let fastpass;
-	const isObject = isObject$3;
+	const isObject = isObject$4;
 	const jit = !globalConfig.jitless;
 	const fastEnabled = jit && allowsEval.value;
 	const catchall = def.catchall;
@@ -5274,7 +5274,7 @@ const $ZodDiscriminatedUnion = /*@__PURE__*/ $constructor("$ZodDiscriminatedUnio
 	const disc = cached(() => discriminatorMap(def));
 	inst._zod.parse = (payload, ctx) => {
 		const input = payload.value;
-		if (!isObject$3(input)) {
+		if (!isObject$4(input)) {
 			payload.issues.push({
 				code: "invalid_type",
 				expected: "object",
@@ -5829,16 +5829,16 @@ function cloneIssues(issues) {
 }
 const recursive = /*@__PURE__*/ new WeakMap();
 /** What the walk established, in order of certainty: ordered so the strongest answer among children wins. */
-const NONE$3 = 0;
+const NONE$4 = 0;
 const ASSUMED = 1;
 const PROVEN = 2;
 /** Whether this schema's subtree contains a cycle, so one parse can re-enter it. */
 function isRecursive(inst, stack, resolve) {
 	const cached = recursive.get(inst);
-	if (cached !== void 0) return cached ? PROVEN : NONE$3;
+	if (cached !== void 0) return cached ? PROVEN : NONE$4;
 	if (stack.has(inst)) return PROVEN;
 	stack.add(inst);
-	let result = NONE$3;
+	let result = NONE$4;
 	const check = (child) => {
 		if (result !== PROVEN && child?._zod) {
 			const answer = isRecursive(child, stack, resolve);
@@ -5846,11 +5846,11 @@ function isRecursive(inst, stack, resolve) {
 		}
 	};
 	const shape = (sh, spread) => {
-		let answer = NONE$3;
+		let answer = NONE$4;
 		for (const key of Reflect.ownKeys(sh)) {
 			const desc = Object.getOwnPropertyDescriptor(sh, key);
 			if (spread && !desc.enumerable) continue;
-			const child = desc.get ? ASSUMED : desc.value?._zod ? isRecursive(desc.value, stack, resolve) : NONE$3;
+			const child = desc.get ? ASSUMED : desc.value?._zod ? isRecursive(desc.value, stack, resolve) : NONE$4;
 			if (child > answer) answer = child;
 		}
 		return answer;
@@ -5997,7 +5997,7 @@ const memo = {
 			const wrapped = (payload, ctx) => {
 				if (isRecursiveInst === void 0) {
 					const walked = isRecursive(inst, /* @__PURE__ */ new Set(), false);
-					if (walked === NONE$3) {
+					if (walked === NONE$4) {
 						inst._zod.parse = base;
 						if (inst._zod.run === wrapped) inst._zod.run = base;
 						return base(payload, ctx);
@@ -8416,7 +8416,7 @@ const ZodLiteral = /*@__PURE__*/ $constructor("ZodLiteral", (inst, def) => {
 		return def.values[0];
 	} });
 });
-function literal$1(value, params) {
+function literal$2(value, params) {
 	return new ZodLiteral({
 		type: "literal",
 		values: Array.isArray(value) ? value : [value],
@@ -8792,7 +8792,7 @@ function perFileAndRule(entry) {
 	return unknown().superRefine(refuseProto).pipe(record$3(string().refine(isRepoPath$1, REPO_PATH_MESSAGE), record$3(string().min(1, RULE_ID_MESSAGE), entry).refine((rules) => Object.keys(rules).length > 0, "expected at least one rule; omit the file")));
 }
 const baselineSchema = strictObject({
-	schema: union$2([literal$1(1), literal$1(2)]),
+	schema: union$2([literal$2(1), literal$2(2)]),
 	counts: perFileAndRule(number().int().positive("expected a positive integer; zero counts are omitted")),
 	values: perFileAndRule(array(number().int().positive("expected a positive integer")).min(1, "expected at least one value; omit the rule")).optional(),
 	cleared: array(string().min(1, RULE_ID_MESSAGE)).min(1, "expected at least one rule id; omit the key").optional()
@@ -9274,14 +9274,14 @@ const RECEIPTS_ROOT_RULE = {
 	holds: `${DELOS_RECEIPTS_ROOT} holds only the Delos receipts <N>.json and <N>.bundle.json, each a regular file`
 };
 /** `path` as one shell word: as it is when it needs no quoting, else in single quotes. */
-function shellWord$2(path) {
+function shellWord$4(path) {
 	return /^[\w./-]+$/.test(path) ? path : `'${path.replaceAll("'", `'\\''`)}'`;
 }
 /** The line refusing `path`, a `kind` entry that breaks `rule`, with the command that removes it. */
 function strayLine(rule, path, kind) {
 	const what = kind === "root" ? "no directory" : `unexpected ${kind === "other" ? "entry" : kind}`;
 	const rm = kind === "directory" ? "rm -r" : "rm";
-	return `${path}: ${what}; ${rule.holds}. Fix: remove it: ${rm} ${shellWord$2(path)}`;
+	return `${path}: ${what}; ${rule.holds}. Fix: remove it: ${rm} ${shellWord$4(path)}`;
 }
 /** One line per entry of `listing` that breaks `rule`; null is a root that is no directory. */
 function strayIssues(rule, listing) {
@@ -9404,7 +9404,7 @@ const runSchema$4 = strictObject({
 	artifacts: array(artifactSchema).optional()
 });
 const bundleSchema = strictObject({
-	schema: literal$1(1),
+	schema: literal$2(1),
 	issue: int().positive(),
 	runs: array(runSchema$4).min(1, "must list at least one run; capture proofs with `evidence run`")
 });
@@ -9587,6 +9587,11 @@ const CORRECTIONS_PATH = ".aletha/corrections.jsonl";
 const UNCLASSIFIED = "unclassified";
 /** Reserved class of a signal judged not to be a correction; it stays queued so `collect` skips it. */
 const DISMISSED = "dismissed";
+/**
+* The class of a rule in `AGENTS.md` that no check enforces; `aletha correct table --write` keeps
+* one entry per such rule, whose `rule` says what enforces it since (`rule-table.ts`).
+*/
+const RULE_WITHOUT_ENFORCER = "rule-without-enforcer";
 const RESERVED_CLASSES = /* @__PURE__ */ new Set([UNCLASSIFIED, DISMISSED]);
 /** True for `UNCLASSIFIED` and `DISMISSED`: queue states, never the class of a mistake. */
 function isReservedClass(name) {
@@ -9841,12 +9846,13 @@ function distinctOccurrences(sources) {
 * Classes with at least `MIN_OCCURRENCES` distinct occurrences, no entry enforced
 * (`rule: null`): the ones the `correct` skill turns into a ticket. Most occurrences first, then
 * by class name. The reserved classes `UNCLASSIFIED` and `DISMISSED` are never listed, however
-* many entries they have.
+* many entries they have, and an entry of `RULE_WITHOUT_ENFORCER` counts until it is closed.
 */
 function unenforcedClasses(entries) {
 	const byClass = /* @__PURE__ */ new Map();
 	for (const entry of entries) {
 		if (RESERVED_CLASSES.has(entry.class)) continue;
+		if (entry.class === "rule-without-enforcer" && entry.rule !== null) continue;
 		const current = byClass.get(entry.class) ?? {
 			sources: [],
 			enforced: false
@@ -10264,6 +10270,18 @@ const BUILTINS = {
 		resultLine: /^corrections ok: [0-9]+ line\(s\)$/m,
 		fix: "line format: see the `correct` skill"
 	},
+	"aletha/rule-table": {
+		args: () => [
+			"correct",
+			"table",
+			"--check",
+			"--root",
+			"."
+		],
+		resultLine: /^rule table ok: [0-9]+ rule\(s\) in AGENTS\.md, /m,
+		fix: "aletha correct table --write",
+		omit: /^fix: aletha correct table --write$/
+	},
 	"aletha/skills": {
 		args: (_check, _base, stateRoot) => stateRoot === void 0 ? [
 			"skills",
@@ -10420,7 +10438,7 @@ function skipIssues(ids, skip) {
 * out (`stop`, `stop-guard.ts`; ignored by `gate run`).
 */
 const gateConfigSchema = strictObject({
-	schema: literal$1(1),
+	schema: literal$2(1),
 	budgetSeconds: number().int("must be a whole number of seconds").positive("must be at least 1").optional(),
 	checks: array(checkSchema$3).min(1, "must list at least one check"),
 	stop: stopConfigSchema.optional()
@@ -11008,8 +11026,20 @@ function detectionLines(detection) {
 }
 // packages/core/src/init-gate-builtins.ts
 const NO_VERIFY_SKILL = "a repository without a verify-<app> skill has no feature map yet: run the `create-verification-skill` skill in your harness";
-/** The built-in rows, each with a `fix` an adopting repository can follow where the default cannot. */
-function builtinChecks(cli) {
+/** The row that keeps the enforcement table of an `AGENTS.md` that has the block. */
+function ruleTableRow(cli) {
+	return {
+		id: "rule-table",
+		use: "aletha/rule-table",
+		group: "guardrails",
+		fix: `run \`${cli} correct table --write\` and commit AGENTS.md and ${CORRECTIONS_PATH}; a rule it marks **none** needs a check that enforces it, or has to go`
+	};
+}
+/**
+* The built-in rows, each with a `fix` an adopting repository can follow where the default cannot;
+* `ruleTable`: the repository's `AGENTS.md` holds the enforcement table.
+*/
+function builtinChecks(cli, ruleTable) {
 	return [
 		{
 			id: "skills",
@@ -11022,6 +11052,7 @@ function builtinChecks(cli) {
 			group: "guardrails",
 			fix: `${CORRECTIONS_PATH} is missing: create it empty; a line that is refused: each line is one JSON object, written with \`${cli} correct add --class <class> --source <url> --note <sentence>\`, not by hand`
 		},
+		...ruleTable ? [ruleTableRow(cli)] : [],
 		{
 			id: "feature-map",
 			use: "aletha/map-lint",
@@ -11132,16 +11163,16 @@ function isLoopbackBase(value) {
 }
 const modelName = string().regex(/[^\s\u0085]/, "expected a non-blank model name");
 const decisionModel = discriminatedUnion("provider", [strictObject({
-	provider: literal$1("typesafe"),
+	provider: literal$2("typesafe"),
 	model: modelName.refine((name) => !/^jev-(latest|preview)$/i.test(name.replace(/[\s\u0085]/g, "")), "pin a model version instead of a moving alias")
 }), strictObject({
-	provider: literal$1("local"),
+	provider: literal$2("local"),
 	model: modelName,
 	baseUrl: string().refine(isLoopbackBase, "expected an HTTP(S) origin on 127.0.0.1, localhost or [::1]")
 })]);
 /** Schema of `.aletha/policy.json`, schema version 1. */
 const policySchema = object({
-	schema: literal$1(1),
+	schema: literal$2(1),
 	board: object({
 		owner: string().min(1).optional(),
 		number: number().int().positive().optional(),
@@ -11433,7 +11464,7 @@ function lineIssues(lines) {
 		return [];
 	});
 }
-function refuse$18(issues) {
+function refuse$19(issues) {
 	if (issues.length > 0) throw new InitGateError(issues);
 }
 /** The issue of a step's `id` at `key`: blank, multi-line, not kebab-case, or one of `ids`. */
@@ -11459,7 +11490,7 @@ function stepIssues(step, key, ids) {
 }
 /** `sarifSteps` once each line of `lines` and every step is one the planner can run; refuses others. */
 function checkedSteps({ cli, eslint, sarifSteps = [] }) {
-	refuse$18(lineIssues({
+	refuse$19(lineIssues({
 		cli,
 		...eslint === void 0 ? {} : { eslint }
 	}));
@@ -11469,7 +11500,7 @@ function checkedSteps({ cli, eslint, sarifSteps = [] }) {
 		ids.add(step.id);
 		return found;
 	});
-	refuse$18(eslint === void 0 && sarifSteps.length === 0 ? ["sarifSteps: without eslint, give at least one step"] : issues);
+	refuse$19(eslint === void 0 && sarifSteps.length === 0 ? ["sarifSteps: without eslint, give at least one step"] : issues);
 	return sarifSteps;
 }
 /** The issue of a one-line build row `id`: not kebab-case as the gate requires, or in `ids`. */
@@ -11798,7 +11829,7 @@ function ratchetRows(input) {
 * The first `.aletha/gate.json` of a repository: one row per script among `lint`, `typecheck` and
 * `test` it has (`scripts`), then the build tools' rows as given (both phase `exec`: they run its
 * code), the ratchet's rows (`ratchetRows`: `ratchet-exec` with an `exec` step, `ratchet` with
-* `eslint` or a `static` step), then the built-ins `skills`, `corrections`, `feature-map`,
+* `eslint` or a `static` step), the `boundaries` row as given, then the built-ins `skills`, `corrections`, with `ruleTable` `rule-table`, `feature-map`,
 * `map-drift` and `evidence`. Every static row has the `group` of the check run it decides, so each
 * of `GATE_GROUPS` has at least one row in every plan. Only the `ratchet` row with ESLint has an `edit` command: a package script and a
 * build tool take no file list, and a built-in has none. No `budgetSeconds`, and of `stop`
@@ -11808,8 +11839,8 @@ function ratchetRows(input) {
 * another row's.
 */
 function initialGateConfig(input) {
-	const { scripts, cli, eslint, buildChecks = [] } = input;
-	refuse$18(lineIssues({
+	const { scripts, cli, eslint, buildChecks = [], boundaries, ruleTable = false } = input;
+	refuse$19(lineIssues({
 		...scripts === void 0 ? {} : { "scripts.run": scripts.run },
 		cli,
 		...eslint === void 0 ? {} : { eslint }
@@ -11818,8 +11849,12 @@ function initialGateConfig(input) {
 		id: script,
 		run: `${scripts.run.trim()} ${script}`
 	}));
-	const tail = [...ratchetRows(input), ...builtinChecks(cli.trim())];
-	refuse$18(buildCheckIssues(buildChecks, [...scriptChecks, ...tail].map(({ id }) => id)));
+	const tail = [
+		...ratchetRows(input),
+		...boundaries === void 0 ? [] : [boundaries],
+		...builtinChecks(cli.trim(), ruleTable)
+	];
+	refuse$19(buildCheckIssues(buildChecks, [...scriptChecks, ...tail].map(({ id }) => id)));
 	const buildRows = buildChecks.map(({ id, run, fix }) => ({
 		id: id.trim(),
 		run: run.trim(),
@@ -11840,7 +11875,7 @@ function isInitPreset(preset) {
 }
 /** The known presets among `presets`, each once, in the order of `STACK_PRESETS`; refuses others. */
 function stackPresets(presets) {
-	refuse$18(presets.filter((preset) => !isInitPreset(preset)).map((preset) => `presets: unknown preset ${JSON.stringify(preset)}; known: ${STACK_PRESETS.join(", ")} (node and test are always applied)`));
+	refuse$19(presets.filter((preset) => !isInitPreset(preset)).map((preset) => `presets: unknown preset ${JSON.stringify(preset)}; known: ${STACK_PRESETS.join(", ")} (node and test are always applied)`));
 	return STACK_PRESETS.filter((preset) => presets.includes(preset));
 }
 /** `key: [` … `],` with one quoted entry per line, the way Prettier breaks a long array. */
@@ -11861,7 +11896,7 @@ function arrayLines(indent, key, entries) {
 * for a preset outside `STACK_PRESETS`.
 */
 function ratchetEslintConfig({ presets, typescript, plugin }) {
-	refuse$18(lineIssues({ plugin }));
+	refuse$19(lineIssues({ plugin }));
 	const stack = stackPresets(presets);
 	const { ts, templates, scripts } = languages({
 		typescript,
@@ -12747,18 +12782,18 @@ const change = strictObject({
 	blob: oid
 });
 const proposal = strictObject({
-	schema: literal$1(1),
+	schema: literal$2(1),
 	from: oid,
 	reason: string().regex(/\S/, "give a nonblank reason"),
 	changes: array(change).min(1),
 	static: unknown().optional(),
 	exec: unknown().optional()
 });
-function refuse$17(message) {
+function refuse$18(message) {
 	throw new RatchetInputError([message]);
 }
 function measured$2(base) {
-	if (base.values === null) refuse$17("expected schema 2; migrate the baseline separately with --measure");
+	if (base.values === null) refuse$18("expected schema 2; migrate the baseline separately with --measure");
 	return {
 		counts: base.counts,
 		values: base.values
@@ -12767,7 +12802,7 @@ function measured$2(base) {
 function snapshot$1(input, name) {
 	try {
 		const parsed = parseBaseline(input);
-		if (parsed.cleared.size > 0) refuse$17("a scratch snapshot cannot have cleared rules");
+		if (parsed.cleared.size > 0) refuse$18("a scratch snapshot cannot have cleared rules");
 		return measured$2(parsed);
 	} catch (error) {
 		if (!(error instanceof RatchetInputError)) throw error;
@@ -12778,7 +12813,7 @@ function checkBefore(base, before) {
 	const counts = compareCounts(before.counts, base.counts);
 	const values = valueChanges(before.values, base.values);
 	const mismatch = counts.grown[0] ?? counts.shrunk[0] ?? values.grown[0] ?? values.shrunk[0];
-	if (mismatch !== void 0) refuse$17(`--before differs from the base at ${mismatch.file}: ${mismatch.rule}; rerun all old tools or lower slack separately`);
+	if (mismatch !== void 0) refuse$18(`--before differs from the base at ${mismatch.file}: ${mismatch.rule}; rerun all old tools or lower slack separately`);
 }
 /** A file can occur in both rows; a rule id cannot, even in different files. */
 function union$1(left, right) {
@@ -12790,13 +12825,13 @@ function union$1(left, right) {
 	return result;
 }
 function combined(first, second) {
-	if (first === void 0) return second ?? refuse$17("give at least one phase: --static or --exec");
+	if (first === void 0) return second ?? refuse$18("give at least one phase: --static or --exec");
 	if (second === void 0) return first;
 	const rules = knownRules({
 		counts: first.counts,
 		cleared: /* @__PURE__ */ new Set()
 	});
-	for (const entries of second.counts.values()) for (const rule of entries.keys()) if (rules.has(rule)) refuse$17(`rule ${rule} occurs in both static and exec`);
+	for (const entries of second.counts.values()) for (const rule of entries.keys()) if (rules.has(rule)) refuse$18(`rule ${rule} occurs in both static and exec`);
 	return {
 		counts: union$1(first.counts, second.counts),
 		values: union$1(first.values, second.values)
@@ -12808,7 +12843,7 @@ function extraValues(now, old, where) {
 	const extra = [];
 	for (const value of now) if (value === old[matched]) matched++;
 	else extra.push(value);
-	if (matched !== old.length) refuse$17(`${where}: a grown count must retain every old measurement`);
+	if (matched !== old.length) refuse$18(`${where}: a grown count must retain every old measurement`);
 	return extra;
 }
 function additions(base, next) {
@@ -12817,9 +12852,9 @@ function additions(base, next) {
 	const known = knownRules(base);
 	for (const [file, rules] of next.values) for (const [rule, list] of rules) {
 		const limit = old.values.get(file)?.get(rule) ?? [];
-		if (list.length <= limit.length && !compareValues(list, limit).fits) refuse$17(`${file}: ${rule}: existing measured value grew`);
+		if (list.length <= limit.length && !compareValues(list, limit).fits) refuse$18(`${file}: ${rule}: existing measured value grew`);
 	}
-	if (!grown.some(({ rule }) => known.has(rule))) refuse$17("no count of a known rule rose; use --admit-new-rules for new rules alone");
+	if (!grown.some(({ rule }) => known.has(rule))) refuse$18("no count of a known rule rose; use --admit-new-rules for new rules alone");
 	return grown.map((count) => {
 		const { file, rule } = count;
 		const list = next.values.get(file)?.get(rule) ?? [];
@@ -12832,13 +12867,13 @@ function additions(base, next) {
 }
 /** Read the same bounded document the planner emits. Git must independently bind it to the base. */
 function parseBaselineUpgrade(text, base) {
-	if (text.length > 4194304 || new TextEncoder().encode(text).length > 4194304) refuse$17(`proposal exceeds ${String(UPGRADE_MAX_BYTES)} bytes`);
+	if (text.length > 4194304 || new TextEncoder().encode(text).length > 4194304) refuse$18(`proposal exceeds ${String(UPGRADE_MAX_BYTES)} bytes`);
 	const record = parseWith$1(proposal, JSON.parse(text));
 	const { from, reason, changes } = record;
 	let previous = "";
 	for (const { path, blob } of changes) {
-		if (path <= previous) refuse$17("changes must have unique paths in sorted order");
-		if (blob.length !== from.length) refuse$17(`${path}: blob and commit must use the same hash format`);
+		if (path <= previous) refuse$18("changes must have unique paths in sorted order");
+		if (blob.length !== from.length) refuse$18(`${path}: blob and commit must use the same hash format`);
 		previous = path;
 	}
 	const first = record.static === void 0 ? void 0 : snapshot$1(record.static, "static");
@@ -12870,6 +12905,187 @@ function planBaselineUpgrade(base, before, candidate) {
 		text,
 		additions
 	};
+}
+// packages/core/src/ratchet-packets.ts
+const PACKET_LIMITS = {
+	maxViolations: 10,
+	maxFiles: 5
+};
+const byText = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+const folderOf$1 = (file) => file.slice(0, file.lastIndexOf("/") + 1);
+const sumOf = (entries) => entries.reduce((sum, { violations }) => sum + violations, 0);
+/** Bit `depth` of the hex number `hash`, from its left. */
+const bitOf = (hash, depth) => Number.parseInt(hash.charAt(depth >> 2), 16) >> 3 - (depth & 3) & 1;
+/**
+* The entries of one folder as one group while it fits, else halved by the next bit of each path's
+* hash. Which half a file is in depends on its own path alone, so a file that leaves the baseline
+* changes no group but its own, except that two halves that fit together become one again.
+*/
+function groups(entries, limits, depth = 0) {
+	if (entries.length === 0) return [];
+	if (entries.length <= limits.maxFiles && sumOf(entries) <= limits.maxViolations || entries.length === 1) return [[...entries]];
+	return [0, 1].flatMap((half) => groups(entries.filter(({ hash }) => bitOf(hash, depth) === half), limits, depth + 1));
+}
+/** `name` without its last extension, and the extension; every JavaScript and TypeScript one is `js`. */
+function nameParts(name) {
+	const dot = name.lastIndexOf(".");
+	if (dot < 1) return [name, ""];
+	const extension = name.slice(dot + 1);
+	return [name.slice(0, dot), /^[cm]?[jt]sx?$/.test(extension) ? "js" : extension];
+}
+/** What a test's stem names: `a.test`, `a_spec`, `test_a`, `ATest`, `ATests` and `AIT` name `a`. */
+const TEST_STEM = /^(?:(.+)[._-](?:test|spec)|test_(.+)|(.+?)(?:Tests?|IT))$/;
+const TEST_FOLDER = /(?:^|\/)(?:tests?|specs?|__tests__)\//;
+/** Whether `file` is a test by its name. */
+const isTestFile = (file) => TEST_STEM.test(nameParts(file.slice(folderOf$1(file).length))[0]);
+/** The test files among `repoFiles` by the stem and extension of the file each names. */
+function testIndex(repoFiles) {
+	const index = /* @__PURE__ */ new Map();
+	for (const path of repoFiles) {
+		const [stem, extension] = nameParts(path.slice(folderOf$1(path).length));
+		const [, dotted, prefixed, suffixed] = TEST_STEM.exec(stem) ?? [];
+		const tested = dotted ?? prefixed ?? suffixed;
+		if (tested === void 0) continue;
+		const key = `${tested}.${extension}`;
+		index.set(key, [...index.get(key) ?? [], path]);
+	}
+	return index;
+}
+/**
+* The tests of `file` by name: those in its folder or below it; without one, those in any folder
+* named `test`, `tests`, `spec`, `specs` or `__tests__`.
+*/
+function testsOf(file, index) {
+	const folder = folderOf$1(file);
+	const named = index.get(nameParts(file.slice(folder.length)).join(".")) ?? [];
+	const near = named.filter((path) => folder === "" ? !path.includes("/") : path.startsWith(folder));
+	return near.length > 0 ? near : named.filter((path) => TEST_FOLDER.test(path));
+}
+function rulesOf$1(files, { counts, fixes }) {
+	const totals = /* @__PURE__ */ new Map();
+	for (const file of files) for (const [rule, count] of counts.get(file) ?? []) totals.set(rule, (totals.get(rule) ?? 0) + count);
+	return [...totals].map(([rule, count]) => ({
+		rule,
+		count,
+		fix: fixes.get(rule) ?? null
+	})).sort((a, b) => b.count - a.count || byText(a.rule, b.rule));
+}
+function packet(entries, input, index) {
+	const files = entries.map(({ file }) => file).sort(byText);
+	const { sha256, changes } = input;
+	return {
+		id: `packet-${sha256(files.join("\n")).slice(0, 10)}`,
+		files,
+		violations: sumOf(entries),
+		rules: rulesOf$1(files, input),
+		tests: [...new Set(files.flatMap((file) => testsOf(file, index)))].sort(byText),
+		changes: changes === null ? null : Math.max(...files.map((file) => changes.get(file) ?? 0))
+	};
+}
+/**
+* The baseline's files as disjoint packets, each file in exactly one: files of one folder, within
+* both limits, a file over `maxViolations` alone. The most changed first, then the most
+* violations, then by path. Equal counts and limits give equal packets and ids.
+*/
+function workPackets(input) {
+	const folders = /* @__PURE__ */ new Map();
+	for (const [file, rules] of input.counts) {
+		const violations = [...rules.values()].reduce((sum, count) => sum + count, 0);
+		const entries = folders.get(folderOf$1(file)) ?? [];
+		entries.push({
+			file,
+			violations,
+			hash: input.sha256(file)
+		});
+		folders.set(folderOf$1(file), entries);
+	}
+	const { limits } = input;
+	const index = testIndex(input.repoFiles);
+	const over = ({ violations }) => violations > limits.maxViolations;
+	return [...folders.values()].flatMap((entries) => [...entries.filter(over).map((entry) => [entry]), ...groups(entries.filter((entry) => !over(entry)), limits)]).map((entries) => packet(entries, input, index)).sort((a, b) => (b.changes ?? 0) - (a.changes ?? 0) || b.violations - a.violations || byText(a.files[0] ?? "", b.files[0] ?? ""));
+}
+// packages/core/src/ratchet-packet-text.ts
+const count$6 = (n, noun) => `${String(n)} ${noun}${n === 1 ? "" : "s"}`;
+/** `text` on one line, every run of control characters and line breaks as one blank. */
+const oneLine$4 = (text) => text.replace(/[\p{Cc}\u2028\u2029]+/gu, " ").trim();
+/** `text` as Markdown code, in a longer fence when it holds backticks itself. */
+function code$1(text) {
+	const runs = [...text.matchAll(/`+/g)].map(([run]) => run.length);
+	if (runs.length === 0) return `\`${oneLine$4(text)}\``;
+	const fence = "`".repeat(Math.max(...runs) + 1);
+	return `${fence} ${oneLine$4(text)} ${fence}`;
+}
+const shellWord$3 = (word) => `'${word.replaceAll("'", "'\\''")}'`;
+/** `path` as a Scope glob: a character the grammar refuses stands as `?`, which matches it. */
+const scopeGlob = (path) => path.replace(/[\s{}[\]!`*]/gu, "?");
+const folderOf = ({ files: [first = ""] }) => first.includes("/") ? first.slice(0, first.lastIndexOf("/")) : "the root folder";
+/** The packet as text: a heading, its files, its rules with their fix, and its tests. */
+function packetText({ id, files, violations, rules, tests, changes }) {
+	const busy = changes === null ? "" : `, ${count$6(changes, "change")}`;
+	return [
+		`${id}: ${count$6(violations, "violation")} in ${count$6(files.length, "file")}${busy}`,
+		...files.map((file) => `  ${oneLine$4(file)}`),
+		...rules.map(({ rule, count: n, fix }) => `  ${oneLine$4(rule)}: ${String(n)}${fix === null ? "" : `. Fix: ${oneLine$4(fix)}`}`),
+		...tests.length === 0 ? [] : [`  tests: ${tests.map(oneLine$4).join(", ")}`]
+	].join("\n");
+}
+/** Exits 0 only when no key of the baseline is one of `files`. */
+function goneCommand(files) {
+	return `test -f .aletha/baseline.json && ! grep -qF ${files.map((file) => `-e ${shellWord$3(`${JSON.stringify(file)}: {`)}`).join(" ")} .aletha/baseline.json`;
+}
+/**
+* The criterion on the tests: those found by name, or that the agent has to look for them. A test
+* the packet itself changes cannot stay unedited, so its cases have to.
+*/
+function testCriterion({ files, tests }, base) {
+	const own = files.filter(isTestFile);
+	const others = tests.filter((test) => !files.includes(test));
+	const cases = `The cases of ${own.map(code$1).join(", ")} are the same after the change, none removed, skipped or weakened, and pass`;
+	if (own.length > 0 && others.length === 0) return cases;
+	const unedited = uneditedCriterion(others, base);
+	return own.length === 0 ? unedited : `${cases}. ${unedited}`;
+}
+function uneditedCriterion(tests, base) {
+	if (tests.length === 0) return "No test was found by name: the tests that cover these files, or new ones written before the change, pass before and after it";
+	return `The files' tests pass unedited, and ${code$1(`git diff --exit-code ${base} -- ${tests.map(shellWord$3).join(" ")}`)} exits 0`;
+}
+/**
+* The packet as a task file: a title, then goal, proof criteria, scope, blockers and playbook, in
+* the grammar `aletha task new` and `lintTaskBody` accept, whatever the paths and rule texts hold.
+*/
+function packetTask(packet, { lower, cli, base }) {
+	const { id, files, violations, rules } = packet;
+	return [
+		`# Baseline ${id}: remove ${count$6(violations, "violation")} in ${oneLine$4(folderOf(packet))}`,
+		"",
+		"## Goal",
+		"",
+		`Bring ${count$6(files.length, "file")} of \`.aletha/baseline.json\` to zero violations without changing what the code does. Fix each finding at its cause; never suppress a rule or raise the baseline.`,
+		"",
+		...rules.map(({ rule, count: n, fix }) => `- ${code$1(rule)}: ${String(n)}${fix === null ? "" : `. Fix: ${oneLine$4(fix)}`}`),
+		"",
+		`Then lower the baseline: ${code$1(lower)}`,
+		"",
+		"## Proof criteria",
+		"",
+		`- [ ] **P1** ${testCriterion(packet, base)}.`,
+		`- [ ] **P2** The baseline has no entry for the files: ${code$1(goneCommand(files))} exits 0.`,
+		`- [ ] **P3** The gate is green: ${code$1(`${cli} gate run --phase static`)} exits 0.`,
+		"",
+		"## Scope",
+		"",
+		...[...new Set(files.map(scopeGlob))].map((glob) => `- \`${glob}\``),
+		"- `.aletha/baseline.json` shared: only lower counts",
+		"",
+		"## Blocked by",
+		"",
+		"none",
+		"",
+		"## Playbook",
+		"",
+		"chore",
+		""
+	].join("\n");
 }
 // packages/core/src/http-expect.ts
 /**
@@ -13136,7 +13352,7 @@ const runSchema$3 = looseObject({
 	results: array(resultSchema$2, { error: (issue) => issue.input === void 0 || issue.input === null ? "missing: a run without results did not determine them; let the tool write its results (an empty list when it found nothing)" : "expected an array of results" })
 });
 const logSchema = looseObject({
-	version: literal$1("2.1.0", { error: "expected SARIF version 2.1.0" }),
+	version: literal$2("2.1.0", { error: "expected SARIF version 2.1.0" }),
 	runs: array(runSchema$3).min(1, "expected at least one run")
 });
 /** A URI that starts with a scheme; group 1 is the scheme. */
@@ -13408,7 +13624,7 @@ const timestamp = datetime();
 const commitSha = string().regex(/^[0-9a-f]{40}$/, "must be a commit SHA of 40 lowercase hex digits");
 /** One approval by a person who is not the pull request's author; never who or what they wrote. */
 const approvalSchema = strictObject({
-	state: literal$1("APPROVED"),
+	state: literal$2("APPROVED"),
 	submittedAt: timestamp,
 	kind: _enum(["evidence", "diff"]),
 	/** Whether the reviewer can push to the repository, when the snapshot was fetched. */
@@ -13480,7 +13696,7 @@ function increasing(key) {
 	return (items) => items.every((item, i) => i === 0 || key(items[i - 1]) < key(item));
 }
 const snapshotSchema$1 = strictObject({
-	schema: literal$1(1),
+	schema: literal$2(1),
 	repo: string().regex(REPO_NAME, "must be <owner>/<name>"),
 	since: string().refine(isIsoDate, "must be a YYYY-MM-DD date"),
 	fetchedAt: timestamp,
@@ -13655,7 +13871,7 @@ const settingsSchema = strictObject({
 	budget: budgetSchema.partial().optional()
 });
 const automationsSchema = strictObject({
-	schema: literal$1(1),
+	schema: literal$2(1),
 	paused: boolean().optional(),
 	agent: agentSchema.optional(),
 	budget: budgetSchema.optional(),
@@ -13950,7 +14166,7 @@ const pullNodeSchema = object({
 	author: object({ login: string().min(1) }).nullable(),
 	mergedBy: actorSchema.nullable(),
 	reviews: object({ nodes: array(object({
-		state: literal$1("APPROVED"),
+		state: literal$2("APPROVED"),
 		submittedAt: timestamp,
 		body: string(),
 		authorCanPushToRepository: boolean(),
@@ -14270,7 +14486,7 @@ function syntaxOf(path) {
 	const dot = name.lastIndexOf(".");
 	return dot <= 0 ? null : SYNTAX_BY_SUFFIX.get(name.slice(dot + 1).toLowerCase()) ?? null;
 }
-const NONE$2 = {
+const NONE$3 = {
 	body: null,
 	open: null,
 	rest: null
@@ -14296,7 +14512,7 @@ function commentAt(text, at, syntax) {
 			body: text.slice(from),
 			open: null,
 			rest: null
-		} : NONE$2;
+		} : NONE$3;
 	}
 	for (const [open, close, closeFrom] of syntax.blocks) {
 		if (!text.startsWith(open, at)) continue;
@@ -14489,8 +14705,8 @@ const roundsSchema = array(strictObject({
 /** The schema of the record of `issue`: its `issue` key must name it. */
 function recordSchema$1(issue) {
 	return strictObject({
-		schema: literal$1(1, { error: "must be 1" }),
-		issue: literal$1(issue, { error: `must be ${String(issue)}, the issue of its folder` }),
+		schema: literal$2(1, { error: "must be 1" }),
+		issue: literal$2(issue, { error: `must be ${String(issue)}, the issue of its folder` }),
 		reviewer: nonBlank$1("must name the harness and agent that reviewed"),
 		changedHash: changeKey,
 		verdict: _enum(["approve", "changes-requested"], { error: "must be \"approve\" or \"changes-requested\"" }),
@@ -14902,10 +15118,10 @@ function collectCorrectionsWithUntagged(commits, since, history, scope) {
 // packages/core/src/evidence-rounds.ts
 const checkId = string().regex(CHECK_ID, CHECK_ID_MESSAGE);
 const roundsLineSchema = discriminatedUnion("source", [strictObject({
-	schema: literal$1(1),
+	schema: literal$2(1),
 	/** When the stop was gated: an ISO 8601 date-time in UTC. */
 	at: datetime(),
-	source: literal$1("stop"),
+	source: literal$2("stop"),
 	/** The harness's session id; null when the stop input named none. */
 	session: string().min(1).nullable(),
 	verdict: _enum([
@@ -14919,10 +15135,10 @@ const roundsLineSchema = discriminatedUnion("source", [strictObject({
 	path: ["red"],
 	message: "a green stop has no red checks"
 }), strictObject({
-	schema: literal$1(1),
+	schema: literal$2(1),
 	/** When the red gate run before a push ended: an ISO 8601 date-time in UTC. */
 	at: datetime(),
-	source: literal$1("pre-push"),
+	source: literal$2("pre-push"),
 	red: array(checkId).min(1, "a red run before a push names its red checks")
 })]);
 /**
@@ -15082,7 +15298,7 @@ function windowRoundsLine(rounds, changes, minSample) {
 // packages/core/src/advisory-usage.ts
 const model = string().max(128).regex(/^[A-Za-z][A-Za-z0-9]*(?:[-_][A-Za-z0-9]+|\.[0-9]+)*$/).refine((id) => !/(?:^|[-_])(?:latest|preview)$/i.test(id));
 const dispatch = {
-	schema: literal$1(2),
+	schema: literal$2(2),
 	callId: uuidv4().lowercase(),
 	issue: int().positive(),
 	at: datetime().max(30),
@@ -15091,14 +15307,14 @@ const dispatch = {
 const count$5 = int().nonnegative();
 const measured$1 = strictObject({
 	...dispatch,
-	measurement: literal$1("measured"),
+	measurement: literal$2("measured"),
 	model,
 	input: count$5,
 	output: count$5
 });
 const advisory = discriminatedUnion("measurement", [strictObject({
 	...dispatch,
-	measurement: literal$1("unknown")
+	measurement: literal$2("unknown")
 }), measured$1]).readonly();
 /** A partial call must not enter the session validator, which names unknown keys. */
 const callFields = Object.keys(measured$1.shape).filter((key) => key !== "schema" && key !== "at");
@@ -15141,7 +15357,7 @@ var CodexUsageError = class extends Error {
 		this.name = "CodexUsageError";
 	}
 };
-const NONE$1 = {
+const NONE$2 = {
 	input: 0,
 	cached: 0,
 	written: 0,
@@ -15213,7 +15429,7 @@ function copiedUntil(lines) {
 * its parent's: there the last call's counts say what was added.
 */
 function added({ total, last }, before) {
-	if (isNone(total)) return NONE$1;
+	if (isNone(total)) return NONE$2;
 	if (before === null) return last ?? total;
 	const step = minus(total, before);
 	if (!falls(step)) return step;
@@ -15269,7 +15485,7 @@ const modelUsageSchema = strictObject({
 	cost: number().nonnegative().nullable()
 });
 const usageLineSchema = strictObject({
-	schema: literal$1(1),
+	schema: literal$2(1),
 	session: string().min(1),
 	harness: _enum(USAGE_HARNESSES),
 	/** When the totals were read: an ISO 8601 date-time in UTC. */
@@ -15288,7 +15504,7 @@ var UsageFileError = class extends Error {
 		this.issues = issues;
 	}
 };
-function isObject$2(value) {
+function isObject$3(value) {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 /** The JSON objects among the lines of `text`; a line that is no JSON object is skipped. */
@@ -15302,7 +15518,7 @@ function jsonLines(text) {
 			if (error instanceof SyntaxError) return [];
 			throw error;
 		}
-		return isObject$2(value) ? [value] : [];
+		return isObject$3(value) ? [value] : [];
 	});
 }
 /** `value` when it is a non-negative integer, else 0. */
@@ -15319,7 +15535,7 @@ function claudeCalls(lines) {
 	let unnamed = 0;
 	for (const line of lines) {
 		const message = line.message;
-		if (line.type !== "assistant" || !isObject$2(message) || !isObject$2(message.usage)) continue;
+		if (line.type !== "assistant" || !isObject$3(message) || !isObject$3(message.usage)) continue;
 		if (typeof message.model !== "string" || message.model === "") continue;
 		const { usage } = message;
 		const id = typeof message.id === "string" ? message.id : `#${String(unnamed += 1)}`;
@@ -15349,11 +15565,11 @@ function usd(value) {
 function claudeCostState(lines) {
 	const at = lines.map((line) => line.type).lastIndexOf("cost-state");
 	const state = lines[at];
-	if (state === void 0 || !isObject$2(state.modelUsage)) return null;
+	if (state === void 0 || !isObject$3(state.modelUsage)) return null;
 	if (lines.slice(at + 1).some((line) => line.type === "assistant")) return null;
 	const unknownCost = state.hasUnknownModelCost === true;
 	return Object.entries(state.modelUsage).flatMap(([model, usage]) => {
-		if (model === "" || !isObject$2(usage)) return [];
+		if (model === "" || !isObject$3(usage)) return [];
 		return [{
 			model,
 			input: tokens$2(usage.inputTokens),
@@ -15372,7 +15588,7 @@ function ompCall(model, usage) {
 		output: tokens$2(usage.output),
 		cacheRead: tokens$2(usage.cacheRead),
 		cacheWrite: tokens$2(usage.cacheWrite),
-		cost: usd(isObject$2(usage.cost) ? usage.cost.total : void 0)
+		cost: usd(isObject$3(usage.cost) ? usage.cost.total : void 0)
 	};
 }
 /**
@@ -15389,7 +15605,7 @@ function copiedBefore(lines) {
 /** The model call an omp entry records: an assistant message or a `model_usage` entry; else null. */
 function ompCallOf(line) {
 	const source = line.type === "message" ? line.message : line;
-	if (!isObject$2(source) || !isObject$2(source.usage)) return null;
+	if (!isObject$3(source) || !isObject$3(source.usage)) return null;
 	if (line.type === "message" && source.role !== "assistant") return null;
 	if (line.type !== "message" && line.type !== "model_usage") return null;
 	if (typeof source.model !== "string" || source.model === "") return null;
@@ -15481,7 +15697,7 @@ function readLine(raw, latest, calls, issue) {
 		if (!(error instanceof SyntaxError)) throw error;
 		return ["not JSON"];
 	}
-	if (isObject$2(value) && !sessionCandidate(value)) return addCall(calls, value, raw, issue);
+	if (isObject$3(value) && !sessionCandidate(value)) return addCall(calls, value, raw, issue);
 	const result = usageLineSchema.safeParse(value);
 	if (!result.success) return issueLines$4(result.error.issues);
 	const line = result.data;
@@ -15791,13 +16007,13 @@ function parseChangeLog(output) {
 	return output.split(RECORD_MARK).slice(1).map(parseRecord$1);
 }
 /** A positive safe integer from a regex group, else null. */
-function positive$1(text) {
+function positive$2(text) {
 	const value = Number(text);
 	return text !== void 0 && Number.isSafeInteger(value) && value > 0 ? value : null;
 }
 /** The PR number of a squash (`… (#<n>)`) or merge-commit (`Merge pull request #<n> from`) subject. */
 function prNumber(subject) {
-	return positive$1((MERGE_PR.exec(subject) ?? SQUASH_PR.exec(subject.trimEnd()))?.[1]);
+	return positive$2((MERGE_PR.exec(subject) ?? SQUASH_PR.exec(subject.trimEnd()))?.[1]);
 }
 /**
 * The bundles (`<root><N>/evidence.json`) among `paths`, one per issue, ascending, under the roots
@@ -15807,7 +16023,7 @@ function prNumber(subject) {
 function changedBundles(paths, roots = EVIDENCE_ROOTS) {
 	const byIssue = /* @__PURE__ */ new Map();
 	for (const root of roots) for (const path of paths.filter((p) => p.startsWith(root))) {
-		const issue = positive$1(BUNDLE_UNDER_ROOT.exec(path.slice(root.length))?.[1]);
+		const issue = positive$2(BUNDLE_UNDER_ROOT.exec(path.slice(root.length))?.[1]);
 		if (issue !== null && !byIssue.has(issue)) byIssue.set(issue, {
 			issue,
 			root
@@ -15870,7 +16086,7 @@ function targetBySha(commits, index, body) {
 /** Rule 2: a body line `Reverts <owner>/<repo>#<n>`, the latest earlier commit with `pr` n. */
 function targetByPr(commits, index, body) {
 	for (const [, n] of body.matchAll(REVERTS_PR)) {
-		const pr = positive$1(n);
+		const pr = positive$2(n);
 		const found = latestBefore(commits, index, (c) => pr !== null && prNumber(c.subject) === pr);
 		if (found !== null) return found;
 	}
@@ -16049,7 +16265,7 @@ const subjectSchema = string().regex(/^(?:#[1-9][0-9]*|[0-9a-f]{40})$/, "expecte
 const runSchema$1 = string().regex(/^(?:local|[1-9][0-9]*\.[1-9][0-9]*)$/, "expected <run id>.<attempt> or local");
 const tokenCountSchema = int().nonnegative();
 const entrySchema = strictObject({
-	schema: literal$1(1),
+	schema: literal$2(1),
 	/** When the line was written: an ISO 8601 date-time in UTC. */
 	at: datetime(),
 	run: runSchema$1,
@@ -16150,13 +16366,13 @@ function auditText(entries) {
 	}).join("");
 }
 const fileSchema$1 = object({
-	type: literal$1("file"),
+	type: literal$2("file"),
 	sha: commitSchema$1,
 	encoding: string(),
 	content: string()
 });
 const blobSchema = object({
-	encoding: literal$1("base64"),
+	encoding: literal$2("base64"),
 	content: string()
 });
 const objectSchema = object({ sha: commitSchema$1 });
@@ -16181,7 +16397,7 @@ const parseBlob = (json) => answered$3(blobSchema, json).content;
 /** The id of the git object GitHub's answer names. */
 const parseObjectSha = (json) => answered$3(objectSchema, json).sha;
 const resultSchema$1 = strictObject({
-	schema: literal$1(1),
+	schema: literal$2(1),
 	automation: _enum(AGENT_AUTOMATIONS),
 	subject: subjectSchema,
 	run: runSchema$1,
@@ -16699,7 +16915,7 @@ const DOWNLOAD = "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef
 const RESULTS$2 = "\"$RUNNER_TEMP/aletha-gate.json\"";
 const RECEIVED = "\"$RUNNER_TEMP/aletha-gate-results/aletha-gate.json\"";
 const ARTIFACT$1 = "aletha-gate-results-${{ github.run_attempt }}";
-const HEADER$1 = [
+const HEADER$2 = [
 	"# Generated by `aletha gate workflow`; do not edit, render it again.",
 	"# Judges a pull request with the default branch's gate config and CLI (base/) against the pull",
 	"# request's tree (pr/), static phase only, and publishes the check runs aletha/guardrails,",
@@ -16978,7 +17194,7 @@ function renderGateWorkflow(options) {
 	if (issues.length > 0) throw new GateWorkflowError(issues);
 	const toolchain = toolchainSteps(buildTools, rootEntries);
 	return `${[
-		...HEADER$1,
+		...HEADER$2,
 		...judgeJob(cli, install, toolchain),
 		...publishJob(cli, install),
 		...evidenceJob({
@@ -17298,7 +17514,7 @@ function queueHistory(versions) {
 	};
 }
 const COVERAGE = Symbol("correction coverage");
-const NONE = {
+const NONE$1 = {
 	classes_enforced: null,
 	enforce_days_p50: null
 };
@@ -17340,14 +17556,14 @@ function coverageOf(open, day) {
 * is not hidden by a good number. `history` null: the queue was not read.
 */
 function windowCorrections(history, first, day) {
-	if (history === null) return NONE;
+	if (history === null) return NONE$1;
 	const classes = pointAtDay(history.points, day)?.classes ?? null;
-	if (classes === null) return NONE;
+	if (classes === null) return NONE$1;
 	const { enforced, open } = byCheck(classes, history, day);
 	const coverage = coverageOf(open, day);
 	const days = enforced.filter(({ at }) => at.slice(0, 10) >= first).map(({ since, at }) => daysTo(since, at));
 	if (days.length === 0) return {
-		...NONE,
+		...NONE$1,
 		...coverage
 	};
 	return {
@@ -17376,7 +17592,7 @@ function windowCorrectionsLine(row, day) {
 }
 // packages/core/src/metrics-reverts.ts
 /** The UTC day of a change row. */
-const dayOf$2 = (row) => row.mergedAt.slice(0, 10);
+const dayOf$3 = (row) => row.mergedAt.slice(0, 10);
 function revertsByTarget(rows) {
 	const byTarget = /* @__PURE__ */ new Map();
 	for (const row of rows) if (row.kind === "revert" && row.reverts !== null) byTarget.set(row.reverts, [...byTarget.get(row.reverts) ?? [], row]);
@@ -17387,7 +17603,7 @@ function revertsByTarget(rows) {
 * reverted by then. A revert or re-land after `day` changes nothing for `day`.
 */
 function standingReverts(sha, day, byTarget) {
-	return (byTarget.get(sha) ?? []).filter((revert) => dayOf$2(revert) <= day && standingReverts(revert.commit, day, byTarget).length === 0);
+	return (byTarget.get(sha) ?? []).filter((revert) => dayOf$3(revert) <= day && standingReverts(revert.commit, day, byTarget).length === 0);
 }
 // packages/core/src/metrics-trust.ts
 /** A revert counts up to and including this many days after the merge. */
@@ -17420,8 +17636,8 @@ function withoutDiffReview({ mergedBy, approvals }, mergedAt) {
 /** Whether `row`, merged as `pull`, is in the numerator on the day `day`. */
 function trusted$2(row, pull, day, byTarget) {
 	if (pull.review === void 0 || !withoutDiffReview(pull.review, pull.mergedAt)) return false;
-	const last = shifted(dayOf$2(row), TRUST_DAYS);
-	return !standingReverts(row.commit, day, byTarget).some((revert) => dayOf$2(revert) <= last);
+	const last = shifted(dayOf$3(row), TRUST_DAYS);
+	return !standingReverts(row.commit, day, byTarget).some((revert) => dayOf$3(revert) <= last);
 }
 const UNMEASURED$1 = {
 	trust_changes: null,
@@ -17437,7 +17653,7 @@ function windowTrust({ rows, byTarget }, data, days, minSample) {
 	if (data === null || trustGap(data, days) !== null) return UNMEASURED$1;
 	const last = shifted(days.day, -14);
 	const sample = rows.flatMap((row) => {
-		if (row.kind !== "change" || dayOf$2(row) < days.first || dayOf$2(row) > last) return [];
+		if (row.kind !== "change" || dayOf$3(row) < days.first || dayOf$3(row) > last) return [];
 		const pull = pullOfChange(data.pulls, row);
 		return pull === null ? [] : [{
 			row,
@@ -17612,7 +17828,7 @@ function summaryRate(numerator, denominator, minSample) {
 }
 /** The git-measured columns of the window `[first, day]`. */
 function measuredRow(history, first, day, minSample) {
-	const inWindow = history.rows.filter((row) => first <= dayOf$2(row) && dayOf$2(row) <= day);
+	const inWindow = history.rows.filter((row) => first <= dayOf$3(row) && dayOf$3(row) <= day);
 	const changes = inWindow.filter(({ kind }) => kind === "change");
 	const count = (keep) => changes.filter(keep).length;
 	const reverted = count(({ commit }) => standingReverts(commit, day, history.byTarget).length > 0);
@@ -17663,7 +17879,7 @@ function flakeColumns(ci, first, day, minSample) {
 */
 function leadTimeColumns(history, ci, window, minSample) {
 	if (ci === null || ciGap(ci, window.first, window.day) !== null) return {};
-	const hours = history.rows.filter((row) => window.first <= dayOf$2(row) && dayOf$2(row) <= window.day).flatMap(({ commit }) => history.leadTimes.get(commit)?.hours ?? []);
+	const hours = history.rows.filter((row) => window.first <= dayOf$3(row) && dayOf$3(row) <= window.day).flatMap(({ commit }) => history.leadTimes.get(commit)?.hours ?? []);
 	const enough = hours.length >= Math.max(1, minSample);
 	return {
 		lead_time_n: hours.length,
@@ -17756,10 +17972,10 @@ function summaryJson(ref, spec, rows, schema = SUMMARY_SCHEMA_LATEST) {
 // packages/core/src/metrics-workflow.ts
 /** Where the workflow belongs in the repository. */
 const METRICS_WORKFLOW_PATH = ".github/workflows/aletha-metrics.yml";
-const CACHE$2 = "55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0";
+const CACHE$1 = "55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0";
 /** A job's condition: on the default branch, where a schedule always runs. */
 const ON_DEFAULT_BRANCH = "github.event_name == 'schedule' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch)";
-const HEADER = [
+const HEADER$1 = [
 	"# Generated by `aletha metrics workflow`; do not edit, render it again.",
 	"# Once a day: the metrics of the default branch as CSV and JSON, kept as this run's artifact.",
 	"# Nothing is committed and nothing can write: the job reads the repository, its pull requests and",
@@ -17803,7 +18019,7 @@ const KEY = "aletha-metrics-${{ github.run_id }}-${{ github.run_attempt }}";
 function restoreSnapshot(name) {
 	return [
 		`      - name: ${name}`,
-		`        uses: actions/cache/restore@${CACHE$2}`,
+		`        uses: actions/cache/restore@${CACHE$1}`,
 		"        with:",
 		`          path: ${SNAPSHOT}`,
 		`          key: ${KEY}`,
@@ -17849,7 +18065,7 @@ function fetchSteps(cli) {
 		]),
 		"      - name: Save the snapshot for the next run",
 		"        if: steps.fetch.outputs.snapshot == 'present'",
-		`        uses: actions/cache/save@${CACHE$2}`,
+		`        uses: actions/cache/save@${CACHE$1}`,
 		"        with:",
 		`          path: ${SNAPSHOT}`,
 		`          key: ${KEY}`
@@ -17908,7 +18124,7 @@ function renderMetricsWorkflow({ cli, install }) {
 		...fetchSteps(cli),
 		...computeSteps(cli)
 	];
-	return `${[...HEADER, ...steps].join("\n")}\n`;
+	return `${[...HEADER$1, ...steps].join("\n")}\n`;
 }
 // packages/core/src/factory-workflow.ts
 const FACTORY_WORKFLOWS = {
@@ -18641,14 +18857,14 @@ const armedSchema = object({ enabledAt: string() }).nullable();
 const commitSchema = object({
 	oid: commitSha,
 	statusCheckRollup: object({ contexts: listOf$1(discriminatedUnion("__typename", [object({
-		__typename: literal$1("CheckRun"),
+		__typename: literal$2("CheckRun"),
 		name: string(),
 		status: string(),
 		conclusion: string().nullable(),
 		isRequired: boolean(),
 		checkSuite: object({ app: object({ databaseId: number().nullable() }).nullable() })
 	}), object({
-		__typename: literal$1("StatusContext"),
+		__typename: literal$2("StatusContext"),
 		context: string(),
 		state: string(),
 		isRequired: boolean()
@@ -18945,7 +19161,7 @@ const stepSchema = strictObject({
 	message: "a second run follows only a failed one"
 });
 const resultSchema = strictObject({
-	schema: literal$1(1),
+	schema: literal$2(1),
 	run: runSchema$1,
 	commit: commitSchema$1,
 	/** When the first step failed; null when none did. */
@@ -19124,7 +19340,7 @@ const NAME$1 = /^[a-z][a-z0-9-]{0,31}$/;
 const INVISIBLE = "[\\p{Cs}\\p{Cc}\\p{Zl}\\p{Zp}\\u202A-\\u202E\\u2066-\\u2069]";
 const HAS_INVISIBLE = new RegExp(INVISIBLE, "u");
 const bundleId = string().regex(new RegExp(`^bel_${ULID}$`), "expected bel_ plus a ULID");
-const sha256$6 = string().regex(HEX64, "expected 64 lowercase hex digits");
+const sha256$7 = string().regex(HEX64, "expected 64 lowercase hex digits");
 const isolation = _enum(ISOLATIONS);
 const issueNumber = number().int().positive().max(Number.MAX_SAFE_INTEGER);
 const signatureSchema = strictObject({
@@ -19135,11 +19351,11 @@ const signatureSchema = strictObject({
 /** An http(s) URL of at most 2048 characters, without a character of `INVISIBLE`. */
 const reportUrl = string().max(2048).refine((value) => !HAS_INVISIBLE.test(value), "expected no control or bidi characters").refine((value) => /^https?:$/.test(URL.parse(value)?.protocol ?? ""), "expected an http(s) URL");
 const delosReceiptSchema = strictObject({
-	schema: literal$1(1),
+	schema: literal$2(1),
 	bundleId,
-	bundleSha256: sha256$6,
+	bundleSha256: sha256$7,
 	signature: signatureSchema,
-	changeHash: sha256$6,
+	changeHash: sha256$7,
 	isolation,
 	reportUrl
 });
@@ -19157,7 +19373,7 @@ const filesSchema = array(strictObject({
 		"feature-map",
 		"network"
 	]),
-	sha256: sha256$6,
+	sha256: sha256$7,
 	bytes: number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
 })).min(1).max(1e4).superRefine((files, ctx) => {
 	const seen = /* @__PURE__ */ new Set();
@@ -19185,16 +19401,16 @@ const runSchema = strictObject({
 	message: "a push has no readyMs or baseImage"
 });
 const delosBundleSchema = strictObject({
-	schema: literal$1(1),
+	schema: literal$2(1),
 	id: bundleId,
 	repo: string().regex(/^(?=[A-Za-z0-9-]{1,39}\/)[A-Za-z0-9](?:-?[A-Za-z0-9])*\/(?!\.{1,2}$)[A-Za-z0-9._-]{1,100}$/, "expected a GitHub <owner>/<name>"),
 	commit: string().regex(/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/, "expected 40 or 64 lowercase hex"),
-	changeHash: sha256$6,
+	changeHash: sha256$7,
 	issue: issueNumber,
 	pr: issueNumber.nullable(),
 	featureMap: strictObject({
 		app: string().regex(NAME$1),
-		sha256: sha256$6
+		sha256: sha256$7
 	}).nullable(),
 	run: runSchema,
 	verdict: strictObject({
@@ -19388,6 +19604,339 @@ const REDIRECTS$1 = /^GIT_(?:DIR|WORK_TREE|INDEX_FILE|COMMON_DIR|OBJECT_DIRECTOR
 function gitEnv(env) {
 	return Object.fromEntries(Object.entries(env).filter(([key]) => !REDIRECTS$1.test(key)));
 }
+// packages/core/src/electron-boundaries.ts
+/** Invalid layout; `issues` holds one `<key>: <message>` line per problem. */
+var ElectronBoundariesError = class extends Error {
+	issues;
+	constructor(issues) {
+		super(issues.join("\n"));
+		this.name = "ElectronBoundariesError";
+		this.issues = issues;
+	}
+};
+function compiles(pattern) {
+	try {
+		new RegExp(pattern);
+	} catch (error) {
+		if (error instanceof SyntaxError) return false;
+		throw error;
+	}
+	return true;
+}
+const pattern$1 = string({ error: "expected a regular expression (a string)" }).min(1, "must not be empty").refine(compiles, "is not a valid regular expression");
+const layoutSchema = strictObject({
+	main: pattern$1,
+	preload: pattern$1,
+	renderer: pattern$1,
+	shared: pattern$1.optional()
+}, { error: "expected an object with the keys main, preload, renderer and optionally shared" });
+/** `electron` (also its subpaths) and `@electron/remote`, resolved under `node_modules` or not. */
+const ELECTRON_MODULES = "^(electron|@electron/remote)(/|$)|(^|/)node_modules/(electron|@electron/remote)/";
+/** `electron/main`: the main-process modules, which a sandboxed preload's `require` cannot load. */
+const ELECTRON_MAIN = "^electron/main$";
+const DOCS = "https://www.electronjs.org/docs/latest/tutorial";
+const SANDBOXING = `${DOCS}/security#4-enable-process-sandboxing`;
+const CONTEXT_ISOLATION_CHECK = `${DOCS}/security#3-enable-context-isolation`;
+const RENDERER_PROCESS = `${DOCS}/process-model#the-renderer-process`;
+const CONTEXT_ISOLATION = `${DOCS}/context-isolation`;
+const PRELOAD_SANDBOX = `${DOCS}/sandbox#preload-scripts`;
+/** The fix for anything the page needs from Node, Electron or the main process. */
+const VIA_IPC = "do that work in the main process behind `ipcMain.handle` and call it through the API the preload script exposes with `contextBridge.exposeInMainWorld`";
+/** One sentence why, the Electron documentation it comes from, and the fix. */
+function comment$1(why, source, fix) {
+	return `${why} (Electron: ${source}). Fix: ${fix}.`;
+}
+/** Joins patterns into one alternation, each in its own group so anchors stay with it. */
+function anyOf(...patterns) {
+	return patterns.map((each) => `(?:${each})`).join("|");
+}
+function rule(name, text, from, target) {
+	const erased = [
+		"type-only",
+		"type-import",
+		"pre-compilation-only"
+	];
+	return {
+		name,
+		severity: "error",
+		comment: text,
+		from: { path: from },
+		to: {
+			...target,
+			dependencyTypesNot: erased
+		}
+	};
+}
+/**
+* A fresh target for Node.js built-in modules (dependency-cruiser's dependency type `core`), except
+* Electron's, which dependency-cruiser counts as built in when a config adds `electron` to
+* `builtInModules` (as its documentation suggests for Electron code).
+*/
+function nodeBuiltins() {
+	return {
+		dependencyTypes: ["core"],
+		pathNot: ELECTRON_MODULES
+	};
+}
+function rendererRules({ main, preload, renderer }) {
+	return [
+		rule("electron-renderer-no-node", comment$1("The renderer is a sandboxed web page without Node.js", SANDBOXING, VIA_IPC), renderer, nodeBuiltins()),
+		rule("electron-renderer-no-electron", comment$1("The renderer reaches Electron only through what the preload script exposes; with context isolation it cannot load `electron` or `@electron/remote`", CONTEXT_ISOLATION_CHECK, VIA_IPC), renderer, { path: ELECTRON_MODULES }),
+		rule("electron-renderer-no-main", comment$1("Main-process code runs in another process, with Node.js and Electron's main-process modules", RENDERER_PROCESS, `${VIA_IPC}; code both sides need belongs in shared code without Node.js or Electron`), renderer, { path: main }),
+		rule("electron-renderer-no-preload", comment$1("The preload script's API reaches the page through `contextBridge`, never by import", CONTEXT_ISOLATION, "expose the function from the preload script with `contextBridge.exposeInMainWorld` and call it on `window` in the renderer"), renderer, { path: preload })
+	];
+}
+function preloadRules({ main, preload }) {
+	return [rule("electron-preload-no-node", comment$1("A sandboxed preload script has no Node.js built-in modules; its `require` loads only `electron`", PRELOAD_SANDBOX, `${VIA_IPC}; for data, use the web APIs (\`URL\`, \`TextEncoder\`, \`Uint8Array\`)`), preload, nodeBuiltins()), rule("electron-preload-no-main", comment$1("The preload script runs in the renderer process, where main-process code and `electron/main` do not load", PRELOAD_SANDBOX, `register the work in the main process with \`ipcMain.handle\` and call it from the preload script with \`ipcRenderer.invoke\``), preload, { path: anyOf(main, ELECTRON_MAIN) })];
+}
+function mainRules({ main, renderer }) {
+	return [rule("electron-main-no-renderer", comment$1("The page runs in its own renderer process; the main process reaches it only over IPC", RENDERER_PROCESS, "send the data to the page with `webContents.send` or answer its `ipcRenderer.invoke` in `ipcMain.handle`; code both sides need belongs in shared code"), main, { path: renderer })];
+}
+function sharedRules({ main, preload, renderer, shared }) {
+	if (shared === void 0) return [];
+	return [rule("electron-shared-no-node", comment$1("Shared code runs in the renderer too, which has no Node.js", RENDERER_PROCESS, VIA_IPC), shared, nodeBuiltins()), rule("electron-shared-no-process-code", comment$1("Shared code runs in every process, so it imports no process's code and no Electron module", RENDERER_PROCESS, "move the import into the process that needs it and keep shared code to plain data and functions (channel names, types)"), shared, { path: anyOf(ELECTRON_MODULES, main, preload, renderer) })];
+}
+/** One `<key>: <message>` line; `(root)` when the layout itself is no object, as `parsePolicy` says. */
+function issueLine(issue) {
+	if (issue.code === "unrecognized_keys") return `${issue.keys.join(", ")}: unknown key; expected main, preload, renderer, shared`;
+	return `${issue.path.length === 0 ? "(root)" : issue.path.map(String).join(".")}: ${issue.message}`;
+}
+/**
+* dependency-cruiser `forbidden` rules that hold Electron's process boundaries for the layout:
+* the renderer imports no Node.js, no `electron`, no main-process and no preload code; the
+* preload imports no Node.js and no main-process code; main imports no renderer code; shared code
+* (when given) imports none of those. Throws an `ElectronBoundariesError` naming each bad key.
+*/
+function electronBoundaries(layout) {
+	const result = layoutSchema.safeParse(layout);
+	if (!result.success) throw new ElectronBoundariesError(result.error.issues.map(issueLine));
+	return [
+		...rendererRules(result.data),
+		...preloadRules(result.data),
+		...mainRules(result.data),
+		...sharedRules(result.data)
+	];
+}
+// packages/core/src/electron-layout.ts
+/** The dependency-cruiser config of the `boundaries` row, under the protected `.aletha/ratchet/`. */
+const ELECTRON_BOUNDARIES_PATH = ".aletha/ratchet/dependency-cruiser.cjs";
+const EXTENSIONS = [
+	"js",
+	"mjs",
+	"cjs",
+	"jsx",
+	"ts",
+	"mts",
+	"cts",
+	"tsx"
+];
+/** The folders the templates of electron-vite and Electron Forge keep their sources in. */
+const SOURCE_FOLDERS = [
+	"src/",
+	"app/",
+	"electron/",
+	""
+];
+/** Where Electron's build tools write: an `entry` there is what they made of the source. */
+const BUILD_FOLDERS = /* @__PURE__ */ new Set([
+	"out",
+	"dist",
+	"build",
+	"release",
+	".vite",
+	".webpack"
+]);
+/** The one folder or file `<base><role>`; null for none, or for more than one. */
+function sourceOf$1(base, role, look) {
+	const folder = look(`${base}${role}`) === "folder" ? [`${base}${role}/`] : [];
+	const files = EXTENSIONS.map((extension) => `${base}${role}.${extension}`);
+	const found = [...folder, ...files.filter((path) => look(path) === "file")];
+	return found.length === 1 ? found[0] ?? null : null;
+}
+/** The sources below `base`, with the main process's code given or by its name; null when one is missing. */
+function sourcesAt(base, look, entry) {
+	const main = entry ?? sourceOf$1(base, "main", look);
+	const preload = sourceOf$1(base, "preload", look);
+	const renderer = sourceOf$1(base, "renderer", look);
+	if (main === null || preload === null || renderer === null) return null;
+	const roles = {
+		main,
+		preload,
+		renderer,
+		...look(`${base}shared`) === "folder" ? { shared: `${base}shared/` } : {}
+	};
+	return {
+		...roles,
+		targets: base === "" ? Object.values(roles) : [base.slice(0, -1)]
+	};
+}
+/** The sources next to the `main` entry of `package.json`, when that is a source file itself. */
+function sourcesOfEntry(entry, look) {
+	const path = entry.replace(/^(?:\.\/)+/, "");
+	if (path.split("/").some((part) => BUILD_FOLDERS.has(part)) || look(path) !== "file") return null;
+	const folder = path.slice(0, path.lastIndexOf("/") + 1);
+	const inMain = /^((?:.*\/)?)main\/$/.exec(folder);
+	return inMain === null ? sourcesAt(folder, look, path) : sourcesAt(inMain[1] ?? "", look, folder);
+}
+/**
+* Where the processes' code is: next to the `main` entry of `package.json` when that names a
+* source file, else in the one source folder of the common templates that has all three of
+* `main`, `preload` and `renderer`, each a folder or a file. Null when that leaves a doubt: a
+* layout is never guessed.
+*/
+function electronSources(entry, look) {
+	const named = entry === null ? null : sourcesOfEntry(entry, look);
+	if (named !== null) return named;
+	const found = SOURCE_FOLDERS.flatMap((base) => sourcesAt(base, look) ?? []);
+	return found.length === 1 ? found[0] ?? null : null;
+}
+/** The pattern that matches `path`, a file or everything below a folder. */
+function patternOf(path) {
+	const literal = path.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
+	return path.endsWith("/") ? `^${literal}` : `^${literal}$`;
+}
+/** The layout of `sources` as `electronBoundaries` and `aletha gate boundaries` take it. */
+function layoutOf({ main, preload, renderer, shared }) {
+	return {
+		main: patternOf(main),
+		preload: patternOf(preload),
+		renderer: patternOf(renderer),
+		...shared === void 0 ? {} : { shared: patternOf(shared) }
+	};
+}
+/** The column Prettier breaks a line after, by default. */
+const WIDTH$1 = 80;
+/** The longest key, with its colon, after which Prettier leaves a long string on the line. */
+const SHORT_KEY = 5;
+/**
+* `value` as JavaScript the way Prettier's defaults leave it, `lead` being what stands before it
+* on its line: an object on one line per key, an array on one line while it fits, and a string
+* that does not fit after a key of five letters or more on the next line.
+*/
+function literal$1(value, indent, lead) {
+	const inner = `${indent}  `;
+	if (Array.isArray(value)) {
+		const flat = `[${value.map((item) => JSON.stringify(item)).join(", ")}]`;
+		if (value.every((item) => typeof item !== "object") && lead.length + flat.length < WIDTH$1) return flat;
+		return `[\n${value.map((item) => `${inner}${literal$1(item, inner, inner)},\n`).join("")}${indent}]`;
+	}
+	if (typeof value === "object" && value !== null) return `{\n${Object.entries(value).map(([key, item]) => {
+		const start = `${inner}${key}: `;
+		return `${start}${literal$1(item, inner, start)},\n`;
+	}).join("")}${indent}}`;
+	const text = JSON.stringify(value);
+	return typeof value === "string" && lead.length + text.length >= WIDTH$1 && lead.trim().length > SHORT_KEY ? `\n${inner}${text}` : text;
+}
+/** Stands in the config's data for the packages `package.json` names, which it reads when it runs. */
+const DECLARED = "@declared";
+const READ_DECLARED = `const { existsSync, readFileSync } = require("node:fs");
+
+const manifest = existsSync("package.json")
+  ? JSON.parse(readFileSync("package.json", "utf8"))
+  : {};
+const declared = Object.keys({
+  ...manifest.dependencies,
+  ...manifest.devDependencies,
+  ...manifest.optionalDependencies,
+  ...manifest.peerDependencies,
+}).map((name) => \`^\${name.replace(/[.*+?^\${}()|[\\]\\\\]/g, "\\\\$&")}(/|$)\`);
+`;
+/**
+* An import that leads nowhere could cross a boundary unseen: a path alias dependency-cruiser was
+* not told of. A package the manifest names is none, though it may not be installed on this
+* platform, and a bundler's virtual modules have a scheme.
+*/
+const unresolvedImport = ({ main, preload, renderer, shared }) => ({
+	name: "electron-unresolved-import",
+	severity: "error",
+	comment: "dependency-cruiser cannot tell where this import leads, so it could cross a process boundary unseen. Fix: for a path alias, name the tsconfig that holds its `paths` as `options.tsConfig.fileName` in this file, or import by relative path; for a package, install it and name it in package.json.",
+	from: { path: [
+		main,
+		preload,
+		renderer,
+		...shared === void 0 ? [] : [shared]
+	] },
+	to: {
+		couldNotResolve: true,
+		pathNot: ["^(electron(/|$)|(virtual|data|https?):|~icons/)", DECLARED]
+	}
+});
+/**
+* The text of a dependency-cruiser config that holds the rules of `electronBoundaries` for
+* `layout`, and loads no package: `electron` counts as built in, so a type-only import of it is
+* seen as one where the app's dependencies are not installed. `tsConfig` is the file whose `paths`
+* are followed; an import that resolves nowhere is an error. Throws an `ElectronBoundariesError`
+* for a layout it refuses.
+*/
+function electronBoundariesConfig(layout, tsConfig = null) {
+	const config = {
+		forbidden: [...electronBoundaries(layout), unresolvedImport(layout)],
+		options: {
+			builtInModules: { add: ["electron"] },
+			doNotFollow: { path: "node_modules" },
+			tsPreCompilationDeps: true,
+			...tsConfig === null ? {} : { tsConfig: { fileName: tsConfig } },
+			enhancedResolveOptions: {
+				exportsFields: ["exports"],
+				conditionNames: [
+					"import",
+					"require",
+					"node",
+					"browser",
+					"style",
+					"default",
+					"types"
+				],
+				mainFields: [
+					"module",
+					"main",
+					"types",
+					"typings"
+				]
+			}
+		}
+	};
+	return [
+		"// Electron's process boundaries. Changed the layout? Write this file again with",
+		"// `aletha gate boundaries --main <regex> --preload <regex> --renderer <regex>`.",
+		READ_DECLARED,
+		`module.exports = ${literal$1(config, "", "module.exports = ")};`,
+		""
+	].join("\n").replaceAll(": \n", ":\n").replace(JSON.stringify(DECLARED), "...declared");
+}
+const shellWord$2 = (word) => /^[\w@%+=:,./-]+$/.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'`;
+/**
+* The gate row `boundaries`: dependency-cruiser with the written config over the sources. Red
+* too when a process's code is gone from the place its rules name, or when no module of a process
+* was read: rules that match nothing would pass. One run gives the modules as JSON, which
+* `depcruise-fmt` prints. The exit code is the number of violations, which a shell cuts to 8 bits,
+* so the closing line decides.
+*/
+function boundariesRow({ cli, exec, sources }) {
+	const { main, preload, renderer, shared, targets } = sources;
+	const paths = [
+		main,
+		preload,
+		renderer,
+		...shared === void 0 ? [] : [shared]
+	];
+	const words = (list) => list.map(shellWord$2).join(" ");
+	const cruise = `${exec} dependency-cruiser --config ${ELECTRON_BOUNDARIES_PATH} --output-type json ${words(targets)}`;
+	const modules = [
+		main,
+		preload,
+		renderer
+	].map((path) => `"source": ${JSON.stringify(path).slice(0, path.endsWith("/") ? -1 : void 0)}`);
+	const print = `out=$(printf '%s\\n' "$json" | ${exec} depcruise-fmt --output-type err-long -); printf '%s\\n' "$out"; printf '%s\\n' "$out" | grep 'no dependency violations found (' > /dev/null`;
+	const read = `for module in ${words(modules)}; do printf '%s\\n' "$json" | grep -F "$module" > /dev/null || { printf 'no module was read: %s\\n' "$module"; exit 1; }; done`;
+	return {
+		id: "boundaries",
+		run: `ls -d ${words(paths)} > /dev/null && json=$(${cruise}) && { ${print}; } && ${read}`,
+		phase: "static",
+		group: "guardrails",
+		fix: `each crossing names its rule, why, and after \`Fix:\` what to do: move that import, never the rule; dependency-cruiser did not run: install \`dependency-cruiser\` as a dev dependency; no module was read: dependency-cruiser reads that process's files only with their compiler (\`typescript\`, \`svelte\`, \`vue\`) installed; the code of a process moved: write ${ELECTRON_BOUNDARIES_PATH} again with \`${cli} gate boundaries --main <regex> --preload <regex> --renderer <regex>\` and change the paths of this row`
+	};
+}
 // packages/core/src/config-rows.ts
 /**
 * mypy over `.`, without its incremental cache: a committed `.mypy_cache` whose entry matches a
@@ -19509,6 +20058,295 @@ function configRowChecks(buildTools, entries) {
 		});
 	});
 }
+// packages/core/src/rule-enforcers.ts
+/** Whether `token` (`gate:<id>`, `ci:<job>`, `hook:<name>` or a path) names something real. */
+function enforcerExists(token, facts) {
+	const [, kind, name = ""] = /^(gate|ci|hook):(.*)$/.exec(token) ?? [];
+	if (kind === "gate") return facts.gateIds.has(name);
+	if (kind === "ci") return facts.jobs.has(name);
+	if (kind === "hook") return facts.hooks.has(name);
+	return facts.isFile(token);
+}
+/** The job ids of a workflow file: the first level of keys below its top-level `jobs:`. */
+function workflowJobs(yaml) {
+	const lines = yaml.split(/\r?\n/);
+	const start = lines.findIndex((line) => /^(["']?)jobs\1:\s*(?:#.*)?$/.test(line));
+	if (start === -1) return [];
+	const rest = lines.slice(start + 1);
+	const end = rest.findIndex((line) => /^[^\s#]/.test(line));
+	const keys = rest.slice(0, end === -1 ? rest.length : end).flatMap((line) => {
+		const [, indent, , id] = /^( +)(["']?)([A-Za-z_][\w-]*)\2:(?:\s|$)/.exec(line) ?? [];
+		return indent === void 0 || id === void 0 ? [] : [{
+			indent: indent.length,
+			id
+		}];
+	});
+	return keys.filter(({ indent }) => indent === keys[0]?.indent).map(({ id }) => id);
+}
+/** Aletha's own hook in a command line: `<cli> hook stop --harness claude`. */
+const OWN_HOOK = / hook ([a-z]+) --harness /g;
+/** A script a command line runs: its name without folder and extension. */
+const SCRIPT = /([\w.-]+)\.(?:[cm]?[jt]s|sh|py|rb)(?=["'\s]|$)/g;
+const namesIn = (command, pattern) => [...command.matchAll(pattern)].flatMap((match) => match[1] ?? []);
+/** Every string under a key `command` at any depth of `value`. */
+function commandsIn(value) {
+	if (typeof value !== "object" || value === null) return [];
+	return Object.entries(value).flatMap(([key, inner]) => key === "command" && typeof inner === "string" ? [inner] : commandsIn(inner));
+}
+/**
+* The names of the hooks the harness file `text` wires: `stop` for a command that runs `aletha
+* hook stop`, and the name of each script a command runs. `json`: the `hooks` of Claude Code,
+* Codex or Cursor, none when the file is no JSON or switches its hooks off. Else omp's module,
+* read line by line without its comments.
+*/
+function wiredHooks(text, json) {
+	if (!json) return text.split("\n").filter((line) => !/^\s*(?:\/\/|\/?\*)/.test(line)).flatMap((line) => namesIn(line, OWN_HOOK));
+	let settings;
+	try {
+		settings = JSON.parse(text);
+	} catch (error) {
+		if (error instanceof SyntaxError) return [];
+		throw error;
+	}
+	if (typeof settings !== "object" || settings === null) return [];
+	const { hooks, disableAllHooks } = settings;
+	if (disableAllHooks === true) return [];
+	return commandsIn(hooks).flatMap((command) => [...namesIn(command, OWN_HOOK), ...namesIn(command, SCRIPT)]);
+}
+// packages/core/src/rule-table.ts
+const RULES_START = "<!-- aletha:rules -->";
+const RULES_END = "<!-- /aletha:rules -->";
+const HEADER = ["Rule", "Enforced by"];
+const NONE = "**none**";
+const QUEUE_NOTE = "a rule without an enforcer that exists: add the check that enforces it, or delete the rule";
+const REMOVED = "the rule was removed";
+/** A file whose block cannot be used; `issues` holds one `<line>: <problem>` or problem per line. */
+var RuleTableError = class extends Error {
+	issues;
+	constructor(issues) {
+		super(issues.join("\n"));
+		this.name = "RuleTableError";
+		this.issues = issues;
+	}
+};
+const linesOf$4 = (text) => text.match(/[^\n]*\n|[^\n]+$/g) ?? [];
+/** Whether `text` holds a marker of the block, on a line of its own. */
+function hasRuleTable(text) {
+	return linesOf$4(text).some((line) => [RULES_START, RULES_END].includes(line.trim()));
+}
+/** Splits `text` at its one pair of markers, each on a line of its own; both stay outside. */
+function splitBlock(text) {
+	const lines = linesOf$4(text);
+	const at = (marker) => lines.flatMap((line, i) => line.trim() === marker ? [i] : []);
+	const [starts, ends] = [at(RULES_START), at(RULES_END)];
+	const [start = -1] = starts;
+	const [end = -1] = ends;
+	if (starts.length === 0 && ends.length === 0) throw new RuleTableError([`has no lines ${RULES_START} and ${RULES_END}: add them where the table belongs`]);
+	if (starts.length !== 1 || ends.length !== 1 || end < start) {
+		const where = [...starts.map((i) => [i, RULES_START]), ...ends.map((i) => [i, RULES_END])].map(([i, marker]) => `line ${String(Number(i) + 1)} ${String(marker)}`);
+		throw new RuleTableError([`needs exactly one ${RULES_START} and after it one ${RULES_END}; it has ${where.join(", ")}`]);
+	}
+	return {
+		before: lines.slice(0, start + 1).join(""),
+		block: lines.slice(start + 1, end).map((line) => line.replace(/\r?\n$/, "")),
+		first: start + 2,
+		after: lines.slice(end).join(""),
+		eol: lines[start]?.endsWith("\r\n") === true ? "\r\n" : "\n"
+	};
+}
+const cellsOf = (line) => line.trim().replace(/^\|/, "").replace(/(?<!\\)\|$/, "").split(/(?<!\\)\|/).map((cell) => cell.trim());
+const CLASS_MARK = /\s*<!-- class: ([a-z0-9]+(?:-[a-z0-9]+)*) -->$/;
+function rowOf(line, n) {
+	const cells = cellsOf(line);
+	const [first = "", second = ""] = cells;
+	if (!line.trim().startsWith("|") || cells.length !== 2 || first === "") throw new RuleTableError([`line ${String(n)}: is no row "| rule | enforcers |" of the table; correct it or move it out of the block`]);
+	return {
+		rule: first.replace(CLASS_MARK, ""),
+		class: CLASS_MARK.exec(first)?.[1] ?? null,
+		enforcers: second.startsWith(NONE) ? second.slice(8).trim() : second
+	};
+}
+/** The rows of the block: none for an empty one, else those below its header and separator. */
+function parseRows({ block, first }) {
+	const [header, separator, ...rows] = block.map((text, i) => ({
+		text,
+		n: first + i
+	})).filter(({ text }) => text.trim() !== "");
+	if (header === void 0) return [];
+	if (!(cellsOf(header.text).join() === HEADER.join() && /^\|?[\s:|-]+$/.test(separator?.text ?? ""))) throw new RuleTableError([`line ${String(header.n)}: the block starts with the header "| ${HEADER.join(" | ")} |" and its separator row, or is empty`]);
+	return rows.map(({ text, n }) => rowOf(text, n));
+}
+/** The enforcers a cell names: its code spans. */
+const tokensOf$1 = (cell) => [...cell.matchAll(/`([^`]+)`/g)].flatMap((m) => m[1]?.replaceAll("\\|", "|") ?? []);
+const isReal = (cell, facts) => {
+	const tokens = tokensOf$1(cell);
+	return tokens.length > 0 && tokens.every((token) => enforcerExists(token, facts));
+};
+/** `text` as one table cell that starts no comment. */
+const cellText = (text) => text.replace(/\s+/g, " ").trim().replace(/(?<!\\)\|/g, "\\|").replaceAll("<!--", "&lt;!--");
+/** The rows as Markdown, padded as Prettier pads a table, a rule without a real enforcer marked. */
+function renderRules(rows, facts) {
+	const cells = rows.map((row) => [row.class === null ? row.rule : `${row.rule} <!-- class: ${row.class} -->`, isReal(row.enforcers, facts) ? row.enforcers : `${NONE} ${row.enforcers}`.trim()]);
+	const width = (column) => Math.max(...[HEADER, ...cells].map((row) => Array.from(row[column]).length));
+	const widths = [width(0), width(1)];
+	const line = (row) => `| ${row.map((cell, i) => cell + " ".repeat((widths[i] ?? 0) - Array.from(cell).length)).join(" | ")} |`;
+	return [
+		line(HEADER),
+		`| ${widths.map((n) => "-".repeat(n)).join(" | ")} |`,
+		...cells.map(line)
+	];
+}
+/** The later of two entries by date; of one date the one further down the queue. */
+const newest = (entries) => entries.reduce((last, entry) => last === void 0 || entry.date >= last.date ? entry : last, void 0);
+/**
+* The enforcers a queue entry's `rule` names, as code spans: its `gate:`, `ci:` and `hook:` words
+* and the files that are there. Without any, the words that look like a path, which are then
+* marked. The rest of the sentence is no enforcer.
+*/
+function enforcersOf(rule, facts) {
+	const words = rule.split(/\s+/).map((word) => word.replace(/^[`("'[<]+|[`)"'\]>,;:.]+$/g, "")).filter((word) => word !== "" && !word.includes("://"));
+	const named = words.filter((word) => /^(?:gate|ci|hook):./.test(word) || facts.isFile(word));
+	const found = named.length > 0 ? named : words.filter((word) => /[./]/.test(word));
+	return [...new Set(found)].map((word) => `\`${word.replaceAll("|", "\\|")}\``).join(" ");
+}
+/**
+* `rows` with one row per queue class that has an entry with a `rule`: a class's row keeps its
+* text and takes the enforcers of the newest such entry; a class without a row gets one with the
+* note of its newest entry, after the rows that are there.
+*/
+function withClasses(rows, entries, facts) {
+	const classes = /* @__PURE__ */ new Map();
+	for (const entry of entries) {
+		if (isReservedClass(entry.class) || entry.class === "rule-without-enforcer") continue;
+		classes.set(entry.class, [...classes.get(entry.class) ?? [], entry]);
+	}
+	const wanted = [...classes].flatMap(([name, of]) => {
+		const rule = newest(of.filter((entry) => entry.rule !== null))?.rule ?? null;
+		const note = newest(of)?.note ?? "";
+		return rule === null ? [] : [{
+			rule: cellText(note),
+			class: name,
+			enforcers: enforcersOf(rule, facts)
+		}];
+	});
+	return [...rows.map((row) => {
+		const fresh = row.class === null ? void 0 : wanted.find((want) => want.class === row.class);
+		return fresh === void 0 ? row : {
+			...row,
+			enforcers: fresh.enforcers
+		};
+	}), ...wanted.filter((want) => !rows.some((row) => row.class === want.class))];
+}
+/** The lines of `text` outside fenced code. */
+function unfenced(text) {
+	let fence = null;
+	return text.split(/\r?\n/).filter((line) => {
+		const marker = /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
+		if (fence === null && marker !== void 0) fence = marker;
+		else if (fence === null) return true;
+		else if (marker?.startsWith(fence) === true) fence = null;
+		return false;
+	});
+}
+/** The lines of `text` under its `## Rules` headings, up to the next heading of that level. */
+function underRules(text) {
+	let inside = false;
+	return unfenced(text).filter((line) => {
+		if (/^#{1,2} /.test(line)) inside = /^## Rules\b/.test(line);
+		return inside;
+	});
+}
+/**
+* The bullets under a `## Rules` heading that name no enforcer that exists, each as one line. Only
+* `gate:`, `ci:` and `hook:` count here: a path in a sentence is mostly what the rule is about.
+*/
+function looseRules(text, facts) {
+	const bullets = underRules(text).join("\n").matchAll(/^[-*+] +(.+(?:\n[ \t]+\S.*)*)/gm);
+	const named = (rule) => tokensOf$1(rule).some((token) => /^(?:gate|ci|hook):/.test(token) && enforcerExists(token, facts));
+	return Array.from(bullets, ([, rule = ""]) => rule.replace(/\s+/g, " ").trim()).filter((rule) => !named(rule));
+}
+/**
+* One entry of the class `rule-without-enforcer` per marked rule, found by its source. The entry
+* of a rule that got its enforcer, or is gone, gets that as its `rule`; one whose rule lost the
+* enforcer again is opened again. An entry a person gave another class stays as it is.
+*/
+function queueChange(input, rows, marked) {
+	const { file, queue, today } = input;
+	const sourceOf = (rule) => `${file}: ${rule}`;
+	const open = new Set(marked.map(sourceOf));
+	const enforced = new Map(rows.map((row) => [sourceOf(row.rule), tokensOf$1(row.enforcers).join(" ")]));
+	const replaced = /* @__PURE__ */ new Map();
+	const stale = [];
+	queue.entries.forEach((entry, index) => {
+		if (!(entry.class === "rule-without-enforcer" && entry.source.startsWith(sourceOf(""))) || open.has(entry.source) === (entry.rule === null)) return;
+		const rule = open.has(entry.source) ? null : enforced.get(entry.source) ?? REMOVED;
+		replaced.set(index, {
+			...entry,
+			rule
+		});
+		stale.push(`the queue entry of "${entry.source}" is ${rule === null ? "closed, but the rule has no enforcer" : "open, but the rule has its enforcer or is gone"}`);
+	});
+	const known = new Set(queue.entries.map(({ source }) => source));
+	const added = [...open].filter((source) => !known.has(source)).map((source) => ({
+		date: today,
+		class: RULE_WITHOUT_ENFORCER,
+		source,
+		note: QUEUE_NOTE,
+		rule: null
+	}));
+	stale.push(...added.map(({ source }) => `a rule without an enforcer is not in the queue: "${source}"`));
+	return {
+		replaced,
+		added,
+		stale
+	};
+}
+/** The queue text with the lines of `change`; every other line keeps its bytes. */
+function changedQueue(text, { replaced, added }) {
+	const all = linesOf$4(text);
+	const seen = new Set(all.filter((_line, index) => !replaced.has(index)).map((l) => l.trim()));
+	const kept = all.flatMap((line, index) => {
+		const entry = replaced.get(index);
+		if (entry === void 0) return [line];
+		const changed = JSON.stringify({
+			...JSON.parse(line),
+			rule: entry.rule
+		});
+		if (seen.has(changed)) return [];
+		seen.add(changed);
+		return [`${changed}\n`];
+	}).join("");
+	return kept + queueAppendix(kept, added);
+}
+/**
+* What the block of `input.text` and the queue should hold: the rows that are there, one row per
+* class with a rule, each marked when its enforcer does not exist, and one queue entry per marked
+* rule and per bullet under `## Rules` that names none. The text outside the block keeps its
+* bytes. Applied to its own result it changes nothing. Throws a `RuleTableError` for a file
+* without exactly one well-formed block.
+*/
+function planRuleTable(input) {
+	const { text, facts, queue } = input;
+	const split = splitBlock(text);
+	const rows = withClasses(parseRows(split), queue.entries, facts);
+	const block = renderRules(rows, facts);
+	const cells = (lines) => lines.filter((line) => line.trim() !== "").map((line) => cellsOf(line).join("\0"));
+	const wanted = cells(block).filter((_line, i) => i !== 1);
+	const found = cells(split.block).filter((_line, i) => i !== 1);
+	const current = wanted.join("\n") === found.join("\n");
+	const differing = wanted.filter((line) => !found.includes(line)).map((line) => `the table lacks the row: ${line.replace("\0", " | ")}`);
+	const outdated = differing.length > 0 ? differing : ["a row of the table is out of date"];
+	const loose = looseRules(split.before + split.after, facts);
+	const marked = [...rows.filter((row) => !isReal(row.enforcers, facts)).map(({ rule }) => rule), ...loose];
+	const change = queueChange(input, rows, marked);
+	return {
+		text: current ? text : `${split.before}${split.eol}${block.join(split.eol)}${split.eol}${split.eol}${split.after}`,
+		queueText: changedQueue(queue.text, change),
+		rules: rows.length,
+		marked,
+		stale: [...current ? [] : outdated, ...change.stale]
+	};
+}
 // packages/core/src/correction-shortlist.ts
 const CHOICE_LIMIT = 255;
 function words(text) {
@@ -19602,17 +20440,17 @@ const noulCriteria = wireObject.pipe(strictObject({
 }));
 const question$1 = wireObject.pipe(discriminatedUnion("type", [
 	strictObject({
-		type: literal$1("noul"),
+		type: literal$2("noul"),
 		instructions,
 		criteria: noulCriteria.nullish()
 	}),
 	strictObject({
-		type: literal$1("choice"),
+		type: literal$2("choice"),
 		instructions,
 		criteria: named$2(text$3, 255)
 	}),
 	strictObject({
-		type: literal$1("score"),
+		type: literal$2("score"),
 		instructions,
 		criteria: array(string()).min(1).max(10)
 	})
@@ -19626,17 +20464,17 @@ const decisionRequestSchema = wireObject.pipe(strictObject({
 const probabilities$1 = named$2(probability);
 const answer$2 = wireObject.pipe(discriminatedUnion("type", [
 	strictObject({
-		type: literal$1("noul"),
+		type: literal$2("noul"),
 		noul: probability
 	}),
 	strictObject({
-		type: literal$1("choice"),
+		type: literal$2("choice"),
 		choice: nonblank$1,
 		confidence: probability,
 		probabilities: probabilities$1
 	}),
 	strictObject({
-		type: literal$1("score"),
+		type: literal$2("score"),
 		score: number().nonnegative(),
 		confidence: probability,
 		legend: named$2(string()),
@@ -19807,7 +20645,7 @@ function uniqueList(item, what) {
 	});
 }
 const proposalSchema = strictObject({
-	schema: literal$1(1, { error: "must be 1" }),
+	schema: literal$2(1, { error: "must be 1" }),
 	class: string({ error: CLASS_MESSAGE }).regex(CLASS_PATTERN, CLASS_MESSAGE).refine((value) => !isReservedClass(value), "is a queue state (unclassified, dismissed), not the class of a mistake"),
 	level: _enum(PROPOSAL_LEVELS, { error: `must be one of ${PROPOSAL_LEVELS.join(", ")} (no doc: prose cannot fail at a commit)` }),
 	sources: uniqueList(nonBlank, "the source").min(1, "must name at least one queue entry source"),
@@ -19988,7 +20826,7 @@ function localPolicy({ base }) {
 * maps, and the fix of `evidence` says to commit the bundle.
 */
 const TRACKED_ONLY = ["map-drift", "evidence"];
-const CACHE$1 = "$ALETHA_GATE_JUDGE/.aletha/.cache";
+const CACHE = "$ALETHA_GATE_JUDGE/.aletha/.cache";
 const BASELINE$2 = "$ALETHA_GATE_JUDGE/.aletha/baseline.json";
 /**
 * Linked work trees share the judge. Give each run its own report, including full runs and
@@ -19996,7 +20834,7 @@ const BASELINE$2 = "$ALETHA_GATE_JUDGE/.aletha/baseline.json";
 * cannot hide a violation. ESLint's 1 means findings; any other failure stops before the ratchet.
 */
 function ratchetRun(cli, action) {
-	return `${`mkdir -p "${CACHE$1}" && d=$(mktemp -d "${CACHE$1}/ratchet-eslint.XXXXXX") && trap 'rm -f "$d/empty.json" "$d/report.json"; rmdir "$d"' EXIT && printf '{}' > "$d/empty.json"`} && ${`{ ${`"$ALETHA_GATE_JUDGE/node_modules/.bin/eslint" --config "$ALETHA_GATE_JUDGE/${RATCHET_ESLINT_CONFIG_PATH}"`} --suppressions-location "$d/empty.json" --format json --output-file "$d/report.json" ${action === "edit" ? "--no-warn-ignored \"$@\"" : "."} || [ "$?" -eq 1 ]; }`} && ${cli} ratchet ${action === "edit" ? "check --files \"$@\"" : action} --eslint-json "$d/report.json" --baseline "${BASELINE$2}"`;
+	return `${`mkdir -p "${CACHE}" && d=$(mktemp -d "${CACHE}/ratchet-eslint.XXXXXX") && trap 'rm -f "$d/empty.json" "$d/report.json"; rmdir "$d"' EXIT && printf '{}' > "$d/empty.json"`} && ${`{ ${`"$ALETHA_GATE_JUDGE/node_modules/.bin/eslint" --config "$ALETHA_GATE_JUDGE/${RATCHET_ESLINT_CONFIG_PATH}"`} --suppressions-location "$d/empty.json" --format json --output-file "$d/report.json" ${action === "edit" ? "--no-warn-ignored \"$@\"" : "."} || [ "$?" -eq 1 ]; }`} && ${cli} ratchet ${action === "edit" ? "check --files \"$@\"" : action} --eslint-json "$d/report.json" --baseline "${BASELINE$2}"`;
 }
 /** Copyable outside a gate: resolve the local folder before running either command. */
 function ratchetSetup(cli, sources, folder) {
@@ -20390,7 +21228,7 @@ const EDIT_LAYOUTS = {
 };
 /** omp loads every module under `.omp/hooks/pre/`; this one is Aletha's own. */
 const OMP_PATH = ".omp/hooks/pre/aletha.ts";
-function isObject$1(value) {
+function isObject$2(value) {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 /** A JSON value's kind as a refusal names it. */
@@ -20399,7 +21237,7 @@ function kind(value) {
 	if (Array.isArray(value)) return "an array";
 	return typeof value === "object" ? "an object" : `a ${typeof value}`;
 }
-function refuse$16(path, problem) {
+function refuse$17(path, problem) {
 	throw new InitHookError([`${path}: ${problem}`]);
 }
 /** `existing` as the JSON object a hook file is; anything else is refused, never replaced. */
@@ -20409,26 +21247,26 @@ function parseRoot(path, existing) {
 		value = JSON.parse(existing);
 	} catch (error) {
 		if (!(error instanceof SyntaxError)) throw error;
-		refuse$16(path, `is not valid JSON (${error.message}); correct it by hand (plain JSON: no comments, no trailing commas, no byte-order mark) or delete it, then run again`);
+		refuse$17(path, `is not valid JSON (${error.message}); correct it by hand (plain JSON: no comments, no trailing commas, no byte-order mark) or delete it, then run again`);
 	}
-	if (!isObject$1(value)) refuse$16(path, `holds ${kind(value)}, not a JSON object; make it an object such as {} or delete it, then run again`);
+	if (!isObject$2(value)) refuse$17(path, `holds ${kind(value)}, not a JSON object; make it an object such as {} or delete it, then run again`);
 	return value;
 }
 /** The list `hooks.<event>` of `root`, created where a level is absent; another type is refused. */
 function hookList(layout, root) {
 	if (!Object.hasOwn(root, "hooks")) root.hooks = {};
 	const hooks = root.hooks;
-	if (!isObject$1(hooks)) refuse$16(layout.path, `"hooks" is ${kind(hooks)}, not an object; make it an object of hook lists by event, then run again`);
+	if (!isObject$2(hooks)) refuse$17(layout.path, `"hooks" is ${kind(hooks)}, not an object; make it an object of hook lists by event, then run again`);
 	if (!Object.hasOwn(hooks, layout.event)) hooks[layout.event] = [];
 	const list = hooks[layout.event];
-	if (!Array.isArray(list)) refuse$16(layout.path, `"hooks.${layout.event}" is ${kind(list)}, not a list; make it a list of hooks, then run again`);
+	if (!Array.isArray(list)) refuse$17(layout.path, `"hooks.${layout.event}" is ${kind(list)}, not a list; make it a list of hooks, then run again`);
 	return list;
 }
 /** Every handler object in a stop list; an item of another shape is left alone and not read. */
 function handlers(layout, list) {
-	const items = list.filter(isObject$1);
+	const items = list.filter(isObject$2);
 	if (!layout.grouped) return items;
-	return items.flatMap((group) => Array.isArray(group.hooks) ? group.hooks.filter(isObject$1) : []);
+	return items.flatMap((group) => Array.isArray(group.hooks) ? group.hooks.filter(isObject$2) : []);
 }
 /** The item a hook list gets for `command`: a handler, in its own matcher group where grouped. */
 function entry$1(layout, command) {
@@ -20484,7 +21322,7 @@ function planJson(layout, command, suffix, existing) {
 /** `request.cli` without the blanks around it; a blank or multi-line one is refused for `path`. */
 function oneLineCli(path, request) {
 	const cli = request.cli.trim();
-	if (cli === "" || /[\r\n]/.test(cli)) refuse$16(path, `the CLI command line ${JSON.stringify(request.cli)} is blank or has more than one line; pass the one line that runs the CLI in this repo, such as "npx aletha"`);
+	if (cli === "" || /[\r\n]/.test(cli)) refuse$17(path, `the CLI command line ${JSON.stringify(request.cli)} is blank or has more than one line; pass the one line that runs the CLI in this repo, such as "npx aletha"`);
 	return cli;
 }
 /**
@@ -20668,7 +21506,7 @@ function probeJson(text) {
 */
 function stopHandlers(layout, text) {
 	const root = probeJson(text);
-	if (!isObject$1(root) || !isObject$1(root.hooks)) return [];
+	if (!isObject$2(root) || !isObject$2(root.hooks)) return [];
 	if (layout.versioned && !Object.hasOwn(root, "version")) return [];
 	const list = Object.hasOwn(root.hooks, layout.event) ? root.hooks[layout.event] : null;
 	return Array.isArray(list) ? handlers(layout, list) : [];
@@ -20749,7 +21587,7 @@ const relativePath = string().superRefine((path, context) => {
 });
 const harnesses = array(_enum(STOP_HOOK_HARNESSES, `expected one of ${STOP_HOOK_HARNESSES.join(", ")}`)).refine((names) => new Set(names).size === names.length, "a harness is named twice");
 const manifestSchema = strictObject({
-	version: literal$1(1, "expected 1"),
+	version: literal$2(1, "expected 1"),
 	inputs: strictObject({
 		cli: string().refine(isCliLine, "expected the one line that runs aletha: not blank, no control character"),
 		harnesses,
@@ -20962,7 +21800,7 @@ const pullSchema$2 = strictObject({
 });
 /** The schema-1 snapshot; the screening envelope (`correction-github-context.ts`) nests it unchanged. */
 const snapshotSchema = strictObject({
-	schema: literal$1(1),
+	schema: literal$2(1),
 	repo: string().regex(REPO_NAME, "must be <owner>/<name>"),
 	since: string().refine(isIsoDate, "must be a YYYY-MM-DD date"),
 	fetchedAt: timestamp,
@@ -21056,11 +21894,11 @@ const GITHUB_SIGNAL_PREFIXES = {
 	"review comment": "review comment: "
 };
 /** The UTC date of the instant `at`: the date a signal is cut and queued by. */
-const dayOf$1 = (at) => at.slice(0, 10);
+const dayOf$2 = (at) => at.slice(0, 10);
 /** The `unclassified` entry for a signal at the UTC instant `at`, linked by `source`. */
 function signal(at, source, note) {
 	return {
-		date: dayOf$1(at),
+		date: dayOf$2(at),
 		class: UNCLASSIFIED,
 		source,
 		note,
@@ -21110,7 +21948,7 @@ function snapshotCorrections(snapshot, since, branchPrefix) {
 * started on an agent pull request, dated `since` or later.
 */
 function eligibleThreadStarts(snapshot, since, branchPrefix) {
-	return snapshot.pulls.filter(agentPull(branchPrefix)).flatMap((pull) => pull.threads.filter((thread) => humanStart(thread) && dayOf$1(thread.createdAt) >= since).map((thread) => ({
+	return snapshot.pulls.filter(agentPull(branchPrefix)).flatMap((pull) => pull.threads.filter((thread) => humanStart(thread) && dayOf$2(thread.createdAt) >= since).map((thread) => ({
 		pull,
 		thread
 	})));
@@ -21418,11 +22256,11 @@ const contextSchema$1 = strictObject({
 	diffHunk: text$2
 });
 const envelopeSchema = strictObject({
-	schema: literal$1(CORRECTION_SCREENING_SCHEMA),
+	schema: literal$2(CORRECTION_SCREENING_SCHEMA),
 	snapshot: snapshotSchema,
 	contexts: array(contextSchema$1)
 });
-const versionSchema = object({ schema: literal$1([1, 2], "must be 1 or 2") });
+const versionSchema = object({ schema: literal$2([1, 2], "must be 1 or 2") });
 /** Every link of `snapshot` with what it names; a thread start also by its snapshot position. */
 function referents(snapshot) {
 	const links = /* @__PURE__ */ new Map();
@@ -21855,7 +22693,11 @@ function bytesOf(text, width, start = 0) {
 	for (const char of text) bytes += width(char.codePointAt(0) ?? 0);
 	return bytes;
 }
-const textSchema = string().refine((text) => !BLANK.test(text), "must not be blank").refine((text) => !text.includes("\0"), "must not contain NUL").refine((text) => !LONE_SURROGATE.test(text), "must not contain a lone surrogate").refine((text) => bytesOf(text, jsonWidth, 2) <= TRANSCRIPT_TEXT_MAX_BYTES, `must take at most ${String(TRANSCRIPT_TEXT_MAX_BYTES)} UTF-8 bytes JSON-encoded`);
+/** UTF-8 bytes of `text` as `JSON.stringify` encodes it, its quotes included. */
+const transcriptTextBytes = (text) => bytesOf(text, jsonWidth, 2);
+/** Whether `text` has nothing to read, which no turn may hold. */
+const isBlankTurn = (text) => BLANK.test(text);
+const textSchema = string().refine((text) => !isBlankTurn(text), "must not be blank").refine((text) => !text.includes("\0"), "must not contain NUL").refine((text) => !LONE_SURROGATE.test(text), "must not contain a lone surrogate").refine((text) => transcriptTextBytes(text) <= TRANSCRIPT_TEXT_MAX_BYTES, `must take at most ${String(TRANSCRIPT_TEXT_MAX_BYTES)} UTF-8 bytes JSON-encoded`);
 const turnSchema = strictObject({
 	turn: int().positive(),
 	date: date$1(),
@@ -21863,7 +22705,7 @@ const turnSchema = strictObject({
 	text: textSchema
 });
 const sessionSchema$1 = strictObject({
-	schema: literal$1(1),
+	schema: literal$2(1),
 	harness: _enum(TRANSCRIPT_HARNESSES),
 	session: string().regex(PSEUDONYM, "must be a lowercase UUID v4"),
 	turns: array(turnSchema).min(1).max(512)
@@ -21942,6 +22784,359 @@ function transcriptCandidates({ harness, session, turns }) {
 			}
 		}];
 	});
+}
+// packages/core/src/session-messages.ts
+const isObject$1 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+const objectsOf = (value) => Array.isArray(value) ? value.filter(isObject$1) : [];
+/** The UTC day of an ISO 8601 `timestamp`; null for anything else. */
+function dayOf$1(timestamp) {
+	const time = typeof timestamp === "string" ? Date.parse(timestamp) : NaN;
+	if (Number.isNaN(time)) return null;
+	return /^\d{4}-\d\d-\d\d/.exec(new Date(time).toISOString())?.[0] ?? null;
+}
+/** The JSON objects among the lines of a session file; a line that is none is skipped. */
+function sessionLines(text) {
+	return text.split("\n").flatMap((line) => {
+		if (line.trim() === "") return [];
+		try {
+			const value = JSON.parse(line);
+			return isObject$1(value) ? [value] : [];
+		} catch (error) {
+			if (error instanceof SyntaxError) return [];
+			throw error;
+		}
+	});
+}
+/**
+* The elements a harness writes into a user message around or instead of what was typed: reminders,
+* an expanded slash command, a shell line and its output, hook output, notifications, messages of
+* other sessions, and pasted or attached files.
+*/
+const HARNESS_ELEMENTS = [
+	"attachment",
+	"bash-input",
+	"bash-stderr",
+	"bash-stdout",
+	"channel",
+	"command-args",
+	"command-message",
+	"command-name",
+	"cross-session-message",
+	"fork-boilerplate",
+	"ide_[a-z_]+",
+	"local-command-[a-z]+",
+	"pasted_content",
+	"system-reminder",
+	"task-notification",
+	"teammate-message",
+	"user-memory-input",
+	"user-prompt-submit-hook"
+].join("|");
+const CLOSED_ELEMENT = new RegExp(`<(${HARNESS_ELEMENTS})(?:\\s[^>]*)?>[^]*?</\\1>`, "g");
+/**
+* A block that starts with an element cut before its end is the harness's. Elsewhere the name of an
+* element is a word the person wrote, and so are the bare tags of markup.
+*/
+const OPEN_ELEMENT = new RegExp(`^\\s*<(?!(?:attachment|channel)>)(?:${HARNESS_ELEMENTS})(?:\\s[^>]*)?>[^]*$`);
+/** The line Claude Code stores when a person stops the agent. */
+const INTERRUPTED = /^\[Request interrupted by user[^\]]*\]$/;
+/** What a person typed of one text block of a user message; "" when all of it is the harness's. */
+function typedText(text) {
+	const typed = text.replace(CLOSED_ELEMENT, "").replace(OPEN_ELEMENT, "").trim();
+	return INTERRUPTED.test(typed) ? "" : typed;
+}
+// packages/core/src/session-turns-codex.ts
+/** The headings of the text Codex's apps put before a message with files or an editor's context. */
+const WRAPPED = /^\s*# (?:Files mentioned by the user|Context from my IDE setup):/;
+/** The line after which the wrapped message holds what the person typed. */
+const REQUEST = /^## My request for Codex:[ \t]*$/m;
+/** The person's own words of a message Codex's apps wrapped; "" when it holds none. */
+function unwrapped(text) {
+	if (!WRAPPED.test(text)) return text;
+	const request = REQUEST.exec(text);
+	return request === null ? "" : text.slice(request.index + request[0].length);
+}
+/**
+* Whether the file is an agent's by its `source`; a person's session names the program it was
+* started in, a program of its own as `custom`. What an agent's file calls the user is the agent that started it.
+*/
+const isSubagent = (lines) => {
+	const header = lines.find(({ type }) => type === "session_meta")?.payload;
+	const source = isObject$1(header) ? header.source : null;
+	return isObject$1(source) && ("subagent" in source || "internal" in source);
+};
+/** The message of an `item_completed` event, the paginated shape. */
+function itemMessage({ type, item }) {
+	if (type !== "item_completed" || !isObject$1(item)) return null;
+	if (item.type !== "UserMessage" && item.type !== "AgentMessage") return null;
+	const texts = objectsOf(item.content).flatMap(({ text }) => typeof text === "string" ? [text] : []);
+	return {
+		role: item.type === "UserMessage" ? "human" : "agent",
+		texts
+	};
+}
+/** The message of a `user_message` or `agent_message` event, the legacy shape. */
+function legacyMessage({ type, message }) {
+	if (typeof message !== "string") return null;
+	if (type === "user_message") return {
+		role: "human",
+		texts: [message]
+	};
+	return type === "agent_message" ? {
+		role: "agent",
+		texts: [message]
+	} : null;
+}
+/** `messages` without its last `turns` messages of the person and all that followed each. */
+function rolledBack(messages, turns) {
+	const typed = messages.flatMap(({ role }, index) => role === "human" ? [index] : []);
+	const count = typeof turns === "number" ? turns : 0;
+	return count < 1 ? [...messages] : messages.slice(0, typed.at(-count) ?? 0);
+}
+/**
+* The messages of a Codex session, which hold the text as the app shows it: the items of a
+* paginated file, else the events of a legacy one, never both. Turns the person took back are left
+* out. The model's own view of the conversation, the `response_item` lines, is not read: there
+* Codex adds its instructions and the environment as further user messages.
+*/
+function codexMessages(lines) {
+	if (isSubagent(lines)) return [];
+	const events = lines.flatMap(({ type, timestamp, payload }) => type === "event_msg" && isObject$1(payload) ? [{
+		timestamp,
+		payload
+	}] : []);
+	const stored = events.some(({ payload }) => itemMessage(payload) !== null) ? itemMessage : legacyMessage;
+	let messages = [];
+	for (const { timestamp, payload } of events) {
+		if (payload.type === "thread_rolled_back") messages = rolledBack(messages, payload.num_turns);
+		const message = stored(payload);
+		if (message === null) continue;
+		const { role, texts } = message;
+		const text = (role === "agent" ? texts : texts.map((text) => typedText(unwrapped(text)))).filter((part) => part !== "").join("\n\n");
+		messages.push({
+			role,
+			date: dayOf$1(timestamp),
+			text
+		});
+	}
+	return messages;
+}
+// packages/core/src/session-turns.ts
+/** The harnesses whose session files `sessionMessages` reads. */
+const SESSION_HARNESSES = [
+	"claude",
+	"omp",
+	"codex"
+];
+/** The texts of the `text` blocks of a message's content, which may be one string. */
+function textBlocks(content) {
+	if (typeof content === "string") return [content];
+	return objectsOf(content).flatMap(({ type, text }) => type === "text" && typeof text === "string" ? [text] : []);
+}
+const typed = (content) => textBlocks(content).map(typedText).filter((text) => text !== "").join("\n\n");
+/**
+* The entries that lead to the last one of `entries` with an id, by each one's parent: a
+* conversation a person went back in keeps the turns it left as a side branch, which are no part
+* of it. A parent the file does not hold is taken to be the entry before it in the file. All
+* entries in file order when none has an id.
+*/
+function activePath(entries, id, parents) {
+	const named = entries.filter((entry) => typeof entry[id] === "string");
+	if (named.length === 0) return [...entries];
+	const byId = new Map(named.map((entry) => [entry[id], entry]));
+	const path = [];
+	const seen = /* @__PURE__ */ new Set();
+	let entry = named.at(-1);
+	while (entry !== void 0 && !seen.has(entry)) {
+		seen.add(entry);
+		path.push(entry);
+		const fields = entry;
+		const parent = parents.map((key) => fields[key]).find((value) => typeof value === "string");
+		entry = parent === void 0 ? void 0 : byId.get(parent) ?? named[named.indexOf(fields) - 1];
+	}
+	return path.reverse();
+}
+/** Whether a Claude Code user line is a person's own: no tool result, summary or other origin. */
+function isClaudePerson(line, content) {
+	const { origin } = line;
+	if ([
+		"isMeta",
+		"isCompactSummary",
+		"isVisibleInTranscriptOnly"
+	].some((key) => line[key] === true) || isObject$1(origin) && origin.kind !== "human") return false;
+	return !objectsOf(content).some(({ type }) => type === "tool_result");
+}
+/** What a person typed while the agent worked, which Claude Code stores as an attachment. */
+function queuedMessage(attachment, timestamp) {
+	const { type, prompt, commandMode = "prompt" } = attachment;
+	if (!(type === "queued_command" && commandMode === "prompt") || !isClaudePerson(attachment, prompt)) return null;
+	return {
+		id: void 0,
+		role: "human",
+		date: dayOf$1(timestamp),
+		text: typed(prompt)
+	};
+}
+/** The message of one Claude Code line, with its `id`; null for a line that is none. */
+function claudeMessage(line) {
+	const { type, message, attachment, timestamp } = line;
+	if (type === "attachment" && isObject$1(attachment)) return queuedMessage(attachment, timestamp);
+	if (!isObject$1(message)) return null;
+	const { id, content } = message;
+	const common = {
+		id,
+		date: dayOf$1(timestamp)
+	};
+	if (type === "user" && isClaudePerson(line, content)) return {
+		...common,
+		role: "human",
+		text: typed(content)
+	};
+	if (type !== "assistant" || line.isApiErrorMessage === true) return null;
+	return {
+		...common,
+		role: "agent",
+		text: textBlocks(content).join("\n\n")
+	};
+}
+/**
+* Claude Code writes a line per content block; the lines of one agent message share its `id`. A
+* subagent's lines (`isSidechain`) and the client's own error messages are no part of the
+* conversation.
+*/
+function claudeMessages(lines) {
+	const path = activePath(lines.filter((line) => line.isSidechain !== true), "uuid", ["parentUuid", "logicalParentUuid"]);
+	const messages = [];
+	for (const line of path) {
+		const read = claudeMessage(line);
+		if (read === null || read.text === "") continue;
+		const { id, ...message } = read;
+		const last = messages.at(-1);
+		if (message.role === "agent" && id !== void 0 && last?.id === id) last.message = {
+			...message,
+			text: `${last.message.text}\n\n${message.text}`
+		};
+		else messages.push({
+			id,
+			message
+		});
+	}
+	return messages.map(({ message }) => message);
+}
+/**
+* omp marks who a user message is from (`attribution`); what extensions and tools add are entries
+* or roles of their own.
+*/
+function ompMessages(lines) {
+	return activePath(lines.filter(({ type }) => type !== "session" && type !== "title"), "id", ["parentId"]).flatMap((entry) => {
+		const { type, message, timestamp } = entry;
+		if (type !== "message" || !isObject$1(message)) return [];
+		const { role, content, attribution = "user", synthetic } = message;
+		const date = dayOf$1(timestamp);
+		if (role === "assistant") return [{
+			role: "agent",
+			date,
+			text: textBlocks(content).join("\n\n")
+		}];
+		return role === "user" && attribution === "user" && synthetic !== true ? [{
+			role: "human",
+			date,
+			text: typed(content)
+		}] : [];
+	});
+}
+const READERS = {
+	claude: claudeMessages,
+	omp: ompMessages,
+	codex: codexMessages
+};
+/** The messages of the session file `text` in order: what the person typed, and the agent's text. */
+function sessionMessages(harness, text) {
+	return READERS[harness](sessionLines(text));
+}
+/** What ends a turn that was cut. */
+const CUT_MARK = " […]";
+/** `text` within the limit of one turn: cut after its last whole word that fits, and marked. */
+function withinLimit(text) {
+	if (transcriptTextBytes(text) <= 2048) return text;
+	let room = TRANSCRIPT_TEXT_MAX_BYTES - transcriptTextBytes(CUT_MARK);
+	let end = 0;
+	for (const char of text) {
+		room -= transcriptTextBytes(char) - 2;
+		if (room < 0) break;
+		end += char.length;
+	}
+	const kept = text.slice(0, end);
+	return `${(/\s/.test(text.charAt(end)) ? kept : kept.replace(/\s\S*$/, "")).trimEnd()}${CUT_MARK}`;
+}
+/**
+* The messages as turns: a person's each, and of the agent's messages in a row only the last, the
+* one the person answered; the analysis reads no other. A message without text is no turn.
+*/
+function turnsOf(messages) {
+	const turns = [];
+	for (const message of messages) {
+		if (isBlankTurn(message.text)) continue;
+		if (message.role === "agent" && turns.at(-1)?.role === "agent") turns.pop();
+		turns.push(message);
+	}
+	return turns;
+}
+/** Where the last of `turns` that keep within both limits of a session, envelope included, start. */
+function firstWithin(turns) {
+	let bytes = 256;
+	let start = turns.length;
+	while (start > 0 && turns.length - start < 512) {
+		const turn = turns[start - 1];
+		bytes += JSON.stringify({
+			...turn,
+			text: ""
+		}).length + transcriptTextBytes(turn?.text ?? "");
+		if (bytes > 1048576) break;
+		start -= 1;
+	}
+	return start;
+}
+/**
+* The normalized session of `messages`: secrets replaced before anything is cut, each turn within
+* the text limit, the last turns within the session's limits, numbered as they stand in the whole
+* conversation. Null when no turn a person typed is left.
+*/
+function normalizeSession(source) {
+	const { harness, session, messages, redact } = source;
+	let date = "1970-01-01";
+	const all = turnsOf(messages).map((message, index) => {
+		const safe = redact(message.text.replaceAll("\0", "").replace(/\p{Cs}/gu, "�"));
+		const text = withinLimit(safe.cut === true ? `${safe.text}${CUT_MARK}` : safe.text);
+		date = message.date ?? date;
+		return {
+			turn: {
+				turn: index + 1,
+				date,
+				role: message.role,
+				text
+			},
+			cut: text !== safe.text,
+			redacted: safe.count
+		};
+	});
+	const kept = all.slice(firstWithin(all.map(({ turn }) => turn)));
+	const turns = kept.map(({ turn }) => turn);
+	const humanTurns = turns.filter(({ role }) => role === "human").length;
+	if (humanTurns === 0) return null;
+	return {
+		json: `${JSON.stringify({
+			schema: 1,
+			harness,
+			session,
+			turns
+		})}\n`,
+		turns: turns.length,
+		humanTurns,
+		cut: kept.filter(({ cut }) => cut).length,
+		dropped: all.length - kept.length,
+		redacted: kept.reduce((sum, { redacted }) => sum + redacted, 0)
+	};
 }
 /** The one question asked about each human turn, the instructions of its `noul`. */
 const TRANSCRIPT_QUESTION = "Does the human correct the agent's work in this message?";
@@ -22100,7 +23295,7 @@ const reviewSchema$1 = strictObject({
 	entry: string().min(1).nullable()
 });
 strictObject({
-	schema: literal$1(1),
+	schema: literal$2(1),
 	entries: array(unknown()),
 	reviews: array(reviewSchema$1)
 });
@@ -22116,7 +23311,7 @@ const bound = {
 };
 const nonblank = string().regex(/\S/);
 strictObject({
-	schema: literal$1(1),
+	schema: literal$2(1),
 	/** `recorded` from a model; `synthetic` ones only show that the replay counts correctly. */
 	origin: _enum(["recorded", "synthetic"]),
 	/** Who approved using them for this evaluation, and when. */
@@ -22133,23 +23328,6 @@ strictObject({
 		unavailable: string().regex(UNAVAILABLE)
 	})]))
 });
-// packages/core/src/electron-boundaries.ts
-function compiles(pattern) {
-	try {
-		new RegExp(pattern);
-	} catch (error) {
-		if (error instanceof SyntaxError) return false;
-		throw error;
-	}
-	return true;
-}
-const pattern$1 = string({ error: "expected a regular expression (a string)" }).min(1, "must not be empty").refine(compiles, "is not a valid regular expression");
-strictObject({
-	main: pattern$1,
-	preload: pattern$1,
-	renderer: pattern$1,
-	shared: pattern$1.optional()
-}, { error: "expected an object with the keys main, preload, renderer and optionally shared" });
 // packages/core/src/repo-signals-files.ts
 function treeOf(files) {
 	const known = new Set(files.paths);
@@ -22425,7 +23603,7 @@ const ruleSchema = strictObject({
 	from: array(name$1)
 });
 const stateMapSchema = strictObject({
-	schema: literal$1(1),
+	schema: literal$2(1),
 	states: names,
 	initial: name$1,
 	events: names,
@@ -23115,9 +24293,9 @@ function checkSections(sections, lastLine, contract) {
 * with the right hashes passes.
 */
 const verifyRunRecordSchema = strictObject({
-	schema: literal$1(1),
+	schema: literal$2(1),
 	feature: string().min(1),
-	verdict: literal$1("ok", { error: "must be \"ok\": only a passing run is recorded" }),
+	verdict: literal$2("ok", { error: "must be \"ok\": only a passing run is recorded" }),
 	date: date$1(),
 	aletha: string().min(1),
 	files: record$3(string(), string().regex(/^[0-9a-f]{64}$/, { error: "must be a sha256 in lowercase hex" }))
@@ -23394,7 +24572,7 @@ const chaptersSchema = array(strictObject({
 });
 /** Schema of a chapter file, schema version 1. */
 const videoChaptersSchema = strictObject({
-	schema: literal$1(1),
+	schema: literal$2(1),
 	video: string().regex(VIDEO_FILE, "expected a file name <name>.webm"),
 	chapters: chaptersSchema
 });
@@ -23482,7 +24660,7 @@ const webSessionSchema = strictObject({
 	drivers: used ? ["web"] : []
 }));
 const verifyProcessRecordSchema = strictObject({
-	schema: literal$1(1),
+	schema: literal$2(1),
 	/** Real path of the skill folder the run ran. */
 	skill: string().min(1),
 	/** The CLI process that runs the run; its PID is also the owner marker's content. */
@@ -23703,23 +24881,23 @@ const verifyExpectSchema = strictObject({
 /** A `ctx` call the child forwards to the runner. */
 const verifyCallSchema = discriminatedUnion("kind", [
 	strictObject({
-		kind: literal$1("aletha"),
+		kind: literal$2("aletha"),
 		args: array(string()),
 		expect: verifyExpectSchema.optional()
 	}),
 	strictObject({
-		kind: literal$1("run"),
+		kind: literal$2("run"),
 		command: string().min(1),
 		args: array(string()),
 		expect: verifyExpectSchema.optional()
 	}),
 	strictObject({
-		kind: literal$1("fail"),
+		kind: literal$2("fail"),
 		message: string()
 	}),
-	strictObject({ kind: literal$1("tempDir") }),
+	strictObject({ kind: literal$2("tempDir") }),
 	strictObject({
-		kind: literal$1("start"),
+		kind: literal$2("start"),
 		command: string().min(1),
 		args: array(string()),
 		/** Relative to the app's root; default the root. */
@@ -23735,23 +24913,23 @@ const verifyCallSchema = discriminatedUnion("kind", [
 		timeout: number().positive().max(86400).optional()
 	}),
 	strictObject({
-		kind: literal$1("stop"),
+		kind: literal$2("stop"),
 		id: number().int()
 	})
 ]);
 /** A message from the child process to the runner. A `call` is parsed apart (`parseVerifyCall`). */
 const verifyChildMessageSchema = discriminatedUnion("type", [
 	strictObject({
-		type: literal$1("output"),
+		type: literal$2("output"),
 		stream: _enum(["stdout", "stderr"]),
 		text: string()
 	}),
 	strictObject({
-		type: literal$1("begin"),
+		type: literal$2("begin"),
 		step: string()
 	}),
 	strictObject({
-		type: literal$1("end"),
+		type: literal$2("end"),
 		step: string(),
 		/** Null when the step resolved; the error's message otherwise. */
 		error: string().nullable(),
@@ -23759,15 +24937,15 @@ const verifyChildMessageSchema = discriminatedUnion("type", [
 		recorded: boolean()
 	}),
 	strictObject({
-		type: literal$1("launched"),
+		type: literal$2("launched"),
 		url: string().nullable()
 	}),
 	strictObject({
-		type: literal$1("call"),
+		type: literal$2("call"),
 		id: number().int(),
 		call: unknown()
 	}),
-	strictObject({ type: literal$1("done") })
+	strictObject({ type: literal$2("done") })
 ]);
 /** Which `ctx` function a call kind is, for messages. */
 const CALL_NAMES = {
@@ -24731,7 +25909,7 @@ function checkCriterionIds(levels, context) {
 	});
 }
 const tableSchema = strictObject({
-	schema: literal$1(1),
+	schema: literal$2(1),
 	windowDays: number().int().min(1).max(3660),
 	minSample: number().int().min(1),
 	levels: array(levelSchema).min(1),
@@ -25335,7 +26513,7 @@ const inForce = strictObject({
 	requiredChecksUnread: string().min(1).nullable()
 });
 strictObject({
-	schema: literal$1(2),
+	schema: literal$2(2),
 	/** The judged day, in UTC, and the window that ends on it. */
 	date: date$1(),
 	windowDays: number().int().positive(),
@@ -25810,7 +26988,7 @@ const CHECK_CONCLUSIONS = [
 	"startup_failure"
 ];
 const count$3 = number().int().nonnegative();
-const positive = number().int().positive();
+const positive$1 = number().int().positive();
 const checkSchema$1 = strictObject({
 	name: keptLine,
 	/** Null while the check waits or runs. */
@@ -25842,18 +27020,18 @@ const proofSchema = strictObject({
 });
 /** The evidence bundle at the head, read for its record and its listing only. */
 const evidenceSchema = discriminatedUnion("state", [
-	strictObject({ state: literal$1("none") }),
+	strictObject({ state: literal$2("none") }),
 	strictObject({
-		state: literal$1("invalid"),
+		state: literal$2("invalid"),
 		problem: keptLine.min(1)
 	}),
 	strictObject({
-		state: literal$1("valid"),
+		state: literal$2("valid"),
 		proofs: array(proofSchema).min(1)
 	})
 ]);
 const openPullSchema = strictObject({
-	number: positive,
+	number: positive$1,
 	title: keptLine,
 	headSha: commitSha,
 	headBranch: string().min(1),
@@ -25873,7 +27051,7 @@ const openPullSchema = strictObject({
 	evidencePage: url({ protocol: /^https$/ }).nullable(),
 	/** The ticket the head branch names; null on any other branch. */
 	ticket: strictObject({
-		number: positive,
+		number: positive$1,
 		author: _enum([
 			"member",
 			"app",
@@ -25893,7 +27071,7 @@ const requiredSchema = strictObject({
 	checks: array(string().min(1))
 });
 const openSnapshotSchema = strictObject({
-	schema: literal$1(1),
+	schema: literal$2(1),
 	repo: string().regex(REPO_NAME, "must be <owner>/<name>"),
 	/** The repository's page: every link of the cockpit starts with it. */
 	url: url({ protocol: /^https$/ }),
@@ -26161,7 +27339,7 @@ function playbookProblems(section, content) {
 	const n = content[0]?.n ?? section.heading;
 	return [at(n, `"## Playbook" must be one of ${TASK_PLAYBOOKS.join(", ")}; got "${text}"`)];
 }
-const RULES = {
+const RULES$1 = {
 	Goal: null,
 	"Proof criteria": (section, content) => proofCriteria(section, content).problems,
 	Scope: scopeProblems,
@@ -26185,7 +27363,7 @@ function lintTaskBody(body, firstLine = 1) {
 		if (second !== void 0) problems.push(at(second.heading, `section "## ${name}" appears more than once`));
 		const content = section.lines.filter((line) => line.text.trim() !== "");
 		if (content.length === 0) problems.push(at(section.heading, `section "## ${name}" is empty`));
-		else problems.push(...RULES[name]?.(section, content) ?? []);
+		else problems.push(...RULES$1[name]?.(section, content) ?? []);
 	}
 	return problems;
 }
@@ -26196,8 +27374,8 @@ const taskPullUrl = string().refine((value) => {
 /** The schema of the record of task `id`: its `id` key must name it. */
 function recordSchema(id) {
 	return strictObject({
-		schema: literal$1(1, { error: "must be 1" }),
-		id: literal$1(id, { error: `must be ${String(id)}, the number of its file` }),
+		schema: literal$2(1, { error: "must be 1" }),
+		id: literal$2(id, { error: `must be ${String(id)}, the number of its file` }),
 		status: _enum(TASK_STATUSES, { error: `must be one of ${TASK_STATUSES.join(", ")}` }),
 		priority: _enum(TASK_PRIORITIES, { error: `must be one of ${TASK_PRIORITIES.join(", ")} or null` }).nullable(),
 		size: _enum(TASK_SIZES, { error: `must be one of ${TASK_SIZES.join(", ")} or null` }).nullable(),
@@ -26376,8 +27554,8 @@ function frozenSchema(issue, hash) {
 	const sha256 = string().regex(/^[0-9a-f]{64}$/, "must be 64 lowercase hex characters");
 	const day = string({ error: "must be a YYYY-MM-DD date" }).regex(DAY, "must be a YYYY-MM-DD date");
 	return strictObject({
-		schema: literal$1(1, { error: "must be 1" }),
-		issue: literal$1(issue, { error: `must be ${String(issue)}` }),
+		schema: literal$2(1, { error: "must be 1" }),
+		issue: literal$2(issue, { error: `must be ${String(issue)}` }),
 		hash: sha256,
 		criteria: string({ error: "must be the normalised criteria text" }).min(1),
 		frozenAt: day,
@@ -27209,7 +28387,7 @@ function lamps(rows) {
   </svg>`;
 }
 /** A table that scrolls on its own on a narrow screen, reachable by keyboard. */
-function table(label, heads, rows) {
+function table$1(label, heads, rows) {
 	return html`<div class="scroll" role="region" aria-label="${label}" tabindex="0">
     <table>
       <thead>
@@ -27301,7 +28479,7 @@ function levelSection({ level, name, unlocks, criteria }) {
 	return html`<div class="stack">
     <h3>${title}</h3>
     <p>${summary}${unlocks.length === 0 ? "" : ` Unlocks ${unlocks.join(", ")}.`}</p>
-    ${criteria.length === 0 ? null : table(title, [
+    ${criteria.length === 0 ? null : table$1(title, [
 		"Criterion",
 		"Status",
 		"Measured"
@@ -27318,7 +28496,7 @@ function demotionSection({ demotion }) {
 	return html`<section aria-labelledby="demotion">
     <h2 id="demotion">Demotion rule</h2>
     <p>${verdict}: one trigger that holds caps the level at ${demotion.to}.</p>
-    ${table("Demotion rule", [
+    ${table$1("Demotion rule", [
 		"Trigger",
 		"Status",
 		"Measured"
@@ -27377,7 +28555,7 @@ function figure({ column, name, means }, rows) {
     <p class="quiet">${means} ${trendText(rows, column)}</p>
     <details>
       <summary>${name} by day</summary>
-      ${table(`${name} by day`, ["Day", column], cells)}
+      ${table$1(`${name} by day`, ["Day", column], cells)}
     </details>
   </div>`;
 }
@@ -27981,7 +29159,7 @@ function pathsHtml({ pull, head, policy }) {
 <h2 id="paths">Changed paths</h2>
 <p>${never.length === 0 ? "No path rules out a judgement on the evidence alone." : `${String(never.length)} of ${String(paths.length)} paths rule out a judgement on the evidence alone.`}</p>
 <details${paths.length <= 30 ? trusted$1(" open") : null}><summary>${paths.length} changed paths</summary>
-${table("Changed paths", ["Path", "Who decides"], rows)}</details>
+${table$1("Changed paths", ["Path", "Who decides"], rows)}</details>
 </section>`;
 }
 /** What is missing, or the way to decide: never both. */
@@ -28023,7 +29201,7 @@ function checksHtml({ checks }) {
 	});
 	return html`<section aria-labelledby="checks">
     <h2 id="checks">Checks at this head</h2>
-    ${rows.length === 0 ? html`<p>No check ran at this head.</p>` : table("Checks at this head", [
+    ${rows.length === 0 ? html`<p>No check ran at this head.</p>` : table$1("Checks at this head", [
 		"Check",
 		"Result",
 		"Counts"
@@ -28128,12 +29306,12 @@ const listOf = (node) => object({
 });
 const upperConclusions = CHECK_CONCLUSIONS.map((name) => name.toUpperCase());
 const contextSchema = discriminatedUnion("__typename", [object({
-	__typename: literal$1("CheckRun"),
+	__typename: literal$2("CheckRun"),
 	name: string(),
 	conclusion: _enum(upperConclusions).nullable(),
 	title: string().nullable()
 }), object({
-	__typename: literal$1("StatusContext"),
+	__typename: literal$2("StatusContext"),
 	context: string(),
 	state: _enum([
 		"ERROR",
@@ -28439,7 +29617,7 @@ const SAMPLES_PATH = ".aletha/samples.jsonl";
 const SAMPLE_OUTCOMES = ["ok", "finding"];
 const isoDate = string().refine(isIsoDate, "must be a YYYY-MM-DD date");
 const sampleSchema = strictObject({
-	schema: literal$1(1),
+	schema: literal$2(1),
 	/** The merged commit, full SHA. */
 	commit: commitSha,
 	/** The day of the draw it was in. */
@@ -28872,20 +30050,20 @@ const group = gateGroupSchema;
 const checkSchema = discriminatedUnion("status", [
 	strictObject({
 		id,
-		status: literal$1("pass"),
+		status: literal$2("pass"),
 		seconds,
 		group: group.optional()
 	}),
 	strictObject({
 		id,
-		status: literal$1("skip"),
+		status: literal$2("skip"),
 		seconds,
 		group: group.optional(),
 		reason: string()
 	}),
 	strictObject({
 		id,
-		status: literal$1("fail"),
+		status: literal$2("fail"),
 		seconds,
 		group: group.optional(),
 		lines: array(string())
@@ -28990,7 +30168,7 @@ function checkIssues(checks, groups) {
 * conclusion is the one its checks imply (`groupConclusion`).
 */
 const gateResultSchema = strictObject({
-	schema: literal$1(1),
+	schema: literal$2(1),
 	head: string().regex(/^([0-9a-f]{40}|[0-9a-f]{64})$/, "expected a full commit id").nullable(),
 	config: strictObject({
 		path: string().min(1, "must not be empty"),
@@ -29154,7 +30332,7 @@ function parser(schema) {
 	return (value) => schema.safeParse(value).data ?? null;
 }
 const parseHttpState = parser(strictObject({
-	schema: literal$1(1),
+	schema: literal$2(1),
 	cookies: array(cookieSchema),
 	/** What `--save` and `--save-secret` kept; a secret value never reaches an output. */
 	saved: array(strictObject({
@@ -29164,17 +30342,17 @@ const parseHttpState = parser(strictObject({
 	}))
 }));
 const dbSourceSchema = discriminatedUnion("kind", [strictObject({
-	kind: literal$1("sqlite"),
+	kind: literal$2("sqlite"),
 	file: string()
 }), strictObject({
-	kind: literal$1("postgres"),
+	kind: literal$2("postgres"),
 	/** The variable that holds the URL; its value is never kept, printed or passed on. */
 	env: string(),
 	/** The hosts of `--allow-host`. */
 	hosts: array(string())
 })]);
 const parseDbSnapshot = parser(strictObject({
-	schema: literal$1(1),
+	schema: literal$2(1),
 	source: dbSourceSchema,
 	tables: array(strictObject({
 		name: string(),
@@ -29201,7 +30379,7 @@ const ttyEndedSchema = strictObject({
 	screen: ttyScreenSchema
 });
 const parseTtyState = parser(strictObject({
-	schema: literal$1(1),
+	schema: literal$2(1),
 	/** The process that holds the terminal. */
 	pid: number(),
 	command: array(string()),
@@ -30558,7 +31736,7 @@ function githubToken(env, caller) {
 	throw new GithubFailure([`${caller.command}: no token: set GITHUB_TOKEN or GH_TOKEN in the environment; this command never creates or looks one up`, `${caller.command}: ${caller.access}`]);
 }
 // packages/cli/src/github/snapshot-fetch.ts
-function refuse$15(caller, ...lines) {
+function refuse$16(caller, ...lines) {
 	throw new GithubFailure(lines.map((line) => `${caller.command}: ${line}`));
 }
 /** `--max-calls` as a whole number from 1 on; null when it is not given. */
@@ -30566,7 +31744,7 @@ function callBudget(caller, value) {
 	if (value === void 0) return null;
 	const number = /^\d+$/.test(value) ? Number(value) : NaN;
 	if (Number.isSafeInteger(number) && number >= 1) return number;
-	return refuse$15(caller, `--max-calls must be a whole number from 1 on, got ${JSON.stringify(value)}`);
+	return refuse$16(caller, `--max-calls must be a whole number from 1 on, got ${JSON.stringify(value)}`);
 }
 /** Trimmed stdout of a reading git command in `cwd`, or null when it fails. */
 function gitOutput(caller, args, cwd) {
@@ -30578,13 +31756,13 @@ function gitOutput(caller, args, cwd) {
 			GIT_NO_LAZY_FETCH: "1"
 		}
 	});
-	if (result.error) refuse$15(caller, `cannot run git: ${result.error.message}`);
+	if (result.error) refuse$16(caller, `cannot run git: ${result.error.message}`);
 	return result.status === 0 ? result.stdout.trim() : null;
 }
 /** `--repo`, or the GitHub repository of the `origin` remote. */
 function repoOf(caller, option, cwd) {
 	if (option !== void 0) {
-		if (!REPO_NAME.test(option)) refuse$15(caller, `--repo ${JSON.stringify(option)} is not <owner>/<name>`);
+		if (!REPO_NAME.test(option)) refuse$16(caller, `--repo ${JSON.stringify(option)} is not <owner>/<name>`);
 		return option;
 	}
 	const remote = gitOutput(caller, [
@@ -30593,7 +31771,7 @@ function repoOf(caller, option, cwd) {
 		"origin"
 	], cwd);
 	const github = remote === null ? null : githubRepo(remote);
-	if (github === null) refuse$15(caller, "--repo <owner/name> is required: there is no origin remote on GitHub here");
+	if (github === null) refuse$16(caller, "--repo <owner/name> is required: there is no origin remote on GitHub here");
 	return `${github.owner}/${github.repo}`;
 }
 /** The snapshot file: `--out` from `cwd`, or `defaultOut` at the repository root. */
@@ -30603,7 +31781,7 @@ function outOf(caller, option, cwd, defaultOut) {
 		shown: option
 	};
 	const root = gitOutput(caller, ["rev-parse", "--show-toplevel"], cwd);
-	if (root === null) refuse$15(caller, "--out <file> is required outside a git repository");
+	if (root === null) refuse$16(caller, "--out <file> is required outside a git repository");
 	return {
 		path: join(root, defaultOut),
 		shown: defaultOut
@@ -30617,11 +31795,11 @@ function outOf(caller, option, cwd, defaultOut) {
 function planSnapshotFetch(caller, defaultOut, options, context) {
 	const fetchedAt = context.now().toISOString().replace(/\.\d+Z$/, "Z");
 	const { since } = options;
-	if (!isIsoDate(since)) refuse$15(caller, `--since ${JSON.stringify(since)} is not a real YYYY-MM-DD date`);
-	if (since > fetchedAt.slice(0, 10)) refuse$15(caller, `--since ${since} is after today (UTC)`);
+	if (!isIsoDate(since)) refuse$16(caller, `--since ${JSON.stringify(since)} is not a real YYYY-MM-DD date`);
+	if (since > fetchedAt.slice(0, 10)) refuse$16(caller, `--since ${since} is after today (UTC)`);
 	const [owner = "", name = ""] = repoOf(caller, options.repo, context.cwd).split("/");
 	const api = checkApiUrl(options.apiUrl);
-	if ("problem" in api) refuse$15(caller, api.problem);
+	if ("problem" in api) refuse$16(caller, api.problem);
 	const token = githubToken(context.env, caller);
 	const out = outOf(caller, options.out, context.cwd, defaultOut);
 	return {
@@ -30647,7 +31825,7 @@ function writeSnapshotFile(caller, out, text) {
 	} catch (error) {
 		rmSync(temp, { force: true });
 		const reason = error instanceof Error ? error.message : String(error);
-		refuse$15(caller, `cannot write ${out.shown}: ${reason}`);
+		refuse$16(caller, `cannot write ${out.shown}: ${reason}`);
 	}
 }
 // packages/cli/src/policy/index.ts
@@ -31163,7 +32341,7 @@ function readSnapshot$2(command, file, cwd) {
 	};
 }
 // packages/cli/src/metrics/changes.ts
-const COMMAND$10 = "metrics changes";
+const COMMAND$13 = "metrics changes";
 /** The output formats of `metrics changes`. */
 const CHANGES_FORMATS = ["text", "csv"];
 /**
@@ -31173,15 +32351,15 @@ const CHANGES_FORMATS = ["text", "csv"];
 * for a log it cannot read. Reads git only, offline; runs nothing from the repository.
 */
 function readChanges(ref, cwd, roots = EVIDENCE_ROOTS) {
-	const sha = resolveRef(COMMAND$10, ref, cwd);
+	const sha = resolveRef(COMMAND$13, ref, cwd);
 	return {
 		sha,
 		rows: changeRows(readFirstParentLog(sha, cwd), (commit, dir) => readBundleAt(commit, dir, cwd), roots)
 	};
 }
 /** The output of `metrics changes`; `--github` is read and checked before git. */
-function render$3(options, cwd) {
-	const snapshot = options.github === void 0 ? null : readSnapshot$2(COMMAND$10, options.github, cwd);
+function render$2(options, cwd) {
+	const snapshot = options.github === void 0 ? null : readSnapshot$2(COMMAND$13, options.github, cwd);
 	const { rows } = readChanges(options.ref, cwd);
 	const github = snapshot === null ? null : {
 		ci: changesCi(snapshot.ci, rows),
@@ -31195,7 +32373,7 @@ function render$3(options, cwd) {
 /** `aletha metrics changes`: prints the rows; a refusal goes to stderr. Returns the exit code. */
 function runChanges(options, cwd = process.cwd()) {
 	try {
-		process.stdout.write(render$3(options, cwd));
+		process.stdout.write(render$2(options, cwd));
 		return 0;
 	} catch (error) {
 		if (!(error instanceof MetricsFailure)) throw error;
@@ -31328,7 +32506,7 @@ const CALLER$6 = {
 	access: "the token needs read access to Pull requests, Actions and Contents (in a workflow: `permissions: { contents: read, pull-requests: read, actions: read }`)"
 };
 const prefixed = (lines) => lines.map((line) => `metrics fetch: ${line}`);
-function refuse$14(...lines) {
+function refuse$15(...lines) {
 	throw new MetricsFailure(prefixed(lines));
 }
 /** GitHub's rate limit stopped the fetch before its runs were complete; never `--max-calls`. */
@@ -31410,7 +32588,7 @@ async function fetchRuns(api, plan, progress) {
 	for (const day of daysBack(plan.since, plan.fetchedAt.slice(0, 10))) {
 		const page = await api.get(listing(`${day}T00:00:00Z..${day}T23:59:59Z`), parseRunsPage);
 		const count = page.value.totalCount;
-		if (count > RESULT_CAP) refuse$14(`${day} has ${String(count)} workflow runs; GitHub lists at most ${String(RESULT_CAP)} per query, so that day cannot be fetched completely`);
+		if (count > RESULT_CAP) refuse$15(`${day} has ${String(count)} workflow runs; GitHub lists at most ${String(RESULT_CAP)} per query, so that day cannot be fetched completely`);
 		progress.runs.push(...await withAttempts(api, plan, progress, await listAll(api, page)));
 		progress.completeFrom = day;
 	}
@@ -31477,7 +32655,7 @@ function snapshotOf(plan, since, pulls, progress) {
 		});
 	} catch (error) {
 		if (!(error instanceof GithubSnapshotError)) throw error;
-		return refuse$14("the fetched data breaks the snapshot schema; nothing written:", ...error.issues);
+		return refuse$15("the fetched data breaks the snapshot schema; nothing written:", ...error.issues);
 	}
 }
 /**
@@ -31647,10 +32825,10 @@ async function runFetch(options, context = defaultContext$5()) {
 }
 // packages/cli/src/metrics/baseline.ts
 const BASELINE$1 = ".aletha/baseline.json";
-const MAX_BYTES$1 = 16777216;
+const MAX_BYTES$2 = 16777216;
 const BOUNDS = {
-	fileBytes: MAX_BYTES$1,
-	totalBytes: MAX_BYTES$1,
+	fileBytes: MAX_BYTES$2,
+	totalBytes: MAX_BYTES$2,
 	files: 1
 };
 /** Unchanged: undefined. Removed or unreadable: null, so the previous value stops here. */
@@ -31674,16 +32852,16 @@ function readCounts(files, cwd) {
 	}
 }
 // packages/cli/src/metrics/hotspots.ts
-const COMMAND$9 = "metrics hotspots";
+const COMMAND$12 = "metrics hotspots";
 /** The output formats of `metrics hotspots`. */
 const HOTSPOTS_FORMATS = ["text", "csv"];
 /**
-* The output of `metrics hotspots` for the repository at `cwd`: checks `--until` and `--window`
+* The hotspots of the repository at `cwd` and the commit read: checks `--until` and `--window`
 * as `metrics summary` does before reading git, then refuses like `metrics changes` (outside a
 * repository, shallow or partial clone, unknown ref). Reads git only, offline; runs nothing from
-* the repository.
+* the repository. Without `reviews` no review record is read, so no finding is measured.
 */
-function render$2(options, cwd) {
+function readHotspots(options, cwd, { reviews }) {
 	let window;
 	try {
 		window = summarySpec({
@@ -31694,24 +32872,27 @@ function render$2(options, cwd) {
 		});
 	} catch (error) {
 		if (!(error instanceof MetricsError)) throw error;
-		throw new MetricsFailure([`${COMMAND$9}: ${error.message}`]);
+		throw new MetricsFailure([`${COMMAND$12}: ${error.message}`]);
 	}
-	const sha = resolveRef(COMMAND$9, options.ref, cwd);
+	const sha = resolveRef(COMMAND$12, options.ref, cwd);
 	const files = readTreeFiles(sha, cwd);
-	const result = hotspots({
-		commits: readFirstParentLog(sha, cwd),
-		files,
-		counts: readCounts(files, cwd),
-		readReviews: (paths) => readTreeTexts(files, paths, cwd, TREE_TEXT_BOUNDS),
-		until: window.until,
-		window: window.window
-	});
-	return options.format === "csv" ? hotspotsCsv(result) : hotspotsText(result, sha);
+	return {
+		sha,
+		result: hotspots({
+			commits: readFirstParentLog(sha, cwd),
+			files,
+			counts: readCounts(files, cwd),
+			readReviews: (paths) => reviews ? readTreeTexts(files, paths, cwd, TREE_TEXT_BOUNDS) : {},
+			until: window.until,
+			window: window.window
+		})
+	};
 }
 /** `aletha metrics hotspots`: prints the rows; a refusal goes to stderr. Returns the exit code. */
 function runHotspots(options, cwd = process.cwd()) {
 	try {
-		process.stdout.write(render$2(options, cwd));
+		const { sha, result } = readHotspots(options, cwd, { reviews: true });
+		process.stdout.write(options.format === "csv" ? hotspotsCsv(result) : hotspotsText(result, sha));
 		return 0;
 	} catch (error) {
 		if (!(error instanceof MetricsFailure)) throw error;
@@ -31742,7 +32923,7 @@ function readQueueHistory(commits, cwd) {
 	})));
 }
 // packages/cli/src/metrics/summary.ts
-const COMMAND$8 = "metrics summary";
+const COMMAND$11 = "metrics summary";
 /**
 * Walk back to the version in force on the first day. Only read a changed blob if some
 * requested day ends on that version. A child can predate its parent: the earliest committer
@@ -31791,10 +32972,10 @@ function readSummary(ref, input, cwd, github = null) {
 		spec = summarySpec(input);
 	} catch (error) {
 		if (!(error instanceof MetricsError)) throw error;
-		throw new MetricsFailure([`${COMMAND$8}: ${error.message}`]);
+		throw new MetricsFailure([`${COMMAND$11}: ${error.message}`]);
 	}
-	const snapshot = github === null ? null : readSnapshot$2(COMMAND$8, github, cwd);
-	const sha = resolveRef(COMMAND$8, ref, cwd);
+	const snapshot = github === null ? null : readSnapshot$2(COMMAND$11, github, cwd);
+	const sha = resolveRef(COMMAND$11, ref, cwd);
 	const commits = readFirstParentLog(sha, cwd);
 	const rows = summaryRows(changeRows(commits, (commit, dir) => readBundleAt(commit, dir, cwd)), spec, snapshot?.ci ?? null, {
 		baselines: readBaselines(commits, spec, cwd),
@@ -31813,12 +32994,12 @@ function readSummary(ref, input, cwd, github = null) {
 */
 function pinnedSchema({ schema, format }) {
 	if (schema === void 0) return void 0;
-	if (format !== "json") throw new MetricsFailure([`${COMMAND$8}: --schema applies to --format json only`]);
+	if (format !== "json") throw new MetricsFailure([`${COMMAND$11}: --schema applies to --format json only`]);
 	try {
 		return summarySchema(schema);
 	} catch (error) {
 		if (!(error instanceof MetricsError)) throw error;
-		throw new MetricsFailure([`${COMMAND$8}: ${error.message}`]);
+		throw new MetricsFailure([`${COMMAND$11}: ${error.message}`]);
 	}
 }
 /** The output of `summary` in `format`, JSON in `schema`; text starts with the snapshot's line. */
@@ -32614,7 +33795,7 @@ function git$12(root, args, call = { pinned: true }) {
 function splitZ(out) {
 	return out.split("\0").filter((entry) => entry !== "");
 }
-function sha256$5(text) {
+function sha256$6(text) {
 	return createHash("sha256").update(text, "utf8").digest("hex");
 }
 /**
@@ -32897,7 +34078,7 @@ function keyForPaths(root, base, paths, after) {
 			...sides,
 			hunks: fileHunks(sides.before, sides.after, reader)
 		};
-	}), sha256$5);
+	}), sha256$6);
 }
 // packages/cli/src/evidence/proof.ts
 /**
@@ -33083,7 +34264,7 @@ function auditGit(cwd, env) {
 	};
 }
 /** Stdout of git with `args`, or null when it cannot run, fails or writes more than `cap`. */
-function run$4(git, args, cap, input) {
+function run$5(git, args, cap, input) {
 	const result = spawnSync("git", [...[
 		"--no-replace-objects",
 		"-c",
@@ -33102,7 +34283,7 @@ function run$4(git, args, cap, input) {
 	return result.error === void 0 && result.status === 0 ? result.stdout : null;
 }
 function text$1(git, args) {
-	return run$4(git, args, TEXT_CAP)?.toString("utf8").trim() ?? null;
+	return run$5(git, args, TEXT_CAP)?.toString("utf8").trim() ?? null;
 }
 /** The commit `rev` (`HEAD` or an object id) names, or null when it names none. */
 function commitOf(git, rev) {
@@ -33202,7 +34383,7 @@ function listTree(git, oid) {
 	if (!OID$1.test(oid)) return null;
 	const cached = git.trees.get(oid);
 	if (cached !== void 0) return cached;
-	const out = run$4(git, [
+	const out = run$5(git, [
 		"ls-tree",
 		"-z",
 		"-l",
@@ -33240,7 +34421,7 @@ function folderAt$1(git, commit, parts) {
 */
 function readBlobs(git, entries) {
 	if (entries.some((e) => !isFileEntry(e) || e.size === null || !OID$1.test(e.oid))) return null;
-	const out = run$4(git, ["cat-file", "--batch"], entries.reduce((sum, e) => sum + (e.size ?? 0) + e.oid.length + 32, 0) + 1, entries.map((e) => `${e.oid}\n`).join(""));
+	const out = run$5(git, ["cat-file", "--batch"], entries.reduce((sum, e) => sum + (e.size ?? 0) + e.oid.length + 32, 0) + 1, entries.map((e) => `${e.oid}\n`).join(""));
 	if (out === null) return null;
 	const blobs = [];
 	let at = 0;
@@ -33308,10 +34489,29 @@ function findSecretsInBytes(bytes) {
 	for (const finding of findSecrets(text.replaceAll("\0", ""))) if (!seen.has(`${String(finding.line)}\0${finding.family}`)) findings.push(finding);
 	return findings.sort((a, b) => a.line - b.line);
 }
+/** What stands for a replaced secret. */
+const REDACTED = "[redacted]";
+/** A private key from its first line through its last, or through the end of a text that stops before. */
+const KEY_BLOCK = /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----[^]*?(?:-----END [A-Z0-9 ]+-----|$)/g;
+/**
+* `text` with every secret-shaped match (`SECRET_FAMILIES`) replaced, a private key as a whole, and
+* how many were. No proof that the rest holds no secret.
+*/
+function replaceSecrets(text) {
+	let count = 0;
+	const mark = () => {
+		count += 1;
+		return REDACTED;
+	};
+	return {
+		text: SECRET_FAMILIES.reduce((rest, { regex }) => rest.replace(regex, mark), text.replace(KEY_BLOCK, mark)),
+		count
+	};
+}
 /** The longest pattern the matcher evaluates, in UTF-16 units. */
 const PATTERN_CHARS = 1024;
 /** The longest text the matcher searches, in UTF-16 units. */
-const TEXT_CHARS = 1048576;
+const MATCH_CHARS = 1048576;
 /** Milliseconds one search may take before the matcher gives up. */
 const MATCH_MS = 100;
 /**
@@ -33330,16 +34530,42 @@ function unsafePattern(pattern) {
 	}
 }
 const SEARCH = new Script("(() => { const m = new RegExp(pattern, 'm').exec(text); return m === null ? null : [m.index, m[0].length]; })()");
+const REPLACE = new Script("(() => { let count = 0; const kept = text.replace(new RegExp(pattern, 'gm'), (match) => match === '' ? '' : (count++, mark)); return [kept, count]; })()");
+/** The error of a script stopped at its time limit, which comes from the context's own realm. */
+const timedOut = (error) => error?.code === "ERR_SCRIPT_EXECUTION_TIMEOUT";
+/**
+* `text` with every match of `pattern` (flag `m`) replaced by `REDACTED`, under the limits of
+* `boundedMatcher`: in a V8 context of its own that holds only the strings, stopped after
+* `MATCH_MS`. Null for an unsafe pattern, a text over `MATCH_CHARS`, or a replacement not done in time.
+*/
+function boundedReplace(pattern, text) {
+	if (unsafePattern(pattern) || text.length > 1048576) return null;
+	const context = createContext(Object.assign(Object.create(null), {
+		pattern,
+		text,
+		mark: REDACTED
+	}));
+	try {
+		const [kept, count] = REPLACE.runInContext(context, { timeout: MATCH_MS });
+		return {
+			text: kept,
+			count
+		};
+	} catch (error) {
+		if (timedOut(error)) return null;
+		throw error;
+	}
+}
 /**
 * A `BoundedMatcher`: the first match of `pattern` (flag `m`, as `runFailure`) in `text`, run in a
 * V8 context of its own that holds only the two strings, and stopped after `MATCH_MS`.
-* `"refused"` for an unsafe pattern (`unsafePattern`), a text longer than `TEXT_CHARS`, or a
+* `"refused"` for an unsafe pattern (`unsafePattern`), a text longer than `MATCH_CHARS`, or a
 * search that did not finish in time.
 */
 function boundedMatcher() {
 	const context = createContext(Object.create(null));
 	return (pattern, text) => {
-		if (unsafePattern(pattern) || text.length > TEXT_CHARS) return "refused";
+		if (unsafePattern(pattern) || text.length > 1048576) return "refused";
 		Object.assign(context, {
 			pattern,
 			text
@@ -33353,7 +34579,7 @@ function boundedMatcher() {
 				length
 			};
 		} catch (error) {
-			if (error?.code === "ERR_SCRIPT_EXECUTION_TIMEOUT") return "refused";
+			if (timedOut(error)) return "refused";
 			throw error;
 		} finally {
 			Object.assign(context, {
@@ -33420,7 +34646,7 @@ const UTF8$1 = new TextDecoder("utf-8", {
 	ignoreBOM: true
 });
 /** `bytes` as UTF-8 text, or null when they are invalid UTF-8 or hold a NUL (binary). */
-function textOf$1(bytes) {
+function textOf$2(bytes) {
 	if (bytes.includes(0)) return null;
 	try {
 		return UTF8$1.decode(bytes);
@@ -33445,7 +34671,7 @@ function basePolicy(git, base) {
 	const name = parts.at(-1) ?? "";
 	const entry = Array.isArray(folder) ? sizedFile(folder, name, CAPS.policy) : null;
 	const [bytes] = entry === null ? [] : readBlobs(git, [entry]) ?? [];
-	const text = bytes === void 0 ? null : textOf$1(bytes);
+	const text = bytes === void 0 ? null : textOf$2(bytes);
 	try {
 		return text === null ? null : parsePolicy(jsonOf$1(text));
 	} catch (error) {
@@ -33516,7 +34742,7 @@ function recordOf$1(git, folder, issue, scan) {
 	if (bytes === void 0) return SKIP.unsafe;
 	const found = scan([bytes]);
 	if (found !== null) return found;
-	const text = textOf$1(bytes);
+	const text = textOf$2(bytes);
 	const entries = folder.map((e) => ({
 		name: e.name,
 		isFile: isFileEntry(e)
@@ -33542,7 +34768,7 @@ function transcriptsOf(git, folder, record, scan) {
 	if (bytes === null) return SKIP.unsafe;
 	const found = scan(bytes);
 	if (found !== null) return found;
-	const texts = bytes.map(textOf$1);
+	const texts = bytes.map(textOf$2);
 	return texts.includes(null) ? SKIP.unsafe : {
 		bytes,
 		texts
@@ -34304,12 +35530,12 @@ function folderAt(sha, issue, root) {
 		}))
 	};
 }
-const sha256$4 = (text) => createHash("sha256").update(text, "utf8").digest("hex");
+const sha256$5 = (text) => createHash("sha256").update(text, "utf8").digest("hex");
 /**
 * The judgement of the head of `pull`, or why this clone cannot give one; null when it does not
 * hold the head. One head nobody can compare must not hide the others.
 */
-function headOf(pull, policy, root) {
+function headOf$1(pull, policy, root) {
 	if (issueFromBranch(pull.headBranch, policy.branchPrefix) !== (pull.ticket?.number ?? null)) return "the snapshot names another ticket than the branch prefix on the default branch; fetch again";
 	if (!holdsCommit(root, pull.headSha)) return null;
 	try {
@@ -34326,7 +35552,7 @@ function judgedHead$1(pull, policy, root) {
 	return judgeHead(change, issue === void 0 ? null : folderAt(pull.headSha, issue, root), {
 		strip: stripVTControlCharacters,
 		match: boundedMatcher(),
-		sha256: sha256$4
+		sha256: sha256$5
 	});
 }
 /**
@@ -34342,7 +35568,7 @@ function readOpenState(command, file, { cwd }) {
 	if (own?.toLowerCase() !== open.repo.toLowerCase()) throw new CockpitFailure([`${command}: the snapshot is of ${open.repo}, but the policy names ${own ?? "no repository"}`, FETCH]);
 	const waiting = open.pulls.filter(({ draft }) => !draft);
 	const heads = new Map(waiting.flatMap((pull) => {
-		const head = headOf(pull, policy, root);
+		const head = headOf$1(pull, policy, root);
 		return head === null ? [] : [[pull.number, head]];
 	}));
 	const lacking = waiting.map(({ number }) => number).filter((number) => !heads.has(number));
@@ -34372,7 +35598,7 @@ const CALLER$4 = {
 	userAgent: "aletha-cockpit-fetch",
 	access: "the token needs read access to Pull requests, Issues, Checks, Commit statuses and Contents"
 };
-function refuse$13(...lines) {
+function refuse$14(...lines) {
 	throw new GithubFailure(lines.map((line) => `${CALLER$4.command}: ${line}`));
 }
 /** What `read` returns; null when GitHub answered 404. */
@@ -34404,7 +35630,7 @@ async function wholeLists({ api, plan, graphql }, url, listed) {
 			head,
 			url
 		}));
-		if (page === null) return refuse$13(`the head of #${String(number)} moved while it was read; nothing written; run the same command again`);
+		if (page === null) return refuse$14(`the head of #${String(number)} moved while it was read; nothing written; run the same command again`);
 		lists = joinedLists(lists, page);
 		[next, ...waiting] = [...page.more, ...waiting];
 	}
@@ -34517,8 +35743,8 @@ async function snapshotText(session) {
 			text: serializeOpenSnapshot(open)
 		};
 	} catch (error) {
-		if (error instanceof RateLimited) return refuse$13(...stopLines(error, session.api.calls, session.plan.out.shown));
-		if (error instanceof OpenSnapshotError) return refuse$13("the fetched data breaks the snapshot schema; nothing written:", ...error.issues);
+		if (error instanceof RateLimited) return refuse$14(...stopLines(error, session.api.calls, session.plan.out.shown));
+		if (error instanceof OpenSnapshotError) return refuse$14("the fetched data breaks the snapshot schema; nothing written:", ...error.issues);
 		throw error;
 	}
 }
@@ -34592,7 +35818,7 @@ async function runOpenFetch(options, context = defaultContext$3()) {
 /** The output formats of `aletha level`. */
 const LEVEL_FORMATS = ["text", "json"];
 /** The sha256 of a text as UTF-8: for a file that is valid UTF-8, the hash of its bytes. */
-function sha256$3(text) {
+function sha256$4(text) {
 	return createHash("sha256").update(text, "utf8").digest("hex");
 }
 /** The policy file of a commit's tree, as `files` lists it. */
@@ -34632,7 +35858,7 @@ function judgeOf({ sha, spec, snapshot }, cwd) {
 	const signals = withRequiredChecks(repoSignals({
 		paths,
 		texts
-	}, sha256$3), required);
+	}, sha256$4), required);
 	const policy = policyIn(files, cwd);
 	return (row, on = row.date) => {
 		const evaluation = evaluateLevels(table, row, signals);
@@ -34744,7 +35970,7 @@ function writePageFile(command, path, shown, text) {
 	}
 }
 // packages/cli/src/cockpit/page.ts
-const COMMAND$7 = "cockpit page";
+const COMMAND$10 = "cockpit page";
 /** Days the lines of the page show. */
 const TREND_DAYS = 30;
 /** The page alone: no other page is written next to it. */
@@ -34781,20 +36007,20 @@ function overviewPage({ on, ref, github }, links, cwd) {
 function runPage(options, context = cockpitContext()) {
 	return guarded(context, () => {
 		const text = overviewPage({
-			on: dayOf(COMMAND$7, options.on, context),
+			on: dayOf(COMMAND$10, options.on, context),
 			ref: options.ref,
 			github: options.github
 		}, NO_LINKS, context.cwd);
-		writePageFile(COMMAND$7, resolve(context.cwd, options.out), options.out, text);
+		writePageFile(COMMAND$10, resolve(context.cwd, options.out), options.out, text);
 		context.log(`page: ${options.out}`);
 	});
 }
 // packages/cli/src/cockpit/queue.ts
-const COMMAND$6 = "cockpit queue";
+const COMMAND$9 = "cockpit queue";
 /** The output formats of `cockpit queue`. */
 const QUEUE_FORMATS = ["text", "json"];
 /** `[holds up the main line]`, `[ready]` or `[waits for its author]`: the part of the queue. */
-function placeOf({ blocks, waitsFor }) {
+function placeOf$1({ blocks, waitsFor }) {
 	if (blocks !== null) return `holds up the main line: ${blocks}`;
 	return waitsFor === "reviewer" ? "ready" : "waits for its author";
 }
@@ -34807,13 +36033,13 @@ function itemLine(item) {
 	const { unresolvedThreads: threads } = item;
 	const open = threads === 0 ? "" : `, ${String(threads)} review thread${threads === 1 ? "" : "s"} unresolved`;
 	const reasons = item.reasons.map(({ text }) => text).join("; ");
-	return shownText(`#${String(item.number)} [${placeOf(item)}] ${reasons} | ${judged}${open} | ${item.url}`).replace(/[\n\t]/g, " ");
+	return shownText(`#${String(item.number)} [${placeOf$1(item)}] ${reasons} | ${judged}${open} | ${item.url}`).replace(/[\n\t]/g, " ");
 }
 /** `aletha cockpit queue`: prints the review queue; returns the exit code. */
 function runQueue(options, context = cockpitContext()) {
 	return guarded(context, () => {
-		const on = dayOf(COMMAND$6, options.on, context);
-		const state = readOpenState(COMMAND$6, options.open, context);
+		const on = dayOf(COMMAND$9, options.on, context);
+		const state = readOpenState(COMMAND$9, options.open, context);
 		const { repo, url, fetchedAt, pulls } = state.open;
 		const items = queueOf(state, on);
 		if (options.format === "json") {
@@ -34833,16 +36059,16 @@ function runQueue(options, context = cockpitContext()) {
 	});
 }
 // packages/cli/src/cockpit/sample.ts
-const COMMAND$5 = "cockpit sample";
+const COMMAND$8 = "cockpit sample";
 const MAX_SIZE = 1e3;
 const MAX_WINDOW = 3660;
-const refuse$12 = (...lines) => {
-	throw new CockpitFailure(lines.map((line, i) => i === 0 ? `${COMMAND$5}: ${line}` : line));
+const refuse$13 = (...lines) => {
+	throw new CockpitFailure(lines.map((line, i) => i === 0 ? `${COMMAND$8}: ${line}` : line));
 };
 function wholeNumber$1(option, value, max) {
 	const number = /^\d{1,6}$/.test(value) ? Number(value) : 0;
 	if (number >= 1 && number <= max) return number;
-	return refuse$12(`${option} must be a whole number from 1 to ${String(max)}, got "${value}"`);
+	return refuse$13(`${option} must be a whole number from 1 to ${String(max)}, got "${value}"`);
 }
 /** The records of `.aletha/samples.jsonl` under `root` and the file's text; none without a file. */
 function readRecords(root) {
@@ -34859,10 +36085,10 @@ function readRecords(root) {
 		};
 	} catch (error) {
 		if (!(error instanceof SampleError)) throw error;
-		return refuse$12(`${SAMPLES_PATH} is invalid; nothing drawn or written:`, ...error.issues.map((issue) => `  ${issue}`), "fix: correct each named line; an outcome is never recorded twice");
+		return refuse$13(`${SAMPLES_PATH} is invalid; nothing drawn or written:`, ...error.issues.map((issue) => `  ${issue}`), "fix: correct each named line; an outcome is never recorded twice");
 	}
 }
-const sha256$2 = (text) => createHash("sha256").update(text, "utf8").digest("hex");
+const sha256$3 = (text) => createHash("sha256").update(text, "utf8").digest("hex");
 /** `--github`, or the default file at the repository `root`, as seen from `cwd`. */
 const snapshotFile$1 = ({ github }, root, cwd) => github ?? relative(cwd, join(root, ".aletha/.cache/metrics/github.json"));
 /**
@@ -34876,17 +36102,17 @@ function daySample(options, on, cwd) {
 	const root = workTreeTop$1(cwd);
 	const { text, records } = readRecords(root);
 	const github = snapshotFile$1(options, root, cwd);
-	const { repo, ci } = readSnapshot$2(COMMAND$5, github, cwd);
+	const { repo, ci } = readSnapshot$2(COMMAND$8, github, cwd);
 	const days = drawWindow(on, window);
 	const gap = ciGap(ci, days.first, on);
-	if (gap !== null) refuse$12(`the draw of ${on} needs the approvals of ${days.first} to ${days.last}, and ${gap}`, `fix: aletha metrics fetch --since ${days.first}`);
+	if (gap !== null) refuse$13(`the draw of ${on} needs the approvals of ${days.first} to ${days.last}, and ${gap}`, `fix: aletha metrics fetch --since ${days.first}`);
 	const { order, unknown } = drawSample({
 		changes: readChanges(options.ref, cwd).rows,
 		approved: (row) => approvedBefore(row, ci.pulls),
 		samples: records,
 		on,
 		window,
-		sha256: sha256$2
+		sha256: sha256$3
 	});
 	const { sample } = orderPostMergeSample({
 		draw: order,
@@ -34945,7 +36171,7 @@ function statusLine$1({ records, sample }) {
 /** `aletha cockpit sample [--status]`: prints the day's sample or its status; writes nothing. */
 function runSample(options, context = cockpitContext()) {
 	return guarded(context, () => {
-		const day = daySample(options, dayOf(COMMAND$5, options.on, context), context.cwd);
+		const day = daySample(options, dayOf(COMMAND$8, options.on, context), context.cwd);
 		const lines = options.status === true ? [statusLine$1(day)] : sampleLines(day, options);
 		for (const line of lines) context.log(line);
 	});
@@ -34955,7 +36181,7 @@ function drawnChange({ sample, on }, commit) {
 	const named = /^[0-9a-f]{7,40}$/.test(commit) ? sample.filter((row) => row.commit.startsWith(commit)) : [];
 	const [row] = named;
 	if (row !== void 0 && named.length === 1) return row;
-	return refuse$12(`"${commit}" is not in the sample of ${on}; nothing written`, `fix: name a commit \`aletha cockpit sample --on ${on}\` prints, with the same options`);
+	return refuse$13(`"${commit}" is not in the sample of ${on}; nothing written`, `fix: name a commit \`aletha cockpit sample --on ${on}\` prints, with the same options`);
 }
 /** The line that queues the finding as a correction, with the merged commit as its source. */
 function correctionLine(repo, commit, note) {
@@ -34965,11 +36191,11 @@ function correctionLine(repo, commit, note) {
 function runRecord(commit, options, context = cockpitContext()) {
 	return guarded(context, () => {
 		const note = options.note?.trim() ?? "";
-		if (options.outcome === "finding" && (note === "" || /[\r\n]/.test(note))) refuse$12("a finding needs --note \"<sentence>\", on one line; nothing written");
-		const day = daySample(options, dayOf(COMMAND$5, options.on, context), context.cwd);
+		if (options.outcome === "finding" && (note === "" || /[\r\n]/.test(note))) refuse$13("a finding needs --note \"<sentence>\", on one line; nothing written");
+		const day = daySample(options, dayOf(COMMAND$8, options.on, context), context.cwd);
 		const row = drawnChange(day, commit);
 		const earlier = day.records.find((record) => record.commit === row.commit);
-		if (earlier !== void 0) refuse$12(`${row.commit} was reviewed on ${earlier.reviewed}: ${earlier.outcome}; nothing written`);
+		if (earlier !== void 0) refuse$13(`${row.commit} was reviewed on ${earlier.reviewed}: ${earlier.outcome}; nothing written`);
 		const reviewed = context.now().toISOString().slice(0, 10);
 		const { outcome } = options;
 		const line = serializeSample({
@@ -35018,7 +36244,7 @@ function sampleView(on, github, cwd) {
 	}
 }
 // packages/cli/src/cockpit/review.ts
-const COMMAND$4 = "cockpit review";
+const COMMAND$7 = "cockpit review";
 const PULL_PAGE = /^pull-\d+\.html$/;
 const pageOf = (number) => `pull-${String(number)}.html`;
 /** The pages as files next to each other, for the pull requests of the queue. */
@@ -35106,8 +36332,8 @@ function removeOldViews(folder) {
 */
 function runReview(options, context = cockpitContext()) {
 	return guarded(context, () => {
-		const on = dayOf(COMMAND$4, options.on, context);
-		const state = readOpenState(COMMAND$4, options.open, context);
+		const on = dayOf(COMMAND$7, options.on, context);
+		const state = readOpenState(COMMAND$7, options.open, context);
 		const items = queueOf(state, on);
 		const links = fileLinks(items);
 		const roots = mediaRoots(options.media, state.root, context.cwd);
@@ -35126,11 +36352,11 @@ function runReview(options, context = cockpitContext()) {
 		try {
 			removeOldViews(folder);
 		} catch (error) {
-			throw new CockpitFailure([`${COMMAND$4}: cannot clear ${options.out}: ${String(error)}`]);
+			throw new CockpitFailure([`${COMMAND$7}: cannot clear ${options.out}: ${String(error)}`]);
 		}
 		for (const [name = "", text = ""] of [["queue.html", queue], ...views]) {
 			const shown = `${options.out}/${name}`;
-			writePageFile(COMMAND$4, join(folder, name), shown, text);
+			writePageFile(COMMAND$7, join(folder, name), shown, text);
 			context.log(`page: ${shown}`);
 		}
 		if (state.fetchHeads !== null) context.log(`to compare every head with its evidence: ${state.fetchHeads}`);
@@ -35398,20 +36624,24 @@ function writeTarget(path) {
 	};
 }
 /**
-* Writes the queue at `path` as `existing` plus `entries`, creating it and its directory when
-* missing: once, through a new temp file next to it renamed over it (a symlinked queue's target,
-* keeping its mode), so a failed write leaves the queue as it was and throws the cause. `check`
-* runs before the first write and again right before the rename; its throw ends the write too.
-* Without entries nothing is checked or written.
+* Writes the queue at `path` as `existing` plus `entries` (`replaceText`). Without entries nothing
+* is checked or written.
 */
 function publishQueue(path, existing, entries, check = () => void 0) {
-	if (entries.length === 0) return;
+	if (entries.length > 0) replaceText(path, existing + queueAppendix(existing, entries), check);
+}
+/**
+* Writes `text` at `path`, creating the file and its directory when missing: once, through a new
+* temp file next to it renamed over it (a symlinked file's target, keeping its mode), so a failed
+* write leaves the file as it was and throws the cause. `check` runs before the first write and
+* again right before the rename; its throw ends the write too.
+*/
+function replaceText(path, text, check) {
 	check();
 	const target = writeTarget(path);
 	const temp = `${target.path}.${randomUUID()}.tmp`;
 	try {
 		mkdirSync(dirname(target.path), { recursive: true });
-		const text = existing + queueAppendix(existing, entries);
 		writeFileSync(temp, text, {
 			flag: "wx",
 			mode: target.mode ?? 438
@@ -35423,6 +36653,15 @@ function publishQueue(path, existing, entries, check = () => void 0) {
 		rmSync(temp, { force: true });
 		throw error;
 	}
+}
+/** Today's date in the local time zone, `YYYY-MM-DD`. */
+function localToday() {
+	const now = /* @__PURE__ */ new Date();
+	return [
+		now.getFullYear(),
+		now.getMonth() + 1,
+		now.getDate()
+	].map((part, i) => String(part).padStart(i === 0 ? 4 : 2, "0")).join("-");
 }
 // packages/cli/src/correct/check.ts
 /** One problem in Stage 0's words: `<shown>:<line>: "<key>" <message>`, no key for a whole line. */
@@ -35503,7 +36742,7 @@ function runCorrectCheck({ file }) {
 	return 1;
 }
 // packages/cli/src/correct/github.ts
-const COMMAND$3 = "correct collect";
+const COMMAND$6 = "correct collect";
 var Refusal = class extends Error {
 	lines;
 	constructor(lines) {
@@ -35542,7 +36781,7 @@ function readEnvelope(input, file, since, branchPrefix) {
 	} catch (error) {
 		if (!(error instanceof CorrectionSnapshotError)) throw error;
 		throw new Refusal([
-			`${COMMAND$3}: --github ${file} is not a valid snapshot; nothing written:`,
+			`${COMMAND$6}: --github ${file} is not a valid snapshot; nothing written:`,
 			...error.issues.map((issue) => `  ${maskedIssue(issue)}`),
 			`fix: capture it again with \`aletha correct fetch --with-review-context --since ${since} --out <a new file>\``
 		]);
@@ -35564,13 +36803,13 @@ function readSnapshot$1(file, since, root) {
 		text = readFileSync(resolve(file), "utf8");
 	} catch (error) {
 		const reason = error.code === "ENOENT" ? "no such file" : String(error);
-		throw new Refusal([`${COMMAND$3}: cannot read --github ${file}: ${reason}; nothing written`, `fix: write it with \`aletha correct fetch --since ${since} --out ${file}\``]);
+		throw new Refusal([`${COMMAND$6}: cannot read --github ${file}: ${reason}; nothing written`, `fix: write it with \`aletha correct fetch --since ${since} --out ${file}\``]);
 	}
 	let input;
 	try {
 		input = JSON.parse(text);
 	} catch (error) {
-		throw new Refusal([`${COMMAND$3}: --github ${file} is not JSON: ${syntaxReason(error)}; nothing written`, `fix: write it again with \`aletha correct fetch --since ${since} --out ${file}\``]);
+		throw new Refusal([`${COMMAND$6}: --github ${file} is not JSON: ${syntaxReason(error)}; nothing written`, `fix: write it again with \`aletha correct fetch --since ${since} --out ${file}\``]);
 	}
 	if (isEnvelope(input)) return readEnvelope(input, file, since, agentBranchPrefix(root));
 	try {
@@ -35581,7 +36820,7 @@ function readSnapshot$1(file, since, root) {
 	} catch (error) {
 		if (!(error instanceof CorrectionSnapshotError)) throw error;
 		throw new Refusal([
-			`${COMMAND$3}: --github ${file} is not a valid snapshot; nothing written:`,
+			`${COMMAND$6}: --github ${file} is not a valid snapshot; nothing written:`,
 			...error.issues.map((issue) => `  ${issue}`),
 			`fix: write it again with \`aletha correct fetch --since ${since} --out ${file}\``
 		]);
@@ -35596,9 +36835,9 @@ function checkSnapshot(snapshot, since, origin) {
 	const line = `github snapshot: ${snapshot.repo} from ${snapshot.since}, fetched ${snapshot.fetchedAt}`;
 	if (origin !== null) {
 		const name = `${origin.owner}/${origin.repo}`;
-		if (name.toLowerCase() !== snapshot.repo.toLowerCase()) throw new Refusal([`${COMMAND$3}: the snapshot is of ${snapshot.repo}, but the origin remote is ${name}; nothing written`, `fix: fetch one of this repository with \`aletha correct fetch --since ${since}\``]);
+		if (name.toLowerCase() !== snapshot.repo.toLowerCase()) throw new Refusal([`${COMMAND$6}: the snapshot is of ${snapshot.repo}, but the origin remote is ${name}; nothing written`, `fix: fetch one of this repository with \`aletha correct fetch --since ${since}\``]);
 	}
-	if (since < snapshot.since) throw new Refusal([`${COMMAND$3}: --since ${since} is before the snapshot's since ${snapshot.since}; it holds no signals from before then; nothing written`, `fix: collect --since ${snapshot.since} or later, or fetch again with \`aletha correct fetch --since ${since}\``]);
+	if (since < snapshot.since) throw new Refusal([`${COMMAND$6}: --since ${since} is before the snapshot's since ${snapshot.since}; it holds no signals from before then; nothing written`, `fix: collect --since ${snapshot.since} or later, or fetch again with \`aletha correct fetch --since ${since}\``]);
 	return origin === null ? `${line}; not compared: no GitHub origin remote` : line;
 }
 /** `branchPrefix` of the policy at the repository `root`: what marks an agent's pull request. */
@@ -35607,7 +36846,7 @@ function agentBranchPrefix(root) {
 	const result = existsSync(path) ? readPolicyFile(path) : { problems: ["no such file"] };
 	if ("policy" in result) return result.policy.branchPrefix;
 	throw new Refusal([
-		`${COMMAND$3}: agent pull requests are those on branchPrefix of ${DEFAULT_POLICY_PATH}, which cannot be used; nothing written:`,
+		`${COMMAND$6}: agent pull requests are those on branchPrefix of ${DEFAULT_POLICY_PATH}, which cannot be used; nothing written:`,
 		...result.problems.map((problem) => `  ${problem}`),
 		"fix: write a valid policy, then check it from the repo root: aletha policy check"
 	]);
@@ -35719,6 +36958,24 @@ const CODECS$1 = {
 		} : {})
 	}
 };
+// packages/cli/src/gate/boundaries.ts
+/**
+* `aletha gate boundaries --main <regex> --preload <regex> --renderer <regex> [--shared <regex>]
+* [--ts-config <file>]`:
+* prints the dependency-cruiser config `aletha init` writes for an Electron repository, for the
+* layout given; writes no file.
+*/
+function addBoundariesCommand(gate) {
+	gate.command("boundaries").description("print a dependency-cruiser config with the rules for Electron's process boundaries, for the paths each process's code is at").requiredOption("--main <regex>", "paths of the main process's code, such as '^src/main/'").requiredOption("--preload <regex>", "paths of the preload script, such as '^src/preload/'").requiredOption("--renderer <regex>", "paths of the page's code, such as '^src/renderer/'").option("--shared <regex>", "paths of the code every process imports; adds its two rules").option("--ts-config <file>", "the tsconfig whose \"paths\" the imports use as aliases").action(({ tsConfig, ...layout }) => {
+		try {
+			process.stdout.write(electronBoundariesConfig(layout, tsConfig));
+		} catch (error) {
+			if (!(error instanceof ElectronBoundariesError)) throw error;
+			for (const issue of error.issues) console.error(`gate boundaries: --${issue}`);
+			process.exitCode = 1;
+		}
+	});
+}
 // packages/cli/src/gate/protected-paths.ts
 const HITS_HEADER = "protected paths touched; this change needs a human merge:";
 const NUL_IN_LINES = "the list holds a NUL byte; pass -z to read it NUL-separated";
@@ -35961,7 +37218,7 @@ var PublishRefusal = class extends Error {
 	}
 };
 /** Refuses with `first` after the command's name, then `more` as given. */
-function refuse$11(first, ...more) {
+function refuse$12(first, ...more) {
 	throw new PublishRefusal([`${CALLER$3.command}: ${first}`, ...more]);
 }
 /**
@@ -35984,8 +37241,8 @@ function set$1(value) {
 /** `/repos/<owner>/<name>/check-runs` of `--repo`, else of `GITHUB_REPOSITORY`. */
 function pathOf(option, env) {
 	const repo = option ?? set$1(env.GITHUB_REPOSITORY);
-	if (repo === void 0) refuse$11("--repo <owner/name> is required: GITHUB_REPOSITORY is not set");
-	if (!REPO_NAME.test(repo)) refuse$11(`${option === void 0 ? "GITHUB_REPOSITORY" : "--repo"} ${shown$3(repo)} is not <owner>/<name>`);
+	if (repo === void 0) refuse$12("--repo <owner/name> is required: GITHUB_REPOSITORY is not set");
+	if (!REPO_NAME.test(repo)) refuse$12(`${option === void 0 ? "GITHUB_REPOSITORY" : "--repo"} ${shown$3(repo)} is not <owner>/<name>`);
 	return `/repos/${repo}/check-runs`;
 }
 /** The REST base of `--api-url`, else of `GITHUB_API_URL`, else GitHub's. */
@@ -35993,7 +37250,7 @@ function baseOf(option, env) {
 	const fromEnv = option === void 0 ? set$1(env.GITHUB_API_URL) : void 0;
 	const api = checkApiUrl(option ?? fromEnv ?? DEFAULT_API_URL);
 	if ("base" in api) return api.base;
-	return refuse$11(fromEnv === void 0 ? api.problem : api.problem.replace("--api-url", "GITHUB_API_URL"));
+	return refuse$12(fromEnv === void 0 ? api.problem : api.problem.replace("--api-url", "GITHUB_API_URL"));
 }
 /** What stands at the path when it is no regular file, or null for one. */
 function otherThanFile(stat) {
@@ -36005,7 +37262,7 @@ function otherThanFile(stat) {
 }
 function requireFile(stat, file) {
 	const other = otherThanFile(stat);
-	if (other !== null) refuse$11(`results not a regular file: ${file} is ${other}`);
+	if (other !== null) refuse$12(`results not a regular file: ${file} is ${other}`);
 }
 /** The first `size` bytes of the open file, or fewer when it ends before. */
 function readBounded(fd, size) {
@@ -36034,12 +37291,12 @@ function readResults(file, cwd) {
 		requireFile(stat, file);
 		if (stat.size > RESULTS_MAX) {
 			const limit = String(RESULTS_MAX);
-			refuse$11(`results too large: ${file}: ${String(stat.size)} bytes, at most ${limit}`);
+			refuse$12(`results too large: ${file}: ${String(stat.size)} bytes, at most ${limit}`);
 		}
 		return readBounded(fd, stat.size);
 	} catch (error) {
 		if (error instanceof PublishRefusal) throw error;
-		return refuse$11(`results not readable: ${file} (${error instanceof Error && "code" in error ? String(error.code) : "unknown error"})`);
+		return refuse$12(`results not readable: ${file} (${error instanceof Error && "code" in error ? String(error.code) : "unknown error"})`);
 	} finally {
 		if (fd !== void 0) closeSync(fd);
 	}
@@ -36073,15 +37330,15 @@ function parseResults(bytes, file) {
 		json = JSON.parse(text);
 	} catch (error) {
 		if (!(error instanceof SyntaxError)) throw error;
-		refuse$11(`results invalid: ${file}`, "  (root): not JSON");
+		refuse$12(`results invalid: ${file}`, "  (root): not JSON");
 	}
 	const long = longLists(json);
-	if (long.length > 0) refuse$11(`results invalid: ${file}`, ...issueLines(long));
+	if (long.length > 0) refuse$12(`results invalid: ${file}`, ...issueLines(long));
 	try {
 		return parseGateResult(json);
 	} catch (error) {
 		if (!(error instanceof GateResultError)) throw error;
-		return refuse$11(`results invalid: ${file}`, ...issueLines(error.issues));
+		return refuse$12(`results invalid: ${file}`, ...issueLines(error.issues));
 	}
 }
 /**
@@ -36091,7 +37348,7 @@ function parseResults(bytes, file) {
 */
 function requestsOf(file, sha, cwd) {
 	const result = parseResults(readResults(file, cwd), file);
-	if (result.head !== sha) refuse$11(`the results judge ${result.head ?? "no commit (head is null)"}, not ${sha}; nothing was published`);
+	if (result.head !== sha) refuse$12(`the results judge ${result.head ?? "no commit (head is null)"}, not ${sha}; nothing was published`);
 	return checkRunRequests(result, sha);
 }
 /** Refuses a response that does not name the check run it created. */
@@ -36178,7 +37435,7 @@ async function runPublish(options, context = defaultContext$2()) {
 	};
 	try {
 		const { sha } = options;
-		if (!SHA.test(sha)) refuse$11(`--sha ${shown$3(sha)} is not a full commit id (40 hex digits)`);
+		if (!SHA.test(sha)) refuse$12(`--sha ${shown$3(sha)} is not a full commit id (40 hex digits)`);
 		const path = pathOf(options.repo, context.env);
 		const base = baseOf(options.apiUrl, context.env);
 		token = githubToken(context.env, CALLER$3);
@@ -37510,7 +38767,8 @@ function addWorkflowCommand(gate) {
 // packages/cli/src/gate/index.ts
 /**
 * `aletha gate protected-paths --files-from <file> [-z] [--policy <path>]`,
-* `aletha gate codeowners [--policy <path>] [--check <file>]` and
+* `aletha gate codeowners [--policy <path>] [--check <file>]`, `aletha gate boundaries …`
+* (`boundaries.ts`) and
 * `aletha gate run [--config <path>] [--root <dir>] [--only a,b] …` (defined in `run.ts`).
 */
 function gateCommand() {
@@ -37521,6 +38779,7 @@ function gateCommand() {
 	gate.command("codeowners").description("print the CODEOWNERS file the policy implies (codeOwner, agentPaths)").option("--policy <path>", "policy file", DEFAULT_POLICY_PATH).option("--check <file>", "instead, fail naming the first line where the regular file <file> differs from it, or each file of the git work tree that is a case variant of a protected name inside agentPaths").action(({ policy, check }) => {
 		process.exitCode = runCodeowners(policy, check);
 	});
+	addBoundariesCommand(gate);
 	addRunCommand(gate);
 	addWorkflowCommand(gate);
 	addPublishCommand(gate);
@@ -37817,7 +39076,7 @@ function leftOut(path) {
 	return HOOK_RECORD.test(path.toString("latin1"));
 }
 /** sha256 of `text` (UTF-8) as 64 lowercase hex characters. */
-function sha256$1(text) {
+function sha256$2(text) {
 	return createHash("sha256").update(text).digest("hex");
 }
 /**
@@ -38115,7 +39374,7 @@ function record$2(options) {
 	if (session === void 0) return "stdin names no session_id";
 	const root = topLevel(options.cwd ?? process.cwd(), env);
 	if (root === null) return "the working directory is not in a git work tree";
-	const path = sessionStartPath(session, sha256$1);
+	const path = sessionStartPath(session, sha256$2);
 	if (readRecord$1(join(root, path), session) !== null) return null;
 	return save(root, path, {
 		session,
@@ -38146,7 +39405,7 @@ function startHook(options) {
 * guard's state: that is one file per work tree, which every other session's stop overwrites.
 */
 function markerPath(state, session) {
-	return join(state, sessionStartPath(session, sha256$1).replace(/\.json$/, ".reflect"));
+	return join(state, sessionStartPath(session, sha256$2).replace(/\.json$/, ".reflect"));
 }
 /** Runs `action` on the file system; `fallback` when it refuses (a file that is not there too). */
 function attempt$3(action, fallback) {
@@ -38177,7 +39436,7 @@ function askedAt(marker) {
 }
 /** The minutes since `aletha hook start` recorded `session`; null without a valid record. */
 function ageMinutes(state, session, now) {
-	const record = join(state, sessionStartPath(session, sha256$1));
+	const record = join(state, sessionStartPath(session, sha256$2));
 	if (readRecord$1(record, session) === null) return null;
 	const started = attempt$3(() => statSync(record).mtimeMs, null);
 	return started === null ? null : Math.floor((now - started) / 6e4);
@@ -38251,7 +39510,7 @@ function localUsagePath(issue) {
 	return `.aletha/.cache/usage/${String(issue)}.jsonl`;
 }
 /** A session file's text; Codex compresses the file of a session that has been idle for a while. */
-function sessionText(file) {
+function sessionText$1(file) {
 	const bytes = readFileSync(file);
 	return (file.endsWith(".zst") ? zstdDecompressSync(bytes) : bytes).toString("utf8");
 }
@@ -38301,7 +39560,7 @@ function recordUsage(options) {
 	const session = sessionOf$1(options);
 	if (session === null) return "";
 	try {
-		const text = sessionText(resolve(options.cwd, session.file));
+		const text = sessionText$1(resolve(options.cwd, session.file));
 		const models = sessionUsage(session.format, text);
 		if (models.length === 0) return "";
 		const path = ticket.local ? localUsagePath(ticket.issue) : evidenceUsagePath(ticket.issue);
@@ -38485,7 +39744,7 @@ async function gateOutcome(sides, issue, options, runner) {
 */
 function untouched(sides, session, env) {
 	if (session === void 0) return false;
-	const record = readRecord$1(join(sides.state, sessionStartPath(session, sha256$1)), session);
+	const record = readRecord$1(join(sides.state, sessionStartPath(session, sha256$2)), session);
 	if (record === null) return false;
 	let fingerprint;
 	try {
@@ -38728,7 +39987,7 @@ async function stopHook(options, runner = runGate) {
 		stderr: `${usage}${note}`
 	};
 	const red = outcome.kind === "red";
-	const hash = red ? sha256$1(normalizeReport(outcome.report)) : "";
+	const hash = red ? sha256$2(normalizeReport(outcome.report)) : "";
 	const rounds = red ? outcome.steps.rounds : 3;
 	const decision = guardStop(stop, {
 		green: !red,
@@ -38951,7 +40210,7 @@ function callLine(call, issue) {
 * Makes `text` the file `dir/name` in one step, so no reader ever sees a part of it, and never
 * replaces a file: an equal one is the same call staged again, another one keeps its place.
 */
-function publish$3(dir, name, text) {
+function publish$4(dir, name, text) {
 	const file = join(dir, name);
 	const draft = join(dir, `${name}.${randomUUID()}.tmp`);
 	fs$1(() => {
@@ -38985,7 +40244,7 @@ function stagePending(context, call) {
 	try {
 		const cache = folder(context.state, dirname(localUsagePath(context.issue)), 511);
 		const dir = cache === null ? null : folder(cache, `${PENDING}/${binding}`, 448);
-		return dir === null ? "failed" : publish$3(dir, `${call.callId}.json`, text);
+		return dir === null ? "failed" : publish$4(dir, `${call.callId}.json`, text);
 	} catch (error) {
 		if (!(error instanceof StorageRefusal)) throw error;
 		return "failed";
@@ -39186,12 +40445,12 @@ function recentFiles(dir, since, notes, suffix = /\.jsonl$/) {
 function isObject(value) {
 	return typeof value === "object" && value !== null;
 }
-/** The JSON objects among the first `HEAD_BYTES` of `file`; a cut last line is skipped. */
-function headObjects(file) {
+/** The JSON objects among the first `bytes` of `file`; a cut last line is skipped. */
+function headObjects(file, bytes = HEAD_BYTES) {
 	const fd = openSync(file, "r");
 	try {
-		const buffer = Buffer.alloc(HEAD_BYTES);
-		return parsed(buffer.toString("utf8", 0, readSync(fd, buffer, 0, HEAD_BYTES, 0)));
+		const buffer = Buffer.alloc(bytes);
+		return parsed(buffer.toString("utf8", 0, readSync(fd, buffer, 0, bytes, 0)));
 	} finally {
 		closeSync(fd);
 	}
@@ -39748,6 +41007,59 @@ function recordSessions(options) {
 		};
 	}
 }
+// packages/cli/src/usage/named-session.ts
+/** A session id as the harnesses make them: no separator, no pattern character. */
+const ID = /^[A-Za-z0-9][A-Za-z0-9_-]{3,127}$/;
+const foldersIn = (dir) => entries(dir, []).filter((entry) => entry.isDirectory()).map(({ name }) => join(dir, name));
+const homeOf = (harness, { env, home }) => ({
+	claude: join(env.CLAUDE_CONFIG_DIR ?? join(home, ".claude"), "projects"),
+	omp: join(home, ".omp", "agent", "sessions"),
+	codex: join(env.CODEX_HOME ?? join(home, ".codex"), "sessions")
+})[harness];
+/** The files whose name holds the session id `id`, where `harness` keeps its sessions. */
+function filesOf(harness, id, query) {
+	const top = homeOf(harness, query);
+	if (harness === "claude") return foldersIn(top).map((folder) => join(folder, `${id}.jsonl`)).filter((file) => existsSync(file));
+	const folders = harness === "omp" ? foldersIn(top) : foldersIn(top).flatMap(foldersIn).flatMap(foldersIn);
+	const ends = harness === "omp" ? [`_${id}.jsonl`] : [`-${id}.jsonl`, `-${id}.jsonl.zst`];
+	return folders.flatMap((folder) => entries(folder, []).filter((entry) => entry.isFile() && ends.some((end) => entry.name.endsWith(end))).map(({ name }) => join(folder, name)));
+}
+const headOf = (harness, file) => {
+	if (harness === "codex") return codexHead(file);
+	if (harness === "omp") return ompHead(headObjects(file));
+	const head = claudeHead(headObjects(file));
+	return head.cwd === null ? claudeHead(headObjects(file, statSync(file).size)) : head;
+};
+/**
+* Whether a session that ran in `cwd` ran in the work tree `root`: git says so, since another work
+* tree, a submodule or a clone can lie below its top folder.
+*/
+function ranIn(cwd, { root, env }) {
+	if (cwd === null || !existsSync(cwd)) return false;
+	const clean = Object.fromEntries(Object.entries(env).filter(([key]) => !key.startsWith("GIT_")));
+	const { status, stdout } = spawnSync("git", ["rev-parse", "--show-toplevel"], {
+		cwd,
+		env: clean,
+		encoding: "utf8"
+	});
+	const top = stdout.replace(/\r?\n$/, "");
+	return status === 0 && existsSync(top) && realpathSync(top) === realpathSync(root);
+}
+/**
+* The file of the session `named` of `harness`: a path, relative to `cwd` (anything with a
+* separator or the end of a session file's name), or a session id. The file must say in its first
+* lines that it ran in the work tree `query.root`.
+*/
+function namedSession(harness, named, cwd, query) {
+	const path = basename(named) !== named || /\.jsonl(?:\.zst)?$/.test(named);
+	if (!path && !ID.test(named)) return { fault: "missing" };
+	const files = path ? [resolve(cwd, named)] : filesOf(harness, named, query);
+	const [file] = files;
+	if (file === void 0 || !existsSync(file)) return { fault: "missing" };
+	if (files.length > 1) return { fault: "several" };
+	if (!lstatSync(file).isFile()) return { fault: "irregular" };
+	return ranIn(headOf(harness, file).cwd, query) ? { file } : { fault: "foreign" };
+}
 // packages/cli/src/usage/index.ts
 /** `--since` as a date-time; refused when `Date` cannot read it. */
 function sinceArg(value) {
@@ -39880,7 +41192,7 @@ function displayModel(name) {
 	if (name.includes("@") && /[:\\]|\/\//.test(name) || /authorization\s*:|\bbearer\s/i.test(name)) return "[redacted]";
 	return onOneLine(name);
 }
-function refuse$10(reason, fix) {
+function refuse$11(reason, fix) {
 	console.error(`decision model: ${reason}\nfix: ${fix}`);
 	return 1;
 }
@@ -39896,8 +41208,8 @@ async function runDoctor(call) {
 }
 async function diagnose({ decide }) {
 	const policy = probePolicy();
-	if (policy === "cannot locate policy") return refuse$10(policy, "run inside a Git work tree and use an absolute ALETHA_HOME if set");
-	if (typeof policy === "string") return refuse$10("invalid policy", `run aletha policy check ${DEFAULT_POLICY_PATH} from the ${policy}`);
+	if (policy === "cannot locate policy") return refuse$11(policy, "run inside a Git work tree and use an absolute ALETHA_HOME if set");
+	if (typeof policy === "string") return refuse$11("invalid policy", `run aletha policy check ${DEFAULT_POLICY_PATH} from the ${policy}`);
 	if (!policy?.decisionModel) {
 		console.log("decision model: not configured");
 		return 0;
@@ -39907,10 +41219,10 @@ async function diagnose({ decide }) {
 	const result = await decide(policy, process.env, probe);
 	if ("skipped" in result) {
 		const fix = result.skipped === "no access" ? "set TYPESAFE_API_KEY and retry aletha decide doctor" : "check the provider service and configured model, then retry aletha decide doctor";
-		return refuse$10(`${label}: ${result.skipped}`, fix);
+		return refuse$11(`${label}: ${result.skipped}`, fix);
 	}
 	const answer = result.answers.skyBlue;
-	if (answer?.type !== "noul") return refuse$10(`${label}: invalid response`, "check the provider's System One support");
+	if (answer?.type !== "noul") return refuse$11(`${label}: invalid response`, "check the provider's System One support");
 	console.log(`decision model: ${label}: answered`);
 	console.log(`decision: skyBlue = ${readNoul(answer.noul)} (model: ${displayModel(result.model)})`);
 	return 0;
@@ -40742,15 +42054,6 @@ function append$1(queue, existing, entries) {
 		throw new CorrectFailure([`correct: cannot write ${queue.shown}: ${error instanceof Error ? error.message : String(error)}`]);
 	}
 }
-/** Today's date in the local time zone, `YYYY-MM-DD`. */
-function localToday() {
-	const now = /* @__PURE__ */ new Date();
-	return [
-		now.getFullYear(),
-		now.getMonth() + 1,
-		now.getDate()
-	].map((part, i) => String(part).padStart(i === 0 ? 4 : 2, "0")).join("-");
-}
 /** The entry `add` appends: today's date and `rule: null`; refuses an invalid value. */
 function newEntry(options) {
 	try {
@@ -41047,7 +42350,7 @@ var FetchFailure = class extends Error {
 		this.lines = lines;
 	}
 };
-function refuse$9(...lines) {
+function refuse$10(...lines) {
 	throw new FetchFailure(lines.map((line) => `correct fetch: ${line}`));
 }
 /** The metadata snapshot's queries (#295): no body, hunk, title or other text. */
@@ -41157,7 +42460,7 @@ function built(build) {
 		return build();
 	} catch (error) {
 		if (!(error instanceof CorrectionSnapshotError)) throw error;
-		return refuse$9("the fetched data breaks the snapshot schema; nothing written:", ...error.issues);
+		return refuse$10("the fetched data breaks the snapshot schema; nothing written:", ...error.issues);
 	}
 }
 /**
@@ -41171,9 +42474,9 @@ function stopAtRateLimit(limit, api, plan, publish) {
 	const first = `${limit.call} rate limit reached after ${String(calls)} API calls; it resets at ${limit.resetAt ?? "a time GitHub did not name"}; not retried`;
 	const today = plan.fetchedAt.slice(0, 10);
 	const from = completeFrom(progress.lastRead, today);
-	if (from === null) refuse$9(first, `nothing written: no whole day was complete; ${publisher.unwritten}; ${publisher.again} after ${after}`);
+	if (from === null) refuse$10(first, `nothing written: no whole day was complete; ${publisher.unwritten}; ${publisher.again} after ${after}`);
 	const written = publisher.write(from, progress.pulls);
-	refuse$9(first, `wrote ${publisher.shown} for pull requests updated from ${from} to ${today} only (${written}); ${publisher.again} after ${after} for the range from ${plan.since}`, ...publisher.notice === void 0 ? [] : [publisher.notice]);
+	refuse$10(first, `wrote ${publisher.shown} for pull requests updated from ${from} to ${today} only (${written}); ${publisher.again} after ${after} for the range from ${plan.since}`, ...publisher.notice === void 0 ? [] : [publisher.notice]);
 }
 /**
 * Fetches with `mode` and writes through `publisher`; returns the counts it wrote. A rate limit
@@ -41260,74 +42563,77 @@ async function runCorrectFetch(options, context = defaultContext$1()) {
 		return 1;
 	}
 }
-// packages/cli/src/correct/fetch-context.ts
+// packages/cli/src/correct/private-file.ts
 /** The private corrections cache, relative to the repository root; git ignores `.aletha/.cache/`. */
-const CACHE = dirname(CORRECTION_SNAPSHOT_PATH);
-/** The opt-in queries (#1130): the metadata ones plus each thread's first comment's text and hunk. */
-const CONTEXT = {
-	pullsQuery: CORRECTION_CONTEXT_PULLS_QUERY,
-	threadsQuery: CORRECTION_CONTEXT_THREADS_QUERY,
-	pullsPage: parseCorrectionContextPullsPage,
-	threadsPage: parseContextThreadsPage
+const PRIVATE_CACHE = dirname(CORRECTION_SNAPSHOT_PATH);
+/** The `UnsafePath` of a path where something is already: a private file replaces nothing. */
+const EXISTS = "exists";
+/** Why a path is no place for a private file; `why` reads after the path's name. */
+var UnsafePath = class extends Error {
+	why;
+	constructor(why) {
+		super(why);
+		this.why = why;
+	}
 };
-/** A refusal before anything is requested: `line`, then how to go on. */
-function refuseFirst(line, fix) {
-	throw new FetchFailure([`${CALLER$2.command}: ${line}; nothing requested`, `fix: ${fix}`]);
-}
-/** Refuses `--out <out>` for `why`, before anything is requested. */
-function unsafe(out, why) {
-	return refuseFirst(`--out ${out} ${why}`, `name a new file under ${CACHE}/ other than ${basename(CORRECTION_SNAPSHOT_PATH)}, e.g. --out ${CACHE}/review-context.json`);
-}
+/** Why a private file was not written: its folder was swapped, or the error's code. */
+var PrivateWriteFailure = class extends Error {
+	code;
+	constructor(code) {
+		super(code);
+		this.code = code;
+	}
+};
+/** The `PrivateWriteFailure` of a folder that is no longer the one checked. */
+const FOLDER_MOVED = "FOLDER_MOVED";
 /**
 * The folders on the way from `top` to the parent of `rel` that do not exist yet; refuses a link
 * or a file on the way, so no alias can lead the file elsewhere.
 */
-function missingFolders(top, rel, out) {
+function missingFolders(top, rel) {
 	const create = [];
 	let at = top;
 	for (const part of rel.split("/").slice(0, -1)) {
 		at = join(at, part);
 		const entry = create.length > 0 ? void 0 : lstatSync(at, { throwIfNoEntry: false });
 		if (entry === void 0) create.push(at);
-		else if (entry.isSymbolicLink()) unsafe(out, `has a symbolic link in its path (${part})`);
-		else if (!entry.isDirectory()) unsafe(out, `has a file in its path (${part})`);
+		else if (entry.isSymbolicLink()) throw new UnsafePath(`has a symbolic link in its path (${part})`);
+		else if (!entry.isDirectory()) throw new UnsafePath(`has a file in its path (${part})`);
 	}
 	return create;
 }
 /**
-* `out` (from `cwd`) checked as a capture's destination, in this order: no `..` segment, under
-* the private corrections cache of the repository, not the metadata snapshot's default path, no
-* link or file on the way, not tracked, git-ignored, and not there at all (no file, link or
-* folder): a capture never replaces anything.
+* `out` (from `cwd`) checked as a new private file of the work tree `top`, in this order: no `..`
+* segment, under the private corrections cache, not the metadata snapshot's default path, no link
+* or file on the way, not tracked, git-ignored, and not there at all (no file, link or folder).
 */
-function destination$1(access, out, cwd) {
-	if (out.split(/[\\/]/).includes("..")) unsafe(out, "has a .. segment");
+function privateFile({ top, git }, out, cwd) {
+	if (out.split(/[\\/]/).includes("..")) throw new UnsafePath("has a .. segment");
 	const path = resolve(cwd, out);
-	const rel = relative(access.top, path).split(sep).join("/");
-	if (!rel.startsWith(`${CACHE}/`)) unsafe(out, `is not under ${CACHE}/ of the repository`);
-	if (rel.toLowerCase() === ".aletha/.cache/corrections/github.json".toLowerCase()) unsafe(out, "is the metadata snapshot's default path");
-	const create = missingFolders(access.top, rel, out);
-	if (access.git([
+	const rel = relative(top, path).split(sep).join("/");
+	if (!rel.startsWith(`${PRIVATE_CACHE}/`)) throw new UnsafePath(`is not under ${PRIVATE_CACHE}/ of the repository`);
+	if (rel.toLowerCase() === ".aletha/.cache/corrections/github.json".toLowerCase()) throw new UnsafePath("is the metadata snapshot's default path");
+	const create = missingFolders(top, rel);
+	if (git([
 		"ls-files",
 		"--error-unmatch",
 		"--",
 		`:(literal)${rel}`
-	]).status !== 1) unsafe(out, "is tracked by git");
-	if (access.git([
+	]).status !== 1) throw new UnsafePath("is tracked by git");
+	if (git([
 		"check-ignore",
 		"-q",
 		"--no-index",
 		"--",
 		rel
-	]).status !== 0) unsafe(out, "is not git-ignored");
+	]).status !== 0) throw new UnsafePath("is not git-ignored");
 	const entry = lstatSync(path, { throwIfNoEntry: false });
-	if (entry?.isSymbolicLink() === true) unsafe(out, "is a symbolic link");
-	if (entry !== void 0) unsafe(out, "exists; a capture never replaces a file");
+	if (entry?.isSymbolicLink() === true) throw new UnsafePath("is a symbolic link");
+	if (entry !== void 0) throw new UnsafePath(EXISTS);
 	return {
 		path,
-		shown: out,
 		create,
-		folder: join(realpathSync(access.top), dirname(rel))
+		folder: join(realpathSync(top), dirname(rel))
 	};
 }
 /** `text` in a new owner-only temp file `temp`, synced; its device and inode. */
@@ -41354,44 +42660,80 @@ function syncFolder(path) {
 	}
 }
 /**
-* Links the temp file `temp` holding `text` to `dest`, never over anything, while the
-* destination's folder is the one checked before the fetch: a swap detected right before the
-* write is refused, and one detected after the link removes that link (same device and inode).
-* Node has no `openat`, so a swap undone between the two checks goes unseen.
+* Links the temp file `temp` holding `text` to `file`, never over anything, while the folder is
+* the one checked before: a swap detected right before the write is refused, and one detected
+* after the link removes that link (same device and inode). Node has no `openat`, so a swap undone
+* between the two checks goes unseen.
 */
-function linkInto(dest, temp, text) {
-	const folder = dirname(dest.path);
-	const moved = () => refuse$9(`the folder of ${dest.shown} changed while fetching; nothing written`);
-	if (realpathSync(folder) !== dest.folder) moved();
+function linkInto(file, temp, text) {
+	const folder = dirname(file.path);
+	if (realpathSync(folder) !== file.folder) throw new PrivateWriteFailure(FOLDER_MOVED);
 	const written = writeTemp(temp, text);
-	linkSync(temp, dest.path);
-	if (realpathSync(folder) !== dest.folder) {
-		const linked = lstatSync(dest.path, { throwIfNoEntry: false });
-		if (`${String(linked?.dev)}:${String(linked?.ino)}` === written) rmSync(dest.path);
-		moved();
+	linkSync(temp, file.path);
+	if (realpathSync(folder) !== file.folder) {
+		const linked = lstatSync(file.path, { throwIfNoEntry: false });
+		if (`${String(linked?.dev)}:${String(linked?.ino)}` === written) rmSync(file.path);
+		throw new PrivateWriteFailure(FOLDER_MOVED);
 	}
 	syncFolder(folder);
 }
 /**
-* Publishes `text` at `dest` whole or not at all: missing folders are made owner-only, the text
+* Publishes `text` at `file` whole or not at all: missing folders are made owner-only, the text
 * goes to an owner-only temp file beside it, which is hard-linked to the destination (failing if
-* anything is there by then) and removed. A failure leaves no temp file and no destination; it
-* names the error's code, never a path or text. Only a process killed in between can leave the
-* owner-only temp file `.<name>.<hex>.tmp` beside the destination.
+* anything is there by then) and removed. A failure leaves no temp file and no destination, and
+* its `PrivateWriteFailure` names the error's code, never a path or text. Only a process killed in
+* between can leave the owner-only temp file `.<name>.<hex>.tmp` beside the destination.
 */
-function publish$2(dest, text) {
-	const folder = dirname(dest.path);
-	const temp = join(folder, `.${basename(dest.path)}.${randomBytes(8).toString("hex")}.tmp`);
+function publishPrivate(file, text) {
+	const folder = dirname(file.path);
+	const temp = join(folder, `.${basename(file.path)}.${randomBytes(8).toString("hex")}.tmp`);
 	try {
-		for (const dir of dest.create) mkdirSync(dir, { mode: 448 });
-		linkInto(dest, temp, text);
+		for (const dir of file.create) mkdirSync(dir, { mode: 448 });
+		linkInto(file, temp, text);
 	} catch (error) {
-		if (error instanceof FetchFailure) throw error;
-		const code = error.code ?? "an error";
-		const why = code === "EEXIST" ? "something appeared there meanwhile; a capture never replaces a file" : code;
-		refuse$9(`cannot write ${dest.shown}: ${why}; nothing written`);
+		if (error instanceof PrivateWriteFailure) throw error;
+		throw new PrivateWriteFailure(error.code ?? "an error");
 	} finally {
 		rmSync(temp, { force: true });
+	}
+}
+// packages/cli/src/correct/fetch-context.ts
+/** The opt-in queries (#1130): the metadata ones plus each thread's first comment's text and hunk. */
+const CONTEXT = {
+	pullsQuery: CORRECTION_CONTEXT_PULLS_QUERY,
+	threadsQuery: CORRECTION_CONTEXT_THREADS_QUERY,
+	pullsPage: parseCorrectionContextPullsPage,
+	threadsPage: parseContextThreadsPage
+};
+/** A refusal before anything is requested: `line`, then how to go on. */
+function refuseFirst(line, fix) {
+	throw new FetchFailure([`${CALLER$2.command}: ${line}; nothing requested`, `fix: ${fix}`]);
+}
+/** Refuses `--out <out>` for `why`, before anything is requested. */
+function unsafe(out, why) {
+	return refuseFirst(`--out ${out} ${why}`, `name a new file under ${PRIVATE_CACHE}/ other than ${basename(CORRECTION_SNAPSHOT_PATH)}, e.g. --out ${PRIVATE_CACHE}/review-context.json`);
+}
+/** `out` (from `cwd`) checked as a capture's destination (`privateFile`); a refusal names it. */
+function destination$2(access, out, cwd) {
+	try {
+		return {
+			shown: out,
+			...privateFile(access, out, cwd)
+		};
+	} catch (error) {
+		if (!(error instanceof UnsafePath)) throw error;
+		return unsafe(out, error.why === "exists" ? "exists; a capture never replaces a file" : error.why);
+	}
+}
+/** Publishes `text` at `dest` whole or not at all (`publishPrivate`); a refusal names the path as given. */
+function publish$3(dest, text) {
+	try {
+		publishPrivate(dest, text);
+	} catch (error) {
+		if (!(error instanceof PrivateWriteFailure)) throw error;
+		if (error.code === "FOLDER_MOVED") refuse$10(`the folder of ${dest.shown} changed while fetching; nothing written`);
+		const why = error.code === "EEXIST" ? "something appeared there meanwhile; a capture never replaces a file" : error.code;
+		refuse$10(`cannot write ${dest.shown}: ${why}; nothing written`);
 	}
 }
 /** The screening snapshot of the fetched pulls from `since` on, published at `dest`. */
@@ -41406,7 +42748,7 @@ function contextPublisher(plan, access, dest) {
 				pulls
 			};
 			const screening = built(() => buildCorrectionScreening(data, access.branchPrefix));
-			publish$2(dest, serializeCorrectionScreening(screening));
+			publish$3(dest, serializeCorrectionScreening(screening));
 			const contexts = String(screening.contexts.length);
 			return `${counts(screening.snapshot)} with ${contexts} review contexts`;
 		},
@@ -41432,7 +42774,7 @@ function withheld(error, since) {
 /** The capture itself; every refusal is a `FetchFailure` or `GithubFailure`. */
 async function capture(options, context, run) {
 	const { out } = options;
-	if (out === void 0) refuse$9(`--with-review-context needs --out <a new file under ${CACHE}/>; nothing requested`);
+	if (out === void 0) refuse$10(`--with-review-context needs --out <a new file under ${PRIVATE_CACHE}/>; nothing requested`);
 	const access = screenAccess(options, context.cwd, context.env);
 	if ("refused" in access) refuseFirst(`--with-review-context refused: ${access.refused}`, access.fix);
 	const bound = {
@@ -41441,7 +42783,7 @@ async function capture(options, context, run) {
 	};
 	const plan = planSnapshotFetch(CALLER$2, CORRECTION_SNAPSHOT_PATH, bound, context);
 	run.token = plan.token;
-	const dest = destination$1(access, out, context.cwd);
+	const dest = destination$2(access, out, context.cwd);
 	const api = clientFor(plan, context);
 	const publisher = contextPublisher(plan, access, dest);
 	const written = await fetchAndWrite(api, plan, CONTEXT, publisher).finally(() => {
@@ -42283,6 +43625,12 @@ function parseTimeout(text) {
 	if (seconds <= MAX_TIMEOUT) return seconds;
 	throw new CorrectFailure([`correct propose: --timeout ${value}: must be a whole number of seconds from 1 to ${String(MAX_TIMEOUT)}`]);
 }
+const TABLE_NEXT = "next: once the check is in and the class's entries name it as their rule, `aletha correct table --write` gives the class its row in the enforcement table of AGENTS.md";
+/** Whether the `AGENTS.md` at `root` has the block `correct table` keeps. */
+function holdsTable(root) {
+	const path = join(root, "AGENTS.md");
+	return lookupPath(path, statSync)?.isFile() === true && hasRuleTable(readFileSync(path, "utf8"));
+}
 /** The `--transcripts` directory, made if missing; null without the option. */
 function transcriptsDir(dir) {
 	if (dir === void 0) return null;
@@ -42368,6 +43716,7 @@ async function citeAndProve(validated, cites) {
 			committable,
 			gitDir: citation.gitDir
 		}, guard);
+		if (holdsTable(root)) console.log(TABLE_NEXT);
 	} finally {
 		removeDirs(guard.dirs);
 		release();
@@ -42389,11 +43738,11 @@ async function runPropose(file, options) {
 	}
 }
 // packages/cli/src/correct/suggest.ts
-const COMMAND$2 = "correct suggest";
+const COMMAND$5 = "correct suggest";
 const NO_FIT = "no class fits";
 /** A refusal before anything is sent: no queue text, parser message or policy content in it. */
 function refusal$3(problem, fix) {
-	return new CorrectFailure([`${COMMAND$2}: ${problem}; nothing sent`, `fix: ${fix}`]);
+	return new CorrectFailure([`${COMMAND$5}: ${problem}; nothing sent`, `fix: ${fix}`]);
 }
 /** The policy entry that decides: the work tree's when one is there, else the local folder's. */
 function policyEntry(tree) {
@@ -42434,7 +43783,7 @@ function queueEntries(file) {
 	const queue = queueAt(file);
 	try {
 		return readQueue(queue, {
-			command: COMMAND$2,
+			command: COMMAND$5,
 			consequence: "nothing sent"
 		}).entries;
 	} catch (error) {
@@ -42449,7 +43798,7 @@ async function ask$1(policy, request) {
 		env: process.env
 	});
 	const result = await call.decide(policy, process.env, request);
-	if (call.accounting() === "failed") console.error(`${COMMAND$2}: usage not staged`);
+	if (call.accounting() === "failed") console.error(`${COMMAND$5}: usage not staged`);
 	if ("skipped" in result) return { line: `skipped: ${result.skipped}` };
 	const suggestion = readCorrectionSuggestion(result);
 	const usage = {
@@ -42646,6 +43995,316 @@ function readSession$1(top, git, name) {
 	} catch (error) {
 		if (!(error instanceof TranscriptSessionError)) throw error;
 		return refusal$2(INVALID_SESSION);
+	}
+}
+// packages/cli/src/correct/session.ts
+const COMMAND$4 = "correct session";
+/** The most bytes a session file may hold, unpacked: what one string of the runtime can. */
+const MAX_BYTES$1 = 268435456;
+function refuse$9(refused, fix) {
+	throw new CorrectFailure([`${COMMAND$4}: ${refused}; nothing written`, `fix: ${fix}`]);
+}
+/** Why Cursor's sessions are not read, and what a person can do; looked up on 2026-12-22. */
+const CURSOR = ["Cursor's sessions are not read: it keeps them in databases of its own and documents no format for them, nor for the transcript file it names to its hooks", `share the chat in Cursor (Teams and Enterprise plans) or copy its text, and write the turns that matter into ${PRIVATE_CACHE}/<name>.json yourself, in the format of docs/architecture/correction-loop.md, "Normalized session input"`];
+const FAULTS = {
+	missing: ["there is no such session", "name one session of this work tree by its id or the path of its file"],
+	irregular: ["the session is no regular file", "name the file itself, not a link, a folder or a pipe"],
+	several: ["more than one session file has that id", "name the file by its path"],
+	foreign: ["the session did not run in this work tree, or its file does not say where", "run the command in the work tree the session ran in"]
+};
+/** The one harness whose files are read; Cursor's refusal says why its are not. */
+function harnessOf({ harness }) {
+	if (harness === "cursor") refuse$9(...CURSOR);
+	return SESSION_HARNESSES.find((each) => each === harness) ?? refuse$9("no harness it reads is named", `pass --harness ${SESSION_HARNESSES.join("|")}`);
+}
+/** The `--redact` patterns, each one the bounded replacement can use. */
+function patternsOf({ redact = [] }) {
+	const bad = redact.findIndex((pattern) => pattern === "" || unsafePattern(pattern));
+	if (bad === -1) return redact;
+	return refuse$9(`--redact number ${String(bad + 1)} is no regular expression it can use`, "give a JavaScript regular expression of at most 1024 characters without a backreference");
+}
+function asked(options, excess) {
+	if (options.optIn !== true) refuse$9("no explicit consent to read a private session", "pass --opt-in to consent for this run only");
+	if (excess > 0) refuse$9(`${String(excess)} unexpected argument(s)`, "quote each value; see aletha correct session --help");
+	const harness = harnessOf(options);
+	const [named = "", ...others] = options.session ?? [];
+	if (named === "" || others.length > 0) refuse$9("--session does not name exactly one session", "read one session per run");
+	const patterns = patternsOf(options);
+	const name = privateName(options.out, "session");
+	if (typeof name !== "string") refuse$9("--out is not one basename ending in .json", `name the new file in ${PRIVATE_CACHE}/, e.g. --out session.json`);
+	return {
+		harness,
+		named,
+		patterns,
+		name
+	};
+}
+/** The checked new file `name` in the private cache of the work tree. */
+function destination$1(place, name) {
+	try {
+		return privateFile(place, join(PRIVATE_CACHE, name), place.top);
+	} catch (error) {
+		if (!(error instanceof UnsafePath)) throw error;
+		return refuse$9(`the file --out names ${error.why === "exists" ? "exists; no file is ever replaced" : error.why}`, `name a new file other than ${CORRECTION_SNAPSHOT_PATH}, and keep ${PRIVATE_CACHE}/ a git-ignored folder without links`);
+	}
+}
+/** The text of the session file, opened once without following a link; a compressed one unpacked. */
+function sessionText(file) {
+	const fd = openNoFollow(file);
+	try {
+		const { size } = fstatSync(fd);
+		if (size > MAX_BYTES$1 || !fstatSync(fd).isFile()) throw new RangeError();
+		const bytes = readFileSync(fd);
+		return (file.endsWith(".zst") ? zstdDecompressSync(bytes, { maxOutputLength: MAX_BYTES$1 }) : bytes).toString("utf8");
+	} finally {
+		closeSync(fd);
+	}
+}
+/** The words of `text` that end before the place where the matcher's limit cuts it. */
+function wholeWords(text) {
+	let end = MATCH_CHARS;
+	while (end > 0 && !/\s/.test(text.charAt(end))) end -= 1;
+	return text.slice(0, end);
+}
+/**
+* Replaces the secret patterns' matches, then those of `patterns`; refuses one that takes too long.
+* A turn longer than the matcher takes is cut first, before the word at that place, so that no
+* part of a match stays.
+*/
+function redactor(patterns) {
+	return (text) => {
+		let result = {
+			...replaceSecrets(text),
+			cut: false
+		};
+		for (const [index, pattern] of patterns.entries()) {
+			const cut = result.text.length > MATCH_CHARS;
+			const next = boundedReplace(pattern, cut ? wholeWords(result.text) : result.text);
+			if (next === null) refuse$9(`--redact number ${String(index + 1)} did not finish on a turn in time`, "use a simpler expression, without nested repetition");
+			result = {
+				text: next.text,
+				count: result.count + next.count,
+				cut: cut || result.cut
+			};
+		}
+		return result;
+	};
+}
+function read$3({ harness, patterns }, file) {
+	let messages;
+	try {
+		messages = sessionMessages(harness, sessionText(file));
+	} catch (error) {
+		if (!(fsFailure(error) || error instanceof RangeError)) throw error;
+		return refuse$9(`the session file cannot be read, or takes more than ${String(MAX_BYTES$1)} bytes`, "check that you may read the file and that the harness has closed the session");
+	}
+	const redact = redactor(patterns);
+	const session = normalizeSession({
+		harness,
+		session: randomUUID(),
+		messages,
+		redact
+	});
+	if (session === null) return refuse$9("the session holds no turn a person typed", "name a session you wrote in, not a subagent's; the versions its format was read from are in docs/architecture/correction-loop.md, \"Session readers\"");
+	parseTranscriptSession(session.json);
+	return session;
+}
+function publish$2(file, text) {
+	try {
+		publishPrivate(file, text);
+	} catch (error) {
+		if (!(error instanceof PrivateWriteFailure)) throw error;
+		refuse$9(`cannot write the new file (${error.code})`, `make ${PRIVATE_CACHE}/ writable and run again`);
+	}
+}
+/** What was changed on the way, for stderr: only what applies. */
+function notes({ cut, dropped, redacted }) {
+	return [
+		...cut === 0 ? [] : [`${String(cut)} turn(s) over ${String(TRANSCRIPT_TEXT_MAX_BYTES)} bytes cut, each marked at its end`],
+		...dropped === 0 ? [] : [`the first ${String(dropped)} turn(s) left out: a session holds the last ${String(512)} within its size`],
+		...redacted === 0 ? [] : [`${String(redacted)} match(es) replaced; other secrets may be left: read the file`]
+	];
+}
+function session(options, excess) {
+	const request = asked(options, excess);
+	const { env } = process;
+	const place = privateWorkTree(process.cwd(), env, "read a session");
+	if ("refused" in place) return refuse$9(place.refused, place.fix);
+	const file = destination$1(place, request.name);
+	const query = {
+		env,
+		home: env.HOME ?? homedir(),
+		root: place.top
+	};
+	let found;
+	try {
+		found = namedSession(request.harness, request.named, process.cwd(), query);
+	} catch (error) {
+		if (!fsFailure(error)) throw error;
+		return refuse$9(...FAULTS.missing);
+	}
+	if ("fault" in found) {
+		const [why, fix] = FAULTS[found.fault];
+		return refuse$9(why, fix);
+	}
+	const normalized = read$3(request, found.file);
+	publish$2(file, normalized.json);
+	for (const note of notes(normalized)) console.error(`${COMMAND$4}: ${note}`);
+	const { turns, humanTurns } = normalized;
+	console.log(`${COMMAND$4}: ${String(turns)} turn(s), ${String(humanTurns)} of them yours, written to ${PRIVATE_CACHE}/${request.name}`);
+	console.log(`next: aletha correct transcript --opt-in --session ${request.name}, then rm ${PRIVATE_CACHE}/${request.name}`);
+}
+/** The harnesses `--harness` takes: Cursor too, whose refusal says why. */
+const SESSION_CHOICES = TRANSCRIPT_HARNESSES;
+/**
+* `aletha correct session --opt-in --harness <name> --session <file or id> [--redact <regex>]…
+* --out <name.json>`: exit 0 once the new private file is there, else 1 with a fixed text and
+* nothing written. `excess` is the count of other arguments.
+*/
+function runCorrectSession(options, excess = 0) {
+	try {
+		session(options, excess);
+		return 0;
+	} catch (error) {
+		if (!(error instanceof CorrectFailure)) throw error;
+		for (const line of error.lines) console.error(line);
+		return 1;
+	}
+}
+// packages/cli/src/correct/table.ts
+const COMMAND$3 = "correct table";
+const AGENTS$1 = "AGENTS.md";
+const WORKFLOWS$1 = ".github/workflows";
+const READER = {
+	command: COMMAND$3,
+	consequence: "nothing written"
+};
+/** The text of the file at `path` as strict UTF-8, so writing it back keeps its bytes. */
+function textOf$1(path, shown) {
+	const entry = lstatSync(path, { throwIfNoEntry: false });
+	if (entry?.isFile() !== true) throw new CorrectFailure([`${COMMAND$3}: ${shown} is ${entry === void 0 ? "missing" : "no regular file"}`, `fix: the table is kept only in a regular ${shown} that holds the lines <!-- aletha:rules --> and <!-- /aletha:rules -->`]);
+	try {
+		return new TextDecoder("utf-8", {
+			fatal: true,
+			ignoreBOM: true
+		}).decode(readFileSync(path));
+	} catch (error) {
+		if (!(error instanceof TypeError)) throw error;
+		throw new CorrectFailure([`${COMMAND$3}: ${shown} is not valid UTF-8`, "fix: save it as UTF-8"]);
+	}
+}
+/** The row ids of the gate config below `root`, read as data; none without one. */
+function gateIds(root) {
+	const path = join(root, GATE_CONFIG_PATH);
+	if (!existsSync(path)) return [];
+	try {
+		return (JSON.parse(readFileSync(path, "utf8")).checks ?? []).flatMap(({ id }) => typeof id === "string" ? [id] : []);
+	} catch (error) {
+		if (!(error instanceof SyntaxError || error instanceof TypeError)) throw error;
+		throw new CorrectFailure([`${COMMAND$3}: ${GATE_CONFIG_PATH} is no gate config, so no rule can be checked against it`, "fix: correct it as `aletha gate run` says"]);
+	}
+}
+function jobIds(root) {
+	const folder = join(root, WORKFLOWS$1);
+	if (!existsSync(folder)) return [];
+	return readdirSync(folder, { withFileTypes: true }).filter((entry) => entry.isFile() && /\.ya?ml$/.test(entry.name)).flatMap(({ name }) => workflowJobs(readFileSync(join(folder, name), "utf8")));
+}
+/** Whether the repo-relative `path` is a file below `root`. */
+function isFile(root, path) {
+	const normal = posix.normalize(path);
+	if (posix.isAbsolute(normal) || normal.startsWith("..") || normal.includes("\0")) return false;
+	return lookupPath(join(root, normal), statSync)?.isFile() === true;
+}
+function enforcerFacts(root) {
+	const hooks = STOP_HOOK_HARNESSES.flatMap((harness) => {
+		const path = stopHookPath(harness);
+		if (!isFile(root, path)) return [];
+		return wiredHooks(readFileSync(join(root, path), "utf8"), path.endsWith(".json"));
+	});
+	return {
+		gateIds: new Set(gateIds(root)),
+		jobs: new Set(jobIds(root)),
+		hooks: new Set(hooks),
+		isFile: (path) => isFile(root, path)
+	};
+}
+/** The folder worked on and its queue: `--root`, else the repository's root and the state root's queue. */
+function placeOf({ root, file }) {
+	if (root !== void 0) {
+		const dir = resolve(root);
+		return {
+			root: dir,
+			queue: file === void 0 ? queueIn(dir) : queueAt(file)
+		};
+	}
+	const repo = repoRoot(COMMAND$3, "run it in one, or pass --root <dir>");
+	return {
+		root: repo,
+		queue: queueAt(file, repo)
+	};
+}
+function plan$3(options) {
+	const place = placeOf(options);
+	const text = textOf$1(join(place.root, AGENTS$1), AGENTS$1);
+	const read = readQueue(place.queue, READER);
+	const input = {
+		file: AGENTS$1,
+		text,
+		queue: read,
+		today: localToday()
+	};
+	try {
+		const planned = planRuleTable({
+			...input,
+			facts: enforcerFacts(place.root)
+		});
+		return {
+			...place,
+			text,
+			queueText: read.text,
+			planned
+		};
+	} catch (error) {
+		if (!(error instanceof RuleTableError)) throw error;
+		throw new CorrectFailure(error.issues.map((issue) => `${COMMAND$3}: ${AGENTS$1} ${issue}`));
+	}
+}
+/** Writes `text` over the file at `path` that still holds `before`; a failed write is a refusal. */
+function replace(path, shown, before, text) {
+	if (text === before) return;
+	try {
+		replaceText(path, text, () => {
+			if ((existsSync(path) ? readFileSync(path, "utf8") : "") === before) return;
+			throw new CorrectFailure([`${COMMAND$3}: ${shown} changed while this command ran; it was not written`, "fix: run the command again"]);
+		});
+	} catch (error) {
+		if (error instanceof CorrectFailure) throw error;
+		const reason = error instanceof Error ? error.message : String(error);
+		throw new CorrectFailure([`${COMMAND$3}: cannot write ${shown}: ${reason}`]);
+	}
+}
+const resultLine = ({ rules, marked }) => `rule table ok: ${String(rules)} rule(s) in ${AGENTS$1}, ${String(marked.length)} without an enforcer, each in the queue`;
+function table(options) {
+	if (options.write === true === (options.check === true)) throw new CorrectFailure([`${COMMAND$3}: pass --write to bring the table up to date, or --check to judge it`]);
+	const { root, queue, text, queueText, planned } = plan$3(options);
+	if (options.check === true) {
+		if (planned.stale.length > 0) throw new CorrectFailure([...planned.stale.map((line) => `${AGENTS$1}: ${line}`), `fix: aletha ${COMMAND$3} --write`]);
+	} else {
+		replace(queue.path, queue.shown, queueText, planned.queueText);
+		replace(join(root, AGENTS$1), AGENTS$1, text, planned.text);
+		for (const rule of planned.marked) console.log(`no enforcer: ${rule}`);
+	}
+	console.log(resultLine(planned));
+}
+/** `aletha correct table --write|--check`: exit 0 with the result line, else 1 with every reason. */
+function runCorrectTable(options) {
+	try {
+		table(options);
+		return 0;
+	} catch (error) {
+		if (!(error instanceof CorrectFailure)) throw error;
+		for (const line of error.lines) console.error(line);
+		return 1;
 	}
 }
 // packages/cli/src/correct/transcript-input.ts
@@ -42868,10 +44527,10 @@ async function screenTranscript(options) {
 	};
 }
 // packages/cli/src/correct/transcript.ts
-const COMMAND$1 = "correct transcript";
+const COMMAND$2 = "correct transcript";
 const AGAIN = "run again; nothing was recorded, so every new turn is asked again";
 function refusal$1({ refused, fix }, consequence) {
-	return new CorrectFailure([`${COMMAND$1}: ${refused}; ${consequence}`, `fix: ${fix}`]);
+	return new CorrectFailure([`${COMMAND$2}: ${refused}; ${consequence}`, `fix: ${fix}`]);
 }
 const unsent = (refused, fix) => refusal$1({
 	refused,
@@ -42923,7 +44582,7 @@ function report$1(screening) {
 	}
 	for (const { source, reason } of unavailable) console.log(`skipped ${source}: ${reason}`);
 	const added = `${String(findings.length)} entr${findings.length === 1 ? "y" : "ies"}`;
-	console.log(`${COMMAND$1}: ${added} added to ${CORRECTIONS_PATH}, ${String(known)} already queued, ${String(no)} no, ${String(unsure)} unsure, ${String(unavailable.length)} unavailable`);
+	console.log(`${COMMAND$2}: ${added} added to ${CORRECTIONS_PATH}, ${String(known)} already queued, ${String(no)} no, ${String(unsure)} unsure, ${String(unavailable.length)} unavailable`);
 	if (findings.length === 0) return;
 	console.log(`triage: read each turn in your own session, then give its line a class or dismissed (${TRIAGE_GUIDE})`);
 }
@@ -42939,7 +44598,7 @@ async function transcript({ optIn, session = [] }, excess) {
 		session: name
 	});
 	if ("refused" in screening) throw refusal$1(screening, "nothing sent");
-	if (screening.accounting === "failed") console.error(`${COMMAND$1}: usage not staged`);
+	if (screening.accounting === "failed") console.error(`${COMMAND$2}: usage not staged`);
 	publish$1(screening);
 	report$1(screening);
 }
@@ -43012,8 +44671,8 @@ until aletha usage record imports it.
 
 The session file stays until you remove it: rm ${SESSION_FOLDER}/<name>.json`;
 /**
-* `aletha correct add|check|collect|report|propose|suggest [--file <path>]`, `aletha correct
-* transcript --opt-in --session <name.json>` and `aletha correct fetch [--repo <owner/name>]
+* `aletha correct add|check|collect|report|table|propose|suggest [--file <path>]`, `aletha correct
+* transcript --opt-in --session <name.json>`, `aletha correct session …` and `aletha correct fetch [--repo <owner/name>]
 * --since <date> [--out <file>] [--api-url <url>]`.
 */
 function correctCommand() {
@@ -43028,8 +44687,10 @@ function correctCommand() {
 	correct.command("report").description("print `<class> <count>` for each class with 2+ distinct occurrences and no rule, then the unclassified count").option("--file <path>", FILE_HELP).action((options) => {
 		process.exitCode = runCorrect("report", options);
 	});
+	correct.addCommand(tableCommand());
 	correct.addCommand(proposeCommand());
 	correct.addCommand(suggestCommand());
+	correct.addCommand(sessionCommand());
 	correct.addCommand(transcriptCommand());
 	correct.addCommand(fetchCommand());
 	return correct;
@@ -43052,6 +44713,26 @@ function suggestCommand() {
 		process.exitCode = (await runCorrectSuggest(options, command.args.length)).exitCode;
 	});
 }
+const SESSION_HELP = `
+Nothing runs this by itself: --opt-in is needed each time, for exactly one session, which must have
+run in this work tree. No other session is opened or listed, nothing is sent, and it refuses in CI,
+the gate and a proof run.
+
+Kept are the turns you typed and, before each, the agent's last message; not its thinking, tool
+calls, their results, or what the harness itself put into your messages. A turn over the limit is
+cut with a mark, and a long session keeps its last turns; stderr says so. What looks like a token or
+private key is replaced, and so is each match of --redact. That is no guarantee: read the file
+before you use it.
+
+The file goes into ${SESSION_FOLDER}/, yours alone (chmod 600), git-ignored,
+under a new random session id, never over a file. Remove it when you are done with it.`;
+const collected = (value, before) => [...before ?? [], value];
+/** `aletha correct session …`: registering it or asking for its help looks for no session. */
+function sessionCommand() {
+	return new Command("session").description("with your consent for this run, write one of your Claude Code, omp or Codex sessions of this work tree as the private, normalized session that correct transcript reads").requiredOption("--opt-in", "consent to read this one session, for this run only").addOption(new Option("--harness <name>", "the harness the session ran in; cursor says why it is not read").choices(SESSION_CHOICES).makeOptionMandatory()).requiredOption("--session <file or id>", "the session's id, or the path of its file", collected).option("--redact <regex>", "replace each match too; may be given more than once", collected).requiredOption("--out <name.json>", `the new file's basename in ${SESSION_FOLDER}/`).addHelpText("after", SESSION_HELP).allowUnknownOption().allowExcessArguments().action((options, command) => {
+		process.exitCode = runCorrectSession(options, command.args.length);
+	});
+}
 /**
 * `aletha correct transcript --opt-in --session <name.json>`: registering it or asking for its
 * help reads no policy, looks for no session and opens no connection.
@@ -43065,6 +44746,12 @@ function transcriptCommand() {
 function checkCommand$1() {
 	return new Command("check").description("validate the queue with the rules and messages of the gate check corrections: one `<file>:<line>: <problem>` line per problem and exit 1, or `corrections ok: <n> line(s)`; a missing queue is red; writes nothing").option("--file <path>", "queue file (default: .aletha/corrections.jsonl under the state root: the git repository root, or the local folder in local mode; outside a repository the working directory)").action((options) => {
 		process.exitCode = runCorrectCheck(options);
+	});
+}
+/** `aletha correct table --write|--check [--root <dir>] [--file <path>]`. */
+function tableCommand() {
+	return new Command("table").description("keep the enforcement table of AGENTS.md, the block between the lines <!-- aletha:rules --> and <!-- /aletha:rules -->: one row per queued class with a rule, a rule without an enforcer that exists marked **none** and queued once").option("--write", "bring the block and the queue up to date; nothing else of the file changes").option("--check", "write nothing; exit 1 when --write would change something").option("--root <dir>", "the folder holding AGENTS.md (default: the git repository root)").option("--file <path>", `${FILE_HELP}; with --root the one below that folder`).action((options) => {
+		process.exitCode = runCorrectTable(options);
 	});
 }
 /**
@@ -48083,7 +49770,7 @@ function rootProblem(root) {
 	return stat.isDirectory() ? null : "not a folder";
 }
 /** Writes each of `paths` below `target`: a reference's text, or the template file's bytes. */
-function writeFiles(target, template, { paths, references }) {
+function writeFiles$1(target, template, { paths, references }) {
 	for (const path of paths) {
 		mkdirSync(dirname(join(target, path)), { recursive: true });
 		writeFileSync(join(target, path), references.get(path) ?? readFileSync(join(template, path)));
@@ -48129,7 +49816,7 @@ function installSkill(root, name, options = {}) {
 		};
 	}
 	try {
-		writeFiles(target, source.template, source.skill);
+		writeFiles$1(target, source.template, source.skill);
 	} catch (error) {
 		rmSync(target, {
 			recursive: true,
@@ -49463,6 +51150,89 @@ function applyPlan(root, actions) {
 		failure: null
 	};
 }
+// packages/cli/src/init/setup/electron.ts
+/** Whether git ignores `path`: a build made it, and another clone lacks it. */
+function ignored(root, path) {
+	const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")));
+	return spawnSync("git", [
+		"check-ignore",
+		"-q",
+		"--",
+		path
+	], {
+		cwd: root,
+		env
+	}).status === 0;
+}
+/** What is at `path` below `root` itself; a link, which is not followed, and an ignored path are nothing. */
+function kindAt(root, path) {
+	if (path.split("/").includes("..") || path.includes("\0")) return null;
+	const stat = lstatSync(join(root, path), { throwIfNoEntry: false });
+	const kind = stat?.isFile() === true ? "file" : stat?.isDirectory() === true ? "folder" : null;
+	return kind !== null && ignored(root, path) ? null : kind;
+}
+/** Where the templates keep `paths`: electron-vite in the page's config, others in the one there is. */
+const TS_CONFIGS = [
+	"tsconfig.web.json",
+	"tsconfig.json",
+	"tsconfig.node.json"
+];
+const tsConfigWithPaths = (root) => TS_CONFIGS.find((path) => kindAt(root, path) === "file" && /"paths"\s*:/.test(readFileSync(join(root, path), "utf8"))) ?? null;
+/** npx and bunx fetch a package that is not installed; told not to, a missing one is red. */
+const NO_INSTALL = {
+	npx: "npx --no --",
+	bunx: "bunx --no-install"
+};
+function electronSetup(root, manifest, manager) {
+	const entry = typeof manifest === "object" && manifest !== null ? Reflect.get(manifest, "main") : void 0;
+	const { exec } = PACKAGE_MANAGERS[manager];
+	return {
+		exec: NO_INSTALL[exec] ?? exec,
+		tsConfig: tsConfigWithPaths(root),
+		sources: electronSources(typeof entry === "string" ? entry : null, (path) => kindAt(root, path))
+	};
+}
+/** The gate row and the config `init` plans for `electron`; neither without known sources. */
+function boundariesPlan(electron, cli) {
+	const sources = electron?.sources ?? null;
+	if (!electron || sources === null) return null;
+	const { exec, tsConfig } = electron;
+	return {
+		row: boundariesRow({
+			cli,
+			exec,
+			sources
+		}),
+		path: ELECTRON_BOUNDARIES_PATH,
+		text: electronBoundariesConfig(layoutOf(sources), tsConfig)
+	};
+}
+/** `dependency-cruiser` for an Electron repository whose gate has the row; nothing for any other. */
+function boundariesPackages(electron) {
+	return electron?.sources ? ["dependency-cruiser"] : [];
+}
+const PLACEHOLDERS = {
+	main: "<main folder>/",
+	preload: "<preload folder>/",
+	renderer: "<renderer folder>/",
+	targets: ["<source folder>"]
+};
+/** The next step of an Electron repository whose layout `init` cannot name; none for any other. */
+function unknownLayoutStep(electron, cli) {
+	if (electron?.sources !== null) return [];
+	const { exec, tsConfig } = electron;
+	const alias = tsConfig === null ? "" : ` --ts-config ${tsConfig}`;
+	const row = boundariesRow({
+		cli,
+		exec,
+		sources: PLACEHOLDERS
+	});
+	return [[
+		`Electron's process boundaries are not checked: init could not tell where the code of the main process, the preload script and the page is. Install dependency-cruiser as a dev dependency, write the rules for your three paths, then add the row below to the checks of .aletha/gate.json with your folders filled in:`,
+		`mkdir -p .aletha/ratchet && ${cli} gate boundaries --main '^<main folder>/' --preload '^<preload folder>/' --renderer '^<renderer folder>/'${alias} > ${ELECTRON_BOUNDARIES_PATH}`,
+		JSON.stringify(row)
+	]];
+}
 // packages/cli/src/init/setup/inputs.ts
 /** Runs git in `root` without inherited `GIT_*` variables; its trimmed stdout, null on failure. */
 function git$5(root, args) {
@@ -49550,12 +51320,14 @@ function cliRequired(version) {
 * `package.json`. The default there is the package manager's; on a root without one it is this
 * aletha's npm release `version`, and `cli` is undefined when `version` is no release.
 */
-function cliAndJavascript(option, { detection, packageJson: manifest }, version) {
+function cliAndJavascript(option, source, version) {
+	const { root, detection, packageJson: manifest } = source;
 	if (!detection.packageJson) return {
 		cli: option?.trim() ?? pinnedCli(version),
 		javascript: null
 	};
 	const manager = PACKAGE_MANAGERS[detection.packageManager.value];
+	const presets = presetsForStacks(detection.stacks.map(({ value }) => value));
 	return {
 		cli: option?.trim() ?? `${manager.exec} aletha`,
 		javascript: {
@@ -49566,7 +51338,8 @@ function cliAndJavascript(option, { detection, packageJson: manifest }, version)
 				run: manager.run
 			},
 			typescript: detection.typescript.value,
-			presets: presetsForStacks(detection.stacks.map(({ value }) => value))
+			presets,
+			electron: presets.includes("electron") ? electronSetup(root, manifest, detection.packageManager.value) : null
 		}
 	};
 }
@@ -49610,6 +51383,110 @@ function resolveInputs(options, source, version = package_default.version) {
 		detection
 	} };
 }
+// packages/cli/src/init/setup/rule-table.ts
+const AGENTS = "AGENTS.md";
+/** Whether the `AGENTS.md` that is there holds the block; null without a regular file. */
+function presentRuleTable(root) {
+	const entry = inspect(root, AGENTS);
+	return entry.kind === "file" ? hasRuleTable(entry.text) : null;
+}
+/** The checks of the gate config that is there; null without one the reader accepts. */
+function presentChecks(root) {
+	const entry = inspect(root, GATE_CONFIG_PATH);
+	if (entry.kind !== "file") return null;
+	try {
+		return parseGateConfig(JSON.parse(entry.text)).checks;
+	} catch (error) {
+		if (!(error instanceof SyntaxError || error instanceof GateConfigError)) throw error;
+		return null;
+	}
+}
+/**
+* The ids of `planned` that the gate config at `root` has when it is kept: a rule names no row
+* that is not there, and a row the repository added changes no text. All of them without one.
+*/
+function keptRows(root, planned) {
+	const present = presentChecks(root);
+	return present === null ? planned : planned.filter((id) => present.some((check) => check.id === id));
+}
+/** The rules Aletha's own rows and hooks enforce, in the order of the table. */
+const RULES = [
+	{
+		rule: "No file gets a new violation of a guardrail rule; `.aletha/baseline.json` only shrinks",
+		rows: ["ratchet-exec", "ratchet"]
+	},
+	{
+		rule: "Electron's main process, preload script and page import each other only as its process model allows",
+		rows: ["boundaries"]
+	},
+	{
+		rule: "Skills load in every harness",
+		rows: ["skills"]
+	},
+	{
+		rule: "Corrections are recorded with their source",
+		rows: ["corrections"]
+	},
+	{
+		rule: "Every rule names an enforcer that exists, or waits in the correction queue",
+		rows: ["rule-table"]
+	},
+	{
+		rule: "The feature map says what the code does, and changes with it",
+		rows: ["feature-map", "map-drift"]
+	},
+	{
+		rule: "A ticket branch comes with a proof captured on its code",
+		rows: ["evidence"]
+	}
+];
+/** The table's rows: the repository's own checks, Aletha's rules whose rows are there, the hook's. */
+function rulesOf(ids, stopHook) {
+	const known = new Set(RULES.flatMap(({ rows }) => rows));
+	return [
+		{
+			rule: "The repository's own checks pass",
+			tokens: ids.filter((id) => !known.has(id)).map((id) => `gate:${id}`)
+		},
+		...RULES.map(({ rule, rows }) => ({
+			rule,
+			tokens: rows.filter((id) => ids.includes(id)).map((id) => `gate:${id}`)
+		})),
+		{
+			rule: "A session on a ticket branch ends only on a green gate",
+			tokens: stopHook ? ["hook:stop"] : []
+		}
+	].filter(({ tokens }) => tokens.length > 0).map(({ rule, tokens }) => ({
+		rule,
+		class: null,
+		enforcers: tokens.map((token) => `\`${token}\``).join(" ")
+	}));
+}
+/** The block with one row per rule that a row of `ids` or the stop hook enforces. */
+function ruleTableBlock(ids, stopHook) {
+	const facts = {
+		gateIds: new Set(ids),
+		jobs: /* @__PURE__ */ new Set(),
+		hooks: new Set(stopHook ? ["stop"] : []),
+		isFile: () => false
+	};
+	return [
+		RULES_START,
+		"",
+		...renderRules(rulesOf(ids, stopHook), facts),
+		"",
+		RULES_END
+	];
+}
+/**
+* The next step of a repository whose `AGENTS.md` has the block while the gate config it keeps
+* lacks the row; none otherwise.
+*/
+function ruleTableStep(root, cli) {
+	const has = presentChecks(root)?.some((check) => "use" in check && check.use === "aletha/rule-table");
+	if (presentRuleTable(root) !== true || has !== false) return [];
+	return [[`${AGENTS} holds the enforcement table, but no check of ${GATE_CONFIG_PATH} keeps it current. init keeps your file; add this row to its checks:`, JSON.stringify(ruleTableRow(cli))]];
+}
 // packages/cli/src/init/setup/agents-text.ts
 /** The id of the ratchet step that runs Aletha's own rules (`aletha rules`); the text names its tool `aletha`. */
 const OWN_RULES_ID = "aletha-rules";
@@ -49646,9 +51523,15 @@ function admissionText(eslint, presets, steps) {
 * the ratchet's SARIF steps `steps` (`ratchetSteps`), whose configs are those of `presets`.
 */
 function agentsTextInput(input) {
-	const { cli, javascript, presets, steps } = input;
-	if (javascript === null && steps.length === 0) return {
+	const { cli, javascript, presets, steps, rows, hasTable } = input;
+	const common = {
 		cli,
+		rows,
+		hasTable,
+		stopHook: input.harnesses.length > 0
+	};
+	if (javascript === null && steps.length === 0) return {
+		...common,
 		ratchet: null
 	};
 	const { update, admit } = ratchetCommands({
@@ -49657,7 +51540,7 @@ function agentsTextInput(input) {
 		sarifSteps: steps
 	});
 	return {
-		cli,
+		...common,
 		ratchet: {
 			update,
 			admit,
@@ -49666,13 +51549,13 @@ function agentsTextInput(input) {
 	};
 }
 /**
-* The rules that the baseline only shrinks and that a new rule's counts are admitted only in a
-* change to the paths the `ratchet` row names, for a repository with the ratchet.
+* How to lower the baseline, and that a new rule's counts are admitted only in a change to the
+* paths the `ratchet` row names, for a repository with the ratchet.
 */
-function baselineRule(ratchet) {
+function baselineSteps(ratchet) {
 	if (ratchet === null) return [];
 	return [
-		"- The baseline `.aletha/baseline.json` only shrinks. After a violation was removed, lower it:",
+		"- After a violation was removed, lower the baseline `.aletha/baseline.json`:",
 		`  \`${ratchet.update}\``,
 		`- After upgrading ${ratchet.upgraded}${ratchet.configs === "" ? "" : ` or turning a rule on in ${ratchet.configs}`},`,
 		"  admit the new rule's existing violations and commit the baseline in the same change:",
@@ -49680,12 +51563,28 @@ function baselineRule(ratchet) {
 		...ratchet.accepted
 	];
 }
+/** The section with the enforcement table; none for a file that has it. */
+function rulesSection({ cli, rows, stopHook, hasTable }) {
+	if (hasTable) return [];
+	return [
+		"## Rules",
+		"",
+		"A rule nobody enforces is a wish. This table names the enforcer of each one;",
+		`\`${cli} correct table --write\` keeps it, adds a row for each class of the correction queue that`,
+		"has a check, and marks a rule without one `**none**`. Rows you add stay.",
+		"",
+		...ruleTableBlock(rows, stopHook),
+		""
+	];
+}
 /**
 * What an agent in a repository set up by `init` has to know, as Markdown without a title: the
-* gate, the stop hook, how work is proven, and the rules no check can explain by itself.
+* gate, the stop hook, how work is proven, the rules with what enforces each, and how to keep
+* them.
 * `init` writes it as `AGENTS.md` under a title, or prints it for an `AGENTS.md` that exists.
 */
-function agentsSection({ cli, ratchet }) {
+function agentsSection(input) {
+	const { cli, ratchet } = input;
 	return [
 		"## The gate",
 		"",
@@ -49701,11 +51600,12 @@ function agentsSection({ cli, ratchet }) {
 		"  No `verify-<app>` skill yet: run the `create-verification-skill` skill, which writes it.",
 		`- Capture a proof for each claim: \`${cli} evidence run <id> "<claim>" -- <command>\`.`,
 		"",
-		"## Rules",
+		...rulesSection(input),
+		"## Working with the rules",
 		"",
 		"- The paths under `protectedPaths` in `.aletha/policy.json` (hooks, CI, lint and compiler config,",
 		"  manifests, this file) change only when the task is about them.",
-		...baselineRule(ratchet),
+		...baselineSteps(ratchet),
 		"- A human corrected you, or the same mistake happened twice: record it with",
 		`  \`${cli} correct add --class <class> --source <url> --note <sentence>\`. The \`correct\` skill`,
 		"  says how, and how a class with two entries becomes a check."
@@ -49779,7 +51679,7 @@ function ratchetSteps(inputs) {
 * root with `package.json` the script rows and ESLint. A tool whose lockfile has a rival gets no
 * row nor preset: which one stays is a next step (`rivalsStep`).
 */
-function gateInput(inputs) {
+function gateInput(inputs, ruleTable) {
 	const { cli, javascript, detection, rootEntries } = inputs;
 	const buildChecks = [...detection.buildTools.flatMap(({ check, rival }) => rival ? [] : [check]), ...configRowChecks(detection.buildTools, rootEntries)];
 	const sarifSteps = ratchetSteps(inputs);
@@ -49787,9 +51687,11 @@ function gateInput(inputs) {
 		cli,
 		typescript: false,
 		buildChecks,
-		sarifSteps
+		sarifSteps,
+		ruleTable
 	};
 	const { scripts, eslint, typescript, presets } = javascript;
+	const boundaries = boundariesPlan(javascript.electron, cli);
 	return {
 		cli,
 		scripts,
@@ -49797,18 +51699,22 @@ function gateInput(inputs) {
 		typescript,
 		presets,
 		buildChecks,
-		sarifSteps
+		sarifSteps,
+		ruleTable,
+		...boundaries === null ? {} : { boundaries: boundaries.row }
 	};
 }
-function gateConfigRendering(inputs) {
+/** The first gate config; `ruleTable`: `AGENTS.md` holds the enforcement table after the run. */
+function gateConfigRendering(inputs, ruleTable) {
 	return {
 		path: GATE_CONFIG_PATH,
-		render: () => json$2(initialGateConfig(gateInput(inputs)))
+		render: () => json$2(initialGateConfig(gateInput(inputs, ruleTable)))
 	};
 }
 /**
-* The ratchet's linter configs: the ESLint config on a root with `package.json`, then the configs
-* of each lint preset (`lintPresets`), each path once.
+* The configs of the static guardrails: the ESLint config on a root with `package.json`, the
+* configs of each lint preset (`lintPresets`), each path once, and the process boundaries of an
+* Electron repository.
 */
 function ratchetRendering(inputs) {
 	const { javascript } = inputs;
@@ -49823,10 +51729,18 @@ function ratchetRendering(inputs) {
 		typescript: javascript.typescript,
 		plugin: PLUGIN
 	});
-	return [{
-		path: RATCHET_ESLINT_CONFIG_PATH,
-		render
-	}, ...presets];
+	const boundaries = boundariesPlan(javascript.electron, inputs.cli);
+	return [
+		{
+			path: RATCHET_ESLINT_CONFIG_PATH,
+			render
+		},
+		...presets,
+		...boundaries === null ? [] : [{
+			path: boundaries.path,
+			render: () => boundaries.text
+		}]
+	];
 }
 /**
 * The workflow only for a repository on GitHub Actions; any other gets it from `gate workflow`.
@@ -49883,15 +51797,30 @@ function pullRequestRendering(root, { cli, detection }) {
 		render: () => renderPullRequestTemplate({ cli })
 	}];
 }
-function agentsRendering(inputs) {
-	const text = {
+/**
+* What the `AGENTS.md` text is made from; its rules name the planned gate rows, of which a gate
+* config the repository keeps may lack some (`keptRows`).
+*/
+function agentsText(root, inputs, { ruleTable, keepsGate }) {
+	const planned = initialGateConfig(gateInput(inputs, ruleTable)).checks.map(({ id }) => id);
+	const rows = keepsGate ? keptRows(root, planned) : planned;
+	const [presets, steps] = [lintPresets(inputs), ratchetSteps(inputs)];
+	return agentsTextInput({
 		...inputs,
-		presets: lintPresets(inputs),
-		steps: ratchetSteps(inputs)
+		presets,
+		steps,
+		rows,
+		hasTable: false
+	});
+}
+function agentsRendering(root, inputs, keepsGate) {
+	const plan = {
+		ruleTable: true,
+		keepsGate
 	};
 	return {
 		path: AGENTS_PATH,
-		render: () => agentsMd(agentsTextInput(text))
+		render: () => agentsMd(agentsText(root, inputs, plan))
 	};
 }
 /**
@@ -50126,7 +52055,7 @@ function policyProblems(root, inputs) {
 function planGateConfig(root, inputs) {
 	const fix = "correct the file or move it away, then run again";
 	return planFile(root, {
-		...gateConfigRendering(inputs),
+		...gateConfigRendering(inputs, presentRuleTable(root) ?? inspect(root, "AGENTS.md").kind === "absent"),
 		refusals: (text) => readerRefusals(text, parseGateConfig, fix)
 	});
 }
@@ -50211,7 +52140,7 @@ function planAgents(root, inputs) {
 		},
 		note: "agents-kept"
 	};
-	return planFile(root, agentsRendering(inputs));
+	return planFile(root, agentsRendering(root, inputs, true));
 }
 /**
 * The pull-request template only for a repository without one in any place GitHub reads. One that
@@ -50245,6 +52174,7 @@ const TEMPLATED = /* @__PURE__ */ new Set([
 	GATE_CONFIG_PATH,
 	RATCHET_ESLINT_CONFIG_PATH,
 	...LINT_CONFIG_PATHS,
+	ELECTRON_BOUNDARIES_PATH,
 	WORKFLOW_PATH,
 	PR_TEMPLATE_PATH,
 	AGENTS_PATH
@@ -50953,7 +52883,7 @@ function linterInstalls({ root, inputs }, steps, update) {
 	if (javascript === null) return linters;
 	const packages = [...cliInstall(root, inputs), "eslint"];
 	if (!update) packages.push(PINNED_PLUGIN);
-	packages.push(...ratchetDependencies(javascript));
+	packages.push(...ratchetDependencies(javascript), ...boundariesPackages(javascript.electron));
 	const kind = packages.length === 1 ? "a dev dependency" : "dev dependencies";
 	return [`${packages.join(", ")} as ${kind}`, ...linters];
 }
@@ -51028,16 +52958,23 @@ function rivalsStep({ inputs }) {
 }
 function noteSteps({ root, inputs, notes }) {
 	const steps = [];
-	if (notes.includes("agents-kept")) steps.push([
-		`${AGENTS_PATH} is yours and was not touched. Add this to it:`,
-		"",
-		...agentsSection(agentsTextInput({
-			...inputs,
-			presets: lintPresets(inputs),
-			steps: ratchetSteps(inputs)
-		})),
-		""
-	]);
+	if (notes.includes("agents-kept")) {
+		const hasTable = presentRuleTable(root) === true;
+		const text = agentsText(root, inputs, {
+			ruleTable: hasTable,
+			keepsGate: true
+		});
+		const update = `Then \`${inputs.cli} update\` adds the gate row that keeps the table between its two markers current.`;
+		steps.push([
+			`${AGENTS_PATH} is yours and was not touched. Add this to it:`,
+			"",
+			...agentsSection({
+				...text,
+				hasTable
+			}),
+			...hasTable ? [] : ["", update]
+		]);
+	}
 	if (notes.includes("claude-skills-kept")) steps.push([`${CLAUDE_SKILLS_PATH} is a folder of your own and was not touched; Claude Code reads skills only from it. Link each skill under ${SKILLS} there, starting with:`, ...TRACKED_SKILLS.map((name) => `ln -s ../../${skillPath(name)} ${CLAUDE_SKILLS_PATH}/${name}`)]);
 	if (notes.includes("pr-template-kept")) steps.push([`${ownPullRequestTemplate(root) ?? "The pull-request template"} is yours and was not touched. Have it ask for the proofs, the output of:`, `${inputs.cli} evidence summary`]);
 	return steps;
@@ -51049,7 +52986,8 @@ function commitStep({ actions }) {
 }
 /** The gate step; `ratchet` is red too where init planned it: with `package.json` or a build tool. */
 function gateStep({ inputs }) {
-	return [`Run the gate. ${inputs.javascript === null && ratchetSteps(inputs).length === 0 ? "Until the verify skill exists, feature-map and map-drift are red" : "Until the baseline and the verify skill exist, ratchet, feature-map and map-drift are red"}, each with its fix:`, `${inputs.cli} gate run`];
+	const red = inputs.javascript === null && ratchetSteps(inputs).length === 0 ? "Until the verify skill exists, feature-map and map-drift are red" : "Until the baseline and the verify skill exist, ratchet, feature-map and map-drift are red";
+	return [`Run the gate. ${inputs.javascript?.electron?.sources ? "Until dependency-cruiser is installed, boundaries is red. " : ""}${red}, each with its fix:`, `${inputs.cli} gate run`];
 }
 /**
 * One line per wired harness, after the paths: which hooks its file holds. On a root without
@@ -51069,10 +53007,12 @@ function hookLines(inputs) {
 function nextSteps(input) {
 	return [
 		...baselineStep(input),
+		...unknownLayoutStep(input.inputs.javascript?.electron, input.inputs.cli),
 		verifyStep(input),
 		...harnessStep(input),
 		workflowStep(input),
 		...groupSteps(input),
+		...ruleTableStep(input.root, input.inputs.cli),
 		...metricsStep(input),
 		...rivalsStep(input),
 		...noteSteps(input),
@@ -51174,6 +53114,14 @@ function missingGroupLines(plan) {
 	return missingGroups(plan.root).map(({ group, fix }) => `missing: ${GATE_CONFIG_PATH}: no check is in the group ${group}, so ${gateGroupName(group)} fails on every pull request: under checks ${fix}`);
 }
 /**
+* The row to add when `AGENTS.md` holds the enforcement table and the kept gate config has no check
+* that keeps it current. No path is behind for it: the row is the repository's to add.
+*/
+function missingTableRowLines(plan) {
+	if (!keepsGateConfig(plan)) return [];
+	return ruleTableStep(plan.root, plan.inputs.cli).map(([, row = ""]) => `missing: ${GATE_CONFIG_PATH}: AGENTS.md holds the enforcement table, but no check keeps it current: under checks add ${row}`);
+}
+/**
 * For a repository without a manifest (set up by 0.1.0, which wrote none): the changed files may
 * be Aletha's own older text or somebody's work, and nothing tells them apart. So the lines say how
 * to take today's text for all of them.
@@ -51186,6 +53134,8 @@ function unrecordedLines({ installed, inputs, states }) {
 	return [`unrecorded: ${[...new Set(paths)].join(", ")}: no .aletha/installed.json says whether these are what an older aletha wrote or your own edits, so they stay as they are`, `unrecorded: to take today's text, move them out of the repository, run ${inputs.cli} init --cli ${quote(inputs.cli)}${repo}, and put your own edits back by hand`];
 }
 // packages/cli/src/init/update/states.ts
+/** The states of a path `update` writes. */
+const WRITTEN = ["will be created", "will be replaced"];
 /** The regular file's bytes, opened without following a link put there since it was looked at. */
 function readBytes(file) {
 	const fd = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW);
@@ -51326,19 +53276,28 @@ function hookState(root, wiring) {
 	}
 }
 /**
+* Whether `AGENTS.md` holds the enforcement table after the run: it does already, or `update`
+* writes the file, which nobody changed since Aletha wrote it.
+*/
+function willHoldRuleTable(root, manifest) {
+	if (presentRuleTable(root) === true) return true;
+	const state = templatedState(root, AGENTS_PATH, "", manifest);
+	return "state" in state && WRITTEN.includes(state.state);
+}
+/**
 * Every path `init` writes from a template, in `init`'s report order, with its state; or the
 * lines that refuse the run. Reads the paths and writes nothing.
 */
 function pathStates(root, inputs, manifest) {
 	const { harnesses, cli } = inputs;
 	const editRows = hasEditRows(inputs);
+	const gateConfig = renderedState(root, gateConfigRendering(inputs, willHoldRuleTable(root, manifest)), manifest);
+	const keepsGate = !("state" in gateConfig && WRITTEN.includes(gateConfig.state));
 	const renderings = [
-		policyRendering(inputs),
-		gateConfigRendering(inputs),
 		...ratchetRendering(inputs),
 		...workflowRendering(inputs),
 		...pullRequestRendering(root, inputs),
-		agentsRendering(inputs)
+		agentsRendering(root, inputs, keepsGate)
 	];
 	const checked = [
 		...TRACKED_SKILLS.filter((name) => !ownSkill(root, name, manifest)).flatMap((name) => skillStates(root, name, manifest)),
@@ -51347,6 +53306,8 @@ function pathStates(root, inputs, manifest) {
 			cli,
 			editRows
 		})),
+		renderedState(root, policyRendering(inputs), manifest),
+		gateConfig,
 		...renderings.map((rendering) => renderedState(root, rendering, manifest))
 	];
 	const problems = checked.flatMap((item) => "problems" in item ? item.problems : []);
@@ -51668,7 +53629,7 @@ function writeUpdate(plan) {
 	if ("failure" in result) return stopped(out, result.failure, written.length, total);
 	if (result.change !== "kept") written.push(INSTALLED_PATH);
 	out.push(`${result.change}: ${INSTALLED_PATH}`);
-	out.push(...unrecordedLines(plan), ...missingGroupLines(plan));
+	out.push(...unrecordedLines(plan), ...missingGroupLines(plan), ...missingTableRowLines(plan));
 	out.push(...protectedLine(root, written), ...closingLines(states, written));
 	return {
 		code: 0,
@@ -51698,6 +53659,7 @@ function report(plan) {
 			...verifyLines,
 			...unrecordedLines(plan),
 			...missing,
+			...missingTableRowLines(plan),
 			`update: ${counts.join(", ")}`,
 			last
 		],
@@ -51849,7 +53811,7 @@ function driftMaps(base) {
 	}
 }
 // packages/cli/src/map/stale.ts
-const COMMAND = "map stale";
+const COMMAND$1 = "map stale";
 /** The output formats of `aletha map stale`. */
 const STALE_FORMATS = ["text", "json"];
 /** The start of a glob before its first special character, when that start is a plain path. */
@@ -51884,7 +53846,7 @@ function mapsOf(files, texts) {
 	if (problems.length === 0) return maps;
 	throw new MetricsFailure([
 		...problems,
-		`${COMMAND}: ${String(files.length - maps.length)} invalid map(s); nothing judged`,
+		`${COMMAND$1}: ${String(files.length - maps.length)} invalid map(s); nothing judged`,
 		"fix: correct what `aletha map lint` reports"
 	]);
 }
@@ -51900,7 +53862,7 @@ function lastVerified(maps, commits, cwd) {
 }
 /** The feature maps of the tree of `ref` in the repository at `cwd`, judged on its history. */
 function readStaleMaps(ref, cwd) {
-	const sha = resolveRef(COMMAND, ref, cwd);
+	const sha = resolveRef(COMMAND$1, ref, cwd);
 	const files = readTreeFiles(sha, cwd);
 	const paths = files.map(({ path }) => path);
 	const mapFiles = paths.filter(isFeatureMapPath);
@@ -51922,7 +53884,7 @@ function readStaleMaps(ref, cwd) {
 */
 function runMapStale({ ref, root = ".", format }) {
 	try {
-		if (statSync(root, { throwIfNoEntry: false })?.isDirectory() !== true) throw new MetricsFailure([`${COMMAND}: --root ${root} is not a directory`]);
+		if (statSync(root, { throwIfNoEntry: false })?.isDirectory() !== true) throw new MetricsFailure([`${COMMAND$1}: --root ${root} is not a directory`]);
 		const maps = readStaleMaps(ref, root);
 		process.stdout.write(format === "json" ? staleMapsJson(maps) : staleMapsText(maps));
 		return 0;
@@ -52518,6 +54480,517 @@ function compareWithBase(baselinePath, branch, { ref, commit, read }, admission)
 		failed: true,
 		lines: dropped
 	} : judgeBase(branch, base, admission, where);
+}
+// packages/cli/src/rules/suppressions.ts
+/**
+* The file extensions ast-grep 0.51.3 parses as each language of `rules/<language>/`; a test holds
+* every rules folder to an entry here.
+*/
+const LANGUAGE_EXTENSIONS = {
+	go: [".go"],
+	java: [".java"],
+	php: [".php"],
+	python: [
+		".py",
+		".py3",
+		".pyi",
+		".bzl"
+	],
+	rust: [".rs"]
+};
+/** The text that makes ast-grep drop a finding on its line or the next; no flag turns that off. */
+const SUPPRESSION = /ast-grep-ignore/g;
+/** The rule id a suppression is counted under; with ast-grep's tool name it reads `ast-grep/suppression`. */
+const SUPPRESSION_RULE = "suppression";
+/** The message of every suppression finding, per `packages/core/src/message-contract.ts`. */
+const SUPPRESSION_MESSAGE = "`ast-grep-ignore` hides findings from the ratchet. Fix: remove the suppression and fix the finding";
+/**
+* The `--globs` arguments that keep ast-grep out of environments, caches and dependency folders
+* at any depth and out of build output at the root, as the ruff preset is, and out of `generated`.
+*/
+function excludedGlobs(generated) {
+	return [
+		...ANY_DEPTH_FOLDERS.map((folder) => `!${folder}`),
+		...ROOT_ONLY_FOLDERS.map((folder) => `!/${folder}`),
+		...generated.map((glob) => `!${glob}`)
+	].flatMap((glob) => ["--globs", glob]);
+}
+/**
+* The files below `root` that ast-grep scans with `excludedGlobs([])` and every ignore file off,
+* hidden ones included, as POSIX paths relative to it: those ending in one of `extensions`, outside
+* the excluded folders, symlinks not followed.
+*/
+function sourceFiles(root, extensions) {
+	const files = [];
+	const folders = [""];
+	for (let folder = folders.pop(); folder !== void 0; folder = folders.pop()) for (const entry of readdirSync(join(root, folder), { withFileTypes: true })) {
+		const path = folder === "" ? entry.name : `${folder}/${entry.name}`;
+		const skipped = ANY_DEPTH_FOLDERS.includes(entry.name) || folder === "" && ROOT_ONLY_FOLDERS.includes(entry.name);
+		if (entry.isDirectory() && !skipped) folders.push(path);
+		if (entry.isFile() && extensions.some((extension) => entry.name.endsWith(extension))) files.push(path);
+	}
+	return files.sort();
+}
+/** One SARIF result per `ast-grep-ignore` in `text`, at its line and column. */
+function suppressionsIn(uri, text) {
+	return text.split("\n").flatMap((line, index) => [...line.matchAll(SUPPRESSION)].map((match) => ({
+		ruleId: SUPPRESSION_RULE,
+		level: "warning",
+		message: { text: SUPPRESSION_MESSAGE },
+		locations: [{ physicalLocation: {
+			artifactLocation: { uri },
+			region: {
+				startLine: index + 1,
+				startColumn: match.index + 1
+			}
+		} }]
+	})));
+}
+/**
+* A SARIF run of every `ast-grep-ignore` in the files of the languages in `languages` below `root`,
+* one result each, or null when there is none. ast-grep obeys the comment with no switch to turn
+* it off, so the ratchet counts each one instead: adding one is a new finding. A string holding the
+* text counts too. Files `skip` names are not read.
+*/
+function suppressionRun(root, languages, skip) {
+	const results = sourceFiles(root, languages.flatMap((language) => LANGUAGE_EXTENSIONS[language] ?? [])).filter((path) => !skip(path)).flatMap((path) => suppressionsIn(path, readFileSync(join(root, path), "utf8")));
+	return results.length === 0 ? null : {
+		tool: { driver: { name: "ast-grep" } },
+		results
+	};
+}
+// packages/cli/src/rules/run.ts
+/** The `@ast-grep/cli` release the rules are written and tested against; the workspace pins the same. */
+const AST_GREP_VERSION = "0.51.3";
+/**
+* Aletha's own rules, a folder of data next to this module: `packages/cli/src/rules/ast-grep/` in
+* the sources, `ast-grep/` next to `aletha.mjs` in the npm package. The bundle under
+* `tools/vendor/` does not carry it.
+*/
+const RULES_DIR = join(import.meta.dirname, "ast-grep");
+/** The rules' root config, in `RULES_DIR`. */
+const CONFIG = "sgconfig.yml";
+/**
+* Every ignore file off and hidden folders scanned, as the ruff preset's `respect-gitignore =
+* false`: no `.gitignore`, `.ignore` or `.git/info/exclude` line, which no policy protects, and no
+* global or parent ignore file hides a file from the rules.
+*/
+const NO_IGNORE = [
+	"vcs",
+	"dot",
+	"exclude",
+	"global",
+	"parent",
+	"hidden"
+].flatMap((kind) => ["--no-ignore", kind]);
+/**
+* The `npx` installed with the running Node, next to it. Under `npm run` (or any `PATH` with
+* `<repo>/node_modules/.bin` first) a lookup on `PATH` would run a repository's `npx` or `node`.
+* One line naming the program, so `pnpm promote`'s bundle guard admits this one use of `execPath`
+* (`ADMITTED_CODE` in `tools/promote-code.mjs`).
+*/
+const NPX = join(dirname(process.execPath), "npx");
+/**
+* How ast-grep is run over the working directory with the rules in `rulesDir`. The config is
+* passed by its absolute path, so a `sgconfig.yml` of the scanned repository is never read. An
+* `astGrep` path is made absolute against the working directory, so `--root` cannot turn it into a
+* file of the scanned repository. Without one the `npx` next to the running Node runs the pinned
+* release with `--prefix` at the rules folder: npx then neither runs an `@ast-grep/cli` from the
+* repository's `node_modules` nor reads its `.npmrc`. `generated` globs are skipped too.
+*/
+function astGrepInvocation(rulesDir, astGrep, generated) {
+	const config = join(rulesDir, CONFIG);
+	const excluded = excludedGlobs(generated);
+	const scan = [
+		"scan",
+		"-c",
+		config,
+		"--format",
+		"sarif",
+		...NO_IGNORE,
+		...excluded,
+		"."
+	];
+	if (astGrep !== void 0) return {
+		file: resolve(astGrep),
+		args: scan
+	};
+	return {
+		file: NPX,
+		args: [
+			"--yes",
+			"--prefix",
+			rulesDir,
+			`--package=@ast-grep/cli@${AST_GREP_VERSION}`,
+			"ast-grep",
+			...scan
+		]
+	};
+}
+/**
+* The child's environment: this one without npm's `npm_config_*` settings, in any case (npm and
+* pnpm pass the repository's to a script they run), and with the running Node's folder first on
+* `PATH`, so the `#!/usr/bin/env node` of `npx` and of ast-grep's launcher finds that Node. No
+* empty `PATH` entry is added: one would stand for the working directory, the scanned root.
+*/
+function childEnv$1() {
+	const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^npm_config_/i.test(name)));
+	const path = env.PATH ?? "";
+	const folder = dirname(NPX);
+	return {
+		...env,
+		PATH: path === "" ? folder : `${folder}${delimiter}${path}`
+	};
+}
+/** The text `error` stands for. */
+function reasonOf$1(error) {
+	return error instanceof Error ? error.message : String(error);
+}
+/** Runs `invocation` in `root` and returns its stdout, or why it gave none to read. */
+function scan(invocation, root) {
+	const run = spawnSync(invocation.file, invocation.args, {
+		cwd: root,
+		encoding: "utf8",
+		env: childEnv$1(),
+		maxBuffer: Infinity,
+		stdio: [
+			"ignore",
+			"pipe",
+			"pipe"
+		]
+	});
+	if (run.error !== void 0) {
+		const line = `rules: cannot run ${invocation.file}: ${run.error.message}`;
+		const missing = "code" in run.error && run.error.code === "ENOENT";
+		if (invocation.file !== NPX || !missing) return {
+			ok: false,
+			lines: [line]
+		};
+		return {
+			ok: false,
+			lines: [`${line}. ${`Fix: install npm next to the Node in ${dirname(NPX)}, or pass --ast-grep <path> to an ast-grep executable`}`]
+		};
+	}
+	if (run.status !== 0) {
+		const code = run.status === null ? String(run.signal) : String(run.status);
+		const stderr = run.stderr.trimEnd();
+		return {
+			ok: false,
+			lines: [`rules: ast-grep exited ${code}`, ...stderr ? [stderr] : []]
+		};
+	}
+	return {
+		ok: true,
+		value: run.stdout
+	};
+}
+/** A log `aletha rules` refuses, with the lines that say why. */
+function refused(issues) {
+	return {
+		ok: false,
+		lines: ["rules: ast-grep wrote no SARIF the ratchet reads:", ...issues.map((line) => `  ${line}`)]
+	};
+}
+/**
+* What Symfony writes into an app: the compiled container and templates below `var/`, and
+* `config/reference.php`, on the first request in debug mode.
+*/
+const SYMFONY = {
+	globs: ["/var/**/*.php", "/config/reference.php"],
+	skip: (path) => path.startsWith("var/") && path.endsWith(".php") || path === "config/reference.php"
+};
+/** The value of `key` in `value`, or undefined when it is no object that has it. */
+function member(value, key) {
+	if (typeof value !== "object" || value === null) return void 0;
+	return Object.entries(value).find(([name]) => name === key)?.[1];
+}
+/**
+* Whether `root` is a Symfony app: its `composer.json` requires `symfony/framework-bundle`, as
+* every one's does. Without a manifest Composer can read, it is none.
+*/
+function isSymfonyApp(root) {
+	const path = join(root, "composer.json");
+	if (!existsSync(path)) return false;
+	try {
+		return member(member(JSON.parse(readFileSync(path, "utf8")), "require"), "symfony/framework-bundle") !== void 0;
+	} catch (error) {
+		if (error instanceof SyntaxError) return false;
+		throw error;
+	}
+}
+/** The languages of the rules in `rulesDir`: the folders of `rules/`. */
+function languagesOf(rulesDir) {
+	return readdirSync(join(rulesDir, "rules"), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name);
+}
+/**
+* ast-grep's `stdout` with a run of every suppression comment under `root` added, as the ratchet
+* reads it, or the reader's lines. Files `skip` names are left out.
+*/
+function read$2(stdout, { root, rulesDir, skip }) {
+	let log;
+	try {
+		log = JSON.parse(stdout);
+	} catch (error) {
+		return refused([`stdout is no JSON: ${reasonOf$1(error).replace(/\s+/g, " ")}`]);
+	}
+	const suppressions = suppressionRun(root, languagesOf(rulesDir), skip);
+	const runs = typeof log === "object" && log !== null && "runs" in log ? log.runs : void 0;
+	if (suppressions !== null && Array.isArray(runs)) runs.push(suppressions);
+	try {
+		return {
+			ok: true,
+			value: {
+				text: `${JSON.stringify(log, null, 2)}\n`,
+				read: parseSarifResults(log)
+			}
+		};
+	} catch (error) {
+		if (error instanceof RatchetInputError) return refused(error.issues);
+		throw error;
+	}
+}
+/** Checks the rules and the root, runs ast-grep and reads its log; nothing is written before. */
+function scanned(options, rulesDir) {
+	if (statSync(join(rulesDir, CONFIG), { throwIfNoEntry: false })?.isFile() !== true) return {
+		ok: false,
+		lines: [`rules: no rules at ${rulesDir}: this build of aletha does not carry them; run aletha from its sources or its npm package`]
+	};
+	const root = options.root ?? ".";
+	if (statSync(root, { throwIfNoEntry: false })?.isDirectory() !== true) return {
+		ok: false,
+		lines: [`rules: --root ${root}: no such folder`]
+	};
+	try {
+		const generated = isSymfonyApp(root) ? SYMFONY : {
+			globs: [],
+			skip: () => false
+		};
+		const stdout = scan(astGrepInvocation(rulesDir, options.astGrep, generated.globs), root);
+		return stdout.ok ? read$2(stdout.value, {
+			root,
+			rulesDir,
+			skip: generated.skip
+		}) : stdout;
+	} catch (error) {
+		return {
+			ok: false,
+			lines: [`rules: cannot read the files under ${root}: ${reasonOf$1(error)}`]
+		};
+	}
+}
+/**
+* `aletha rules --out <file>`: runs Aletha's rules in `rulesDir` over the root with ast-grep and
+* writes its SARIF log to `out` once the ratchet's reader accepts it. Returns the exit code.
+*/
+function runRules(options, rulesDir) {
+	const result = scanned(options, rulesDir);
+	if (!result.ok) {
+		for (const line of result.lines) console.error(line);
+		return 1;
+	}
+	try {
+		mkdirSync(dirname(options.out), { recursive: true });
+		writeFileSync(options.out, result.value.text);
+	} catch (error) {
+		console.error(`rules: cannot write ${options.out}: ${reasonOf$1(error)}`);
+		return 1;
+	}
+	const findings = result.value.read.reduce((sum, file) => sum + file.messages.length, 0);
+	const files = String(result.value.read.length);
+	console.log(`rules: ${String(findings)} finding(s) in ${files} file(s): ${options.out}`);
+	return 0;
+}
+// packages/cli/src/rules/fixes.ts
+/** What ast-grep's SARIF log names itself, which starts each of its rule ids in a baseline. */
+const TOOL = "ast-grep";
+/** A rule document's id, and its message as the folded block every rule file writes it in. */
+const RULE = /^id: (\S+)$[^]*?^message: >-\n((?: {2}.*\n)+)/m;
+/**
+* The fix text of each of Aletha's own rules, by its rule id in the baseline
+* (`ast-grep/go/no-comments`), read from the rule files; empty where the CLI carries none (the
+* bundle under `tools/vendor/`).
+*/
+function ownRuleFixes(rulesDir = RULES_DIR) {
+	const folder = join(rulesDir, "rules");
+	if (!existsSync(folder)) return /* @__PURE__ */ new Map();
+	const documents = readdirSync(folder, {
+		recursive: true,
+		encoding: "utf8"
+	}).filter((path) => path.endsWith(".yml")).sort().flatMap((path) => readFileSync(join(folder, path), "utf8").split(/^---$/m));
+	return new Map(documents.flatMap((text) => {
+		const [, id, message = ""] = RULE.exec(text) ?? [];
+		const fix = message.replace(/\s+/g, " ").trim().split(". Fix: ")[1];
+		return id === void 0 || fix === void 0 ? [] : [[`${TOOL}/${id}`, fix]];
+	}));
+}
+// packages/cli/src/rules/index.ts
+/**
+* `aletha rules --out <file> [--root <dir>] [--ast-grep <path>]`: Aletha's own rules for languages
+* other than JavaScript, run with ast-grep; the log is what `aletha ratchet --sarif` judges.
+* `rulesDir` is where the rules are read from.
+*/
+function rulesCommand(rulesDir = RULES_DIR) {
+	return new Command("rules").description("run Aletha's rules for languages other than JavaScript with ast-grep and write its SARIF log for aletha ratchet --sarif").requiredOption("--out <file>", "where the SARIF log is written; its folder is created").option("--root <dir>", "the folder scanned, and the folder the log's paths are relative to (default: the working directory)").option("--ast-grep <path>", `the ast-grep executable to run (default: @ast-grep/cli@${AST_GREP_VERSION} through the npx next to the running Node)`).action((options) => {
+		process.exitCode = runRules(options, rulesDir);
+	});
+}
+// packages/cli/src/ratchet/packets.ts
+const COMMAND = "ratchet packets";
+const FORMATS = [
+	"text",
+	"json",
+	"tasks"
+];
+const sha256$1 = (text) => createHash("sha256").update(text).digest("hex");
+function positive(value) {
+	if (/^[1-9]\d{0,8}$/.test(value)) return Number(value);
+	throw new InvalidArgumentError("a whole number, at least 1");
+}
+function readBaseline$1() {
+	let text;
+	try {
+		text = readFileSync(DEFAULT_BASELINE_PATH, "utf8");
+	} catch (error) {
+		throw new RatchetFailure([`${COMMAND}: cannot read ${DEFAULT_BASELINE_PATH}: ${errorText(error)}`, "fix: run it in the repository's root; the `ratchet` row of the gate names the command that creates the first baseline"]);
+	}
+	return parseBaselineText(text, `${COMMAND}: ${DEFAULT_BASELINE_PATH} is invalid`);
+}
+/** The changes per file of the last 30 days up to `HEAD`; null, with the reason noted, without a history. */
+function hotspotChanges(notes) {
+	try {
+		const { result } = readHotspots({
+			ref: "HEAD",
+			window: "30"
+		}, process.cwd(), { reviews: false });
+		return new Map(result.rows.map(({ path, changes }) => [path, changes]));
+	} catch (error) {
+		if (!(error instanceof MetricsFailure)) throw error;
+		notes.push(`${COMMAND}: ordered by violations alone: ${error.lines[0] ?? "no history"}`);
+		return null;
+	}
+}
+/** The files git would commit; none outside a repository, where no test is looked up. */
+function repoFiles() {
+	const listed = git$2([
+		"ls-files",
+		"-co",
+		"--exclude-standard",
+		"-z"
+	]);
+	return listed.ok ? [...new Set(listed.stdout.split("\0"))].filter((path) => path !== "") : [];
+}
+/** The command that lowers the baseline, as a fix of the gate `aletha init` wrote quotes it. */
+const LOWER = /`([^`]* ratchet update (?!--init)[^`]*)`/;
+/**
+* The command lines a task names: those of the gate's ratchet row when its fix quotes the update
+* command, else the plain CLI with the report left to fill in.
+*/
+function commandLines() {
+	const plain = {
+		lower: "aletha ratchet update --eslint-json <report>",
+		cli: "aletha"
+	};
+	if (!existsSync(".aletha/gate.json")) return plain;
+	let fixes;
+	try {
+		const { checks } = parseGateConfig(JSON.parse(readFileSync(GATE_CONFIG_PATH, "utf8")));
+		fixes = checks.flatMap(({ fix }) => fix ?? []);
+	} catch (error) {
+		throw new RatchetFailure([`${COMMAND}: ${GATE_CONFIG_PATH} cannot be read: ${errorText(error).split("\n")[0] ?? ""}`, "fix: correct it as `aletha gate run` says"]);
+	}
+	const lower = fixes.map((fix) => LOWER.exec(fix)?.[1]).find((found) => found !== void 0);
+	const cli = lower === void 0 ? void 0 : /(?:^|&& )([^&]+) ratchet update /.exec(lower)?.[1];
+	return lower === void 0 || cli === void 0 ? plain : {
+		lower,
+		cli
+	};
+}
+/** Writes one task file per packet into `out`; a file there with another text stops the run first. */
+function writeTasks(packets, out) {
+	const context = {
+		...commandLines(),
+		base: DEFAULT_BASE
+	};
+	const files = packets.map((packet) => ({
+		path: join(out, `${packet.id}.md`),
+		text: packetTask(packet, context)
+	}));
+	try {
+		writeFiles(files, out);
+	} catch (error) {
+		if (!(error instanceof Error && "code" in error)) throw error;
+		throw new RatchetFailure([`${COMMAND}: cannot write into ${out}: ${errorText(error)}`, "fix: name a folder with --out that you may write into"]);
+	}
+	for (const { path } of files) console.log(path);
+}
+function writeFiles(files, out) {
+	const missing = files.filter(({ path }) => !existsSync(path));
+	const taken = files.filter((file) => !missing.includes(file) && readFileSync(file.path, "utf8") !== file.text);
+	if (taken.length > 0) throw new RatchetFailure([...taken.map(({ path }) => `${COMMAND}: ${path} is there with another text`), "fix: nothing was written; name an empty folder with --out, or remove these files"]);
+	mkdirSync(out, { recursive: true });
+	for (const { path, text } of missing) writeFileSync(path, text, { flag: "wx" });
+}
+function packetsJson(packets, options) {
+	const { maxViolations, maxFiles } = options;
+	return JSON.stringify({
+		schema: 1,
+		limits: {
+			maxViolations,
+			maxFiles
+		},
+		packets
+	}, null, 2);
+}
+function printPackets(packets, options) {
+	if (options.format === "json") {
+		console.log(packetsJson(packets, options));
+		return;
+	}
+	if (packets.length === 0) {
+		console.log(`${COMMAND}: ${DEFAULT_BASELINE_PATH} is empty: nothing is left to fix`);
+		return;
+	}
+	if (options.out !== void 0) {
+		writeTasks(packets, options.out);
+		return;
+	}
+	const sum = packets.reduce((total, { violations }) => total + violations, 0);
+	console.log(packets.map(packetText).join("\n"));
+	console.log(`${COMMAND}: ${String(packets.length)} packet(s), ${String(sum)} violation(s)`);
+}
+function run$4(options) {
+	const { format, out, maxViolations, maxFiles } = options;
+	if (format === "tasks" !== (out !== void 0)) throw new RatchetFailure([`${COMMAND}: --format tasks and --out <dir> go together: the folder the task files are written into`]);
+	const { counts } = readBaseline$1();
+	const notes = [];
+	const packets = workPackets({
+		counts,
+		limits: {
+			maxViolations,
+			maxFiles
+		},
+		sha256: sha256$1,
+		changes: counts.size === 0 ? null : hotspotChanges(notes),
+		repoFiles: counts.size === 0 ? [] : repoFiles(),
+		fixes: ownRuleFixes()
+	});
+	for (const note of notes) console.error(note);
+	printPackets(packets, options);
+}
+/**
+* `aletha ratchet packets [--max-violations <n>] [--max-files <n>] [--format text|json|tasks]
+* [--out <dir>]`: the baseline as work packets; changes neither the baseline nor a source file.
+*/
+function packetsCommand() {
+	return new Command("packets").description(`cut ${DEFAULT_BASELINE_PATH} into disjoint work packets for agents, the most changed files first: files of one folder with their rules, counts, fixes and tests; changes neither the baseline nor a source file`).option("--max-violations <n>", "violations in one packet; a file with more is a packet of its own", positive, PACKET_LIMITS.maxViolations).option("--max-files <n>", "files in one packet", positive, PACKET_LIMITS.maxFiles).addOption(new Option("--format <format>", "tasks: one file per packet for `aletha task new`").choices(FORMATS).default("text")).option("--out <dir>", "with --format tasks: the folder the files are written into").action((options) => {
+		try {
+			run$4(options);
+		} catch (error) {
+			if (!(error instanceof RatchetFailure)) throw error;
+			for (const line of error.lines) console.error(line);
+			process.exitCode = 1;
+		}
+	});
 }
 // packages/cli/src/ratchet/upgrade-git.ts
 const SAFE = [
@@ -53772,6 +56245,7 @@ function ratchetCommand() {
 		process.exitCode = runRatchet(action, run);
 	});
 	ratchet.addCommand(planUpgradeCommand(DEFAULT_BASELINE_PATH));
+	ratchet.addCommand(packetsCommand());
 	return ratchet;
 }
 // packages/cli/src/receipt/crypto.ts
@@ -54126,336 +56600,6 @@ function reviewCommand() {
 		process.exitCode = run$3("check");
 	});
 	return group;
-}
-// packages/cli/src/rules/suppressions.ts
-/**
-* The file extensions ast-grep 0.51.3 parses as each language of `rules/<language>/`; a test holds
-* every rules folder to an entry here.
-*/
-const LANGUAGE_EXTENSIONS = {
-	go: [".go"],
-	java: [".java"],
-	php: [".php"],
-	python: [
-		".py",
-		".py3",
-		".pyi",
-		".bzl"
-	],
-	rust: [".rs"]
-};
-/** The text that makes ast-grep drop a finding on its line or the next; no flag turns that off. */
-const SUPPRESSION = /ast-grep-ignore/g;
-/** The rule id a suppression is counted under; with ast-grep's tool name it reads `ast-grep/suppression`. */
-const SUPPRESSION_RULE = "suppression";
-/** The message of every suppression finding, per `packages/core/src/message-contract.ts`. */
-const SUPPRESSION_MESSAGE = "`ast-grep-ignore` hides findings from the ratchet. Fix: remove the suppression and fix the finding";
-/**
-* The `--globs` arguments that keep ast-grep out of environments, caches and dependency folders
-* at any depth and out of build output at the root, as the ruff preset is, and out of `generated`.
-*/
-function excludedGlobs(generated) {
-	return [
-		...ANY_DEPTH_FOLDERS.map((folder) => `!${folder}`),
-		...ROOT_ONLY_FOLDERS.map((folder) => `!/${folder}`),
-		...generated.map((glob) => `!${glob}`)
-	].flatMap((glob) => ["--globs", glob]);
-}
-/**
-* The files below `root` that ast-grep scans with `excludedGlobs([])` and every ignore file off,
-* hidden ones included, as POSIX paths relative to it: those ending in one of `extensions`, outside
-* the excluded folders, symlinks not followed.
-*/
-function sourceFiles(root, extensions) {
-	const files = [];
-	const folders = [""];
-	for (let folder = folders.pop(); folder !== void 0; folder = folders.pop()) for (const entry of readdirSync(join(root, folder), { withFileTypes: true })) {
-		const path = folder === "" ? entry.name : `${folder}/${entry.name}`;
-		const skipped = ANY_DEPTH_FOLDERS.includes(entry.name) || folder === "" && ROOT_ONLY_FOLDERS.includes(entry.name);
-		if (entry.isDirectory() && !skipped) folders.push(path);
-		if (entry.isFile() && extensions.some((extension) => entry.name.endsWith(extension))) files.push(path);
-	}
-	return files.sort();
-}
-/** One SARIF result per `ast-grep-ignore` in `text`, at its line and column. */
-function suppressionsIn(uri, text) {
-	return text.split("\n").flatMap((line, index) => [...line.matchAll(SUPPRESSION)].map((match) => ({
-		ruleId: SUPPRESSION_RULE,
-		level: "warning",
-		message: { text: SUPPRESSION_MESSAGE },
-		locations: [{ physicalLocation: {
-			artifactLocation: { uri },
-			region: {
-				startLine: index + 1,
-				startColumn: match.index + 1
-			}
-		} }]
-	})));
-}
-/**
-* A SARIF run of every `ast-grep-ignore` in the files of the languages in `languages` below `root`,
-* one result each, or null when there is none. ast-grep obeys the comment with no switch to turn
-* it off, so the ratchet counts each one instead: adding one is a new finding. A string holding the
-* text counts too. Files `skip` names are not read.
-*/
-function suppressionRun(root, languages, skip) {
-	const results = sourceFiles(root, languages.flatMap((language) => LANGUAGE_EXTENSIONS[language] ?? [])).filter((path) => !skip(path)).flatMap((path) => suppressionsIn(path, readFileSync(join(root, path), "utf8")));
-	return results.length === 0 ? null : {
-		tool: { driver: { name: "ast-grep" } },
-		results
-	};
-}
-// packages/cli/src/rules/run.ts
-/** The `@ast-grep/cli` release the rules are written and tested against; the workspace pins the same. */
-const AST_GREP_VERSION = "0.51.3";
-/**
-* Aletha's own rules, a folder of data next to this module: `packages/cli/src/rules/ast-grep/` in
-* the sources, `ast-grep/` next to `aletha.mjs` in the npm package. The bundle under
-* `tools/vendor/` does not carry it.
-*/
-const RULES_DIR = join(import.meta.dirname, "ast-grep");
-/** The rules' root config, in `RULES_DIR`. */
-const CONFIG = "sgconfig.yml";
-/**
-* Every ignore file off and hidden folders scanned, as the ruff preset's `respect-gitignore =
-* false`: no `.gitignore`, `.ignore` or `.git/info/exclude` line, which no policy protects, and no
-* global or parent ignore file hides a file from the rules.
-*/
-const NO_IGNORE = [
-	"vcs",
-	"dot",
-	"exclude",
-	"global",
-	"parent",
-	"hidden"
-].flatMap((kind) => ["--no-ignore", kind]);
-/**
-* The `npx` installed with the running Node, next to it. Under `npm run` (or any `PATH` with
-* `<repo>/node_modules/.bin` first) a lookup on `PATH` would run a repository's `npx` or `node`.
-* One line naming the program, so `pnpm promote`'s bundle guard admits this one use of `execPath`
-* (`ADMITTED_CODE` in `tools/promote-code.mjs`).
-*/
-const NPX = join(dirname(process.execPath), "npx");
-/**
-* How ast-grep is run over the working directory with the rules in `rulesDir`. The config is
-* passed by its absolute path, so a `sgconfig.yml` of the scanned repository is never read. An
-* `astGrep` path is made absolute against the working directory, so `--root` cannot turn it into a
-* file of the scanned repository. Without one the `npx` next to the running Node runs the pinned
-* release with `--prefix` at the rules folder: npx then neither runs an `@ast-grep/cli` from the
-* repository's `node_modules` nor reads its `.npmrc`. `generated` globs are skipped too.
-*/
-function astGrepInvocation(rulesDir, astGrep, generated) {
-	const config = join(rulesDir, CONFIG);
-	const excluded = excludedGlobs(generated);
-	const scan = [
-		"scan",
-		"-c",
-		config,
-		"--format",
-		"sarif",
-		...NO_IGNORE,
-		...excluded,
-		"."
-	];
-	if (astGrep !== void 0) return {
-		file: resolve(astGrep),
-		args: scan
-	};
-	return {
-		file: NPX,
-		args: [
-			"--yes",
-			"--prefix",
-			rulesDir,
-			`--package=@ast-grep/cli@${AST_GREP_VERSION}`,
-			"ast-grep",
-			...scan
-		]
-	};
-}
-/**
-* The child's environment: this one without npm's `npm_config_*` settings, in any case (npm and
-* pnpm pass the repository's to a script they run), and with the running Node's folder first on
-* `PATH`, so the `#!/usr/bin/env node` of `npx` and of ast-grep's launcher finds that Node. No
-* empty `PATH` entry is added: one would stand for the working directory, the scanned root.
-*/
-function childEnv$1() {
-	const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^npm_config_/i.test(name)));
-	const path = env.PATH ?? "";
-	const folder = dirname(NPX);
-	return {
-		...env,
-		PATH: path === "" ? folder : `${folder}${delimiter}${path}`
-	};
-}
-/** The text `error` stands for. */
-function reasonOf$1(error) {
-	return error instanceof Error ? error.message : String(error);
-}
-/** Runs `invocation` in `root` and returns its stdout, or why it gave none to read. */
-function scan(invocation, root) {
-	const run = spawnSync(invocation.file, invocation.args, {
-		cwd: root,
-		encoding: "utf8",
-		env: childEnv$1(),
-		maxBuffer: Infinity,
-		stdio: [
-			"ignore",
-			"pipe",
-			"pipe"
-		]
-	});
-	if (run.error !== void 0) {
-		const line = `rules: cannot run ${invocation.file}: ${run.error.message}`;
-		const missing = "code" in run.error && run.error.code === "ENOENT";
-		if (invocation.file !== NPX || !missing) return {
-			ok: false,
-			lines: [line]
-		};
-		return {
-			ok: false,
-			lines: [`${line}. ${`Fix: install npm next to the Node in ${dirname(NPX)}, or pass --ast-grep <path> to an ast-grep executable`}`]
-		};
-	}
-	if (run.status !== 0) {
-		const code = run.status === null ? String(run.signal) : String(run.status);
-		const stderr = run.stderr.trimEnd();
-		return {
-			ok: false,
-			lines: [`rules: ast-grep exited ${code}`, ...stderr ? [stderr] : []]
-		};
-	}
-	return {
-		ok: true,
-		value: run.stdout
-	};
-}
-/** A log `aletha rules` refuses, with the lines that say why. */
-function refused(issues) {
-	return {
-		ok: false,
-		lines: ["rules: ast-grep wrote no SARIF the ratchet reads:", ...issues.map((line) => `  ${line}`)]
-	};
-}
-/**
-* What Symfony writes into an app: the compiled container and templates below `var/`, and
-* `config/reference.php`, on the first request in debug mode.
-*/
-const SYMFONY = {
-	globs: ["/var/**/*.php", "/config/reference.php"],
-	skip: (path) => path.startsWith("var/") && path.endsWith(".php") || path === "config/reference.php"
-};
-/** The value of `key` in `value`, or undefined when it is no object that has it. */
-function member(value, key) {
-	if (typeof value !== "object" || value === null) return void 0;
-	return Object.entries(value).find(([name]) => name === key)?.[1];
-}
-/**
-* Whether `root` is a Symfony app: its `composer.json` requires `symfony/framework-bundle`, as
-* every one's does. Without a manifest Composer can read, it is none.
-*/
-function isSymfonyApp(root) {
-	const path = join(root, "composer.json");
-	if (!existsSync(path)) return false;
-	try {
-		return member(member(JSON.parse(readFileSync(path, "utf8")), "require"), "symfony/framework-bundle") !== void 0;
-	} catch (error) {
-		if (error instanceof SyntaxError) return false;
-		throw error;
-	}
-}
-/** The languages of the rules in `rulesDir`: the folders of `rules/`. */
-function languagesOf(rulesDir) {
-	return readdirSync(join(rulesDir, "rules"), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name);
-}
-/**
-* ast-grep's `stdout` with a run of every suppression comment under `root` added, as the ratchet
-* reads it, or the reader's lines. Files `skip` names are left out.
-*/
-function read$2(stdout, { root, rulesDir, skip }) {
-	let log;
-	try {
-		log = JSON.parse(stdout);
-	} catch (error) {
-		return refused([`stdout is no JSON: ${reasonOf$1(error).replace(/\s+/g, " ")}`]);
-	}
-	const suppressions = suppressionRun(root, languagesOf(rulesDir), skip);
-	const runs = typeof log === "object" && log !== null && "runs" in log ? log.runs : void 0;
-	if (suppressions !== null && Array.isArray(runs)) runs.push(suppressions);
-	try {
-		return {
-			ok: true,
-			value: {
-				text: `${JSON.stringify(log, null, 2)}\n`,
-				read: parseSarifResults(log)
-			}
-		};
-	} catch (error) {
-		if (error instanceof RatchetInputError) return refused(error.issues);
-		throw error;
-	}
-}
-/** Checks the rules and the root, runs ast-grep and reads its log; nothing is written before. */
-function scanned(options, rulesDir) {
-	if (statSync(join(rulesDir, CONFIG), { throwIfNoEntry: false })?.isFile() !== true) return {
-		ok: false,
-		lines: [`rules: no rules at ${rulesDir}: this build of aletha does not carry them; run aletha from its sources or its npm package`]
-	};
-	const root = options.root ?? ".";
-	if (statSync(root, { throwIfNoEntry: false })?.isDirectory() !== true) return {
-		ok: false,
-		lines: [`rules: --root ${root}: no such folder`]
-	};
-	try {
-		const generated = isSymfonyApp(root) ? SYMFONY : {
-			globs: [],
-			skip: () => false
-		};
-		const stdout = scan(astGrepInvocation(rulesDir, options.astGrep, generated.globs), root);
-		return stdout.ok ? read$2(stdout.value, {
-			root,
-			rulesDir,
-			skip: generated.skip
-		}) : stdout;
-	} catch (error) {
-		return {
-			ok: false,
-			lines: [`rules: cannot read the files under ${root}: ${reasonOf$1(error)}`]
-		};
-	}
-}
-/**
-* `aletha rules --out <file>`: runs Aletha's rules in `rulesDir` over the root with ast-grep and
-* writes its SARIF log to `out` once the ratchet's reader accepts it. Returns the exit code.
-*/
-function runRules(options, rulesDir) {
-	const result = scanned(options, rulesDir);
-	if (!result.ok) {
-		for (const line of result.lines) console.error(line);
-		return 1;
-	}
-	try {
-		mkdirSync(dirname(options.out), { recursive: true });
-		writeFileSync(options.out, result.value.text);
-	} catch (error) {
-		console.error(`rules: cannot write ${options.out}: ${reasonOf$1(error)}`);
-		return 1;
-	}
-	const findings = result.value.read.reduce((sum, file) => sum + file.messages.length, 0);
-	const files = String(result.value.read.length);
-	console.log(`rules: ${String(findings)} finding(s) in ${files} file(s): ${options.out}`);
-	return 0;
-}
-// packages/cli/src/rules/index.ts
-/**
-* `aletha rules --out <file> [--root <dir>] [--ast-grep <path>]`: Aletha's own rules for languages
-* other than JavaScript, run with ast-grep; the log is what `aletha ratchet --sarif` judges.
-* `rulesDir` is where the rules are read from.
-*/
-function rulesCommand(rulesDir = RULES_DIR) {
-	return new Command("rules").description("run Aletha's rules for languages other than JavaScript with ast-grep and write its SARIF log for aletha ratchet --sarif").requiredOption("--out <file>", "where the SARIF log is written; its folder is created").option("--root <dir>", "the folder scanned, and the folder the log's paths are relative to (default: the working directory)").option("--ast-grep <path>", `the ast-grep executable to run (default: @ast-grep/cli@${AST_GREP_VERSION} through the npx next to the running Node)`).action((options) => {
-		process.exitCode = runRules(options, rulesDir);
-	});
 }
 // packages/cli/src/task/store.ts
 /** A refusal of a `task` command: its lines go to stderr and the command exits 1. */
