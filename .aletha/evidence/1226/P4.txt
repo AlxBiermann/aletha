@@ -4,6 +4,6 @@
 
  Test Files  1 passed (1)
       Tests  42 passed (42)
-   Start at  01:19:09
-   Duration  302ms (import 53%, transform 35%, tests 11%, worker 1%)
+   Start at  01:56:20
+   Duration  668ms (transform 49%, import 41%, tests 9%, worker 1%)
 
