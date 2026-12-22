@@ -210,18 +210,20 @@ export {
   videoChaptersPath,
 } from "./evidence-artifacts.ts";
 export type { ArtifactFileState, EvidenceArtifact } from "./evidence-artifacts.ts";
+export * from "./cockpit.ts";
 export { GateWorkflowError, renderGateWorkflow } from "./gate-workflow.ts";
 export { METRICS_WORKFLOW_PATH, renderMetricsWorkflow } from "./metrics-workflow.ts";
 export {
   NO_PAGE,
   SIGNATURE_BYTES,
   checkedPage,
+  dataUri,
   evidencePagePath,
   plannedPage,
   renderEvidencePage,
   unreadableRefusal,
 } from "./evidence-page.ts";
-export type { CheckedMedia, PageMedia, PageProbe } from "./evidence-page.ts";
+export type { CheckedMedia, PageMedia, PageProbe, ShownMedia } from "./evidence-page.ts";
 export * from "./check-run.ts";
 export { renderEvidenceSummary } from "./evidence-summary.ts";
 export { InitHookError, STOP_HOOK_HARNESSES } from "./init-hooks.ts";

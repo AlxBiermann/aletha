@@ -100,13 +100,13 @@ function missingBase(ref: string, message: string): EvidenceFailure {
 }
 
 /**
- * The merge base of HEAD with `ref` (the policy's `base`, else `DEFAULT_BASE`), the change key's
+ * The merge base of HEAD (or `commit`) with `ref` (the policy's `base`, else `DEFAULT_BASE`), the change key's
  * base; a missing ref is an `EvidenceFailure` naming it and how to get it (`missingBase`). `run`
  * and `rerun` call it before any proof runs, so they refuse first.
  */
-export function mergeBase(root: string, ref: string): string {
+export function mergeBase(root: string, ref: string, commit = "HEAD"): string {
   try {
-    return git(root, ["merge-base", ref, "HEAD"], { pinned: false }).trim();
+    return git(root, ["merge-base", ref, commit], { pinned: false }).trim();
   } catch (error) {
     if (!(error instanceof EvidenceFailure)) throw error;
     throw missingBase(ref, error.message);
@@ -272,12 +272,50 @@ export function branchChangeKey(
 export function branchChanges(root: string, ref: string, inTreeTracker: boolean) {
   const base = mergeBase(root, ref);
   const paths = branchFiles(root, base, inTreeTracker);
-  return { paths, key: () => keyForPaths(root, base, paths) };
+  return { paths, key: () => keyForPaths(root, base, paths, worktreeSides(root, paths)) };
 }
 
-function keyForPaths(root: string, base: string, paths: readonly string[]): string {
+/** Whether the repository at `root` holds the commit `sha`; never fetches it from a remote. */
+export function holdsCommit(root: string, sha: string): boolean {
+  const result = spawnSync("git", ["cat-file", "-e", `${sha}^{commit}`], {
+    cwd: root,
+    env: { ...process.env, GIT_NO_LAZY_FETCH: "1" },
+  });
+  if (result.error) throw new EvidenceFailure(`cannot run git: ${result.error.message}`);
+  return result.status === 0;
+}
+
+/** Whether two commits have a merge base: git exits 1 without a message when they have none. */
+function related(root: string, ref: string, sha: string): boolean {
+  const result = spawnSync("git", ["merge-base", ref, sha], { cwd: root, encoding: "utf8" });
+  return result.status !== 1;
+}
+
+/**
+ * What the commit `sha` changes against its merge base with `ref`: the paths, both names of a
+ * renamed file, and the key `branchChangeKey` gives with `sha` checked out in a clean work tree.
+ * Reads git objects only, so the cockpit can judge a head nobody checked out.
+ */
+export function commitChanges(root: string, ref: string, sha: string) {
+  if (holdsCommit(root, ref) && !related(root, ref, sha)) {
+    throw new EvidenceFailure(`${sha.slice(0, 10)} shares no history with ${ref}`);
+  }
+  const base = mergeBase(root, ref, sha);
+  const listed = git(root, ["diff", "--name-only", "--no-renames", "-z", base, sha], {
+    pinned: false,
+  });
+  const paths = splitZ(listed).filter(isKeyed).sort();
+  return { paths, key: keyForPaths(root, base, paths, treeSides(root, sha, paths)) };
+}
+
+/** The change key of `paths` from their sides at `base` to `after`. */
+function keyForPaths(
+  root: string,
+  base: string,
+  paths: readonly string[],
+  after: ReadonlyMap<string, ChangeSide>,
+): string {
   const before = treeSides(root, base, paths);
-  const after = worktreeSides(root, paths);
   const reader = {
     blob: (oid: string) => git(root, ["cat-file", "blob", oid]),
     diff: (from: string, to: string) => git(root, ["diff", ...DIFF_OPTIONS, from, to]),

@@ -2,7 +2,7 @@
 covers:
   - "packages/core/src/review*"
   - "packages/cli/src/review/**"
-last_verified: 2026-12-18
+last_verified: 2026-12-22
 status: verified
 ---
 
@@ -35,3 +35,5 @@ a new commit. The `task` drive covers the same gate row with a separate local fo
 - Record `changedHash`, not the proof field name `changeHash` or a commit ID. A stale record
   requires another review, not just another hash. A `changes-requested` verdict can pass when
   each blocker and major finding has a resolution.
+- `packages/core/src/review-queue.ts` (#1229) is the cockpit's review queue (map `cockpit-queue.md`),
+  not the review record: only its name matches this map.

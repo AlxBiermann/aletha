@@ -3,6 +3,9 @@ import { Command, Option } from "commander";
 import { LEVEL_FORMATS, runLevel } from "./level.ts";
 import type { LevelOptions } from "./level.ts";
 
+// What the cockpit's overview renders: the judgement the command prints.
+export { judge as judgeLevels } from "./level.ts";
+
 /**
  * `aletha level [--ref <ref>] [--until <date>] [--window <days>] [--min-sample <n>]
  * [--github <file>] [--format text|json]` (K-1): the maturity levels with their criteria, judged on the numbers of

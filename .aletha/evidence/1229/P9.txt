@@ -1,0 +1,19 @@
+## the overview is written as one file
+$ aletha cockpit page --on 2026-12-21 --out overview.html   (cwd: temp copy)
+page: overview.html
+exit 0
+ok
+
+in Chromium, light, dark and 320 pixels wide: the 9 criteria as aletha level prints them, no console message, no request, no page wider than its window; the keyboard starts at the skip link and a line's table opens
+artifact: screenshot .aletha/.cache/drive/cockpit/overview-light.png
+artifact: screenshot .aletha/.cache/drive/cockpit/overview-dark.png
+artifact: screenshot .aletha/.cache/drive/cockpit/overview-narrow.png
+ok
+
+## an unknown ref is refused
+$ aletha cockpit page --on 2026-12-21 --out overview.html --ref nowhere   (cwd: temp copy)
+metrics summary: unknown ref "nowhere"; name a branch, tag or commit of this repository
+exit 1
+ok
+
+drive cockpit-page: ok
