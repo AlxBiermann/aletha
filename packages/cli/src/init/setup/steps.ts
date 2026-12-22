@@ -81,7 +81,7 @@ function declared(root: string, name: string): unknown {
  * the default) and the manifest does not have it: every command `init` writes needs it.
  */
 function cliInstall(root: string, { cli, javascript }: InitInputs): string[] {
-  if (javascript === null || cli !== javascript.eslint.replace(/eslint$/, "aletha")) return [];
+  if (cli !== javascript?.eslint.replace(/eslint$/, "aletha")) return [];
   return declared(root, "aletha") === undefined ? [`aletha@${packageJson.version}`] : [];
 }
 

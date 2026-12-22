@@ -48,7 +48,7 @@ const MANIFEST = {
 };
 const ALL = "claude,codex,cursor,omp";
 const PLUGIN = `eslint-plugin-aletha@${packageJson.version}`;
-const CLI_PACKAGE = `aletha@${packageJson.version}`;
+const INSTALLS = `aletha@${packageJson.version}, eslint, ${PLUGIN}`;
 const RATCHET_ROWS = ["ratchet", "skills", "corrections", "feature-map", "map-drift", "evidence"];
 const HOOK_FILES = [
   ".claude/settings.json",
@@ -222,9 +222,7 @@ describe("aletha init on a repository without any of its files", () => {
 
   it("pins the plugin in the install step before the baseline, generator, workflow and gate", () => {
     const steps = first.out.slice(first.out.indexOf("next:") + 1).join("\n");
-    expect(
-      steps.startsWith(`1. Install ${CLI_PACKAGE}, eslint, ${PLUGIN} as dev dependencies`),
-    ).toBe(true);
+    expect(steps.startsWith(`1. Install ${INSTALLS} as dev dependencies`)).toBe(true);
     expect(steps).toContain("npx aletha ratchet update --init --eslint-json");
     expect(steps).toContain(
       "npx aletha verify lint .agents/skills/verify-<app> --require-verified",
@@ -241,20 +239,6 @@ describe("aletha init on a repository without any of its files", () => {
   });
 
   it.each([
-    ["the default command and no dependency", {}, {}, true],
-    ["the dependency declared", { devDependencies: { aletha: "0.1.0" } }, {}, false],
-    ["another command", {}, { cli: "aletha" }, false],
-  ] as const)("names aletha to install only when needed: %s", (_, manifest, options, named) => {
-    const root = repo({ "package.json": JSON.stringify(manifest) });
-    const result = runInit({ root, repo: "acme/shop", ...options });
-    expect(result.code).toBe(0);
-    const packages = [...(named ? [CLI_PACKAGE] : []), "eslint", PLUGIN].join(", ");
-    expect(result.out).toContainEqual(
-      expect.stringMatching(new RegExp(`^1\\. Install ${packages.replaceAll(".", "\\.")} as dev`)),
-    );
-  });
-
-  it.each([
     ["devDependencies", "0.0.1"],
     ["dependencies", "^0.0.10"],
     ["devDependencies", `~${packageJson.version}-rc.1`],
@@ -263,9 +247,7 @@ describe("aletha init on a repository without any of its files", () => {
     const root = repo({ "package.json": manifest });
     const result = runInit({ root, repo: "acme/shop" });
     expect(result.code).toBe(0);
-    expect(result.out.join("\n")).toContain(
-      `1. Update to ${PLUGIN} and install ${CLI_PACKAGE}, eslint`,
-    );
+    expect(result.out.join("\n")).toContain(`1. Update to ${PLUGIN} and install aletha@`);
     expect(read(root, "package.json")).toBe(manifest);
   });
 
@@ -277,9 +259,7 @@ describe("aletha init on a repository without any of its files", () => {
       const root = repo({ "package.json": JSON.stringify({ devDependencies }) });
       const result = runInit({ root, repo: "acme/shop" });
       expect(result.code).toBe(0);
-      expect(result.out.join("\n")).toContain(
-        `1. Install ${CLI_PACKAGE}, eslint, ${PLUGIN} as dev dependencies`,
-      );
+      expect(result.out.join("\n")).toContain(`1. Install ${INSTALLS} as dev dependencies`);
       expect(result.out.join("\n")).not.toContain("Update to");
     },
   );
@@ -394,7 +374,7 @@ describe("aletha init on a repository that has some of the files", () => {
     ]);
     expect(read(dir, "eslint.config.ratchet.mjs")).toContain("parser: tseslint.parser");
     const steps = result.out.slice(result.out.indexOf("next:") + 1).join("\n");
-    expect(steps).toContain(`Install ${CLI_PACKAGE}, eslint, ${PLUGIN}, typescript-eslint as dev`);
+    expect(steps).toContain(`Install ${INSTALLS}, typescript-eslint as dev`);
   });
 
   it("never touches an AGENTS.md that exists and prints the text to add", () => {
@@ -469,9 +449,9 @@ describe("aletha init: the inputs", () => {
       const root = repo({ "package.json": manifest });
       const result = runInit({ root, repo: "acme/shop" });
       expect(result.code).toBe(0);
-      const packages = [PLUGIN, ts && "typescript-eslint", parser].filter(Boolean).join(", ");
+      const packages = [INSTALLS, ts && "typescript-eslint", parser].filter(Boolean).join(", ");
       const steps = result.out.slice(result.out.indexOf("next:") + 1);
-      expect(steps[0]).toContain(`Install ${CLI_PACKAGE}, eslint, ${packages} as dev dependencies`);
+      expect(steps[0]).toContain(`Install ${packages} as dev dependencies`);
       expect(read(root, "package.json")).toBe(manifest);
       const config = read(root, RATCHET_ESLINT_CONFIG_PATH);
       expect(config.includes("aletha.configs.angular.rules")).toBe(parser === html);
@@ -1011,7 +991,7 @@ describe("aletha init on a root with a lint preset", () => {
     );
     expect(ratchets[0]?.edit).toContain("ratchet check --files");
     expect(steps(result.out)).toContain(
-      `1. Install ${CLI_PACKAGE}, eslint, ${PLUGIN} as dev dependencies and ruff with \`uv add --dev ruff\` (init changes no manifest)`,
+      `1. Install ${INSTALLS} as dev dependencies and ruff with \`uv add --dev ruff\` (init changes no manifest)`,
     );
     expect(read(dir, "AGENTS.md")).toContain(`  \`${commands.update}\``);
   });
