@@ -168,8 +168,11 @@ function withoutSummarySection(text) {
   return [...lines.slice(0, start), ...(next === -1 ? [] : lines.slice(next))].join("\n");
 }
 
-/** Control and invisible characters but tab and newline: they can hide text from a reader. */
-const UNSEEN = /[^\P{Cc}\n\t]|\p{Cf}/gu;
+/**
+ * Control and invisible characters but tab and newline, and the line separators U+2028 and U+2029,
+ * where a JavaScript `//` comment ends unseen: they can hide text from a reader.
+ */
+const UNSEEN = /[^\P{Cc}\n\t]|[\p{Cf}\p{Zl}\p{Zp}]/gu;
 
 function shown(char) {
   return `<U+${char.codePointAt(0).toString(16).toUpperCase().padStart(4, "0")}>`;
