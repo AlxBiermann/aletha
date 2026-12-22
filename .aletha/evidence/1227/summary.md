@@ -36,8 +36,8 @@ none
 - #1209: a rule that starts with `level:` and names no level from 0 to 4 is refused, so a typo does
   not silently override nothing. An invalid policy puts no level in force; the command still exits 0.
 - #1211: pull requests a person merged without any recorded approval count as not trusted, as the
-  issue asks. An approval counts as given on the evidence only with the marker
-  `<!-- aletha:evidence-review -->`; the marker is the reviewer's word, not a proof. A direct push
+  issue asks. An approval counts as given on the evidence only when its first line is the hidden
+  marker `aletha:evidence-review`; the marker is the reviewer's word, not a proof. A direct push
   has no pull request and is in neither number.
 - #1212: a class whose check existed before its second occurrence counts 0 days. Both cells are empty
   when no class got its check in the window.
