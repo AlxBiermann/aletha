@@ -47,7 +47,7 @@
           <h2>Start</h2>
           <ul>
             <li><a href="what-is.html">What Aletha is</a></li>
-            <li><a href="install.html">Install (pre-release)</a></li>
+            <li><a href="install.html">Install</a></li>
             <li>
               <a href="first-day.html">First day with <code>aletha init</code></a>
             </li>
@@ -188,12 +188,53 @@
               <p>Guarded by the gate checks <code>evidence</code> and <code>review</code>.</p>
             </dd>
 
+            <dt>
+              <code>.aletha/<wbr />samples.jsonl</code>
+            </dt>
+            <dd>
+              <p>
+                What the second look at a merged change found, one JSON line per change:
+                <code>schema</code>, <code>commit</code>, <code>drawn</code>, <code>reviewed</code>,
+                <code>outcome</code>. The note of a finding goes into the correction queue, not
+                here.
+              </p>
+              <p>Written by <code>aletha cockpit sample record</code>, then committed.</p>
+              <p>
+                Guarded by the command itself, which refuses an invalid line, a change that was not
+                drawn and a second outcome. No gate check reads it.
+              </p>
+            </dd>
+            <dt>
+              <code>.aletha/<wbr />automations.json</code>
+            </dt>
+            <dd>
+              <p>
+                Which automations of the factory are on, their token budget and the agent they run.
+                Without the file nothing runs.
+              </p>
+              <p>Written by the owner.</p>
+              <p>
+                Guarded as a protected path in the policy <code>aletha init</code> writes, and by
+                <code>aletha factory check</code>.
+              </p>
+            </dd>
+            <dt>
+              <code>.aletha/<wbr />installed.json</code>
+            </dt>
+            <dd>
+              <p>
+                The hashes of the files <code>aletha init</code> wrote, so
+                <code>aletha update</code> can tell your edits from its own files.
+              </p>
+              <p>Written by <code>aletha init</code> and <code>aletha update</code>.</p>
+              <p>Guarded by <code>aletha update --check</code>.</p>
+            </dd>
             <dt><code>.aletha/.cache/</code></dt>
             <dd>
               <p>
-                Snapshots of <code>correct fetch</code> and <code>metrics fetch</code>, the browser
-                output of <code>drive web</code>, the evidence page, ESLint's report for the
-                ratchet.
+                Snapshots of <code>correct fetch</code>, <code>metrics fetch</code> and
+                <code>cockpit fetch</code>, the output of <code>aletha drive</code>, the evidence
+                page, ESLint's report for the ratchet.
               </p>
               <p>
                 Written by the CLI. Never committed: <code>aletha init</code> adds the folder to
@@ -205,7 +246,7 @@
             <dd>
               <p>
                 The ESLint config the <code>ratchet</code> check runs, with the presets of
-                <code>@aletha/eslint-plugin</code>. ESLint never picks it up on its own.
+                <code>eslint-plugin-aletha</code>. ESLint never picks it up on its own.
               </p>
               <p>Written by <code>aletha init</code>, then edited by the owner.</p>
               <p>Guarded as a protected path through <code>**/eslint.config.*</code>.</p>
@@ -261,7 +302,7 @@
               <p>Written by <code>tools/ticket.mjs start</code>, in the Aletha repository only.</p>
               <p>
                 Guarded by <code>coverage</code> in <code>ship</code> and in CI, and by the gate
-                check <code>evidence</code>.
+                check <code>proof-rules</code>.
               </p>
             </dd>
 
@@ -269,7 +310,7 @@
             <dd>
               <p>The agent's summary for the owner, put on top of the pull request.</p>
               <p>Written by the agent, in the Aletha repository only.</p>
-              <p>Guarded by the gate check <code>evidence</code>.</p>
+              <p>Guarded by the gate check <code>proof-rules</code>.</p>
             </dd>
           </dl>
           <h3>A run in evidence.json</h3>
@@ -465,7 +506,8 @@
                 The pull-request workflow. Job <code>judge</code> runs the default branch's gate
                 over the pull request's tree; job <code>publish</code> creates the check runs
                 <code>aletha/guardrails</code>, <code>aletha/evidence</code> and
-                <code>aletha/feature-map</code>.
+                <code>aletha/feature-map</code>; job <code>evidence</code> runs the ticket's proofs
+                again and <code>evidence-link</code> links their page.
               </p>
               <p>
                 Written by <code>aletha init</code> when the repository uses GitHub Actions, or from
@@ -564,7 +606,7 @@
     </div>
 
     <footer class="foot">
-      <span>Aletha, pre-release</span>
+      <span>Aletha, early release</span>
       <nav aria-label="Footer">
         <a href="index.html">Home</a>
         <a href="https://github.com/AlxBiermann/aletha">GitHub</a>
