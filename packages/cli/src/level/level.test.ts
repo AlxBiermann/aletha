@@ -18,8 +18,10 @@ import {
   RATCHET_ESLINT_CONFIG_PATH,
   SIGNAL_LIMITS,
   STOP_HOOK_HARNESSES,
+  effectiveLevel,
   evaluateLevels,
   initialGateConfig,
+  initialPolicy,
   levelJson,
   levelJsonSchema,
   levelTable,
@@ -32,7 +34,7 @@ import {
   verifyRecordMapText,
   withRequiredChecks,
 } from "@aletha/core";
-import type { RequiredChecks, SummaryRow } from "@aletha/core";
+import type { LevelEvaluation, RequiredChecks, SummaryRow } from "@aletha/core";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
 const METRICS = pathToFileURL(join(REPO_ROOT, "packages/cli/src/metrics/index.ts")).href;
@@ -280,9 +282,14 @@ function judged(row: SummaryRow, files: Files, required: RequiredChecks | null |
   return evaluateLevels(levelTable(), row, withRequiredChecks(signals, required));
 }
 
+/** The level in force of `evaluation` without a policy. */
+const unconfirmed = (evaluation: LevelEvaluation, row: SummaryRow) =>
+  effectiveLevel({ evaluation, policy: null, on: row.date });
+
 /** The text `aletha level` prints for that evaluation; `required` null: without a snapshot. */
 function textOf(row: SummaryRow, files: Files = {}, required: RequiredChecks | null = null) {
-  return `${levelText(judged(row, files, required), row)}\n`;
+  const evaluation = judged(row, files, required);
+  return `${levelText(evaluation, row, unconfirmed(evaluation, row))}\n`;
 }
 
 const SMALL = "sample too small: changes 2 (needs >= 20)";
@@ -378,6 +385,45 @@ describe("aletha level", () => {
     expect(level(bare, ["--until", "2026-11-06"]).stdout).toBe(before);
   });
 
+  it("puts a level in force by the policy of the judged commit, never the working directory's", () => {
+    const dir = repo();
+    const policy = (confirmed: number, extra = {}) =>
+      json({
+        ...initialPolicy({ repo: "acme/app" }),
+        level: { confirmed, confirmedBy: "alex", confirmedAt: "2026-11-02" },
+        ...extra,
+      });
+    const files = { ...bundle(1), ...plannedFiles() };
+    commit(dir, "feat: a (#1)", "2026-11-02T09:00:00Z", files);
+    const inForce = () => {
+      const { code, stdout } = level(dir, ["--until", "2026-11-06"]);
+      expect(code).toBe(0);
+      return stdout.split("\n").filter((line) => /^(?:in force|proposed| {2}"level")/.test(line));
+    };
+    const proposal = [
+      "in force: none (no level is confirmed in .aletha/policy.json)",
+      "proposed: level 1; the tech lead confirms it with this key in .aletha/policy.json:",
+      '  "level": { "confirmed": 1, "confirmedBy": "<login>", "confirmedAt": "2026-11-06" }',
+    ];
+    expect(inForce()).toEqual(proposal);
+    writeFiles(dir, { ".aletha/policy.json": policy(1) });
+    expect(inForce()).toEqual(proposal);
+    commit(dir, "chore: confirm level 1 (#2)", "2026-11-03T09:00:00Z");
+    expect(inForce()).toEqual(["in force: 1 (confirmed by alex on 2026-11-02)"]);
+    commit(dir, "chore: confirm too much (#3)", "2026-11-04T09:00:00Z", {
+      ".aletha/policy.json": policy(7),
+    });
+    expect(inForce()).toEqual([
+      expect.stringMatching(
+        /^in force: none \(\.aletha\/policy\.json is not readable: level\.confirmed: /,
+      ),
+    ]);
+    commit(dir, "chore: no json (#4)", "2026-11-05T09:00:00Z", { ".aletha/policy.json": "{" });
+    expect(inForce()).toEqual([
+      "in force: none (.aletha/policy.json is not readable: it is not JSON)",
+    ]);
+  });
+
   it("leaves out a signal file above the size bound: its signal says the text was not read", () => {
     const dir = repo();
     const files = { ...bundle(1), ...plannedFiles() };
@@ -453,7 +499,9 @@ describe("aletha level", () => {
     const row = rowIn(dir, { ...input, minSample: "20" }, SNAPSHOT);
     expect(row).toMatchObject({ ci_runs: 7, flake_rate: null });
     const evaluation = judged(row, bundle(1), undefined);
-    expect(stdout).toBe(`${SNAPSHOT_LINE}\n\n${levelText(evaluation, row)}\n`);
+    expect(stdout).toBe(
+      `${SNAPSHOT_LINE}\n\n${levelText(evaluation, row, unconfirmed(evaluation, row))}\n`,
+    );
     expect(stdout).toContain(
       "\n  [open] flake rate < 2 %: sample too small: ci_runs 7 (needs >= 20)\n",
     );
@@ -576,7 +624,8 @@ describe("aletha level", () => {
     const row = rowIn(dir, { until: "2026-11-02", window: "2", days: "1", minSample: "20" });
     const { code, stdout, stderr } = level(dir, [...args, "--format", "json"]);
     expect([code, stderr]).toEqual([0, ""]);
-    expect(stdout).toBe(levelJson(judged(row, bundle(1), null), row, null));
+    const evaluation = judged(row, bundle(1), null);
+    expect(stdout).toBe(levelJson(evaluation, row, unconfirmed(evaluation, row), null));
     expect(levelJsonSchema.parse(JSON.parse(stdout))).toMatchObject({
       windowStart: "2026-11-01",
       githubSnapshot: null,

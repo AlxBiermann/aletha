@@ -47,7 +47,7 @@ The files that steer the gate and the agent, generalised from this repository's 
 
 ## What a repository adds later
 
-Left out because each is a decision, not a default: `codeOwner` and `agentPaths` (the code-owner model, [protected-paths.md](protected-paths.md)), `identity` (the agent's own GitHub App, [agent-identity.md](agent-identity.md)), `tracker` with `board.owner` and `board.number` ([ticket-tracker.md](ticket-tracker.md)), `overrides`, more `protectedPaths`, a larger `wip.maxInProgress`, and auto-merge.
+Left out because each is a decision, not a default: `codeOwner` and `agentPaths` (the code-owner model, [protected-paths.md](protected-paths.md)), `identity` (the agent's own GitHub App, [agent-identity.md](agent-identity.md)), `tracker` with `board.owner` and `board.number` ([ticket-tracker.md](ticket-tracker.md)), `level` (the confirmed maturity level, [maturity-levels.md](maturity-levels.md#level-in-force)), `overrides`, more `protectedPaths`, a larger `wip.maxInProgress`, and auto-merge.
 
 A repository can also add `decisionModel` to `.aletha/policy.json` for advice only. Without it there is no provider. `aletha policy check` validates the configuration offline; it does not look up credentials or contact a model. Advice cannot change a gate verdict, a merge, a level or a protected path.
 

@@ -155,6 +155,8 @@ export * from "./decision.ts";
 export { ElectronBoundariesError, electronBoundaries } from "./electron-boundaries.ts";
 export type { ElectronBoundaryRule, ElectronLayout } from "./electron-boundaries.ts";
 export * from "./level.ts";
+export { effectiveLevel } from "./level-effective.ts";
+export type { EffectiveLevel, LevelPolicy } from "./level-effective.ts";
 export * from "./level-json.ts";
 export * from "./level-table.ts";
 export {

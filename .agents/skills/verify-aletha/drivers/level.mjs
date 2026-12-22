@@ -75,11 +75,23 @@ const LIMITS = [
   "  enforced-classes: does not show that the named check exists, that it runs, or that it fails on the cited mistake; the prefixes gate:, ci: and hook: are a naming convention and are not compared with .aletha/gate.json, the workflows or the hook files",
 ];
 
+/** What stands under `reached:` while no policy confirms a level: `proposed` is the reached one. */
+const unconfirmed = (proposed, day) => [
+  "in force: none (no level is confirmed in .aletha/policy.json)",
+  ...(proposed === null
+    ? []
+    : [
+        `proposed: level ${proposed}; the tech lead confirms it with this key in .aletha/policy.json:`,
+        `  "level": { "confirmed": ${proposed}, "confirmedBy": "<login>", "confirmedAt": "${day}" }`,
+      ]),
+];
+
 /**
  * The whole output for one day of the temp repository. The lines of the three signals that never
  * change and the level lines are written here once; each case gives its window line, the number
  * of met criteria of levels 0, 2 and 3, the lines of the verify and ratchet signals, the four
- * criterion lines that rest on the row, the reached level and the demotion line.
+ * criterion lines that rest on the row, the reached level, the lines of the level in force (by
+ * default those without a policy) and the demotion line.
  */
 function report({
   window,
@@ -91,7 +103,8 @@ function report({
   ...rest
 }) {
   const { revert, reached, demotion = QUIET, empty = true, baseline = SIGNALS.baseline } = rest;
-  const { workflows = NO_SNAPSHOT } = rest;
+  const level = /^level (\d)/.exec(reached)?.[1] ?? null;
+  const { workflows = NO_SNAPSHOT, inForce = unconfirmed(level, window.slice(0, 10)) } = rest;
   const guarded = baseline.startsWith("  [met]") ? 3 : 2;
   return [
     window,
@@ -110,6 +123,7 @@ function report({
     revert,
     "level 4 Factory: no criteria defined; unlocks signal automations, release fuzzing",
     `reached: ${reached}`,
+    ...inForce,
     demotion,
     ...(empty ? [EMPTY_COLUMNS] : []),
     ...LIMITS,
@@ -386,11 +400,81 @@ function driveRequiredChecks(repo) {
     const json = JSON.parse(run(name, "--format", "json"));
     const criterion = json.levels[1].criteria.find(({ id }) => id === "required-checks");
     const shown = `  [${criterion.status}] ${criterion.text}: ${criterion.measure.signal} ${criterion.value} (needs ${criterion.measure.op} ${criterion.measure.threshold}): ${criterion.detail}`;
-    if (json.schema !== 1 || shown !== line || !text.startsWith(`${json.githubSnapshot}\n`)) {
+    if (json.schema !== 2 || shown !== line || !text.startsWith(`${json.githubSnapshot}\n`)) {
       throw new DriveFailure(`${name}: the JSON does not say what the text says: ${shown}`);
     }
-    console.log(`the JSON (schema 1) holds the same snapshot line, status, value and detail\nok\n`);
+    console.log(`the JSON (schema 2) holds the same snapshot line, status, value and detail\nok\n`);
   }
+}
+
+/**
+ * The level in force on a branch from the first commit, where level 1 is reached: a merged
+ * confirmation of level 1; one of level 2, which is not covered; an override of level 3 on its
+ * last day and on the day after. One uncommitted in the working directory counts for nothing.
+ */
+function driveInForce(repo) {
+  const root = gitAt(["rev-list", "--max-parents=0", "HEAD"], repo, "2026-11-08T12:00:00Z");
+  const first = gitAt(["rev-list", "--reverse", `${root}..HEAD`], repo, "2026-11-08T12:00:00Z");
+  gitAt(["switch", "-q", "-c", "levels", first.split("\n")[0]], repo, "2026-11-08T12:00:00Z");
+  const file = ".aletha/policy.json";
+  const policy = (confirmed, overrides) =>
+    `${JSON.stringify(
+      {
+        schema: 1,
+        board: { repo: "acme/widgets" },
+        branchPrefix: "work/",
+        wip: { maxInProgress: 1 },
+        protectedPaths: [".aletha/policy.json"],
+        autoMerge: { enabled: false, mode: "native", method: "squash" },
+        level: { confirmed, confirmedBy: "alex", confirmedAt: "2026-11-03" },
+        overrides,
+      },
+      null,
+      2,
+    )}\n`;
+  const override = {
+    rule: "level:3",
+    grantedBy: "root",
+    grantedAt: "2026-11-03",
+    until: "2026-11-06",
+    reason: "launch week",
+    see: "docs/launch.md",
+  };
+  const expectLines = (label, until, lines) => {
+    const args = ["level", "--ref", "levels", "--until", until];
+    const { code, out } = aletha(args, repo);
+    const shown = out.split("\n").filter((line) => /^(in force|proposed| {2}"level")/.test(line));
+    console.log(`## ${label}\n$ aletha ${args.join(" ")}\n${shown.join("\n")}`);
+    if (code !== 0 || shown.join("\n") !== lines.join("\n")) {
+      throw new DriveFailure(`expected exit 0 and\n${lines.join("\n")}\ngot exit ${code}\n${out}`);
+    }
+    const json = JSON.parse(aletha([...args, "--format", "json"], repo).out).inForce;
+    if (lines[0] !== `in force: ${json.level ?? "none"} (${json.why})`) {
+      throw new DriveFailure(`the JSON says ${JSON.stringify(json)}`);
+    }
+    console.log("ok: the JSON holds the same level and reason\n");
+  };
+  write(repo, file, policy(1, []));
+  expectLines(
+    "a confirmation that is not merged counts for nothing; the reached level is proposed",
+    "2026-11-06",
+    unconfirmed("1", "2026-11-06"),
+  );
+  commitAt(repo, "chore: confirm level 1 (#30)", "2026-11-03T09:00:00Z", {});
+  expectLines("a merged confirmation of the reached level: in force", "2026-11-06", [
+    "in force: 1 (confirmed by alex on 2026-11-03)",
+  ]);
+  const uncovered = "level 2, confirmed by alex on 2026-11-03, is not covered: level 1 is reached";
+  commitAt(repo, "chore: confirm level 2 (#31)", "2026-11-04T09:00:00Z", {
+    [file]: policy(2, [override]),
+  });
+  expectLines("an override of level 3 on its last day", "2026-11-06", [
+    `in force: 3 (override by root until 2026-11-06: launch week; without it 1: ${uncovered})`,
+  ]);
+  expectLines("the day after, a level confirmed above the reached one", "2026-11-07", [
+    `in force: 1 (${uncovered})`,
+  ]);
+  gitAt(["switch", "-q", "main"], repo, "2026-11-08T12:00:00Z");
 }
 
 /** The `ratchet` row of the fixture's gate config with `run` in place of its own. */
@@ -463,6 +547,7 @@ export default function drive() {
   driveGithub(repo);
   driveRequiredChecks(repo);
   driveRatchetInputs(repo);
+  driveInForce(repo);
   expectExact({
     label: "an impossible date is refused with the reader's line, naming the option",
     args: ["level", "--until", "2026-02-30"],

@@ -8,6 +8,8 @@ import type {
 } from "./level-table.ts";
 import { SUMMARY_DECIMALS } from "./metrics-summary.ts";
 import type { SummaryRow } from "./metrics-summary.ts";
+import { effectiveLines } from "./level-effective.ts";
+import type { EffectiveLevel } from "./level-effective.ts";
 import { SIGNAL_LIMITS } from "./repo-signals.ts";
 import type { RepoSignal, SignalResult } from "./repo-signals.ts";
 
@@ -289,11 +291,15 @@ function signalLimitLines({ signalLimits }: LevelEvaluation): string[] {
 /**
  * The evaluation as text: the row's window, then per level a line and exactly one line per
  * criterion (status first, then the measured value, a rate's sample when it is too small, or the
- * signal's value and detail), the reached level and the demotion rule, and for the signals that
- * were read one line each that says what a signal does not show. `row` is the row `evaluation`
- * was computed from.
+ * signal's value and detail), the reached level, the level in force (`effective`, of the same
+ * evaluation) and the demotion rule, and for the signals that were read one line each that says
+ * what a signal does not show. `row` is the row `evaluation` was computed from.
  */
-export function levelText(evaluation: LevelEvaluation, row: SummaryRow): string {
+export function levelText(
+  evaluation: LevelEvaluation,
+  row: SummaryRow,
+  effective: EffectiveLevel,
+): string {
   const { days, start } = levelWindow(evaluation, row);
   const criteria = evaluation.levels.flatMap((level) => level.criteria);
   const emptyColumn = criteria.some(
@@ -307,6 +313,7 @@ export function levelText(evaluation: LevelEvaluation, row: SummaryRow): string 
     `${row.date}: ${String(days)} ${days === 1 ? "day" : "days"}, ${start} to ${row.date}, ${changes}`,
     ...evaluation.levels.flatMap(levelLines),
     reachedLine(evaluation),
+    ...effectiveLines(effective),
     demotionLine(evaluation.demotion),
     ...(emptyColumn
       ? ["empty columns: `aletha metrics summary` with the same options says why"]

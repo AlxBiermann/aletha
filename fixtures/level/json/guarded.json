@@ -1,5 +1,5 @@
 {
-  "schema": 1,
+  "schema": 2,
   "date": "2026-11-25",
   "windowDays": 30,
   "windowStart": "2026-10-27",
@@ -165,6 +165,17 @@
   ],
   "reached": 1,
   "capped": false,
+  "inForce": {
+    "level": 1,
+    "why": "level 2, confirmed by alex on 2026-11-20, is not covered: level 1 is reached",
+    "confirmed": {
+      "level": 2,
+      "by": "alex",
+      "at": "2026-11-20"
+    },
+    "override": null,
+    "proposed": null
+  },
   "demotion": {
     "to": 2,
     "triggered": true,

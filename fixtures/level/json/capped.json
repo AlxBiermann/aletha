@@ -1,5 +1,5 @@
 {
-  "schema": 1,
+  "schema": 2,
   "date": "2026-11-25",
   "windowDays": 30,
   "windowStart": "2026-10-27",
@@ -100,6 +100,20 @@
   ],
   "reached": 1,
   "capped": true,
+  "inForce": {
+    "level": 3,
+    "why": "override by alex until 2026-12-01: release week; without it none: no level is confirmed in .aletha/policy.json",
+    "confirmed": null,
+    "override": {
+      "level": 3,
+      "grantedBy": "alex",
+      "grantedAt": "2026-11-20",
+      "until": "2026-12-01",
+      "reason": "release week",
+      "see": "docs/release.md"
+    },
+    "proposed": 1
+  },
   "demotion": {
     "to": 1,
     "triggered": true,
