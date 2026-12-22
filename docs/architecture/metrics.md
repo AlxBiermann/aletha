@@ -223,7 +223,11 @@ the revert rate turned round: a change a person read in full is no trust, howeve
   pull requests. The three cells are empty, never `0`, without a snapshot, for a window it does not
   cover and for one written before reviews were fetched.
 - **Limits**: the marker is the reviewer's word, not a proof, and a comment without an approval is
-  not seen. No level criterion reads the columns.
+  not seen. An approval of kind `diff` counts whoever gave it and on whichever head, also when the
+  snapshot says that the reviewer may not write or that the head is older (#1259): the quota asks
+  whether a person read the diff, not whether the approval was good enough to merge, and a count
+  that is too high here only makes the quota lower. The post-merge sample is the control and does
+  ask. No level criterion reads the columns.
 
 ### Days to a check
 

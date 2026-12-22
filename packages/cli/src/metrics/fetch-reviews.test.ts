@@ -15,6 +15,7 @@ afterEach(() => {
 
 interface PullNode {
   readonly number: number;
+  readonly headRefOid: string;
   mergedBy: unknown;
   reviews: { nodes: unknown[] };
 }
@@ -23,10 +24,16 @@ interface Page {
 }
 
 const actor = (login: string, type = "User") => ({ __typename: type, login });
+/** The head PR 12 of the fixtures was merged with. */
+const MERGED_HEAD = (
+  JSON.parse(fixture("graphql-page-1.json")) as Page
+).data.repository.pullRequests.nodes.find(({ number }) => number === 12)?.headRefOid;
 const approval = (body: string, author: unknown = actor("reader")) => ({
   state: "APPROVED",
   submittedAt: "2026-11-05T08:00:00Z",
   body,
+  authorCanPushToRepository: true,
+  commit: { oid: MERGED_HEAD },
   author,
 });
 
@@ -60,8 +67,24 @@ describe("metrics fetch: approval kinds", () => {
   ])("%s", async (_name, body, kind) => {
     const { review } = await reviewWith([approval(body)]);
     expect(review?.approvals).toEqual([
-      { state: "APPROVED", submittedAt: "2026-11-05T08:00:00Z", kind },
+      {
+        state: "APPROVED",
+        submittedAt: "2026-11-05T08:00:00Z",
+        kind,
+        mayWrite: true,
+        onMergedHead: true,
+      },
     ]);
+  });
+
+  it("says of each approval whether its author may write and whether it is for the merged head", async () => {
+    const outsider = { ...approval(""), authorCanPushToRepository: false };
+    const older = { ...approval(""), commit: { oid: "0".repeat(40) } };
+    const gone = { ...approval(""), commit: null };
+    const facts = async (given: unknown) => (await reviewWith([given])).review?.approvals[0];
+    expect(await facts(outsider)).toMatchObject({ mayWrite: false, onMergedHead: true });
+    expect(await facts(older)).toMatchObject({ mayWrite: true, onMergedHead: false });
+    expect(await facts(gone)).toMatchObject({ mayWrite: true, onMergedHead: false });
   });
 
   it("leaves out a bot's approval, keeps a deleted account's, and says who merged by kind", async () => {

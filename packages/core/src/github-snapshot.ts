@@ -30,6 +30,11 @@ const approvalSchema = z.strictObject({
   state: z.literal("APPROVED"),
   submittedAt: timestamp,
   kind: z.enum(APPROVAL_KINDS),
+  // Optional: absent from a snapshot written before both were fetched (#1259).
+  /** Whether the reviewer can push to the repository, when the snapshot was fetched. */
+  mayWrite: z.boolean().optional(),
+  /** Whether it was given on the commit that was merged and not on an older head. */
+  onMergedHead: z.boolean().optional(),
 });
 
 /** Who merged a pull request, as a kind, and the human approvals it got, oldest first. */
@@ -232,7 +237,13 @@ function canonicalAttempt({ attempt, conclusion, startedAt, jobs }: SnapshotAtte
 
 /** `review` with its keys in schema order, approvals by time, then kind. */
 function canonicalReview({ mergedBy, approvals }: PullReview): PullReview {
-  const keyed = approvals.map(({ state, submittedAt, kind }) => ({ state, submittedAt, kind }));
+  const keyed = approvals.map(({ state, submittedAt, kind, mayWrite, onMergedHead }) => ({
+    state,
+    submittedAt,
+    kind,
+    ...(mayWrite === undefined ? {} : { mayWrite }),
+    ...(onMergedHead === undefined ? {} : { onMergedHead }),
+  }));
   const order = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
   keyed.sort((a, b) => order(a.submittedAt, b.submittedAt) || order(a.kind, b.kind));
   return { mergedBy, approvals: keyed };
