@@ -297,6 +297,128 @@
         ]
       },
       "keys": ["findings.1.extra", "findings.1.resolution", "reviewer", "schema"]
+    },
+    {
+      "name": "rounds: two passes, then a delta",
+      "set": {
+        "rounds": [
+          {
+            "kind": "two-pass",
+            "commit": "cccccccccccccccccccccccccccccccccccccccc",
+            "changedHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          {
+            "kind": "delta",
+            "commit": "cccccccccccccccccccccccccccccccccccccccc",
+            "changedHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ]
+      },
+      "keys": []
+    },
+    {
+      "name": "rounds: one pass",
+      "set": {
+        "rounds": [
+          {
+            "kind": "one-pass",
+            "commit": "cccccccccccccccccccccccccccccccccccccccc",
+            "changedHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ]
+      },
+      "keys": []
+    },
+    { "name": "rounds that are no list", "set": { "rounds": {} }, "keys": ["rounds"] },
+    { "name": "no round in rounds", "set": { "rounds": [] }, "keys": ["rounds"] },
+    {
+      "name": "a round that is no object",
+      "set": { "rounds": ["two-pass"] },
+      "keys": ["rounds.0"]
+    },
+    {
+      "name": "a round of an unknown kind",
+      "set": {
+        "rounds": [
+          {
+            "kind": "quick",
+            "commit": "cccccccccccccccccccccccccccccccccccccccc",
+            "changedHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ]
+      },
+      "keys": ["rounds.0.kind"]
+    },
+    {
+      "name": "a first round that is a delta",
+      "set": {
+        "rounds": [
+          {
+            "kind": "delta",
+            "commit": "cccccccccccccccccccccccccccccccccccccccc",
+            "changedHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ]
+      },
+      "keys": ["rounds.0.kind"]
+    },
+    {
+      "name": "a round with a short commit",
+      "set": {
+        "rounds": [
+          {
+            "kind": "two-pass",
+            "commit": "abc1234",
+            "changedHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ]
+      },
+      "keys": ["rounds.0.commit"]
+    },
+    {
+      "name": "a round with a malformed changedHash",
+      "set": {
+        "rounds": [
+          {
+            "kind": "two-pass",
+            "commit": "cccccccccccccccccccccccccccccccccccccccc",
+            "changedHash": "a"
+          },
+          {
+            "kind": "delta",
+            "commit": "cccccccccccccccccccccccccccccccccccccccc",
+            "changedHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ]
+      },
+      "keys": ["rounds.0.changedHash"]
+    },
+    {
+      "name": "an unknown key in a round",
+      "set": {
+        "rounds": [
+          {
+            "kind": "two-pass",
+            "commit": "cccccccccccccccccccccccccccccccccccccccc",
+            "changedHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "by": "x"
+          }
+        ]
+      },
+      "keys": ["rounds.0.by"]
+    },
+    {
+      "name": "rounds that end with another change",
+      "set": {
+        "rounds": [
+          {
+            "kind": "two-pass",
+            "commit": "cccccccccccccccccccccccccccccccccccccccc",
+            "changedHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          }
+        ]
+      },
+      "keys": ["rounds"]
     }
   ]
 }

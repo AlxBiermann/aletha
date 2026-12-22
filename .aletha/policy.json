@@ -66,6 +66,38 @@
     ".aletha/baseline.json",
     "README.md"
   ],
+  "review": {
+    "freshPassPaths": [
+      ".github/**",
+      ".githooks/**",
+      ".aletha/policy.json",
+      ".aletha/gate.json",
+      ".agents/skills/review-pr/**",
+      "tools/gate/**",
+      "tools/hooks/**",
+      "tools/identity/**",
+      "tools/lib/**",
+      "tools/setup/**",
+      "tools/ticket/**",
+      "tools/vendor/**",
+      "tools/evidence.mjs",
+      "tools/review.mjs",
+      "tools/promote*.mjs",
+      "packages/cli/src/evidence/**",
+      "packages/cli/src/factory/**",
+      "packages/cli/src/gate/**",
+      "packages/cli/src/github/**",
+      "packages/cli/src/review/**",
+      "packages/core/src/*app-token*.ts",
+      "packages/core/src/*evidence*.ts",
+      "packages/core/src/*gate*.ts",
+      "packages/core/src/*merge*.ts",
+      "packages/core/src/*policy*.ts",
+      "packages/core/src/*review*.ts",
+      "packages/core/src/*workflow*.ts"
+    ],
+    "freshPassLines": 200
+  },
   "autoMerge": {
     "enabled": true,
     "mode": "native",

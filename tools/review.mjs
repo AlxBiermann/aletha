@@ -21,6 +21,7 @@ import { checkRow, main as rowMain } from "./gate/checks/tool.mjs";
 import { CONTEXT_LINES, changeKey } from "./lib/change-key.mjs";
 import { readBundle, reviewPath } from "./lib/evidence-bundle.mjs";
 import { branchPattern, ticketBranch } from "./lib/git.mjs";
+import { roundsErrors, roundsLine } from "./lib/review-rounds.mjs";
 import { ROOT } from "./lib/sh.mjs";
 import { UNKEYED_ROOTS, branchFiles, keyedFiles } from "./lib/source-hash.mjs";
 
@@ -34,7 +35,7 @@ const VERDICTS = ["approve", "changes-requested"];
 const MUST_RESOLVE = new Set(["blocker", "major"]);
 const RESOLUTION = /^(fixed|ticket:#[1-9]\d*|wontfix: \S.*)$/;
 const HASH = /^[0-9a-f]{64}$/;
-const KEYS = ["schema", "issue", "reviewer", "changedHash", "verdict", "findings"];
+const KEYS = ["schema", "issue", "reviewer", "changedHash", "verdict", "rounds", "findings"];
 const FINDING_KEYS = ["severity", "file", "line", "summary", "resolution"];
 
 /** Next step for every review problem: gate `fix:` line, `check` and `ship` refusals. */
@@ -173,6 +174,7 @@ const REVIEW_CHECKS = [
       : `${file}: "reviewer" must name the harness and agent that reviewed`,
   changedHashError,
   verdictError,
+  (review, { file }) => roundsErrors(review, file),
   findingsErrors,
 ];
 
@@ -273,7 +275,9 @@ export function codeSpan(text) {
 /** Markdown for the `## Review` section of a PR body; `review` comes from `prReview`. Pure. */
 export function renderReview(review) {
   if (review === null) return "No review recorded: the diff changes only Markdown.";
-  const head = `Reviewer: ${codeSpan(review.reviewer)}. Verdict: **${review.verdict}**.`;
+  const rounds = roundsLine(review.rounds);
+  const verdict = `Reviewer: ${codeSpan(review.reviewer)}. Verdict: **${review.verdict}**.`;
+  const head = rounds === "" ? verdict : `${verdict} ${rounds}`;
   if (review.findings.length === 0) return `${head}\n\nNo findings.`;
   const rows = review.findings.map((f) => {
     const where = f.line === null ? f.file : `${f.file}:${f.line}`;

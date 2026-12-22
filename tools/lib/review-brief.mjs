@@ -2,7 +2,11 @@
 //
 //   brief --ticket <file>                      the brief of an ordinary review, or, when the change
 //                                              needs a human merge, of the independent first pass
-//   brief --ticket <file> --escalate           two passes also for a change on ordinary paths
+//                                              after a two-pass review: the change since then for
+//                                              the same reviewer, unless a fresh pass is due again
+//                                              (review-rounds.mjs)
+//   brief --ticket <file> --escalate           two passes also for a change on ordinary paths, and
+//                                              a fresh pass where a delta round would do
 //   brief --ticket <file> --assessment <file>  the reconciliation, from the first pass's answer
 //   … --audit <file>                           optional audit advice (review-brief-audit.mjs)
 //   brief --audit-context                      the context line such advice has to start with
@@ -20,6 +24,7 @@ import { readSummary, summaryPath } from "./evidence-bundle.mjs";
 import { branchPattern, changedFiles, currentBranch, issueFromBranch } from "./git.mjs";
 import { POLICY_FILE, validatePolicy } from "./policy.mjs";
 import { auditContext, readAuditAdvice } from "./review-brief-audit.mjs";
+import { nextRound } from "./review-rounds.mjs";
 import { ROOT, run } from "./sh.mjs";
 import { UNKEYED_ROOTS, keyedFiles } from "./source-hash.mjs";
 
@@ -68,6 +73,11 @@ const RECONCILE = [
   FINAL,
 ];
 const SINGLE = [...RULES, PROOFS, EARLIER, FINAL];
+const DELTA = [
+  "You have reviewed this change before. This round is about what changed since your last one and about the resolutions of the findings. The diff below holds only the files whose own change moved; lines a merge of the base branch brought into them are in it too.",
+  "If what changed since weakens a permission, a token's reach, what counts as a passed check or what may merge, say in a finding that a fresh independent pass is needed.",
+  ...SINGLE,
+];
 
 function git(root, args) {
   const result = run("git", args, { cwd: root });
@@ -118,6 +128,7 @@ function branchState(root) {
     root,
     issue,
     files,
+    policy,
     human: humanMergeFiles(all, policy),
     commit: git(root, ["rev-parse", "HEAD"]).trim(),
     key: changeKey(root, { files }),
@@ -138,11 +149,17 @@ const DIFF_OPTIONS = [
   "--find-renames",
 ];
 
-/** The committed diff, and `binary`, the changed files that hold bytes that are not UTF-8 text. */
-function branchDiff({ root, files }) {
-  const base = git(root, ["merge-base", BASE_REF, "HEAD"]).trim();
-  const excluded = UNKEYED_ROOTS.map((path) => `:(exclude)${path}`);
-  const diff = git(root, ["diff", ...DIFF_OPTIONS, base, "HEAD", "--", ".", ...excluded]);
+/**
+ * The committed diff of the branch, or of `files` alone since the commit `base`, and `binary`, the
+ * files among them that hold bytes that are not UTF-8 text.
+ */
+function branchDiff({ root, files }, base) {
+  const paths =
+    base === undefined
+      ? [".", ...UNKEYED_ROOTS.map((path) => `:(exclude)${path}`)]
+      : files.map((path) => `:(literal)${path}`);
+  base ??= git(root, ["merge-base", BASE_REF, "HEAD"]).trim();
+  const diff = git(root, ["diff", ...DIFF_OPTIONS, base, "HEAD", "--", ...paths]);
   if (!isBinary(diff)) return { diff, binary: [] };
   const holdsBinary = (rev, path) => {
     const blob = run("git", ["cat-file", "blob", `${rev}:${path}`], { cwd: root });
@@ -152,8 +169,9 @@ function branchDiff({ root, files }) {
   return { diff, binary };
 }
 
-function diffText(state) {
-  const { diff, binary } = branchDiff(state);
+function diffText(state, base) {
+  if (state.files.length === 0) return "None: the branch's own change is the one you judged.";
+  const { diff, binary } = branchDiff(state, base);
   if (binary.length === 0) return fenced(diff);
   const names = binary.map((path) => `- ${displayName(path)}`).join("\n");
   return `These files hold bytes that are not text, so the diff shows them only in part. Look at them in the repository:\n\n${names}\n\n${fenced(diff)}`;
@@ -229,8 +247,8 @@ function earlierRound(state, readReview) {
   const { review, errors } = readReview(state.root, state.issue);
   if (errors.length > 0) throw new Error(errors.join("; "));
   if (review === null) return "None recorded.";
-  const { verdict, changedHash, findings } = review;
-  return fenced(JSON.stringify({ verdict, changedHash, findings }, null, 2));
+  const { verdict, changedHash, rounds, findings } = review;
+  return fenced(JSON.stringify({ verdict, changedHash, rounds, findings }, null, 2));
 }
 
 function summaryText(state) {
@@ -265,12 +283,18 @@ function firstPass(state, { contract, checklist }) {
   });
 }
 
-function fullPass(state, { contract, checklist, assessment, readReview, advice }) {
+/** The title and the rules of a pass that shows everything. */
+function passKind({ assessment, delta }) {
+  if (assessment !== null) return { title: "reconciliation (pass 2 of 2)", rules: RECONCILE };
+  if (delta) return { title: "the change since the last round", rules: DELTA };
+  return { title: "review", rules: SINGLE };
+}
+
+function fullPass(state, { contract, checklist, assessment, delta, readReview, advice }) {
   const second = assessment !== null;
   return render({
     state,
-    title: second ? "reconciliation (pass 2 of 2)" : "review",
-    rules: second ? RECONCILE : SINGLE,
+    ...passKind({ assessment, delta }),
     sections: [
       ...(second ? [["First assessment", fenced(JSON.stringify(assessment, null, 2))]] : []),
       ...contract,
@@ -299,29 +323,59 @@ function adviceOf(path, state) {
   return null;
 }
 
+/** The delta round of a change that had its two passes, or null when a first pass is due. */
+function deltaRound(state, readReview) {
+  const { review, errors } = readReview(state.root, state.issue);
+  if (errors.length > 0) throw new Error(errors.join("; "));
+  const round = nextRound(state, review, state.policy);
+  if (round.kind === "delta") {
+    console.error(
+      `review brief: a delta round (${round.lines} changed lines since the two-pass review); give it to the same reviewer and record it as "delta"`,
+    );
+    return round;
+  }
+  if (round.reason !== null) console.error(`review brief: a fresh pass is due: ${round.reason}`);
+  return null;
+}
+
+/** Which brief is due: `independent`, the first of two passes, or else a full one, maybe a delta. */
+function dueRound({ assessment, escalate = false }, state, readReview) {
+  const twoPasses = assessment === undefined && (escalate || state.human.length > 0);
+  const delta = twoPasses && !escalate ? deltaRound(state, readReview) : null;
+  return { independent: twoPasses && delta === null, delta };
+}
+
+function diffSection(state, delta) {
+  if (delta === null) return ["Diff", diffText(state)];
+  const moved = diffText({ root: state.root, files: delta.files }, delta.commit);
+  return [`What changed since commit ${delta.commit}`, moved];
+}
+
+function printIndependent(options, state, shown) {
+  console.error(`review brief: two passes (${passesReason(state.human)}); this is the first`);
+  if (options.audit !== undefined) {
+    console.error("review brief: audit advice waits for the reconciliation");
+  }
+  console.log(firstPass(state, shown));
+}
+
 function printBrief(options, state, { readReview, reviewRequired, severities }) {
-  const { ticket, escalate = false } = options;
-  const second = options.assessment !== undefined;
-  if (!escalate && !second && !reviewRequired(state.files)) {
+  const { ticket, escalate, assessment: answer } = options;
+  if (!escalate && answer === undefined && !reviewRequired(state.files)) {
     console.log("review brief: not required (only Markdown changed)");
     return;
   }
-  const contract = [
-    ["Ticket", fenced(readText("ticket", ticket))],
-    ["Diff", diffText(state)],
-  ];
+  const { independent, delta } = dueRound(options, state, readReview);
+  const contract = [["Ticket", fenced(readText("ticket", ticket))], diffSection(state, delta)];
   const checklist = git(state.root, ["show", `${BASE_REF}:${CHECKLIST}`]);
-  if (!second && (escalate || state.human.length > 0)) {
-    console.error(`review brief: two passes (${passesReason(state.human)}); this is the first`);
-    if (options.audit !== undefined) {
-      console.error("review brief: audit advice waits for the reconciliation");
-    }
-    console.log(firstPass(state, { contract, checklist }));
+  if (independent) {
+    printIndependent(options, state, { contract, checklist });
     return;
   }
-  const assessment = second ? readAssessment(options.assessment, state.key, severities) : null;
+  const assessment = answer === undefined ? null : readAssessment(answer, state.key, severities);
   const advice = adviceOf(options.audit, state);
-  console.log(fullPass(state, { contract, checklist, assessment, readReview, advice }));
+  const pass = { contract, checklist, assessment, delta: delta !== null, readReview, advice };
+  console.log(fullPass(state, pass));
 }
 
 /**

@@ -75,6 +75,26 @@ const findingSchema = z.strictObject(
   { error: "must be an object" },
 );
 
+const HEX_64 = "must be 64 lowercase hex characters";
+const changeKey = z.string({ error: HEX_64 }).regex(/^[0-9a-f]{64}$/, HEX_64);
+const HEX_40 = "must be 40 lowercase hex characters";
+
+/** A review round: what it judged, and whether it started from nothing or from the round before. */
+const roundSchema = z.strictObject(
+  {
+    kind: z.enum(["one-pass", "two-pass", "delta"], {
+      error: "must be one of one-pass, two-pass, delta",
+    }),
+    commit: z.string({ error: HEX_40 }).regex(/^[0-9a-f]{40}$/, HEX_40),
+    changedHash: changeKey,
+  },
+  { error: "must be an object" },
+);
+
+const roundsSchema = z
+  .array(roundSchema, { error: "must be a list of rounds" })
+  .min(1, "must be a list of at least one round");
+
 /** The schema of the record of `issue`: its `issue` key must name it. */
 function recordSchema(issue: number): z.ZodType<ReviewRecord> {
   return z.strictObject(
@@ -82,12 +102,11 @@ function recordSchema(issue: number): z.ZodType<ReviewRecord> {
       schema: z.literal(1, { error: "must be 1" }),
       issue: z.literal(issue, { error: `must be ${String(issue)}, the issue of its folder` }),
       reviewer: nonBlank("must name the harness and agent that reviewed"),
-      changedHash: z
-        .string({ error: "must be 64 lowercase hex characters" })
-        .regex(/^[0-9a-f]{64}$/, "must be 64 lowercase hex characters"),
+      changedHash: changeKey,
       verdict: z.enum(["approve", "changes-requested"], {
         error: 'must be "approve" or "changes-requested"',
       }),
+      rounds: roundsSchema.optional(),
       findings: z.array(findingSchema, {
         error: "must be an array (empty when the reviewer found nothing)",
       }),
@@ -105,6 +124,8 @@ export interface ReviewRecord {
   reviewer: string;
   changedHash: string;
   verdict: "approve" | "changes-requested";
+  /** Oldest first; the last one is the round the record is about. Records before #1257 have none. */
+  rounds?: z.infer<typeof roundsSchema> | undefined;
   findings: ReviewFinding[];
 }
 
@@ -134,6 +155,16 @@ const crossFieldShape = z
       .catch(null),
   })
   .catch({ verdict: undefined, findings: null });
+
+/** Rules across valid rounds: the first is no delta, the last judged the record's change. */
+function roundIssues({ rounds, changedHash }: ReviewRecord): [string, string][] {
+  if (rounds === undefined) return [];
+  if (rounds[0]?.kind === "delta") {
+    return [["rounds.0.kind", "cannot be delta: nothing was reviewed before"]];
+  }
+  if (rounds.at(-1)?.changedHash === changedHash) return [];
+  return [["rounds", "must end with the round of the record's changedHash"]];
+}
 
 /**
  * Rules across fields, as `[key, message]`: a blocker or major finding needs a resolution, and
@@ -179,7 +210,7 @@ export function parseReviewRecord(input: unknown, issue: number): ReviewRecord {
   const seen = new Set<string>();
   const issues: string[] = [];
   const found = [
-    ...(result.success ? [] : schemaIssues(result.error.issues)),
+    ...(result.success ? roundIssues(result.data) : schemaIssues(result.error.issues)),
     ...crossFieldIssues(input),
   ];
   for (const [key, message] of found) {
