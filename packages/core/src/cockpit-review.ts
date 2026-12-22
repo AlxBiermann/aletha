@@ -132,7 +132,7 @@ function pairHtml({ id, criterion, proof }: Pair, media: MediaView): Html {
           <p>Exit ${run.exitCode}, expected ${run.expectExit}${pattern}.</p>
           ${proof.failure === null ? null : html`<p class="hold">${proof.failure}</p>`}
           ${proofMedia(proof, media)} ${transcriptHtml(id, proof.transcript)}`;
-  const text = criterion?.text ?? "The frozen criteria do not name this proof.";
+  const text = criterion?.text ?? "none that names this proof";
   return html`<li class="item" id="${id}">
     <h3>${id} ${proofState(proof)}</h3>
     <p class="quiet">Criterion: ${text}</p>
@@ -144,11 +144,13 @@ function proofsHtml(head: HeadJudgement | null, media: MediaView): Html | null {
   const pairs = head === null ? [] : pairsOf(head);
   if (head === null || pairs.length === 0) return null;
   const changes = head.criteriaChanges;
+  const frozen =
+    head.criteria.length === 0
+      ? "No criteria were frozen for this ticket: check that the proofs cover the goal."
+      : "The criteria were frozen when the ticket started.";
   return html`<section aria-labelledby="proofs">
     <h2 id="proofs">Criteria and proofs</h2>
-    <p>
-      The criteria were frozen when the ticket started. A proof is a command with what it printed.
-    </p>
+    <p>${frozen} A proof is a command with what it printed.</p>
     ${
       changes.length === 0
         ? null

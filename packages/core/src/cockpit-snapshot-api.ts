@@ -196,7 +196,11 @@ function isPageComment({ body, author }: Comments[number]): boolean {
  * `github-actions[bot]` that starts with the marker, only an Actions artifact of this repository,
  * and only when the comment names this head: the comment of an older one links older media.
  */
-function evidencePageIn(comments: Comments, head: string, url: string): string | null {
+function evidencePageIn(
+  comments: readonly Comments[number][],
+  head: string,
+  url: string,
+): string | null {
   const links = comments.filter(isPageComment).flatMap(({ body }) => {
     const [, link = "", sha = ""] = PAGE_LINK.exec(body) ?? [];
     const own = link.startsWith(`${url}/actions/runs/`) && sha !== "" && head.startsWith(sha);
@@ -256,6 +260,25 @@ function morePages(lists: Partial<Record<OpenPullList, Pages | undefined>>): Ope
   });
 }
 
+/** The nodes of a list this answer may lack. */
+const nodesOf = <T>(list: { readonly nodes: readonly T[] } | undefined): readonly T[] =>
+  list?.nodes ?? [];
+
+const fileOf = ({ path, changeType }: NonNullable<AnyLists["files"]>["nodes"][number]) => ({
+  path,
+  renamed: changeType === "RENAMED",
+});
+
+/** The reviews by people other than the pull request's `author`, without who gave them. */
+function humanReviews(
+  reviews: readonly NonNullable<AnyLists["reviews"]>["nodes"][number][],
+  author: string | null,
+): OpenReview[] {
+  return reviews
+    .filter((review) => authorKind(review.author, author) === "human")
+    .map(({ state, commit }) => ({ state, commit: commit?.oid ?? null }));
+}
+
 /** What `lists`, read at `head`, hold for the snapshot; `author` is the pull request's login. */
 function mappedLists(
   lists: AnyLists,
@@ -263,16 +286,11 @@ function mappedLists(
 ): OpenPullLists {
   const contexts = contextsOf(lists.commits, head);
   return {
-    files: (lists.files?.nodes ?? []).map(({ path, changeType }) => ({
-      path,
-      renamed: changeType === "RENAMED",
-    })),
-    reviews: (lists.reviews?.nodes ?? [])
-      .filter((review) => authorKind(review.author, author) === "human")
-      .map(({ state, commit }) => ({ state, commit: commit?.oid ?? null })),
-    unresolvedThreads: (lists.threads?.nodes ?? []).filter(({ isResolved }) => !isResolved).length,
-    evidencePage: evidencePageIn(lists.comments?.nodes ?? [], head, url),
-    checks: (contexts?.nodes ?? []).map(checkOf),
+    files: nodesOf(lists.files).map(fileOf),
+    reviews: humanReviews(nodesOf(lists.reviews), author),
+    unresolvedThreads: nodesOf(lists.threads).filter(({ isResolved }) => !isResolved).length,
+    evidencePage: evidencePageIn(nodesOf(lists.comments), head, url),
+    checks: nodesOf(contexts).map(checkOf),
     more: morePages({ ...lists, commits: contexts }),
   };
 }

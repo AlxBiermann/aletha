@@ -48,7 +48,7 @@ export async function lookAt(file, name, look) {
       const page = await context.newPage();
       const seen = watch(page);
       await page.goto(pathToFileURL(file).href);
-      const wide = await page.evaluate(() => document.documentElement.scrollWidth);
+      const wide = await page.evaluate(() => globalThis.document.documentElement.scrollWidth);
       if (wide > width) seen.push(`the page is ${wide} pixels wide`);
       const path = `${SHOTS}/${name}-${view}.png`;
       await page.screenshot({ path: join(ROOT, path), fullPage: true });

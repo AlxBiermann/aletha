@@ -35,9 +35,9 @@ const headings = (page) => page.locator("h2").allInnerTexts();
 
 export default async function drive() {
   const dir = makeTempDir();
-  buildScene({ dir, env: ENV, keyOf: recordedKey(aletha) });
+  const heads = buildScene({ dir, env: ENV, keyOf: recordedKey(aletha) });
   // The reviewer has the head of #11 checked out, with the media its proof wrote.
-  git(["checkout", "-q", "agent/111-greeting"], dir);
+  git(["checkout", "-q", "--detach", heads[11]], dir);
   copyMedia(dir);
   const pages = ["queue", ...[14, 11, 13, 16, 17, 12].map((number) => `pull-${number}`)];
   expectExact({
@@ -64,7 +64,7 @@ export default async function drive() {
       expect((await headings(page))[0] === "Decide", "the decision does not stand first");
       await page.getByRole("link", { name: "Approve it on GitHub" }).waitFor();
       const media = await page.evaluate(async () => {
-        const video = document.querySelector("video");
+        const video = globalThis.document.querySelector("video");
         const quiet = video.paused && !video.autoplay && video.controls;
         await new Promise((resolve, reject) => {
           if (video.readyState >= 1) resolve();
@@ -74,7 +74,7 @@ export default async function drive() {
         return {
           quiet,
           width: video.videoWidth,
-          image: document.querySelector("img").naturalWidth,
+          image: globalThis.document.querySelector("img").naturalWidth,
         };
       });
       expect(
@@ -103,10 +103,11 @@ export default async function drive() {
     async (page) => {
       const counts = await page.evaluate(() => ({
         // The page's own mark-up has none of these; a pull request's text must not add one.
-        added: document.querySelectorAll("script, img, iframe, form").length,
-        links: [...document.links].filter(({ protocol }) => !/^(?:https|file):$/.test(protocol))
-          .length,
-        heading: document.querySelector("h1").innerText,
+        added: globalThis.document.querySelectorAll("script, img, iframe, form").length,
+        links: [...globalThis.document.links].filter(
+          ({ protocol }) => !/^(?:https|file):$/.test(protocol),
+        ).length,
+        heading: globalThis.document.querySelector("h1").innerText,
       }));
       expect(counts.added === 0 && counts.links === 0, JSON.stringify(counts));
       expect(counts.heading.startsWith("#16 <script>alert(1)</script>"), counts.heading);

@@ -83,11 +83,13 @@ export default async function drive() {
           `the page's criteria differ from aletha level: ${JSON.stringify(shown)}`,
         );
       }
-      grounds[view] = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+      grounds[view] = await page.evaluate(
+        () => globalThis.getComputedStyle(globalThis.document.body).backgroundColor,
+      );
       await page.keyboard.press("Tab");
       const skip = await page.evaluate(() => {
-        const { top } = document.activeElement.getBoundingClientRect();
-        return { text: document.activeElement.textContent, seen: top >= 0 };
+        const { top } = globalThis.document.activeElement.getBoundingClientRect();
+        return { text: globalThis.document.activeElement.textContent, seen: top >= 0 };
       });
       if (skip.text !== "Skip to content" || !skip.seen) {
         throw new DriveFailure(`the first stop of the keyboard is ${JSON.stringify(skip)}`);

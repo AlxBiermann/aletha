@@ -179,16 +179,16 @@ function figure({ column, name, means }: Metric, rows: readonly SummaryRow[]): H
   const last = rows.at(-1);
   const value = last === undefined ? "" : cell(last, column);
   const cells = [...rows].reverse().map((row) => [row.date, cell(row, column) || "not measured"]);
-  return html`<figure>
+  return html`<div class="stack">
     <h3>${name}</h3>
     ${value === "" ? html`<p class="state quiet">not measured</p>` : html`<p class="value">${value}</p>`}
     ${trend(rows.map((row) => row[column]))}
-    <figcaption>${means} ${trendText(rows, column)}</figcaption>
+    <p class="quiet">${means} ${trendText(rows, column)}</p>
     <details>
       <summary>${name} by day</summary>
       ${table(`${name} by day`, ["Day", column], cells)}
     </details>
-  </figure>`;
+  </div>`;
 }
 
 function numbersSection(rows: readonly SummaryRow[]): Html {

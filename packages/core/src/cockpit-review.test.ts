@@ -58,6 +58,8 @@ interface Scene {
   readonly pull?: Partial<OpenPull>;
   readonly media?: MediaView;
   readonly decision?: EvidenceViewInput["decision"];
+  /** True: the folder has no `criteria.json`. */
+  readonly unfrozen?: boolean;
   /** False: the clone lacks the head. */
   readonly cloned?: boolean;
 }
@@ -73,6 +75,7 @@ function pagesOf(scene: Scene = {}) {
     ...Object.fromEntries(runs.map(({ id }) => [`${id}.txt`, `output of ${id}\n`])),
     ...scene.texts,
   };
+  if (scene.unfrozen === true) delete texts["criteria.json"];
   const entries = Object.keys(texts).map((name) => ({ name, isFile: true }));
   const folder: HeadFolder = { issue: 70, texts, entries };
   const pull: OpenPull = {
@@ -186,6 +189,13 @@ describe("a pull request with valid evidence", () => {
     expect(view).not.toContain("autoplay");
     expect(view).toContain("media-src data:");
     expect(pagesOf().view).not.toContain("media-src");
+  });
+
+  it("says when no criteria were frozen, so that a missing one is not taken for proven", () => {
+    const without = pagesOf({ texts: { "criteria.json": '{"criteria":""}' } });
+    expect(without.view).toContain("the frozen criteria cannot be read from criteria.json");
+    const none = pagesOf({ unfrozen: true });
+    expect(none.view).toContain("No criteria were frozen for this ticket");
   });
 
   it("links the diff and holds none", () => {

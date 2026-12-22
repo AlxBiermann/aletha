@@ -37,7 +37,7 @@ function history(dir) {
     const approval = { state: "APPROVED", submittedAt: "2026-12-14T10:00:00Z", kind: "diff" };
     pulls.push({
       number,
-      headRefName: `agent/${number}-x`,
+      headRefName: `topic/${number}`,
       headSha: "a".repeat(40),
       createdAt: "2026-12-11T10:00:00Z",
       mergedAt,
