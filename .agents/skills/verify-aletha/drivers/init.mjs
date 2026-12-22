@@ -56,7 +56,6 @@ const RUN_ENV = { ...ENV, pnpm_config_verify_deps_before_run: "false", ALETHA_EV
 const ALL_HARNESSES = "claude,codex,cursor,omp";
 const { version } = JSON.parse(readFileSync(join(ROOT, "packages/cli/package.json"), "utf8"));
 const PLUGIN = `eslint-plugin-aletha@${version}`;
-const CLI_PACKAGE = `aletha@${version}`;
 const POLICY = ".aletha/policy.json";
 const SETTINGS = ".claude/settings.json";
 const WORKFLOW = ".github/workflows/aletha.yml";
@@ -160,7 +159,7 @@ function driveSetup(name, stack, dir) {
       exit: 0,
       includes: [
         `${stack}\npackage manager: pnpm (packageManager ${packageManager})\ntypescript: no\nbuild tools: none\nharness: none\nci: none\n`,
-        `${CREATED.map((path) => `created: ${path}\n`).join("")}${HOOK_LINES.map((line) => `${line}\n`).join("")}init: ${CREATED.length} created, 0 updated, 0 kept\nnext:\n1. Install ${CLI_PACKAGE}, eslint, ${PLUGIN} as dev dependencies`,
+        `${CREATED.map((path) => `created: ${path}\n`).join("")}${HOOK_LINES.map((line) => `${line}\n`).join("")}init: ${CREATED.length} created, 0 updated, 0 kept\nnext:\n1. Install eslint, ${PLUGIN} as dev dependencies`,
         " ratchet update --init --eslint-json .aletha/.cache/ratchet-eslint.json\n",
         " verify lint .agents/skills/verify-<app> --require-verified\n",
         " gate run\n",
@@ -491,7 +490,7 @@ function driveAngular() {
       exit: 0,
       includes: [
         "stack: angular (dependency @angular/core)",
-        `Install ${CLI_PACKAGE}, eslint, ${PLUGIN}, typescript-eslint, @angular-eslint/template-parser, @angular-eslint/eslint-plugin-template as dev dependencies`,
+        `Install eslint, ${PLUGIN}, typescript-eslint, @angular-eslint/template-parser, @angular-eslint/eslint-plugin-template as dev dependencies`,
       ],
     },
   );
@@ -515,7 +514,7 @@ function driveVue(name, fixture, stack) {
       exit: 0,
       includes: [
         `stack: ${stack}\n`,
-        `Install ${CLI_PACKAGE}, eslint, ${PLUGIN}, vue-eslint-parser as dev dependencies`,
+        `Install eslint, ${PLUGIN}, vue-eslint-parser as dev dependencies`,
       ],
     },
   );
@@ -1138,7 +1137,7 @@ function driveMixedRoot() {
     exit: 0,
     includes: [
       "created: .aletha/gate.json\n",
-      `1. Update to ${PLUGIN} and install ${CLI_PACKAGE}, eslint as dev dependencies (init changes no manifest), then create the baseline and commit .aletha/baseline.json:\n`,
+      `1. Update to ${PLUGIN} and install eslint as a dev dependency (init changes no manifest), then create the baseline and commit .aletha/baseline.json:\n`,
     ],
   });
   writeFileSync(join(wrapped, ".aletha/baseline.json"), "{}\n");
@@ -1322,7 +1321,7 @@ function driveMixedPython() {
     includes: [
       "build tools: maven, uv (pom.xml, uv.lock)\n",
       `created: eslint.config.ratchet.mjs\ncreated: ${CHECKSTYLE_CONFIG}\ncreated: ${RUFF_CONFIG}\n`,
-      `1. Install ${CLI_PACKAGE}, eslint, ${PLUGIN} as dev dependencies and ruff with \`uv add --dev ruff\``,
+      `1. Install eslint, ${PLUGIN} as dev dependencies and ruff with \`uv add --dev ruff\``,
     ],
   });
   expectGateRows("package.json and uv.lock", dir, [
