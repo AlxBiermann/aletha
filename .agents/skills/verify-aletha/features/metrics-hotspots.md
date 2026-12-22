@@ -105,3 +105,5 @@ changes (the `not measured: findings` line); and the refusals of `--window 0` an
   in one commit; `--until 2026-11-25 --window 1` counts only the records merged that day, not the
   moved ones.
 - #1229 only added exports to `packages/cli/src/metrics/index.ts` for `cockpit sample`.
+- `packages/cli/src/metrics/index.ts` also exports `runFetch` for the button in `aletha cockpit serve`, so
+  a change there drifts this map too.

@@ -281,3 +281,5 @@ it has no lead time.
   in the listings starts later (`since`), as named in the `github snapshot` line.
 - #1229 only added exports to `packages/cli/src/metrics/index.ts` and the repository's name to a read
   snapshot, both for the cockpit. The summary is unchanged.
+- `packages/cli/src/metrics/index.ts` also exports `runFetch` for the button in `aletha cockpit serve`, so
+  a change there drifts this map too.

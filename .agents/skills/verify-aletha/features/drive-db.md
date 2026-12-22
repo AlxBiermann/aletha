@@ -60,3 +60,5 @@ PostgreSQL path runs in `packages/cli/src/verify/db.test.ts` with a stub `psql`.
 - `node:sqlite` prints an `ExperimentalWarning` when it is loaded; the CLI loads it on first use and
   without the warning, so no other command prints it.
 - SQLite has no boolean: `true` as `--param` is `1`, and a row shows `1`.
+- `packages/core/src/drive-state.ts` holds the session state of every driver, `drive mobile` included: a
+  change for one drifts this map too.

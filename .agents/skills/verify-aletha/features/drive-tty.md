@@ -59,3 +59,5 @@ the session's holder is left.
 - A process that starts a session of its own (a daemon) leaves the terminal, and `close` does not reach it.
   Nor does it reach a job an interactive shell put into a group of its own, once that shell has ended.
 - Driven on macOS 27 and, in the image `node:24-bookworm`, on Linux on 2026-12-22.
+- `packages/core/src/drive-state.ts` holds the session state of every driver, `drive mobile` included: a
+  change for one drifts this map too.

@@ -426,3 +426,5 @@ Playwright's two errors and answers the counter read with a fixed list;
   fixture, 2026-11-26).
 - `metrics --max` takes its value as the next argument even when it starts with `-`
   (`--max --filename=x=1` is refused as a value, not read as an option).
+- `packages/cli/src/verify/index.ts` registers every driver under `aletha drive`: a new one drifts this map
+  too.

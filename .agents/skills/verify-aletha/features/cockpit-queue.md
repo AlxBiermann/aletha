@@ -53,3 +53,4 @@ snapshot.
   policy changes nothing until it is merged and fetched.
 - When `origin/main` in the clone is older than the one a branch merged, its proofs read as stale; the
   `git fetch` line names the default branch too for that reason.
+- `aletha cockpit serve` asks the same rule for its queue page and, over fresh data, before an approval.

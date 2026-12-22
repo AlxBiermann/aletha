@@ -43,3 +43,5 @@ refused. Screenshots: `.aletha/.cache/drive/cockpit/overview-<view>.png`.
   where `metrics summary` with its default of 1 prints a share.
 - A change of the style sheet needs a new `COCKPIT_STYLE_HASH`; without it the browser shows the page
   unstyled, and the test in `page.test.ts` names the hash.
+- `aletha cockpit serve` shows the same page with links to its other pages and a button that fetches the
+  merged changes again; the file has neither.

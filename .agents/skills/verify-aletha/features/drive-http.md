@@ -67,3 +67,5 @@ removing the session's file, after which `%{id}` is unknown. The API is stopped 
 - `Domain`, `Secure` and `SameSite` of a cookie are not read: a cookie goes back to its own host only.
 - The options of `close` are its own because `drive` takes its options by position; without that,
   commander gave `--session` to `drive http` and closed the default session.
+- `packages/core/src/drive-state.ts` holds the session state of every driver, `drive mobile` included: a
+  change for one drifts this map too.
