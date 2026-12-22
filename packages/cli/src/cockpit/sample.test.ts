@@ -157,8 +157,10 @@ describe("aletha cockpit sample", () => {
     const { dir } = history();
     const github = "my snapshot.json";
     copyFileSync(join(dir, ".aletha/.cache/metrics/github.json"), join(dir, github));
-    expect(sampleView(DAY, github, dir)).toMatchObject({ options: " --github 'my snapshot.json'" });
-    expect(sampleView(DAY, undefined, dir)).toMatchObject({ options: "" });
+    expect(sampleView(DAY, github, dir, "main")).toMatchObject({
+      options: " --github 'my snapshot.json'",
+    });
+    expect(sampleView(DAY, undefined, dir, "main")).toMatchObject({ options: "" });
   });
 
   it("refuses an unknown commit, one out of the draw and a finding without a note", () => {

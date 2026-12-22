@@ -30,6 +30,7 @@ export const GENERATOR_FILES = [
   ".agents/skills/create-verification-skill/references/angular.md",
   ".agents/skills/create-verification-skill/references/electron.md",
   ".agents/skills/create-verification-skill/references/http.md",
+  ".agents/skills/create-verification-skill/references/mobile.md",
   ".agents/skills/create-verification-skill/references/next.md",
   ".agents/skills/create-verification-skill/references/no-driver.md",
   ".agents/skills/create-verification-skill/references/python.md",

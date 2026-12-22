@@ -83,7 +83,8 @@ which holds whatever files the folder contains:
 - `references/http.md` for an HTTP API, a surface without a page: its requests, and the database
   state they leave.
 - `references/tty.md` when the product is a command: a command line or a terminal UI.
-- `references/no-driver.md` for a surface none of these drives, such as a mobile app.
+- `references/mobile.md` for an Android app on an emulator.
+- `references/no-driver.md` for a surface none of these drives, such as an iOS app.
 - `references/python.md` in addition, when the repository's root holds a `pyproject.toml`: how a
   Python environment is installed, checked by `doctor` and started, and why a route the server
   answers by itself is a feature too.

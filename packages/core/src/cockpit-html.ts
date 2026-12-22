@@ -81,6 +81,12 @@ export function cockpitCsp({ media, forms = false }: PageNeeds = {}): string {
   ].join("; ");
 }
 
+/**
+ * The policy `aletha cockpit serve` sends with every response: what any of its pages needs, and no
+ * frame around them. A page's own `meta` policy narrows it, since a browser enforces both.
+ */
+export const SERVED_CSP = `${cockpitCsp({ media: "served", forms: true })}; frame-ancestors 'none'`;
+
 /** One page of the cockpit; `heading` is its only `h1`. */
 export interface CockpitPage extends PageNeeds {
   readonly title: string;
@@ -121,7 +127,7 @@ export function cockpitPage(page: CockpitPage): string {
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="${cockpitCsp(page)}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="referrer" content="no-referrer">
+<meta name="referrer" content="same-origin">
 <link rel="icon" href="data:,">
 <title>${page.title} - Aletha cockpit</title>
 <style>${trusted(COCKPIT_STYLE)}</style>

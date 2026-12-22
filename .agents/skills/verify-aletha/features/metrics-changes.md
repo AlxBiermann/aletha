@@ -232,4 +232,6 @@ earlier lines count again) and the whole text
   runs with today's single root.
 - #1229 exports `readChanges` and `readSnapshot` for `cockpit sample`, and a read snapshot names its
   repository. The output of `metrics changes` is unchanged.
+- `packages/cli/src/metrics/index.ts` also exports `runFetch` for the button in `aletha cockpit serve`, so
+  a change there drifts this map too.
 - #1231 only added the export `readHotspots` to `packages/cli/src/metrics/index.ts`, for `ratchet packets`.

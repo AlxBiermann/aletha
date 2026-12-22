@@ -40,4 +40,5 @@ a new commit. The `task` drive covers the same gate row with a separate local fo
   requires another review, not just another hash. A `changes-requested` verdict can pass when
   each blocker and major finding has a resolution.
 - `packages/core/src/review-queue.ts` (#1229) is the cockpit's review queue (map `cockpit-queue.md`),
-  not the review record: only its name matches this map.
+  not the review record: only its name matches this map. A change
+  there drifts it and changes nothing here.

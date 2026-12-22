@@ -1,8 +1,8 @@
 # A surface without a driver
 
-`aletha drive` drives pages in Chromium, HTTP APIs and commands in a terminal. For anything else a
-user touches (a mobile app, a native desktop app that is not built on Chromium, a device) Aletha has
-no driver.
+`aletha drive` drives pages in Chromium, HTTP APIs, commands in a terminal and Android apps on an
+emulator. For anything else a user touches (an iOS app, a native desktop app that is not built on
+Chromium, a device) Aletha has no driver.
 The skill is still worth writing: the interview, `launch`, `doctor` and the feature maps are what
 a driver will need on the day one exists, and a draft that says exactly what is missing is an
 honest result. A skill that claims a pass nobody drove is not.
@@ -14,6 +14,7 @@ honest result. A skill that claims a pass nobody drove is not.
   the surface it does not cover.
 - **The app has an HTTP API other programs call, or a command.** Each is a surface of its own too:
   `references/http.md` and `references/tty.md`.
+- **The app also has an Android build** of the same screens: `references/mobile.md`.
 - **Neither:** go on here.
 
 ## What you still write
@@ -35,7 +36,7 @@ there is nothing to start, `launch` fails and says why:
 ```js
 export async function launch(ctx) {
   ctx.fail(
-    "nothing to launch for a drive: the app is a mobile app, and aletha has no driver for one",
+    "nothing to launch for a drive: the app is an iOS app, and aletha has no driver for one",
   );
 }
 ```
@@ -51,7 +52,7 @@ Aletha cannot drive it, and that the feature has never been driven.
 ```js
 export default async function drive(ctx) {
   ctx.fail(
-    "no driver for a mobile app: features/add-task.md describes the journey a driver would take",
+    "no driver for an iOS app: features/add-task.md describes the journey a driver would take",
   );
 }
 ```

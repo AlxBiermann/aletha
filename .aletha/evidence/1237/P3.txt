@@ -1,0 +1,39 @@
+artifact: screenshot .aletha/.cache/drive/cockpit/a11y-queue-light-1280.png
+artifact: screenshot .aletha/.cache/drive/cockpit/a11y-overview-light-1280.png
+artifact: screenshot .aletha/.cache/drive/cockpit/a11y-evidence-view-light-1280.png
+artifact: screenshot .aletha/.cache/drive/cockpit/a11y-evidence-view-without-an-offer-light-1280.png
+artifact: screenshot .aletha/.cache/drive/cockpit/a11y-approve-dialog-light-1280.png
+artifact: screenshot .aletha/.cache/drive/cockpit/a11y-request-dialog-light-1280.png
+artifact: screenshot .aletha/.cache/drive/cockpit/a11y-refusal-light-1280.png
+artifact: screenshot .aletha/.cache/drive/cockpit/a11y-queue-light-320.png
+artifact: screenshot .aletha/.cache/drive/cockpit/a11y-overview-light-320.png
+artifact: screenshot .aletha/.cache/drive/cockpit/a11y-evidence-view-light-320.png
+artifact: screenshot .aletha/.cache/drive/cockpit/a11y-evidence-view-without-an-offer-light-320.png
+artifact: screenshot .aletha/.cache/drive/cockpit/a11y-approve-dialog-light-320.png
+artifact: screenshot .aletha/.cache/drive/cockpit/a11y-request-dialog-light-320.png
+artifact: screenshot .aletha/.cache/drive/cockpit/a11y-refusal-light-320.png
+artifact: screenshot .aletha/.cache/drive/cockpit/a11y-queue-dark-1280.png
+artifact: screenshot .aletha/.cache/drive/cockpit/a11y-overview-dark-1280.png
+artifact: screenshot .aletha/.cache/drive/cockpit/a11y-evidence-view-dark-1280.png
+artifact: screenshot .aletha/.cache/drive/cockpit/a11y-evidence-view-without-an-offer-dark-1280.png
+artifact: screenshot .aletha/.cache/drive/cockpit/a11y-approve-dialog-dark-1280.png
+artifact: screenshot .aletha/.cache/drive/cockpit/a11y-request-dialog-dark-1280.png
+artifact: screenshot .aletha/.cache/drive/cockpit/a11y-refusal-dark-1280.png
+artifact: screenshot .aletha/.cache/drive/cockpit/a11y-queue-dark-320.png
+artifact: screenshot .aletha/.cache/drive/cockpit/a11y-overview-dark-320.png
+artifact: screenshot .aletha/.cache/drive/cockpit/a11y-evidence-view-dark-320.png
+artifact: screenshot .aletha/.cache/drive/cockpit/a11y-evidence-view-without-an-offer-dark-320.png
+artifact: screenshot .aletha/.cache/drive/cockpit/a11y-approve-dialog-dark-320.png
+artifact: screenshot .aletha/.cache/drive/cockpit/a11y-request-dialog-dark-320.png
+artifact: screenshot .aletha/.cache/drive/cockpit/a11y-refusal-dark-320.png
+✖ axe found 10 violations:
+queue, light-1280: color-contrast: Elements must meet minimum color contrast ratio thresholds (#blocking)
+overview, light-1280: color-contrast: Elements must meet minimum color contrast ratio thresholds (#levels)
+evidence view, light-1280: color-contrast: Elements must meet minimum color contrast ratio thresholds (#decide)
+evidence view without an offer, light-1280: color-contrast: Elements must meet minimum color contrast ratio thresholds (#missing)
+refusal, light-1280: color-contrast: Elements must meet minimum color contrast ratio thresholds (#next)
+queue, light-320: color-contrast: Elements must meet minimum color contrast ratio thresholds (#blocking)
+overview, light-320: color-contrast: Elements must meet minimum color contrast ratio thresholds (#levels)
+evidence view, light-320: color-contrast: Elements must meet minimum color contrast ratio thresholds (#decide)
+evidence view without an offer, light-320: color-contrast: Elements must meet minimum color contrast ratio thresholds (#missing)
+refusal, light-320: color-contrast: Elements must meet minimum color contrast ratio thresholds (#next)

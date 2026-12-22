@@ -91,6 +91,22 @@ export const PYTHON = {
   "fixtures/reference/python-web/uv.lock": "version = 1\n",
   "fixtures/reference/python-web/smoke.mjs": "",
 };
+/** The Android app, with the wrapper's own jar: discovery compares its checksum. */
+export const GRADLE = {
+  "fixtures/reference/mobile/build.gradle": 'plugins {\n    id "a" version "1"\n}\n',
+  "fixtures/reference/mobile/settings.gradle":
+    'dependencyResolutionManagement {\n}\nrootProject.name = "a"\n',
+  "fixtures/reference/mobile/gradlew": "#!/bin/sh\n",
+  "fixtures/reference/mobile/gradle/verification-metadata.xml":
+    '<v xmlns="https://schema.gradle.org/dependency-verification"><configuration><verify-metadata>true</verify-metadata></configuration></v>\n',
+  "fixtures/reference/mobile/gradle/wrapper/gradle-wrapper.jar": readFileSync(
+    join(ROOT, "fixtures/reference/mobile/gradle/wrapper/gradle-wrapper.jar"),
+  ),
+  "fixtures/reference/mobile/gradle/wrapper/gradle-wrapper.properties": `distributionSha256Sum=${"0a".repeat(32)}\n`,
+  "fixtures/reference/mobile/.java-version": "21\n",
+  "fixtures/reference/mobile/src/main/AndroidManifest.xml": "<manifest/>\n",
+  "fixtures/reference/mobile/smoke.mjs": "",
+};
 export const ALL = { ...CARGO, ...JS, ...PYTHON };
 export const LISTED = [
   { fixture: "python-web", tool: "uv" },

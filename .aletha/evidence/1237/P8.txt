@@ -1,0 +1,7 @@
+protected paths touched; this change needs a human merge:
+fixtures/reference/mobile/build.gradle ← fixtures/reference/*/*.gradle
+fixtures/reference/mobile/gradle/verification-metadata.xml ← fixtures/reference/*/gradle/**
+fixtures/reference/mobile/gradle/wrapper/gradle-wrapper.jar ← fixtures/reference/*/gradle/**
+fixtures/reference/mobile/gradle/wrapper/gradle-wrapper.properties ← fixtures/reference/*/gradle/**
+fixtures/reference/mobile/gradlew ← fixtures/reference/*/gradlew
+fixtures/reference/mobile/settings.gradle ← fixtures/reference/*/*.gradle

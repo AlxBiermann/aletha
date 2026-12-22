@@ -517,7 +517,8 @@ feature), read before the install runs. It is no verifier package because Python
 framework: the reference holds for any Python root. Then
 `references/web.md` for everything `aletha drive web` drives (a web UI, and a
 Chromium-based desktop app once a session is attached), `references/http.md` for an HTTP API with its
-database and `references/tty.md` for a command line or terminal UI (#1230), `references/no-driver.md`
+database and `references/tty.md` for a command line or terminal UI (#1230), `references/mobile.md` for an
+Android app on an emulator (#1237), `references/no-driver.md`
 for a surface none of them drives (the skill is written, `launch` or each driver fails with the reason, the skill
 stays a draft),
 and `references/<framework>.md` when the folder holds one for the framework the interview found.

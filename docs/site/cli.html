@@ -366,6 +366,67 @@
 <span class="prompt">$</span> aletha drive tty press Enter
 <span class="prompt">$</span> aletha drive tty close</code></pre>
 
+          <h3><code>aletha drive mobile</code></h3>
+          <p>
+            Drives an Android app on an emulator that already runs. It needs <code>adb</code> from
+            Android's platform tools, on the <code>PATH</code> or in <code>ANDROID_HOME</code>. It
+            refuses a real phone you do not name, and there is no driver for iOS.
+          </p>
+          <dl class="terms">
+            <dt><code>attach [device]</code></dt>
+            <dd>
+              <p>Attaches to the emulator that runs; name it when there are several.</p>
+              <p>
+                Options: <code>--allow-device &lt;serial&gt;</code> lends a real phone or tablet to
+                the drive, which then installs apps there and removes their data.
+              </p>
+            </dd>
+            <dt><code>install &lt;apk&gt;</code>, <code>launch &lt;app&gt;</code></dt>
+            <dd>
+              <p>Install a built app, or start it anew by its application id.</p>
+              <p>Options: <code>launch --clear</code> removes the app's data first.</p>
+            </dd>
+            <dt>
+              <code>snapshot</code>, <code>tap &lt;target&gt;</code>,
+              <code>wait &lt;target&gt;</code>
+            </dt>
+            <dd>
+              <p>
+                Print the accessibility tree with element refs, tap an element, or wait until it is
+                on the screen. A target is a text, <code>id=&lt;accessibility id&gt;</code> or a
+                ref.
+              </p>
+              <p>
+                Options: <code>--timeout</code> (default 10 s) for <code>tap</code> and
+                <code>wait</code>.
+              </p>
+            </dd>
+            <dt><code>type &lt;text&gt;</code>, <code>press &lt;key&gt;</code></dt>
+            <dd>
+              <p>
+                Type into the field that has the focus, or press <code>back</code>,
+                <code>home</code> or <code>enter</code>.
+              </p>
+            </dd>
+            <dt>
+              <code>screenshot</code>, <code>video</code>, <code>colour</code>, <code>logs</code>
+            </dt>
+            <dd>
+              <p>
+                Save a PNG, record up to 170 seconds of video, print the most frequent colour, or
+                print what the app logged since its launch.
+              </p>
+            </dd>
+            <dt><code>close</code></dt>
+            <dd><p>Stops the app. The emulator keeps running.</p></dd>
+          </dl>
+          <p>Example:</p>
+          <pre class="term-block"><code><span class="prompt">$</span> aletha drive mobile attach
+<span class="prompt">$</span> aletha drive mobile install app/build/outputs/apk/debug/app-debug.apk
+<span class="prompt">$</span> aletha drive mobile launch com.example.app --clear
+<span class="prompt">$</span> aletha drive mobile tap "Add"
+<span class="prompt">$</span> aletha drive mobile close</code></pre>
+
           <h3><code>aletha map</code></h3>
           <p>
             Inspects the feature maps of the verify skills: Markdown files that name, in their
@@ -1103,9 +1164,24 @@ demotion to level 2: not triggered (revert_rate 0.0000; flake_rate not measured)
           <h3><code>aletha cockpit</code></h3>
           <p>
             What a reviewer needs to judge a pull request by its evidence. Only
-            <code>fetch</code> goes online. No command here approves anything or opens a port.
+            <code>fetch</code> and <code>serve</code> go online, and only <code>serve</code> opens a
+            port and approves.
           </p>
           <dl class="terms">
+            <dt><code>serve</code></dt>
+            <dd>
+              <p>
+                Serves the cockpit on this machine and prints an address that opens it once. In the
+                browser you fetch the open pull requests, judge each by its evidence, and approve it
+                or request changes with your own account, for which it needs
+                <code>GITHUB_TOKEN</code> or <code>GH_TOKEN</code>. It never merges.
+              </p>
+              <p>
+                Options: <code>--port</code> (default a free one),
+                <code>--media &lt;checkout&gt;</code> for the media of a checkout that ran the
+                proofs.
+              </p>
+            </dd>
             <dt><code>fetch</code></dt>
             <dd>
               <p>
@@ -1177,6 +1253,7 @@ demotion to level 2: not triggered (revert_rate 0.0000; flake_rate not measured)
           </dl>
           <p>Example:</p>
           <pre class="term-block"><code><span class="prompt">$</span> aletha cockpit fetch
+<span class="prompt">$</span> aletha cockpit serve
 <span class="prompt">$</span> aletha cockpit review --out review
 <span class="prompt">$</span> aletha cockpit page --out overview.html</code></pre>
 

@@ -1,0 +1,152 @@
+{
+  "schema": 1,
+  "issue": 1237,
+  "reviewer": "omp task Review1237B",
+  "changedHash": "2c658f6e06a70a720c50af038338da47d94fdbad87ee3f8752930ab01dc17566",
+  "verdict": "approve",
+  "rounds": [
+    {
+      "kind": "two-pass",
+      "commit": "51616c2f861b923270115986759c04eeb70e41d8",
+      "changedHash": "5c257aa2b5f77895d52415294f9e4db63005412f72c099f81ecd7fcf6e75c545"
+    },
+    {
+      "kind": "two-pass",
+      "commit": "fcbdeae24b6be1baf791559441c080793a0b3586",
+      "changedHash": "c119cf01e3d2310f43d092d0d775039436411af5dea61c7d59d375130894deff"
+    },
+    {
+      "kind": "delta",
+      "commit": "d3f875e04eadb1bb6482d7ed0ff5e5c510417e39",
+      "changedHash": "2c658f6e06a70a720c50af038338da47d94fdbad87ee3f8752930ab01dc17566"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/cli/src/cockpit/approve.ts",
+      "line": 198,
+      "summary": "Only a TransientFailure of the review POST counts as an unknown outcome. When GitHub answers 2xx and the body is cut off, is not JSON or lacks html_url, client.ts throws a plain GithubFailure, so the page says '#11 was not approved' and 'No review was created.' although the approval stands in the reviewer's name (reproduced on the running server with a truncated and with a non-JSON 200: the stub held 1 review each time). Fix: after the POST was sent, treat every failure except a received 4xx status or a rate limit as Unanswered; give an unknown outcome its own heading (serve-actions.ts:124 says 'was not approved' for the 502 case too); test a truncated and a non-JSON 200.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": ".aletha/evidence/1237/summary.md",
+      "line": null,
+      "summary": "'After merge: none' leaves out an owner step. S3 asks for the accessibility checklist 'with the date it was last done by a person'; docs/architecture/cockpit.md says 'Last done: not yet', and the summary names that only as a risk (checklist item 18). Fix: under After merge, tell the owner to start `aletha cockpit serve`, go through the table in cockpit.md, 'Accessibility', with a screen reader and at 200 % zoom, and write date, browser and screen reader there.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/cockpit/serve.ts",
+      "line": 264,
+      "summary": "Ctrl-C while an approval is being checked closes the sockets and prints 'cockpit: ended', but the work goes on and the review is still sent afterwards (reproduced: 'ended' printed, the review POST arrived 4.4 s later, then the process exited). The reviewer never sees the outcome. Fix: pass an abort to submitReview and check it right before the POST, and wait for a POST already sent before printing 'ended'.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify/mobile.ts",
+      "line": 157,
+      "summary": "launch records the app only after its window is in front. When a system dialog or permission prompt covers it, or it crashes at its start, launch exits 1 and the session does not know the app: logs says 'no app was launched' exactly when its log is needed, and close leaves the app running (reproduced on a real emulator with the notification shade: pid still there after close). A second launch of another app also replaces the first, which close then leaves running. Fix: keep the app right after `am start` succeeded, before waiting, and stop every app the session started; add the covered case with logs and close to the tests.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/cockpit/repository.ts",
+      "line": 296,
+      "summary": "The check before an approval reads policy, checks and paths from GitHub, but compares the evidence with the clone's origin/<base> as last fetched; neither the query nor the server asks for the base's commit. Evidence that is stale against GitHub's main (approve.test.ts proves that refusal only by moving the local ref) is approved without a word when the clone was not fetched. Fix: ask for baseRefOid and refuse with the git fetch command when the clone's base is another commit, or state this limit in cockpit.md, 'The order'.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/cockpit/serve-pages.ts",
+      "line": 208,
+      "summary": "The overview reads ref 'main' and the sample form records with ref 'main' (serve-actions.ts:82), although the snapshot names the default branch and serve has no --ref. In a repository whose default branch is master /overview is always a 500 'unknown ref \"main\"' (reproduced). Fix: use the snapshot's defaultBranch, or add --ref as `cockpit page` has it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/cockpit/serve.ts",
+      "line": 203,
+      "summary": "A --media folder that is no checkout is not checked at the start: the server starts, the queue works, and every evidence view is a 500 'not in a git work tree', so nothing can be judged until it is restarted (reproduced; `cockpit review` refuses the same option at once). Fix: resolve the folders in startCockpit and refuse there, with a test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/cockpit.md",
+      "line": 99,
+      "summary": "'A head that moves between 4 and 5 gets no approval either' is not true where the repository does not dismiss stale approvals: the server sends the review and reports it as approved (reproduced with a push during the POST), and GitHub then counts it for the pull request. The next half sentence says so itself. Fix: say that this short window stays and needs 'dismiss stale approvals', or read the head once more after the POST and warn on the outcome page.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/drivers/cockpit-accessibility.mjs",
+      "line": 107,
+      "summary": "The keyboard check calls a focus visible when the outline has any other colour than what is behind it: an outline of #fefefe on white passed the whole drive (planted in a copy; contrast, missing name, missing lang, outline none and a 40rem wide heading were all found). It also runs only in the light scheme at 1280 pixels. Fix: compute the contrast of outline and background and require 3:1 (1.4.11), and run the path in the dark scheme too.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/references/mobile.md",
+      "line": 83,
+      "summary": "`drive mobile type` prints the text it typed, and the run's transcript, snapshot and video keep it, but the reference does not warn of it; references/tty.md does ('type a password made for the test, never a real one'). A generated skill with a sign-in would put a real password into committed evidence. Fix: add the same line here.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/cockpit/serve.test.ts",
+      "line": null,
+      "summary": "The overview's button that fetches the merged pull requests (`what=merged`, refetch in serve-actions.ts) is run by no test and no drive; only `what=open` is, while docs and feature map promise both. Fix: one test that posts it against a stub and finds the new snapshot, and one that shows its refusal.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/drive.md",
+      "line": null,
+      "summary": "`attach --allow-device <serial>` lends a real phone to the drive, but no document names it: drive.md says 'An emulator, never a phone', docs/site/cli.html and summary.md 'It refuses a real phone', the feature map 'a phone is refused'. Fix: name the option and what a drive does to such a device (installs apps, removes app data) in drive.md and cli.html, and correct the sentence in summary.md.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/cockpit/serve.ts",
+      "line": 155,
+      "summary": "The body of a form is read inside the queue, so one unfinished POST of the session's browser holds every later form until Node's request timeout (reproduced: a second form waited over 3 s behind a half-sent body). Needs the cookie and the path. Fix: read and check the form first, then queue the work.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "fixtures/cockpit/served.mjs",
+      "line": 116,
+      "summary": "A page that is too wide at 320 pixels fails the drive with a plain Error and a stack trace, not with the one line of a DriveFailure. Fix: let the drivers turn it into a DriveFailure.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/cockpit/serve.ts",
+      "line": 268,
+      "summary": "Started through npm (`npx aletha`, the form docs/site names for every command), one Ctrl-C while an approval is on its way ends the cockpit at once: GitHub has the approval, the terminal prints only `^C`, and the browser shows a connection error, so the reviewer is not told. Reproduced 4 of 4 in a pty with `npm exec -- node bin.ts cockpit serve` and a held POST: the review was sent, the server was gone, and neither `cockpit: #11 is approved` nor `cockpit: ended` was printed; plain node and `pnpm exec` waited and told. The signal handlers are `process.once`, so a second SIGINT from the same key press hits Node's default. docs/architecture/cockpit.md and features/cockpit-serve.md promise that the review is waited for and its outcome printed. Fix: keep the handlers installed; on the first signal print that a review is on its way and that another Ctrl-C ends without its answer; ignore repeats of the same key press (for example within a second); when a later one does end it, print that nobody knows whether the review is there. Test with two SIGINTs a few milliseconds apart.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/cockpit/serve-actions.ts",
+      "line": 138,
+      "summary": "When the approval is already on GitHub and the form is sent again, the page is headed `#11 was not approved` and ends with `No review was created.` Reproduced: the first POST lost its answer after GitHub kept the review (`Nobody knows whether #11 is approved`), the second try then said `#11 was not approved` while the reviewer's approval of that head stood; two POSTs of one form give the same page for the second. The reason only lists an approval as one of three possibilities (approve.ts:186). Fix: when the fresh reviews hold an approval of the shown head, say that this head already has an approval and that nothing more was sent.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".github/workflows/fixtures.yml",
+      "line": 205,
+      "summary": "check_gradle searches only build.gradle for `dependencies` and `apply`. A settings.gradle with `apply from: \"https://example.com/x.gradle\"` or a `buildscript` classpath passes discover (run against the real step: exit 0; the same line in build.gradle: exit 1), although reference-fixtures.md says discover refuses a build that applies a script or declares a dependency. The file needs the owner and the job holds no secret, so the effect is a missed check. Fix: apply the search to settings.gradle too, with a pattern that still admits dependencyResolutionManagement, and add both rejecting cases to fixtures-mobile.test.mjs.",
+      "resolution": "ticket:#1279"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/mobile-tree.ts",
+      "line": 200,
+      "summary": "describeElement quotes the app's text with JSON.stringify, which leaves C1 controls and bidi overrides as they are: a text with U+009B or U+202E reaches the terminal and the transcript raw in snapshot, tap and wait, while `logs` strips controls. Fix: escape \\p{Cc} and \\p{Cf} after JSON.stringify.",
+      "resolution": "fixed"
+    }
+  ]
+}

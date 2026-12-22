@@ -19,7 +19,7 @@ status: verified
   parent folders are created; other skills in `.agents/skills/` stay as they are.
 - The files are the regular files of the template folder
   `packages/cli/src/verify-skill/template/create-verification-skill/`, copied byte for byte:
-  `SKILL.md`, `references/web.md`, `references/http.md`, `references/tty.md`,
+  `SKILL.md`, `references/web.md`, `references/http.md`, `references/tty.md`, `references/mobile.md`,
   `references/no-driver.md`, `references/vue.md`, `references/python.md` and every reference file a later ticket adds there. The Vue reference
   (#832) covers Vite's preview lock and how to repair a missing dependency link or stale install
   marker with pnpm 11. The Python reference (#818), which `SKILL.md` names for a root with a
@@ -95,7 +95,8 @@ status: verified
   since #1230 `references/http.md` for an HTTP API (journeys of a caller, the database read with
   `drive db` after each write, a rejecting case that stores nothing) and `references/tty.md` for a
   command line or terminal UI (`url: null`, standard output and error told apart without a terminal,
-  waiting on the screen),
+  waiting on the screen), and since #1237 `references/mobile.md` for an Android app (the emulator is a
+  person's, whole screens compared, targets by text),
   `references/no-driver.md` for a surface without a driver, `references/<framework>.md` when the
   folder holds one, and without one for a desktop app's framework to `references/no-driver.md`.
   A new map is written with `status: draft`; the text never tells the agent to write

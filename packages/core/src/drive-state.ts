@@ -91,6 +91,24 @@ const ttyStateSchema = z.strictObject({
 export type TtyState = z.infer<typeof ttyStateSchema>;
 export const parseTtyState = parser(ttyStateSchema);
 
+const mobileStateSchema = z.strictObject({
+  schema: z.literal(1),
+  /** The device `adb` knows it by, chosen at `attach`. */
+  serial: z.string(),
+  /** The app `launch` started last, and the device's clock then: `logs` shows what came after. */
+  app: z.strictObject({ id: z.string(), launchedAt: z.string() }).nullable(),
+  /** Every app `launch` started: `close` stops them all. */
+  started: z.array(z.string()),
+  /** By ref of the last snapshot, what tells its element again. */
+  refs: z.record(z.string(), z.string()),
+  /** A recording that runs on the device: its process there. */
+  video: z.strictObject({ name: z.string(), pid: z.number().int().min(2) }).nullable(),
+});
+
+/** `drive mobile`: the device of a session. */
+export type MobileState = z.infer<typeof mobileStateSchema>;
+export const parseMobileState = parser(mobileStateSchema);
+
 const ttyReplySchema = z.strictObject({
   ok: z.boolean(),
   screen: ttyScreenSchema.optional(),

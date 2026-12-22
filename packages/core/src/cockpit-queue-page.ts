@@ -25,6 +25,13 @@ export type SampleView =
     }
   | { readonly why: string };
 
+/** What the running cockpit adds to the queue: its forms in place of commands to type. */
+export interface QueueActions {
+  /** The button that fetches again; null without a token to do it with. */
+  readonly refresh: Html | null;
+  readonly sample: (sample: OpenSample, on: string) => Html;
+}
+
 export interface QueuePageInput {
   readonly repo: string;
   /** The repository's page on GitHub. */
@@ -33,6 +40,7 @@ export interface QueuePageInput {
   readonly items: readonly QueueItem[];
   readonly samples: SampleView;
   readonly links: CockpitLinks;
+  readonly actions?: QueueActions;
 }
 
 const STATE_TEXT: Readonly<Record<EvidenceState, string>> = {
@@ -132,10 +140,11 @@ function tierHtml({ id, title, holds }: Tier, { items, links }: QueuePageInput):
 }
 
 function sampleHtml(
-  { commit, mergedAt, pr }: OpenSample,
+  sample: OpenSample,
   { on, options }: { readonly on: string; readonly options: string },
-  url: string,
+  { url, actions }: QueuePageInput,
 ): Html {
+  const { commit, mergedAt, pr } = sample;
   const short = commit.slice(0, 10);
   const page =
     pr === null
@@ -144,11 +153,14 @@ function sampleHtml(
   return html`<li class="item">
     <h3>${page}, merged on ${mergedAt.slice(0, 10)}</h3>
     <p>Look at it again, then record what you found:</p>
-    <pre><code>aletha cockpit sample record ${commit} --on ${on}${options} --outcome ok</code></pre>
+    ${
+      actions?.sample(sample, on) ??
+      html`<pre><code>aletha cockpit sample record ${commit} --on ${on}${options} --outcome ok</code></pre>`
+    }
   </li>`;
 }
 
-function samplesHtml({ samples, url }: QueuePageInput): Html {
+function samplesHtml(input: QueuePageInput): Html {
   const body = (view: SampleView) => {
     if ("why" in view) return html`<p>${view.why}</p>`;
     const { reviewed, findings } = view.status;
@@ -158,19 +170,19 @@ function samplesHtml({ samples, url }: QueuePageInput): Html {
         view.open.length === 0
           ? html`<p>No merged change waits for a second look.</p>`
           : html`<ul class="stack wide">
-              ${view.open.map((sample) => sampleHtml(sample, view, url))}
+              ${view.open.map((sample) => sampleHtml(sample, view, input))}
             </ul>`
       }`;
   };
   return html`<section aria-labelledby="samples">
     <h2 id="samples">Merged without a review, drawn for a second look</h2>
-    ${body(samples)}
+    ${body(input.samples)}
   </section>`;
 }
 
 /** The queue page: what `reviewQueue` returned, in its order, and the open samples of the day. */
 export function renderReviewQueue(input: QueuePageInput): string {
-  const { items, repo, url, fetchedAt, links } = input;
+  const { items, repo, url, fetchedAt, links, actions } = input;
   const ready = items.filter(onEvidenceAlone).length;
   const waiting = plural(items.length, "pull request waits", "pull requests wait");
   return cockpitPage({
@@ -178,13 +190,15 @@ export function renderReviewQueue(input: QueuePageInput): string {
     heading: items.length === 0 ? "Nothing waits for a person" : `${waiting} for a person`,
     current: "queue",
     links,
+    forms: actions !== undefined,
     verdict: html`<p>
         ${items.length === 0 ? "" : `${String(ready)} of them can be judged on the evidence alone.`}
       </p>
       <p class="quiet">
-        ${link(url, repo)}, as GitHub had it at ${fetchedAt}. Fetch again with
-        <code>aletha cockpit fetch</code>.
-      </p>`,
+        ${link(url, repo)}, as GitHub had it at ${fetchedAt}.
+        ${actions?.refresh == null ? html`Fetch again with <code>aletha cockpit fetch</code>.` : null}
+      </p>
+      ${actions?.refresh ?? null}`,
     main: html`${TIERS.flatMap((tier) => tierHtml(tier, input))} ${samplesHtml(input)}`,
   });
 }

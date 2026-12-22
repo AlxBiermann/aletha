@@ -142,3 +142,5 @@ next to a draft map is ignored.
 - The module's `index.ts` also exports the environment and the clock of a run since #1228, for `aletha factory run`; `verify lint` uses neither.
 - The lint checks that `app.mjs` exists, not what `launch` resolves to: that an app without an address
   says `url: null` (#1230) is the runner's check, so a skill for a command lints like any other.
+- `VERIFY_SESSION_DRIVERS` in `verify-skill-run-processes.ts` names the drivers whose sessions a run closes
+  (`mobile` since #1237); it changes nothing `verify lint` does.

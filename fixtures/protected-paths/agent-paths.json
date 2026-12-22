@@ -397,6 +397,26 @@
       "why": "the JDK version stays an agent path like .python-version (#845)"
     },
     {
+      "file": "fixtures/reference/mobile/build.gradle",
+      "needs": "fixtures/reference/*/*.gradle",
+      "why": "a Gradle fixture's build script, which CI runs (#1237)"
+    },
+    {
+      "file": "fixtures/reference/mobile/gradlew",
+      "needs": "fixtures/reference/*/gradlew",
+      "why": "a Gradle fixture's wrapper script, which CI runs (#1237)"
+    },
+    {
+      "file": "fixtures/reference/mobile/gradle/verification-metadata.xml",
+      "needs": "fixtures/reference/*/gradle/**",
+      "why": "the checksums of everything Gradle downloads (#1237)"
+    },
+    {
+      "file": "fixtures/reference/mobile/src/main/AndroidManifest.xml",
+      "needs": null,
+      "why": "the app of a Gradle fixture stays an agent path (#1237)"
+    },
+    {
       "file": "fixtures/reference/spring/src/main/java/com/example/reference/web/HealthController.java",
       "needs": null,
       "why": "the Spring reference app's source stays an agent path (#845)"

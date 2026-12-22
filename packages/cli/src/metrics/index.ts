@@ -33,6 +33,8 @@ export { readHotspots } from "./hotspots.ts";
 // What `aletha cockpit sample` reads: the merged changes, and who approved them.
 export { readChanges } from "./changes.ts";
 export { readSnapshot } from "./snapshot.ts";
+// What `aletha cockpit serve` runs again when its reader presses the button.
+export { runFetch } from "./fetch.ts";
 
 /**
  * `aletha metrics summary [--ref <ref>] [--until <date>] [--window <days>] [--days <n>]

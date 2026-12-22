@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Aletha reference app</string>
+    <string name="count">Count: %1$d</string>
+    <string name="new_todo">New todo</string>
+    <string name="add">Add</string>
+    <string name="empty_todo">Enter a todo first</string>
+    <string name="dark_mode">Dark mode</string>
+</resources>

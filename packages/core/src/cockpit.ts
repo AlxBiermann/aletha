@@ -1,13 +1,34 @@
 // What the CLI needs of the cockpit: docs/architecture/cockpit-pages.md.
+export {
+  REVIEW_DECISIONS,
+  REVIEW_EVENTS,
+  evidenceReviewBody,
+  isAppToken,
+  parseBranchTip,
+  parseReviewedPull,
+  parseSentReview,
+  parseViewer,
+} from "./cockpit-approval.ts";
+export type { ReviewDecision, ReviewedPull } from "./cockpit-approval.ts";
+export {
+  FORM_TOKEN_FIELD,
+  NOTE_MAX,
+  decisionForms,
+  refreshForm,
+  renderOutcome,
+  sampleForm,
+  unsignedDecision,
+} from "./cockpit-forms.ts";
+export type { FormTarget, Outcome } from "./cockpit-forms.ts";
 export { judgeHead } from "./cockpit-head.ts";
 export type { HeadFolder, HeadJudgement } from "./cockpit-head.ts";
-export { shownText } from "./cockpit-html.ts";
-export type { CockpitLinks } from "./cockpit-html.ts";
+export { SERVED_CSP, shownText } from "./cockpit-html.ts";
+export type { CockpitLinks, Html } from "./cockpit-html.ts";
 export { renderCockpitOverview } from "./cockpit-overview.ts";
 export { renderReviewQueue } from "./cockpit-queue-page.ts";
-export type { SampleView } from "./cockpit-queue-page.ts";
+export type { QueueActions, SampleView } from "./cockpit-queue-page.ts";
 export { renderEvidenceView } from "./cockpit-review.ts";
-export type { MediaView } from "./cockpit-review.ts";
+export type { Decision, MediaView } from "./cockpit-review.ts";
 export {
   OPEN_SNAPSHOT_PATH,
   OpenSnapshotError,
@@ -17,11 +38,13 @@ export {
 export type { OpenPull, OpenRequired, OpenSnapshot } from "./cockpit-snapshot.ts";
 export {
   OPEN_PULLS_QUERY,
+  OPEN_PULL_QUERY,
   joinedLists,
   openEvidence,
   openPullPageQuery,
   parseBundleListing,
   parseFileContent,
+  parseOpenPull,
   parseOpenPullPage,
   parseOpenPullsPage,
   parseTicketAuthor,

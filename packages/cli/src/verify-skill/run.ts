@@ -55,6 +55,10 @@ const PASSED = new Set([
   "NODE_COMPILE_CACHE",
   "PLAYWRIGHT_BROWSERS_PATH",
   "ALETHA_PLAYWRIGHT",
+  // Where `drive mobile` finds `adb`, and which server that one asks for its devices.
+  "ANDROID_HOME",
+  "ANDROID_SDK_ROOT",
+  "ANDROID_ADB_SERVER_PORT",
   // The CA bundles Node, OpenSSL, curl, Python's requests and git trust: a sandbox's proxy may
   // sign with its own CA (#591).
   "NODE_EXTRA_CA_CERTS",
@@ -235,6 +239,7 @@ const SESSION_NAMES: Readonly<Record<VerifySessionDriver, string>> = {
   web: "browser",
   http: "HTTP",
   tty: "terminal",
+  mobile: "mobile",
 };
 
 /**

@@ -70,7 +70,7 @@ export function ending(result: CommandResult): string {
  * Before a `ctx.aletha` call runs a driver that keeps a session: the session is closed at the
  * run's end, and the process record names the driver from now on, so `aletha verify cleanup`
  * closes it after a killed run. The cookies and values such a run left in the HTTP session go
- * first; `web` and `tty` do that themselves when they start.
+ * first; the others do that themselves when they start.
  */
 async function beforeDrive(scope: CallScope, step: string, args: readonly string[]): Promise<void> {
   const driver = VERIFY_SESSION_DRIVERS.find((name) => args[0] === "drive" && args[1] === name);
@@ -85,12 +85,12 @@ async function beforeDrive(scope: CallScope, step: string, args: readonly string
 }
 
 /**
- * The kind of file a `drive web` action prints when `args` are one that writes it: `screenshot`,
+ * The kind of file a `drive web` or `drive mobile` action prints when `args` are one that writes it: `screenshot`,
  * `video stop`, `trace stop`; else null. Every other action (`snapshot`, `console` and `eval`
  * print page text) stays out, so a page cannot name an artifact.
  */
 function mediaKind(args: readonly string[]): EvidenceArtifact["kind"] | null {
-  if (args[0] !== "drive" || args[1] !== "web") return null;
+  if (args[0] !== "drive" || !["web", "mobile"].includes(args[1] ?? "")) return null;
   if (args[2] === "screenshot") return "screenshot";
   if (args[3] !== "stop") return null;
   return args[2] === "video" || args[2] === "trace" ? args[2] : null;

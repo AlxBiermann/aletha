@@ -35,7 +35,7 @@ status: verified
   `verify doctor failed: <name>`, exit 1.
 - `aletha verify drive <feature>` runs doctor, `launch(ctx)`, the driver `drive(ctx, app)` and
   `stop()`, then closes the run's session `<skill>-<feature>-<8 hex>` in each driver `ctx.aletha`
-  used (`http`, `tty`, #1230) and always in `web` once the run got to `launch`, and
+  used (`http`, `tty`, #1230; `mobile`, #1237) and always in `web` once the run got to `launch`, and
   removes the run's temp dirs; SIGINT, SIGTERM and SIGHUP to the CLI close the session too once a
   call used it (#523). `launch` may resolve to `url: null` for an app without an address. The last line is `verify drive <feature>: ok`
   (exit 0) or, after one `✖ <step>: <message>` line per failure, `verify drive <feature>: failed`
@@ -72,7 +72,8 @@ status: verified
 - Since #591 that environment, for `doctor`, `drive` and `cleanup` alike, holds the caller's
   `HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY` (either case), `NODE_EXTRA_CA_CERTS`, `SSL_CERT_FILE`,
   `CURL_CA_BUNDLE`, `REQUESTS_CA_BUNDLE` and `GIT_SSL_CAINFO`, so an app driven in a sandbox can
-  reach what its proxy allows. A proxy URL with credentials is left out, and the output starts
+  reach what its proxy allows. It also holds `ANDROID_HOME`, `ANDROID_SDK_ROOT` and
+  `ANDROID_ADB_SERVER_PORT` (#1237), which `adb` needs. A proxy URL with credentials is left out, and the output starts
   with `verify drive: HTTPS_PROXY not passed on: …`, never with its value.
 - `ctx.start(command, args, { cwd, env, ready, timeout })` starts an app process in a process
   group of its own, recorded before the call returns, and resolves to `{ match, output, stop }`

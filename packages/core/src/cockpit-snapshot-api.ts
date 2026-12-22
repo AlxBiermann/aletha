@@ -41,6 +41,12 @@ export type OpenPullList = keyof typeof LISTS;
 
 const LIST_NAMES = Object.keys(LISTS) as readonly OpenPullList[];
 
+/** What is asked of an open pull request, with the first page of its lists. */
+const PULL_FIELDS = `number title headRefOid headRefName baseRefName isDraft createdAt
+        author { __typename login }
+        autoMergeRequest { enabledAt }
+        ${LIST_NAMES.map((name) => LISTS[name](FIRST)).join("\n        ")}`;
+
 /** The open pull requests, oldest first, 20 a page, each with the first page of its lists. */
 export const OPEN_PULLS_QUERY = `query($owner: String!, $name: String!, $cursor: String) {
   repository(owner: $owner, name: $name) {
@@ -49,11 +55,19 @@ export const OPEN_PULLS_QUERY = `query($owner: String!, $name: String!, $cursor:
     pullRequests(states: OPEN, orderBy: {field: CREATED_AT, direction: ASC}, first: 20, after: $cursor) {
       ${PAGE_INFO}
       nodes {
-        number title headRefOid headRefName baseRefName isDraft createdAt
-        author { __typename login }
-        autoMergeRequest { enabledAt }
-        ${LIST_NAMES.map((name) => LISTS[name](FIRST)).join("\n        ")}
+        ${PULL_FIELDS}
       }
+    }
+  }
+}`;
+
+/** Pull request `number` alone, asked for as `OPEN_PULLS_QUERY` asks for all of them. */
+export const OPEN_PULL_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) {
+    url
+    defaultBranchRef { name }
+    pullRequest(number: $number) {
+        ${PULL_FIELDS}
     }
   }
 }`;
@@ -140,6 +154,16 @@ const pageSchema = z.object({
       url: z.string(),
       defaultBranchRef: z.object({ name: z.string().min(1) }),
       pullRequests: listOf(pullSchema),
+    }),
+  }),
+});
+
+const onePullSchema = z.object({
+  data: z.object({
+    repository: z.object({
+      url: z.string(),
+      defaultBranchRef: z.object({ name: z.string().min(1) }),
+      pullRequest: pullSchema,
     }),
   }),
 });
@@ -301,27 +325,38 @@ function mappedLists(
   };
 }
 
+/** The pull request `node` of the repository at `url`. */
+function listedPull(node: z.infer<typeof pullSchema>, url: string): ListedOpenPull {
+  const kind = authorKind(node.author, null);
+  const read = { head: node.headRefOid, author: node.author?.login ?? null, url };
+  return {
+    pull: {
+      number: node.number,
+      title: cappedLine(node.title),
+      headSha: node.headRefOid,
+      headBranch: node.headRefName,
+      base: node.baseRefName,
+      draft: node.isDraft,
+      createdAt: node.createdAt,
+      author: kind === "pr-author" ? "unknown" : kind,
+      autoMerge: node.autoMergeRequest !== null,
+    },
+    lists: mappedLists(node, read),
+  };
+}
+
+/** Maps an `OPEN_PULL_QUERY` answer, as a page that holds this pull request alone. */
+export function parseOpenPull(json: unknown): Pick<OpenPullsPage, "url" | "defaultBranch"> & {
+  readonly listed: ListedOpenPull;
+} {
+  const { url, defaultBranchRef, pullRequest } = parseResponse(onePullSchema, json).data.repository;
+  return { url, defaultBranch: defaultBranchRef.name, listed: listedPull(pullRequest, url) };
+}
+
 /** Maps an `OPEN_PULLS_QUERY` answer; throws a `GithubResponseError` naming a missing field. */
 export function parseOpenPullsPage(json: unknown): OpenPullsPage {
   const { url, defaultBranchRef, pullRequests } = parseResponse(pageSchema, json).data.repository;
-  const pulls = pullRequests.nodes.map((node): ListedOpenPull => {
-    const kind = authorKind(node.author, null);
-    const read = { head: node.headRefOid, author: node.author?.login ?? null, url };
-    return {
-      pull: {
-        number: node.number,
-        title: cappedLine(node.title),
-        headSha: node.headRefOid,
-        headBranch: node.headRefName,
-        base: node.baseRefName,
-        draft: node.isDraft,
-        createdAt: node.createdAt,
-        author: kind === "pr-author" ? "unknown" : kind,
-        autoMerge: node.autoMergeRequest !== null,
-      },
-      lists: mappedLists(node, read),
-    };
-  });
+  const pulls = pullRequests.nodes.map((node) => listedPull(node, url));
   const { hasNextPage, endCursor } = pullRequests.pageInfo;
   return { url, defaultBranch: defaultBranchRef.name, pulls, next: hasNextPage ? endCursor : null };
 }

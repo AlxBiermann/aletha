@@ -2,8 +2,7 @@
 
 What a reviewer needs to judge a pull request without its diff (PRD K-1, K-3): five commands of
 `aletha cockpit`. One goes online, the others read files and git objects. None of them opens a
-port, signs in or approves: the local server and the approval are #1237, which builds on the
-functions named here.
+port, signs in or approves: that is [`cockpit serve`](cockpit.md), which shows the same pages.
 
 | Command          | Reads                                       | Writes                                            |
 | ---------------- | ------------------------------------------- | ------------------------------------------------- |
@@ -58,8 +57,8 @@ rule; `cockpit queue`, the pages and the server's check before an approval all a
 
 - **Who waits:** a pull request with a reason. A protected path; a path outside `agentPaths`; a level
   below 3 (nothing merges by itself: `autoMerge` is off, and the level confirmed or put in force by
-  an override on the day `on`); a ticket a stranger or an unknown account wrote; a requested change
-  that a newer head answered, or that is open at this head. An approval settles the first four for
+  an override on the day `on`); a path that never merges by itself; a ticket a stranger or an unknown account wrote; a requested change
+  that a newer head answered, or that is open at this head. An approval settles the first five for
   the head it was given for and no other. A requested change stays until its reviewer takes it
   back. A draft is not in the queue, and one without a reason merges by itself.
 - **The policy** is the one on `origin/<default branch>` as the clone last fetched it, never the
@@ -86,8 +85,9 @@ rule; `cockpit queue`, the pages and the server's check before an approval all a
     what to change in that file (`emptyGroupFix`), since no pull request in the queue can repair it;
   - required checks GitHub did not show to the token;
   - a path of `neverAutomaticFiles`, and a change requested at this head.
-- **`neverAutomaticFiles`** is the policy's protected paths today. The list nothing can shorten
-  (#1216: migrations, auth, deploy, infrastructure) plugs in there and nowhere else.
+- **`neverAutomaticFiles`** is the policy's protected paths and what `NEVER_AUTO_MERGE` names in every
+  repository ([Factory](factory.md#the-merge-decision)): migrations, auth, deploy, infrastructure and
+  more, which no policy can shorten.
 - **Order:** what holds up the main line (a branch of GitHub's Revert button into the default
   branch, or one other open pull requests are based on), then what a reviewer can take, then what
   waits for its author (a requested change, a red check the base expects, broken evidence); within
@@ -145,23 +145,22 @@ Pure code in core renders each page as one HTML file without script. The look is
   header, a skip link, visible focus, words next to every colour, lamps and lines hidden from
   assistive technology with the same facts as text, no scrolling in two directions at 320 pixels.
   `COCKPIT_COLOURS` is the only place with colours, and a test computes the contrast of each. The
-  check on the running cockpit is #1237.
+  check on the running cockpit is in [Cockpit](cockpit.md#accessibility).
 
-## What the server builds on
+## What the server adds
 
-For `aletha cockpit serve` (#1237):
+`aletha cockpit serve` ([Cockpit](cockpit.md)) shows these pages from the same functions:
 
-- **State:** `readOpenState` and `queueOf` in `packages/cli/src/cockpit/repository.ts` read the
-  snapshot, the policy and the heads; `runOpenFetch` fetches again. Read the state anew for every
-  request that changes something.
-- **Pages:** `overviewPage` in `page.ts` and `evidenceView` in `review.ts`. Each renderer takes
-  `CockpitLinks`, so routes replace file names.
-- **Media:** a `MediaView` with `needs: "served"` and a `src` per item, for example
-  `/media/<pull>/<index>`; `cockpitCsp` then admits the page's own origin. Never put a path of the
-  bundle into a URL.
-- **Approval:** `renderEvidenceView` takes a `decision`, the server's forms as `Html`. It stands in
-  place of the link to GitHub only while `onEvidenceAlone` holds, and `form-action` becomes
-  `'self'`. Before it sends anything the server asks `reviewQueue` again and compares `headSha`
-  with GitHub's. The review it creates starts with `EVIDENCE_REVIEW_MARKER`.
-- **Header:** send `cockpitCsp` as a header too, with `frame-ancestors 'none'`, which a `meta`
-  element cannot carry.
+- **State:** `readOpenState` and `queueOf` in `packages/cli/src/cockpit/repository.ts`, read anew for
+  every page. What it found out about a head is kept while the process runs (`HeadMemo`), because a
+  commit never changes; an approval does not use it.
+- **Links:** each renderer takes `CockpitLinks`, so routes below the session's path replace file names.
+- **Media:** a `MediaView` with `needs: "served"`: the address is `media/<pull>-<head>/<index>`, never a
+  path of the bundle, and answers byte ranges, which Safari asks for before it plays a video.
+- **Forms:** `renderEvidenceView` takes a `decision`, the forms as `Html`
+  (`packages/core/src/cockpit-forms.ts`). They stand in place of the link to GitHub only while
+  `onEvidenceAlone` holds. `renderReviewQueue` takes the sample's form, and queue and overview take the
+  button that fetches again.
+- **Policy:** `SERVED_CSP` admits the page's own origin for media and forms, still no script. It is sent
+  as a header with `frame-ancestors 'none'`, which a `meta` element cannot carry. The referrer policy is
+  `same-origin`, see the threats in [Cockpit](cockpit.md#threats-of-a-loopback-server).

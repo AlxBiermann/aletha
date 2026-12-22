@@ -16,10 +16,16 @@ import { runReview } from "./review.ts";
 import type { ReviewOptions } from "./review.ts";
 import { DEFAULT_SAMPLE_SIZE, DEFAULT_SAMPLE_WINDOW, runRecord, runSample } from "./sample.ts";
 import type { RecordOptions, SampleOptions } from "./sample.ts";
+import { runServe } from "./serve.ts";
+import type { ServeOptions } from "./serve.ts";
 
 const OPEN_HELP = `snapshot of \`cockpit fetch\` (default: ${OPEN_SNAPSHOT_PATH} at the repository root)`;
 const ON_HELP = "the day to judge, in UTC (default: today)";
+const MEDIA_HELP =
+  "a checkout that ran the proofs: shows the media of the head it has checked out (repeatable; this checkout is always asked)";
 const REF_HELP = "branch, tag or commit whose first-parent history to read";
+
+const collect = (folder: string, all: readonly string[]) => [...all, folder];
 
 /** `aletha cockpit fetch [--repo] [--out] [--api-url] [--max-calls]`. */
 function fetchCommand(): Command {
@@ -128,7 +134,6 @@ function pageCommand(): Command {
 
 /** `aletha cockpit review --out <folder> [--open] [--media <checkout>]…`. */
 function reviewCommand(): Command {
-  const collect = (folder: string, all: readonly string[]) => [...all, folder];
   return new Command("review")
     .description(
       "write the review queue and one evidence view per waiting pull request as HTML files: criteria, proofs, media and the second agent's review, never the diff; offline, approves nothing",
@@ -140,18 +145,31 @@ function reviewCommand(): Command {
       `snapshot of \`metrics fetch\` for the merged samples (default: ${GITHUB_SNAPSHOT_PATH} at the repository root)`,
     )
     .option("--on <YYYY-MM-DD>", ON_HELP)
-    .option(
-      "--media <checkout>",
-      "a checkout that ran the proofs: shows the media of the head it has checked out (repeatable; this checkout is always asked)",
-      collect,
-      [],
-    )
+    .option("--media <checkout>", MEDIA_HELP, collect, [])
     .action((options: ReviewOptions) => {
       process.exitCode = runReview(options);
     });
 }
 
-/** `aletha cockpit fetch|queue|sample|page|review` (K-1, K-3). */
+/** `aletha cockpit serve [--port] [--api-url] [--media <checkout>]…`. */
+function serveCommand(): Command {
+  return new Command("serve")
+    .description(
+      "serve the overview, the queue and the evidence views on 127.0.0.1 for the one browser that opens the printed address, until Ctrl-C; approving and requesting changes there sends one review for the head shown, with your own token (GITHUB_TOKEN or GH_TOKEN)",
+    )
+    .option("--port <n>", "port on 127.0.0.1, 1024 to 65535 (default: a free one)")
+    .option(
+      "--api-url <url>",
+      "REST API base URL (GitHub Enterprise Server: https://<host>/api/v3)",
+      DEFAULT_API_URL,
+    )
+    .option("--media <checkout>", MEDIA_HELP, collect, [])
+    .action(async (options: ServeOptions) => {
+      process.exitCode = await runServe(options);
+    });
+}
+
+/** `aletha cockpit fetch|queue|sample|page|review|serve` (K-1, K-3). */
 export function cockpitCommand(): Command {
   return new Command("cockpit")
     .description(
@@ -162,5 +180,6 @@ export function cockpitCommand(): Command {
     .addCommand(queueCommand())
     .addCommand(sampleCommand())
     .addCommand(pageCommand())
-    .addCommand(reviewCommand());
+    .addCommand(reviewCommand())
+    .addCommand(serveCommand());
 }

@@ -1,5 +1,6 @@
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import {
@@ -134,6 +135,12 @@ function readOpen(command: string, file: string | undefined, root: string, cwd: 
   }
 }
 
+/** The default branch as the snapshot at the repository `root` names it; `main` before the first. */
+export function defaultBranch(command: string, root: string): string {
+  if (!existsSync(join(root, OPEN_SNAPSHOT_PATH))) return "main";
+  return readOpen(command, undefined, root, root).defaultBranch;
+}
+
 /** The text of `path` on the default `branch` as this clone last fetched it; undefined without one. */
 function defaultText(command: string, branch: string, path: string, root: string) {
   const files = readTreeFiles(resolveRef(command, `refs/remotes/origin/${branch}`, root), root);
@@ -141,11 +148,10 @@ function defaultText(command: string, branch: string, path: string, root: string
 }
 
 /**
- * The groups no row of the default branch's gate config is in, so that no run can judge them: all
- * of them without a valid config.
+ * The groups no row of the default branch's gate config `text` is in, so that no run can judge
+ * them: all of them without a valid config.
  */
-function emptyGroups(command: string, branch: string, root: string): GateGroup[] {
-  const text = defaultText(command, branch, GATE_CONFIG_PATH, root);
+function emptyGroupsOf(text: string | undefined): GateGroup[] {
   try {
     const { checks } = parseGateConfig(JSON.parse(text ?? "null"));
     return GATE_GROUPS.filter((group) => !checks.some((check) => check.group === group));
@@ -160,7 +166,11 @@ function emptyGroups(command: string, branch: string, root: string): GateGroup[]
  * a reviewer may have the pull request checked out that changes the protected paths.
  */
 export function defaultPolicy(command: string, branch: string, root: string): Policy {
-  const text = defaultText(command, branch, DEFAULT_POLICY_PATH, root);
+  return policyOf(command, branch, defaultText(command, branch, DEFAULT_POLICY_PATH, root));
+}
+
+/** The policy in `text`, the file on the default `branch`; refuses for `command` without a valid one. */
+export function policyOf(command: string, branch: string, text: string | undefined): Policy {
   const where = `${DEFAULT_POLICY_PATH} on origin/${branch}`;
   try {
     return parsePolicy(JSON.parse(text ?? ""));
@@ -194,6 +204,12 @@ function folderAt(sha: string, issue: number, root: string): HeadFolder {
 
 const sha256 = (text: string) => createHash("sha256").update(text, "utf8").digest("hex");
 
+/** The sha256 of the evidence record of `issue` at the commit `sha`; null without one there. */
+export function bundleDigest(root: string, sha: string, issue: number): string | null {
+  const text = folderAt(sha, issue, root).texts["evidence.json"];
+  return text === undefined ? null : sha256(text);
+}
+
 /**
  * The judgement of the head of `pull`, or why this clone cannot give one; null when it does not
  * hold the head. One head nobody can compare must not hide the others.
@@ -220,6 +236,20 @@ function judgedHead(pull: OpenPull, policy: Policy, root: string): HeadJudgement
   return judgeHead(change, folder, io);
 }
 
+/** The commit `ref` names in the clone at `root`; null when git cannot say. */
+export function commitAt(root: string, ref: string): string | null {
+  const args = ["rev-parse", "--verify", "-q", "--end-of-options", `${ref}^{commit}`];
+  const result = spawnSync("git", args, { cwd: root, encoding: "utf8" });
+  return result.status === 0 ? result.stdout.trim() : null;
+}
+
+/**
+ * Judgements the running cockpit keeps from one page to the next, by everything they depend on: git
+ * objects never change, so the same head against the same base is judged the same. Holds those of
+ * the last state only.
+ */
+export type HeadMemo = Map<string, HeadJudgement>;
+
 /** Everything the offline commands know about the open pull requests. */
 export interface OpenState {
   readonly root: string;
@@ -241,6 +271,7 @@ export function readOpenState(
   command: string,
   file: string | undefined,
   { cwd }: Pick<CockpitContext, "cwd">,
+  memo?: HeadMemo,
 ): OpenState {
   const root = workTreeTop(cwd);
   const open = readOpen(command, file, root, cwd);
@@ -252,17 +283,40 @@ export function readOpenState(
       FETCH,
     ]);
   }
+  const gate = defaultText(command, open.defaultBranch, GATE_CONFIG_PATH, root);
+  return openState({ root, open, policy, gate }, memo);
+}
+
+/** What a state is made of: the pull requests and the two files of the default branch. */
+interface OpenParts extends Pick<OpenState, "root" | "open" | "policy"> {
+  /** The text of the gate config on the default branch; undefined without one. */
+  readonly gate: string | undefined;
+}
+
+/** The state of `parts`: judges each head this clone holds, or takes it from `memo`. */
+export function openState(
+  { root, open, policy, gate }: OpenParts,
+  memo: HeadMemo = new Map(),
+): OpenState {
   const waiting = open.pulls.filter(({ draft }) => !draft);
+  const base = commitAt(root, policy.base ?? DEFAULT_BASE);
+  const known = new Map(memo);
+  memo.clear();
+  const judged = (pull: OpenPull) => {
+    const key = `${pull.headSha} ${base ?? ""} ${String(pull.ticket?.number)} ${policy.branchPrefix}`;
+    const head = known.get(key) ?? headOf(pull, policy, root);
+    if (base !== null && typeof head === "object" && head !== null) memo.set(key, head);
+    return head;
+  };
   const heads = new Map(
     waiting.flatMap((pull) => {
-      const head = headOf(pull, policy, root);
+      const head = judged(pull);
       return head === null ? [] : [[pull.number, head] as const];
     }),
   );
   const lacking = waiting.map(({ number }) => number).filter((number) => !heads.has(number));
   const fetchHeads = lacking.length === 0 ? null : fetchHeadsCommand(lacking, policy);
-  const groups = emptyGroups(command, open.defaultBranch, root);
-  return { root, open, policy, heads, emptyGroups: groups, fetchHeads };
+  return { root, open, policy, heads, emptyGroups: emptyGroupsOf(gate), fetchHeads };
 }
 
 /** The review queue of `state` on the day `on`. */

@@ -151,6 +151,13 @@ keep the app and smoke contract but use [native manifests](#fixtures-outside-jav
   `.java-version`, an empty token, no `cache` input). The smoke step starts with an empty wrapper home
   and Maven repository under the runner's temp directory, requires `java` to be the version
   `.java-version` names, runs `./mvnw -B package -DskipTests` in the fixture, then `node smoke.mjs`.
+  Gradle fixtures (#1237) have a `build.gradle`, a `settings.gradle`, a `gradlew`, a `.java-version` and in
+  `gradle/` the wrapper's jar and properties and a `verification-metadata.xml`, and no other file that
+  configures the build. `discover` compares the jar with the checksum Gradle publishes for it, because it
+  runs before anything else is checked, requires one `distributionSha256Sum` and metadata that check
+  every download and trust none without a checksum, and refuses a `build.gradle` that declares a dependency
+  or applies a script. It does not look into `settings.gradle`, which can do both: the owner reviews it. The job sets the JDK up as for Maven, takes the Android SDK of the runner image, and
+  runs `./gradlew --no-daemon assembleDebug` with an empty `GRADLE_USER_HOME`, then `node smoke.mjs`.
   All paths require exit 0 and `smoke ok: <name>` as the last line.
   **The generated skill (#375).** After the smoke the job's last step, `Generated verify skill`,
   installs the root workspace, runs `aletha verify lint` on the one `verify-*` folder of
@@ -164,6 +171,7 @@ keep the app and smoke contract but use [native manifests](#fixtures-outside-jav
   `go mod download`, `cargo build --locked`) with nothing but `HOME` and `PATH`, the environment a
   drive has; the pnpm and Composer installs and Maven's jar are in place already. For any other package manager it
   prints that the skill was linted and not driven, by name: add its install to the step's `case`.
+  An Android app's skill is linted and not driven either: the job has no emulator.
   `tools/ci/fixtures-verify.test.mjs` runs the step with fakes.
   The job has 10 minutes. It runs PR code (the fixture's packages,
   `smoke.mjs` and the skill) and has nothing worth stealing: no secret, no cache, `contents: read` only, and no
@@ -207,6 +215,8 @@ keep the app and smoke contract but use [native manifests](#fixtures-outside-jav
   `spring`, the list `mvn dependency:list` prints). Maven's plugins are not covered. An advisory is
   red with one line each (id, package, version, summary); a failed scanner, a report without packages
   and a dependency without a resolved version are red and say there is no finding.
+  Gradle has no audit either (#1237). `discover` refuses an app with a dependency, so there is nothing of
+  its own to audit, and the job says that the Android Gradle plugin is not covered.
   Since #357 a second schedule,
   `cron: "27 5 * * 0,2-6"`, covers the six days the weekly one (`17 5 * * 1`) does not: the audits
   run daily, the smokes (`fixtures`, skipped on that cron by `github.event.schedule`) weekly as
@@ -635,3 +645,21 @@ installed. The driver checks the live app through `aletha drive web`, including 
 a reload, then initializes a fresh copy and runs the generated gate against a clean baseline
 and individual regressions. The [feature map](../../.agents/skills/verify-aletha/features/reference-python-web.md)
 describes the assertions. Record the full local run separately from offline proof replay.
+
+**Android** (#1237). `fixtures/reference/mobile/` is one Gradle module in plain Java, without Kotlin,
+AndroidX or any other library: Android Gradle plugin 9.5.3, Gradle 9.9.4, JDK 21, `compileSdk` 36,
+`minSdk` 26. One activity shows the counter, the todos and the dark mode of the other fixtures; the
+setting is kept in `SharedPreferences`, count and todos live as long as the app. The APK has 42 KB.
+`gradle/verification-metadata.xml` holds a sha256 for every file Gradle downloads, for Linux and macOS,
+and is the lock: a version that is not in it does not build. After a change of the plugin's version write
+it again in a copy with `./gradlew --write-verification-metadata sha256 assembleDebug`, and add the
+`aapt2` of the other system by hand, since Gradle fetches only its own. Gradle refuses an old wrapper,
+too: its jar has a checksum in `fixtures.yml`.
+The owner reviews `*.gradle`, `gradlew` and `gradle/**` (`.aletha/policy.json`); sources, layout and
+`smoke.mjs` stay agent paths. The smoke needs the built APK and no device: it reads the application id,
+the start activity and the texts out of it with the SDK's `aapt2`. Built and driven on macOS arm64 on
+2026-12-22: 70 seconds from an empty Gradle home, 25 for a second build.
+`fixtures/verify-generated/mobile/verify-reference-app/` is the skill for it, with three features recorded
+on an emulator. It was written by hand along `create-verification-skill` and its `references/mobile.md`,
+not by an agent that knew nothing of Aletha, as the other fixtures' skills were. `reference-mobile` runs
+its doctor and drives all three ([Mobile](drive.md#mobile) has the set-up).

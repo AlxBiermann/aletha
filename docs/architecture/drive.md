@@ -1,17 +1,18 @@
 # Drivers (V-2, V-7)
 
-`aletha drive <driver>` reaches an app the way its users do. There are four drivers:
+`aletha drive <driver>` reaches an app the way its users do. There are five drivers:
 
-| Driver | Surface                                                   | Keeps between two calls                 | Closed by                 |
-| ------ | --------------------------------------------------------- | --------------------------------------- | ------------------------- |
-| `web`  | a page, and an app built on Chromium                      | a browser and its daemon                | `aletha drive web close`  |
-| `http` | an HTTP API ([HTTP](#http))                               | cookies and saved values                | `aletha drive http close` |
-| `db`   | the database behind it, read only ([Database](#database)) | snapshots, which stay as evidence       | nothing to close          |
-| `tty`  | a command line and a terminal UI ([Terminal](#terminal))  | the terminal with the command that runs | `aletha drive tty close`  |
+| Driver   | Surface                                                   | Keeps between two calls                                | Closed by                   |
+| -------- | --------------------------------------------------------- | ------------------------------------------------------ | --------------------------- |
+| `web`    | a page, and an app built on Chromium                      | a browser and its daemon                               | `aletha drive web close`    |
+| `http`   | an HTTP API ([HTTP](#http))                               | cookies and saved values                               | `aletha drive http close`   |
+| `db`     | the database behind it, read only ([Database](#database)) | snapshots, which stay as evidence                      | nothing to close            |
+| `tty`    | a command line and a terminal UI ([Terminal](#terminal))  | the terminal with the command that runs                | `aletha drive tty close`    |
+| `mobile` | an Android app on an emulator ([Mobile](#mobile))         | the device, the refs of the last snapshot, a recording | `aletha drive mobile close` |
 
 ## The shape of a driver
 
-What a new driver keeps (the Android driver of #1237 follows it):
+What a new driver keeps:
 
 - **One command** `aletha drive <driver> <action>`, registered in `driveCommand()`
   (`packages/cli/src/verify/index.ts`). Every call is a process of its own; what connects the calls is
@@ -452,3 +453,89 @@ has left the terminal and stays, as with the runner's process groups.
 
 **Limits.** Colours and other attributes are not read. Rows that scrolled off are not either: give the
 terminal more rows. Not on Windows.
+
+## Mobile
+
+`aletha drive mobile` (feature map `drive-mobile`) drives an Android app on an emulator with `adb`, which
+is the only tool it needs: no server on the device, no test library in the app, no change to the app.
+
+| What                 | Where from                                                                                         |
+| -------------------- | -------------------------------------------------------------------------------------------------- |
+| the screen           | `uiautomator dump`, Android's accessibility tree as XML                                            |
+| a tap, a text, a key | `input tap`, `input text`, `input keyevent`, at the middle of the element a target names           |
+| a picture, a colour  | `screencap`, as PNG and as raw pixels                                                              |
+| a video              | `screenrecord`, as WebM with the VP8 encoder, so the evidence page plays it as a browser recording |
+| what the app logged  | `logcat` of its process since the launch                                                           |
+| installing, starting | `pm`, `am start -S -W`                                                                             |
+
+**Why not Maestro, Appium or Espresso.** Maestro and Appium put a server of their own on the device and
+need a Java or Node service next to it; Espresso is a library inside the app's own test build. Each
+would be a new dependency for what five commands of the platform tools do.
+
+- **An emulator, never a phone.** `attach` takes only a device that says it is an emulator
+  (`ro.kernel.qemu` or `ro.boot.qemu`): `--clear` removes an app's data, and a phone holds a person's.
+  To lend it one all the same, name it: `attach --allow-device <serial>`. A drive then installs apps there,
+  removes their data and records the screen. With several emulators it asks for the name. It starts and stops none.
+- **A target** is a whole text or description, `id=<description>`, or a ref of the last `snapshot`, and has
+  to name exactly one element. A ref whose element is not there any more is refused: "the screen changed".
+  `tap` and `wait` look again until `--timeout` (10 seconds) is over.
+- **Quoting.** `adb shell` joins its arguments and hands them to a shell on the device. Every word is
+  single-quoted before (`deviceCommand` in `packages/core/src/mobile-device.ts`), so a text with `$`,
+  quotes or `;` arrives as typed. `input text` replaces `%s` by a blank whatever the quoting: a text that
+  holds one is sent in two pieces.
+- **Rest.** `uiautomator` waits until the screen has been still for a second, so `snapshot` needs no
+  sleep. `colour` looks until two pictures in a row agree, because a window that opens fades in, which
+  the tree does not show. `launch` returns once the app is in front, `press` once the screen rests.
+- **Text of the app** never starts a line of the output: `logs` puts `| ` before it, and a name on the
+  screen is printed as JSON.
+
+### Setting it up
+
+The Android SDK's command line tools are enough; Android Studio brings the same. On an Apple silicon Mac
+(`x86_64` in place of `arm64-v8a` elsewhere):
+
+```sh
+export ANDROID_HOME="$HOME/Library/Android/sdk"
+export PATH="$PATH:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator"
+sdkmanager "platform-tools" "emulator" "platforms;android-36" "build-tools;36.0.0" \
+  "system-images;android-36;default;arm64-v8a"
+avdmanager create avd --name aletha --device medium_phone \
+  --package "system-images;android-36;default;arm64-v8a"
+emulator -avd aletha -no-window -no-audio -no-snapshot -gpu swiftshader_indirect
+```
+
+`adb wait-for-device` returns before Android has started; `adb shell getprop sys.boot_completed` prints
+`1` then. The image `default` has no Google apps, and its licence is the SDK's own. SDK and image take
+about 5 GB. On a busy machine "System UI isn't responding" can stand in front of every app:
+`adb shell settings put global hide_error_dialogs 1` keeps such dialogs away.
+
+### Measured facts
+
+On 2026-12-22, macOS on arm64, adb 37.0.1, emulator 37.3.10, Android 16:
+
+- The emulator starts in about 30 seconds. The three journeys of the reference app took 24, 38 and 44
+  seconds; a `snapshot` takes 1 to 4.
+- `screenrecord` offers WebM, but writes none with its default encoder (`Unable to start muxer`); with
+  `c2.android.vp8.encoder` it does, up to 1280 pixels on the longer side. The duration in the file
+  counts from the start of the device, not of the recording. `video stop` writes the right one, or a
+  player shows hours of nothing.
+- `input text` ends with a `NullPointerException` on a character outside ASCII, so `type` refuses it, and
+  a tab moves the focus. `KEYCODE_ENTER` reaches an app's editor action twice, down and up: an app that
+  does not look at the event adds an entry twice. The reference app did.
+- After a key press Android shades the element that has the focus (`#ffffff` becomes `#e0e0e0`) until the
+  next tap, in every app and across restarts. A `ScrollView` around the whole screen takes that focus.
+- `exec-out` hides the exit code of the device's command, `shell` does not.
+- An empty text field reports its hint as its text; the tree has the hint in an attribute of its own, so the two can be told apart.
+
+### Limits
+
+- Android only. An iOS simulator needs Xcode and has no command that prints its accessibility tree; it
+  has no driver.
+- No scrolling and no gesture but a tap. What is off the screen is not in the tree.
+- A recording ends after 170 seconds, as `screenrecord` stops at 180.
+- A screen that never rests has no tree: the action fails after its time and says so.
+- WebViews and Compose show what they give to accessibility services, no more. Neither was tried.
+- **No proof drives an emulator.** `gate-exec` has none, so the proofs that CI repeats are the driver's
+  logic against a stub of `adb` (`fixtures/mobile/`), the recorded maps, and that the drives fail without
+  the tools. `drive-mobile` and `reference-mobile` run locally; `gate:map-drift` asks for them again when
+  the driver or the app changes.

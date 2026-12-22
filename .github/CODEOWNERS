@@ -42,6 +42,9 @@
 /fixtures/reference/*/pom.xml @AlxBiermann
 /fixtures/reference/*/mvnw @AlxBiermann
 /fixtures/reference/*/.mvn/** @AlxBiermann
+/fixtures/reference/*/*.gradle @AlxBiermann
+/fixtures/reference/*/gradlew @AlxBiermann
+/fixtures/reference/*/gradle/** @AlxBiermann
 **/pnpm-workspace.yaml @AlxBiermann
 **/.gitattributes @AlxBiermann
 /.nvmrc @AlxBiermann

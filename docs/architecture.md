@@ -78,8 +78,8 @@ A name cited as `docs/architecture.md, "<name>"` is listed with the file that ho
 - [metrics-daily-run.md](architecture/metrics-daily-run.md): Daily metrics run (workflow `metrics`).
 - [metrics-mutation.md](architecture/metrics-mutation.md): Mutation score of `packages/core` (workflow `mutation`, weekly, no floor).
 - [maturity-levels.md](architecture/maturity-levels.md): Maturity levels: promotion, demotion, override.
-- [cockpit.md](architecture/cockpit.md): Cockpit (K-1, K-3): the local server on loopback, the reviewer's own token, what is never stored, threats and answers, approving on evidence, WCAG 2.1 AA, a hosted form later.
-- [cockpit-pages.md](architecture/cockpit-pages.md): Cockpit data and pages (K-1, K-3): `aletha cockpit fetch`, `queue`, `sample`, `page`, `review`; the queue's rule, the draw, the pages' safety, what the local server builds on.
+- [cockpit.md](architecture/cockpit.md): Cockpit (K-1, K-3): `aletha cockpit serve` on loopback, the reviewer's own token, what is never stored, threats and answers, approving on evidence, WCAG 2.1 AA with the list for a person, a hosted form later.
+- [cockpit-pages.md](architecture/cockpit-pages.md): Cockpit data and pages (K-1, K-3): `aletha cockpit fetch`, `queue`, `sample`, `page`, `review`; the queue's rule, the draw, the pages' safety, what the local server adds.
 - [level-signals.md](architecture/level-signals.md): Level signals (K-1): the five signals read from the repository's files (`repoSignals`), what each shows and does not show, this repository measured.
 - [this-repo.md](architecture/this-repo.md): This repo vs. the product: Auto-merge override, Solo preset with an admin bypass, Stage 0 tools, Protected instruction surface, Required checks bound to GitHub Actions.
 - [actions-out-of-minutes.md](architecture/actions-out-of-minutes.md): Actions out of minutes (2026-11-23 to 2026-12-01), part of This repo vs. the product.

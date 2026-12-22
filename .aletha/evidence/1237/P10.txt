@@ -1,0 +1,12 @@
+$ GITHUB_TOKEN=<dummy> aletha cockpit serve --api-url <stub>
+artifact: screenshot .aletha/.cache/drive/cockpit/serve-queue.png
+ok: the queue leads to an evidence view whose video loads and seeks, addressed by index
+artifact: screenshot .aletha/.cache/drive/cockpit/serve-overview.png
+ok: the overview is served too, and no page asked GitHub
+ok: the button fetches again and the queue shows what changed
+ok: a second use of the key, a missing cookie and a foreign Host are refused
+ok: a page of another port on this machine can neither send a form nor frame the cockpit
+ok: no page and no line holds the token, and no page did what it must not
+ok: Ctrl-C ends it with exit 0 and the port is closed
+
+drive cockpit-serve: ok

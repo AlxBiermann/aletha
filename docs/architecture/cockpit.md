@@ -1,12 +1,26 @@
 # Cockpit
 
-The contract of `aletha cockpit serve` and of an approval given in it (PRD K-1, K-3), written before
-the server, which #1237 builds. The data, the queue's rule, the pages and the interfaces the server
-calls exist (#1229): [Cockpit data and pages](cockpit-pages.md).
+`aletha cockpit serve` and an approval given in it (PRD K-1, K-3). The data, the queue's rule and the
+pages have their own page: [Cockpit data and pages](cockpit-pages.md).
 
 Decided by the owner on 2026-12-21: the cockpit runs on the reviewer's machine, bound to loopback,
 with the reviewer's own token for GitHub from the environment. No hosting, no account. The only traffic
 that leaves the machine is the reviewer's own calls to GitHub.
+
+## Starting it
+
+`aletha cockpit serve [--port <port>] [--api-url <url>] [--media <checkout>…]` in a checkout
+(`packages/cli/src/cockpit/serve.ts`) prints one address and serves until Ctrl-C, with exit 0.
+
+- **The address** holds a random key that opens the session in the first browser that asks for it and is
+  spent then. A second browser, or the same one with its cookies deleted, needs a new start.
+- **`--port`** is a number from 1024 to 65535; without it the system gives a free one.
+- **Without a token** the pages are shown and nothing can be fetched, approved or sent back.
+- **Five pages:** the queue, one evidence view per pull request, the overview, and the outcome of each
+  form. Each names the time of its snapshot; the queue and the overview have a button that fetches
+  theirs again (`cockpit fetch`, and `metrics fetch` over the last 60 days).
+- **Forms are worked on one after the other.** Each answers with a redirect to its outcome, so a reload
+  sends nothing twice.
 
 ## What it reads
 
@@ -70,16 +84,65 @@ reviewer needs: pull requests read and write, contents, Actions and checks read,
   trust quota can tell a review on evidence from one on the diff.
 - There is no approval of several pull requests at once and none without the evidence view.
 
+**The order** (`submitReview` in `packages/cli/src/cockpit/approve.ts`):
+
+1. The token. One of an App or a workflow (`ghs_…`, `ghu_…`) is refused before any call, and one whose
+   account is not a person after `GET /user`.
+2. The pull request, its checks, reviews, paths and evidence, and the policy and gate config of the
+   **default branch**, as GitHub has them now. A pull request that changes its own policy is judged by
+   the merged one.
+3. The queue's rule over those. Whatever it finds missing is the refusal. The proofs are read from the
+   clone, so the clone has to hold the head.
+4. Head, base branch, author and state of the pull request once more, right before sending.
+5. One `POST` of the review with `commit_id` set to the head that was shown.
+
+The clone's copy of the base branch has to be the one GitHub has: step 3 refuses with the `git fetch`
+otherwise, because evidence that is stale can look current against an older one.
+
+A head that moves between 4 and 5 leaves a short window. GitHub records the review for the commit it
+names, so where the repository dismisses stale approvals the new head has none; where it does not, GitHub
+counts the approval for the new head too. Switch "Dismiss stale pull request approvals when new commits
+are pushed" on. When GitHub answers the `POST` with anything but a plain yes or a refusal (4xx), the page
+says that nobody knows whether the review is there, and nothing is sent again. The queue leaves out a
+pull request that was reviewed here until the next fetch brings GitHub's own answer.
+
+Ctrl-C sends nothing that was not sent yet. A review that is on its way is waited for, and the terminal
+says so at once and then what came of it. A second Ctrl-C, more than a second later, ends the cockpit
+without the answer and says that nobody knows it. (npm sends its child one Ctrl-C twice.)
+
+Whoever tries again after an unclear answer is told when GitHub has such a review of this head already;
+nothing more is sent then.
+
+A request for changes needs one sentence, goes the same way with `REQUEST_CHANGES`, and is offered in the
+same place: what the evidence shows is judged, the rest belongs on GitHub.
+
 ## Accessibility
 
 The PRD asks for WCAG 2.1 AA. Three layers, since none is enough alone:
 
-1. **By construction:** the pages' markup and colours, tested with the pages (#1229).
-2. **On the running cockpit:** axe over every page and the approval, light and dark, at 320 and 1280
-   pixels, without a finding of the tags `wcag2a`, `wcag2aa`, `wcag21a` and `wcag21aa`; and the way
-   from the queue to an approval by keyboard alone, with visible focus and an announced result (#1237).
-3. **By a person:** a short checklist for what no tool shows, such as a meaningful order and
-   understandable texts, with the date it was last done (#1237).
+1. **By construction:** the pages' markup and colours, tested with the pages. A dialog is the browser's
+   own (`<dialog>`, opened by `command="show-modal"`), so it holds the focus, closes with Escape and
+   gives the focus back without a script. That needs a recent browser: Chrome or Edge 135, Firefox 144,
+   Safari 26.2.
+2. **On the running cockpit:** the feature `cockpit-accessibility` of the `verify-aletha` skill runs
+   axe-core (4.14.1, MPL-2.0, a dev dependency that no package ships) over every page, both dialogs and
+   a refusal, light and dark, at 320 and 1280 pixels, and fails on any finding of the tags `wcag2a`,
+   `wcag2aa`, `wcag21a` and `wcag21aa`. It also goes from the queue to a sent approval by keyboard alone
+   and fails on a stop without a visible focus. `--plant contrast` puts an unreadable heading in, to
+   show that a finding turns it red.
+3. **By a person:** the list below. No tool finds everything that can be wrong.
+
+| To check with a screen reader and at 200 % zoom                             | Success criterion   |
+| --------------------------------------------------------------------------- | ------------------- |
+| The order in which queue and evidence view are read makes sense             | 1.3.2               |
+| Each heading, link and button says out of context what it is about          | 2.4.4, 2.4.6        |
+| A verdict is understood without its colour and its lamp                     | 1.1.1, 1.4.1        |
+| The dialog announces its title, and what approving does and does not do     | 4.1.2, 3.3.2        |
+| The outcome of a form is announced, and a refusal says what to do           | 4.1.3, 3.3.1, 3.3.3 |
+| A sparkline's table says the same as its line                               | 1.1.1               |
+| At 200 % and with the text spacing of 1.4.12 nothing is cut off or overlaps | 1.4.4, 1.4.12       |
+
+Last done: not yet. Whoever does it writes the date, the browser and the screen reader here.
 
 ## What a hosted form would have to add
 

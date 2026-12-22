@@ -19,7 +19,8 @@ status: verified
 - `aletha cockpit queue [--open <file>] [--on <date>] [--format text|json]` prints the open pull
   requests that wait for a person, one line each: number, its place in the queue, why it waits, whether
   its evidence is enough for a judgement or what is missing, and its link. Offline.
-- Reasons: a protected path, a path outside `agentPaths`, a level below 3, a stranger's ticket, a
+- Reasons: a protected path, a path outside `agentPaths`, a level below 3, a path that never
+  merges by itself (`NEVER_AUTO_MERGE`), a stranger's ticket, a
   requested change, answered by a new head or open at this one. A draft and a pull request that
   merges by itself or has an approval for this head are not listed.
 - The evidence is judged at the head from git objects of the clone: transcripts, patterns, the change
@@ -53,3 +54,4 @@ snapshot.
   policy changes nothing until it is merged and fetched.
 - When `origin/main` in the clone is older than the one a branch merged, its proofs read as stale; the
   `git fetch` line names the default branch too for that reason.
+- `aletha cockpit serve` asks the same rule for its queue page and, over fresh data, before an approval.

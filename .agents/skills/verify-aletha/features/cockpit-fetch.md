@@ -50,3 +50,5 @@ byte-identical.
   without write access is not in the snapshot at all.
 - A pull request can make `.aletha/evidence/<N>` a file or a link; the contents API then answers with
   one object instead of a list, which counts as an invalid bundle and does not end the fetch.
+- The button in `aletha cockpit serve` runs this very fetch. Before an approval the server reads the one
+  pull request again with the same mapping (`fetch-pull.ts`) and writes no file.

@@ -41,3 +41,4 @@ leaves out the approved one alone, the same output twice, one `ok` and one
 - `record` draws the day again: pass the `--on`, `--size`, `--window` and `--ref` the sample was
   drawn with. The printed line has them.
 - Changes merged today are never in today's sample, so the list cannot change during the day.
+- `aletha cockpit serve` lists the day's open samples of the default branch on its queue page and records an outcome with a form.

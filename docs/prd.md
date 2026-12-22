@@ -195,7 +195,7 @@ Stand der Hauptlinie am 22.12.2026. Die Nummern nennen die Tickets, die den offe
 | V-4 | gebaut | `aletha map drift` |
 | V-5 | gebaut | `aletha evidence run`, `rerun` und `page`. `aletha init` richtet Belegpflicht, Wiederholung der Belege in CI und den Link zur Belegseite im PR ein |
 | V-6 | teilweise | `aletha map stale` nennt veraltete Maps. Offen: der tägliche Lauf mit PR (#1233) |
-| V-7 | teilweise | `aletha drive http`, `db` und `tty`, Referenz-Repos `http-api` und `cli-tui`. Offen: Android-Emulator (#1237) |
+| V-7 | gebaut | `aletha drive http`, `db`, `tty` und `mobile` (Android-Emulator), Referenz-Repos `http-api`, `cli-tui` und `mobile`. Kein Treiber für iOS |
 | V-8 | gebaut | `@aletha/verify-next`, `verify-electron`, `verify-angular` und `verify-spring` |
 | G-1 | gebaut | `eslint-plugin-aletha` mit Presets für React, Electron und Node, Prozessgrenzen von Electron mit `aletha init` und `aletha gate boundaries` |
 | G-2 | gebaut | `aletha ratchet check` und `update` |
@@ -217,9 +217,9 @@ Stand der Hauptlinie am 22.12.2026. Die Nummern nennen die Tickets, die den offe
 | F-2 | offen | Auto-Revert (#1232) |
 | F-3 | offen | Signale aus Sentry und Stufe 4 (#1233), Triage, Repro und Fix (#1238). Der Agentenlauf `aletha factory run` steht |
 | F-4 | offen | Release-Fuzzing (#1238) |
-| K-1 | teilweise | `aletha level`, als Seite mit `aletha cockpit page`. Offen: die Anzeige im laufenden Cockpit (#1237), die Kriterien für Stufe 4 (#1233) |
+| K-1 | teilweise | `aletha level`, als Seite mit `aletha cockpit page` und im lokalen Cockpit (`aletha cockpit serve`). Offen: die Kriterien für Stufe 4 (#1233) |
 | K-2 | gebaut | `aletha metrics summary` und `changes`, täglicher Lauf mit `aletha metrics workflow`. Tokenkosten aus Claude Code, Codex und omp; Cursor dokumentiert keine Zahlen |
-| K-3 | teilweise | `aletha cockpit queue`, `review` und `sample`. Offen: die Freigabe im lokalen Cockpit (#1237) |
+| K-3 | gebaut | `aletha cockpit queue`, `review` und `sample`, Freigabe auf Basis der Evidenz im lokalen Cockpit (`aletha cockpit serve`) |
 | K-4 | teilweise | `aletha level` meldet die Rückstufung. Offen: Abschaltung und Benachrichtigung (#1232) |
 
 ## Reifegradmodell und Freischaltlogik

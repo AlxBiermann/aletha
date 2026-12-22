@@ -52,3 +52,5 @@ than its window fails. Screenshots: `.aletha/.cache/drive/cockpit/<page>-<view>.
   that is why the head must match exactly.
 - One registered file that is missing or no PNG or WebM file hides all media of that pull request, and
   the page names the file: the rules are those of `aletha evidence page`.
+- These files only show. The same views in `aletha cockpit serve` have the forms that approve or ask for
+  changes in place of the link to GitHub.

@@ -1,0 +1,310 @@
+{
+  "schema": 1,
+  "issue": 1237,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The server refuses a foreign Host, a missing key or cookie, a form of another origin and a path in a media address; it serves the three pages from the snapshots, and the token is in no response",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/cockpit/serve.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1237/P1.txt",
+      "sourceHash": "b86d7477315ee653dd596e2a2c0c012e545415d79f2403281c4f0dc6e71c8218",
+      "changeHash": "2c658f6e06a70a720c50af038338da47d94fdbad87ee3f8752930ab01dc17566"
+    },
+    {
+      "id": "P2",
+      "claim": "One approval is sent for the head that was shown, with the marker and the digest; a moved head, stale evidence, the author's own pull request and an App's token send nothing",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/cockpit/approve.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1237/P2.txt",
+      "sourceHash": "b86d7477315ee653dd596e2a2c0c012e545415d79f2403281c4f0dc6e71c8218",
+      "changeHash": "2c658f6e06a70a720c50af038338da47d94fdbad87ee3f8752930ab01dc17566"
+    },
+    {
+      "id": "P3",
+      "claim": "The accessibility drive goes red on a planted heading without enough contrast",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs cockpit-accessibility --plant contrast",
+      "expectExit": 1,
+      "expectOutput": "color-contrast",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/1237/P3.txt",
+      "sourceHash": "b86d7477315ee653dd596e2a2c0c012e545415d79f2403281c4f0dc6e71c8218",
+      "changeHash": "2c658f6e06a70a720c50af038338da47d94fdbad87ee3f8752930ab01dc17566"
+    },
+    {
+      "id": "P4",
+      "claim": "axe-core is no dependency of the published CLI",
+      "command": "node -e 'const p = require(\"./packages/cli/package.json\"); process.exit(p.dependencies[\"axe-core\"] ? 1 : 0)'",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1237/P4.txt",
+      "sourceHash": "b86d7477315ee653dd596e2a2c0c012e545415d79f2403281c4f0dc6e71c8218",
+      "changeHash": "2c658f6e06a70a720c50af038338da47d94fdbad87ee3f8752930ab01dc17566"
+    },
+    {
+      "id": "P5",
+      "claim": "The mobile driver finds a target in the accessibility tree and refuses an ambiguous or missing one, sends text as typed, and refuses a phone, two devices without a choice and a missing adb",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify/mobile.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1237/P5.txt",
+      "sourceHash": "b86d7477315ee653dd596e2a2c0c012e545415d79f2403281c4f0dc6e71c8218",
+      "changeHash": "2c658f6e06a70a720c50af038338da47d94fdbad87ee3f8752930ab01dc17566"
+    },
+    {
+      "id": "P6",
+      "claim": "Without the tools the drive-mobile drive fails at once and names adb",
+      "command": "PATH=/nonexistent \"$(command -v node)\" .agents/skills/verify-aletha/scripts/drive.mjs drive-mobile",
+      "expectExit": 1,
+      "expectOutput": "adb",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/1237/P6.txt",
+      "sourceHash": "b86d7477315ee653dd596e2a2c0c012e545415d79f2403281c4f0dc6e71c8218",
+      "changeHash": "2c658f6e06a70a720c50af038338da47d94fdbad87ee3f8752930ab01dc17566"
+    },
+    {
+      "id": "P7",
+      "claim": "All three features of the Android app's generated skill have a recorded passing drive",
+      "command": "node packages/cli/src/bin.ts verify lint fixtures/verify-generated/mobile/verify-reference-app --require-verified",
+      "expectExit": 0,
+      "expectOutput": "([1-9][0-9]*) feature\\(s\\), \\1 verified",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1237/P7.txt",
+      "sourceHash": "b86d7477315ee653dd596e2a2c0c012e545415d79f2403281c4f0dc6e71c8218",
+      "changeHash": "2c658f6e06a70a720c50af038338da47d94fdbad87ee3f8752930ab01dc17566"
+    },
+    {
+      "id": "P8",
+      "claim": "The build files of the Android fixture are protected paths",
+      "command": "node tools/gate/checks/protected-paths.mjs --files-from <(git ls-files fixtures/reference/mobile)",
+      "expectExit": 1,
+      "expectOutput": "gradle",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/1237/P8.txt",
+      "sourceHash": "b86d7477315ee653dd596e2a2c0c012e545415d79f2403281c4f0dc6e71c8218",
+      "changeHash": "2c658f6e06a70a720c50af038338da47d94fdbad87ee3f8752930ab01dc17566"
+    },
+    {
+      "id": "P9",
+      "claim": "Without the tools the reference-mobile drive fails at once",
+      "command": "PATH=/nonexistent \"$(command -v node)\" .agents/skills/verify-aletha/scripts/drive.mjs reference-mobile",
+      "expectExit": 1,
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/1237/P9.txt",
+      "sourceHash": "b86d7477315ee653dd596e2a2c0c012e545415d79f2403281c4f0dc6e71c8218",
+      "changeHash": "2c658f6e06a70a720c50af038338da47d94fdbad87ee3f8752930ab01dc17566"
+    },
+    {
+      "id": "P10",
+      "claim": "aletha cockpit serve runs in Chromium: queue, a video that seeks, overview, a fetch by button; another port can neither send a form nor frame it; Ctrl-C ends it",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs cockpit-serve",
+      "expectExit": 0,
+      "expectOutput": "drive cockpit-serve: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1237/P10.txt",
+      "sourceHash": "b86d7477315ee653dd596e2a2c0c012e545415d79f2403281c4f0dc6e71c8218",
+      "changeHash": "2c658f6e06a70a720c50af038338da47d94fdbad87ee3f8752930ab01dc17566",
+      "artifacts": [
+        {
+          "kind": "screenshot",
+          "path": ".aletha/.cache/drive/cockpit/serve-queue.png"
+        },
+        {
+          "kind": "screenshot",
+          "path": ".aletha/.cache/drive/cockpit/serve-overview.png"
+        }
+      ]
+    },
+    {
+      "id": "P11",
+      "claim": "A pull request is approved and another sent back in Chromium against a GitHub stub, without opening a diff",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs cockpit-approve",
+      "expectExit": 0,
+      "expectOutput": "drive cockpit-approve: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1237/P11.txt",
+      "sourceHash": "b86d7477315ee653dd596e2a2c0c012e545415d79f2403281c4f0dc6e71c8218",
+      "changeHash": "2c658f6e06a70a720c50af038338da47d94fdbad87ee3f8752930ab01dc17566",
+      "artifacts": [
+        {
+          "kind": "screenshot",
+          "path": ".aletha/.cache/drive/cockpit/approve-refused.png"
+        },
+        {
+          "kind": "screenshot",
+          "path": ".aletha/.cache/drive/cockpit/approve-dialog.png"
+        },
+        {
+          "kind": "screenshot",
+          "path": ".aletha/.cache/drive/cockpit/approve-sent.png"
+        },
+        {
+          "kind": "screenshot",
+          "path": ".aletha/.cache/drive/cockpit/approve-request.png"
+        }
+      ]
+    },
+    {
+      "id": "P12",
+      "claim": "Every page and dialog passes axe for WCAG 2.1 AA in both schemes and widths, and an approval works by keyboard alone",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs cockpit-accessibility",
+      "expectExit": 0,
+      "expectOutput": "drive cockpit-accessibility: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1237/P12.txt",
+      "sourceHash": "b86d7477315ee653dd596e2a2c0c012e545415d79f2403281c4f0dc6e71c8218",
+      "changeHash": "2c658f6e06a70a720c50af038338da47d94fdbad87ee3f8752930ab01dc17566",
+      "artifacts": [
+        {
+          "kind": "screenshot",
+          "path": ".aletha/.cache/drive/cockpit/a11y-queue-light-1280.png"
+        },
+        {
+          "kind": "screenshot",
+          "path": ".aletha/.cache/drive/cockpit/a11y-overview-light-1280.png"
+        },
+        {
+          "kind": "screenshot",
+          "path": ".aletha/.cache/drive/cockpit/a11y-evidence-view-light-1280.png"
+        },
+        {
+          "kind": "screenshot",
+          "path": ".aletha/.cache/drive/cockpit/a11y-evidence-view-without-an-offer-light-1280.png"
+        },
+        {
+          "kind": "screenshot",
+          "path": ".aletha/.cache/drive/cockpit/a11y-approve-dialog-light-1280.png"
+        },
+        {
+          "kind": "screenshot",
+          "path": ".aletha/.cache/drive/cockpit/a11y-request-dialog-light-1280.png"
+        },
+        {
+          "kind": "screenshot",
+          "path": ".aletha/.cache/drive/cockpit/a11y-refusal-light-1280.png"
+        },
+        {
+          "kind": "screenshot",
+          "path": ".aletha/.cache/drive/cockpit/a11y-queue-light-320.png"
+        },
+        {
+          "kind": "screenshot",
+          "path": ".aletha/.cache/drive/cockpit/a11y-overview-light-320.png"
+        },
+        {
+          "kind": "screenshot",
+          "path": ".aletha/.cache/drive/cockpit/a11y-evidence-view-light-320.png"
+        },
+        {
+          "kind": "screenshot",
+          "path": ".aletha/.cache/drive/cockpit/a11y-evidence-view-without-an-offer-light-320.png"
+        },
+        {
+          "kind": "screenshot",
+          "path": ".aletha/.cache/drive/cockpit/a11y-approve-dialog-light-320.png"
+        },
+        {
+          "kind": "screenshot",
+          "path": ".aletha/.cache/drive/cockpit/a11y-request-dialog-light-320.png"
+        },
+        {
+          "kind": "screenshot",
+          "path": ".aletha/.cache/drive/cockpit/a11y-refusal-light-320.png"
+        },
+        {
+          "kind": "screenshot",
+          "path": ".aletha/.cache/drive/cockpit/a11y-queue-dark-1280.png"
+        },
+        {
+          "kind": "screenshot",
+          "path": ".aletha/.cache/drive/cockpit/a11y-overview-dark-1280.png"
+        },
+        {
+          "kind": "screenshot",
+          "path": ".aletha/.cache/drive/cockpit/a11y-evidence-view-dark-1280.png"
+        },
+        {
+          "kind": "screenshot",
+          "path": ".aletha/.cache/drive/cockpit/a11y-evidence-view-without-an-offer-dark-1280.png"
+        },
+        {
+          "kind": "screenshot",
+          "path": ".aletha/.cache/drive/cockpit/a11y-approve-dialog-dark-1280.png"
+        },
+        {
+          "kind": "screenshot",
+          "path": ".aletha/.cache/drive/cockpit/a11y-request-dialog-dark-1280.png"
+        },
+        {
+          "kind": "screenshot",
+          "path": ".aletha/.cache/drive/cockpit/a11y-refusal-dark-1280.png"
+        },
+        {
+          "kind": "screenshot",
+          "path": ".aletha/.cache/drive/cockpit/a11y-queue-dark-320.png"
+        },
+        {
+          "kind": "screenshot",
+          "path": ".aletha/.cache/drive/cockpit/a11y-overview-dark-320.png"
+        },
+        {
+          "kind": "screenshot",
+          "path": ".aletha/.cache/drive/cockpit/a11y-evidence-view-dark-320.png"
+        },
+        {
+          "kind": "screenshot",
+          "path": ".aletha/.cache/drive/cockpit/a11y-evidence-view-without-an-offer-dark-320.png"
+        },
+        {
+          "kind": "screenshot",
+          "path": ".aletha/.cache/drive/cockpit/a11y-approve-dialog-dark-320.png"
+        },
+        {
+          "kind": "screenshot",
+          "path": ".aletha/.cache/drive/cockpit/a11y-request-dialog-dark-320.png"
+        },
+        {
+          "kind": "screenshot",
+          "path": ".aletha/.cache/drive/cockpit/a11y-refusal-dark-320.png"
+        }
+      ]
+    },
+    {
+      "id": "P13",
+      "claim": "The generator skill installs whole, with its mobile reference",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs verify-install",
+      "expectExit": 0,
+      "expectOutput": "drive verify-install: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1237/P13.txt",
+      "sourceHash": "b86d7477315ee653dd596e2a2c0c012e545415d79f2403281c4f0dc6e71c8218",
+      "changeHash": "2c658f6e06a70a720c50af038338da47d94fdbad87ee3f8752930ab01dc17566"
+    },
+    {
+      "id": "P14",
+      "claim": "The fixtures workflow takes the Gradle app and refuses an incomplete one",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ci/fixtures-mobile.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1237/P14.txt",
+      "sourceHash": "b86d7477315ee653dd596e2a2c0c012e545415d79f2403281c4f0dc6e71c8218",
+      "changeHash": "2c658f6e06a70a720c50af038338da47d94fdbad87ee3f8752930ab01dc17566"
+    },
+    {
+      "id": "P15",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1237/P15.txt",
+      "sourceHash": "b86d7477315ee653dd596e2a2c0c012e545415d79f2403281c4f0dc6e71c8218",
+      "changeHash": "2c658f6e06a70a720c50af038338da47d94fdbad87ee3f8752930ab01dc17566"
+    }
+  ]
+}
