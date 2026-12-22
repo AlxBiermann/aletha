@@ -54,7 +54,9 @@ none
 - Files outside the ticket's first Scope, added to it: `packages/cli/src/github/client.ts` (a
   refusal carries GitHub's status), the maps that cover it, two files split off `feature-map.ts` and
   the API stub of `fetch.test.ts` for the size limits, and `.aletha/baseline.json`, where one
-  measured length went down. The review added the command page `docs/site/cli.html`, a protected path.
+  measured length went down. Two protected paths were added later: the command page
+  `docs/site/cli.html`, and `tools/ci/metrics-fetch.test.mjs`, whose stub API now answers the three
+  new calls. The wrapper it tests is unchanged.
 
 ## Untested until merge
 
