@@ -1062,7 +1062,7 @@ describe("aletha init on a root with a lint preset", () => {
       "( CLIPPY_CONF_DIR=.aletha/ratchet cargo clippy --locked --workspace --all-targets --message-format=json -- --cap-lints warn --force-warn clippy::cognitive_complexity --force-warn clippy::too_many_arguments --force-warn clippy::too_many_lines --force-warn clippy::excessive_nesting > .aletha/.cache/ratchet-clippy/clippy.json && clippy-sarif --input .aletha/.cache/ratchet-clippy/clippy.json --output .aletha/.cache/ratchet-clippy/clippy.sarif )",
     );
     expect(exec.run).toContain(
-      "--sarif .aletha/.cache/ratchet-clippy/*.sarif --base refs/remotes/origin/main --admit-new-rules-if-changed .aletha/ratchet Cargo.toml .cargo/config.toml rust-toolchain.toml rust-toolchain .aletha/gate.json",
+      "--sarif .aletha/.cache/ratchet-clippy/*.sarif --base refs/remotes/origin/main --admit-new-rules-if-changed .aletha/ratchet ':(glob)**/Cargo.toml' .cargo/config.toml rust-toolchain.toml rust-toolchain .aletha/gate.json",
     );
     expect(exec.fix).toContain(`install its tool (clippy with ${step.install}) and repair`);
     // the static row runs Aletha's own rules alone

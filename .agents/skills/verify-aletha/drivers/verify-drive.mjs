@@ -728,8 +728,57 @@ function driveLocalFolder() {
   );
 }
 
+/** Prints which proxy, CA and token variables the driver and a command it runs see. */
+const REACHING = [
+  "const NAMES = ['GH_TOKEN', 'HTTPS_PROXY', 'HTTP_PROXY', 'NODE_EXTRA_CA_CERTS', 'NO_PROXY'];",
+  "const seen = `['${NAMES.join(\"','\")}'].filter((name) => name in process.env).join(' ')`;",
+  "export default async function drive(ctx) {",
+  "  console.log('driver: ' + NAMES.filter((name) => name in process.env).join(' '));",
+  "  await ctx.run(process.execPath, ['-e', `console.log('command: ' + ${seen})`]);",
+  "}",
+  "",
+].join("\n");
+
+/**
+ * The way out of a sandbox (#591): the skill and what it starts see the proxy, `NO_PROXY` and CA
+ * variables and no token; a proxy URL with credentials is left out and named without its value.
+ */
+function driveSandboxVariables() {
+  const dir = copy("app", { "drivers/counter.mjs": REACHING });
+  const env = {
+    ...ENV,
+    GH_TOKEN: "dummy",
+    HTTP_PROXY: "http://proxy.invalid:3128",
+    HTTPS_PROXY: "http://user:hidden-word@proxy.invalid:3128",
+    NO_PROXY: "127.0.0.1,localhost",
+    NODE_EXTRA_CA_CERTS: join(dir, "app/index.html"),
+  };
+  const args = ["verify", "drive", "counter", "--skill", "verify-ok", "--root", "app"];
+  const result = spawnSync(process.execPath, [BIN, ...args], { cwd: dir, encoding: "utf8", env });
+  if (result.error) throw result.error;
+  const names = "HTTP_PROXY NODE_EXTRA_CA_CERTS NO_PROXY";
+  const missing = [
+    "verify drive: HTTPS_PROXY not passed on: ",
+    `| driver: ${names}\n`,
+    `| command: ${names}\n`,
+    "verify drive counter: ok\n",
+  ].filter((text) => !result.stdout.includes(text));
+  if (result.status !== 0 || missing.length > 0) {
+    throw new DriveFailure(
+      `sandbox variables: exit ${result.status}, no ${JSON.stringify(missing)} in\n${result.stdout}${result.stderr}`,
+    );
+  }
+  if (`${result.stdout}${result.stderr}`.includes("hidden-word")) {
+    throw new DriveFailure("sandbox variables: the output holds the proxy's password");
+  }
+  console.log(
+    `sandbox variables: the driver and a command see ${names}; HTTPS_PROXY named, unseen\n`,
+  );
+}
+
 export default async function drive() {
   driveRefusals();
+  driveSandboxVariables();
   driveLocalFolder();
   drivePassAndFail();
   driveArtifactLine();

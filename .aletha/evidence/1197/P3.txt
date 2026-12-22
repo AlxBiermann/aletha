@@ -1,0 +1,67 @@
+## a safe machine: its counts
+$ aletha map states .agents/skills/verify-shop/features/order.md   (cwd: temp copy)
+map states ok: .agents/skills/verify-shop/features/order.md: 3 state(s), 9 transition(s), 2 rule(s)
+exit 0
+ok
+
+## --mermaid: the diagram with the initial state and every event / outcome
+$ aletha map states .agents/skills/verify-shop/features/order.md --mermaid   (cwd: temp copy)
+stateDiagram-v2
+  state "open" as s0
+  state "paid" as s1
+  state "shipped" as s2
+  [*] --> s0
+  s0 --> s1: pay / charge
+  s0 --> s0: ship / refuse
+  s0 --> s0: cancel / ignore
+  s1 --> s1: pay / refuse
+  s1 --> s2: ship / send
+  s1 --> s0: cancel / refund
+  s2 --> s2: pay / refuse
+  s2 --> s2: ship / refuse
+  s2 --> s2: cancel / refuse
+exit 0
+ok
+
+## a broken rule: the rule, its line and the shortest trace
+$ aletha map states .agents/skills/verify-shop/features/order.md   (cwd: temp copy)
+.agents/skills/verify-shop/features/order.md:29 aletha-states: breaks rule "refund-only-unsent-orders": "cancel" gives "refund" in "shipped", allowed only in "paid"; shortest trace pay → ship → cancel: open -[pay / charge]-> paid -[ship / send]-> shipped -[cancel / refund]-> open
+map states: 1 finding(s) in .agents/skills/verify-shop/features/order.md
+exit 1
+ok
+
+## --mermaid prints no diagram of an unsafe machine
+$ aletha map states .agents/skills/verify-shop/features/order.md --mermaid   (cwd: temp copy)
+.agents/skills/verify-shop/features/order.md:29 aletha-states: breaks rule "refund-only-unsent-orders": "cancel" gives "refund" in "shipped", allowed only in "paid"; shortest trace pay → ship → cancel: open -[pay / charge]-> paid -[ship / send]-> shipped -[cancel / refund]-> open
+map states: 1 finding(s) in .agents/skills/verify-shop/features/order.md
+exit 1
+ok
+
+## map lint reports the same finding
+$ aletha map lint   (cwd: temp copy)
+.agents/skills/verify-shop/features/order.md:29 aletha-states: breaks rule "refund-only-unsent-orders": "cancel" gives "refund" in "shipped", allowed only in "paid"; shortest trace pay → ship → cancel: open -[pay / charge]-> paid -[ship / send]-> shipped -[cancel / refund]-> open
+map lint: 1 finding(s) in 1 file(s)
+exit 1
+ok
+
+## an unreachable state is named; the broken rule behind it is not reachable
+$ aletha map states .agents/skills/verify-shop/features/order.md   (cwd: temp copy)
+.agents/skills/verify-shop/features/order.md:17 aletha-states: state "shipped" cannot be reached from "open"
+map states: 1 finding(s) in .agents/skills/verify-shop/features/order.md
+exit 1
+ok
+
+## a map without a machine is refused here
+$ aletha map states .agents/skills/verify-shop/features/order.md   (cwd: temp copy)
+map states: no state machine in .agents/skills/verify-shop/features/order.md
+fix: add one ```aletha-states JSON block under `## Sub-features`
+exit 1
+ok
+
+## map lint accepts the map without a machine
+$ aletha map lint   (cwd: temp copy)
+map lint ok: 1 file(s)
+exit 0
+ok
+
+drive map-states: ok

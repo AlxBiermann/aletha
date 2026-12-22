@@ -15,7 +15,7 @@ import { loadVerifySkill } from "./lint.ts";
 import { closeSessionNow } from "./process.ts";
 import { processTable } from "./ps.ts";
 import { probePath } from "./record.ts";
-import { runEnvironment } from "./run.ts";
+import { runEnvironment, withheldProxyLine } from "./run.ts";
 import { locateSkill, targetOptions } from "./target.ts";
 import type { TargetOptions } from "./target.ts";
 
@@ -163,6 +163,8 @@ function cleanup(options: TargetOptions & { dryRun?: boolean }): number {
     console.error("verify cleanup: ps could not list the processes, so nothing was touched");
     return 1;
   }
+  const withheld = withheldProxyLine(process.env);
+  if (withheld !== null) console.log(`verify cleanup: ${withheld}`);
   const report = cleanupLeftovers({
     tempRoot: tmpdir(),
     skill: loaded.root,

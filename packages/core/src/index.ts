@@ -42,6 +42,7 @@ export { CodeownersError, codeownersDifference, renderCodeowners } from "./codeo
 export * from "./delos-receipt.ts";
 export { gitEnv } from "./git-env.ts";
 export * from "./init-gate.ts";
+export { ADMISSION_GLOB, admitsPath } from "./init-sarif-step.ts";
 export type { SarifStep } from "./init-sarif-step.ts";
 export * from "./lint-preset-rows.ts";
 export { configRowChecks } from "./config-rows.ts";
@@ -158,6 +159,7 @@ export * from "./decision.ts";
 export { ElectronBoundariesError, electronBoundaries } from "./electron-boundaries.ts";
 export type { ElectronBoundaryRule, ElectronLayout } from "./electron-boundaries.ts";
 export * from "./level.ts";
+export * from "./level-json.ts";
 export * from "./level-table.ts";
 export {
   DELOS_RECEIPTS_ROOT,
@@ -224,14 +226,10 @@ export { stopHookPath, stopHookWired, userHookCommands } from "./init-hooks.ts";
 export type { StopHookHarness, StopHookPlan, StopHookRequest } from "./init-hooks.ts";
 export type { AdvisoryUsage } from "./advisory-usage.ts";
 export * from "./session-usage.ts";
-export { findFeatureMapDrift, lintFeatureMap, readFeatureMapCovers } from "./feature-map.ts";
-export type {
-  FeatureMapCoverage,
-  FeatureMapCovers,
-  FeatureMapDrift,
-  FeatureMapFinding,
-  GlobMatcher,
-} from "./feature-map.ts";
+export { lintFeatureMap, readFeatureMapCovers, readFeatureMapStates } from "./feature-map.ts";
+export type { FeatureMapCovers, FeatureMapFinding } from "./feature-map.ts";
+export * from "./feature-map-drift.ts";
+export * from "./state-map.ts";
 export {
   DEFAULT_BASE,
   DEFAULT_BUDGET_SECONDS,
@@ -268,28 +266,13 @@ export {
 export type {
   CollectedRun,
   GithubSnapshot,
+  RequiredCheck,
+  RequiredChecks,
   SnapshotJob,
   SnapshotPull,
   SnapshotRun,
 } from "./github-snapshot.ts";
-export {
-  DEFAULT_API_URL,
-  GithubResponseError,
-  PULLS_QUERY,
-  checkApiUrl,
-  daysBack,
-  graphqlError,
-  graphqlUrl,
-  nextLink,
-  parseAttempt,
-  parseJobsPage,
-  parsePullsPage,
-  parseRunsPage,
-  pullsEndBefore,
-  reusableRun,
-  withJobs,
-} from "./github-snapshot-api.ts";
-export type { ListedJob, ListedRun, PullsPage } from "./github-snapshot-api.ts";
+export * from "./github-snapshot-api.ts";
 export * from "./init-detect.ts";
 export * from "./line-diff.ts";
 export {

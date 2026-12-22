@@ -1,0 +1,7 @@
+{
+  "id": 1,
+  "full_name": "acme/widgets",
+  "private": false,
+  "owner": { "login": "octocat" },
+  "default_branch": "main"
+}

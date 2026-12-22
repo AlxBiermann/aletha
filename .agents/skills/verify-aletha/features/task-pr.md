@@ -53,4 +53,6 @@ the explanation, refreshed transcript and updated resolution.
 - The client never retries or follows redirects for the POST that creates a draft or the PATCH
   that updates it. A successful response without JSON reports `the response is not JSON` without
   printing the body.
+- A refusal of the shared client also carries GitHub's status since #648; `task pr` prints the same
+  lines as before.
 - The client has a `put` since #1215; `task pr` still writes with `POST` and `PATCH` only.

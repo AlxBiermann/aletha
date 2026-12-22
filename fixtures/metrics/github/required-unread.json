@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "repo": "acme/widgets",
+  "since": "2026-11-01",
+  "fetchedAt": "2026-11-05T12:00:00Z",
+  "requiredChecks": {
+    "branch": "main",
+    "checks": [],
+    "unread": ["branch protection"]
+  },
+  "pulls": [],
+  "runs": []
+}

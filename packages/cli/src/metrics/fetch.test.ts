@@ -7,19 +7,16 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { PULLS_QUERY, parseGithubSnapshot, serializeGithubSnapshot } from "@aletha/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { runFetch } from "./fetch.ts";
-import type { FetchContext, FetchOptions } from "./fetch.ts";
-import type { FetchFn } from "../github/index.ts";
+import { metricsApi } from "../testing/index.ts";
 
-const API = resolve(import.meta.dirname, "../../../../fixtures/metrics/api");
-const fixture = (name: string) => readFileSync(join(API, name), "utf8");
-const TOKEN = "test-token-0d9e";
-const NOW = "2026-11-05T12:00:00Z";
-const RUNS = "/repos/acme/widgets/actions/runs";
-const ALL_RUNS = `${RUNS}?created=>=2026-11-01T00:00:00Z&per_page=100`;
+const { ALL_RUNS, BRANCH, CHECKS, JOBS, NOW, REPO, RULES, RUNS, TOKEN } = metricsApi;
+const { apiRun, daily, fixture, fixtures, json, refusing, stubbed } = metricsApi;
+type Handler = metricsApi.Handler;
+type Call = Parameters<typeof stubbed>[2];
 
 const temps: string[] = [];
 afterEach(() => {
@@ -32,105 +29,9 @@ function tempDir(): string {
   return dir;
 }
 
-/** A request the stub `fetch` received. */
-interface Seen {
-  readonly method: string;
-  readonly url: URL;
-  /** Path and query, decoded, as the CLI prints them. */
-  readonly call: string;
-  readonly headers: Headers;
-  readonly body: string | null;
-  readonly redirect: string | undefined;
-}
-
-type Handler = (request: Seen) => Response;
-
-const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
-  new Response(typeof body === "string" ? body : JSON.stringify(body), { status, headers });
-
-/** A run of the runs list, as GitHub sends it. */
-function apiRun(id: number, created: string, attempt = 1) {
-  return {
-    id,
-    path: ".github/workflows/gate.yml",
-    event: "pull_request",
-    head_branch: `agent/${String(id)}-x`,
-    head_sha: "a".repeat(40),
-    created_at: created,
-    run_attempt: attempt,
-    conclusion: "success",
-    run_started_at: created,
-    pull_requests: [],
-  };
-}
-
-const JOBS = "/jobs?filter=all&per_page=100";
-
-/**
- * The driver's API: two GraphQL pages, one runs page, one earlier attempt, the jobs of runs 501
- * and 500, no jobs for any other run; 404 otherwise.
- */
-const fixtures: Handler = ({ method, url, call, body }) => {
-  if (method === "POST" && url.pathname.endsWith("/graphql")) {
-    const first = (body ?? "").includes('"cursor":null');
-    return json(fixture(first ? "graphql-page-1.json" : "graphql-page-2.json"));
-  }
-  if (call.endsWith(ALL_RUNS)) return json(fixture("runs-page-1.json"));
-  if (call.endsWith(`${RUNS}/501/attempts/1`)) return json(fixture("run-501-attempt-1.json"));
-  if (call.endsWith(`${RUNS}/501${JOBS}`)) return json(fixture("run-501-jobs.json"));
-  if (call.endsWith(`${RUNS}/500${JOBS}`)) return json(fixture("run-500-jobs.json"));
-  if (call.endsWith(JOBS)) return json({ total_count: 0, jobs: [] });
-  return json({ message: "Not Found" }, 404);
-};
-
-/** Runs `metrics fetch` with a stub `fetch` that records every request and answers with `handler`. */
-async function fetchWith(
-  handler: Handler,
-  options: Partial<FetchOptions> = {},
-  env: FetchContext["env"] = { GITHUB_TOKEN: TOKEN },
-) {
-  const dir = tempDir();
-  const seen: Seen[] = [];
-  const fetch: FetchFn = (url, init) => {
-    const body = typeof init.body === "string" ? init.body : null;
-    const request = {
-      method: init.method ?? "GET",
-      url,
-      call: decodeURIComponent(`${url.pathname}${url.search}`),
-      headers: new Headers(init.headers),
-      body,
-      redirect: init.redirect,
-    };
-    seen.push(request);
-    return Promise.resolve(handler(request));
-  };
-  const out: string[] = [];
-  const err: string[] = [];
-  const waits: number[] = [];
-  const context: FetchContext = {
-    cwd: dir,
-    env,
-    fetch,
-    now: () => new Date(NOW),
-    wait: (ms) => {
-      waits.push(ms);
-      return Promise.resolve();
-    },
-    log: (line) => out.push(line),
-    error: (line) => err.push(line),
-  };
-  const all = {
-    repo: "acme/widgets",
-    since: "2026-11-01",
-    out: "snapshot.json",
-    apiUrl: "https://api.github.com",
-    ...options,
-  };
-  const code = await runFetch(all, context);
-  const file = join(dir, all.out);
-  const calls = seen.map((s) => `${s.method} ${s.call}`);
-  return { code, out, err, seen, dir, file, calls, waits };
-}
+/** Runs `metrics fetch` against the stub API in a fresh temp dir. */
+const fetchWith = (handler: Handler, options?: Call["options"], env?: Call["env"]) =>
+  stubbed(runFetch, handler, { dir: tempDir(), options, env });
 
 /** The snapshot in `file`, through the schema every reader uses. */
 const snapshotIn = (file: string) => parseGithubSnapshot(JSON.parse(readFileSync(file, "utf8")));
@@ -142,31 +43,6 @@ function expectedText(): string {
   return serializeGithubSnapshot(parseGithubSnapshot({ ...expected, fetchedAt: NOW }));
 }
 
-/** Above 1000 runs: one listing per day; 2026-11-05 has two pages, 11-04 one run, 11-03 none. */
-const daily =
-  (limit?: (day: string) => Response | undefined): Handler =>
-  (request) => {
-    const created = request.url.searchParams.get("created") ?? "";
-    if (!request.url.pathname.endsWith(RUNS)) return fixtures(request);
-    if (created.startsWith(">=")) return json({ total_count: 1500, workflow_runs: [] });
-    const day = created.slice(0, 10);
-    const limited = limit?.(day);
-    if (limited !== undefined) return limited;
-    if (day === "2026-11-05" && request.url.searchParams.get("page") === "2") {
-      return json({ total_count: 2, workflow_runs: [apiRun(906, "2026-11-05T10:00:00Z")] });
-    }
-    if (day === "2026-11-05") {
-      const next = new URL(request.url);
-      next.searchParams.set("page", "2");
-      const runs = [apiRun(905, "2026-11-05T09:00:00Z")];
-      return json({ total_count: 2, workflow_runs: runs }, 200, {
-        link: `<${next.href}>; rel="next"`,
-      });
-    }
-    const runs = day === "2026-11-04" ? [apiRun(904, "2026-11-04T09:00:00Z")] : [];
-    return json({ total_count: runs.length, workflow_runs: runs });
-  };
-
 describe("metrics fetch: the calls", () => {
   it("pages PRs until a page ends before --since, lists runs, fetches earlier attempts and the jobs of each run, newest first; token only in the header", async () => {
     const result = await fetchWith(fixtures);
@@ -177,6 +53,7 @@ describe("metrics fetch: the calls", () => {
       "POST /graphql",
       `GET ${ALL_RUNS}`,
       `GET ${RUNS}/501/attempts/1`,
+      ...CHECKS,
       `GET ${RUNS}/501${JOBS}`,
       `GET ${RUNS}/500${JOBS}`,
     ]);
@@ -195,7 +72,7 @@ describe("metrics fetch: the calls", () => {
     expect(result.out).toEqual([
       "fetched 3 merged PRs and 2 workflow runs (3 attempts, jobs of 2 runs) of acme/widgets since 2026-11-01: snapshot.json",
       "reused 0 runs",
-      "6 API calls",
+      "9 API calls",
     ]);
   });
 
@@ -208,6 +85,9 @@ describe("metrics fetch: the calls", () => {
       "https://ghe.example/api/graphql",
       `https://ghe.example/api/v3${RUNS}`,
       `https://ghe.example/api/v3${RUNS}/501/attempts/1`,
+      ...[REPO, RULES, BRANCH].map(
+        (path) => `https://ghe.example/api/v3${path.split("?")[0] ?? ""}`,
+      ),
       `https://ghe.example/api/v3${RUNS}/501/jobs`,
       `https://ghe.example/api/v3${RUNS}/500/jobs`,
     ]);
@@ -225,6 +105,7 @@ describe("metrics fetch: the calls", () => {
       `GET ${RUNS}?created=2026-11-05T00:00:00Z..2026-11-05T23:59:59Z&per_page=100&page=2`,
       `GET ${RUNS}?created=2026-11-04T00:00:00Z..2026-11-04T23:59:59Z&per_page=100`,
       `GET ${RUNS}?created=2026-11-03T00:00:00Z..2026-11-03T23:59:59Z&per_page=100`,
+      ...CHECKS,
       `GET ${RUNS}/906${JOBS}`,
       `GET ${RUNS}/905${JOBS}`,
       `GET ${RUNS}/904${JOBS}`,
@@ -246,6 +127,87 @@ describe("metrics fetch: the calls", () => {
       "metrics fetch: 2026-11-04 has 1001 workflow runs; GitHub lists at most 1000 per query, so that day cannot be fetched completely",
     ]);
     expect(existsSync(result.file)).toBe(false);
+  });
+});
+
+describe("metrics fetch: the required checks of the default branch", () => {
+  const requiredIn = (file: string) => snapshotIn(file).requiredChecks;
+  const delos = { context: "Delos", integrationId: 90210, source: "ruleset" };
+  const docs = { context: "docs", integrationId: null, source: "branch protection" };
+
+  it("stores the required checks of every ruleset page and of classic protection, with the app and no login", async () => {
+    const result = await fetchWith((request) => {
+      if (request.call.endsWith(`${RULES}&page=2`)) return json(fixture("branch-rules.json"));
+      if (!request.call.endsWith(RULES)) return fixtures(request);
+      return json([], 200, { link: `<${request.url.href}&page=2>; rel="next"` });
+    });
+    expect([result.code, result.err]).toEqual([0, []]);
+    expect(requiredIn(result.file)).toMatchObject({ branch: "main", unread: [] });
+    expect(requiredIn(result.file)?.checks).toEqual(
+      expect.arrayContaining([expect.objectContaining(delos), expect.objectContaining(docs)]),
+    );
+    expect(readFileSync(result.file, "utf8")).not.toContain("octocat");
+  });
+
+  it.each([
+    ["no required checks as none", [], [], 200, { branch: "main", checks: [], unread: [] }],
+    [
+      "required checks behind a 403 on the rulesets as unread",
+      [RULES],
+      ["ruleset of main"],
+      403,
+      { branch: "main", checks: [docs], unread: ["ruleset"] },
+    ],
+    [
+      "required checks behind a 404 on both sources as unread",
+      [RULES, BRANCH],
+      ["ruleset and branch protection of main"],
+      404,
+      { branch: "main", checks: [], unread: ["ruleset", "branch protection"] },
+    ],
+    [
+      "required checks of a repository it may not read as unread",
+      [REPO],
+      ["ruleset and branch protection of the default branch"],
+      404,
+      { branch: null, checks: [], unread: ["ruleset", "branch protection"] },
+    ],
+  ])("records %s", async (_name, paths, said, status, expected) => {
+    const none: Handler = (request) => {
+      if (request.call.endsWith(RULES)) return json([]);
+      const contexts = expected.checks.map(({ context }) => context);
+      const protection = { required_status_checks: { contexts } };
+      return request.call.endsWith(BRANCH) ? json({ protection }) : fixtures(request);
+    };
+    const result = await fetchWith(refusing(paths, status, none));
+    expect([result.code, result.err]).toEqual([0, []]);
+    expect(requiredIn(result.file)).toEqual(expected);
+    expect(result.out.slice(3)).toEqual(
+      said.map((what) => `required checks: GitHub did not let the token read the ${what}`),
+    );
+  });
+
+  it("goes on to the jobs without the required checks when a call for them gets 502 on every try", async () => {
+    for (const path of [REPO, RULES, BRANCH]) {
+      const { code, out, file } = await fetchWith(refusing([path], 502));
+      expect([code, requiredIn(file)]).toEqual([0, undefined]);
+      expect(out[0]).toContain("jobs of 2 runs");
+      expect(out.at(-1)).toBe("required checks not read; fetch again for them");
+    }
+  });
+
+  it("writes the runs without jobs and without required checks when the budget ends there; a 401 fails the fetch", async () => {
+    const result = await fetchWith(fixtures, { maxCalls: "6" });
+    expect([result.code, result.calls.at(-1)]).toEqual([0, `GET ${RULES}`]);
+    expect(result.out.slice(-2)).toEqual([
+      "required checks not read; fetch again for them",
+      "--max-calls 6 reached: 2 runs without jobs; fetch again for their jobs",
+    ]);
+    expect(requiredIn(result.file)).toBeUndefined();
+    const denied = await fetchWith(refusing([RULES], 401));
+    expect(denied.code).toBe(1);
+    expect(denied.err[0]).toContain(`GET ${RULES}: 401 `);
+    expect(existsSync(denied.file)).toBe(false);
   });
 });
 
@@ -274,7 +236,7 @@ describe("metrics fetch: where the token may go", () => {
     });
     expect(result.code).toBe(0);
     expect(result.calls).toContain(`GET ${moved}`);
-    expect(result.out.at(-1)).toBe("7 API calls");
+    expect(result.out.at(-1)).toBe("10 API calls");
   });
 
   it("refuses a next page on another host", async () => {
@@ -431,7 +393,7 @@ describe("metrics fetch: rate limits", () => {
     expect(first.out).toEqual([
       `fetched 3 merged PRs and 2 workflow runs (3 attempts, jobs of 1 runs) of acme/widgets since 2026-11-01: ${out}`,
       "reused 0 runs",
-      "6 API calls",
+      "9 API calls",
       "rate limit reached: 1 runs without jobs; fetch again after 2026-11-05T13:00:00.000Z",
     ]);
     const jobsOf = (file: string) => snapshotIn(file).runs.map((run) => run.attempts[0]?.jobs);
@@ -441,9 +403,10 @@ describe("metrics fetch: rate limits", () => {
       "POST /graphql",
       "POST /graphql",
       `GET ${ALL_RUNS}`,
+      ...CHECKS,
       `GET ${RUNS}/500${JOBS}`,
     ]);
-    expect(second.out.slice(1)).toEqual(["reused 1 runs", "4 API calls"]);
+    expect(second.out.slice(1)).toEqual(["reused 1 runs", "7 API calls"]);
     expect(readFileSync(out, "utf8")).toBe(expectedText());
   });
 
@@ -479,7 +442,7 @@ describe("metrics fetch: server errors and no answer", () => {
     expect([result.code, result.err]).toEqual([0, []]);
     expect(result.calls.slice(-2)).toEqual([`GET ${RUNS}/500${JOBS}`, `GET ${RUNS}/500${JOBS}`]);
     expect(result.waits).toEqual([1000]);
-    expect(result.out.slice(1)).toEqual(["reused 0 runs", "7 API calls"]);
+    expect(result.out.slice(1)).toEqual(["reused 0 runs", "10 API calls"]);
     expect(readFileSync(result.file, "utf8")).toBe(expectedText());
   });
 
@@ -494,7 +457,7 @@ describe("metrics fetch: server errors and no answer", () => {
     expect(result.out).toEqual([
       "fetched 3 merged PRs and 2 workflow runs (3 attempts, jobs of 1 runs) of acme/widgets since 2026-11-01: snapshot.json",
       "reused 0 runs",
-      "8 API calls",
+      "11 API calls",
       `metrics fetch: GET ${RUNS}/501${JOBS}: 502 Server Error after 3 tries; the run is kept without jobs`,
       "1 jobs calls failed: 1 runs without jobs; fetch again for their jobs",
     ]);
@@ -504,7 +467,11 @@ describe("metrics fetch: server errors and no answer", () => {
     expect(lacking.map((run) => run.id)).toEqual([501]);
     const out = result.file;
     const next = await fetchWith(fixtures, { out });
-    expect(next.calls.slice(3)).toEqual([`GET ${RUNS}/501/attempts/1`, `GET ${RUNS}/501${JOBS}`]);
+    expect(next.calls.slice(3)).toEqual([
+      `GET ${RUNS}/501/attempts/1`,
+      ...CHECKS,
+      `GET ${RUNS}/501${JOBS}`,
+    ]);
     expect(readFileSync(out, "utf8")).toBe(expectedText());
   });
 
@@ -580,14 +547,14 @@ describe("metrics fetch: server errors and no answer", () => {
     const result = await fetchWith(
       failingAt(`${RUNS}/501${JOBS}`, 1, () => json(failing, 502)),
       {
-        maxCalls: "6",
+        maxCalls: "9",
       },
     );
     expect(result.code).toBe(0);
     expect(result.calls.slice(-2)).toEqual([`GET ${RUNS}/501${JOBS}`, `GET ${RUNS}/501${JOBS}`]);
     expect(result.out.slice(-2)).toEqual([
-      "6 API calls",
-      "--max-calls 6 reached: 1 runs without jobs; fetch again for their jobs",
+      "9 API calls",
+      "--max-calls 9 reached: 1 runs without jobs; fetch again for their jobs",
     ]);
   });
 
@@ -595,15 +562,15 @@ describe("metrics fetch: server errors and no answer", () => {
     const result = await fetchWith(
       failingAt(`${RUNS}/501${JOBS}`, 3, () => json(failing, 502)),
       {
-        maxCalls: "5",
+        maxCalls: "8",
       },
     );
     expect(result.code).toBe(0);
     expect(result.calls.at(-1)).toBe(`GET ${RUNS}/501${JOBS}`);
     expect(result.waits).toEqual([]);
     expect(result.out.slice(-2)).toEqual([
-      "5 API calls",
-      "--max-calls 5 reached: 2 runs without jobs; fetch again for their jobs",
+      "8 API calls",
+      "--max-calls 8 reached: 2 runs without jobs; fetch again for their jobs",
     ]);
   });
 });
@@ -611,21 +578,21 @@ describe("metrics fetch: server errors and no answer", () => {
 describe("metrics fetch: --max-calls", () => {
   it("stops the jobs calls before the call beyond the budget, unsent: exit 0, the snapshot without those jobs; the next fetch asks only for the rest", async () => {
     const out = join(tempDir(), "snapshot.json");
-    const first = await fetchWith(fixtures, { out, maxCalls: "5" });
+    const first = await fetchWith(fixtures, { out, maxCalls: "8" });
     expect(first.err).toEqual([]);
     expect(first.code).toBe(0);
     expect(first.calls.at(-1)).toBe(`GET ${RUNS}/501${JOBS}`);
     expect(first.out).toEqual([
       `fetched 3 merged PRs and 2 workflow runs (3 attempts, jobs of 1 runs) of acme/widgets since 2026-11-01: ${out}`,
       "reused 0 runs",
-      "5 API calls",
-      "--max-calls 5 reached: 1 runs without jobs; fetch again for their jobs",
+      "8 API calls",
+      "--max-calls 8 reached: 1 runs without jobs; fetch again for their jobs",
     ]);
     const lacking = snapshotIn(out).runs.filter((run) => run.attempts[0]?.jobs === undefined);
     expect(lacking.map((run) => run.id)).toEqual([500]);
-    const second = await fetchWith(fixtures, { out, maxCalls: "4" });
+    const second = await fetchWith(fixtures, { out, maxCalls: "7" });
     expect(second.calls.at(-1)).toBe(`GET ${RUNS}/500${JOBS}`);
-    expect(second.out.slice(1)).toEqual(["reused 1 runs", "4 API calls"]);
+    expect(second.out.slice(1)).toEqual(["reused 1 runs", "7 API calls"]);
     expect(readFileSync(out, "utf8")).toBe(expectedText());
   });
 
@@ -698,11 +665,11 @@ describe("metrics fetch: jobs and reuse", () => {
   it("reuses every run finished with jobs in the snapshot at --out: no attempt or jobs call; the file stays the same", async () => {
     const out = existing(expectedText());
     const result = await fetchWith(fixtures, { out });
-    expect(result.calls).toEqual(["POST /graphql", "POST /graphql", `GET ${ALL_RUNS}`]);
+    expect(result.calls.slice(2)).toEqual([`GET ${ALL_RUNS}`, ...CHECKS]);
     expect(result.out).toEqual([
       `fetched 3 merged PRs and 2 workflow runs (3 attempts, jobs of 2 runs) of acme/widgets since 2026-11-01: ${out}`,
       "reused 2 runs",
-      "3 API calls",
+      "6 API calls",
     ]);
     expect(readFileSync(out, "utf8")).toBe(expectedText());
   });
@@ -724,6 +691,7 @@ describe("metrics fetch: jobs and reuse", () => {
     const result = await fetchWith(fixtures, { out });
     expect(result.calls.slice(3)).toEqual([
       `GET ${RUNS}/501/attempts/1`,
+      ...CHECKS,
       `GET ${RUNS}/501${JOBS}`,
       `GET ${RUNS}/500${JOBS}`,
     ]);
@@ -779,7 +747,11 @@ describe("metrics fetch: jobs and reuse", () => {
       if (request.call.endsWith(`${RUNS}/501${JOBS}`)) return json({ ...running, jobs });
       return fixtures(request);
     });
-    expect(result.calls.slice(3)).toEqual([`GET ${RUNS}/501/attempts/1`, `GET ${RUNS}/501${JOBS}`]);
+    expect(result.calls.slice(3)).toEqual([
+      `GET ${RUNS}/501/attempts/1`,
+      ...CHECKS,
+      `GET ${RUNS}/501${JOBS}`,
+    ]);
     expect(result.out[0]).toContain("(3 attempts, jobs of 0 runs)");
     expect(snapshotIn(result.file).runs.map((run) => run.attempts[0]?.jobs)).toEqual([
       undefined,
