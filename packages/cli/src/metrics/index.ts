@@ -28,6 +28,8 @@ export {
   resolveRef,
 } from "./git.ts";
 export { readSummary } from "./summary.ts";
+// What `aletha ratchet packets` ranks its packets by.
+export { readHotspots } from "./hotspots.ts";
 
 /**
  * `aletha metrics summary [--ref <ref>] [--until <date>] [--window <days>] [--days <n>]

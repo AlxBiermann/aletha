@@ -30,6 +30,8 @@ export type { MeasuredValues, UnreadableValue, ValueChange } from "./baseline-va
 export { admitAddedCounts, admitAddedValues, configAdded } from "./baseline-admit.ts";
 export type { AdmittedValues, LintReport } from "./baseline-admit.ts";
 export * from "./baseline-upgrade.ts";
+export * from "./ratchet-packets.ts";
+export * from "./ratchet-packet-text.ts";
 export * from "./row-diff.ts";
 export * from "./sarif.ts";
 export * from "./message-contract.ts";
