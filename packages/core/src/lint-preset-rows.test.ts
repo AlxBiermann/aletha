@@ -1,17 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { InitGateError } from "./init-gate-validation.ts";
 import { ratchetCommands } from "./init-gate.ts";
-import { LINT_CONFIG_PATHS, LINT_PRESET_ROWS, lintPresetAt } from "./lint-preset-rows.ts";
+import {
+  LINT_CONFIG_PATHS,
+  LINT_PRESET_ROWS,
+  lintPresetAt,
+  lintPresetsAt,
+} from "./lint-preset-rows.ts";
 
 const RUFF_ARGS =
   "check --config .aletha/ratchet/ruff.toml --ignore-noqa --output-format sarif --output-file {reports}ruff.sarif --exit-zero .";
 
 describe("LINT_PRESET_ROWS", () => {
-  it("gives the python build tools the ruff step, and gradle none yet", () => {
+  it("gives the python build tools the ruff step", () => {
     const steps = {
-      uv: LINT_PRESET_ROWS.uv?.step,
-      poetry: LINT_PRESET_ROWS.poetry?.step,
-      pip: LINT_PRESET_ROWS.pip?.step,
+      uv: LINT_PRESET_ROWS.uv.steps[0],
+      poetry: LINT_PRESET_ROWS.poetry.steps[0],
+      pip: LINT_PRESET_ROWS.pip.steps[0],
     };
     expect(steps).toEqual({
       uv: {
@@ -49,19 +54,20 @@ describe("LINT_PRESET_ROWS", () => {
       ".aletha/ratchet pyproject.toml poetry.lock",
       ".aletha/ratchet pyproject.toml requirements.txt",
     ]);
-    expect(LINT_PRESET_ROWS.gradle).toBeUndefined();
   });
 
   it("writes a ruff config with the thresholds ruff has, one shared by the python build tools", () => {
-    const config = LINT_PRESET_ROWS.uv?.config;
-    expect(LINT_PRESET_ROWS.poetry?.config).toBe(config);
-    expect(LINT_PRESET_ROWS.pip?.config).toBe(config);
+    const [config] = LINT_PRESET_ROWS.uv.configs;
+    expect(LINT_PRESET_ROWS.poetry.configs).toEqual([config]);
+    expect(LINT_PRESET_ROWS.pip.configs).toEqual([config]);
     expect(LINT_CONFIG_PATHS).toEqual([
       ".aletha/ratchet/ruff.toml",
       ".aletha/ratchet/.golangci.yml",
       ".aletha/ratchet/clippy.toml",
       ".aletha/ratchet/phpmd.yml",
       ".aletha/ratchet/checkstyle.xml",
+      ".aletha/ratchet/checkstyle.init.gradle",
+      ".aletha/ratchet/spotbugs.init.gradle",
     ]);
     const settings = (config?.text ?? "").split("\n").filter((line) => !line.startsWith("#"));
     expect(settings).toEqual([
@@ -90,7 +96,7 @@ describe("LINT_PRESET_ROWS", () => {
   });
 
   it("gives go the golangci-lint step, run from the module's pinned tool and never from vendor/", () => {
-    const step = LINT_PRESET_ROWS.go?.step;
+    const [step] = LINT_PRESET_ROWS.go.steps;
     expect(step).toEqual({
       id: "golangci-lint",
       // the folders of the module's packages `./...` reaches, `_hid` and `testdata/` ones included;
@@ -106,7 +112,7 @@ describe("LINT_PRESET_ROWS", () => {
   });
 
   it("writes a golangci-lint config with the thresholds, no issue caps and the standard linters", () => {
-    const settings = (LINT_PRESET_ROWS.go?.config.text ?? "")
+    const settings = (LINT_PRESET_ROWS.go.configs[0]?.text ?? "")
       .split("\n")
       .filter((line) => !line.startsWith("#"));
     expect(settings).toEqual([
@@ -158,7 +164,7 @@ describe("LINT_PRESET_ROWS", () => {
   });
 
   it("runs clippy in the exec row alone, with every Cargo.toml as its quoted admission glob", () => {
-    const step = LINT_PRESET_ROWS.cargo?.step;
+    const [step] = LINT_PRESET_ROWS.cargo.steps;
     if (step === undefined) throw new Error("cargo has no lint preset");
     const { check, checkExec } = ratchetCommands({ cli: "npx aletha", sarifSteps: [step] });
     expect(check).toBeUndefined();
@@ -168,7 +174,7 @@ describe("LINT_PRESET_ROWS", () => {
   });
 
   it("refuses an admission glob that is no pattern of the written policy, character for character", () => {
-    const step = LINT_PRESET_ROWS.cargo?.step;
+    const [step] = LINT_PRESET_ROWS.cargo.steps;
     if (step === undefined) throw new Error("cargo has no lint preset");
     const admission = ["**/Cargo.toml", "**/Cargo.*", "crates/*/Cargo.toml", "**/cargo.toml", "**"];
     let issues: readonly string[] = [];
@@ -190,7 +196,6 @@ describe("LINT_PRESET_ROWS", () => {
 
   it("gives cargo the clippy step: every target of the workspace, --locked only with Cargo.lock, phase exec", () => {
     const row = LINT_PRESET_ROWS.cargo;
-    if (row === undefined) throw new Error("cargo has no lint preset");
     // the threshold lints forced to warnings, so no #[allow] or [lints] table hides them, and
     // every denied lint capped at a warning, so it is counted, not a failed build
     const lints =
@@ -206,21 +211,20 @@ describe("LINT_PRESET_ROWS", () => {
       install:
         'a `rust-toolchain.toml` that pins the toolchain with clippy (`channel = "<version>"`, `components = ["clippy"]`) and `cargo install --locked clippy-sarif@<version>` on every machine and runner that runs the gate (no file of the repository pins clippy-sarif)',
     };
-    expect(lintPresetAt(row, ["Cargo.toml", "src"])).toEqual({ steps: [step], config: row.config });
+    expect(lintPresetAt(row, ["Cargo.toml", "src"])).toEqual({
+      steps: [step],
+      configs: row.configs,
+    });
     expect(lintPresetAt(row, ["Cargo.lock", "Cargo.toml"])).toEqual({
       steps: [{ ...step, run: run("cargo clippy --locked") }],
-      config: row.config,
+      configs: row.configs,
     });
     // a row without `instead` is the same at every root
-    const uv = LINT_PRESET_ROWS.uv;
-    expect(uv && lintPresetAt(uv, ["Cargo.lock"])).toEqual({
-      steps: [uv?.step],
-      config: uv?.config,
-    });
+    expect(lintPresetAt(LINT_PRESET_ROWS.uv, ["Cargo.lock"])).toEqual(LINT_PRESET_ROWS.uv);
   });
 
   it("writes a clippy config with the thresholds clippy has, and no other setting", () => {
-    const config = LINT_PRESET_ROWS.cargo?.config;
+    const [config] = LINT_PRESET_ROWS.cargo.configs;
     expect(config?.path).toBe(".aletha/ratchet/clippy.toml");
     const settings = (config?.text ?? "").split("\n").filter((line) => !line.startsWith("#"));
     expect(settings).toEqual([
@@ -235,9 +239,8 @@ describe("LINT_PRESET_ROWS", () => {
 
   it("gives maven the checkstyle step, exec only, using the wrapper when present", () => {
     const row = LINT_PRESET_ROWS.maven;
-    if (row === undefined) throw new Error("maven has no lint preset");
     const args = [
-      "-B -q org.codehaus.mojo:build-helper-maven-plugin:3.9.0:add-source",
+      "-B -q -T1 org.codehaus.mojo:build-helper-maven-plugin:3.9.0:add-source",
       "'-Dsources=${project.build.testSourceDirectory}'",
       "-Dorg.slf4j.simpleLogger.log.org.apache.maven.plugin.internal.DefaultMavenPluginManager=debug",
       "org.apache.maven.plugins:maven-checkstyle-plugin:3.6.0:check",
@@ -254,13 +257,8 @@ describe("LINT_PRESET_ROWS", () => {
     ] as const) {
       const { steps } = lintPresetAt(row, entries);
       expect(steps[0]?.run.startsWith(`cd -P . && trace=$(${command} ${args}) || `)).toBe(true);
-      expect(steps).toMatchObject([
-        {
-          id: "checkstyle",
-          phase: "exec",
-          admission: [".aletha/gate.json", "pom.xml"],
-        },
-      ]);
+      const admission = [".aletha/gate.json", "pom.xml"];
+      expect(steps[0]).toMatchObject({ id: "checkstyle", phase: "exec", admission });
       const { check, checkExec } = ratchetCommands({ cli: "npx aletha", sarifSteps: steps });
       expect(check).toBeUndefined();
       expect(checkExec).toContain("--sarif .aletha/.cache/ratchet-checkstyle/*.sarif ");
@@ -270,8 +268,73 @@ describe("LINT_PRESET_ROWS", () => {
     }
   });
 
+  it("gives gradle the checkstyle step through an init script", () => {
+    const row = LINT_PRESET_ROWS.gradle;
+    for (const [entries, command] of [
+      [["build.gradle", "gradlew.bat"], "gradle"],
+      [["build.gradle.kts", "gradlew"], "./gradlew"],
+    ] as const) {
+      const { steps, configs } = lintPresetAt(row, entries);
+      const start = [
+        `cd -P . && ${command} -q --no-configuration-cache --no-configure-on-demand`,
+        "--init-script .aletha/ratchet/checkstyle.init.gradle",
+        "-Daletha.reports={reports} :alethaCheckstyle && awk ",
+      ].join(" ");
+      expect(steps[0]?.run.slice(0, start.length)).toBe(start);
+      const admission = [".aletha/gate.json"];
+      expect(steps[0]).toMatchObject({ id: "checkstyle", phase: "exec", admission });
+      const { check, checkExec } = ratchetCommands({ cli: "npx aletha", sarifSteps: steps });
+      expect(check).toBeUndefined();
+      // the versions are pinned in the scripts, below .aletha/ratchet
+      expect(checkExec?.split(" --admit-new-rules-if-changed ")[1]).toBe(
+        ".aletha/ratchet .aletha/gate.json",
+      );
+      expect(configs[0]).toBe(LINT_PRESET_ROWS.maven.configs[0]);
+    }
+    const script = row.configs.find(({ path }) => path.endsWith("/checkstyle.init.gradle"));
+    expect(script?.text).toContain("'com.puppycrawl.tools:checkstyle:12.3.1'");
+    // every source set of every project, whatever the build excludes; findings pass on
+    expect(script?.text).toContain("sourceSets.collect { it.allJava }");
+    expect(script?.text).toContain("task.excludes = []");
+    expect(script?.text).toContain("task.ignoreFailures = true");
+  });
+
+  it("gives maven and gradle the spotbugs step", () => {
+    const expected = {
+      maven:
+        "'-Dsources=${project.build.sourceDirectory}' com.github.spotbugs:spotbugs-maven-plugin:4.10.5.0:spotbugs ",
+      gradle: "--init-script .aletha/ratchet/spotbugs.init.gradle ",
+    };
+    for (const tool of ["maven", "gradle"] as const) {
+      const { steps } = lintPresetAt(LINT_PRESET_ROWS[tool], []);
+      expect(steps.map(({ id, phase }) => [id, phase])).toEqual([
+        ["checkstyle", "exec"],
+        ["spotbugs", "exec"],
+      ]);
+      expect(steps[1]?.run).toContain(expected[tool]);
+      expect(steps[1]?.admission).toEqual(steps[0]?.admission);
+      const wrapped = lintPresetAt(LINT_PRESET_ROWS[tool], ["mvnw", "gradlew"]).steps[1]?.run;
+      expect(wrapped).toMatch(tool === "maven" ? /\$\(\.\/mvnw / : /&& \.\/gradlew /);
+    }
+    const script = LINT_PRESET_ROWS.gradle.configs.find(({ path }) => path.includes("spotbugs"));
+    // a cached report names the files of the checkout that wrote it
+    for (const { path, text } of LINT_PRESET_ROWS.gradle.configs.slice(1))
+      expect(text, path).toContain("task.outputs.doNotCacheIf(");
+    expect(script?.text).toContain("'com.github.spotbugs.snom:spotbugs-gradle-plugin:6.5.15'");
+    expect(script?.text).toContain("'com.github.spotbugs:spotbugs:4.10.5'");
+  });
+
+  it("plans checkstyle once for maven and gradle", () => {
+    // the detection lists by name, the table has Maven first
+    const both = lintPresetsAt(["gradle", "maven"], ["gradlew", "mvnw"]);
+    expect(both).toEqual([lintPresetAt(LINT_PRESET_ROWS.maven, ["mvnw"])]);
+    const steps = lintPresetsAt(["cargo", "gradle", "maven"], []).flatMap((one) => one.steps);
+    expect(steps.map(({ id }) => id)).toEqual(["clippy", "checkstyle", "spotbugs"]);
+    expect(ratchetCommands({ cli: "npx aletha", sarifSteps: steps }).checkExec).toBeDefined();
+  });
+
   it("writes a checkstyle config with the thresholds and no unrelated checks", () => {
-    const config = LINT_PRESET_ROWS.maven?.config;
+    const [config] = LINT_PRESET_ROWS.maven.configs;
     expect(config?.path).toBe(".aletha/ratchet/checkstyle.xml");
     // All three depth checks count enclosing statements, not the statement itself.
     expect(config?.text.match(/<(?:module|property) [^>]+>/g)).toEqual([
@@ -317,22 +380,17 @@ describe("LINT_PRESET_ROWS", () => {
       // a parse error exits 3: its line of the text report goes to stderr, the exit stays
       `|| { status=$?; awk 'index($0, "\\t-\\t")' "$root/{reports}phpmd.txt" >&2; exit "$status"; }; }`,
     ].join(" ");
-    const row = LINT_PRESET_ROWS.composer;
-    expect(row).toEqual({
-      step: {
+    const { steps } = LINT_PRESET_ROWS.composer;
+    expect(steps).toEqual([
+      {
         id: "phpmd",
         run,
         phase: "exec",
         admission: ["composer.json", "composer.lock"],
         install: "`composer require --dev phpmd/phpmd:^3` (pinned in `composer.lock`)",
       },
-      config: row?.config,
-      also: row?.also,
-    });
-    const { check, checkExec } = ratchetCommands({
-      cli: "npx aletha",
-      sarifSteps: row ? [row.step] : [],
-    });
+    ]);
+    const { check, checkExec } = ratchetCommands({ cli: "npx aletha", sarifSteps: steps });
     expect(check).toBeUndefined();
     expect(checkExec?.split(" --admit-new-rules-if-changed ")[1]).toBe(
       ".aletha/ratchet composer.json composer.lock",
@@ -341,7 +399,6 @@ describe("LINT_PRESET_ROWS", () => {
 
   it("gives composer the psalm step when the root has a psalm config: after phpmd, phase exec", () => {
     const row = LINT_PRESET_ROWS.composer;
-    if (row === undefined) throw new Error("composer has no lint preset");
     const psalm = {
       id: "psalm",
       run: [
@@ -356,8 +413,8 @@ describe("LINT_PRESET_ROWS", () => {
     };
     for (const config of ["psalm.xml", "psalm.xml.dist"]) {
       expect(lintPresetAt(row, ["composer.json", "composer.lock", config, "src"])).toEqual({
-        steps: [row.step, psalm],
-        config: row.config,
+        steps: [...row.steps, psalm],
+        configs: row.configs,
       });
     }
     // both run in the ratchet-exec row, phpmd first; a new psalm.xml admits new rules
@@ -374,17 +431,16 @@ describe("LINT_PRESET_ROWS", () => {
 
   it("gives composer no psalm step without a psalm config", () => {
     const row = LINT_PRESET_ROWS.composer;
-    if (row === undefined) throw new Error("composer has no lint preset");
     // a Psalm baseline or PHPStan's config is not Psalm's config
     const entries = ["composer.json", "composer.lock", "psalm-baseline.xml", "phpstan.neon", "src"];
-    expect(lintPresetAt(row, entries)).toEqual({ steps: [row.step], config: row.config });
+    expect(lintPresetAt(row, entries)).toEqual({ steps: row.steps, configs: row.configs });
     // no other row has a further step
     const others = Object.entries(LINT_PRESET_ROWS).filter(([tool]) => tool !== "composer");
     expect(others.map(([, other]) => other.also)).toEqual(others.map(() => undefined));
   });
 
   it("writes a phpmd ruleset with the thresholds PHPMD has, each the largest value that passes", () => {
-    const config = LINT_PRESET_ROWS.composer?.config;
+    const [config] = LINT_PRESET_ROWS.composer.configs;
     expect(config?.path).toBe(".aletha/ratchet/phpmd.yml");
     const settings = (config?.text ?? "").split("\n").filter((line) => !line.startsWith("#"));
     expect(settings).toEqual([

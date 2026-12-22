@@ -27,6 +27,7 @@ export const GENERATOR_FILES = [
   ".agents/skills/create-verification-skill/references/next.md",
   ".agents/skills/create-verification-skill/references/no-driver.md",
   ".agents/skills/create-verification-skill/references/python.md",
+  ".agents/skills/create-verification-skill/references/spring.md",
   ".agents/skills/create-verification-skill/references/tty.md",
   ".agents/skills/create-verification-skill/references/vue.md",
   ".agents/skills/create-verification-skill/references/web.md",

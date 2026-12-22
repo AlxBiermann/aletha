@@ -60,6 +60,10 @@ jobs:
             /fixtures/reference/*/composer.json
             /fixtures/reference/*/composer.lock
             /fixtures/reference/*/.php-version
+            /fixtures/reference/*/pom.xml
+            /fixtures/reference/*/mvnw
+            /fixtures/reference/*/.mvn/wrapper/maven-wrapper.properties
+            /fixtures/reference/*/.java-version
       # Sparse checkout can hide both a symlink and a fixture missing all its project files.
       # Get the complete folder list and file modes from the index, not a filesystem glob.
       # Use the runner's isolated Python, never a module or interpreter from the checkout.
@@ -68,6 +72,7 @@ jobs:
         shell: python3 -I {0}
         run: |
           import json, os, re, subprocess, sys, tomllib
+          import xml.etree.ElementTree as ElementTree
           from pathlib import Path
 
           index = subprocess.check_output(
@@ -140,12 +145,34 @@ jobs:
               except (ValueError, AttributeError):
                   sys.exit(f"::error::{file.parent.name}: composer.json is not a JSON object with an object as config")
 
+          # The wrapper runs the Maven its properties name, so they carry its checksum and nothing
+          # else in .mvn/ may load an extension or set an option. The audit reads this one POM and
+          # Maven Central: a module, a profile or another repository would escape it.
+          def check_maven(name, folder, tracked):
+              wrapper = projects["maven"] & {path for path in tracked if path.startswith(".mvn/")}
+              if any(path.startswith(".mvn/") and path not in wrapper for path in tracked):
+                  sys.exit(f"::error::{name}: .mvn/ must hold only wrapper/maven-wrapper.properties")
+              properties = (folder / ".mvn/wrapper/maven-wrapper.properties").read_text(encoding="utf-8")
+              if len(re.findall(r"^distributionSha256Sum=[0-9a-f]{64}$", properties, re.M)) != 1:
+                  sys.exit(f"::error::{name}: maven-wrapper.properties must pin the distribution with one distributionSha256Sum")
+              if not re.fullmatch(r"[0-9]+(\.[0-9]+){0,2}\n?", (folder / ".java-version").read_text(encoding="utf-8")):
+                  sys.exit(f"::error::{name}: .java-version must hold one JDK version")
+              if any(path.endswith("/pom.xml") for path in tracked):
+                  sys.exit(f"::error::{name}: nested Maven modules are outside the fixture audit")
+              try:
+                  tags = {str(e.tag).rpartition("}")[2] for e in ElementTree.parse(folder / "pom.xml").iter()}
+              except ElementTree.ParseError:
+                  sys.exit(f"::error::{name}: pom.xml is not XML")
+              if tags & {"modules", "profiles", "repositories", "pluginRepositories", "systemPath"}:
+                  sys.exit(f"::error::{name}: pom.xml must not name modules, profiles, repositories or a systemPath: the fixture audit cannot follow them")
+
           projects = {
               "pnpm": {"package.json", "pnpm-workspace.yaml", "pnpm-lock.yaml"},
               "uv": {"pyproject.toml", "uv.lock"},
               "cargo": {"Cargo.toml", "Cargo.lock", "rust-toolchain.toml"},
               "go": {"go.mod", "go.sum"},
               "composer": {"composer.json", "composer.lock", ".php-version"},
+              "maven": {"pom.xml", "mvnw", ".mvn/wrapper/maven-wrapper.properties", ".java-version"},
           }
           fixtures = []
           for name in sorted(folders):
@@ -175,6 +202,8 @@ jobs:
                   # Composer keeps a package a committed vendor/ claims to hold, whatever its files.
                   if any(path.lower().startswith("vendor/") for path in tracked):
                       sys.exit(f"::error::{name}: a committed vendor/ would replace the locked packages")
+              if tools[0] == "maven":
+                  check_maven(name, folder, tracked)
               fixtures.append({"fixture": name, "tool": tools[0]})
 
           result = json.dumps(fixtures)
@@ -239,6 +268,13 @@ jobs:
           php-version-file: fixtures/reference/${{ matrix.fixture }}/.php-version
           coverage: none
           github-token: ""
+      # The JDK of the fixture's .java-version (discover checked it). No `cache` input, so no cache.
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: matrix.tool == 'maven'
+        with:
+          distribution: temurin
+          java-version-file: fixtures/reference/${{ matrix.fixture }}/.java-version
+          token: ""
       # No dependency cache: an entry a PR run saved could plant code in a later run's store.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -328,6 +364,19 @@ jobs:
             fi
             composer validate --no-interaction --no-plugins --no-scripts --no-check-publish
             composer install --no-interaction --no-progress --no-scripts --no-plugins
+            smoke=(node smoke.mjs)
+          elif [[ "$TOOL" == maven ]]; then
+            cd "fixtures/reference/$FIXTURE"
+            # The wrapper's Maven and Maven's repository start empty, outside the checkout. The
+            # wrapper refuses a distribution without the checksum its properties name.
+            tmp=$(mktemp -d "$RUNNER_TEMP/maven.XXXXXXXX")
+            export MAVEN_USER_HOME="$tmp/home" MAVEN_ARGS="-Dmaven.repo.local=$tmp/repository"
+            version=$(tr -d '\n' < .java-version)
+            if [[ "$(java -version 2>&1 | head -n 1)" != *" version \"$version"[.\"]* ]]; then
+              echo "::error::java is not the $version that .java-version of $FIXTURE names"
+              exit 1
+            fi
+            ./mvnw -B package -DskipTests
             smoke=(node smoke.mjs)
           else
             smoke=(xvfb-run -a pnpm --dir "fixtures/reference/$FIXTURE" run smoke)
@@ -539,6 +588,69 @@ jobs:
               print(f"::error::fixture {fixture}: composer audit exited {status} without an advisory: packagist.org did not answer, or Composer failed or refused a package (its message is above)")
               sys.exit(1)
           print(f"fixture {fixture}: composer audit found no advisory")
+          EOF
+      # Maven has no audit of its own. OSV-Scanner's release binary, pinned by version and checksum.
+      - name: Install OSV-Scanner
+        if: matrix.tool == 'maven'
+        shell: bash
+        env:
+          URL: https://github.com/google/osv-scanner/releases/download/v2.8.0/osv-scanner_linux_amd64
+          SHA256: 8ef2f8645e489d8801cfa658c6e7baca2a51e8972170a09e80bedd4ccb768494
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/osv-scanner"
+          cd "$RUNNER_TEMP/osv-scanner"
+          curl --proto '=https' --tlsv1.2 -fsSL --retry 3 -o osv-scanner "$URL"
+          actual=$(sha256sum osv-scanner | cut -d ' ' -f 1)
+          if [[ "$actual" != "$SHA256" ]]; then
+            echo "::error::osv-scanner has sha256 $actual, not the pinned $SHA256"
+            exit 1
+          fi
+          chmod +x osv-scanner
+          ./osv-scanner --version
+      # From a fresh folder with an empty config of its own, so no osv-scanner.toml of the pull
+      # request can ignore an advisory. It resolves the POM's compile, runtime and test
+      # dependencies as Maven does, from Maven Central, and asks osv.dev; Maven's plugins are not
+      # covered. Red on an advisory; red without a report, also when a dependency has no version.
+      - name: Maven audit
+        if: matrix.tool == 'maven'
+        shell: bash
+        env:
+          FIXTURE: ${{ matrix.fixture }}
+        run: |
+          set -uo pipefail
+          pom="$GITHUB_WORKSPACE/fixtures/reference/$FIXTURE/pom.xml"
+          work=$(mktemp -d "$RUNNER_TEMP/maven-audit.XXXXXXXX")
+          cd "$work"
+          : > osv-scanner.toml
+          status=0
+          "$RUNNER_TEMP/osv-scanner/osv-scanner" scan source --config osv-scanner.toml --format json --all-packages --lockfile "pom.xml:$pom" > report.json || status=$?
+          python3 -I - "$FIXTURE" "$status" report.json <<'EOF'
+          import json, sys
+
+          fixture, status, path = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+          try:
+              with open(path, encoding="utf-8") as file:
+                  entries = [p for source in json.load(file)["results"] for p in source["packages"]]
+              # The POM's own entries come first, without the version a parent manages; the
+              # resolved ones follow with theirs.
+              resolved = {p["package"]["name"] for p in entries if p["package"]["version"]}
+              missing = sorted({p["package"]["name"] for p in entries} - resolved)
+              lines = sorted({
+                  f"{v['id']} {p['package']['name']} {p['package']['version']}: {v.get('summary', '')}"
+                  for p in entries
+                  for v in p.get("vulnerabilities") or ()
+              })
+          except (OSError, ValueError, KeyError, TypeError):
+              resolved, missing, lines = set(), [], []
+          if lines:
+              print("\n".join(lines))
+              print(f"::error::fixture {fixture}: OSV-Scanner reports {len(lines)} vulnerabilities; the lines above name each advisory, package and version")
+              sys.exit(1)
+          if status != 0 or not resolved or missing:
+              print(f"::error::fixture {fixture}: OSV-Scanner exited {status} without a complete report, so no finding: Maven Central or osv.dev did not answer, or it could not read the POM (its message is above)")
+              sys.exit(1)
+          print(f"fixture {fixture}: OSV-Scanner found no vulnerability in {len(resolved)} packages")
           EOF
       # Fail closed, and tell a finding from no report: red with the severity counts when pnpm
       # exits non-zero after its `Severity:` line (its table above names package, advisory and

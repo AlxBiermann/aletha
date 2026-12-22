@@ -481,8 +481,8 @@ afterwards: the command does.
 language reference `python.md` (#818) stay in the template: `references/python.md` for a root
 with a `pyproject.toml` (the uv install and its read-only check in `doctor`, a launch of the
 environment's interpreter, uvicorn's ready line, a route the server answers by itself as a
-feature), read before the install runs. It is no verifier package because a verifier's `id` is a
-stack `aletha init detect` prints, and for a Python root it prints `stack: none`. Then
+feature), read before the install runs. It is no verifier package because Python is a language, no
+framework: the reference holds for any Python root. Then
 `references/web.md` for everything `aletha drive web` drives (a web UI, and a
 Chromium-based desktop app once a session is attached), `references/http.md` for an HTTP API with its
 database and `references/tty.md` for a command line or terminal UI (#1230), `references/no-driver.md`
@@ -492,8 +492,9 @@ and `references/<framework>.md` when the folder holds one for the framework the 
 How a session is attached to a desktop app is in that framework's reference; while the folder
 holds none for it, the app is a surface without a driver. A framework reference comes from a
 verifier package (see below): #373's `references/next.md` from `@aletha/verify-next` (#880),
-#374's `references/electron.md` from `@aletha/verify-electron` (#882) and `references/angular.md`
-from `@aletha/verify-angular` (#1146). `verify install` copies
+#374's `references/electron.md` from `@aletha/verify-electron` (#882), `references/angular.md`
+from `@aletha/verify-angular` (#1146) and `references/spring.md` from `@aletha/verify-spring`
+(#1148). `verify install` copies
 whatever the template folder holds and adds each verifier's reference: its tests and the
 `verify-install` drive take the file count from the folder and `VERIFIERS`.
 
@@ -522,12 +523,12 @@ and `covers` globs stay paths of the work tree.
 
 A verifier package is `packages/verify-<stack>/`, named `@aletha/verify-<stack>` and
 `private: true`, where `<stack>` is a stack `aletha init detect` prints other than `node` and
-`vite-react` (`next`, `electron`, `angular`, …). Its entry exports `verifier: Verifier`
+`vite-react` (`next`, `electron`, `angular`, …), or `spring` (below). Its entry exports `verifier: Verifier`
 (`core/src/verifier.ts`): `id` is the stack, and `reference` holds the framework's reference as a
 TypeScript string, the text the generator gets as `references/<id>.md`. A string, not a Markdown
 file, because the bundle under `tools/vendor/` and the published `aletha` inline TypeScript but
 carry no file next to it, and Node imports no Markdown. `verifierSchema` holds the shape: an `id`
-from that list of stacks (the type makes a stack added to `init-detect` a type error until the list
+from that closed list (the type makes a stack added to `init-detect` a type error until the list
 names it), and a `reference` whose first line is its title (`# …`) and which ends in exactly one
 newline.
 `verifierReferences(verifiers, taken)` turns the bundled verifiers into the files to write,
@@ -536,7 +537,7 @@ twice, or one whose `references/<id>.md` the template (`taken`) already holds.
 
 Only knowledge one framework needs and no other shares goes into a package. Drivers, the runner,
 the map schema and evidence stay in `cli` and `core`, and detection stays in `init-detect` (#675):
-the verifier's id is the detected stack. Every bundled verifier's reference reaches the generator
+the verifier's id is the detected stack, but for `spring`. Every bundled verifier's reference reaches the generator
 through `aletha verify install` (#879), next to the template's own references, and the interview
 picks the one for the stack it found (principle 1: judgment in the skill). So there is no policy
 key, and no npm package of its own: every verifier ships inside `aletha`. The contract is
@@ -548,7 +549,13 @@ first whose reference never was a template file: #820 generated the Angular fixt
 without one, and the package holds what that run measured (the Node.js version the CLI accepts,
 analytics off for every `ng`, the repository's build, serving the configured browser output on
 `127.0.0.1` at port 0, what a read-only `doctor` compares, and which of it was that fixture's and
-no default of Angular). Every install gets every bundled reference, whatever the root holds: the
+no default of Angular). Spring (#1148, `packages/verify-spring/`) is the first for a framework outside
+JavaScript. `spring` is no stack: `init detect` prints `stack: none` for a Maven or Gradle root,
+because both build any Java repository, and nothing infers Spring from them; the interview finds
+`org.springframework.boot` in the build file. So the id is added to the list by name, and the
+detection stays as it was. Its reference holds what #850's runs on the `spring` fixture measured,
+for a web UI driven with `aletha drive web` (owner's decision of 2026-12-21); an HTTP API with
+database state is not covered. Every install gets every bundled reference, whatever the root holds: the
 tests install into an empty root and into one with Electron, Angular and a Maven manifest and
 compare both with `GENERATOR_FILES` (`cli/src/testing/index.ts`), a list written out by hand and
 not derived from `VERIFIERS`, which `init`, `update` and the `update` drive are held to as well.
