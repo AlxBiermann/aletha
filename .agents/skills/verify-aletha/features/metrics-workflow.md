@@ -45,6 +45,8 @@ unsafe install and a missing `--cli`.
 
 ## Gotchas
 
+- The factory's workflows restore the snapshot this run saves (`restoreSnapshot`): a cache entry is found only
+  under the same path, so a change of the path or the key changes both.
 - Nothing here runs on GitHub. `packages/cli/src/metrics/workflow.test.ts` parses the file with the
   reader this repository's own workflows are tested with and has bash parse its scripts; the scripts
   use GNU `date -d` and `jq`, which the `ubuntu-latest` image has.

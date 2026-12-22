@@ -172,7 +172,9 @@ of:
 ## Gotchas
 
 - An override beats a triggered demotion for as long as it lasts: read `demotion.triggered` beside
-  `inForce.level` where a demotion must stop something at once.
+  `inForce.level` where a demotion must stop something at once. `aletha factory merge` and `watch` do, through
+  `levelNow` in `packages/cli/src/level/level.ts`: the numbers of the snapshot's last whole day, the policy's
+  dates and the reverts of today.
 - A `[met]` on a signal means the files are in the judged commit. Whether a harness runs the hook or the named check exists is not read, and whether GitHub requires the checks only
   from a `--github` snapshot; the lines under the
   levels say so for every run that read signals.

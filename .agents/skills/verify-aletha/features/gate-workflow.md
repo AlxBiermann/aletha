@@ -29,8 +29,8 @@ Run `node .agents/skills/verify-aletha/scripts/drive.mjs gate-workflow`. It runs
 
 ## Gotchas
 
-- `metrics workflow` (feature `metrics-workflow`, #1210) renders its file with the steps, pins and input
-  refusals of `packages/core/src/gate-workflow.ts`: a change to one of them drives both.
+- `metrics workflow` (feature `metrics-workflow`, #1210) and `factory workflow` (`factory-workflow`, #1218) render their files with the steps, pins and input
+  refusals of `packages/core/src/gate-workflow.ts`: a change to one of them drives all three.
 - The file as data (the two jobs, permissions, no job with both a write permission and the pull request's tree, the token in one step, pins, the `actions-pinned` grammar, the conditions) is asserted in `packages/cli/src/gate/workflow.test.ts` with Stage 0's readers (`tools/ci/workflow-yaml.mjs`, `tools/ci/workflow-expr.mjs`, `tools/gate/checks/actions-pinned.mjs`), loaded by URL; the driver only shows the text a user gets. Nothing here runs on GitHub Actions.
 - The four pins are constants in `packages/core/src/gate-workflow.ts`; the test requires three of them to be lines of this repo's `.github/workflows/`. A pin update there makes the test red until the constants follow. `actions/download-artifact` has no user in this repo: its pin is checked by form only and is updated by hand, together with `upload-artifact`. The toolchain setup actions (`actions/setup-java`, `actions-rust-lang/setup-rust-toolchain`, `astral-sh/setup-uv`, `actions/setup-python`, `shivammathur/setup-php`, `actions/setup-go`) are pinned in the rows of `TOOLCHAINS` in the same file, checked by form only (a full SHA with its tag comment; setup-php's tags have no `v`) and updated by hand, as is the Poetry version (`2.5.2`) in the `poetry` row's install.
 - The two jobs keep pull-request code away from the token; they do not make the three verdicts unforgeable. Code that gets to run in `judge` can write the results file. What a repository must protect for that is in `docs/architecture/gate-workflow.md`, "Still exposed".
