@@ -2,7 +2,7 @@
   "schema": 1,
   "issue": 1194,
   "reviewer": "omp task (Review1194)",
-  "changedHash": "7fd2495733f1f398a507e382f95b1a6acc8c3215e90f75509e88f07da80c5aa7",
+  "changedHash": "426deccf61ee9a9558377fb87ffe0115883445c922d110b1958ba5886892bf7b",
   "verdict": "approve",
   "findings": [
     {
@@ -81,6 +81,12 @@
       "line": 172,
       "summary": "UNSEEN leaves out U+2028 and U+2029, so \"// harmless<U+2028>evil();\" shows in the brief as one comment line although JavaScript ends the comment there; docs/architecture/review.md says such characters are spelled out. Fix: add \\p{Zl} and \\p{Zp} to the pattern, with a test.",
       "resolution": "ticket:#1241"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/verify-controls/verdict.mjs",
+      "line": 7,
+      "summary": "The step rule has two gaps that no current case reaches: AFTER_DRIVE also skips a driver label that starts with \"stop \", so a failure there with the same words counts for the step before it, and a fault and a hand-edited or old record that both lack \"step\" compare equal and count as detected. Fix: skip only the blocks after the driver ended (or refuse such labels) and require a non-empty step in the fault, with a test each."
     }
   ]
 }
