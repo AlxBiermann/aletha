@@ -149,7 +149,7 @@ status: verified
 - A Maven root gets `.aletha/ratchet/checkstyle.xml` (#828) with `CyclomaticComplexity` 10,
   `ParameterNumber` 4, `NestedIfDepth`, `NestedForDepth` and `NestedTryDepth` 2 (three levels
   allowed), `MethodLength` 60 (`countEmpty=false`) and `FileLength` 400 including comments
-  and blanks. Only `ratchet-exec` runs Maven: `mvn -B -q` or `./mvnw -B -q` with `mvnw`,
+  and blanks. Only `ratchet-exec` runs Maven: `mvn -B -q -T1` or `./mvnw -B -q -T1` with `mvnw`,
   Build Helper 3.9.0 to add each module's test sources, then the Checkstyle 3.6.0 plugin.
   The step checks Maven's plugin configuration events for the root config and requires
   a separate SARIF file for each reactor coordinate under

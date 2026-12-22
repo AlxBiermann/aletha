@@ -1,7 +1,8 @@
 /**
  * Java's lint preset on Maven: Checkstyle with the ratchet's thresholds and SpotBugs, each by its
  * Maven plugin at a version pinned here. Maven's own configuration events show what a goal really
- * used, so a POM that skips, narrows or redirects one ends the step red. See
+ * used, so a POM that skips, narrows or redirects one ends the step red. `-T1` keeps the events of
+ * one goal together, whatever `.mvn/maven.config` says. See
  * docs/architecture/init-gate.md, "Maven: Checkstyle and SpotBugs".
  */
 import { REPORTS } from "./init-sarif-step.ts";
@@ -97,7 +98,7 @@ function checkstyleReports(): string {
 function checkstyleRun(maven: string): string {
   return [
     "cd -P . &&",
-    `trace=$(${maven} -B -q ${addSource("${project.build.testSourceDirectory}")}`,
+    `trace=$(${maven} -B -q -T1 ${addSource("${project.build.testSourceDirectory}")}`,
     CONFIGURATION_EVENTS,
     "org.apache.maven.plugins:maven-checkstyle-plugin:3.6.0:check",
     `'-Dcheckstyle.config.location=${ROOT}/${CHECKSTYLE_CONFIG.path}'`,
@@ -173,7 +174,7 @@ function spotbugsReports(): string {
  */
 function spotbugsRun(maven: string): string {
   return [
-    `cd -P . && trace=$(${maven} -B -q compile`,
+    `cd -P . && trace=$(${maven} -B -q -T1 compile`,
     addSource("${project.build.sourceDirectory}"),
     SPOTBUGS_GOAL,
     CONFIGURATION_EVENTS,

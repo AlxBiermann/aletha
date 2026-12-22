@@ -240,7 +240,7 @@ describe("LINT_PRESET_ROWS", () => {
   it("gives maven the checkstyle step, exec only, using the wrapper when present", () => {
     const row = LINT_PRESET_ROWS.maven;
     const args = [
-      "-B -q org.codehaus.mojo:build-helper-maven-plugin:3.9.0:add-source",
+      "-B -q -T1 org.codehaus.mojo:build-helper-maven-plugin:3.9.0:add-source",
       "'-Dsources=${project.build.testSourceDirectory}'",
       "-Dorg.slf4j.simpleLogger.log.org.apache.maven.plugin.internal.DefaultMavenPluginManager=debug",
       "org.apache.maven.plugins:maven-checkstyle-plugin:3.6.0:check",
