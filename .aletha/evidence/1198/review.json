@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 1198,
+  "reviewer": "omp task Review1198",
+  "changedHash": "07aed0211a4bc32bd2827c5972d213a33e0f930cfac662fff0c15c53ca76c3ec",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/core/src/lint-preset-maven.ts",
+      "line": 140,
+      "summary": "A module with Java sources but no classes (failOnError=false, compile unbound or disabled, --fail-never) passes the SpotBugs step as clean on Maven and, at lint-preset-gradle.ts:178, on Gradle; refuse sources without classes, a skipped or failure-tolerant compile and a compiled module without a SpotBugs event, with a rejecting test each.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/core/src/lint-preset-gradle.ts",
+      "line": 65,
+      "summary": "With org.gradle.caching=true both tasks restore a report with another checkout's absolute paths, so ratchet-exec is wrongly red in a second worktree; add task.outputs.doNotCacheIf, stop accepting FROM-CACHE and assert it in the row test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/1198/summary.md",
+      "line": 17,
+      "summary": "The summary says every switched-off, narrowed or broken run is refused, which is false for a module that did not compile; correct it and docs/architecture/init-gate.md:288 with the fix.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/lint-preset-maven.ts",
+      "line": 176,
+      "summary": "With -T in .mvn/maven.config parallel modules interleave Maven's log, so the SpotBugs step is wrongly red with a misleading POM message; pass -T1 on the command line, which overrides it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/verify-spring/src/reference.ts",
+      "line": 85,
+      "summary": "The sample doctor throws ENOENT when a build input is missing; add the existsSync guard the second cold run wrote.",
+      "resolution": "fixed"
+    }
+  ]
+}

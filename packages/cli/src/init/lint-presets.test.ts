@@ -63,10 +63,21 @@ function ratchet(cwd: string, ...args: string[]) {
   return { code: result.status, out: result.stdout + result.stderr };
 }
 
+/** One step of a Java preset with the wrapper, then a `ratchet check` that only prints its line. */
+function stepShell(tool: "maven" | "gradle", id: string): string {
+  const { steps } = lintPresetAt(LINT_PRESET_ROWS[tool], ["mvnw", "gradlew"]);
+  const sarifSteps = steps.filter((step) => step.id === id);
+  return ratchetCommands({ cli: "echo", sarifSteps }).checkExec ?? "";
+}
+
+function judge(cwd: string, command: string) {
+  return spawnSync("sh", ["-c", command], { cwd, encoding: "utf8" });
+}
+
 describe("the ruff preset in the ratchet", () => {
   it("judges the log ruff writes for the preset: four rules counted in a file .gitignore and .ignore list, one more finding red", () => {
     expect(readFileSync(join(FIXTURES, "ruff.toml"), "utf8")).toBe(
-      LINT_PRESET_ROWS.uv?.config.text,
+      LINT_PRESET_ROWS.uv.configs[0]?.text,
     );
     const dir = workspace();
     expect(ratchet(dir, "update", "--init", "--sarif", "base.sarif").code).toBe(0);
@@ -109,7 +120,7 @@ describe("the ruff preset in the ratchet", () => {
 /**
  * The logs golangci-lint v2.15.0 (Go 1.27.5) wrote with the preset's config for `probe.go`
  * (`base.sarif`) and for `probe-grown.go` in its place (`grown.sarif`), in a module whose `go.mod`
- * pinned it with `go get -tool`, as the step runs it (`LINT_PRESET_ROWS.go.step.run`, the log in
+ * pinned it with `go get -tool`, as the step runs it (`LINT_PRESET_ROWS.go.steps[0].run`, the log in
  * place of `{reports}golangci-lint.sarif`), then laid out by Prettier (the JSON is unchanged).
  * golangci-lint names the linter as `ruleId` and writes paths relative to the root
  * (`relative-path-mode: wd`), also for the absolute package folders the step passes it.
@@ -119,7 +130,7 @@ const GOLANGCI = resolve(import.meta.dirname, "../../../../fixtures/sarif/golang
 describe("the golangci-lint preset in the ratchet", () => {
   it("judges the log golangci-lint writes for the preset: one count per linter, a new //nolint red", () => {
     expect(readFileSync(join(GOLANGCI, ".golangci.yml"), "utf8")).toBe(
-      LINT_PRESET_ROWS.go?.config.text,
+      LINT_PRESET_ROWS.go.configs[0]?.text,
     );
     const dir = realpathSync(mkdtempSync(join(tmpdir(), "aletha-golangci-preset-")));
     temps.push(dir);
@@ -171,7 +182,7 @@ const CHECKSTYLE_ROOT = "/private/tmp/aletha-828.U78LuN4D/reactor/";
 describe("the Maven preset in the ratchet", () => {
   it("judges the log checkstyle writes for the preset: all seven checks, one more test violation red", () => {
     expect(readFileSync(join(CHECKSTYLE, "checkstyle.xml"), "utf8")).toBe(
-      LINT_PRESET_ROWS.maven?.config.text,
+      LINT_PRESET_ROWS.maven.configs[0]?.text,
     );
     const dir = realpathSync(mkdtempSync(join(tmpdir(), "aletha-checkstyle-")));
     temps.push(dir);
@@ -209,8 +220,6 @@ describe("the Maven preset in the ratchet", () => {
   });
 
   it("judges the log checkstyle writes for the preset only after a successful reactor run", () => {
-    const row = LINT_PRESET_ROWS.maven;
-    if (row === undefined) throw new Error("maven has no lint preset");
     const dir = realpathSync(mkdtempSync(join(tmpdir(), "aletha-checkstyle-exit-")));
     temps.push(dir);
     // Even if a module wrote a valid log before the wrapper failed, do not judge partial results.
@@ -221,9 +230,7 @@ describe("the Maven preset in the ratchet", () => {
     writeFileSync(join(dir, "mvnw"), `#!/bin/sh\ncp parent.sarif ${reports}/\nexit 17\n`, {
       mode: 0o755,
     });
-    const { steps } = lintPresetAt(row, ["pom.xml", "mvnw"]);
-    const { checkExec } = ratchetCommands({ cli: "echo", sarifSteps: steps });
-    const failed = spawnSync("sh", ["-c", checkExec ?? ""], { cwd: dir, encoding: "utf8" });
+    const failed = judge(dir, stepShell("maven", "checkstyle"));
     expect(failed.status).toBe(17);
     expect(failed.stdout).not.toContain("ratchet check");
     expect(existsSync(join(dir, reports, "stale.sarif"))).toBe(false);
@@ -231,11 +238,9 @@ describe("the Maven preset in the ratchet", () => {
   });
 
   it("judges the log checkstyle writes for the preset only with every module and the generated config", () => {
-    const row = LINT_PRESET_ROWS.maven;
-    if (row === undefined) throw new Error("maven has no lint preset");
     const dir = realpathSync(mkdtempSync(join(tmpdir(), "aletha reactor ")));
     temps.push(dir);
-    const config = join(dir, row.config.path);
+    const config = join(dir, ".aletha/ratchet/checkstyle.xml");
     const trace = readFileSync(join(CHECKSTYLE, "configuration.txt"), "utf8").replaceAll(
       CHECKSTYLE_ROOT,
       `${dir}/`,
@@ -254,11 +259,7 @@ cp -R reactor/. .aletha/.cache/ratchet-checkstyle/ && cat configuration.txt
 `,
       { mode: 0o755 },
     );
-    const { steps } = lintPresetAt(row, ["pom.xml", "mvnw"]);
-    const { checkExec } = ratchetCommands({ cli: "echo", sarifSteps: steps });
-    if (!checkExec) throw new Error("Missing exec ratchet");
-    const check = () =>
-      spawnSync("sh", ["-c", `cd alias && ${checkExec}`], { cwd: dir, encoding: "utf8" });
+    const check = () => judge(dir, `cd alias && ${stepShell("maven", "checkstyle")}`);
     copyFileSync(join(CHECKSTYLE, "main.sarif"), join(logs, "checkstyle-example.main@app@1.sarif"));
     const partial = check();
     expect(partial.status).not.toBe(0);
@@ -291,10 +292,262 @@ cp -R reactor/. .aletha/.cache/ratchet-checkstyle/ && cat configuration.txt
 });
 
 /**
+ * Gradle 9.9.4, JDK 21, Checkstyle 12.3.1: the logs and `projects.tsv` that the preset's init
+ * script wrote in `GRADLE_ROOT` for the sources of `CHECKSTYLE`, the projects `main` and
+ * `nested:tests` and one without Java sources (`resources`); `grown.sarif` as there.
+ */
+const CHECKSTYLE_GRADLE = resolve(CHECKSTYLE, "../checkstyle-gradle");
+const GRADLE_ROOT = "/private/tmp/aletha-1198/checkstyle/";
+/**
+ * SpotBugs 4.10.5 through both plugins (Gradle's 6.5.15, Maven's 4.10.5.0 on Maven 3.9.16) in
+ * `SPOTBUGS_ROOT`. Both wrote the same logs. `configuration.txt` is Maven's stdout with the events
+ * of the compile, add-source and SpotBugs goals, without those of the session and the plugin's
+ * artifacts; `grown.sarif` is app.sarif after a second `text.trim();` method in `app`. `tests` has
+ * only a `package-info.java`, so no main class.
+ */
+const SPOTBUGS = resolve(CHECKSTYLE, "../spotbugs");
+const SPOTBUGS_ROOT = "/private/tmp/aletha-1198/sb/";
+
+/** A folder with copies of `files` of the fixture `from`, its logs moved from `root`. */
+function reactor(from: string, root: string, files: readonly string[]): string {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "aletha java ")));
+  temps.push(dir);
+  for (const file of files) {
+    const text = readFileSync(join(from, file), "utf8").replaceAll(root, `${dir}/`);
+    mkdirSync(join(dir, file, ".."), { recursive: true });
+    writeFileSync(join(dir, file), text);
+  }
+  return dir;
+}
+
+/**
+ * Runs the step `id` with a wrapper that puts `logs` (their names in the reports folder, from the
+ * files of `dir`) there, prints `printed` and exits `status`.
+ */
+function wrapped(
+  dir: string,
+  [tool, id]: readonly ["maven" | "gradle", string],
+  run: { logs: Record<string, string>; printed?: string; status?: number },
+) {
+  const copies = Object.entries(run.logs).map(
+    ([name, file]) => `cp ${file} '.aletha/.cache/ratchet-${id}/${name}'\n`,
+  );
+  const print = run.printed === undefined ? "" : `cat ${run.printed}\n`;
+  const script = `#!/bin/sh\n${copies.join("")}${print}exit ${String(run.status ?? 0)}\n`;
+  writeFileSync(join(dir, tool === "maven" ? "mvnw" : "gradlew"), script, { mode: 0o755 });
+  const { status, stdout, stderr } = judge(dir, stepShell(tool, id));
+  return { judged: stdout.includes("ratchet check"), status, stderr };
+}
+
+function without(logs: Record<string, string>, name: string): Record<string, string> {
+  return Object.fromEntries(Object.entries(logs).filter(([key]) => key !== name));
+}
+
+describe("the Gradle preset in the ratchet", () => {
+  it("judges the report gradle writes for the checkstyle preset: rule ids by check class, one more red", () => {
+    const main = "main/src/main/java/Main.java";
+    const test = "nested/tests/src/test/java/Probe.java";
+    const dir = reactor(CHECKSTYLE_GRADLE, GRADLE_ROOT, [
+      "main.sarif",
+      "base.sarif",
+      "grown.sarif",
+    ]);
+    for (const file of [main, test]) {
+      mkdirSync(join(dir, file, ".."), { recursive: true });
+      copyFileSync(join(CHECKSTYLE, file), join(dir, file));
+    }
+    const checks = "Checkstyle/com.puppycrawl.tools.checkstyle.checks";
+    const logs = ["--sarif", "main.sarif"];
+    expect(ratchet(dir, "update", "--init", ...logs, "base.sarif").code).toBe(0);
+    expect(JSON.parse(readFileSync(join(dir, BASELINE), "utf8"))).toHaveProperty("counts", {
+      [main]: { [`${checks}.sizes.ParameterNumberCheck`]: 1 },
+      [test]: {
+        [`${checks}.metrics.CyclomaticComplexityCheck`]: 1,
+        [`${checks}.coding.NestedIfDepthCheck`]: 1,
+        [`${checks}.coding.NestedForDepthCheck`]: 1,
+        [`${checks}.coding.NestedTryDepthCheck`]: 1,
+        [`${checks}.sizes.ParameterNumberCheck`]: 1,
+        [`${checks}.sizes.MethodLengthCheck`]: 1,
+        [`${checks}.sizes.FileLengthCheck`]: 1,
+      },
+    });
+    expect(ratchet(dir, "check", ...logs, "base.sarif").code).toBe(0);
+    const grown = ratchet(dir, "check", ...logs, "grown.sarif");
+    expect(grown.code).toBe(1);
+    expect(grown.out).toContain(`${test}: ${checks}.sizes.ParameterNumberCheck 2 > 1 allowed\n`);
+  });
+
+  it("refuses an incomplete gradle checkstyle run", () => {
+    const files = ["main.sarif", "base.sarif", "projects.tsv"];
+    const dir = reactor(CHECKSTYLE_GRADLE, GRADLE_ROOT, files);
+    const step = ["gradle", "checkstyle"] as const;
+    const facts = readFileSync(join(dir, "projects.tsv"), "utf8");
+    const logs = {
+      "checkstyle-0.sarif": "main.sarif",
+      "checkstyle-2.sarif": "base.sarif",
+      "projects.tsv": "projects.tsv",
+    };
+    const judged = (text: string) => {
+      writeFileSync(join(dir, "projects.tsv"), text);
+      return wrapped(dir, step, { logs });
+    };
+    expect(judged(facts)).toMatchObject({ judged: true, status: 0 });
+    expect(wrapped(dir, step, { logs, status: 17 })).toMatchObject({ judged: false, status: 17 });
+    const nested = ":nested:tests:alethaCheckstyleProject";
+    const row = `${nested}\tdone\t1\t0`;
+    for (const [run, message] of [
+      [
+        wrapped(dir, step, { logs: without(logs, "checkstyle-2.sarif") }),
+        `missing report of ${nested}`,
+      ],
+      [wrapped(dir, step, { logs: without(logs, "projects.tsv") }), "projects.tsv"],
+      [judged(facts.replace(row, `${nested}\tSKIPPED\t1\t0`)), `${nested} did not run (SKIPPED)`],
+      [
+        judged(facts.replace(row, `${nested}\tNO-SOURCE\t1\t1`)),
+        `1 of 1 files left out by ${nested}`,
+      ],
+      [judged(facts.replace("ratchet/checkstyle.xml", "x.xml")), "changed settings of :main:"],
+      [judged(facts.replace("12.3.1", "9.3")), "changed settings of :main:"],
+      [judged(facts.replace("ratchet-checkstyle/", "x/")), "redirected report of :main:"],
+      [judged(""), "no project with the java plugin has Java sources"],
+    ] as const) {
+      expect(run.judged, message).toBe(false);
+      expect(run.status, message).not.toBe(0);
+      expect(run.stderr).toContain(message);
+    }
+  });
+});
+
+describe("the SpotBugs preset in the ratchet", () => {
+  const app = "app/src/main/java/example/Bugs.java";
+  const lib = "lib/src/main/java/example/Bugs.java";
+
+  it("judges the log spotbugs writes: one count per bug pattern below each module, one more red", () => {
+    const sources = [app, lib, "app.sarif", "lib.sarif", "grown.sarif"];
+    const dir = reactor(SPOTBUGS, SPOTBUGS_ROOT, sources);
+    const logs = ["--sarif", "lib.sarif"];
+    expect(ratchet(dir, "update", "--init", ...logs, "app.sarif").code).toBe(0);
+    expect(JSON.parse(readFileSync(join(dir, BASELINE), "utf8"))).toHaveProperty("counts", {
+      [app]: {
+        "SpotBugs/EI_EXPOSE_REP": 1,
+        "SpotBugs/ES_COMPARING_PARAMETER_STRING_WITH_EQ": 1,
+        "SpotBugs/RV_RETURN_VALUE_IGNORED": 1,
+      },
+      // the same class name in another module is another file
+      [lib]: { "SpotBugs/RV_RETURN_VALUE_IGNORED": 1 },
+    });
+    expect(ratchet(dir, "check", ...logs, "app.sarif").code).toBe(0);
+    const grown = ratchet(dir, "check", ...logs, "grown.sarif");
+    expect(grown.code).toBe(1);
+    expect(grown.out).toContain(`${app}: SpotBugs/RV_RETURN_VALUE_IGNORED 2 > 1 allowed\n`);
+  });
+
+  it("refuses an incomplete spotbugs run", () => {
+    const dir = reactor(SPOTBUGS, SPOTBUGS_ROOT, [
+      app,
+      lib,
+      "tests/src/main/java/example/package-info.java",
+      "app.sarif",
+      "lib.sarif",
+      "projects.tsv",
+      "configuration.txt",
+    ]);
+    const trace = readFileSync(join(dir, "configuration.txt"), "utf8");
+    const facts = readFileSync(join(dir, "projects.tsv"), "utf8");
+    const gradleLogs = {
+      "spotbugs-0.sarif": "app.sarif",
+      "spotbugs-1.sarif": "lib.sarif",
+      "projects.tsv": "projects.tsv",
+    };
+    const mavenLogs = {
+      "spotbugs-example@app@1.sarif": "app.sarif",
+      "spotbugs-example@lib@1.sarif": "lib.sarif",
+    };
+    const gradle = (text: string, logs: Record<string, string> = gradleLogs) => {
+      writeFileSync(join(dir, "projects.tsv"), text);
+      return wrapped(dir, ["gradle", "spotbugs"], { logs });
+    };
+    const maven = (text: string, logs: Record<string, string> = mavenLogs, status = 0) => {
+      writeFileSync(join(dir, "configuration.txt"), text);
+      return wrapped(dir, ["maven", "spotbugs"], { logs, printed: "configuration.txt", status });
+    };
+    // app and lib have classes; tests holds only a package-info.java and needs neither
+    for (const module of ["app", "lib"]) {
+      mkdirSync(join(dir, module, "target/classes/example"), { recursive: true });
+      writeFileSync(join(dir, module, "target/classes/example/Bugs.class"), "");
+    }
+    expect(gradle(facts)).toMatchObject({ judged: true });
+    expect(maven(trace)).toMatchObject({ judged: true, status: 0 });
+    expect(maven(trace, mavenLogs, 17)).toMatchObject({ judged: false, status: 17 });
+    const parameter = (line: string) =>
+      maven(trace.replace("(s) debug = false", `(s) debug = false\n[DEBUG]   (s) ${line}`));
+    const set = (key: string, value: string) =>
+      maven(trace.replace(new RegExp(`(\\(s\\) ${key} = ).*`), `$1${value}`));
+    // app's class folder is empty and there is no log of app, as when its compiler failed
+    const uncompiled = (text: string) => {
+      const classes = join(dir, "app/target/classes/example/Bugs.class");
+      rmSync(classes);
+      const run = maven(text, without(mavenLogs, "spotbugs-example@app@1.sarif"));
+      writeFileSync(classes, "");
+      return run;
+    };
+    const event = (goal: string) =>
+      new RegExp(
+        `\\[DEBUG\\] Configuring mojo execution '[^']*:${goal}:[^]*?end configuration --\n`,
+      );
+    const ofApp = (sources: string) =>
+      gradle(facts.replace("done\t1\t0", "NO-SOURCE\t0\t0").replace("1 done true", sources));
+    const settings = facts.replace("4.10.5.jar", "4.10.5.jar excludeFilter");
+    for (const [run, message] of [
+      [gradle(facts, without(gradleLogs, "spotbugs-1.sarif")), "missing report of :lib:"],
+      [gradle(facts.replace("done", "SKIPPED")), ":app:alethaSpotbugsProject did not run"],
+      [gradle(settings), "changed settings of :app:"],
+      [gradle(""), "no project with the java plugin has classes"],
+      [gradle(facts.replace("done", "FROM-CACHE")), "did not run (FROM-CACHE)"],
+      [ofApp("1 SKIPPED true"), "sources not compiled for :app:"],
+      [ofApp("1 done false"), "a compiler that ignores errors for :app:"],
+      [ofApp("1 NO-SOURCE true"), "sources without classes for :app:"],
+      [
+        uncompiled(trace.replace("failOnError = true", "failOnError = false")),
+        "a compiler that ignores errors in example@app@1",
+      ],
+      [uncompiled(trace.replace(event("compile"), "")), "sources not compiled in example@app@1"],
+      [uncompiled(trace), "sources without classes in example@app@1"],
+      // --fail-never: the run goes on after app's compiler failed, and ends with 0
+      [uncompiled(trace.replace(event("spotbugs"), "")), "no SpotBugs run in example@app@1"],
+      [maven(`${trace}[ERROR] Failed to execute goal x on project app\n`), "a failed module"],
+      [
+        maven(trace, { "spotbugs-example@app@1.sarif": "app.sarif" }),
+        "missing report for example@lib@1",
+      ],
+      [set("skip", "true"), "skipped goal in example@app@1"],
+      [parameter("excludeFilterFile = x.xml"), "restricted analysis by excludeFilterFile"],
+      [parameter("omitVisitors = FindReturnRef"), "restricted analysis by omitVisitors"],
+      [parameter("maxRank = 1"), "restricted analysis by maxRank"],
+      [set("excludeBugsFiles", "[old.xml]"), "restricted analysis by excludeBugsFiles"],
+      [set("effort", "Min"), "restricted analysis by effort or threshold"],
+      [set("threshold", "High"), "restricted analysis by effort or threshold"],
+      [set("failOnError", "false"), "overridden goal in example@app@1"],
+      [set("sarifOutputDirectory", `${dir}/x`), "redirected report in example@app@1"],
+      [set("classFilesDirectory", `${dir}/x`), "conflicting classFilesDirectory in example@app@1"],
+      [
+        maven(trace.replace("(f) outputD", "(f) skipMain = true\n[DEBUG]   (f) outputD")),
+        "skipped compiler in example@app@1",
+      ],
+      [maven("", {}), "no goal was logged"],
+    ] as const) {
+      expect(run.judged, message).toBe(false);
+      expect(run.status, message).not.toBe(0);
+      expect(run.stderr).toContain(message);
+    }
+  });
+});
+
+/**
  * The logs clippy-sarif 0.8.0 wrote of clippy 0.1.96 (Rust 1.96.1) with the preset's config for
  * `probe.rs` (`base.sarif`) and for `probe-grown.rs` in its place (`grown.sarif`), each as
  * `src/lib.rs` of a crate `probe` (edition 2024) without dependencies, as the step runs it
- * (`LINT_PRESET_ROWS.cargo.step.run`, the logs in place of `{reports}`), then laid out by Prettier
+ * (`LINT_PRESET_ROWS.cargo.steps[0].run`, the logs in place of `{reports}`), then laid out by Prettier
  * (the JSON is unchanged). `--all-targets` checks the library twice, as itself and as its test
  * harness, so each finding is in the log twice.
  */
@@ -303,7 +556,7 @@ const CLIPPY = resolve(import.meta.dirname, "../../../../fixtures/sarif/clippy")
 describe("the clippy preset in the ratchet", () => {
   it("judges the log clippy-sarif writes for the preset: one count per lint, an #[allow]ed one red", () => {
     expect(readFileSync(join(CLIPPY, "clippy.toml"), "utf8")).toBe(
-      LINT_PRESET_ROWS.cargo?.config.text,
+      LINT_PRESET_ROWS.cargo.configs[0]?.text,
     );
     const dir = realpathSync(mkdtempSync(join(tmpdir(), "aletha-clippy-preset-")));
     temps.push(dir);
@@ -336,7 +589,7 @@ describe("the clippy preset in the ratchet", () => {
   });
 
   it("keeps cargo's exit when clippy fails to compile: the ratchet-exec row ends red before any log", () => {
-    const step = LINT_PRESET_ROWS.cargo?.step;
+    const step = LINT_PRESET_ROWS.cargo.steps[0];
     if (step === undefined) throw new Error("cargo has no lint preset");
     const dir = realpathSync(mkdtempSync(join(tmpdir(), "aletha-clippy-exit-")));
     temps.push(dir);
@@ -373,199 +626,5 @@ describe("the clippy preset in the ratchet", () => {
       "ratchet check --sarif .aletha/.cache/ratchet-clippy/clippy.sarif",
     );
     expect(existsSync(join(dir, "converted"))).toBe(true);
-  });
-});
-
-/**
- * The logs PHPMD 3.0.0 (PHP 8.5.13, Docker image `composer:2`) wrote with the preset's ruleset for
- * `probe.php` (`base.sarif`) and for `probe-grown.php` in its place (`grown.sarif`), as the step
- * runs them (`LINT_PRESET_ROWS.composer.step.run`, the reports in place of `{reports}`), in
- * `PHPMD_PROBE`, a Composer root with PHPMD in `vendor/`, a `phpmd.xml.dist` that raised
- * `ExcessiveParameterList` to 10 and `package.php` in each folder of `PHPMD_NESTED` and of
- * `build`, `dist`, `out`, `.aletha`, `node_modules/pkg` and `src/node_modules/pkg`; then laid out
- * by Prettier (the JSON is unchanged). PHPMD writes absolute `file:` URIs, each slash escaped as
- * `\/`, which the test moves.
- */
-const PHPMD = resolve(import.meta.dirname, "../../../../fixtures/sarif/phpmd");
-const PHPMD_PROBE = String.raw`file:\/\/\/tmp\/aletha-phpmd-probe\/`;
-/** Folders named like build output or Composer's `vendor/` below the root, which PHPMD lints. */
-const PHPMD_NESTED = ["src/build", "src/dist", "src/out", "src/vendor"];
-
-describe("the phpmd preset in the ratchet", () => {
-  it("judges the log phpmd writes for the preset: one count per rule, a suppressed finding red", () => {
-    expect(readFileSync(join(PHPMD, "phpmd.yml"), "utf8")).toBe(
-      LINT_PRESET_ROWS.composer?.config.text,
-    );
-    const dir = realpathSync(mkdtempSync(join(tmpdir(), "aletha-phpmd-preset-")));
-    temps.push(dir);
-    copyFileSync(join(PHPMD, "probe.php"), join(dir, "probe.php"));
-    for (const folder of PHPMD_NESTED) {
-      mkdirSync(join(dir, folder), { recursive: true });
-      copyFileSync(join(PHPMD, "package.php"), join(dir, folder, "package.php"));
-    }
-    for (const log of ["base.sarif", "grown.sarif"]) {
-      const text = readFileSync(join(PHPMD, log), "utf8");
-      expect(text).toContain(PHPMD_PROBE);
-      writeFileSync(join(dir, log), text.replaceAll(PHPMD_PROBE, `${pathToFileURL(dir).href}/`));
-    }
-    expect(ratchet(dir, "update", "--init", "--sarif", "base.sarif").code).toBe(0);
-    const parameters = { "PHPMD/CodeSizeRules/ExcessiveParameterList": 1 };
-    expect(JSON.parse(readFileSync(join(dir, BASELINE), "utf8"))).toHaveProperty("counts", {
-      // the four thresholds, each one over: ExcessiveParameterList under #[SuppressWarnings] and
-      // ExcessiveMethodLength under @SuppressWarnings(PHPMD), which --strict reports
-      "probe.php": {
-        "PHPMD/CodeSizeRules/CyclomaticComplexity": 1,
-        "PHPMD/CodeSizeRules/ExcessiveClassLength": 1,
-        "PHPMD/CodeSizeRules/ExcessiveMethodLength": 1,
-        ...parameters,
-      },
-      // build output and vendor/ are skipped at the root only
-      ...Object.fromEntries(PHPMD_NESTED.map((folder) => [`${folder}/package.php`, parameters])),
-    });
-    expect(ratchet(dir, "check", "--sarif", "base.sarif").code).toBe(0);
-    // probe-grown.php adds a function with five parameters under
-    // #[SuppressWarnings(ExcessiveParameterList::class)], which --strict reports.
-    const grown = ratchet(dir, "check", "--sarif", "grown.sarif");
-    expect(grown.code).toBe(1);
-    expect(grown.out).toContain(
-      "probe.php: PHPMD/CodeSizeRules/ExcessiveParameterList 2 > 1 allowed\n",
-    );
-    expect(grown.out).toContain(
-      "  probe.php:641 The function grown has 5 parameters. Consider reducing the number of parameters to 4 or less.\n",
-    );
-  });
-
-  it("keeps phpmd's exit when a file does not parse, with its error, and refuses a root PDepend skips", () => {
-    const step = LINT_PRESET_ROWS.composer?.step;
-    if (step === undefined) throw new Error("composer has no lint preset");
-    const base = realpathSync(mkdtempSync(join(tmpdir(), "aletha-phpmd-exit-")));
-    temps.push(base);
-    // a phpmd that writes a text report with a violation, a parse error and its trace, and an
-    // empty log, notes its working directory and exits with `$PHPMD_EXIT`
-    const fake = [
-      "#!/bin/sh",
-      'while [ "$#" -gt 0 ]; do case "$1" in --reportfile-text) text=$2;; --reportfile-sarif) sarif=$2;; esac; shift; done',
-      `printf '/r/a.php:3\\tExcessiveParameterList\\tThe function a has 5 parameters.\\n\\t-\\tUnexpected token: {, line: 2, col: 12, file: /r/bad.php.\\n#0 /r/vendor/trace.php(1)\\n' > "$text"`,
-      `printf '{"version":"2.1.0","runs":[]}' > "$sarif"`,
-      'pwd > "$sarif.cwd"',
-      'exit "$PHPMD_EXIT"',
-    ].join("\n");
-    const root = (folder: string) => {
-      const dir = join(base, folder);
-      mkdirSync(join(dir, "vendor/bin"), { recursive: true });
-      mkdirSync(join(dir, ".aletha/ratchet"), { recursive: true });
-      writeFileSync(join(dir, "vendor/bin/phpmd"), `${fake}\n`, { mode: 0o755 });
-      return dir;
-    };
-    // `echo` for the CLI: the row's `ratchet check` prints the globs it got
-    const { checkExec } = ratchetCommands({ cli: "echo", sarifSteps: [step] });
-    const row = (cwd: string, exit: number) =>
-      spawnSync("sh", ["-c", checkExec ?? ""], {
-        cwd,
-        encoding: "utf8",
-        env: { ...process.env, PHPMD_EXIT: String(exit) },
-      });
-    const dir = root("app");
-    const log = join(dir, ".aletha/.cache/ratchet-phpmd/phpmd.sarif");
-    const failed = row(dir, 3);
-    expect(failed.status).toBe(3);
-    expect(failed.stderr).toBe("\t-\tUnexpected token: {, line: 2, col: 12, file: /r/bad.php.\n");
-    expect(failed.stdout).not.toContain("ratchet check");
-    const passed = row(dir, 0);
-    expect(passed.status).toBe(0);
-    expect(passed.stdout).toContain(
-      "ratchet check --sarif .aletha/.cache/ratchet-phpmd/phpmd.sarif",
-    );
-    // run from the ruleset's folder, where no pdepend.yml of the root is read
-    expect(readFileSync(`${log}.cwd`, "utf8")).toBe(`${join(dir, ".aletha/ratchet")}\n`);
-    // below a folder whose name starts with CVS, PDepend would analyse no file
-    const skipped = root("CvsHome/app");
-    const refused = row(skipped, 0);
-    expect(refused.status).toBe(1);
-    expect(refused.stderr).toBe(
-      `phpmd would skip every file: a folder of ${skipped} starts with .git, .svn, CVS, .bzr, .hg or SCCS\n`,
-    );
-    expect(existsSync(join(skipped, ".aletha/.cache/ratchet-phpmd/phpmd.sarif"))).toBe(false);
-  });
-});
-
-/**
- * The logs Psalm 7.34.0 (PHP 8.5.13, Docker image `composer:2`, `GITHUB_ACTIONS=true`) wrote for
- * `probe.php` (`base.sarif`) and for `probe-grown.php` in its place (`grown.sarif`), as the step
- * runs it (`LINT_PRESET_ROWS.composer.also.step.run`, the log in place of `{reports}`), in a
- * Composer root with Psalm in `vendor/`, the fixture's `psalm.xml` and its `psalm-baseline.xml`,
- * which Psalm's `--set-baseline` wrote for `probe.php`; then laid out by Prettier (the JSON is
- * unchanged). Psalm writes URIs relative to the root.
- */
-const PSALM = resolve(import.meta.dirname, "../../../../fixtures/sarif/psalm");
-
-describe("the psalm step in the ratchet", () => {
-  it("judges the log psalm writes: one count per issue type despite the baseline file, one more type error red", () => {
-    const baselined = readFileSync(join(PSALM, "psalm-baseline.xml"), "utf8");
-    for (const issue of ["InvalidArgument", "InvalidReturnType", "UndefinedFunction"]) {
-      expect(baselined).toContain(`<${issue}>`);
-    }
-    const dir = realpathSync(mkdtempSync(join(tmpdir(), "aletha-psalm-step-")));
-    temps.push(dir);
-    for (const file of ["probe.php", "base.sarif", "grown.sarif"]) {
-      copyFileSync(join(PSALM, file), join(dir, file));
-    }
-    expect(ratchet(dir, "update", "--init", "--sarif", "base.sarif").code).toBe(0);
-    // --ignore-baseline: the errors psalm-baseline.xml lists are counted; the MissingReturnType
-    // the config makes an info is not (--report-show-info=false), nor the InvalidReturnStatement
-    // under @psalm-suppress, which Aletha's own rules count as a comment (php/no-comments)
-    expect(JSON.parse(readFileSync(join(dir, BASELINE), "utf8"))).toHaveProperty("counts", {
-      "probe.php": {
-        "Psalm/InvalidArgument": 1,
-        "Psalm/InvalidReturnType": 1,
-        "Psalm/UndefinedFunction": 1,
-      },
-    });
-    expect(ratchet(dir, "check", "--sarif", "base.sarif").code).toBe(0);
-    // probe-grown.php adds a function that passes false for a string
-    const grown = ratchet(dir, "check", "--sarif", "grown.sarif");
-    expect(grown.code).toBe(1);
-    expect(grown.out).toContain("probe.php: Psalm/InvalidArgument 2 > 1 allowed\n");
-    expect(grown.out).toContain(
-      "  probe.php:33:19 Argument 1 of length cannot be false, false value provided to parameter with type string\n",
-    );
-  });
-
-  it("passes psalm's exit 2 on to the ratchet, and keeps any other exit red", () => {
-    const step = LINT_PRESET_ROWS.composer?.also?.step;
-    if (step === undefined) throw new Error("composer has no psalm step");
-    const dir = realpathSync(mkdtempSync(join(tmpdir(), "aletha-psalm-exit-")));
-    temps.push(dir);
-    mkdirSync(join(dir, "vendor/bin"), { recursive: true });
-    // a psalm that writes an empty log where --report names and exits with `$PSALM_EXIT`
-    const fake = [
-      "#!/bin/sh",
-      'for arg in "$@"; do case "$arg" in --report=*) report=${arg#--report=};; esac; done',
-      `printf '{"version":"2.1.0","runs":[]}' > "$report"`,
-      'exit "$PSALM_EXIT"',
-    ].join("\n");
-    writeFileSync(join(dir, "vendor/bin/psalm"), `${fake}\n`, { mode: 0o755 });
-    // `echo` for the CLI: the row's `ratchet check` prints the globs it got
-    const { checkExec } = ratchetCommands({ cli: "echo", sarifSteps: [step] });
-    const row = (exit: number) =>
-      spawnSync("sh", ["-c", checkExec ?? ""], {
-        cwd: dir,
-        encoding: "utf8",
-        env: { ...process.env, PSALM_EXIT: String(exit) },
-      });
-    // 0: no error; 2: errors found, which the ratchet judges
-    for (const exit of [0, 2]) {
-      const passed = row(exit);
-      expect(passed.status).toBe(0);
-      expect(passed.stdout).toContain(
-        "ratchet check --sarif .aletha/.cache/ratchet-psalm/psalm.sarif",
-      );
-    }
-    // 1: a config Psalm cannot read, 255: a PHP fatal error
-    for (const exit of [1, 255]) {
-      const failed = row(exit);
-      expect(failed.status).toBe(1);
-      expect(failed.stdout).not.toContain("ratchet check");
-    }
   });
 });

@@ -1,0 +1,110 @@
+{
+  "version": "2.1.0",
+  "$schema": "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json",
+  "runs": [
+    {
+      "tool": {
+        "extensions": [
+          {
+            "version": "4.10.5",
+            "name": "edu.umd.cs.findbugs.plugins.core",
+            "shortDescription": { "text": "Core SpotBugs plugin" },
+            "informationUri": "https://github.com/spotbugs",
+            "organization": "SpotBugs project"
+          }
+        ],
+        "driver": {
+          "name": "SpotBugs",
+          "version": "4.10.5",
+          "language": "de",
+          "informationUri": "https://spotbugs.github.io/",
+          "rules": [
+            {
+              "id": "RV_RETURN_VALUE_IGNORED",
+              "shortDescription": { "text": "Method ignores return value." },
+              "fullDescription": {
+                "text": "The return value of this method should be checked. One common cause of this \nwarning is to invoke a method on an immutable object, thinking that it updates \nthe object. For example, in the following code fragment, \nString dateString \u003d getHeaderField(name);\ndateString.trim();\nthe programmer seems to be thinking that the trim() method will update the \nString referenced by dateString. But since Strings are immutable, the trim() \nfunction returns a new String value, which is being ignored here. The code \nshould be corrected to: \nString dateString \u003d getHeaderField(name);\ndateString \u003d dateString.trim();\nSee CWE-252: Unchecked Return Value."
+              },
+              "messageStrings": { "default": { "text": "Return value of {0} ignored in {1}." } },
+              "helpUri": "https://spotbugs.readthedocs.io/en/latest/bugDescriptions.html#RV_RETURN_VALUE_IGNORED",
+              "properties": { "tags": ["CORRECTNESS"] },
+              "relationships": [
+                {
+                  "target": {
+                    "id": "252",
+                    "guid": "9ef95946-9092-54e0-8e7c-4d72adab6874",
+                    "toolComponent": {
+                      "name": "CWE",
+                      "guid": "b8c54a32-de19-51d2-9a08-f0abfbaa7310"
+                    }
+                  },
+                  "kinds": ["superset"]
+                }
+              ]
+            }
+          ],
+          "supportedTaxonomies": [{ "name": "CWE", "guid": "b8c54a32-de19-51d2-9a08-f0abfbaa7310" }]
+        }
+      },
+      "invocations": [
+        { "exitCode": 1, "exitCodeDescription": "BUGS FOUND", "executionSuccessful": true }
+      ],
+      "results": [
+        {
+          "ruleId": "RV_RETURN_VALUE_IGNORED",
+          "ruleIndex": 0,
+          "message": {
+            "id": "default",
+            "text": "Method ignores return value",
+            "arguments": ["String.trim()", "example.Bugs.ignored(String)"]
+          },
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": { "uri": "example/Bugs.java", "uriBaseId": "-526853401" },
+                "region": { "startLine": 5 }
+              },
+              "logicalLocations": [
+                {
+                  "name": "String.trim()",
+                  "kind": "function",
+                  "fullyQualifiedName": "String.trim()"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "originalUriBaseIds": {
+        "-526853401": { "uri": "file:/private/tmp/aletha-1198/sb/lib/src/main/java/" }
+      },
+      "taxonomies": [
+        {
+          "name": "CWE",
+          "version": "4.10",
+          "minimumRequiredLocalizedDataSemanticVersion": "4.10",
+          "releaseDateUtc": "2023-01-31",
+          "guid": "b8c54a32-de19-51d2-9a08-f0abfbaa7310",
+          "informationUri": "https://cwe.mitre.org/data/published/cwe_v4.10.pdf/",
+          "downloadUri": "https://cwe.mitre.org/data/xml/cwec_v4.10.xml.zip",
+          "isComprehensive": true,
+          "organization": "MITRE",
+          "language": "en",
+          "shortDescription": { "text": "The MITRE Common Weakness Enumeration" },
+          "taxa": [
+            {
+              "id": "252",
+              "guid": "9ef95946-9092-54e0-8e7c-4d72adab6874",
+              "shortDescription": { "text": "Unchecked Return Value" },
+              "fullDescription": {
+                "text": "The product does not check the return value from a method or function, which can prevent it from detecting unexpected states and conditions."
+              },
+              "defaultConfiguration": { "level": "note" }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

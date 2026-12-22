@@ -25,10 +25,9 @@ const pins = [
   RATCHET_ESLINT_CONFIG_PATH,
   "package.json",
   ...Object.values(PACKAGE_MANAGERS).flatMap(({ lockfiles }) => lockfiles),
-  ...Object.values(LINT_PRESET_ROWS).flatMap(({ config, step, also }) => [
-    config.path,
-    ...step.admission,
-    ...(also?.step.admission ?? []),
+  ...Object.values(LINT_PRESET_ROWS).flatMap(({ configs, steps, also }) => [
+    ...configs.map(({ path }) => path),
+    ...[...steps, ...(also ? [also.step] : [])].flatMap(({ admission }) => admission),
   ]),
 ];
 const globs = pins.filter((path) => path.includes("*"));

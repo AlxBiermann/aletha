@@ -1,44 +1,17 @@
 /**
- * The lint preset of each build tool of `BUILD_TOOLS` (`init-detect.ts`) that has one: the SARIF
- * steps `aletha init` adds to the ratchet (`init-sarif-step.ts`) and the linter config it writes
- * under `.aletha/ratchet/`, holding the ratchet's thresholds (docs/architecture/ratchet.md). A tool
- * without a row gets no step. See docs/architecture/init-gate.md, "Lint presets of the build tools".
+ * The lint preset of each build tool of `BUILD_TOOLS` (`init-detect.ts`): the SARIF steps
+ * `aletha init` adds to the ratchet (`init-sarif-step.ts`) and the linter configs it writes under
+ * `.aletha/ratchet/`, holding the ratchet's thresholds (docs/architecture/ratchet.md). See
+ * docs/architecture/init-gate.md, "Lint presets of the build tools".
  */
 import type { BuildToolName } from "./init-detect.ts";
 import { RATCHET_IGNORED_FOLDERS } from "./init-gate.ts";
 import { REPORTS } from "./init-sarif-step.ts";
-import type { SarifStep } from "./init-sarif-step.ts";
+import { GRADLE } from "./lint-preset-gradle.ts";
+import { MAVEN } from "./lint-preset-maven.ts";
+import type { LintConfigFile, LintPreset, LintPresetRow, LintStep } from "./lint-preset.ts";
 
-/** A file `init` writes for a preset: its path below the root and its text. */
-export interface LintConfigFile {
-  readonly path: string;
-  readonly text: string;
-}
-
-/**
- * A preset's SARIF step, whose `install` says how the repository adds the linter at a pinned
- * version (the baseline next step and the ratchet row's `fix` name it; `init` installs nothing).
- */
-export type LintStep = SarifStep & { readonly install: string };
-
-/** Steps resolved by the build tool itself, like Maven plugins, need no `install`. */
-export interface LintPreset {
-  readonly steps: readonly SarifStep[];
-  readonly config: LintConfigFile;
-}
-
-/**
- * A row of `LINT_PRESET_ROWS`: a step and its config; the step's `run` when the root has `entry`
- * instead, as `BUILD_TOOL_ROWS` chooses a build tool's row (`Cargo.lock`: `--locked`); and `also`,
- * a further step the root gets when it has one of `entries`: the config of a linter the repository
- * configures itself, which `init` cannot write.
- */
-export interface LintPresetRow {
-  readonly step: SarifStep;
-  readonly config: LintConfigFile;
-  readonly instead?: readonly [entry: string, run: string];
-  readonly also?: { readonly entries: readonly string[]; readonly step: SarifStep };
-}
+export type * from "./lint-preset.ts";
 
 /** A TOML array of strings. */
 function tomlList(values: readonly string[]): string {
@@ -139,16 +112,14 @@ const RUFF_CONFIG: LintConfigFile = {
  */
 function ruff(command: string, admission: string, install: string): LintPresetRow {
   const options = `--config ${RUFF_CONFIG.path} --ignore-noqa --output-format sarif`;
-  return {
-    step: {
-      id: "ruff",
-      run: `${command} check ${options} --output-file ${REPORTS}ruff.sarif --exit-zero .`,
-      phase: "static",
-      admission: ["pyproject.toml", admission],
-      install,
-    },
-    config: RUFF_CONFIG,
+  const step: LintStep = {
+    id: "ruff",
+    run: `${command} check ${options} --output-file ${REPORTS}ruff.sarif --exit-zero .`,
+    phase: "static",
+    admission: ["pyproject.toml", admission],
+    install,
   };
+  return { steps: [step], configs: [RUFF_CONFIG] };
 }
 
 /**
@@ -251,20 +222,17 @@ export const GOLANGCI_LINT_INSTALL =
  * discover, so no config of the repository loads a plugin, and the phase is `static`;
  * `--issues-exit-code 0` passes findings on with exit 0.
  */
-const GOLANGCI_LINT: LintPresetRow = {
-  step: {
-    id: "golangci-lint",
-    run: golangciLintRun(
-      [
-        `--config ${GOLANGCI_CONFIG.path} --output.text.path stderr`,
-        `--output.sarif.path ${REPORTS}golangci-lint.sarif --issues-exit-code 0`,
-      ].join(" "),
-    ),
-    phase: "static",
-    admission: ["go.mod", "go.sum"],
-    install: GOLANGCI_LINT_INSTALL,
-  },
-  config: GOLANGCI_CONFIG,
+const GOLANGCI_LINT: LintStep = {
+  id: "golangci-lint",
+  run: golangciLintRun(
+    [
+      `--config ${GOLANGCI_CONFIG.path} --output.text.path stderr`,
+      `--output.sarif.path ${REPORTS}golangci-lint.sarif --issues-exit-code 0`,
+    ].join(" "),
+  ),
+  phase: "static",
+  admission: ["go.mod", "go.sum"],
+  install: GOLANGCI_LINT_INSTALL,
 };
 
 /**
@@ -320,17 +288,22 @@ function clippyRun(cargo: string): string {
  * repository pins. Admission: the toolchain files, every `Cargo.toml` (the `[lints]` table of the
  * root and of each workspace member turns lints on) and Cargo's config (its `rustflags`).
  */
-const CLIPPY: LintPresetRow = {
-  step: {
+function clippy(cargo: string): LintStep {
+  return {
     id: "clippy",
-    run: clippyRun("cargo clippy"),
+    run: clippyRun(cargo),
     phase: "exec",
     admission: ["**/Cargo.toml", ".cargo/config.toml", "rust-toolchain.toml", "rust-toolchain"],
     install:
       'a `rust-toolchain.toml` that pins the toolchain with clippy (`channel = "<version>"`, `components = ["clippy"]`) and `cargo install --locked clippy-sarif@<version>` on every machine and runner that runs the gate (no file of the repository pins clippy-sarif)',
-  },
-  config: CLIPPY_CONFIG,
-  instead: ["Cargo.lock", clippyRun("cargo clippy --locked")],
+  };
+}
+
+/** clippy, with the locked dependencies on a root with `Cargo.lock`. */
+const CLIPPY: LintPresetRow = {
+  steps: [clippy("cargo clippy")],
+  configs: [CLIPPY_CONFIG],
+  instead: ["Cargo.lock", [clippy("cargo clippy --locked")]],
 };
 
 /**
@@ -448,98 +421,12 @@ const PSALM_STEP: LintStep = {
 
 /** PHPMD with its ruleset, and Psalm on a root that configures it. */
 const PHPMD: LintPresetRow = {
-  step: PHPMD_STEP,
-  config: PHPMD_CONFIG,
+  steps: [PHPMD_STEP],
+  configs: [PHPMD_CONFIG],
   also: { entries: PSALM_CONFIGS, step: PSALM_STEP },
 };
 
-/** Checkstyle counts enclosing statements of the same kind: the fourth has three ancestors. */
-const CHECKSTYLE_CONFIG: LintConfigFile = {
-  path: ".aletha/ratchet/checkstyle.xml",
-  text: `<?xml version="1.0"?>
-<!DOCTYPE module PUBLIC "-//Checkstyle//DTD Checkstyle Configuration 1.3//EN"
-    "https://checkstyle.org/dtds/configuration_1_3.dtd">
-<module name="Checker">
-  <module name="FileLength">
-    <property name="max" value="400"/>
-  </module>
-  <module name="TreeWalker">
-    <module name="CyclomaticComplexity">
-      <property name="max" value="10"/>
-    </module>
-    <module name="NestedIfDepth">
-      <property name="max" value="2"/>
-    </module>
-    <module name="NestedForDepth">
-      <property name="max" value="2"/>
-    </module>
-    <module name="NestedTryDepth">
-      <property name="max" value="2"/>
-    </module>
-    <module name="ParameterNumber">
-      <property name="max" value="4"/>
-    </module>
-    <module name="MethodLength">
-      <property name="max" value="60"/>
-      <property name="countEmpty" value="false"/>
-    </module>
-  </module>
-</module>
-`,
-};
-
-/**
- * A POM can skip Checkstyle, redirect its output or change its rules despite -D. Read Maven's
- * own configuration events, not a second output plugin (its paths can be overridden too).
- * Each coordinate must occur twice, once per goal, with exactly one fresh report. Only stdout
- * from the plugin manager is inspected; never print or persist the configuration trace.
- */
-function checkstyleReports(): string {
-  return [
-    `set -- ${REPORTS}*.sarif && printf '%s\\n' "$trace" |`,
-    `awk -v root="$(pwd -P)/" -v count="$#" '`,
-    `$1 == "[DEBUG]" && $2 == "(f)" {`,
-    `if ($3 == "project" && $5 == "MavenProject:") { id=$6; gsub(/:/,"@",id); seen[id]++ }`,
-    `if ($3 == "configLocation") { configs++; sub(/^.*configLocation = /,"");`,
-    `if ($0 != root "${CHECKSTYLE_CONFIG.path}") bad="conflicting configLocation" }`,
-    `if ($3 == "includes") { patterns++; if ($5 != "**/*.java") bad="restricted includes" }`,
-    `if ($3 == "sourceDirectories" || $3 == "excludes" ||`,
-    `($3 == "excludeGeneratedSources" && $5 != "false")) bad="overridden source selection";`,
-    `if ($3 == "skipAddSource" || $3 == "skip" || $3 == "skipExec") {`,
-    `flags++; if ($5 != "false") bad="skipped goal" } }`,
-    `END { for (id in seen) { modules++; file="${REPORTS}checkstyle-" id ".sarif";`,
-    `if (seen[id] != 2 || (getline line < file) != 1) bad="missing report for " id; close(file) }`,
-    `if (!modules || modules != count || configs != modules || patterns != modules || flags != 3*modules || bad) {`,
-    `print "Checkstyle: incomplete reactor or POM override:", bad; exit 1 } }' >&2`,
-  ].join(" ");
-}
-
-/**
- * The plugin has no user property for `includeTestSourceDirectory`. Add each project's test
- * source directory to its source roots for this invocation only. Single quotes leave expansion
- * to Maven: one root config and one log per reactor coordinate, even with repeated artifact ids.
- */
-function checkstyleRun(maven: string): string {
-  const root = "${maven.multiModuleProjectDirectory}";
-  const moduleId = "${project.groupId}@${project.artifactId}@${project.version}";
-  return [
-    "cd -P . &&",
-    `trace=$(${maven} -B -q org.codehaus.mojo:build-helper-maven-plugin:3.9.0:add-source`,
-    "'-Dsources=${project.build.testSourceDirectory}'",
-    "-Dorg.slf4j.simpleLogger.log.org.apache.maven.plugin.internal.DefaultMavenPluginManager=debug",
-    "org.apache.maven.plugins:maven-checkstyle-plugin:3.6.0:check",
-    `'-Dcheckstyle.config.location=${root}/${CHECKSTYLE_CONFIG.path}'`,
-    "'-Dcheckstyle.includes=**/*.java'",
-    "-Dcheckstyle.output.format=sarif -Dcheckstyle.failOnViolation=false",
-    "-Dcheckstyle.consoleOutput=false -Dcheckstyle.console=false",
-    "-Dcheckstyle.includeResources=false -Dcheckstyle.includeTestResources=false",
-    `'-Dcheckstyle.output.file=${root}/${REPORTS}checkstyle-${moduleId}.sarif')`,
-    `|| { status=$?; printf '%s\\n' "$trace" | grep '^\\[ERROR\\]' >&2; exit "$status"; };`,
-    checkstyleReports(),
-  ].join(" ");
-}
-
-export const LINT_PRESET_ROWS: Readonly<Partial<Record<BuildToolName, LintPresetRow>>> = {
+export const LINT_PRESET_ROWS: Readonly<Record<BuildToolName, LintPresetRow>> = {
   uv: ruff("uv run --no-sync ruff", "uv.lock", "`uv add --dev ruff`"),
   poetry: ruff("poetry run ruff", "poetry.lock", "`poetry add --group dev ruff`"),
   pip: ruff(
@@ -547,34 +434,49 @@ export const LINT_PRESET_ROWS: Readonly<Partial<Record<BuildToolName, LintPreset
     "requirements.txt",
     "a pinned line `ruff==<version>` in requirements.txt, then `python -I -m pip install -r requirements.txt`",
   ),
-  go: GOLANGCI_LINT,
+  go: { steps: [GOLANGCI_LINT], configs: [GOLANGCI_CONFIG] },
   cargo: CLIPPY,
   composer: PHPMD,
-  maven: {
-    step: {
-      id: "checkstyle",
-      run: checkstyleRun("mvn"),
-      phase: "exec",
-      admission: [".aletha/gate.json", "pom.xml"],
-    },
-    instead: ["mvnw", checkstyleRun("./mvnw")],
-    config: CHECKSTYLE_CONFIG,
-  },
+  maven: MAVEN,
+  gradle: GRADLE,
 };
 
 /**
- * `row` at a root whose entries are `entries`: its step, with its `instead` run when the root has
- * that entry, then its `also` step when the root has one of that step's entries.
+ * `row` at a root whose entries are `entries`: its steps, or those of its `instead` when the root
+ * has that entry, then its `also` step when the root has one of that step's entries.
  */
 export function lintPresetAt(row: LintPresetRow, entries: readonly string[]): LintPreset {
-  const { step, config, instead, also } = row;
-  const chosen =
-    instead === undefined || !entries.includes(instead[0]) ? step : { ...step, run: instead[1] };
+  const { steps, configs, instead, also } = row;
+  const chosen = instead === undefined || !entries.includes(instead[0]) ? steps : instead[1];
   const configured = also?.entries.some((entry) => entries.includes(entry)) === true;
-  return { steps: also && configured ? [chosen, also.step] : [chosen], config };
+  return { steps: also && configured ? [...chosen, also.step] : chosen, configs };
 }
 
-/** The config path of every preset, each once: the files `init` records as rendered. */
+/**
+ * The presets of `tools` at a root whose entries are `entries`, in the order of `tools`. A step id
+ * two of them share (Maven's and Gradle's Checkstyle) stays with the first in table order, and a
+ * preset left without a step goes, configs included.
+ */
+export function lintPresetsAt(
+  tools: readonly BuildToolName[],
+  entries: readonly string[],
+): LintPreset[] {
+  const presets = Object.entries(LINT_PRESET_ROWS).flatMap(([tool, row]) => {
+    const at = tools.findIndex((name) => name === tool);
+    return at === -1 ? [] : [{ at, ...lintPresetAt(row, entries) }];
+  });
+  const taken = new Set<string>();
+  const kept = presets.flatMap(({ at, steps, configs }) => {
+    const own = steps.filter(({ id }) => !taken.has(id));
+    for (const { id } of own) taken.add(id);
+    return own.length === 0 ? [] : [{ at, preset: { steps: own, configs } }];
+  });
+  return kept.sort((a, b) => a.at - b.at).map(({ preset }) => preset);
+}
+
+/** The config paths of every preset, each once: the files `init` records as rendered. */
 export const LINT_CONFIG_PATHS: readonly string[] = [
-  ...new Set(Object.values(LINT_PRESET_ROWS).map(({ config }) => config.path)),
+  ...new Set(
+    Object.values(LINT_PRESET_ROWS).flatMap(({ configs }) => configs.map(({ path }) => path)),
+  ),
 ];

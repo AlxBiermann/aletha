@@ -4,13 +4,12 @@ import {
   GateWorkflowError,
   InitGateError,
   PolicyError,
-  LINT_PRESET_ROWS,
   RATCHET_ESLINT_CONFIG_PATH,
   configRowChecks,
   hasEditHook,
   initialGateConfig,
   initialPolicy,
-  lintPresetAt,
+  lintPresetsAt,
   onOneLine,
   planEditHook,
   planStopHook,
@@ -66,15 +65,12 @@ export function policyRendering({ repo }: InitInputs): Rendering {
 }
 
 /**
- * The lint presets (`LINT_PRESET_ROWS`) of the detected build tools whose lockfile has no rival,
- * in the detection's order, each chosen from the root's entries (`lintPresetAt`): a tool that gets
- * no gate row gets no linter either.
+ * The lint presets (`lintPresetsAt`) of the detected build tools whose lockfile has no rival, in
+ * the detection's order: a tool that gets no gate row gets no linter either.
  */
 export function lintPresets({ detection, rootEntries }: InitInputs): LintPreset[] {
-  return detection.buildTools.flatMap(({ value, rival }) => {
-    const row = rival ? undefined : LINT_PRESET_ROWS[value];
-    return row === undefined ? [] : [lintPresetAt(row, rootEntries)];
-  });
+  const tools = detection.buildTools.flatMap(({ value, rival }) => (rival ? [] : [value]));
+  return lintPresetsAt(tools, rootEntries);
 }
 
 /**
@@ -129,12 +125,13 @@ export function gateConfigRendering(inputs: InitInputs): Rendering {
 }
 
 /**
- * The ratchet's linter configs: the ESLint config on a root with `package.json`, then the config
+ * The ratchet's linter configs: the ESLint config on a root with `package.json`, then the configs
  * of each lint preset (`lintPresets`), each path once.
  */
 export function ratchetRendering(inputs: InitInputs): Rendering[] {
   const { javascript } = inputs;
-  const configs = new Map(lintPresets(inputs).map(({ config }) => [config.path, config.text]));
+  const files = lintPresets(inputs).flatMap(({ configs }) => configs);
+  const configs = new Map(files.map(({ path, text }) => [path, text]));
   const presets = [...configs].map(([path, text]) => ({ path, render: () => text }));
   if (javascript === null) return presets;
   const render = () =>

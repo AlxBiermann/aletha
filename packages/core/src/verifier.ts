@@ -2,10 +2,12 @@ import { z } from "zod";
 import type { RepoStack } from "./init-detect.ts";
 
 /**
- * The stacks a verifier may serve: each stack `aletha init detect` prints, except `node` and
- * `vite-react`, whose knowledge `references/web.md` already holds (#273).
+ * What a verifier may serve: each stack `aletha init detect` prints, except `node` and
+ * `vite-react`, whose knowledge `references/web.md` already holds (#273), and `spring` (#1148).
+ * Spring is no `RepoStack`: the detection sees Maven or Gradle, which are build tools of any Java
+ * repository, and the generator's interview finds the framework.
  */
-type VerifierId = Exclude<RepoStack, "node" | "vite-react">;
+type VerifierId = Exclude<RepoStack, "node" | "vite-react"> | "spring";
 
 /** Every verifier id once; the mapped type makes a stack added to `init-detect` a type error here. */
 const VERIFIER_IDS: { readonly [Id in VerifierId]: Id } = {
@@ -15,6 +17,7 @@ const VERIFIER_IDS: { readonly [Id in VerifierId]: Id } = {
   nuxt: "nuxt",
   vue: "vue",
   solid: "solid",
+  spring: "spring",
 };
 
 /** A framework verifier package's export (#273): `reference` is the generator's `references/<id>.md`. */
@@ -32,7 +35,7 @@ export interface VerifierReferenceFile {
 export type VerifierReferences =
   { ok: true; files: VerifierReferenceFile[] } | { ok: false; problems: string[] };
 
-/** A verifier's shape: a stack id and a reference that opens with its title and ends in one newline. */
+/** A verifier's shape: a verifier id and a reference that opens with its title and ends in one newline. */
 export const verifierSchema = z.strictObject({
   id: z.enum(VERIFIER_IDS),
   reference: z

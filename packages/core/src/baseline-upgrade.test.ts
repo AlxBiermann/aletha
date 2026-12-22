@@ -184,7 +184,10 @@ describe("upgrade snapshots", () => {
 
   it("includes preset configs, every manifest a preset's glob names, secondary tool inputs, root pins and full SHA-256 ids", () => {
     const paths = [
+      ".aletha/ratchet/checkstyle.init.gradle",
+      ".aletha/ratchet/checkstyle.xml",
       ".aletha/ratchet/ruff.toml",
+      ".aletha/ratchet/spotbugs.init.gradle",
       "Cargo.toml",
       "crates/a/Cargo.toml",
       "go.sum",

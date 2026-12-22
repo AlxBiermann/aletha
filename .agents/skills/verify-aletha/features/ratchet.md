@@ -232,8 +232,8 @@ status: verified
 
 - `ratchet plan-upgrade --base refs/remotes/origin/main --before <file> [--static <file>] [--exec <file>] --reason <text>`
   (#1057) prints one review proposal, **not an admission**. At the clean repo root the committed
-  candidate may only edit existing, owner-protected ratchet configs and pins without changing
-  modes. The base must already protect `.aletha/ratchet-upgrade.json` and have no proposal.
+  candidate may only edit existing, owner-protected ratchet configs and pins (every file and
+  admission path of a lint preset, the Gradle init scripts included) without changing modes. The base must already protect `.aletha/ratchet-upgrade.json` and have no proposal.
   Scratch inputs are schema-2 `ratchet update --init --baseline <unused path>` snapshots, never
   portable reports. Produce one with all old tools at the base, and one per candidate phase
   present (at least one). No `cleared`, duplicate options, shared phase rule ids, old slack or
