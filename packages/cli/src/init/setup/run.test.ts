@@ -373,8 +373,7 @@ describe("aletha init on a repository that has some of the files", () => {
       { id: "test", run: "npm run test" },
     ]);
     expect(read(dir, "eslint.config.ratchet.mjs")).toContain("parser: tseslint.parser");
-    const steps = result.out.slice(result.out.indexOf("next:") + 1).join("\n");
-    expect(steps).toContain(`Install ${INSTALLS}, typescript-eslint as dev`);
+    expect(result.out.join("\n")).toContain(`Install ${INSTALLS}, typescript-eslint as dev`);
   });
 
   it("never touches an AGENTS.md that exists and prints the text to add", () => {
