@@ -102,3 +102,5 @@ refusal, concurrent producers, the local folder) are in
   `input`, `output`).
 - The fixture repository has no `.gitignore`: without `.aletha/.cache/` in `.git/info/exclude`,
   `git status` lists the staged files.
+- #1231 added `namedSession`, with which `correct session` finds the one session a person names.
+  It opens no other session; what `usage record` reads and prints is unchanged.

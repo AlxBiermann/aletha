@@ -223,6 +223,49 @@
     build tools' lint presets, ruff on a uv, Poetry or pip root
     ([init-gate.md](init-gate.md#lint-presets-of-the-build-tools)).
 
+## Work packets
+
+`aletha ratchet packets [--format text|json|tasks] [--out <dir>] [--max-violations <n>]
+[--max-files <n>]` (G-3) cuts the baseline into packets an agent can finish in
+one change. It reads the baseline, the file names, git history and `.aletha/gate.json`, changes
+none of them and asks no model. `packages/core/src/ratchet-packets.ts` cuts,
+`ratchet-packet-text.ts` prints.
+
+- **A packet** is files of one folder, at most 10 violations and 5 files (`PACKET_LIMITS`; the two
+  `--max` options change them). A file with more violations than that is a packet of its own. Every
+  file of the baseline is in exactly one packet.
+- **The id** is `packet-` and 10 hex digits of the sha256 of the packet's file paths, so it stays
+  while its files do and names the same packet in every clone. A folder over a limit is halved by
+  the hash of each path, not by position. So a file that reaches zero changes the id of its own
+  packet only, with one exception: when the two halves of a folder then fit into one packet, they
+  become one. Both cannot hold at once with packets that are never needlessly small.
+- **Order.** Busiest first: by the most changes one of the packet's files had in the last 30 days
+  ([hotspots](metrics-hotspots.md)), then by violations, then by path. Without readable history a
+  note on stderr says so and the violations decide.
+- **`--format json`** prints one object `{ "schema": 1, "limits": { "maxViolations", "maxFiles" },
+"packets": [...] }`; each packet has
+  exactly these keys:
+
+  | Key          | Value                                                                                    |
+  | ------------ | ---------------------------------------------------------------------------------------- |
+  | `id`         | as above                                                                                 |
+  | `files`      | repo-relative paths, sorted                                                              |
+  | `violations` | their sum in the baseline                                                                |
+  | `rules`      | `{ "rule", "count", "fix" }` each, most first; `fix` is null for a rule of another tool  |
+  | `tests`      | the files' tests found by name (`<name>.test.*`, `<name>.spec.*`, `_test.go`, …), sorted |
+  | `changes`    | changes of its busiest file in the last 30 days; null when not measured                  |
+
+- **`--format tasks --out <dir>`** writes one `<id>.md` per packet, a task file `aletha task new`
+  accepts as Ready: the goal with each rule's fix and the command that lowers the baseline (taken
+  from the gate's `ratchet` row), and three proof criteria: the files' tests pass unedited (for a test the
+  packet itself holds: its cases stay the same and pass), the
+  baseline has no entry for the files, the gate is green. A file that is there with another text stops the run
+  before the first is written.
+- **Limits.** The fix texts are those of Aletha's own rules; for a rule of ESLint or another
+  linter the packet names the rule alone. A test is found by its name, not by what it imports: a
+  packet without one asks for the tests to be found or written first. Paths with a character the
+  Scope grammar refuses (a blank, a bracket) stand there with `?` in its place.
+
 ## Owner-approved upgrades in a tracked repository
 
 **Why the ordinary upgrade is red.** The generated consumer gate (#784/#785) admits new

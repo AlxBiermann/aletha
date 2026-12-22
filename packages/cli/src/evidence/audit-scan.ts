@@ -59,10 +59,34 @@ export function findSecretsInBytes(bytes: Uint8Array): SecretFinding[] {
   return findings.sort((a, b) => a.line - b.line);
 }
 
+/** What stands for a replaced secret. */
+export const REDACTED = "[redacted]";
+
+/** A private key from its first line through its last, or through the end of a text that stops before. */
+const KEY_BLOCK =
+  /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----[^]*?(?:-----END [A-Z0-9 ]+-----|$)/g;
+
+/**
+ * `text` with every secret-shaped match (`SECRET_FAMILIES`) replaced, a private key as a whole, and
+ * how many were. No proof that the rest holds no secret.
+ */
+export function replaceSecrets(text: string): { readonly text: string; readonly count: number } {
+  let count = 0;
+  const mark = () => {
+    count += 1;
+    return REDACTED;
+  };
+  const kept = SECRET_FAMILIES.reduce(
+    (rest, { regex }) => rest.replace(regex, mark),
+    text.replace(KEY_BLOCK, mark),
+  );
+  return { text: kept, count };
+}
+
 /** The longest pattern the matcher evaluates, in UTF-16 units. */
 const PATTERN_CHARS = 1_024;
 /** The longest text the matcher searches, in UTF-16 units. */
-const TEXT_CHARS = 1_048_576;
+export const MATCH_CHARS = 1_048_576;
 /** Milliseconds one search may take before the matcher gives up. */
 const MATCH_MS = 100;
 
@@ -86,16 +110,46 @@ const SEARCH = new Script(
   "(() => { const m = new RegExp(pattern, 'm').exec(text); return m === null ? null : [m.index, m[0].length]; })()",
 );
 
+const REPLACE = new Script(
+  "(() => { let count = 0; const kept = text.replace(new RegExp(pattern, 'gm'), (match) => match === '' ? '' : (count++, mark)); return [kept, count]; })()",
+);
+
+/** The error of a script stopped at its time limit, which comes from the context's own realm. */
+const timedOut = (error: unknown): boolean =>
+  (error as { code?: unknown } | null)?.code === "ERR_SCRIPT_EXECUTION_TIMEOUT";
+
+/**
+ * `text` with every match of `pattern` (flag `m`) replaced by `REDACTED`, under the limits of
+ * `boundedMatcher`: in a V8 context of its own that holds only the strings, stopped after
+ * `MATCH_MS`. Null for an unsafe pattern, a text over `MATCH_CHARS`, or a replacement not done in time.
+ */
+export function boundedReplace(
+  pattern: string,
+  text: string,
+): { readonly text: string; readonly count: number } | null {
+  if (unsafePattern(pattern) || text.length > MATCH_CHARS) return null;
+  const context = createContext(
+    Object.assign(Object.create(null) as object, { pattern, text, mark: REDACTED }),
+  );
+  try {
+    const [kept, count] = REPLACE.runInContext(context, { timeout: MATCH_MS }) as [string, number];
+    return { text: kept, count };
+  } catch (error) {
+    if (timedOut(error)) return null;
+    throw error;
+  }
+}
+
 /**
  * A `BoundedMatcher`: the first match of `pattern` (flag `m`, as `runFailure`) in `text`, run in a
  * V8 context of its own that holds only the two strings, and stopped after `MATCH_MS`.
- * `"refused"` for an unsafe pattern (`unsafePattern`), a text longer than `TEXT_CHARS`, or a
+ * `"refused"` for an unsafe pattern (`unsafePattern`), a text longer than `MATCH_CHARS`, or a
  * search that did not finish in time.
  */
 export function boundedMatcher(): BoundedMatcher {
   const context = createContext(Object.create(null) as object);
   return (pattern, text): BoundedMatch => {
-    if (unsafePattern(pattern) || text.length > TEXT_CHARS) return "refused";
+    if (unsafePattern(pattern) || text.length > MATCH_CHARS) return "refused";
     Object.assign(context, { pattern, text });
     try {
       const found: unknown = SEARCH.runInContext(context, { timeout: MATCH_MS });
@@ -103,10 +157,7 @@ export function boundedMatcher(): BoundedMatcher {
       const [index, length] = found as [number, number];
       return { index, length };
     } catch (error) {
-      // The timeout error comes from the context's realm: no `instanceof Error` there.
-      if ((error as { code?: unknown } | null)?.code === "ERR_SCRIPT_EXECUTION_TIMEOUT") {
-        return "refused";
-      }
+      if (timedOut(error)) return "refused";
       throw error;
     } finally {
       Object.assign(context, { pattern: "", text: "" });

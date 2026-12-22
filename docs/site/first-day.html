@@ -111,9 +111,10 @@
             no <code>build tools</code> line, shows Angular, Nuxt, Vue and Solid as
             <code>node</code>, refuses a root without <code>package.json</code>, writes neither the
             <code>correct</code> skill, the pull-request template,
-            <code>.aletha/installed.json</code> nor the <code>evidence</code> check, does not name
-            <code>aletha</code> among the packages of step 1, and has no
-            <code>aletha metrics workflow</code>, <code>--local</code> or <code>--base</code>.
+            <code>.aletha/installed.json</code> nor the checks <code>rule-table</code> and
+            <code>evidence</code>, does not name <code>aletha</code> among the packages of step 1,
+            and has no <code>aletha metrics workflow</code>, <code>--local</code> or
+            <code>--base</code>.
           </p>
         </header>
 
@@ -488,6 +489,13 @@
                   <td data-label="Check"><code>corrections</code></td>
                   <td data-label="What it runs">Built-in check</td>
                   <td data-label="Why it is there">The correction queue stays readable</td>
+                </tr>
+                <tr>
+                  <td data-label="Check"><code>rule-table</code></td>
+                  <td data-label="What it runs">Built-in check</td>
+                  <td data-label="Why it is there">
+                    Each rule in <code>AGENTS.md</code> from a correction names what enforces it
+                  </td>
                 </tr>
                 <tr>
                   <td data-label="Check"><code>feature-map</code></td>

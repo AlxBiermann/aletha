@@ -1,0 +1,137 @@
+{
+  "schema": 1,
+  "issue": 1231,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The Electron boundaries reach a consumer: a config that loads alone, the gate row, and red on a crossing",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/gate/boundaries.test.ts packages/cli/src/init/electron-boundaries.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1231/P1.txt",
+      "sourceHash": "cf012a4aa8152abe4856e155f8fa3291eeb7eae0d1332072f6d76d44ff7e19ee",
+      "changeHash": "17167054a7b5d2877d561fd69ea81476643935e28d1cee88badd9aafa45e8944"
+    },
+    {
+      "id": "P2",
+      "claim": "Packets cover the baseline once within both limits, keep their ids, and each written task passes the task lint",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/ratchet-packets.test.ts packages/cli/src/ratchet/packets.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1231/P2.txt",
+      "sourceHash": "cf012a4aa8152abe4856e155f8fa3291eeb7eae0d1332072f6d76d44ff7e19ee",
+      "changeHash": "17167054a7b5d2877d561fd69ea81476643935e28d1cee88badd9aafa45e8944"
+    },
+    {
+      "id": "P3",
+      "claim": "The enforcement table keeps a person's rows, marks and queues a rule without an enforcer, and refuses broken markers",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/rule-table.test.ts packages/cli/src/correct/table.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1231/P3.txt",
+      "sourceHash": "cf012a4aa8152abe4856e155f8fa3291eeb7eae0d1332072f6d76d44ff7e19ee",
+      "changeHash": "17167054a7b5d2877d561fd69ea81476643935e28d1cee88badd9aafa45e8944"
+    },
+    {
+      "id": "P4",
+      "claim": "A new repository's gate is green on the table init wrote and red once a rule loses its enforcer",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/rule-table.test.ts packages/cli/src/gate/run-rule-table.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1231/P4.txt",
+      "sourceHash": "cf012a4aa8152abe4856e155f8fa3291eeb7eae0d1332072f6d76d44ff7e19ee",
+      "changeHash": "17167054a7b5d2877d561fd69ea81476643935e28d1cee88badd9aafa45e8944"
+    },
+    {
+      "id": "P5",
+      "claim": "A Claude Code and an omp session give the typed turns, cut, redacted and written only with consent",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/session-turns.test.ts packages/cli/src/correct/session.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1231/P5.txt",
+      "sourceHash": "cf012a4aa8152abe4856e155f8fa3291eeb7eae0d1332072f6d76d44ff7e19ee",
+      "changeHash": "17167054a7b5d2877d561fd69ea81476643935e28d1cee88badd9aafa45e8944"
+    },
+    {
+      "id": "P6",
+      "claim": "A Codex session gives the typed turns without added context, and Cursor is refused with the reason",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/session-turns-codex.test.ts packages/cli/src/correct/session.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1231/P6.txt",
+      "sourceHash": "cf012a4aa8152abe4856e155f8fa3291eeb7eae0d1332072f6d76d44ff7e19ee",
+      "changeHash": "17167054a7b5d2877d561fd69ea81476643935e28d1cee88badd9aafa45e8944"
+    },
+    {
+      "id": "P7",
+      "claim": "The preset drive uses the rendered file",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs depcruise-electron-preset",
+      "expectExit": 0,
+      "expectOutput": "drive depcruise-electron-preset: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1231/P7.txt",
+      "sourceHash": "cf012a4aa8152abe4856e155f8fa3291eeb7eae0d1332072f6d76d44ff7e19ee",
+      "changeHash": "17167054a7b5d2877d561fd69ea81476643935e28d1cee88badd9aafa45e8944"
+    },
+    {
+      "id": "P8",
+      "claim": "The init drive covers the table and the Electron row, the other stacks as before",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs init",
+      "expectExit": 0,
+      "expectOutput": "drive init: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1231/P8.txt",
+      "sourceHash": "cf012a4aa8152abe4856e155f8fa3291eeb7eae0d1332072f6d76d44ff7e19ee",
+      "changeHash": "17167054a7b5d2877d561fd69ea81476643935e28d1cee88badd9aafa45e8944"
+    },
+    {
+      "id": "P9",
+      "claim": "ratchet packets is driven",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs ratchet-packets",
+      "expectExit": 0,
+      "expectOutput": "drive ratchet-packets: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1231/P9.txt",
+      "sourceHash": "cf012a4aa8152abe4856e155f8fa3291eeb7eae0d1332072f6d76d44ff7e19ee",
+      "changeHash": "17167054a7b5d2877d561fd69ea81476643935e28d1cee88badd9aafa45e8944"
+    },
+    {
+      "id": "P10",
+      "claim": "correct table is driven",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs correct-table",
+      "expectExit": 0,
+      "expectOutput": "drive correct-table: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1231/P10.txt",
+      "sourceHash": "cf012a4aa8152abe4856e155f8fa3291eeb7eae0d1332072f6d76d44ff7e19ee",
+      "changeHash": "17167054a7b5d2877d561fd69ea81476643935e28d1cee88badd9aafa45e8944"
+    },
+    {
+      "id": "P11",
+      "claim": "correct session is driven for Claude Code, omp and Codex and its result accepted by the session parser",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs correct-session",
+      "expectExit": 0,
+      "expectOutput": "drive correct-session: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1231/P11.txt",
+      "sourceHash": "cf012a4aa8152abe4856e155f8fa3291eeb7eae0d1332072f6d76d44ff7e19ee",
+      "changeHash": "17167054a7b5d2877d561fd69ea81476643935e28d1cee88badd9aafa45e8944"
+    },
+    {
+      "id": "P12",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1231/P12.txt",
+      "sourceHash": "cf012a4aa8152abe4856e155f8fa3291eeb7eae0d1332072f6d76d44ff7e19ee",
+      "changeHash": "17167054a7b5d2877d561fd69ea81476643935e28d1cee88badd9aafa45e8944"
+    }
+  ]
+}

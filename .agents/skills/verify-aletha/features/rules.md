@@ -157,3 +157,5 @@ its stderr, and no `--out` file.
 - Go: the plain pattern `time.Sleep($$$)` matches nothing in ast-grep 0.51.3 (a Go snippet parses
   as no call without a function around it), so the Go rules match node kinds (`call_expression`,
   `selector_expression`) instead of code patterns.
+- The fix of each rule here is also in the work packets of `ratchet packets`: `ownRuleFixes`
+  (`packages/cli/src/rules/fixes.ts`) reads it from the rule files (#1231).

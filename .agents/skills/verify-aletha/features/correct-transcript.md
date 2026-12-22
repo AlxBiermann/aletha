@@ -7,7 +7,7 @@ covers:
   - "packages/cli/src/testing/transcript-fixture.ts"
   - "packages/core/src/correction-transcript*"
   - "fixtures/corrections/transcript/**"
-last_verified: 2026-12-21
+last_verified: 2026-12-22
 status: verified
 ---
 
@@ -91,3 +91,5 @@ with `fixtures/corrections/transcript/session.json` as the private session. The 
 - A failed screening is asked again by the next run; it leaves no line and no record.
 - `transcript:` sources are their own occurrence (`occurrenceOf`): two corrected turns of one
   session count twice in `correct report`.
+- `aletha correct session` (map `correct-session.md`) writes a session of Claude Code, omp or
+  Codex in the form this command reads; #1231 changed nothing here but what `core` exports.

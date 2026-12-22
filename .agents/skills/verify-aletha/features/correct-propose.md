@@ -228,3 +228,6 @@ exactly `missing-evidence 2` and the triage line.
 - #1196 added the `correct transcript` subcommand and the screening help of `collect` to
   `packages/cli/src/correct/index.ts`; `propose` is unchanged and the `correct-propose` drive ran
   again unchanged.
+- #1231: when the repository's `AGENTS.md` holds the enforcement table, the lines after a valid
+  proposal name `aletha correct table --write`, which gives the class its row (map
+  `correct-table.md`). `correct report` counts the class `rule-without-enforcer` by open entries.

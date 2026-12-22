@@ -73,21 +73,22 @@ There is no `--dry-run`: the report is the plan. Each planned path appears exact
 
 ### The paths, in the order of the report
 
-| Path                                                           | Content                                                                                         | When something is there                                                                                                                 |
-| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `.agents/skills/correct`                                       | the correction skill, copied by `installSkill` (#1205)                                          | a folder is kept; a file or a link is refused                                                                                           |
-| `.agents/skills/create-verification-skill`                     | the generator skill, copied by `installSkill` (#371)                                            | a folder is kept; a file or a link is refused                                                                                           |
-| `.claude/skills` (only with `claude`)                          | a symlink to `../.agents/skills`                                                                | that link is kept; a folder of the repository's own is kept and becomes a next step; a link to anywhere else and a file are refused     |
-| each harness's stop-hook file                                  | `planStopHook` with the file's present text                                                     | merged: `updated` when the text changes, `kept` when not; a file `planStopHook` cannot merge is refused with its line                   |
-| `.aletha/policy.json`                                          | `initialPolicy({ repo })`, two-space JSON                                                       | kept when `parsePolicy` accepts it; refused, one line per key, when it is not JSON or the reader refuses it                             |
-| `.aletha/gate.json`                                            | `initialGateConfig`, two-space JSON                                                             | kept when `parseGateConfig` accepts it; refused otherwise                                                                               |
-| `.aletha/corrections.jsonl`                                    | empty                                                                                           | kept                                                                                                                                    |
-| `eslint.config.ratchet.mjs` (only with `package.json`)         | `ratchetEslintConfig` with the plugin `eslint-plugin-aletha`                                    | kept: [init-gate.md](init-gate.md) tells an adopter to edit it by hand                                                                  |
-| `.github/workflows/aletha.yml` (only with CI `github-actions`) | `renderGateWorkflow({ cli, install, browsers, buildTools, rootEntries })`                       | kept                                                                                                                                    |
-| `.github/pull_request_template.md` (not with CI `gitlab-ci`)   | `renderPullRequestTemplate({ cli })`: goal, proof, protected paths, where to look first (#1203) | kept, and so is a template at any other place GitHub reads (the root, `docs/`, a `PULL_REQUEST_TEMPLATE/` folder); then none is created |
-| `AGENTS.md`                                                    | at most 40 lines, built in `setup/agents-text.ts`                                               | never touched, a link too; unless the file already names `<cli> gate run`, the text to add is printed as a next step                    |
-| `.gitignore`                                                   | the line `.aletha/.cache/`                                                                      | `updated` with the line appended, or `kept` when a line already ignores the cache folder                                                |
-| `.aletha/installed.json`                                       | `renderInstalled`: what this run created from a template (#743)                                 | `updated` when the run adds an entry or a harness, `kept` when not; refused when it is not JSON or `readInstalled` refuses it           |
+| Path                                                                                   | Content                                                                                                                                                                                    | When something is there                                                                                                                 |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `.agents/skills/correct`                                                               | the correction skill, copied by `installSkill` (#1205)                                                                                                                                     | a folder is kept; a file or a link is refused                                                                                           |
+| `.agents/skills/create-verification-skill`                                             | the generator skill, copied by `installSkill` (#371)                                                                                                                                       | a folder is kept; a file or a link is refused                                                                                           |
+| `.claude/skills` (only with `claude`)                                                  | a symlink to `../.agents/skills`                                                                                                                                                           | that link is kept; a folder of the repository's own is kept and becomes a next step; a link to anywhere else and a file are refused     |
+| each harness's stop-hook file                                                          | `planStopHook` with the file's present text                                                                                                                                                | merged: `updated` when the text changes, `kept` when not; a file `planStopHook` cannot merge is refused with its line                   |
+| `.aletha/policy.json`                                                                  | `initialPolicy({ repo })`, two-space JSON                                                                                                                                                  | kept when `parsePolicy` accepts it; refused, one line per key, when it is not JSON or the reader refuses it                             |
+| `.aletha/gate.json`                                                                    | `initialGateConfig`, two-space JSON                                                                                                                                                        | kept when `parseGateConfig` accepts it; refused otherwise                                                                               |
+| `.aletha/corrections.jsonl`                                                            | empty                                                                                                                                                                                      | kept                                                                                                                                    |
+| `eslint.config.ratchet.mjs` (only with `package.json`)                                 | `ratchetEslintConfig` with the plugin `eslint-plugin-aletha`                                                                                                                               | kept: [init-gate.md](init-gate.md) tells an adopter to edit it by hand                                                                  |
+| `.aletha/ratchet/dependency-cruiser.cjs` (only for an Electron layout `init` can tell) | `electronBoundariesConfig`: the process boundaries ([init-gate.md](init-gate.md#electrons-process-boundaries))                                                                             | kept                                                                                                                                    |
+| `.github/workflows/aletha.yml` (only with CI `github-actions`)                         | `renderGateWorkflow({ cli, install, browsers, buildTools, rootEntries })`                                                                                                                  | kept                                                                                                                                    |
+| `.github/pull_request_template.md` (not with CI `gitlab-ci`)                           | `renderPullRequestTemplate({ cli })`: goal, proof, protected paths, where to look first (#1203)                                                                                            | kept, and so is a template at any other place GitHub reads (the root, `docs/`, a `PULL_REQUEST_TEMPLATE/` folder); then none is created |
+| `AGENTS.md`                                                                            | at most 60 lines, built in `setup/agents-text.ts`: the gate, the enforcement table with the rows that are there ([correction-loop.md](correction-loop.md)), and how to work with the rules | never touched, a link too; unless the file already names `<cli> gate run`, the text to add is printed as a next step                    |
+| `.gitignore`                                                                           | the line `.aletha/.cache/`                                                                                                                                                                 | `updated` with the line appended, or `kept` when a line already ignores the cache folder                                                |
+| `.aletha/installed.json`                                                               | `renderInstalled`: what this run created from a template (#743)                                                                                                                            | `updated` when the run adds an entry or a harness, `kept` when not; refused when it is not JSON or `readInstalled` refuses it           |
 
 A valid existing file is kept so that a second run changes nothing and a later run
 (`init --harness cursor`) works on a repository whose owner has edited the policy since. A file the
@@ -105,8 +106,8 @@ the recorded one. Its `files` keep every earlier entry and add `{written: h, ren
 templated kind the run creates: each file of the generator skill
 (`.agents/skills/create-verification-skill/<file>`, read through `skillTemplate`, the files
 `installSkill` writes) and of the skill `correct`, `.aletha/policy.json`, `.aletha/gate.json`,
-`eslint.config.ratchet.mjs`, `.github/workflows/aletha.yml`,
-`.github/pull_request_template.md` and `AGENTS.md`. A kept file gets no
+`eslint.config.ratchet.mjs`, `.aletha/ratchet/dependency-cruiser.cjs`,
+`.github/workflows/aletha.yml`, `.github/pull_request_template.md` and `AGENTS.md`. A kept file gets no
 entry, so a repository set up before #743 gets a manifest with its inputs and no file entries on
 its next run. Not recorded: the hook files (every run merges them again), `.claude/skills`,
 `.aletha/corrections.jsonl` and `.gitignore` (no template). The text carries no time stamp, so a
@@ -186,8 +187,10 @@ After `init: <a> created, <b> updated, <c> kept` comes `next:` and numbered step
 (`setup/steps.ts`), each with its real command, left out when it no longer applies:
 
 1. Without `.aletha/baseline.json`, on a root with `package.json`: install `eslint`,
-   `eslint-plugin-aletha` (and `typescript-eslint` for TypeScript), before them `aletha` itself when the
-   CLI runs as `<exec> aletha` and the manifest does not name it (#1273), then `ratchetCommands(…).init`.
+   `eslint-plugin-aletha` (and `typescript-eslint` for TypeScript, `dependency-cruiser` for an
+   Electron app), before them `aletha` itself when the CLI runs as `<exec> aletha` and the manifest
+   does not name it (#1273), then `ratchetCommands(…).init`. An Electron app whose layout `init`
+   cannot tell: the `gate boundaries` command and the row to add.
 2. Run the `create-verification-skill` skill in the harness, then
    `<cli> verify lint .agents/skills/verify-<app> --require-verified`; with a `verify-*` folder
    there, only the lint with its name.
@@ -202,7 +205,8 @@ After `init: <a> created, <b> updated, <c> kept` comes `next:` and numbered step
    which `init` does not write.
 5. A kept `AGENTS.md` that does not name the gate: the text to add. A kept `.claude/skills`
    folder: the `ln -s` of each installed skill into it. A gate config without a check in one of the
-   three groups: the row to add, one step per group ([init-gate.md](init-gate.md)). A pull-request
+   three groups: the row to add, one step per group ([init-gate.md](init-gate.md)). An `AGENTS.md`
+   with the enforcement table and no check that keeps it: the row `rule-table`. A pull-request
    template of the repository's own that does not name `evidence summary`: the lines to add.
 6. When something was written: `git add <the written paths> && git commit`.
 7. `<cli> gate run`, saying which rows stay red until the steps above are done: `ratchet`,
@@ -378,7 +382,10 @@ file of it is `deleted locally`, one its template got since too.
 
 Two kinds of lines name what `update` leaves open. `missing: .aletha/gate.json: no check is in the
 group <group>, …` for each published group a kept gate config has no check in, with the row to add;
-`--check` counts the config as behind until there is none, whatever the manifest records.
+`--check` counts the config as behind until there is none, whatever the manifest records. The same
+line names the row `rule-table` when `AGENTS.md` holds the enforcement table and no check keeps it.
+The text of `AGENTS.md` names only rows the kept config has, so a row added there by hand changes
+that text: one more `update` records it.
 `unrecorded: …` when there is no manifest (0.1.0 wrote none): the changed files it keeps, and how to
 take today's text for them. A kept gate config that `init` would refuse refuses the run. Both live in
 `open-steps.ts`; `published-conclusions.test.ts` runs them on the files the published 0.1.0 wrote

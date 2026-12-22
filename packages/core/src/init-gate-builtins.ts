@@ -16,8 +16,21 @@ export interface InitialGateCheck {
 const NO_VERIFY_SKILL =
   "a repository without a verify-<app> skill has no feature map yet: run the `create-verification-skill` skill in your harness";
 
-/** The built-in rows, each with a `fix` an adopting repository can follow where the default cannot. */
-export function builtinChecks(cli: string): InitialGateCheck[] {
+/** The row that keeps the enforcement table of an `AGENTS.md` that has the block. */
+export function ruleTableRow(cli: string): InitialGateCheck {
+  return {
+    id: "rule-table",
+    use: "aletha/rule-table",
+    group: "guardrails",
+    fix: `run \`${cli} correct table --write\` and commit AGENTS.md and ${CORRECTIONS_PATH}; a rule it marks **none** needs a check that enforces it, or has to go`,
+  };
+}
+
+/**
+ * The built-in rows, each with a `fix` an adopting repository can follow where the default cannot;
+ * `ruleTable`: the repository's `AGENTS.md` holds the enforcement table.
+ */
+export function builtinChecks(cli: string, ruleTable: boolean): InitialGateCheck[] {
   return [
     { id: "skills", use: "aletha/skills", group: "guardrails" },
     {
@@ -26,6 +39,7 @@ export function builtinChecks(cli: string): InitialGateCheck[] {
       group: "guardrails",
       fix: `${CORRECTIONS_PATH} is missing: create it empty; a line that is refused: each line is one JSON object, written with \`${cli} correct add --class <class> --source <url> --note <sentence>\`, not by hand`,
     },
+    ...(ruleTable ? [ruleTableRow(cli)] : []),
     {
       id: "feature-map",
       use: "aletha/map-lint",

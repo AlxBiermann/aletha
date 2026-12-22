@@ -1,7 +1,7 @@
 import { GATE_CONFIG_PATH } from "@aletha/core";
 import type { FileStateName } from "@aletha/core";
 import type { InitOptions } from "../setup/inputs.ts";
-import { missingGroupLines, unrecordedLines } from "./open-steps.ts";
+import { missingGroupLines, missingTableRowLines, unrecordedLines } from "./open-steps.ts";
 import { planUpdate } from "./plan.ts";
 import type { UpdatePlan, UpdateResult } from "./plan.ts";
 import { writeUpdate } from "./write.ts";
@@ -39,6 +39,7 @@ function report(plan: UpdatePlan): UpdateResult {
       ...verifyLines,
       ...unrecordedLines(plan),
       ...missing,
+      ...missingTableRowLines(plan),
       `update: ${counts.join(", ")}`,
       last,
     ],

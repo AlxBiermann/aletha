@@ -39,6 +39,7 @@ import { lookupPath } from "./propose-paths.ts";
 import {
   CorrectFailure,
   TRIAGE_GUIDE,
+  localToday,
   publishQueue,
   queueAt,
   readQueue,
@@ -93,14 +94,6 @@ function append(queue: Queue, existing: string, entries: readonly Correction[]):
       `correct: cannot write ${queue.shown}: ${error instanceof Error ? error.message : String(error)}`,
     ]);
   }
-}
-
-/** Today's date in the local time zone, `YYYY-MM-DD`. */
-function localToday(): string {
-  const now = new Date();
-  return [now.getFullYear(), now.getMonth() + 1, now.getDate()]
-    .map((part, i) => String(part).padStart(i === 0 ? 4 : 2, "0"))
-    .join("-");
 }
 
 export interface AddOptions {

@@ -1,7 +1,8 @@
 import { mkdirSync, readFileSync, statSync } from "node:fs";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 import {
   CorrectionProposalError,
+  hasRuleTable,
   occurrencesText,
   parseCorrectionProposal,
   proposalQueueVerdict,
@@ -9,7 +10,7 @@ import {
 import type { Correction, CorrectionProposal } from "@aletha/core";
 import { committableFiles } from "./propose-copy.ts";
 import { FORMAT_HINT, errorText, git } from "./propose-git.ts";
-import { bundleFileProblems, checkFileProblems } from "./propose-paths.ts";
+import { bundleFileProblems, checkFileProblems, lookupPath } from "./propose-paths.ts";
 import { proveCheck } from "./propose-prove.ts";
 import type { Proof } from "./propose-prove.ts";
 import { citePullRequest } from "./propose-pull.ts";
@@ -102,6 +103,15 @@ function parseTimeout(text: string | undefined): number {
   ]);
 }
 
+const TABLE_NEXT =
+  "next: once the check is in and the class's entries name it as their rule, `aletha correct table --write` gives the class its row in the enforcement table of AGENTS.md";
+
+/** Whether the `AGENTS.md` at `root` has the block `correct table` keeps. */
+function holdsTable(root: string): boolean {
+  const path = join(root, "AGENTS.md");
+  return lookupPath(path, statSync)?.isFile() === true && hasRuleTable(readFileSync(path, "utf8"));
+}
+
 /** The `--transcripts` directory, made if missing; null without the option. */
 function transcriptsDir(dir: string | undefined): string | null {
   if (dir === undefined) return null;
@@ -188,6 +198,7 @@ async function citeAndProve(validated: Validated, cites: string): Promise<void> 
       return;
     }
     await proveCheck({ ...validated, committable, gitDir: citation.gitDir }, guard);
+    if (holdsTable(root)) console.log(TABLE_NEXT);
   } finally {
     removeDirs(guard.dirs);
     release();

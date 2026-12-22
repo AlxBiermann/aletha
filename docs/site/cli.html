@@ -506,14 +506,14 @@
           <h3><code>aletha ratchet</code></h3>
           <p>
             Compares lint counts and measured values per file and rule with
-            <code>.aletha/baseline.json</code>. Both subcommands take
+            <code>.aletha/baseline.json</code>. <code>check</code> and <code>update</code> take
             <code>--baseline &lt;file&gt;</code> for another baseline.
           </p>
           <p>
-            Give either input or both, from the directory where you ran the linters.
-            <code>--eslint-json &lt;file&gt;</code> reads the output of <code>eslint -f json</code>.
-            <code>--sarif &lt;files...&gt;</code> reads SARIF 2.1.0 logs from other linters and
-            names each rule <code>&lt;tool&gt;/&lt;rule&gt;</code>.
+            Give <code>check</code> and <code>update</code> either input or both, from the directory
+            where you ran the linters. <code>--eslint-json &lt;file&gt;</code> reads the output of
+            <code>eslint -f json</code>. <code>--sarif &lt;files...&gt;</code> reads SARIF 2.1.0
+            logs from other linters and names each rule <code>&lt;tool&gt;/&lt;rule&gt;</code>.
           </p>
           <p>
             <code>--admit-from &lt;file&gt;</code> reads the ESLint JSON report for the same tree
@@ -581,6 +581,18 @@
                 <code>ratchet update --apply-upgrade</code> writes it.
               </p>
             </dd>
+            <dt><code>packets</code></dt>
+            <dd>
+              <p>
+                Cuts the baseline into small packets of files, busiest first, each with its rules,
+                their fix and its tests.
+              </p>
+              <p>
+                Options: <code>--format tasks --out &lt;dir&gt;</code> writes each packet as a file
+                <code>aletha task new</code> accepts; <code>--format json</code>,
+                <code>--max-violations</code>, <code>--max-files</code>.
+              </p>
+            </dd>
           </dl>
           <p>Example: the first baseline, after ESLint wrote its JSON report.</p>
           <pre
@@ -605,8 +617,8 @@
           <h3><code>aletha correct</code></h3>
           <p>
             Works on the correction queue <code>.aletha/corrections.jsonl</code>; every subcommand
-            but <code>fetch</code> and <code>transcript</code> takes <code>--file</code> for another
-            queue.
+            but <code>fetch</code>, <code>transcript</code> and <code>session</code> takes
+            <code>--file</code> for another queue.
           </p>
           <dl class="terms">
             <dt><code>add</code></dt>
@@ -665,6 +677,26 @@
                 correction as <code>unclassified</code>.
               </p>
               <p>Options: <code>--opt-in</code>, <code>--session &lt;name.json&gt;</code>.</p>
+            </dd>
+            <dt><code>session</code></dt>
+            <dd>
+              <p>
+                Reads one Claude Code, omp or Codex session of this work tree into a private file
+                for <code>transcript</code>: what you typed and what the agent answered, with
+                secrets it recognizes removed.
+              </p>
+              <p>
+                Options: <code>--opt-in</code>, <code>--harness</code>, <code>--session</code>,
+                <code>--redact &lt;regex&gt;</code>, <code>--out &lt;name.json&gt;</code>.
+              </p>
+            </dd>
+            <dt><code>table</code></dt>
+            <dd>
+              <p>
+                Keeps the table of rules and their enforcers in <code>AGENTS.md</code>; marks and
+                queues each rule that nothing enforces.
+              </p>
+              <p>Options: <code>--write</code> or <code>--check</code>.</p>
             </dd>
             <dt><code>check</code></dt>
             <dd>
@@ -765,6 +797,17 @@ ci: github-actions (.github/workflows/audit.yml)</span></code></pre>
               <p>
                 Options: <code>--files-from &lt;file&gt;</code>, <code>-z</code>,
                 <code>--policy</code>.
+              </p>
+            </dd>
+            <dt><code>boundaries</code></dt>
+            <dd>
+              <p>
+                Prints a dependency-cruiser config with the process boundaries of an Electron app.
+              </p>
+              <p>
+                Options: <code>--main</code>, <code>--preload</code>, <code>--renderer</code>,
+                <code>--shared</code>, each a pattern of the source paths;
+                <code>--ts-config &lt;file&gt;</code> for path aliases.
               </p>
             </dd>
             <dt><code>codeowners</code></dt>

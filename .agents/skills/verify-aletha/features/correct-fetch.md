@@ -203,3 +203,6 @@ asked.
   to screening, which asks nothing until its bands are calibrated (map `correct.md`).
 - #1229 moved the check of `--max-calls` from `metrics fetch` to `packages/cli/src/github/snapshot-fetch.ts`,
   so that `cockpit fetch` shares it. `correct fetch` has no such option and is unchanged.
+- #1231 moved the owner-only publishing of the capture to `packages/cli/src/correct/private-file.ts`,
+  which `correct session` uses too, and registered `correct session` and `correct table`. The
+  capture's refusals, order and file are unchanged.

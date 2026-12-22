@@ -16,6 +16,8 @@ import type {
 } from "@aletha/core";
 // A JSON import, as in `program.ts`: the promoted bundle inlines the version it pins.
 import packageJson from "../../../package.json" with { type: "json" };
+import { electronSetup } from "./electron.ts";
+import type { ElectronSetup } from "./electron.ts";
 import { verifySkills } from "./files.ts";
 
 /** The options of `aletha init`, as typed. */
@@ -36,6 +38,8 @@ interface JavaScriptInputs {
   readonly scripts: { readonly names: readonly string[]; readonly run: string };
   readonly typescript: boolean;
   readonly presets: readonly InitPreset[];
+  /** Where an Electron app keeps each process's code; null in any other repository. */
+  readonly electron: ElectronSetup | null;
 }
 
 /** What the planners are given: the options, and the detection where an option is absent. */
@@ -172,12 +176,14 @@ function cliRequired(version: string): string {
  */
 function cliAndJavascript(
   option: string | undefined,
-  { detection, packageJson: manifest }: InitSource,
+  source: InitSource,
   version: string,
 ): { readonly cli: string | undefined; readonly javascript: JavaScriptInputs | null } {
+  const { root, detection, packageJson: manifest } = source;
   if (!detection.packageJson)
     return { cli: option?.trim() ?? pinnedCli(version), javascript: null };
   const manager = PACKAGE_MANAGERS[detection.packageManager.value];
+  const presets = presetsForStacks(detection.stacks.map(({ value }) => value));
   return {
     cli: option?.trim() ?? `${manager.exec} aletha`,
     javascript: {
@@ -185,7 +191,10 @@ function cliAndJavascript(
       install: workflowInstall(detection.packageManager),
       scripts: { names: scriptNames(manifest), run: manager.run },
       typescript: detection.typescript.value,
-      presets: presetsForStacks(detection.stacks.map(({ value }) => value)),
+      presets,
+      electron: presets.includes("electron")
+        ? electronSetup(root, manifest, detection.packageManager.value)
+        : null,
     },
   };
 }

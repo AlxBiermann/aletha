@@ -1,0 +1,85 @@
+## a claude session becomes a normalized one
+$ aletha correct session --opt-in --harness claude --session claude-session-1 --out claude.json
+correct session: 5 turn(s), 3 of them yours, written to .aletha/.cache/corrections/claude.json
+next: aletha correct transcript --opt-in --session claude.json, then rm .aletha/.cache/corrections/claude.json
+correct session: 1 match(es) replaced; other secrets may be left: read the file
+exit 0
+
+{"schema":1,"harness":"claude","session":"5846dc57-3d7b-49e6-926d-b0283d625dac","turns":[{"turn":1,"date":"2026-12-01","role":"human","text":"Add a retry to the upload."},{"turn":2,"date":"2026-12-01","role":"agent","text":"The upload retries three times.\n\nTests pass."},{"turn":3,"date":"2026-12-01","role":"human","text":"No, never retry a failed payment."},{"turn":4,"date":"2026-12-01","role":"agent","text":"Payments are left out now."},{"turn":5,"date":"2026-12-01","role":"human","text":"Thanks, the key is [redacted] for the test."}]}
+ok: accepted by the session parser, chmod 600
+
+## a file is never replaced
+$ aletha correct session --opt-in --harness claude --session claude-session-1 --out claude.json
+correct session: the file --out names exists; no file is ever replaced; nothing written
+fix: name a new file other than .aletha/.cache/corrections/github.json, and keep .aletha/.cache/corrections/ a git-ignored folder without links
+exit 1
+
+## a omp session becomes a normalized one
+$ aletha correct session --opt-in --harness omp --session 0199aaaa-0000-7000-8000-00000000omp1 --out omp.json
+correct session: 4 turn(s), 2 of them yours, written to .aletha/.cache/corrections/omp.json
+next: aletha correct transcript --opt-in --session omp.json, then rm .aletha/.cache/corrections/omp.json
+exit 0
+
+{"schema":1,"harness":"omp","session":"51747a79-9d13-4deb-8645-d10e8e80b57f","turns":[{"turn":1,"date":"2026-12-02","role":"human","text":"Rename the flag to --quiet."},{"turn":2,"date":"2026-12-02","role":"agent","text":"Renamed in four files."},{"turn":3,"date":"2026-12-02","role":"human","text":"You missed the docs again."},{"turn":4,"date":"2026-12-02","role":"agent","text":"The docs are renamed too."}]}
+ok: accepted by the session parser, chmod 600
+
+## a file is never replaced
+$ aletha correct session --opt-in --harness omp --session 0199aaaa-0000-7000-8000-00000000omp1 --out omp.json
+correct session: the file --out names exists; no file is ever replaced; nothing written
+fix: name a new file other than .aletha/.cache/corrections/github.json, and keep .aletha/.cache/corrections/ a git-ignored folder without links
+exit 1
+
+## a codex session becomes a normalized one
+$ aletha correct session --opt-in --harness codex --session 0199bbbb-0000-7000-8000-00000000cdx1 --out codex.json
+correct session: 4 turn(s), 2 of them yours, written to .aletha/.cache/corrections/codex.json
+next: aletha correct transcript --opt-in --session codex.json, then rm .aletha/.cache/corrections/codex.json
+exit 0
+
+{"schema":1,"harness":"codex","session":"b608545f-c90c-49ff-8762-0321f2424315","turns":[{"turn":1,"date":"2026-12-03","role":"human","text":"Sort the list by date."},{"turn":2,"date":"2026-12-03","role":"agent","text":"The list is sorted by date."},{"turn":3,"date":"2026-12-03","role":"human","text":"Newest first, as I said."},{"turn":4,"date":"2026-12-03","role":"agent","text":"Newest first now."}]}
+ok: accepted by the session parser, chmod 600
+
+## a file is never replaced
+$ aletha correct session --opt-in --harness codex --session 0199bbbb-0000-7000-8000-00000000cdx1 --out codex.json
+correct session: the file --out names exists; no file is ever replaced; nothing written
+fix: name a new file other than .aletha/.cache/corrections/github.json, and keep .aletha/.cache/corrections/ a git-ignored folder without links
+exit 1
+
+## a codex-legacy session becomes a normalized one
+$ aletha correct session --opt-in --harness codex --session 0199bbbb-0000-7000-8000-00000000cdx1 --out codex.json
+correct session: 4 turn(s), 2 of them yours, written to .aletha/.cache/corrections/codex.json
+next: aletha correct transcript --opt-in --session codex.json, then rm .aletha/.cache/corrections/codex.json
+exit 0
+
+{"schema":1,"harness":"codex","session":"026bdb84-6109-4e16-bd9b-47a2669fa296","turns":[{"turn":1,"date":"2026-12-03","role":"human","text":"Sort the list by date."},{"turn":2,"date":"2026-12-03","role":"agent","text":"The list is sorted by date."},{"turn":3,"date":"2026-12-03","role":"human","text":"Newest first, as I said."},{"turn":4,"date":"2026-12-03","role":"agent","text":"Newest first now."}]}
+ok: accepted by the session parser, chmod 600
+
+## a file is never replaced
+$ aletha correct session --opt-in --harness codex --session 0199bbbb-0000-7000-8000-00000000cdx1 --out codex.json
+correct session: the file --out names exists; no file is ever replaced; nothing written
+fix: name a new file other than .aletha/.cache/corrections/github.json, and keep .aletha/.cache/corrections/ a git-ignored folder without links
+exit 1
+
+## without --opt-in is refused
+$ aletha correct session --harness omp --session 0199aaaa-0000-7000-8000-00000000omp1 --out omp.json
+error: required option '--opt-in' not specified
+exit 1
+
+## a session of another work tree is refused
+$ aletha correct session --opt-in --harness omp --session 0199aaaa-0000-7000-8000-00000000omp1 --out omp.json
+correct session: the session did not run in this work tree, or its file does not say where; nothing written
+fix: run the command in the work tree the session ran in
+exit 1
+
+## a subagent's session is refused
+$ aletha correct session --opt-in --harness codex --session 0199bbbb-0000-7000-8000-00000000cdx1 --out codex.json
+correct session: the session holds no turn a person typed; nothing written
+fix: name a session you wrote in, not a subagent's; the versions its format was read from are in docs/architecture/correction-loop.md, "Session readers"
+exit 1
+
+## Cursor is refused
+$ aletha correct session --opt-in --harness cursor --session x --out x.json
+correct session: Cursor's sessions are not read: it keeps them in databases of its own and documents no format for them, nor for the transcript file it names to its hooks; nothing written
+fix: share the chat in Cursor (Teams and Enterprise plans) or copy its text, and write the turns that matter into .aletha/.cache/corrections/<name>.json yourself, in the format of docs/architecture/correction-loop.md, "Normalized session input"
+exit 1
+
+drive correct-session: ok

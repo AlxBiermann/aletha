@@ -158,9 +158,12 @@ describe("aletha update", () => {
     rmSync(join(deleted, "AGENTS.md"));
     const kept = runUpdate({ root: deleted });
     expect(kept.out).toContain("deleted locally: AGENTS.md: aletha init creates it again");
-    expect(kept.out).toContain(`kept: ${MANIFEST}`);
+    expect(kept.out).toContain(`replaced: ${GATE}`);
     expect(kept.code).toBe(0);
     expect(readdirSync(deleted)).not.toContain("AGENTS.md");
+    // Without the file nothing holds the enforcement table, so its gate row goes too.
+    expect(read(deleted, GATE)).not.toContain("rule-table");
+    expect(green(deleted).code).toBe(0);
     const dir = initialized();
     const rendering = read(dir, POLICY);
     rmSync(join(dir, MANIFEST));

@@ -49,7 +49,7 @@ const MANIFEST = {
 const ALL = "claude,codex,cursor,omp";
 const PLUGIN = `eslint-plugin-aletha@${packageJson.version}`;
 const INSTALLS = `aletha@${packageJson.version}, eslint, ${PLUGIN}`;
-const RATCHET_ROWS = ["ratchet", "skills", "corrections", "feature-map", "map-drift", "evidence"];
+const ROWS = "ratchet,skills,corrections,rule-table,feature-map,map-drift,evidence".split(",");
 const HOOK_FILES = [
   ".claude/settings.json",
   ".codex/hooks.json",
@@ -181,7 +181,7 @@ describe("aletha init on a repository without any of its files", () => {
   it("writes files the product's own readers accept, with the detected command lines", () => {
     expect(parsePolicy(JSON.parse(read(dir, ".aletha/policy.json"))).board?.repo).toBe("acme/shop");
     const gate = parseGateConfig(JSON.parse(read(dir, ".aletha/gate.json")));
-    expect(gate.checks.map((check) => check.id)).toEqual(["test", ...RATCHET_ROWS]);
+    expect(gate.checks.map((check) => check.id)).toEqual(["test", ...ROWS]);
     expect(gate.checks[0]).toMatchObject({ run: "npm run test" });
     expect(read(dir, ".claude/settings.json")).toContain("npx aletha hook stop --harness claude");
     expect(read(dir, "eslint.config.ratchet.mjs")).toContain("...aletha.configs.react.rules,");
@@ -195,7 +195,7 @@ describe("aletha init on a repository without any of its files", () => {
 
   it("writes a short AGENTS.md that names the real commands", () => {
     const text = read(dir, "AGENTS.md");
-    expect(text.split("\n").length).toBeLessThanOrEqual(40);
+    expect(text.split("\n").length).toBeLessThanOrEqual(60);
     for (const command of [
       "`npx aletha gate run`",
       "npx aletha verify drive <feature> --record",
@@ -798,7 +798,7 @@ describe("aletha init on a root without package.json", () => {
     expect(report(first.out).at(-1)).toBe("init: 15 created, 0 updated, 0 kept");
     expect(read(dir, ".aletha/ratchet/checkstyle.xml")).toBe(maven.configs[0]?.text);
     const { checks } = parseGateConfig(JSON.parse(read(dir, ".aletha/gate.json")));
-    expect(checks.map(({ id }) => id)).toEqual(["maven-verify", "ratchet-exec", ...RATCHET_ROWS]);
+    expect(checks.map(({ id }) => id)).toEqual(["maven-verify", "ratchet-exec", ...ROWS]);
     expect(checks[1]).toMatchObject({ run: commands.checkExec });
     expect(checks[1] && checkPhase(checks[1])).toBe("exec");
     expect(checks[2]).toMatchObject({ run: commands.check, phase: "static" });
@@ -938,7 +938,7 @@ describe("aletha init on a root with a lint preset", () => {
     expect(read(dir, ".aletha/ratchet/ruff.toml")).toBe(RUFF.configs[0]?.text);
     const commands = ratchetCommands({ cli: CLI, sarifSteps: [...RUFF.steps, ownRules(CLI)] });
     const gate = parseGateConfig(JSON.parse(read(dir, ".aletha/gate.json")));
-    expect(gate.checks.map((check) => check.id)).toEqual(["pytest", ...RATCHET_ROWS]);
+    expect(gate.checks.map((check) => check.id)).toEqual(["pytest", ...ROWS]);
     const row = runRows(dir).find((check) => check.id === "ratchet");
     expect(row).toMatchObject({ id: "ratchet", run: commands.check, phase: "static" });
     expect(row?.edit).toBeUndefined();
@@ -1005,7 +1005,7 @@ describe("aletha init on a root with a lint preset", () => {
     expect(read(dir, ".aletha/ratchet/.golangci.yml")).toBe(GOLANGCI.configs[0]?.text);
     const commands = ratchetCommands({ cli: CLI, sarifSteps: [...GOLANGCI.steps, ownRules(CLI)] });
     const gate = parseGateConfig(JSON.parse(read(dir, ".aletha/gate.json")));
-    expect(gate.checks.map((check) => check.id)).toEqual(["go-test", ...RATCHET_ROWS]);
+    expect(gate.checks.map((check) => check.id)).toEqual(["go-test", ...ROWS]);
     const row = runRows(dir).find((check) => check.id === "ratchet");
     expect(row).toMatchObject({ id: "ratchet", run: commands.check, phase: "static" });
     const install =
@@ -1042,11 +1042,7 @@ describe("aletha init on a root with a lint preset", () => {
     if (step?.install === undefined) throw new Error("clippy has no install");
     const commands = ratchetCommands({ cli: CLI, sarifSteps: [step, ownRules(CLI)] });
     const gate = parseGateConfig(JSON.parse(read(dir, ".aletha/gate.json")));
-    expect(gate.checks.map((check) => check.id)).toEqual([
-      "cargo-test",
-      "ratchet-exec",
-      ...RATCHET_ROWS,
-    ]);
+    expect(gate.checks.map((check) => check.id)).toEqual(["cargo-test", "ratchet-exec", ...ROWS]);
     const exec = execRow(dir, commands.checkExec);
     expect(exec.run).toContain(
       "( CLIPPY_CONF_DIR=.aletha/ratchet cargo clippy --locked --workspace --all-targets --message-format=json -- --cap-lints warn --force-warn clippy::cognitive_complexity --force-warn clippy::too_many_arguments --force-warn clippy::too_many_lines --force-warn clippy::excessive_nesting > .aletha/.cache/ratchet-clippy/clippy.json && clippy-sarif --input .aletha/.cache/ratchet-clippy/clippy.json --output .aletha/.cache/ratchet-clippy/clippy.sarif )",
@@ -1086,11 +1082,7 @@ describe("aletha init on a root with a lint preset", () => {
     expect(read(dir, ".aletha/ratchet/phpmd.yml")).toBe(PHPMD.configs[0]?.text);
     const commands = ratchetCommands({ cli: CLI, sarifSteps: [...PHPMD.steps, ownRules(CLI)] });
     const gate = parseGateConfig(JSON.parse(read(dir, ".aletha/gate.json")));
-    expect(gate.checks.map((check) => check.id)).toEqual([
-      "phpunit",
-      "ratchet-exec",
-      ...RATCHET_ROWS,
-    ]);
+    expect(gate.checks.map((check) => check.id)).toEqual(["phpunit", "ratchet-exec", ...ROWS]);
     const exec = execRow(dir, commands.checkExec);
     expect(exec.run).toContain(
       '&& cd .aletha/ratchet && { GITHUB_ACTIONS=false "$root/vendor/bin/phpmd" analyze --ruleset phpmd.yml --strict --quiet --ignore-violations-on-exit --exclude "node_modules/*" --exclude "$root/vendor/*" ',
@@ -1168,7 +1160,7 @@ describe("aletha init on a root with a lint preset", () => {
     const ids = parseGateConfig(JSON.parse(read(dir, ".aletha/gate.json"))).checks.map(
       ({ id }) => id,
     );
-    expect(ids).toEqual(["gradle-check", "ratchet-exec", ...RATCHET_ROWS]);
+    expect(ids).toEqual(["gradle-check", "ratchet-exec", ...ROWS]);
     const ratchet = runRows(dir).find((check) => check.id === "ratchet");
     expect(ratchet).toMatchObject({ run: commands.check, phase: "static" });
     expect(ratchet?.run).not.toMatch(/gradle|checkstyle|spotbugs/);
