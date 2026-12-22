@@ -204,7 +204,7 @@ function pathNote(path: string, policy: Policy): Html | string {
 
 function pathsHtml({ pull, head, policy }: EvidenceViewInput): Html {
   const paths = [...new Set([...pull.files, ...(head?.paths ?? [])])].sort();
-  const never = neverAutomaticFiles(paths, policy).map(({ file }) => file);
+  const never = neverAutomaticFiles(paths, policy);
   const ordered = [...never, ...paths.filter((path) => !never.includes(path))];
   const rows = ordered.map((path) => [html`<code>${path}</code>`, pathNote(path, policy)]);
   return html`<section aria-labelledby="paths">

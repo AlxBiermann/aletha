@@ -120,6 +120,12 @@ describe("which pull requests wait, and why", () => {
   it.each<[string, Partial<OpenPull>, string, string]>([
     ["a protected path", PROTECTED, "protected-path", "protected: tools/x.mjs"],
     [
+      "a path that never merges by itself, which the policy does not name",
+      { files: ["src/billing/invoice.ts"] },
+      "never-automatic",
+      "never merges by itself (payments): src/billing/invoice.ts",
+    ],
+    [
       "a path outside agentPaths",
       { files: ["infra/a.tf", "infra/b.tf", "infra/c.tf", "infra/d.tf"] },
       "outside-agent-paths",
@@ -151,6 +157,14 @@ describe("which pull requests wait, and why", () => {
     ],
   ])("puts %s into the queue", (_name, change, kind, text) => {
     expect(itemOf(change)?.reasons).toEqual([{ kind, text }]);
+  });
+
+  it("waits while the policy switches auto-merge on by a level that is not in force yet", () => {
+    const later = policy({
+      autoMerge: { enabled: true, mode: "native", method: "squash" },
+      level: { confirmed: 3, confirmedBy: "acme-owner", confirmedAt: "2026-12-22" },
+    });
+    expect(itemOf({}, head(), later)?.reasons.map(({ kind }) => kind)).toEqual(["level"]);
   });
 
   it("names the level while nothing merges by itself, by the day's confirmation and override", () => {
@@ -358,6 +372,12 @@ describe("whether the evidence is enough", () => {
     const [item] = reviewQueue({ open: open(pull(waits)), policy: policy(), on: ON, heads });
     expect(item?.missing).toEqual([
       "the evidence was not compared with the head: it shares no history with main",
+    ]);
+  });
+
+  it("is never for a path that never merges by itself, whatever the policy protects", () => {
+    expect(itemOf({ files: ["src/billing/invoice.ts"] })?.missing).toEqual([
+      "needs a look at the diff: src/billing/invoice.ts",
     ]);
   });
 

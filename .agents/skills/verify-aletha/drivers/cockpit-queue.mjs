@@ -22,7 +22,7 @@ export default function drive() {
     exit: 0,
     out: `${[
       "acme/widgets, fetched 2026-12-21T08:00:00Z: 7 of 9 open pull requests wait for a person",
-      `#14 [holds up the main line: takes a change on main back] outside agentPaths: login.txt | missing: there is no evidence at this head | ${PULLS}/14`,
+      `#14 [holds up the main line: takes a change on main back] outside agentPaths: login.txt | missing: there is no evidence at this head (and 1 more) | ${PULLS}/14`,
       `#11 [ready] outside agentPaths: README.md | judge on evidence, 2 of 2 proofs passed | ${PULLS}/11`,
       `#13 [ready] protected: src/migrations/0002_orders.sql | missing: needs a look at the diff: src/migrations/0002_orders.sql | ${PULLS}/13`,
       `#16 [ready] outside agentPaths: notes.txt | judge on evidence, 1 of 1 proofs passed | ${PULLS}/16`,

@@ -4,9 +4,10 @@ import type { OpenPull, OpenSnapshot } from "./cockpit-snapshot.ts";
 import { pullUrl } from "./cockpit-snapshot.ts";
 import { DEFAULT_BASE } from "./gate-config.ts";
 import type { GateGroup } from "./gate-group.ts";
+import { neverAutomatic } from "./never-auto-merge.ts";
 import { OUTSIDE_AGENT_PATHS, humanMergeFiles, protectedFiles } from "./policy-paths.ts";
 import type { ProtectedFile } from "./policy-paths.ts";
-import { overrideLevel } from "./policy.ts";
+import { AUTO_MERGE_LEVEL, overrideLevel } from "./policy.ts";
 import type { Policy } from "./policy.ts";
 
 // The review queue (K-3): which open pull requests wait for a person, why, and whether one can be
@@ -14,13 +15,11 @@ import type { Policy } from "./policy.ts";
 // about each head. It decides nothing: GitHub's rules or the merge decision do. The rules are in
 // docs/architecture/cockpit-pages.md, "Review queue".
 
-/** The maturity level that unlocks auto-merge (K-1). */
-const AUTO_MERGE_LEVEL = 3;
-
 /** Why a person has to look; `text` is one line that may quote a path of the pull request. */
 export interface WaitReason {
   readonly kind:
     | "protected-path"
+    | "never-automatic"
     | "outside-agent-paths"
     | "level"
     | "stranger-ticket"
@@ -85,14 +84,15 @@ export function onEvidenceAlone(item: Pick<QueueItem, "missing">): boolean {
 }
 
 /**
- * The `files` nobody judges on evidence alone and nothing ever merges by itself. Today these are
- * the policy's protected paths; `NEVER_AUTO_MERGE` (#1216) plugs in here.
+ * The `files` nobody judges on evidence alone and nothing ever merges by itself: the policy's
+ * protected paths, and what `NEVER_AUTO_MERGE` names in every repository.
  */
 export function neverAutomaticFiles(
   files: readonly string[],
   policy: Pick<Policy, "protectedPaths">,
-): ProtectedFile[] {
-  return protectedFiles(files, policy.protectedPaths);
+): string[] {
+  const named = [...protectedFiles(files, policy.protectedPaths), ...neverAutomatic(files)];
+  return [...new Set(named.map(({ file }) => file))];
 }
 
 /** The highest level confirmed or put in force by an override on the day `on`; null: none. */
@@ -107,15 +107,16 @@ function policyLevel({ level, overrides = [] }: Policy, on: string): number | nu
 
 /** Why nothing merges by itself in this repository; none when green pull requests do. */
 function levelReasons(policy: Policy, on: string): WaitReason[] {
-  // The policy admits `enabled` only with a named override, which counts in place of the level.
-  if (policy.autoMerge.enabled) return [];
   const level = policyLevel(policy, on);
+  const unlocked = level !== null && level >= AUTO_MERGE_LEVEL;
+  // `autoMerge.override` counts in place of the level.
+  const { enabled, override } = policy.autoMerge;
+  if (enabled && (unlocked || override !== undefined)) return [];
   const known =
     level === null ? "no level is confirmed" : `level ${String(level)} is in the policy`;
-  const text =
-    level !== null && level >= AUTO_MERGE_LEVEL
-      ? "auto-merge is switched off in the policy"
-      : `${known}; only level ${String(AUTO_MERGE_LEVEL)} merges by itself`;
+  const text = unlocked
+    ? "auto-merge is switched off in the policy"
+    : `${known}; only level ${String(AUTO_MERGE_LEVEL)} merges by itself`;
   return [{ kind: "level", text }];
 }
 
@@ -125,7 +126,8 @@ function pathsOf(pull: OpenPull, head: HeadJudgement | undefined): string[] {
 }
 
 function pathReasons(pull: OpenPull, head: HeadJudgement | undefined, policy: Policy) {
-  const hits = humanMergeFiles(pathsOf(pull, head), policy);
+  const paths = pathsOf(pull, head);
+  const hits = humanMergeFiles(paths, policy);
   const outside = hits.filter(({ pattern }) => pattern === OUTSIDE_AGENT_PATHS);
   const guarded = hits.filter(({ pattern }) => pattern !== OUTSIDE_AGENT_PATHS);
   const names = (files: readonly ProtectedFile[]) => few(files.map(({ file }) => file));
@@ -138,6 +140,10 @@ function pathReasons(pull: OpenPull, head: HeadJudgement | undefined, policy: Po
   }
   if (outside.length > 0) {
     reasons.push({ kind: "outside-agent-paths", text: `outside agentPaths: ${names(outside)}` });
+  }
+  const named = new Set(hits.map(({ file }) => file));
+  for (const { file, kind } of neverAutomatic(paths.filter((path) => !named.has(path)))) {
+    reasons.push({ kind: "never-automatic", text: `never merges by itself (${kind}): ${file}` });
   }
   return reasons;
 }
@@ -259,7 +265,7 @@ function evidenceGaps(
 function pathGaps(pull: OpenPull, head: HeadJudgement | undefined, policy: Policy): string[] {
   const never = neverAutomaticFiles(pathsOf(pull, head), policy);
   if (never.length === 0) return [];
-  return [`needs a look at the diff: ${few(never.map(({ file }) => file))}`];
+  return [`needs a look at the diff: ${few(never)}`];
 }
 
 /** GitHub names the branch of its Revert button so. */

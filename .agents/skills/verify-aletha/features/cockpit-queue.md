@@ -19,7 +19,8 @@ status: verified
 - `aletha cockpit queue [--open <file>] [--on <date>] [--format text|json]` prints the open pull
   requests that wait for a person, one line each: number, its place in the queue, why it waits, whether
   its evidence is enough for a judgement or what is missing, and its link. Offline.
-- Reasons: a protected path, a path outside `agentPaths`, a level below 3, a stranger's ticket, a
+- Reasons: a protected path, a path outside `agentPaths`, a level below 3, a path that never
+  merges by itself (`NEVER_AUTO_MERGE`), a stranger's ticket, a
   requested change, answered by a new head or open at this one. A draft and a pull request that
   merges by itself or has an approval for this head are not listed.
 - The evidence is judged at the head from git objects of the clone: transcripts, patterns, the change

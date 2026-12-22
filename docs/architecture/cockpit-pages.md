@@ -57,8 +57,8 @@ rule; `cockpit queue`, the pages and the server's check before an approval all a
 
 - **Who waits:** a pull request with a reason. A protected path; a path outside `agentPaths`; a level
   below 3 (nothing merges by itself: `autoMerge` is off, and the level confirmed or put in force by
-  an override on the day `on`); a ticket a stranger or an unknown account wrote; a requested change
-  that a newer head answered, or that is open at this head. An approval settles the first four for
+  an override on the day `on`); a path that never merges by itself; a ticket a stranger or an unknown account wrote; a requested change
+  that a newer head answered, or that is open at this head. An approval settles the first five for
   the head it was given for and no other. A requested change stays until its reviewer takes it
   back. A draft is not in the queue, and one without a reason merges by itself.
 - **The policy** is the one on `origin/<default branch>` as the clone last fetched it, never the
@@ -85,8 +85,9 @@ rule; `cockpit queue`, the pages and the server's check before an approval all a
     what to change in that file (`emptyGroupFix`), since no pull request in the queue can repair it;
   - required checks GitHub did not show to the token;
   - a path of `neverAutomaticFiles`, and a change requested at this head.
-- **`neverAutomaticFiles`** is the policy's protected paths today. The list nothing can shorten
-  (#1216: migrations, auth, deploy, infrastructure) plugs in there and nowhere else.
+- **`neverAutomaticFiles`** is the policy's protected paths and what `NEVER_AUTO_MERGE` names in every
+  repository ([Factory](factory.md#the-merge-decision)): migrations, auth, deploy, infrastructure and
+  more, which no policy can shorten.
 - **Order:** what holds up the main line (a branch of GitHub's Revert button into the default
   branch, or one other open pull requests are based on), then what a reviewer can take, then what
   waits for its author (a requested change, a red check the base expects, broken evidence); within
