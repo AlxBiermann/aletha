@@ -107,10 +107,12 @@
             The commands below write <code>aletha</code> for <code>npx aletha</code>, or for the
             launcher of a checkout (<a href="install.html">Install</a>). Sample output comes from an
             example repository, a Vite and React app with Claude Code and GitHub Actions, and from
-            the sources on <code>main</code>. Release 0.1.0 prints no <code>build tools</code> line,
-            refuses a root without <code>package.json</code>, and writes neither the
+            the sources on <code>main</code>. Release 0.1.0 does less, among other things: it prints
+            no <code>build tools</code> line, shows Angular, Nuxt, Vue and Solid as
+            <code>node</code>, refuses a root without <code>package.json</code>, writes neither the
             <code>correct</code> skill, the pull-request template,
-            <code>.aletha/installed.json</code> nor the <code>evidence</code> check.
+            <code>.aletha/installed.json</code> nor the <code>evidence</code> check, and has no
+            <code>aletha metrics workflow</code>, <code>--local</code> or <code>--base</code>.
           </p>
         </header>
 
@@ -284,16 +286,16 @@
           </p>
           <dl class="terms">
             <dt>
+              <code>.agents/<wbr />skills/<wbr />correct</code>
+            </dt>
+            <dd>The skill that turns a repeated mistake into a check. A folder there is kept.</dd>
+            <dt>
               <code>.agents/<wbr />skills/<wbr />create-verification-skill</code>
             </dt>
             <dd>
               The skill that writes your <code>verify-&lt;app&gt;</code> skill. A folder there is
               kept.
             </dd>
-            <dt>
-              <code>.agents/<wbr />skills/<wbr />correct</code>
-            </dt>
-            <dd>The skill that turns a repeated mistake into a check. A folder there is kept.</dd>
             <dt>
               <code>.claude/<wbr />skills</code>
             </dt>
@@ -520,7 +522,8 @@
           </p>
           <ol class="olist">
             <li>
-              Install <code>eslint</code>, <code>eslint-plugin-aletha</code> and, for TypeScript,
+              Install <code>aletha</code>, which the printed step does not name,
+              <code>eslint</code>, <code>eslint-plugin-aletha</code> and, for TypeScript,
               <code>typescript-eslint</code>, then create the baseline with the command
               <code>init</code> prints and commit <code>.aletha/baseline.json</code>.
             </li>
