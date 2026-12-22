@@ -94,7 +94,8 @@
 - **Built-ins for the Stage 0-only checks (#390).** Three more `use` names reach product
   commands the way `aletha/map-lint` does (#174): `aletha/corrections` runs
   `correct check --file .aletha/corrections.jsonl`, `aletha/skills` runs `skills lint --root .`, and
-  `aletha/codeowners` runs `gate codeowners --check .github/CODEOWNERS`, each as one `BUILTINS`
+  `aletha/codeowners` runs `gate codeowners --check .github/CODEOWNERS` (and since #1231
+  `aletha/rule-table` runs `correct table --check --root .`), each as one `BUILTINS`
   entry in `packages/core/src/gate-config.ts`: the running CLI's own entry
   (`process.execPath` plus `process.argv[1]`, in a judging job the judge's bundle) with those
   arguments, never a CLI of the judged tree or of `PATH`, so the code that judges is the

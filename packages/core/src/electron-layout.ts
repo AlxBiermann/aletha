@@ -1,7 +1,7 @@
 // G-1 in a consumer's repository: where an Electron app keeps the code of its processes, found by
 // name, and the dependency-cruiser config and gate row `aletha init` writes for it. The config is
 // `electronBoundaries` rendered as data, so it loads without `@aletha/core`.
-// docs/architecture/module-map.md, "Electron's process boundaries".
+// docs/architecture/init-gate.md, "Electron's process boundaries".
 import { electronBoundaries } from "./electron-boundaries.ts";
 import type { ElectronLayout } from "./electron-boundaries.ts";
 import type { InitialGateCheck } from "./init-gate-builtins.ts";

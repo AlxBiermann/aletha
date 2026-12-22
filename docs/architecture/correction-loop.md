@@ -465,6 +465,67 @@ Then, from the repository root:
 - **Afterwards** remove the files. Never commit them, attach them to an issue or a pull request,
   or read them in CI, a gate or a proof, where the replay refuses to run.
 
+**Session readers (L-4).** `aletha correct session --opt-in --harness claude|omp|codex --session
+<file or id> [--redact <regex>]… --out <name.json>` turns one session of a harness into the
+normalized form above, as `.aletha/.cache/corrections/<name.json>`, for `correct transcript` to
+read (`cli/src/correct/session.ts`; the formats are in `core/src/session-turns.ts` and
+`session-turns-codex.ts`). It asks no model and sends nothing.
+
+- **Consent and place.** `--opt-in` per run, for the one session named. An id is looked up by file
+  name only, so no other session is opened; the file must have run in this work tree. Refused in
+  CI, in the gate, in a proof run and in local mode, as `correct transcript` is.
+- **What is kept.** What the person typed, and before each such turn the last text the agent
+  showed. Left out: thinking, tool calls and their output, system and harness text (reminders,
+  slash commands, IDE context, notices, hook messages), images, subagents, and branches of the
+  conversation that were left. A subagent's own session is refused.
+- **Bounds.** Those of the normalized form: a longer text is cut and marked `[cut]`, of more than
+  512 turns or 1 MiB the last ones stay, and the output says how many were cut or left out.
+- **Redaction.** The secret shapes of `evidence audit` and each `--redact` pattern are replaced by
+  `[redacted]` before anything is cut or written. This is no guarantee: a password in a sentence
+  has no shape. Names, addresses and customer data need a `--redact` of your own, or no reading.
+- **Privacy.** The session gets a random id; the harness's id, the file's path and any text of the
+  session appear in no output, error or log. The file is readable by its owner only, is never
+  replaced, and is removed by hand after use.
+- **Formats** are the harnesses' own and carry no promise. They were read from Claude Code
+  2.1.299 to 2.1.334, omp 19.8.7 (session version 3) and Codex 0.118.0 to 0.155.0-alpha.9.2, all
+  on 2026-12-22. A later format in which no typed turn is found is refused, never guessed.
+- **Cursor is refused** with this reason and the way by hand: checked on 2026-12-22, its
+  documentation says that it keeps chats in a local SQLite database, and names a transcript file to
+  hooks (`transcript_path`) without documenting its format. Its shared transcripts exist on the
+  Teams and Enterprise plans. Reading an undocumented database would guess at private data.
+
+**The enforcement table (L-3).** A rule in `AGENTS.md` that nothing enforces is a wish. `aletha
+correct table --write` keeps a table of the rules and what enforces each, between the lines
+`<!-- aletha:rules -->` and `<!-- /aletha:rules -->` of `AGENTS.md`, and touches nothing outside
+them; `--check` is red when `--write` would change something. `aletha init` writes the block into
+an `AGENTS.md` it creates (`core/src/rule-table.ts`, `cli/src/correct/table.ts`).
+
+- **Rows.** `Rule | Enforced by`. Rows a person wrote stay, with their text. Each queue class with
+  a `rule` gets one row, tied to it by `<!-- class: <name> -->`: its text is the note of the
+  class's newest entry until somebody words it better, its enforcers are those of the newest
+  `rule`.
+- **What enforces.** `` `gate:<id>` `` is a check of `.aletha/gate.json`, `` `ci:<job>` `` a job in
+  `.github/workflows/`, `` `hook:<name>` `` a hook a harness file wires (`stop` is `aletha hook
+stop`, any other is the name of the script), and anything else a file of the repository. A rule
+  is enforced when at least one of them exists. That is all it proves: not that the check tests
+  the rule.
+- **A rule without one** is marked `**none**` in its row and queued with the class
+  `rule-without-enforcer` and the source `AGENTS.md: <rule>`. `correct report` lists that class
+  while an entry is open. The next `--write` closes the entry when the enforcer is there or the
+  rule is gone, and opens it again when the enforcer is lost.
+- **Bullets under `## Rules`** outside the block are rules too: one that names no existing
+  `gate:`, `ci:` or `hook:` is queued. Their text is not changed.
+- **Refused**, with nothing written: no block, a second one, a nested one, one without its end, and
+  text in it that is no row of the table.
+- **In the gate** the built-in `aletha/rule-table` runs `--check`. `init` and `update` add the row
+  only where `AGENTS.md` holds the block or `init` writes it; where the block is there and the kept
+  gate config lacks the row, both print the row to add.
+- **This repository's own table** is older, written by hand and checked by `gate:agents-md`. To
+  move it here: put the two markers around the table, run `--write` once and word the rows it adds
+  for the queue's classes (the file is at its 120-line limit, so some must merge), add the row
+  `rule-table` to `.aletha/gate.json` and to the protected gate table, and take from
+  `gate:agents-md` what the built-in then checks. That is a change of its own.
+
 **Local mode (#929).** Without `--file`, `correct add`, `check` and `report` use
 `.aletha/corrections.jsonl` under the state root (`stateRoot` of `cli/src/local`,
 [local-mode.md](local-mode.md#the-state-root)): the work tree when it holds `.aletha/policy.json`,
