@@ -6,11 +6,13 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import {
   DriveFailure,
+  FIXTURES,
   ROOT,
   aletha,
   expectRun,
@@ -20,7 +22,8 @@ import {
 import { TRACKED_SKILL_FILES } from "../../../../packages/cli/src/testing/index.ts";
 
 const CARGO = "init/detect/cargo";
-export const fixtures = [`${CARGO}/Cargo.toml`];
+const RELEASE = "init/release-0.1.0.json";
+export const fixtures = [`${CARGO}/Cargo.toml`, RELEASE];
 
 /** The CLI line `init` writes into the files; `update` only renders it, never runs it. */
 const CLI = "npx --yes aletha@0.0.0";
@@ -225,6 +228,47 @@ function expectFirstRows(dir, expected) {
   console.log("ok\n");
 }
 
+/** The `missing:` line of a published group without a check. */
+const missingLine = (group) =>
+  `missing: .aletha/gate.json: no check is in the group ${group}, so aletha/${group} fails on every pull request: `;
+const MISSING = ["guardrails", "evidence", "feature-map"].map(missingLine);
+
+/** What the published 0.1.0 wrote, no manifest among it: kept, named, and red until repaired. */
+function driveFirstRelease() {
+  const dir = makeTempDir();
+  const { files } = JSON.parse(readFileSync(join(FIXTURES, RELEASE), "utf8"));
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  }
+  const at = ["--cli", "npx aletha", "--repo", "acme/app"];
+  const { out } = aletha(["update", ...at], dir);
+  const lines = out.split("\n").filter((line) => /^(unrecorded|missing): /.test(line));
+  console.log(`## update on the files 0.1.0 wrote: what it leaves open\n${lines.join("\n")}`);
+  const kept = readFileSync(join(dir, ".aletha/gate.json"), "utf8") === files[".aletha/gate.json"];
+  if (!kept || lines.length !== 5 || MISSING.some((line) => !out.includes(line))) {
+    throw new DriveFailure("update changed the 0.1.0 gate config or did not name its open steps");
+  }
+  console.log("ok\n");
+  expectCheck("the kept gate config stays behind, though the manifest records it", dir, {
+    exit: 1,
+    includes: [...MISSING, "update: behind: .aletha/gate.json\n"],
+  });
+  const named = /^unrecorded: (.+): no \.aletha\/installed\.json /m.exec(out)[1].split(", ");
+  for (const path of named) rmSync(join(dir, path), { recursive: true });
+  expectRun({
+    label: "with the files it names moved away, init writes today's text",
+    args: ["init", ...at],
+    cwd: dir,
+    exit: 0,
+    includes: named.map((path) => `created: ${path}\n`),
+  });
+  expectCheck("then nothing is behind", dir, {
+    exit: 0,
+    includes: ["update: nothing is behind\n"],
+  });
+}
+
 export default function drive() {
   withFixtures([CARGO], (dir) => {
     mkdirSync(join(dir, ".github/workflows"), { recursive: true });
@@ -294,4 +338,5 @@ export default function drive() {
   driveKept();
   driveConfiguredTools();
   driveAddedStack();
+  driveFirstRelease();
 }

@@ -9,7 +9,7 @@ import type { StartHarness } from "./start.ts";
 import { stopHook } from "./stop.ts";
 
 // What `aletha usage record` reuses: the stop hook's recording of a session's token usage.
-export { localUsagePath, recordUsage, sessionText } from "./usage.ts";
+export { localUsagePath, recordUsage } from "./usage.ts";
 
 /** All of stdin as text; none (a terminal) or a read error is empty input, read as `{}`. */
 async function readStdin(): Promise<string> {

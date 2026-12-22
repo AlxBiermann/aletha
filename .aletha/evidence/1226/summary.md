@@ -13,14 +13,14 @@ Codex sessions count in the token cost.
 - #1201, #1202: `evidence` row in the gate; `judge` checks out the head under its branch name. New jobs `aletha/proofs` (no token) and `aletha/evidence-link` (default branch's CLI, may only comment), `evidence comment`, `gate workflow --browsers`.
 - #1203, #1205: `.github/pull_request_template.md` and the skill `correct`, both kept by `init` and followed by `update`; a template or skill of the repository's own stays.
 - #1204: `hook edit --harness cursor|codex`, wired by `init` and `init --local`.
-- #1206: `stop.reflect.afterMinutes` (`init` writes 60): one follow-up per session, only on a green gate.
-- #1207: `verify doctor` defaults to 30 s, `drive` keeps 300 s.
+- Review: `publish` takes the results by the ID of `judge`'s upload, since the new proofs job runs pull-request code in the same run and could have replaced them by name; no job uses a cache. `update` names every group a kept gate config lacks, and `--check` stays red until it has one.
+- #1206: `stop.reflect.afterMinutes` (`init` writes 60): one follow-up per session, only on a green gate. #1207: `verify doctor` defaults to 30 s, `drive` keeps 300 s.
 - #1208: Codex session files are read for tokens; Cursor is named as not measured, since it documents no file with counts.
 - Scope widened openly to the tests, drivers, maps and helpers these files pull in (listed in the ticket); `gate-workflow.ts` and two test files were split to stay within the size limit.
 
 ## After merge
 
-- Repositories set up with 0.1.0: upgrade the CLI and run `aletha update` in one pull request. Until then all three checks fail there, each naming its missing row; the default branch's config judges, so that one pull request needs a human merge past them. An edited `.aletha/gate.json` is kept and the rows are printed as next steps.
+- Repositories set up with 0.1.0 have no record of what it wrote, so `aletha update` keeps their gate config and workflow. It names the missing groups and prints the way out, tried on what the published 0.1.0 writes: move the named files away, run `aletha init`, put own edits back by hand. Until then all three checks fail there. If the workflow pins the CLI version, that pull request is red itself and needs a human merge.
 - This repository uses the new rule only after the next `promote`; all three of its groups have rows.
 
 ## Risks and deviations

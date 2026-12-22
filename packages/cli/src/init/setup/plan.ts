@@ -177,6 +177,12 @@ function planGateConfig(root: string, inputs: InitInputs): Planned {
   });
 }
 
+/** The lines `init` refuses the gate config with, as `policyProblems` gives the policy's. */
+export function gateConfigProblems(root: string, inputs: InitInputs): readonly string[] {
+  const planned = planGateConfig(root, inputs);
+  return "problems" in planned ? planned.problems : [];
+}
+
 /**
  * The hook file of `harness`: created, or merged by `planHooks` with the text that is there
  * (`updated` when that changes it, `kept` when not); a file it cannot merge is refused.

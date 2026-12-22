@@ -2,9 +2,7 @@ import {
   GATE_CONFIG_PATH,
   GATE_GROUPS,
   STOP_HOOK_HARNESSES,
-  emptyGroupFix,
   gateGroupName,
-  parseGateConfig,
   ratchetCommands,
   ratchetDependencies,
   stopHookPath,
@@ -14,6 +12,7 @@ import packageJson from "../../../package.json" with { type: "json" };
 import { TRACKED_SKILLS, skillPath } from "../../verify-skill/index.ts";
 import { agentsSection, agentsTextInput } from "./agents-text.ts";
 import { SKILLS, inspect, verifySkills } from "./files.ts";
+import { missingGroups } from "./groups.ts";
 import type { InitInputs } from "./inputs.ts";
 import { CLAUDE_SKILLS_PATH } from "./plan.ts";
 import type { Action, Note } from "./plan.ts";
@@ -43,7 +42,7 @@ export interface StepsInput {
 type Step = readonly [string, ...string[]];
 
 /** `word` as one word of a POSIX shell command. */
-function quote(word: string): string {
+export function quote(word: string): string {
   return `'${word.replaceAll("'", "'\\''")}'`;
 }
 
@@ -162,20 +161,12 @@ function workflowStep({ inputs }: StepsInput): Step {
   ];
 }
 
-/**
- * One step per published group that no row of the gate config is in: only a config `init` kept can
- * have one, and it is the repository's own, so the step says what to change instead of changing it.
- */
+/** One step per published group without a check: what to change in the gate config `init` kept. */
 function groupSteps({ root }: StepsInput): Step[] {
-  const entry = inspect(root, GATE_CONFIG_PATH);
-  if (entry.kind !== "file") return [];
-  const { checks } = parseGateConfig(JSON.parse(entry.text));
-  return GATE_GROUPS.filter((group) => !checks.some((check) => check.group === group)).map(
-    (group) => [
-      `No check of ${GATE_CONFIG_PATH} is in the group ${group}, so ${gateGroupName(group)} fails on every pull request. init keeps your file; under its checks:`,
-      emptyGroupFix(group),
-    ],
-  );
+  return missingGroups(root).map(({ group, fix }) => [
+    `No check of ${GATE_CONFIG_PATH} is in the group ${group}, so ${gateGroupName(group)} fails on every pull request. init keeps your file; under its checks:`,
+    fix,
+  ]);
 }
 
 /**

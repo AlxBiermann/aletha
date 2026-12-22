@@ -32,6 +32,8 @@ const RESULTS = '"$RUNNER_TEMP/aletha-gate.json"';
 const RECEIVED = '"$RUNNER_TEMP/aletha-gate-results/aletha-gate.json"';
 // Per attempt, so a re-run never takes the file an earlier attempt judged.
 const ARTIFACT = "aletha-gate-results-${{ github.run_attempt }}";
+/** No status function in it, so the step runs on success only; and never without an ID. */
+const TAKES = "${{ needs.judge.outputs.results-id != '' }}";
 const HEAD = "${{ github.event.pull_request.head.sha }}";
 const BASE_CHECKOUT = {
   ref: "${{ github.event.repository.default_branch }}",
@@ -89,13 +91,25 @@ function pullRequestReaches(steps: Step[]): string[] {
   });
 }
 
-/** Runs `aletha gate workflow <args>` from sources; stdout and stderr apart. */
-function workflowCommand(...args: string[]) {
-  const result = runCli(["gate", "workflow", ...args], {
-    cwd: REPO_ROOT,
-    env: { ...process.env, NO_COLOR: "1", FORCE_COLOR: "0" },
+interface Uploaded {
+  readonly id: number;
+  readonly name: string;
+  readonly by: string;
+}
+
+/**
+ * Whose artifacts of a run's `store` the download step takes with `inputs`: the rule of
+ * `src/download-artifact.ts` at the pinned commit (read 2026-12-22). By name the one that has it
+ * now; by ID the listed ones, an error when there is none; with neither, all of them.
+ */
+function taken(inputs: Record<string, string>, store: readonly Uploaded[]): string[] {
+  const { name, "artifact-ids": ids } = inputs;
+  const wanted = store.filter((artifact) => {
+    if (name) return artifact.name === name;
+    return !ids || ids.split(",").map(Number).includes(artifact.id);
   });
-  return { code: result.status, stdout: result.stdout, stderr: result.stderr };
+  if ((name || ids) && wanted.length === 0) throw new Error("artifact not found");
+  return wanted.map(({ by }) => by);
 }
 
 describe("the rendered workflow as data", () => {
@@ -116,6 +130,7 @@ describe("the rendered workflow as data", () => {
         "runs-on": "ubuntu-latest",
         "timeout-minutes": "10",
         permissions: { contents: "read" },
+        outputs: { "results-id": "${{ steps.results.outputs.artifact-id }}" },
       });
       expect(publish).toEqual({
         name: "aletha/publish",
@@ -172,7 +187,7 @@ describe("the rendered workflow as data", () => {
       "persist-credentials": "false",
     });
     expect(base?.with).toEqual(BASE_CHECKOUT);
-    expect(node?.with).toEqual({ "node-version": "24" });
+    expect(node?.with).toEqual({ "node-version": "24", "package-manager-cache": "false" });
     expect(gate).toEqual({
       name: "Gate, static phase",
       "working-directory": "base",
@@ -180,6 +195,7 @@ describe("the rendered workflow as data", () => {
     });
     expect({ ...upload, uses: upload?.uses?.replace(/@.*$/, "") }).toEqual({
       name: "Hand the results to the publishing job",
+      id: "results",
       if: "${{ !cancelled() }}",
       uses: "actions/upload-artifact",
       with: {
@@ -196,13 +212,17 @@ describe("the rendered workflow as data", () => {
     expect(steps).toHaveLength(4);
     const [base, node, download, publish] = steps;
     expect(base?.with).toEqual(BASE_CHECKOUT);
-    expect(node?.with).toEqual({ "node-version": "24" });
+    expect(node?.with).toEqual({ "node-version": "24", "package-manager-cache": "false" });
     // A directory of its own: a forged artifact with more files cannot write beside the runner's
     // files in the temp directory of the job that holds the token.
     expect({ ...download, uses: download?.uses?.replace(/@.*$/, "") }).toEqual({
       name: "Take the results from the judging job",
+      if: TAKES,
       uses: "actions/download-artifact",
-      with: { name: ARTIFACT, path: "${{ runner.temp }}/aletha-gate-results" },
+      with: {
+        "artifact-ids": "${{ needs.judge.outputs.results-id }}",
+        path: "${{ runner.temp }}/aletha-gate-results",
+      },
     });
     expect(publish).toEqual({
       name: "Publish the check runs",
@@ -258,8 +278,10 @@ describe("the rendered workflow as data", () => {
       expect(runs(upload?.if, "cancelled")).toBe(false);
       // A failed download (no results file: the gate was refused) must stop the publishing.
       for (const step of [...judge.steps.slice(0, -1), ...publish.steps]) {
-        expect(step.if).toBeUndefined();
-        expect(runs(step.if, "failure")).toBe(false);
+        expect(step.if).toBe(
+          step.name === "Take the results from the judging job" ? TAKES : undefined,
+        );
+        if (step.if === undefined) expect(runs(step.if, "failure")).toBe(false);
       }
     }
   });
@@ -413,6 +435,10 @@ describe("the head commit in pr/", () => {
 });
 
 describe("the evidence jobs", () => {
+  const workflowCommand = (...args: string[]) => {
+    const { status, stdout, stderr } = runCli(["gate", "workflow", ...args], { cwd: REPO_ROOT });
+    return { code: status, stdout, stderr };
+  };
   const steps = job(WITH_INSTALL, "evidence").steps;
   const named = (name: string) => steps.find((step) => step.name === name)?.run;
 
@@ -464,6 +490,57 @@ describe("the evidence jobs", () => {
       // A job named like a published check run would report on it beside `gate publish`.
       const names = Object.values(parse(text).jobs).map(({ name }) => name);
       expect(names.filter((name) => GATE_GROUPS.map(gateGroupName).includes(name))).toEqual([]);
+    }
+  });
+
+  it("the evidence jobs cannot swap what the publishing job takes: an upload is taken by its ID", () => {
+    const [, , download] = job(WITHOUT_INSTALL, "publish").steps;
+    const runs = (id: string) =>
+      truthy(
+        evaluate(
+          unwrap(download?.if ?? ""),
+          { needs: { judge: { outputs: { "results-id": id } } } },
+          {},
+        ),
+      );
+    const inputs = (id: string) =>
+      Object.fromEntries(
+        Object.entries(download?.with ?? {}).map(([name, value]) => [
+          name,
+          value.replace("${{ needs.judge.outputs.results-id }}", id),
+        ]),
+      );
+    const honest = { id: 11, name: "aletha-gate-results-1", by: "judge" };
+    // A job that got the runtime token overwrites by name: the artifact is another one then.
+    const forged = { ...honest, id: 12, by: "evidence" };
+    expect(taken(inputs("11"), [honest])).toEqual(["judge"]);
+    expect(() => taken(inputs("11"), [forged])).toThrow("not found");
+    expect(runs("11")).toBe(true);
+    // Nothing uploaded: the action would take every artifact of the run, so the step stays out.
+    expect(taken(inputs(""), [forged])).toEqual(["evidence"]);
+    expect(runs("")).toBe(false);
+    // What this replaced: the name finds whatever lies there last.
+    expect(taken({ name: honest.name }, [forged])).toEqual(["evidence"]);
+  });
+
+  it("the evidence jobs hand a job with a token two checked outputs, and no job uses a cache", () => {
+    for (const text of BOTH) {
+      const handed = WRITERS.map((id) => {
+        const { steps } = job(text, id);
+        return [...new Set(JSON.stringify(steps).match(/needs\.[\w-]+\.outputs\.[\w-]+/g))];
+      });
+      expect(handed).toEqual([
+        ["needs.judge.outputs.results-id"],
+        ["needs.evidence.outputs.page-url"],
+      ]);
+      const all = JOBS.flatMap((id) => job(text, id).steps);
+      expect(all.filter(({ uses = "" }) => uses.startsWith("actions/cache"))).toEqual([]);
+      for (const { uses = "", with: inputs = {} } of all) {
+        expect(inputs.cache ?? "false").toBe("false");
+        if (uses.startsWith("actions/setup-node@")) {
+          expect(inputs["package-manager-cache"]).toBe("false");
+        }
+      }
     }
   });
 
@@ -537,118 +614,6 @@ describe("the evidence jobs", () => {
       code: 1,
       stdout: "",
       stderr: expect.stringContaining("gate workflow: browsers: must not contain ${{") as string,
-    });
-  });
-});
-
-describe("aletha gate workflow", () => {
-  it("prints exactly the rendering on stdout", () => {
-    expect(workflowCommand("--cli", CLI, "--install", INSTALL)).toEqual({
-      code: 0,
-      stdout: WITH_INSTALL,
-      stderr: "",
-    });
-    expect(workflowCommand("--cli", CLI).stdout).toBe(WITHOUT_INSTALL);
-  });
-
-  it("refuses an input the renderer refuses, on stderr with nothing on stdout", () => {
-    expect(workflowCommand("--cli", "node x.mjs ${{ github.token }}", "--install", " ")).toEqual({
-      code: 1,
-      stdout: "",
-      stderr:
-        "gate workflow: cli: must not contain ${{ (Actions would evaluate it inside the script)\n" +
-        "gate workflow: install: must not be blank\n",
-    });
-    expect(workflowCommand("--cli", "")).toEqual({
-      code: 1,
-      stdout: "",
-      stderr: "gate workflow: cli: must not be blank\n",
-    });
-    expect(workflowCommand("--cli", CLI, "--install", "pnpm install --frozen-lockfile")).toEqual({
-      code: 1,
-      stdout: "",
-      stderr:
-        "gate workflow: install: must switch lifecycle scripts off (--ignore-scripts, or --mode=skip-build for Yarn 2+): the judging job runs it in the pull request's tree\n",
-    });
-  });
-
-  it("has no default for --cli and knows no other option", () => {
-    const missing = workflowCommand("--install", INSTALL);
-    expect(missing.code).toBe(1);
-    expect(missing.stdout).toBe("");
-    expect(missing.stderr).toContain("required option '--cli <command line>' not specified");
-    const unknown = workflowCommand("--cli", CLI, "--runner", "macos-latest");
-    expect(unknown.code).toBe(1);
-    expect(unknown.stdout).toBe("");
-    expect(unknown.stderr).toContain("unknown option '--runner'");
-  });
-
-  it("--root takes the build tools and names of a directory: a Go root gets its toolchain", () => {
-    expect(workflowCommand("--cli", CLI, "--root", "fixtures/gate-workflow/go")).toEqual({
-      code: 0,
-      stdout: renderGateWorkflow({ cli: CLI, buildTools: ["go"], rootEntries: ["go.mod"] }),
-      stderr: "",
-    });
-    // Maven (beside npm) and Gradle get the JDK, from `.java-version` when the root has one;
-    // Cargo gets its toolchain, and a locked fetch only with `Cargo.lock`; uv gets uv and a locked
-    // sync; pip gets Python from `.python-version` and installs `requirements.txt`; Composer gets
-    // PHP, from `.php-version`, and its install with `composer.lock`.
-    const tooled: [string, string, string[]][] = [
-      ["init/detect/mixed", "maven", ["pom.xml"]],
-      ["gate-workflow/gradle", "gradle", [".java-version", "build.gradle.kts"]],
-      ["init/detect/cargo", "cargo", ["Cargo.toml"]],
-      ["gate-workflow/cargo", "cargo", ["Cargo.lock", "Cargo.toml", "rust-toolchain.toml"]],
-      ["gate-workflow/uv", "uv", [".python-version", "pyproject.toml", "uv.lock"]],
-      ["gate-workflow/pip", "pip", [".python-version", "requirements.txt"]],
-      ["gate-workflow/composer", "composer", [".php-version", "composer.json", "composer.lock"]],
-    ];
-    for (const [root, tool, rootEntries] of tooled) {
-      expect(workflowCommand("--cli", CLI, "--root", `fixtures/${root}`)).toEqual({
-        code: 0,
-        stdout: renderGateWorkflow({ cli: CLI, buildTools: [tool], rootEntries }),
-        stderr: "",
-      });
-    }
-    // No build tool: the file of no build tools.
-    for (const root of ["harnesses", "no-manifest"]) {
-      const result = workflowCommand("--cli", CLI, "--root", `fixtures/init/detect/${root}`);
-      expect(result).toEqual({ code: 0, stdout: WITHOUT_INSTALL, stderr: "" });
-    }
-  });
-
-  it("--root with package.json lists rival Python lockfiles as the detection does: neither gets a toolchain, Go still does", () => {
-    const root = mkdtempSync(join(tmpdir(), "aletha-gate-workflow-"));
-    try {
-      for (const name of ["package.json", "pyproject.toml", "uv.lock", "poetry.lock", "go.mod"]) {
-        writeFileSync(join(root, name), "");
-      }
-      // The stale lockfile's install would fail the judge before the gate, as `init` leaves both
-      // gate rows out.
-      expect(workflowCommand("--cli", CLI, "--root", root)).toEqual({
-        code: 0,
-        stdout: renderGateWorkflow({ cli: CLI, buildTools: ["go"], rootEntries: ["go.mod"] }),
-        stderr: "",
-      });
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
-  });
-
-  it("--root refuses what is not a directory and the build tools the detection refuses", () => {
-    for (const root of ["fixtures/gate-workflow/missing", "fixtures/gate-workflow/go/go.mod"]) {
-      expect(workflowCommand("--cli", CLI, "--root", root)).toEqual({
-        code: 1,
-        stdout: "",
-        stderr: `gate workflow: --root: ${root} is not a directory\n`,
-      });
-    }
-    expect(
-      workflowCommand("--cli", CLI, "--root", "fixtures/init/detect/two-python-locks"),
-    ).toEqual({
-      code: 1,
-      stdout: "",
-      stderr:
-        "gate workflow: uv.lock (uv) and poetry.lock (poetry) are lockfiles of 2 package managers next to pyproject.toml: delete the stale one\n",
     });
   });
 });

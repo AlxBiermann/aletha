@@ -31,9 +31,14 @@ export function installStep(install: string | undefined, directory: string): str
   ];
 }
 
+/**
+ * Node 24, without the npm cache the action turns on by itself for a `packageManager` field: every
+ * job of the run can write a cache that a later job, one with a token too, would restore.
+ */
 export const NODE_STEP = [
   `      - uses: ${SETUP_NODE}`,
   "        with:",
+  "          package-manager-cache: false",
   "          node-version: 24",
 ];
 

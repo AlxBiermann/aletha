@@ -1,4 +1,5 @@
 import {
+  GATE_CONFIG_PATH,
   INSTALLED_PATH,
   InstalledError,
   detectRepo,
@@ -13,7 +14,7 @@ import { readRepoFacts } from "../detect.ts";
 import { SKILLS, inspect, verifySkills } from "../setup/files.ts";
 import { pinnedCli, resolveInputs } from "../setup/inputs.ts";
 import type { InitInputs, InitOptions } from "../setup/inputs.ts";
-import { policyProblems } from "../setup/plan.ts";
+import { gateConfigProblems, policyProblems } from "../setup/plan.ts";
 import { POLICY_PATH, REPO_UNKNOWN } from "../setup/render.ts";
 import { pathStates } from "./states.ts";
 import type { PathState } from "./states.ts";
@@ -158,10 +159,18 @@ function policyRepo(root: string, inputs: InitInputs): string | readonly string[
   return repo ?? [`${POLICY_PATH}: ${REPO_UNKNOWN}`];
 }
 
+/** The lines `init` refuses the gate config with, when it is one `update` keeps and has to read. */
+function keptGateProblems(root: string, inputs: InitInputs, states: readonly PathState[]) {
+  const kept = states.some(
+    ({ path, state }) => path === GATE_CONFIG_PATH && state === "changed locally",
+  );
+  return kept ? gateConfigProblems(root, inputs) : [];
+}
+
 /**
  * Each path's state for `inputs`, or the lines that refuse the run: the paths' own refusals, then
- * those of a policy file that is there and that `init` would refuse (a policy that is no regular
- * file is refused by `pathStates`).
+ * those of a policy file that is there and of a changed gate config that `init` would refuse (one
+ * that is no regular file is refused by `pathStates`).
  */
 function statesFor(
   root: string,
@@ -171,7 +180,7 @@ function statesFor(
   const checked = pathStates(root, inputs, manifest);
   const policyFile = inspect(root, POLICY_PATH).kind === "file";
   const problems = [
-    ...("problems" in checked ? checked.problems : []),
+    ...("problems" in checked ? checked.problems : keptGateProblems(root, inputs, checked.states)),
     ...(policyFile ? policyProblems(root, inputs) : []),
   ];
   return "problems" in checked || problems.length > 0 ? refused(problems) : checked.states;

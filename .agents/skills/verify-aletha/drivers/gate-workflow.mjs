@@ -32,11 +32,17 @@ const INSTALL = "corepack enable && pnpm install --frozen-lockfile --ignore-scri
 const GATE = `        run: ${CLI} gate run --phase static --root ../pr --results "$RUNNER_TEMP/aletha-gate.json"\n`;
 const PUBLISH = `        run: ${CLI} gate publish --results "$RUNNER_TEMP/aletha-gate-results/aletha-gate.json" --sha "$HEAD_SHA"\n`;
 const ARTIFACT = "          name: aletha-gate-results-${{ github.run_attempt }}\n";
+/** The ID of `judge`'s own upload, and the download that takes it and nothing else. */
+const RESULTS_ID = "    outputs:\n      results-id: ${{ steps.results.outputs.artifact-id }}\n";
+const TAKE_BY_ID =
+  "        with:\n          artifact-ids: ${{ needs.judge.outputs.results-id }}\n" +
+  "          path: ${{ runner.temp }}/aletha-gate-results\n";
+const ONLY_WITH_ID = "        if: ${{ needs.judge.outputs.results-id != '' }}\n";
 const TOKEN = "        env:\n          GITHUB_TOKEN: ${{ github.token }}\n";
 const INSTALL_BASE = `        working-directory: base\n        run: ${INSTALL}\n`;
 const INSTALL_PR = `        working-directory: pr\n        run: ${INSTALL}\n`;
 const JUDGE = "  judge:\n    name: aletha/judge\n";
-const JUDGE_PERMISSIONS = "    permissions:\n      contents: read\n    steps:\n";
+const JUDGE_PERMISSIONS = "    permissions:\n      contents: read\n    # What `publish` takes";
 const PUBLISH_JOB =
   "  publish:\n    name: aletha/publish\n    needs: judge\n    if: ${{ !cancelled() }}\n";
 const PUBLISH_PERMISSIONS =
@@ -87,6 +93,15 @@ function jobsApart(args, cwd) {
     if (/setup-(?:go|java|php|python|rust-toolchain|uv)|Install pr\//.test(jobs[id])) {
       problems.push(`${id} has a toolchain step`);
     }
+  }
+  if (!jobs.publish.includes(TAKE_BY_ID) || !jobs.publish.includes(ONLY_WITH_ID)) {
+    problems.push("publish does not take the results by the ID of judge's upload");
+  }
+  if (jobs.publish.includes("aletha-gate-results-")) problems.push("publish names the artifact");
+  for (const [id, text] of Object.entries(jobs)) {
+    const nodes = text.split("actions/setup-node@").length - 1;
+    const uncached = text.split("          package-manager-cache: false\n").length - 1;
+    if (nodes !== uncached) problems.push(`${id} lets setup-node cache`);
   }
   console.log("## no job with a write permission checks out, installs or reads pr/");
   if (problems.length > 0) throw new DriveFailure(problems.join("; "));
@@ -360,7 +375,8 @@ export default function drive() {
       `${ARTIFACT}          path: \${{ runner.temp }}/aletha-gate.json\n`,
       PUBLISH_JOB,
       PUBLISH_PERMISSIONS,
-      `${ARTIFACT}          path: \${{ runner.temp }}/aletha-gate-results\n`,
+      RESULTS_ID,
+      TAKE_BY_ID,
       TOKEN,
       PUBLISH,
       HEAD_BRANCH,

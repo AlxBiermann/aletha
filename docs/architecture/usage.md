@@ -41,7 +41,7 @@
   - **Counting.** A `token_count` event holds the session's totals so far, and the same event can come twice. So a call is what a total rose by, charged to the model of the last `turn_context`. Codex counts cached tokens as part of the input; here they are `cacheRead` and leave the input. It reports no money, so the cost stays empty.
   - **A subagent's or fork's file** starts with a copy of its parent's history. Lines within a second of the file's first are taken for that copy and only set the starting total. A file whose lines all have one time cannot be split.
   - **Fail closed.** A file whose totals fall, whose cached tokens exceed its input, or that cannot be split records nothing and gives one stderr line, `token usage not recorded: …`.
-  - **`usage record`** takes the session files last written since the start whose header has a `cwd` in the work tree's top level and began in the window, subagents included; `archived_sessions/` is not read. At a stop the hook reads the file in `transcript_path`.
+  - **`usage record`** takes the session files last written since the start whose header has a `cwd` in the work tree's top level and began in the window, subagents included; `archived_sessions/` is not read. Only the first line of a file is unpacked to decide that. At a stop the hook reads the file in `transcript_path`.
 - **Cursor is not measured (#1208).** Cursor's stop input can name a transcript, but its documentation describes no file with token counts, so none is guessed. Where Cursor's Aletha stop hook is wired, `usage record` says `Cursor sessions are not measured: Cursor documents no file with their token counts`, so a missing number is not read as zero.
 
 ## Pending advisory calls: capture and import (#1126)

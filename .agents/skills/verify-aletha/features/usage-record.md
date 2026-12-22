@@ -15,7 +15,8 @@ status: verified
   `usage record: <n> sessions since <ISO time> read into <usage file>`. No session is a stderr
   warning and exit 1, exit 0 with `--allow-none`.
 - Codex (#1208): the files `rollout-*.jsonl` and `.jsonl.zst` under `<CODEX_HOME or
-~/.codex>/sessions/` whose header has the work tree's top level as `cwd`; the counts are the rises
+~/.codex>/sessions/` whose header (the first line, the only one unpacked for it) has the work tree's top level as
+  `cwd`; the counts are the rises
   of Codex's cumulative totals per model, without money. A file whose counts contradict each other,
   or whose own part cannot be told from its parent's, records nothing and is named on stderr.
 - Cursor is not measured: where Cursor's Aletha stop hook is wired, in the work tree or the home

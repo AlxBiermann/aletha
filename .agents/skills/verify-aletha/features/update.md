@@ -2,6 +2,8 @@
 covers:
   - "packages/cli/src/init/update/**"
   - "packages/cli/src/init/setup/render.ts"
+  - "packages/cli/src/init/setup/groups.ts"
+  - "fixtures/init/release-0.1.0.json"
 last_verified: 2026-12-22
 status: verified
 ---
@@ -82,6 +84,13 @@ status: verified
   the paths behind (exit 1) or `update: nothing is behind` (exit 0). Behind: `will be replaced`,
   `will be created`, and `changed locally` unless the manifest records the current rendering (a
   file edited after `init` is not behind; on a repository without a manifest it is).
+- For each published group a kept gate config has no check in:
+  `missing: .aletha/gate.json: no check is in the group <group>, so aletha/<group> fails on every pull request: under checks <what to add>`.
+  With one such line `--check` exits 1 and names the config behind, also when the manifest records
+  it as the repository's own. A kept gate config the gate refuses refuses the run.
+- Without a manifest (0.1.0 wrote none) two `unrecorded:` lines name the changed files kept, and the
+  way to today's text: move them out of the repository, then `init` with the CLI line and repository
+  of this run.
 - Without `--check`: each path is inspected again from the root right before its write and
   written only while it is what was read (same text, or still absent); a folder on the way that
   became a link or a file edited since planning stops the run. `will be replaced` is written with
@@ -155,6 +164,11 @@ written config's first rows are `pytest=uv run pytest`,
 On a Solid root with React but no Vite, `init` writes no React preset. Adding Vite to
 `devDependencies` leaves Solid first, but `update --check` reports `eslint.config.ratchet.mjs`
 behind (exit 1) and `update` writes the React preset before Solid.
+
+Last the files the published 0.1.0 wrote (`fixtures/init/release-0.1.0.json`), without a manifest:
+`update` keeps `.aletha/gate.json` and prints both `unrecorded:` lines and the three `missing:` lines;
+`update --check` after it exits 1 with `update: behind: .aletha/gate.json`; with the files it names
+moved away and `init` run, `update --check` says `update: nothing is behind`.
 
 ## Gotchas
 

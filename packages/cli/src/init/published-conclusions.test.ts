@@ -1,16 +1,25 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { text } from "node:stream/consumers";
-import { GATE_GROUPS } from "@aletha/core";
+import { GATE_GROUPS, parseGateConfig } from "@aletha/core";
 import type { GateGroup } from "@aletha/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { runGate } from "../gate/index.ts";
 import { consumerFixture } from "../testing/index.ts";
 import { runInit } from "./setup/run.ts";
+import { runUpdate } from "./update/run.ts";
 
 const { BIN, CORRECTIONS, ENV, GATE, MAP, TICKET_BRANCH } = consumerFixture;
 const { capture, checkouts, commit, consumerRepo, edit, git, headOf } = consumerFixture;
@@ -206,5 +215,99 @@ describe("aletha init on a gate config of the repository's own", () => {
       rows(text, (row) => (row.id === "skills" ? { ...row, group: "guardrails" } : row)),
     );
     expect(steps(dir)).toHaveLength(2);
+  });
+});
+
+/** The files the published 0.1.0 wrote (`fixtures/init/release-0.1.0.json`); it kept no manifest. */
+const RELEASE = JSON.parse(
+  readFileSync(
+    resolve(import.meta.dirname, "../../../../fixtures/init/release-0.1.0.json"),
+    "utf8",
+  ),
+) as { files: Record<string, string> };
+
+/** A repository as `init` of 0.1.0 left it, nothing edited since. */
+function release(): string {
+  const dir = mkdtempSync(join(SCRATCH, "release-"));
+  for (const [path, body] of Object.entries(RELEASE.files)) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), body);
+  }
+  return dir;
+}
+
+describe("aletha update on a repository the published 0.1.0 set up", () => {
+  const AT = { cli: "npx aletha", repo: "acme/app" };
+  const missing = (out: readonly string[]) =>
+    out.flatMap(
+      (line) => /^missing: \S+ no check is in the group ([a-z-]+),/.exec(line)?.[1] ?? [],
+    );
+  const groupsOf = (dir: string) =>
+    new Set(
+      parseGateConfig(JSON.parse(readFileSync(join(dir, GATE), "utf8"))).checks.map(
+        (row) => row.group,
+      ),
+    );
+
+  it("keeps the unrecorded gate config, names each missing group, and --check stays red on it", () => {
+    const dir = release();
+    expect(readdirSync(join(dir, ".aletha"))).not.toContain("installed.json");
+    const first = runUpdate({ root: dir, check: true, ...AT });
+    expect(first.code).toBe(1);
+    expect(missing(first.out)).toEqual([...GATE_GROUPS]);
+    const written = runUpdate({ root: dir, ...AT });
+    expect(written.err).toEqual([]);
+    expect(missing(written.out)).toEqual([...GATE_GROUPS]);
+    expect(readFileSync(join(dir, GATE), "utf8")).toBe(RELEASE.files[GATE]);
+    // The manifest now records the kept file; that alone must not make it pass.
+    const after = runUpdate({ root: dir, check: true });
+    expect(after.code).toBe(1);
+    expect(after.out.at(-1)).toBe(`update: behind: ${GATE}`);
+    expect(missing(after.out)).toEqual([...GATE_GROUPS]);
+  });
+
+  it("goes green the way it prints: the unrecorded files moved away, then init", () => {
+    const dir = release();
+    const { out } = runUpdate({ root: dir, ...AT });
+    const line = out.find((text) => text.startsWith("unrecorded: ")) ?? "";
+    const paths = (/^unrecorded: (.+): no \.aletha\/installed\.json /.exec(line)?.[1] ?? "").split(
+      ", ",
+    );
+    expect(paths).toEqual([
+      ".agents/skills/create-verification-skill",
+      ".aletha/policy.json",
+      GATE,
+      "eslint.config.ratchet.mjs",
+      ".github/workflows/aletha.yml",
+      "AGENTS.md",
+    ]);
+    expect(out).toContainEqual(
+      expect.stringContaining("run npx aletha init --cli 'npx aletha' --repo acme/app,"),
+    );
+    for (const path of paths) rmSync(join(dir, path), { recursive: true });
+    expect(runInit({ root: dir, ...AT }).code).toBe(0);
+    expect(groupsOf(dir)).toEqual(new Set([undefined, ...GATE_GROUPS]));
+    const check = runUpdate({ root: dir, check: true });
+    expect(check.out.at(-1)).toBe("update: nothing is behind");
+    expect(check.code).toBe(0);
+  });
+
+  it("goes green with the rows added by hand, and refuses a kept config the gate refuses", () => {
+    const dir = release();
+    runUpdate({ root: dir, ...AT });
+    const group = (row: Record<string, unknown>) =>
+      row.id === "ratchet" ? "guardrails" : row.id === "feature-map" ? "feature-map" : undefined;
+    const added = { id: "evidence", use: "aletha/evidence", group: "evidence" };
+    edit(dir, GATE, (text) => {
+      const config = JSON.parse(rows(text, (row) => ({ ...row, group: group(row) }))) as {
+        checks: object[];
+      };
+      return JSON.stringify({ ...config, checks: [...config.checks, added] });
+    });
+    expect(runUpdate({ root: dir, check: true })).toMatchObject({ code: 0, err: [] });
+    edit(dir, GATE, () => '{ "schema": 1 }');
+    const refused = runUpdate({ root: dir, check: true });
+    expect(refused.code).toBe(1);
+    expect(refused.err[0]).toMatch(/^update: \.aletha\/gate\.json: checks/);
   });
 });

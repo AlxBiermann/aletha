@@ -35,10 +35,16 @@ that runs both (`aletha gate workflow`, #466) is [gate-workflow.md](gate-workflo
   version writes the file and reads it, and none is kept.
 - **A repository set up by 0.1.0** has a gate config without any group and without an `evidence`
   row. 0.1.0 published all three check runs as `neutral`. The first pull request judged by a newer
-  CLI gets three failures, each with its row. `aletha update` replaces a gate config nobody changed;
-  `aletha init` leaves a changed one alone and prints one next step per missing group
-  ([init-gate.md](init-gate.md), "The published check of a row"). Do the CLI upgrade and
-  `aletha update` in one pull request.
+  CLI gets three failures, each with its row. 0.1.0 also wrote no `.aletha/installed.json`, so
+  `aletha update` cannot tell its files from edited ones and keeps them. It says so, names each
+  missing group with the row to add, and `update --check` stays red until every group has a check.
+  The way out it prints: move the kept files out of the repository, run `aletha init`, and put own
+  edits back by hand; or add the rows by hand. `aletha init` alone prints the missing groups as next
+  steps too ([init-gate.md](init-gate.md), "The published check of a row"). Repair the config in the
+  pull request that upgrades the CLI. Which CLI judges that one depends on how the workflow starts
+  it: as a dependency of the default branch it is still 0.1.0, which publishes `neutral` once more;
+  pinned in the workflow's command line it is the new one over the old config, which is red and
+  needs a human merge. Neither was run on GitHub.
 - **The results file.** `aletha gate run --results <file>` writes, after the checks, green or
   red: `schema` 1; `head`; `config`; `green`; `checks` (each selected check with status, seconds,
   group, a skip's reason, a red check's report lines); `groups` (the three, each with its

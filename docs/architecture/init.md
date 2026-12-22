@@ -369,6 +369,14 @@ is byte for byte as before in every case.
 
 ### Writing
 
+Two kinds of lines name what `update` leaves open. `missing: .aletha/gate.json: no check is in the
+group <group>, …` for each published group a kept gate config has no check in, with the row to add;
+`--check` counts the config as behind until there is none, whatever the manifest records.
+`unrecorded: …` when there is no manifest (0.1.0 wrote none): the changed files it keeps, and how to
+take today's text for them. A kept gate config that `init` would refuse refuses the run. Both live in
+`open-steps.ts`; `published-conclusions.test.ts` runs them on the files the published 0.1.0 wrote
+(`fixtures/init/release-0.1.0.json`).
+
 Without `--check`, `update` plans exactly as `--check` does (same states, same refusals) and
 writes nothing while a path is refused. Then, per path in the same order, it first inspects the
 path again from the root (every folder on the way a real folder, as `inspect` checks it) and

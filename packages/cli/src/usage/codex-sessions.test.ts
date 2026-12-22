@@ -101,6 +101,24 @@ describe("aletha usage record", { timeout: 30_000 }, () => {
     expect(readFileSync(join(root, USAGE), "utf8")).toBe(before);
   });
 
+  it("finds a codex session by its first line alone, whatever its length and what follows it", () => {
+    // Another repository's session, cut off far behind its header: only a whole read would trip.
+    const other = session("other", `${root}-other`);
+    const noise = Array.from({ length: 200_000 }, (_, i) => String((i * 7919) % 1_000_003)).join();
+    const packed = zstdCompressSync(Buffer.from(`${readFileSync(other, "utf8")}${noise}`));
+    writeFileSync(`${other}.zst`, packed.subarray(0, packed.length - 100));
+    rmSync(other);
+    // A header longer than the first read, as the instructions in it make it.
+    const long = session("long", root);
+    const [head = "", ...rest] = readFileSync(long, "utf8").split("\n");
+    const meta = JSON.parse(head) as { payload: object };
+    const wide = JSON.stringify({ ...meta, payload: { ...meta.payload, instructions: noise } });
+    writeFileSync(long, [wide, ...rest].join("\n"));
+    const { exitCode, stderr } = record();
+    expect([exitCode, stderr]).toEqual([0, ""]);
+    expect(recorded()).toEqual(["codex:long"]);
+  });
+
   it("finds codex sessions below CODEX_HOME instead of the home folder", () => {
     const codex = join(home, "elsewhere");
     session("moved", root, { codex });

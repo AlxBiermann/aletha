@@ -53,7 +53,7 @@ export interface RecordUsageOptions {
 }
 
 /** A session file's text; Codex compresses the file of a session that has been idle for a while. */
-export function sessionText(file: string): string {
+function sessionText(file: string): string {
   const bytes = readFileSync(file);
   return (file.endsWith(".zst") ? zstdDecompressSync(bytes) : bytes).toString("utf8");
 }

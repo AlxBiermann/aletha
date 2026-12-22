@@ -9,9 +9,9 @@ import {
 } from "node:fs";
 import type { Dirent } from "node:fs";
 import { join } from "node:path";
+import { constants, zstdDecompressSync } from "node:zlib";
 import { stopHookPath } from "@aletha/core";
 import type { UsageHarness } from "@aletha/core";
-import { sessionText } from "../hook/index.ts";
 
 // The session files of a work tree, found without a hook: where Claude Code and omp keep them per
 // working directory and Codex per day (#640, #1208, docs/architecture/usage.md). Only file names, times and the first lines
@@ -209,12 +209,37 @@ function codexDays(sessions: string, since: Date, notes: string[]): string[] {
   );
 }
 
+/** The text the first `bytes` of a session file hold; of a compressed one what they unpack to. */
+function prefixText(file: string, fd: number, bytes: number): string {
+  const buffer = Buffer.alloc(bytes);
+  const read = buffer.subarray(0, readSync(fd, buffer, 0, bytes, 0));
+  if (!file.endsWith(".zst")) return read.toString("utf8");
+  // Flushed, not finished: the prefix ends in the middle of the compressed frame.
+  return zstdDecompressSync(read, { finishFlush: constants.ZSTD_e_flush }).toString("utf8");
+}
+
+/** The first line of a session file, compressed or not; no more of the file is read than it takes. */
+function firstLine(file: string): string {
+  const { size } = statSync(file);
+  const fd = openSync(file, "r");
+  try {
+    for (let bytes = HEAD_BYTES; ; bytes *= 4) {
+      const text = prefixText(file, fd, Math.min(bytes, size));
+      const end = text.indexOf("\n");
+      if (end !== -1) return text.slice(0, end);
+      if (bytes >= size) return text;
+    }
+  } finally {
+    closeSync(fd);
+  }
+}
+
 /**
  * A Codex session file's head: `id`, `cwd` and `timestamp` of its first line, the `session_meta`.
- * The line holds the instructions too and can be longer than `HEAD_BYTES`, so the file is read.
+ * The line holds the instructions too and can be longer than `HEAD_BYTES`.
  */
 function codexHead(file: string): Head {
-  const line = sessionText(file).split("\n", 1)[0] ?? "";
+  const line = firstLine(file);
   const meta = parsed(line).find(({ type }) => type === "session_meta")?.payload;
   if (!isObject(meta)) return { id: null, cwd: null, start: null };
   return { id: text(meta.id), cwd: text(meta.cwd), start: date(meta.timestamp) };
