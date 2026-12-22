@@ -210,9 +210,12 @@ describe("staged disclosure of the whole change", () => {
     const { stdout } = branch({
       "docs/image.png": Buffer.from([0x89, 0x50, 0xff, 0x00]),
       "packages/a.ts": "const a = 1; // \u202e\r hidden\u200b\n",
+      "packages/b.ts": "// note\u2028hidden();\u2029\n",
     });
     expect(stdout).toContain("\n- docs/image.png\n\n");
     expect(stdout).toContain("+const a = 1; // <U+202E><U+000D> hidden<U+200B>");
+    expect(stdout).toContain("+// note<U+2028>hidden();<U+2029>");
+    expect(stdout).not.toMatch(/[\u2028\u2029]/);
   });
 });
 

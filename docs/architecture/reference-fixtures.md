@@ -164,8 +164,6 @@ keep the app and smoke contract but use [native manifests](#fixtures-outside-jav
   `go mod download`, `cargo build --locked`) with nothing but `HOME` and `PATH`, the environment a
   drive has; the pnpm and Composer installs and Maven's jar are in place already. For any other package manager it
   prints that the skill was linted and not driven, by name: add its install to the step's `case`.
-  The Electron skill gets lint and the doctor only: on Linux a screenshot of a hidden window times
-  out, and every drive takes one (#1250).
   `tools/ci/fixtures-verify.test.mjs` runs the step with fakes.
   The job has 10 minutes. It runs PR code (the fixture's packages,
   `smoke.mjs` and the skill) and has nothing worth stealing: no secret, no cache, `contents: read` only, and no
@@ -324,9 +322,10 @@ keep the app and smoke contract but use [native manifests](#fixtures-outside-jav
   `node packages/cli/src/bin.ts verify drive <feature> --skill fixtures/verify-generated/electron/verify-reference-app --root fixtures/reference/electron`.
   The drives need that install and the binary, so they run locally and the committed run records
   are their evidence; the gate only lints the folder and its records
-  (`verify lint --require-verified`). All passing drives ran on macOS: on Linux under `xvfb-run` the
-  app starts, attaches and answers, but the drivers' screenshots of the hidden window time out, so
-  the `fixtures` job runs the skill's doctor and no drive (#1250).
+  (`verify lint --require-verified`). The recorded drives ran on macOS; the `fixtures` job drives the
+  skill on Linux under `xvfb-run`. There nothing draws a window that is not shown, and a screenshot
+  waited for a drawn frame until it timed out; `attach` keeps a screencast running, which makes
+  Chromium draw it (#1250).
 - **Angular** (#812). `fixtures/reference/angular/` is the app built with Angular 22.3
   (`@angular/core` 22.3.2, `@angular/build` and `@angular/cli` 22.3.0, TypeScript 6.0): standalone
   components with signals, no zone.js (`provideZonelessChangeDetection()`), no router, no SSR, no
@@ -601,12 +600,13 @@ process. The app runs in Symfony's `dev` environment, so a change is live at the
 first request writes `var/`, `config/reference.php` and `config/schema.json`, which the fixture's
 `.gitignore` names. Install it in a scratch copy: the root `format` and `lint` would read
 `vendor/` and `var/` inside this checkout. The `reference-php-web` driver drives the page and
-`/api/health` in Chromium, then runs `init` in a fresh copy, makes the baseline and shows
+`/api/health` in Chromium, then runs `init` in a fresh copy that holds what Symfony wrote, makes the baseline and shows
 `phpunit`, `ratchet`, `ratchet-exec` (PHPMD and Psalm) and `deptrac` green, then `ratchet-exec`
 red on a method with five parameters and on a wrong return type, and `deptrac` red on a controller
 and a Symfony reference in `App\Domain` ([feature
 map](../../.agents/skills/verify-aletha/features/reference-php-web.md)). For the ratchet to judge
-the app alone, Aletha's own PHP rules skip Composer's `vendor/` at the root, as PHPMD does.
+the app alone, Aletha's own PHP rules skip Composer's `vendor/` at the root and what Symfony writes
+(`var/`, `config/reference.php`, #1234), as PHPMD does.
 
 **Java** (#845). `fixtures/reference/spring/` is a Spring Boot 4.2.1 app on JDK 21 (`.java-version`),
 one Maven module built through a wrapper (`mvnw`, 3.3.4) that commits no jar: it downloads Maven

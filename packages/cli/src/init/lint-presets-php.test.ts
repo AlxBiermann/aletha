@@ -141,6 +141,41 @@ describe("the phpmd preset in the ratchet", () => {
   });
 });
 
+describe("the phpmd step on a Symfony app", () => {
+  /** The `--exclude` patterns the step gives a fake phpmd on a root with this `composer.json`. */
+  function excludes(composer: string): string[] {
+    const step = LINT_PRESET_ROWS.composer.steps[0];
+    if (step === undefined) throw new Error("composer has no lint preset");
+    const root = realpathSync(mkdtempSync(join(tmpdir(), "aletha phpmd-symfony-")));
+    temps.push(root);
+    mkdirSync(join(root, "vendor/bin"), { recursive: true });
+    mkdirSync(join(root, ".aletha/ratchet"), { recursive: true });
+    writeFileSync(join(root, "composer.json"), composer);
+    const fake =
+      '#!/bin/sh\nwhile [ "$#" -gt 0 ]; do if [ "$1" = --exclude ]; then printf \'%s\\n\' "$2"; fi; shift; done\n';
+    writeFileSync(join(root, "vendor/bin/phpmd"), fake, { mode: 0o755 });
+    const run = spawnSync("sh", ["-c", step.run], { cwd: root, encoding: "utf8" });
+    expect(run).toMatchObject({ status: 0, stderr: "" });
+    return run.stdout.trimEnd().replaceAll(root, "<root>").split("\n");
+  }
+  const generated = ["<root>/var/*", "<root>/config/reference.php"];
+
+  it("excludes var/ and config/reference.php at the root, after the excludes of every root", () => {
+    const symfony = excludes('{ "require": { "symfony/framework-bundle": "^8.2" } }');
+    expect(symfony.slice(-2)).toEqual(generated);
+    expect(symfony).toContain("<root>/vendor/*");
+  });
+
+  it.each(["{}", '{ "conflict": { "symfony/framework-bundle": "<5" } }', "no JSON"])(
+    "excludes neither with the composer.json %s",
+    (composer) => {
+      const plain = excludes(composer);
+      expect(plain).toContain("<root>/vendor/*");
+      for (const pattern of generated) expect(plain).not.toContain(pattern);
+    },
+  );
+});
+
 /**
  * The logs Psalm 7.34.0 (PHP 8.5.13, Docker image `composer:2`, `GITHUB_ACTIONS=true`) wrote for
  * `probe.php` (`base.sarif`) and for `probe-grown.php` in its place (`grown.sarif`), as the step

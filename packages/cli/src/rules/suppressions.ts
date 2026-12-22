@@ -26,17 +26,21 @@ export const SUPPRESSION_MESSAGE =
 
 /**
  * The `--globs` arguments that keep ast-grep out of environments, caches and dependency folders
- * at any depth and out of build output at the root, as the ruff preset is.
+ * at any depth and out of build output at the root, as the ruff preset is, and out of `generated`.
  */
-export function excludedGlobs(): string[] {
+export function excludedGlobs(generated: readonly string[]): string[] {
   return [
     ...ANY_DEPTH_FOLDERS.map((folder) => `!${folder}`),
     ...ROOT_ONLY_FOLDERS.map((folder) => `!/${folder}`),
+    ...generated.map((glob) => `!${glob}`),
   ].flatMap((glob) => ["--globs", glob]);
 }
 
+/** Whether the file at `path`, POSIX and relative to the root, is left out of the scan. */
+export type Skip = (path: string) => boolean;
+
 /**
- * The files below `root` that ast-grep scans with `excludedGlobs()` and every ignore file off,
+ * The files below `root` that ast-grep scans with `excludedGlobs([])` and every ignore file off,
  * hidden ones included, as POSIX paths relative to it: those ending in one of `extensions`, outside
  * the excluded folders, symlinks not followed.
  */
@@ -81,12 +85,12 @@ function suppressionsIn(uri: string, text: string): unknown[] {
  * A SARIF run of every `ast-grep-ignore` in the files of the languages in `languages` below `root`,
  * one result each, or null when there is none. ast-grep obeys the comment with no switch to turn
  * it off, so the ratchet counts each one instead: adding one is a new finding. A string holding the
- * text counts too.
+ * text counts too. Files `skip` names are not read.
  */
-export function suppressionRun(root: string, languages: readonly string[]): unknown {
+export function suppressionRun(root: string, languages: readonly string[], skip: Skip): unknown {
   const extensions = languages.flatMap((language) => LANGUAGE_EXTENSIONS[language] ?? []);
-  const results = sourceFiles(root, extensions).flatMap((path) =>
-    suppressionsIn(path, readFileSync(join(root, path), "utf8")),
-  );
+  const results = sourceFiles(root, extensions)
+    .filter((path) => !skip(path))
+    .flatMap((path) => suppressionsIn(path, readFileSync(join(root, path), "utf8")));
   return results.length === 0 ? null : { tool: { driver: { name: "ast-grep" } }, results };
 }
