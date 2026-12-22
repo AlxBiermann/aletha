@@ -143,6 +143,14 @@ keep the app and smoke contract but use [native manifests](#fixtures-outside-jav
   because an install only warns about a lock that does not match `composer.json`. Then it runs
   `composer install --no-interaction --no-progress --no-scripts --no-plugins` in the fixture and
   `node smoke.mjs`.
+  Maven fixtures (#851) have a `pom.xml`, a `mvnw`, a `.mvn/wrapper/maven-wrapper.properties` with one
+  `distributionSha256Sum` and nothing else in `.mvn/` (an extension or option there would change what
+  runs), and a `.java-version` that names one JDK. `discover` refuses a nested `pom.xml` and a POM with
+  modules, profiles, repositories or a `systemPath`, which the audit could not follow. The job sets the
+  JDK up with the gate workflow's pinned `actions/setup-java` (`temurin`, the fixture's
+  `.java-version`, an empty token, no `cache` input). The smoke step starts with an empty wrapper home
+  and Maven repository under the runner's temp directory, requires `java` to be the version
+  `.java-version` names, runs `./mvnw -B package -DskipTests` in the fixture, then `node smoke.mjs`.
   All paths require exit 0 and `smoke ok: <name>` as the last line.
   **The generated skill (#375).** After the smoke the job's last step, `Generated verify skill`,
   installs the root workspace, runs `aletha verify lint` on the one `verify-*` folder of
@@ -154,7 +162,7 @@ keep the app and smoke contract but use [native manifests](#fixtures-outside-jav
   and the doctor. A drive runs in the fixture's folder and drops the variables the smoke set for its
   temp folders, so for uv, Go and Cargo the step installs again there (`uv sync` into `.venv`,
   `go mod download`, `cargo build --locked`) with nothing but `HOME` and `PATH`, the environment a
-  drive has; the pnpm and Composer installs are in place already. For any other package manager it
+  drive has; the pnpm and Composer installs and Maven's jar are in place already. For any other package manager it
   prints that the skill was linted and not driven, by name: add its install to the step's `case`.
   The Electron skill gets lint and the doctor only: on Linux a screenshot of a hidden window times
   out, and every drive takes one (#1250).
@@ -193,6 +201,14 @@ keep the app and smoke contract but use [native manifests](#fixtures-outside-jav
   installed. An advisory is red with one line each (id, package, title); abandoned packages are not.
   Any other failure, and exit 0 without a report, is red and says there is no advisory. An advisory
   that does not apply is ignored in the fixture's protected `composer.json` (`config.audit.ignore`).
+  Maven has no audit of its own (#851), so the job downloads OSV-Scanner 2.8.0's Linux binary, refuses
+  it unless its sha256 is the pinned one, and runs `osv-scanner scan source --all-packages` on the
+  `pom.xml` from a fresh folder with an empty config of its own, so no `osv-scanner.toml` of the pull
+  request can ignore an advisory. The scanner resolves the POM as Maven does, with the versions its
+  parent manages, and asks osv.dev about every compile, runtime and test dependency (77 packages for
+  `spring`, the list `mvn dependency:list` prints). Maven's plugins are not covered. An advisory is
+  red with one line each (id, package, version, summary); a failed scanner, a report without packages
+  and a dependency without a resolved version are red and say there is no finding.
   Since #357 a second schedule,
   `cron: "27 5 * * 0,2-6"`, covers the six days the weekly one (`17 5 * * 1`) does not: the audits
   run daily, the smokes (`fixtures`, skipped on that cron by `github.event.schedule`) weekly as
@@ -437,6 +453,23 @@ keep the app and smoke contract but use [native manifests](#fixtures-outside-jav
   `cargo build --locked` or `composer install --no-scripts`), then
   `node packages/cli/src/bin.ts verify drive <feature> --skill fixtures/verify-generated/<fixture>/verify-reference-app --root <copy>`.
   The drives run locally and in the `fixtures` job (#375).
+- **Generated verify skill: Spring** (#850).
+  `fixtures/verify-generated/spring/verify-reference-app/` records four drives: the counter, the
+  todos and the dark mode in Chromium, and the stack's `health` with Node's `fetch`, which compares
+  status, content type and body. A first cold run without a Spring reference found the launch, the
+  two log lines and the route from the repository and the generator as it was; it also measured what
+  the text did not say: a removed resource stays in the jar without `clean`, macOS has a `java`
+  without a JDK, and Tomcat leaves temp folders of a killed server. Both runs' results are
+  `references/spring.md` (#1148); the committed skill comes from a second cold run with it. The guard in the reference's `doctor`
+  for a missing build input was taken over from that skill afterwards.
+  `launch` starts the jar, `java -jar target/reference-app.jar`, on `127.0.0.1` at port 0 with a temp
+  folder of the run, reads the port from Tomcat's line and waits for `Started ReferenceApplication`.
+  The `doctor` only reads: `java -version`, the jar, and whether a file below `src/` or `.mvn/`,
+  `pom.xml` or `mvnw` is newer. On fresh copies, the todo drive fails without the page's guard
+  against empty todos and `health` fails without the route. To drive it here, copy the fixture's
+  tracked files to `<copy>`, run `./mvnw -B clean package -DskipTests` there, then
+  `node packages/cli/src/bin.ts verify drive <feature> --skill fixtures/verify-generated/spring/verify-reference-app --root <copy>`.
+  The drives run locally and in the `fixtures` job (#375).
 - **List rows** (#1172). The generator's `references/web.md` gives a function that reads every row
   of a list and fails on a line it cannot read. The skills that read rows with the pattern before
   it, which skipped a row with a state, a name or only children, were generated again from step 1:
@@ -549,6 +582,26 @@ red on a method with five parameters and on a wrong return type, and `deptrac` r
 and a Symfony reference in `App\Domain` ([feature
 map](../../.agents/skills/verify-aletha/features/reference-php-web.md)). For the ratchet to judge
 the app alone, Aletha's own PHP rules skip Composer's `vendor/` at the root, as PHPMD does.
+
+**Java** (#845). `fixtures/reference/spring/` is a Spring Boot 4.2.1 app on JDK 21 (`.java-version`),
+one Maven module built through a wrapper (`mvnw`, 3.3.4) that commits no jar: it downloads Maven
+3.9.16 and checks it against `distributionSha256Sum`. `spring-boot-starter-parent` manages every
+version but ArchUnit's; Maven has no lockfile. Spring serves `index.html`, `app.js` and `styles.css`
+from the jar and nothing else, and `GET /api/health` answers `{"ok":true}` from a `@RestController`
+over `…domain`, which also holds the todo rule as a tested mirror of the page's (`app.js` enforces it;
+the server keeps no todos). The boundary is the ArchUnit test `BoundaryTest`: `…domain` depends
+neither on `…web` nor on Spring. Java's boundaries are such a test, run by `maven-verify`, not a row
+of their own. The sources hold no comment, because `java/no-comments` counts each one. The owner
+reviews `pom.xml`, `mvnw` and everything in `.mvn/`; `.java-version`, sources and `smoke.mjs` stay
+agent paths. The build is `./mvnw -B package -DskipTests`; the smoke never builds. It starts
+`java -jar target/reference-app.jar --server.port=0 --server.address=127.0.0.1`, one process, reads the
+port from Spring Boot's line `Tomcat started on port <port> (http)` and waits for
+`Started ReferenceApplication in`. Build it in a scratch copy: the root `format` and `lint` would read
+`target/` inside this checkout. The `reference-spring` driver drives the page and `/api/health` in
+Chromium, then runs `init` in a fresh copy, makes the baseline and shows `maven-verify`, `ratchet` and
+`ratchet-exec` (Checkstyle and SpotBugs) green, then `ratchet-exec` red on a method with five
+parameters and on an ignored return value, and `maven-verify` red on a use of `…web` in `…domain`
+([feature map](../../.agents/skills/verify-aletha/features/reference-spring.md)).
 
 **Local verification.** In a scratch copy, run the install above in
 `fixtures/reference/python-web/`, then `node smoke.mjs`. From the copy root run

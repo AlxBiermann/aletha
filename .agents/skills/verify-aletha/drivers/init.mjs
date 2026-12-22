@@ -890,13 +890,29 @@ function expectCargoWorkflow(dir, cli) {
 
 const CHECKSTYLE_CONFIG = ".aletha/ratchet/checkstyle.xml";
 const CHECKSTYLE_REPORTS = ".aletha/.cache/ratchet-checkstyle";
+const SPOTBUGS_REPORTS = ".aletha/.cache/ratchet-spotbugs";
+const JAVA_LOGS = `${CHECKSTYLE_REPORTS}/*.sarif ${SPOTBUGS_REPORTS}/*.sarif`;
 
-/** Check the exec row at Maven-only and mixed roots, including the wrapper and reactor paths. */
-function checkstyleRow(dir, command) {
+/** The `ratchet-exec` row of a Java root holds every one of `required`; the static row no Java tool. */
+function javaRow(dir, command, required) {
   const { checks } = JSON.parse(readFileSync(join(dir, ".aletha/gate.json"), "utf8"));
   const exec = checks.find((check) => check.id === "ratchet-exec");
-  const required = [
-    `rm -rf ${CHECKSTYLE_REPORTS} && mkdir -p ${CHECKSTYLE_REPORTS} && ( cd -P . && trace=$(${command} -B -q `,
+  const missing = required.filter((part) => !exec?.run.includes(part));
+  if (!exec || "phase" in exec || missing.length > 0) {
+    throw new DriveFailure(
+      `the exec row with ${command} lacks ${missing.join(" and ")}: ${exec?.run}`,
+    );
+  }
+  if (/checkstyle|spotbugs|mvn|gradle/.test(ratchetRow(dir).run)) {
+    throw new DriveFailure("the static row runs a Java build tool or reads its logs");
+  }
+  return `ratchet-exec=${exec.run}`;
+}
+
+/** Check the exec row at Maven-only and mixed roots, including the wrapper and reactor paths. */
+function mavenRow(dir, command) {
+  return javaRow(dir, command, [
+    `rm -rf ${CHECKSTYLE_REPORTS} && mkdir -p ${CHECKSTYLE_REPORTS} && ( cd -P . && trace=$(${command} -B -q -T1 `,
     "org.codehaus.mojo:build-helper-maven-plugin:3.9.0:add-source '-Dsources=${project.build.testSourceDirectory}'",
     "-Dorg.slf4j.simpleLogger.log.org.apache.maven.plugin.internal.DefaultMavenPluginManager=debug",
     "Checkstyle: incomplete reactor or POM override",
@@ -907,32 +923,90 @@ function checkstyleRow(dir, command) {
     "-Dcheckstyle.output.format=sarif -Dcheckstyle.failOnViolation=false",
     "-Dcheckstyle.consoleOutput=false",
     "'-Dcheckstyle.output.file=${maven.multiModuleProjectDirectory}/.aletha/.cache/ratchet-checkstyle/checkstyle-${project.groupId}@${project.artifactId}@${project.version}.sarif'",
-    `) && ${CLI} ratchet check --sarif ${CHECKSTYLE_REPORTS}/*.sarif --base refs/remotes/origin/main `,
+    `) && rm -rf ${SPOTBUGS_REPORTS} && mkdir -p ${SPOTBUGS_REPORTS} && ( cd -P . && trace=$(${command} -B -q -T1 compile org.codehaus.mojo:build-helper-maven-plugin:3.9.0:add-source '-Dsources=\${project.build.sourceDirectory}' com.github.spotbugs:spotbugs-maven-plugin:4.10.5.0:spotbugs `,
+    "-Dspotbugs.sarifOutput=true -Dspotbugs.addSourceDirs=true",
+    `'-Dspotbugs.sarifOutputDirectory=\${maven.multiModuleProjectDirectory}/${SPOTBUGS_REPORTS}/'`,
+    "SpotBugs: incomplete reactor or POM override",
+    `) && ${CLI} ratchet check --sarif ${JAVA_LOGS} --base refs/remotes/origin/main `,
     ".aletha/ratchet .aletha/gate.json pom.xml",
-  ];
-  if (!exec || "phase" in exec || required.some((part) => !exec.run.includes(part))) {
-    throw new DriveFailure(`expected the Checkstyle exec row with ${command}, got ${exec?.run}`);
+  ]);
+}
+
+/**
+ * A Gradle root: both init scripts beside the Checkstyle config, both steps with `gradle`, or with
+ * `./gradlew` when the root has it, and the build script as it was.
+ */
+function driveGradleRoot(files, command) {
+  const dir = makeTempDir();
+  const build = "plugins { id 'java' }\n";
+  writeFileSync(join(dir, "build.gradle"), build);
+  for (const [path, text] of Object.entries(files)) writeFileSync(join(dir, path), text);
+  const scripts = ["checkstyle", "spotbugs"].map((id) => `.aletha/ratchet/${id}.init.gradle`);
+  expect(`Gradle with ${command}: two init scripts, nothing to install`, initArgs("gradle"), dir, {
+    exit: 0,
+    includes: [
+      "build tools: gradle (build.gradle)\n",
+      ...[CHECKSTYLE_CONFIG, ...scripts].map((path) => `created: ${path}\n`),
+      "1. Create the baseline and commit .aletha/baseline.json:\n",
+      `&& ${CLI} ratchet update --init --sarif ${JAVA_LOGS} ${OWN_RULES}/*.sarif`,
+    ],
+  });
+  const step = (id, task, folder) =>
+    `( cd -P . && ${command} -q --no-configuration-cache --no-configure-on-demand --init-script .aletha/ratchet/${id}.init.gradle -Daletha.reports=${folder}/ :${task} && awk `;
+  expectGateRows(`Gradle with ${command}`, dir, [
+    `gradle-check=${command} check`,
+    javaRow(dir, command, [
+      step("checkstyle", "alethaCheckstyle", CHECKSTYLE_REPORTS),
+      "Checkstyle: incomplete Gradle run",
+      step("spotbugs", "alethaSpotbugs", SPOTBUGS_REPORTS),
+      "SpotBugs: incomplete Gradle run",
+      `) && ${CLI} ratchet check --sarif ${JAVA_LOGS} --base refs/remotes/origin/main --admit-new-rules-if-changed .aletha/ratchet .aletha/gate.json`,
+    ]),
+    "ratchet (static)",
+  ]);
+  for (const path of scripts) {
+    console.log(`## ${path}\n${readFileSync(join(dir, path), "utf8")}`);
   }
-  if (/checkstyle|mvn/.test(ratchetRow(dir).run)) {
-    throw new DriveFailure("the static row runs Maven or reads Checkstyle");
+  if (readFileSync(join(dir, "build.gradle"), "utf8") !== build) {
+    throw new DriveFailure("init changed build.gradle");
   }
-  return `ratchet-exec=${exec.run}`;
+}
+
+/** Maven comes first in the table: a root with both runs Maven's steps and gets no init script. */
+function driveMavenAndGradle() {
+  const dir = mixedRepo({ "build.gradle": "", gradlew: "#!/bin/sh\n" });
+  expect("Maven and Gradle: each step once, by Maven", initArgs("both"), dir, {
+    exit: 0,
+    includes: [
+      "build tools: gradle, maven (build.gradle, pom.xml)",
+      `created: ${CHECKSTYLE_CONFIG}\n`,
+    ],
+  });
+  if (existsSync(join(dir, ".aletha/ratchet/checkstyle.init.gradle"))) {
+    throw new DriveFailure("the root with Maven and Gradle got a Gradle init script");
+  }
+  expectGateRows("Maven and Gradle", dir, [
+    "gradle-check=./gradlew check",
+    "maven-verify=mvn -B verify",
+    mavenRow(dir, "mvn"),
+    "ratchet (static)",
+  ]);
 }
 
 function driveMavenRoot() {
   const dir = makeTempDir();
   cpSync(join(FIXTURES, MIXED, "pom.xml"), join(dir, "pom.xml"));
-  expect("Maven only: Checkstyle with no separate install", initArgs("maven"), dir, {
+  expect("Maven only: Checkstyle and SpotBugs with no separate install", initArgs("maven"), dir, {
     exit: 0,
     includes: [
       `created: ${CHECKSTYLE_CONFIG}\n`,
       "1. Create the baseline and commit .aletha/baseline.json:\n",
-      `&& ${ownRulesStep(CLI)} && ${CLI} ratchet update --init --sarif ${CHECKSTYLE_REPORTS}/*.sarif ${OWN_RULES}/*.sarif`,
+      `&& ${ownRulesStep(CLI)} && ${CLI} ratchet update --init --sarif ${JAVA_LOGS} ${OWN_RULES}/*.sarif`,
     ],
   });
   expectGateRows("Maven only", dir, [
     "maven-verify=mvn -B verify",
-    checkstyleRow(dir, "mvn"),
+    mavenRow(dir, "mvn"),
     "ratchet (static)",
   ]);
   const staticRun = `${ownRulesStep(CLI)} && ${CLI} ratchet check --sarif ${OWN_RULES}/*.sarif --base refs/remotes/origin/main --admit-new-rules-if-changed .aletha/ratchet .aletha/gate.json pom.xml`;
@@ -987,7 +1061,7 @@ function driveMixedRoot() {
   });
   expectGateRows("without mvnw", plain, [
     "maven-verify=mvn -B verify",
-    checkstyleRow(plain, "mvn"),
+    mavenRow(plain, "mvn"),
     "ratchet (static)",
   ]);
   const manifest = JSON.parse(readFileSync(join(FIXTURES, MIXED, "package.json"), "utf8"));
@@ -1015,7 +1089,7 @@ function driveMixedRoot() {
   expectGateRows("with mvnw and a test script", wrapped, [
     "test=npm run test",
     "maven-verify=./mvnw -B verify",
-    checkstyleRow(wrapped, "./mvnw"),
+    mavenRow(wrapped, "./mvnw"),
     "ratchet (static)",
   ]);
   const rivals = mixedRepo({ "pyproject.toml": "", "uv.lock": "", "poetry.lock": "" });
@@ -1030,7 +1104,7 @@ function driveMixedRoot() {
   });
   expectGateRows("with rival Python lockfiles", rivals, [
     "maven-verify=mvn -B verify",
-    checkstyleRow(rivals, "mvn"),
+    mavenRow(rivals, "mvn"),
     "ratchet (static)",
   ]);
 }
@@ -1191,7 +1265,7 @@ function driveMixedPython() {
   expectGateRows("package.json and uv.lock", dir, [
     "maven-verify=mvn -B verify",
     "pytest=uv run pytest",
-    checkstyleRow(dir, "mvn"),
+    mavenRow(dir, "mvn"),
     "ratchet (static)",
   ]);
   const row = ratchetRow(dir);
@@ -1538,6 +1612,9 @@ export default function drive() {
   driveRefusals();
   driveCargoRoot();
   driveMavenRoot();
+  driveGradleRoot({}, "gradle");
+  driveGradleRoot({ gradlew: "#!/bin/sh\n" }, "./gradlew");
+  driveMavenAndGradle();
   driveMixedRoot();
   driveMixedWorkflow();
   driveCargoWithoutCi();

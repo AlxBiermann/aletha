@@ -26,7 +26,7 @@ none
 - `ship` now also waits, instead of refusing, when GitHub shows a conflict on a PR whose exact tree `main` already holds.
 - The issue text of #96 left the job names unquoted; that is invalid YAML, so they are quoted here.
 - The Electron skill is checked but not driven: on Linux a screenshot of its hidden window times out (reproduced in a container). #1250 holds the finding.
-- The `fixtures` job drives Go, Rust, PHP and Python too, not only the JavaScript fixtures; that costs extra runner minutes, which GitHub does not bill for a public repository.
+- The `fixtures` job drives Go, Rust, PHP, Python and Spring too, not only the JavaScript fixtures; that costs extra runner minutes, which GitHub does not bill for a public repository.
 - `audit (solid)` is red on `main` already (#1243), so it is red here too. It is not a required check.
 
 ## Untested until merge

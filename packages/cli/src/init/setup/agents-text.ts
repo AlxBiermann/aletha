@@ -36,7 +36,7 @@ function orList(items: readonly string[]): string {
     : `${items.slice(0, -1).join(", ")} or ${items.at(-1) ?? ""}`;
 }
 
-/** What admits a new rule: ESLint's paths (with `eslint`), then each step's linter and paths, each preset's config. */
+/** What admits a new rule: ESLint's paths (with `eslint`), then each step's linter and paths, each preset's configs. */
 function admissionText(
   eslint: boolean,
   presets: readonly LintPreset[],
@@ -63,7 +63,7 @@ function admissionText(
     upgraded: orList([...(eslint ? ["eslint-plugin-aletha"] : []), ...once(tools)]),
     configs: orList([
       ...(eslint ? [ESLINT_CONFIG] : []),
-      ...quoted(presets.map(({ config }) => config.path)),
+      ...quoted(presets.flatMap(({ configs }) => configs.map(({ path }) => path))),
     ]),
     accepted: [
       `  The gate accepts them only in a change to ${orList([...npm, "a file under `.aletha/ratchet/`", ...paths])};`,

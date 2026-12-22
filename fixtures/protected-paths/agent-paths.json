@@ -372,6 +372,36 @@
       "why": "the PHP reference app's source stays an agent path (#847)"
     },
     {
+      "file": "fixtures/reference/spring/pom.xml",
+      "needs": "fixtures/reference/*/pom.xml",
+      "why": "a Maven reference fixture's manifest: its dependencies and plugins (#845)"
+    },
+    {
+      "file": "fixtures/reference/spring/mvnw",
+      "needs": "fixtures/reference/*/mvnw",
+      "why": "a Maven reference fixture's wrapper script, which CI runs (#845)"
+    },
+    {
+      "file": "fixtures/reference/spring/.mvn/wrapper/maven-wrapper.properties",
+      "needs": "fixtures/reference/*/.mvn/**",
+      "why": "the Maven distribution's URL and checksum (#845)"
+    },
+    {
+      "file": "fixtures/reference/spring/.mvn/maven.config",
+      "needs": "fixtures/reference/*/.mvn/**",
+      "why": "options Maven reads on every run (#845)"
+    },
+    {
+      "file": "fixtures/reference/spring/.java-version",
+      "needs": null,
+      "why": "the JDK version stays an agent path like .python-version (#845)"
+    },
+    {
+      "file": "fixtures/reference/spring/src/main/java/com/example/reference/web/HealthController.java",
+      "needs": null,
+      "why": "the Spring reference app's source stays an agent path (#845)"
+    },
+    {
       "file": "fixtures/reference/vite-react/pnpm-lock.yaml",
       "needs": "**/pnpm-lock.yaml",
       "why": "a fixture's lockfile: what the fixtures job installs (#216)"

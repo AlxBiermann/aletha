@@ -39,6 +39,9 @@
 /fixtures/reference/*/go.sum @AlxBiermann
 /fixtures/reference/*/composer.json @AlxBiermann
 /fixtures/reference/*/composer.lock @AlxBiermann
+/fixtures/reference/*/pom.xml @AlxBiermann
+/fixtures/reference/*/mvnw @AlxBiermann
+/fixtures/reference/*/.mvn/** @AlxBiermann
 **/pnpm-workspace.yaml @AlxBiermann
 **/.gitattributes @AlxBiermann
 /.nvmrc @AlxBiermann

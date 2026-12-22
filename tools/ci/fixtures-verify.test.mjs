@@ -87,8 +87,8 @@ describe("Generated verify skill", () => {
     },
   );
 
-  it("drives a composer fixture as the smoke step installed it", () => {
-    const { code, commands } = drives({ tool: "composer" });
+  it.each(["composer", "maven"])("drives a %s fixture as the smoke step left it", (tool) => {
+    const { code, commands } = drives({ tool });
     expect(code).toBe(0);
     expect(commands).toHaveLength(6);
   });
@@ -171,7 +171,7 @@ describe("Generated verify skill", () => {
   });
 
   it("runs last for every tool, after pnpm is set up, and gets no token or secret", () => {
-    for (const tool of ["pnpm", "uv", "cargo", "go", "composer"]) {
+    for (const tool of ["pnpm", "uv", "cargo", "go", "composer", "maven"]) {
       const labels = stepsFor("fixtures", tool).map(label);
       expect(labels.at(-1)).toBe(DRIVE_STEPS[1]);
       expect(labels.filter((name) => name === DRIVE_STEPS[0])).toHaveLength(1);

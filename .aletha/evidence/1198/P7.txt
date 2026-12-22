@@ -1,0 +1,4 @@
+protected paths touched; this change needs a human merge:
+fixtures/reference/spring/.mvn/wrapper/maven-wrapper.properties ← fixtures/reference/*/.mvn/**
+fixtures/reference/spring/mvnw ← fixtures/reference/*/mvnw
+fixtures/reference/spring/pom.xml ← fixtures/reference/*/pom.xml
