@@ -2,7 +2,7 @@
 covers:
   - "packages/cli/src/init/update/**"
   - "packages/cli/src/init/setup/render.ts"
-last_verified: 2026-12-20
+last_verified: 2026-12-22
 status: verified
 ---
 
