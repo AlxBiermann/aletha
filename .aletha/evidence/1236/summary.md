@@ -1,6 +1,6 @@
 ## Summary
 
-You asked for the PRD to follow your decisions of 2026-12-21, for the contract of the local cockpit, for promote pull requests that survive a merge of `main` (#903), and for a weekly mutation score (#615). For a user of the repository two things change: a promote ticket proves `pnpm promote --check --lagging` instead of `--check`, and a new workflow measures once a week how many planted faults the tests of `packages/core` notice. No shipped package changes. For #903 I read option (a) as: the committed bundle must be byte for byte the build of the branch's own promote commit, not of the newest sources. Please confirm that reading.
+You asked for the PRD to follow your decisions of 2026-12-21, for the contract of the local cockpit, for promote pull requests that survive a merge of `main` (#903), and for a weekly mutation score (#615). For a user of the repository two things change: a promote ticket proves `pnpm promote --check --lagging` instead of `--check`, and a new workflow measures once a week how many planted faults the tests of `packages/core` notice. No shipped package changes. For #903, option (a) is built this way: the committed bundle must be byte for byte the build of the branch's own promote commit, not of the newest sources.
 
 ## Changes
 
@@ -21,7 +21,7 @@ You asked for the PRD to follow your decisions of 2026-12-21, for the contract o
 - The proof of `--lagging` in a pull request runs that pull request's own `tools/`. It counts only while the pull request leaves `tools/promote*.mjs` alone, as before with `--check`.
 - StrykerJS adds 152 packages to the root dev dependencies. None has an install script, none is in a published package, and `pnpm audit` finds nothing high.
 - The whole package was not measured, only samples: 690 mutants in 52 s and 1424 in 2 min 38 s, of 19 802. The time limit of 180 minutes on a hosted runner is an estimate.
-- The PRD's business model still says that the GitHub App with cockpit is what customers pay for. That is a pricing decision, so I left it.
+- Open question for you: the PRD's business model still says that customers pay for the GitHub App with cockpit, while there is no hosted App or cockpit now. The line is unchanged, because it is a pricing decision.
 - A comment in `packages/core/src/init-detect.ts` and the website still carry the old state (GitLab from GA, "pre-release"). Both are outside this ticket.
 
 ## Untested until merge
