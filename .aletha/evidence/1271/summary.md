@@ -18,14 +18,14 @@ none
 
 ## Risks and deviations
 
-- Two independent reviewers each judged the whole change in two passes. The second one was needed because the CLI copy in `tools/vendor/` was built again after the first. Between the two, that copy was built a third time, for a lint fix in #1273 without a change in behaviour. The second reviewer approved that last copy. The later text fixes in `docs/` went back to that reviewer as a change since.
+- Three independent reviewers each judged the whole change in two passes, because the CLI copy in `tools/vendor/` was built again after the first and again after the second review, the last time with #1276. The third reviewer approved the copy that is here now.
 - #1273 joined the batch after the first review, by the orchestrator's decision.
 - `.aletha/gate.json` and `gate.yml` did not need a change: all three groups have checks. No check got a new group, because a re-run of an older pull request would then fail for a check its old workflow file does not name.
-- Old pull requests: each of the 30 changes merged since the last update was judged again as its own pull request with the old and the new copy, for the six checks that are built into the CLI. All 30 gave the same green report. After the merge of #1272 the last three merged changes were judged again, with the same result.
+- Old pull requests: each of the 30 changes merged since the last update was judged again as its own pull request with the old and the new copy, for the six checks that are built into the CLI. All 30 gave the same green report. With the final copy the last four merged changes, #1276 among them, were judged again, with the same result.
 - The new copy can remind a long session to reflect (`stop.reflect`). It is not switched on here, because the architecture text calls that your decision.
 - #1237 adds its own commands to the CLI page. It and this pull request change the same website files, so whoever merges later has to resolve that. The copy of the CLI lags behind it until the next update.
 - Until the next release, `aletha init` from a checkout needs `--cli aletha`: release 0.1.0 refuses the gate file that a newer `init` writes. The website says so.
-- A help text of `aletha cockpit sample` still words the old rule: #1275.
+- A help text of `aletha cockpit sample` still words the old rule: #1275. In a repository that already has a baseline, `aletha init` does not yet name `aletha` to install: #1278.
 - The website describes the sources on `main` and says what 0.1.0 lacks. The animated board on the start page still shows 18 of the 19 checks, since a nineteenth lamp would change its layout.
 - Your own uncommitted edits under `docs/site/` in the main checkout touch five of the same pages and may conflict when you pull.
 

@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "issue": 1271,
-  "reviewer": "omp task Review1271B (fresh, two-pass); omp task Review1271 (first rounds)",
-  "changedHash": "4b3186bf87a1ac95ed7b13e16f9e3adf95e287759fb11fa5bdee177503fd6e57",
+  "reviewer": "omp task Review1271C (last two-pass); omp tasks Review1271B and Review1271 (earlier rounds)",
+  "changedHash": "023ed536af6dfc08cd24df391f07882c52ebb1047f535375911bc95c0e1d4635",
   "verdict": "approve",
   "rounds": [
     {
@@ -24,6 +24,11 @@
       "kind": "delta",
       "commit": "612275711b0c0814f938d1d33647c74fc7a22d29",
       "changedHash": "4b3186bf87a1ac95ed7b13e16f9e3adf95e287759fb11fa5bdee177503fd6e57"
+    },
+    {
+      "kind": "two-pass",
+      "commit": "4f7563e6667372d272e4fbe6b17844bfea128b14",
+      "changedHash": "023ed536af6dfc08cd24df391f07882c52ebb1047f535375911bc95c0e1d4635"
     }
   ],
   "findings": [
@@ -89,6 +94,20 @@
       "line": 32,
       "summary": "Run 51000974507 was green on acc7e245, not on today's main: fd270e0e (#1272) was merged after it. Fix: name the commit.",
       "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/1271/summary.md",
+      "line": 21,
+      "summary": "The summary says two reviewers judged the change and that the second approved the last CLI copy, but 0759b5c3 built the copy again after the merge of #1276, so the owner reads an approval of other bytes; say that the copy was rebuilt with #1276 and that a third independent two-pass review of 4f7563e6 covers the current one, and name #1276 in the old/new comparison (all six built-in checks gave identical output and exit codes on its head).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/init/setup/steps.ts",
+      "line": 121,
+      "summary": "On a JavaScript root that already has .aletha/baseline.json but no aletha in package.json, baselineStep returns before cliInstall is asked, so init writes hooks that call `pnpm exec aletha` and no next step names the missing package; return an install step for cliInstall(root, inputs) in that branch too.",
+      "resolution": "ticket:#1278"
     }
   ]
 }
