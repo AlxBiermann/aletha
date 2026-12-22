@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 1226,
+  "reviewer": "omp task Review1226",
+  "changedHash": "5041aea0d35f5bd25179e6bd6f757b834a700cab3ede77f09a9513e280e56ec0",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "blocker",
+      "file": "packages/core/src/gate-workflow.ts",
+      "line": 388,
+      "summary": "publish downloads the results by artifact name, which the new evidence job, running pull request code in the same run, can overwrite with a forged green file; hand over judge's artifact-id, download by artifact-ids with a guard against an empty id, test both and correct gate-workflow.md.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": ".aletha/evidence/1226/summary.md",
+      "line": null,
+      "summary": "aletha update does not repair a repository set up by the published 0.1.0, which has no installed.json: gate.json and the workflow are kept as changed locally and update --check then says nothing is behind; make update name missing groups and --check fail on them, correct the summary and check-runs.md, and test from a 0.1.0 set-up without a manifest.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/usage/sessions.ts",
+      "line": null,
+      "summary": "codexHead reads and decompresses each recent Codex session file in full to get its first line; read only up to the first newline.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/gate-workflow.md",
+      "line": 23,
+      "summary": "The bullet on a refused gate still says the download fails and the publishing step does not run; now the download is skipped and the publishing step runs and ends red, so correct the sentence.",
+      "resolution": "fixed"
+    }
+  ]
+}
