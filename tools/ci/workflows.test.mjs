@@ -404,7 +404,7 @@ describe(".github/workflows/gate.yml", () => {
     ["on an edited pull request", "github.event.action != 'edited'"],
     ["on a ticket branch", `!startsWith(github.head_ref, '${loadPolicy(ROOT).branchPrefix}')`],
     ["on a draft", "github.event.pull_request.draft == false"],
-    ["for the App's bot", "github.actor != 'trellis-ai-workflow-agent[bot]'"],
+    ["for the App's bot", "github.actor != 'aletha-ai-workflow-agent[bot]'"],
     ["on a fork", "github.event.pull_request.head.repo.full_name == github.repository"],
   ])("catches a required job skipped %s", (_, extra) => {
     const from = `    if: github.event_name != 'push' && ${GUARD}\n    runs-on: ubuntu-latest\n    # Measured`;

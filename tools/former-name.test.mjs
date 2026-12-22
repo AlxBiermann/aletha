@@ -43,7 +43,6 @@ const APP_LOGIN_FILES = [
   "docs/architecture/agent-identity.md",
   "docs/architecture/principles.md",
   "docs/architecture/this-repo.md",
-  "tools/ci/workflows.test.mjs",
   "tools/hooks/command-guard.mjs",
   "tools/ticket/body.test.mjs",
   "tools/ticket/disarm.test.mjs",

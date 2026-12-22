@@ -105,7 +105,7 @@ export function everyPullRequest(types, headRefs) {
     ]),
   );
   return kinds.flatMap((pr) =>
-    ["trellis-ai-workflow-agent[bot]", "AlxBiermann"].map((actor) =>
+    ["aletha-ai-workflow-agent[bot]", "AlxBiermann"].map((actor) =>
       githubContext({ event: "pull_request", actor, pr }),
     ),
   );
