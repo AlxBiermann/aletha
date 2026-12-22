@@ -148,13 +148,15 @@ function launch(session: MobileSession, app: string, clear: boolean): void {
   }
   const launchedAt = /^\d+\.\d{3}/.exec(device.shell("date", "+%s.%N"))?.[0];
   if (launchedAt === undefined) throw new DriveError("the device does not tell its time");
+  // Before the start: one that fails, crashes or stays covered has a log, and may still run.
+  const started = [...new Set([...session.state.started, id])];
+  session.keep({ app: { id, launchedAt }, started, refs: {} });
   const problem = launchProblem(device.shell("am", "start", "-S", "-W", "-n", activity));
   if (problem !== null) throw new DriveError(`cannot launch ${app}: ${problem}`);
   // Android says so once the app has drawn, whatever is in front of it by then.
   untilSeen(device, LAUNCH_SECONDS, (screen) =>
     screen.packageName === id ? screen : `${id} was started, but ${screen.packageName} is in front`,
   );
-  session.keep({ app: { id, launchedAt }, refs: {} });
   console.log(`launched: ${id}${clear ? ", its data removed before" : ""}`);
 }
 

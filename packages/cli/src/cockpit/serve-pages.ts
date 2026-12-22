@@ -27,7 +27,14 @@ import type {
 import type { HeadMedia } from "./review.ts";
 import type { OpenFetchContext } from "./fetch.ts";
 import { TREND_DAYS, overviewPage } from "./page.ts";
-import { bundleDigest, dayOf, guarded, queueOf, readOpenState } from "./repository.ts";
+import {
+  bundleDigest,
+  dayOf,
+  defaultBranch,
+  guarded,
+  queueOf,
+  readOpenState,
+} from "./repository.ts";
 import type { HeadMemo, OpenState } from "./repository.ts";
 import { mediaOf, mediaRoots, viewedPull } from "./review.ts";
 import { sampleView } from "./sample.ts";
@@ -170,7 +177,7 @@ export function queuePage(served: Served): string {
     url,
     fetchedAt,
     items: queueOf(state, on),
-    samples: sampleView(on, undefined, context.cwd),
+    samples: sampleView(on, undefined, context.cwd, state.open.defaultBranch),
     links: linksOf(served),
     actions: { refresh, sample: (drawn, day) => sampleForm(sample, drawn, day) },
   });
@@ -205,7 +212,7 @@ export function levelsPage(served: Served): string {
   const file = join(root, GITHUB_SNAPSHOT_PATH);
   const github = existsSync(file) ? relative(context.cwd, file) : undefined;
   const refresh = refreshOf(served, "merged");
-  const options = { on: dayNow(served), ref: "main", github };
+  const options = { on: dayNow(served), ref: defaultBranch(COMMAND, root), github };
   const button = refresh === null ? {} : { refresh };
   return overviewPage({ ...options, ...button }, linksOf(served), context.cwd);
 }

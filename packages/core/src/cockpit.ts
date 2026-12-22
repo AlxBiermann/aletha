@@ -4,6 +4,7 @@ export {
   REVIEW_EVENTS,
   evidenceReviewBody,
   isAppToken,
+  parseBranchTip,
   parseReviewedPull,
   parseSentReview,
   parseViewer,

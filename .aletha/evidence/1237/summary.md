@@ -8,13 +8,13 @@
 - Approving: right before sending, the server asks GitHub again for the head, the checks, the reviews, the evidence and the policy of `main`. A moved head, stale evidence, your own pull request or an App's token sends nothing.
 - The queue now also stops at paths that never merge by themselves (such as migrations, sign-in and payments), even where `protectedPaths` does not name them.
 - Accessibility: axe-core checks every page and dialog, light and dark, wide and narrow; it is a dev dependency only.
-- `aletha drive mobile`: taps, typing, screenshots, video, colours and logs through Android's own `adb`. It refuses a real phone.
+- `aletha drive mobile`: taps, typing, screenshots, video, colours and logs through Android's own `adb`. It refuses a real phone unless you name it with `--allow-device`.
 - Reference app in plain Java without any library; the `fixtures` job builds it and refuses a build with unchecked downloads.
 - The generator skill has a guide for Android apps; docs, CLI page, README and PRD status are updated.
 
 ## After merge
 
-none
+- [ ] Do the accessibility check that no tool can do, once: start `aletha cockpit serve`, go through the table under "Accessibility" in `docs/architecture/cockpit.md` with a screen reader (VoiceOver: Cmd+F5) and at 200 % zoom, and write the date, browser and screen reader below it, where it says "Last done: not yet".
 
 ## Risks and deviations
 
@@ -27,7 +27,8 @@ none
 - The app has no dependency, but the Android build plugin itself is not covered by the daily audit.
 - More than the ticket named: the actions `wait`, `colour` and `press enter`, which the three journeys need, and the queue's rule above. The list of files in the ticket was extended.
 - The ticket ran next to others that touch the same shared files, as you ordered on 2026-12-21.
-- The accessibility list for a person (screen reader, zoom) is written down in `docs/architecture/cockpit.md` and not done yet.
+- An approval needs a clone whose `main` is the one GitHub has; otherwise the page asks for `git fetch origin main` first.
+- Between the last check and the approval a push can slip in. Only the GitHub setting "Dismiss stale pull request approvals when new commits are pushed" closes that gap.
 
 ## Untested until merge
 

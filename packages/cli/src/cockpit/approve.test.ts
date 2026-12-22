@@ -60,7 +60,8 @@ async function submit(extra: Partial<ReviewAsk> = {}, token = TOKEN) {
     const path = decodeURIComponent(`${url.pathname}${url.search}`);
     const answer = github.answer(method, path, body);
     if (answer === null) return Promise.reject(new Error("socket hang up"));
-    return Promise.resolve(new Response(JSON.stringify(answer.json), { status: answer.status }));
+    const text = answer.raw ?? JSON.stringify(answer.json);
+    return Promise.resolve(new Response(text, { status: answer.status }));
   };
   const silent = () => undefined;
   const number = extra.number ?? 11;
@@ -81,8 +82,10 @@ async function submit(extra: Partial<ReviewAsk> = {}, token = TOKEN) {
   return { result, calls, sent: github.now.sent };
 }
 
-const reasons = ({ result }: Awaited<ReturnType<typeof submit>>) =>
-  "refused" in result ? result.refused.join("\n") : `sent: ${result.sent}`;
+const reasons = ({ result }: Awaited<ReturnType<typeof submit>>) => {
+  if ("sent" in result) return `sent: ${result.sent}`;
+  return ("refused" in result ? result.refused : result.unknown).join("\n");
+};
 
 describe("a judgement on the evidence", () => {
   it("is one approval of the head that was shown, with the marker, the criteria and the digest", async () => {
@@ -220,6 +223,13 @@ const REFUSED: readonly (readonly [string, () => void, string, Partial<ReviewAsk
     "a change is requested at this head",
   ],
   [
+    "a base branch the clone does not have yet",
+    () => {
+      github.now.main = "d".repeat(40);
+    },
+    "git fetch origin main",
+  ],
+  [
     "a draft",
     () => {
       pull(11).draft = true;
@@ -291,11 +301,15 @@ describe("GitHub's answer to the review", () => {
     expect(reasons(outcome)).toContain("No review was created.");
   });
 
-  it("that never comes is not taken for a refusal, and the call is not repeated", async () => {
-    github.now.creates = "lost";
-    const outcome = await submit();
-    expect(reasons(outcome)).toContain("the review may be there or not");
-    expect(reasons(outcome)).not.toContain("No review was created.");
-    expect(outcome.sent).toHaveLength(1);
-  });
+  it.each(["lost", "cut", "page", "bare", "broken"] as const)(
+    "that says nothing of the review (%s) is not taken for a refusal, and the call is not repeated",
+    async (creates) => {
+      github.now.creates = creates;
+      const outcome = await submit();
+      expect(outcome.result).toHaveProperty("unknown");
+      expect(reasons(outcome)).toContain("it may be there or not");
+      expect(reasons(outcome)).not.toContain("No review was created.");
+      expect(outcome.sent).toHaveLength(1);
+    },
+  );
 });

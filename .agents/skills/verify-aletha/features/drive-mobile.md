@@ -15,7 +15,8 @@ status: verified
 ## Sub-features
 
 - `aletha drive mobile attach [device]` attaches to the Android emulator that runs and prints its name and
-  Android version. Several need a name; a phone is refused.
+  Android version. Several need a name; a phone is refused unless
+  `--allow-device <serial>` names it.
 - `install <apk>` installs an app, `launch <app> [--clear]` starts it anew, with its data removed first on
   `--clear`, and returns once it is in front.
 - `snapshot` prints the accessibility tree: role, name, states and a ref per element.

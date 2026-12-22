@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import {
@@ -133,6 +133,12 @@ function readOpen(command: string, file: string | undefined, root: string, cwd: 
       FETCH,
     ]);
   }
+}
+
+/** The default branch as the snapshot at the repository `root` names it; `main` before the first. */
+export function defaultBranch(command: string, root: string): string {
+  if (!existsSync(join(root, OPEN_SNAPSHOT_PATH))) return "main";
+  return readOpen(command, undefined, root, root).defaultBranch;
 }
 
 /** The text of `path` on the default `branch` as this clone last fetched it; undefined without one. */

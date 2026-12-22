@@ -257,10 +257,21 @@ describe("an app", () => {
     );
   });
 
-  it("that something else stays in front of is not launched", () => {
-    const { ok, refused } = device({ restless: 0, covered: true });
+  it("that something else stays in front of is not launched, but has its log and is stopped", () => {
+    const { ok, refused, world } = device({ restless: 0, covered: true });
     ok("attach");
     expect(refused("launch", APP)).toContain(`${APP} was started, but android is in front`);
+    expect(ok("logs")).toContain(`of ${APP} since its launch`);
+    ok("close");
+    expect(world().app.front).toBe("none");
+  });
+
+  it("is stopped by close also after another one was launched", () => {
+    const { ok, refused, lines } = launched();
+    refused("launch", "com.example.other/.Main");
+    ok("close");
+    const stops = lines().filter((line) => line.includes("'force-stop'"));
+    expect(stops.map((line) => /'(com[^']+)'/.exec(line)?.[1])).toEqual([APP, "com.example.other"]);
   });
 
   it("is installed from a file that exists, and a refusal of the device is told", () => {

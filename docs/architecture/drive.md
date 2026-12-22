@@ -474,7 +474,8 @@ would be a new dependency for what five commands of the platform tools do.
 
 - **An emulator, never a phone.** `attach` takes only a device that says it is an emulator
   (`ro.kernel.qemu` or `ro.boot.qemu`): `--clear` removes an app's data, and a phone holds a person's.
-  With several emulators it asks for the name. It starts and stops none.
+  To lend it one all the same, name it: `attach --allow-device <serial>`. A drive then installs apps there,
+  removes their data and records the screen. With several emulators it asks for the name. It starts and stops none.
 - **A target** is a whole text or description, `id=<description>`, or a ref of the last `snapshot`, and has
   to name exactly one element. A ref whose element is not there any more is refused: "the screen changed".
   `tap` and `wait` look again until `--timeout` (10 seconds) is over.

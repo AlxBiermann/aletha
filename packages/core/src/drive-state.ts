@@ -97,6 +97,8 @@ const mobileStateSchema = z.strictObject({
   serial: z.string(),
   /** The app `launch` started last, and the device's clock then: `logs` shows what came after. */
   app: z.strictObject({ id: z.string(), launchedAt: z.string() }).nullable(),
+  /** Every app `launch` started: `close` stops them all. */
+  started: z.array(z.string()),
   /** By ref of the last snapshot, what tells its element again. */
   refs: z.record(z.string(), z.string()),
   /** A recording that runs on the device: its process there. */

@@ -28,7 +28,8 @@ status: verified
   session's token or from another origin, any other method or address.
 - Without `GITHUB_TOKEN` and `GH_TOKEN` it shows the pages and offers nothing that needs GitHub. The token
   is on no page, in no line and in no file.
-- Ctrl-C closes the port and exits 0. A port that is taken or below 1024 is refused at the start.
+- Ctrl-C closes the port and exits 0; a review on its way to GitHub is waited for, one not sent yet is
+  not sent. A `--media` folder that is no checkout is refused at the start. A port that is taken or below 1024 is refused at the start.
 
 ## How to get to it (user POV)
 

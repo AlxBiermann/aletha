@@ -15,6 +15,7 @@ import { recordSample, refetch, review, toQueue } from "./serve-actions.ts";
 import type { Running } from "./serve-actions.ts";
 import { levelsPage, outcomePage, pullPage, queuePage, routesOf, shown } from "./serve-pages.ts";
 import type { RefreshKind } from "./serve-pages.ts";
+import { mediaRoots } from "./review.ts";
 import { CockpitSession } from "./session.ts";
 
 // `aletha cockpit serve`: the cockpit on this machine, for the one browser that opened the printed
@@ -117,19 +118,26 @@ function read(running: Running, request: IncomingMessage, below: string): Reply 
   return refusal(404, "there is no such page");
 }
 
-/** The route `below` the session's path, for a form that `request` carries. */
+/** What the form `below` the session's path does, once every form before it is done. */
+function act(running: Running, form: URLSearchParams, below: string): Promise<Reply> {
+  const pull = /^\/review\/([1-9]\d{0,9})$/.exec(below)?.[1];
+  return inTurn(running, async () => {
+    if (below === "/sample") return recordSample(running, form);
+    if (!running.signed) return refusal(403, "the cockpit was started without a token");
+    if (below === "/fetch") return refetch(running, form);
+    if (pull !== undefined) return review(running, Number(pull), form);
+    return refusal(404, "there is no such form");
+  });
+}
+
+/** The answer to the form that `request` carries: read and checked before it waits for its turn. */
 async function change(running: Running, request: IncomingMessage, below: string): Promise<Reply> {
   const form = await formOf(request);
   const token = form?.get(FORM_TOKEN_FIELD) ?? "";
   if (form === null || !running.session.sentByOwnPage(request, token)) {
     return refusal(403, "this form was not sent by a page of this cockpit");
   }
-  const pull = /^\/review\/([1-9]\d{0,9})$/.exec(below)?.[1];
-  if (below === "/sample") return recordSample(running, form);
-  if (!running.signed) return refusal(403, "the cockpit was started without a token");
-  if (below === "/fetch") return refetch(running, form);
-  if (pull !== undefined) return review(running, Number(pull), form);
-  return refusal(404, "there is no such form");
+  return act(running, form, below);
 }
 
 /** `work` once every form before it is done. */
@@ -152,7 +160,7 @@ async function answer(running: Running, request: IncomingMessage): Promise<Reply
   }
   const below = url.slice(session.path.length);
   if (method === "GET") return read(running, request, below);
-  return inTurn(running, () => change(running, request, below));
+  return change(running, request, below);
 }
 
 /** `reply` with the token blanked out wherever a text might carry it. */
@@ -183,6 +191,23 @@ function tokenIn({ env }: OpenFetchContext): string {
   }
 }
 
+/**
+ * `context` with calls to GitHub that end once `stop` is aborted. A write has no deadline of its
+ * own (`GithubApi` never sends one twice), and one that is on its way is waited for: its answer
+ * says what came of it.
+ */
+function until(stop: AbortSignal, context: OpenFetchContext): OpenFetchContext {
+  return {
+    ...context,
+    wait: (ms) => (stop.aborted ? Promise.resolve() : context.wait(ms)),
+    fetch: (url, init) => {
+      const { signal } = init;
+      if (signal === undefined || signal === null) return context.fetch(url, init);
+      return context.fetch(url, { ...init, signal: AbortSignal.any([signal, stop]) });
+    },
+  };
+}
+
 /** Starts the cockpit of the repository around `context.cwd`; refuses with a `CockpitFailure`. */
 export async function startCockpit(
   options: ServeOptions,
@@ -192,12 +217,15 @@ export async function startCockpit(
   const api = checkApiUrl(options.apiUrl);
   if ("problem" in api) throw new CockpitFailure([`${COMMAND}: ${api.problem}`]);
   const root = workTreeTop(context.cwd);
+  mediaRoots(options.media, root, context.cwd);
   const token = tokenIn(context);
+  const stop = new AbortController();
   const server = createServer();
   const session = new CockpitSession(await listening(server, port));
   const running: Running = {
     session,
-    context,
+    context: until(stop.signal, context),
+    stop: stop.signal,
     root,
     apiUrl: options.apiUrl,
     mediaFolders: options.media,
@@ -221,6 +249,8 @@ export async function startCockpit(
       });
   });
   const close = async () => {
+    stop.abort();
+    await running.last;
     const closed = once(server, "close");
     server.close();
     server.closeAllConnections();

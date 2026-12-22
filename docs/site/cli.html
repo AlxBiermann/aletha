@@ -360,12 +360,16 @@
           <p>
             Drives an Android app on an emulator that already runs. It needs <code>adb</code> from
             Android's platform tools, on the <code>PATH</code> or in <code>ANDROID_HOME</code>. It
-            refuses a real phone, and there is no driver for iOS.
+            refuses a real phone you do not name, and there is no driver for iOS.
           </p>
           <dl class="terms">
             <dt><code>attach [device]</code></dt>
             <dd>
               <p>Attaches to the emulator that runs; name it when there are several.</p>
+              <p>
+                Options: <code>--allow-device &lt;serial&gt;</code> lends a real phone or tablet to
+                the drive, which then installs apps there and removes their data.
+              </p>
             </dd>
             <dt><code>install &lt;apk&gt;</code>, <code>launch &lt;app&gt;</code></dt>
             <dd>

@@ -63,14 +63,14 @@ export function records(device: Device, pid: number): boolean {
   );
 }
 
-/** Ends the session's recording and its app; what the device did not let go of. */
+/** Ends the session's recording and its apps; what the device did not let go of. */
 function release({ device, name, state }: MobileSession): string | null {
   try {
     if (state.video !== null) {
       if (records(device, state.video.pid)) device.shell("kill", String(state.video.pid));
       device.shell("rm", "-f", recordingOn(name));
     }
-    if (state.app !== null) device.shell("am", "force-stop", state.app.id);
+    for (const id of state.started) device.shell("am", "force-stop", id);
     return null;
   } catch (error) {
     if (!(error instanceof DriveError)) throw error;
@@ -129,7 +129,7 @@ export function attach(wanted: string | undefined, options: AttachOptions): void
   }
   device.shell("input", "keyevent", "KEYCODE_WAKEUP");
   device.shell("wm", "dismiss-keyguard");
-  writeState(out, STATE, { schema: 1, serial, app: null, refs: {}, video: null });
+  writeState(out, STATE, { schema: 1, serial, app: null, started: [], refs: {}, video: null });
   const kind = emulator ? `emulator ${word(device.property("ro.boot.qemu.avd_name"))}` : "device";
   const android = word(device.property("ro.build.version.release"));
   console.log(`attached: ${serial} (${kind}, Android ${android}, session ${options.session})`);

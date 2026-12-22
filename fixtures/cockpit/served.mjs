@@ -6,6 +6,7 @@ import { mkdirSync } from "node:fs";
 import { createServer } from "node:http";
 import { join, resolve } from "node:path";
 import { chromium } from "playwright";
+import { DriveFailure } from "../../.agents/skills/verify-aletha/scripts/drive.mjs";
 import { liveGithub } from "./live.ts";
 
 const ROOT = resolve(import.meta.dirname, "../..");
@@ -33,7 +34,7 @@ async function startStub(dir) {
       const given = answer(request.method, path, body);
       if (given === null) return request.socket.destroy();
       response.writeHead(given.status, { "content-type": "application/json" });
-      return response.end(JSON.stringify(given.json));
+      return response.end(given.raw ?? JSON.stringify(given.json));
     });
   });
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
@@ -113,7 +114,8 @@ export function watch(page, origin) {
 export async function shoot(page, name, fullPage = true) {
   const { width } = page.viewportSize();
   const wide = await page.evaluate(() => globalThis.document.documentElement.scrollWidth);
-  if (wide > width) throw new Error(`${name}: the page is ${wide} pixels wide, not ${width}`);
+  if (wide > width)
+    throw new DriveFailure(`${name}: the page is ${wide} pixels wide, not ${width}`);
   mkdirSync(join(ROOT, SHOTS), { recursive: true });
   const path = `${SHOTS}/${name}.png`;
   await page.screenshot({ path: join(ROOT, path), fullPage });

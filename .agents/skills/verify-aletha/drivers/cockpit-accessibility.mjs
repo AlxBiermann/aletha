@@ -86,6 +86,24 @@ async function everyPage(context, session, axe, plant) {
   return found;
 }
 
+/** The contrast of two `rgb(…)` colours as WCAG 2.1 defines it; 0 for one that lets others through. */
+function contrast(...colours) {
+  const [light, dark] = colours
+    .map((colour) => {
+      const parts = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(colour)?.slice(1).map(Number);
+      const [r, g, b] = (parts ?? [Number.NaN, 0, 0]).map((part) => {
+        const c = part / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    })
+    .sort((a, b) => b - a);
+  return (light + 0.05) / (dark + 0.05) || 0;
+}
+
+/** WCAG 1.4.11: what shows the focus stands out from what is next to it. */
+const FOCUS_CONTRAST = 3;
+
 /** The element that has the focus: its name as text, and how its outline is drawn. */
 const focused = (page) =>
   page.evaluate(() => {
@@ -101,10 +119,8 @@ const focused = (page) =>
     return {
       tag: element.localName,
       name: (element.getAttribute("aria-label") ?? element.textContent).replace(/\s+/g, " ").trim(),
-      visible:
-        outlineStyle !== "none" &&
-        Number.parseFloat(outlineWidth) >= 2 &&
-        outlineColor !== getComputedStyle(around ?? element).backgroundColor,
+      outlined: outlineStyle !== "none" && Number.parseFloat(outlineWidth) >= 2,
+      colours: [outlineColor, getComputedStyle(around ?? element).backgroundColor],
       onScreen: box.bottom > 0 && box.top < globalThis.innerHeight,
       inDialog: element.closest("dialog") !== null,
     };
@@ -117,15 +133,20 @@ async function tabTo(page, tag, name, key = "Tab") {
     await page.keyboard.press(key);
     const stop = await focused(page);
     stops.push(`${stop.tag} "${stop.name.slice(0, 40)}"`);
-    expect(stop.visible, `no visible focus on ${stops.at(-1)}`);
+    expect(
+      stop.outlined && contrast(...stop.colours) >= FOCUS_CONTRAST,
+      `no visible focus on ${stops.at(-1)}: ${stop.colours.join(" on ")}`,
+    );
     expect(stop.onScreen, `the focus is off the screen on ${stops.at(-1)}`);
     if (stop.tag === tag && stop.name === name) return stops;
   }
   throw new DriveFailure(`${key} never reached ${tag} "${name}": ${stops.join(", ")}`);
 }
 
-async function byKeyboard(context, session, { now }) {
+/** The way from the queue into the dialog of #11 and, with `send`, to its approval. */
+async function byKeyboard(context, session, { now }, { colorScheme, send }) {
   const page = await context.newPage();
+  await page.emulateMedia({ colorScheme });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(`${session}/queue`);
   const [first] = await tabTo(page, "a", "Skip to content");
@@ -155,6 +176,10 @@ async function byKeyboard(context, session, { now }) {
   expect(stop.tag === "body" || stop.inDialog, `Tab left the dialog for ${JSON.stringify(stop)}`);
   await tabTo(page, "button", "Approve");
   expect((await focused(page)).inDialog, "Tab left the dialog");
+  if (!send) {
+    console.log(`ok: the same way as far as the approval, in the ${colorScheme} scheme`);
+    return page.close();
+  }
   await page.keyboard.press("Enter");
   await page.getByRole("heading", { level: 1, name: "#11 is approved" }).waitFor();
   const told = await page.evaluate(() => {
@@ -171,7 +196,7 @@ async function byKeyboard(context, session, { now }) {
   console.log(
     "ok: from the queue to an approval by keyboard, every stop with a visible focus, the result announced",
   );
-  await page.close();
+  return page.close();
 }
 
 export default async function drive() {
@@ -194,7 +219,8 @@ export default async function drive() {
     console.log(
       `ok: axe finds nothing of ${TAGS.join(", ")} in ${PLACES.length} states, each in ${VIEWS.length} views`,
     );
-    await byKeyboard(context, session, cockpit.stub);
+    await byKeyboard(context, session, cockpit.stub, { colorScheme: "dark", send: false });
+    await byKeyboard(context, session, cockpit.stub, { colorScheme: "light", send: true });
   } finally {
     await browser.close();
     await cockpit.stop();

@@ -80,6 +80,8 @@ variable of Android. The build is no part of a run.
 - An empty field prints its hint as its name and no value; a filled one `textbox "New todo": "Milk"`.
 - **Only what is on the screen is in the tree.** There is no action that scrolls. A journey that needs
   it stays a draft (step 3 of the generator).
+- The transcript shows the text of `type` as it is, and a snapshot or a video what is on the screen:
+  type a password made for the test, never a real one.
 - `type` knows the printable characters of ASCII: Android's `input` cannot type `ü` or an emoji.
 - The colour of a text is not readable, its background is: `colour` on the screen for a dark mode.
 - After a key press or `type` Android marks the element that has the focus with a shade of its own,

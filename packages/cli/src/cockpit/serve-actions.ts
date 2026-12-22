@@ -7,7 +7,7 @@ import { runOpenFetch } from "./fetch.ts";
 import type { OpenFetchContext } from "./fetch.ts";
 import { redirect, refusal } from "./reply.ts";
 import type { Reply } from "./reply.ts";
-import { readOpenState } from "./repository.ts";
+import { defaultBranch, readOpenState } from "./repository.ts";
 import { DEFAULT_SAMPLE_SIZE, DEFAULT_SAMPLE_WINDOW, correctionLine, runRecord } from "./sample.ts";
 import { dayNow, isRefreshKind, mergedSince, outcomePage, routesOf } from "./serve-pages.ts";
 import type { RefreshKind, Served } from "./serve-pages.ts";
@@ -21,11 +21,15 @@ export interface Running extends Served {
   readonly outcomes: string[];
   /** The last form that is being worked on: one after the other, so none judges twice. */
   last: Promise<unknown>;
+  /** Aborted when the cockpit ends. */
+  readonly stop: AbortSignal;
 }
 
 /** Keeps the page of `outcome` and sends the browser there, so that a reload sends nothing again. */
 function told(running: Running, outcome: Outcome, again: RefreshKind | null = null): Reply {
   running.outcomes.push(outcomePage(running, outcome, again));
+  // The browser may not get to the page any more.
+  if (running.stop.aborted) running.context.log(`cockpit: ${outcome.heading}`);
   return redirect(routesOf(running).outcome(running.outcomes.length - 1));
 }
 
@@ -64,6 +68,7 @@ export async function refetch(running: Running, form: URLSearchParams): Promise<
   return told(running, outcome, good ? null : what);
 }
 
+const COMMAND = "cockpit serve";
 const NOTE = "note";
 
 /** Records what a second look at a merged change found, as `cockpit sample record` does. */
@@ -79,7 +84,7 @@ export async function recordSample(running: Running, form: URLSearchParams): Pro
         on: form.get("on") ?? "",
         size: DEFAULT_SAMPLE_SIZE,
         window: DEFAULT_SAMPLE_WINDOW,
-        ref: "main",
+        ref: defaultBranch(COMMAND, running.root),
       },
       context,
     ),
@@ -113,16 +118,24 @@ export async function review(
 ): Promise<Reply> {
   const ask = askOf(number, form);
   if (ask === null) return refusal(400, "the form names no head and no decision");
-  const { root, apiUrl, context } = running;
-  const { repo, url } = readOpenState("cockpit serve", undefined, context).open;
+  const { root, apiUrl, context, stop } = running;
+  const { repo, url } = readOpenState(COMMAND, undefined, context).open;
   const pull = `${url}/pull/${String(number)}`;
   const onGithub = { href: pull, label: `#${String(number)} on GitHub, as it is now` };
-  const result = await submitReview(ask, { root, repo, apiUrl }, context);
+  const result = await submitReview(ask, { root, repo, apiUrl, stop }, context);
   const approved = ask.decision === "approve";
   const name = `#${String(number)}`;
+  const next = [onGithub, toQueue(running)];
+  if ("unknown" in result) {
+    const heading = approved
+      ? `Nobody knows whether ${name} is approved`
+      : `Nobody knows whether changes are requested on ${name}`;
+    const lines = result.unknown;
+    const outcome = { good: false, label: "Not known", heading, lines, code: null, next };
+    return told(running, outcome, "open");
+  }
   if ("refused" in result) {
     const heading = approved ? `${name} was not approved` : `No changes were requested on ${name}`;
-    const next = [onGithub, toQueue(running)];
     return told(running, { good: false, heading, lines: result.refused, code: null, next }, "open");
   }
   running.own.push({

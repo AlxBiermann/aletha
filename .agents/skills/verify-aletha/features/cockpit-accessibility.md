@@ -17,7 +17,8 @@ status: verified
 
 - Every page, both dialogs and a refusal of `aletha cockpit serve` have no finding of axe-core for WCAG
   2.1 A and AA, in the light and the dark scheme, at 1280 and 320 pixels.
-- The way from the queue to a sent approval works by keyboard alone. Every stop has a visible focus, a
+- The way from the queue to a sent approval works by keyboard alone. In both schemes every stop has a focus outline
+  with a contrast of at least 3:1, a
   dialog takes the focus, holds it and gives it back on Escape, and the outcome is announced.
 
 ## How to get to it (user POV)

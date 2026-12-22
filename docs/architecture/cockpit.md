@@ -96,9 +96,18 @@ reviewer needs: pull requests read and write, contents, Actions and checks read,
 4. Head, base branch, author and state of the pull request once more, right before sending.
 5. One `POST` of the review with `commit_id` set to the head that was shown.
 
-A head that moves between 4 and 5 gets no approval either: GitHub records the review for the commit it names, and dismisses it where the repository dismisses stale approvals. When GitHub does not answer the
-`POST`, the page says that the review may be there or not, and nothing is sent again. The queue leaves
-out a pull request that was reviewed here until the next fetch brings GitHub's own answer.
+The clone's copy of the base branch has to be the one GitHub has: step 3 refuses with the `git fetch`
+otherwise, because evidence that is stale can look current against an older one.
+
+A head that moves between 4 and 5 leaves a short window. GitHub records the review for the commit it
+names, so where the repository dismisses stale approvals the new head has none; where it does not, GitHub
+counts the approval for the new head too. Switch "Dismiss stale pull request approvals when new commits
+are pushed" on. When GitHub answers the `POST` with anything but a plain yes or a refusal (4xx), the page
+says that nobody knows whether the review is there, and nothing is sent again. The queue leaves out a
+pull request that was reviewed here until the next fetch brings GitHub's own answer.
+
+Ctrl-C sends nothing that was not sent yet. A review that is on its way is waited for, and the terminal
+says what came of it; a second Ctrl-C does not wait.
 
 A request for changes needs one sentence, goes the same way with `REQUEST_CHANGES`, and is offered in the
 same place: what the evidence shows is judged, the rest belongs on GitHub.

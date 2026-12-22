@@ -243,16 +243,21 @@ export function runRecord(
 }
 
 /**
- * The day's open samples for the queue page, drawn with the defaults. A repository without a
+ * The day's open samples of `ref` for the queue page, drawn with the defaults. A repository without a
  * metrics snapshot still has a queue, so a refusal becomes the page's words.
  */
-export function sampleView(on: string, github: string | undefined, cwd: string): SampleView {
+export function sampleView(
+  on: string,
+  github: string | undefined,
+  cwd: string,
+  ref: string,
+): SampleView {
   const { first } = drawWindow(on, Number(DEFAULT_SAMPLE_WINDOW));
   const fetch = `aletha metrics fetch --since ${first}`;
   if (github === undefined && !existsSync(join(workTreeTop(cwd), GITHUB_SNAPSHOT_PATH))) {
     return { why: `No sample was drawn: nobody fetched the merged changes yet. Run ${fetch}.` };
   }
-  const defaults = { size: DEFAULT_SAMPLE_SIZE, window: DEFAULT_SAMPLE_WINDOW, ref: "main" };
+  const defaults = { size: DEFAULT_SAMPLE_SIZE, window: DEFAULT_SAMPLE_WINDOW, ref };
   const drawn = { ...defaults, ...(github === undefined ? {} : { github }) };
   try {
     const day = daySample(drawn, on, cwd);

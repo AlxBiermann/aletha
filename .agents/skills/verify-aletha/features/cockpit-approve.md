@@ -22,9 +22,11 @@ status: verified
 - The approval is one GitHub review of exactly the head that was shown. It starts with
   `<!-- aletha:evidence-review -->` and names the criteria and the digest of the evidence.
 - A request for changes needs one sentence and shows the `aletha correct add` line for it.
-- Refused, with the reason and a link to GitHub: a moved head or base, missing or broken evidence, a red
+- Refused, with the reason and a link to GitHub: a moved head or base, a clone whose base branch is older
+  than GitHub's, missing or broken evidence, a red
   check, a protected path, the reviewer's own pull request, a closed or draft one, an App's token, a rate
-  limit. When GitHub does not answer the last call, the page says the review may be there or not.
+  limit. When GitHub gives no clear answer to the last call, the page says that
+  nobody knows whether the review is there.
 - It never merges.
 
 ## How to get to it (user POV)

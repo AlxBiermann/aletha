@@ -1,5 +1,13 @@
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { request } from "node:http";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
@@ -9,7 +17,7 @@ import { liveGithub } from "../../../../fixtures/cockpit/live.ts";
 import { SCENE_DAY, buildScene, copyMedia } from "../../../../fixtures/cockpit/scene.ts";
 import { branchChangeKey } from "../evidence/index.ts";
 import type { FetchFn } from "../github/index.ts";
-import { metricsHistory } from "../testing/index.ts";
+import { metricsApi, metricsHistory } from "../testing/index.ts";
 import { startCockpit } from "./serve.ts";
 import type { Cockpit, ServeOptions } from "./serve.ts";
 
@@ -75,16 +83,26 @@ async function raw(port: number, text: string): Promise<string> {
 }
 
 /** Starts the cockpit against a stub; every response text is kept to look for the token in. */
-async function start(options: Partial<ServeOptions> = {}, token = TOKEN, cwd = dir) {
+async function start(
+  options: Partial<ServeOptions> = {},
+  token = TOKEN,
+  cwd = dir,
+  other?: FetchFn,
+) {
   const github = liveGithub(cwd);
   const calls: string[] = [];
   const stub: FetchFn = (url, init) => {
     const path = `${url.pathname}${url.search}`;
     calls.push(`${init.method ?? "GET"} ${url.pathname}`);
+    if (other !== undefined) return other(url, init);
     const body = typeof init.body === "string" ? init.body : "";
     const answer = github.answer(init.method ?? "GET", decodeURIComponent(path), body);
     if (answer === null) return Promise.reject(new Error(`socket hang up near ${TOKEN}`));
-    return Promise.resolve(new Response(JSON.stringify(answer.json), { status: answer.status }));
+    const text = answer.raw ?? JSON.stringify(answer.json);
+    const response = new Response(text, { status: answer.status });
+    return url.pathname.endsWith("/reviews")
+      ? github.now.onReview().then(() => response)
+      : Promise.resolve(response);
   };
   const printed: string[] = [];
   const log = (line: string) => printed.push(line);
@@ -112,8 +130,13 @@ async function start(options: Partial<ServeOptions> = {}, token = TOKEN, cwd = d
 }
 
 /** Opens the session as the browser does; what every later request sends, and the form token. */
-async function opened(options: Partial<ServeOptions> = {}, token = TOKEN, cwd = dir) {
-  const cockpit = await start(options, token, cwd);
+async function opened(
+  options: Partial<ServeOptions> = {},
+  token = TOKEN,
+  cwd = dir,
+  other?: FetchFn,
+) {
+  const cockpit = await start(options, token, cwd, other);
   const first = await cockpit.get(cockpit.address.pathname);
   const queue = String(first.headers.location);
   const [cookie = ""] = String(first.headers["set-cookie"]).split(";");
@@ -138,7 +161,14 @@ async function opened(options: Partial<ServeOptions> = {}, token = TOKEN, cwd = 
       },
       body: new URLSearchParams(fields).toString(),
     });
-  return { ...cockpit, first, base, cookie, read, post, form };
+  /** The page a form ends in. */
+  const outcomeOf = async (path: string, fields: Record<string, string>) => {
+    const outcome = String((await post(path, { form, ...fields })).headers.location);
+    return (await read(outcome.slice(outcome.indexOf("/outcome")))).text;
+  };
+  const head = cockpit.github.now.pulls.find(({ number }) => number === 11)?.headSha ?? "";
+  const approval = { decision: "approve", head, base: "main" };
+  return { ...cockpit, first, base, cookie, read, post, form, outcomeOf, approval };
 }
 
 describe("the session", () => {
@@ -402,7 +432,7 @@ describe("the token", () => {
     const sent = await post("/review/11", { form, decision: "approve", head, base: "main" });
     const outcome = String(sent.headers.location);
     const { text } = await read(outcome.slice(outcome.indexOf("/outcome")));
-    expect(text).toContain("the review may be there or not");
+    expect(text).toContain("it may be there or not");
     await read("/queue");
     await read("/overview");
     await read("/pull/11");
@@ -423,5 +453,147 @@ describe("the port", () => {
       `cannot listen on port ${String(port)}`,
     );
     running = first;
+  });
+});
+
+describe("a review without a clear answer", () => {
+  it.each(["cut", "page", "broken"] as const)(
+    "is told as not known, never as not approved: %s",
+    async (creates) => {
+      const { outcomeOf, approval, github } = await opened();
+      github.now.creates = creates;
+      const text = await outcomeOf("/review/11", approval);
+      expect(text).toContain("Nobody knows whether #11 is approved");
+      expect(text).not.toMatch(/was not approved|No review was created/);
+      expect(github.now.sent).toHaveLength(1);
+    },
+  );
+});
+
+describe("the merged pull requests", () => {
+  const { fixtures, refusing } = metricsApi;
+  const FILE = ".aletha/.cache/metrics/github.json";
+  /** One request as the stub of the metrics API reads it. */
+  const seen = (url: URL, init: RequestInit) => {
+    const method = init.method ?? "GET";
+    const body = typeof init.body === "string" ? init.body : null;
+    const path = decodeURIComponent(`${url.pathname}${url.search}`);
+    // The stub knows the runs since its own day only.
+    const call = path.replace("created=>=2026-10-22", "created=>=2026-11-01");
+    return { method, url, call, headers: new Headers(init.headers), body, redirect: init.redirect };
+  };
+  afterEach(() => {
+    rmSync(join(dir, FILE), { force: true });
+  });
+
+  it("are fetched again by the button of the overview", async () => {
+    // The fixture's second page is asked for once: this fetch reaches back further than its own.
+    const { read, outcomeOf } = await opened({}, TOKEN, dir, async (url, init) => {
+      const answer = fixtures(seen(url, init));
+      if (!url.pathname.endsWith("/graphql")) return answer;
+      const page = (await answer.text()).replace(
+        /("hasNextPage": )true(,\s+"endCursor": "[^"]*MC0z)/,
+        "$1false$2",
+      );
+      return new Response(page);
+    });
+    expect((await read("/overview")).text).toContain("Fetch the merged pull requests again");
+    expect(await outcomeOf("/fetch", { what: "merged" })).toContain(
+      "The merged pull requests were fetched",
+    );
+    expect(JSON.parse(readFileSync(join(dir, FILE), "utf8"))).toMatchObject({
+      repo: "acme/widgets",
+      since: "2026-10-22",
+    });
+  });
+
+  it("stay as they were when GitHub refuses, and the page says why", async () => {
+    const refuse = refusing(["/graphql"], 401);
+    const { outcomeOf } = await opened({}, TOKEN, dir, (url, init) =>
+      Promise.resolve(refuse(seen(url, init))),
+    );
+    const text = await outcomeOf("/fetch", { what: "merged" });
+    expect(text).toContain("The merged pull requests were not fetched");
+    expect(text).toContain("POST /graphql: 401");
+    expect(existsSync(join(dir, FILE))).toBe(false);
+  });
+});
+
+describe("the end of the cockpit", () => {
+  it("sends no review that was still being checked", async () => {
+    const { post, form, approval, github, printed } = await opened();
+    let closed: Promise<void> | undefined;
+    github.now.beforeLast = () => {
+      closed ??= running?.close();
+    };
+    await post("/review/11", { form, ...approval }).catch(() => undefined);
+    await closed;
+    running = undefined;
+    expect(github.now.sent).toEqual([]);
+    expect(printed).toContain("cockpit: #11 was not approved");
+  });
+
+  it("waits for a review that is on its way, and says what came of it", async () => {
+    let answerNow = (): void => undefined;
+    const { post, form, approval, github, printed } = await opened();
+    const answered = new Promise<void>((resolve) => {
+      answerNow = resolve;
+    });
+    const sent = new Promise<void>((resolve) => {
+      github.now.onReview = () => {
+        resolve();
+        return answered;
+      };
+    });
+    const posted = post("/review/11", { form, ...approval }).catch(() => undefined);
+    await Promise.race([sent, posted]);
+    const closed = running?.close();
+    expect(printed).toEqual([]);
+    answerNow();
+    await Promise.all([closed, posted]);
+    running = undefined;
+    expect(github.now.sent).toHaveLength(1);
+    expect(printed).toContain("cockpit: #11 is approved");
+  });
+});
+
+describe("what the cockpit is started with", () => {
+  it("is refused at once when a --media folder is no checkout", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "aletha-serve-"));
+    await expect(start({ media: [folder] })).rejects.toThrow(`--media ${folder}: `);
+    rmSync(folder, { recursive: true });
+  });
+
+  it("may be a repository whose default branch is not main", async () => {
+    const clone = join(mkdtempSync(join(tmpdir(), "aletha-serve-")), "clone");
+    cpSync(dir, clone, { recursive: true });
+    const git = (...args: string[]) => execFileSync("git", args, { cwd: clone, env: ENV });
+    git("branch", "-m", "main", "master");
+    git("update-ref", "refs/remotes/origin/master", "refs/remotes/origin/main");
+    const file = join(clone, SNAPSHOT);
+    writeFileSync(
+      file,
+      readFileSync(file, "utf8").replace(/("defaultBranch": ?)"main"/, '$1"master"'),
+    );
+    const { read } = await opened({}, TOKEN, clone);
+    expect((await read("/overview")).status).toBe(200);
+    expect((await read("/queue")).status).toBe(200);
+    rmSync(join(clone, ".."), { recursive: true, force: true });
+  });
+});
+
+describe("a form that never ends", () => {
+  it("holds up no other form", async () => {
+    const { port, base, cookie, outcomeOf } = await opened();
+    const socket = connect(port, "127.0.0.1");
+    const type = "Content-Type: application/x-www-form-urlencoded\r\nContent-Length: 90";
+    const lines = `Host: 127.0.0.1:${String(port)}\r\nCookie: ${cookie}\r\n${type}`;
+    await new Promise<void>((resolve) => {
+      socket.write(`POST ${base}/fetch HTTP/1.1\r\n${lines}\r\n\r\nform=`, () => {
+        resolve();
+      });
+    });
+    expect(await outcomeOf("/fetch", { what: "open" })).toContain("were fetched");
+    socket.destroy();
   });
 });

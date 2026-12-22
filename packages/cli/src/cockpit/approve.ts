@@ -1,4 +1,5 @@
 import {
+  DEFAULT_BASE,
   GATE_CONFIG_PATH,
   NOTE_MAX,
   OPEN_SNAPSHOT_PATH,
@@ -6,26 +7,28 @@ import {
   evidenceReviewBody,
   graphqlUrl,
   isAppToken,
+  parseBranchTip,
   parseReviewedPull,
   parseSentReview,
   parseViewer,
 } from "@aletha/core";
-import type { HeadJudgement, QueueItem, ReviewDecision, ReviewedPull } from "@aletha/core";
+import type { HeadJudgement, Policy, QueueItem, ReviewDecision, ReviewedPull } from "@aletha/core";
 import { EvidenceFailure } from "../evidence/index.ts";
-import {
-  GithubApi,
-  GithubFailure,
-  RateLimited,
-  TransientFailure,
-  planSnapshotFetch,
-} from "../github/index.ts";
+import { GithubApi, GithubFailure, RateLimited, planSnapshotFetch } from "../github/index.ts";
 import type { GithubCaller } from "../github/index.ts";
 import { MetricsFailure } from "../metrics/index.ts";
 import { DEFAULT_POLICY_PATH } from "../policy/index.ts";
 import type { OpenFetchContext } from "./fetch.ts";
 import { freshPull } from "./fetch-pull.ts";
 import type { PullSession } from "./fetch-pull.ts";
-import { CockpitFailure, bundleDigest, openState, policyOf, queueOf } from "./repository.ts";
+import {
+  CockpitFailure,
+  bundleDigest,
+  commitAt,
+  openState,
+  policyOf,
+  queueOf,
+} from "./repository.ts";
 import { viewedPull } from "./review.ts";
 
 // A judgement given on the evidence view, sent to GitHub as one review (K-3). Everything the
@@ -54,10 +57,15 @@ export interface ReviewPlace {
   readonly root: string;
   readonly repo: string;
   readonly apiUrl: string;
+  /** Aborted when the cockpit ends: a review that was not sent by then is not sent at all. */
+  readonly stop?: AbortSignal;
 }
 
-/** The page of the review that was created, or why none was. */
-export type ReviewResult = { readonly sent: string } | { readonly refused: readonly string[] };
+/** The page of the review that was created, why none was, or why nobody can say. */
+export type ReviewResult =
+  | { readonly sent: string }
+  | { readonly refused: readonly string[] }
+  | { readonly unknown: readonly string[] };
 
 /** Why nothing is sent. */
 class Refusal extends Error {
@@ -70,7 +78,7 @@ class Refusal extends Error {
   }
 }
 
-/** GitHub did not answer the call that creates the review: nobody knows whether it is there. */
+/** The review was sent, and no answer says what became of it. */
 class Unanswered extends Refusal {}
 
 const refuse = (...lines: string[]): never => {
@@ -128,6 +136,22 @@ function sameState(ask: ReviewAsk, now: Pick<ReviewedPull, "headSha" | "base">):
   }
 }
 
+/**
+ * Refuses unless the clone has the branch the evidence is compared with where GitHub has it now:
+ * against an older one, evidence can look current that is not.
+ */
+async function sameBase({ api }: PullSession, { root, repo }: ReviewPlace, policy: Policy) {
+  const ref = policy.base ?? DEFAULT_BASE;
+  const branch = /^refs\/(?:remotes\/origin|heads)\/(.+)$/.exec(ref)?.[1];
+  if (branch === undefined) return refuse(`The policy's base ${ref} is no branch of GitHub.`);
+  const path = branch.split("/").map(encodeURIComponent).join("/");
+  const tip = await api.get(api.url(`/repos/${repo}/git/ref/heads/${path}`), parseBranchTip);
+  if (commitAt(root, ref) === tip.value) return;
+  refuse(
+    `This clone has another ${branch} than GitHub, so the evidence was not compared with the one it is merged into: git fetch origin ${branch}`,
+  );
+}
+
 interface Judged {
   readonly item: QueueItem;
   readonly head: HeadJudgement;
@@ -138,7 +162,8 @@ interface Judged {
 async function judgedNow(
   session: PullSession,
   ask: ReviewAsk,
-  { root, on }: { readonly root: string; readonly on: string },
+  place: ReviewPlace,
+  on: string,
 ): Promise<Judged> {
   const policyIn = (branch: string, texts: Readonly<Record<string, string | undefined>>) =>
     policyOf(CALLER.command, branch, texts[DEFAULT_POLICY_PATH]);
@@ -152,6 +177,8 @@ async function judgedNow(
   const [pull] = open.pulls;
   if (pull !== undefined) sameState(ask, pull);
   const policy = policyIn(open.defaultBranch, texts);
+  await sameBase(session, place, policy);
+  const { root } = place;
   const state = openState({ root, open, policy, gate: texts[GATE_CONFIG_PATH] });
   const [item] = queueOf(state, on);
   if (item === undefined) {
@@ -182,7 +209,7 @@ async function sendReview(ask: ReviewAsk, place: ReviewPlace, context: OpenFetch
   const { api } = session;
   const viewer = await reviewer(session);
   const on = context.now().toISOString().slice(0, 10);
-  const { head, digest } = await judgedNow(session, ask, { root: place.root, on });
+  const { head, digest } = await judgedNow(session, ask, place, on);
   const url = api.url(`/repos/${place.repo}/pulls/${String(ask.number)}`);
   stillOpenTo(viewer, ask, (await api.get(url, parseReviewedPull)).value);
   const { decision, head: headSha } = ask;
@@ -192,15 +219,23 @@ async function sendReview(ask: ReviewAsk, place: ReviewPlace, context: OpenFetch
     body: evidenceReviewBody({ decision, headSha, head, digest, note }),
   };
   const target = api.url(`/repos/${place.repo}/pulls/${String(ask.number)}/reviews`);
+  if (place.stop?.aborted === true) refuse("The cockpit was ended before the review was sent.");
   try {
     return await api.post(target, review, parseSentReview);
   } catch (error) {
-    if (!(error instanceof TransientFailure)) throw error;
+    if (isRefused(error)) throw error;
     throw new Unanswered([
-      ...error.lines,
-      "GitHub gave no answer, so the review may be there or not: look at the pull request before you send it again.",
+      "GitHub did not say what became of the review, so it may be there or not: look at the pull request before you send it again.",
+      ...(error instanceof GithubFailure ? error.lines : [String(error)]),
     ]);
   }
+}
+
+/** Whether GitHub answered that it did not create the review; anything else leaves that open. */
+function isRefused(error: unknown): boolean {
+  if (error instanceof RateLimited) return true;
+  const status = error instanceof GithubFailure ? error.status : null;
+  return status !== null && status >= 400 && status < 500;
 }
 
 /** The lines of a refusal; anything that is none is thrown on. */
@@ -234,7 +269,7 @@ export async function submitReview(
   try {
     return { sent: await sendReview(ask, place, context) };
   } catch (error) {
-    if (error instanceof Unanswered) return { refused: error.lines };
+    if (error instanceof Unanswered) return { unknown: error.lines };
     return { refused: [...linesOf(error), "No review was created."] };
   }
 }

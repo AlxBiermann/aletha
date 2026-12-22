@@ -8,6 +8,8 @@ import { join } from "node:path";
 export interface Answer {
   readonly status: number;
   readonly json: unknown;
+  /** The body in place of `json`: one that is no JSON, or ends early. */
+  readonly raw?: string;
 }
 
 interface Pull {
@@ -42,11 +44,18 @@ export interface Now {
   author: number;
   /** The text of a file on the default branch, in place of the clone's. */
   readonly files: Record<string, string>;
-  /** How the call that creates a review ends: `lost` gives no answer. */
-  creates: "yes" | "refused" | "lost";
+  /** The commit of `main`, when it is another than the clone's. */
+  main: string | null;
+  /**
+   * How the call that creates a review ends. All but `refused` create it: `lost` gives no answer,
+   * `cut` one that ends early, `page` one that is no JSON, `bare` one without the review's address.
+   */
+  creates: "yes" | "refused" | "lost" | "cut" | "page" | "bare" | "broken";
   readonly sent: SentReview[];
   /** Runs right before the pull request is looked at for the last time. */
   beforeLast: () => void;
+  /** Runs once a review was kept; its answer waits for what this returns. */
+  onReview: () => Promise<void>;
 }
 
 /** The reviewer's account in the stub. */
@@ -123,9 +132,11 @@ export function liveGithub(dir: string) {
     viewer: { id: REVIEWER, type: "User" },
     author: AUTHOR,
     files: {},
+    main: null,
     creates: "yes",
     sent: [],
     beforeLast: () => undefined,
+    onReview: () => Promise.resolve(),
   };
 
   /** What git holds at `<ref>:<path>`; null when nothing is there. */
@@ -184,6 +195,10 @@ export function liveGithub(dir: string) {
     const state = sent.event === "APPROVE" ? "APPROVED" : "CHANGES_REQUESTED";
     pull?.reviews.push({ state, commit: sent.commit_id });
     if (now.creates === "lost") return null;
+    if (now.creates === "cut") return { ...ok(null), raw: '{"html_url": "https://git' };
+    if (now.creates === "page") return { ...ok(null), raw: "<html>please wait</html>" };
+    if (now.creates === "bare") return ok({ id: 1 });
+    if (now.creates === "broken") return { status: 502, json: { message: "Bad gateway" } };
     return ok({
       html_url: `${URL}/pull/${String(number)}#pullrequestreview-${String(9000 + number)}`,
     });
@@ -197,6 +212,10 @@ export function liveGithub(dir: string) {
     if (method === "POST") return reviewed === undefined ? MISSING : review(Number(reviewed), body);
     if (url === "/user") return ok({ login: "reviewer-login", ...now.viewer });
     if (url === `${REPO}/rules/branches/main`) return ok([]);
+    if (url === `${REPO}/git/ref/heads/main`) {
+      const sha = now.main ?? show("rev-parse", "refs/remotes/origin/main")?.trim();
+      return ok({ ref: "refs/heads/main", object: { type: "commit", sha } });
+    }
     if (url === `${REPO}/branches/main`) {
       return ok({ protection: { required_status_checks: { contexts: ["gate"] } } });
     }

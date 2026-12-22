@@ -111,6 +111,11 @@ export function parseReviewedPull(json: unknown): ReviewedPull {
   return { ready: state === "open" && !draft, headSha: head.sha, base: base.ref, author };
 }
 
+const branchTipSchema = z.object({ object: z.object({ sha: z.string().regex(/^[0-9a-f]{40}$/) }) });
+
+/** The commit a branch is at: maps `GET /repos/{o}/{r}/git/ref/heads/{branch}`. */
+export const parseBranchTip = (json: unknown): string => parsed(branchTipSchema, json).object.sha;
+
 const sentSchema = z.object({ html_url: z.url({ protocol: /^https$/ }) });
 
 /** The page of the review GitHub created. */

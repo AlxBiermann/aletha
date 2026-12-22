@@ -10,7 +10,7 @@ import type {
   ShownMedia,
 } from "@aletha/core";
 import { EvidenceFailure, embeddedMedia } from "../evidence/index.ts";
-import { workTreeTop } from "../local/index.ts";
+import { LocalError, workTreeTop } from "../local/index.ts";
 import { writePageFile } from "./files.ts";
 import {
   CockpitFailure,
@@ -47,7 +47,15 @@ function fileLinks(items: readonly QueueItem[]): CockpitLinks {
 
 /** The checkouts media may come from, by the commit each has checked out. */
 export function mediaRoots(folders: readonly string[], root: string, cwd: string) {
-  const roots = [root, ...folders.map((folder) => workTreeTop(resolve(cwd, folder)))];
+  const top = (folder: string) => {
+    try {
+      return workTreeTop(resolve(cwd, folder));
+    } catch (error) {
+      if (!(error instanceof LocalError)) throw error;
+      throw new CockpitFailure([`cockpit: --media ${folder}: ${error.message}`]);
+    }
+  };
+  const roots = [root, ...folders.map(top)];
   return new Map(
     roots.flatMap((top) => {
       const sha = commitAt(top, "HEAD");
@@ -139,7 +147,7 @@ export function runReview(options: ReviewOptions, context: CockpitContext = cock
       pageOf(item.number),
       evidenceView(state, item, links, roots),
     ]);
-    const samples = sampleView(on, options.github, context.cwd);
+    const samples = sampleView(on, options.github, context.cwd, state.open.defaultBranch);
     const { repo, url, fetchedAt } = state.open;
     const queue = renderReviewQueue({ repo, url, fetchedAt, items, samples, links });
     const folder = resolve(context.cwd, options.out);
