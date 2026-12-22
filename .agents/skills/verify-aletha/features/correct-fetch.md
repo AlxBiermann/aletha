@@ -6,7 +6,7 @@ covers:
   - "packages/cli/src/correct/index.ts"
   - "packages/cli/src/github/snapshot-fetch*"
   - "fixtures/corrections/api/**"
-last_verified: 2026-12-21
+last_verified: 2026-12-22
 status: verified
 ---
 
@@ -137,6 +137,8 @@ asked.
 
 ## Gotchas
 
+- The author kinds and the rule that tells them apart are in `packages/core/src/github-actor.ts`,
+  which `metrics fetch` uses for approvals and mergers too (#1211).
 - Proofs never see a token and have no network: the driver uses the local stub, the unit tests
   (`packages/core/src/correction-github.test.ts`, `packages/cli/src/correct/fetch.test.ts`) a
   stub `fetch`. They cover the author kinds, a second page of reviews, a redirect to another

@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "issue": 1227,
+  "reviewer": "omp task Review1227",
+  "changedHash": "9d6fac578739ddba6e0c12584556565e062c9411728037483f5445d2d8629f24",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/cli/src/level/level.ts",
+      "line": 87,
+      "summary": "A snapshot whose required checks are unread (rate limit on those calls, or a source hidden from the token) falls back to the workflow files, so a confirmed level 3 is in force where the same repository with the checks read gives 0; do not count that criterion as met for the level in force, or expose the gap in `why` and the JSON, with a rejecting test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/level-effective.ts",
+      "line": 113,
+      "summary": "A promotion is proposed while the demotion rule is triggered (flake rate 4 %, confirmed 0: proposed level 1), although the PRD says a flake rate above 2 % blocks promotion; propose nothing while it is triggered, with a test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/map-stale.ts",
+      "line": 56,
+      "summary": "Deleting and restoring a map, fixing a typo in its date key, renaming it or moving its date back counts as a verification and hides a stale map; keep `before` over versions without a date, advance only on a later date, document the rename and add the cases.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/maturity-levels.md",
+      "line": 173,
+      "summary": "The level in force also depends on --window, --min-sample, --github and the policy of whatever --ref names, so the same commit and day do not always give the same answer; say that an automation must ask with the default branch, the default window and a current snapshot.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/metrics-workflow.ts",
+      "line": 124,
+      "summary": "In a repository above 1000 runs in 60 days a rate-limited run replaces a complete cached snapshot with a shorter one, also after the first complete snapshot, unlike the docs and summary say; keep the longer one, or file a ticket and correct both texts.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/1227/summary.md",
+      "line": null,
+      "summary": "Delos's strict parser of the `aletha level` text refuses the new `in force:` line (hidden today because Delos already refuses the current summary schema); name it under Risks.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/verify-skill.md",
+      "line": 128,
+      "summary": "With squash merges a covered change that lands on main between the drive on a branch and its merge counts as verified; name this limit beside the start rule.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "fixtures/level/json/open.json",
+      "line": null,
+      "summary": "No conformance document has a non-null `requiredChecksUnread`, so a strict reader can pass every case and refuse the output of a run without a snapshot; add one valid case.",
+      "resolution": "ticket:#1253"
+    }
+  ]
+}

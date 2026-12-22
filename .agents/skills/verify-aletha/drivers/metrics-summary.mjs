@@ -6,6 +6,7 @@ import {
   OWNER_MARKER,
   commitAt,
   expectExact,
+  expectRun,
   git,
   gitAt,
   initRepo,
@@ -19,6 +20,7 @@ export const fixtures = [
   "metrics/history/4/evidence.json",
   "metrics/history/4/P1.txt",
   "metrics/github/snapshot.json",
+  "metrics/github/reviews.json",
   "metrics/usage/usage.jsonl",
   "metrics/usage/advisory.jsonl",
   "metrics/rounds/rounds.jsonl",
@@ -27,9 +29,19 @@ export const fixtures = [
 ];
 
 const HEADER =
-  "date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change,token_changes,cost_per_change_usd,rounds_changes,break_changes,break_rate,red_rounds_per_change,baseline_violations";
-const noBaseline = (day) =>
-  `  not measured: baseline violations (no readable .aletha/baseline.json at the last change on or before ${day})`;
+  "date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change,token_changes,cost_per_change_usd,rounds_changes,break_changes,break_rate,red_rounds_per_change,baseline_violations,trust_changes,trust_sample,trust_rate,classes_enforced,enforce_days_p50";
+const noTrust = (why) => `  not measured: trust quota (${why})`;
+const NO_TRUST = noTrust("needs a GitHub snapshot");
+const NO_REVIEWS = noTrust("the snapshot holds no reviews; fetch it again");
+const noQueue = (day) =>
+  `  not measured: days to a check (no readable .aletha/corrections.jsonl at the last change on or before ${day})`;
+/** The last three lines of a block without a baseline, a snapshot and a correction queue. */
+const noBaseline = (day, trust = NO_TRUST) =>
+  [
+    `  not measured: baseline violations (no readable .aletha/baseline.json at the last change on or before ${day})`,
+    trust,
+    noQueue(day),
+  ].join("\n");
 const NO_ROUNDS =
   "  not measured: break rate (no change in the window has a valid rounds file in a passing bundle)";
 const NOT_MEASURED = [
@@ -47,10 +59,11 @@ const TOKENS = NOT_MEASURED[4];
  * A CSV row: the ten git columns, the three flake-rate, three lead-time and two CI-minutes
  * columns, then the token columns of a window without usage files (`tokens_per_change` empty,
  * `token_changes` 0, `cost_per_change_usd` empty) and the four break-rate columns of a window
- * without rounds files, all empty. The history has no baseline.
+ * without rounds files, all empty. The history has no baseline and no correction queue, and the
+ * snapshot, written before reviews were fetched, gives no trust columns.
  */
 const csvRow = (git, ci, lead, minutes) =>
-  [...git, ...ci, ...lead, ...minutes, "", "0", "", "", "", "", "", ""].join(",");
+  [...git, ...ci, ...lead, ...minutes, "", "0", ...Array(11).fill("")].join(",");
 
 /** Copies the fixture bundle of `issue` into `.aletha/evidence/<issue>/` of `repo`. */
 function addBundle(repo, issue) {
@@ -108,7 +121,7 @@ function driveTokens() {
     args: [...day, "--format", "csv"],
     cwd: repo,
     exit: 0,
-    out: `${HEADER}\n2026-11-02,1,2,0,0,0.0000,2,1.0000,1,0.5000,,,,,,,,,9565,2,0.2110,,,,,\n`,
+    out: `${HEADER}\n2026-11-02,1,2,0,0,0.0000,2,1.0000,1,0.5000,,,,,,,,,9565,2,0.2110,,,,,,,,,,\n`,
   });
   expectExact({
     label: "text: the tokens line, then '-' below --min-sample changes with tokens",
@@ -141,7 +154,7 @@ function driveTokens() {
     args: ["metrics", "summary", "--until", "2026-11-03", "--window", "1", "--format", "csv"],
     cwd: repo,
     exit: 0,
-    out: `${HEADER}\n2026-11-03,1,1,0,0,0.0000,1,1.0000,0,0.0000,,,,,,,,,9579,1,,,,,,\n`,
+    out: `${HEADER}\n2026-11-03,1,1,0,0,0.0000,1,1.0000,0,0.0000,,,,,,,,,9579,1,,,,,,,,,,,\n`,
   });
 }
 
@@ -192,8 +205,8 @@ function driveRounds() {
     exit: 0,
     out: [
       HEADER,
-      "2026-11-02,1,3,0,0,0.0000,2,0.6667,1,0.3333,,,,,,,,,,0,,2,1,0.5000,1.00,5",
-      "2026-11-03,1,1,0,0,0.0000,1,1.0000,0,0.0000,,,,,,,,,,0,,,,,,",
+      "2026-11-02,1,3,0,0,0.0000,2,0.6667,1,0.3333,,,,,,,,,,0,,2,1,0.5000,1.00,5,,,,,",
+      "2026-11-03,1,1,0,0,0.0000,1,1.0000,0,0.0000,,,,,,,,,,0,,,,,,,,,,,",
       "",
     ].join("\n"),
   });
@@ -225,6 +238,8 @@ function driveRounds() {
       breakLine,
       ...NOT_MEASURED.slice(2),
       "  baseline violations 5",
+      NO_TRUST,
+      noQueue("2026-11-02"),
       "",
     ].join("\n"),
   });
@@ -276,15 +291,79 @@ function driveBaseline() {
     exit: 0,
     out: [
       HEADER,
-      "2026-11-01,1,0,0,0,,0,,0,,,,,,,,,,,0,,,,,,7",
-      "2026-11-02,1,1,0,0,0.0000,0,0.0000,0,0.0000,,,,,,,,,,0,,,,,,",
-      "2026-11-03,1,1,0,0,0.0000,0,0.0000,0,0.0000,,,,,,,,,,0,,,,,,0",
+      "2026-11-01,1,0,0,0,,0,,0,,,,,,,,,,,0,,,,,,7,,,,,",
+      "2026-11-02,1,1,0,0,0.0000,0,0.0000,0,0.0000,,,,,,,,,,0,,,,,,,,,,,",
+      "2026-11-03,1,1,0,0,0.0000,0,0.0000,0,0.0000,,,,,,,,,,0,,,,,,0,,,,,",
       "",
     ].join("\n"),
   });
 }
 
+/** One line of the correction queue about issue `issue`. */
+const correction = (name, date, issue, rule) =>
+  `${JSON.stringify({ date, class: name, source: `https://github.com/acme/widgets/issues/${issue}`, note: "what went wrong", rule })}\n`;
+
+/**
+ * Four merged pull requests and `fixtures/metrics/github/reviews.json`: #1 merged by a bot (11-02);
+ * #2 by a person on a diff approval (11-03); #3 on an evidence approval, reverted on day 14
+ * (11-04, 11-18); #4 the same, reverted on day 15 (11-05, 11-20). So 2 of 4. The queue: a class with
+ * its second occurrence on 11-03, whose check lands on 11-06 at noon (3.5 days), one that still
+ * waits and one with a prose rule.
+ */
+function driveTrust() {
+  const repo = makeTempDir();
+  initRepo(repo, [OWNER_MARKER, "github.json"]);
+  cpSync(join(FIXTURES, "metrics/github/reviews.json"), join(repo, "github.json"));
+  mkdirSync(join(repo, ".aletha"));
+  const queue = ".aletha/corrections.jsonl";
+  const twice = (name, rule) =>
+    correction(name, "2026-11-02", 21, rule) + correction(name, "2026-11-03", 22, rule);
+  const others = twice("slow-poll", null) + twice("vague-note", "docs/notes.md");
+  commitAt(repo, "chore: root", "2026-11-01T09:00:00Z", { "README.md": "widgets\n" });
+  commitAt(repo, "feat: a (#1)", "2026-11-02T09:00:00Z", { "a.txt": "a\n" });
+  commitAt(repo, "feat: b (#2)", "2026-11-03T09:00:00Z", {
+    "b.txt": "b\n",
+    [queue]: twice("loose-parse", null) + others,
+  });
+  const c = commitAt(repo, "feat: c (#3)", "2026-11-04T09:00:00Z", { "c.txt": "c\n" });
+  const d = commitAt(repo, "feat: d (#4)", "2026-11-05T09:00:00Z", { "d.txt": "d\n" });
+  commitAt(repo, "chore: a check for loose parses", "2026-11-06T12:00:00Z", {
+    [queue]: twice("loose-parse", "gate:lint") + others,
+  });
+  gitAt(["revert", "--no-edit", c], repo, "2026-11-18T09:00:00Z");
+  gitAt(["revert", "--no-edit", d], repo, "2026-11-20T09:00:00Z");
+  const args = ["metrics", "summary", "--until", "2026-11-20", "--window", "19"];
+  const run = (label, extra, includes) =>
+    expectRun({ label, args: [...args, ...extra], cwd: repo, exit: 0, includes });
+  run(
+    "text --github: the trust quota and the days to a check, with the classes left",
+    ["--github", "github.json"],
+    [
+      "\n  trust quota 0.5000 (2 of 4 pull requests at least 14 days old, without a diff review or a revert within 14 days)\n",
+      "\n  days to a check p50 3.5 (1 correction class enforced in the window); 1 class waiting for more than 7 days: slow-poll; 1 class with a prose rule only for more than 7 days: vague-note\n",
+    ],
+  );
+  run(
+    "csv --github: the last five columns",
+    ["--github", "github.json", "--format", "csv"],
+    [`${HEADER}\n`, ",2,4,0.5000,1,3.5\n"],
+  );
+  run(
+    "csv without a snapshot: the trust columns are empty, the correction columns are not",
+    ["--format", "csv"],
+    [",,,,1,3.5\n"],
+  );
+  run(
+    "text --min-sample 5: four pull requests give no quota",
+    ["--github", "github.json", "--min-sample", "5"],
+    [
+      "\n  trust quota - (2 of 4 pull requests at least 14 days old: below the minimum sample of 5 pull requests)\n",
+    ],
+  );
+}
+
 export default function drive() {
+  driveTrust();
   driveTokens();
   driveRounds();
   driveBaseline();
@@ -309,11 +388,11 @@ export default function drive() {
     exit: 0,
     out: [
       HEADER,
-      "2026-11-04,5,3,0,0,0.0000,2,0.6667,1,0.3333,,,,,,,,,,0,,,,,,",
-      "2026-11-05,5,3,1,0,0.3333,2,0.6667,1,0.3333,,,,,,,,,,0,,,,,,",
-      "2026-11-06,5,3,1,1,0.3333,2,0.6667,1,0.3333,,,,,,,,,,0,,,,,,",
-      "2026-11-07,5,2,0,1,0.0000,1,0.5000,1,0.5000,,,,,,,,,,0,,,,,,",
-      "2026-11-08,5,0,0,1,,0,,0,,,,,,,,,,,0,,,,,,",
+      "2026-11-04,5,3,0,0,0.0000,2,0.6667,1,0.3333,,,,,,,,,,0,,,,,,,,,,,",
+      "2026-11-05,5,3,1,0,0.3333,2,0.6667,1,0.3333,,,,,,,,,,0,,,,,,,,,,,",
+      "2026-11-06,5,3,1,1,0.3333,2,0.6667,1,0.3333,,,,,,,,,,0,,,,,,,,,,,",
+      "2026-11-07,5,2,0,1,0.0000,1,0.5000,1,0.5000,,,,,,,,,,0,,,,,,,,,,,",
+      "2026-11-08,5,0,0,1,,0,,0,,,,,,,,,,,0,,,,,,,,,,,",
       "",
     ].join("\n"),
   });
@@ -378,7 +457,7 @@ export default function drive() {
     exit: 0,
     out: `${JSON.stringify(
       {
-        schema: 4,
+        schema: 6,
         ref: head,
         min_sample: 1,
         rows: [
@@ -409,6 +488,11 @@ export default function drive() {
             break_rate: null,
             red_rounds_per_change: null,
             baseline_violations: null,
+            trust_changes: null,
+            trust_sample: null,
+            trust_rate: null,
+            classes_enforced: null,
+            enforce_days_p50: null,
           },
         ],
       },
@@ -518,7 +602,7 @@ function driveGithub(repo, head) {
       "  not measured: lead time (the snapshot starts 2026-11-01)",
       "  not measured: CI minutes (the snapshot starts 2026-11-01)",
       TOKENS,
-      noBaseline("2026-11-01"),
+      noBaseline("2026-11-01", noTrust("the snapshot starts 2026-11-01")),
       "",
       "2026-11-02: 2 days, 2026-11-01 to 2026-11-02",
       "  changes 1",
@@ -531,7 +615,7 @@ function driveGithub(repo, head) {
       "  lead time p50 21.5 h, p90 21.5 h (1 of 1 changes)",
       "  CI minutes 53.1, per change 53.1 (1 changes)",
       TOKENS,
-      noBaseline("2026-11-02"),
+      noBaseline("2026-11-02", NO_REVIEWS),
       "",
     ].join("\n"),
   });
@@ -555,7 +639,7 @@ function driveGithub(repo, head) {
       "  lead time - (1 of 2 changes: below the minimum sample of 3 changes)",
       "  not measured: CI minutes (1 run without job data started in the window or the day before)",
       TOKENS,
-      noBaseline("2026-11-04"),
+      noBaseline("2026-11-04", NO_REVIEWS),
       "",
       "2026-11-05: 2 days, 2026-11-04 to 2026-11-05",
       "  changes 0",
@@ -568,7 +652,7 @@ function driveGithub(repo, head) {
       "  lead time - (0 of 0 changes: no changes in the window)",
       "  not measured: CI minutes (1 run without job data started in the window or the day before)",
       TOKENS,
-      noBaseline("2026-11-05"),
+      noBaseline("2026-11-05", NO_REVIEWS),
       "",
       "2026-11-06: 2 days, 2026-11-05 to 2026-11-06",
       "  changes 0",
@@ -581,7 +665,7 @@ function driveGithub(repo, head) {
       "  not measured: lead time (the snapshot ends 2026-11-05)",
       "  not measured: CI minutes (the snapshot ends 2026-11-05)",
       TOKENS,
-      noBaseline("2026-11-06"),
+      noBaseline("2026-11-06", noTrust("the snapshot ends 2026-11-05")),
       "",
     ].join("\n"),
   });
@@ -592,7 +676,7 @@ function driveGithub(repo, head) {
     exit: 0,
     out: `${JSON.stringify(
       {
-        schema: 4,
+        schema: 6,
         ref: head,
         min_sample: 1,
         rows: [
@@ -623,6 +707,11 @@ function driveGithub(repo, head) {
             break_rate: null,
             red_rounds_per_change: null,
             baseline_violations: null,
+            trust_changes: null,
+            trust_sample: null,
+            trust_rate: null,
+            classes_enforced: null,
+            enforce_days_p50: null,
           },
         ],
       },
@@ -700,7 +789,7 @@ function driveWithoutJobs(repo) {
       "  lead time p50 21.5 h, p90 21.5 h (1 of 1 changes)",
       "  not measured: CI minutes (the snapshot holds no job data; write it again with `aletha metrics fetch`)",
       TOKENS,
-      noBaseline("2026-11-02"),
+      noBaseline("2026-11-02", NO_REVIEWS),
       "",
     ].join("\n"),
   });
@@ -752,11 +841,11 @@ function driveSchema(repo, head) {
     )}\n`,
   });
   expectExact({
-    label: "--schema 5 is refused, naming the supported schemas and the latest",
-    args: [...day, "--format", "json", "--schema", "5"],
+    label: "--schema 7 is refused, naming the supported schemas and the latest",
+    args: [...day, "--format", "json", "--schema", "7"],
     cwd: repo,
     exit: 1,
-    out: "metrics summary: --schema 5: supported 1, 2, 3, 4; omit --schema for the latest (4)\n",
+    out: "metrics summary: --schema 7: supported 1, 2, 3, 4, 5, 6; omit --schema for the latest (6)\n",
   });
   expectExact({
     label: "--schema with --format csv is refused",

@@ -91,6 +91,7 @@ next to a draft map is ignored.
 
 ## Gotchas
 
+- `aletha map stale` reads a map through the same lint (`readFeatureMapHead`), from a commit.
 - This repo's own `verify-aletha` skill has another layout (a runner under `scripts/`, no
   `app.mjs`, placeholders in indented code blocks) and does not pass; the rules are not bent to it.
 - Placeholder detection skips inline code and fenced code blocks, not four-space indented code:

@@ -13,7 +13,7 @@ afterEach(cleanup);
 
 const READER = new URL("./summary.ts", import.meta.url).href;
 const HEADER =
-  "date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change,token_changes,cost_per_change_usd,rounds_changes,break_changes,break_rate,red_rounds_per_change,baseline_violations";
+  "date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change,token_changes,cost_per_change_usd,rounds_changes,break_changes,break_rate,red_rounds_per_change,baseline_violations,trust_changes,trust_sample,trust_rate,classes_enforced,enforce_days_p50";
 
 /** Builds `history()`'s repository in `dir`. */
 function buildHistory(dir: string): void {
@@ -117,7 +117,7 @@ it("advisory windows: attribute before windowing, count only measured changes an
     "  tokens per change 0, cost not measured (a change without one) (1 of 1 changes)",
     "  not measured: tokens (advisory calls already counted)",
   ]);
-  for (const [index, size] of [19, 21, 25, 26].entries()) {
+  for (const [index, size] of [19, 21, 25, 26, 29, 31].entries()) {
     const schema = index + 1;
     const json = summaryJson(dir, [...args, "--schema", String(schema)]);
     expect(json.schema).toBe(schema);
@@ -152,11 +152,11 @@ describe("aletha metrics summary", () => {
     expect(stdout).toBe(
       [
         HEADER,
-        "2026-11-04,5,2,0,0,0.0000,1,0.5000,0,0.0000,,,,,,,,,,0,,,,,,",
-        "2026-11-05,5,2,1,0,0.5000,1,0.5000,0,0.0000,,,,,,,,,,0,,,,,,",
-        "2026-11-06,5,2,1,1,0.5000,1,0.5000,0,0.0000,,,,,,,,,,0,,,,,,",
-        "2026-11-07,5,1,0,1,0.0000,0,0.0000,0,0.0000,,,,,,,,,,0,,,,,,",
-        "2026-11-08,5,0,0,1,,0,,0,,,,,,,,,,,0,,,,,,",
+        "2026-11-04,5,2,0,0,0.0000,1,0.5000,0,0.0000,,,,,,,,,,0,,,,,,,,,,,",
+        "2026-11-05,5,2,1,0,0.5000,1,0.5000,0,0.0000,,,,,,,,,,0,,,,,,,,,,,",
+        "2026-11-06,5,2,1,1,0.5000,1,0.5000,0,0.0000,,,,,,,,,,0,,,,,,,,,,,",
+        "2026-11-07,5,1,0,1,0.0000,0,0.0000,0,0.0000,,,,,,,,,,0,,,,,,,,,,,",
+        "2026-11-08,5,0,0,1,,0,,0,,,,,,,,,,,0,,,,,,,,,,,",
         "",
       ].join("\n"),
     );
@@ -219,10 +219,10 @@ describe("aletha metrics summary", () => {
     git(dir, ["tag", "early", "HEAD~3"]);
     const args = ["--until", "2026-11-08", "--window", "10", "--format", "csv"];
     expect(summary(dir, [...args, "--min-sample", "3"]).stdout.split("\n")[1]).toBe(
-      "2026-11-08,10,2,0,1,,1,,0,,,,,,,,,,,0,,,,,,",
+      "2026-11-08,10,2,0,1,,1,,0,,,,,,,,,,,0,,,,,,,,,,,",
     );
     expect(summary(dir, [...args, "--ref", "early"]).stdout.split("\n")[1]).toBe(
-      "2026-11-08,10,2,0,0,0.0000,1,0.5000,0,0.0000,,,,,,,,,,0,,,,,,",
+      "2026-11-08,10,2,0,0,0.0000,1,0.5000,0,0.0000,,,,,,,,,,0,,,,,,,,,,,",
     );
   });
 
@@ -299,7 +299,7 @@ describe("aletha metrics summary", () => {
     const text = (sample: string) =>
       summary(dir, [...DAY, "--min-sample", sample])
         .stdout.split("\n")
-        .at(-3);
+        .at(-5);
     expect(text("2")).toBe("  tokens per change 201, cost per change 0.1500 USD (2 of 3 changes)");
     expect(text("3")).toBe(
       "  tokens per change - (2 of 3 changes: below the minimum sample of 3 changes)",
@@ -349,7 +349,7 @@ describe("aletha metrics summary", () => {
       "  not measured: break rate (no change in the window has a valid rounds file in a passing bundle)",
     ]);
     expect(summary(dir, [...DAY, "--format", "csv", "--until", "2026-11-07"]).stdout).toMatch(
-      /,0,,,,,,\n$/,
+      /,0,,,,,,,,,,,\n$/,
     );
   });
 
@@ -374,14 +374,16 @@ describe("aletha metrics summary", () => {
 });
 
 describe("aletha metrics summary --schema", () => {
-  it("--schema 1 to 3 write their columns with the latest values, without baseline_violations", () => {
+  it("--schema 1 to 5 write their columns with the latest values, without the later ones", () => {
     const dir = history();
     const latest = summaryJson(dir, RANGE);
-    expect(latest.schema).toBe(4);
+    expect(latest.schema).toBe(6);
     for (const [schema, columns, last] of [
       ["1", 19, "tokens_per_change"],
       ["2", 21, "cost_per_change_usd"],
       ["3", 25, "red_rounds_per_change"],
+      ["4", 26, "baseline_violations"],
+      ["5", 29, "trust_rate"],
     ] as const) {
       const pinned = summaryJson(dir, [...RANGE, "--schema", schema]);
       const keys = HEADER.split(",").slice(0, columns);
@@ -392,15 +394,15 @@ describe("aletha metrics summary --schema", () => {
         latest.rows.map((row) => Object.fromEntries(keys.map((column) => [column, row[column]]))),
       );
     }
-    expect(summaryJson(dir, [...RANGE, "--schema", "4"])).toEqual(latest);
+    expect(summaryJson(dir, [...RANGE, "--schema", "6"])).toEqual(latest);
   });
 
   const unsupported = (value: string): [string[], string] => [
     ["--schema", value, "--format", "json"],
-    `--schema ${value}: supported 1, 2, 3, 4; omit --schema for the latest (4)`,
+    `--schema ${value}: supported 1, 2, 3, 4, 5, 6; omit --schema for the latest (6)`,
   ];
   it.each([
-    unsupported("5"),
+    unsupported("7"),
     unsupported("x"),
     unsupported("01"),
     [["--schema", "1", "--format", "csv"], "--schema applies to --format json only"],
@@ -569,7 +571,7 @@ describe("aletha metrics summary --github", () => {
       expect(stdout).not.toMatch(/flake rate \d|"ci_runs": \d/);
     }
     expect(summary(dir, [...range, "--format", "csv"]).stdout.split("\n")[2]).toBe(
-      "2026-11-03,2,2,0,0,0.0000,1,0.5000,0,0.0000,,,,,,,,,,0,,,,,,",
+      "2026-11-03,2,2,0,0,0.0000,1,0.5000,0,0.0000,,,,,,,,,,0,,,,,,,,,,,",
     );
     expect(summary(dir, ["--until", "2026-11-03", "--window", "2"]).stdout).toBe(
       [
@@ -585,6 +587,8 @@ describe("aletha metrics summary --github", () => {
         "  not measured: CI minutes (needs a GitHub snapshot)",
         "  not measured: tokens (no change in the window has a valid usage file in a passing bundle)",
         "  not measured: baseline violations (no readable .aletha/baseline.json at the last change on or before 2026-11-03)",
+        "  not measured: trust quota (needs a GitHub snapshot)",
+        "  not measured: days to a check (no readable .aletha/corrections.jsonl at the last change on or before 2026-11-03)",
         "",
       ].join("\n"),
     );

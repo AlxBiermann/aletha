@@ -237,8 +237,8 @@
         <section class="dsec" id="numbers" aria-labelledby="numbers-title">
           <h2 id="numbers-title">Where the numbers come from</h2>
           <p>
-            The numbers come from git history, read offline. Only the flake rate, lead time and CI
-            minutes need a snapshot from GitHub.
+            The numbers come from git history, read offline. Only the flake rate, lead time, CI
+            minutes and trust quota need a snapshot from GitHub.
           </p>
           <dl class="terms">
             <dt>Merged change</dt>
@@ -255,6 +255,11 @@
             <dd>
               Changes that add or modify a valid <code>evidence.json</code> in which every run's
               exit code is the expected one, over all changes.
+            </dd>
+            <dt>Trust quota</dt>
+            <dd>
+              Merged pull requests at least 14 days old that nobody approved by reading the diff and
+              that were not reverted within 14 days, over all of that age. No level reads it.
             </dd>
             <dt>Flake rate</dt>
             <dd>
@@ -280,8 +285,8 @@
                 <tr>
                   <td data-label="Command"><code>aletha metrics summary</code></td>
                   <td data-label="Prints">
-                    one row per day: revert rate, evidence shares and, with
-                    <code>--github</code>, flake rate
+                    one row per day: revert rate, evidence shares, days from a repeated correction
+                    to its check and, with <code>--github</code>, flake rate and trust quota
                   </td>
                 </tr>
                 <tr>
@@ -289,6 +294,12 @@
                   <td data-label="Prints">
                     writes the GitHub snapshot of merged PRs and Actions runs; the only metrics
                     command that goes online
+                  </td>
+                </tr>
+                <tr>
+                  <td data-label="Command"><code>aletha metrics workflow</code></td>
+                  <td data-label="Prints">
+                    the daily GitHub Actions run that keeps these numbers as CSV and JSON
                   </td>
                 </tr>
                 <tr>
@@ -416,9 +427,18 @@ demotion to level 2: not triggered (revert_rate 0.0000; flake_rate not measured)
           <p>
             Aletha proposes a promotion once every criterion holds over the stated period, and the
             tech lead confirms it. A person, not the numbers alone, decides that a repository earns
-            more autonomy. Today <code>aletha level</code> reports the reached level; it records no
-            promotion and turns nothing on.
+            more autonomy.
           </p>
+          <p>
+            The confirmation is a key of <code>.aletha/policy.json</code>, a protected file, so a
+            human merges it. <code>aletha level</code> prints the lines to add when a higher level
+            is reached than confirmed, and which level is in force: the lower of the confirmed and
+            the reached one. It turns nothing on. Required checks count there only when a snapshot
+            from GitHub (<code>--github</code>) says so; a workflow file alone does not.
+          </p>
+          <pre
+            class="term-block"
+          ><code>"level": { "confirmed": 2, "confirmedBy": "your-login", "confirmedAt": "2026-12-22" }</code></pre>
         </section>
 
         <section class="dsec" id="demotion" aria-labelledby="demotion-title">
@@ -456,7 +476,9 @@ demotion to level 2: not triggered (revert_rate 0.0000; flake_rate not measured)
           </p>
           <dl class="terms">
             <dt><code>rule</code></dt>
-            <dd>what it overrides</dd>
+            <dd>
+              what it overrides; <code>level:3</code> puts level 3 in force until the last day
+            </dd>
             <dt><code>grantedBy</code>, <code>grantedAt</code></dt>
             <dd>who granted it and when</dd>
             <dt><code>until</code></dt>

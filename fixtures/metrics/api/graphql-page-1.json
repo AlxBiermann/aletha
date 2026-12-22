@@ -14,8 +14,47 @@
             "createdAt": "2026-11-04T16:00:00Z",
             "mergedAt": "2026-11-05T09:00:00Z",
             "updatedAt": "2026-11-06T10:00:00Z",
-            "mergeCommit": { "oid": "c12c12c12c12c12c12c12c12c12c12c12c12c12c" },
-            "commits": { "nodes": [{ "commit": { "authoredDate": "2026-11-04T15:30:00Z" } }] }
+            "mergeCommit": {
+              "oid": "c12c12c12c12c12c12c12c12c12c12c12c12c12c"
+            },
+            "commits": {
+              "nodes": [
+                {
+                  "commit": {
+                    "authoredDate": "2026-11-04T15:30:00Z"
+                  }
+                }
+              ]
+            },
+            "author": {
+              "login": "octo-agent"
+            },
+            "mergedBy": {
+              "__typename": "User",
+              "login": "octo-lead"
+            },
+            "reviews": {
+              "nodes": [
+                {
+                  "state": "APPROVED",
+                  "submittedAt": "2026-11-05T08:30:00Z",
+                  "body": "<!-- aletha:evidence-review -->\nThe proofs hold.",
+                  "author": {
+                    "__typename": "User",
+                    "login": "octo-lead"
+                  }
+                },
+                {
+                  "state": "APPROVED",
+                  "submittedAt": "2026-11-05T08:00:00Z",
+                  "body": "LGTM",
+                  "author": {
+                    "__typename": "Bot",
+                    "login": "scan-app"
+                  }
+                }
+              ]
+            }
           },
           {
             "number": 11,
@@ -24,8 +63,28 @@
             "createdAt": "2026-11-02T12:00:00Z",
             "mergedAt": "2026-11-03T09:00:00Z",
             "updatedAt": "2026-11-04T09:00:00Z",
-            "mergeCommit": { "oid": "c11c11c11c11c11c11c11c11c11c11c11c11c11c" },
-            "commits": { "nodes": [{ "commit": { "authoredDate": "2026-11-01T22:15:00Z" } }] }
+            "mergeCommit": {
+              "oid": "c11c11c11c11c11c11c11c11c11c11c11c11c11c"
+            },
+            "commits": {
+              "nodes": [
+                {
+                  "commit": {
+                    "authoredDate": "2026-11-01T22:15:00Z"
+                  }
+                }
+              ]
+            },
+            "author": {
+              "login": "octo-agent"
+            },
+            "mergedBy": {
+              "__typename": "Bot",
+              "login": "aletha-agent"
+            },
+            "reviews": {
+              "nodes": []
+            }
           }
         ]
       }

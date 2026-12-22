@@ -6,11 +6,31 @@
   "requiredChecks": {
     "branch": "main",
     "checks": [
-      { "context": ".github/workflows/scan.yml", "integrationId": null, "source": "ruleset" },
-      { "context": "Delos", "integrationId": 90210, "source": "ruleset" },
-      { "context": "docs", "integrationId": null, "source": "branch protection" },
-      { "context": "gate", "integrationId": 15368, "source": "branch protection" },
-      { "context": "gate", "integrationId": 15368, "source": "ruleset" }
+      {
+        "context": ".github/workflows/scan.yml",
+        "integrationId": null,
+        "source": "ruleset"
+      },
+      {
+        "context": "Delos",
+        "integrationId": 90210,
+        "source": "ruleset"
+      },
+      {
+        "context": "docs",
+        "integrationId": null,
+        "source": "branch protection"
+      },
+      {
+        "context": "gate",
+        "integrationId": 15368,
+        "source": "branch protection"
+      },
+      {
+        "context": "gate",
+        "integrationId": 15368,
+        "source": "ruleset"
+      }
     ],
     "unread": []
   },
@@ -22,7 +42,17 @@
       "createdAt": "2026-11-01T08:00:00Z",
       "mergedAt": "2026-11-02T08:00:00Z",
       "mergeCommit": "c10c10c10c10c10c10c10c10c10c10c10c10c10c",
-      "firstCommitAt": null
+      "firstCommitAt": null,
+      "review": {
+        "mergedBy": "pr-author",
+        "approvals": [
+          {
+            "state": "APPROVED",
+            "submittedAt": "2026-11-01T18:00:00Z",
+            "kind": "diff"
+          }
+        ]
+      }
     },
     {
       "number": 11,
@@ -31,7 +61,11 @@
       "createdAt": "2026-11-02T12:00:00Z",
       "mergedAt": "2026-11-03T09:00:00Z",
       "mergeCommit": "c11c11c11c11c11c11c11c11c11c11c11c11c11c",
-      "firstCommitAt": "2026-11-01T22:15:00Z"
+      "firstCommitAt": "2026-11-01T22:15:00Z",
+      "review": {
+        "mergedBy": "bot",
+        "approvals": []
+      }
     },
     {
       "number": 12,
@@ -40,7 +74,17 @@
       "createdAt": "2026-11-04T16:00:00Z",
       "mergedAt": "2026-11-05T09:00:00Z",
       "mergeCommit": "c12c12c12c12c12c12c12c12c12c12c12c12c12c",
-      "firstCommitAt": "2026-11-04T15:30:00Z"
+      "firstCommitAt": "2026-11-04T15:30:00Z",
+      "review": {
+        "mergedBy": "human",
+        "approvals": [
+          {
+            "state": "APPROVED",
+            "submittedAt": "2026-11-05T08:30:00Z",
+            "kind": "evidence"
+          }
+        ]
+      }
     }
   ],
   "runs": [

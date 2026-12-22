@@ -117,6 +117,29 @@ the stop guard's, in `verify-aletha`'s `features/hook-stop.md`: `cli/src/map/sta
 compares each of its edges with `guardStop`, and replays the trace of the early release fixed in
 #343 against the real guard, which asks for the hand-over instead.
 
+### Stale maps
+
+`aletha map drift --base <ref>` judges one branch: covered files changed, the map did not. The daily
+care of V-6 asks the other question of the main line: which verified maps describe code that has
+moved on? `aletha map stale [--ref <ref>] [--root <dir>] [--format text|json]` answers it from git
+objects alone (`core/src/map-stale.ts`, pure; `cli/src/map/stale.ts`):
+
+- **Start.** The commit on the first-parent history of `--ref` that last verified the map: the later
+  of the last commit that moved its `last_verified` forward and the last write of its run record. A
+  date that is lost and comes back, or moves back, verifies nothing. The commit, not
+  the date, so a change later on the same day counts. An edit of the map that changes neither
+  verifies nothing. A map driven again on the same day without a record therefore stays listed.
+- **Limits of the start.** History is read by path, so a renamed map counts as verified by the commit
+  that renamed it. With squash merges the start is the merge, not the drive: a covered change that
+  landed on the main line between the drive on a branch and that branch's merge counts as verified.
+- **Stale.** A later commit adds, changes or deletes a file the map's `covers` match (the matcher of
+  `map drift`), the map and its record left out. Listed with commits, files and days, by the number
+  of files, then name. Days run to the judged commit, so the output does not depend on the clock.
+- **Told apart.** A verified map whose `covers` match no file at the ref: its code is gone. A map with
+  `status: draft` or `stale` claims nothing and is only named.
+- **Exit codes.** 0 whatever it finds: it displays, the care loop decides. 1 for an invalid map, an
+  unknown ref, a shallow or partial clone or a directory outside git.
+
 ## `aletha verify new`
 
 `aletha verify new <app> [--root <dir>]` (#351) writes the skeleton the generator skill starts
