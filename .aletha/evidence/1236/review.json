@@ -2,8 +2,8 @@
   "schema": 1,
   "issue": 1236,
   "reviewer": "omp task Review1236",
-  "changedHash": "467e97666a4910f986aea63c5a90350b55ab570eba8e07ff015165b3b94d1118",
-  "verdict": "changes-requested",
+  "changedHash": "2f07e536d93891c9c602b91193a57bd17b2fbf1a3e6622a05ef90580b9e12d5f",
+  "verdict": "approve",
   "findings": [
     {
       "severity": "major",
