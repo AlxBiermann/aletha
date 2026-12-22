@@ -287,6 +287,7 @@ export type {
 } from "./github-snapshot.ts";
 export * from "./github-snapshot-api.ts";
 export * from "./drive-state.ts";
+export * from "./mobile.ts";
 export * from "./http-cookies.ts";
 export * from "./http-expect.ts";
 export * from "./http-secrets.ts";

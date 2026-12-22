@@ -24,7 +24,7 @@ const startedSchema = z.string().min(1).nullable();
  * The drivers that keep something between two calls of a session: `aletha drive <driver> close
  * --session <name>` ends it. A run closes each one it used, and so does `aletha verify cleanup`.
  */
-export const VERIFY_SESSION_DRIVERS = ["web", "http", "tty"] as const;
+export const VERIFY_SESSION_DRIVERS = ["web", "http", "tty", "mobile"] as const;
 export type VerifySessionDriver = (typeof VERIFY_SESSION_DRIVERS)[number];
 
 /**

@@ -3,6 +3,7 @@ import { TIMEOUT_HELP } from "./attach-endpoint.ts";
 import { dbCommand } from "./db.ts";
 import { collect } from "./drive-options.ts";
 import { httpCommand } from "./http.ts";
+import { mobileCommand } from "./mobile.ts";
 import { ttyCommand } from "./tty.ts";
 import { runWebAction } from "./web.ts";
 import type { WebAction, WebOptions } from "./web.ts";
@@ -156,7 +157,7 @@ function addAction(web: Command, spec: (typeof ACTIONS)[number]): void {
 export function driveCommand(): Command {
   const drive = new Command("drive")
     .description(
-      "drive an app as its users do: a page, an HTTP API with its database, a command line",
+      "drive an app as its users do: a page, an HTTP API with its database, a command line, an Android app",
     )
     .enablePositionalOptions();
   const web = drive
@@ -168,5 +169,6 @@ export function driveCommand(): Command {
   return drive
     .addCommand(httpCommand())
     .addCommand(dbCommand())
-    .addCommand(ttyCommand(import.meta.dirname));
+    .addCommand(ttyCommand(import.meta.dirname))
+    .addCommand(mobileCommand());
 }
