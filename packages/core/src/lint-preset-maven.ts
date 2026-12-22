@@ -51,6 +51,14 @@ const MODULE_ID = "${project.groupId}@${project.artifactId}@${project.version}";
 const CONFIGURATION_EVENTS =
   "-Dorg.slf4j.simpleLogger.log.org.apache.maven.plugin.internal.DefaultMavenPluginManager=debug";
 
+/** Adds the folder `sources` to each module's source roots for this invocation, and logs it. */
+function addSource(sources: string): string {
+  return `org.codehaus.mojo:build-helper-maven-plugin:3.9.0:add-source '-Dsources=${sources}'`;
+}
+
+/** `--fail-never`, which `.mvn/maven.config` can hold, ends a run with a failed module with 0. */
+const FAILED_MODULE = `/^\\[ERROR\\] Failed to execute goal / { bad = "a failed module" }`;
+
 /** A failed Maven run ends the step with Maven's exit and its error lines, never the whole trace. */
 const ERRORS_ONLY = `|| { status=$?; printf '%s\\n' "$trace" | grep '^\\[ERROR\\]' >&2; exit "$status"; };`;
 
@@ -64,6 +72,7 @@ function checkstyleReports(): string {
   return [
     `set -- ${REPORTS}*.sarif && printf '%s\\n' "$trace" |`,
     `awk -v root="$(pwd -P)/" -v count="$#" '`,
+    FAILED_MODULE,
     `$1 == "[DEBUG]" && $2 == "(f)" {`,
     `if ($3 == "project" && $5 == "MavenProject:") { id=$6; gsub(/:/,"@",id); seen[id]++ }`,
     `if ($3 == "configLocation") { configs++; sub(/^.*configLocation = /,"");`,
@@ -88,8 +97,7 @@ function checkstyleReports(): string {
 function checkstyleRun(maven: string): string {
   return [
     "cd -P . &&",
-    `trace=$(${maven} -B -q org.codehaus.mojo:build-helper-maven-plugin:3.9.0:add-source`,
-    "'-Dsources=${project.build.testSourceDirectory}'",
+    `trace=$(${maven} -B -q ${addSource("${project.build.testSourceDirectory}")}`,
     CONFIGURATION_EVENTS,
     "org.apache.maven.plugins:maven-checkstyle-plugin:3.6.0:check",
     `'-Dcheckstyle.config.location=${ROOT}/${CHECKSTYLE_CONFIG.path}'`,
@@ -111,21 +119,31 @@ const SPOTBUGS_NARROWING =
 
 /**
  * SpotBugs writes no log for a module without classes, so a missing one is read against the
- * module's class folder. Each `SPOTBUGS_GOAL` event must name the report the step asked for, the
- * folder the module compiled into, and no parameter that hides findings; a parent POM has no
- * compile event. The classes of a module whose POM skips the compiler are missing or stale.
+ * module's class folder and its source roots, which the compile and add-source events name: a
+ * module with Java sources must have run the compiler, which fails on errors, and have classes (a
+ * `package-info.java` alone makes none; a parent POM has neither). Each `SPOTBUGS_GOAL` event must
+ * name the report the step asked for, the folder the module compiled into, and no parameter that
+ * hides findings; a module that logged any goal must have one.
  */
 function spotbugsReports(): string {
   return [
     `printf '%s\\n' "$trace" | awk -v root="$(pwd -P)/" '`,
+    `function quote(path) { gsub(/\\047/, "\\047\\\\\\\\\\047\\047", path); return " \\047" path "\\047" }`,
+    `function found(folders, test, one) { find = "find" folders " " test " 2>/dev/null";`,
+    `one = (find | getline line) > 0; close(find); return one }`,
+    FAILED_MODULE,
     `/^\\[DEBUG\\] Configuring mojo execution / { goal = $5; split("", v); next }`,
     `$1 == "[DEBUG]" && ($2 == "(f)" || $2 == "(s)") { key = $3; sub(/^[^=]*= /, ""); v[key] = $0; next }`,
     `!/^\\[DEBUG\\] -- end configuration --/ { next }`,
-    `{ split(v["project"], project, " "); id = project[2]; gsub(/:/, "@", id) }`,
+    `{ split(v["project"], project, " "); id = project[2]; gsub(/:/, "@", id); if (id != "") logged[id] }`,
+    `goal ~ /:(compile|add-source):/ { list = v[goal ~ /:compile:/ ? "compileSourceRoots" : "sources"];`,
+    `count = split(substr(list, 2, length(list) - 2), folder, ", ");`,
+    `for (i = 1; i <= count; i++) roots[id] = roots[id] quote(folder[i]) }`,
     `goal ~ /:maven-compiler-plugin:[^:]*:compile:/ { compiled[id]++; into[id, v["outputDirectory"]]++;`,
-    `if (v["skipMain"] == "true") bad = "skipped compiler in " id }`,
+    `if (v["skipMain"] == "true") bad = "skipped compiler in " id;`,
+    `if (v["failOnError"] == "false") bad = "a compiler that ignores errors in " id }`,
     `index(goal, "${SPOTBUGS_GOAL}:default-cli") {`,
-    `modules++; classes = v["classFilesDirectory"]; name = "spotbugs-" id ".sarif";`,
+    `modules++; delete logged[id]; classes = v["classFilesDirectory"]; name = "spotbugs-" id ".sarif";`,
     `for (key in v) if (key ~ /^(${SPOTBUGS_NARROWING})$/ || (key ~ /^(include|exclude)(Filter|Bugs)Files$/ && v[key] != "[]"))`,
     `bad = "restricted analysis by " key " in " id;`,
     `if (v["skip"] != "false") bad = "skipped goal in " id;`,
@@ -136,11 +154,13 @@ function spotbugsReports(): string {
     `if (v["sarifOutput"] != "true" || v["skipEmptyReport"] != "false" || v["sarifOutputFilename"] != name ||`,
     `v["sarifOutputDirectory"] "/" != root "${REPORTS}") bad = "redirected report in " id;`,
     `if (compiled[id] && !((id, classes) in into)) bad = "conflicting classFilesDirectory in " id;`,
-    `if ((getline line < (root "${REPORTS}" name)) == 1) logs++;`,
-    `else { gsub(/\\047/, "\\047\\\\\\\\\\047\\047", classes);`,
-    `find = "find \\047" classes "\\047 -name \\047*.class\\047 2>/dev/null";`,
-    `if ((find | getline line) > 0 && !bad) bad = "missing report for " id; close(find) } }`,
-    `END { if (!bad && !logs) bad = modules ? "no module has classes" : "no goal was logged";`,
+    `report = (getline line < (root "${REPORTS}" name)) == 1; logs += report;`,
+    `if (!bad && !report && found(quote(classes), "-name \\047*.class\\047")) bad = "missing report for " id;`,
+    `if (!bad && !(report && compiled[id]) && roots[id] != "" &&`,
+    `found(roots[id], "-name \\047*.java\\047 ! -name package-info.java"))`,
+    `bad = (compiled[id] ? "sources without classes in " : "sources not compiled in ") id }`,
+    `END { for (id in logged) if (!bad) bad = "no SpotBugs run in " id;`,
+    `if (!bad && !logs) bad = modules ? "no module has classes" : "no goal was logged";`,
     `if (bad) { print "SpotBugs: incomplete reactor or POM override: " bad; exit 1 } }' >&2`,
   ].join(" ");
 }
@@ -148,11 +168,14 @@ function spotbugsReports(): string {
 /**
  * SpotBugs over the main classes of every module, compiled first. `addSourceDirs` makes the log
  * name each source file below its module's source folders; without it two modules' files of one
- * name would be one file at the root.
+ * name would be one file at the root. Adding the source folder a module already has changes nothing
+ * and makes Maven log it, also when no compiler runs.
  */
 function spotbugsRun(maven: string): string {
   return [
-    `cd -P . && trace=$(${maven} -B -q compile ${SPOTBUGS_GOAL}`,
+    `cd -P . && trace=$(${maven} -B -q compile`,
+    addSource("${project.build.sourceDirectory}"),
+    SPOTBUGS_GOAL,
     CONFIGURATION_EVENTS,
     "-Dspotbugs.sarifOutput=true -Dspotbugs.addSourceDirs=true",
     `'-Dspotbugs.sarifOutputDirectory=${ROOT}/${REPORTS}'`,

@@ -13,8 +13,9 @@ JDK, so the runs with real tools are in
 
 - #830: a Gradle root (8.1 or later) gets Checkstyle through an init script in `.aletha/ratchet/`;
   a root with Maven and Gradle runs it once, through Maven.
-- #831: Maven and Gradle roots get SpotBugs over the main classes. A run that a build file switched
-  off, narrowed, redirected or broke is refused instead of judged.
+- #831: Maven and Gradle roots get SpotBugs over the main classes. The step refuses a run it can tell
+  is incomplete: a task switched off, narrowed or redirected, a missing report, and a module whose
+  Java sources were not compiled. The docs list the limits.
 - #830, #831: a lint preset row can hold several configs and steps; every reader of the table uses
   that shape.
 - #845: `fixtures/reference/spring/`: Spring Boot 4.2.1, JDK 21, an ArchUnit boundary, a Maven
@@ -40,6 +41,7 @@ none
   a new baseline.
 - #831: SpotBugs honours `@SuppressFBWarnings`, and no option turns that off; the docs name it as a
   limit. A root without any Java class stays red until the step is removed.
+- #831: a Maven module whose Java files only another plugin compiles, such as AspectJ's, is refused.
 - #830, #831: Android source sets and included builds are not judged.
 - #851: OSV-Scanner reads the POM as Maven resolves it, test dependencies included (77 packages), but
   not Maven's own plugins. A new advisory turns the audit job red without a change here.

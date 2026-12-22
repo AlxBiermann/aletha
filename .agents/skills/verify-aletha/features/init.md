@@ -157,7 +157,7 @@ status: verified
   and `pom.xml`. The first baseline runs every step but names no install for Maven's.
 - After Checkstyle the same row runs SpotBugs over the main classes (#831): `compile` and the
   goal of `spotbugs-maven-plugin` 4.10.5.0, one log per module with classes under
-  `.aletha/.cache/ratchet-spotbugs/`. It refuses a goal the POM skips, narrows or redirects.
+  `.aletha/.cache/ratchet-spotbugs/`. It refuses a goal the POM skips, narrows or redirects, and a module whose Java sources were not compiled into classes.
 - A Gradle root gets the same Checkstyle config and two init scripts (#830, #831), and its
   `ratchet-exec` row runs `gradle -q` (`./gradlew -q` with `gradlew`) with
   `--init-script .aletha/ratchet/checkstyle.init.gradle … :alethaCheckstyle`, then with

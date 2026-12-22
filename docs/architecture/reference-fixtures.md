@@ -443,7 +443,8 @@ keep the app and smoke contract but use [native manifests](#fixtures-outside-jav
   two log lines and the route from the repository and the generator as it was; it also measured what
   the text did not say: a removed resource stays in the jar without `clean`, macOS has a `java`
   without a JDK, and Tomcat leaves temp folders of a killed server. Both runs' results are
-  `references/spring.md` (#1148); the committed skill comes from a second cold run with it.
+  `references/spring.md` (#1148); the committed skill comes from a second cold run with it. The guard in the reference's `doctor`
+  for a missing build input was taken over from that skill afterwards.
   `launch` starts the jar, `java -jar target/reference-app.jar`, on `127.0.0.1` at port 0 with a temp
   folder of the run, reads the port from Tomcat's line and waits for `Started ReferenceApplication`.
   The `doctor` only reads: `java -version`, the jar, and whether a file below `src/` or `.mvn/`,

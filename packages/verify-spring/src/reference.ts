@@ -83,6 +83,7 @@ export function doctor(ctx) {
   if (!existsSync(join(ctx.root, JAR))) ctx.fail(\`\${JAR} is missing; run \${BUILD}\`);
   const built = statSync(join(ctx.root, JAR)).mtimeMs;
   for (const input of INPUTS) {
+    if (!existsSync(join(ctx.root, input))) ctx.fail(\`\${input} is missing; restore it from git\`);
     const changed = newer(ctx.root, input, built);
     if (changed !== null) ctx.fail(\`the build is older than \${changed}; run \${BUILD}\`);
   }

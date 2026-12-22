@@ -1,3 +1,3 @@
-:app:alethaSpotbugsProject	done	1	0	spotbugs-4.10.5.jar	/private/tmp/aletha-1198/sb/.aletha/.cache/ratchet-spotbugs/spotbugs-0.sarif
-:lib:alethaSpotbugsProject	done	1	0	spotbugs-4.10.5.jar	/private/tmp/aletha-1198/sb/.aletha/.cache/ratchet-spotbugs/spotbugs-1.sarif
-:tests:alethaSpotbugsProject	NO-SOURCE	0	0	spotbugs-4.10.5.jar	/private/tmp/aletha-1198/sb/.aletha/.cache/ratchet-spotbugs/spotbugs-2.sarif
+:app:alethaSpotbugsProject	done	1	0	spotbugs-4.10.5.jar	/private/tmp/aletha-1198/sb/.aletha/.cache/ratchet-spotbugs/spotbugs-0.sarif	1 done true
+:lib:alethaSpotbugsProject	done	1	0	spotbugs-4.10.5.jar	/private/tmp/aletha-1198/sb/.aletha/.cache/ratchet-spotbugs/spotbugs-1.sarif	1 done true
+:tests:alethaSpotbugsProject	NO-SOURCE	0	0	spotbugs-4.10.5.jar	/private/tmp/aletha-1198/sb/.aletha/.cache/ratchet-spotbugs/spotbugs-2.sarif	0 done true

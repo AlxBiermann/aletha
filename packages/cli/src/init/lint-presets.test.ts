@@ -301,8 +301,9 @@ const GRADLE_ROOT = "/private/tmp/aletha-1198/checkstyle/";
 /**
  * SpotBugs 4.10.5 through both plugins (Gradle's 6.5.15, Maven's 4.10.5.0 on Maven 3.9.16) in
  * `SPOTBUGS_ROOT`. Both wrote the same logs. `configuration.txt` is Maven's stdout with the events
- * of the compile and SpotBugs goals, without those of the session and the plugin's artifacts;
- * `grown.sarif` is app.sarif after a second `text.trim();` method in `app`. `tests` has no main class.
+ * of the compile, add-source and SpotBugs goals, without those of the session and the plugin's
+ * artifacts; `grown.sarif` is app.sarif after a second `text.trim();` method in `app`. `tests` has
+ * only a `package-info.java`, so no main class.
  */
 const SPOTBUGS = resolve(CHECKSTYLE, "../spotbugs");
 const SPOTBUGS_ROOT = "/private/tmp/aletha-1198/sb/";
@@ -443,6 +444,9 @@ describe("the SpotBugs preset in the ratchet", () => {
 
   it("refuses an incomplete spotbugs run", () => {
     const dir = reactor(SPOTBUGS, SPOTBUGS_ROOT, [
+      app,
+      lib,
+      "tests/src/main/java/example/package-info.java",
       "app.sarif",
       "lib.sarif",
       "projects.tsv",
@@ -467,7 +471,7 @@ describe("the SpotBugs preset in the ratchet", () => {
       writeFileSync(join(dir, "configuration.txt"), text);
       return wrapped(dir, ["maven", "spotbugs"], { logs, printed: "configuration.txt", status });
     };
-    // app and lib have classes; tests has none and needs no report
+    // app and lib have classes; tests holds only a package-info.java and needs neither
     for (const module of ["app", "lib"]) {
       mkdirSync(join(dir, module, "target/classes/example"), { recursive: true });
       writeFileSync(join(dir, module, "target/classes/example/Bugs.class"), "");
@@ -479,12 +483,39 @@ describe("the SpotBugs preset in the ratchet", () => {
       maven(trace.replace("(s) debug = false", `(s) debug = false\n[DEBUG]   (s) ${line}`));
     const set = (key: string, value: string) =>
       maven(trace.replace(new RegExp(`(\\(s\\) ${key} = ).*`), `$1${value}`));
+    // app's class folder is empty and there is no log of app, as when its compiler failed
+    const uncompiled = (text: string) => {
+      const classes = join(dir, "app/target/classes/example/Bugs.class");
+      rmSync(classes);
+      const run = maven(text, without(mavenLogs, "spotbugs-example@app@1.sarif"));
+      writeFileSync(classes, "");
+      return run;
+    };
+    const event = (goal: string) =>
+      new RegExp(
+        `\\[DEBUG\\] Configuring mojo execution '[^']*:${goal}:[^]*?end configuration --\n`,
+      );
+    const ofApp = (sources: string) =>
+      gradle(facts.replace("done\t1\t0", "NO-SOURCE\t0\t0").replace("1 done true", sources));
     const settings = facts.replace("4.10.5.jar", "4.10.5.jar excludeFilter");
     for (const [run, message] of [
       [gradle(facts, without(gradleLogs, "spotbugs-1.sarif")), "missing report of :lib:"],
       [gradle(facts.replace("done", "SKIPPED")), ":app:alethaSpotbugsProject did not run"],
       [gradle(settings), "changed settings of :app:"],
       [gradle(""), "no project with the java plugin has classes"],
+      [gradle(facts.replace("done", "FROM-CACHE")), "did not run (FROM-CACHE)"],
+      [ofApp("1 SKIPPED true"), "sources not compiled for :app:"],
+      [ofApp("1 done false"), "a compiler that ignores errors for :app:"],
+      [ofApp("1 NO-SOURCE true"), "sources without classes for :app:"],
+      [
+        uncompiled(trace.replace("failOnError = true", "failOnError = false")),
+        "a compiler that ignores errors in example@app@1",
+      ],
+      [uncompiled(trace.replace(event("compile"), "")), "sources not compiled in example@app@1"],
+      [uncompiled(trace), "sources without classes in example@app@1"],
+      // --fail-never: the run goes on after app's compiler failed, and ends with 0
+      [uncompiled(trace.replace(event("spotbugs"), "")), "no SpotBugs run in example@app@1"],
+      [maven(`${trace}[ERROR] Failed to execute goal x on project app\n`), "a failed module"],
       [
         maven(trace, { "spotbugs-example@app@1.sarif": "app.sarif" }),
         "missing report for example@lib@1",

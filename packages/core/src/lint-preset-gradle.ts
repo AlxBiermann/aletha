@@ -27,18 +27,21 @@ interface GradleTool {
   /** Groovy expressions of the configured `task`: the files it took, and its settings. */
   readonly taken: string;
   readonly settings: string;
+  /** Groovy expression of what the input was made from, for the step to judge; empty for sources. */
+  readonly origin: string;
 }
 
 /**
  * The script gives every project a task of the tool's Gradle type, apart from any the build
  * defines, and configures it once every project is evaluated. `aletha<Tool>` then writes one line
  * per project of what each task really did into `projects.tsv`: its path, how it ended, its input
- * files, those it left out, its settings and its report. The step judges those lines
- * (`gradleStep`), so a build script that still changed a task is seen. The tool comes from the
- * plugin portal, whatever repositories the build declares.
+ * files, those it left out, its settings, its report and the origin of its input. The step judges
+ * those lines (`gradleStep`), so a build script that still changed a task is seen. The tool comes
+ * from the plugin portal, whatever repositories the build declares. A report names files of this
+ * checkout, so none is stored in or taken from the build cache.
  */
 function initScript(tool: GradleTool): LintConfigFile {
-  const { id, about, plugin, dependencies, input, task, taken, settings } = tool;
+  const { id, about, plugin, dependencies, input, task, taken, settings, origin } = tool;
   const name = `aletha${id[0]?.toUpperCase() ?? ""}${id.slice(1)}`;
   const classpath = plugin === undefined ? "" : `\n  dependencies { classpath '${plugin}' }`;
   const engine = dependencies.map((one) => `  initscript.dependencies.create('${one}')`);
@@ -62,9 +65,11 @@ ${indent(input)}
 ${indent(task)}
       task.enabled = true
       task.setOnlyIf { true }
+      task.outputs.doNotCacheIf('its report names files of this checkout') { true }
       task.ignoreFailures = true
       runs << [task: task, input: input, log: { task.reports.sarif.outputLocation.get() },
-        taken: { ${taken} }, settings: { ${settings} }]
+        taken: { ${taken} }, settings: { ${settings} },
+        origin: { ${origin} }]
     }
     gradle.rootProject.tasks.create('${name}') {
       dependsOn runs*.task
@@ -72,7 +77,8 @@ ${indent(task)}
         new File(reports, 'projects.tsv').text = runs.collect { run ->
           def end = run.task.state.skipMessage ?: 'done'
           def left = run.input.files - run.taken()
-          [run.task.path, end, run.input.files.size(), left.size(), run.settings(), run.log()].join('\t') + '\n'
+          def files = [run.input.files.size(), left.size()]
+          ([run.task.path, end] + files + [run.settings(), run.log(), run.origin()]).join('\t') + '\n'
         }.join()
       }
     }
@@ -114,6 +120,7 @@ task.reports.sarif.required = true
 task.reports.sarif.outputLocation = log`,
   taken: "task.source.files",
   settings: "[task.checkstyleClasspath.files.first().name, task.configFile].join(' ')",
+  origin: "''",
 });
 
 const SPOTBUGS_SCRIPT = initScript({
@@ -126,7 +133,8 @@ const SPOTBUGS_SCRIPT = initScript({
   dependencies: [`com.github.spotbugs:${SPOTBUGS}`, "org.slf4j:slf4j-simple:2.0.17"],
   input: `def main = sourceSets?.findByName('main')
 if (main == null) return
-def input = main.output.classesDirs.asFileTree.matching { include '**/*.class' }`,
+def input = main.output.classesDirs.asFileTree.matching { include '**/*.class' }
+def javac = project.tasks.named(main.compileJavaTaskName).get()`,
   task: `def task = project.tasks.create('alethaSpotbugsProject', com.github.spotbugs.snom.SpotBugsTask)
 task.classDirs.from(main.output.classesDirs)
 task.sourceDirs.from(main.allSource.sourceDirectories)
@@ -150,6 +158,10 @@ task.reports.create('sarif') {
   taken: "task.classes.files",
   settings: `([task.spotbugsClasspath.files.first().name] +
           (lists + values).findAll { task[it].present && task[it].get() != [] }).join(' ')`,
+  // a package-info.java alone makes no class
+  origin: `[main.allJava.files.count { it.name != 'package-info.java' },
+          javac.state.executed ? (javac.state.skipMessage ?: 'done') : 'not-run',
+          javac.options.failOnError].join(' ')`,
 });
 
 /** The settings `initScript` reports for an unchanged task, as an awk expression. */
@@ -159,11 +171,23 @@ const SETTINGS = {
 } as const;
 
 /**
+ * An awk rule for a project whose Java sources did not all become the classes SpotBugs reads:
+ * without it a project that failed to compile has no input and passes. Another compiler can take
+ * the Java files (Groovy's or Scala's joint compilation), so `NO-SOURCE` is fine with classes.
+ */
+const SPOTBUGS_ORIGIN = [
+  `{ split($7, java, " "); if (java[1] != 0) {`,
+  `if (java[3] != "true") bad = "a compiler that ignores errors for " $1;`,
+  `else if (java[2] !~ /^(done|UP-TO-DATE|FROM-CACHE|NO-SOURCE)$/) bad = "sources not compiled for " $1 " (" java[2] ")";`,
+  `else if ($3 == 0) bad = "sources without classes for " $1 } }`,
+].join(" ");
+
+/**
  * Gradle in the physical working directory with the tool's init script. The two features that
  * would leave projects out or refuse the script (configuration on demand, the configuration
  * cache) are off for this run. The step then judges `projects.tsv`: every task ran, on every
  * input file, with the script's settings, and its report is there; a project without input files
- * needs none.
+ * needs none, unless SpotBugs' input is missing (`SPOTBUGS_ORIGIN`).
  */
 function gradleStep(gradle: string, id: "checkstyle" | "spotbugs"): SarifStep {
   const label = id === "checkstyle" ? "Checkstyle" : "SpotBugs";
@@ -176,10 +200,11 @@ function gradleStep(gradle: string, id: "checkstyle" | "spotbugs"): SarifStep {
     `--init-script .aletha/ratchet/${id}.init.gradle -Daletha.reports=${REPORTS} :aletha${label.replace("B", "b")}`,
     `&& awk -F '\\t' -v root="$(pwd -P)/" '`,
     `$3 > 0 { projects++; if ($4 > 0) bad = $4 " of " $3 " files left out by " $1;`,
-    `else if ($2 !~ /^(done|UP-TO-DATE|FROM-CACHE)$/) bad = $1 " did not run (" $2 ")";`,
+    `else if ($2 !~ /^(done|UP-TO-DATE)$/) bad = $1 " did not run (" $2 ")";`,
     `else if ($5 != ${SETTINGS[id]}) bad = "changed settings of " $1 ": " $5;`,
     `else if (index($6, root "${REPORTS}${id}-") != 1) bad = "redirected report of " $1;`,
     `else if ((getline line < $6) != 1) bad = "missing report of " $1 }`,
+    ...(id === "spotbugs" ? [SPOTBUGS_ORIGIN] : []),
     `END { if (!projects) bad = "${nothing}";`,
     `if (bad) { print "${label}: incomplete Gradle run: " bad; exit 1 } }' < ${REPORTS}projects.tsv >&2`,
   ].join(" ");

@@ -301,7 +301,8 @@ describe("LINT_PRESET_ROWS", () => {
 
   it("gives maven and gradle the spotbugs step", () => {
     const expected = {
-      maven: "-B -q compile com.github.spotbugs:spotbugs-maven-plugin:4.10.5.0:spotbugs ",
+      maven:
+        "'-Dsources=${project.build.sourceDirectory}' com.github.spotbugs:spotbugs-maven-plugin:4.10.5.0:spotbugs ",
       gradle: "--init-script .aletha/ratchet/spotbugs.init.gradle ",
     };
     for (const tool of ["maven", "gradle"] as const) {
@@ -316,6 +317,9 @@ describe("LINT_PRESET_ROWS", () => {
       expect(wrapped).toMatch(tool === "maven" ? /\$\(\.\/mvnw / : /&& \.\/gradlew /);
     }
     const script = LINT_PRESET_ROWS.gradle.configs.find(({ path }) => path.includes("spotbugs"));
+    // a cached report names the files of the checkout that wrote it
+    for (const { path, text } of LINT_PRESET_ROWS.gradle.configs.slice(1))
+      expect(text, path).toContain("task.outputs.doNotCacheIf(");
     expect(script?.text).toContain("'com.github.spotbugs.snom:spotbugs-gradle-plugin:6.5.15'");
     expect(script?.text).toContain("'com.github.spotbugs:spotbugs:4.10.5'");
   });

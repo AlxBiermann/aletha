@@ -923,7 +923,7 @@ function mavenRow(dir, command) {
     "-Dcheckstyle.output.format=sarif -Dcheckstyle.failOnViolation=false",
     "-Dcheckstyle.consoleOutput=false",
     "'-Dcheckstyle.output.file=${maven.multiModuleProjectDirectory}/.aletha/.cache/ratchet-checkstyle/checkstyle-${project.groupId}@${project.artifactId}@${project.version}.sarif'",
-    `) && rm -rf ${SPOTBUGS_REPORTS} && mkdir -p ${SPOTBUGS_REPORTS} && ( cd -P . && trace=$(${command} -B -q compile com.github.spotbugs:spotbugs-maven-plugin:4.10.5.0:spotbugs `,
+    `) && rm -rf ${SPOTBUGS_REPORTS} && mkdir -p ${SPOTBUGS_REPORTS} && ( cd -P . && trace=$(${command} -B -q compile org.codehaus.mojo:build-helper-maven-plugin:3.9.0:add-source '-Dsources=\${project.build.sourceDirectory}' com.github.spotbugs:spotbugs-maven-plugin:4.10.5.0:spotbugs `,
     "-Dspotbugs.sarifOutput=true -Dspotbugs.addSourceDirs=true",
     `'-Dspotbugs.sarifOutputDirectory=\${maven.multiModuleProjectDirectory}/${SPOTBUGS_REPORTS}/'`,
     "SpotBugs: incomplete reactor or POM override",
