@@ -1,0 +1,1 @@
+smoke failed: spring: fixture not built; run ./mvnw -B package -DskipTests in fixtures/reference/spring

@@ -18,6 +18,7 @@ import type { Verifier } from "@aletha/core";
 import { verifier as angular } from "@aletha/verify-angular";
 import { verifier as electron } from "@aletha/verify-electron";
 import { verifier as next } from "@aletha/verify-next";
+import { verifier as spring } from "@aletha/verify-spring";
 import { GENERATOR_FILES, runCli } from "../testing/index.ts";
 import { GENERATOR, generatorTemplate, installSkill } from "./install.ts";
 import { VERIFIERS } from "./verifiers.ts";
@@ -282,7 +283,10 @@ describe("the Angular reference (#1146)", () => {
     .sort();
   /** The packages' own entries, not the registry under test. */
   const packages = new Map(
-    [angular, electron, next].map(({ id, reference }) => [`references/${id}.md`, reference]),
+    [angular, electron, next, spring].map(({ id, reference }) => [
+      `references/${id}.md`,
+      reference,
+    ]),
   );
 
   it("installs the same generator with Angular in empty and mixed roots", () => {

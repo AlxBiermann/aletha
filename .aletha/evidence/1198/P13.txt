@@ -1,0 +1,1 @@
+✖ spring doctor: java unavailable; fixture not built; install a JDK 21 and run ./mvnw -B package -DskipTests in fixtures/reference/spring

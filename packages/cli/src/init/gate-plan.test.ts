@@ -688,13 +688,13 @@ describe("Aletha's own rules in the ratchet init plans", SPAWNS, () => {
 
   it("judges Aletha's own rules in the ratchet row, green at init's baseline and red after a time.sleep(1) is added", async () => {
     const timer = "import time\n\n\ndef wait():\n    time.sleep(1)\n";
-    // A build tool without a lint preset: the real baseline needs no Maven or network.
-    const files = { "build.gradle": "", "scripts/wait.py": timer };
+    // A PHPMD that finds nothing: the real baseline needs no linter or network.
+    const log = '{"version":"2.1.0","runs":[{"tool":{"driver":{"name":"PHPMD"}},"results":[]}]}';
+    const phpmd = `#!/bin/sh\nwhile [ "$1" != --reportfile-sarif ]; do shift; done\necho '${log}' > "$2"\n`;
+    const files = { "composer.json": "{}", "vendor/bin/phpmd": phpmd, "scripts/wait.py": timer };
     const { dir, out } = initRoot("own-python", files, offlineCli());
-    const step = out.findIndex((line) =>
-      line.endsWith("Create the baseline and commit .aletha/baseline.json:"),
-    );
-    const baseline = out[step + 1]?.trim() ?? "";
+    chmodSync(join(dir, "vendor/bin/phpmd"), 0o755);
+    const baseline = out[out.findIndex((line) => line.includes("create the baseline")) + 1] ?? "";
     expect(baseline).toContain(" ratchet update --init ");
     expect(sh(dir, baseline)).toMatchObject({ code: 0 });
     const allowed = JSON.stringify(JSON.parse(readFileSync(join(dir, BASELINE), "utf8")));

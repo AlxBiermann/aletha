@@ -1,0 +1,3 @@
+:main:alethaCheckstyleProject	done	2	0	checkstyle-12.3.1.jar /private/tmp/aletha-1198/checkstyle/.aletha/ratchet/checkstyle.xml	/private/tmp/aletha-1198/checkstyle/.aletha/.cache/ratchet-checkstyle/checkstyle-0.sarif	
+:resources:alethaCheckstyleProject	NO-SOURCE	0	0	checkstyle-12.3.1.jar /private/tmp/aletha-1198/checkstyle/.aletha/ratchet/checkstyle.xml	/private/tmp/aletha-1198/checkstyle/.aletha/.cache/ratchet-checkstyle/checkstyle-1.sarif	
+:nested:tests:alethaCheckstyleProject	done	1	0	checkstyle-12.3.1.jar /private/tmp/aletha-1198/checkstyle/.aletha/ratchet/checkstyle.xml	/private/tmp/aletha-1198/checkstyle/.aletha/.cache/ratchet-checkstyle/checkstyle-2.sarif	
