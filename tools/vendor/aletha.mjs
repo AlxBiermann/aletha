@@ -3430,7 +3430,7 @@ function defineBound(proto, key, fn) {
 	});
 }
 /** Returns the prototype to install on, or `undefined` if this group is already installed on it. */
-function claim$1(inst, sentinel) {
+function claim$2(inst, sentinel) {
 	const proto = Object.getPrototypeOf(inst);
 	return sentinel in proto ? void 0 : proto;
 }
@@ -3491,7 +3491,7 @@ function defineLazyInternal(inst, key, compute) {
 * puts every instance after the first into v8 dictionary mode. The key doubles as the sentinel.
 */
 function installLazyProp(inst, key, make, enumerable) {
-	const proto = claim$1(inst, key);
+	const proto = claim$2(inst, key);
 	if (!proto) return;
 	Object.defineProperty(proto, key, {
 		configurable: true,
@@ -5942,10 +5942,10 @@ function isRecursive(inst, stack, resolve) {
 		}
 	}
 	stack.delete(inst);
-	return settle$2(inst, result);
+	return settle$3(inst, result);
 }
 /** An assumed answer must not outlive the resolution that settles it, so only a certain one is cached. */
-function settle$2(inst, answer) {
+function settle$3(inst, answer) {
 	if (answer !== ASSUMED) recursive.set(inst, answer === PROVEN);
 	return answer;
 }
@@ -8354,7 +8354,7 @@ const ZodRecord = /*@__PURE__*/ $constructor("ZodRecord", (inst, def) => {
 	inst.keyType = def.keyType;
 	inst.valueType = def.valueType;
 });
-function record$2(keyType, valueType, params) {
+function record$3(keyType, valueType, params) {
 	if (!valueType || !valueType._zod) return new ZodRecord({
 		type: "record",
 		keyType: string(),
@@ -8789,7 +8789,7 @@ function refuseProto(input, ctx) {
 }
 /** File → rule → `entry`, with canonical file keys, non-empty rule ids and no empty file. */
 function perFileAndRule(entry) {
-	return unknown().superRefine(refuseProto).pipe(record$2(string().refine(isRepoPath$1, REPO_PATH_MESSAGE), record$2(string().min(1, RULE_ID_MESSAGE), entry).refine((rules) => Object.keys(rules).length > 0, "expected at least one rule; omit the file")));
+	return unknown().superRefine(refuseProto).pipe(record$3(string().refine(isRepoPath$1, REPO_PATH_MESSAGE), record$3(string().min(1, RULE_ID_MESSAGE), entry).refine((rules) => Object.keys(rules).length > 0, "expected at least one rule; omit the file")));
 }
 const baselineSchema = strictObject({
 	schema: union$2([literal$1(1), literal$1(2)]),
@@ -10375,7 +10375,7 @@ const option = text$4.regex(/^[^-]/, "must not start with -");
 /** A check's `id`: kebab-case. The planner of the first gate (`init-gate.ts`) refuses by it too. */
 const CHECK_ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const CHECK_ID_MESSAGE = "expected a kebab-case id (a-z, 0-9, -)";
-const checkSchema$2 = strictObject({
+const checkSchema$3 = strictObject({
 	id: string().regex(CHECK_ID, CHECK_ID_MESSAGE),
 	run: text$4.optional(),
 	use: string().optional(),
@@ -10422,7 +10422,7 @@ function skipIssues(ids, skip) {
 const gateConfigSchema = strictObject({
 	schema: literal$1(1),
 	budgetSeconds: number().int("must be a whole number of seconds").positive("must be at least 1").optional(),
-	checks: array(checkSchema$2).min(1, "must list at least one check"),
+	checks: array(checkSchema$3).min(1, "must list at least one check"),
 	stop: stopConfigSchema.optional()
 }).superRefine((config, ctx) => {
 	const firstIndex = /* @__PURE__ */ new Map();
@@ -10687,7 +10687,7 @@ const BUILD_TOOLS = {
 	}
 };
 /** Each tool's gate row: a row missing for a tool fails to compile, an extra one does not. */
-const ROWS$1 = BUILD_TOOL_ROWS;
+const ROWS$2 = BUILD_TOOL_ROWS;
 /** The manifests `init detect` knows: `package.json`, then each build tool's. */
 const MANIFESTS = ["package.json", ...new Set(BUILD_TOOL_NAMES.flatMap((name) => BUILD_TOOLS[name].beside === null ? BUILD_TOOLS[name].files : []))];
 /** The stacks with a rule; a manifest none of them matches is `node`. */
@@ -10769,7 +10769,7 @@ const CI_SYSTEMS = [{
 	fact: ({ entries }) => entries.includes(".gitlab-ci.yml") ? ".gitlab-ci.yml" : void 0
 }];
 const MANAGER_FIELD = "expected a name and version such as pnpm@11.25.0, in printable characters without spaces, or no such key";
-const dependencyNames = record$2(string(), unknown(), { error: "expected an object of package names" });
+const dependencyNames = record$3(string(), unknown(), { error: "expected an object of package names" });
 /** The keys of a `package.json` the rules read; every other key is left alone. */
 const manifestSchema$1 = looseObject({
 	packageManager: string({ error: MANAGER_FIELD }).regex(/^[\x21-\x7e]+$/, MANAGER_FIELD).optional(),
@@ -10777,7 +10777,7 @@ const manifestSchema$1 = looseObject({
 	devDependencies: dependencyNames.optional()
 });
 /** `a`, `a and b`, `a, b and c`. */
-function listed$1(items) {
+function listed$2(items) {
 	const last = items.at(-1) ?? "";
 	return items.length < 2 ? last : `${items.slice(0, -1).join(", ")} and ${last}`;
 }
@@ -10822,13 +10822,13 @@ function managerOfLockfiles(entries) {
 		fact: first.lockfile,
 		version: null
 	};
-	return { problem: `${listed$1(found.map(({ name, lockfile }) => `${lockfile} (${name})`))} are lockfiles of ${String(found.length)} package managers: delete the stale ones, or name the manager in the packageManager field of package.json` };
+	return { problem: `${listed$2(found.map(({ name, lockfile }) => `${lockfile} (${name})`))} are lockfiles of ${String(found.length)} package managers: delete the stale ones, or name the manager in the packageManager field of package.json` };
 }
 function stacksOf(dependencies) {
 	const stacks = [];
 	for (const { stack, dependencies: names } of STACKS) {
 		if (!names.every((name) => dependencies.has(name))) continue;
-		const fact = names.length === 1 ? `dependency ${names[0]}` : `dependencies ${listed$1(names)}`;
+		const fact = names.length === 1 ? `dependency ${names[0]}` : `dependencies ${listed$2(names)}`;
 		stacks.push({
 			value: stack,
 			fact
@@ -10891,7 +10891,7 @@ function buildToolsOf(entries) {
 		found.push({
 			value: name,
 			fact: file,
-			check: buildToolRow(ROWS$1[name], entries),
+			check: buildToolRow(ROWS$2[name], entries),
 			rival: false
 		});
 	}
@@ -10912,7 +10912,7 @@ function rivalLockfiles(found) {
 	const rivals = rivalsOf(found).flatMap((name) => found.filter(({ value }) => value === name));
 	const [first] = rivals;
 	if (first === void 0) return null;
-	return `${listed$1(rivals.map(({ value, fact }) => `${fact} (${value})`))} are lockfiles of ${String(rivals.length)} package managers next to ${BUILD_TOOLS[first.value].beside ?? ""}: delete the stale one`;
+	return `${listed$2(rivals.map(({ value, fact }) => `${fact} (${value})`))} are lockfiles of ${String(rivals.length)} package managers next to ${BUILD_TOOLS[first.value].beside ?? ""}: delete the stale one`;
 }
 /** The stacks, package manager and TypeScript of a root's `package.json`, parsed as `json`. */
 function javascriptOf(json, entries) {
@@ -10932,7 +10932,7 @@ function javascriptOf(json, entries) {
 * The problem of a root with neither `package.json` nor a build manifest; `aletha init detect` and
 * `aletha init` print it as it is, since `init` sets up a root with any of these manifests.
 */
-const NO_MANIFEST_PROBLEM = `no manifest init knows at the root: init reads ${listed$1(MANIFESTS)}; run it in the folder that holds one`;
+const NO_MANIFEST_PROBLEM = `no manifest init knows at the root: init reads ${listed$2(MANIFESTS)}; run it in the folder that holds one`;
 /**
 * The problems of a root without `package.json`, decided by its build tools alone: none found, or
 * rival lockfiles. With `package.json` the JavaScript values stand and the build tools are listed.
@@ -11061,7 +11061,7 @@ const TRACKER_ADAPTERS = [
 const fullRef = string().regex(/^refs\/(?!.*\.\.)[^\s~^:?*[\\]+$/, "expected a full ref name (refs/…) without whitespace, .., ~, ^, :, ?, *, [ or \\");
 /** PRD "Override": an override expires after 14 days at the latest. */
 const MAX_OVERRIDE_DAYS = 14;
-const DAY_MS$1 = 864e5;
+const DAY_MS$2 = 864e5;
 const isoDate$1 = date$1();
 /** The highest maturity level of the table in `level-table.ts`; the lowest is 0. */
 const MAX_LEVEL = 4;
@@ -11095,7 +11095,7 @@ const overrideEntry = object({
 	see: string().min(1)
 }).superRefine((entry, ctx) => {
 	if (![entry.grantedAt, entry.until].every((date) => isoDate$1.safeParse(date).success)) return;
-	const days = (Date.parse(entry.until) - Date.parse(entry.grantedAt)) / DAY_MS$1;
+	const days = (Date.parse(entry.until) - Date.parse(entry.grantedAt)) / DAY_MS$2;
 	if (days <= 0) ctx.addIssue({
 		code: "custom",
 		path: ["until"],
@@ -11110,6 +11110,14 @@ const overrideEntry = object({
 		});
 	}
 });
+/**
+* Whether the policy names a level that unlocks auto-merge: confirmed, or by a dated override.
+* Whether it is in force on a day is `effectiveLevel`'s answer, never the schema's.
+*/
+function namesMergeLevel(policy) {
+	const overridden = (policy.overrides ?? []).map(({ rule }) => overrideLevel(rule) ?? 0);
+	return Math.max(policy.level?.confirmed ?? 0, ...overridden) >= 3;
+}
 /** `autoMerge.override`: who switched auto-merge on before the level that unlocks it, and why. */
 const autoMergeOverride = object({
 	grantedBy: string().min(1),
@@ -11189,6 +11197,7 @@ const policySchema = object({
 	}
 }).superRefine((policy, ctx) => {
 	if (!policy.autoMerge.enabled || policy.autoMerge.override !== void 0) return;
+	if (namesMergeLevel(policy)) return;
 	for (const issue of autoMergeOverride.safeParse(void 0).error?.issues ?? []) ctx.addIssue({
 		code: "custom",
 		path: ["autoMerge", "override"],
@@ -11424,7 +11433,7 @@ function lineIssues(lines) {
 		return [];
 	});
 }
-function refuse$17(issues) {
+function refuse$18(issues) {
 	if (issues.length > 0) throw new InitGateError(issues);
 }
 /** The issue of a step's `id` at `key`: blank, multi-line, not kebab-case, or one of `ids`. */
@@ -11450,7 +11459,7 @@ function stepIssues(step, key, ids) {
 }
 /** `sarifSteps` once each line of `lines` and every step is one the planner can run; refuses others. */
 function checkedSteps({ cli, eslint, sarifSteps = [] }) {
-	refuse$17(lineIssues({
+	refuse$18(lineIssues({
 		cli,
 		...eslint === void 0 ? {} : { eslint }
 	}));
@@ -11460,7 +11469,7 @@ function checkedSteps({ cli, eslint, sarifSteps = [] }) {
 		ids.add(step.id);
 		return found;
 	});
-	refuse$17(eslint === void 0 && sarifSteps.length === 0 ? ["sarifSteps: without eslint, give at least one step"] : issues);
+	refuse$18(eslint === void 0 && sarifSteps.length === 0 ? ["sarifSteps: without eslint, give at least one step"] : issues);
 	return sarifSteps;
 }
 /** The issue of a one-line build row `id`: not kebab-case as the gate requires, or in `ids`. */
@@ -11800,7 +11809,7 @@ function ratchetRows(input) {
 */
 function initialGateConfig(input) {
 	const { scripts, cli, eslint, buildChecks = [] } = input;
-	refuse$17(lineIssues({
+	refuse$18(lineIssues({
 		...scripts === void 0 ? {} : { "scripts.run": scripts.run },
 		cli,
 		...eslint === void 0 ? {} : { eslint }
@@ -11810,7 +11819,7 @@ function initialGateConfig(input) {
 		run: `${scripts.run.trim()} ${script}`
 	}));
 	const tail = [...ratchetRows(input), ...builtinChecks(cli.trim())];
-	refuse$17(buildCheckIssues(buildChecks, [...scriptChecks, ...tail].map(({ id }) => id)));
+	refuse$18(buildCheckIssues(buildChecks, [...scriptChecks, ...tail].map(({ id }) => id)));
 	const buildRows = buildChecks.map(({ id, run, fix }) => ({
 		id: id.trim(),
 		run: run.trim(),
@@ -11831,7 +11840,7 @@ function isInitPreset(preset) {
 }
 /** The known presets among `presets`, each once, in the order of `STACK_PRESETS`; refuses others. */
 function stackPresets(presets) {
-	refuse$17(presets.filter((preset) => !isInitPreset(preset)).map((preset) => `presets: unknown preset ${JSON.stringify(preset)}; known: ${STACK_PRESETS.join(", ")} (node and test are always applied)`));
+	refuse$18(presets.filter((preset) => !isInitPreset(preset)).map((preset) => `presets: unknown preset ${JSON.stringify(preset)}; known: ${STACK_PRESETS.join(", ")} (node and test are always applied)`));
 	return STACK_PRESETS.filter((preset) => presets.includes(preset));
 }
 /** `key: [` … `],` with one quoted entry per line, the way Prettier breaks a long array. */
@@ -11852,7 +11861,7 @@ function arrayLines(indent, key, entries) {
 * for a preset outside `STACK_PRESETS`.
 */
 function ratchetEslintConfig({ presets, typescript, plugin }) {
-	refuse$17(lineIssues({ plugin }));
+	refuse$18(lineIssues({ plugin }));
 	const stack = stackPresets(presets);
 	const { ts, templates, scripts } = languages({
 		typescript,
@@ -12745,11 +12754,11 @@ const proposal = strictObject({
 	static: unknown().optional(),
 	exec: unknown().optional()
 });
-function refuse$16(message) {
+function refuse$17(message) {
 	throw new RatchetInputError([message]);
 }
 function measured$2(base) {
-	if (base.values === null) refuse$16("expected schema 2; migrate the baseline separately with --measure");
+	if (base.values === null) refuse$17("expected schema 2; migrate the baseline separately with --measure");
 	return {
 		counts: base.counts,
 		values: base.values
@@ -12758,7 +12767,7 @@ function measured$2(base) {
 function snapshot$1(input, name) {
 	try {
 		const parsed = parseBaseline(input);
-		if (parsed.cleared.size > 0) refuse$16("a scratch snapshot cannot have cleared rules");
+		if (parsed.cleared.size > 0) refuse$17("a scratch snapshot cannot have cleared rules");
 		return measured$2(parsed);
 	} catch (error) {
 		if (!(error instanceof RatchetInputError)) throw error;
@@ -12769,7 +12778,7 @@ function checkBefore(base, before) {
 	const counts = compareCounts(before.counts, base.counts);
 	const values = valueChanges(before.values, base.values);
 	const mismatch = counts.grown[0] ?? counts.shrunk[0] ?? values.grown[0] ?? values.shrunk[0];
-	if (mismatch !== void 0) refuse$16(`--before differs from the base at ${mismatch.file}: ${mismatch.rule}; rerun all old tools or lower slack separately`);
+	if (mismatch !== void 0) refuse$17(`--before differs from the base at ${mismatch.file}: ${mismatch.rule}; rerun all old tools or lower slack separately`);
 }
 /** A file can occur in both rows; a rule id cannot, even in different files. */
 function union$1(left, right) {
@@ -12781,13 +12790,13 @@ function union$1(left, right) {
 	return result;
 }
 function combined(first, second) {
-	if (first === void 0) return second ?? refuse$16("give at least one phase: --static or --exec");
+	if (first === void 0) return second ?? refuse$17("give at least one phase: --static or --exec");
 	if (second === void 0) return first;
 	const rules = knownRules({
 		counts: first.counts,
 		cleared: /* @__PURE__ */ new Set()
 	});
-	for (const entries of second.counts.values()) for (const rule of entries.keys()) if (rules.has(rule)) refuse$16(`rule ${rule} occurs in both static and exec`);
+	for (const entries of second.counts.values()) for (const rule of entries.keys()) if (rules.has(rule)) refuse$17(`rule ${rule} occurs in both static and exec`);
 	return {
 		counts: union$1(first.counts, second.counts),
 		values: union$1(first.values, second.values)
@@ -12799,7 +12808,7 @@ function extraValues(now, old, where) {
 	const extra = [];
 	for (const value of now) if (value === old[matched]) matched++;
 	else extra.push(value);
-	if (matched !== old.length) refuse$16(`${where}: a grown count must retain every old measurement`);
+	if (matched !== old.length) refuse$17(`${where}: a grown count must retain every old measurement`);
 	return extra;
 }
 function additions(base, next) {
@@ -12808,9 +12817,9 @@ function additions(base, next) {
 	const known = knownRules(base);
 	for (const [file, rules] of next.values) for (const [rule, list] of rules) {
 		const limit = old.values.get(file)?.get(rule) ?? [];
-		if (list.length <= limit.length && !compareValues(list, limit).fits) refuse$16(`${file}: ${rule}: existing measured value grew`);
+		if (list.length <= limit.length && !compareValues(list, limit).fits) refuse$17(`${file}: ${rule}: existing measured value grew`);
 	}
-	if (!grown.some(({ rule }) => known.has(rule))) refuse$16("no count of a known rule rose; use --admit-new-rules for new rules alone");
+	if (!grown.some(({ rule }) => known.has(rule))) refuse$17("no count of a known rule rose; use --admit-new-rules for new rules alone");
 	return grown.map((count) => {
 		const { file, rule } = count;
 		const list = next.values.get(file)?.get(rule) ?? [];
@@ -12823,13 +12832,13 @@ function additions(base, next) {
 }
 /** Read the same bounded document the planner emits. Git must independently bind it to the base. */
 function parseBaselineUpgrade(text, base) {
-	if (text.length > 4194304 || new TextEncoder().encode(text).length > 4194304) refuse$16(`proposal exceeds ${String(UPGRADE_MAX_BYTES)} bytes`);
+	if (text.length > 4194304 || new TextEncoder().encode(text).length > 4194304) refuse$17(`proposal exceeds ${String(UPGRADE_MAX_BYTES)} bytes`);
 	const record = parseWith$1(proposal, JSON.parse(text));
 	const { from, reason, changes } = record;
 	let previous = "";
 	for (const { path, blob } of changes) {
-		if (path <= previous) refuse$16("changes must have unique paths in sorted order");
-		if (blob.length !== from.length) refuse$16(`${path}: blob and commit must use the same hash format`);
+		if (path <= previous) refuse$17("changes must have unique paths in sorted order");
+		if (blob.length !== from.length) refuse$17(`${path}: blob and commit must use the same hash format`);
 		previous = path;
 	}
 	const first = record.static === void 0 ? void 0 : snapshot$1(record.static, "static");
@@ -13087,7 +13096,7 @@ const artifactLocationSchema = looseObject({
 	uriBaseId: string().min(1).optional(),
 	index
 });
-const resultSchema$1 = looseObject({
+const resultSchema$2 = looseObject({
 	ruleId: string().min(1, "expected a non-empty rule id").optional(),
 	ruleIndex: index,
 	rule: looseObject({
@@ -13119,12 +13128,12 @@ const runSchema$3 = looseObject({
 		rules: array(looseObject({ id: string().min(1) })).optional()
 	}) }),
 	invocations: array(looseObject({ executionSuccessful: boolean().optional() })).optional(),
-	originalUriBaseIds: record$2(string(), looseObject({
+	originalUriBaseIds: record$3(string(), looseObject({
 		uri: string().min(1).optional(),
 		uriBaseId: string().optional()
 	})).optional(),
 	artifacts: array(looseObject({ location: artifactLocationSchema.optional() })).optional(),
-	results: array(resultSchema$1, { error: (issue) => issue.input === void 0 || issue.input === null ? "missing: a run without results did not determine them; let the tool write its results (an empty list when it found nothing)" : "expected an array of results" })
+	results: array(resultSchema$2, { error: (issue) => issue.input === void 0 || issue.input === null ? "missing: a run without results did not determine them; let the tool write its results (an empty list when it found nothing)" : "expected an array of results" })
 });
 const logSchema = looseObject({
 	version: literal$1("2.1.0", { error: "expected SARIF version 2.1.0" }),
@@ -13132,7 +13141,7 @@ const logSchema = looseObject({
 });
 /** A URI that starts with a scheme; group 1 is the scheme. */
 const SCHEME = /^([a-z][a-z0-9+.-]*):/i;
-const failed$2 = (path, issue) => ({
+const failed$3 = (path, issue) => ({
 	path,
 	issue
 });
@@ -13153,7 +13162,7 @@ function ruleByIndex(run, result, at) {
 	if (position === void 0) return { value: null };
 	if (inExtension(run, result)) {
 		const issue = "a rule of a tool extension is not read by index; let the tool write ruleId";
-		return failed$2([
+		return failed$3([
 			...at,
 			"rule",
 			"toolComponent"
@@ -13162,7 +13171,7 @@ function ruleByIndex(run, result, at) {
 	const found = run.tool.driver.rules?.[position];
 	if (found !== void 0) return { value: `${run.tool.driver.name}/${found.id}` };
 	const key = ruleIndex === void 0 ? ["rule", "index"] : ["ruleIndex"];
-	return failed$2([...at, ...key], `rule ${String(position)} is not in tool.driver.rules`);
+	return failed$3([...at, ...key], `rule ${String(position)} is not in tool.driver.rules`);
 }
 /** The rule id of `result`, prefixed with its tool; null when the result names no rule. */
 function ruleIdOf(run, result, at) {
@@ -13175,7 +13184,7 @@ function below(base, uri, baseAt) {
 	const folder = base.endsWith("/") ? base : `${base}/`;
 	if (!SCHEME.test(folder)) return { value: uri.startsWith("/") ? uri : `${folder}${uri}` };
 	const url = URL.parse(uri, folder);
-	if (url === null) return failed$2(baseAt, `"${base}" is not a valid base URI`);
+	if (url === null) return failed$3(baseAt, `"${base}" is not a valid base URI`);
 	return { value: url.href };
 }
 /** `uri` against the base `baseId` names, following chained bases until one is absolute. */
@@ -13187,9 +13196,9 @@ function againstBase(run, uri, baseId, { runAt, at, seen }) {
 		"originalUriBaseIds",
 		baseId
 	];
-	if (base === void 0) return failed$2(at, `"${baseId}" is not in originalUriBaseIds`);
-	if (seen.includes(baseId)) return failed$2(baseAt, "the uriBaseId chain returns to itself");
-	if (base.uri === void 0) return failed$2(baseAt, "has no uri, so a path below it is unknown");
+	if (base === void 0) return failed$3(at, `"${baseId}" is not in originalUriBaseIds`);
+	if (seen.includes(baseId)) return failed$3(baseAt, "the uriBaseId chain returns to itself");
+	if (base.uri === void 0) return failed$3(baseAt, "has no uri, so a path below it is unknown");
 	const joined = below(base.uri, uri, baseAt);
 	if (!("value" in joined)) return joined;
 	const next = {
@@ -13204,7 +13213,7 @@ function decodePath(encoded, uri, at) {
 	try {
 		return { value: decodeURIComponent(encoded) };
 	} catch (error) {
-		if (error instanceof URIError) return failed$2(at, `"${uri}" is not a valid URI`);
+		if (error instanceof URIError) return failed$3(at, `"${uri}" is not a valid URI`);
 		throw error;
 	}
 }
@@ -13215,10 +13224,10 @@ function decodePath(encoded, uri, at) {
 function toFilePath(uri, at) {
 	const scheme = SCHEME.exec(uri)?.[1];
 	if (scheme === void 0) return decodePath(uri.replace(/[?#].*$/s, ""), uri, at);
-	if (scheme.toLowerCase() !== "file") return failed$2(at, `"${uri}" is no file URI and no relative path`);
+	if (scheme.toLowerCase() !== "file") return failed$3(at, `"${uri}" is no file URI and no relative path`);
 	const url = URL.parse(uri);
-	if (url === null) return failed$2(at, `"${uri}" is not a valid URI`);
-	if (url.host !== "" && url.host !== "localhost") return failed$2(at, `"${uri}" names the host "${url.host}": only local files can be counted`);
+	if (url === null) return failed$3(at, `"${uri}" is not a valid URI`);
+	if (url.host !== "" && url.host !== "localhost") return failed$3(at, `"${uri}" names the host "${url.host}": only local files can be counted`);
 	const path = decodePath(url.pathname, uri, at);
 	if ("value" in path && /^\/[A-Za-z]:\//.test(path.value)) return { value: path.value.slice(1) };
 	return path;
@@ -13230,7 +13239,7 @@ function artifactOf(run, { location, at }, runAt) {
 		at
 	} };
 	const artifact = run.artifacts?.[location.index]?.location;
-	if (artifact === void 0) return failed$2([...at, "index"], `artifact ${String(location.index)} is not in run.artifacts`);
+	if (artifact === void 0) return failed$3([...at, "index"], `artifact ${String(location.index)} is not in run.artifacts`);
 	return { value: {
 		location: artifact,
 		at: [
@@ -13246,7 +13255,7 @@ function filePathOf(run, result, at) {
 	const runAt = at.slice(0, 2);
 	const location = result.locations?.[0]?.physicalLocation?.artifactLocation;
 	const missing = "a result without a file location cannot be counted per file; let the tool report where it found it";
-	if (location === void 0) return failed$2([...at, "locations"], missing);
+	if (location === void 0) return failed$3([...at, "locations"], missing);
 	const artifact = artifactOf(run, {
 		location,
 		at: [
@@ -13259,7 +13268,7 @@ function filePathOf(run, result, at) {
 	}, runAt);
 	if (!("value" in artifact)) return artifact;
 	const { location: found, at: foundAt } = artifact.value;
-	if (found.uri === void 0) return failed$2(foundAt, missing);
+	if (found.uri === void 0) return failed$3(foundAt, missing);
 	const chain = {
 		runAt,
 		at: [...foundAt, "uriBaseId"],
@@ -13412,7 +13421,7 @@ const pullReviewSchema = strictObject({
 	mergedBy: _enum(AUTHOR_KINDS),
 	approvals: array(approvalSchema)
 });
-const pullSchema$3 = strictObject({
+const pullSchema$4 = strictObject({
 	number: number().int().positive(),
 	headRefName: string().min(1),
 	headSha: commitSha,
@@ -13476,7 +13485,7 @@ const snapshotSchema$1 = strictObject({
 	since: string().refine(isIsoDate, "must be a YYYY-MM-DD date"),
 	fetchedAt: timestamp,
 	requiredChecks: requiredChecksSchema.optional(),
-	pulls: array(pullSchema$3).refine(increasing((pull) => pull.number), "must be sorted by number, each once"),
+	pulls: array(pullSchema$4).refine(increasing((pull) => pull.number), "must be sorted by number, each once"),
 	runs: array(runSchema$2).refine(increasing((run) => run.id), "must be sorted by id, each once")
 });
 /** `<dotted.key.path>: <message>` per problem; an unknown key is named with its own path. */
@@ -13907,14 +13916,26 @@ const graphqlErrorsSchema = object({ errors: array(object({
 	type: string().optional(),
 	message: string()
 })).min(1) });
-/** The first error of a GraphQL response with `errors`, and whether any is a rate limit; or null. */
+/** The error types with which GitHub says that it did not run the operation. */
+const REFUSALS = [
+	"FORBIDDEN",
+	"INSUFFICIENT_SCOPES",
+	"NOT_FOUND",
+	"RATE_LIMITED",
+	"UNPROCESSABLE"
+];
+/**
+* The first error of a GraphQL response with `errors`, whether any is a rate limit, and whether all
+* are refusals: a timeout has no type and leaves open what a mutation did. Null without `errors`.
+*/
 function graphqlError(json) {
 	const result = graphqlErrorsSchema.safeParse(json);
 	if (!result.success) return null;
 	const { errors } = result.data;
 	return {
 		message: errors[0]?.message ?? "",
-		rateLimited: errors.some((error) => error.type === "RATE_LIMITED")
+		rateLimited: errors.some((error) => error.type === "RATE_LIMITED"),
+		refused: errors.every(({ type }) => type !== void 0 && REFUSALS.includes(type))
 	};
 }
 const pullNodeSchema = object({
@@ -14311,7 +14332,7 @@ function closedOnLine(body, rest, syntax) {
 	};
 }
 /** A comment found after `codeBefore`, with what the code before and after it leaves open. */
-function settle$1({ body, open, rest }, codeBefore, syntax) {
+function settle$2({ body, open, rest }, codeBefore, syntax) {
 	const line = rest === null ? {
 		body,
 		open,
@@ -14339,7 +14360,7 @@ function lineComment(text, syntax) {
 		} else if (syntax.quotes.includes(char)) quote = char;
 		else if (at === 0 || /\s/.test(text.charAt(at - 1))) {
 			const comment = commentAt(text, at, syntax);
-			if (comment !== null) return settle$1(comment, text.slice(0, at), syntax);
+			if (comment !== null) return settle$2(comment, text.slice(0, at), syntax);
 		}
 	}
 	return {
@@ -16023,7 +16044,7 @@ const AUDIT_ACTIONS = [
 ];
 /** One line of printable text: no control, format or separator character of any script. */
 const oneLineSchema = string().max(300).regex(/^[^\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]+$/u, "expected one line without control characters");
-const commitSchema = string().regex(/^[0-9a-f]{40}$/, "expected a full commit id");
+const commitSchema$1 = string().regex(/^[0-9a-f]{40}$/, "expected a full commit id");
 const subjectSchema = string().regex(/^(?:#[1-9][0-9]*|[0-9a-f]{40})$/, "expected #<number> or a full commit id");
 const runSchema$1 = string().regex(/^(?:local|[1-9][0-9]*\.[1-9][0-9]*)$/, "expected <run id>.<attempt> or local");
 const tokenCountSchema = int().nonnegative();
@@ -16037,7 +16058,7 @@ const entrySchema = strictObject({
 	/** The pull request, issue or commit acted on. */
 	subject: subjectSchema,
 	/** The commit the action was judged on; null when there is none. */
-	head: commitSchema.nullable(),
+	head: commitSchema$1.nullable(),
 	/** The maturity level in force; null when none was evaluated. */
 	level: int().min(0).max(4).nullable(),
 	policy: string().regex(/^[0-9a-f]{64}$/, "expected a sha256"),
@@ -16130,7 +16151,7 @@ function auditText(entries) {
 }
 const fileSchema$1 = object({
 	type: literal$1("file"),
-	sha: commitSchema,
+	sha: commitSchema$1,
 	encoding: string(),
 	content: string()
 });
@@ -16138,8 +16159,8 @@ const blobSchema = object({
 	encoding: literal$1("base64"),
 	content: string()
 });
-const objectSchema = object({ sha: commitSchema });
-function answered$2(schema, json) {
+const objectSchema = object({ sha: commitSchema$1 });
+function answered$3(schema, json) {
 	const result = schema.safeParse(json);
 	if (result.success) return result.data;
 	throw new GithubResponseError(issueLines$4(result.error.issues));
@@ -16149,26 +16170,26 @@ function answered$2(schema, json) {
 * 1 MB (`encoding: "none"`): the blob has it.
 */
 function parseContentsFile(json) {
-	const { sha, encoding, content } = answered$2(fileSchema$1, json);
+	const { sha, encoding, content } = answered$3(fileSchema$1, json);
 	return {
 		sha,
 		base64: encoding === "base64" ? content : null
 	};
 }
 /** The base64 content of GitHub's answer for a blob. */
-const parseBlob = (json) => answered$2(blobSchema, json).content;
+const parseBlob = (json) => answered$3(blobSchema, json).content;
 /** The id of the git object GitHub's answer names. */
-const parseObjectSha = (json) => answered$2(objectSchema, json).sha;
-const resultSchema = strictObject({
+const parseObjectSha = (json) => answered$3(objectSchema, json).sha;
+const resultSchema$1 = strictObject({
 	schema: literal$1(1),
 	automation: _enum(AGENT_AUTOMATIONS),
 	subject: subjectSchema,
 	run: runSchema$1,
 	/** The commit of the default branch the run started from. */
-	base: commitSchema,
+	base: commitSchema$1,
 	branch: string().regex(/^[^\s~^:?*[\\-][^\s~^:?*[\\]*$/, "expected a branch name"),
 	/** The commits on the branch, oldest first. */
-	commits: array(commitSchema),
+	commits: array(commitSchema$1),
 	gate: _enum([
 		"green",
 		"red",
@@ -16210,9 +16231,2812 @@ var AgentResultError = class extends Error {
 };
 /** Validates parsed JSON; throws an `AgentResultError` naming each key. */
 function parseAgentResult(input) {
-	const result = resultSchema.safeParse(input);
+	const result = resultSchema$1.safeParse(input);
 	if (result.success) return result.data;
 	throw new AgentResultError(issueLines$4(result.error.issues));
+}
+// packages/core/src/demotion-notice.ts
+const DEMOTION_LABEL = "aletha-demotion";
+/** The body's first line: how the watch knows its own issue, and which state it last wrote. */
+const MARKER$1 = "<!-- aletha:demotion";
+const marker = (state) => `${MARKER$1} ${state} -->`;
+/** Causes listed per kind; the rest is counted. */
+const LISTED$1 = 20;
+const short$2 = (sha) => sha.slice(0, 7);
+function listed$1(title, lines) {
+	if (lines.length === 0) return [];
+	const more = lines.length - LISTED$1;
+	return [
+		"",
+		`${title}:`,
+		"",
+		...lines.slice(0, LISTED$1),
+		...more > 0 ? [`- and ${String(more)} more`] : []
+	];
+}
+/** One line per trigger that holds, each once although it was judged on two days. */
+function triggerLines(demotions) {
+	const held = demotions.flatMap(({ triggers }) => triggers.filter(({ status }) => status === "triggered"));
+	return [...new Map(held.map((trigger) => [trigger.reads, trigger])).values()].map(({ reads, value, op, threshold }) => {
+		const sample = reads === "flake_rate" ? "CI attempts" : "changes";
+		return `- \`${reads}\` is ${(value ?? 0).toFixed(4)}, over at least the minimum sample of ${sample}; the rule holds at ${op} ${String(threshold)}`;
+	});
+}
+const revertedLine = ({ commit, pr, revertedBy }) => {
+	return `- ${pr === null ? short$2(commit) : `#${String(pr)} (${short$2(commit)})`}, reverted by ${short$2(revertedBy ?? "")}`;
+};
+/** What is left armed: a person has to know what can still merge. */
+function armedLine(stillArmed) {
+	const press = "press **Disable auto-merge** there";
+	if (stillArmed === null) return `GitHub did not list the armed pull requests, which can still merge: ${press}.`;
+	if (stillArmed.length === 0) return "Every armed pull request was disarmed.";
+	return `GitHub did not disarm ${stillArmed.map((number) => `#${String(number)}`).join(", ")}, which can still merge: ${press}.`;
+}
+/** The issue's title and body; equal causes give equal text, so a second run changes nothing. */
+function demotionNotice(cause) {
+	const { why, demotions, reverted, flaky, stillArmed, repoUrl } = cause;
+	const attempts = flaky.map(({ runId, attempt }) => `- [run ${String(runId)}](${repoUrl}/actions/runs/${String(runId)}), attempt ${String(attempt)}`);
+	return {
+		title: "Auto-merge is switched off",
+		body: `${[
+			marker("off"),
+			`Auto-merge is off: ${why}. Until this issue is closed a person merges.`,
+			armedLine(stillArmed),
+			...listed$1("The demotion rule", triggerLines(demotions)),
+			...listed$1("Reverted changes in the window", reverted.map(revertedLine)),
+			...listed$1("Attempts that were green only on a second try", attempts),
+			"",
+			"The way back: fix what caused it. `aletha level --github <snapshot>` shows the numbers. When they",
+			"are good again, a comment says so here. While this issue is open `aletha factory merge` merges",
+			"nothing, whatever the level is: a person switches auto-merge on again by closing it."
+		].join("\n")}\n`
+	};
+}
+/**
+* The comment once the cause is gone, and the body that says the same and is written first: a run
+* that breaks off in between neither comments twice nor leaves it unsaid. Null when it is known.
+*/
+function recoveryNotice(body, why) {
+	const off = `${marker("off")}\n`;
+	if (!body.startsWith(off)) return null;
+	const comment = [`The cause is gone (${why}). Proposal: look at the numbers with \`aletha level\`, then close this issue.`, "Until then nothing merges by itself; afterwards the merge run judges every pull request anew."].join("\n");
+	return {
+		comment,
+		body: `${marker("recovered")}\n${comment}\n\n${body.slice(off.length)}`
+	};
+}
+/** Whether `body` is an issue of the watch. */
+const isDemotionNotice = (body) => body.startsWith(MARKER$1);
+// packages/core/src/factory-issue.ts
+const writtenSchema = object({
+	number: int().positive().optional(),
+	body: string().nullable(),
+	author_association: string(),
+	user: object({ type: string() }).nullable(),
+	pull_request: unknown().optional()
+});
+const MEMBERS = [
+	"OWNER",
+	"MEMBER",
+	"COLLABORATOR"
+];
+/**
+* A page of issues or comments, pull requests left out. `trusted`: a bot or a member wrote it. Anyone
+* can open an issue in a public repository, with any first line.
+*/
+function parseWritten(json) {
+	const result = array(writtenSchema).safeParse(json);
+	if (!result.success) throw new GithubResponseError(issueLines$4(result.error.issues));
+	return result.data.filter((entry) => entry.pull_request === void 0).map(({ number, body, author_association: association, user }) => ({
+		number: number ?? null,
+		body: (body ?? "").replaceAll("\r\n", "\n"),
+		trusted: user?.type === "Bot" || MEMBERS.includes(association)
+	}));
+}
+/** The number of the issue or pull request GitHub's answer names. */
+function parseNumber(json) {
+	const result = object({ number: int().positive() }).safeParse(json);
+	if (result.success) return result.data.number;
+	throw new GithubResponseError(issueLines$4(result.error.issues));
+}
+const ENTRY$1 = "<!-- aletha:entry -->";
+const END = "<!-- aletha:end -->";
+/** GitHub takes 65536 characters. */
+const BODY_MAX = 6e4;
+/** What `open` holds between its first line and its end, one text per entry. */
+function entriesOf$2(open) {
+	const [own = ""] = open.slice(open.indexOf("\n") + 1).split(END);
+	const [before = "", ...entries] = own.split(ENTRY$1);
+	return (entries.length === 0 ? [before] : entries).map((text) => text.trim()).filter(Boolean);
+}
+/**
+* The body with `entry` after everything the `open` one holds, once: only the person who closes the
+* issue settles an entry. Too long for GitHub: the oldest ones go, and the body says where they are.
+*/
+function withEntry({ marker, intro, end }, entry, open) {
+	const text = entry.trim();
+	const before = open === null ? [] : entriesOf$2(open);
+	const kept = before.includes(text) ? before : [...before, text];
+	let dropped = 0;
+	while (kept.length > 1 && kept.join("").length + kept.length * 21 > BODY_MAX) {
+		kept.shift();
+		dropped += 1;
+	}
+	const note = "Older entries are in this issue's edit history.";
+	return `${[
+		marker,
+		intro,
+		"",
+		...(dropped > 0 ? [note, ...kept.filter((known) => known !== note)] : kept).flatMap((one) => [
+			ENTRY$1,
+			one,
+			""
+		]),
+		END,
+		end
+	].join("\n")}\n`;
+}
+const ATTENTION_LABEL = "aletha-factory";
+const ATTENTION_MARKER = "<!-- aletha:factory -->";
+/** The issue for what a merge run left in a state only a person can settle. */
+function attentionNotice(problems) {
+	const frame = {
+		marker: ATTENTION_MARKER,
+		intro: "Merge runs of the factory could not finish something they had begun.",
+		end: "Look at each pull request named here, then close this issue."
+	};
+	const entry = problems.map((problem) => `- ${problem}`).join("\n");
+	return {
+		title: "A merge run needs a person",
+		body: (open) => withEntry(frame, entry, open)
+	};
+}
+const isAttentionNotice = (body) => body.startsWith(ATTENTION_MARKER);
+// packages/core/src/app-token-step.ts
+const CREATE_TOKEN = "actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0";
+/** The token that step made, as a later step's `env` names it. */
+const APP_TOKEN = "${{ steps.app-token.outputs.token }}";
+/** GitHub's rule for the names of variables and secrets. */
+const NAME$2 = /^(?!GITHUB_)[A-Za-z_][A-Za-z0-9_]*$/i;
+/** The App the two options name, null for none, or the refusal lines. */
+function appCredentials(idVar, keySecret) {
+	if (idVar === void 0 && keySecret === void 0) return null;
+	if (idVar === void 0 || keySecret === void 0) return { issues: ["app: needs both the variable with its client ID and the secret with its key"] };
+	const bad = [idVar, keySecret].filter((name) => !NAME$2.test(name));
+	if (bad.length === 0) return {
+		idVar,
+		keySecret
+	};
+	return { issues: bad.map((name) => `app: ${JSON.stringify(name)} is not the name of a variable or secret`) };
+}
+/** The step; its token has `permissions` and no other, in this repository only. */
+function appTokenStep(app, permissions) {
+	return [
+		"      # The App's token: only what this job needs, revoked when the job ends.",
+		"      - name: Token of the team's GitHub App",
+		"        id: app-token",
+		`        uses: ${CREATE_TOKEN}`,
+		"        with:",
+		`          client-id: \${{ vars.${app.idVar} }}`,
+		`          private-key: \${{ secrets.${app.keySecret} }}`,
+		...permissions.map(({ name, access }) => `          permission-${name}: ${access}`)
+	];
+}
+// packages/core/src/gate-workflow-steps.ts
+const CHECKOUT = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1";
+const SETUP_NODE = "actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0";
+const UPLOAD = "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2";
+const PLAIN_START = /^(?:[A-Za-z_/$]|\.\.?\/)/;
+/**
+* `text` (printable ASCII) as a one-line YAML scalar: plain when YAML reads it back unchanged,
+* else single-quoted, so no part of a command becomes a comment, a mapping or another type.
+*/
+function yamlScalar(text) {
+	return PLAIN_START.test(text) && !text.includes(": ") && !text.includes(" #") && !/[: ]$/.test(text) ? text : `'${text.replaceAll("'", "''")}'`;
+}
+function checkout$2(name, lines) {
+	return [
+		`      - name: ${name}`,
+		`        uses: ${CHECKOUT}`,
+		"        with:",
+		...lines
+	];
+}
+/** The step that installs the checkout in `directory`, or none. */
+function installStep(install, directory) {
+	if (install === void 0) return [];
+	return [
+		`      - name: Install ${directory}/`,
+		`        working-directory: ${directory}`,
+		`        run: ${yamlScalar(install)}`
+	];
+}
+/**
+* Node 24, without the npm cache the action turns on by itself for a `packageManager` field: every
+* job of the run can write a cache that a later job, one with a token too, would restore.
+*/
+const NODE_STEP = [
+	`      - uses: ${SETUP_NODE}`,
+	"        with:",
+	"          package-manager-cache: false",
+	"          node-version: 24"
+];
+const BASE_CHECKOUT = [
+	"          ref: ${{ github.event.repository.default_branch }}",
+	"          path: base",
+	"          persist-credentials: false"
+];
+/** A step's `env:` block of `lines`; none for none. */
+function envBlock(lines = []) {
+	return lines.length === 0 ? [] : ["        env:", ...lines.map((line) => `          ${line}`)];
+}
+/**
+* `pr/` at the pull request's head commit, on a local branch of the head branch's name: detached,
+* git would name no ticket branch to `evidence check`. The name is the author's text, so it
+* reaches the script as an environment variable only. A checkout of another commit is refused.
+*/
+const PR_CHECKOUT = [
+	...checkout$2("Check out the pull request into pr/", [
+		"          ref: ${{ github.event.pull_request.head.sha }}",
+		"          path: pr",
+		"          fetch-depth: 0",
+		"          persist-credentials: false"
+	]),
+	"      # The evidence check finds the ticket by the branch; its name is only ever a variable here.",
+	"      - name: Name the head branch in pr/",
+	"        working-directory: pr",
+	"        env:",
+	"          HEAD_REF: ${{ github.event.pull_request.head.ref }}",
+	"          HEAD_SHA: ${{ github.event.pull_request.head.sha }}",
+	"        run: test \"$(git rev-parse HEAD)\" = \"$HEAD_SHA\" && git switch --quiet --force-create \"$HEAD_REF\""
+];
+// packages/core/src/evidence-comment.ts
+/** The comment's first line, by which the next run finds it. */
+const MARKER = "<!-- aletha:evidence-page -->";
+/** The author of a comment made with a workflow's token; nobody else's comment is ever edited. */
+const BOT = "github-actions[bot]";
+const REPO = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+const DIGITS$1 = /^[0-9]+$/;
+const SHA$1 = /^[0-9a-f]{40}$/;
+/** An https origin: GitHub's, or a GitHub Enterprise Server's (`GITHUB_SERVER_URL`). */
+const SERVER = /^https:\/\/[A-Za-z0-9.-]+(?::[0-9]+)?$/;
+/** An input the comment cannot be built from. */
+var EvidenceCommentError = class extends Error {
+	constructor(message) {
+		super(message);
+		this.name = "EvidenceCommentError";
+	}
+};
+function required(value, form, what) {
+	if (!form.test(value)) throw new EvidenceCommentError(`${what}, got ${JSON.stringify(value)}`);
+}
+/** The URL of the artifact `pageUrl` names, when it is one of this run in this repository. */
+function artifactUrl({ pageUrl, server, repo, runId }) {
+	const prefix = `${server}/${repo}/actions/runs/${runId}/artifacts/`;
+	const id = pageUrl.startsWith(prefix) ? pageUrl.slice(prefix.length) : "";
+	required(id === "" ? pageUrl : id, DIGITS$1, `the page URL must be ${prefix}<id>`);
+	return `${prefix}${id}`;
+}
+/**
+* The comment for the head commit: a link to the page, or with an empty `pageUrl` that there is
+* none. Throws an `EvidenceCommentError` for an input of another form, and for any URL that is not
+* exactly an artifact of this run in this repository.
+*/
+function evidenceCommentBody(input) {
+	required(input.server, SERVER, "the server must be an https origin");
+	required(input.repo, REPO, "the repository must be <owner>/<name>");
+	required(input.runId, DIGITS$1, "the run id must be a number");
+	required(input.headSha, SHA$1, "the head commit must be 40 hex digits");
+	const head = `\`${input.headSha.slice(0, 7)}\``;
+	const text = input.pageUrl === "" ? `No evidence page for ${head}: its proofs registered no media, or did not pass.` : `[Open the evidence page](${artifactUrl(input)}) of ${head}: the videos, chapters and screenshots of this head's proofs, kept ${String(30)} days.`;
+	return [
+		MARKER,
+		"### Evidence page",
+		"",
+		text,
+		""
+	].join("\n");
+}
+function objectOf$1(value) {
+	return typeof value === "object" && value !== null ? Object.fromEntries(Object.entries(value)) : {};
+}
+/**
+* The id of the first evidence comment in `comments` (a page of `GET …/issues/<n>/comments`), or
+* null: written by the workflow's own bot and starting with the marker. A person's comment that
+* quotes the marker is not it.
+*/
+function evidenceCommentId(comments) {
+	for (const comment of comments) {
+		const { id, body, user } = objectOf$1(comment);
+		const { login, type } = objectOf$1(user);
+		if (!(login === BOT && type === "Bot") || typeof body !== "string" || !body.startsWith(MARKER)) continue;
+		if (typeof id === "number" && Number.isSafeInteger(id)) return id;
+	}
+	return null;
+}
+// packages/core/src/gate-workflow-evidence.ts
+/** The lines of a `bash` script as a step's `run:` block. */
+function script$2(lines) {
+	return [
+		"        shell: bash",
+		"        run: |",
+		...lines.map((line) => `          ${line}`)
+	];
+}
+/** Runs the proofs again; red unless its last line says that all passed or that there is no ticket. */
+function rerunScript(cli) {
+	return [
+		"set -o pipefail",
+		`${cli} evidence rerun --check 2>&1 | tee "$RUNNER_TEMP/aletha-proofs.txt"`,
+		"last=$(tail -n 1 \"$RUNNER_TEMP/aletha-proofs.txt\")",
+		"line='^evidence: ([1-9][0-9]* proofs pass, 0 fail|not on a ticket branch \\(.+\\), nothing to re-run)$'",
+		"if ! [[ \"$last\" =~ $line ]]; then",
+		"  echo \"::error::evidence rerun --check ended without its result line\"",
+		"  exit 1",
+		"fi"
+	];
+}
+/** Builds the page and names its copy in `$RUNNER_TEMP`; red on any end but its three known ones. */
+function pageScript(cli) {
+	return [
+		"code=0",
+		`${cli} evidence page > "$RUNNER_TEMP/aletha-page.txt" 2>&1 || code=$?`,
+		"cat \"$RUNNER_TEMP/aletha-page.txt\"",
+		"last=$(tail -n 1 \"$RUNNER_TEMP/aletha-page.txt\")",
+		"page='^page: (\\.aletha/\\.cache/evidence/[0-9]+/(evidence-[0-9]+)\\.html)$'",
+		"if [ \"$code\" -eq 0 ] && [[ \"$last\" =~ $page ]]; then",
+		"  name=\"${BASH_REMATCH[2]}-$GITHUB_RUN_ATTEMPT.html\"",
+		"  cp \"${BASH_REMATCH[1]}\" \"$RUNNER_TEMP/$name\"",
+		"  echo \"name=$name\" >> \"$GITHUB_OUTPUT\"",
+		"elif [ \"$code\" -eq 0 ] && [[ \"$last\" == \"page: none (\"*\")\" ]]; then",
+		"  echo \"no registered media: nothing to upload\"",
+		"elif [ \"$code\" -eq 1 ] && [[ \"$last\" == \"evidence page: not on a ticket branch (\"* ]]; then",
+		"  echo \"not a ticket branch: nothing to upload\"",
+		"else",
+		"  echo \"::error::evidence page exited $code without a page, its no-media line or its no-ticket line\"",
+		"  exit 1",
+		"fi"
+	];
+}
+/**
+* The job that runs the proofs of the pull request's ticket again on a clean checkout and uploads
+* their page: `contents: read` and no token in any step it writes, since proofs are code of the
+* pull request. It runs the CLI in `pr/`. Fail closed: green only on the count line of
+* `evidence rerun --check` with no failure or its line for a branch without a ticket, and on a
+* page, no registered media, or such a branch. No name here is `aletha/evidence`: that is the
+* check run `publish` creates, and a job of that name would report on it too.
+*/
+function evidenceJob({ cli, install, browsers }, toolchain) {
+	return [
+		"  # Runs the proof commands of the pull request, so its token cannot write and no step this",
+		"  # file writes is handed it.",
+		"  evidence:",
+		"    name: aletha/proofs",
+		"    runs-on: ubuntu-latest",
+		"    timeout-minutes: 20",
+		"    permissions:",
+		"      contents: read",
+		"    # Read by `evidence-link`; empty when nothing was uploaded.",
+		"    outputs:",
+		"      page-url: ${{ steps.upload.outputs.artifact-url }}",
+		"    steps:",
+		...PR_CHECKOUT,
+		...NODE_STEP,
+		...toolchain.setups,
+		...installStep(install, "pr"),
+		...toolchain.installs,
+		...browsers === void 0 ? [] : [
+			"      - name: Install the browser for the proofs",
+			"        working-directory: pr",
+			`        run: ${yamlScalar(browsers)}`
+		],
+		"      - name: Run the proofs again",
+		"        working-directory: pr",
+		...envBlock(toolchain.gateEnv),
+		...script$2(rerunScript(cli.trim())),
+		"      # One HTML file per attempt, so a re-run never links an earlier attempt's page.",
+		"      - name: Build the evidence page",
+		"        id: page",
+		"        working-directory: pr",
+		...script$2(pageScript(cli.trim())),
+		"      # Unzipped, so GitHub serves the HTML itself: one click from the comment.",
+		"      - name: Upload the evidence page",
+		"        id: upload",
+		"        if: steps.page.outputs.name != ''",
+		`        uses: ${UPLOAD}`,
+		"        with:",
+		"          name: ${{ steps.page.outputs.name }}",
+		"          path: ${{ runner.temp }}/${{ steps.page.outputs.name }}",
+		"          archive: false",
+		"          overwrite: true",
+		`          retention-days: ${String(30)}`,
+		"          if-no-files-found: error",
+		""
+	];
+}
+/** The job that may comment: the default branch's CLI on the page's URL, checked by the command. */
+function evidenceLinkJob(cli, install) {
+	return [
+		"  # Holds `pull-requests: write`, so it never checks out or installs the pull request. After",
+		"  # red proofs too: an older comment must not keep linking the page of another head. None on a",
+		"  # pull request from a fork, whose token cannot comment.",
+		"  evidence-link:",
+		"    name: aletha/evidence-link",
+		"    needs: evidence",
+		"    if: ${{ !cancelled() && github.event.pull_request.head.repo.full_name == github.repository }}",
+		"    runs-on: ubuntu-latest",
+		"    timeout-minutes: 5",
+		"    permissions:",
+		"      contents: read",
+		"      pull-requests: write",
+		"    steps:",
+		...checkout$2("Check out the default branch into base/", BASE_CHECKOUT),
+		...NODE_STEP,
+		...installStep(install, "base"),
+		"      # The only `run:` step with the token. The URL comes from a job that ran the pull request's",
+		"      # code: the command refuses any but an artifact of this run.",
+		"      - name: Link the evidence page",
+		"        working-directory: base",
+		"        env:",
+		"          GITHUB_TOKEN: ${{ github.token }}",
+		"          HEAD_SHA: ${{ github.event.pull_request.head.sha }}",
+		"          PAGE_URL: ${{ needs.evidence.outputs.page-url }}",
+		"          PR_NUMBER: ${{ github.event.pull_request.number }}",
+		`        run: ${yamlScalar(`${cli} evidence comment --page-url "$PAGE_URL" --sha "$HEAD_SHA" --pr "$PR_NUMBER"`)}`
+	];
+}
+// packages/core/src/gate-workflow.ts
+/** The inputs of a rendered workflow cannot be used; `issues` holds one `<key>: <message>` line per problem. */
+var GateWorkflowError = class extends Error {
+	issues;
+	constructor(issues) {
+		super(issues.join("\n"));
+		this.name = "GateWorkflowError";
+		this.issues = issues;
+	}
+};
+const DOWNLOAD = "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2";
+const RESULTS$2 = "\"$RUNNER_TEMP/aletha-gate.json\"";
+const RECEIVED = "\"$RUNNER_TEMP/aletha-gate-results/aletha-gate.json\"";
+const ARTIFACT$1 = "aletha-gate-results-${{ github.run_attempt }}";
+const HEADER$1 = [
+	"# Generated by `aletha gate workflow`; do not edit, render it again.",
+	"# Judges a pull request with the default branch's gate config and CLI (base/) against the pull",
+	"# request's tree (pr/), static phase only, and publishes the check runs aletha/guardrails,",
+	"# aletha/evidence and aletha/feature-map. The repository's tests keep their own job.",
+	"# Two jobs: `judge` reads the pull request and cannot write; `publish` can create check runs",
+	"# and never checks out or installs the pull request. Only the artifact `judge` uploaded crosses,",
+	"# taken by its ID, into a directory of its own.",
+	"# Two more for the evidence: `evidence` runs the ticket's proofs again without a token and",
+	"# uploads their page; `evidence-link` can comment and never checks out the pull request.",
+	"# A pull request from a fork gets a read-only token whatever this file asks for: `judge` still",
+	"# judges it and `evidence` still runs its proofs, `publish` cannot create check runs, and none",
+	"# appear; it gets no comment.",
+	"name: aletha",
+	"",
+	"on:",
+	"  pull_request:",
+	"",
+	"permissions:",
+	"  contents: read",
+	"",
+	"jobs:"
+];
+const SCRIPTS_OFF = /(?:^|\s)(?:--ignore-scripts|--mode[= ]skip-build)(?:\s|$)/;
+const NOT_PRINTABLE_ASCII = /[^\x20-\x7e]/;
+/** The refusal lines for one input. */
+function problems(key, value) {
+	const found = [];
+	if (value.trim() === "") found.push(`${key}: must not be blank`);
+	const odd = NOT_PRINTABLE_ASCII.exec(value);
+	if (odd !== null) {
+		const code = odd[0].charCodeAt(0).toString(16).padStart(4, "0");
+		found.push(`${key}: must hold printable ASCII only, found \\u${code}`);
+	}
+	if (value.includes("${{")) found.push(`${key}: must not contain \${{ (Actions would evaluate it inside the script)`);
+	return found;
+}
+/**
+* Maven and Gradle share the JDK. No install command: every Maven or Gradle run executes code the
+* pull request controls (extensions, build scripts, the wrapper and its download URL), and the
+* install steps here run none. `actions/setup-java` caches only when its `cache` input is set.
+* The version comes from `.java-version` only: `.sdkmanrc` and `.tool-versions` often name other
+* tools alone, and setup-java fails the job on a file without a Java entry, which names cannot tell.
+*/
+const JDK = {
+	action: "actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0",
+	with: (entries) => ["distribution: temurin", entries.has(".java-version") ? "java-version-file: pr/.java-version" : "java-version: latest"],
+	install: () => null
+};
+/**
+* Poetry and pip share Python. The version comes from `.python-version` only: setup-python reads a
+* `.tool-versions` without a python line, or a `pyproject.toml` without a range it can read, as no
+* version and falls back to the runner's system Python, where `pip install` is refused (PEP 668).
+* `actions/setup-python` caches only when its `cache` input is set.
+*/
+const PYTHON = {
+	action: "actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0",
+	with: (entries) => [entries.has(".python-version") ? "python-version-file: pr/.python-version" : "python-version: 3.x"]
+};
+/** `settings` as the assignments that start an install command. */
+function assignments(settings) {
+	return settings.map(({ name, value }) => typeof value === "string" ? `${name}=${value}` : `${name}="$RUNNER_TEMP/${value.temp}"`).join(" ");
+}
+/** `settings` as `env:` lines of the gate step. */
+function envLines(settings) {
+	return settings.map(({ name, value }) => typeof value === "string" ? `${name}: ${value}` : `${name}: \${{ runner.temp }}/${value.temp}`);
+}
+/** Where `uv sync` puts the environment: outside `pr/`, which `uv run --no-sync` then uses. */
+const UV_ENVIRONMENT = [{
+	name: "UV_PROJECT_ENVIRONMENT",
+	value: { temp: "aletha-uv-venv" }
+}];
+/** Where Poetry puts the environment, whatever a `poetry.toml` says; `poetry run` finds it there. */
+const POETRY_ENVIRONMENT = [
+	{
+		name: "POETRY_VIRTUALENVS_CREATE",
+		value: "true"
+	},
+	{
+		name: "POETRY_VIRTUALENVS_IN_PROJECT",
+		value: "false"
+	},
+	{
+		name: "POETRY_VIRTUALENVS_PATH",
+		value: { temp: "aletha-poetry-venvs" }
+	}
+];
+/**
+* One row per build tool, in the order of the build tool table of `init-detect.ts`. A setup
+* action's cache would be written from the pull request's tree (zizmor `cache-poisoning`), so a
+* row turns off every cache its action makes by default.
+*/
+const TOOLCHAINS = {
+	maven: JDK,
+	gradle: JDK,
+	cargo: {
+		action: "actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1",
+		with: () => ["rust-src-dir: pr", "cache: false"],
+		install: (entries) => entries.has("Cargo.lock") ? "cargo fetch --locked" : null
+	},
+	uv: {
+		action: "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2",
+		with: () => ["enable-cache: false", "add-problem-matchers: false"],
+		gateEnv: envLines(UV_ENVIRONMENT),
+		install: () => `${assignments(UV_ENVIRONMENT)} uv sync --locked --no-install-workspace --no-build`
+	},
+	poetry: {
+		...PYTHON,
+		gateEnv: envLines(POETRY_ENVIRONMENT),
+		install: () => `pipx install poetry==2.5.2 && ${assignments(POETRY_ENVIRONMENT)} POETRY_INSTALLER_ONLY_BINARY=:all: POETRY_INSTALLER_NO_BINARY=:none: poetry install --no-root --no-directory --no-interaction`
+	},
+	pip: {
+		...PYTHON,
+		install: (entries) => entries.has("requirements.txt") ? "python -I -m pip install --only-binary :all: -r requirements.txt" : null
+	},
+	composer: {
+		action: "shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0",
+		with: (entries) => [
+			...entries.has(".php-version") ? ["php-version-file: pr/.php-version"] : [],
+			"coverage: none",
+			"github-token: ''"
+		],
+		env: ["COMPOSER_PROJECT_DIR: pr"],
+		install: (entries) => entries.has("composer.lock") ? "composer install --no-interaction --no-progress --no-scripts --no-plugins" : null
+	},
+	go: {
+		action: "actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0",
+		with: (entries) => [`go-version-file: pr/${!entries.has("go.mod") && entries.has("go.work") ? "go.work" : "go.mod"}`, "cache: false"],
+		install: () => null
+	}
+};
+const KNOWN_BUILD_TOOLS = Object.keys(TOOLCHAINS);
+/** The refusal lines for `buildTools`: an id the table does not know, an id named twice. */
+function buildToolProblems(buildTools) {
+	return [...new Set(buildTools)].flatMap((id) => {
+		const name = JSON.stringify(id);
+		if (!Object.hasOwn(TOOLCHAINS, id)) return [`buildTools: unknown build tool ${name}; known: ${KNOWN_BUILD_TOOLS.join(", ")}`];
+		return buildTools.indexOf(id) !== buildTools.lastIndexOf(id) ? [`buildTools: ${name} is named more than once`] : [];
+	});
+}
+/** The setup step of `row`: its pinned action, `with:` inputs and `env:`. */
+function setupStep(row, entries) {
+	const inputs = row.with(entries).map((input) => `          ${input}`);
+	return [
+		`      - uses: ${row.action}`,
+		"        with:",
+		...inputs,
+		...envBlock(row.env)
+	];
+}
+/** The steps for `buildTools`, in table order; one setup step per distinct action. */
+function toolchainSteps(buildTools, rootEntries) {
+	const entries = new Set(rootEntries);
+	const actions = /* @__PURE__ */ new Set();
+	const setups = [];
+	const installs = [];
+	const gateEnv = [];
+	for (const tool of KNOWN_BUILD_TOOLS.filter((name) => buildTools.includes(name))) {
+		const row = TOOLCHAINS[tool];
+		gateEnv.push(...row.gateEnv ?? []);
+		if (!actions.has(row.action)) {
+			actions.add(row.action);
+			setups.push(...setupStep(row, entries));
+		}
+		const command = row.install(entries);
+		if (command === null) continue;
+		installs.push(`      - name: Install pr/ (${tool})`, "        working-directory: pr", `        run: ${yamlScalar(command)}`);
+	}
+	return {
+		setups,
+		installs,
+		gateEnv
+	};
+}
+/** The job that reads the pull request: `contents: read`, no token in any step. */
+function judgeJob(cli, install, toolchain) {
+	return [
+		"  # Reads the pull request and starts its tool binaries, so its token cannot write and no",
+		"  # step this file writes is handed it (the checkout and setup actions take it by default).",
+		"  judge:",
+		"    name: aletha/judge",
+		"    runs-on: ubuntu-latest",
+		"    timeout-minutes: 10",
+		"    permissions:",
+		"      contents: read",
+		"    # What `publish` takes: this upload and no other. Empty when nothing was uploaded.",
+		"    outputs:",
+		"      results-id: ${{ steps.results.outputs.artifact-id }}",
+		"    steps:",
+		"      # The pull request is data: nothing below takes its gate config or its CLI from pr/.",
+		...PR_CHECKOUT,
+		"      # The judge is the default branch's tip, not the branch the pull request targets.",
+		...checkout$2("Check out the judge into base/", BASE_CHECKOUT),
+		...NODE_STEP,
+		...toolchain.setups,
+		...installStep(install, "base"),
+		...installStep(install, "pr"),
+		...toolchain.installs,
+		"      - name: Gate, static phase",
+		"        working-directory: base",
+		...envBlock(toolchain.gateEnv),
+		`        run: ${yamlScalar(`${cli} gate run --phase static --root ../pr --results ${RESULTS$2}`)}`,
+		"      # After a red gate too: that is when the red check runs are needed.",
+		"      - name: Hand the results to the publishing job",
+		"        id: results",
+		"        if: ${{ !cancelled() }}",
+		`        uses: ${UPLOAD}`,
+		"        with:",
+		`          name: ${ARTIFACT$1}`,
+		"          path: ${{ runner.temp }}/aletha-gate.json",
+		"          overwrite: true",
+		"          retention-days: 1",
+		""
+	];
+}
+/** The job that holds `checks: write`: the default branch's checkout and the results file only. */
+function publishJob(cli, install) {
+	return [
+		"  # Holds `checks: write`, so it never checks out or installs the pull request: it runs the",
+		"  # default branch's CLI on the results file `judge` uploaded, taken by the upload's ID: every",
+		"  # job of the run can replace an artifact under its name, and a replaced one has another ID.",
+		"  # No such file (the gate was refused, or it was replaced): red, and nothing is published.",
+		"  publish:",
+		"    name: aletha/publish",
+		"    needs: judge",
+		"    if: ${{ !cancelled() }}",
+		"    runs-on: ubuntu-latest",
+		"    timeout-minutes: 10",
+		"    permissions:",
+		"      contents: read",
+		"      checks: write",
+		"    steps:",
+		...checkout$2("Check out the default branch into base/", BASE_CHECKOUT),
+		...NODE_STEP,
+		...installStep(install, "base"),
+		"      # Without an ID the action would take every artifact of the run.",
+		"      - name: Take the results from the judging job",
+		"        if: ${{ needs.judge.outputs.results-id != '' }}",
+		`        uses: ${DOWNLOAD}`,
+		"        with:",
+		"          artifact-ids: ${{ needs.judge.outputs.results-id }}",
+		"          path: ${{ runner.temp }}/aletha-gate-results",
+		"      # The only `run:` step with the token.",
+		"      - name: Publish the check runs",
+		"        working-directory: base",
+		"        env:",
+		"          GITHUB_TOKEN: ${{ github.token }}",
+		"          HEAD_SHA: ${{ github.event.pull_request.head.sha }}",
+		`        run: ${yamlScalar(`${cli} gate publish --results ${RECEIVED} --sha "$HEAD_SHA"`)}`,
+		""
+	];
+}
+/**
+* The refusal lines for the install command: those of any input, and lifecycle scripts off, for the
+* reason `why`.
+*/
+function installProblems(install, why) {
+	const found = problems("install", install);
+	if (install.trim() !== "" && !SCRIPTS_OFF.test(install)) found.push(`install: must switch lifecycle scripts off (--ignore-scripts, or --mode=skip-build for Yarn 2+): ${why}`);
+	return found;
+}
+/**
+* The exact text of the workflow file (`.github/workflows/aletha.yml`), `\n`-terminated; the same
+* inputs give the same bytes. Throws `GateWorkflowError` when an input is blank, holds a character
+* outside printable ASCII or holds `${{`, when `install` leaves lifecycle scripts on, and when
+* `buildTools` names an unknown id or one id twice. Build tools change `judge` and `evidence`
+* only, `browsers` changes `evidence` only.
+*/
+function renderGateWorkflow(options) {
+	const { cli, install, browsers, buildTools = [], rootEntries = [] } = options;
+	const issues = [
+		...problems("cli", cli),
+		...install === void 0 ? [] : installProblems(install, "the judging job runs it in the pull request's tree"),
+		...browsers === void 0 ? [] : problems("browsers", browsers),
+		...buildToolProblems(buildTools)
+	];
+	if (issues.length > 0) throw new GateWorkflowError(issues);
+	const toolchain = toolchainSteps(buildTools, rootEntries);
+	return `${[
+		...HEADER$1,
+		...judgeJob(cli, install, toolchain),
+		...publishJob(cli, install),
+		...evidenceJob({
+			cli,
+			install,
+			browsers
+		}, toolchain),
+		...evidenceLinkJob(cli, install)
+	].join("\n")}\n`;
+}
+// packages/core/src/metrics-baseline.ts
+/** Total violations, not the number of files, rules or measured values. */
+function baselineViolations(counts) {
+	let total = 0;
+	for (const rules of counts.values()) for (const count of rules.values()) total += count;
+	return total;
+}
+/** Last point through the end of the UTC day, given oldest first, including ties. */
+function pointAtDay(points, day) {
+	const end = `${day}T23:59:59Z`;
+	for (let i = points.length - 1; i >= 0; i--) {
+		const point = points[i];
+		if (point && point.committedAt <= end) return point;
+	}
+	return null;
+}
+function baselineAtDay(points, day) {
+	return pointAtDay(points, day)?.violations ?? null;
+}
+function baselineLine(day, violations) {
+	return violations === null ? `  not measured: baseline violations (no readable .aletha/baseline.json at the last change on or before ${day})` : `  baseline violations ${String(violations)}`;
+}
+// packages/core/src/metrics-ci.ts
+/**
+* The events whose runs count. `pull_request_target` is left out: it runs the base branch's
+* workflow (in this repo `protected-paths`, red by design whenever a PR touches a protected path),
+* so its red attempts say nothing about the change; `schedule`, `workflow_dispatch` and the like
+* belong to no change.
+*/
+const CI_EVENTS = [
+	"push",
+	"pull_request",
+	"merge_group"
+];
+const isCounted = (conclusion) => conclusion === "success" || conclusion === "failure";
+/** The counted attempts of `run`, not yet judged flaky. */
+function countedAttempts(run) {
+	return run.attempts.flatMap(({ attempt, conclusion, startedAt }) => isCounted(conclusion) ? [{
+		runId: run.id,
+		attempt,
+		headBranch: run.headBranch,
+		runCreatedAt: run.createdAt,
+		day: (startedAt ?? run.createdAt).slice(0, 10),
+		conclusion
+	}] : []);
+}
+/**
+* The counted attempts of runs of one workflow, event and commit, in the order they ran (run
+* `createdAt`, run id, attempt number): a `success` right after a `failure` is flaky.
+*/
+function judgeGroup(runs) {
+	const ordered = [...runs].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt) || a.id - b.id).flatMap(countedAttempts);
+	return ordered.map((attempt, i) => ({
+		...attempt,
+		flaky: attempt.conclusion === "success" && ordered[i - 1]?.conclusion === "failure"
+	}));
+}
+/** Every counted attempt of `runs`, each judged flaky or not, by run id, then attempt number. */
+function ciAttempts(runs) {
+	const groups = /* @__PURE__ */ new Map();
+	for (const run of runs.filter(({ event }) => CI_EVENTS.includes(event))) {
+		const key = JSON.stringify([
+			run.workflow,
+			run.event,
+			run.headSha
+		]);
+		const group = groups.get(key);
+		if (group === void 0) groups.set(key, [run]);
+		else group.push(run);
+	}
+	return [...groups.values()].flatMap(judgeGroup).sort((a, b) => a.runId - b.runId || a.attempt - b.attempt);
+}
+/** The CI data of a parsed snapshot. */
+function ciData(snapshot) {
+	return {
+		since: snapshot.since,
+		until: snapshot.fetchedAt.slice(0, 10),
+		pulls: snapshot.pulls,
+		runs: snapshot.runs,
+		attempts: ciAttempts(snapshot.runs),
+		jobData: snapshot.runs.length === 0 || snapshot.runs.some(({ attempts }) => attempts[0]?.jobs !== void 0)
+	};
+}
+/**
+* Why the UTC days `first` to `last` cannot be measured from `ci`: the snapshot starts after
+* `first` or ends before `last`. Null when it covers them.
+*/
+function ciGap(ci, first, last) {
+	if (first < ci.since) return `the snapshot starts ${ci.since}`;
+	if (last > ci.until) return `the snapshot ends ${ci.until}`;
+	return null;
+}
+/** The counted and flaky attempts of `attempts` whose day lies from `first` to `last`. */
+function ciCounts(attempts, first, last) {
+	const inWindow = attempts.filter(({ day }) => first <= day && day <= last);
+	return {
+		runs: inWindow.length,
+		flaky: inWindow.filter(({ flaky }) => flaky).length
+	};
+}
+/** Whole seconds since the epoch of an ISO 8601 instant; a fraction of a second is dropped. */
+const epochSeconds$1 = (instant) => Math.floor(Date.parse(instant) / 1e3);
+/** The runner seconds of `jobs`: each `completedAt − startedAt` in whole seconds, at least 0, summed. */
+function jobSeconds(jobs) {
+	return jobs.reduce((sum, job) => sum + Math.max(0, epochSeconds$1(job.completedAt) - epochSeconds$1(job.startedAt)), 0);
+}
+/**
+* The runner seconds of `run`: the jobs of every attempt (`jobSeconds`); null when it lacks job
+* data.
+*/
+function runSeconds(run) {
+	if (run.attempts.some(({ jobs }) => jobs === void 0)) return null;
+	return jobSeconds(run.attempts.flatMap(({ jobs }) => jobs ?? []));
+}
+/**
+* `seconds` divided by `per` (1 or more) in minutes, rounded half up to one decimal, computed in
+* whole numbers so no binary fraction can tip it: ⌊(2·seconds + 6·per) / (12·per)⌋ / 10.
+*/
+function ciMinutes(seconds, per = 1) {
+	return Math.floor((2 * seconds + 6 * per) / (12 * per)) / 10;
+}
+/** Whether `day` (`YYYY-MM-DD`) lies from `first` to `last`. */
+const within$2 = (day, first, last) => first <= day && day <= last;
+/**
+* Why the CI minutes of the UTC days `first` to `last` cannot be measured from `ci`: the snapshot
+* does not cover them (`ciGap`), holds no job data at all, or has a run without job data
+* (unfinished, or not fetched before a rate limit) with an attempt that started on one of the
+* days or the day before `first` (the day of its `startedAt`, the run's `createdAt` when null):
+* jobs start after their attempt, so a run started late the day before can have jobs in the
+* window. Null when they can.
+*/
+function ciMinutesGap(ci, first, last) {
+	const gap = ciGap(ci, first, last);
+	if (gap !== null) return gap;
+	if (!ci.jobData) return NO_JOB_DATA;
+	const before = (/* @__PURE__ */ new Date(Date.parse(`${first}T00:00:00Z`) - 864e5)).toISOString();
+	const missing = ci.runs.filter((run) => runSeconds(run) === null && run.attempts.some(({ startedAt }) => within$2((startedAt ?? run.createdAt).slice(0, 10), before.slice(0, 10), last))).length;
+	if (missing === 0) return null;
+	return `${missing === 1 ? "1 run" : `${String(missing)} runs`} without job data started in the window or the day before`;
+}
+/**
+* The runner seconds of the jobs of `runs` that started on the UTC days `first` to `last`,
+* whatever their run's branch, event or workflow.
+*/
+function windowSeconds(runs, first, last) {
+	return jobSeconds(runs.flatMap(({ attempts }) => attempts.flatMap(({ jobs: own }) => own ?? [])).filter(({ startedAt }) => within$2(startedAt.slice(0, 10), first, last)));
+}
+/**
+* The snapshot PR of a change: the one whose `mergeCommit` is its commit, else the one whose
+* number is its `pr`; null when none is.
+*/
+function pullOfChange(pulls, row) {
+	return pulls.find(({ mergeCommit }) => mergeCommit === row.commit) ?? pulls.find(({ number }) => number === row.pr) ?? null;
+}
+/**
+* The runs of a merged PR: those on its head branch created from its `createdAt` to its
+* `mergedAt`, both included. GitHub empties a run's `pull_requests` once the branch is deleted,
+* so branch and time are the link; the window keeps out runs of an earlier PR from the same
+* branch. Push runs on the base branch after the merge (`headSha` = `mergeCommit`) are not among
+* them.
+*/
+function pullRuns(runs, pull) {
+	const from = Date.parse(pull.createdAt);
+	const to = Date.parse(pull.mergedAt);
+	return runs.filter(({ headBranch, createdAt }) => {
+		const at = Date.parse(createdAt);
+		return headBranch === pull.headRefName && from <= at && at <= to;
+	});
+}
+/** Whether all runs of `pull` can be in a snapshot that starts `since`: it was created then or later. */
+function pullCovered(since, pull) {
+	return Date.parse(pull.createdAt) >= Date.parse(`${since}T00:00:00Z`);
+}
+/**
+* The runner minutes of `runs`, the runs of one PR: their seconds summed (`runSeconds`), in
+* minutes; null when the snapshot holds no job data or one of them lacks it, never a part.
+*/
+function pullMinutes(ci, runs) {
+	const seconds = runs.map(runSeconds);
+	if (!ci.jobData || seconds.includes(null)) return null;
+	return ciMinutes(seconds.reduce((sum, s) => sum + (s ?? 0), 0));
+}
+/**
+* The CI of each change of `rows` that has a snapshot PR created on or after the snapshot's
+* `since`, by commit: the counted and flaky attempts of its runs (`pullRuns`), and the runner
+* minutes of all their jobs, every event and workflow included; a change without such a PR is not
+* in the map (not measured).
+*/
+function changesCi(ci, rows) {
+	const counts = /* @__PURE__ */ new Map();
+	for (const row of rows) {
+		const pull = pullOfChange(ci.pulls, row);
+		if (pull === null || !pullCovered(ci.since, pull)) continue;
+		const runs = pullRuns(ci.runs, pull);
+		const ids = new Set(runs.map(({ id }) => id));
+		const mine = ci.attempts.filter(({ runId }) => ids.has(runId));
+		counts.set(row.commit, {
+			runs: mine.length,
+			flaky: mine.filter(({ flaky }) => flaky).length,
+			minutes: pullMinutes(ci, runs)
+		});
+	}
+	return counts;
+}
+// packages/core/src/metrics-lead-time.ts
+/** Whole seconds since the epoch of an ISO 8601 instant; a fraction of a second is dropped. */
+const epochSeconds = (instant) => Math.floor(Date.parse(instant) / 1e3);
+/** `YYYY-MM-DDTHH:MM:SSZ` of whole epoch `seconds`. */
+const instantOf = (seconds) => `${(/* @__PURE__ */ new Date(seconds * 1e3)).toISOString().slice(0, 19)}Z`;
+/** `seconds` (0 or more) in hours, rounded half up to one decimal, computed in whole numbers. */
+function leadTimeHours(seconds) {
+	return Math.floor((seconds + 180) / 360) / 10;
+}
+/**
+* The lead time of `row`, merged as the snapshot PR `pull`. The start is the PR's `firstCommitAt`,
+* or its `createdAt` when that is earlier: a first commit dated after the PR opened means its
+* history was rewritten after opening (a force-push), and the work existed when it opened. No
+* start without a `firstCommitAt`; no hours when the start lies after the row's `mergedAt`
+* (skipped: a PR matched by number to an older commit, or clock skew).
+*/
+function changeLeadTime(row, pull) {
+	const opened = epochSeconds(pull.createdAt);
+	const openedAt = instantOf(opened);
+	if (pull.firstCommitAt === null) return {
+		openedAt,
+		startedAt: null,
+		hours: null
+	};
+	const started = Math.min(epochSeconds(pull.firstCommitAt), opened);
+	const seconds = epochSeconds(row.mergedAt) - started;
+	return {
+		openedAt,
+		startedAt: instantOf(started),
+		hours: seconds < 0 ? null : leadTimeHours(seconds)
+	};
+}
+/**
+* The lead times of the changes (`kind` `change`) of `rows` that have a snapshot PR in `pulls`
+* (`pullOfChange`), by commit; a revert and a change without a PR are not in the map.
+*/
+function changesLeadTime(pulls, rows) {
+	const leadTimes = /* @__PURE__ */ new Map();
+	for (const row of rows) {
+		const pull = row.kind === "change" ? pullOfChange(pulls, row) : null;
+		if (pull !== null) leadTimes.set(row.commit, changeLeadTime(row, pull));
+	}
+	return leadTimes;
+}
+/**
+* The nearest-rank `percent` percentile of `values`: the value at rank ⌈percent · n / 100⌉ (at
+* least 1) of the values sorted ascending, never an interpolation between two; null for none.
+*/
+function nearestRank(values, percent) {
+	const sorted = [...values].sort((a, b) => a - b);
+	return sorted[Math.max(1, Math.ceil(percent * sorted.length / 100)) - 1] ?? null;
+}
+// packages/core/src/metrics-corrections.ts
+/** The PRD's target: a class without a check for longer than this many days is named. */
+const TARGET_DAYS = 7;
+const ENFORCE_DECIMALS = { enforce_days_p50: 1 };
+/** The entries of a queue text; null when it does not parse. */
+function entriesOf$1(text) {
+	try {
+		return parseCorrectionQueue(text);
+	} catch (error) {
+		if (error instanceof CorrectionError) return null;
+		throw error;
+	}
+}
+const byDate$1 = (a, b) => Date.parse(a.date) - Date.parse(b.date);
+/** The repeated classes of `entries`, by name; the reserved classes are never among them. */
+function repeatedClasses(entries) {
+	const byClass = /* @__PURE__ */ new Map();
+	for (const entry of entries) {
+		if (isReservedClass(entry.class)) continue;
+		byClass.set(entry.class, [...byClass.get(entry.class) ?? [], entry]);
+	}
+	return [...byClass].flatMap(([name, own]) => {
+		const seen = /* @__PURE__ */ new Set();
+		for (const { date, source } of own.sort(byDate$1)) {
+			seen.add(occurrenceOf(source).key);
+			if (seen.size < 2) continue;
+			return [{
+				name,
+				since: date,
+				ruled: own.some(({ rule }) => rule !== null)
+			}];
+		}
+		return [];
+	});
+}
+/** The history of the queue from its `versions`, oldest first, each read once. */
+function queueHistory(versions) {
+	const points = [];
+	const enforcedAt = /* @__PURE__ */ new Map();
+	for (const { committedAt, text } of versions) {
+		const entries = text === null ? null : entriesOf$1(text);
+		points.push({
+			committedAt,
+			classes: entries === null ? null : repeatedClasses(entries)
+		});
+		for (const { class: name, rule } of entries ?? []) if (namesEnforcer(rule) && !enforcedAt.has(name)) enforcedAt.set(name, committedAt);
+	}
+	return {
+		points,
+		enforcedAt
+	};
+}
+const COVERAGE = Symbol("correction coverage");
+const NONE = {
+	classes_enforced: null,
+	enforce_days_p50: null
+};
+/** The days from the start of the UTC day `since` to the instant `at`; 0 when the check was first. */
+function daysTo(since, at) {
+	const seconds = Math.floor((Date.parse(at) - Date.parse(since)) / 1e3);
+	return halfUp(Math.max(0, seconds), 86400, ENFORCE_DECIMALS.enforce_days_p50);
+}
+/** The classes `classes` on the day `day`: those with a check by then, and those without. */
+function byCheck(classes, history, day) {
+	const enforced = [];
+	const open = [];
+	for (const repeated of classes) {
+		const at = history.enforcedAt.get(repeated.name);
+		if (at === void 0 || at.slice(0, 10) > day) open.push(repeated);
+		else enforced.push({
+			since: repeated.since,
+			at
+		});
+	}
+	return {
+		enforced,
+		open
+	};
+}
+/** The classes of `open` that wait for more than `TARGET_DAYS` on `day`, by name. */
+function coverageOf(open, day) {
+	const late = open.filter(({ since }) => Date.parse(day) - Date.parse(since) > TARGET_DAYS * 864e5);
+	const names = (ruled) => late.flatMap((repeated) => repeated.ruled === ruled ? [repeated.name] : []).sort();
+	return { [COVERAGE]: {
+		waiting: names(false),
+		prose: names(true)
+	} };
+}
+/**
+* The correction columns of the window from `first` to `day`, on the queue as of the end of `day`.
+* A class counts on the day its first check landed: the median says how long the classes enforced
+* in the window had waited, and the coverage names those that still wait, so that work left undone
+* is not hidden by a good number. `history` null: the queue was not read.
+*/
+function windowCorrections(history, first, day) {
+	if (history === null) return NONE;
+	const classes = pointAtDay(history.points, day)?.classes ?? null;
+	if (classes === null) return NONE;
+	const { enforced, open } = byCheck(classes, history, day);
+	const coverage = coverageOf(open, day);
+	const days = enforced.filter(({ at }) => at.slice(0, 10) >= first).map(({ since, at }) => daysTo(since, at));
+	if (days.length === 0) return {
+		...NONE,
+		...coverage
+	};
+	return {
+		classes_enforced: days.length,
+		enforce_days_p50: nearestRank(days, 50),
+		...coverage
+	};
+}
+const classesText = (names) => `${String(names.length)} ${names.length === 1 ? "class" : "classes"}`;
+/**
+* The correction line of a `metrics summary` text block: the median with its count, or why there is
+* none, then the classes that wait longer than `TARGET_DAYS` days, by name.
+*/
+function windowCorrectionsLine(row, day) {
+	const coverage = row[COVERAGE];
+	if (coverage === void 0) return `  not measured: days to a check (no readable ${CORRECTIONS_PATH} at the last change on or before ${day})`;
+	const { classes_enforced: enforced, enforce_days_p50: median } = row;
+	const head = enforced === null || median === null ? "  not measured: days to a check (no repeated correction class got its check in the window)" : `  days to a check p50 ${median.toFixed(ENFORCE_DECIMALS.enforce_days_p50)} (${enforced === 1 ? "1 correction class" : `${String(enforced)} correction classes`} enforced in the window)`;
+	const late = `for more than ${String(TARGET_DAYS)} days`;
+	const { waiting, prose } = coverage;
+	return [
+		head,
+		...waiting.length === 0 ? [] : [`${classesText(waiting)} waiting ${late}: ${waiting.map(printable$1).join(", ")}`],
+		...prose.length === 0 ? [] : [`${classesText(prose)} with a prose rule only ${late}: ${prose.map(printable$1).join(", ")}`]
+	].join("; ");
+}
+// packages/core/src/metrics-reverts.ts
+/** The UTC day of a change row. */
+const dayOf$2 = (row) => row.mergedAt.slice(0, 10);
+function revertsByTarget(rows) {
+	const byTarget = /* @__PURE__ */ new Map();
+	for (const row of rows) if (row.kind === "revert" && row.reverts !== null) byTarget.set(row.reverts, [...byTarget.get(row.reverts) ?? [], row]);
+	return byTarget;
+}
+/**
+* The reverts of `sha` that stand at the end of `day`: merged on or before `day` and not themselves
+* reverted by then. A revert or re-land after `day` changes nothing for `day`.
+*/
+function standingReverts(sha, day, byTarget) {
+	return (byTarget.get(sha) ?? []).filter((revert) => dayOf$2(revert) <= day && standingReverts(revert.commit, day, byTarget).length === 0);
+}
+// packages/core/src/metrics-trust.ts
+/** A revert counts up to and including this many days after the merge. */
+const TRUST_DAYS = 14;
+const TRUST_DECIMALS = { trust_rate: 4 };
+/** `day` moved by `days`. */
+function shifted(day, days) {
+	return new Date(Date.parse(day) + days * 864e5).toISOString().slice(0, 10);
+}
+/**
+* Why the trust quota of `first` to `day` cannot be measured from `data`: the snapshot does not
+* cover the days, or it was written before reviews were fetched. Null when it can.
+*/
+function trustGap(data, { first, day }) {
+	const gap = ciGap(data, first, day);
+	if (gap !== null) return gap;
+	return data.pulls.some(({ review }) => review === void 0) ? "the snapshot holds no reviews; fetch it again" : null;
+}
+/**
+* Whether a merge of `mergedAt` went through without a review of its diff: no approval before it is
+* of kind `diff`, and a person merged it only on an approval. A person who merges without any
+* approval has looked at something nobody recorded; that is no trust, so it counts as a diff
+* review, and so does a merge by a deleted account.
+*/
+function withoutDiffReview({ mergedBy, approvals }, mergedAt) {
+	const before = approvals.filter(({ submittedAt }) => Date.parse(submittedAt) <= Date.parse(mergedAt));
+	if (before.some(({ kind }) => kind === "diff")) return false;
+	return mergedBy === "bot" || before.length > 0;
+}
+/** Whether `row`, merged as `pull`, is in the numerator on the day `day`. */
+function trusted$2(row, pull, day, byTarget) {
+	if (pull.review === void 0 || !withoutDiffReview(pull.review, pull.mergedAt)) return false;
+	const last = shifted(dayOf$2(row), TRUST_DAYS);
+	return !standingReverts(row.commit, day, byTarget).some((revert) => dayOf$2(revert) <= last);
+}
+const UNMEASURED$1 = {
+	trust_changes: null,
+	trust_sample: null,
+	trust_rate: null
+};
+/**
+* The trust columns of the window `days` from `data`. A change younger than `TRUST_DAYS` on the
+* window's last day can still be reverted in time, so it is in neither number; nor is a change
+* without a pull request in the snapshot (a direct push).
+*/
+function windowTrust({ rows, byTarget }, data, days, minSample) {
+	if (data === null || trustGap(data, days) !== null) return UNMEASURED$1;
+	const last = shifted(days.day, -14);
+	const sample = rows.flatMap((row) => {
+		if (row.kind !== "change" || dayOf$2(row) < days.first || dayOf$2(row) > last) return [];
+		const pull = pullOfChange(data.pulls, row);
+		return pull === null ? [] : [{
+			row,
+			pull
+		}];
+	});
+	const kept = sample.filter(({ row, pull }) => trusted$2(row, pull, days.day, byTarget)).length;
+	const enough = sample.length >= Math.max(1, minSample);
+	return {
+		trust_changes: kept,
+		trust_sample: sample.length,
+		trust_rate: enough ? halfUp(kept, sample.length, TRUST_DECIMALS.trust_rate) : null
+	};
+}
+/**
+* The trust line of a `metrics summary` text block: the quota with its fraction, `-` and why, or why
+* the window is not measured (`data` null: no snapshot was given).
+*/
+function windowTrustLine({ trust_changes: kept, trust_sample: sample, trust_rate: rate }, data, days, minSample) {
+	if (kept === null || sample === null) return `  not measured: trust quota (${(data === null ? null : trustGap(data, days)) ?? "needs a GitHub snapshot"})`;
+	const what = `${String(kept)} of ${String(sample)} pull requests at least ${String(TRUST_DAYS)} days old`;
+	if (rate === null) return `  trust quota - (${what}: ${sample === 0 ? "none in the window" : `below the minimum sample of ${String(minSample)} pull requests`})`;
+	return `  trust quota ${rate.toFixed(TRUST_DECIMALS.trust_rate)} (${what}, without a diff review or a revert within ${String(TRUST_DAYS)} days)`;
+}
+// packages/core/src/metrics-summary.ts
+/**
+* The CSV header of `aletha metrics summary`, a contract: columns are never renamed, reordered
+* or removed, only appended. An empty cell (JSON `null`) means "not measured", never zero.
+*/
+const SUMMARY_COLUMNS = [
+	"date",
+	"window_days",
+	"changes",
+	"reverted",
+	"reverts_unresolved",
+	"revert_rate",
+	"evidence_changes",
+	"evidence_share",
+	"media_evidence_changes",
+	"media_evidence_share",
+	"ci_runs",
+	"ci_flaky_runs",
+	"flake_rate",
+	"lead_time_n",
+	"lead_time_p50_hours",
+	"lead_time_p90_hours",
+	"ci_minutes",
+	"ci_minutes_per_change",
+	"tokens_per_change",
+	"token_changes",
+	"cost_per_change_usd",
+	"rounds_changes",
+	"break_changes",
+	"break_rate",
+	"red_rounds_per_change",
+	"baseline_violations",
+	"trust_changes",
+	"trust_sample",
+	"trust_rate",
+	"classes_enforced",
+	"enforce_days_p50"
+];
+/**
+* The JSON schemas of `aletha metrics summary --format json`: each schema number with the number
+* of leading `SUMMARY_COLUMNS` its rows hold, oldest first. Each appended column gets a new schema
+* number, so a strict reader that pins one (`--schema <n>`) keeps the shape it knows.
+*/
+const SUMMARY_SCHEMAS = [
+	{
+		schema: 1,
+		columns: 19
+	},
+	{
+		schema: 2,
+		columns: 21
+	},
+	{
+		schema: 3,
+		columns: 25
+	},
+	{
+		schema: 4,
+		columns: 26
+	},
+	{
+		schema: 5,
+		columns: 29
+	},
+	{
+		schema: 6,
+		columns: 31
+	}
+];
+/** The latest JSON schema: what `summaryJson` writes without `--schema`. */
+const SUMMARY_SCHEMA_LATEST = SUMMARY_SCHEMAS.at(-1)?.schema ?? 1;
+/** Option text of a whole number; `NO_LEADING_ZERO` also refuses `01`. */
+const DIGITS = /^\d+$/;
+const NO_LEADING_ZERO = /^[1-9]\d*$/;
+/** `value` as a number: itself, or its text when it matches `digits`; else NaN. */
+function optionNumber(value, digits = DIGITS) {
+	return typeof value === "number" ? value : digits.test(value) ? Number(value) : NaN;
+}
+/** The entry of `SUMMARY_SCHEMAS` that `--schema <value>` names (no leading zero), if any. */
+function schemaEntry(value) {
+	const number = optionNumber(value, NO_LEADING_ZERO);
+	return SUMMARY_SCHEMAS.find(({ schema }) => schema === number);
+}
+/**
+* The schema `--schema <value>` names; a `MetricsError` naming the supported ones for a value that
+* is no whole number or no schema of `SUMMARY_SCHEMAS`.
+*/
+function summarySchema(value) {
+	const entry = schemaEntry(value);
+	if (entry !== void 0) return entry.schema;
+	const supported = SUMMARY_SCHEMAS.map(({ schema }) => String(schema)).join(", ");
+	throw new MetricsError(`--schema ${String(value)}: supported ${supported}; omit --schema for the latest (${String(SUMMARY_SCHEMA_LATEST)})`);
+}
+/** Decimals of the columns printed with a fixed number of them; the others are whole numbers. */
+const SUMMARY_DECIMALS = {
+	revert_rate: 4,
+	evidence_share: 4,
+	media_evidence_share: 4,
+	flake_rate: 4,
+	lead_time_p50_hours: 1,
+	lead_time_p90_hours: 1,
+	ci_minutes: 1,
+	ci_minutes_per_change: 1,
+	cost_per_change_usd: 4,
+	...ROUNDS_DECIMALS,
+	...TRUST_DECIMALS,
+	...ENFORCE_DECIMALS
+};
+/** The largest `--window` and `--days`: ten years of days. */
+const SUMMARY_MAX_DAYS = 3660;
+const DAY_MS$1 = 864e5;
+const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+/** `date` (`YYYY-MM-DD`) moved by `days` whole days: the day arithmetic of every metrics window. */
+function addDays(date, days) {
+	return new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS$1).toISOString().slice(0, 10);
+}
+/** Whether `text` is a real calendar date `YYYY-MM-DD` from 1970-01-01 on. */
+function isSummaryDate(text) {
+	const match = DATE.exec(text);
+	if (match === null) return false;
+	const [, year, month, day] = match.map(Number);
+	const time = Date.UTC(year ?? 0, (month ?? 0) - 1, day ?? 0);
+	return year !== void 0 && year >= 1970 && new Date(time).toISOString().startsWith(text);
+}
+/** A whole number from 1 to `max` from `value`, else a `MetricsError` naming `option`. */
+function wholeNumber$2(option, value, max) {
+	const number = optionNumber(value);
+	if (Number.isSafeInteger(number) && number >= 1 && number <= max) return number;
+	throw new MetricsError(`${option} must be a whole number from 1 to ${String(max)}, got ${JSON.stringify(value)}`);
+}
+/** The checked spec of `input`; a `MetricsError` naming the option of the first invalid value. */
+function summarySpec(input) {
+	if (!isSummaryDate(input.until)) throw new MetricsError(`--until must be a real date YYYY-MM-DD from 1970-01-01 on, got ${JSON.stringify(input.until)}`);
+	return {
+		until: input.until,
+		window: wholeNumber$2("--window", input.window, SUMMARY_MAX_DAYS),
+		days: wholeNumber$2("--days", input.days, SUMMARY_MAX_DAYS),
+		minSample: wholeNumber$2("--min-sample", input.minSample, Number.MAX_SAFE_INTEGER)
+	};
+}
+/**
+* `numerator / denominator` rounded half up to four decimals, computed in whole numbers so no
+* binary fraction can tip it; null when `denominator` is below `minSample` (always for 0).
+*/
+function summaryRate(numerator, denominator, minSample) {
+	if (denominator < Math.max(1, minSample)) return null;
+	return halfUp(numerator, denominator, 4);
+}
+/** The git-measured columns of the window `[first, day]`. */
+function measuredRow(history, first, day, minSample) {
+	const inWindow = history.rows.filter((row) => first <= dayOf$2(row) && dayOf$2(row) <= day);
+	const changes = inWindow.filter(({ kind }) => kind === "change");
+	const count = (keep) => changes.filter(keep).length;
+	const reverted = count(({ commit }) => standingReverts(commit, day, history.byTarget).length > 0);
+	const evidence = count(({ evidence: state }) => state === "yes");
+	const media = count(({ mediaEvidence }) => mediaEvidence);
+	const rate = (n) => summaryRate(n, changes.length, minSample);
+	return {
+		changes: changes.length,
+		reverted,
+		reverts_unresolved: inWindow.filter(({ kind, reverts }) => kind === "revert" && reverts === null).length,
+		revert_rate: rate(reverted),
+		evidence_changes: evidence,
+		evidence_share: rate(evidence),
+		media_evidence_changes: media,
+		media_evidence_share: rate(media),
+		...windowTokens(changes.map(({ tokens }) => tokens ?? null), minSample),
+		...windowRounds(changes.map(({ rounds }) => rounds ?? null), minSample)
+	};
+}
+/** The columns git cannot fill: null until a GitHub snapshot fills them. */
+const UNMEASURED = {
+	ci_runs: null,
+	ci_flaky_runs: null,
+	flake_rate: null,
+	lead_time_n: null,
+	lead_time_p50_hours: null,
+	lead_time_p90_hours: null,
+	ci_minutes: null,
+	ci_minutes_per_change: null
+};
+/**
+* The flake-rate columns of the window `[first, day]` from `ci`; none (they stay null) when the
+* snapshot does not cover the whole window. `--min-sample` applies to `ci_runs`.
+*/
+function flakeColumns(ci, first, day, minSample) {
+	if (ci === null || ciGap(ci, first, day) !== null) return {};
+	const { runs, flaky } = ciCounts(ci.attempts, first, day);
+	return {
+		ci_runs: runs,
+		ci_flaky_runs: flaky,
+		flake_rate: summaryRate(flaky, runs, minSample)
+	};
+}
+/**
+* The lead-time columns of the window `[first, day]` from `ci`; none (they stay null) when the
+* snapshot does not cover the whole window. `lead_time_n` counts the window's changes with a lead
+* time; the nearest-rank p50 and p90 are empty when it is below `--min-sample` (always for 0).
+*/
+function leadTimeColumns(history, ci, window, minSample) {
+	if (ci === null || ciGap(ci, window.first, window.day) !== null) return {};
+	const hours = history.rows.filter((row) => window.first <= dayOf$2(row) && dayOf$2(row) <= window.day).flatMap(({ commit }) => history.leadTimes.get(commit)?.hours ?? []);
+	const enough = hours.length >= Math.max(1, minSample);
+	return {
+		lead_time_n: hours.length,
+		lead_time_p50_hours: enough ? nearestRank(hours, 50) : null,
+		lead_time_p90_hours: enough ? nearestRank(hours, 90) : null
+	};
+}
+/**
+* The CI-minutes columns of the window `[first, day]` from `ci`: the runner minutes of every job
+* that started in it, and those over its `changes`; none (they stay null) when `ciMinutesGap`
+* names a reason. `ci_minutes_per_change` is empty below `--min-sample` changes (always for 0).
+*/
+function minutesColumns(ci, window, changes, minSample) {
+	if (ci === null || ciMinutesGap(ci, window.first, window.day) !== null) return {};
+	const seconds = windowSeconds(ci.runs, window.first, window.day);
+	const enough = changes >= Math.max(1, minSample);
+	return {
+		ci_minutes: ciMinutes(seconds),
+		ci_minutes_per_change: enough ? ciMinutes(seconds, changes) : null
+	};
+}
+/**
+* The summary of `rows` (the per-change rows of a first-parent history, any order): one row per
+* day from `until − days + 1` to `until`, oldest first, each over the `window` UTC days ending
+* with it. Changes merged after a day never count for it. `ci` (from a GitHub snapshot) fills the
+* flake-rate, lead-time, CI-minutes and trust columns, `files` the
+* baseline and correction columns.
+*/
+function summaryRows(rows, spec, ci = null, { baselines = [], corrections } = {}) {
+	const history = {
+		rows,
+		byTarget: revertsByTarget(rows),
+		leadTimes: ci === null ? /* @__PURE__ */ new Map() : changesLeadTime(ci.pulls, rows)
+	};
+	return Array.from({ length: spec.days }, (_, i) => {
+		const date = addDays(spec.until, i - spec.days + 1);
+		const first = addDays(date, 1 - spec.window);
+		const measured = measuredRow(history, first, date, spec.minSample);
+		return {
+			date,
+			window_days: spec.window,
+			...measured,
+			...UNMEASURED,
+			...flakeColumns(ci, first, date, spec.minSample),
+			...leadTimeColumns(history, ci, {
+				first,
+				day: date
+			}, spec.minSample),
+			...minutesColumns(ci, {
+				first,
+				day: date
+			}, measured.changes, spec.minSample),
+			baseline_violations: baselineAtDay(baselines, date),
+			...windowTrust(history, ci, {
+				first,
+				day: date
+			}, spec.minSample),
+			...windowCorrections(corrections ?? null, first, date)
+		};
+	});
+}
+/** The CSV cell of `column` in `row`: empty for null, fixed decimals for rates. */
+function cell$2(row, column) {
+	const value = row[column];
+	if (value === null) return "";
+	if (typeof value === "string") return value;
+	const decimals = SUMMARY_DECIMALS[column];
+	return decimals === void 0 ? String(value) : value.toFixed(decimals);
+}
+/** `aletha metrics summary --format csv`: the header, then one line per row. */
+function summaryCsv(rows) {
+	return formatCsv([SUMMARY_COLUMNS, ...rows.map((row) => SUMMARY_COLUMNS.map((column) => cell$2(row, column)))]);
+}
+/**
+* `aletha metrics summary --format json`: `{schema, ref, min_sample, rows}`, two-space indent,
+* each row's keys the columns of `schema` (default the latest; checked by `summarySchema`) in CSV
+* column order.
+*/
+function summaryJson(ref, spec, rows, schema = SUMMARY_SCHEMA_LATEST) {
+	const columns = SUMMARY_COLUMNS.slice(0, schemaEntry(summarySchema(schema))?.columns);
+	const ordered = rows.map((row) => Object.fromEntries(columns.map((column) => [column, row[column]])));
+	const document = {
+		schema,
+		ref,
+		min_sample: spec.minSample,
+		rows: ordered
+	};
+	return `${JSON.stringify(document, null, 2)}\n`;
+}
+// packages/core/src/metrics-workflow.ts
+/** Where the workflow belongs in the repository. */
+const METRICS_WORKFLOW_PATH = ".github/workflows/aletha-metrics.yml";
+const CACHE$2 = "55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0";
+/** A job's condition: on the default branch, where a schedule always runs. */
+const ON_DEFAULT_BRANCH = "github.event_name == 'schedule' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch)";
+const HEADER = [
+	"# Generated by `aletha metrics workflow`; do not edit, render it again.",
+	"# Once a day: the metrics of the default branch as CSV and JSON, kept as this run's artifact.",
+	"# Nothing is committed and nothing can write: the job reads the repository, its pull requests and",
+	"# its workflow runs. Pull request code never runs here.",
+	"name: aletha-metrics",
+	"",
+	"on:",
+	"  schedule:",
+	"    - cron: \"37 5 * * *\"",
+	"  workflow_dispatch:",
+	"",
+	"permissions:",
+	"  contents: read",
+	"",
+	"# Never two runs at once: they would save the snapshot side by side.",
+	"concurrency:",
+	"  group: aletha-metrics",
+	"  cancel-in-progress: false",
+	"",
+	"jobs:",
+	"  metrics:",
+	"    name: aletha/metrics",
+	"    # A schedule only runs on the default branch; a run started by hand elsewhere is skipped.",
+	`    if: ${ON_DEFAULT_BRANCH}`,
+	"    runs-on: ubuntu-latest",
+	"    timeout-minutes: 15",
+	"    permissions:",
+	"      contents: read",
+	"      actions: read",
+	"      pull-requests: read",
+	"    steps:"
+];
+const SNAPSHOT = "${{ runner.temp }}/aletha-metrics/github.json";
+/** That file as a script names it. */
+const METRICS_SNAPSHOT_FILE = "\"$RUNNER_TEMP/aletha-metrics/github.json\"";
+const KEY = "aletha-metrics-${{ github.run_id }}-${{ github.run_attempt }}";
+/**
+* The step that brings back the newest snapshot a daily run saved, to `METRICS_SNAPSHOT_FILE`. The
+* factory's workflows restore the same one: a cache entry is found only under the path it was saved from.
+*/
+function restoreSnapshot(name) {
+	return [
+		`      - name: ${name}`,
+		`        uses: actions/cache/restore@${CACHE$2}`,
+		"        with:",
+		`          path: ${SNAPSHOT}`,
+		`          key: ${KEY}`,
+		"          restore-keys: aletha-metrics-"
+	];
+}
+/** A step named `name` with the bash script `lines` and what stands between them. */
+function script$1(name, between, lines) {
+	return [
+		`      - name: ${name}`,
+		...between,
+		"        shell: bash",
+		"        run: |",
+		...lines.map((line) => `          ${line}`)
+	];
+}
+/** The steps up to the fetch: the whole history, Node, the dependencies and the last snapshot. */
+function setupSteps(install) {
+	return [
+		...checkout$2("Check out the default branch with its history", ["          fetch-depth: 0", "          persist-credentials: false"]),
+		...NODE_STEP,
+		...install === void 0 ? [] : ["      - name: Install", `        run: ${yamlScalar(install)}`],
+		"      # 60 days, so each of the 30 daily rows has its whole 30-day window.",
+		...script$1("Dates", ["        id: dates"], ["echo \"today=$(date -u +%F)\" >> \"$GITHUB_OUTPUT\"", "echo \"since=$(date -u -d '60 days ago' +%F)\" >> \"$GITHUB_OUTPUT\""]),
+		"      # The snapshot of the last run: what it holds of finished workflow runs is not fetched again.",
+		...restoreSnapshot("Restore the previous snapshot")
+	];
+}
+/** The one step with the token, and the snapshot saved right after it. */
+function fetchSteps(cli) {
+	return [
+		"      # The only step with the token. GitHub's rate limit is a warning: the next run goes on from",
+		"      # the snapshot. Any other failure turns the run red.",
+		...script$1("Fetch the GitHub snapshot", [
+			"        id: fetch",
+			"        env:",
+			"          GITHUB_TOKEN: ${{ github.token }}",
+			"          SINCE: ${{ steps.dates.outputs.since }}"
+		], [
+			"snapshot=\"$RUNNER_TEMP/aletha-metrics/github.json\"",
+			`${cli} metrics fetch --since "$SINCE" --out "$snapshot" --allow-rate-limit`,
+			"if [ -f \"$snapshot\" ]; then echo \"snapshot=present\" >> \"$GITHUB_OUTPUT\"; fi"
+		]),
+		"      - name: Save the snapshot for the next run",
+		"        if: steps.fetch.outputs.snapshot == 'present'",
+		`        uses: actions/cache/save@${CACHE$2}`,
+		"        with:",
+		`          path: ${SNAPSHOT}`,
+		`          key: ${KEY}`
+	];
+}
+/** The offline half: the three files, the latest row on the run's page, and the artifact. */
+function computeSteps(cli) {
+	const summary = `${cli} metrics summary --ref HEAD --until "$until" --window 30`;
+	const github = "\"${github[@]}\"";
+	return [
+		"      # The rows end with the last day the snapshot holds completely: the day before its fetch.",
+		...script$1("Compute the metrics", [], [
+			"snapshot=\"$RUNNER_TEMP/aletha-metrics/github.json\"",
+			"out=\"$RUNNER_TEMP/aletha-metrics/out\"",
+			"mkdir -p \"$out\"",
+			"github=()",
+			"fetched=$(date -u +%F)",
+			"if [ -f \"$snapshot\" ]; then",
+			"  github=(--github \"$snapshot\")",
+			"  fetched=$(jq -r '.fetchedAt[:10]' \"$snapshot\")",
+			"else",
+			"  echo \"::warning::no GitHub snapshot: the columns that need one stay empty\"",
+			"fi",
+			"until=$(date -u -d \"$fetched 1 day ago\" +%F)",
+			`${summary} --days 30 ${github} --format csv > "$out/summary.csv"`,
+			`${summary} --days 30 ${github} --format json --schema ${String(SUMMARY_SCHEMA_LATEST)} > "$out/summary.json"`,
+			`${cli} metrics changes --ref HEAD ${github} --format csv > "$out/changes.csv"`,
+			`${summary} ${github} > "$out/latest.txt"`,
+			"{ echo '```text'; cat \"$out/latest.txt\"; echo '```'; } >> \"$GITHUB_STEP_SUMMARY\""
+		]),
+		"      # Not the snapshot: it stays in the cache.",
+		"      - name: Upload the metrics",
+		`        uses: ${UPLOAD}`,
+		"        with:",
+		"          name: aletha-metrics-${{ steps.dates.outputs.today }}",
+		"          path: |",
+		"            ${{ runner.temp }}/aletha-metrics/out/summary.csv",
+		"            ${{ runner.temp }}/aletha-metrics/out/summary.json",
+		"            ${{ runner.temp }}/aletha-metrics/out/changes.csv",
+		"          overwrite: true",
+		"          retention-days: 90",
+		"          if-no-files-found: error"
+	];
+}
+/**
+* The exact text of the workflow file (`METRICS_WORKFLOW_PATH`), `\n`-terminated; the same inputs
+* give the same bytes. Throws `GateWorkflowError` for the inputs `renderGateWorkflow` refuses: one
+* that is blank, holds a character outside printable ASCII or `${{`, and an `install` that leaves
+* lifecycle scripts on.
+*/
+function renderMetricsWorkflow({ cli, install }) {
+	const issues = [...problems("cli", cli), ...install === void 0 ? [] : installProblems(install, "the job that holds a token of the repository runs it")];
+	if (issues.length > 0) throw new GateWorkflowError(issues);
+	const steps = [
+		...setupSteps(install),
+		...fetchSteps(cli),
+		...computeSteps(cli)
+	];
+	return `${[...HEADER, ...steps].join("\n")}\n`;
+}
+// packages/core/src/factory-workflow.ts
+const FACTORY_WORKFLOWS = {
+	merge: { path: ".github/workflows/aletha-factory-merge.yml" },
+	watch: { path: ".github/workflows/aletha-factory-watch.yml" },
+	revert: { path: ".github/workflows/aletha-factory-revert.yml" }
+};
+const RESULTS$1 = "aletha-smoke.json";
+const ARTIFACT = "aletha-smoke";
+const CONTENTS_READ = {
+	name: "contents",
+	access: "read",
+	why: "the checkout of the default branch"
+};
+const CONTENTS = {
+	name: "contents",
+	access: "write",
+	why: "the audit log, and to merge"
+};
+const PULLS = {
+	name: "pull-requests",
+	access: "write",
+	why: "to merge"
+};
+const CHECKS$1 = {
+	name: "checks",
+	access: "read",
+	why: "the checks at the head"
+};
+const STATUSES = {
+	name: "statuses",
+	access: "read",
+	why: "the commit statuses at the head"
+};
+const NOTICE = {
+	name: "issues",
+	access: "write",
+	why: "to read the watch's issue, and to tell a person what a run left open"
+};
+const ACTIONS$1 = {
+	name: "actions",
+	access: "write",
+	why: "to start the post-merge run, whatever the merge's message says"
+};
+const permissionLines = (permissions) => ["    permissions:", ...permissions.flatMap(({ name, access, why }) => [`      # ${why}`, `      ${name}: ${access}`])];
+/**
+* The permissions of a job that acts: its own token's, or, with an App, only the checkout's, since the
+* App's token does the rest.
+*/
+function access({ app }, needs) {
+	if (app === null) return {
+		job: permissionLines(needs),
+		token: []
+	};
+	return {
+		job: permissionLines([CONTENTS_READ]),
+		token: appTokenStep(app, needs)
+	};
+}
+const step$3 = (name, command, env = []) => [
+	`      - name: ${name}`,
+	...env.length === 0 ? [] : ["        env:", ...env.map((line) => `          ${line}`)],
+	`        run: ${yamlScalar(command)}`
+];
+const tokenEnv = ({ app }) => [`GITHUB_TOKEN: ${app === null ? "${{ github.token }}" : APP_TOKEN}`];
+/** The option that tells the CLI its token starts no workflow. */
+const tokenFlag = ({ app }) => app === null ? " --workflow-token" : "";
+/** The default branch with its history, Node and the CLI's dependencies. */
+const setup = ({ install }) => [
+	...checkout$2("Check out the default branch with its history", [
+		"          ref: ${{ github.event.repository.default_branch }}",
+		"          fetch-depth: 0",
+		"          persist-credentials: false"
+	]),
+	...NODE_STEP,
+	...install === void 0 ? [] : step$3("Install", install)
+];
+const head = (name, about, on) => [
+	`# Generated by \`aletha factory workflow ${name}\`; do not edit, render it again.`,
+	...about.map((line) => `# ${line}`),
+	`name: aletha-factory-${name}`,
+	"",
+	"on:",
+	...on,
+	"  workflow_dispatch:",
+	"",
+	"permissions:",
+	"  contents: read",
+	""
+];
+/**
+* The merge and the watch never act side by side, or one merges what the other just switched off. Waiting
+* runs queue: with GitHub's default a merge run would push a waiting watch out.
+*/
+const ONE_AT_A_TIME = [
+	"# A merge and a watch run never at once, none is cancelled, and no waiting one is dropped.",
+	"concurrency:",
+	"  group: aletha-factory",
+	"  cancel-in-progress: false",
+	"  queue: max",
+	""
+];
+function mergeWorkflow(render) {
+	const { job, token } = access(render, [
+		CONTENTS,
+		PULLS,
+		CHECKS$1,
+		STATUSES,
+		NOTICE,
+		ACTIONS$1
+	]);
+	const command = `${render.cli} factory merge --github ${METRICS_SNAPSHOT_FILE}`;
+	return [
+		...head("merge", ["Merges the pull requests that may merge without a person, at the head that was judged. No", "pull request is checked out: it is read through the API."], [
+			"  # When the gate has judged a head.",
+			"  workflow_run:",
+			"    workflows: [aletha]",
+			"    types: [completed]",
+			"  # A sweep, for what no gate run announces: a closed review thread, a new level.",
+			"  schedule:",
+			"    - cron: \"17 * * * *\""
+		]),
+		...ONE_AT_A_TIME,
+		"jobs:",
+		"  merge:",
+		"    name: aletha/factory-merge",
+		`    if: ${ON_DEFAULT_BRANCH}`,
+		"    runs-on: ubuntu-latest",
+		"    timeout-minutes: 15",
+		...job,
+		"    steps:",
+		...setup(render),
+		"      # Without a snapshot of the last two days the level is unknown and nothing merges.",
+		...restoreSnapshot("Restore the metrics snapshot"),
+		...token,
+		...step$3("Merge what may merge", command, tokenEnv(render))
+	];
+}
+function watchWorkflow(render) {
+	const issues = {
+		name: "issues",
+		access: "write",
+		why: "the issue that says why"
+	};
+	const { job, token } = access(render, [
+		{
+			...CONTENTS,
+			why: "the audit log, and to disarm"
+		},
+		{
+			...PULLS,
+			why: "to disarm"
+		},
+		issues
+	]);
+	return [
+		...head("watch", ["Switches auto-merge off when the maturity level falls or the demotion rule holds, and says why", "in one issue. It never switches anything on."], [
+			"  # After the daily metrics and after every post-merge run, which may have reverted something.",
+			"  workflow_run:",
+			"    workflows: [aletha-metrics, aletha-factory-revert]",
+			"    types: [completed]",
+			"  schedule:",
+			"    - cron: \"47 6 * * *\""
+		]),
+		...ONE_AT_A_TIME,
+		"jobs:",
+		"  watch:",
+		"    name: aletha/factory-watch",
+		"    # A post-merge run on another branch is skipped as a whole: nothing to watch then.",
+		`    if: (${ON_DEFAULT_BRANCH}) && github.event.workflow_run.conclusion != 'skipped'`,
+		"    runs-on: ubuntu-latest",
+		"    timeout-minutes: 15",
+		...job,
+		"    steps:",
+		...setup(render),
+		...restoreSnapshot("Restore the metrics snapshot"),
+		...token,
+		...step$3("Watch the level", `${render.cli} factory watch --github ${METRICS_SNAPSHOT_FILE}`, tokenEnv(render))
+	];
+}
+/** The job that runs the app: a read-only token no step is handed, no secret, 6 minutes. */
+function checkJob({ cli, install, appInstall }) {
+	const command = appInstall ?? install;
+	return [
+		"  # Runs the merged code, so it holds no secret and its token cannot write.",
+		"  check:",
+		"    name: aletha/post-merge",
+		`    if: ${ON_DEFAULT_BRANCH}`,
+		"    runs-on: ubuntu-latest",
+		"    # Leaves 4 of the 10 minutes a revert may take. Cut off, a run is not measured, never red.",
+		"    timeout-minutes: 6",
+		...permissionLines([CONTENTS_READ]),
+		"    steps:",
+		...checkout$2("Check out the merged commit with its history", [
+			"          ref: ${{ github.sha }}",
+			"          fetch-depth: 0",
+			"          persist-credentials: false"
+		]),
+		...NODE_STEP,
+		...command === void 0 ? [] : step$3("Install what the app needs", command),
+		...step$3("Run the tests and the verified features", `${cli} factory smoke --results "$RUNNER_TEMP/${RESULTS$1}"`),
+		"      # Also when it is red: that is when the other job needs it.",
+		"      - name: Hand the results to the job that acts",
+		"        if: ${{ !cancelled() }}",
+		`        uses: ${UPLOAD}`,
+		"        with:",
+		`          name: ${ARTIFACT}`,
+		`          path: \${{ runner.temp }}/${RESULTS$1}`,
+		"          overwrite: true",
+		"          retention-days: 7",
+		""
+	];
+}
+function actJob(render) {
+	const { job, token } = access(render, [
+		{
+			...CONTENTS,
+			why: "the audit log, the revert's branch, and to merge it"
+		},
+		{
+			...PULLS,
+			why: "to open the revert, merge it and tell the author"
+		},
+		CHECKS$1,
+		{
+			...STATUSES,
+			access: "write",
+			why: "the commit's result, which the next run reads"
+		},
+		{
+			name: "issues",
+			access: "write",
+			why: "the issue when a person has to act"
+		}
+	]);
+	const file = `"$RUNNER_TEMP/${ARTIFACT}/${RESULTS$1}"`;
+	const command = `${render.cli} factory revert --commit "$GITHUB_SHA" --results ${file}`;
+	return [
+		"  # Can write, so it runs the default branch's CLI only and reads the results as untrusted data.",
+		"  act:",
+		"    name: aletha/factory-revert",
+		"    needs: check",
+		"    if: ${{ !cancelled() && needs.check.result != 'skipped' }}",
+		"    runs-on: ubuntu-latest",
+		"    timeout-minutes: 15",
+		"    # Every commit's result counts, so waiting runs queue and none replaces another.",
+		"    concurrency:",
+		"      group: aletha-factory-revert",
+		"      cancel-in-progress: false",
+		"      queue: max",
+		...job,
+		"    steps:",
+		...setup(render),
+		"      # No file is an answer too: the commit was not measured.",
+		"      - name: Take the results",
+		"        continue-on-error: true",
+		`        uses: ${DOWNLOAD}`,
+		"        with:",
+		`          name: ${ARTIFACT}`,
+		`          path: \${{ runner.temp }}/${ARTIFACT}`,
+		...token,
+		...step$3("Revert what broke the main line", `${command}${tokenFlag(render)}`, tokenEnv(render))
+	];
+}
+function revertWorkflow(render) {
+	return [
+		...head("revert", [
+			"After every merge: the tests and the verified features on the main line, then, when they are",
+			"red twice, the revert of the change that broke them. Two jobs: the one that runs the code",
+			"cannot write, the one that can write never runs it."
+		], [
+			"  # On another branch the jobs are skipped. A merge made with GITHUB_TOKEN starts no push",
+			"  # run: the merge run starts this one by hand.",
+			"  push:"
+		]),
+		"jobs:",
+		...checkJob(render),
+		...actJob(render)
+	];
+}
+const ROWS$1 = {
+	merge: mergeWorkflow,
+	watch: watchWorkflow,
+	revert: revertWorkflow
+};
+const isFactoryWorkflow = (name) => Object.hasOwn(FACTORY_WORKFLOWS, name);
+/**
+* The exact text of the workflow file of `name`, `\n`-terminated; the same inputs give the same
+* bytes. Throws `GateWorkflowError` for a command that is blank, holds a character outside
+* printable ASCII or `${{`, an `install` that leaves lifecycle scripts on, an `appInstall` for
+* another workflow than `revert`, and an App named by half or by no valid name.
+*/
+function renderFactoryWorkflow(name, { cli, install, appInstall, appIdVar, appKeySecret }) {
+	const app = appCredentials(appIdVar, appKeySecret);
+	const issues = [
+		...problems("cli", cli),
+		...install === void 0 ? [] : installProblems(install, "the job that holds a write token runs it"),
+		...appInstall === void 0 ? [] : problems("app-install", appInstall),
+		...appInstall === void 0 || name === "revert" ? [] : ["app-install: only the workflow revert runs the app"],
+		...app !== null && "issues" in app ? app.issues : []
+	];
+	if (issues.length > 0 || app !== null && "issues" in app) throw new GateWorkflowError(issues);
+	return `${ROWS$1[name]({
+		cli,
+		install,
+		appInstall,
+		app
+	}).join("\n")}\n`;
+}
+// packages/core/src/never-auto-merge.ts
+const NEVER_AUTO_MERGE = {
+	"CI configuration": {
+		globs: [
+			"**/.github/**",
+			"**/.gitlab/**",
+			"**/.gitlab-ci*",
+			"**/.gitea/**",
+			"**/.forgejo/**",
+			"**/.circleci/**",
+			"**/.buildkite/**",
+			"**/.teamcity/**",
+			"**/.woodpecker/**",
+			"**/.woodpecker.*",
+			"**/.travis.y*ml",
+			"**/.drone.*",
+			"**/appveyor.y*ml",
+			"**/azure-pipelines*",
+			"**/azure-pipelines*/**",
+			"**/.azure-pipelines*",
+			"**/.azure-pipelines*/**",
+			"**/.azuredevops/**",
+			"**/bitbucket-pipelines*",
+			"**/cloudbuild*",
+			"**/Jenkinsfile*",
+			"**/ci/**",
+			"**/action.y*ml"
+		],
+		words: null
+	},
+	infrastructure: {
+		globs: [
+			"**/compose*.y*ml",
+			"**/*.tf",
+			"**/*.tf.json",
+			"**/*.tfvars",
+			"**/*.hcl",
+			"**/*.bicep",
+			"**/Chart.y*ml",
+			"**/kustomization.y*ml",
+			"**/cdk.json",
+			"**/serverless.*"
+		],
+		words: /^(?:infra|infrastructure|terraform|docker|dockerfile|dockerignore|containerfile|helm|helmfile|k8s|kubernetes|ansible|cloudformation|pulumi|nginx|caddyfile)$/
+	},
+	migrations: {
+		globs: [
+			"**/V*__*.sql",
+			"**/schema.prisma",
+			"**/schema.rb",
+			"**/structure.sql"
+		],
+		words: /^(?:migrat(?:e|es|ed|ing|ion|ions|or|ors)|alembic|flyway|liquibase)$/
+	},
+	auth: {
+		globs: [],
+		words: /^(?:auth(?!or(?!i[sz]))|oauth|oidc|jwt|saml|passw(?:or)?d)|auth$|^(?:sso|iam|rbac|acl|sessions?|permissions?|logins?|logout|signin|signup|credentials?)$/
+	},
+	deploy: {
+		globs: [
+			"**/Procfile*",
+			"**/fly*.toml",
+			"**/vercel.json",
+			"**/netlify.toml",
+			"**/render.y*ml",
+			"**/railway.*",
+			"**/wrangler.*",
+			"**/app.y*ml",
+			"**/ecosystem.config.*"
+		],
+		words: /^(?:deploy|deploys|deployer|deployments?)$/
+	},
+	payments: {
+		globs: [],
+		words: /^(?:payments?|payouts?|billing)$/
+	},
+	secrets: {
+		globs: ["**/.env", "**/.env.*"],
+		words: /^(?:secrets?|crypto|cryptography|keystore|(?:en|de)crypt(?:ion|or|er)?)$/
+	},
+	rules: {
+		globs: [
+			"**/.aletha/policy.json",
+			"**/.aletha/automations.json",
+			"**/.aletha/gate.json",
+			"**/CODEOWNERS"
+		],
+		words: null
+	}
+};
+/** The words of one file or folder name: camelCase split and unsplit, and each two neighbours joined. */
+function wordsOfName(name) {
+	const plain = name.toLowerCase().split(/[^a-z0-9]+/);
+	const split = name.replaceAll(/([a-z0-9])([A-Z])/g, "$1 $2").replaceAll(/([A-Z])([A-Z][a-z])/g, "$1 $2").toLowerCase().split(/[^a-z0-9]+/);
+	return [
+		...plain,
+		...split,
+		...split.map((word, index) => `${word}${split[index + 1] ?? ""}`)
+	];
+}
+/**
+* The words of `path` in lower case: `src/requireAuth.ts` has `require` and `auth`, `SignInForm.tsx`
+* `signin`, `K8S` itself. A number at a word's end is dropped (`oauth2`).
+*/
+const wordsOf = (path) => path.normalize("NFKC").split("/").flatMap(wordsOfName).map((word) => word.replace(/\d+$/, ""));
+const KINDS$2 = Object.keys(NEVER_AUTO_MERGE);
+function isKind(file, kind) {
+	const { globs, words } = NEVER_AUTO_MERGE[kind];
+	if (protectedFiles([file], globs).length > 0) return true;
+	return words !== null && wordsOf(file).some((word) => words.test(word));
+}
+/** The `files` that never merge by themselves, each once per kind it belongs to. */
+function neverAutomatic(files) {
+	return KINDS$2.flatMap((kind) => files.filter((file) => isKind(file, kind)).map((file) => ({
+		file,
+		kind
+	})));
+}
+// packages/core/src/revert-notice.ts
+const MAIN_RED_LABEL = "main-red";
+const MAIN_RED_MARKER = "<!-- aletha:main-red -->";
+const TITLE_MAX$1 = 150;
+/** How the branches of the factory's reverts begin: `factory merge` leaves them alone. */
+const REVERT_BRANCHES = "aletha/revert-";
+/** The branch of the revert of `commit`; one per commit, never pushed over. */
+const revertBranch = (commit) => `${REVERT_BRANCHES}${commit.slice(0, 7)}`;
+/** What GitHub reads in a commit message as "start no workflow". */
+const SKIP$1 = /\[(skip ci|ci skip|no ci|skip actions|actions skip)\]/gi;
+/** `Revert "<subject>"`, on one line, and without the words that would keep its checks from running. */
+function revertTitle(subject) {
+	const line = printable$1(subject).replaceAll(SKIP$1, "($1)");
+	return `Revert "${line.length <= TITLE_MAX$1 ? line : `${line.slice(0, 149)}…`}"`;
+}
+/** The body line K-2 finds the reverted commit by (`revertTarget`). */
+const revertsLine = (commit) => `This reverts commit ${commit}.`;
+/** Steps listed; the rest is counted. */
+const LISTED = 20;
+const steps = (failed) => [...failed.slice(0, LISTED).map((id) => `- \`${id}\``), ...failed.length > LISTED ? [`- and ${String(failed.length - LISTED)} more`] : []];
+const failedList = ({ failed, logUrl }) => [...failed.length === 0 ? [] : [
+	"Failed twice:",
+	"",
+	...steps(failed),
+	""
+], ...logUrl === null ? [] : [`Log: ${logUrl}`, ""]];
+/** The body of the revert's pull request. `workflowToken`: its checks wait for a person. */
+function revertPullBody(change, red, workflowToken) {
+	return [
+		revertsLine(change.commit),
+		"",
+		`Reverts #${String(change.pr)}, the first change after the last green one. The main line is red at ${red.commit}.`,
+		"",
+		...failedList(red),
+		...workflowToken ? [
+			"This pull request was opened with `GITHUB_TOKEN`, so GitHub holds its checks back: a person has",
+			"to press **Approve workflows to run**, and to merge it.",
+			""
+		] : [],
+		"Opened by `aletha factory revert`.",
+		""
+	].join("\n");
+}
+function whatToDo({ pull, branch }) {
+	if (pull !== null) {
+		const from = branch === null ? "" : ` from \`${branch}\``;
+		return `What to do: look at the revert #${String(pull)}${from}; approve its workflows if they wait, then merge or close it.`;
+	}
+	if (branch !== null) return `What to do: the revert is on the branch \`${branch}\`; open and merge its pull request, or delete it.`;
+	return "What to do: fix it forward, or revert the change that caused it with a pull request.";
+}
+/** The one issue for a person: what is wrong with the main line and what to do, one entry per event. */
+function mainRedNotice(found) {
+	const { red, reasons, candidates } = found;
+	const entry = [
+		`The main line needs a person at ${red.commit}:`,
+		"",
+		...reasons.map((reason) => `- ${reason}`),
+		"",
+		...failedList(red),
+		...candidates.length === 0 ? [] : [
+			"Changes to look at, oldest first:",
+			"",
+			...candidates.map(({ commit, pr }) => `- ${pr === null ? "" : `#${String(pr)} `}${commit}`),
+			""
+		],
+		whatToDo(found)
+	].join("\n");
+	const frame = {
+		marker: MAIN_RED_MARKER,
+		intro: "What `aletha factory revert` left for a person, oldest first.",
+		end: "Close this issue when the main line is green again and every revert named here is settled."
+	};
+	return {
+		title: "The main line needs a person",
+		body: (open) => withEntry(frame, entry, open)
+	};
+}
+const isMainRedNotice = (body) => body.startsWith(MAIN_RED_MARKER);
+/** The comment that hands the change back to its author; its first line is its key. */
+function handBackComment(change, red, back) {
+	const { pull, author, issues } = back;
+	const who = author === null ? "" : `@${author} `;
+	const tickets = issues.map((issue) => `#${String(issue)}`).join(", ");
+	return [
+		`<!-- aletha:reverted ${change.commit} -->`,
+		`${who}this change was reverted by #${String(pull)}: the main line was red after its merge.`,
+		"",
+		...failedList(red),
+		"Before it lands again: reproduce the failure, fix it, and add a proof that fails without the fix.",
+		...issues.length === 0 ? [] : [`The work is open again: ${tickets}.`],
+		""
+	].join("\n");
+}
+// packages/core/src/merge-decision.ts
+const reason$1 = (code, text) => ({
+	code,
+	text: printable$1(text)
+});
+/** `autoMerge.override` when it holds on the day `on`: it counts as level 3 and does not expire. */
+function mergeOverride({ autoMerge }, on) {
+	const { override } = autoMerge;
+	return override !== void 0 && override.grantedAt <= on ? override : null;
+}
+/**
+* Whether the level lets anything merge by itself on the day `on`: the one answer the merge
+* decision and the watch (K-4) both act on. A demotion refuses whatever an override says.
+*/
+function levelAllowsMerge(policy, level, on) {
+	const no = (code, text) => ({
+		...reason$1(code, text),
+		allowed: false
+	});
+	if ("unread" in level) return no("level", `the level was not evaluated: ${level.unread}`);
+	if (level.demoted) return no("demoted", "the demotion rule holds");
+	const override = mergeOverride(policy, on);
+	if (override !== null) return {
+		allowed: true,
+		why: printable$1(`autoMerge.override by ${override.grantedBy} on ${override.grantedAt}`)
+	};
+	if (level.level !== null && level.level >= 3) return {
+		allowed: true,
+		why: printable$1(`level ${String(level.level)}: ${level.why}`)
+	};
+	const force = level.level === null ? "no level" : `level ${String(level.level)}`;
+	return no("level", `${`level ${String(3)} is not in force`}, ${force} is: ${level.why}`);
+}
+function switchedOff(issue) {
+	if (issue === null) return [];
+	return [issue === "unread" ? reason$1("switched-off", "whether the watch switched it off was not read") : reason$1("switched-off", `switched off until a person closes #${String(issue)}`)];
+}
+function switchReasons({ policy, automations, demotionIssue }) {
+	const { state } = automation(automations, "merge");
+	return [
+		...state === "on" ? [] : [reason$1("automation", `the automation merge is ${state}`)],
+		...policy.autoMerge.enabled ? [] : [reason$1("auto-merge-off", "autoMerge.enabled is false in the policy")],
+		...switchedOff(demotionIssue)
+	];
+}
+function pullReasons({ pull, defaultBranch }) {
+	const found = [];
+	if (pull.state !== "OPEN") found.push(reason$1("state", `it is ${pull.state.toLowerCase()}`));
+	if (pull.draft) found.push(reason$1("state", "it is a draft"));
+	if (pull.crossRepository) found.push(reason$1("state", "its head is in another repository"));
+	if (pull.base !== defaultBranch) found.push(reason$1("base", `its base is not the default branch ${defaultBranch}`));
+	if (pull.headRef.startsWith("aletha/revert-")) found.push(reason$1("factory-revert", "only `factory revert`, which decides again before it merges, or a person merges it"));
+	return found;
+}
+/** `<first> and <n> more`. */
+function firstOf(files) {
+	const [first = "", ...more] = files;
+	return more.length === 0 ? first : `${first} and ${String(more.length)} more`;
+}
+function fileReasons({ policy, files }) {
+	if (files === null) return [reason$1("files-unread", "GitHub did not list every changed file")];
+	const found = [];
+	const named = humanMergeFiles(files, policy);
+	const outside = named.filter(({ pattern }) => pattern === OUTSIDE_AGENT_PATHS);
+	const guarded = named.filter(({ pattern }) => pattern !== OUTSIDE_AGENT_PATHS);
+	if (policy.agentPaths === void 0) found.push(reason$1("outside-agent-paths", "the policy has no agentPaths, so it allows nothing"));
+	else if (outside.length > 0) {
+		const list = firstOf(outside.map(({ file }) => file));
+		found.push(reason$1("outside-agent-paths", `outside agentPaths: ${list}`));
+	}
+	if (guarded.length > 0) {
+		const list = firstOf(guarded.map(({ file }) => file));
+		found.push(reason$1("protected-path", `protected by the policy: ${list}`));
+	}
+	return [...found, ...neverReasons(files)];
+}
+function neverReasons(files) {
+	const hits = neverAutomatic(files);
+	return [...new Set(hits.map(({ kind }) => kind))].map((kind) => {
+		const list = firstOf(hits.filter((hit) => hit.kind === kind).map(({ file }) => file));
+		return reason$1("never-automatic", `never automatic (${kind}): ${list}`);
+	});
+}
+/** What is wrong with `needed` at `head`; null when every report of it there is a success. */
+function checkProblem$1(needed, checks, head) {
+	const reports = checks.filter(({ name, app }) => name === needed.name && (needed.app === null || app === needed.app));
+	const here = reports.filter((check) => check.head === head);
+	if (here.length === 0) return reports.length > 0 ? "judged another commit" : "is missing";
+	if (here.some(({ state }) => state === "not green")) return "is not a success";
+	return here.some(({ state }) => state === "running") ? "is still running" : null;
+}
+function neededChecks(required) {
+	const own = GATE_GROUPS.map((group) => ({
+		name: gateGroupName(group),
+		app: null
+	}));
+	const ruled = (required?.checks ?? []).map(({ context, integrationId }) => ({
+		name: context,
+		app: integrationId
+	}));
+	const all = [...own, ...ruled].map((check) => [JSON.stringify(check), check]);
+	return [...new Map(all).values()];
+}
+function checkReasons({ pull, required, defaultBranch }) {
+	const found = [];
+	if (required?.branch !== defaultBranch || required.unread.length > 0) found.push(reason$1("checks-unread", "which checks the default branch requires was not read"));
+	if (pull.unread.includes("checks")) found.push(reason$1("checks-unread", "GitHub did not list every check of the head"));
+	const names = /* @__PURE__ */ new Set();
+	for (const needed of neededChecks(required)) {
+		const problem = checkProblem$1(needed, pull.checks, pull.head);
+		if (problem === null || names.has(needed.name)) continue;
+		names.add(needed.name);
+		found.push(reason$1("check", `the check ${needed.name} ${problem}`));
+	}
+	return found;
+}
+function reviewReasons({ pull }) {
+	const found = [];
+	if (pull.changesRequested > 0) found.push(reason$1("changes-requested", "a reviewer requests changes"));
+	if (pull.openThreads > 0) found.push(reason$1("open-thread", `${String(pull.openThreads)} review thread(s) are open`));
+	if (pull.unread.some((list) => list !== "checks")) found.push(reason$1("reviews-unread", "GitHub did not list every review"));
+	return found;
+}
+/**
+* Whether the pull request of `input` merges at its head without a person. It does only with no
+* reason against it: see the table in docs/architecture/factory.md, "The merge decision".
+*/
+function mergeDecision(input) {
+	const level = levelAllowsMerge(input.policy, input.level, input.on);
+	const against = [
+		...switchReasons(input),
+		...level.allowed ? [] : [{
+			code: level.code,
+			text: level.text
+		}],
+		...pullReasons(input),
+		...fileReasons(input),
+		...checkReasons(input),
+		...reviewReasons(input)
+	];
+	if (against.length > 0 || !level.allowed) return {
+		merge: false,
+		reasons: against
+	};
+	return {
+		merge: true,
+		reasons: [{
+			code: "level",
+			text: level.why
+		}]
+	};
+}
+// packages/core/src/pull-state.ts
+/** `$number`'s pull request and the default branch's tip; every list is one page of 100. */
+const PULL_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) {
+    defaultBranchRef { name target { oid } }
+    pullRequest(number: $number) {
+      number title state isDraft isCrossRepository headRefName headRefOid baseRefName
+      changedFiles mergeStateStatus
+      author { login }
+      mergeCommit { oid }
+      closingIssuesReferences(first: 10) { nodes { number } }
+      latestOpinionatedReviews(first: 100) { pageInfo { hasNextPage } nodes { state } }
+      reviewThreads(first: 100) { pageInfo { hasNextPage } nodes { isResolved } }
+      commits(last: 1) { nodes { commit { oid statusCheckRollup { contexts(first: 100) {
+        pageInfo { hasNextPage }
+        nodes {
+          __typename
+          ... on CheckRun {
+            name status conclusion isRequired(pullRequestNumber: $number)
+            checkSuite { app { databaseId } }
+          }
+          ... on StatusContext { context state isRequired(pullRequestNumber: $number) }
+        }
+      } } } } }
+    }
+  }
+}`;
+/** The open pull requests, 100 a page; `$cursor` is the page before's `next`. */
+const LISTED_PULLS_QUERY = `query($owner: String!, $name: String!, $cursor: String) {
+  repository(owner: $owner, name: $name) {
+    pullRequests(states: OPEN, orderBy: {field: CREATED_AT, direction: ASC}, first: 100, after: $cursor) {
+      pageInfo { hasNextPage endCursor }
+      nodes { id number headRefOid baseRefName autoMergeRequest { enabledAt } }
+    }
+  }
+}`;
+const DISARM_MUTATION = `mutation($id: ID!) {
+  disablePullRequestAutoMerge(input: {pullRequestId: $id}) { pullRequest { number } }
+}`;
+/** GitHub's word on whether the pull request can merge now (`MergeStateStatus`). */
+const MERGE_STATES = [
+	"BEHIND",
+	"BLOCKED",
+	"CLEAN",
+	"DIRTY",
+	"DRAFT",
+	"HAS_HOOKS",
+	"UNKNOWN",
+	"UNSTABLE"
+];
+const pageInfo = object({ hasNextPage: boolean() });
+const listOf$1 = (node) => object({
+	pageInfo,
+	nodes: array(node)
+});
+const armedSchema = object({ enabledAt: string() }).nullable();
+const commitSchema = object({
+	oid: commitSha,
+	statusCheckRollup: object({ contexts: listOf$1(discriminatedUnion("__typename", [object({
+		__typename: literal$1("CheckRun"),
+		name: string(),
+		status: string(),
+		conclusion: string().nullable(),
+		isRequired: boolean(),
+		checkSuite: object({ app: object({ databaseId: number().nullable() }).nullable() })
+	}), object({
+		__typename: literal$1("StatusContext"),
+		context: string(),
+		state: string(),
+		isRequired: boolean()
+	})])) }).nullable()
+});
+const pullSchema$3 = object({
+	number: int().positive(),
+	title: string(),
+	state: _enum([
+		"OPEN",
+		"CLOSED",
+		"MERGED"
+	]),
+	isDraft: boolean(),
+	isCrossRepository: boolean(),
+	headRefName: string(),
+	headRefOid: commitSha,
+	baseRefName: string(),
+	changedFiles: int().nonnegative(),
+	mergeStateStatus: _enum(MERGE_STATES),
+	author: object({ login: string() }).nullable(),
+	mergeCommit: object({ oid: commitSha }).nullable(),
+	closingIssuesReferences: object({ nodes: array(object({ number: int() })) }),
+	latestOpinionatedReviews: listOf$1(object({ state: string() })),
+	reviewThreads: listOf$1(object({ isResolved: boolean() })),
+	commits: object({ nodes: array(object({ commit: commitSchema })) })
+});
+const answerSchema = object({ data: object({ repository: object({
+	defaultBranchRef: object({
+		name: string().min(1),
+		target: object({ oid: commitSha })
+	}),
+	pullRequest: pullSchema$3
+}) }) });
+const openSchema = object({ data: object({ repository: object({ pullRequests: object({
+	pageInfo: object({
+		hasNextPage: boolean(),
+		endCursor: string().nullable()
+	}),
+	nodes: array(object({
+		id: string().min(1),
+		number: int().positive(),
+		headRefOid: commitSha,
+		baseRefName: string(),
+		autoMergeRequest: armedSchema
+	}))
+}) }) }) });
+const compareSchema = object({ files: array(object({
+	filename: string(),
+	previous_filename: string().optional()
+})) });
+function answered$2(schema, json) {
+	const result = schema.safeParse(json);
+	if (result.success) return result.data;
+	throw new GithubResponseError(issueLines$4(result.error.issues));
+}
+const ended = (green, running) => running ? "running" : green ? "green" : "not green";
+function checkOf$1(node, head) {
+	const required = node.isRequired;
+	if (node.__typename === "StatusContext") {
+		const running = node.state === "PENDING" || node.state === "EXPECTED";
+		const state = ended(node.state === "SUCCESS", running);
+		return {
+			name: node.context,
+			app: null,
+			state,
+			required,
+			head
+		};
+	}
+	const state = ended(node.conclusion === "SUCCESS", node.status !== "COMPLETED");
+	const app = node.checkSuite.app?.databaseId ?? null;
+	return {
+		name: node.name,
+		app,
+		state,
+		required,
+		head
+	};
+}
+function unreadLists(pull) {
+	return [
+		...(pull.commits.nodes[0]?.commit.statusCheckRollup?.contexts)?.pageInfo.hasNextPage === true ? ["checks"] : [],
+		...pull.latestOpinionatedReviews.pageInfo.hasNextPage ? ["reviews"] : [],
+		...pull.reviewThreads.pageInfo.hasNextPage ? ["review threads"] : []
+	];
+}
+function pullOf(pull) {
+	const commit = pull.commits.nodes[0]?.commit;
+	const contexts = commit?.statusCheckRollup?.contexts.nodes ?? [];
+	const reviews = pull.latestOpinionatedReviews.nodes;
+	return {
+		number: pull.number,
+		title: pull.title,
+		state: pull.state,
+		draft: pull.isDraft,
+		crossRepository: pull.isCrossRepository,
+		headRef: pull.headRefName,
+		head: pull.headRefOid,
+		base: pull.baseRefName,
+		author: pull.author?.login ?? null,
+		mergeCommit: pull.mergeCommit?.oid ?? null,
+		issues: pull.closingIssuesReferences.nodes.map(({ number }) => number),
+		changedFiles: pull.changedFiles,
+		mergeState: pull.mergeStateStatus,
+		changesRequested: reviews.filter(({ state }) => state === "CHANGES_REQUESTED").length,
+		openThreads: pull.reviewThreads.nodes.filter(({ isResolved }) => !isResolved).length,
+		checks: contexts.map((node) => checkOf$1(node, commit?.oid ?? "")),
+		unread: unreadLists(pull)
+	};
+}
+/** The answer of `PULL_QUERY`; throws a `GithubResponseError` naming each field it lacks. */
+function parsePullAnswer(json) {
+	const { defaultBranchRef, pullRequest } = answered$2(answerSchema, json).data.repository;
+	const { name, target } = defaultBranchRef;
+	return {
+		branch: name,
+		tip: target.oid,
+		pull: pullOf(pullRequest)
+	};
+}
+/** One page of `LISTED_PULLS_QUERY`. */
+function parseOpenPulls(json) {
+	const { nodes, pageInfo: page } = answered$2(openSchema, json).data.repository.pullRequests;
+	return {
+		pulls: nodes.map(({ id, number, headRefOid, baseRefName, autoMergeRequest }) => ({
+			id,
+			number,
+			head: headRefOid,
+			base: baseRefName,
+			armed: autoMergeRequest !== null
+		})),
+		next: page.hasNextPage ? page.endCursor : null
+	};
+}
+/** GitHub lists at most this many files of a comparison, without a word when there are more. */
+const COMPARE_MAX = 300;
+/**
+* The files `GET /compare/<base>...<head>` names, a renamed one under both names. Null when they
+* are not the pull request's `expected` files, or so many that GitHub may have left some out.
+*/
+function parseChangedFiles(json, expected) {
+	const { files } = answered$2(compareSchema, json);
+	if (files.length !== expected || files.length >= COMPARE_MAX) return null;
+	return files.flatMap(({ filename, previous_filename: before }) => before === void 0 ? [filename] : [filename, before]);
+}
+const landedSchema = object({
+	message: string(),
+	parents: array(object({ sha: commitSha }))
+});
+/** `GET /git/commits/<sha>`: what the commit landed on, and its message as K-2 reads it. */
+function parseLandedCommit(json) {
+	const { message, parents } = answered$2(landedSchema, json);
+	const [subject = "", ...rest] = message.split("\n");
+	return {
+		parent: parents[0]?.sha ?? null,
+		subject,
+		body: rest.join("\n").trim()
+	};
+}
+/** Whether the head of `GET /compare/<branch>...<head>` is a commit the branch holds. */
+function parseOnBranch(json) {
+	const { status } = answered$2(object({ status: string() }), json);
+	return status === "identical" || status === "behind";
+}
+// packages/core/src/revert-decision.ts
+const DAY_MS = 864e5;
+/** The third revert within a day goes to a person: something else is wrong. */
+const REVERTS_A_DAY = 2;
+const short$1 = (commit) => commit.slice(0, 7);
+/** Why `change` is not reverted without a person; reasons are Aletha's words, without file names. */
+function humanReasons({ changes, policy, now }, change) {
+	const { files, commit } = change;
+	const touched = new Set(files);
+	const later = changes.slice(changes.indexOf(change) + 1).filter((next) => next.files.some((file) => touched.has(file)));
+	const kinds = [...new Set(neverAutomatic(files).map(({ kind }) => kind))];
+	const recent = changes.filter(({ kind, mergedAt }) => kind === "revert" && now.getTime() - Date.parse(mergedAt) < DAY_MS);
+	return [
+		...change.kind === "revert" ? [`${short$1(commit)} is itself a revert`] : [],
+		...change.pr === null ? [`${short$1(commit)} was not merged from a pull request`] : [],
+		...kinds.map((kind) => `it touches ${kind}, which no automation changes`),
+		...protectedFiles(files, policy.protectedPaths).length > 0 ? ["it touches a protected path"] : [],
+		...later.length > 0 ? [`${later.map((next) => short$1(next.commit)).join(", ")} changed the same files later`] : [],
+		...recent.length >= REVERTS_A_DAY ? [`${String(recent.length)} reverts were merged in the last 24 hours`] : []
+	];
+}
+/** What is decided without looking for the change: only a repeated failure is a reason to. */
+function withoutSearch({ verdict, commit, changes }) {
+	if (verdict === "red") return null;
+	if (verdict === "green") return {
+		action: "none",
+		why: "the main line is green"
+	};
+	return {
+		action: "human",
+		reasons: [verdict === "flaky" ? "it failed and passed on the same commit: a flake is no reason to revert" : "the commit was not measured: nothing ran, or it was cut off"],
+		candidates: changes.filter((change) => change.commit === commit)
+	};
+}
+/** The red changes since the last green one, up to the measured one; or why nothing is searched. */
+function sinceGreen({ commit, changes }) {
+	const at = changes.findIndex((change) => change.commit === commit);
+	if (at < 0) return {
+		action: "human",
+		reasons: ["it is not on the default branch"],
+		candidates: []
+	};
+	const healed = changes.slice(at + 1).find(({ state }) => state === "green");
+	if (healed !== void 0) return {
+		action: "none",
+		why: `the main line is green again at ${short$1(healed.commit)}`
+	};
+	const upTo = changes.slice(0, at + 1);
+	const green = upTo.map(({ state }) => state).lastIndexOf("green");
+	if (green >= 0) return upTo.slice(green + 1);
+	return {
+		action: "human",
+		reasons: ["no change before it is known to be green"],
+		candidates: upTo.slice(-30)
+	};
+}
+/** Why a person looks at `after`, whose last one is red, when nothing in it was reverted. */
+function unsure(after) {
+	const first = after.find(({ state }) => state === "red");
+	if (first === void 0 || first !== after[0]) return "several changes were merged between the last green and the first red result";
+	return `the main line was red before this change already, since ${short$1(first.commit)}`;
+}
+/** The measured commit is not the first one after the last green: what a person has to know. */
+function laterRed(after) {
+	const [undone] = after.flatMap(({ commit, revertedBy: by }) => by === null ? [] : [{
+		commit,
+		by
+	}]);
+	if (undone === void 0) return {
+		action: "human",
+		reasons: [unsure(after)],
+		candidates: after
+	};
+	const by = short$1(undone.by);
+	if (after.some(({ commit }) => commit === undone.by)) return {
+		action: "human",
+		reasons: [`the main line is still red after ${by} reverted a change`],
+		candidates: after
+	};
+	return {
+		action: "none",
+		why: `${short$1(undone.commit)} was already reverted by ${by}`
+	};
+}
+/**
+* Reverts the red `commit` only when it is the one change since the last green: its own run says what it
+* broke. A later red commit can have another cause, and a change nobody measured can be the cause as
+* well, so then all of them go to a person.
+*/
+function revertDecision(input) {
+	const early = withoutSearch(input) ?? sinceGreen(input);
+	if ("action" in early) return early;
+	const [change, ...more] = early;
+	if (change === void 0) throw new Error("revertDecision: the commit has no red result");
+	if (more.length > 0) return laterRed(early);
+	const { revertedBy } = change;
+	if (revertedBy !== null) return {
+		action: "none",
+		why: `it was already reverted by ${short$1(revertedBy)}`,
+		undone: change
+	};
+	const reasons = humanReasons(input, change);
+	if (reasons.length > 0) return {
+		action: "human",
+		reasons,
+		candidates: [change]
+	};
+	return {
+		action: "revert",
+		change
+	};
+}
+// packages/core/src/smoke-result.ts
+/** `unmeasured`: cut off by the time limit, or it could not start; never a reason to revert. */
+const outcome$1 = _enum([
+	"pass",
+	"fail",
+	"unmeasured"
+]);
+/** A step is one check of the gate's exec phase or one feature: only the same one can fail twice. */
+const gateStep$1 = (check) => `gate:${check}`;
+const driveStep = (feature) => `drive:${feature}`;
+const stepSchema = strictObject({
+	id: string().max(120).regex(/^(?:gate|drive):[a-z0-9]+(?:-[a-z0-9]+)*$/, "expected gate:<check> or drive:<feature>"),
+	/** In order; a second run only after a first that failed. */
+	runs: array(outcome$1).min(1).max(2)
+}).refine(({ runs }) => runs.length === 1 || runs[0] === "fail", {
+	path: ["runs"],
+	message: "a second run follows only a failed one"
+});
+const resultSchema = strictObject({
+	schema: literal$1(1),
+	run: runSchema$1,
+	commit: commitSchema$1,
+	/** When the first step failed; null when none did. */
+	redSince: datetime().nullable(),
+	steps: array(stepSchema).max(500)
+}).superRefine(({ steps, redSince }, ctx) => {
+	if (new Set(steps.map(({ id }) => id)).size !== steps.length) ctx.addIssue({
+		code: "custom",
+		path: ["steps"],
+		message: "names a step twice"
+	});
+	if (steps.some(({ runs }) => runs[0] === "fail") !== (redSince !== null)) ctx.addIssue({
+		code: "custom",
+		path: ["redSince"],
+		message: "set exactly when a step failed"
+	});
+});
+/** Invalid result; `issues` holds one `<dotted.key.path>: <message>` line per problem. */
+var SmokeResultError = class extends Error {
+	issues;
+	constructor(issues) {
+		super(issues.join("\n"));
+		this.name = "SmokeResultError";
+		this.issues = issues;
+	}
+};
+function parseSmokeResult(input) {
+	const result = resultSchema.safeParse(input);
+	if (result.success) return result.data;
+	throw new SmokeResultError(issueLines$4(result.error.issues));
+}
+/** The verdict of a result, and the steps that failed twice. Nothing measured is not green. */
+function smokeVerdict({ steps }) {
+	const failed = steps.filter(({ runs }) => runs[1] === "fail").map(({ id }) => id);
+	if (failed.length > 0) return {
+		verdict: "red",
+		failed
+	};
+	const open = steps.some(({ runs }) => runs.at(-1) === "unmeasured");
+	if (steps.length === 0 || open) return {
+		verdict: "unmeasured",
+		failed
+	};
+	return {
+		verdict: steps.some(({ runs }) => runs.length > 1) ? "flaky" : "green",
+		failed
+	};
+}
+/** The commit status that keeps a commit's result, so that the next run knows it. */
+const MAIN_LINE_STATUS = "aletha/main-line";
+/** A flake is no green: a later red change could be innocent, so it is a candidate too. */
+const STATUS_STATES = {
+	green: "success",
+	flaky: "error",
+	red: "failure",
+	unmeasured: "error"
+};
+const STATUS_WORDS = {
+	green: "the tests and the verified features pass",
+	flaky: "failed and passed on the same commit",
+	red: "failed twice",
+	unmeasured: "not measured"
+};
+/** The body of `POST /repos/{owner}/{repo}/statuses/{sha}` for a verdict. */
+const mainLineStatus = (verdict) => ({
+	context: MAIN_LINE_STATUS,
+	state: STATUS_STATES[verdict],
+	description: STATUS_WORDS[verdict]
+});
+const statusSchema = object({ statuses: array(object({
+	context: string(),
+	state: string(),
+	description: string().nullish()
+})) });
+/** What `GET /repos/{owner}/{repo}/commits/{sha}/status` says about the main line at that commit. */
+function parseMainLineState(json) {
+	const result = statusSchema.safeParse(json);
+	if (!result.success) throw new GithubResponseError(issueLines$4(result.error.issues));
+	const own = result.data.statuses.find(({ context }) => context === MAIN_LINE_STATUS);
+	if (own?.state === "success") return "green";
+	if (own?.state === "failure") return "red";
+	return own?.description === STATUS_WORDS.flaky ? "flaky" : "unknown";
+}
+/**
+* The verdict on a commit with a run's `verdict` added to what was recorded `before`: a green and a red
+* run of the same commit are a flake, which stays one, and a run that measured nothing takes nothing
+* back.
+*/
+function combinedVerdict(before, verdict) {
+	if (before === "unknown" || before === verdict) return verdict;
+	return verdict === "unmeasured" ? before : "flaky";
 }
 // packages/core/src/codeowners.ts
 /** The rendered file's header; it names the policy as the source and the regeneration command. */
@@ -16402,7 +19226,7 @@ function broken(rule, detail) {
 	};
 }
 /** Why the file `path` was not read: no regular file, or larger than `cap`. */
-function unread(file, path, cap) {
+function unread$1(file, path, cap) {
 	if (file === "irregular") return `${path} is not a regular file`;
 	return `${path} is larger than ${String(cap)} bytes`;
 }
@@ -16418,7 +19242,7 @@ function parseJson(text) {
 /** `file` (named `path`) parsed with `schema`, or the rule `<name>-missing` or `<name>-invalid`. */
 function parseFile(file, schema, name, path) {
 	if (file === "missing") return broken(`${name}-missing`, `${path} is missing`);
-	if (typeof file === "string") return broken(`${name}-invalid`, unread(file, path, DELOS_FILE_CAPS[name]));
+	if (typeof file === "string") return broken(`${name}-invalid`, unread$1(file, path, DELOS_FILE_CAPS[name]));
 	const json = parseJson(file.text);
 	if (json === void 0) return broken(`${name}-invalid`, `${path} is not JSON`);
 	const result = schema.safeParse(json);
@@ -16450,7 +19274,7 @@ function checkSignature(bundle, input, crypto) {
 	const path = `.delos/keys/${origin}/${name}.pub`;
 	const key = input.key(keyId);
 	if (key === "missing") return broken("key-missing", `${DEFAULT_BASE} has no ${path}`);
-	if (typeof key === "string") return broken("key-invalid", unread(key, path, DELOS_FILE_CAPS.key));
+	if (typeof key === "string") return broken("key-invalid", unread$1(key, path, DELOS_FILE_CAPS.key));
 	if (!crypto.keyFits(alg, key.text)) return broken("key-invalid", `${path} is no SPKI PEM key for ${alg}`);
 	const signed = canonicalJson({
 		...bundle,
@@ -17164,7 +19988,7 @@ function localPolicy({ base }) {
 * maps, and the fix of `evidence` says to commit the bundle.
 */
 const TRACKED_ONLY = ["map-drift", "evidence"];
-const CACHE$2 = "$ALETHA_GATE_JUDGE/.aletha/.cache";
+const CACHE$1 = "$ALETHA_GATE_JUDGE/.aletha/.cache";
 const BASELINE$2 = "$ALETHA_GATE_JUDGE/.aletha/baseline.json";
 /**
 * Linked work trees share the judge. Give each run its own report, including full runs and
@@ -17172,7 +19996,7 @@ const BASELINE$2 = "$ALETHA_GATE_JUDGE/.aletha/baseline.json";
 * cannot hide a violation. ESLint's 1 means findings; any other failure stops before the ratchet.
 */
 function ratchetRun(cli, action) {
-	return `${`mkdir -p "${CACHE$2}" && d=$(mktemp -d "${CACHE$2}/ratchet-eslint.XXXXXX") && trap 'rm -f "$d/empty.json" "$d/report.json"; rmdir "$d"' EXIT && printf '{}' > "$d/empty.json"`} && ${`{ ${`"$ALETHA_GATE_JUDGE/node_modules/.bin/eslint" --config "$ALETHA_GATE_JUDGE/${RATCHET_ESLINT_CONFIG_PATH}"`} --suppressions-location "$d/empty.json" --format json --output-file "$d/report.json" ${action === "edit" ? "--no-warn-ignored \"$@\"" : "."} || [ "$?" -eq 1 ]; }`} && ${cli} ratchet ${action === "edit" ? "check --files \"$@\"" : action} --eslint-json "$d/report.json" --baseline "${BASELINE$2}"`;
+	return `${`mkdir -p "${CACHE$1}" && d=$(mktemp -d "${CACHE$1}/ratchet-eslint.XXXXXX") && trap 'rm -f "$d/empty.json" "$d/report.json"; rmdir "$d"' EXIT && printf '{}' > "$d/empty.json"`} && ${`{ ${`"$ALETHA_GATE_JUDGE/node_modules/.bin/eslint" --config "$ALETHA_GATE_JUDGE/${RATCHET_ESLINT_CONFIG_PATH}"`} --suppressions-location "$d/empty.json" --format json --output-file "$d/report.json" ${action === "edit" ? "--no-warn-ignored \"$@\"" : "."} || [ "$?" -eq 1 ]; }`} && ${cli} ratchet ${action === "edit" ? "check --files \"$@\"" : action} --eslint-json "$d/report.json" --baseline "${BASELINE$2}"`;
 }
 /** Copyable outside a gate: resolve the local folder before running either command. */
 function ratchetSetup(cli, sources, folder) {
@@ -17575,7 +20399,7 @@ function kind(value) {
 	if (Array.isArray(value)) return "an array";
 	return typeof value === "object" ? "an object" : `a ${typeof value}`;
 }
-function refuse$15(path, problem) {
+function refuse$16(path, problem) {
 	throw new InitHookError([`${path}: ${problem}`]);
 }
 /** `existing` as the JSON object a hook file is; anything else is refused, never replaced. */
@@ -17585,19 +20409,19 @@ function parseRoot(path, existing) {
 		value = JSON.parse(existing);
 	} catch (error) {
 		if (!(error instanceof SyntaxError)) throw error;
-		refuse$15(path, `is not valid JSON (${error.message}); correct it by hand (plain JSON: no comments, no trailing commas, no byte-order mark) or delete it, then run again`);
+		refuse$16(path, `is not valid JSON (${error.message}); correct it by hand (plain JSON: no comments, no trailing commas, no byte-order mark) or delete it, then run again`);
 	}
-	if (!isObject$1(value)) refuse$15(path, `holds ${kind(value)}, not a JSON object; make it an object such as {} or delete it, then run again`);
+	if (!isObject$1(value)) refuse$16(path, `holds ${kind(value)}, not a JSON object; make it an object such as {} or delete it, then run again`);
 	return value;
 }
 /** The list `hooks.<event>` of `root`, created where a level is absent; another type is refused. */
 function hookList(layout, root) {
 	if (!Object.hasOwn(root, "hooks")) root.hooks = {};
 	const hooks = root.hooks;
-	if (!isObject$1(hooks)) refuse$15(layout.path, `"hooks" is ${kind(hooks)}, not an object; make it an object of hook lists by event, then run again`);
+	if (!isObject$1(hooks)) refuse$16(layout.path, `"hooks" is ${kind(hooks)}, not an object; make it an object of hook lists by event, then run again`);
 	if (!Object.hasOwn(hooks, layout.event)) hooks[layout.event] = [];
 	const list = hooks[layout.event];
-	if (!Array.isArray(list)) refuse$15(layout.path, `"hooks.${layout.event}" is ${kind(list)}, not a list; make it a list of hooks, then run again`);
+	if (!Array.isArray(list)) refuse$16(layout.path, `"hooks.${layout.event}" is ${kind(list)}, not a list; make it a list of hooks, then run again`);
 	return list;
 }
 /** Every handler object in a stop list; an item of another shape is left alone and not read. */
@@ -17660,7 +20484,7 @@ function planJson(layout, command, suffix, existing) {
 /** `request.cli` without the blanks around it; a blank or multi-line one is refused for `path`. */
 function oneLineCli(path, request) {
 	const cli = request.cli.trim();
-	if (cli === "" || /[\r\n]/.test(cli)) refuse$15(path, `the CLI command line ${JSON.stringify(request.cli)} is blank or has more than one line; pass the one line that runs the CLI in this repo, such as "npx aletha"`);
+	if (cli === "" || /[\r\n]/.test(cli)) refuse$16(path, `the CLI command line ${JSON.stringify(request.cli)} is blank or has more than one line; pass the one line that runs the CLI in this repo, such as "npx aletha"`);
 	return cli;
 }
 /**
@@ -17931,7 +20755,7 @@ const manifestSchema = strictObject({
 		harnesses,
 		repo: string().refine(isRepoName, "expected <owner>/<repo> of letters, digits, _, . and -, neither . or ..").nullable()
 	}),
-	files: record$2(relativePath, strictObject({
+	files: record$3(relativePath, strictObject({
 		written: hash.nullable(),
 		rendered: hash
 	}))
@@ -18107,15 +20931,15 @@ const threadSchema = strictObject({
 	author
 });
 /** `a` before `b` by the instant `at`, then by `url`: the order reviews and threads are written in. */
-function byDate$1(at) {
+function byDate(at) {
 	return (a, b) => Date.parse(at(a)) - Date.parse(at(b)) || (a.url < b.url ? -1 : a.url > b.url ? 1 : 0);
 }
 /** True when `order` puts every item of `items` strictly after the one before: sorted, each once. */
 function sortedBy(order) {
 	return (items) => items.every((item, i) => i === 0 || order(items[i - 1], item) < 0);
 }
-const reviewOrder = byDate$1((review) => review.submittedAt);
-const threadOrder = byDate$1((thread) => thread.createdAt);
+const reviewOrder = byDate((review) => review.submittedAt);
+const threadOrder = byDate((thread) => thread.createdAt);
 /** Open has neither close time, closed only `closedAt`, merged has `mergedAt`. */
 function consistent(pull) {
 	if (pull.state === "open") return pull.closedAt === null && pull.mergedAt === null;
@@ -18232,11 +21056,11 @@ const GITHUB_SIGNAL_PREFIXES = {
 	"review comment": "review comment: "
 };
 /** The UTC date of the instant `at`: the date a signal is cut and queued by. */
-const dayOf$2 = (at) => at.slice(0, 10);
+const dayOf$1 = (at) => at.slice(0, 10);
 /** The `unclassified` entry for a signal at the UTC instant `at`, linked by `source`. */
 function signal(at, source, note) {
 	return {
-		date: dayOf$2(at),
+		date: dayOf$1(at),
 		class: UNCLASSIFIED,
 		source,
 		note,
@@ -18286,7 +21110,7 @@ function snapshotCorrections(snapshot, since, branchPrefix) {
 * started on an agent pull request, dated `since` or later.
 */
 function eligibleThreadStarts(snapshot, since, branchPrefix) {
-	return snapshot.pulls.filter(agentPull(branchPrefix)).flatMap((pull) => pull.threads.filter((thread) => humanStart(thread) && dayOf$2(thread.createdAt) >= since).map((thread) => ({
+	return snapshot.pulls.filter(agentPull(branchPrefix)).flatMap((pull) => pull.threads.filter((thread) => humanStart(thread) && dayOf$1(thread.createdAt) >= since).map((thread) => ({
 		pull,
 		thread
 	})));
@@ -19326,770 +22150,6 @@ strictObject({
 	renderer: pattern$1,
 	shared: pattern$1.optional()
 }, { error: "expected an object with the keys main, preload, renderer and optionally shared" });
-// packages/core/src/metrics-baseline.ts
-/** Total violations, not the number of files, rules or measured values. */
-function baselineViolations(counts) {
-	let total = 0;
-	for (const rules of counts.values()) for (const count of rules.values()) total += count;
-	return total;
-}
-/** Last point through the end of the UTC day, given oldest first, including ties. */
-function pointAtDay(points, day) {
-	const end = `${day}T23:59:59Z`;
-	for (let i = points.length - 1; i >= 0; i--) {
-		const point = points[i];
-		if (point && point.committedAt <= end) return point;
-	}
-	return null;
-}
-function baselineAtDay(points, day) {
-	return pointAtDay(points, day)?.violations ?? null;
-}
-function baselineLine(day, violations) {
-	return violations === null ? `  not measured: baseline violations (no readable .aletha/baseline.json at the last change on or before ${day})` : `  baseline violations ${String(violations)}`;
-}
-// packages/core/src/metrics-ci.ts
-/**
-* The events whose runs count. `pull_request_target` is left out: it runs the base branch's
-* workflow (in this repo `protected-paths`, red by design whenever a PR touches a protected path),
-* so its red attempts say nothing about the change; `schedule`, `workflow_dispatch` and the like
-* belong to no change.
-*/
-const CI_EVENTS = [
-	"push",
-	"pull_request",
-	"merge_group"
-];
-const isCounted = (conclusion) => conclusion === "success" || conclusion === "failure";
-/** The counted attempts of `run`, not yet judged flaky. */
-function countedAttempts(run) {
-	return run.attempts.flatMap(({ attempt, conclusion, startedAt }) => isCounted(conclusion) ? [{
-		runId: run.id,
-		attempt,
-		headBranch: run.headBranch,
-		runCreatedAt: run.createdAt,
-		day: (startedAt ?? run.createdAt).slice(0, 10),
-		conclusion
-	}] : []);
-}
-/**
-* The counted attempts of runs of one workflow, event and commit, in the order they ran (run
-* `createdAt`, run id, attempt number): a `success` right after a `failure` is flaky.
-*/
-function judgeGroup(runs) {
-	const ordered = [...runs].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt) || a.id - b.id).flatMap(countedAttempts);
-	return ordered.map((attempt, i) => ({
-		...attempt,
-		flaky: attempt.conclusion === "success" && ordered[i - 1]?.conclusion === "failure"
-	}));
-}
-/** Every counted attempt of `runs`, each judged flaky or not, by run id, then attempt number. */
-function ciAttempts(runs) {
-	const groups = /* @__PURE__ */ new Map();
-	for (const run of runs.filter(({ event }) => CI_EVENTS.includes(event))) {
-		const key = JSON.stringify([
-			run.workflow,
-			run.event,
-			run.headSha
-		]);
-		const group = groups.get(key);
-		if (group === void 0) groups.set(key, [run]);
-		else group.push(run);
-	}
-	return [...groups.values()].flatMap(judgeGroup).sort((a, b) => a.runId - b.runId || a.attempt - b.attempt);
-}
-/** The CI data of a parsed snapshot. */
-function ciData(snapshot) {
-	return {
-		since: snapshot.since,
-		until: snapshot.fetchedAt.slice(0, 10),
-		pulls: snapshot.pulls,
-		runs: snapshot.runs,
-		attempts: ciAttempts(snapshot.runs),
-		jobData: snapshot.runs.length === 0 || snapshot.runs.some(({ attempts }) => attempts[0]?.jobs !== void 0)
-	};
-}
-/**
-* Why the UTC days `first` to `last` cannot be measured from `ci`: the snapshot starts after
-* `first` or ends before `last`. Null when it covers them.
-*/
-function ciGap(ci, first, last) {
-	if (first < ci.since) return `the snapshot starts ${ci.since}`;
-	if (last > ci.until) return `the snapshot ends ${ci.until}`;
-	return null;
-}
-/** The counted and flaky attempts of `attempts` whose day lies from `first` to `last`. */
-function ciCounts(attempts, first, last) {
-	const inWindow = attempts.filter(({ day }) => first <= day && day <= last);
-	return {
-		runs: inWindow.length,
-		flaky: inWindow.filter(({ flaky }) => flaky).length
-	};
-}
-/** Whole seconds since the epoch of an ISO 8601 instant; a fraction of a second is dropped. */
-const epochSeconds$1 = (instant) => Math.floor(Date.parse(instant) / 1e3);
-/** The runner seconds of `jobs`: each `completedAt − startedAt` in whole seconds, at least 0, summed. */
-function jobSeconds(jobs) {
-	return jobs.reduce((sum, job) => sum + Math.max(0, epochSeconds$1(job.completedAt) - epochSeconds$1(job.startedAt)), 0);
-}
-/**
-* The runner seconds of `run`: the jobs of every attempt (`jobSeconds`); null when it lacks job
-* data.
-*/
-function runSeconds(run) {
-	if (run.attempts.some(({ jobs }) => jobs === void 0)) return null;
-	return jobSeconds(run.attempts.flatMap(({ jobs }) => jobs ?? []));
-}
-/**
-* `seconds` divided by `per` (1 or more) in minutes, rounded half up to one decimal, computed in
-* whole numbers so no binary fraction can tip it: ⌊(2·seconds + 6·per) / (12·per)⌋ / 10.
-*/
-function ciMinutes(seconds, per = 1) {
-	return Math.floor((2 * seconds + 6 * per) / (12 * per)) / 10;
-}
-/** Whether `day` (`YYYY-MM-DD`) lies from `first` to `last`. */
-const within$2 = (day, first, last) => first <= day && day <= last;
-/**
-* Why the CI minutes of the UTC days `first` to `last` cannot be measured from `ci`: the snapshot
-* does not cover them (`ciGap`), holds no job data at all, or has a run without job data
-* (unfinished, or not fetched before a rate limit) with an attempt that started on one of the
-* days or the day before `first` (the day of its `startedAt`, the run's `createdAt` when null):
-* jobs start after their attempt, so a run started late the day before can have jobs in the
-* window. Null when they can.
-*/
-function ciMinutesGap(ci, first, last) {
-	const gap = ciGap(ci, first, last);
-	if (gap !== null) return gap;
-	if (!ci.jobData) return NO_JOB_DATA;
-	const before = (/* @__PURE__ */ new Date(Date.parse(`${first}T00:00:00Z`) - 864e5)).toISOString();
-	const missing = ci.runs.filter((run) => runSeconds(run) === null && run.attempts.some(({ startedAt }) => within$2((startedAt ?? run.createdAt).slice(0, 10), before.slice(0, 10), last))).length;
-	if (missing === 0) return null;
-	return `${missing === 1 ? "1 run" : `${String(missing)} runs`} without job data started in the window or the day before`;
-}
-/**
-* The runner seconds of the jobs of `runs` that started on the UTC days `first` to `last`,
-* whatever their run's branch, event or workflow.
-*/
-function windowSeconds(runs, first, last) {
-	return jobSeconds(runs.flatMap(({ attempts }) => attempts.flatMap(({ jobs: own }) => own ?? [])).filter(({ startedAt }) => within$2(startedAt.slice(0, 10), first, last)));
-}
-/**
-* The snapshot PR of a change: the one whose `mergeCommit` is its commit, else the one whose
-* number is its `pr`; null when none is.
-*/
-function pullOfChange(pulls, row) {
-	return pulls.find(({ mergeCommit }) => mergeCommit === row.commit) ?? pulls.find(({ number }) => number === row.pr) ?? null;
-}
-/**
-* The runs of a merged PR: those on its head branch created from its `createdAt` to its
-* `mergedAt`, both included. GitHub empties a run's `pull_requests` once the branch is deleted,
-* so branch and time are the link; the window keeps out runs of an earlier PR from the same
-* branch. Push runs on the base branch after the merge (`headSha` = `mergeCommit`) are not among
-* them.
-*/
-function pullRuns(runs, pull) {
-	const from = Date.parse(pull.createdAt);
-	const to = Date.parse(pull.mergedAt);
-	return runs.filter(({ headBranch, createdAt }) => {
-		const at = Date.parse(createdAt);
-		return headBranch === pull.headRefName && from <= at && at <= to;
-	});
-}
-/** Whether all runs of `pull` can be in a snapshot that starts `since`: it was created then or later. */
-function pullCovered(since, pull) {
-	return Date.parse(pull.createdAt) >= Date.parse(`${since}T00:00:00Z`);
-}
-/**
-* The runner minutes of `runs`, the runs of one PR: their seconds summed (`runSeconds`), in
-* minutes; null when the snapshot holds no job data or one of them lacks it, never a part.
-*/
-function pullMinutes(ci, runs) {
-	const seconds = runs.map(runSeconds);
-	if (!ci.jobData || seconds.includes(null)) return null;
-	return ciMinutes(seconds.reduce((sum, s) => sum + (s ?? 0), 0));
-}
-/**
-* The CI of each change of `rows` that has a snapshot PR created on or after the snapshot's
-* `since`, by commit: the counted and flaky attempts of its runs (`pullRuns`), and the runner
-* minutes of all their jobs, every event and workflow included; a change without such a PR is not
-* in the map (not measured).
-*/
-function changesCi(ci, rows) {
-	const counts = /* @__PURE__ */ new Map();
-	for (const row of rows) {
-		const pull = pullOfChange(ci.pulls, row);
-		if (pull === null || !pullCovered(ci.since, pull)) continue;
-		const runs = pullRuns(ci.runs, pull);
-		const ids = new Set(runs.map(({ id }) => id));
-		const mine = ci.attempts.filter(({ runId }) => ids.has(runId));
-		counts.set(row.commit, {
-			runs: mine.length,
-			flaky: mine.filter(({ flaky }) => flaky).length,
-			minutes: pullMinutes(ci, runs)
-		});
-	}
-	return counts;
-}
-// packages/core/src/metrics-lead-time.ts
-/** Whole seconds since the epoch of an ISO 8601 instant; a fraction of a second is dropped. */
-const epochSeconds = (instant) => Math.floor(Date.parse(instant) / 1e3);
-/** `YYYY-MM-DDTHH:MM:SSZ` of whole epoch `seconds`. */
-const instantOf = (seconds) => `${(/* @__PURE__ */ new Date(seconds * 1e3)).toISOString().slice(0, 19)}Z`;
-/** `seconds` (0 or more) in hours, rounded half up to one decimal, computed in whole numbers. */
-function leadTimeHours(seconds) {
-	return Math.floor((seconds + 180) / 360) / 10;
-}
-/**
-* The lead time of `row`, merged as the snapshot PR `pull`. The start is the PR's `firstCommitAt`,
-* or its `createdAt` when that is earlier: a first commit dated after the PR opened means its
-* history was rewritten after opening (a force-push), and the work existed when it opened. No
-* start without a `firstCommitAt`; no hours when the start lies after the row's `mergedAt`
-* (skipped: a PR matched by number to an older commit, or clock skew).
-*/
-function changeLeadTime(row, pull) {
-	const opened = epochSeconds(pull.createdAt);
-	const openedAt = instantOf(opened);
-	if (pull.firstCommitAt === null) return {
-		openedAt,
-		startedAt: null,
-		hours: null
-	};
-	const started = Math.min(epochSeconds(pull.firstCommitAt), opened);
-	const seconds = epochSeconds(row.mergedAt) - started;
-	return {
-		openedAt,
-		startedAt: instantOf(started),
-		hours: seconds < 0 ? null : leadTimeHours(seconds)
-	};
-}
-/**
-* The lead times of the changes (`kind` `change`) of `rows` that have a snapshot PR in `pulls`
-* (`pullOfChange`), by commit; a revert and a change without a PR are not in the map.
-*/
-function changesLeadTime(pulls, rows) {
-	const leadTimes = /* @__PURE__ */ new Map();
-	for (const row of rows) {
-		const pull = row.kind === "change" ? pullOfChange(pulls, row) : null;
-		if (pull !== null) leadTimes.set(row.commit, changeLeadTime(row, pull));
-	}
-	return leadTimes;
-}
-/**
-* The nearest-rank `percent` percentile of `values`: the value at rank ⌈percent · n / 100⌉ (at
-* least 1) of the values sorted ascending, never an interpolation between two; null for none.
-*/
-function nearestRank(values, percent) {
-	const sorted = [...values].sort((a, b) => a - b);
-	return sorted[Math.max(1, Math.ceil(percent * sorted.length / 100)) - 1] ?? null;
-}
-// packages/core/src/metrics-corrections.ts
-/** The PRD's target: a class without a check for longer than this many days is named. */
-const TARGET_DAYS = 7;
-const ENFORCE_DECIMALS = { enforce_days_p50: 1 };
-/** The entries of a queue text; null when it does not parse. */
-function entriesOf$1(text) {
-	try {
-		return parseCorrectionQueue(text);
-	} catch (error) {
-		if (error instanceof CorrectionError) return null;
-		throw error;
-	}
-}
-const byDate = (a, b) => Date.parse(a.date) - Date.parse(b.date);
-/** The repeated classes of `entries`, by name; the reserved classes are never among them. */
-function repeatedClasses(entries) {
-	const byClass = /* @__PURE__ */ new Map();
-	for (const entry of entries) {
-		if (isReservedClass(entry.class)) continue;
-		byClass.set(entry.class, [...byClass.get(entry.class) ?? [], entry]);
-	}
-	return [...byClass].flatMap(([name, own]) => {
-		const seen = /* @__PURE__ */ new Set();
-		for (const { date, source } of own.sort(byDate)) {
-			seen.add(occurrenceOf(source).key);
-			if (seen.size < 2) continue;
-			return [{
-				name,
-				since: date,
-				ruled: own.some(({ rule }) => rule !== null)
-			}];
-		}
-		return [];
-	});
-}
-/** The history of the queue from its `versions`, oldest first, each read once. */
-function queueHistory(versions) {
-	const points = [];
-	const enforcedAt = /* @__PURE__ */ new Map();
-	for (const { committedAt, text } of versions) {
-		const entries = text === null ? null : entriesOf$1(text);
-		points.push({
-			committedAt,
-			classes: entries === null ? null : repeatedClasses(entries)
-		});
-		for (const { class: name, rule } of entries ?? []) if (namesEnforcer(rule) && !enforcedAt.has(name)) enforcedAt.set(name, committedAt);
-	}
-	return {
-		points,
-		enforcedAt
-	};
-}
-const COVERAGE = Symbol("correction coverage");
-const NONE = {
-	classes_enforced: null,
-	enforce_days_p50: null
-};
-/** The days from the start of the UTC day `since` to the instant `at`; 0 when the check was first. */
-function daysTo(since, at) {
-	const seconds = Math.floor((Date.parse(at) - Date.parse(since)) / 1e3);
-	return halfUp(Math.max(0, seconds), 86400, ENFORCE_DECIMALS.enforce_days_p50);
-}
-/** The classes `classes` on the day `day`: those with a check by then, and those without. */
-function byCheck(classes, history, day) {
-	const enforced = [];
-	const open = [];
-	for (const repeated of classes) {
-		const at = history.enforcedAt.get(repeated.name);
-		if (at === void 0 || at.slice(0, 10) > day) open.push(repeated);
-		else enforced.push({
-			since: repeated.since,
-			at
-		});
-	}
-	return {
-		enforced,
-		open
-	};
-}
-/** The classes of `open` that wait for more than `TARGET_DAYS` on `day`, by name. */
-function coverageOf(open, day) {
-	const late = open.filter(({ since }) => Date.parse(day) - Date.parse(since) > TARGET_DAYS * 864e5);
-	const names = (ruled) => late.flatMap((repeated) => repeated.ruled === ruled ? [repeated.name] : []).sort();
-	return { [COVERAGE]: {
-		waiting: names(false),
-		prose: names(true)
-	} };
-}
-/**
-* The correction columns of the window from `first` to `day`, on the queue as of the end of `day`.
-* A class counts on the day its first check landed: the median says how long the classes enforced
-* in the window had waited, and the coverage names those that still wait, so that work left undone
-* is not hidden by a good number. `history` null: the queue was not read.
-*/
-function windowCorrections(history, first, day) {
-	if (history === null) return NONE;
-	const classes = pointAtDay(history.points, day)?.classes ?? null;
-	if (classes === null) return NONE;
-	const { enforced, open } = byCheck(classes, history, day);
-	const coverage = coverageOf(open, day);
-	const days = enforced.filter(({ at }) => at.slice(0, 10) >= first).map(({ since, at }) => daysTo(since, at));
-	if (days.length === 0) return {
-		...NONE,
-		...coverage
-	};
-	return {
-		classes_enforced: days.length,
-		enforce_days_p50: nearestRank(days, 50),
-		...coverage
-	};
-}
-const classesText = (names) => `${String(names.length)} ${names.length === 1 ? "class" : "classes"}`;
-/**
-* The correction line of a `metrics summary` text block: the median with its count, or why there is
-* none, then the classes that wait longer than `TARGET_DAYS` days, by name.
-*/
-function windowCorrectionsLine(row, day) {
-	const coverage = row[COVERAGE];
-	if (coverage === void 0) return `  not measured: days to a check (no readable ${CORRECTIONS_PATH} at the last change on or before ${day})`;
-	const { classes_enforced: enforced, enforce_days_p50: median } = row;
-	const head = enforced === null || median === null ? "  not measured: days to a check (no repeated correction class got its check in the window)" : `  days to a check p50 ${median.toFixed(ENFORCE_DECIMALS.enforce_days_p50)} (${enforced === 1 ? "1 correction class" : `${String(enforced)} correction classes`} enforced in the window)`;
-	const late = `for more than ${String(TARGET_DAYS)} days`;
-	const { waiting, prose } = coverage;
-	return [
-		head,
-		...waiting.length === 0 ? [] : [`${classesText(waiting)} waiting ${late}: ${waiting.map(printable$1).join(", ")}`],
-		...prose.length === 0 ? [] : [`${classesText(prose)} with a prose rule only ${late}: ${prose.map(printable$1).join(", ")}`]
-	].join("; ");
-}
-// packages/core/src/metrics-reverts.ts
-/** The UTC day of a change row. */
-const dayOf$1 = (row) => row.mergedAt.slice(0, 10);
-function revertsByTarget(rows) {
-	const byTarget = /* @__PURE__ */ new Map();
-	for (const row of rows) if (row.kind === "revert" && row.reverts !== null) byTarget.set(row.reverts, [...byTarget.get(row.reverts) ?? [], row]);
-	return byTarget;
-}
-/**
-* The reverts of `sha` that stand at the end of `day`: merged on or before `day` and not themselves
-* reverted by then. A revert or re-land after `day` changes nothing for `day`.
-*/
-function standingReverts(sha, day, byTarget) {
-	return (byTarget.get(sha) ?? []).filter((revert) => dayOf$1(revert) <= day && standingReverts(revert.commit, day, byTarget).length === 0);
-}
-// packages/core/src/metrics-trust.ts
-/** A revert counts up to and including this many days after the merge. */
-const TRUST_DAYS = 14;
-const TRUST_DECIMALS = { trust_rate: 4 };
-/** `day` moved by `days`. */
-function shifted(day, days) {
-	return new Date(Date.parse(day) + days * 864e5).toISOString().slice(0, 10);
-}
-/**
-* Why the trust quota of `first` to `day` cannot be measured from `data`: the snapshot does not
-* cover the days, or it was written before reviews were fetched. Null when it can.
-*/
-function trustGap(data, { first, day }) {
-	const gap = ciGap(data, first, day);
-	if (gap !== null) return gap;
-	return data.pulls.some(({ review }) => review === void 0) ? "the snapshot holds no reviews; fetch it again" : null;
-}
-/**
-* Whether a merge of `mergedAt` went through without a review of its diff: no approval before it is
-* of kind `diff`, and a person merged it only on an approval. A person who merges without any
-* approval has looked at something nobody recorded; that is no trust, so it counts as a diff
-* review, and so does a merge by a deleted account.
-*/
-function withoutDiffReview({ mergedBy, approvals }, mergedAt) {
-	const before = approvals.filter(({ submittedAt }) => Date.parse(submittedAt) <= Date.parse(mergedAt));
-	if (before.some(({ kind }) => kind === "diff")) return false;
-	return mergedBy === "bot" || before.length > 0;
-}
-/** Whether `row`, merged as `pull`, is in the numerator on the day `day`. */
-function trusted$2(row, pull, day, byTarget) {
-	if (pull.review === void 0 || !withoutDiffReview(pull.review, pull.mergedAt)) return false;
-	const last = shifted(dayOf$1(row), TRUST_DAYS);
-	return !standingReverts(row.commit, day, byTarget).some((revert) => dayOf$1(revert) <= last);
-}
-const UNMEASURED$1 = {
-	trust_changes: null,
-	trust_sample: null,
-	trust_rate: null
-};
-/**
-* The trust columns of the window `days` from `data`. A change younger than `TRUST_DAYS` on the
-* window's last day can still be reverted in time, so it is in neither number; nor is a change
-* without a pull request in the snapshot (a direct push).
-*/
-function windowTrust({ rows, byTarget }, data, days, minSample) {
-	if (data === null || trustGap(data, days) !== null) return UNMEASURED$1;
-	const last = shifted(days.day, -14);
-	const sample = rows.flatMap((row) => {
-		if (row.kind !== "change" || dayOf$1(row) < days.first || dayOf$1(row) > last) return [];
-		const pull = pullOfChange(data.pulls, row);
-		return pull === null ? [] : [{
-			row,
-			pull
-		}];
-	});
-	const kept = sample.filter(({ row, pull }) => trusted$2(row, pull, days.day, byTarget)).length;
-	const enough = sample.length >= Math.max(1, minSample);
-	return {
-		trust_changes: kept,
-		trust_sample: sample.length,
-		trust_rate: enough ? halfUp(kept, sample.length, TRUST_DECIMALS.trust_rate) : null
-	};
-}
-/**
-* The trust line of a `metrics summary` text block: the quota with its fraction, `-` and why, or why
-* the window is not measured (`data` null: no snapshot was given).
-*/
-function windowTrustLine({ trust_changes: kept, trust_sample: sample, trust_rate: rate }, data, days, minSample) {
-	if (kept === null || sample === null) return `  not measured: trust quota (${(data === null ? null : trustGap(data, days)) ?? "needs a GitHub snapshot"})`;
-	const what = `${String(kept)} of ${String(sample)} pull requests at least ${String(TRUST_DAYS)} days old`;
-	if (rate === null) return `  trust quota - (${what}: ${sample === 0 ? "none in the window" : `below the minimum sample of ${String(minSample)} pull requests`})`;
-	return `  trust quota ${rate.toFixed(TRUST_DECIMALS.trust_rate)} (${what}, without a diff review or a revert within ${String(TRUST_DAYS)} days)`;
-}
-// packages/core/src/metrics-summary.ts
-/**
-* The CSV header of `aletha metrics summary`, a contract: columns are never renamed, reordered
-* or removed, only appended. An empty cell (JSON `null`) means "not measured", never zero.
-*/
-const SUMMARY_COLUMNS = [
-	"date",
-	"window_days",
-	"changes",
-	"reverted",
-	"reverts_unresolved",
-	"revert_rate",
-	"evidence_changes",
-	"evidence_share",
-	"media_evidence_changes",
-	"media_evidence_share",
-	"ci_runs",
-	"ci_flaky_runs",
-	"flake_rate",
-	"lead_time_n",
-	"lead_time_p50_hours",
-	"lead_time_p90_hours",
-	"ci_minutes",
-	"ci_minutes_per_change",
-	"tokens_per_change",
-	"token_changes",
-	"cost_per_change_usd",
-	"rounds_changes",
-	"break_changes",
-	"break_rate",
-	"red_rounds_per_change",
-	"baseline_violations",
-	"trust_changes",
-	"trust_sample",
-	"trust_rate",
-	"classes_enforced",
-	"enforce_days_p50"
-];
-/**
-* The JSON schemas of `aletha metrics summary --format json`: each schema number with the number
-* of leading `SUMMARY_COLUMNS` its rows hold, oldest first. Each appended column gets a new schema
-* number, so a strict reader that pins one (`--schema <n>`) keeps the shape it knows.
-*/
-const SUMMARY_SCHEMAS = [
-	{
-		schema: 1,
-		columns: 19
-	},
-	{
-		schema: 2,
-		columns: 21
-	},
-	{
-		schema: 3,
-		columns: 25
-	},
-	{
-		schema: 4,
-		columns: 26
-	},
-	{
-		schema: 5,
-		columns: 29
-	},
-	{
-		schema: 6,
-		columns: 31
-	}
-];
-/** The latest JSON schema: what `summaryJson` writes without `--schema`. */
-const SUMMARY_SCHEMA_LATEST = SUMMARY_SCHEMAS.at(-1)?.schema ?? 1;
-/** Option text of a whole number; `NO_LEADING_ZERO` also refuses `01`. */
-const DIGITS$1 = /^\d+$/;
-const NO_LEADING_ZERO = /^[1-9]\d*$/;
-/** `value` as a number: itself, or its text when it matches `digits`; else NaN. */
-function optionNumber(value, digits = DIGITS$1) {
-	return typeof value === "number" ? value : digits.test(value) ? Number(value) : NaN;
-}
-/** The entry of `SUMMARY_SCHEMAS` that `--schema <value>` names (no leading zero), if any. */
-function schemaEntry(value) {
-	const number = optionNumber(value, NO_LEADING_ZERO);
-	return SUMMARY_SCHEMAS.find(({ schema }) => schema === number);
-}
-/**
-* The schema `--schema <value>` names; a `MetricsError` naming the supported ones for a value that
-* is no whole number or no schema of `SUMMARY_SCHEMAS`.
-*/
-function summarySchema(value) {
-	const entry = schemaEntry(value);
-	if (entry !== void 0) return entry.schema;
-	const supported = SUMMARY_SCHEMAS.map(({ schema }) => String(schema)).join(", ");
-	throw new MetricsError(`--schema ${String(value)}: supported ${supported}; omit --schema for the latest (${String(SUMMARY_SCHEMA_LATEST)})`);
-}
-/** Decimals of the columns printed with a fixed number of them; the others are whole numbers. */
-const SUMMARY_DECIMALS = {
-	revert_rate: 4,
-	evidence_share: 4,
-	media_evidence_share: 4,
-	flake_rate: 4,
-	lead_time_p50_hours: 1,
-	lead_time_p90_hours: 1,
-	ci_minutes: 1,
-	ci_minutes_per_change: 1,
-	cost_per_change_usd: 4,
-	...ROUNDS_DECIMALS,
-	...TRUST_DECIMALS,
-	...ENFORCE_DECIMALS
-};
-/** The largest `--window` and `--days`: ten years of days. */
-const SUMMARY_MAX_DAYS = 3660;
-const DAY_MS = 864e5;
-const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
-/** `date` (`YYYY-MM-DD`) moved by `days` whole days: the day arithmetic of every metrics window. */
-function addDays(date, days) {
-	return new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
-}
-/** Whether `text` is a real calendar date `YYYY-MM-DD` from 1970-01-01 on. */
-function isSummaryDate(text) {
-	const match = DATE.exec(text);
-	if (match === null) return false;
-	const [, year, month, day] = match.map(Number);
-	const time = Date.UTC(year ?? 0, (month ?? 0) - 1, day ?? 0);
-	return year !== void 0 && year >= 1970 && new Date(time).toISOString().startsWith(text);
-}
-/** A whole number from 1 to `max` from `value`, else a `MetricsError` naming `option`. */
-function wholeNumber$2(option, value, max) {
-	const number = optionNumber(value);
-	if (Number.isSafeInteger(number) && number >= 1 && number <= max) return number;
-	throw new MetricsError(`${option} must be a whole number from 1 to ${String(max)}, got ${JSON.stringify(value)}`);
-}
-/** The checked spec of `input`; a `MetricsError` naming the option of the first invalid value. */
-function summarySpec(input) {
-	if (!isSummaryDate(input.until)) throw new MetricsError(`--until must be a real date YYYY-MM-DD from 1970-01-01 on, got ${JSON.stringify(input.until)}`);
-	return {
-		until: input.until,
-		window: wholeNumber$2("--window", input.window, SUMMARY_MAX_DAYS),
-		days: wholeNumber$2("--days", input.days, SUMMARY_MAX_DAYS),
-		minSample: wholeNumber$2("--min-sample", input.minSample, Number.MAX_SAFE_INTEGER)
-	};
-}
-/**
-* `numerator / denominator` rounded half up to four decimals, computed in whole numbers so no
-* binary fraction can tip it; null when `denominator` is below `minSample` (always for 0).
-*/
-function summaryRate(numerator, denominator, minSample) {
-	if (denominator < Math.max(1, minSample)) return null;
-	return halfUp(numerator, denominator, 4);
-}
-/** The git-measured columns of the window `[first, day]`. */
-function measuredRow(history, first, day, minSample) {
-	const inWindow = history.rows.filter((row) => first <= dayOf$1(row) && dayOf$1(row) <= day);
-	const changes = inWindow.filter(({ kind }) => kind === "change");
-	const count = (keep) => changes.filter(keep).length;
-	const reverted = count(({ commit }) => standingReverts(commit, day, history.byTarget).length > 0);
-	const evidence = count(({ evidence: state }) => state === "yes");
-	const media = count(({ mediaEvidence }) => mediaEvidence);
-	const rate = (n) => summaryRate(n, changes.length, minSample);
-	return {
-		changes: changes.length,
-		reverted,
-		reverts_unresolved: inWindow.filter(({ kind, reverts }) => kind === "revert" && reverts === null).length,
-		revert_rate: rate(reverted),
-		evidence_changes: evidence,
-		evidence_share: rate(evidence),
-		media_evidence_changes: media,
-		media_evidence_share: rate(media),
-		...windowTokens(changes.map(({ tokens }) => tokens ?? null), minSample),
-		...windowRounds(changes.map(({ rounds }) => rounds ?? null), minSample)
-	};
-}
-/** The columns git cannot fill: null until a GitHub snapshot fills them. */
-const UNMEASURED = {
-	ci_runs: null,
-	ci_flaky_runs: null,
-	flake_rate: null,
-	lead_time_n: null,
-	lead_time_p50_hours: null,
-	lead_time_p90_hours: null,
-	ci_minutes: null,
-	ci_minutes_per_change: null
-};
-/**
-* The flake-rate columns of the window `[first, day]` from `ci`; none (they stay null) when the
-* snapshot does not cover the whole window. `--min-sample` applies to `ci_runs`.
-*/
-function flakeColumns(ci, first, day, minSample) {
-	if (ci === null || ciGap(ci, first, day) !== null) return {};
-	const { runs, flaky } = ciCounts(ci.attempts, first, day);
-	return {
-		ci_runs: runs,
-		ci_flaky_runs: flaky,
-		flake_rate: summaryRate(flaky, runs, minSample)
-	};
-}
-/**
-* The lead-time columns of the window `[first, day]` from `ci`; none (they stay null) when the
-* snapshot does not cover the whole window. `lead_time_n` counts the window's changes with a lead
-* time; the nearest-rank p50 and p90 are empty when it is below `--min-sample` (always for 0).
-*/
-function leadTimeColumns(history, ci, window, minSample) {
-	if (ci === null || ciGap(ci, window.first, window.day) !== null) return {};
-	const hours = history.rows.filter((row) => window.first <= dayOf$1(row) && dayOf$1(row) <= window.day).flatMap(({ commit }) => history.leadTimes.get(commit)?.hours ?? []);
-	const enough = hours.length >= Math.max(1, minSample);
-	return {
-		lead_time_n: hours.length,
-		lead_time_p50_hours: enough ? nearestRank(hours, 50) : null,
-		lead_time_p90_hours: enough ? nearestRank(hours, 90) : null
-	};
-}
-/**
-* The CI-minutes columns of the window `[first, day]` from `ci`: the runner minutes of every job
-* that started in it, and those over its `changes`; none (they stay null) when `ciMinutesGap`
-* names a reason. `ci_minutes_per_change` is empty below `--min-sample` changes (always for 0).
-*/
-function minutesColumns(ci, window, changes, minSample) {
-	if (ci === null || ciMinutesGap(ci, window.first, window.day) !== null) return {};
-	const seconds = windowSeconds(ci.runs, window.first, window.day);
-	const enough = changes >= Math.max(1, minSample);
-	return {
-		ci_minutes: ciMinutes(seconds),
-		ci_minutes_per_change: enough ? ciMinutes(seconds, changes) : null
-	};
-}
-/**
-* The summary of `rows` (the per-change rows of a first-parent history, any order): one row per
-* day from `until − days + 1` to `until`, oldest first, each over the `window` UTC days ending
-* with it. Changes merged after a day never count for it. `ci` (from a GitHub snapshot) fills the
-* flake-rate, lead-time, CI-minutes and trust columns, `files` the
-* baseline and correction columns.
-*/
-function summaryRows(rows, spec, ci = null, { baselines = [], corrections } = {}) {
-	const history = {
-		rows,
-		byTarget: revertsByTarget(rows),
-		leadTimes: ci === null ? /* @__PURE__ */ new Map() : changesLeadTime(ci.pulls, rows)
-	};
-	return Array.from({ length: spec.days }, (_, i) => {
-		const date = addDays(spec.until, i - spec.days + 1);
-		const first = addDays(date, 1 - spec.window);
-		const measured = measuredRow(history, first, date, spec.minSample);
-		return {
-			date,
-			window_days: spec.window,
-			...measured,
-			...UNMEASURED,
-			...flakeColumns(ci, first, date, spec.minSample),
-			...leadTimeColumns(history, ci, {
-				first,
-				day: date
-			}, spec.minSample),
-			...minutesColumns(ci, {
-				first,
-				day: date
-			}, measured.changes, spec.minSample),
-			baseline_violations: baselineAtDay(baselines, date),
-			...windowTrust(history, ci, {
-				first,
-				day: date
-			}, spec.minSample),
-			...windowCorrections(corrections ?? null, first, date)
-		};
-	});
-}
-/** The CSV cell of `column` in `row`: empty for null, fixed decimals for rates. */
-function cell$2(row, column) {
-	const value = row[column];
-	if (value === null) return "";
-	if (typeof value === "string") return value;
-	const decimals = SUMMARY_DECIMALS[column];
-	return decimals === void 0 ? String(value) : value.toFixed(decimals);
-}
-/** `aletha metrics summary --format csv`: the header, then one line per row. */
-function summaryCsv(rows) {
-	return formatCsv([SUMMARY_COLUMNS, ...rows.map((row) => SUMMARY_COLUMNS.map((column) => cell$2(row, column)))]);
-}
-/**
-* `aletha metrics summary --format json`: `{schema, ref, min_sample, rows}`, two-space indent,
-* each row's keys the columns of `schema` (default the latest; checked by `summarySchema`) in CSV
-* column order.
-*/
-function summaryJson(ref, spec, rows, schema = SUMMARY_SCHEMA_LATEST) {
-	const columns = SUMMARY_COLUMNS.slice(0, schemaEntry(summarySchema(schema))?.columns);
-	const ordered = rows.map((row) => Object.fromEntries(columns.map((column) => [column, row[column]])));
-	const document = {
-		schema,
-		ref,
-		min_sample: spec.minSample,
-		rows: ordered
-	};
-	return `${JSON.stringify(document, null, 2)}\n`;
-}
 // packages/core/src/repo-signals-files.ts
 function treeOf(files) {
 	const known = new Set(files.paths);
@@ -20349,25 +22409,25 @@ function parseLocatedJson(text, firstLine) {
 /** The first word after the fence that marks the block. */
 const STATE_MAP_FENCE = "aletha-states";
 /** Kebab-case only, so a name needs no quoting in a finding, a trace or a Mermaid label. */
-const name = string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "must be kebab-case (lowercase letters, digits, hyphens)");
-const names = array(name).min(1, "must name at least one");
+const name$1 = string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "must be kebab-case (lowercase letters, digits, hyphens)");
+const names = array(name$1).min(1, "must name at least one");
 const transitionSchema = strictObject({
-	from: name,
-	event: name,
-	to: name,
-	outcome: name
+	from: name$1,
+	event: name$1,
+	to: name$1,
+	outcome: name$1
 });
 /** `event` may produce `outcome` only from the states in `from`; none listed: never. */
 const ruleSchema = strictObject({
-	name,
-	event: name,
-	outcome: name,
-	from: array(name)
+	name: name$1,
+	event: name$1,
+	outcome: name$1,
+	from: array(name$1)
 });
 const stateMapSchema = strictObject({
 	schema: literal$1(1),
 	states: names,
-	initial: name,
+	initial: name$1,
 	events: names,
 	transitions: array(transitionSchema),
 	rules: array(ruleSchema).min(1, "must hold at least one rule")
@@ -21060,7 +23120,7 @@ const verifyRunRecordSchema = strictObject({
 	verdict: literal$1("ok", { error: "must be \"ok\": only a passing run is recorded" }),
 	date: date$1(),
 	aletha: string().min(1),
-	files: record$2(string(), string().regex(/^[0-9a-f]{64}$/, { error: "must be a sha256 in lowercase hex" }))
+	files: record$3(string(), string().regex(/^[0-9a-f]{64}$/, { error: "must be a sha256 in lowercase hex" }))
 });
 /** The record of feature `id`, relative to the skill folder. */
 function verifyRecordPath(id) {
@@ -21665,7 +23725,7 @@ const verifyCallSchema = discriminatedUnion("kind", [
 		/** Relative to the app's root; default the root. */
 		cwd: string().optional(),
 		/** Added to the run's environment. */
-		env: record$2(string(), string()).optional(),
+		env: record$3(string(), string()).optional(),
 		/** The RegExp a line of the output must match, as its `source` and `flags`. */
 		ready: strictObject({
 			source: string(),
@@ -22176,7 +24236,7 @@ function hashesOf(tree, { skill, id }, sha256) {
 		return [file, sha256(file === verifyMapPath(id) ? verifyRecordMapText(text) : text)];
 	}));
 }
-function judge$3(tree, feature, sha256) {
+function judge$4(tree, feature, sha256) {
 	const { map, skill, id } = feature;
 	const text = tree.text(map);
 	if (text === void 0) return {
@@ -22216,8 +24276,8 @@ function judge$3(tree, feature, sha256) {
 * `app.mjs`, driver and map. The detail names the first map marked verified that is not backed;
 * with no map marked verified, the first map and its status.
 */
-function verifiedFeatures(tree, sha256) {
-	const judged = featuresOf(tree).map((feature) => judge$3(tree, feature, sha256));
+function verifiedFeatures$1(tree, sha256) {
+	const judged = featuresOf(tree).map((feature) => judge$4(tree, feature, sha256));
 	const backed = judged.filter(({ state }) => state === "backed").length;
 	const total = `${String(judged.length)} feature map(s)`;
 	const first = judged.find(({ state }) => state === "unbacked") ?? judged.find(({ state }) => state === "unverified");
@@ -22483,7 +24543,7 @@ function finish$1({ value, detail, ...rest }) {
 function repoSignals(files, sha256) {
 	const tree = treeOf(files);
 	return {
-		"verified-features": finish$1(verifiedFeatures(tree, sha256)),
+		"verified-features": finish$1(verifiedFeatures$1(tree, sha256)),
 		"ratchet-baseline": finish$1(ratchetBaseline(tree)),
 		"stop-hooks": finish$1(stopHooks(tree)),
 		"gate-workflows": finish$1(gateWorkflows(tree)),
@@ -23199,7 +25259,7 @@ const op = _enum([
 	">"
 ]);
 /** A column of `aletha metrics summary`, or a repository signal. */
-const measure = union$2([strictObject({
+const measure$1 = union$2([strictObject({
 	reads: string().min(1),
 	op,
 	threshold: number()
@@ -23211,7 +25271,7 @@ const measure = union$2([strictObject({
 const criterion = strictObject({
 	id: string().min(1),
 	text: string().min(1),
-	measure: measure.nullable(),
+	measure: measure$1.nullable(),
 	status: _enum([
 		"met",
 		"open",
@@ -23296,7 +25356,7 @@ strictObject({
 		triggers: array(trigger)
 	}),
 	/** Per signal that was read, what it does not show. */
-	signalLimits: record$2(string(), string())
+	signalLimits: record$3(string(), string())
 });
 function criterionJson(judged) {
 	const { id, text, measure: measured, status, value, smallSample, detail } = judged;
@@ -24668,11 +26728,11 @@ const COCKPIT_COLOURS = {
 		hold: "#ff7a61"
 	}
 };
-const variables = (scheme) => Object.entries(COCKPIT_COLOURS[scheme]).map(([name, value]) => `--${name}:${value}`).join(";");
+const variables$1 = (scheme) => Object.entries(COCKPIT_COLOURS[scheme]).map(([name, value]) => `--${name}:${value}`).join(";");
 /** The one style sheet of all pages; `COCKPIT_STYLE_HASH` admits it and no other. */
 const COCKPIT_STYLE = [
-	`:root{color-scheme:light dark;${variables("light")}}`,
-	`@media (prefers-color-scheme:dark){:root{${variables("dark")}}}`,
+	`:root{color-scheme:light dark;${variables$1("light")}}`,
+	`@media (prefers-color-scheme:dark){:root{${variables$1("dark")}}}`,
 	"*,*::before,*::after{box-sizing:border-box}",
 	`body{margin:0;background:var(--ground);color:var(--text);font-family:"Archivo","Helvetica Neue",Arial,sans-serif;font-size:1.0625rem;line-height:1.55;overflow-wrap:anywhere}`,
 	"h1,h2,h3,p,ul,ol,dl,dd,figure,pre{margin:0}",
@@ -25946,7 +28006,7 @@ function decisionHtml({ item, decision }) {
     ${decision?.markup ?? own}
   </section>`;
 }
-const RESULTS$1 = {
+const RESULTS = {
 	success: "go",
 	failure: "hold"
 };
@@ -25957,7 +28017,7 @@ function checksHtml({ checks }) {
 		const sum = counts === null ? "" : `${String(counts.passed)} of ${String(counts.total)} passed`;
 		return [
 			name,
-			html`<span class="state ${RESULTS$1[text] ?? "quiet"}">${text}</span>`,
+			html`<span class="state ${RESULTS[text] ?? "quiet"}">${text}</span>`,
 			sum
 		];
 	});
@@ -26510,717 +28570,6 @@ function sampleStatus(samples, sample) {
 function openSamples(samples, sample) {
 	return sample.filter(({ commit }) => !samples.some((record) => record.commit === commit));
 }
-// packages/core/src/evidence-comment.ts
-/** The comment's first line, by which the next run finds it. */
-const MARKER = "<!-- aletha:evidence-page -->";
-/** The author of a comment made with a workflow's token; nobody else's comment is ever edited. */
-const BOT = "github-actions[bot]";
-const REPO = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
-const DIGITS = /^[0-9]+$/;
-const SHA$1 = /^[0-9a-f]{40}$/;
-/** An https origin: GitHub's, or a GitHub Enterprise Server's (`GITHUB_SERVER_URL`). */
-const SERVER = /^https:\/\/[A-Za-z0-9.-]+(?::[0-9]+)?$/;
-/** An input the comment cannot be built from. */
-var EvidenceCommentError = class extends Error {
-	constructor(message) {
-		super(message);
-		this.name = "EvidenceCommentError";
-	}
-};
-function required(value, form, what) {
-	if (!form.test(value)) throw new EvidenceCommentError(`${what}, got ${JSON.stringify(value)}`);
-}
-/** The URL of the artifact `pageUrl` names, when it is one of this run in this repository. */
-function artifactUrl({ pageUrl, server, repo, runId }) {
-	const prefix = `${server}/${repo}/actions/runs/${runId}/artifacts/`;
-	const id = pageUrl.startsWith(prefix) ? pageUrl.slice(prefix.length) : "";
-	required(id === "" ? pageUrl : id, DIGITS, `the page URL must be ${prefix}<id>`);
-	return `${prefix}${id}`;
-}
-/**
-* The comment for the head commit: a link to the page, or with an empty `pageUrl` that there is
-* none. Throws an `EvidenceCommentError` for an input of another form, and for any URL that is not
-* exactly an artifact of this run in this repository.
-*/
-function evidenceCommentBody(input) {
-	required(input.server, SERVER, "the server must be an https origin");
-	required(input.repo, REPO, "the repository must be <owner>/<name>");
-	required(input.runId, DIGITS, "the run id must be a number");
-	required(input.headSha, SHA$1, "the head commit must be 40 hex digits");
-	const head = `\`${input.headSha.slice(0, 7)}\``;
-	const text = input.pageUrl === "" ? `No evidence page for ${head}: its proofs registered no media, or did not pass.` : `[Open the evidence page](${artifactUrl(input)}) of ${head}: the videos, chapters and screenshots of this head's proofs, kept ${String(30)} days.`;
-	return [
-		MARKER,
-		"### Evidence page",
-		"",
-		text,
-		""
-	].join("\n");
-}
-function objectOf$1(value) {
-	return typeof value === "object" && value !== null ? Object.fromEntries(Object.entries(value)) : {};
-}
-/**
-* The id of the first evidence comment in `comments` (a page of `GET …/issues/<n>/comments`), or
-* null: written by the workflow's own bot and starting with the marker. A person's comment that
-* quotes the marker is not it.
-*/
-function evidenceCommentId(comments) {
-	for (const comment of comments) {
-		const { id, body, user } = objectOf$1(comment);
-		const { login, type } = objectOf$1(user);
-		if (!(login === BOT && type === "Bot") || typeof body !== "string" || !body.startsWith(MARKER)) continue;
-		if (typeof id === "number" && Number.isSafeInteger(id)) return id;
-	}
-	return null;
-}
-// packages/core/src/gate-workflow-steps.ts
-const CHECKOUT = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1";
-const SETUP_NODE = "actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0";
-const UPLOAD = "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2";
-const PLAIN_START = /^(?:[A-Za-z_/$]|\.\.?\/)/;
-/**
-* `text` (printable ASCII) as a one-line YAML scalar: plain when YAML reads it back unchanged,
-* else single-quoted, so no part of a command becomes a comment, a mapping or another type.
-*/
-function yamlScalar(text) {
-	return PLAIN_START.test(text) && !text.includes(": ") && !text.includes(" #") && !/[: ]$/.test(text) ? text : `'${text.replaceAll("'", "''")}'`;
-}
-function checkout$2(name, lines) {
-	return [
-		`      - name: ${name}`,
-		`        uses: ${CHECKOUT}`,
-		"        with:",
-		...lines
-	];
-}
-/** The step that installs the checkout in `directory`, or none. */
-function installStep(install, directory) {
-	if (install === void 0) return [];
-	return [
-		`      - name: Install ${directory}/`,
-		`        working-directory: ${directory}`,
-		`        run: ${yamlScalar(install)}`
-	];
-}
-/**
-* Node 24, without the npm cache the action turns on by itself for a `packageManager` field: every
-* job of the run can write a cache that a later job, one with a token too, would restore.
-*/
-const NODE_STEP = [
-	`      - uses: ${SETUP_NODE}`,
-	"        with:",
-	"          package-manager-cache: false",
-	"          node-version: 24"
-];
-const BASE_CHECKOUT = [
-	"          ref: ${{ github.event.repository.default_branch }}",
-	"          path: base",
-	"          persist-credentials: false"
-];
-/** A step's `env:` block of `lines`; none for none. */
-function envBlock(lines = []) {
-	return lines.length === 0 ? [] : ["        env:", ...lines.map((line) => `          ${line}`)];
-}
-/**
-* `pr/` at the pull request's head commit, on a local branch of the head branch's name: detached,
-* git would name no ticket branch to `evidence check`. The name is the author's text, so it
-* reaches the script as an environment variable only. A checkout of another commit is refused.
-*/
-const PR_CHECKOUT = [
-	...checkout$2("Check out the pull request into pr/", [
-		"          ref: ${{ github.event.pull_request.head.sha }}",
-		"          path: pr",
-		"          fetch-depth: 0",
-		"          persist-credentials: false"
-	]),
-	"      # The evidence check finds the ticket by the branch; its name is only ever a variable here.",
-	"      - name: Name the head branch in pr/",
-	"        working-directory: pr",
-	"        env:",
-	"          HEAD_REF: ${{ github.event.pull_request.head.ref }}",
-	"          HEAD_SHA: ${{ github.event.pull_request.head.sha }}",
-	"        run: test \"$(git rev-parse HEAD)\" = \"$HEAD_SHA\" && git switch --quiet --force-create \"$HEAD_REF\""
-];
-// packages/core/src/gate-workflow-evidence.ts
-/** The lines of a `bash` script as a step's `run:` block. */
-function script$2(lines) {
-	return [
-		"        shell: bash",
-		"        run: |",
-		...lines.map((line) => `          ${line}`)
-	];
-}
-/** Runs the proofs again; red unless its last line says that all passed or that there is no ticket. */
-function rerunScript(cli) {
-	return [
-		"set -o pipefail",
-		`${cli} evidence rerun --check 2>&1 | tee "$RUNNER_TEMP/aletha-proofs.txt"`,
-		"last=$(tail -n 1 \"$RUNNER_TEMP/aletha-proofs.txt\")",
-		"line='^evidence: ([1-9][0-9]* proofs pass, 0 fail|not on a ticket branch \\(.+\\), nothing to re-run)$'",
-		"if ! [[ \"$last\" =~ $line ]]; then",
-		"  echo \"::error::evidence rerun --check ended without its result line\"",
-		"  exit 1",
-		"fi"
-	];
-}
-/** Builds the page and names its copy in `$RUNNER_TEMP`; red on any end but its three known ones. */
-function pageScript(cli) {
-	return [
-		"code=0",
-		`${cli} evidence page > "$RUNNER_TEMP/aletha-page.txt" 2>&1 || code=$?`,
-		"cat \"$RUNNER_TEMP/aletha-page.txt\"",
-		"last=$(tail -n 1 \"$RUNNER_TEMP/aletha-page.txt\")",
-		"page='^page: (\\.aletha/\\.cache/evidence/[0-9]+/(evidence-[0-9]+)\\.html)$'",
-		"if [ \"$code\" -eq 0 ] && [[ \"$last\" =~ $page ]]; then",
-		"  name=\"${BASH_REMATCH[2]}-$GITHUB_RUN_ATTEMPT.html\"",
-		"  cp \"${BASH_REMATCH[1]}\" \"$RUNNER_TEMP/$name\"",
-		"  echo \"name=$name\" >> \"$GITHUB_OUTPUT\"",
-		"elif [ \"$code\" -eq 0 ] && [[ \"$last\" == \"page: none (\"*\")\" ]]; then",
-		"  echo \"no registered media: nothing to upload\"",
-		"elif [ \"$code\" -eq 1 ] && [[ \"$last\" == \"evidence page: not on a ticket branch (\"* ]]; then",
-		"  echo \"not a ticket branch: nothing to upload\"",
-		"else",
-		"  echo \"::error::evidence page exited $code without a page, its no-media line or its no-ticket line\"",
-		"  exit 1",
-		"fi"
-	];
-}
-/**
-* The job that runs the proofs of the pull request's ticket again on a clean checkout and uploads
-* their page: `contents: read` and no token in any step it writes, since proofs are code of the
-* pull request. It runs the CLI in `pr/`. Fail closed: green only on the count line of
-* `evidence rerun --check` with no failure or its line for a branch without a ticket, and on a
-* page, no registered media, or such a branch. No name here is `aletha/evidence`: that is the
-* check run `publish` creates, and a job of that name would report on it too.
-*/
-function evidenceJob({ cli, install, browsers }, toolchain) {
-	return [
-		"  # Runs the proof commands of the pull request, so its token cannot write and no step this",
-		"  # file writes is handed it.",
-		"  evidence:",
-		"    name: aletha/proofs",
-		"    runs-on: ubuntu-latest",
-		"    timeout-minutes: 20",
-		"    permissions:",
-		"      contents: read",
-		"    # Read by `evidence-link`; empty when nothing was uploaded.",
-		"    outputs:",
-		"      page-url: ${{ steps.upload.outputs.artifact-url }}",
-		"    steps:",
-		...PR_CHECKOUT,
-		...NODE_STEP,
-		...toolchain.setups,
-		...installStep(install, "pr"),
-		...toolchain.installs,
-		...browsers === void 0 ? [] : [
-			"      - name: Install the browser for the proofs",
-			"        working-directory: pr",
-			`        run: ${yamlScalar(browsers)}`
-		],
-		"      - name: Run the proofs again",
-		"        working-directory: pr",
-		...envBlock(toolchain.gateEnv),
-		...script$2(rerunScript(cli.trim())),
-		"      # One HTML file per attempt, so a re-run never links an earlier attempt's page.",
-		"      - name: Build the evidence page",
-		"        id: page",
-		"        working-directory: pr",
-		...script$2(pageScript(cli.trim())),
-		"      # Unzipped, so GitHub serves the HTML itself: one click from the comment.",
-		"      - name: Upload the evidence page",
-		"        id: upload",
-		"        if: steps.page.outputs.name != ''",
-		`        uses: ${UPLOAD}`,
-		"        with:",
-		"          name: ${{ steps.page.outputs.name }}",
-		"          path: ${{ runner.temp }}/${{ steps.page.outputs.name }}",
-		"          archive: false",
-		"          overwrite: true",
-		`          retention-days: ${String(30)}`,
-		"          if-no-files-found: error",
-		""
-	];
-}
-/** The job that may comment: the default branch's CLI on the page's URL, checked by the command. */
-function evidenceLinkJob(cli, install) {
-	return [
-		"  # Holds `pull-requests: write`, so it never checks out or installs the pull request. After",
-		"  # red proofs too: an older comment must not keep linking the page of another head. None on a",
-		"  # pull request from a fork, whose token cannot comment.",
-		"  evidence-link:",
-		"    name: aletha/evidence-link",
-		"    needs: evidence",
-		"    if: ${{ !cancelled() && github.event.pull_request.head.repo.full_name == github.repository }}",
-		"    runs-on: ubuntu-latest",
-		"    timeout-minutes: 5",
-		"    permissions:",
-		"      contents: read",
-		"      pull-requests: write",
-		"    steps:",
-		...checkout$2("Check out the default branch into base/", BASE_CHECKOUT),
-		...NODE_STEP,
-		...installStep(install, "base"),
-		"      # The only `run:` step with the token. The URL comes from a job that ran the pull request's",
-		"      # code: the command refuses any but an artifact of this run.",
-		"      - name: Link the evidence page",
-		"        working-directory: base",
-		"        env:",
-		"          GITHUB_TOKEN: ${{ github.token }}",
-		"          HEAD_SHA: ${{ github.event.pull_request.head.sha }}",
-		"          PAGE_URL: ${{ needs.evidence.outputs.page-url }}",
-		"          PR_NUMBER: ${{ github.event.pull_request.number }}",
-		`        run: ${yamlScalar(`${cli} evidence comment --page-url "$PAGE_URL" --sha "$HEAD_SHA" --pr "$PR_NUMBER"`)}`
-	];
-}
-// packages/core/src/gate-workflow.ts
-/** The inputs of a rendered workflow cannot be used; `issues` holds one `<key>: <message>` line per problem. */
-var GateWorkflowError = class extends Error {
-	issues;
-	constructor(issues) {
-		super(issues.join("\n"));
-		this.name = "GateWorkflowError";
-		this.issues = issues;
-	}
-};
-const DOWNLOAD = "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2";
-const RESULTS = "\"$RUNNER_TEMP/aletha-gate.json\"";
-const RECEIVED = "\"$RUNNER_TEMP/aletha-gate-results/aletha-gate.json\"";
-const ARTIFACT = "aletha-gate-results-${{ github.run_attempt }}";
-const HEADER$1 = [
-	"# Generated by `aletha gate workflow`; do not edit, render it again.",
-	"# Judges a pull request with the default branch's gate config and CLI (base/) against the pull",
-	"# request's tree (pr/), static phase only, and publishes the check runs aletha/guardrails,",
-	"# aletha/evidence and aletha/feature-map. The repository's tests keep their own job.",
-	"# Two jobs: `judge` reads the pull request and cannot write; `publish` can create check runs",
-	"# and never checks out or installs the pull request. Only the artifact `judge` uploaded crosses,",
-	"# taken by its ID, into a directory of its own.",
-	"# Two more for the evidence: `evidence` runs the ticket's proofs again without a token and",
-	"# uploads their page; `evidence-link` can comment and never checks out the pull request.",
-	"# A pull request from a fork gets a read-only token whatever this file asks for: `judge` still",
-	"# judges it and `evidence` still runs its proofs, `publish` cannot create check runs, and none",
-	"# appear; it gets no comment.",
-	"name: aletha",
-	"",
-	"on:",
-	"  pull_request:",
-	"",
-	"permissions:",
-	"  contents: read",
-	"",
-	"jobs:"
-];
-const SCRIPTS_OFF = /(?:^|\s)(?:--ignore-scripts|--mode[= ]skip-build)(?:\s|$)/;
-const NOT_PRINTABLE_ASCII = /[^\x20-\x7e]/;
-/** The refusal lines for one input. */
-function problems(key, value) {
-	const found = [];
-	if (value.trim() === "") found.push(`${key}: must not be blank`);
-	const odd = NOT_PRINTABLE_ASCII.exec(value);
-	if (odd !== null) {
-		const code = odd[0].charCodeAt(0).toString(16).padStart(4, "0");
-		found.push(`${key}: must hold printable ASCII only, found \\u${code}`);
-	}
-	if (value.includes("${{")) found.push(`${key}: must not contain \${{ (Actions would evaluate it inside the script)`);
-	return found;
-}
-/**
-* Maven and Gradle share the JDK. No install command: every Maven or Gradle run executes code the
-* pull request controls (extensions, build scripts, the wrapper and its download URL), and the
-* install steps here run none. `actions/setup-java` caches only when its `cache` input is set.
-* The version comes from `.java-version` only: `.sdkmanrc` and `.tool-versions` often name other
-* tools alone, and setup-java fails the job on a file without a Java entry, which names cannot tell.
-*/
-const JDK = {
-	action: "actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0",
-	with: (entries) => ["distribution: temurin", entries.has(".java-version") ? "java-version-file: pr/.java-version" : "java-version: latest"],
-	install: () => null
-};
-/**
-* Poetry and pip share Python. The version comes from `.python-version` only: setup-python reads a
-* `.tool-versions` without a python line, or a `pyproject.toml` without a range it can read, as no
-* version and falls back to the runner's system Python, where `pip install` is refused (PEP 668).
-* `actions/setup-python` caches only when its `cache` input is set.
-*/
-const PYTHON = {
-	action: "actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0",
-	with: (entries) => [entries.has(".python-version") ? "python-version-file: pr/.python-version" : "python-version: 3.x"]
-};
-/** `settings` as the assignments that start an install command. */
-function assignments(settings) {
-	return settings.map(({ name, value }) => typeof value === "string" ? `${name}=${value}` : `${name}="$RUNNER_TEMP/${value.temp}"`).join(" ");
-}
-/** `settings` as `env:` lines of the gate step. */
-function envLines(settings) {
-	return settings.map(({ name, value }) => typeof value === "string" ? `${name}: ${value}` : `${name}: \${{ runner.temp }}/${value.temp}`);
-}
-/** Where `uv sync` puts the environment: outside `pr/`, which `uv run --no-sync` then uses. */
-const UV_ENVIRONMENT = [{
-	name: "UV_PROJECT_ENVIRONMENT",
-	value: { temp: "aletha-uv-venv" }
-}];
-/** Where Poetry puts the environment, whatever a `poetry.toml` says; `poetry run` finds it there. */
-const POETRY_ENVIRONMENT = [
-	{
-		name: "POETRY_VIRTUALENVS_CREATE",
-		value: "true"
-	},
-	{
-		name: "POETRY_VIRTUALENVS_IN_PROJECT",
-		value: "false"
-	},
-	{
-		name: "POETRY_VIRTUALENVS_PATH",
-		value: { temp: "aletha-poetry-venvs" }
-	}
-];
-/**
-* One row per build tool, in the order of the build tool table of `init-detect.ts`. A setup
-* action's cache would be written from the pull request's tree (zizmor `cache-poisoning`), so a
-* row turns off every cache its action makes by default.
-*/
-const TOOLCHAINS = {
-	maven: JDK,
-	gradle: JDK,
-	cargo: {
-		action: "actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1",
-		with: () => ["rust-src-dir: pr", "cache: false"],
-		install: (entries) => entries.has("Cargo.lock") ? "cargo fetch --locked" : null
-	},
-	uv: {
-		action: "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2",
-		with: () => ["enable-cache: false", "add-problem-matchers: false"],
-		gateEnv: envLines(UV_ENVIRONMENT),
-		install: () => `${assignments(UV_ENVIRONMENT)} uv sync --locked --no-install-workspace --no-build`
-	},
-	poetry: {
-		...PYTHON,
-		gateEnv: envLines(POETRY_ENVIRONMENT),
-		install: () => `pipx install poetry==2.5.2 && ${assignments(POETRY_ENVIRONMENT)} POETRY_INSTALLER_ONLY_BINARY=:all: POETRY_INSTALLER_NO_BINARY=:none: poetry install --no-root --no-directory --no-interaction`
-	},
-	pip: {
-		...PYTHON,
-		install: (entries) => entries.has("requirements.txt") ? "python -I -m pip install --only-binary :all: -r requirements.txt" : null
-	},
-	composer: {
-		action: "shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0",
-		with: (entries) => [
-			...entries.has(".php-version") ? ["php-version-file: pr/.php-version"] : [],
-			"coverage: none",
-			"github-token: ''"
-		],
-		env: ["COMPOSER_PROJECT_DIR: pr"],
-		install: (entries) => entries.has("composer.lock") ? "composer install --no-interaction --no-progress --no-scripts --no-plugins" : null
-	},
-	go: {
-		action: "actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0",
-		with: (entries) => [`go-version-file: pr/${!entries.has("go.mod") && entries.has("go.work") ? "go.work" : "go.mod"}`, "cache: false"],
-		install: () => null
-	}
-};
-const KNOWN_BUILD_TOOLS = Object.keys(TOOLCHAINS);
-/** The refusal lines for `buildTools`: an id the table does not know, an id named twice. */
-function buildToolProblems(buildTools) {
-	return [...new Set(buildTools)].flatMap((id) => {
-		const name = JSON.stringify(id);
-		if (!Object.hasOwn(TOOLCHAINS, id)) return [`buildTools: unknown build tool ${name}; known: ${KNOWN_BUILD_TOOLS.join(", ")}`];
-		return buildTools.indexOf(id) !== buildTools.lastIndexOf(id) ? [`buildTools: ${name} is named more than once`] : [];
-	});
-}
-/** The setup step of `row`: its pinned action, `with:` inputs and `env:`. */
-function setupStep(row, entries) {
-	const inputs = row.with(entries).map((input) => `          ${input}`);
-	return [
-		`      - uses: ${row.action}`,
-		"        with:",
-		...inputs,
-		...envBlock(row.env)
-	];
-}
-/** The steps for `buildTools`, in table order; one setup step per distinct action. */
-function toolchainSteps(buildTools, rootEntries) {
-	const entries = new Set(rootEntries);
-	const actions = /* @__PURE__ */ new Set();
-	const setups = [];
-	const installs = [];
-	const gateEnv = [];
-	for (const tool of KNOWN_BUILD_TOOLS.filter((name) => buildTools.includes(name))) {
-		const row = TOOLCHAINS[tool];
-		gateEnv.push(...row.gateEnv ?? []);
-		if (!actions.has(row.action)) {
-			actions.add(row.action);
-			setups.push(...setupStep(row, entries));
-		}
-		const command = row.install(entries);
-		if (command === null) continue;
-		installs.push(`      - name: Install pr/ (${tool})`, "        working-directory: pr", `        run: ${yamlScalar(command)}`);
-	}
-	return {
-		setups,
-		installs,
-		gateEnv
-	};
-}
-/** The job that reads the pull request: `contents: read`, no token in any step. */
-function judgeJob(cli, install, toolchain) {
-	return [
-		"  # Reads the pull request and starts its tool binaries, so its token cannot write and no",
-		"  # step this file writes is handed it (the checkout and setup actions take it by default).",
-		"  judge:",
-		"    name: aletha/judge",
-		"    runs-on: ubuntu-latest",
-		"    timeout-minutes: 10",
-		"    permissions:",
-		"      contents: read",
-		"    # What `publish` takes: this upload and no other. Empty when nothing was uploaded.",
-		"    outputs:",
-		"      results-id: ${{ steps.results.outputs.artifact-id }}",
-		"    steps:",
-		"      # The pull request is data: nothing below takes its gate config or its CLI from pr/.",
-		...PR_CHECKOUT,
-		"      # The judge is the default branch's tip, not the branch the pull request targets.",
-		...checkout$2("Check out the judge into base/", BASE_CHECKOUT),
-		...NODE_STEP,
-		...toolchain.setups,
-		...installStep(install, "base"),
-		...installStep(install, "pr"),
-		...toolchain.installs,
-		"      - name: Gate, static phase",
-		"        working-directory: base",
-		...envBlock(toolchain.gateEnv),
-		`        run: ${yamlScalar(`${cli} gate run --phase static --root ../pr --results ${RESULTS}`)}`,
-		"      # After a red gate too: that is when the red check runs are needed.",
-		"      - name: Hand the results to the publishing job",
-		"        id: results",
-		"        if: ${{ !cancelled() }}",
-		`        uses: ${UPLOAD}`,
-		"        with:",
-		`          name: ${ARTIFACT}`,
-		"          path: ${{ runner.temp }}/aletha-gate.json",
-		"          overwrite: true",
-		"          retention-days: 1",
-		""
-	];
-}
-/** The job that holds `checks: write`: the default branch's checkout and the results file only. */
-function publishJob(cli, install) {
-	return [
-		"  # Holds `checks: write`, so it never checks out or installs the pull request: it runs the",
-		"  # default branch's CLI on the results file `judge` uploaded, taken by the upload's ID: every",
-		"  # job of the run can replace an artifact under its name, and a replaced one has another ID.",
-		"  # No such file (the gate was refused, or it was replaced): red, and nothing is published.",
-		"  publish:",
-		"    name: aletha/publish",
-		"    needs: judge",
-		"    if: ${{ !cancelled() }}",
-		"    runs-on: ubuntu-latest",
-		"    timeout-minutes: 10",
-		"    permissions:",
-		"      contents: read",
-		"      checks: write",
-		"    steps:",
-		...checkout$2("Check out the default branch into base/", BASE_CHECKOUT),
-		...NODE_STEP,
-		...installStep(install, "base"),
-		"      # Without an ID the action would take every artifact of the run.",
-		"      - name: Take the results from the judging job",
-		"        if: ${{ needs.judge.outputs.results-id != '' }}",
-		`        uses: ${DOWNLOAD}`,
-		"        with:",
-		"          artifact-ids: ${{ needs.judge.outputs.results-id }}",
-		"          path: ${{ runner.temp }}/aletha-gate-results",
-		"      # The only `run:` step with the token.",
-		"      - name: Publish the check runs",
-		"        working-directory: base",
-		"        env:",
-		"          GITHUB_TOKEN: ${{ github.token }}",
-		"          HEAD_SHA: ${{ github.event.pull_request.head.sha }}",
-		`        run: ${yamlScalar(`${cli} gate publish --results ${RECEIVED} --sha "$HEAD_SHA"`)}`,
-		""
-	];
-}
-/**
-* The refusal lines for the install command: those of any input, and lifecycle scripts off, for the
-* reason `why`.
-*/
-function installProblems(install, why) {
-	const found = problems("install", install);
-	if (install.trim() !== "" && !SCRIPTS_OFF.test(install)) found.push(`install: must switch lifecycle scripts off (--ignore-scripts, or --mode=skip-build for Yarn 2+): ${why}`);
-	return found;
-}
-/**
-* The exact text of the workflow file (`.github/workflows/aletha.yml`), `\n`-terminated; the same
-* inputs give the same bytes. Throws `GateWorkflowError` when an input is blank, holds a character
-* outside printable ASCII or holds `${{`, when `install` leaves lifecycle scripts on, and when
-* `buildTools` names an unknown id or one id twice. Build tools change `judge` and `evidence`
-* only, `browsers` changes `evidence` only.
-*/
-function renderGateWorkflow(options) {
-	const { cli, install, browsers, buildTools = [], rootEntries = [] } = options;
-	const issues = [
-		...problems("cli", cli),
-		...install === void 0 ? [] : installProblems(install, "the judging job runs it in the pull request's tree"),
-		...browsers === void 0 ? [] : problems("browsers", browsers),
-		...buildToolProblems(buildTools)
-	];
-	if (issues.length > 0) throw new GateWorkflowError(issues);
-	const toolchain = toolchainSteps(buildTools, rootEntries);
-	return `${[
-		...HEADER$1,
-		...judgeJob(cli, install, toolchain),
-		...publishJob(cli, install),
-		...evidenceJob({
-			cli,
-			install,
-			browsers
-		}, toolchain),
-		...evidenceLinkJob(cli, install)
-	].join("\n")}\n`;
-}
-// packages/core/src/metrics-workflow.ts
-/** Where the workflow belongs in the repository. */
-const METRICS_WORKFLOW_PATH = ".github/workflows/aletha-metrics.yml";
-const CACHE$1 = "55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0";
-const HEADER = [
-	"# Generated by `aletha metrics workflow`; do not edit, render it again.",
-	"# Once a day: the metrics of the default branch as CSV and JSON, kept as this run's artifact.",
-	"# Nothing is committed and nothing can write: the job reads the repository, its pull requests and",
-	"# its workflow runs. Pull request code never runs here.",
-	"name: aletha-metrics",
-	"",
-	"on:",
-	"  schedule:",
-	"    - cron: \"37 5 * * *\"",
-	"  workflow_dispatch:",
-	"",
-	"permissions:",
-	"  contents: read",
-	"",
-	"# Never two runs at once: they would save the snapshot side by side.",
-	"concurrency:",
-	"  group: aletha-metrics",
-	"  cancel-in-progress: false",
-	"",
-	"jobs:",
-	"  metrics:",
-	"    name: aletha/metrics",
-	"    # A schedule only runs on the default branch; a run started by hand elsewhere is skipped.",
-	"    if: github.event_name == 'schedule' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch)",
-	"    runs-on: ubuntu-latest",
-	"    timeout-minutes: 15",
-	"    permissions:",
-	"      contents: read",
-	"      actions: read",
-	"      pull-requests: read",
-	"    steps:"
-];
-const SNAPSHOT = "${{ runner.temp }}/aletha-metrics/github.json";
-const KEY = "aletha-metrics-${{ github.run_id }}-${{ github.run_attempt }}";
-/** A step named `name` with the bash script `lines` and what stands between them. */
-function script$1(name, between, lines) {
-	return [
-		`      - name: ${name}`,
-		...between,
-		"        shell: bash",
-		"        run: |",
-		...lines.map((line) => `          ${line}`)
-	];
-}
-/** The steps up to the fetch: the whole history, Node, the dependencies and the last snapshot. */
-function setupSteps(install) {
-	return [
-		...checkout$2("Check out the default branch with its history", ["          fetch-depth: 0", "          persist-credentials: false"]),
-		...NODE_STEP,
-		...install === void 0 ? [] : ["      - name: Install", `        run: ${yamlScalar(install)}`],
-		"      # 60 days, so each of the 30 daily rows has its whole 30-day window.",
-		...script$1("Dates", ["        id: dates"], ["echo \"today=$(date -u +%F)\" >> \"$GITHUB_OUTPUT\"", "echo \"since=$(date -u -d '60 days ago' +%F)\" >> \"$GITHUB_OUTPUT\""]),
-		"      # The snapshot of the last run: what it holds of finished workflow runs is not fetched again.",
-		"      - name: Restore the previous snapshot",
-		`        uses: actions/cache/restore@${CACHE$1}`,
-		"        with:",
-		`          path: ${SNAPSHOT}`,
-		`          key: ${KEY}`,
-		"          restore-keys: aletha-metrics-"
-	];
-}
-/** The one step with the token, and the snapshot saved right after it. */
-function fetchSteps(cli) {
-	return [
-		"      # The only step with the token. GitHub's rate limit is a warning: the next run goes on from",
-		"      # the snapshot. Any other failure turns the run red.",
-		...script$1("Fetch the GitHub snapshot", [
-			"        id: fetch",
-			"        env:",
-			"          GITHUB_TOKEN: ${{ github.token }}",
-			"          SINCE: ${{ steps.dates.outputs.since }}"
-		], [
-			"snapshot=\"$RUNNER_TEMP/aletha-metrics/github.json\"",
-			`${cli} metrics fetch --since "$SINCE" --out "$snapshot" --allow-rate-limit`,
-			"if [ -f \"$snapshot\" ]; then echo \"snapshot=present\" >> \"$GITHUB_OUTPUT\"; fi"
-		]),
-		"      - name: Save the snapshot for the next run",
-		"        if: steps.fetch.outputs.snapshot == 'present'",
-		`        uses: actions/cache/save@${CACHE$1}`,
-		"        with:",
-		`          path: ${SNAPSHOT}`,
-		`          key: ${KEY}`
-	];
-}
-/** The offline half: the three files, the latest row on the run's page, and the artifact. */
-function computeSteps(cli) {
-	const summary = `${cli} metrics summary --ref HEAD --until "$until" --window 30`;
-	const github = "\"${github[@]}\"";
-	return [
-		"      # The rows end with the last day the snapshot holds completely: the day before its fetch.",
-		...script$1("Compute the metrics", [], [
-			"snapshot=\"$RUNNER_TEMP/aletha-metrics/github.json\"",
-			"out=\"$RUNNER_TEMP/aletha-metrics/out\"",
-			"mkdir -p \"$out\"",
-			"github=()",
-			"fetched=$(date -u +%F)",
-			"if [ -f \"$snapshot\" ]; then",
-			"  github=(--github \"$snapshot\")",
-			"  fetched=$(jq -r '.fetchedAt[:10]' \"$snapshot\")",
-			"else",
-			"  echo \"::warning::no GitHub snapshot: the columns that need one stay empty\"",
-			"fi",
-			"until=$(date -u -d \"$fetched 1 day ago\" +%F)",
-			`${summary} --days 30 ${github} --format csv > "$out/summary.csv"`,
-			`${summary} --days 30 ${github} --format json --schema ${String(SUMMARY_SCHEMA_LATEST)} > "$out/summary.json"`,
-			`${cli} metrics changes --ref HEAD ${github} --format csv > "$out/changes.csv"`,
-			`${summary} ${github} > "$out/latest.txt"`,
-			"{ echo '```text'; cat \"$out/latest.txt\"; echo '```'; } >> \"$GITHUB_STEP_SUMMARY\""
-		]),
-		"      # Not the snapshot: it stays in the cache.",
-		"      - name: Upload the metrics",
-		`        uses: ${UPLOAD}`,
-		"        with:",
-		"          name: aletha-metrics-${{ steps.dates.outputs.today }}",
-		"          path: |",
-		"            ${{ runner.temp }}/aletha-metrics/out/summary.csv",
-		"            ${{ runner.temp }}/aletha-metrics/out/summary.json",
-		"            ${{ runner.temp }}/aletha-metrics/out/changes.csv",
-		"          overwrite: true",
-		"          retention-days: 90",
-		"          if-no-files-found: error"
-	];
-}
-/**
-* The exact text of the workflow file (`METRICS_WORKFLOW_PATH`), `\n`-terminated; the same inputs
-* give the same bytes. Throws `GateWorkflowError` for the inputs `renderGateWorkflow` refuses: one
-* that is blank, holds a character outside printable ASCII or `${{`, and an `install` that leaves
-* lifecycle scripts on.
-*/
-function renderMetricsWorkflow({ cli, install }) {
-	const issues = [...problems("cli", cli), ...install === void 0 ? [] : installProblems(install, "the job that holds a token of the repository runs it")];
-	if (issues.length > 0) throw new GateWorkflowError(issues);
-	const steps = [
-		...setupSteps(install),
-		...fetchSteps(cli),
-		...computeSteps(cli)
-	];
-	return `${[...HEADER, ...steps].join("\n")}\n`;
-}
 // packages/core/src/check-run.ts
 /**
 * GitHub's limit for a check run's summary. Counted in UTF-8 bytes here, which are never fewer
@@ -27429,7 +28778,7 @@ function named$1({ sha, committedAt, subject }) {
 	};
 }
 /** The verified map `map` against the commits after its verification. */
-function judge$2(map, input, at) {
+function judge$3(map, input, at) {
 	const { commits, matches } = input;
 	const start = verifiedIn(commits, map.file, input.lastVerifiedIn);
 	const own = /* @__PURE__ */ new Set([map.file, recordOf$2(map.file)]);
@@ -27470,7 +28819,7 @@ function staleMaps(input) {
 	const verified = input.maps.filter(({ status }) => status === "verified");
 	const isGone = ({ covers }) => !input.paths.some((path) => covers.some((glob) => input.matches(path, glob)));
 	const gone = verified.filter(isGone);
-	const judged = verified.filter((map) => !gone.includes(map)).map((map) => judge$2(map, input, at));
+	const judged = verified.filter((map) => !gone.includes(map)).map((map) => judge$3(map, input, at));
 	const byName = (a, b) => a < b ? -1 : 1;
 	return {
 		at,
@@ -27683,7 +29032,7 @@ function parseGateResult(input) {
 	throw new GateResultError(result.error.issues.map((issue) => `${issue.path.length === 0 ? "(root)" : issue.path.map(String).join(".")}: ${issue.message}`));
 }
 /** An outcome as the file's entry, keys in the file's order, with the check's group if it has one. */
-function entryOf(outcome, groupOf) {
+function entryOf$1(outcome, groupOf) {
 	const { id: checkId, seconds: took } = outcome;
 	const found = groupOf.get(checkId);
 	const grouped = found === void 0 ? {} : { group: found };
@@ -27725,7 +29074,7 @@ function buildGateResult(input) {
 			sha256: config.sha256
 		},
 		green: outcomes.every((outcome) => outcome.status !== "fail"),
-		checks: outcomes.map((outcome) => entryOf(outcome, groupOf)),
+		checks: outcomes.map((outcome) => entryOf$1(outcome, groupOf)),
 		groups: GATE_GROUPS.map((name) => {
 			const members = checks.filter((check) => check.group === name).map((check) => check.id);
 			return {
@@ -27831,7 +29180,7 @@ const parseDbSnapshot = parser(strictObject({
 		name: string(),
 		/** The columns of its primary key. */
 		key: array(string()).min(1),
-		rows: array(record$2(string(), unknown()))
+		rows: array(record$3(string(), unknown()))
 	}))
 }));
 const ttyScreenSchema = strictObject({
@@ -29209,7 +30558,7 @@ function githubToken(env, caller) {
 	throw new GithubFailure([`${caller.command}: no token: set GITHUB_TOKEN or GH_TOKEN in the environment; this command never creates or looks one up`, `${caller.command}: ${caller.access}`]);
 }
 // packages/cli/src/github/snapshot-fetch.ts
-function refuse$14(caller, ...lines) {
+function refuse$15(caller, ...lines) {
 	throw new GithubFailure(lines.map((line) => `${caller.command}: ${line}`));
 }
 /** `--max-calls` as a whole number from 1 on; null when it is not given. */
@@ -29217,7 +30566,7 @@ function callBudget(caller, value) {
 	if (value === void 0) return null;
 	const number = /^\d+$/.test(value) ? Number(value) : NaN;
 	if (Number.isSafeInteger(number) && number >= 1) return number;
-	return refuse$14(caller, `--max-calls must be a whole number from 1 on, got ${JSON.stringify(value)}`);
+	return refuse$15(caller, `--max-calls must be a whole number from 1 on, got ${JSON.stringify(value)}`);
 }
 /** Trimmed stdout of a reading git command in `cwd`, or null when it fails. */
 function gitOutput(caller, args, cwd) {
@@ -29229,13 +30578,13 @@ function gitOutput(caller, args, cwd) {
 			GIT_NO_LAZY_FETCH: "1"
 		}
 	});
-	if (result.error) refuse$14(caller, `cannot run git: ${result.error.message}`);
+	if (result.error) refuse$15(caller, `cannot run git: ${result.error.message}`);
 	return result.status === 0 ? result.stdout.trim() : null;
 }
 /** `--repo`, or the GitHub repository of the `origin` remote. */
 function repoOf(caller, option, cwd) {
 	if (option !== void 0) {
-		if (!REPO_NAME.test(option)) refuse$14(caller, `--repo ${JSON.stringify(option)} is not <owner>/<name>`);
+		if (!REPO_NAME.test(option)) refuse$15(caller, `--repo ${JSON.stringify(option)} is not <owner>/<name>`);
 		return option;
 	}
 	const remote = gitOutput(caller, [
@@ -29244,7 +30593,7 @@ function repoOf(caller, option, cwd) {
 		"origin"
 	], cwd);
 	const github = remote === null ? null : githubRepo(remote);
-	if (github === null) refuse$14(caller, "--repo <owner/name> is required: there is no origin remote on GitHub here");
+	if (github === null) refuse$15(caller, "--repo <owner/name> is required: there is no origin remote on GitHub here");
 	return `${github.owner}/${github.repo}`;
 }
 /** The snapshot file: `--out` from `cwd`, or `defaultOut` at the repository root. */
@@ -29254,7 +30603,7 @@ function outOf(caller, option, cwd, defaultOut) {
 		shown: option
 	};
 	const root = gitOutput(caller, ["rev-parse", "--show-toplevel"], cwd);
-	if (root === null) refuse$14(caller, "--out <file> is required outside a git repository");
+	if (root === null) refuse$15(caller, "--out <file> is required outside a git repository");
 	return {
 		path: join(root, defaultOut),
 		shown: defaultOut
@@ -29268,11 +30617,11 @@ function outOf(caller, option, cwd, defaultOut) {
 function planSnapshotFetch(caller, defaultOut, options, context) {
 	const fetchedAt = context.now().toISOString().replace(/\.\d+Z$/, "Z");
 	const { since } = options;
-	if (!isIsoDate(since)) refuse$14(caller, `--since ${JSON.stringify(since)} is not a real YYYY-MM-DD date`);
-	if (since > fetchedAt.slice(0, 10)) refuse$14(caller, `--since ${since} is after today (UTC)`);
+	if (!isIsoDate(since)) refuse$15(caller, `--since ${JSON.stringify(since)} is not a real YYYY-MM-DD date`);
+	if (since > fetchedAt.slice(0, 10)) refuse$15(caller, `--since ${since} is after today (UTC)`);
 	const [owner = "", name = ""] = repoOf(caller, options.repo, context.cwd).split("/");
 	const api = checkApiUrl(options.apiUrl);
-	if ("problem" in api) refuse$14(caller, api.problem);
+	if ("problem" in api) refuse$15(caller, api.problem);
 	const token = githubToken(context.env, caller);
 	const out = outOf(caller, options.out, context.cwd, defaultOut);
 	return {
@@ -29298,7 +30647,7 @@ function writeSnapshotFile(caller, out, text) {
 	} catch (error) {
 		rmSync(temp, { force: true });
 		const reason = error instanceof Error ? error.message : String(error);
-		refuse$14(caller, `cannot write ${out.shown}: ${reason}`);
+		refuse$15(caller, `cannot write ${out.shown}: ${reason}`);
 	}
 }
 // packages/cli/src/policy/index.ts
@@ -29979,7 +31328,7 @@ const CALLER$6 = {
 	access: "the token needs read access to Pull requests, Actions and Contents (in a workflow: `permissions: { contents: read, pull-requests: read, actions: read }`)"
 };
 const prefixed = (lines) => lines.map((line) => `metrics fetch: ${line}`);
-function refuse$13(...lines) {
+function refuse$14(...lines) {
 	throw new MetricsFailure(prefixed(lines));
 }
 /** GitHub's rate limit stopped the fetch before its runs were complete; never `--max-calls`. */
@@ -30061,7 +31410,7 @@ async function fetchRuns(api, plan, progress) {
 	for (const day of daysBack(plan.since, plan.fetchedAt.slice(0, 10))) {
 		const page = await api.get(listing(`${day}T00:00:00Z..${day}T23:59:59Z`), parseRunsPage);
 		const count = page.value.totalCount;
-		if (count > RESULT_CAP) refuse$13(`${day} has ${String(count)} workflow runs; GitHub lists at most ${String(RESULT_CAP)} per query, so that day cannot be fetched completely`);
+		if (count > RESULT_CAP) refuse$14(`${day} has ${String(count)} workflow runs; GitHub lists at most ${String(RESULT_CAP)} per query, so that day cannot be fetched completely`);
 		progress.runs.push(...await withAttempts(api, plan, progress, await listAll(api, page)));
 		progress.completeFrom = day;
 	}
@@ -30128,7 +31477,7 @@ function snapshotOf(plan, since, pulls, progress) {
 		});
 	} catch (error) {
 		if (!(error instanceof GithubSnapshotError)) throw error;
-		return refuse$13("the fetched data breaks the snapshot schema; nothing written:", ...error.issues);
+		return refuse$14("the fetched data breaks the snapshot schema; nothing written:", ...error.issues);
 	}
 }
 /**
@@ -30500,7 +31849,7 @@ function runSummary(options, cwd = process.cwd()) {
 }
 // packages/cli/src/metrics/workflow.ts
 /** Prints the daily metrics workflow; an input it refuses goes to stderr. Returns the exit code. */
-function runWorkflow$1(options) {
+function runWorkflow$2(options) {
 	let text;
 	try {
 		text = renderMetricsWorkflow(options);
@@ -30513,9 +31862,9 @@ function runWorkflow$1(options) {
 	return 0;
 }
 /** `aletha metrics workflow --cli <command line> [--install <command>]`. */
-function workflowCommand() {
+function workflowCommand$1() {
 	return new Command("workflow").description(`print the daily GitHub Actions run that keeps the metrics of the default branch as CSV and JSON; save it as ${METRICS_WORKFLOW_PATH}`).requiredOption("--cli <command line>", "how the default branch's checkout starts the aletha CLI, for example: npx aletha").option("--install <command>", "installs the checkout's dependencies; must name --ignore-scripts (or --mode=skip-build)").action((options) => {
-		process.exitCode = runWorkflow$1(options);
+		process.exitCode = runWorkflow$2(options);
 	});
 }
 // packages/cli/src/metrics/index.ts
@@ -30556,7 +31905,7 @@ function metricsCommand() {
 	metrics.addCommand(summaryCommand());
 	metrics.addCommand(hotspotsCommand());
 	metrics.addCommand(fetchCommand$2());
-	metrics.addCommand(workflowCommand());
+	metrics.addCommand(workflowCommand$1());
 	return metrics;
 }
 // packages/cli/src/evidence/args.ts
@@ -30713,7 +32062,7 @@ function shownPath(path, shownIn) {
 * The state root of the work tree whose top folder is `root` (docs/architecture/local-mode.md):
 * `root` itself, or its local folder; a relative `ALETHA_HOME` is an `EvidenceFailure`.
 */
-function stateOf$2(root, env) {
+function stateOf$3(root, env) {
 	try {
 		return stateRoot(root, { env });
 	} catch (error) {
@@ -30732,7 +32081,7 @@ function stateOf$2(root, env) {
 function ticketBranch(cwd, env, policyRoot) {
 	const branch = currentBranch$1(cwd, env);
 	const root = repoRoot$1(cwd);
-	const state = stateOf$2(root, env);
+	const state = stateOf$3(root, env);
 	const shownIn = state === root ? void 0 : state;
 	const { prefix, base, localTracker } = policyRoot === void 0 ? policyOf$3(state, shownPath(DEFAULT_POLICY_PATH, shownIn)) : policyOf$3(policyRoot, join(policyRoot, DEFAULT_POLICY_PATH));
 	const issue = issueFromBranch(branch, prefix);
@@ -31822,14 +33171,14 @@ function resolveHead(cwd, env) {
 		base: commitOf(git, exactRef(git, DEFAULT_BASE))
 	};
 }
-const NAMES = new TextDecoder("utf-8", {
+const NAMES$1 = new TextDecoder("utf-8", {
 	fatal: true,
 	ignoreBOM: true
 });
 /** A listing's bytes as text, or null when they are not valid UTF-8: no two names may alias. */
 function listingText(bytes) {
 	try {
-		return NAMES.decode(bytes);
+		return NAMES$1.decode(bytes);
 	} catch (error) {
 		if (error instanceof TypeError) return null;
 		throw error;
@@ -32470,7 +33819,7 @@ function target$2(context) {
 	};
 }
 /** Writes the comment and returns the line that says what was done. */
-async function write$4(options, context) {
+async function write$5(options, context) {
 	const { pageUrl, sha, pr } = options;
 	const { env } = context;
 	if (!/^[1-9][0-9]*$/.test(pr)) throw new CommentRefusal(`--pr ${JSON.stringify(pr)} is no pull request number`);
@@ -32521,7 +33870,7 @@ function failureLines(error) {
 */
 async function commentEvidence(options, context = defaultContext$4()) {
 	try {
-		context.log(await write$4(options, context));
+		context.log(await write$5(options, context));
 		return 0;
 	} catch (error) {
 		for (const line of failureLines(error)) context.error(line.replace(/[^\x20-\x7e]/g, "?").replaceAll("##[", "#?["));
@@ -33023,7 +34372,7 @@ const CALLER$4 = {
 	userAgent: "aletha-cockpit-fetch",
 	access: "the token needs read access to Pull requests, Issues, Checks, Commit statuses and Contents"
 };
-function refuse$12(...lines) {
+function refuse$13(...lines) {
 	throw new GithubFailure(lines.map((line) => `${CALLER$4.command}: ${line}`));
 }
 /** What `read` returns; null when GitHub answered 404. */
@@ -33055,7 +34404,7 @@ async function wholeLists({ api, plan, graphql }, url, listed) {
 			head,
 			url
 		}));
-		if (page === null) return refuse$12(`the head of #${String(number)} moved while it was read; nothing written; run the same command again`);
+		if (page === null) return refuse$13(`the head of #${String(number)} moved while it was read; nothing written; run the same command again`);
 		lists = joinedLists(lists, page);
 		[next, ...waiting] = [...page.more, ...waiting];
 	}
@@ -33080,7 +34429,7 @@ async function evidenceAt({ api, plan }, issue, head) {
 	return openEvidence(issue, content === null ? null : Buffer.from(content, "base64").toString("utf8"), listing);
 }
 /** The pull request as the snapshot holds it, with its further pages, ticket and evidence. */
-async function openPull(session, { url, branchPrefix }, listed) {
+async function openPull$1(session, { url, branchPrefix }, listed) {
 	const { pull } = listed;
 	const { files, reviews, unresolvedThreads, evidencePage, checks } = await wholeLists(session, url, listed);
 	const number = issueFromBranch(pull.headBranch, branchPrefix);
@@ -33138,7 +34487,7 @@ async function fetchOpen(session) {
 			url: page.url,
 			branchPrefix
 		};
-		for (const listed of page.pulls) pulls.set(listed.pull.number, await openPull(session, repository, listed));
+		for (const listed of page.pulls) pulls.set(listed.pull.number, await openPull$1(session, repository, listed));
 		cursor = page.next;
 		if (cursor !== null) continue;
 		return {
@@ -33168,8 +34517,8 @@ async function snapshotText(session) {
 			text: serializeOpenSnapshot(open)
 		};
 	} catch (error) {
-		if (error instanceof RateLimited) return refuse$12(...stopLines(error, session.api.calls, session.plan.out.shown));
-		if (error instanceof OpenSnapshotError) return refuse$12("the fetched data breaks the snapshot schema; nothing written:", ...error.issues);
+		if (error instanceof RateLimited) return refuse$13(...stopLines(error, session.api.calls, session.plan.out.shown));
+		if (error instanceof OpenSnapshotError) return refuse$13("the fetched data breaks the snapshot schema; nothing written:", ...error.issues);
 		throw error;
 	}
 }
@@ -33266,11 +34615,11 @@ function policyIn(files, cwd) {
 	}
 }
 /**
-* The levels of `row`, of the tree of the commit `summary` was read from and of its snapshot, and
-* the level in force on the row's day by that tree's policy. The signals' paths come from the
-* commit's listing and the texts from its blobs; the working directory is never read.
+* How to judge a row of `summary`: its levels by the tree of the commit the summary was read from
+* and by its snapshot, and the level in force on a day by that tree's policy. The signals' paths
+* come from the commit's listing and the texts from its blobs; the working directory is never read.
 */
-function judge$1({ sha, spec, snapshot }, row, cwd) {
+function judgeOf({ sha, spec, snapshot }, cwd) {
 	const builtIn = levelTable();
 	const table = {
 		...builtIn,
@@ -33280,17 +34629,51 @@ function judge$1({ sha, spec, snapshot }, row, cwd) {
 	const paths = files.map((file) => file.path);
 	const texts = readTreeTexts(files, signalPaths(paths), cwd, TREE_TEXT_BOUNDS);
 	const required = snapshot === null ? null : snapshot.requiredChecks;
-	const evaluation = evaluateLevels(table, row, withRequiredChecks(repoSignals({
+	const signals = withRequiredChecks(repoSignals({
 		paths,
 		texts
-	}, sha256$3), required));
+	}, sha256$3), required);
+	const policy = policyIn(files, cwd);
+	return (row, on = row.date) => {
+		const evaluation = evaluateLevels(table, row, signals);
+		return {
+			evaluation,
+			effective: effectiveLevel({
+				evaluation,
+				policy,
+				on
+			})
+		};
+	};
+}
+/** `judgeOf` for one row on its own day. */
+function judge$2(summary, row, cwd) {
+	return judgeOf(summary, cwd)(row);
+}
+/**
+* The level in force on the day `today` for a command that acts on it, with the table's window and
+* sample. The numbers are those of `measured`, because CI runs of a day still going on are
+* incomplete; a confirmation, an override and its end count on `today`. Reverts are read from git, so
+* the demotion rule is judged on `today` too. Throws the reader's `MetricsFailure`.
+*/
+function levelNow({ ref, github, measured, today }, cwd) {
+	const { windowDays, minSample } = levelTable();
+	const days = (Date.parse(today) - Date.parse(measured)) / 864e5 + 1;
+	const summary = readSummary(ref, {
+		until: today,
+		window: String(windowDays),
+		days: String(days),
+		minSample: String(minSample)
+	}, cwd, github);
+	const [first, last] = [summary.rows[0], summary.rows.at(-1)];
+	if (first === void 0 || last === void 0) throw new Error("level: the summary has no row");
+	const judged = judgeOf(summary, cwd);
+	const { evaluation, effective } = judged(first, today);
 	return {
 		evaluation,
-		effective: effectiveLevel({
-			evaluation,
-			policy: policyIn(files, cwd),
-			on: row.date
-		})
+		effective,
+		demotions: [evaluation.demotion, judged(last).evaluation.demotion],
+		today: last
 	};
 }
 /** The output of a judgement in `format`; text starts with the snapshot's line, when given. */
@@ -33323,7 +34706,7 @@ function runLevel(options, cwd = process.cwd()) {
 		const summary = readSummary(options.ref, input, cwd, options.github ?? null);
 		const row = summary.rows[0];
 		if (row === void 0) throw new Error("level: the summary of one day has no row");
-		const judgement = judge$1(summary, row, cwd);
+		const judgement = judge$2(summary, row, cwd);
 		process.stdout.write(render(judgement, row, summary.snapshot?.line ?? null, options.format));
 		return 0;
 	} catch (error) {
@@ -33384,7 +34767,7 @@ function overviewPage({ on, ref, github }, links, cwd) {
 	}, cwd, github ?? null);
 	const last = summary.rows.at(-1);
 	if (last === void 0) throw new Error("cockpit page: the summary has no row");
-	const { evaluation, effective } = judge$1(summary, last, cwd);
+	const { evaluation, effective } = judge$2(summary, last, cwd);
 	const snapshot = summary.snapshot?.line ?? null;
 	return renderCockpitOverview({
 		evaluation,
@@ -33453,13 +34836,13 @@ function runQueue(options, context = cockpitContext()) {
 const COMMAND$5 = "cockpit sample";
 const MAX_SIZE = 1e3;
 const MAX_WINDOW = 3660;
-const refuse$11 = (...lines) => {
+const refuse$12 = (...lines) => {
 	throw new CockpitFailure(lines.map((line, i) => i === 0 ? `${COMMAND$5}: ${line}` : line));
 };
 function wholeNumber$1(option, value, max) {
 	const number = /^\d{1,6}$/.test(value) ? Number(value) : 0;
 	if (number >= 1 && number <= max) return number;
-	return refuse$11(`${option} must be a whole number from 1 to ${String(max)}, got "${value}"`);
+	return refuse$12(`${option} must be a whole number from 1 to ${String(max)}, got "${value}"`);
 }
 /** The records of `.aletha/samples.jsonl` under `root` and the file's text; none without a file. */
 function readRecords(root) {
@@ -33476,7 +34859,7 @@ function readRecords(root) {
 		};
 	} catch (error) {
 		if (!(error instanceof SampleError)) throw error;
-		return refuse$11(`${SAMPLES_PATH} is invalid; nothing drawn or written:`, ...error.issues.map((issue) => `  ${issue}`), "fix: correct each named line; an outcome is never recorded twice");
+		return refuse$12(`${SAMPLES_PATH} is invalid; nothing drawn or written:`, ...error.issues.map((issue) => `  ${issue}`), "fix: correct each named line; an outcome is never recorded twice");
 	}
 }
 const sha256$2 = (text) => createHash("sha256").update(text, "utf8").digest("hex");
@@ -33496,7 +34879,7 @@ function daySample(options, on, cwd) {
 	const { repo, ci } = readSnapshot$2(COMMAND$5, github, cwd);
 	const days = drawWindow(on, window);
 	const gap = ciGap(ci, days.first, on);
-	if (gap !== null) refuse$11(`the draw of ${on} needs the approvals of ${days.first} to ${days.last}, and ${gap}`, `fix: aletha metrics fetch --since ${days.first}`);
+	if (gap !== null) refuse$12(`the draw of ${on} needs the approvals of ${days.first} to ${days.last}, and ${gap}`, `fix: aletha metrics fetch --since ${days.first}`);
 	const { order, unknown } = drawSample({
 		changes: readChanges(options.ref, cwd).rows,
 		approved: (row) => approvedBefore(row, ci.pulls),
@@ -33545,10 +34928,10 @@ function sampleLines(day, options) {
 		const state = done === void 0 ? "open" : `reviewed ${done.reviewed}: ${done.outcome}`;
 		return `${row.commit} ${pullText(row)} merged ${row.mergedAt.slice(0, 10)} ${state}`;
 	});
-	const left = unknown === 0 ? [] : [`${String(unknown)} left out: the snapshot does not say who approved them; fix: aletha metrics fetch --since ${days.first}`];
+	const left = unknown === 0 ? [] : [`${String(unknown)} left out: the snapshot does not say whether their approvals count; fix: aletha metrics fetch --since ${days.first}`];
 	const next = `record one: aletha cockpit sample record <commit> --on ${on}${repeated(options)} --outcome ok|finding [--note "<sentence>"]`;
 	return [
-		`sample of ${on}: ${String(sample.length)} of ${String(eligible)} changes merged ${days.first} to ${days.last} without a person's approval`,
+		`sample of ${on}: ${String(sample.length)} of ${String(eligible)} changes merged ${days.first} to ${days.last} without an approval that counts`,
 		...lines,
 		...left,
 		...sample.length === 0 ? [] : [next]
@@ -33572,7 +34955,7 @@ function drawnChange({ sample, on }, commit) {
 	const named = /^[0-9a-f]{7,40}$/.test(commit) ? sample.filter((row) => row.commit.startsWith(commit)) : [];
 	const [row] = named;
 	if (row !== void 0 && named.length === 1) return row;
-	return refuse$11(`"${commit}" is not in the sample of ${on}; nothing written`, `fix: name a commit \`aletha cockpit sample --on ${on}\` prints, with the same options`);
+	return refuse$12(`"${commit}" is not in the sample of ${on}; nothing written`, `fix: name a commit \`aletha cockpit sample --on ${on}\` prints, with the same options`);
 }
 /** The line that queues the finding as a correction, with the merged commit as its source. */
 function correctionLine(repo, commit, note) {
@@ -33582,11 +34965,11 @@ function correctionLine(repo, commit, note) {
 function runRecord(commit, options, context = cockpitContext()) {
 	return guarded(context, () => {
 		const note = options.note?.trim() ?? "";
-		if (options.outcome === "finding" && (note === "" || /[\r\n]/.test(note))) refuse$11("a finding needs --note \"<sentence>\", on one line; nothing written");
+		if (options.outcome === "finding" && (note === "" || /[\r\n]/.test(note))) refuse$12("a finding needs --note \"<sentence>\", on one line; nothing written");
 		const day = daySample(options, dayOf(COMMAND$5, options.on, context), context.cwd);
 		const row = drawnChange(day, commit);
 		const earlier = day.records.find((record) => record.commit === row.commit);
-		if (earlier !== void 0) refuse$11(`${row.commit} was reviewed on ${earlier.reviewed}: ${earlier.outcome}; nothing written`);
+		if (earlier !== void 0) refuse$12(`${row.commit} was reviewed on ${earlier.reviewed}: ${earlier.outcome}; nothing written`);
 		const reviewed = context.now().toISOString().slice(0, 10);
 		const { outcome } = options;
 		const line = serializeSample({
@@ -34578,7 +35961,7 @@ var PublishRefusal = class extends Error {
 	}
 };
 /** Refuses with `first` after the command's name, then `more` as given. */
-function refuse$10(first, ...more) {
+function refuse$11(first, ...more) {
 	throw new PublishRefusal([`${CALLER$3.command}: ${first}`, ...more]);
 }
 /**
@@ -34601,8 +35984,8 @@ function set$1(value) {
 /** `/repos/<owner>/<name>/check-runs` of `--repo`, else of `GITHUB_REPOSITORY`. */
 function pathOf(option, env) {
 	const repo = option ?? set$1(env.GITHUB_REPOSITORY);
-	if (repo === void 0) refuse$10("--repo <owner/name> is required: GITHUB_REPOSITORY is not set");
-	if (!REPO_NAME.test(repo)) refuse$10(`${option === void 0 ? "GITHUB_REPOSITORY" : "--repo"} ${shown$3(repo)} is not <owner>/<name>`);
+	if (repo === void 0) refuse$11("--repo <owner/name> is required: GITHUB_REPOSITORY is not set");
+	if (!REPO_NAME.test(repo)) refuse$11(`${option === void 0 ? "GITHUB_REPOSITORY" : "--repo"} ${shown$3(repo)} is not <owner>/<name>`);
 	return `/repos/${repo}/check-runs`;
 }
 /** The REST base of `--api-url`, else of `GITHUB_API_URL`, else GitHub's. */
@@ -34610,7 +35993,7 @@ function baseOf(option, env) {
 	const fromEnv = option === void 0 ? set$1(env.GITHUB_API_URL) : void 0;
 	const api = checkApiUrl(option ?? fromEnv ?? DEFAULT_API_URL);
 	if ("base" in api) return api.base;
-	return refuse$10(fromEnv === void 0 ? api.problem : api.problem.replace("--api-url", "GITHUB_API_URL"));
+	return refuse$11(fromEnv === void 0 ? api.problem : api.problem.replace("--api-url", "GITHUB_API_URL"));
 }
 /** What stands at the path when it is no regular file, or null for one. */
 function otherThanFile(stat) {
@@ -34622,7 +36005,7 @@ function otherThanFile(stat) {
 }
 function requireFile(stat, file) {
 	const other = otherThanFile(stat);
-	if (other !== null) refuse$10(`results not a regular file: ${file} is ${other}`);
+	if (other !== null) refuse$11(`results not a regular file: ${file} is ${other}`);
 }
 /** The first `size` bytes of the open file, or fewer when it ends before. */
 function readBounded(fd, size) {
@@ -34651,12 +36034,12 @@ function readResults(file, cwd) {
 		requireFile(stat, file);
 		if (stat.size > RESULTS_MAX) {
 			const limit = String(RESULTS_MAX);
-			refuse$10(`results too large: ${file}: ${String(stat.size)} bytes, at most ${limit}`);
+			refuse$11(`results too large: ${file}: ${String(stat.size)} bytes, at most ${limit}`);
 		}
 		return readBounded(fd, stat.size);
 	} catch (error) {
 		if (error instanceof PublishRefusal) throw error;
-		return refuse$10(`results not readable: ${file} (${error instanceof Error && "code" in error ? String(error.code) : "unknown error"})`);
+		return refuse$11(`results not readable: ${file} (${error instanceof Error && "code" in error ? String(error.code) : "unknown error"})`);
 	} finally {
 		if (fd !== void 0) closeSync(fd);
 	}
@@ -34690,15 +36073,15 @@ function parseResults(bytes, file) {
 		json = JSON.parse(text);
 	} catch (error) {
 		if (!(error instanceof SyntaxError)) throw error;
-		refuse$10(`results invalid: ${file}`, "  (root): not JSON");
+		refuse$11(`results invalid: ${file}`, "  (root): not JSON");
 	}
 	const long = longLists(json);
-	if (long.length > 0) refuse$10(`results invalid: ${file}`, ...issueLines(long));
+	if (long.length > 0) refuse$11(`results invalid: ${file}`, ...issueLines(long));
 	try {
 		return parseGateResult(json);
 	} catch (error) {
 		if (!(error instanceof GateResultError)) throw error;
-		return refuse$10(`results invalid: ${file}`, ...issueLines(error.issues));
+		return refuse$11(`results invalid: ${file}`, ...issueLines(error.issues));
 	}
 }
 /**
@@ -34708,7 +36091,7 @@ function parseResults(bytes, file) {
 */
 function requestsOf(file, sha, cwd) {
 	const result = parseResults(readResults(file, cwd), file);
-	if (result.head !== sha) refuse$10(`the results judge ${result.head ?? "no commit (head is null)"}, not ${sha}; nothing was published`);
+	if (result.head !== sha) refuse$11(`the results judge ${result.head ?? "no commit (head is null)"}, not ${sha}; nothing was published`);
 	return checkRunRequests(result, sha);
 }
 /** Refuses a response that does not name the check run it created. */
@@ -34795,7 +36178,7 @@ async function runPublish(options, context = defaultContext$2()) {
 	};
 	try {
 		const { sha } = options;
-		if (!SHA.test(sha)) refuse$10(`--sha ${shown$3(sha)} is not a full commit id (40 hex digits)`);
+		if (!SHA.test(sha)) refuse$11(`--sha ${shown$3(sha)} is not a full commit id (40 hex digits)`);
 		const path = pathOf(options.repo, context.env);
 		const base = baseOf(options.apiUrl, context.env);
 		token = githubToken(context.env, CALLER$3);
@@ -35253,18 +36636,26 @@ function shownOutput(output, expect) {
 	if (omit === void 0) return output;
 	return output.split("\n").filter((line) => !omit.test(line.replace(/\r$/, ""))).join("\n");
 }
+/** A shell's own exit codes: 126 not executable, 127 not found, above 128 its command was killed. */
+const withoutVerdict = (code) => code === 126 || code === 127 || code > 128 && code <= 192;
 /**
 * The result of a check that exited with `code`: green on 0, except a built-in whose output lacks
 * its result line, which is red with the reason naming the line (Stage 0's `bundleCheck`).
 */
 function exitResult(check, output, code) {
 	const { id, fix, expect } = check;
-	if (code !== 0) return {
-		id,
-		status: "fail",
-		output: shownOutput(output, expect),
-		fix
-	};
+	if (code !== 0) {
+		const red = {
+			id,
+			status: "fail",
+			output: shownOutput(output, expect),
+			fix
+		};
+		return withoutVerdict(code) ? {
+			...red,
+			unjudged: true
+		} : red;
+	}
 	if (expect === void 0 || expect.line.test(output)) return {
 		id,
 		status: "pass"
@@ -35291,7 +36682,8 @@ function shellResult(check, run, budgetSeconds) {
 		status: "fail",
 		output,
 		reason: `cannot run: ${run.error}`,
-		fix
+		fix,
+		unjudged: true
 	};
 	if (run.timedOut && run.code === null) return {
 		id,
@@ -35306,14 +36698,16 @@ function shellResult(check, run, budgetSeconds) {
 		status: "fail",
 		output: "",
 		reason: `stopped: printed more than ${String(MAX_OUTPUT_CHARS$2 / 1024 / 1024)} MiB`,
-		fix
+		fix,
+		unjudged: true
 	};
 	if (run.code === null) return {
 		id,
 		status: "fail",
 		output,
 		reason: `killed by ${String(run.signal)}`,
-		fix
+		fix,
+		unjudged: true
 	};
 	return exitResult(check, output, run.code);
 }
@@ -35843,8 +37237,15 @@ function resultOf(results, durations, fixes) {
 		green: red.length === 0,
 		red,
 		...fixes === void 0 ? {} : { fixes: fixes.ran },
-		...outOfBudgetOf(results)
+		...outOfBudgetOf(results),
+		...unjudgedOf(results)
 	};
+}
+/** `unjudged` when the run is red and no red check gave a verdict: it says nothing about the tree. */
+function unjudgedOf(results) {
+	const red = results.filter((result) => result.status === "fail");
+	const judged = red.some((result) => !("unfinished" in result) && !("unjudged" in result));
+	return red.length === 0 || judged ? {} : { unjudged: true };
 }
 /**
 * Runs the checks one after another until the budget's `deadline`. Once a check times out or the
@@ -36075,7 +37476,7 @@ function readRoot(root) {
 * with `cli`, installs a checkout with `install`, installs the browser of its proofs with
 * `browsers` and has the build tools of `root`; returns the exit code.
 */
-function runWorkflow({ cli, install, browsers, root }) {
+function runWorkflow$1({ cli, install, browsers, root }) {
 	const facts = root === void 0 ? {
 		buildTools: [],
 		rootEntries: []
@@ -36103,7 +37504,7 @@ function runWorkflow({ cli, install, browsers, root }) {
 /** Adds `workflow --cli <command line> [--install <command>] [--browsers <command>] [--root <dir>]` to `gate`. */
 function addWorkflowCommand(gate) {
 	gate.command("workflow").description("print the pull-request workflow that judges with the default branch's gate, publishes the check runs, runs the proofs again and links their page").requiredOption("--cli <command line>", "how the default branch's checkout starts the aletha CLI, for example: node tools/vendor/aletha.mjs").option("--install <command>", "installs a checkout's dependencies; must name --ignore-scripts (or --mode=skip-build); run in base/ and in pr/").option("--browsers <command>", "installs the browser the ticket's proofs drive, in pr/ before they run again, for example: npx playwright install --with-deps --only-shell chromium").option("--root <dir>", "the repository's root: the jobs that read the pull request set up and install the toolchains of the build tools its names show").action((options) => {
-		process.exitCode = runWorkflow(options);
+		process.exitCode = runWorkflow$1(options);
 	});
 }
 // packages/cli/src/gate/index.ts
@@ -36679,7 +38080,7 @@ function symlinkIn(root, dir) {
 * which fails when `file` exists, so of two starts at once the first keeps its record; an invalid
 * file is replaced.
 */
-function claim(temp, file, session) {
+function claim$1(temp, file, session) {
 	try {
 		linkSync(temp, file);
 	} catch (error) {
@@ -36699,7 +38100,7 @@ function save(root, path, record) {
 	try {
 		mkdirSync(dirname(file), { recursive: true });
 		writeFileSync(temp, `${JSON.stringify(record)}\n`, { flag: "wx" });
-		claim(temp, file, record.session);
+		claim$1(temp, file, record.session);
 		return null;
 	} catch (error) {
 		return `cannot write ${path} (${cause(error)})`;
@@ -36708,7 +38109,7 @@ function save(root, path, record) {
 	}
 }
 /** Records the session's start; null, or why nothing was recorded. */
-function record$1(options) {
+function record$2(options) {
 	const env = options.env ?? process.env;
 	const session = CODECS[options.harness](options.stdin);
 	if (session === void 0) return "stdin names no session_id";
@@ -36730,7 +38131,7 @@ function record$1(options) {
 function startHook(options) {
 	let why;
 	try {
-		why = record$1(options);
+		why = record$2(options);
 	} catch (error) {
 		why = cause(error);
 	}
@@ -37104,7 +38505,7 @@ function untouched(sides, session, env) {
 * untouched session, which did not work on the ticket. The fingerprint is taken before anything
 * is recorded: the usage and rounds files are under the state root, in a tracked setup the work tree.
 */
-async function judge(sides, options, runner, session) {
+async function judge$1(sides, options, runner, session) {
 	const env = options.env ?? process.env;
 	const policy = policyOf$2(sides);
 	const branch = currentBranch(sides.tree, env);
@@ -37134,7 +38535,7 @@ async function judge(sides, options, runner, session) {
 	};
 }
 /** Any failure as a red outcome: an expected one with its message, anything else as internal. */
-function failed$1(error) {
+function failed$2(error) {
 	if (error instanceof HookFailure) return {
 		kind: "red",
 		report: error.message,
@@ -37171,12 +38572,12 @@ async function locate(options, runner, session, local) {
 		}
 		return {
 			sides,
-			...await judge(sides, options, runner, session)
+			...await judge$1(sides, options, runner, session)
 		};
 	} catch (error) {
 		return {
 			sides,
-			outcome: failed$1(error),
+			outcome: failed$2(error),
 			ticket: null
 		};
 	}
@@ -37655,7 +39056,7 @@ function named(context, path) {
 	return context.state === context.root ? path : join(context.state, path);
 }
 /** Whether both usage files lack the call (`new`), hold it as staged (`known`) or hold other data under its ID. */
-function settle(staged, ledgers) {
+function settle$1(staged, ledgers) {
 	const recorded = ledgers.flatMap((ledger) => ledger.calls.get(staged.call.callId) ?? []);
 	if (recorded.some((line) => line !== staged.line)) return "conflict";
 	return recorded.length > 0 ? "known" : "new";
@@ -37693,7 +39094,7 @@ function account(context, ready, report) {
 	}
 	const settled = ready.map((staged) => ({
 		staged,
-		state: settle(staged, ledgers)
+		state: settle$1(staged, ledgers)
 	}));
 	const of = (state) => settled.filter((entry) => entry.state === state);
 	const conflicts = of("conflict").length;
@@ -38197,7 +39598,7 @@ function ticketOf(root, state, env) {
 	};
 }
 /** The state root of the work tree at `root`; a relative `ALETHA_HOME` is a refusal. */
-function stateOf$1(root, env, home) {
+function stateOf$2(root, env, home) {
 	try {
 		return stateRoot(root, {
 			env,
@@ -38256,7 +39657,7 @@ function outcome(found, failed, where, calls) {
 /** The work tree around `cwd`, its state root and its checked-out ticket; refused off a ticket branch. */
 function workOf(cwd, env, home) {
 	const root = git$8(["rev-parse", "--show-toplevel"], cwd, env);
-	const state = stateOf$1(root, env, home);
+	const state = stateOf$2(root, env, home);
 	return {
 		root,
 		state,
@@ -38479,7 +39880,7 @@ function displayModel(name) {
 	if (name.includes("@") && /[:\\]|\/\//.test(name) || /authorization\s*:|\bbearer\s/i.test(name)) return "[redacted]";
 	return onOneLine(name);
 }
-function refuse$9(reason, fix) {
+function refuse$10(reason, fix) {
 	console.error(`decision model: ${reason}\nfix: ${fix}`);
 	return 1;
 }
@@ -38495,8 +39896,8 @@ async function runDoctor(call) {
 }
 async function diagnose({ decide }) {
 	const policy = probePolicy();
-	if (policy === "cannot locate policy") return refuse$9(policy, "run inside a Git work tree and use an absolute ALETHA_HOME if set");
-	if (typeof policy === "string") return refuse$9("invalid policy", `run aletha policy check ${DEFAULT_POLICY_PATH} from the ${policy}`);
+	if (policy === "cannot locate policy") return refuse$10(policy, "run inside a Git work tree and use an absolute ALETHA_HOME if set");
+	if (typeof policy === "string") return refuse$10("invalid policy", `run aletha policy check ${DEFAULT_POLICY_PATH} from the ${policy}`);
 	if (!policy?.decisionModel) {
 		console.log("decision model: not configured");
 		return 0;
@@ -38506,10 +39907,10 @@ async function diagnose({ decide }) {
 	const result = await decide(policy, process.env, probe);
 	if ("skipped" in result) {
 		const fix = result.skipped === "no access" ? "set TYPESAFE_API_KEY and retry aletha decide doctor" : "check the provider service and configured model, then retry aletha decide doctor";
-		return refuse$9(`${label}: ${result.skipped}`, fix);
+		return refuse$10(`${label}: ${result.skipped}`, fix);
 	}
 	const answer = result.answers.skyBlue;
-	if (answer?.type !== "noul") return refuse$9(`${label}: invalid response`, "check the provider's System One support");
+	if (answer?.type !== "noul") return refuse$10(`${label}: invalid response`, "check the provider's System One support");
 	console.log(`decision model: ${label}: answered`);
 	console.log(`decision: skyBlue = ${readNoul(answer.noul)} (model: ${displayModel(result.model)})`);
 	return 0;
@@ -38659,7 +40060,7 @@ function lettersOf(text) {
 	return text.toLowerCase().replace(/[^a-z0-9]+/g, "");
 }
 /** The caller's own text: credentials, state, names and wording, not the wire's field names. */
-function* texts({ headers, request }) {
+function* texts$1({ headers, request }) {
 	if (headers) yield* Object.values(headers);
 	yield request.state;
 	for (const [name, question] of Object.entries(request.questions)) {
@@ -38687,7 +40088,7 @@ function repeats(model, configured, letters) {
 	return false;
 }
 function echoed(model, { configured, withheld, ...sent }) {
-	return repeats(model, configured, [...withheld, ...[...texts(sent)].map(lettersOf)]);
+	return repeats(model, configured, [...withheld, ...[...texts$1(sent)].map(lettersOf)]);
 }
 /** #1124 decides what a ticket may record. Any ticket number serves to ask it. */
 function recordable(usage) {
@@ -38703,7 +40104,7 @@ function recordable(usage) {
 		throw error;
 	}
 }
-function notify(observer, usage) {
+function notify$1(observer, usage) {
 	new Promise((resolve) => {
 		resolve(observer(usage));
 	}).catch(() => void 0);
@@ -38730,7 +40131,7 @@ function dispatches(provider, observer, sent) {
 				input: reported.input,
 				output: reported.output
 			};
-			notify(observer, measured && recordable(measured) && !echoed(measured.model, sent) ? measured : {
+			notify$1(observer, measured && recordable(measured) && !echoed(measured.model, sent) ? measured : {
 				...dispatch,
 				measurement: "unknown"
 			});
@@ -38765,7 +40166,7 @@ function resolved(policy, env) {
 		target
 	};
 }
-const failed = (error) => ({ skipped: error instanceof PolicyError ? "invalid policy" : "unavailable" });
+const failed$1 = (error) => ({ skipped: error instanceof PolicyError ? "invalid policy" : "unavailable" });
 /**
 * Whether `decide` would send for `policy` in `env`, by its own steps, without sending: the
 * provider of the checked policy, or the reason it would skip (`not configured`, `invalid
@@ -38776,7 +40177,7 @@ function decisionAccess(policy, env) {
 		const access = resolved(policy, env);
 		return access.skipped === void 0 ? { provider: access.decisionModel.provider } : { skipped: access.skipped };
 	} catch (error) {
-		return failed(error);
+		return failed$1(error);
 	}
 }
 /**
@@ -38804,12 +40205,12 @@ function decider(observer, withheld = []) {
 				})
 			});
 		} catch (error) {
-			return failed(error);
+			return failed$1(error);
 		}
 	};
 }
 /** Optional advice only. Configuration, access, transport and reply failures never carry raw text. */
-const decide = decider();
+const decide$1 = decider();
 /**
 * The one way an explicit CLI command (`decide doctor`, screening, suggestions, audits) asks the
 * model and accounts for it: `decide` with the same parameters and result, whose dispatches are
@@ -38824,7 +40225,7 @@ function invocation(context, privateTexts = []) {
 	const account = accounting(context);
 	const withheld = privateTexts.map(lettersOf);
 	return {
-		decide: (policy, env, request, fetcher) => "skipped" in decisionAccess(policy, env) ? decide(policy, env, request, fetcher) : decider(account.observer(), withheld)(policy, env, request, fetcher),
+		decide: (policy, env, request, fetcher) => "skipped" in decisionAccess(policy, env) ? decide$1(policy, env, request, fetcher) : decider(account.observer(), withheld)(policy, env, request, fetcher),
 		accounting: account.status,
 		repeatsPrivate: (model, configured) => repeats(model, configured, withheld)
 	};
@@ -39646,7 +41047,7 @@ var FetchFailure = class extends Error {
 		this.lines = lines;
 	}
 };
-function refuse$8(...lines) {
+function refuse$9(...lines) {
 	throw new FetchFailure(lines.map((line) => `correct fetch: ${line}`));
 }
 /** The metadata snapshot's queries (#295): no body, hunk, title or other text. */
@@ -39756,7 +41157,7 @@ function built(build) {
 		return build();
 	} catch (error) {
 		if (!(error instanceof CorrectionSnapshotError)) throw error;
-		return refuse$8("the fetched data breaks the snapshot schema; nothing written:", ...error.issues);
+		return refuse$9("the fetched data breaks the snapshot schema; nothing written:", ...error.issues);
 	}
 }
 /**
@@ -39770,9 +41171,9 @@ function stopAtRateLimit(limit, api, plan, publish) {
 	const first = `${limit.call} rate limit reached after ${String(calls)} API calls; it resets at ${limit.resetAt ?? "a time GitHub did not name"}; not retried`;
 	const today = plan.fetchedAt.slice(0, 10);
 	const from = completeFrom(progress.lastRead, today);
-	if (from === null) refuse$8(first, `nothing written: no whole day was complete; ${publisher.unwritten}; ${publisher.again} after ${after}`);
+	if (from === null) refuse$9(first, `nothing written: no whole day was complete; ${publisher.unwritten}; ${publisher.again} after ${after}`);
 	const written = publisher.write(from, progress.pulls);
-	refuse$8(first, `wrote ${publisher.shown} for pull requests updated from ${from} to ${today} only (${written}); ${publisher.again} after ${after} for the range from ${plan.since}`, ...publisher.notice === void 0 ? [] : [publisher.notice]);
+	refuse$9(first, `wrote ${publisher.shown} for pull requests updated from ${from} to ${today} only (${written}); ${publisher.again} after ${after} for the range from ${plan.since}`, ...publisher.notice === void 0 ? [] : [publisher.notice]);
 }
 /**
 * Fetches with `mode` and writes through `publisher`; returns the counts it wrote. A rate limit
@@ -39960,7 +41361,7 @@ function syncFolder(path) {
 */
 function linkInto(dest, temp, text) {
 	const folder = dirname(dest.path);
-	const moved = () => refuse$8(`the folder of ${dest.shown} changed while fetching; nothing written`);
+	const moved = () => refuse$9(`the folder of ${dest.shown} changed while fetching; nothing written`);
 	if (realpathSync(folder) !== dest.folder) moved();
 	const written = writeTemp(temp, text);
 	linkSync(temp, dest.path);
@@ -39988,7 +41389,7 @@ function publish$2(dest, text) {
 		if (error instanceof FetchFailure) throw error;
 		const code = error.code ?? "an error";
 		const why = code === "EEXIST" ? "something appeared there meanwhile; a capture never replaces a file" : code;
-		refuse$8(`cannot write ${dest.shown}: ${why}; nothing written`);
+		refuse$9(`cannot write ${dest.shown}: ${why}; nothing written`);
 	} finally {
 		rmSync(temp, { force: true });
 	}
@@ -40031,7 +41432,7 @@ function withheld(error, since) {
 /** The capture itself; every refusal is a `FetchFailure` or `GithubFailure`. */
 async function capture(options, context, run) {
 	const { out } = options;
-	if (out === void 0) refuse$8(`--with-review-context needs --out <a new file under ${CACHE}/>; nothing requested`);
+	if (out === void 0) refuse$9(`--with-review-context needs --out <a new file under ${CACHE}/>; nothing requested`);
 	const access = screenAccess(options, context.cwd, context.env);
 	if ("refused" in access) refuseFirst(`--with-review-context refused: ${access.refused}`, access.fix);
 	const bound = {
@@ -41271,7 +42672,7 @@ const LOCAL = {
 	}
 };
 const QUEUE_FIX = `keep ${CORRECTIONS_PATH} a regular file with one name in the work tree's own ${dirname(CORRECTIONS_PATH)}/ folder`;
-const REFUSED = {
+const REFUSED$1 = {
 	consent: {
 		refused: "no explicit consent to read a private session",
 		fix: `consent for this run only, naming one session file in ${SESSION_FOLDER}/`
@@ -41309,7 +42710,7 @@ function queueIdentity(top) {
 function readStandardQueue(top) {
 	const folder = lstatSync(join(top, dirname(CORRECTIONS_PATH)), { throwIfNoEntry: false });
 	const identity = queueIdentity(top);
-	if (folder?.isDirectory() !== true || identity === "alias") return REFUSED.alias;
+	if (folder?.isDirectory() !== true || identity === "alias") return REFUSED$1.alias;
 	let read;
 	try {
 		read = readQueue(queueIn(top), {
@@ -41318,9 +42719,9 @@ function readStandardQueue(top) {
 		});
 	} catch (error) {
 		if (!(error instanceof CorrectFailure)) throw error;
-		return REFUSED.queue;
+		return REFUSED$1.queue;
 	}
-	if (queueIdentity(top) !== identity) return REFUSED.changed;
+	if (queueIdentity(top) !== identity) return REFUSED$1.changed;
 	const revision = `sha256:${createHash("sha256").update(read.text).digest("hex")}`;
 	return {
 		text: read.text,
@@ -41341,7 +42742,7 @@ function queueSnapshot(top) {
 		return readStandardQueue(top);
 	} catch (error) {
 		if (!fsFailure(error)) throw error;
-		return REFUSED.queue;
+		return REFUSED$1.queue;
 	}
 }
 /** `value` with every object in it frozen, in place. */
@@ -41363,12 +42764,12 @@ function frozen(value) {
 * nothing.
 */
 function prepareTranscriptInput(options) {
-	if (options.consent !== true) return REFUSED.consent;
+	if (options.consent !== true) return REFUSED$1.consent;
 	const name = privateName(options.session, "session");
 	if (typeof name !== "string") return name;
 	const trusted = trustedRepository(options.cwd, options.env, LOCAL);
 	if ("refused" in trusted) return trusted;
-	if (trusted.workTree.tracker?.adapter === "local") return REFUSED.tracker;
+	if (trusted.workTree.tracker?.adapter === "local") return REFUSED$1.tracker;
 	const standard = queueSnapshot(trusted.top);
 	if ("refused" in standard) return standard;
 	const session = readSession$1(trusted.top, trusted.git, name);
@@ -41725,6 +43126,23 @@ function readText$4(path) {
 		throw new FactoryFailure(`factory: cannot read ${path}: ${error instanceof Error ? error.message : String(error)}`);
 	}
 }
+/** Bytes of a file from another job that are read. */
+const RESULT_MAX = 1048576;
+/**
+* The JSON of a result file another job wrote, or why it is not used. The file is untrusted: only a
+* regular file of a bounded size is read, never a link.
+*/
+function readResultFile(path) {
+	const stat = lstatSync(path, { throwIfNoEntry: false });
+	if (stat === void 0) return { problem: "no result file" };
+	if (!stat.isFile() || stat.size > RESULT_MAX) return { problem: "the result is no regular file up to 1 MiB" };
+	try {
+		return { json: JSON.parse(readFileSync(path, "utf8")) };
+	} catch (error) {
+		if (!(error instanceof SyntaxError)) throw error;
+		return { problem: "the result file is invalid" };
+	}
+}
 /**
 * The automations file of the repository at `cwd`; null when there is none, which is every
 * automation off. A file that is there and cannot be used is a refusal, never off.
@@ -41832,7 +43250,7 @@ function agentAutomationArg(value) {
 const CALLER$1 = {
 	command: "factory",
 	userAgent: "aletha-factory",
-	access: "the token needs write access to Contents (in a workflow: permissions: { contents: write })"
+	access: "the token needs write access to Contents (in a workflow: permissions: { contents: write }), to act on a pull request also to Pull requests, to open an issue or set a status also to Issues and Commit statuses"
 };
 /** How often the file is read again after another writer came first or a write got no answer. */
 const MAX_REREADS = 5;
@@ -41861,7 +43279,9 @@ function auditTarget(options, policy, context) {
 			wait
 		}),
 		wait,
-		path: `/repos/${repo}`
+		repo,
+		path: `/repos/${repo}`,
+		graphql: new URL(graphqlUrl(url.base))
 	};
 }
 /** Whether GitHub answered with the error `status`. */
@@ -41968,7 +43388,7 @@ async function append({ api, path }, file, log, entry) {
 * One read of the log and one write to it: the entry that is in the log, or what GitHub said
 * instead. `unsettled` are the entries whose write got no answer: this read decides about them.
 */
-async function tryRecord(target, file, unsettled, decide) {
+async function tryRecord$1(target, file, unsettled, decide) {
 	let log;
 	try {
 		log = await openLog(target, file);
@@ -42005,15 +43425,13 @@ async function recordAudit(target, entry, decide) {
 	let said = "";
 	for (let reads = 0; reads <= MAX_REREADS; reads += 1) {
 		if (reads > 0) await target.wait(Math.random() * REREAD_WAIT_MS * 2 ** (reads - 1));
-		const tried = await tryRecord(target, file, unsettled, choose);
+		const tried = await tryRecord$1(target, file, unsettled, choose);
 		if ("entry" in tried) return tried.entry;
 		({said} = tried);
 	}
 	throw new FactoryFailure(`factory: no line confirmed on ${AUDIT_BRANCH} after ${String(6)} tries; the last answer:`, ...said.split("\n").map((line) => `  ${line}`));
 }
 // packages/cli/src/factory/admit.ts
-/** Bytes of a result file that are read. */
-const RESULT_MAX = 1048576;
 /** The run's line but for what happened, and the log it goes to. */
 function openRecord(name, options, context) {
 	const { policy, sha256 } = readFactoryPolicy(context.cwd);
@@ -42070,14 +43488,13 @@ async function runAdmit(name, options, context) {
 }
 /** The result file as `parseAgentResult` accepts it for this very run, or why it is not used. */
 function readResult(path, entry) {
-	const stat = lstatSync(path, { throwIfNoEntry: false });
-	if (stat === void 0) return "no result file";
-	if (!stat.isFile() || stat.size > RESULT_MAX) return "the result is no regular file up to 1 MiB";
+	const read = readResultFile(path);
+	if ("problem" in read) return read.problem;
 	let result;
 	try {
-		result = parseAgentResult(JSON.parse(readFileSync(path, "utf8")));
+		result = parseAgentResult(read.json);
 	} catch (error) {
-		if (!(error instanceof SyntaxError) && !(error instanceof AgentResultError)) throw error;
+		if (!(error instanceof AgentResultError)) throw error;
 		return "the result file is invalid";
 	}
 	const { run, automation, subject } = entry;
@@ -42192,16 +43609,1327 @@ function stateLine(config, name) {
 	const { perRunTokens, perDayTokens } = budget;
 	return `${name}: on, at most ${String(perRunTokens)} tokens a run and ${String(perDayTokens)} a day`;
 }
+/** The line for an automation that is on and whose rendered workflow is not in the repository. */
+function missingWorkflow(config, name, cwd) {
+	if (automation(config, name).state !== "on" || !isFactoryWorkflow(name)) return [];
+	const { path } = FACTORY_WORKFLOWS[name];
+	if (existsSync(resolve(cwd, path))) return [];
+	return [`${name}: nothing runs it: no ${path} (print it with aletha factory workflow ${name})`];
+}
 /**
-* Prints one line per automation. An invalid file throws the refusal naming each problem, and so
+* Prints one line per automation, and one more when it is on and its workflow is missing.
+* An invalid file throws the refusal naming each problem, and so
 * does a missing one that was named: only the repository's own file may be absent.
 */
-function runCheck(path, context) {
+function runCheck$1(path, context) {
 	const config = readAutomations(context.cwd, path);
 	if (config === null && path !== void 0) throw new FactoryFailure(`factory check: no file ${path}`);
 	if (config === null) context.log(`no ${AUTOMATIONS_PATH}: every automation is off`);
-	for (const name of AUTOMATION_NAMES) context.log(stateLine(config, name));
+	for (const name of AUTOMATION_NAMES) {
+		context.log(stateLine(config, name));
+		for (const line of missingWorkflow(config, name, context.cwd)) context.log(line);
+	}
 	return 0;
+}
+// packages/cli/src/factory/remote.ts
+/** How often a pull request is read again while GitHub still computes whether it can merge. */
+const MERGE_STATE_READS = 3;
+const MERGE_STATE_WAIT_MS = 2e3;
+/** GitHub merges these now; the other states wait for something. */
+const READY = /* @__PURE__ */ new Set([
+	"CLEAN",
+	"HAS_HOOKS",
+	"UNSTABLE"
+]);
+/** A line that may hold words of a pull request or of GitHub, safe to print in a job's log. */
+function logLine(text) {
+	return printable$1(text).replaceAll("##[", "#?[");
+}
+function variables({ repo }, more) {
+	const [owner = "", name = ""] = repo.split("/");
+	return {
+		owner,
+		name,
+		...more
+	};
+}
+/** The open pull requests, oldest first. */
+async function openPulls(target) {
+	const pulls = [];
+	let cursor = null;
+	do {
+		const body = {
+			query: LISTED_PULLS_QUERY,
+			variables: variables(target, { cursor })
+		};
+		const page = await target.api.graphql(target.graphql, body, parseOpenPulls);
+		pulls.push(...page.pulls);
+		cursor = page.next;
+	} while (cursor !== null);
+	return pulls;
+}
+/** The pull request `number` with the default branch and its tip, read in one call. */
+async function readPull(target, number) {
+	const body = {
+		query: PULL_QUERY,
+		variables: variables(target, { number })
+	};
+	let read = await target.api.graphql(target.graphql, body, parsePullAnswer);
+	for (let again = 1; again < MERGE_STATE_READS; again += 1) {
+		if (read.pull.state !== "OPEN" || read.pull.mergeState !== "UNKNOWN") break;
+		await target.wait(MERGE_STATE_WAIT_MS);
+		read = await target.api.graphql(target.graphql, body, parsePullAnswer);
+	}
+	return read;
+}
+/**
+* The files the head of `pull` changes against `tip`, by commit ids, so that a push in between
+* changes nothing; null when GitHub did not list them all.
+*/
+async function changedFiles({ api, path }, tip, pull) {
+	const url = api.url(`${path}/compare/${tip}...${pull.head}`);
+	return (await api.get(url, (json) => parseChangedFiles(json, pull.changedFiles))).value;
+}
+/** Sends a mutation once: the client would retry a query. */
+async function mutate({ api, graphql }, query, input) {
+	const problem = graphqlError(await api.post(graphql, {
+		query,
+		variables: input
+	}, (json) => json));
+	if (problem === null) return;
+	throw new GithubFailure([`factory: GitHub: ${problem.message}`], problem.refused ? 422 : null);
+}
+/** GitHub's complete no; anything else leaves open what it did. */
+const isAnswer = ({ status }) => status !== null && status >= 400 && status < 500;
+/** The merge commit of `number` when it is known to be merged, else null. */
+async function mergeCommitOf(target, number) {
+	try {
+		const { pull } = await readPull(target, number);
+		return pull.state === "MERGED" ? pull.mergeCommit : null;
+	} catch (error) {
+		if (error instanceof GithubFailure || error instanceof RateLimited) return null;
+		throw error;
+	}
+}
+/** The commit `sha` as K-2 reads it, and what it landed on. */
+async function landedCommit({ api, path }, sha) {
+	return (await api.get(api.url(`${path}/git/commits/${sha}`), parseLandedCommit)).value;
+}
+/** Whether the default branch holds `commit`: only its rules count. */
+async function onDefaultBranch({ api, path }, commit) {
+	const { value: branch } = await api.get(api.url(path), parseDefaultBranch);
+	const url = api.url(`${path}/compare/${encodeURIComponent(branch)}...${commit}`);
+	return (await api.get(url, parseOnBranch)).value;
+}
+/** Switches GitHub's auto-merge of one pull request off. */
+function disarm(target, id) {
+	return mutate(target, DISARM_MUTATION, { id });
+}
+/**
+* Merges `pull` at the head it was judged at and returns the merge commit. GitHub answers 409 when
+* the head moved and 405 when a rule stands against it: neither is tried again or worked around. When
+* its answer got lost, the pull request is read again.
+*/
+async function mergePull(target, { number, head }, how) {
+	const body = {
+		sha: head,
+		merge_method: how.method,
+		...how.title === void 0 ? {} : { commit_title: how.title },
+		...how.message === void 0 ? {} : { commit_message: how.message }
+	};
+	const { api, path } = target;
+	try {
+		return await api.put(api.url(`${path}/pulls/${String(number)}/merge`), body, parseObjectSha);
+	} catch (error) {
+		if (!(error instanceof GithubFailure) || isAnswer(error)) throw error;
+		const merged = await mergeCommitOf(target, number);
+		if (merged === null) throw error;
+		return merged;
+	}
+}
+/** Starts the workflow file `file` on `branch`: a merge made with `GITHUB_TOKEN` starts none. */
+async function dispatchWorkflow({ api, path }, file, branch) {
+	const name = file.slice(file.lastIndexOf("/") + 1);
+	const body = {
+		ref: branch,
+		return_run_details: true
+	};
+	await api.post(api.url(`${path}/actions/workflows/${name}/dispatches`), body, () => true);
+}
+// packages/cli/src/factory/act.ts
+/**
+* Refuses rules nobody merged: a policy or automations file that differs from the checked-out commit's,
+* or that is no regular file there. A link's target is an ordinary file, which any change may rewrite.
+*/
+function requireCommittedRules({ cwd, env }) {
+	const files = [DEFAULT_POLICY_PATH, AUTOMATIONS_PATH];
+	const listed = gitOut$1([
+		"ls-tree",
+		"HEAD",
+		"--",
+		...files
+	], cwd, env).split("\n");
+	for (const file of files) {
+		const entry = listed.find((line) => line.endsWith(`\t${file}`));
+		if (!(entry === void 0 && (file === ".aletha/policy.json" || existsSync(join(cwd, file)))) && (entry === void 0 || entry.startsWith("100"))) continue;
+		throw new FactoryFailure(`factory: ${file} is no regular file of the checked-out commit; only merged rules count`);
+	}
+	if (gitOut$1([
+		"status",
+		"--porcelain",
+		"--untracked-files=all",
+		"--ignored",
+		"--",
+		...files
+	], cwd, env) === "") return;
+	throw new FactoryFailure(`factory: ${files.join(" or ")} differs from the checked-out commit; only merged rules count`);
+}
+/** The actor of `automation` with the policy of the commit checked out at `context.cwd`. */
+function actorOf(automation, options, context) {
+	requireCommittedRules(context);
+	const { policy, sha256 } = readFactoryPolicy(context.cwd);
+	return {
+		policy,
+		actor: {
+			target: auditTarget(options, policy, context),
+			context,
+			automation,
+			level: null,
+			policy: sha256
+		}
+	};
+}
+/** The log takes at most this many characters of a reason; an override's in the policy can be longer. */
+const REASON_MAX$1 = 300;
+/** The line for `act` with its outcome. */
+function entryOf({ context, automation, level, policy }, act, { outcome, reason: words }) {
+	const at = context.now().toISOString();
+	const run = runId(context.env);
+	const reason = words.slice(0, REASON_MAX$1).replace(/[\uD800-\uDBFF]$/, "");
+	return {
+		schema: 1,
+		at,
+		run,
+		automation,
+		...act,
+		level,
+		policy,
+		outcome,
+		reason
+	};
+}
+function record$1(actor, act, outcome, reason) {
+	return recordAudit(actor.target, entryOf(actor, act, {
+		outcome,
+		reason
+	}));
+}
+/** GitHub's complete no: nothing was done. */
+const isRefusal = (error) => error instanceof GithubFailure && error.status !== null && error.status >= 400 && error.status < 500;
+/**
+* Why a call to GitHub, git or the log failed, in one line of Aletha's own words; null for an error
+* that is none of these: a bug, which goes on up.
+*/
+function failureWords(error) {
+	if (isRefusal(error)) return `GitHub refused it with ${String(error.status)}`;
+	if (error instanceof GithubFailure) return "GitHub gave no usable answer";
+	if (error instanceof RateLimited) return "GitHub's rate limit is reached";
+	if (error instanceof AuditLogError) return "the audit log is invalid";
+	if (error instanceof FactoryFailure || error instanceof MetricsFailure) return printable$1(error.lines[0] ?? "it was refused");
+	return null;
+}
+/** `failureWords`, where any other error is thrown again. */
+function failed(error) {
+	const words = failureWords(error);
+	if (words === null) throw error;
+	return words;
+}
+/** Records what already happened; null, or why the log does not hold it. */
+async function tryRecord(actor, act, outcome, reason) {
+	try {
+		await record$1(actor, act, outcome, reason);
+		return null;
+	} catch (error) {
+		return failed(error);
+	}
+}
+/**
+* Switches off the auto-merge of every one of `pulls`, and only then writes the lines: neither a
+* refusal nor a log that cannot be written keeps another one armed.
+*/
+async function disarmAll(actor, pulls, why) {
+	const ends = [];
+	for (const pull of pulls) try {
+		await disarm(actor.target, pull.id);
+		ends.push({
+			pull,
+			armed: null
+		});
+	} catch (error) {
+		ends.push({
+			pull,
+			armed: failed(error)
+		});
+	}
+	const all = [];
+	for (const { pull, armed } of ends) {
+		const { number, head } = pull;
+		const unrecorded = await tryRecord(actor, {
+			action: "disarm",
+			subject: `#${String(number)}`,
+			head
+		}, armed === null ? "done" : "failed", armed ?? why);
+		all.push({
+			number,
+			armed,
+			unrecorded
+		});
+	}
+	return all;
+}
+/**
+* Runs `run` after its `intended` line is in the log and records how it ended. Throws only when that
+* line could not be written, and then nothing was done.
+*/
+async function acting(actor, act, why, run) {
+	const intended = entryOf(actor, act, {
+		outcome: "intended",
+		reason: why
+	});
+	await recordAudit(actor.target, intended, () => intended);
+	let ended;
+	try {
+		ended = await run();
+	} catch (error) {
+		const words = failed(error);
+		if (!isRefusal(error) && !(error instanceof RateLimited)) return { unknown: words };
+		await tryRecord(actor, act, "failed", words);
+		return { refused: error instanceof GithubFailure ? error.lines[0] ?? words : words };
+	}
+	return {
+		value: ended.value,
+		unrecorded: await tryRecord(actor, act, "done", ended.done)
+	};
+}
+// packages/cli/src/factory/issue.ts
+/** Every page of the listing at `path`. */
+async function listWritten({ api }, path, query) {
+	const found = [];
+	for (let next = api.url(path, {
+		...query,
+		per_page: "100"
+	}); next !== null;) {
+		const page = await api.get(next, parseWritten);
+		found.push(...page.value);
+		next = page.next;
+	}
+	return found;
+}
+/** The oldest open issue with `label` whose body `isOwn` knows and a bot or a member wrote. */
+async function findIssue(target, label, isOwn) {
+	const query = {
+		labels: label,
+		state: "open",
+		sort: "created",
+		direction: "asc"
+	};
+	const own = (await listWritten(target, `${target.path}/issues`, query)).find((issue) => issue.trusted && isOwn(issue.body));
+	if (own === void 0 || own.number === null) return null;
+	return {
+		number: own.number,
+		body: own.body
+	};
+}
+async function editIssue({ api, path }, number, body) {
+	await api.patch(api.url(`${path}/issues/${String(number)}`), { body }, () => true);
+}
+/** Comments on the issue or pull request `number`. */
+async function comment(target, number, body) {
+	const { api, path } = target;
+	await api.post(api.url(`${path}/issues/${String(number)}/comments`), { body }, () => true);
+}
+/** Comments once: not again when a comment of a bot or a member starts with the same first line. */
+async function commentOnce(target, number, body) {
+	const [first = ""] = body.split("\n", 1);
+	if ((await listWritten(target, `${target.path}/issues/${String(number)}/comments`, {})).some((entry) => entry.trusted && entry.body.startsWith(first))) return false;
+	await comment(target, number, body);
+	return true;
+}
+async function write$4({ api, path }, open, issue) {
+	if (open === null) return api.post(api.url(`${path}/issues`), issue, parseNumber);
+	await editIssue({
+		api,
+		path
+	}, open.number, issue.body);
+	return open.number;
+}
+/**
+* Opens the issue of `notice`, or brings the open one up to date; nothing when it says the same
+* already. The line comes after it, as after a disarming: a log that cannot be written must not keep
+* a person from being told. Throws when GitHub does not take the issue.
+*/
+async function notify(actor, notice) {
+	const { label, isOwn, commit } = notice;
+	const open = await findIssue(actor.target, label, isOwn);
+	const body = typeof notice.body === "string" ? notice.body : notice.body(open?.body ?? null);
+	if (open?.body === body) return {
+		number: open.number,
+		unrecorded: null
+	};
+	const number = await write$4(actor.target, open, {
+		title: notice.title,
+		body,
+		labels: [label]
+	});
+	return {
+		number,
+		unrecorded: await tryRecord(actor, {
+			action: "notify",
+			subject: `#${String(number)}`,
+			head: commit
+		}, "done", `tells a person, labelled ${label}`)
+	};
+}
+// packages/cli/src/factory/judged-level.ts
+/** An older snapshot says nothing about today's flake rate and required checks. */
+const SNAPSHOT_MAX_AGE_MS = 1728e5;
+const unread = (why) => ({
+	level: { unread: why },
+	snapshot: null,
+	now: null
+});
+function readSnapshotFile(file, cwd) {
+	try {
+		return parseGithubSnapshot(JSON.parse(readFileSync(resolve(cwd, file), "utf8")));
+	} catch (error) {
+		if (error instanceof GithubSnapshotError) return `the snapshot ${file} is invalid`;
+		if (error instanceof SyntaxError) return `the snapshot ${file} is not JSON`;
+		if (error instanceof Error && "code" in error) return `there is no snapshot ${file}`;
+		throw error;
+	}
+}
+/** Why `snapshot` cannot be judged by: another repository's, too old, or from the future. */
+function snapshotProblem(snapshot, repo, now) {
+	if (snapshot.repo.toLowerCase() !== repo.toLowerCase()) return `the snapshot is of ${snapshot.repo}, not ${repo}`;
+	const age = now.getTime() - Date.parse(snapshot.fetchedAt);
+	if (age > SNAPSHOT_MAX_AGE_MS) return `the snapshot was fetched ${snapshot.fetchedAt}, more than two days ago`;
+	return age < -3e5 ? `the snapshot was fetched ${snapshot.fetchedAt}, in the future` : null;
+}
+/** The level of the checkout's HEAD today, by the snapshot `file` of `repo`. */
+function readLevel(file, repo, { cwd, now }) {
+	const snapshot = readSnapshotFile(file, cwd);
+	if (typeof snapshot === "string") return unread(snapshot);
+	const problem = snapshotProblem(snapshot, repo, now());
+	if (problem !== null) return unread(problem);
+	const today = now().toISOString().slice(0, 10);
+	const measured = addDays(snapshot.fetchedAt.slice(0, 10), -1);
+	try {
+		const judged = levelNow({
+			ref: "HEAD",
+			github: file,
+			measured,
+			today
+		}, cwd);
+		const { level, why } = judged.effective;
+		return {
+			level: {
+				level,
+				why,
+				demoted: judged.demotions.some(({ triggered }) => triggered)
+			},
+			snapshot,
+			now: judged
+		};
+	} catch (error) {
+		if (!(error instanceof MetricsFailure)) throw error;
+		return unread(error.lines[0] ?? "the metrics refused to be read");
+	}
+}
+// packages/cli/src/factory/merge-act.ts
+const name = ({ number }) => `#${String(number)}`;
+const texts = (reasons) => reasons.map(({ text }) => text).join("; ");
+/** Notes what a person has to settle. */
+function leaveOpen(run, problem) {
+	run.problems.push(problem);
+	run.open.push(problem);
+}
+/** Ends the run's merging because a call failed. */
+function halt(run, why) {
+	run.halt = why;
+	run.problems.push(why);
+}
+/** The open issue of the watch, null for none; not known is as good as open, and a problem. */
+async function readDemotionIssue({ target }, problems) {
+	try {
+		return (await findIssue(target, "aletha-demotion", isDemotionNotice))?.number ?? null;
+	} catch (error) {
+		problems.push(`the watch's issue was not read: ${failed(error)}`);
+		return "unread";
+	}
+}
+/**
+* Starts the post-merge run when it is in use. A push starts it only sometimes: never with
+* `GITHUB_TOKEN`, nor when the merge's message, which an author wrote, holds `[skip ci]`.
+*/
+async function startPostMerge(run, { pull, branch }) {
+	const { actor, rules } = run;
+	const { path } = FACTORY_WORKFLOWS.revert;
+	if (automation(rules.automations, "revert").state !== "on") return;
+	if (!existsSync(resolve(actor.context.cwd, path))) return;
+	try {
+		await dispatchWorkflow(actor.target, path, branch);
+	} catch (error) {
+		const why = failed(error);
+		leaveOpen(run, `the post-merge run after ${name(pull)} did not start; start it by hand: ${why}`);
+	}
+}
+/**
+* Whether the run may go on from its merge `commit`. It landed on what GitHub's tip was at that moment:
+* another commit than the judged one can hold other rules. A revert changes the level.
+*/
+async function goOn(run, commit) {
+	try {
+		const { parent, ...message } = await landedCommit(run.actor.target, commit);
+		if (parent !== run.tip) run.halt = "the default branch moved; the next run judges it";
+		else if (isRevertCommit({
+			sha: commit,
+			date: "",
+			...message
+		})) run.halt = "a revert was merged; the next run judges the level again";
+		run.tip = commit;
+	} catch (error) {
+		halt(run, `what the last merge landed on was not read: ${failed(error)}`);
+	}
+}
+async function mergeNow(run, judged) {
+	const { pull, decision } = judged;
+	const act = {
+		action: "merge",
+		subject: name(pull),
+		head: pull.head
+	};
+	const { method } = run.rules.policy.autoMerge;
+	const ended = await acting(run.actor, act, texts(decision.reasons), async () => {
+		const value = await mergePull(run.actor.target, pull, { method });
+		await startPostMerge(run, judged);
+		return {
+			value,
+			done: `merged as ${value}`
+		};
+	});
+	if ("refused" in ended) return `wait ${name(pull)}: ${ended.refused}`;
+	if ("unknown" in ended) {
+		run.halt = `whether ${name(pull)} was merged is not known`;
+		await startPostMerge(run, judged);
+		leaveOpen(run, `${name(pull)} may have been merged: ${ended.unknown}`);
+		return `wait ${name(pull)}: it may have been merged: ${ended.unknown}`;
+	}
+	if (ended.unrecorded !== null) {
+		leaveOpen(run, `${name(pull)} was merged, but the audit log lacks it: ${ended.unrecorded}`);
+		run.halt = "the audit log could not be written";
+	} else await goOn(run, ended.value);
+	return `merge ${name(pull)}: ${ended.value}`;
+}
+/** Why the run does not merge an allowed pull request now; null when it does. */
+async function waitsFor(run, { pull, tip }) {
+	if (tip !== run.tip) run.halt ??= "the default branch moved since the checkout; the next run judges it";
+	if (run.halt !== null) return run.halt;
+	if (!READY.has(pull.mergeState)) return `GitHub does not merge it now (${pull.mergeState.toLowerCase()})`;
+	const issue = await readDemotionIssue(run.actor, run.problems);
+	if (issue === null) return null;
+	run.halt = issue === "unread" ? "whether the watch switched it off was not read" : "the watch switched auto-merge off";
+	return run.halt;
+}
+/** Merges what the decision allows, or says what it waits for. */
+async function allowed(run, judged) {
+	const why = await waitsFor(run, judged);
+	if (why !== null) return `wait ${name(judged.pull)}: ${why}`;
+	if (run.options.dryRun === true) return `merge ${name(judged.pull)}: dry run, would merge`;
+	return mergeNow(run, judged);
+}
+// packages/cli/src/factory/merge-input.ts
+async function judgePull(target, { read, ...rules }, number) {
+	const { pull, branch, tip } = await readPull(target, number);
+	const files = pull.base === branch && !pull.crossRepository ? await changedFiles(target, tip, pull) : [];
+	return {
+		pull,
+		branch,
+		tip,
+		decision: mergeDecision({
+			...rules,
+			level: read.level,
+			pull,
+			files,
+			defaultBranch: branch,
+			required: read.snapshot?.requiredChecks
+		})
+	};
+}
+// packages/cli/src/factory/merge.ts
+/** The pull requests to judge, oldest first. */
+async function targets({ actor, options }) {
+	const pulls = await openPulls(actor.target);
+	if (options.pr === void 0) return pulls;
+	const named = pulls.filter(({ number }) => number === options.pr);
+	if (named.length > 0) return named;
+	throw new FactoryFailure(`factory merge: #${String(options.pr)} is no open pull request`);
+}
+/** Judges one pull request and acts; what cannot be read waits, and the next one is judged. */
+async function judge(run, pull) {
+	try {
+		const judged = await judgePull(run.actor.target, run.rules, pull.number);
+		if (judged.decision.merge) return await allowed(run, judged);
+		return `wait ${name(pull)}: ${texts(judged.decision.reasons)}`;
+	} catch (error) {
+		const why = `nothing was done: ${failed(error)}`;
+		run.problems.push(`${name(pull)}: ${why}`);
+		if (error instanceof GithubFailure) run.problems.push(...error.lines);
+		if (error instanceof RateLimited) run.halt ??= failed(error);
+		return `wait ${name(pull)}: ${why}`;
+	}
+}
+/** Tells a person what the run left open; when that fails too, the exit code and the output do. */
+async function tell$1({ actor, open, problems, tip }) {
+	if (open.length === 0) return;
+	const label = ATTENTION_LABEL;
+	try {
+		const { number, unrecorded } = await notify(actor, {
+			...attentionNotice(open),
+			label,
+			isOwn: isAttentionNotice,
+			commit: tip
+		});
+		problems.push(`a person was told in #${String(number)}`);
+		if (unrecorded !== null) problems.push(`the audit log lacks that: ${unrecorded}`);
+	} catch (error) {
+		problems.push(`no issue labelled ${label} could be written: ${failed(error)}`);
+	}
+}
+/** The automations file; an invalid one is a problem, and nothing is on. */
+function automationsOf({ cwd }, problems) {
+	try {
+		return readAutomations(cwd);
+	} catch (error) {
+		if (!(error instanceof FactoryFailure)) throw error;
+		problems.push(...error.lines);
+		return null;
+	}
+}
+/**
+* Judges the open pull requests one at a time and prints one line each, `merge #<n>` or `wait #<n>`.
+* Exit 1 when something was not done although it should have been, never for a `wait` alone.
+*/
+async function runMerge(options, context) {
+	const { policy, actor } = actorOf("merge", options, context);
+	const problems = [];
+	const automations = automationsOf(context, problems);
+	const read = readLevel(options.github, actor.target.repo, context);
+	const demotionIssue = await readDemotionIssue(actor, problems);
+	const on = context.now().toISOString().slice(0, 10);
+	const run = {
+		actor: {
+			...actor,
+			level: "unread" in read.level ? null : read.level.level
+		},
+		rules: {
+			policy,
+			automations,
+			read,
+			on,
+			demotionIssue
+		},
+		options,
+		tip: headCommit(context.cwd, context.env),
+		halt: null,
+		problems,
+		open: []
+	};
+	if (policy.autoMerge.mode === "native") context.log("autoMerge.mode native is not used here: the factory merges directly, arms nothing");
+	const pulls = await targets(run);
+	if (pulls.length === 0) context.log("no open pull request");
+	for (const pull of pulls) context.log(logLine(await judge(run, pull)));
+	await tell$1(run);
+	for (const problem of problems) context.error(logLine(`factory merge: ${problem}`));
+	return problems.length === 0 ? 0 : 1;
+}
+// packages/cli/src/factory/revert-git.ts
+/**
+* The environment of git for `url`. The token travels as a header in the environment, so no process
+* list, config file or message shows it, and only to the GitHub server over https.
+*/
+function gitEnvironment(url, token, env) {
+	const quiet = {
+		...env,
+		GIT_TERMINAL_PROMPT: "0"
+	};
+	const server = URL.parse(env.GITHUB_SERVER_URL ?? "https://github.com");
+	const target = URL.parse(url);
+	if (target?.protocol !== "https:" || target.origin !== server?.origin) return quiet;
+	const basic = Buffer.from(`x-access-token:${token}`).toString("base64");
+	return {
+		...quiet,
+		GIT_CONFIG_COUNT: "1",
+		GIT_CONFIG_KEY_0: `http.${target.origin}/.extraheader`,
+		GIT_CONFIG_VALUE_0: `AUTHORIZATION: basic ${basic}`
+	};
+}
+/** The URL of `origin`; refused when it names another repository than the API calls go to. */
+function originOf({ cwd, env }, repo) {
+	const url = gitOut$1([
+		"remote",
+		"get-url",
+		"origin"
+	], cwd, env).trim();
+	const named = githubRepo(url);
+	if (named === null || `${named.owner}/${named.repo}`.toLowerCase() === repo.toLowerCase()) return url;
+	throw new FactoryFailure(`factory revert: the origin remote is not ${repo}`);
+}
+/** Clones the checkout and brings the clone to the remote's default branch. */
+function prepare$1(dir, context, remote) {
+	const url = originOf(context, remote.repo);
+	const env = gitEnvironment(url, remote.token, context.env);
+	gitOut$1([
+		"clone",
+		"-q",
+		"--shared",
+		"--no-checkout",
+		"--no-tags",
+		context.cwd,
+		dir
+	], dir, env);
+	gitOut$1([
+		"remote",
+		"set-url",
+		"origin",
+		url
+	], dir, env);
+	return {
+		dir,
+		env,
+		tip: checkoutTip({
+			dir,
+			env
+		}, remote.branch)
+	};
+}
+/** Fetches the remote's `branch` and checks its tip out; the tip. */
+function checkoutTip({ dir, env }, branch) {
+	const tracking = `refs/remotes/origin/${branch}`;
+	gitOut$1([
+		"fetch",
+		"-q",
+		"--no-tags",
+		"origin",
+		`+refs/heads/${branch}:${tracking}`
+	], dir, env);
+	gitOut$1([
+		"checkout",
+		"-q",
+		"--detach",
+		tracking
+	], dir, env);
+	return gitOut$1(["rev-parse", "HEAD"], dir, env).trim();
+}
+/** Runs `work` in a fresh clone, which is removed afterwards. */
+async function withBench(context, remote, work) {
+	const dir = realpathSync(mkdtempSync(join(tmpdir(), "aletha-revert-")));
+	try {
+		return await work(prepare$1(dir, context, remote));
+	} finally {
+		rmSync(dir, {
+			recursive: true,
+			force: true,
+			maxRetries: 3
+		});
+	}
+}
+/** The first-parent changes up to the tip, oldest first, without the root commit. */
+function landedChanges({ dir, tip }) {
+	const commits = readFirstParentLog(tip, dir);
+	const bySha = new Map(commits.map((commit) => [commit.sha, commit]));
+	return changeRows(commits, () => null).map((row) => {
+		const commit = bySha.get(row.commit);
+		const { changedPaths = [], removedPaths = [], typeChangedPaths = [] } = commit ?? {};
+		const files = [
+			...changedPaths,
+			...removedPaths,
+			...typeChangedPaths
+		];
+		return {
+			...row,
+			subject: commit?.subject ?? "",
+			files
+		};
+	});
+}
+const IDENTITY = [
+	"-c",
+	"user.name=aletha factory",
+	"-c",
+	"user.email=factory@aletha.invalid",
+	"-c",
+	"commit.gpgsign=false"
+];
+/** Commits the revert of `commit` on the tip; its id, or null when it does not apply cleanly. */
+function commitRevert({ dir, env }, commit, title) {
+	if (!gitRun([
+		"revert",
+		"--no-commit",
+		...gitOut$1([
+			"rev-list",
+			"--parents",
+			"-n",
+			"1",
+			commit
+		], dir, env).trim().split(" ").length > 2 ? ["-m", "1"] : [],
+		commit
+	], dir, env).ok) return null;
+	const message = [
+		"-m",
+		title,
+		"-m",
+		revertsLine(commit)
+	];
+	if (!gitRun([
+		...IDENTITY,
+		"commit",
+		"-q",
+		...message
+	], dir, env).ok) return null;
+	return gitOut$1(["rev-parse", "HEAD"], dir, env).trim();
+}
+/** Pushes the clone's HEAD as the revert's new branch; why not when it cannot. */
+function pushRevert({ dir, env }, commit) {
+	const branch = revertBranch(commit);
+	const ref = `refs/heads/${branch}`;
+	if (gitOut$1([
+		"ls-remote",
+		"origin",
+		ref
+	], dir, env) !== "") return `the branch ${branch} is there already`;
+	if (gitRun([
+		"push",
+		"-q",
+		"origin",
+		`HEAD:${ref}`
+	], dir, env).ok) return null;
+	return `the branch ${branch} could not be pushed; the token needs write access to Contents`;
+}
+// packages/cli/src/factory/revert-input.ts
+/** Why the result is not this run's: another commit's, another run's or from another time. */
+function foreign(result, commit, { env, now }) {
+	if (result.commit !== commit) return `it measured ${result.commit}, not ${commit}`;
+	const [id] = runId(env).split(".");
+	if (result.run.split(".")[0] !== id) return `it is of the run ${result.run}`;
+	return (result.redSince === null ? 0 : Date.parse(result.redSince)) > now().getTime() ? "its red result lies in the future" : null;
+}
+/**
+* The result file of the job that ran the merged code. No file is "not measured"; one that is there
+* and invalid or foreign is a refusal: nothing is asked of GitHub on its word.
+*/
+function readMeasured({ results, commit }, context) {
+	const read = readResultFile(resolve(context.cwd, results));
+	if ("problem" in read) {
+		if (read.problem !== "no result file") throw new FactoryFailure(`factory revert: ${read.problem}`);
+		return {
+			verdict: "unmeasured",
+			failed: [],
+			redSince: null
+		};
+	}
+	let result;
+	try {
+		result = parseSmokeResult(read.json);
+	} catch (error) {
+		if (!(error instanceof SmokeResultError)) throw error;
+		throw new FactoryFailure("factory revert: the result file is invalid:", ...error.issues.slice(0, 20).map((issue) => `  ${logLine(issue)}`));
+	}
+	const problem = foreign(result, commit, context);
+	if (problem !== null) throw new FactoryFailure(`factory revert: the result file is not this run's: ${problem}`);
+	const redSince = result.redSince === null ? null : new Date(result.redSince);
+	return {
+		...smokeVerdict(result),
+		redSince
+	};
+}
+/** The log of this run on GitHub; null outside of Actions. */
+function logUrl(repo, { env }) {
+	const id = env.GITHUB_RUN_ID;
+	if (id === void 0 || !/^[1-9][0-9]*$/.test(id)) return null;
+	return `${env.GITHUB_SERVER_URL ?? "https://github.com"}/${repo}/actions/runs/${id}`;
+}
+// packages/cli/src/factory/revert-tell.ts
+/** Tells a person in the one issue; always exit 1. Throws only when GitHub does not take the issue. */
+async function handOver({ actor, options, red, progress: { pull, branch } }, how) {
+	const { context } = actor;
+	for (const reason of how.reasons) context.error(logLine(`a person decides: ${reason}`));
+	if (options.dryRun === true) return 1;
+	const told = await notify(actor, {
+		...mainRedNotice({
+			red,
+			pull,
+			branch,
+			...how
+		}),
+		label: MAIN_RED_LABEL,
+		isOwn: isMainRedNotice,
+		commit: options.commit
+	});
+	context.error(`issue ${MAIN_RED_LABEL}: #${String(told.number)}`);
+	if (told.unrecorded !== null) context.error(logLine(`factory revert: ${told.unrecorded}`));
+	return 1;
+}
+/** Closes the claim as failed and hands over: nothing was reverted. */
+async function stopped$1(run, change, reason) {
+	const act = {
+		action: "revert",
+		subject: change.commit,
+		head: change.commit
+	};
+	const problem = await tryRecord(run.actor, act, "failed", reason);
+	if (problem !== null) run.actor.context.error(logLine(`factory revert: ${problem}`));
+	return handOver(run, {
+		reasons: [reason],
+		candidates: [change]
+	});
+}
+/**
+* A change an earlier run took up. That run told a person, unless it was cut off: the issue gets an entry
+* when it does not name the revert's branch yet. A flake it names does not say that.
+*/
+async function takenBefore(run, change, when) {
+	const { context, target } = run.actor;
+	const branch = revertBranch(change.commit);
+	const reason = `${change.commit} was ${when}; nothing is reverted twice: look for the pull request from ${branch} and merge or close it`;
+	const open = await findIssue(target, MAIN_RED_LABEL, isMainRedNotice);
+	if (open?.body.includes(branch) !== true) return handOver(run, {
+		reasons: [reason],
+		candidates: [change]
+	});
+	context.error(logLine(`a person decides: ${reason}`));
+	context.error(`issue ${MAIN_RED_LABEL}: #${String(open.number)} is open`);
+	return 1;
+}
+/** Ends a run a call broke off: green, or a person is told how far it got. */
+async function brokenOff(found, error) {
+	const { actor, measured, progress } = found;
+	const why = failed(error);
+	actor.context.error(logLine(`factory revert: ${why}`));
+	if (measured.verdict === "green") return 1;
+	const { change, reverted } = progress;
+	if (change === null) return handOver(found, {
+		reasons: [`the revert could not go on: ${why}`],
+		candidates: []
+	});
+	if (!reverted) return stopped$1(found, change, `the revert could not go on: ${why}`);
+	return handOver(found, {
+		reasons: [`it is reverted, but its author was not told on #${String(change.pr)}: ${why}`],
+		candidates: [change]
+	});
+}
+// packages/cli/src/factory/revert-wait.ts
+/** Between two looks at the revert's checks. */
+const CHECK_WAIT_MS = 1e4;
+/** Minutes since the first red result, one decimal. */
+function minutesSince({ measured, actor }) {
+	const since = measured.redSince ?? actor.context.now();
+	return Math.round((actor.context.now().getTime() - since.getTime()) / 6e3) / 10;
+}
+function settledState(pull, { head, base }) {
+	const { state } = pull;
+	if (pull.head !== head) return { stop: `someone pushed to the revert's branch; its pull request is ${state.toLowerCase()}` };
+	if (pull.base !== base) return { stop: "someone changed the base of the revert" };
+	if (state === "MERGED") return { merged: true };
+	if (state === "CLOSED") return { stop: "someone closed the revert" };
+	return pull.changesRequested + pull.openThreads > 0 ? { stop: "a reviewer objects to the revert" } : null;
+}
+/** Whether the revert is on the main line: `factory merge` or a person can come first. */
+async function isMerged({ actor }, revert) {
+	const { pull } = await readPull(actor.target, revert.number);
+	const settled = settledState(pull, revert);
+	return settled !== null && "merged" in settled;
+}
+/** How the revert stands: settled, `ready` to merge, or what it waits for. */
+async function standing(run, revert) {
+	const { pull } = await readPull(run.actor.target, revert.number);
+	const settled = settledState(pull, revert);
+	if (settled !== null) return settled;
+	const required = pull.checks.filter((check) => check.required && check.head === revert.head);
+	if (required.some(({ state }) => state === "not green")) return { stop: "a required check of the revert is red" };
+	if (!READY.has(pull.mergeState) || pull.unread.length > 0) return { wait: "the revert's required checks or rules were not met" };
+	if (required.length === 0) return { wait: "no required check judged the revert" };
+	if (required.every(({ state }) => state === "green")) return { ready: true };
+	return { wait: "a required check of the revert did not end" };
+}
+/** `standing`, where GitHub giving no answer is one more thing to wait for. */
+async function standingNow(run, revert) {
+	try {
+		return await standing(run, revert);
+	} catch (error) {
+		if (!(error instanceof TransientFailure)) throw error;
+		return { wait: "GitHub did not say how the revert stands" };
+	}
+}
+/** Waits until the revert may merge, was merged, or may not within the ten minutes. */
+async function waitForChecks(run, revert) {
+	for (;;) {
+		const now = await standingNow(run, revert);
+		if (!("wait" in now)) return now;
+		if (minutesSince(run) >= 10) return { stop: `${now.wait} within ${String(10)} minutes` };
+		await run.actor.context.wait(CHECK_WAIT_MS);
+	}
+}
+// packages/cli/src/factory/revert.ts
+const stateOf$1 = async ({ api, path }, commit) => (await api.get(api.url(`${path}/commits/${commit}/status`), parseMainLineState)).value;
+/** What a decision takes of a recorded state: a flake says nothing for sure. */
+const known = (state) => state === "flaky" ? "unknown" : state;
+/** `landed` with the recorded results: from the measured commit back to a green one, and after it. */
+async function withStates(run, landed) {
+	const { actor, options, measured } = run;
+	const at = landed.findIndex(({ commit }) => commit === options.commit);
+	const states = /* @__PURE__ */ new Map();
+	if (measured.verdict === "red" && at >= 0) {
+		states.set(options.commit, "red");
+		for (const { commit } of landed.slice(at + 1).slice(-30)) states.set(commit, known(await stateOf$1(actor.target, commit)));
+		for (const { commit } of landed.slice(Math.max(0, at - 30), at).reverse()) {
+			const state = known(await stateOf$1(actor.target, commit));
+			states.set(commit, state);
+			if (state === "green") break;
+		}
+	}
+	return landed.map((change) => ({
+		...change,
+		state: states.get(change.commit) ?? "unknown"
+	}));
+}
+/**
+* Takes the change up in the log: the time an earlier run did, null when this one does now. Checked on
+* this and the last month and written in one step, so two runs never both do.
+*/
+async function claim({ actor }, change) {
+	const intended = entryOf(actor, {
+		action: "revert",
+		subject: change.commit,
+		head: change.commit
+	}, {
+		outcome: "intended",
+		reason: "first red change after a green one, failed twice"
+	});
+	const written = await recordAudit(actor.target, intended, (log) => {
+		const taken = log.find(({ action, subject }) => action === "revert" && subject === change.commit);
+		if (taken === void 0) return intended;
+		return {
+			...intended,
+			action: "refuse",
+			outcome: "done",
+			reason: `taken up on ${taken.at}`
+		};
+	});
+	return written.action === "refuse" ? written.reason : null;
+}
+/** The open pull request from the revert's branch; null for none. */
+async function openedPull({ actor }, change) {
+	const { api, path, repo } = actor.target;
+	const query = {
+		head: `${repo.slice(0, repo.indexOf("/"))}:${revertBranch(change.commit)}`,
+		state: "open"
+	};
+	return (await api.get(api.url(`${path}/pulls`, query), openPullNumber)).value;
+}
+/** Opens the pull request of the pushed branch; its number, or why there is none. */
+async function openPull(run, change, title, head) {
+	const { actor, options, red, branch } = run;
+	const { api, path } = actor.target;
+	const opened = await acting(actor, {
+		action: "open-pr",
+		subject: change.commit,
+		head
+	}, "opens the revert", async () => {
+		const pull = {
+			title,
+			body: revertPullBody(change, red, options.workflowToken === true),
+			head: revertBranch(change.commit),
+			base: branch
+		};
+		const number = await api.post(api.url(`${path}/pulls`), pull, parseNumber);
+		return {
+			value: number,
+			done: `opened #${String(number)}`
+		};
+	});
+	if ("value" in opened) return {
+		number: opened.value,
+		unrecorded: opened.unrecorded
+	};
+	if ("refused" in opened) {
+		actor.context.error(logLine(opened.refused));
+		return { stop: "GitHub refused to open the revert's pull request" };
+	}
+	const number = await openedPull(run, change);
+	const stop = `GitHub did not say whether it opened the revert of ${revertBranch(change.commit)}`;
+	return number === null ? { stop } : {
+		number,
+		unrecorded: null
+	};
+}
+/** Tells the author on the change's own pull request, once. */
+async function handBack(run, change, pull) {
+	const { actor, red } = run;
+	if (change.pr === null) return;
+	const { pull: original } = await readPull(actor.target, change.pr);
+	const { author, issues } = original;
+	const text = handBackComment(change, red, {
+		pull,
+		author,
+		issues
+	});
+	if (await commentOnce(actor.target, change.pr, text)) actor.context.log(`#${String(change.pr)} went back to its author`);
+}
+/** Writes down that the revert is on the main line and hands the change back to its author. */
+async function settle(run, change, { number, head }) {
+	const { actor, progress } = run;
+	progress.reverted = true;
+	progress.pull = null;
+	progress.branch = null;
+	const act = {
+		action: "revert",
+		subject: change.commit,
+		head
+	};
+	const took = `${minutesSince(run).toFixed(1)} minutes after the first red result`;
+	const unrecorded = await tryRecord(actor, act, "done", `reverted by #${String(number)}, ${took}`);
+	actor.context.log(`reverted ${change.commit} by #${String(number)}, ${took}`);
+	if (unrecorded !== null) actor.context.error(logLine(`factory revert: ${unrecorded}`));
+	await handBack(run, change, number);
+	return unrecorded === null ? 0 : 1;
+}
+/** Merges the revert at the head whose checks were read. */
+async function mergeRevert(run, change, revert, title) {
+	const { actor, policy } = run;
+	const how = {
+		method: policy.autoMerge.method,
+		title: `${title} (#${String(revert.number)})`,
+		message: revertsLine(change.commit)
+	};
+	try {
+		await mergePull(actor.target, revert, how);
+	} catch (error) {
+		if (!isRefusal(error)) return handOver(run, {
+			reasons: [`whether the revert was merged is not known: ${failed(error)}`],
+			candidates: [change]
+		});
+		if (!await isMerged(run, revert)) return stopped$1(run, change, `GitHub refused to merge the revert with ${String(error.status)}`);
+	}
+	return settle(run, change, revert);
+}
+/**
+* Decides again on the default branch as it is now: the checks took minutes, and somebody can have pulled
+* the kill switch, changed the policy, reverted, fixed forward or built on the change. The reasons
+* against the revert; none when it is still right.
+*/
+async function against(run, change) {
+	const bench = {
+		...run.bench,
+		tip: checkoutTip(run.bench, run.branch)
+	};
+	requireCommittedRules({
+		cwd: bench.dir,
+		env: bench.env
+	});
+	if (automation(readAutomations(bench.dir), "revert").state !== "on") return ["revert was switched off while the checks of the revert ran"];
+	const { policy } = readFactoryPolicy(bench.dir);
+	const { decision } = await decisionOf({
+		...run,
+		bench,
+		policy
+	});
+	if (decision.action === "revert" && decision.change.commit === change.commit) return [];
+	const reasons = decision.action === "human" ? decision.reasons : [];
+	const why = decision.action === "none" ? decision.why : "it is not the change to revert any more";
+	return (reasons.length > 0 ? reasons : [why]).map((one) => `while its checks ran: ${one}`);
+}
+/** Waits for the checks of the open revert and merges it, unless somebody did or nobody may. */
+async function bringIn(run, change, revert, title) {
+	const now = await waitForChecks(run, revert);
+	if ("stop" in now) return stopped$1(run, change, now.stop);
+	if ("merged" in now) return settle(run, change, revert);
+	const reasons = await against(run, change);
+	if (reasons.length > 0) return stopped$1(run, change, reasons.join("; "));
+	return mergeRevert(run, change, revert, title);
+}
+async function revertChange(run, change, subject) {
+	const { actor, bench, branch, options, progress } = run;
+	const title = revertTitle(subject);
+	if (options.dryRun === true) {
+		actor.context.log(`dry run: would revert ${change.commit} (#${String(change.pr)})`);
+		return 0;
+	}
+	const before = await claim(run, change);
+	if (before !== null) return takenBefore(run, change, before);
+	progress.change = change;
+	const head = commitRevert(bench, change.commit, title);
+	if (head === null) return stopped$1(run, change, "the revert does not apply cleanly");
+	const unpushed = pushRevert(bench, change.commit);
+	if (unpushed !== null) return stopped$1(run, change, unpushed);
+	progress.branch = revertBranch(change.commit);
+	const opened = await openPull(run, change, title, head);
+	if ("stop" in opened) return stopped$1(run, change, opened.stop);
+	progress.pull = opened.number;
+	if (options.workflowToken === true) return stopped$1(run, change, "the revert was opened with GITHUB_TOKEN: a person approves its workflows");
+	const code = await bringIn(run, change, {
+		number: opened.number,
+		head,
+		base: branch
+	}, title);
+	if (opened.unrecorded === null) return code;
+	actor.context.error(logLine(`factory revert: the audit log lacks the opening: ${opened.unrecorded}`));
+	return 1;
+}
+/** Records the measured result on the commit: the next run looks for the last green one. */
+async function recordState({ actor, options, recorded, red }) {
+	if (options.dryRun === true) return;
+	const { api, path } = actor.target;
+	const url = red.logUrl === null ? {} : { target_url: red.logUrl };
+	const body = {
+		...mainLineStatus(recorded),
+		...url
+	};
+	await api.post(api.url(`${path}/statuses/${options.commit}`), body, () => true);
+}
+/** The decision on the default branch as `run.bench` holds it, with the changes it looked at. */
+async function decisionOf(run) {
+	const landed = landedChanges(run.bench);
+	return {
+		decision: revertDecision({
+			commit: run.options.commit,
+			verdict: run.measured.verdict,
+			changes: await withStates(run, landed),
+			policy: run.policy,
+			now: run.actor.context.now()
+		}),
+		landed
+	};
+}
+/** Whether the pull request `change` names was merged as it: a subject alone proves nothing. */
+async function isFromPull({ actor }, change) {
+	if (change.pr === null) return true;
+	return (await readPull(actor.target, change.pr)).pull.mergeCommit === change.commit;
+}
+/**
+* Tells the author when an earlier run reverted the change and was cut off before it did; nothing when
+* they know, or when a person reverted it.
+*/
+async function handBackLate(run, change, landed) {
+	const by = landed.find(({ commit }) => commit === change.revertedBy)?.pr ?? null;
+	if (by === null || run.options.dryRun === true) return 0;
+	const { pull } = await readPull(run.actor.target, by);
+	if (pull.headRef !== revertBranch(change.commit)) return 0;
+	Object.assign(run.progress, {
+		change,
+		reverted: true
+	});
+	await handBack(run, change, by);
+	return 0;
+}
+async function decide(run) {
+	const { context } = run.actor;
+	await recordState(run);
+	const { decision, landed } = await decisionOf(run);
+	if (decision.action === "none") {
+		context.log(`nothing to revert: ${decision.why}`);
+		return decision.undone === void 0 ? 0 : handBackLate(run, decision.undone, landed);
+	}
+	if (decision.action === "human") return handOver(run, decision);
+	const { change } = decision;
+	if (!await isFromPull(run, change)) return handOver(run, {
+		reasons: [`its subject names #${String(change.pr)}, which was not merged as it`],
+		candidates: [change]
+	});
+	return revertChange(run, change, landed.find(({ commit }) => commit === change.commit)?.subject ?? change.commit);
+}
+/**
+* `found` with the verdict of all runs of its commit, this one included. A run that measured nothing
+* reverts nothing: on a commit that was red it goes to a person.
+*/
+async function together(found) {
+	const { actor, measured, options } = found;
+	const recorded = combinedVerdict(await stateOf$1(actor.target, options.commit), measured.verdict);
+	const verdict = measured.verdict === "unmeasured" && recorded === "red" ? measured.verdict : recorded;
+	if (verdict !== measured.verdict) actor.context.log(`this run: ${measured.verdict}; with the runs before it: ${verdict}`);
+	return {
+		...found,
+		recorded,
+		measured: {
+			...measured,
+			verdict
+		}
+	};
+}
+/** Reads the rules from the default branch's own tip, then decides; `null` when `revert` is off there. */
+async function byMergedRules(found, branch) {
+	const { actor } = found;
+	const { context, target } = actor;
+	const token = context.env.GITHUB_TOKEN ?? context.env.GH_TOKEN ?? "";
+	return withBench(context, {
+		repo: target.repo,
+		branch,
+		token
+	}, async (bench) => {
+		requireCommittedRules({
+			cwd: bench.dir,
+			env: bench.env
+		});
+		if (automation(readAutomations(bench.dir), "revert").state !== "on") return null;
+		const { policy, sha256 } = readFactoryPolicy(bench.dir);
+		return decide({
+			...found,
+			actor: {
+				...actor,
+				policy: sha256
+			},
+			policy,
+			branch,
+			bench
+		});
+	});
+}
+/** Exit 0: the main line is green, or is again by the revert; 1: a person has to look. */
+async function runRevert(options, context) {
+	const measured = readMeasured(options, context);
+	const { actor } = actorOf("revert", options, context);
+	const { state } = automation(readAutomations(context.cwd), "revert");
+	if (state !== "on") {
+		context.log(`revert is ${state}: nothing was done`);
+		return 0;
+	}
+	const { api, path, repo } = actor.target;
+	const red = {
+		commit: options.commit,
+		failed: measured.failed,
+		logUrl: logUrl(repo, context)
+	};
+	let found = {
+		actor,
+		options,
+		measured,
+		recorded: measured.verdict,
+		red,
+		progress: {
+			change: null,
+			branch: null,
+			pull: null,
+			reverted: false
+		}
+	};
+	try {
+		found = await together(found);
+		const { value: branch } = await api.get(api.url(path), parseDefaultBranch);
+		const code = await byMergedRules(found, branch);
+		if (code === null) context.log("revert is not on at the default branch: nothing was done");
+		return code ?? 0;
+	} catch (error) {
+		return brokenOff(found, error);
+	}
 }
 // packages/cli/src/factory/credentials.ts
 /** Tokens of GitHub and Actions, and everything named after a source of signals. */
@@ -43652,12 +46380,15 @@ async function runVerify(target, options) {
 		exit,
 		timedOutAfter
 	});
+	const { artifacts } = state;
+	const killed = timedOutAfter !== null || exit.signal !== null;
 	return {
 		skill: target.lint.name,
 		feature,
 		session,
 		verdict,
-		artifacts: state.artifacts
+		artifacts,
+		killed
 	};
 }
 /**
@@ -43795,7 +46526,7 @@ function entryFindings(walk, entry) {
 	if (entry.isDirectory()) return folderFindings(walk, entry.name, join(walk.dir, entry.name));
 	return entry.isSymbolicLink() ? linkFindings(walk, entry.name) : [];
 }
-function refuse$7(summary) {
+function refuse$8(summary) {
 	return {
 		code: 1,
 		summary: `skills lint: ${summary}`,
@@ -43831,7 +46562,7 @@ function lintDir(root, dir, absolute) {
 }
 /** The refusal of `typed` for the link `dangling` on its path, shown as `lintSkills` shows paths. */
 function danglingRefusal(root, typed, dangling, absolute) {
-	return refuse$7(`cannot read ${typed}: symlink ${!absolute && isInside(root, dangling) ? relative(root, dangling).split(sep).join("/") : dangling} to ${readlinkSync(dangling)} does not resolve`);
+	return refuse$8(`cannot read ${typed}: symlink ${!absolute && isInside(root, dangling) ? relative(root, dangling).split(sep).join("/") : dangling} to ${readlinkSync(dangling)} does not resolve`);
 }
 /**
 * Lints every skill folder of `dir` (resolved against `cwd`; default: `root`'s `.agents/skills`).
@@ -43846,7 +46577,7 @@ function lintSkills(root, dir, cwd, absolute = false) {
 	const dangling = danglingLink(target);
 	if (dangling !== null) return danglingRefusal(root, typed, dangling, absolute);
 	if (lstatOrNull$1(target) === null) {
-		if (dir !== void 0) return refuse$7(`cannot read ${typed}: no such folder`);
+		if (dir !== void 0) return refuse$8(`cannot read ${typed}: no such folder`);
 		return {
 			code: 0,
 			summary: `skills ok: no ${typed} directory`,
@@ -43855,8 +46586,8 @@ function lintSkills(root, dir, cwd, absolute = false) {
 	}
 	const real = realpathSync(target);
 	const realRoot = realpathSync(root);
-	if (!isInside(realRoot, real)) return refuse$7(`${typed} leads out of the repository; lint the skills where they live`);
-	if (!lstatSync(real).isDirectory()) return refuse$7(`cannot read ${typed}: not a folder`);
+	if (!isInside(realRoot, real)) return refuse$8(`${typed} leads out of the repository; lint the skills where they live`);
+	if (!lstatSync(real).isDirectory()) return refuse$8(`cannot read ${typed}: not a folder`);
 	return lintDir(realRoot, real, absolute);
 }
 /**
@@ -43869,12 +46600,12 @@ function lintSkills(root, dir, cwd, absolute = false) {
 function lintSkillsIn(cwd, dir, root) {
 	if (root === void 0 && dir === void 0) {
 		const local = localSkillsRoot(cwd);
-		if (!local.ok) return refuse$7(local.refusal);
+		if (!local.ok) return refuse$8(local.refusal);
 		if (local.folder !== null) return lintSkills(local.folder, void 0, cwd, true);
 	}
 	if (root === void 0) return lintSkills(repositoryRoot(cwd), dir, cwd);
 	const real = realOrNull(resolve(cwd, root));
-	if (real === null || !statSync(real).isDirectory()) return refuse$7(`cannot read --root ${root}: no such folder`);
+	if (real === null || !statSync(real).isDirectory()) return refuse$8(`cannot read --root ${root}: no such folder`);
 	return lintSkills(resolve(cwd, root), dir, cwd);
 }
 // packages/cli/src/skills/index.ts
@@ -44172,28 +46903,31 @@ function timeoutOption(command) {
 	const drive = command.name() === "drive";
 	return command.option("--timeout <seconds>", "seconds the whole run may take; then its processes are killed and it fails", drive ? DEFAULT_TIMEOUT.drive : DEFAULT_TIMEOUT.doctor);
 }
+const REFUSED = {
+	code: 1,
+	judged: false
+};
+function refuse$7(name, why) {
+	console.error(`verify ${name}: ${why}`);
+	return REFUSED;
+}
+/** Whether the app was driven at all: doctor passed and nothing killed the run. */
+function wasJudged({ verdict, killed }) {
+	return !killed && !verdict.failures.some(({ step }) => step === "doctor");
+}
 /**
-* Runs doctor (`feature` null) or a drive of `feature` and prints the report; returns the exit
-* code. The run's processes and `ctx.aletha` start the CLI running now again. `clock`: what the
-* budget is measured with, the system's unless a test passes one.
+* Runs doctor (`feature` null) or a drive of `feature` and prints the report. The run's processes
+* and `ctx.aletha` start the CLI running now again. `clock`: what the budget is measured with, the
+* system's unless a test passes one.
 */
-async function verifyRun(name, feature, options, clock) {
+async function runAndPrint(name, feature, options, clock) {
 	const script = process.argv[1];
-	if (script === void 0) {
-		console.error(`verify ${name}: cannot tell the CLI's entry script, so cannot start the run`);
-		return 1;
-	}
-	if (!/^[1-9]\d{0,5}$/.test(options.timeout)) {
-		console.error(`verify ${name}: --timeout takes whole seconds above 0, got "${options.timeout}"`);
-		return 1;
-	}
+	if (script === void 0) return refuse$7(name, "cannot tell the CLI's entry script, so cannot start the run");
+	if (!/^[1-9]\d{0,5}$/.test(options.timeout)) return refuse$7(name, `--timeout takes whole seconds above 0, got "${options.timeout}"`);
 	const found = target$1(name, options);
-	if (found === null) return 1;
+	if (found === null) return REFUSED;
 	const ids = found.lint.features.map(({ id }) => id).sort();
-	if (feature !== null && !ids.includes(feature)) {
-		console.error(`verify ${name}: unknown feature "${feature}"; features: ${ids.join(", ")}`);
-		return 1;
-	}
+	if (feature !== null && !ids.includes(feature)) return refuse$7(name, `unknown feature "${feature}"; features: ${ids.join(", ")}`);
 	const cli = {
 		node: process.execPath,
 		script
@@ -44206,10 +46940,26 @@ async function verifyRun(name, feature, options, clock) {
 		...clock === void 0 ? {} : { clock }
 	});
 	const verdict = request === null ? result.verdict : applyRecord(result.verdict, request);
-	return printVerdict({
-		...result,
-		verdict
-	}, ids.length);
+	return {
+		code: printVerdict({
+			...result,
+			verdict
+		}, ids.length),
+		judged: wasJudged(result)
+	};
+}
+/** `runAndPrint` for `aletha verify doctor` and `drive`: the exit code. */
+async function verifyRun(name, feature, options, clock) {
+	return (await runAndPrint(name, feature, options, clock)).code;
+}
+/** Drives `feature` of the skill at `root` once; `unmeasured` when that says nothing about the app. */
+async function driveOnce(root, feature, seconds) {
+	const { code, judged } = await runAndPrint("drive", feature, {
+		root,
+		timeout: String(seconds)
+	});
+	if (code === 0) return "pass";
+	return judged ? "fail" : "unmeasured";
 }
 /**
 * What `drive --record` writes from, or null without `--record`. The hashes are taken before the
@@ -45557,6 +48307,17 @@ function newCommand(templateDir = TEMPLATE) {
 		process.exitCode = scaffold(app, options, templateDir);
 	});
 }
+// packages/cli/src/verify-skill/verified.ts
+/**
+* The features of the verify skill at `root` with a recorded passing run, sorted; none without a
+* skill. A skill that cannot be used is a refusal, not an empty list.
+*/
+function verifiedFeatures(root) {
+	if (skillNames(join(root, ".agents/skills")).length === 0) return { features: [] };
+	const target = resolveTarget({ root });
+	if (!target.ok) return { refusal: target.refusal };
+	return { features: [...target.value.records.verified].sort() };
+}
 // packages/cli/src/verify-skill/index.ts
 /** `aletha verify …`: checks and runs a generated `verify-<app>` skill (V-1). */
 function verifyCommand() {
@@ -46092,6 +48853,297 @@ async function runRun(name, options, context) {
 	context.log(`${result.failure ?? "passed"}: ${result.reason} (${result.branch}; ${used})`);
 	return result.failure === null ? 0 : 1;
 }
+/** `read()`; a gate that refuses its config or its run ends the command, it is no red result. */
+async function withGate(read) {
+	try {
+		return await read();
+	} catch (error) {
+		if (!(error instanceof GateRefusal)) throw error;
+		throw new FactoryFailure("factory smoke: the gate refused:", error.message);
+	}
+}
+async function runCheck({ cwd, env }, id, seconds) {
+	const options = {
+		cwd,
+		env: runEnvironment(env),
+		only: [id],
+		budgetSeconds: seconds
+	};
+	const { report, green, unjudged } = await withGate(() => runGate(void 0, options));
+	console.log(report);
+	if (green) return "pass";
+	return unjudged === true ? "unmeasured" : "fail";
+}
+/** The gate's checks that only a run of the code can judge, in file order. */
+async function execChecks(cwd) {
+	if (!existsSync(resolve(cwd, ".aletha/gate.json"))) return [];
+	const { checks } = await withGate(() => readGateConfig(GATE_CONFIG_PATH, cwd));
+	return checks.filter((check) => checkPhase$1(check) === "exec").map(({ id }) => id);
+}
+/** The steps this repository has, and what is missing in words. */
+async function smokeSteps(context) {
+	const { cwd, log } = context;
+	const checks = await execChecks(cwd);
+	const steps = checks.map((id) => ({
+		id: gateStep$1(id),
+		run: (seconds) => runCheck(context, id, seconds)
+	}));
+	if (checks.length === 0) log(`no check of the phase exec in ${GATE_CONFIG_PATH}: only the features guard the main line`);
+	const verified = verifiedFeatures(cwd);
+	if ("refusal" in verified) throw new FactoryFailure(`factory smoke: ${verified.refusal}`);
+	if (verified.features.length === 0) log("no verified feature: only the checks guard the main line");
+	for (const feature of verified.features) steps.push({
+		id: driveStep(feature),
+		run: (seconds) => driveOnce(cwd, feature, seconds)
+	});
+	return steps;
+}
+/**
+* Runs `steps` one after the other, a red one once more, until `deadline`. A step without time
+* left, or red only because its time ran out, is `unmeasured`.
+*/
+async function measure(steps, deadline, now) {
+	let redSince = null;
+	const once = async (step) => {
+		const started = now().getTime();
+		const seconds = Math.floor((deadline - started) / 1e3);
+		if (seconds < 1) return "unmeasured";
+		const outcome = await step.run(seconds);
+		if (outcome !== "fail") return outcome;
+		if (now().getTime() - started >= seconds * 1e3) return "unmeasured";
+		redSince ??= now().toISOString();
+		return "fail";
+	};
+	const measured = [];
+	for (const step of steps) {
+		const first = await once(step);
+		measured.push({
+			id: step.id,
+			runs: first === "fail" ? [first, await once(step)] : [first]
+		});
+	}
+	return {
+		steps: measured,
+		redSince
+	};
+}
+/**
+* Measures the commit of the checkout and writes the result file. Exit 1 when a step failed twice or
+* nothing could be measured, so that the job shows it too.
+*/
+async function runSmoke({ results, seconds = 240 }, context, steps) {
+	const { cwd, env, now, log } = context;
+	const file = resolve(cwd, results);
+	rmSync(file, { force: true });
+	const deadline = now().getTime() + seconds * 1e3;
+	const commit = headCommit(cwd, env);
+	const measured = await measure(steps ?? await smokeSteps(context), deadline, now);
+	const result = parseSmokeResult({
+		schema: 1,
+		run: runId(env),
+		commit,
+		...measured
+	});
+	writeFileSync(file, `${JSON.stringify(result, null, 2)}\n`);
+	for (const { id, runs } of result.steps) log(`${id}: ${runs.join(", then ")}`);
+	const { verdict } = smokeVerdict(result);
+	log(`main line at ${commit}: ${verdict}`);
+	return verdict === "red" || verdict === "unmeasured" ? 1 : 0;
+}
+// packages/cli/src/factory/watch.ts
+const UNJUDGED = "factory watch: GitHub still merges what a person armed; run aletha-metrics, or disarm it by hand";
+/** What made the numbers what they are: the reverts from git, the flaky attempts from the snapshot. */
+function causeOf({ actor, read, commit }, why) {
+	const { context, target } = actor;
+	const { evaluation, demotions, today } = read.now;
+	const first = levelWindow(evaluation, today).start;
+	const within = (day) => first <= day && day <= today.date;
+	const rows = changeRows(readFirstParentLog(commit, context.cwd), () => null);
+	const server = context.env.GITHUB_SERVER_URL ?? "https://github.com";
+	return {
+		why,
+		demotions,
+		reverted: rows.filter(({ kind, revertedBy, mergedAt }) => kind === "change" && revertedBy !== null && within(mergedAt.slice(0, 10))),
+		flaky: ciData(read.snapshot).attempts.filter(({ flaky, day }) => flaky && within(day)),
+		repoUrl: `${server}/${target.repo}`
+	};
+}
+/** Disarms every armed pull request, prints how each ended, and returns that. */
+async function disarmArmed({ actor, dryRun }, why) {
+	const { context, target } = actor;
+	const armed = (await openPulls(target)).filter((pull) => pull.armed);
+	if (dryRun) {
+		for (const { number } of armed) context.log(`disarm #${String(number)}: dry run`);
+		return [];
+	}
+	const ends = await disarmAll(actor, armed, why);
+	for (const { number, armed: still, unrecorded } of ends) {
+		const subject = `disarm #${String(number)}`;
+		if (still === null) context.log(`${subject}: ${why}`);
+		else context.error(logLine(`${subject}: it may still be armed: ${still}`));
+		if (unrecorded !== null) context.error(logLine(`${subject}: not recorded: ${unrecorded}`));
+	}
+	return ends;
+}
+/** The pull requests to disarm, or none known: the issue is opened all the same. */
+async function disarmKnown(watch, why) {
+	try {
+		return await disarmArmed(watch, why);
+	} catch (error) {
+		watch.actor.context.error(logLine(`factory watch: nothing was disarmed: ${failed(error)}`));
+		return null;
+	}
+}
+/** Whether nothing is armed any more and the log holds that. */
+const settled = (ends) => ends?.every(({ armed, unrecorded }) => armed === null && unrecorded === null) === true;
+/** Opens or updates the issue; false when the log lacks that. */
+async function tell(watch, why, stillArmed) {
+	const { actor, commit } = watch;
+	const notice = demotionNotice({
+		...causeOf(watch, why),
+		stillArmed
+	});
+	const label = DEMOTION_LABEL;
+	const told = await notify(actor, {
+		...notice,
+		label,
+		isOwn: isDemotionNotice,
+		commit
+	});
+	actor.context.log(`issue ${label}: #${String(told.number)}`);
+	if (told.unrecorded === null) return true;
+	actor.context.error(logLine(`factory watch: ${told.unrecorded}`));
+	return false;
+}
+/** Disarms every armed pull request, then opens or updates the issue, whatever failed before it. */
+async function switchOff(watch, reason) {
+	const { context } = watch.actor;
+	const ends = await disarmKnown(watch, reason.code === "demoted" ? "the demotion rule holds" : "level 3 is not in force");
+	context.log(logLine(`auto-merge is off: ${reason.text}`));
+	if (watch.dryRun) {
+		context.log(`issue ${DEMOTION_LABEL}: dry run`);
+		return ends === null ? 1 : 0;
+	}
+	const still = ends?.filter(({ armed }) => armed !== null).map(({ number }) => number) ?? null;
+	return await tell(watch, reason.text, still) && settled(ends) ? 0 : 1;
+}
+/** Says once in the open issue that the cause is gone; closing it is a person's. */
+async function recovered(watch, open, why) {
+	const { context, target } = watch.actor;
+	const { number } = open;
+	const notice = recoveryNotice(open.body, why);
+	if (notice === null) return true;
+	if (watch.dryRun) {
+		context.log(`issue ${DEMOTION_LABEL}: dry run, the cause is gone`);
+		return true;
+	}
+	await editIssue(target, number, notice.body);
+	await comment(target, number, notice.comment);
+	context.log(`issue ${DEMOTION_LABEL}: #${String(number)} says that the cause is gone`);
+	const act = {
+		action: "notify",
+		subject: `#${String(number)}`,
+		head: watch.commit
+	};
+	const unrecorded = await tryRecord(watch.actor, act, "done", "says that the cause is gone");
+	if (unrecorded !== null) context.error(logLine(`factory watch: ${unrecorded}`));
+	return unrecorded === null;
+}
+/**
+* While the watch's issue is open nothing merges by itself, whatever the level is now: what somebody
+* armed since is disarmed. `gone`: why the cause is gone; null when that is not known.
+*/
+async function whileOpen(watch, gone) {
+	const open = await findIssue(watch.actor.target, DEMOTION_LABEL, isDemotionNotice);
+	if (open === null) return 0;
+	const ends = await disarmKnown(watch, `#${String(open.number)} is open`);
+	return (gone === null || await recovered(watch, open, gone)) && (watch.dryRun ? ends !== null : settled(ends)) ? 0 : 1;
+}
+/**
+* Whether the checkout is a commit of the default branch: false when GitHub did not say. Then the watch
+* still switches off, which only stops something, and does nothing else. Refuses a foreign one.
+*/
+async function standsOnDefault({ target, context }, commit) {
+	let on;
+	try {
+		on = await onDefaultBranch(target, commit);
+	} catch (error) {
+		context.error(logLine(`factory watch: the default branch was not read: ${failed(error)}`));
+		return false;
+	}
+	if (on) return true;
+	throw new FactoryFailure("factory watch: the checkout is not on the default branch");
+}
+/**
+* Judges today's level as `aletha factory merge` does (`levelAllowsMerge`). Exit 1 when it could not
+* be judged or something stayed armed, never because auto-merge had to go off.
+*/
+async function runWatch(options, context) {
+	const { policy, actor } = actorOf("watch", options, context);
+	const { state } = automation(readAutomations(context.cwd), "watch");
+	if (state !== "on") {
+		context.log(`watch is ${state}: nothing was judged`);
+		return 0;
+	}
+	const commit = headCommit(context.cwd, context.env);
+	const known = await standsOnDefault(actor, commit);
+	const base = {
+		actor,
+		commit,
+		dryRun: options.dryRun === true
+	};
+	const read = readLevel(options.github, actor.target.repo, context);
+	if (read.snapshot === null) {
+		await whileOpen(base, null);
+		const { unread } = read.level;
+		throw new FactoryFailure(logLine(`factory watch: the level was not judged: ${unread}`), UNJUDGED);
+	}
+	const code = await judged({
+		...base,
+		actor: {
+			...actor,
+			level: read.level.level
+		},
+		read
+	}, policy, known);
+	return known ? code : 1;
+}
+/** Acts on a level that was read; a recovery is said only when the checkout is `known` to count. */
+async function judged(watch, policy, known) {
+	const { context } = watch.actor;
+	const on = context.now().toISOString().slice(0, 10);
+	const verdict = levelAllowsMerge(policy, watch.read.level, on);
+	if (verdict.allowed) {
+		context.log(logLine(`auto-merge may stay as it is: ${verdict.why}`));
+		return whileOpen(watch, known ? verdict.why : null);
+	}
+	if (policy.autoMerge.enabled || verdict.code === "demoted") return switchOff(watch, verdict);
+	context.log("autoMerge.enabled is false: nothing to switch off");
+	return whileOpen(watch, null);
+}
+// packages/cli/src/factory/workflow.ts
+const NAMES = Object.keys(FACTORY_WORKFLOWS).join(", ");
+function nameArg(value) {
+	if (isFactoryWorkflow(value)) return value;
+	throw new InvalidArgumentError(`one of ${NAMES}`);
+}
+function runWorkflow(name, options) {
+	let text;
+	try {
+		text = renderFactoryWorkflow(name, options);
+	} catch (error) {
+		if (!(error instanceof GateWorkflowError)) throw error;
+		for (const issue of error.issues) console.error(`factory workflow: ${issue}`);
+		return 1;
+	}
+	process.stdout.write(text);
+	return 0;
+}
+function workflowCommand() {
+	return new Command("workflow").description("print the GitHub Actions file that runs an automation; save it as .github/workflows/aletha-factory-<name>.yml").argument("<name>", `the automation: ${NAMES}`, nameArg).requiredOption("--cli <command line>", "how the default branch's checkout starts the aletha CLI, for example: npx aletha").option("--install <command>", "installs the checkout's dependencies; must name --ignore-scripts (or --mode=skip-build)").option("--app-install <command>", "revert only: installs what the app and its browser need, in the job without a secret (default: --install)").option("--app-id-var <name>", "the variable that holds the client ID of your own GitHub App").option("--app-key-secret <name>", "the secret that holds that App's private key").action((name, options) => {
+		process.exitCode = runWorkflow(name, options);
+	});
+}
 // packages/cli/src/factory/index.ts
 /** Runs `command` in this process's context and sets the exit code. */
 async function act(command) {
@@ -46121,7 +49173,7 @@ function agentCommands() {
 	];
 }
 function checkCommand() {
-	return new Command("check").description("print which automations are on, or each problem of the automations file").argument("[path]", `automations file (default: ${AUTOMATIONS_PATH})`).action((path) => act((context) => runCheck(path, context)));
+	return new Command("check").description("print which automations are on, or each problem of the automations file").argument("[path]", `automations file (default: ${AUTOMATIONS_PATH})`).action((path) => act((context) => runCheck$1(path, context)));
 }
 function logCommand() {
 	return new Command("log").description("print the audit log from the local clone; offline").option("--since <date>", "from this UTC day on", dayArg).addOption(new Option("--automation <name>", "of one automation").choices(AUTOMATION_NAMES)).addOption(new Option("--format <format>", "output format").choices(LOG_FORMATS).default("text")).action((options) => act((context) => runLog(options, context)));
@@ -46129,15 +49181,42 @@ function logCommand() {
 function budgetCommand() {
 	return new Command("budget").description("print the tokens each automation used on a day and what is left; offline").option("--on <date>", "the UTC day (default: today)", dayArg).action(({ on }) => act((context) => runBudget(on, context)));
 }
+function wholeArg(what) {
+	return (value) => {
+		if (/^[1-9][0-9]{0,8}$/.test(value)) return Number(value);
+		throw new InvalidArgumentError(what);
+	};
+}
+function commitArg(value) {
+	if (/^[0-9a-f]{40}$/.test(value)) return value;
+	throw new InvalidArgumentError("a full commit id");
+}
+/** A command that changes something on GitHub, with `--dry-run`. */
+function actingCommand(name, description) {
+	return remoteOptions(new Command(name).description(description)).option("--dry-run", "print what it would do; change nothing");
+}
+const snapshotOption = (command) => command.option("--github <file>", "snapshot of `metrics fetch`, at most two days old, the level is judged by", GITHUB_SNAPSHOT_PATH);
+function mergeCommands() {
+	return [snapshotOption(actingCommand("merge", "merge the open pull requests that may merge without a person, one line each")).option("--pr <n>", "judge this pull request only", wholeArg("the number of a pull request")).action((options) => act((context) => runMerge(options, context))), snapshotOption(actingCommand("watch", "switch auto-merge off when the level or the demotion rule says so, and open one issue that says why")).action((options) => act((context) => runWatch(options, context)))];
+}
+function mainLineCommands() {
+	return [new Command("smoke").description("measure the main line after a merge: the gate's exec phase and every verified feature, a red one twice; in a job without a token").requiredOption("--results <file>", "where the result is written as JSON").option("--seconds <n>", `seconds for all steps; what they do not reach is not measured (default: ${String(240)})`, wholeArg("a whole number of seconds")).action((options) => act((context) => runSmoke(options, context))), actingCommand("revert", "revert the change that turned the main line red through a pull request, or tell a person; exit 1 when a person has to look").option("--workflow-token", "the token is GITHUB_TOKEN of a workflow, whose pull requests start no checks by themselves").requiredOption("--commit <sha>", "the commit of the main line that was measured", commitArg).requiredOption("--results <file>", "the result file of factory smoke; it may be missing").action((options) => act((context) => runRevert(options, context)))];
+}
 /** `aletha factory …`: what the automations of the factory share (docs/architecture/factory.md). */
 function factoryCommand() {
 	const factory = new Command("factory").description("automations that act on the repository: switches, audit log, token budget, agent runs");
-	for (const command of [
+	const own = [
 		checkCommand(),
 		logCommand(),
 		budgetCommand(),
+		workflowCommand()
+	];
+	const acts = [
+		...mergeCommands(),
+		...mainLineCommands(),
 		...agentCommands()
-	]) factory.addCommand(command);
+	];
+	for (const command of [...own, ...acts]) factory.addCommand(command);
 	return factory;
 }
 // packages/cli/src/init/detect.ts
@@ -47844,23 +50923,35 @@ function olderPlugin(spec) {
 	const order = release.localeCompare(package_default.version, "en", { numeric: true });
 	return order < 0 || order === 0 && prerelease !== void 0;
 }
-/** Detection validated the manifest, but the next steps see the root after the writes. */
-function needsPluginUpdate(root) {
+/**
+* What `package.json` declares for the package `name`, undefined without it. Detection validated the
+* manifest, but the next steps see the root after the writes.
+*/
+function declared(root, name) {
 	const entry = inspect(root, "package.json");
-	if (entry.kind !== "file") return false;
+	if (entry.kind !== "file") return void 0;
 	try {
 		const manifest = JSON.parse(entry.text);
-		return olderPlugin(manifest.devDependencies?.["eslint-plugin-aletha"] ?? manifest.dependencies?.["eslint-plugin-aletha"]);
+		return manifest.devDependencies?.[name] ?? manifest.dependencies?.[name];
 	} catch (error) {
 		if (!(error instanceof SyntaxError)) throw error;
-		return false;
+		return;
 	}
 }
-/** ESLint and the plugin with `package.json`, then only linters that need a separate install. */
-function linterInstalls({ javascript }, steps, update) {
+/**
+* The CLI's own package, when the repository runs it the package manager's way (`pnpm exec aletha`,
+* the default) and the manifest does not have it: every command `init` writes needs it.
+*/
+function cliInstall(root, { cli, javascript }) {
+	if (javascript === null || cli !== javascript.eslint.replace(/eslint$/, "aletha")) return [];
+	return declared(root, "aletha") === void 0 ? [`aletha@${package_default.version}`] : [];
+}
+/** The CLI, ESLint and the plugin with `package.json`, then only linters that need a separate install. */
+function linterInstalls({ root, inputs }, steps, update) {
+	const { javascript } = inputs;
 	const linters = steps.flatMap(({ id, install }) => install === void 0 ? [] : [`${id} with ${install}`]);
 	if (javascript === null) return linters;
-	const packages = ["eslint"];
+	const packages = [...cliInstall(root, inputs), "eslint"];
 	if (!update) packages.push(PINNED_PLUGIN);
 	packages.push(...ratchetDependencies(javascript));
 	const kind = packages.length === 1 ? "a dev dependency" : "dev dependencies";
@@ -47871,15 +50962,16 @@ function linterInstalls({ javascript }, steps, update) {
 * and the first baseline, over every step of the ratchet (`ratchetSteps`). A root without
 * `package.json` and without a build tool has no ratchet, so no such step.
 */
-function baselineStep({ root, inputs }) {
+function baselineStep(input) {
+	const { root, inputs } = input;
 	const { cli, javascript } = inputs;
 	const sarifSteps = ratchetSteps(inputs);
 	if (javascript === null && sarifSteps.length === 0) return [];
-	const update = javascript !== null && needsPluginUpdate(root);
+	const update = javascript !== null && olderPlugin(declared(root, "eslint-plugin-aletha"));
 	const upgrade = `Update to ${PINNED_PLUGIN}`;
 	if (inspect(root, BASELINE).kind !== "absent") return update ? [[`${upgrade} (init changes no manifest).`]] : [];
 	const eslint = javascript === null ? {} : { eslint: javascript.eslint };
-	const installs = linterInstalls(inputs, sarifSteps, update);
+	const installs = linterInstalls(input, sarifSteps, update);
 	const install = update ? `${upgrade} and install` : "Install";
 	return [[`${installs.length === 0 ? "Create" : `${install} ${installs.join(" and ")} (init changes no manifest), then create`} the baseline and commit ${BASELINE}:`, ratchetCommands({
 		cli,
@@ -50920,7 +54012,7 @@ function inputOf(root, env, base, issue) {
 function checkReceiptOf(cwd, env, minIsolation) {
 	if (env["ALETHA_EVIDENCE_RUN"]) return verdict(0, "receipt ok: inside an evidence run");
 	const { root, branch, issue, pattern } = ticketBranch(cwd, env, judgeRoot(env));
-	if (issue === null) return verdict(0, printable(`receipt ok: branch "${branch}" is not ${pattern}`));
+	if (issue === null) return verdict(0, printable$1(`receipt ok: branch "${branch}" is not ${pattern}`));
 	const base = readBase(root, env);
 	const unprotected = base === null ? null : keysUnprotected(base.protectedPaths);
 	if (unprotected !== null) throw new EvidenceFailure(unprotected);
@@ -50967,7 +54059,7 @@ function recordText$1(state, path, shown) {
 			file = join(file, part);
 			const stat = lstatSync(file, { throwIfNoEntry: false });
 			if (!stat) return null;
-			if (i === parts.length - 1 ? !stat.isFile() : !stat.isDirectory()) throw new EvidenceFailure(`${shown}: use a regular file under real directories, not ${printable(file)}`);
+			if (i === parts.length - 1 ? !stat.isFile() : !stat.isDirectory()) throw new EvidenceFailure(`${shown}: use a regular file under real directories, not ${printable$1(file)}`);
 		}
 		return readFileSync(file, "utf8");
 	} catch (error) {
@@ -50979,7 +54071,7 @@ function recordText$1(state, path, shown) {
 /** An optional record (task pr) must still be valid and current when present. */
 function readReview({ state, shownIn, issue }, current) {
 	const path = reviewRecordPath(issue);
-	const shown = printable(shownPath(path, shownIn));
+	const shown = printable$1(shownPath(path, shownIn));
 	const text = recordText$1(state, path, shown);
 	if (text === null) return null;
 	let record;
@@ -50988,7 +54080,7 @@ function readReview({ state, shownIn, issue }, current) {
 	} catch (error) {
 		if (error instanceof SyntaxError) throw new EvidenceFailure(`${shown}: invalid JSON; write a JSON object following review-task`);
 		if (!(error instanceof ReviewError)) throw error;
-		throw new EvidenceFailure(error.issues.map((problem) => `${shown}: ${printable(problem)}; follow review-task`).join("\n"));
+		throw new EvidenceFailure(error.issues.map((problem) => `${shown}: ${printable$1(problem)}; follow review-task`).join("\n"));
 	}
 	if (record.changedHash !== current()) throw new EvidenceFailure(`${shown}: changedHash is stale; review the diff since the reviewed commit and record aletha review hash`);
 	return record;
@@ -51002,16 +54094,16 @@ function review(action) {
 		if (!changes.paths.length) throw new EvidenceFailure(`no changed file against ${base}; nothing to review`);
 		return changes.key();
 	}
-	if (issue === null) return `review ok: not required (branch "${printable(branch)}" is not ${pattern})`;
+	if (issue === null) return `review ok: not required (branch "${printable$1(branch)}" is not ${pattern})`;
 	const changes = branchChanges(root, base, inTreeTracker);
 	if (!reviewRequired(changes.paths)) return "review ok: not required (no changed file except *.md)";
 	const record = readReview({
 		...repo,
 		issue
 	}, changes.key);
-	if (record === null) throw new EvidenceFailure(`${printable(shownPath(reviewRecordPath(issue), shownIn))} is missing; have a second agent review the diff using the review-task skill`);
+	if (record === null) throw new EvidenceFailure(`${printable$1(shownPath(reviewRecordPath(issue), shownIn))} is missing; have a second agent review the diff using the review-task skill`);
 	const n = record.findings.length;
-	return `review ok: ${record.verdict} by ${printable(record.reviewer)}, ${String(n)} finding${n === 1 ? "" : "s"}, current`;
+	return `review ok: ${record.verdict} by ${printable$1(record.reviewer)}, ${String(n)} finding${n === 1 ? "" : "s"}, current`;
 }
 function run$3(action) {
 	const kept = gitEnv(process.env);
