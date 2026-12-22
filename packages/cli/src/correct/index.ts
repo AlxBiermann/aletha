@@ -1,5 +1,5 @@
 import { CORRECTION_SNAPSHOT_PATH, DEFAULT_API_URL, PROPOSALS_DIR } from "@aletha/core";
-import { Command } from "commander";
+import { Command, Option } from "commander";
 import { runCorrectCheck } from "./check.ts";
 import { runCollect, runCorrect } from "./correct.ts";
 import type { AddOptions, CollectOptions } from "./correct.ts";
@@ -10,6 +10,8 @@ import { DEFAULT_TIMEOUT, runPropose } from "./propose.ts";
 import type { ProposeOptions } from "./propose.ts";
 import { runCorrectSuggest } from "./suggest.ts";
 import type { SuggestOptions } from "./suggest.ts";
+import { SESSION_CHOICES, runCorrectSession } from "./session.ts";
+import type { SessionOptions } from "./session.ts";
 import { runCorrectTable } from "./table.ts";
 import type { TableOptions } from "./table.ts";
 import { SESSION_FOLDER } from "./transcript-file.ts";
@@ -88,7 +90,7 @@ The session file stays until you remove it: rm ${SESSION_FOLDER}/<name>.json`;
 
 /**
  * `aletha correct add|check|collect|report|table|propose|suggest [--file <path>]`, `aletha correct
- * transcript --opt-in --session <name.json>` and `aletha correct fetch [--repo <owner/name>]
+ * transcript --opt-in --session <name.json>`, `aletha correct session …` and `aletha correct fetch [--repo <owner/name>]
  * --since <date> [--out <file>] [--api-url <url>]`.
  */
 export function correctCommand(): Command {
@@ -133,6 +135,7 @@ export function correctCommand(): Command {
   correct.addCommand(tableCommand());
   correct.addCommand(proposeCommand());
   correct.addCommand(suggestCommand());
+  correct.addCommand(sessionCommand());
   correct.addCommand(transcriptCommand());
   correct.addCommand(fetchCommand());
   return correct;
@@ -189,6 +192,58 @@ function suggestCommand(): Command {
       .allowExcessArguments()
       .action(async (options: SuggestOptions, command: Command) => {
         process.exitCode = (await runCorrectSuggest(options, command.args.length)).exitCode;
+      })
+  );
+}
+
+const SESSION_HELP = `
+Nothing runs this by itself: --opt-in is needed each time, for exactly one session, which must have
+run in this work tree. No other session is opened or listed, nothing is sent, and it refuses in CI,
+the gate and a proof run.
+
+Kept are the turns you typed and, before each, the agent's last message; not its thinking, tool
+calls, their results, or what the harness itself put into your messages. A turn over the limit is
+cut with a mark, and a long session keeps its last turns; stderr says so. What looks like a token or
+private key is replaced, and so is each match of --redact. That is no guarantee: read the file
+before you use it.
+
+The file goes into ${SESSION_FOLDER}/, yours alone (chmod 600), git-ignored,
+under a new random session id, never over a file. Remove it when you are done with it.`;
+
+const collected = (value: string, before: readonly string[] | undefined) => [
+  ...(before ?? []),
+  value,
+];
+
+/** `aletha correct session …`: registering it or asking for its help looks for no session. */
+function sessionCommand(): Command {
+  return (
+    new Command("session")
+      .description(
+        "with your consent for this run, write one of your Claude Code, omp or Codex sessions of this work tree as the private, normalized session that correct transcript reads",
+      )
+      .requiredOption("--opt-in", "consent to read this one session, for this run only")
+      .addOption(
+        new Option(
+          "--harness <name>",
+          "the harness the session ran in; cursor says why it is not read",
+        )
+          .choices(SESSION_CHOICES)
+          .makeOptionMandatory(),
+      )
+      .requiredOption(
+        "--session <file or id>",
+        "the session's id, or the path of its file",
+        collected,
+      )
+      .option("--redact <regex>", "replace each match too; may be given more than once", collected)
+      .requiredOption("--out <name.json>", `the new file's basename in ${SESSION_FOLDER}/`)
+      .addHelpText("after", SESSION_HELP)
+      // Commander's own refusals would print what was typed.
+      .allowUnknownOption()
+      .allowExcessArguments()
+      .action((options: SessionOptions, command: Command) => {
+        process.exitCode = runCorrectSession(options, command.args.length);
       })
   );
 }

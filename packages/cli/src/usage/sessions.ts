@@ -143,7 +143,7 @@ function date(value: unknown): Date | null {
 }
 
 /** A Claude Code transcript's head: the first line's `cwd` and the first line's `timestamp`. */
-function claudeHead(objects: readonly Record<string, unknown>[]): Head {
+export function claudeHead(objects: readonly Record<string, unknown>[]): Head {
   const cwd = objects.map((line) => text(line.cwd)).find((value) => value !== null) ?? null;
   const start = objects.map((line) => date(line.timestamp)).find((value) => value !== null) ?? null;
   return { id: null, cwd, start };
@@ -238,7 +238,7 @@ function firstLine(file: string): string {
  * A Codex session file's head: `id`, `cwd` and `timestamp` of its first line, the `session_meta`.
  * The line holds the instructions too and can be longer than `HEAD_BYTES`.
  */
-function codexHead(file: string): Head {
+export function codexHead(file: string): Head {
   const line = firstLine(file);
   const meta = parsed(line).find(({ type }) => type === "session_meta")?.payload;
   if (!isObject(meta)) return { id: null, cwd: null, start: null };
