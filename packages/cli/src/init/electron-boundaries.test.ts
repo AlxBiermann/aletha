@@ -75,6 +75,7 @@ describe("aletha init on an Electron repository", { timeout: 60_000 }, () => {
   it("writes the rules and the row, records the file and names the package to install", () => {
     const { dir, out } = initialised(SOURCES);
     expect(out).toContain(`created: ${ELECTRON_BOUNDARIES_PATH}\n`);
+    expect(out).toContain("Until dependency-cruiser is installed, boundaries is red.");
     expect(out).toMatch(/1\. Install eslint, eslint-plugin-aletha@\S+, dependency-cruiser as dev/);
     expect(rowOf(dir)).toMatchObject({ phase: "static", group: "guardrails" });
     const { files } = readInstalled(readFileSync(join(dir, ".aletha/installed.json"), "utf8"));
