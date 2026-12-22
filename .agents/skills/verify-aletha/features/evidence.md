@@ -9,7 +9,7 @@ covers:
   - "packages/core/src/policy.*"
   - "packages/cli/src/policy/**"
   - "fixtures/evidence/**"
-last_verified: 2026-12-20
+last_verified: 2026-12-22
 status: verified
 ---
 

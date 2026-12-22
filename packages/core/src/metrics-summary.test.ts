@@ -4,6 +4,8 @@ import {
   SUMMARY_COLUMNS,
   SUMMARY_SCHEMAS,
   SUMMARY_SCHEMA_LATEST,
+  ciData,
+  queueHistory,
   summaryCsv,
   summaryJson,
   summaryRate,
@@ -12,7 +14,7 @@ import {
   summarySpec,
   summaryText,
 } from "./index.ts";
-import type { ChangeRow, SummaryRow, SummarySpec } from "./index.ts";
+import type { ChangeRow, SnapshotPull, SummaryColumn, SummaryRow, SummarySpec } from "./index.ts";
 
 const sha = (n: number) => n.toString(16).padStart(40, "0");
 
@@ -48,6 +50,16 @@ const spec = (until: string, window: number, days = 1, minSample = 1): SummarySp
   days,
   minSample,
 });
+
+/** The CSV cells of `column`, one per row. */
+function columnCells(rows: readonly SummaryRow[], column: SummaryColumn): (string | undefined)[] {
+  const at = SUMMARY_COLUMNS.indexOf(column);
+  return summaryCsv(rows)
+    .trimEnd()
+    .split("\n")
+    .slice(1)
+    .map((line) => line.split(",")[at]);
+}
 
 /** The rows' `[date, changes, reverted, reverts_unresolved, revert_rate]`. */
 const reverts = (rows: SummaryRow[]) =>
@@ -232,10 +244,10 @@ describe("rendering", () => {
   it("csv: the contract header, rates with four decimals, empty cells for null", () => {
     expect(summaryCsv(rows)).toBe(
       [
-        "date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change,token_changes,cost_per_change_usd,rounds_changes,break_changes,break_rate,red_rounds_per_change,baseline_violations",
-        "2026-11-09,1,0,0,0,,0,,0,,,,,,,,,,,0,,,,,,",
-        "2026-11-10,1,1,0,0,0.0000,1,1.0000,0,0.0000,,,,,,,,,,0,,,,,,",
-        "2026-11-11,1,1,0,0,0.0000,0,0.0000,0,0.0000,,,,,,,,,,0,,,,,,",
+        "date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change,token_changes,cost_per_change_usd,rounds_changes,break_changes,break_rate,red_rounds_per_change,baseline_violations,trust_changes,trust_sample,trust_rate,classes_enforced,enforce_days_p50",
+        "2026-11-09,1,0,0,0,,0,,0,,,,,,,,,,,0,,,,,,,,,,,",
+        "2026-11-10,1,1,0,0,0.0000,1,1.0000,0,0.0000,,,,,,,,,,0,,,,,,,,,,,",
+        "2026-11-11,1,1,0,0,0.0000,0,0.0000,0,0.0000,,,,,,,,,,0,,,,,,,,,,,",
         "",
       ].join("\n"),
     );
@@ -248,7 +260,7 @@ describe("rendering", () => {
       min_sample: number;
       rows: Record<string, unknown>[];
     };
-    expect([parsed.schema, parsed.ref, parsed.min_sample]).toEqual([4, sha(9), 2]);
+    expect([parsed.schema, parsed.ref, parsed.min_sample]).toEqual([6, sha(9), 2]);
     expect(parsed.rows.map((row) => Object.keys(row))).toEqual(
       rows.map(() => [...SUMMARY_COLUMNS]),
     );
@@ -257,7 +269,7 @@ describe("rendering", () => {
       revert_rate: null,
       flake_rate: null,
     });
-    expect(summaryJson(sha(9), spec("2026-11-11", 1), rows)).toMatch(/^\{\n  "schema": 4,\n/);
+    expect(summaryJson(sha(9), spec("2026-11-11", 1), rows)).toMatch(/^\{\n  "schema": 6,\n/);
   });
 
   it("text: a block per day, rates with their fraction, why a rate or a group is empty", () => {
@@ -275,6 +287,8 @@ describe("rendering", () => {
         "  not measured: CI minutes (needs a GitHub snapshot)",
         "  not measured: tokens (no change in the window has a valid usage file in a passing bundle)",
         "  not measured: baseline violations (no readable .aletha/baseline.json at the last change on or before 2026-11-09)",
+        "  not measured: trust quota (needs a GitHub snapshot)",
+        "  not measured: days to a check (no readable .aletha/corrections.jsonl at the last change on or before 2026-11-09)",
         "",
         "2026-11-10: 1 day, 2026-11-10 to 2026-11-10",
         "  changes 1",
@@ -288,6 +302,8 @@ describe("rendering", () => {
         "  not measured: CI minutes (needs a GitHub snapshot)",
         "  not measured: tokens (no change in the window has a valid usage file in a passing bundle)",
         "  not measured: baseline violations (no readable .aletha/baseline.json at the last change on or before 2026-11-10)",
+        "  not measured: trust quota (needs a GitHub snapshot)",
+        "  not measured: days to a check (no readable .aletha/corrections.jsonl at the last change on or before 2026-11-10)",
         "",
       ].join("\n"),
     );
@@ -304,31 +320,127 @@ describe("rendering", () => {
   });
 });
 
-it("baseline_violations is last in CSV and schema 4, absent in schema 3 and explained in text", () => {
+it("baseline_violations is the last column of schema 4, absent in schema 3 and explained in text", () => {
   const range = spec("2026-11-11", 1, 3, 10);
-  const rows = summaryRows([], range, null, [
-    { committedAt: "2026-11-10T00:00:00Z", violations: 7 },
-  ]);
+  const rows = summaryRows([], range, null, {
+    baselines: [{ committedAt: "2026-11-10T00:00:00Z", violations: 7 }],
+  });
   expect(rows.map((row) => row.baseline_violations)).toEqual([null, 7, 7]);
-  const last = summaryCsv(rows)
-    .trimEnd()
-    .split("\n")
-    .map((line) => line.split(",").at(-1));
-  expect(last).toEqual(["baseline_violations", "", "7", "7"]);
-  const latest = JSON.parse(summaryJson(sha(1), range, rows)) as {
-    schema: number;
-    rows: SummaryRow[];
-  };
-  expect(latest.schema).toBe(4);
-  expect(latest.rows).toEqual(rows);
-  expect(Object.keys(latest.rows[1] ?? {}).at(-1)).toBe("baseline_violations");
+  expect(columnCells(rows, "baseline_violations")).toEqual(["", "7", "7"]);
+  const pinned = JSON.parse(summaryJson(sha(1), range, rows, 4)) as { rows: SummaryRow[] };
+  expect(pinned.rows.map((row) => row.baseline_violations)).toEqual([null, 7, 7]);
+  expect(Object.keys(pinned.rows[1] ?? {}).at(-1)).toBe("baseline_violations");
   const previous = JSON.parse(summaryJson(sha(1), range, rows, 3)) as { rows: unknown[] };
   for (const row of previous.rows) expect(row).not.toHaveProperty("baseline_violations");
   const text = summaryText(rows, range);
   expect(text).toContain(
     "  not measured: baseline violations (no readable .aletha/baseline.json at the last change on or before 2026-11-09)\n",
   );
-  expect(text).toMatch(/\n  baseline violations 7\n$/);
+  expect(text).toContain("\n  baseline violations 7\n");
+});
+
+describe("trust_rate in the summary", () => {
+  const range = spec("2026-11-30", 30, 1);
+  const rows = [change(1, "2026-11-10T01:00:00Z"), change(2, "2026-11-11T01:00:00Z")];
+  const pull = (number: number, review?: SnapshotPull["review"]): SnapshotPull => ({
+    number,
+    headRefName: `agent/${String(number)}`,
+    headSha: sha(number),
+    createdAt: "2026-11-09T00:00:00Z",
+    mergedAt: "2026-11-12T00:00:00Z",
+    mergeCommit: sha(number),
+    firstCommitAt: null,
+    ...(review === undefined ? {} : { review }),
+  });
+  const summarized = (pulls: SnapshotPull[], covered = range) => {
+    const snapshot = {
+      schema: 1 as const,
+      repo: "acme/widgets",
+      since: "2026-11-01",
+      fetchedAt: "2026-12-01T00:00:00Z",
+      pulls,
+      runs: [],
+    };
+    const ci = ciData(snapshot);
+    const summary = summaryRows(rows, covered, ci);
+    return { summary, text: summaryText(summary, covered, ci) };
+  };
+  const cells = (summary: SummaryRow[]) =>
+    (["trust_changes", "trust_sample", "trust_rate"] as const).flatMap((column) =>
+      columnCells(summary, column),
+    );
+  const bot = { mergedBy: "bot" as const, approvals: [] };
+
+  it("fills the last three columns of schema 5 and leaves the older schemas as they were", () => {
+    const { summary, text } = summarized([pull(1, bot), pull(2, { ...bot, mergedBy: "human" })]);
+    expect(cells(summary)).toEqual(["1", "2", "0.5000"]);
+    expect(text).toContain(
+      "\n  trust quota 0.5000 (1 of 2 pull requests at least 14 days old, without a diff review or a revert within 14 days)\n",
+    );
+    const keys = (schema: number) => {
+      const json = JSON.parse(summaryJson(sha(9), range, summary, schema)) as { rows: object[] };
+      return Object.keys(json.rows[0] ?? {});
+    };
+    expect(keys(5).slice(-3)).toEqual(["trust_changes", "trust_sample", "trust_rate"]);
+    expect(keys(4)).toEqual(keys(5).slice(0, -3));
+  });
+
+  it("is empty, not zero, without review data, without a snapshot and outside its days", () => {
+    const old = summarized([pull(1, bot), pull(2)]);
+    expect(cells(old.summary)).toEqual(["", "", ""]);
+    expect(old.text).toContain(
+      "\n  not measured: trust quota (the snapshot holds no reviews; fetch it again)\n",
+    );
+    expect(cells(summaryRows(rows, range))).toEqual(["", "", ""]);
+    const early = summarized([pull(1, bot)], spec("2026-11-30", 31, 1));
+    expect(cells(early.summary)).toEqual(["", "", ""]);
+    expect(early.text).toContain(
+      "\n  not measured: trust quota (the snapshot starts 2026-11-01)\n",
+    );
+  });
+
+  it("has no rate below --min-sample, the counts stay", () => {
+    const { summary, text } = summarized(
+      [pull(1, bot), pull(2, bot)],
+      spec("2026-11-30", 30, 1, 3),
+    );
+    expect(cells(summary)).toEqual(["2", "2", ""]);
+    expect(text).toContain(
+      "\n  trust quota - (2 of 2 pull requests at least 14 days old: below the minimum sample of 3 pull requests)\n",
+    );
+  });
+});
+
+describe("enforce_days_p50 in the summary", () => {
+  const entry = (name: string, date: string, issue: number, rule: string | null) =>
+    JSON.stringify({
+      date,
+      class: name,
+      source: `https://github.com/acme/widgets/issues/${String(issue)}`,
+      note: "what went wrong",
+      rule,
+    });
+  const twice = (rule: string | null) =>
+    `${entry("loose-parse", "2026-11-02", 1, rule)}\n${entry("loose-parse", "2026-11-04", 2, rule)}\n`;
+  const corrections = queueHistory([
+    { committedAt: "2026-11-04T09:00:00Z", text: twice(null) },
+    { committedAt: "2026-11-07T12:00:00Z", text: twice("gate:lint") },
+  ]);
+
+  it("fills the last two columns of the latest schema with one decimal", () => {
+    const range = spec("2026-11-07", 2, 2);
+    const summary = summaryRows([], range, null, { corrections });
+    expect(columnCells(summary, "classes_enforced")).toEqual(["", "1"]);
+    expect(columnCells(summary, "enforce_days_p50")).toEqual(["", "3.5"]);
+    expect(SUMMARY_COLUMNS.slice(-2)).toEqual(["classes_enforced", "enforce_days_p50"]);
+    const json = (schema?: number) =>
+      (JSON.parse(summaryJson(sha(9), range, summary, schema)) as { rows: object[] }).rows[1];
+    expect(json()).toMatchObject({ classes_enforced: 1, enforce_days_p50: 3.5 });
+    expect(json(5)).not.toHaveProperty("classes_enforced");
+    expect(summaryText(summary, range)).toMatch(
+      /\n {2}days to a check p50 3\.5 \(1 correction class enforced in the window\)\n$/,
+    );
+  });
 });
 
 describe("summary JSON schemas", () => {
@@ -367,7 +479,7 @@ describe("summary JSON schemas", () => {
 
   it("schema 3 keeps its 25 columns; schema 4 appends baseline_violations", () => {
     const latest = parse();
-    expect([latest.schema, SUMMARY_SCHEMA_LATEST]).toEqual([4, 4]);
+    expect([latest.schema, SUMMARY_SCHEMA_LATEST]).toEqual([6, 6]);
     expect(Object.keys(latest.rows[0] ?? {})).toEqual([...SUMMARY_COLUMNS]);
     const previous = Object.keys(parse(3).rows[0] ?? {});
     expect(previous).toEqual(SUMMARY_COLUMNS.slice(0, 25));
@@ -377,7 +489,7 @@ describe("summary JSON schemas", () => {
       "break_rate",
       "red_rounds_per_change",
     ]);
-    expect(parse(4)).toEqual(latest);
+    expect(Object.keys(parse(4).rows[0] ?? {})).toEqual(SUMMARY_COLUMNS.slice(0, 26));
   });
 
   it("guard: every column of SUMMARY_COLUMNS is in the latest schema, each schema adds columns", () => {
@@ -394,14 +506,14 @@ describe("summary JSON schemas", () => {
 
   it("summarySchema accepts a supported schema and refuses others naming the supported ones", () => {
     expect([summarySchema("1"), summarySchema(2), summarySchema("3")]).toEqual([1, 2, 3]);
-    expect(summarySchema("4")).toBe(4);
-    for (const value of ["5", "0", "01", "x", "1.0", "", 5]) {
+    expect([summarySchema("4"), summarySchema("5"), summarySchema("6")]).toEqual([4, 5, 6]);
+    for (const value of ["7", "0", "01", "x", "1.0", "", 7]) {
       expect(() => summarySchema(value)).toThrow(MetricsError);
     }
-    expect(() => summarySchema("5")).toThrow(
-      "--schema 5: supported 1, 2, 3, 4; omit --schema for the latest (4)",
+    expect(() => summarySchema("7")).toThrow(
+      "--schema 7: supported 1, 2, 3, 4, 5, 6; omit --schema for the latest (6)",
     );
-    expect(() => summaryJson(sha(9), spec("2026-11-10", 1), rows, 5)).toThrow("--schema 5");
+    expect(() => summaryJson(sha(9), spec("2026-11-10", 1), rows, 7)).toThrow("--schema 7");
   });
 });
 
@@ -486,7 +598,7 @@ describe("break rate", () => {
       ["2026-11-10", 2, null, null, null, null],
       ["2026-11-11", 2, null, null, null, null],
     ]);
-    expect(summaryCsv(rows).split("\n")[1]?.endsWith(",0,,,,,,")).toBe(true);
+    expect(summaryCsv(rows).split("\n")[1]?.endsWith(",0,,,,,,,,,,,")).toBe(true);
     expect(JSON.parse(summaryJson(sha(9), spec("2026-11-11", 2, 2), rows))).toMatchObject({
       rows: [
         {

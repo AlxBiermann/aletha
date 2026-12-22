@@ -127,6 +127,7 @@ describe("levelTable", () => {
       flake_rate: "ci_runs",
       lead_time_p50_hours: "lead_time_n",
       lead_time_p90_hours: "lead_time_n",
+      trust_rate: "trust_sample",
     });
   });
 

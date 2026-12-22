@@ -51,6 +51,8 @@ too or when only `src/other.js` changed.
 
 ## Gotchas
 
+- It judges one branch against its base. Which maps on the main line fell behind over time is
+  `aletha map stale` (feature `map-stale`).
 - Only committed changes count (`base...HEAD`); commit before you run it, or it reports
   `0 changed file(s)`.
 - `map drift` and `map lint` cover the same files, so a change to either command drifts both maps:

@@ -1,9 +1,11 @@
 // The GitHub API side of `aletha metrics fetch`, pure: which URLs it may call, the GraphQL query,
 // and the mapping of each response to the snapshot's shapes. The HTTP calls live in the CLI.
 import { z } from "zod";
+import { actorSchema, authorKind } from "./github-actor.ts";
 import { commitSha, issueLines, timestamp } from "./github-snapshot.ts";
 import type {
   CollectedRun,
+  PullReview,
   RequiredCheck,
   SnapshotAttempt,
   SnapshotJob,
@@ -54,7 +56,17 @@ export function nextLink(header: string | null): string | null {
   return null;
 }
 
-/** The merged PRs, most recently updated first; `owner`, `name` and `cursor` are variables. */
+/**
+ * The first line of an approval given on the evidence, without a review of the diff. Whoever offers
+ * such an approval (the cockpit) writes it; `metrics fetch` reads it. It is a statement of the
+ * reviewer, not a proof: an approval without it counts as a review of the diff.
+ */
+export const EVIDENCE_REVIEW_MARKER = "<!-- aletha:evidence-review -->";
+
+/**
+ * The merged PRs, most recently updated first; `owner`, `name` and `cursor` are variables. Logins
+ * and the bodies of approvals are read to tell their kinds apart and never kept.
+ */
 export const PULLS_QUERY = `query($owner: String!, $name: String!, $cursor: String) {
   repository(owner: $owner, name: $name) {
     pullRequests(states: MERGED, orderBy: {field: UPDATED_AT, direction: DESC}, first: 100, after: $cursor) {
@@ -63,6 +75,11 @@ export const PULLS_QUERY = `query($owner: String!, $name: String!, $cursor: Stri
         number headRefName headRefOid createdAt mergedAt updatedAt
         mergeCommit { oid }
         commits(first: 1) { nodes { commit { authoredDate } } }
+        author { login }
+        mergedBy { __typename login }
+        reviews(first: 100, states: APPROVED) {
+          nodes { state submittedAt body author { __typename login } }
+        }
       }
     }
   }
@@ -111,6 +128,18 @@ const pullNodeSchema = z.object({
   commits: z.object({
     nodes: z.array(z.object({ commit: z.object({ authoredDate: timestamp }) })),
   }),
+  author: z.object({ login: z.string().min(1) }).nullable(),
+  mergedBy: actorSchema.nullable(),
+  reviews: z.object({
+    nodes: z.array(
+      z.object({
+        state: z.literal("APPROVED"),
+        submittedAt: timestamp,
+        body: z.string(),
+        author: actorSchema.nullable(),
+      }),
+    ),
+  }),
 });
 
 const pullsPageSchema = z.object({
@@ -130,6 +159,19 @@ export interface PullsPage {
   readonly next: string | null;
 }
 
+/** Who merged the PR `node` and its approvals by people: kinds and times, no login and no text. */
+function reviewOf({ author, mergedBy, reviews }: z.infer<typeof pullNodeSchema>): PullReview {
+  const login = author?.login ?? null;
+  const people = reviews.nodes.filter((review) => authorKind(review.author, login) !== "bot");
+  return {
+    mergedBy: authorKind(mergedBy, login),
+    approvals: people.map(({ state, submittedAt, body }) => {
+      const marked = body.split(/\r?\n/, 1)[0]?.trim() === EVIDENCE_REVIEW_MARKER;
+      return { state, submittedAt, kind: marked ? "evidence" : "diff" };
+    }),
+  };
+}
+
 /** Maps a `PULLS_QUERY` response; throws a `GithubResponseError` naming a missing field. */
 export function parsePullsPage(json: unknown): PullsPage {
   const { pullRequests } = parseResponse(pullsPageSchema, json).data.repository;
@@ -143,6 +185,7 @@ export function parsePullsPage(json: unknown): PullsPage {
       mergedAt: node.mergedAt,
       mergeCommit: node.mergeCommit?.oid ?? null,
       firstCommitAt: node.commits.nodes[0]?.commit.authoredDate ?? null,
+      review: reviewOf(node),
       updatedAt: node.updatedAt,
     })),
     next: hasNextPage ? endCursor : null,

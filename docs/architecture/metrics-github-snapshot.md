@@ -68,6 +68,11 @@ the numbers stay reproducible offline and in proofs.
   recorded as `unread`. Any other error of a jobs call (a
   404 for a run deleted after it was listed, a 401, a 403 that is no rate limit) exits 1 and
   writes nothing, like every other call, so the calls made so far are spent for nothing.
+  With `--allow-rate-limit` (#1210) a stop at GitHub's rate limit, in a listing or in the later calls,
+  also prints one `::warning::` line and exits 0. What is written stays the same, except that a stop
+  does not replace a snapshot at `--out` that reaches further back and was fetched less than two days
+  before: it writes nothing and says so. The rendered
+  [daily run](metrics-daily-run.md#the-run-of-another-repository) passes it.
 - **Server errors and no answer** (#576): the client of `metrics fetch` retries a GET or GraphQL
   query that gets a 5xx or no answer (a connection that fails, or no answer within 20 s per try,
   twice the 10 s after which GitHub ends a request itself) twice, after 1 s and then 2 s, and at
@@ -113,7 +118,8 @@ the numbers stay reproducible offline and in proofs.
 
       { schema: 1, repo: "<owner>/<name>", since: "YYYY-MM-DD", fetchedAt: "<UTC instant>",
         requiredChecks?: { branch, checks: [{ context, integrationId, source }], unread: [] },
-        pulls: [{ number, headRefName, headSha, createdAt, mergedAt, mergeCommit, firstCommitAt }],
+        pulls: [{ number, headRefName, headSha, createdAt, mergedAt, mergeCommit, firstCommitAt,
+                  review?: { mergedBy, approvals: [{ state, submittedAt, kind }] } }],
         runs: [{ id, workflow, event, headSha, headBranch, createdAt,
                  attempts: [{ attempt, conclusion, startedAt,
                               jobs?: [{ name, startedAt, completedAt }] }] }] }
@@ -137,13 +143,21 @@ the numbers stay reproducible offline and in proofs.
   and the key's absence means the fetch did not get that far or is older. `branch` is null when the
   repository itself could not be read. Rules that ask for something else than a check
   (`code_scanning`, `required_deployments`) are not listed.
+  `review` (#1211) is optional for the same reason; a fetch writes it for every pull request.
+  `mergedBy` says who merged by kind: `human`, `pr-author`, `bot` or `unknown` (a deleted account).
+  `approvals` holds the approvals (`state` `APPROVED`) by anyone but a bot, by time, the first 100 of
+  a pull request; `kind` is `evidence` when the first line of the review is
+  `<!-- aletha:evidence-review -->` (`EVIDENCE_REVIEW_MARKER` in `github-snapshot-api.ts`), else
+  `diff`. The [trust quota](metrics.md#trust-quota) reads both.
   Keys are written in this order with two-space indent, jobs by start, then end, then name, so two
   fetches of the same data differ only in `fetchedAt`; the file is written to a temp file and
   renamed. GitHub clears a run's `pull_requests` once the branch is deleted, so readers match runs
   to PRs by `headBranch`/`headSha` and the PR's `headRefName`/`headSha` and time range, never by
   that field.
 
-- **Personal data**: no logins, names or e-mail addresses are requested or stored; of the branch and
+- **Personal data**: no login, name, e-mail address or review text is stored. The logins of a pull
+  request's author, merger and approvers and the text of approvals are requested, to tell the kinds
+  above apart, and dropped when the answer is read; of the branch and
   its rules only the checks' names, sources and app ids are kept. The file does
   hold branch names, commit SHAs and when commits and runs happened, so by default it is written
   to `.aletha/.cache/metrics/github.json` at the repository root, which git ignores; share or

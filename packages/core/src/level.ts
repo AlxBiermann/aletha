@@ -8,6 +8,8 @@ import type {
 } from "./level-table.ts";
 import { SUMMARY_DECIMALS } from "./metrics-summary.ts";
 import type { SummaryRow } from "./metrics-summary.ts";
+import { effectiveLines } from "./level-effective.ts";
+import type { EffectiveLevel } from "./level-effective.ts";
 import { SIGNAL_LIMITS } from "./repo-signals.ts";
 import type { RepoSignal, SignalResult } from "./repo-signals.ts";
 
@@ -79,6 +81,13 @@ export interface LevelEvaluation {
   readonly reached: number | null;
   /** Whether the triggered demotion rule lowered `reached`. */
   readonly capped: boolean;
+  /**
+   * `reached` without the criteria whose source was not read (`SignalResult.unread`), which files
+   * stand in for: what the level in force may rest on. Never above `reached`.
+   */
+  readonly assured: number | null;
+  /** Why a source was not read; null when every one was. */
+  readonly unread: string | null;
   readonly demotion: DemotionResult;
   /** Per signal the table reads, in its order, what the signal does not show; empty when unread. */
   readonly signalLimits: Readonly<Partial<Record<RepoSignal, string>>>;
@@ -164,6 +173,12 @@ function highestReached(levels: readonly LevelResult[]): number | null {
   return reached;
 }
 
+/** Why the source of `criterion` was not read; null when it was, or when no signal was read. */
+function unreadOf({ measure }: LevelCriterion, signals: LevelSignals | null): string | null {
+  if (measure === null || !("signal" in measure)) return null;
+  return signals?.[measure.signal].unread ?? null;
+}
+
 /** What each signal the table's criteria read does not show; none when no signal was read. */
 function limitsOf(
   levels: readonly LevelResult[],
@@ -198,13 +213,24 @@ export function evaluateLevels(
   });
   const triggers = table.demotion.when.map((trigger) => judgeTrigger(trigger, inputs));
   const triggered = triggers.some((trigger) => trigger.status === "triggered");
+  const cap = (level: number | null) =>
+    triggered && level !== null ? Math.min(level, table.demotion.to) : level;
   const uncapped = highestReached(levels);
-  const capped = triggered && uncapped !== null && uncapped > table.demotion.to;
+  const reached = cap(uncapped);
+  const unread = levels.flatMap(({ criteria }) =>
+    criteria.flatMap((criterion) => unreadOf(criterion, signals) ?? []),
+  );
+  const assured = levels.map((level) => ({
+    ...level,
+    met: level.met && level.criteria.every((criterion) => unreadOf(criterion, signals) === null),
+  }));
   return {
     windowDays: table.windowDays,
     levels,
-    reached: capped ? table.demotion.to : uncapped,
-    capped,
+    reached,
+    capped: reached !== uncapped,
+    assured: cap(highestReached(assured)),
+    unread: unread[0] ?? null,
     demotion: { to: table.demotion.to, triggered, triggers },
     signalLimits: limitsOf(levels, signals),
   };
@@ -289,11 +315,15 @@ function signalLimitLines({ signalLimits }: LevelEvaluation): string[] {
 /**
  * The evaluation as text: the row's window, then per level a line and exactly one line per
  * criterion (status first, then the measured value, a rate's sample when it is too small, or the
- * signal's value and detail), the reached level and the demotion rule, and for the signals that
- * were read one line each that says what a signal does not show. `row` is the row `evaluation`
- * was computed from.
+ * signal's value and detail), the reached level, the level in force (`effective`, of the same
+ * evaluation) and the demotion rule, and for the signals that were read one line each that says
+ * what a signal does not show. `row` is the row `evaluation` was computed from.
  */
-export function levelText(evaluation: LevelEvaluation, row: SummaryRow): string {
+export function levelText(
+  evaluation: LevelEvaluation,
+  row: SummaryRow,
+  effective: EffectiveLevel,
+): string {
   const { days, start } = levelWindow(evaluation, row);
   const criteria = evaluation.levels.flatMap((level) => level.criteria);
   const emptyColumn = criteria.some(
@@ -307,6 +337,7 @@ export function levelText(evaluation: LevelEvaluation, row: SummaryRow): string 
     `${row.date}: ${String(days)} ${days === 1 ? "day" : "days"}, ${start} to ${row.date}, ${changes}`,
     ...evaluation.levels.flatMap(levelLines),
     reachedLine(evaluation),
+    ...effectiveLines(effective),
     demotionLine(evaluation.demotion),
     ...(emptyColumn
       ? ["empty columns: `aletha metrics summary` with the same options says why"]

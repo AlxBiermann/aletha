@@ -172,6 +172,8 @@ earlier lines count again) and the whole text
 
 ## Gotchas
 
+- A snapshot's `review` (#1211: who merged and which approvals, as kinds) changes nothing here; only
+  `metrics summary` reads it.
 - `packages/cli/src/metrics/index.ts` exports the `metrics` command and what `aletha level`
   (`packages/cli/src/level/`) imports: `readSummary`, `MetricsFailure`, the two readers of a
   commit's tree in `git.ts`, `readTreeFiles` and `readTreeTexts`, and their bounds

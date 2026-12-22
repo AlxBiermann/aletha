@@ -16,6 +16,10 @@ covers:
   - "fixtures/metrics/usage/**"
   - "packages/core/src/metrics-tokens*"
   - "packages/core/src/metrics-rounds*"
+  - "packages/core/src/metrics-reverts*"
+  - "packages/core/src/metrics-trust*"
+  - "packages/core/src/metrics-corrections*"
+  - "packages/cli/src/metrics/corrections*"
   - "fixtures/metrics/rounds/**"
 last_verified: 2026-12-22
 status: verified
@@ -41,10 +45,10 @@ status: verified
   rounded half up to four decimals from the exact fraction; empty when `changes` is below
   `--min-sample` (always for no changes), never `0`.
 - `csv` prints the contract header
-  `date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change,token_changes,cost_per_change_usd,rounds_changes,break_changes,break_rate,red_rounds_per_change,baseline_violations`
+  `date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change,token_changes,cost_per_change_usd,rounds_changes,break_changes,break_rate,red_rounds_per_change,baseline_violations,trust_changes,trust_sample,trust_rate,classes_enforced,enforce_days_p50`
   and one RFC 4180 row per day (LF line ends); the columns from `ci_runs` to
   `ci_minutes_per_change` stay empty: not measured, except the flake-rate, lead-time and
-  CI-minutes groups with `--github`.
+  CI-minutes groups with `--github`; so do the three trust columns.
 - The token columns come from git (#636): `token_changes`, the window's changes whose passing
   bundles supply session totals or newly measured advisory calls, including reported zeros.
   Calls count on their first eligible change across the full history, not once per window.
@@ -74,6 +78,21 @@ status: verified
   give `0`; no commit or a missing, removed, invalid or over-16-MiB baseline gives an empty cell.
   After tokens the text reads `baseline violations 5` or
   `not measured: baseline violations (no readable .aletha/baseline.json at the last change on or before <D>)`.
+- The correction columns come from the history of `.aletha/corrections.jsonl` (#1212):
+  `classes_enforced`, the classes whose first `gate:`, `ci:` or `hook:` rule landed in the window, and
+  `enforce_days_p50`, the nearest-rank median of the days from each one's second distinct occurrence
+  (its `date`) to that commit, one decimal; both empty without one. Text:
+  `days to a check p50 3.5 (1 correction class enforced in the window)` or `not measured: …`, then the
+  classes that have no check for more than 7 days by name, those with a prose rule apart:
+  `; 1 class waiting for more than 7 days: slow-poll`. A day whose last queue version is missing or
+  invalid is not measured and says so.
+- `--github` also fills the trust quota (#1211), the PRD's North Star: `trust_sample`, the window's
+  merged pull requests at least 14 days old on `D`; `trust_changes`, those without a human approval of
+  kind `diff` before the merge, not merged by a person without any approval, and without a standing
+  revert up to day 14; `trust_rate`, four decimals, empty below `--min-sample`. Text:
+  `trust quota 0.5000 (2 of 4 pull requests at least 14 days old, without a diff review or a revert within 14 days)`,
+  `-` with why, or `not measured: trust quota (the snapshot holds no reviews; fetch it again)` for one
+  written before reviews were fetched. Rules: `docs/architecture/metrics.md`, "Trust quota".
 - `--github <file>`, a snapshot of `aletha metrics fetch` checked before git, fills `ci_runs`
   (counted CI attempts whose day is in the window), `ci_flaky_runs` and `flake_rate`
   (`ci_flaky_runs / ci_runs`, four decimals, empty below `--min-sample` attempts and for none);
@@ -112,17 +131,19 @@ status: verified
   hold `date` through `tokens_per_change` (19 columns, the shape before #645), schema 2 rows 21,
   adding `token_changes` and `cost_per_change_usd`, schema 3 rows 25, adding
   `rounds_changes`, `break_changes`, `break_rate` and `red_rounds_per_change` (#868), and
-  schema 4 rows all 26, adding `baseline_violations` (#885). Without `--schema` the JSON
-  is the latest (4); `--format json --schema <n>` writes `"schema": <n>` and only that schema's
+  schema 4 rows 26, adding `baseline_violations` (#885), schema 5 rows 29, adding the trust
+  columns (#1211), schema 6 rows all 31, adding the correction columns (#1212). Without `--schema`
+  the JSON is the latest (6); `--format json --schema <n>` writes `"schema": <n>` and only that schema's
   columns, with the same values. Each column appended to the CSV contract gets a new schema
   number: a test in `metrics-summary.test.ts` fails, naming `SUMMARY_SCHEMAS`, until it has one.
   The CSV header has no schema. The daily metrics run (`.github/workflows/metrics.yml`) pins
-  `--schema 4`.
+  `--schema 6`.
 - `text` prints a block per day: `<date>: <w> days, <first> to <date>`, the changes, each rate
   with its fraction (`revert rate 0.0000 (0 of 71)`; an empty rate as `-` with the reason: no
   changes in the window, or below the minimum sample), the unresolved reverts, and one
   `not measured:` line per empty group (flake rate, lead time, CI minutes: needs a GitHub
-  snapshot), the break-rate line right after the flake-rate one, then tokens and baseline violations.
+  snapshot), the break-rate line right after the flake-rate one, then tokens, baseline violations, the trust quota and
+  the days to a check.
 - Text, CSV and JSON render the same computed rows. `readSummary` in
   `packages/cli/src/metrics/summary.ts` returns those rows; the module entry exports it, with
   `MetricsFailure`, the two readers of a commit's tree in `git.ts` (`readTreeFiles`,
@@ -134,7 +155,7 @@ status: verified
   real date from 1970-01-01 on, `--window` or `--days` not a whole number from 1 to 3660,
   `--min-sample` not a whole number from 1 to 9007199254740991 (each message names the option and the value),
   an unknown `--format`, a `--schema` not in `SUMMARY_SCHEMAS`
-  (`--schema 5: supported 1, 2, 3, 4; omit --schema for the latest (4)`) or with a format other than
+  (`--schema 7: supported 1, 2, 3, 4, 5, 6; omit --schema for the latest (6)`) or with a format other than
   `json` (`--schema applies to --format json only`); then the `--github` file: missing, not JSON, breaking the snapshot
   schema (one line per problem, key path first, `nothing computed`), or of another repository
   than the `origin` remote on GitHub (naming both); then the refusals of `metrics changes` with
@@ -157,8 +178,13 @@ lead time and CI minutes.
 
 ## Driving it with the CLI harness
 
-Run `node .agents/skills/verify-aletha/scripts/drive.mjs metrics-summary`. It first drives tokens
-in a temp repo of its own: two changes on 11-02 whose passing bundles (`fixtures/metrics/history/1/`
+Run `node .agents/skills/verify-aletha/scripts/drive.mjs metrics-summary`. It first drives
+trust and corrections in a temp repo of its own with a copy of `fixtures/metrics/github/reviews.json`:
+`#1` merged by a bot, `#2` on a diff approval, `#3` and `#4` on evidence approvals, reverted on day 14
+and on day 15, and a queue with a class whose check lands 3.5 days after its second occurrence, one
+that waits and one with a prose rule. It asserts `trust quota 0.5000 (2 of 4 …)`, the
+`days to a check` line with both classes named, the last five CSV cells with and without the
+snapshot, and `trust quota -` at `--min-sample 5`. Then it drives tokens in another temp repo: two changes on 11-02 whose passing bundles (`fixtures/metrics/history/1/`
 and `/4/`) each hold a copy of `fixtures/metrics/usage/usage.jsonl`. It asserts the CSV row with
 `9565,2,0.2110` before the four empty break-rate cells and, with `--min-sample 3`, the line
 `tokens per change - (2 of 2 changes: below the minimum sample of 3 changes)`. On 11-03 PR #41
@@ -185,8 +211,8 @@ without a bundle; a `git revert` of it at 11-05 00:00:00Z; an unresolved `Revert
 11-06; and the revert of the revert (re-land of c) on 11-07. It asserts the whole CSV of
 `--until 2026-11-08 --window 5 --days 5` (c reverted on 11-05 and 11-06 only; the unresolved
 revert from 11-06; empty rates on 11-08), the text of two days with `--min-sample 3` met, the
-text of a one-day window below `--min-sample 3`, the whole JSON of 11-03 (schema 4), the same
-day with `--schema 1` (the 19 columns up to `tokens_per_change`), the refusals of `--schema 5` and
+text of a one-day window below `--min-sample 3`, the whole JSON of 11-03 (schema 6), the same
+day with `--schema 1` (the 19 columns up to `tokens_per_change`), the refusals of `--schema 7` and
 of `--schema 1 --format csv`, and the refusals of
 `--days 0` and `--until 2026-02-30`. Then, with `--window 2` and a copy of
 `fixtures/metrics/github/snapshot.json` (since 11-01, fetched 11-05): the whole CSV of 11-01 to
@@ -210,6 +236,10 @@ it has no lead time.
 
 ## Gotchas
 
+- The trust quota needs changes at least 14 days old: a 30-day window judges its first 16 days, and a
+  window of 14 days or fewer has no sample. A `<!-- aletha:evidence-review -->` approval is the
+  reviewer's word that they did not read the diff.
+- `enforce_days_p50` is empty in most windows of a young queue; read the classes named beside it.
 - The shallow-clone refusal depends on how the clone was made: Git honors `--depth` for a
   `file://` URL but ignores it for a plain local path.
 - `--until` defaults to today in UTC, so the output changes with the clock: proofs and CI pin

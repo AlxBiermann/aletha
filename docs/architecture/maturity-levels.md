@@ -76,8 +76,8 @@ table has no `null`:
 
 `aletha level [--ref <ref>] [--until <YYYY-MM-DD>] [--window <days>] [--min-sample <n>] [--github <file>] [--format text|json]`
 prints the table judged for one day: per level one line and one line per criterion with its
-status (`met`, `open`, `not measured`) and the measured value, then the reached level and the
-demotion rule, then one line per signal that says what the signal does not show. Defaults: ref
+status (`met`, `open`, `not measured`) and the measured value, then the reached level, the
+[level in force](#level-in-force) and the demotion rule, then one line per signal that says what the signal does not show. Defaults: ref
 `main`, until today in UTC, window `windowDays` (30), min-sample `minSample` (20).
 
 - **Reader of the row:** `packages/cli/src/level/level.ts` calls `readSummary`, the reader of
@@ -116,11 +116,11 @@ demotion rule, then one line per signal that says what the signal does not show.
   one line with its text of `SIGNAL_LIMITS`, so that a `[met]` on a signal is read as "the files
   are there".
 - **JSON** (#649): `--format json` prints the evaluation the text is rendered from, one document
-  with `schema: 1`, two-space indent and a final newline: `date`, `windowDays`, `windowStart`,
+  with `schema: 2`, two-space indent and a final newline: `date`, `windowDays`, `windowStart`,
   `changes`, `githubSnapshot` (the snapshot's line, or null), `levels` (each criterion with
-  `measure`, `status`, `value`, `smallSample`, `detail`), `reached`, `capped`, `demotion` and
-  `signalLimits` (only signals that were read). Values are the row's, so text and JSON cannot
-  disagree. `levelJsonSchema` in `packages/core/src/level-json.ts` describes it: strict, so a new
+  `measure`, `status`, `value`, `smallSample`, `detail`), `reached`, `capped`, `inForce` (`level`, `why`, `confirmed`, `override`,
+  `proposed`, `requiredChecksUnread`; since schema 2, #1209), `demotion` and `signalLimits` (only
+  signals that were read). Values are the row's, so text and JSON cannot disagree. `levelJsonSchema` in `packages/core/src/level-json.ts` describes it: strict, so a new
   or changed key gets a new `schema` number. `fixtures/level/json/` holds conformance cases to copy:
   valid documents (`open`, `guarded`, `capped`, `small-sample`, `not-measured`) and `invalid-*`
   ones a reader must refuse. Wording inside `text` and `detail` may change; read the ids, statuses
@@ -151,10 +151,46 @@ demotion rule, then one line per signal that says what the signal does not show.
   `planStopHook`, `renderGateWorkflow`), a run record and a queue with one enforced class, and
   the `level` driver commits one into a temp repository.
 
+## Level in force
+
+The numbers reach a level; the tech lead confirms it (#1209). The confirmation is the optional key
+`level` of `.aletha/policy.json`, a protected path, so a human merges it:
+
+    "level": { "confirmed": 2, "confirmedBy": "<login>", "confirmedAt": "2026-12-22" }
+
+`effectiveLevel({ evaluation, policy, on })` in `packages/core/src/level-effective.ts` is pure and
+the one place that answers "which level is in force on the day `on`":
+
+- **The lower of confirmed and reached.** The reached level is already capped by a triggered
+  demotion. Nothing confirmed: none is in force, whatever is reached. A confirmation counts from
+  `confirmedAt` on. A confirmed level above the reached one is named as not covered.
+- **Unread required checks do not count.** Without a snapshot, with one that lacks them (a rate limit
+  can leave one) or when GitHub hid a source from the token, the workflow files decide the reached
+  level (#648), but a file does not show that GitHub requires the check. The level in force
+  therefore leaves the criterion out, so at most level 0 is in force until the checks are read.
+  `why` says so, `requiredChecksUnread` holds the reason and the text prints it as `unread: …`. An
+  override still raises the level: an admin granted it.
+- **Override.** An entry of `overrides` with the rule `level:<n>` raises the level to `<n>` from
+  `grantedAt` to `until`, both days included; of several the highest counts, and one that would lower
+  the level does nothing. It holds during a triggered demotion too: an admin granted it, for at most
+  14 days. An automation that must stop on a demotion (auto-merge) therefore reads
+  `demotion.triggered` beside the level. Both policy readers refuse a rule that starts with `level:`
+  and names no level from 0 to 4.
+- **`on` is a parameter**, for `aletha level` the day of `--until`, so an older day can be asked again.
+  The answer also depends on `--window`, `--min-sample`, the `--github` snapshot and the commit
+  `--ref` names, which may be an unmerged branch with a policy of its own. An automation must ask
+  with the default branch, the default window and sample, and a current snapshot. The policy is the one in the tree of the judged commit, never the working
+  directory's. One that is no JSON or breaks the schema puts no level in force and the line says why.
+- **What it returns** (`EffectiveLevel`): `level` (null: none), `why` (one line), `confirmed`,
+  `override` (the one that raised it), `proposed` (the level that counts when it is above the confirmed
+  one; null while the demotion rule is triggered), `requiredChecksUnread` (why, or null). `aletha level` prints it under `reached:` as `in force: <n> (<why>)` and
+  `proposed: level <n>` with the lines to add; `--format json` holds it as `inForce`. The command
+  still decides nothing and exits 0.
+
 ## Promotion, demotion, override
 
 - **Promotion:** Aletha proposes it once all criteria hold over the stated period; the tech lead
-  confirms.
+  confirms, in the policy ([level in force](#level-in-force)).
 - **Demotion:** back to level 2 when the revert rate over 30 days exceeds the threshold or the flake
   rate rises above 2 %. Auto-merge switches off immediately. In the data this is `demotion`:
   `to: 2` and the triggers `revert_rate > 0.02` and `flake_rate > 0.02`; one trigger that holds is
@@ -165,7 +201,7 @@ demotion rule, then one line per signal that says what the signal does not show.
 - **Override:** admins only, recorded in the audit log, expires after 14 days. This repo records an
   override as an entry of `overrides` in `.aletha/policy.json`: `rule` (what it overrides),
   `grantedBy`, `grantedAt`, `until`, `reason` and `see` (where the procedure that replaces the rule
-  is written). Both policy readers (`parsePolicy` in `core/src/policy.ts` and Stage 0's
+  is written). The rule `level:<n>` puts a maturity level in force ([level in force](#level-in-force)). Both policy readers (`parsePolicy` in `core/src/policy.ts` and Stage 0's
   `tools/lib/policy.mjs`, pinned together by `fixtures/policy/cases/`) refuse an entry without
   `until`, one that ends on or before `grantedAt`, and one that ends more than 14 days after it. No
   check fails once `until` has passed: a verdict that depends on the date would turn the same

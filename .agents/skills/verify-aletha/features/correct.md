@@ -6,7 +6,7 @@ covers:
   - "packages/cli/src/testing/screen-replay-fixture.ts"
   - "packages/cli/src/testing/screen-replay-score.ts"
   - "fixtures/corrections/screening/**"
-last_verified: 2026-12-21
+last_verified: 2026-12-22
 status: verified
 ---
 
@@ -220,6 +220,9 @@ exits 1 naming `ALETHA_HOME`, and `git status --porcelain` stays empty after eve
 
 ## Gotchas
 
+- What counts as a check in `rule` is `namesEnforcer` in `packages/core/src/correction.ts`: a word that
+  starts with `gate:`, `ci:` or `hook:`. `aletha level` and the days to a check of `metrics summary`
+  (#1212) read it the same way.
 - `check` speaks Stage 0's format (`<file>:<line>: "<key>" <message>`), the other commands their
   own (`<file>:<line>: <key>: <message>` under `correct: <file> is invalid; nothing written`): a
   script that reads problem lines must know which command printed them. `check` is the command

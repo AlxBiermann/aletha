@@ -1,4 +1,5 @@
 import {
+  METRICS_WORKFLOW_PATH,
   STOP_HOOK_HARNESSES,
   hasEditHook,
   ratchetCommands,
@@ -151,6 +152,20 @@ function workflowStep({ inputs }: StepsInput): Step {
   ];
 }
 
+/** The daily metrics run, on GitHub Actions only: `init` writes no second workflow by itself. */
+function metricsStep({ root, inputs }: StepsInput): Step[] {
+  const { cli, javascript, detection } = inputs;
+  if (detection.ci.value !== "github-actions") return [];
+  if (inspect(root, METRICS_WORKFLOW_PATH).kind !== "absent") return [];
+  const installWords = javascript === null ? "" : ` --install ${quote(javascript.install)}`;
+  return [
+    [
+      `For the daily metrics of the default branch as CSV and JSON, which the maturity levels read too, save this workflow as ${METRICS_WORKFLOW_PATH}:`,
+      `${cli} metrics workflow --cli ${quote(cli)}${installWords}`,
+    ],
+  ];
+}
+
 /**
  * Rival lockfiles next to one manifest leave their tools' gate row undecided: init wrote none. On
  * a root without `package.json` the detection refuses them, so they never get here.
@@ -236,6 +251,7 @@ export function nextSteps(input: StepsInput): string[] {
     verifyStep(input),
     ...harnessStep(input),
     workflowStep(input),
+    ...metricsStep(input),
     ...rivalsStep(input),
     ...noteSteps(input),
     ...commitStep(input),

@@ -95,21 +95,21 @@ jobs:
           if [ -f "$snapshot" ]; then
             github=(--github "$snapshot")
           else
-            echo "::warning::no GitHub snapshot: the flake-rate, lead-time and CI-minutes columns stay empty"
+            echo "::warning::no GitHub snapshot: the flake-rate, lead-time, CI-minutes and trust columns stay empty"
           fi
           metrics=(node packages/cli/src/bin.ts metrics)
           "${metrics[@]}" summary --ref HEAD --until "$UNTIL" --window 30 --days 30 "${github[@]}" --format csv > "$out/summary.csv"
-          "${metrics[@]}" summary --ref HEAD --until "$UNTIL" --window 30 --days 30 "${github[@]}" --format json --schema 4 > "$out/summary.json"
+          "${metrics[@]}" summary --ref HEAD --until "$UNTIL" --window 30 --days 30 "${github[@]}" --format json --schema 6 > "$out/summary.json"
           "${metrics[@]}" changes --ref HEAD "${github[@]}" --format csv > "$out/changes.csv"
           "${metrics[@]}" summary --ref HEAD --until "$UNTIL" --window 30 "${github[@]}" > "$out/latest.txt"
       # Fail closed: a CLI that printed nothing or another table turns the run red. The headers are
-      # the CSV contracts of docs/architecture/metrics.md; summary.json is pinned to schema 4, whose
-      # rows hold the first 26 summary columns, and must hold the 30 rows.
+      # the CSV contracts of docs/architecture/metrics.md; summary.json is pinned to schema 6, whose
+      # rows hold the first 31 summary columns, and must hold the 30 rows.
       - name: Check the CSV headers
         shell: bash
         run: |
           out="$RUNNER_TEMP/metrics-out"
-          expected_summary='date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change,token_changes,cost_per_change_usd,rounds_changes,break_changes,break_rate,red_rounds_per_change,baseline_violations'
+          expected_summary='date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change,token_changes,cost_per_change_usd,rounds_changes,break_changes,break_rate,red_rounds_per_change,baseline_violations,trust_changes,trust_sample,trust_rate,classes_enforced,enforce_days_p50'
           expected_changes='merged_at,commit,pr,kind,evidence,evidence_issues,media_evidence,reverted_by,started_at,opened_at,lead_time_hours,ci_runs,ci_flaky_runs,ci_minutes,tokens,tokens_by_model,cost_usd,stop_red_rounds,test_red_runs,handoff'
           code=0
           for pair in "summary.csv:$expected_summary" "changes.csv:$expected_changes"; do
@@ -125,15 +125,16 @@ jobs:
             const { isDeepStrictEqual } = require("node:util");
             const [file, header] = process.argv.slice(1);
             const s = JSON.parse(require("node:fs").readFileSync(file, "utf8"));
-            const keys = header.split(",").slice(0, 26);
-            if (s.schema !== 4 || s.rows?.length !== 30 ||
+            const keys = header.split(",").slice(0, 31);
+            if (s.schema !== 6 || s.rows?.length !== 30 ||
                 s.rows.some((row) => !isDeepStrictEqual(Object.keys(row), keys))) process.exit(1);
           ' "$out/summary.json" "$expected_summary"; then
-            echo "::error::summary.json is not a schema-4 summary with 30 rows"
+            echo "::error::summary.json is not a schema-6 summary with 30 rows"
             code=1
           fi
           exit "$code"
-      # The snapshot stays in the cache only: no logins, but branch names, SHAs and timestamps.
+      # The snapshot stays in the cache only: no logins, but branch names, SHAs, timestamps
+      # and the kinds of approvals.
       - name: Upload the CSVs
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
