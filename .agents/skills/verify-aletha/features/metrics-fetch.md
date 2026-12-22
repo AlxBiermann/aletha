@@ -99,6 +99,8 @@ status: verified
   (followed by the rate-limit or `--max-calls` line when the jobs calls also stopped), exit 0. On
   the PR list, a runs listing or an attempt it exits 1 and writes nothing, as before. Every retry
   counts against `--max-calls`; a retry beyond the budget is not sent and not waited for.
+- `graphqlError` also says whether every error of a GraphQL answer has a refusing type: only `factory watch`
+  asks, for its one mutation. This command sends queries and reads the message and the rate limit.
 - A rate limit (429; 403 with no requests left or `retry-after`; GraphQL `RATE_LIMITED`) on the
   PR list, a runs listing or an attempt stops at once, without retry, naming the call, the calls
   made and the reset time, and exits 1. When whole UTC days were complete (only in the per-day

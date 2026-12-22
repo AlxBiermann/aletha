@@ -76,8 +76,8 @@ and the level the repository reaches.
 | 4     | Factory  | –                                                                                 | signal automations, release fuzzing             |
 
 The demotion rule: back to level 2 when the revert rate over 30 days exceeds 2 % or the flake rate
-rises above 2 %. `aletha level` reports when it holds; switching auto-merge off by itself is not
-built yet. Protected paths stay with humans at every level. Details:
+rises above 2 %. `aletha level` reports when it holds; `aletha factory watch` switches auto-merge off
+and says why in an issue. Protected paths stay with humans at every level. Details:
 [maturity levels](docs/architecture/maturity-levels.md).
 
 ## What runs today
@@ -92,7 +92,7 @@ release holds what was merged before it.
 | Loop       | The correction queue: record mistakes, collect them from history and GitHub reviews, find classes, prove a proposed check.                                                                        | `aletha correct`                                                                  |
 | Gates      | Sets a repository up, runs the checks of `.aletha/gate.json`, stop hooks for Claude Code, Cursor, Codex and omp, the pull-request workflow, protected paths.                                      | `aletha init`, `aletha gate`, `aletha hook`, `aletha policy`                      |
 | Cockpit    | Levels and metrics on the command line and as a page, the review queue with its evidence, a post-merge sample: revert rate, evidence share, flake rate, lead time, CI minutes.                    | `aletha level`, `aletha metrics`, `aletha cockpit`                                |
-| Factory    | Not built: auto-revert, signal automations and release fuzzing come after the MVP.                                                                                                                | –                                                                                 |
+| Factory    | Built, off by default and not yet run on GitHub: auto-merge, its switch-off and auto-revert. Not built: signal automations and release fuzzing.                                                   | `aletha factory`                                                                  |
 
 ## Install
 

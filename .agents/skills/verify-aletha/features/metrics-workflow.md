@@ -46,6 +46,8 @@ unsafe install and a missing `--cli`.
 
 ## Gotchas
 
+- The factory's workflows restore the snapshot this run saves (`restoreSnapshot`): a cache entry is found only
+  under the same path, so a change of the path or the key changes both.
 - The checkout, Node and upload steps are those of the pull-request workflow
   (`packages/core/src/gate-workflow-steps.ts`), so its Node setup caches nothing here either
   (`package-manager-cache: false`, #1226).

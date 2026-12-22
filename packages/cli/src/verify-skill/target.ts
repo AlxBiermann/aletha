@@ -8,7 +8,7 @@ import { loadVerifySkill } from "./lint.ts";
 import { probePath } from "./record.ts";
 
 /** Where a repo keeps its skills; `--skill` defaults to the only `verify-*` folder there. */
-const SKILLS_DIR = ".agents/skills";
+export const SKILLS_DIR = ".agents/skills";
 
 /** `--skill` and `--root` as the user typed them. */
 export interface TargetOptions {
@@ -57,7 +57,7 @@ function realRoot(root: string | undefined): Resolved<string> {
 }
 
 /** A failed lookup makes the whole list inconclusive; never pick a skill from a partial list. */
-function skillNames(dir: string): string[] {
+export function skillNames(dir: string): string[] {
   const entries = probePath<string[]>(dir, readdirSync);
   if (entries === null) return [];
   const names: string[] = [];

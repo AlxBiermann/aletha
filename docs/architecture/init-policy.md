@@ -58,15 +58,16 @@ Both forms require a non-blank model name. No other fields are allowed. Never pu
 
 ## When `autoMerge.override` is required
 
-- **The rule (#463).** `autoMerge.override` (`grantedBy`, `grantedAt`, `reason`) records an owner who switched auto-merge on before the level that unlocks it, as this repository did. It is required while `autoMerge.enabled` is `true` and optional while it is `false`. Before, every policy needed one, so a policy that truthfully said "auto-merge is off" was refused and fixtures invented an override to pass.
+- **The rule (#463).** `autoMerge.override` (`grantedBy`, `grantedAt`, `reason`) records an owner who switched auto-merge on before the level that unlocks it, as this repository did. It is required while `autoMerge.enabled` is `true` and the policy names no level that unlocks auto-merge, and optional otherwise. Before, every policy needed one, so a policy that truthfully said "auto-merge is off" was refused and fixtures invented an override to pass.
 
-  | `autoMerge.enabled` | `override` | Verdict of both readers                                                                           |
-  | ------------------- | ---------- | ------------------------------------------------------------------------------------------------- |
-  | `false`             | absent     | valid                                                                                             |
-  | `false`             | present    | valid when the override itself is: an owner may switch auto-merge off and keep the record         |
-  | `true`              | present    | valid when the override itself is                                                                 |
-  | `true`              | absent     | invalid, naming `autoMerge.override`, with the line a missing key had before the rule was changed |
+  | `autoMerge.enabled` | `override` | Verdict of both readers                                                                                                                                                                                                            |
+  | ------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | `false`             | absent     | valid                                                                                                                                                                                                                              |
+  | `false`             | present    | valid when the override itself is: an owner may switch auto-merge off and keep the record                                                                                                                                          |
+  | `true`              | present    | valid when the override itself is                                                                                                                                                                                                  |
+  | `true`              | absent     | valid beside a level of 3 or 4 (#1216): `level.confirmed`, or an entry of `overrides` with the rule `level:3` or `level:4`; else invalid, naming `autoMerge.override`, with the line a missing key had before the rule was changed |
 
+- **Valid is not in force.** The schema does not know the day. Whether level 3 holds today decides `aletha factory merge` ([factory.md](factory.md)), which merges nothing without it. This repository's own ticket tools (`tools/ticket/`) evaluate no level: without `autoMerge.override` they leave the merge to a person.
 - **Both readers, one set of cases.** The rule is in `parsePolicy` and in Stage 0's `validatePolicy`; the shared cases under `fixtures/policy/cases/` pin them together (`valid/auto-merge-off-without-override.json`, `valid/disabled-merge-leap-day.json`, `invalid/autoMerge.override--missing-when-enabled.json`, `invalid/autoMerge.override.reason--empty-when-disabled.json`).
 - **The vendored bundle** (`tools/vendor/aletha.mjs`) keeps the stricter rule until the next promote: until then it refuses a policy with auto-merge off and no override. This repository's policy has an override, so its own gate is not affected.
-- **Switching auto-merge on** in a repository that started from `initialPolicy` therefore takes two edits to `.aletha/policy.json`, a protected file: `"enabled": true` and the override that says who decided it, when and why.
+- **Switching auto-merge on** in a repository that started from `initialPolicy` therefore takes two edits to `.aletha/policy.json`, a protected file: `"enabled": true` and either the confirmed level 3 or the override that says who decided it, when and why.

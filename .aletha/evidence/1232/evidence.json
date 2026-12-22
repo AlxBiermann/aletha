@@ -1,0 +1,149 @@
+{
+  "schema": 1,
+  "issue": 1232,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "(#1216) Every missing condition refuses and is named; never-automatic paths are refused at level 4; only success at this head is green; both policy readers agree on when an override is needed",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/merge-decision.test.ts packages/cli/src/policy/policy-cases.test.ts tools/lib/policy.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1232/P1.txt",
+      "sourceHash": "d9408ab8f4c524e1db092032937c9ecd7561547298335021685458bc58e08c8d",
+      "changeHash": "c35c60854f18c689d38eef2c630148d8cf64c25bc9322907001188ad4db64830"
+    },
+    {
+      "id": "P2",
+      "claim": "(#1217) Merges at the judged head with an intended and a done line; merges nothing on a moved head, a stale snapshot, a refused audit line and a 405; arms nothing and leaves alone what a person armed",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/factory/merge.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1232/P2.txt",
+      "sourceHash": "d9408ab8f4c524e1db092032937c9ecd7561547298335021685458bc58e08c8d",
+      "changeHash": "c35c60854f18c689d38eef2c630148d8cf64c25bc9322907001188ad4db64830"
+    },
+    {
+      "id": "P3",
+      "claim": "(#1218) The rendered files check out no pull request, pin every action and explain each permission; bad inputs are refused; factory check names a missing workflow",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/factory/workflow.test.ts packages/cli/src/factory/check.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1232/P3.txt",
+      "sourceHash": "d9408ab8f4c524e1db092032937c9ecd7561547298335021685458bc58e08c8d",
+      "changeHash": "c35c60854f18c689d38eef2c630148d8cf64c25bc9322907001188ad4db64830"
+    },
+    {
+      "id": "P4",
+      "claim": "(#1219) A demotion disarms every armed pull request and opens one issue with the reverted commits; small samples and a second run change nothing; watch and merge decision agree",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/factory/watch.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1232/P4.txt",
+      "sourceHash": "d9408ab8f4c524e1db092032937c9ecd7561547298335021685458bc58e08c8d",
+      "changeHash": "c35c60854f18c689d38eef2c630148d8cf64c25bc9322907001188ad4db64830"
+    },
+    {
+      "id": "P5",
+      "claim": "(#1220) Only the first red change after a green one, after a repeated failure; every doubtful case goes to a human",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/revert-decision.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1232/P5.txt",
+      "sourceHash": "d9408ab8f4c524e1db092032937c9ecd7561547298335021685458bc58e08c8d",
+      "changeHash": "c35c60854f18c689d38eef2c630148d8cf64c25bc9322907001188ad4db64830"
+    },
+    {
+      "id": "P6",
+      "claim": "(#1221) One pull request reverts the change, K-2 resolves it, the log holds the minutes; a conflict, a red revert, a missing permission and a second call merge nothing; one comment for the author",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/factory/revert.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1232/P6.txt",
+      "sourceHash": "d9408ab8f4c524e1db092032937c9ecd7561547298335021685458bc58e08c8d",
+      "changeHash": "c35c60854f18c689d38eef2c630148d8cf64c25bc9322907001188ad4db64830"
+    },
+    {
+      "id": "P7",
+      "claim": "(#1222) The job that runs the app has no secret and cannot write, the one that writes never runs it; a red drive runs twice, a timeout is not red; a forged result file is refused before any request",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/factory/workflow-revert.test.ts packages/cli/src/factory/smoke.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1232/P7.txt",
+      "sourceHash": "d9408ab8f4c524e1db092032937c9ecd7561547298335021685458bc58e08c8d",
+      "changeHash": "c35c60854f18c689d38eef2c630148d8cf64c25bc9322907001188ad4db64830"
+    },
+    {
+      "id": "P8",
+      "claim": "(#1217) aletha factory merge is driven end to end on a scratch repository",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs factory-merge",
+      "expectExit": 0,
+      "expectOutput": "drive factory-merge: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1232/P8.txt",
+      "sourceHash": "d9408ab8f4c524e1db092032937c9ecd7561547298335021685458bc58e08c8d",
+      "changeHash": "c35c60854f18c689d38eef2c630148d8cf64c25bc9322907001188ad4db64830"
+    },
+    {
+      "id": "P9",
+      "claim": "(#1218) aletha factory workflow is driven end to end on a scratch repository",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs factory-workflow",
+      "expectExit": 0,
+      "expectOutput": "drive factory-workflow: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1232/P9.txt",
+      "sourceHash": "d9408ab8f4c524e1db092032937c9ecd7561547298335021685458bc58e08c8d",
+      "changeHash": "c35c60854f18c689d38eef2c630148d8cf64c25bc9322907001188ad4db64830"
+    },
+    {
+      "id": "P10",
+      "claim": "(#1219) aletha factory watch is driven end to end on a scratch repository",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs factory-watch",
+      "expectExit": 0,
+      "expectOutput": "drive factory-watch: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1232/P10.txt",
+      "sourceHash": "d9408ab8f4c524e1db092032937c9ecd7561547298335021685458bc58e08c8d",
+      "changeHash": "c35c60854f18c689d38eef2c630148d8cf64c25bc9322907001188ad4db64830"
+    },
+    {
+      "id": "P11",
+      "claim": "(#1221) aletha factory revert is driven end to end on a scratch repository",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs factory-revert",
+      "expectExit": 0,
+      "expectOutput": "drive factory-revert: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1232/P11.txt",
+      "sourceHash": "d9408ab8f4c524e1db092032937c9ecd7561547298335021685458bc58e08c8d",
+      "changeHash": "c35c60854f18c689d38eef2c630148d8cf64c25bc9322907001188ad4db64830"
+    },
+    {
+      "id": "P12",
+      "claim": "(#1222) aletha factory smoke is driven end to end on a scratch repository",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs factory-smoke",
+      "expectExit": 0,
+      "expectOutput": "drive factory-smoke: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1232/P12.txt",
+      "sourceHash": "d9408ab8f4c524e1db092032937c9ecd7561547298335021685458bc58e08c8d",
+      "changeHash": "c35c60854f18c689d38eef2c630148d8cf64c25bc9322907001188ad4db64830"
+    },
+    {
+      "id": "P13",
+      "claim": "The static phase of the gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/1232/P13.txt",
+      "sourceHash": "d9408ab8f4c524e1db092032937c9ecd7561547298335021685458bc58e08c8d",
+      "changeHash": "c35c60854f18c689d38eef2c630148d8cf64c25bc9322907001188ad4db64830"
+    }
+  ]
+}
