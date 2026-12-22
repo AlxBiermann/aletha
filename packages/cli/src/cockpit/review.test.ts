@@ -52,11 +52,11 @@ describe("aletha cockpit review", () => {
     expect(code).toBe(0);
     expect(readdirSync(join(dir, "out")).sort()).toEqual([
       "notes.html",
-      ...[11, 12, 13, 14, 16, 17].map((n) => `pull-${String(n)}.html`),
+      ...[11, 12, 13, 14, 16, 17, 19].map((n) => `pull-${String(n)}.html`),
       "queue.html",
     ]);
     expect(lines[0]).toBe("page: out/queue.html");
-    for (const name of [11, 12, 13, 14, 16, 17].map((n) => `pull-${String(n)}.html`)) {
+    for (const name of [11, 12, 13, 14, 16, 17, 19].map((n) => `pull-${String(n)}.html`)) {
       expect(page("queue.html")).toContain(`<a href="${name}">`);
     }
     expect(page("queue.html")).toContain(
@@ -72,7 +72,9 @@ describe("aletha cockpit review", () => {
     const { page } = review({ media: [other] });
     expect(page("pull-11.html")).toMatch(/<video [^>]+ src="data:video\/webm;base64,GkXf/);
     expect(page("pull-11.html")).toContain('<img src="data:image/png;base64,iVBOR');
-    expect(page("pull-11.html")).toContain("The greeting &lt;b&gt;names&lt;/b&gt; the visitor");
+    expect(page("pull-11.html")).toContain(
+      "The greeting &lt;b&gt;names&lt;/b&gt; the \\u{202e}visitor",
+    );
   });
 
   it("says why when a registered file is not what it claims to be, and shows no media then", () => {

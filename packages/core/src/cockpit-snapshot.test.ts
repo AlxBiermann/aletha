@@ -36,9 +36,10 @@ const snapshot = (pulls: readonly object[], extra: object = {}) =>
     url: "https://github.com/acme/widgets",
     defaultBranch: "main",
     fetchedAt: "2026-12-21T08:00:00Z",
+    required: [],
     pulls,
     ...extra,
-  }) as OpenSnapshot;
+  }) as unknown as OpenSnapshot;
 
 function issuesOf(input: unknown): readonly string[] {
   try {

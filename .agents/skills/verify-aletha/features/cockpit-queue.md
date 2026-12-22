@@ -2,10 +2,12 @@
 covers:
   - "packages/core/src/review-queue*"
   - "packages/core/src/cockpit-head.ts"
+  - "packages/core/src/cockpit-checks.ts"
   - "packages/cli/src/cockpit/queue*"
   - "packages/cli/src/cockpit/repository.ts"
   - "packages/cli/src/cockpit/index.ts"
   - "fixtures/cockpit/scene.ts"
+  - "fixtures/cockpit/gate.json"
 last_verified: 2026-12-22
 status: verified
 ---
@@ -23,6 +25,10 @@ status: verified
 - The evidence is judged at the head from git objects of the clone: transcripts, patterns, the change
   key, the frozen criteria and the independent review. A head the clone lacks is named with the
   `git fetch` that brings it, and is never judged on its evidence.
+- Checks: the three `aletha/*` groups and what the base requires must be there and green; a missing or
+  neutral one is named. A group without a row in the default branch's `.aletha/gate.json` is named with
+  `aletha update` as its repair.
+- A head that shares no history with the base is named with that reason; the others are judged as usual.
 - Order: what holds up the main line, then what a reviewer can take, then what waits for its author;
   the oldest first.
 - `--format json` prints `schema`, `repo`, `url`, `fetchedAt`, `on` and `items` with every missing point.

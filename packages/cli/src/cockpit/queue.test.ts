@@ -8,7 +8,7 @@ import { metricsHistory } from "../testing/index.ts";
 import { runQueue } from "./queue.ts";
 import type { QueueOptions } from "./queue.ts";
 
-const { ENV } = metricsHistory();
+const { ENV, git } = metricsHistory();
 const PULLS = "https://github.com/acme/widgets/pull";
 const SNAPSHOT = ".aletha/.cache/cockpit/open.json";
 
@@ -48,13 +48,14 @@ describe("aletha cockpit queue", () => {
     expect(errors).toEqual([]);
     expect(code).toBe(0);
     expect(lines).toEqual([
-      "acme/widgets, fetched 2026-12-21T08:00:00Z: 6 of 8 open pull requests wait for a person",
+      "acme/widgets, fetched 2026-12-21T08:00:00Z: 7 of 9 open pull requests wait for a person",
       `#14 [holds up the main line: takes a change on main back] outside agentPaths: login.txt | missing: there is no evidence at this head | ${PULLS}/14`,
       `#11 [ready] outside agentPaths: README.md | judge on evidence, 2 of 2 proofs passed | ${PULLS}/11`,
       `#13 [ready] protected: src/migrations/0002_orders.sql | missing: needs a look at the diff: src/migrations/0002_orders.sql | ${PULLS}/13`,
       `#16 [ready] outside agentPaths: notes.txt | judge on evidence, 1 of 1 proofs passed | ${PULLS}/16`,
       `#17 [ready] ticket #117 was written by someone without write access | missing: this clone lacks the head, so its evidence was not compared: git fetch origin main pull/17/head | ${PULLS}/17`,
-      `#12 [waits for its author] outside agentPaths: tools.txt | missing: P1 is stale: it ran on another change than this head's (and 2 more) | ${PULLS}/12`,
+      `#19 [ready] outside agentPaths: index.html | missing: there is no evidence at this head (and 1 more) | ${PULLS}/19`,
+      `#12 [waits for its author] outside agentPaths: tools.txt | missing: P1 is stale: it ran on another change than this head's (and 2 more), 2 review threads unresolved | ${PULLS}/12`,
       "to compare every head with its evidence: git fetch origin main pull/17/head pull/18/head",
     ]);
   });
@@ -67,6 +68,12 @@ describe("aletha cockpit queue", () => {
       items: { number: number; missing: string[] }[];
     };
     expect([schema, on]).toEqual([1, SCENE_DAY]);
+    expect(items.find(({ number }) => number === 19)?.missing).toEqual([
+      "there is no evidence at this head",
+      expect.stringMatching(
+        /^the evidence was not compared with the head: [0-9a-f]{10} shares no history with refs\/remotes\/origin\/main$/,
+      ),
+    ]);
     expect(items.find(({ number }) => number === 12)?.missing).toEqual([
       "P1 is stale: it ran on another change than this head's",
       "P2 has no proof",
@@ -86,12 +93,30 @@ describe("aletha cockpit queue", () => {
     }
   });
 
+  it("names the groups no row of the default branch's gate config is in", () => {
+    const main = git(dir, ["rev-parse", "refs/remotes/origin/main"]);
+    try {
+      git(dir, ["checkout", "-q", "--detach", main]);
+      git(dir, ["rm", "-q", ".aletha/gate.json"]);
+      git(dir, ["commit", "-q", "-m", "no gate"]);
+      git(dir, ["update-ref", "refs/remotes/origin/main", "HEAD"]);
+      const line = queue().lines.find((candidate) => candidate.startsWith("#13"));
+      expect(line).toContain(
+        "missing: aletha/guardrails judged nothing: no row of .aletha/gate.json",
+      );
+      expect(queue().lines.join()).not.toContain("judge on evidence");
+    } finally {
+      git(dir, ["update-ref", "refs/remotes/origin/main", main]);
+      git(dir, ["checkout", "-q", "main"]);
+    }
+  });
+
   it("keeps a path with line breaks and terminal codes on its one line", () => {
     const text = snapshot.replace('"src/idea.txt"', '"infra/a\\n#1 [ready]\\u001b[2K"');
     writeFileSync(join(dir, SNAPSHOT), text);
     const line = queue().lines.find((candidate) => candidate.startsWith("#17"));
     expect(line).toContain("infra/a #1 [ready]\\u{1b}[2K");
-    expect(queue().lines).toHaveLength(8);
+    expect(queue().lines).toHaveLength(9);
   });
 
   it.each<[string, string, RegExp]>([

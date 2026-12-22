@@ -26,7 +26,11 @@ const policy = parsePolicy({
   autoMerge: { enabled: false, mode: "native", method: "squash" },
 });
 
+/** Stands for the hash of any text: whether the record was edited is a case of its own. */
+const HASH = "e".repeat(64);
+
 const io: HeadIo = {
+  sha256: () => HASH,
   strip: (text) => text,
   match: (pattern, text) => {
     const index = text.indexOf(pattern);
@@ -51,6 +55,25 @@ const artifacts = [
   { kind: "screenshot", path: ".aletha/.cache/drive/a/end.png" },
 ];
 
+/** The record that freezes `criteria`. */
+const frozen = (criteria: string, extra: object = {}) =>
+  JSON.stringify({
+    schema: 1,
+    issue: 70,
+    hash: HASH,
+    criteria,
+    frozenAt: "2026-12-10",
+    changes: [],
+    ...extra,
+  });
+
+const GREEN: OpenPull["checks"] = [
+  "gate",
+  "aletha/guardrails",
+  "aletha/evidence",
+  "aletha/feature-map",
+].map((name) => ({ name, conclusion: "success", counts: null }));
+
 interface Scene {
   readonly runs?: readonly ReturnType<typeof run>[];
   readonly criteria?: readonly string[];
@@ -58,8 +81,6 @@ interface Scene {
   readonly pull?: Partial<OpenPull>;
   readonly media?: MediaView;
   readonly decision?: EvidenceViewInput["decision"];
-  /** True: the folder has no `criteria.json`. */
-  readonly unfrozen?: boolean;
   /** False: the clone lacks the head. */
   readonly cloned?: boolean;
 }
@@ -69,13 +90,12 @@ function pagesOf(scene: Scene = {}) {
   const { runs = [run("P1", { artifacts }), run("P2")], criteria = ["one", "two"] } = scene;
   const texts: Record<string, string> = {
     "evidence.json": JSON.stringify({ schema: 1, issue: 70, runs }),
-    "criteria.json": JSON.stringify({
-      criteria: criteria.map((text, i) => `- [ ] **P${String(i + 1)}** ${text}`).join("\n"),
-    }),
+    "criteria.json": frozen(
+      criteria.map((text, i) => `- [ ] **P${String(i + 1)}** ${text}`).join("\n"),
+    ),
     ...Object.fromEntries(runs.map(({ id }) => [`${id}.txt`, `output of ${id}\n`])),
     ...scene.texts,
   };
-  if (scene.unfrozen === true) delete texts["criteria.json"];
   const entries = Object.keys(texts).map((name) => ({ name, isFile: true }));
   const folder: HeadFolder = { issue: 70, texts, entries };
   const pull: OpenPull = {
@@ -89,7 +109,7 @@ function pagesOf(scene: Scene = {}) {
     author: "bot",
     files: ["src/a.ts"],
     renamed: [],
-    checks: [{ name: "gate", conclusion: "success", counts: null }],
+    checks: GREEN,
     reviews: [],
     unresolvedThreads: 0,
     autoMerge: false,
@@ -115,6 +135,7 @@ function pagesOf(scene: Scene = {}) {
     url: "https://github.com/acme/widgets",
     defaultBranch: "main",
     fetchedAt: "2026-12-21T08:00:00Z",
+    required: [{ base: "main", known: true, checks: ["gate"] }],
     pulls: [pull],
   };
   const heads = new Map(head === null ? [] : [[7, head]]);
@@ -191,13 +212,6 @@ describe("a pull request with valid evidence", () => {
     expect(pagesOf().view).not.toContain("media-src");
   });
 
-  it("says when no criteria were frozen, so that a missing one is not taken for proven", () => {
-    const without = pagesOf({ texts: { "criteria.json": '{"criteria":""}' } });
-    expect(without.view).toContain("the frozen criteria cannot be read from criteria.json");
-    const none = pagesOf({ unfrozen: true });
-    expect(none.view).toContain("No criteria were frozen for this ticket");
-  });
-
   it("links the diff and holds none", () => {
     const { view } = pagesOf();
     expect(view).toContain('<a href="https://github.com/acme/widgets/pull/7/files">');
@@ -252,7 +266,11 @@ describe("what is red or missing", () => {
     ],
     [
       "a red check",
-      { pull: { checks: [{ name: "gate", conclusion: "failure", counts: null }] } },
+      {
+        pull: {
+          checks: [...GREEN.slice(1), { name: "gate", conclusion: "failure", counts: null }],
+        },
+      },
       "red: gate (failure)",
     ],
     [
@@ -286,6 +304,60 @@ describe("what is red or missing", () => {
     expect(queue).not.toContain("Can be judged on its evidence");
   });
 
+  it.each<[string, Record<string, string>, readonly string[], string]>([
+    ["a review that was not read", {}, ["review.json"], "the independent review cannot be read"],
+    ["criteria that were not read", {}, ["criteria.json"], "criteria.json cannot be read"],
+    [
+      "criteria that are not there",
+      { "criteria.json": "" },
+      [],
+      "no criteria were frozen for the ticket: criteria.json is missing",
+    ],
+    [
+      "an edited record",
+      { "criteria.json": frozen("- [ ] **P1** one", { hash: "f".repeat(64) }) },
+      [],
+      "the frozen criteria are not valid: hash: is not the sha256",
+    ],
+    [
+      "a criterion without its bold id",
+      { "criteria.json": frozen("- [ ] **P1** one\n- [ ] P3: three") },
+      [],
+      "the frozen criteria are not valid: line 3:",
+    ],
+    [
+      "a criterion with a note in its id",
+      { "criteria.json": frozen("- [ ] **P1** one\n- [ ] **P4 (S1)** four") },
+      [],
+      "the frozen criteria are not valid: line 3:",
+    ],
+    [
+      "a criterion behind a heading",
+      { "criteria.json": frozen("- [ ] **P1** one\n## More\n- [ ] **P9** nine") },
+      [],
+      "the frozen criteria are not valid: the criteria hold a heading",
+    ],
+    [
+      "a criterion inside a comment",
+      { "criteria.json": frozen("- [ ] **P1** one\n<!--\n- [ ] **P9** nine\n-->") },
+      [],
+      "P9 has no proof",
+    ],
+  ])("takes no unread or hidden text for absent: %s", (_name, changed, unread, problem) => {
+    const texts: Record<string, string> = {
+      "evidence.json": JSON.stringify({ schema: 1, issue: 70, runs: [run("P1")] }),
+      "P1.txt": "ok",
+      "criteria.json": frozen("- [ ] **P1** one"),
+      ...changed,
+    };
+    if (texts["criteria.json"] === "" || unread.includes("criteria.json")) {
+      delete texts["criteria.json"];
+    }
+    const entries = [...Object.keys(texts), ...unread].map((name) => ({ name, isFile: true }));
+    const { problems } = judgeHead({ paths: [], key: KEY }, { issue: 70, texts, entries }, io);
+    expect(problems.map(({ text }) => text.slice(0, problem.length))).toEqual([problem]);
+  });
+
   it("puts the broken proof before the ones that passed", () => {
     const { view } = pagesOf({ runs: [run("P1"), run("P2", { exitCode: 3 })] });
     expect(view.indexOf('id="P2"')).toBeLessThan(view.indexOf('id="P1"'));
@@ -303,7 +375,26 @@ describe("what is red or missing", () => {
     };
     const entries = Object.keys(texts).map((name) => ({ name, isFile: true }));
     const { problems } = judgeHead({ paths: [], key: KEY }, { issue: 70, texts, entries }, refused);
-    expect(problems.map(({ kind }) => kind)).toEqual(["failed"]);
+    expect(problems[0]?.kind).toBe("failed");
+  });
+});
+
+describe("the open samples on the queue page", () => {
+  it("come with the line that records them, with the options they were drawn with", () => {
+    const status = { drawn: 1, reviewed: 0, open: 1, findings: 0, findingShare: null };
+    const sample = { commit: HEAD, mergedAt: "2026-12-18T09:00:00Z", pr: 5 };
+    const page = renderReviewQueue({
+      repo: "acme/widgets",
+      url: "https://github.com/acme/widgets",
+      fetchedAt: "2026-12-21T08:00:00Z",
+      items: [],
+      samples: { on: "2026-12-21", options: " --github 'my file.json'", open: [sample], status },
+      links: { overview: null, queue: null, pull: () => null },
+    });
+    expect(page).toContain(
+      `aletha cockpit sample record ${HEAD} --on 2026-12-21 --github &#39;my file.json&#39; --outcome ok`,
+    );
+    expect(page).toContain('<a href="https://github.com/acme/widgets/pull/5">#5</a>');
   });
 });
 
@@ -329,7 +420,7 @@ describe("text of a pull request stays text", () => {
       pull: {
         title: HOSTILE,
         files: [`infra/${HOSTILE}`],
-        checks: [{ name: HOSTILE, conclusion: "success", counts: null }],
+        checks: [...GREEN, { name: HOSTILE, conclusion: "success", counts: null }],
       },
     });
 

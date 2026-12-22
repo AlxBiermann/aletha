@@ -3,6 +3,7 @@
 // written. The evidence bundles are real records of each branch: `keyOf` gives the change key the
 // product computes for the checked-out branch.
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { initScratchGit } from "../git/scratch.ts";
@@ -126,6 +127,7 @@ const BRANCHES: readonly Branch[] = [
 const CHECKS = [
   { name: "aletha/guardrails", conclusion: "success", counts: { passed: 4, total: 4 } },
   { name: "aletha/evidence", conclusion: "success", counts: { passed: 1, total: 1 } },
+  { name: "aletha/feature-map", conclusion: "success", counts: { passed: 1, total: 1 } },
   { name: "gate", conclusion: "success", counts: null },
 ];
 
@@ -205,7 +207,9 @@ function writeEvidence(dir: string, issue: number, branch: Branch, key: string):
   const runs = proofs.map((proof) => runOf(issue, proof, key));
   json("evidence.json", { schema: 1, issue, runs });
   const list = criteria.map((text, i) => `- [ ] **P${String(i + 1)}** ${text}`).join("\n");
-  json("criteria.json", { schema: 1, issue, criteria: list, changes: [] });
+  const hash = createHash("sha256").update(list).digest("hex");
+  const frozen = { frozenAt: "2026-12-10", changes: [] };
+  json("criteria.json", { schema: 1, issue, hash, criteria: list, ...frozen });
   if (verdict !== undefined) {
     const finding = {
       severity: "major",
@@ -235,7 +239,7 @@ function writeEvidence(dir: string, issue: number, branch: Branch, key: string):
  * Builds the clone in `dir`, writes the snapshot to its default place and leaves `main` checked
  * out. Pull request 11 can be judged on its evidence; 12 is stale, lacks a proof and is red; 13
  * holds a migration; 14 is a revert; 15 is a draft; 16 is hostile; 17 is a stranger's ticket whose
- * head the clone lacks; 18 merges by itself. Returns the head of each branch.
+ * head the clone lacks; 18 merges by itself; 19 shares no history with main. Returns the head of each branch.
  */
 export function buildScene({ dir, env, keyOf }: SceneOptions): Record<number, string> {
   const date = "2026-12-10T10:00:00Z";
@@ -257,6 +261,8 @@ export function buildScene({ dir, env, keyOf }: SceneOptions): Record<number, st
   write(dir, "README.md", "Widgets.\n");
   const policy = readFileSync(join(import.meta.dirname, "policy.json"), "utf8");
   write(dir, ".aletha/policy.json", policy);
+  const gate = readFileSync(join(import.meta.dirname, "gate.json"), "utf8");
+  write(dir, ".aletha/gate.json", gate);
   git("update-ref", "refs/remotes/origin/main", commit("Widgets"));
   const heads: Record<number, string> = {};
   const pulls: object[] = [];
@@ -276,6 +282,12 @@ export function buildScene({ dir, env, keyOf }: SceneOptions): Record<number, st
     const extra = { files: Object.keys(files), evidence, ...EXTRAS[branch.number] };
     pulls.push(pullOf(branch.number, branch.branch, head, extra));
   }
+  // A head that shares no history with main: nobody can say what it changes.
+  git("checkout", "-q", "--orphan", "pages");
+  const pages = commit("Pages");
+  heads[19] = pages;
+  const site = { title: "Publish the pages", files: ["index.html"], evidence: { state: "none" } };
+  pulls.push(pullOf(19, "pages", pages, { ...site, author: "human" }));
   git("checkout", "-q", "main");
   const away = "d".repeat(40);
   const proven = {
@@ -295,6 +307,7 @@ export function buildScene({ dir, env, keyOf }: SceneOptions): Record<number, st
     url: "https://github.com/acme/widgets",
     defaultBranch: "main",
     fetchedAt: `${SCENE_DAY}T08:00:00Z`,
+    required: [{ base: "main", known: true, checks: ["gate"] }],
     pulls: numbered.sort((a, b) => a.number - b.number),
   };
   write(dir, ".aletha/.cache/cockpit/open.json", `${JSON.stringify(open, null, 2)}\n`);

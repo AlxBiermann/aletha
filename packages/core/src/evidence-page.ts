@@ -8,6 +8,7 @@ import {
   videoChaptersPath,
 } from "./evidence-artifacts.ts";
 import type { ArtifactFileState, ArtifactKind, EvidenceArtifact } from "./evidence-artifacts.ts";
+import { printable } from "./policy.ts";
 import { VideoChaptersError } from "./video-chapters.ts";
 import type { VideoChapter } from "./video-chapters.ts";
 
@@ -312,6 +313,9 @@ export interface ShownMedia {
   readonly chapters: readonly VideoChapter[];
 }
 
+/** `text` as `escapeHtml` gives it, with control and direction characters shown as `\\u{…}`. */
+const shownHtml = (text: string) => escapeHtml(printable(text));
+
 /** The embedded contents of `media` as a URL. */
 export function dataUri(media: Pick<PageMedia, "kind" | "base64">): string {
   return `data:${MIME[media.kind]};base64,${media.base64}`;
@@ -320,7 +324,7 @@ export function dataUri(media: Pick<PageMedia, "kind" | "base64">): string {
 function chapterList(chapters: readonly VideoChapter[]): string {
   if (chapters.length === 0) return `<p class="note">No chapters.</p>`;
   const items = chapters.map(
-    (c) => `<li><code>${chapterTime(c.atMs)}</code> ${escapeHtml(c.title)}</li>`,
+    (c) => `<li><code>${chapterTime(c.atMs)}</code> ${shownHtml(c.title)}</li>`,
   );
   return [
     `<p class="note">Chapters (times approximate: measured by Aletha, not the video clock; the titles are also shown in the video). Drag the timeline to a time; the page has no script to jump there.</p>`,
@@ -334,8 +338,8 @@ function chapterList(chapters: readonly VideoChapter[]): string {
  */
 export function mediaHtml(id: string, media: ShownMedia): string {
   const src = escapeHtml(media.src);
-  const name = escapeHtml(fileName(media.path));
-  const caption = `<figcaption><code>${escapeHtml(media.path)}</code></figcaption>`;
+  const name = shownHtml(fileName(media.path));
+  const caption = `<figcaption><code>${shownHtml(media.path)}</code></figcaption>`;
   switch (media.kind) {
     case "video":
       return `<figure><video aria-label="Video ${name} of ${escapeHtml(id)}" controls preload="metadata" src="${src}"></video>\n${caption}\n${chapterList(media.chapters)}</figure>`;

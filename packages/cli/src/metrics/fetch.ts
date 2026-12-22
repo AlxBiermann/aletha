@@ -6,8 +6,6 @@ import {
   daysBack,
   graphqlUrl,
   parseAttempt,
-  parseBranchProtection,
-  parseBranchRules,
   parseDefaultBranch,
   parsePullsPage,
   parseRunsPage,
@@ -20,7 +18,6 @@ import type {
   GithubSnapshot,
   ListedRun,
   PullsPage,
-  RequiredCheck,
   RequiredChecks,
   SnapshotPull,
   SnapshotRun,
@@ -32,9 +29,11 @@ import {
   GithubFailure,
   RateLimited,
   TransientFailure,
+  branchRequiredChecks,
   callBudget,
   pause,
   planSnapshotFetch,
+  readable,
   writeSnapshotFile,
 } from "../github/index.ts";
 import type { FetchFn, GithubCaller, Reply, SnapshotFetchPlan } from "../github/index.ts";
@@ -196,29 +195,6 @@ async function fetchRuns(api: GithubApi, plan: Plan, progress: Progress): Promis
   }
 }
 
-/** What `read` returns; null when GitHub answered 403 or 404: it does not let the token see that. */
-async function readable<T>(read: () => Promise<T>): Promise<T | null> {
-  try {
-    return await read();
-  } catch (error) {
-    if (error instanceof GithubFailure && (error.status === 403 || error.status === 404)) {
-      return null;
-    }
-    throw error;
-  }
-}
-
-/** The checks the rulesets that apply to the branch at `path` require, all pages. */
-async function rulesetChecks(api: GithubApi, path: string): Promise<RequiredCheck[]> {
-  const checks: RequiredCheck[] = [];
-  for (let next: URL | null = api.url(path, { per_page: "100" }); next !== null;) {
-    const page: Reply<RequiredCheck[]> = await api.get(next, parseBranchRules);
-    checks.push(...page.value);
-    next = page.next;
-  }
-  return checks;
-}
-
 /**
  * The status checks the default branch requires: one call for its name, then its rulesets and its
  * classic protection. A 403 or 404 leaves that source unread instead of failing the fetch.
@@ -229,19 +205,7 @@ async function fetchRequiredChecks(api: GithubApi, plan: Plan): Promise<Required
     async () => (await api.get(api.url(repo), parseDefaultBranch)).value,
   );
   if (branch === null) return { branch, checks: [], unread: ["ruleset", "branch protection"] };
-  const name = encodeURIComponent(branch);
-  const rules = await readable(() => rulesetChecks(api, `${repo}/rules/branches/${name}`));
-  const classic = await readable(
-    async () => (await api.get(api.url(`${repo}/branches/${name}`), parseBranchProtection)).value,
-  );
-  return {
-    branch,
-    checks: [...(rules ?? []), ...(classic ?? [])],
-    unread: [
-      ...(rules === null ? (["ruleset"] as const) : []),
-      ...(classic === null ? (["branch protection"] as const) : []),
-    ],
-  };
+  return branchRequiredChecks(api, repo, branch);
 }
 
 /**

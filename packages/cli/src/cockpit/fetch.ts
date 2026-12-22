@@ -1,4 +1,3 @@
-import { join } from "node:path";
 import {
   OPEN_PULLS_QUERY,
   OPEN_SNAPSHOT_PATH,
@@ -16,12 +15,19 @@ import {
   parseTicketAuthor,
   serializeOpenSnapshot,
 } from "@aletha/core";
-import type { ListedOpenPull, OpenPull, OpenPullsPage, OpenSnapshot } from "@aletha/core";
+import type {
+  ListedOpenPull,
+  OpenPull,
+  OpenPullsPage,
+  OpenRequired,
+  OpenSnapshot,
+} from "@aletha/core";
 import {
   CallBudgetSpent,
   GithubApi,
   GithubFailure,
   RateLimited,
+  branchRequiredChecks,
   callBudget,
   pause,
   planSnapshotFetch,
@@ -29,7 +35,8 @@ import {
 } from "../github/index.ts";
 import type { FetchFn, GithubCaller, SnapshotFetchPlan } from "../github/index.ts";
 import { LocalError, workTreeTop } from "../local/index.ts";
-import { DEFAULT_POLICY_PATH, readPolicyFile } from "../policy/index.ts";
+import { MetricsFailure } from "../metrics/index.ts";
+import { CockpitFailure, defaultPolicy } from "./repository.ts";
 
 const CALLER: GithubCaller = {
   command: "cockpit fetch",
@@ -57,33 +64,23 @@ export interface OpenFetchContext {
   readonly error: (line: string) => void;
 }
 
-/** One fetch: its client, the repository, its GraphQL address and the ticket branches' prefix. */
+/** One fetch: its client, the repository, its GraphQL address and the clone it runs in. */
 interface Session {
   readonly api: GithubApi;
   readonly plan: SnapshotFetchPlan;
   readonly graphql: URL;
+  /** The top folder of the clone, whose default branch says what a ticket branch is. */
+  readonly root: string;
+}
+
+/** What the first page says of the repository: its page and the prefix of its ticket branches. */
+interface Repository {
+  readonly url: string;
   readonly branchPrefix: string;
 }
 
 function refuse(...lines: string[]): never {
   throw new GithubFailure(lines.map((line) => `${CALLER.command}: ${line}`));
-}
-
-/** `branchPrefix` of the policy in the work tree around `cwd`: what a ticket branch starts with. */
-function branchPrefixAt(cwd: string): string {
-  let root: string;
-  try {
-    root = workTreeTop(cwd);
-  } catch (error) {
-    if (!(error instanceof LocalError)) throw error;
-    return refuse(error.message);
-  }
-  const result = readPolicyFile(join(root, DEFAULT_POLICY_PATH));
-  if ("policy" in result) return result.policy.branchPrefix;
-  return refuse(
-    `the ticket of a pull request comes from branchPrefix of ${DEFAULT_POLICY_PATH}, which cannot be used:`,
-    ...result.problems.map((problem) => `  ${problem}`),
-  );
 }
 
 /** What `read` returns; null when GitHub answered 404. */
@@ -145,14 +142,18 @@ async function evidenceAt({ api, plan }: Session, issue: number, head: string) {
 }
 
 /** The pull request as the snapshot holds it, with its further pages, ticket and evidence. */
-async function openPull(session: Session, url: string, listed: ListedOpenPull): Promise<OpenPull> {
+async function openPull(
+  session: Session,
+  { url, branchPrefix }: Repository,
+  listed: ListedOpenPull,
+): Promise<OpenPull> {
   const { pull } = listed;
   const { files, reviews, unresolvedThreads, evidencePage, checks } = await wholeLists(
     session,
     url,
     listed,
   );
-  const number = issueFromBranch(pull.headBranch, session.branchPrefix);
+  const number = issueFromBranch(pull.headBranch, branchPrefix);
   return {
     ...pull,
     files: files.map(({ path }) => path),
@@ -166,9 +167,25 @@ async function openPull(session: Session, url: string, listed: ListedOpenPull): 
   };
 }
 
+/**
+ * The checks each base branch of `pulls` requires. A workflow a ruleset requires is left out: its
+ * rule names a file, and no check run says which file it came from.
+ */
+async function requiredOf({ api, plan }: Session, pulls: readonly OpenPull[]) {
+  const required: OpenRequired[] = [];
+  for (const base of [...new Set(pulls.map((pull) => pull.base))].sort()) {
+    const found = await branchRequiredChecks(api, `/repos/${plan.owner}/${plan.name}`, base);
+    const names = found.checks.map(({ context }) => context);
+    const checks = [...new Set(names.filter((name) => !name.startsWith(".github/workflows/")))];
+    required.push({ base, known: found.unread.length === 0, checks: checks.sort() });
+  }
+  return required;
+}
+
 /** Every open pull request, page by page; one a shifting page lists twice counts once. */
 async function fetchOpen(session: Session): Promise<OpenSnapshot> {
-  const { api, plan, graphql } = session;
+  const { api, plan, graphql, root } = session;
+  let branchPrefix: string | null = null;
   const pulls = new Map<number, OpenPull>();
   let cursor: string | null = null;
   for (;;) {
@@ -178,8 +195,11 @@ async function fetchOpen(session: Session): Promise<OpenSnapshot> {
       { query: OPEN_PULLS_QUERY, variables },
       parseOpenPullsPage,
     );
+    // The default branch's policy, as the queue reads it: never that of a checked-out pull request.
+    branchPrefix ??= defaultPolicy(CALLER.command, page.defaultBranch, root).branchPrefix;
+    const repository = { url: page.url, branchPrefix };
     for (const listed of page.pulls) {
-      pulls.set(listed.pull.number, await openPull(session, page.url, listed));
+      pulls.set(listed.pull.number, await openPull(session, repository, listed));
     }
     cursor = page.next;
     if (cursor !== null) continue;
@@ -189,6 +209,7 @@ async function fetchOpen(session: Session): Promise<OpenSnapshot> {
       url: page.url,
       defaultBranch: page.defaultBranch,
       fetchedAt: plan.fetchedAt,
+      required: await requiredOf(session, [...pulls.values()]),
       pulls: [...pulls.values()],
     };
   }
@@ -245,6 +266,17 @@ function defaultContext(): OpenFetchContext {
   };
 }
 
+/** The lines of a refusal of the client, the clone or its policy; anything else is thrown on. */
+function linesOf(error: unknown): readonly string[] {
+  if (error instanceof LocalError) return [`${CALLER.command}: ${error.message}`];
+  const known =
+    error instanceof GithubFailure ||
+    error instanceof CockpitFailure ||
+    error instanceof MetricsFailure;
+  if (!known) throw error;
+  return error.lines;
+}
+
 /** `fetched 3 open pull requests (2 with evidence) of <repo>: <file>`. */
 function fetchedLine({ pulls, repo }: OpenSnapshot, shown: string): string {
   const proven = pulls.filter(({ evidence }) => evidence.state !== "none").length;
@@ -267,7 +299,7 @@ export async function runOpenFetch(
     const since = context.now().toISOString().slice(0, 10);
     const plan = planSnapshotFetch(CALLER, OPEN_SNAPSHOT_PATH, { ...options, since }, context);
     token = plan.token;
-    const branchPrefix = branchPrefixAt(context.cwd);
+    const root = workTreeTop(context.cwd);
     const api = new GithubApi({
       ...CALLER,
       base: plan.base,
@@ -278,14 +310,13 @@ export async function runOpenFetch(
       ...(maxCalls === null ? {} : { maxCalls }),
     });
     const graphql = new URL(graphqlUrl(plan.base));
-    const { text, open } = await snapshotText({ api, plan, graphql, branchPrefix });
+    const { text, open } = await snapshotText({ api, plan, graphql, root });
     writeSnapshotFile(CALLER, plan.out, text);
     context.log(fetchedLine(open, plan.out.shown));
     context.log(`${String(api.calls)} API calls`);
     return 0;
   } catch (error) {
-    if (!(error instanceof GithubFailure)) throw error;
-    for (const line of error.lines) {
+    for (const line of linesOf(error)) {
       context.error(token === "" ? line : line.replaceAll(token, "***"));
     }
     return 1;

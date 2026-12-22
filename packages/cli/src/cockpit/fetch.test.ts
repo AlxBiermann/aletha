@@ -1,19 +1,10 @@
-import {
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { EXPECTED_OPEN, answerOf } from "../../../../fixtures/cockpit/api.ts";
 import type { Answer } from "../../../../fixtures/cockpit/api.ts";
 import type { FetchFn } from "../github/index.ts";
-import { initScratchGit } from "../testing/index.ts";
+import { metricsHistory } from "../testing/index.ts";
 import { runOpenFetch } from "./fetch.ts";
 import type { OpenFetchOptions } from "./fetch.ts";
 
@@ -21,19 +12,16 @@ const FIXTURES = resolve(import.meta.dirname, "../../../../fixtures/cockpit");
 const TOKEN = "test-token-7f3a";
 const SNAPSHOT = ".aletha/.cache/cockpit/open.json";
 const FETCHED_AT = "2026-12-21T08:00:00Z";
-const temps: string[] = [];
-
-afterEach(() => {
-  for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true });
-});
+const { cleanup, commit, git, tempRepo } = metricsHistory();
+afterEach(cleanup);
 
 /** A repository with the fixture's policy, whose origin is acme/widgets. */
 function repository(): string {
-  const dir = mkdtempSync(join(tmpdir(), "aletha-cockpit-"));
-  temps.push(dir);
-  initScratchGit({ cwd: dir, env: process.env, quiet: true });
+  const dir = tempRepo();
   mkdirSync(join(dir, ".aletha"));
   copyFileSync(join(FIXTURES, "policy.json"), join(dir, ".aletha/policy.json"));
+  commit(dir, "policy", "2026-12-01T10:00:00Z");
+  git(dir, ["update-ref", "refs/remotes/origin/main", "HEAD"]);
   return dir;
 }
 
@@ -176,12 +164,44 @@ describe("aletha cockpit fetch", () => {
     expect(existsSync(join(dir, SNAPSHOT))).toBe(false);
   });
 
-  it("refuses a repository without a usable policy before it sends anything", async () => {
+  it("takes the ticket prefix of the default branch, not of a checked-out pull request", async () => {
+    const dir = repository();
+    const path = join(dir, ".aletha/policy.json");
+    writeFileSync(path, readFileSync(path, "utf8").replace("agent/", "other/"));
+    await fetched(dir);
+    expect(JSON.parse(snapshotOf(dir))).toEqual({ ...EXPECTED_OPEN, fetchedAt: FETCHED_AT });
+  });
+
+  it("says when GitHub hides what a base requires", async () => {
+    const dir = repository();
+    await fetched(dir, (method, path, body) =>
+      path.includes("/rules/branches/")
+        ? { status: 403, json: { message: "no" } }
+        : answerOf(method, path, body),
+    );
+    const { required } = JSON.parse(snapshotOf(dir)) as { required: unknown };
+    expect(required).toEqual([{ base: "main", known: false, checks: ["ci/legacy", "gate"] }]);
+  });
+
+  it("refuses a list that says it goes on without saying where", async () => {
+    const dir = repository();
+    const { code, errors } = await fetched(dir, (method, path, body) => {
+      const { status, json } = answerOf(method, path, body);
+      const text = JSON.stringify(json).replace('"endCursor":"ZmlsZXMtMg"', '"endCursor":null');
+      return { status, json: JSON.parse(text) as unknown };
+    });
+    expect(code).toBe(1);
+    expect(errors.join()).toContain("files.pageInfo.endCursor: must name the next page");
+  });
+
+  it("refuses a default branch without a usable policy and writes nothing", async () => {
     const dir = repository();
     writeFileSync(join(dir, ".aletha/policy.json"), "{}");
-    const { code, errors, requests } = await fetched(dir);
+    commit(dir, "broken", "2026-12-02T10:00:00Z");
+    git(dir, ["update-ref", "refs/remotes/origin/main", "HEAD"]);
+    const { code, errors } = await fetched(dir);
     expect(code).toBe(1);
-    expect(requests).toEqual([]);
-    expect(errors[0]).toMatch(/branchPrefix of \.aletha\/policy\.json, which cannot be used/);
+    expect(errors[0]).toBe("cockpit fetch: .aletha/policy.json on origin/main is invalid:");
+    expect(existsSync(join(dir, SNAPSHOT))).toBe(false);
   });
 });

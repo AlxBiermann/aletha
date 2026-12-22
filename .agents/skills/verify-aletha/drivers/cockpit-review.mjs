@@ -13,6 +13,7 @@ import { DriveFailure, ENV, aletha, expectExact, git, makeTempDir } from "../scr
 
 export const fixtures = [
   "cockpit/browser.mjs",
+  "cockpit/gate.json",
   "cockpit/media",
   "cockpit/policy.json",
   "cockpit/scene.ts",
@@ -39,7 +40,7 @@ export default async function drive() {
   // The reviewer has the head of #11 checked out, with the media its proof wrote.
   git(["checkout", "-q", "--detach", heads[11]], dir);
   copyMedia(dir);
-  const pages = ["queue", ...[14, 11, 13, 16, 17, 12].map((number) => `pull-${number}`)];
+  const pages = ["queue", ...[14, 11, 13, 16, 17, 19, 12].map((number) => `pull-${number}`)];
   expectExact({
     label: "the queue and one evidence view per waiting pull request are written",
     args: ["cockpit", "review", "--on", SCENE_DAY, "--out", "pages"],
@@ -51,7 +52,7 @@ export default async function drive() {
   await see(dir, "queue", "the queue: its order, and the way to a view", async (page) => {
     const items = await page.locator("ol h3").allInnerTexts();
     const numbers = items.map((text) => /^#(\d+)/.exec(text)?.[1]);
-    expect(numbers.join() === "14,11,13,16,17,12", `the queue shows ${numbers}`);
+    expect(numbers.join() === "14,11,13,16,17,19,12", `the queue shows ${numbers}`);
     await page.getByRole("link", { name: "#11 Greet visitors by name" }).click();
     await page.getByRole("heading", { level: 1, name: "#11 Greet visitors by name" }).waitFor();
   });

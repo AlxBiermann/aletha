@@ -18,6 +18,8 @@ export interface OpenSample {
 export type SampleView =
   | {
       readonly on: string;
+      /** The options the sample was drawn with, as `record` needs them; empty for the defaults. */
+      readonly options: string;
       readonly open: readonly OpenSample[];
       readonly status: SampleStatus;
     }
@@ -70,19 +72,20 @@ export function judgementText(item: QueueItem): Html {
     : html`<span class="state hold">Needs more than the evidence</span>`;
 }
 
+/** ` 2 review threads unresolved.`, or nothing. */
+export function threadsText({ unresolvedThreads: open }: QueueItem): string {
+  return open === 0 ? "" : ` ${plural(open, "review thread")} unresolved.`;
+}
+
 function itemHtml(item: QueueItem, links: CockpitLinks): Html {
   const number = `#${String(item.number)}`;
   const age = item.ageDays === 0 ? "opened today" : `open for ${plural(item.ageDays, "day")}`;
   const by = { human: "by a person", bot: "by an app", unknown: "by an unknown account" };
-  const threads =
-    item.unresolvedThreads === 0
-      ? ""
-      : ` ${plural(item.unresolvedThreads, "review thread")} unresolved.`;
   return html`<li class="item">
     <h3>${link(links.pull(item.number), html`${number} ${item.title}`)}</h3>
     <p class="quiet">${age}, ${by[item.author]}. ${link(item.url, `${number} on GitHub`)}</p>
     ${item.blocks === null ? null : html`<p>${item.blocks}</p>`} ${evidenceLamps(item.evidence)}
-    <p>${judgementText(item)}: ${evidenceText(item.evidence)}.${threads}</p>
+    <p>${judgementText(item)}: ${evidenceText(item.evidence)}.${threadsText(item)}</p>
     <p>Waits for a person because of:</p>
     ${points(item.reasons.map(({ text }) => text))}
     ${
@@ -128,7 +131,11 @@ function tierHtml({ id, title, holds }: Tier, { items, links }: QueuePageInput):
   ];
 }
 
-function sampleHtml({ commit, mergedAt, pr }: OpenSample, on: string, url: string): Html {
+function sampleHtml(
+  { commit, mergedAt, pr }: OpenSample,
+  { on, options }: { readonly on: string; readonly options: string },
+  url: string,
+): Html {
   const short = commit.slice(0, 10);
   const page =
     pr === null
@@ -137,7 +144,7 @@ function sampleHtml({ commit, mergedAt, pr }: OpenSample, on: string, url: strin
   return html`<li class="item">
     <h3>${page}, merged on ${mergedAt.slice(0, 10)}</h3>
     <p>Look at it again, then record what you found:</p>
-    <pre><code>aletha cockpit sample record ${commit} --on ${on} --outcome ok</code></pre>
+    <pre><code>aletha cockpit sample record ${commit} --on ${on}${options} --outcome ok</code></pre>
   </li>`;
 }
 
@@ -151,7 +158,7 @@ function samplesHtml({ samples, url }: QueuePageInput): Html {
         view.open.length === 0
           ? html`<p>No merged change waits for a second look.</p>`
           : html`<ul class="stack wide">
-              ${view.open.map((sample) => sampleHtml(sample, view.on, url))}
+              ${view.open.map((sample) => sampleHtml(sample, view, url))}
             </ul>`
       }`;
   };

@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { drawSample } from "@aletha/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { metricsHistory } from "../testing/index.ts";
-import { runRecord, runSample } from "./sample.ts";
+import { runRecord, runSample, sampleView } from "./sample.ts";
 import type { RecordOptions, SampleOptions } from "./sample.ts";
 
 const { cleanup, commit, tempRepo } = metricsHistory();
@@ -141,6 +141,14 @@ describe("aletha cockpit sample", () => {
     expect(sample(dir, { status: true }).lines).toEqual([
       "samples: 3 drawn, 1 reviewed, 2 open; 1 of 1 with a finding (1.0000)",
     ]);
+  });
+
+  it("gives the queue page the options its record line needs", () => {
+    const { dir } = history();
+    const github = "my snapshot.json";
+    copyFileSync(join(dir, ".aletha/.cache/metrics/github.json"), join(dir, github));
+    expect(sampleView(DAY, github, dir)).toMatchObject({ options: " --github 'my snapshot.json'" });
+    expect(sampleView(DAY, undefined, dir)).toMatchObject({ options: "" });
   });
 
   it("refuses an unknown commit, one out of the draw and a finding without a note", () => {

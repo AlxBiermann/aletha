@@ -254,10 +254,12 @@ export function sampleView(on: string, github: string | undefined, cwd: string):
     return { why: `No sample was drawn: nobody fetched the merged changes yet. Run ${fetch}.` };
   }
   const defaults = { size: DEFAULT_SAMPLE_SIZE, window: DEFAULT_SAMPLE_WINDOW, ref: "main" };
+  const drawn = { ...defaults, ...(github === undefined ? {} : { github }) };
   try {
-    const day = daySample({ ...defaults, ...(github === undefined ? {} : { github }) }, on, cwd);
+    const day = daySample(drawn, on, cwd);
     const open = openSamples(day.records, day.sample);
-    return { on, open, status: sampleStatus(day.records, day.sample) };
+    const options = repeated(drawn);
+    return { on, options, open, status: sampleStatus(day.records, day.sample) };
   } catch (error) {
     if (!(error instanceof MetricsFailure || error instanceof CockpitFailure)) throw error;
     return { why: `No sample was drawn. ${error.lines.join(". ")}` };

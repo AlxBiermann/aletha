@@ -131,6 +131,17 @@ function graphql(body: string): Answer {
   return ok(pulls([PULL_5, PULL_8], null));
 }
 
+/** What main requires: a check by a ruleset, a workflow by its file, and a check by protection. */
+const RULES = [
+  { type: "deletion" },
+  {
+    type: "required_status_checks",
+    parameters: { required_status_checks: [{ context: "gate", integration_id: 15368 }] },
+  },
+  { type: "workflows", parameters: { workflows: [{ path: ".github/workflows/audit.yml" }] } },
+];
+const BRANCH = { protection: { required_status_checks: { contexts: ["ci/legacy", "gate"] } } };
+
 const issue = (association: string, type: string) =>
   ok({
     title: "PLANTED-ISSUE",
@@ -147,6 +158,8 @@ const ISSUES: Readonly<Record<number, Answer>> = {
 /** The answer to one request; `path` is the path with its query. */
 export function answerOf(method: string, path: string, body: string): Answer {
   if (method === "POST" && path === "/graphql") return graphql(body);
+  if (path === "/repos/acme/widgets/rules/branches/main?per_page=100") return ok(RULES);
+  if (path === "/repos/acme/widgets/branches/main") return ok(BRANCH);
   const ticket = /^\/repos\/acme\/widgets\/issues\/(\d+)$/.exec(path)?.[1];
   if (ticket !== undefined) return ISSUES[Number(ticket)] ?? MISSING;
   const [, folder, file] =
@@ -168,6 +181,7 @@ export const EXPECTED_OPEN = {
   repo: "acme/widgets",
   url: URL,
   defaultBranch: "main",
+  required: [{ base: "main", known: true, checks: ["ci/legacy", "gate"] }],
   pulls: [
     {
       number: 3,

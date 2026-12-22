@@ -3,6 +3,6 @@
   "video": "greeting.webm",
   "chapters": [
     { "title": "The empty form", "atMs": 0 },
-    { "title": "The greeting <b>names</b> the visitor", "atMs": 500 }
+    { "title": "The greeting <b>names</b> the \u202Evisitor", "atMs": 500 }
   ]
 }

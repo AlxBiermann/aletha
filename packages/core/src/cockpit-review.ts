@@ -2,7 +2,7 @@ import type { HeadCriterion, HeadJudgement, HeadProof } from "./cockpit-head.ts"
 import { isGrave } from "./cockpit-head.ts";
 import { cockpitPage, html, lamps, link, points, table, trusted } from "./cockpit-html.ts";
 import type { CockpitLinks, Html, Lamp, PageNeeds } from "./cockpit-html.ts";
-import { evidenceText, judgementText, plural } from "./cockpit-queue-page.ts";
+import { evidenceText, judgementText, plural, threadsText } from "./cockpit-queue-page.ts";
 import type { OpenPull, OpenSnapshot } from "./cockpit-snapshot.ts";
 import { mediaHtml } from "./evidence-page.ts";
 import type { ShownMedia } from "./evidence-page.ts";
@@ -290,7 +290,7 @@ export function renderEvidenceView(input: EvidenceViewInput): string {
     ...("needs" in media ? { media: media.needs } : {}),
     forms: offered?.forms ?? false,
     verdict: html`${pairs.length === 0 ? null : lamps([pairs.map(lampOf)])}
-      <p>${judgementText(item)}: ${evidenceText(item.evidence)}.</p>
+      <p>${judgementText(item)}: ${evidenceText(item.evidence)}.${threadsText(item)}</p>
       <p class="quiet">
         Head <code>${pull.headSha.slice(0, 10)}</code> into ${pull.base}, as GitHub had it at
         ${open.fetchedAt}. ${link(item.url, "Open it on GitHub")}

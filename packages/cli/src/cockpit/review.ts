@@ -62,7 +62,8 @@ export function mediaOf(
   roots: ReadonlyMap<string, string>,
 ): MediaView {
   const root = roots.get(pull.headSha);
-  const runs = heads.get(pull.number)?.proofs.map(({ run }) => run) ?? [];
+  const head = heads.get(pull.number);
+  const runs = typeof head === "object" ? head.proofs.map(({ run }) => run) : [];
   if (root === undefined) {
     const page = pull.evidencePage === null ? "" : ", or open the evidence page of CI below";
     return { why: `no checkout of this head was named (--media <checkout>)${page}` };
@@ -91,7 +92,8 @@ export function evidenceView(
   const pull = open.pulls.find(({ number }) => number === item.number);
   if (pull === undefined)
     throw new Error(`cockpit: #${String(item.number)} is not in the snapshot`);
-  const head = heads.get(pull.number) ?? null;
+  const said = heads.get(pull.number);
+  const head = typeof said === "object" ? said : null;
   const media = mediaOf(pull, state, roots);
   return renderEvidenceView({ open, pull, item, head, policy, media, links });
 }

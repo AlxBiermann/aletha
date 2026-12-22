@@ -1,8 +1,9 @@
 import type { HeadJudgement } from "./cockpit-head.ts";
-import type { OpenCheck, OpenPull, OpenSnapshot } from "./cockpit-snapshot.ts";
+import { checkGaps, few, redChecks, redForAuthor } from "./cockpit-checks.ts";
+import type { OpenPull, OpenSnapshot } from "./cockpit-snapshot.ts";
 import { pullUrl } from "./cockpit-snapshot.ts";
 import { DEFAULT_BASE } from "./gate-config.ts";
-import { GATE_GROUPS, gateGroupName } from "./gate-group.ts";
+import type { GateGroup } from "./gate-group.ts";
 import { OUTSIDE_AGENT_PATHS, humanMergeFiles, protectedFiles } from "./policy-paths.ts";
 import type { ProtectedFile } from "./policy-paths.ts";
 import { overrideLevel } from "./policy.ts";
@@ -55,7 +56,7 @@ export interface QueueItem {
   readonly author: OpenPull["author"];
   /** Whole days since it was opened, on the day of the queue. */
   readonly ageDays: number;
-  /** `author`: a change is requested at this head, a check is red or the evidence is broken. */
+  /** `author`: a change is requested here, an expected check is red or the evidence is broken. */
   readonly waitsFor: "reviewer" | "author";
   /** Why it holds up the main line; null when it does not. */
   readonly blocks: string | null;
@@ -72,8 +73,10 @@ export interface ReviewQueueInput {
   readonly policy: Policy;
   /** The day, `YYYY-MM-DD` in UTC: ages, and which confirmation and override of the level count. */
   readonly on: string;
-  /** What the clone says about the heads it holds, by pull request number. */
-  readonly heads?: ReadonlyMap<number, HeadJudgement>;
+  /** What the clone says about the heads it holds, by pull request number; a text: why it cannot. */
+  readonly heads?: ReadonlyMap<number, HeadJudgement | string>;
+  /** The groups no row of the default branch's `.aletha/gate.json` is in. */
+  readonly emptyGroups?: readonly GateGroup[];
 }
 
 /** Whether a pull request can be judged on its evidence alone: the one rule for all of the cockpit. */
@@ -90,12 +93,6 @@ export function neverAutomaticFiles(
   policy: Pick<Policy, "protectedPaths">,
 ): ProtectedFile[] {
   return protectedFiles(files, policy.protectedPaths);
-}
-
-/** `a`, `a, b` or `a, b and 3 more`. */
-function few(names: readonly string[]): string {
-  const more = names.length - 2;
-  return more > 1 ? `${names.slice(0, 2).join(", ")} and ${String(more)} more` : names.join(", ");
 }
 
 /** The highest level confirmed or put in force by an override on the day `on`; null: none. */
@@ -223,65 +220,40 @@ export function fetchHeadsCommand(numbers: readonly number[], policy: Pick<Polic
   return ["git fetch", remote, ...(branch === undefined ? [] : [branch]), ...heads].join(" ");
 }
 
+/**
+ * Why nobody compared the evidence with the head: what the clone said, or that it lacks the head.
+ * What the clone said counts even without evidence; a missing head then changes nothing.
+ */
+function uncompared(
+  number: number,
+  state: EvidenceState,
+  { heads, policy }: ReviewQueueInput,
+): string[] {
+  const said = heads?.get(number);
+  if (typeof said === "string") return [`the evidence was not compared with the head: ${said}`];
+  if (state === "none") return [];
+  const fetch = fetchHeadsCommand([number], policy);
+  return [`this clone lacks the head, so its evidence was not compared: ${fetch}`];
+}
+
 function evidenceGaps(
   pull: OpenPull,
   { state }: QueueEvidence,
   head: HeadJudgement | undefined,
-  policy: Policy,
+  input: ReviewQueueInput,
 ): string[] {
   if (pull.evidence.state === "invalid") {
     return [`the evidence is invalid: ${pull.evidence.problem}`];
   }
   const gap = EVIDENCE_GAPS[state];
+  const gaps = gap === undefined ? [] : [gap];
   if (head !== undefined) {
     const problems = head.problems.map(({ text }) => text);
-    if (state === "none") return [...(gap === undefined ? [] : [gap]), ...problems];
+    if (state === "none") return [...gaps, ...problems];
     const unread = state === "invalid" && problems.length === 0;
     return unread ? ["this clone does not hold the evidence GitHub shows at this head"] : problems;
   }
-  const fetch = `this clone lacks the head, so its evidence was not compared: ${fetchHeadsCommand([pull.number], policy)}`;
-  return [...(gap === undefined ? [] : [gap]), ...(state === "none" ? [] : [fetch])];
-}
-
-const GROUP_CHECKS: readonly string[] = GATE_GROUPS.map(gateGroupName);
-
-/** Conclusions that neither passed nor failed: they say nothing about the change. */
-const SILENT: readonly OpenCheck["conclusion"][] = ["neutral", "skipped"];
-
-const isRed = ({ conclusion }: OpenCheck) =>
-  conclusion !== null && conclusion !== "success" && !SILENT.includes(conclusion);
-
-/** `name (1 of 4 failed)` or `name (timed out)`. */
-function redText({ name, conclusion, counts }: OpenCheck): string {
-  const why =
-    counts === null || counts.passed === counts.total
-      ? String(conclusion).replaceAll("_", " ")
-      : `${String(counts.total - counts.passed)} of ${String(counts.total)} failed`;
-  return `${name} (${why})`;
-}
-
-/**
- * Why the checks at the head do not carry a judgement. A skipped job of a repository's own is
- * left out, since workflows skip by design; a neutral one, and an `aletha/*` group that did not
- * run, judged nothing.
- */
-function checkGaps(checks: readonly OpenCheck[]): string[] {
-  const names = (wanted: (check: OpenCheck) => boolean) => [
-    ...new Set(checks.filter(wanted).map(({ name }) => name)),
-  ];
-  const pending = names(({ conclusion }) => conclusion === null);
-  const silent = names(
-    ({ name, conclusion }) =>
-      conclusion === "neutral" || (conclusion === "skipped" && GROUP_CHECKS.includes(name)),
-  );
-  const red = checks.filter(isRed).map(redText);
-  const green = checks.some(({ conclusion }) => conclusion === "success");
-  return [
-    ...(red.length === 0 ? [] : [`red: ${few(red)}`]),
-    ...(pending.length === 0 ? [] : [`not finished: ${few(pending)}`]),
-    ...(silent.length === 0 ? [] : [`judged nothing: ${few(silent)}`]),
-    ...(green ? [] : ["no check passed at this head"]),
-  ];
+  return [...gaps, ...uncompared(pull.number, state, input)];
 }
 
 function pathGaps(pull: OpenPull, head: HeadJudgement | undefined, policy: Policy): string[] {
@@ -299,7 +271,7 @@ function blocksOf(pull: OpenPull, { pulls, defaultBranch }: OpenSnapshot): strin
     return `takes a change on ${defaultBranch} back`;
   }
   const built = pulls.filter(
-    ({ number, base }) => base === pull.headBranch && number !== pull.number,
+    ({ number, base, draft }) => !draft && base === pull.headBranch && number !== pull.number,
   );
   return built.length === 0 || pull.headBranch === defaultBranch
     ? null
@@ -310,13 +282,14 @@ function blocksOf(pull: OpenPull, { pulls, defaultBranch }: OpenSnapshot): strin
 const FOR_AUTHOR: readonly EvidenceState[] = ["invalid", "failed", "incomplete", "stale"];
 
 function itemOf(pull: OpenPull, input: ReviewQueueInput): QueueItem | null {
-  const head = input.heads?.get(pull.number);
+  const said = input.heads?.get(pull.number);
+  const head = typeof said === "string" ? undefined : said;
+  const base = { required: input.open.required, emptyGroups: input.emptyGroups ?? [] };
   const reasons = reasonsOf(pull, head, input);
   if (pull.draft || reasons.length === 0) return null;
   const evidence = evidenceOf(pull, head);
-  const redChecks = pull.checks.filter(isRed).map(redText);
   const requested = reasons.some(({ kind }) => kind === "change-requested");
-  const forAuthor = requested || redChecks.length > 0 || FOR_AUTHOR.includes(evidence.state);
+  const forAuthor = requested || redForAuthor(pull, base) || FOR_AUTHOR.includes(evidence.state);
   const opened = Date.parse(`${pull.createdAt.slice(0, 10)}T00:00:00Z`);
   const days = Math.round((Date.parse(`${input.on}T00:00:00Z`) - opened) / 86_400_000);
   return {
@@ -330,12 +303,12 @@ function itemOf(pull: OpenPull, input: ReviewQueueInput): QueueItem | null {
     blocks: blocksOf(pull, input.open),
     reasons,
     evidence,
-    redChecks,
+    redChecks: redChecks(pull.checks),
     unresolvedThreads: pull.unresolvedThreads,
     missing: [
       ...(requested ? ["a change is requested at this head"] : []),
-      ...evidenceGaps(pull, evidence, head, input.policy),
-      ...checkGaps(pull.checks),
+      ...evidenceGaps(pull, evidence, head, input),
+      ...checkGaps(pull, base),
       ...pathGaps(pull, head, input.policy),
     ],
   };

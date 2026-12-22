@@ -433,4 +433,5 @@ tree's `git status --porcelain` stays empty and it gets no `.aletha/`. The temp 
 - #1229 lets the cockpit judge a head nobody checked out: `commitChanges` in `change-key.ts` gives the
   key `branchChangeKey` gives for the same commit, from git objects only, and `embeddedMedia` in
   `page.ts` is the reading half of `evidence page`. A video on the page now has a name for screen
-  readers (`aria-label`); everything else of the page is as before.
+  readers (`aria-label`), and control and direction characters of a path or chapter title are shown
+  as `\u{…}`; everything else of the page is as before.

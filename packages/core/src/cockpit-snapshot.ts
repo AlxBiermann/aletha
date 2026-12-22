@@ -117,6 +117,16 @@ const openPullSchema = z.strictObject({
   evidence: evidenceSchema,
 });
 
+/**
+ * The names of the checks GitHub requires on a base branch, by its rulesets and its protection.
+ * `known` is false when GitHub did not let the token read one of the two: then more may be required.
+ */
+const requiredSchema = z.strictObject({
+  base: z.string().min(1),
+  known: z.boolean(),
+  checks: z.array(z.string().min(1)),
+});
+
 const openSnapshotSchema = z
   .strictObject({
     schema: z.literal(1),
@@ -125,6 +135,8 @@ const openSnapshotSchema = z
     url: z.url({ protocol: /^https$/ }),
     defaultBranch: z.string().min(1),
     fetchedAt: timestamp,
+    /** One entry per base branch of `pulls`. */
+    required: z.array(requiredSchema),
     pulls: z
       .array(openPullSchema)
       .refine(
@@ -141,6 +153,7 @@ export type OpenSnapshot = z.infer<typeof openSnapshotSchema>;
 export type OpenPull = z.infer<typeof openPullSchema>;
 export type OpenCheck = z.infer<typeof checkSchema>;
 export type OpenReview = z.infer<typeof reviewSchema>;
+export type OpenRequired = z.infer<typeof requiredSchema>;
 export type OpenEvidence = z.infer<typeof evidenceSchema>;
 export type TicketAuthor = (typeof TICKET_AUTHORS)[number];
 

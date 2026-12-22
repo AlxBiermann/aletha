@@ -285,12 +285,21 @@ export function holdsCommit(root: string, sha: string): boolean {
   return result.status === 0;
 }
 
+/** Whether two commits have a merge base: git exits 1 without a message when they have none. */
+function related(root: string, ref: string, sha: string): boolean {
+  const result = spawnSync("git", ["merge-base", ref, sha], { cwd: root, encoding: "utf8" });
+  return result.status !== 1;
+}
+
 /**
  * What the commit `sha` changes against its merge base with `ref`: the paths, both names of a
  * renamed file, and the key `branchChangeKey` gives with `sha` checked out in a clean work tree.
  * Reads git objects only, so the cockpit can judge a head nobody checked out.
  */
 export function commitChanges(root: string, ref: string, sha: string) {
+  if (holdsCommit(root, ref) && !related(root, ref, sha)) {
+    throw new EvidenceFailure(`${sha.slice(0, 10)} shares no history with ${ref}`);
+  }
   const base = mergeBase(root, ref, sha);
   const listed = git(root, ["diff", "--name-only", "--no-renames", "-z", base, sha], {
     pinned: false,

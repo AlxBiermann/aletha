@@ -72,7 +72,13 @@ export function openPullPageQuery(list: OpenPullList): string {
 
 const listOf = <T extends z.ZodType>(node: T) =>
   z.object({
-    pageInfo: z.object({ hasNextPage: z.boolean(), endCursor: z.string().nullable() }),
+    // Without a cursor the rest of the list would be left out without a word.
+    pageInfo: z
+      .object({ hasNextPage: z.boolean(), endCursor: z.string().nullable() })
+      .refine(({ hasNextPage, endCursor }) => !hasNextPage || endCursor !== null, {
+        path: ["endCursor"],
+        message: "must name the next page",
+      }),
     nodes: z.array(node),
   });
 

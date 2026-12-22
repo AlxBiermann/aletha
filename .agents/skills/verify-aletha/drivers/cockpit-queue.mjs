@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { SCENE_DAY, buildScene, recordedKey } from "../../../../fixtures/cockpit/scene.ts";
 import { ENV, aletha, expectExact, expectRun, makeTempDir } from "../scripts/drive.mjs";
 
-export const fixtures = ["cockpit/scene.ts", "cockpit/policy.json"];
+export const fixtures = ["cockpit/gate.json", "cockpit/scene.ts", "cockpit/policy.json"];
 
 const PULLS = "https://github.com/acme/widgets/pull";
 
@@ -21,13 +21,14 @@ export default function drive() {
     cwd: dir,
     exit: 0,
     out: `${[
-      "acme/widgets, fetched 2026-12-21T08:00:00Z: 6 of 8 open pull requests wait for a person",
+      "acme/widgets, fetched 2026-12-21T08:00:00Z: 7 of 9 open pull requests wait for a person",
       `#14 [holds up the main line: takes a change on main back] outside agentPaths: login.txt | missing: there is no evidence at this head | ${PULLS}/14`,
       `#11 [ready] outside agentPaths: README.md | judge on evidence, 2 of 2 proofs passed | ${PULLS}/11`,
       `#13 [ready] protected: src/migrations/0002_orders.sql | missing: needs a look at the diff: src/migrations/0002_orders.sql | ${PULLS}/13`,
       `#16 [ready] outside agentPaths: notes.txt | judge on evidence, 1 of 1 proofs passed | ${PULLS}/16`,
       `#17 [ready] ticket #117 was written by someone without write access | missing: this clone lacks the head, so its evidence was not compared: git fetch origin main pull/17/head | ${PULLS}/17`,
-      `#12 [waits for its author] outside agentPaths: tools.txt | missing: P1 is stale: it ran on another change than this head's (and 2 more) | ${PULLS}/12`,
+      `#19 [ready] outside agentPaths: index.html | missing: there is no evidence at this head (and 1 more) | ${PULLS}/19`,
+      `#12 [waits for its author] outside agentPaths: tools.txt | missing: P1 is stale: it ran on another change than this head's (and 2 more), 2 review threads unresolved | ${PULLS}/12`,
       "to compare every head with its evidence: git fetch origin main pull/17/head pull/18/head",
     ].join("\n")}\n`,
   });

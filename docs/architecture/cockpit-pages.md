@@ -24,7 +24,8 @@ of its evidence folder. It is shown, never followed.
 file are those of [`metrics fetch`](metrics-github-snapshot.md), through the same client.
 
 - **Schema 1, strict.** `repo`, `url` (the repository's page: every link starts with it),
-  `defaultBranch`, `fetchedAt`, `pulls` by number: `number`, `title`, `headSha`, `headBranch`,
+  `defaultBranch`, `fetchedAt`, `required` (per base branch the names of the checks GitHub requires,
+  and whether it showed them all), `pulls` by number: `number`, `title`, `headSha`, `headBranch`,
   `base`, `draft`, `createdAt`, `author` (`human`, `bot`, `unknown`), `files`, `renamed` (those of
   `files` whose old name GitHub does not give), `checks` (`name`, `conclusion`, null while it runs,
   and `counts` for `aletha/*`), `reviews` (`state`, `commit`), `unresolvedThreads`, `autoMerge`,
@@ -38,7 +39,10 @@ file are those of [`metrics fetch`](metrics-github-snapshot.md), through the sam
 - **Evidence page:** only from a comment of `github-actions[bot]` with the marker
   `<!-- aletha:evidence-page -->`, only an Actions artifact of this repository, only when the
   comment names this head.
-- **Ticket:** the number after `branchPrefix` of the work tree's policy. Its author is `member`
+- **Required checks** per base branch come from its rulesets and its classic protection. A workflow a
+  ruleset requires is left out: the rule names a file, and no check run says which file it is from.
+- **Ticket:** the number after `branchPrefix` of the default branch's policy, as the clone last
+  fetched it. Its author is `member`
   (owner, member or collaborator), `app`, `stranger` or `unknown`.
 - **Evidence** at the head, through the contents API: the folder's listing and `evidence.json`,
   parsed with `parseEvidenceBundle`. `valid` keeps per proof its id, exit codes, change key and
@@ -65,18 +69,30 @@ rule; `cockpit queue`, the pages and the server's check before an approval all a
   the change key of that commit, each frozen criterion without a proof, the independent review.
   Read from git objects; nothing is checked out or run. A pattern is a pull request's regular
   expression, so the bounded matcher of the evidence audit evaluates it.
-- **On evidence alone** (`onEvidenceAlone`): nothing is `missing`. Missing is: no, invalid, red,
-  incomplete or stale evidence; a head this clone does not hold, with the `git fetch` that brings
-  it; an independent review that asks for changes or read another change; a red or unfinished check;
-  a neutral one, or a skipped `aletha/*` group, which judged nothing (a skipped job of the
-  repository's own is no gap); no green check at all; a path of `neverAutomaticFiles`; a change
-  requested at this head. A repository without independent reviews has no record, which is no gap.
+- **On evidence alone** (`onEvidenceAlone`): nothing is `missing`. Missing is
+  - no, invalid, red, incomplete or stale evidence. Incomplete is a frozen criterion without a proof,
+    and a `criteria.json` that is missing, edited (its hash is checked) or malformed: the rules are
+    those of `aletha task start`;
+  - a file of the bundle that is there and cannot be read: never the same as absent;
+  - an independent review that asks for changes or read another change. A repository without such
+    reviews has no record, which is no gap;
+  - a head this clone does not hold, with the `git fetch` that brings it, or one it cannot compare,
+    with the reason (no shared history with the base). The other pull requests stay as they are;
+  - a check that is red or not finished, one that is neutral, and every expected check that did not run
+    or was skipped (`cockpit-checks.ts`). Expected are `aletha/guardrails`, `aletha/evidence`,
+    `aletha/feature-map` and what the base requires. A skipped job nobody expects is no gap;
+  - a group no row of the default branch's `.aletha/gate.json` is in, whatever it reports: nothing
+    judged it, and an unproven group never counts as satisfied. The line names the group and
+    `aletha update`, since the repository repairs that and no pull request can;
+  - required checks GitHub did not show to the token;
+  - a path of `neverAutomaticFiles`, and a change requested at this head.
 - **`neverAutomaticFiles`** is the policy's protected paths today. The list nothing can shorten
   (#1216: migrations, auth, deploy, infrastructure) plugs in there and nowhere else.
 - **Order:** what holds up the main line (a branch of GitHub's Revert button into the default
   branch, or one other open pull requests are based on), then what a reviewer can take, then what
-  waits for its author (a requested change, a red check, broken evidence); within each the oldest
-  first, then the lowest number.
+  waits for its author (a requested change, a red check the base expects, broken evidence); within
+  each the oldest first, then the lowest number. A draft on top of a branch does not count. An author
+  can still name a branch like a revert to come first: the order is a convenience, no judgement.
 
 ## Post-merge sample
 
@@ -86,7 +102,9 @@ draws merged changes for a second look (`packages/core/src/sample-draw.ts`, pure
 - **Eligible:** first-parent commits merged in the `--window` (7) whole UTC days before `--on`
   that no person approved before the merge, on the diff or on the evidence, and nobody had reviewed
   before that day. The approvals come from the `metrics fetch` snapshot, which must cover the days;
-  a change it says nothing about is left out and counted.
+  a change it says nothing about is left out and counted. **Limit:** that snapshot holds approvals of
+  accounts without write access and of older heads too, and each takes a change out of the draw
+  (#1259).
 - **Draw:** ordered by sha256 of `<date>:<commit>`, so every change has the same chance and nobody
   picks. Only past days and outcomes from before `--on` count, so the list of a day never changes.
   [`orderPostMergeSample`](metrics.md#post-merge-sample-order-k-3) then orders the sample, which

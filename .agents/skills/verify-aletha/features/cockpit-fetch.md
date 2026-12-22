@@ -20,7 +20,8 @@ status: verified
   base, draft state, age, the author's kind, changed paths, the checks at the head with the counts of
   `aletha/*`, the reviews of people with write access and the commit they are for, unresolved
   threads, auto-merge, the link of CI's evidence page for this very head, the ticket's number with
-  its author's kind, and what the evidence record at the head says.
+  its author's kind, and what the evidence record at the head says. Per base branch: the checks GitHub
+  requires.
 - No body, comment, diff, source file or login is stored. An invalid bundle keeps its first problem.
 - It ends with `fetched <n> open pull requests (<m> with evidence) of <repo>: <file>` and
   `<k> API calls`.
@@ -29,7 +30,7 @@ status: verified
 
 ## How to get to it (user POV)
 
-In a clone with a valid `.aletha/policy.json`, with a token that may read pull requests, issues,
+In a clone whose `origin/<default branch>` has a valid `.aletha/policy.json`, with a token that may read pull requests, issues,
 checks, statuses and contents: `GITHUB_TOKEN=… aletha cockpit fetch`. During development the command
 is `node packages/cli/src/bin.ts cockpit fetch`.
 

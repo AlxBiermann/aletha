@@ -83,6 +83,10 @@ export default async function drive() {
     mkdirSync(join(dir, ".aletha"));
     copyFileSync(join(FIXTURES, "cockpit/policy.json"), join(dir, ".aletha/policy.json"));
 
+    git(["add", ".aletha/policy.json"], dir);
+    git(["commit", "-q", "-m", "policy"], dir);
+    git(["update-ref", "refs/remotes/origin/main", "HEAD"], dir);
+
     console.log("## fetch: two pages, a paged file list, a valid, a missing and an invalid bundle");
     const first = await fetchOpen(stub, dir);
     const calls = stub.state.requests.length;

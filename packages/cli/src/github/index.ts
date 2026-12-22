@@ -10,6 +10,7 @@ export {
 } from "./client.ts";
 export type { FetchFn, GithubCaller, Reply } from "./client.ts";
 export { pause } from "./pause.ts";
+export { branchRequiredChecks, readable } from "./required-checks.ts";
 export { callBudget, planSnapshotFetch, writeSnapshotFile } from "./snapshot-fetch.ts";
 export type { SnapshotFetchPlan } from "./snapshot-fetch.ts";
 export { githubToken } from "./token.ts";

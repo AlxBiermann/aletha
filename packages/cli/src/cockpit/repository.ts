@@ -1,21 +1,34 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import {
   DEFAULT_BASE,
+  GATE_CONFIG_PATH,
+  GATE_GROUPS,
+  GateConfigError,
   OPEN_SNAPSHOT_PATH,
   OpenSnapshotError,
   PolicyError,
   evidenceDir,
   fetchHeadsCommand,
   isIsoDate,
+  issueFromBranch,
   judgeHead,
+  parseGateConfig,
   parseOpenSnapshot,
   parsePolicy,
   reviewQueue,
   shownText,
 } from "@aletha/core";
-import type { HeadFolder, HeadJudgement, OpenPull, OpenSnapshot, Policy } from "@aletha/core";
+import type {
+  GateGroup,
+  HeadFolder,
+  HeadJudgement,
+  OpenPull,
+  OpenSnapshot,
+  Policy,
+} from "@aletha/core";
 import { EvidenceFailure, boundedMatcher, commitChanges, holdsCommit } from "../evidence/index.ts";
 import { LocalError, workTreeTop } from "../local/index.ts";
 import {
@@ -121,17 +134,36 @@ function readOpen(command: string, file: string | undefined, root: string, cwd: 
   }
 }
 
+/** The text of `path` on the default `branch` as this clone last fetched it; undefined without one. */
+function defaultText(command: string, branch: string, path: string, root: string) {
+  const files = readTreeFiles(resolveRef(command, `refs/remotes/origin/${branch}`, root), root);
+  return readTreeTexts(files, [path], root, TREE_TEXT_BOUNDS)[path];
+}
+
+/**
+ * The groups no row of the default branch's gate config is in, so that no run can judge them: all
+ * of them without a valid config.
+ */
+function emptyGroups(command: string, branch: string, root: string): GateGroup[] {
+  const text = defaultText(command, branch, GATE_CONFIG_PATH, root);
+  try {
+    const { checks } = parseGateConfig(JSON.parse(text ?? "null"));
+    return GATE_GROUPS.filter((group) => !checks.some((check) => check.group === group));
+  } catch (error) {
+    if (!(error instanceof SyntaxError || error instanceof GateConfigError)) throw error;
+    return [...GATE_GROUPS];
+  }
+}
+
 /**
  * The policy committed on the default branch as this clone last fetched it, never the work tree's:
  * a reviewer may have the pull request checked out that changes the protected paths.
  */
-function defaultPolicy(command: string, branch: string, root: string): Policy {
-  const ref = `refs/remotes/origin/${branch}`;
-  const files = readTreeFiles(resolveRef(command, ref, root), root);
-  const text = readTreeTexts(files, [DEFAULT_POLICY_PATH], root, TREE_TEXT_BOUNDS);
+export function defaultPolicy(command: string, branch: string, root: string): Policy {
+  const text = defaultText(command, branch, DEFAULT_POLICY_PATH, root);
   const where = `${DEFAULT_POLICY_PATH} on origin/${branch}`;
   try {
-    return parsePolicy(JSON.parse(text[DEFAULT_POLICY_PATH] ?? ""));
+    return parsePolicy(JSON.parse(text ?? ""));
   } catch (error) {
     const fix = `fix: merge a valid policy (aletha policy check), then git fetch origin ${branch}`;
     if (error instanceof SyntaxError) {
@@ -160,13 +192,32 @@ function folderAt(sha: string, issue: number, root: string): HeadFolder {
   };
 }
 
-/** The judgement of the head of `pull`; null when this clone does not hold it. */
-function headOf(pull: OpenPull, policy: Policy, root: string): HeadJudgement | null {
+const sha256 = (text: string) => createHash("sha256").update(text, "utf8").digest("hex");
+
+/**
+ * The judgement of the head of `pull`, or why this clone cannot give one; null when it does not
+ * hold the head. One head nobody can compare must not hide the others.
+ */
+function headOf(pull: OpenPull, policy: Policy, root: string): HeadJudgement | string | null {
+  if (issueFromBranch(pull.headBranch, policy.branchPrefix) !== (pull.ticket?.number ?? null)) {
+    return "the snapshot names another ticket than the branch prefix on the default branch; fetch again";
+  }
   if (!holdsCommit(root, pull.headSha)) return null;
+  try {
+    return judgedHead(pull, policy, root);
+  } catch (error) {
+    if (error instanceof EvidenceFailure) return error.message;
+    if (error instanceof MetricsFailure) return error.lines.join(" ");
+    throw error;
+  }
+}
+
+function judgedHead(pull: OpenPull, policy: Policy, root: string): HeadJudgement {
   const change = commitChanges(root, policy.base ?? DEFAULT_BASE, pull.headSha);
   const issue = pull.ticket?.number;
   const folder = issue === undefined ? null : folderAt(pull.headSha, issue, root);
-  return judgeHead(change, folder, { strip: stripVTControlCharacters, match: boundedMatcher() });
+  const io = { strip: stripVTControlCharacters, match: boundedMatcher(), sha256 };
+  return judgeHead(change, folder, io);
 }
 
 /** Everything the offline commands know about the open pull requests. */
@@ -174,7 +225,9 @@ export interface OpenState {
   readonly root: string;
   readonly open: OpenSnapshot;
   readonly policy: Policy;
-  readonly heads: ReadonlyMap<number, HeadJudgement>;
+  /** By number, the judgement of a head this clone holds, or why it cannot give one. */
+  readonly heads: ReadonlyMap<number, HeadJudgement | string>;
+  readonly emptyGroups: readonly GateGroup[];
   /** How to bring the heads this clone lacks; null when it holds them all. */
   readonly fetchHeads: string | null;
 }
@@ -208,10 +261,11 @@ export function readOpenState(
   );
   const lacking = waiting.map(({ number }) => number).filter((number) => !heads.has(number));
   const fetchHeads = lacking.length === 0 ? null : fetchHeadsCommand(lacking, policy);
-  return { root, open, policy, heads, fetchHeads };
+  const groups = emptyGroups(command, open.defaultBranch, root);
+  return { root, open, policy, heads, emptyGroups: groups, fetchHeads };
 }
 
 /** The review queue of `state` on the day `on`. */
-export function queueOf({ open, policy, heads }: OpenState, on: string) {
-  return reviewQueue({ open, policy, on, heads });
+export function queueOf({ open, policy, heads, emptyGroups: groups }: OpenState, on: string) {
+  return reviewQueue({ open, policy, on, heads, emptyGroups: groups });
 }

@@ -32,6 +32,9 @@ const policy = (changes: object = {}): Policy =>
 
 const green = (name: string) => ({ name, conclusion: "success" as const, counts: null });
 
+/** Every check the base expects, green. */
+const GREEN = ["gate", "aletha/guardrails", "aletha/evidence", "aletha/feature-map"].map(green);
+
 /** A green pull request of a member's ticket with current evidence: nothing makes it wait. */
 const pull = (changes: Partial<OpenPull> = {}): OpenPull => ({
   number: 7,
@@ -44,7 +47,7 @@ const pull = (changes: Partial<OpenPull> = {}): OpenPull => ({
   author: "bot",
   files: ["src/a.ts"],
   renamed: [],
-  checks: [green("gate")],
+  checks: GREEN,
   reviews: [],
   unresolvedThreads: 0,
   autoMerge: true,
@@ -95,6 +98,7 @@ const open = (...pulls: OpenPull[]): OpenSnapshot => ({
   url: "https://github.com/acme/widgets",
   defaultBranch: "main",
   fetchedAt: `${ON}T08:00:00Z`,
+  required: [{ base: "main", known: true, checks: ["gate"] }],
   pulls,
 });
 
@@ -272,35 +276,89 @@ describe("whether the evidence is enough", () => {
     [
       "a red one, with its counts",
       [
-        green("gate"),
-        { name: "aletha/guardrails", conclusion: "failure", counts: { passed: 3, total: 4 } },
+        ...GREEN,
+        { name: "units", conclusion: "failure", counts: { passed: 3, total: 4 } },
         { name: "slow", conclusion: "timed_out", counts: null },
       ],
-      ["red: aletha/guardrails (1 of 4 failed), slow (timed out)"],
+      ["red: units (1 of 4 failed), slow (timed out)"],
     ],
     [
       "one that runs",
-      [green("gate"), { name: "build", conclusion: null, counts: null }],
+      [...GREEN, { name: "build", conclusion: null, counts: null }],
       ["not finished: build"],
     ],
     [
       "a neutral one",
-      [green("gate"), { name: "audit", conclusion: "neutral", counts: null }],
+      [...GREEN, { name: "audit", conclusion: "neutral", counts: null }],
       ["judged nothing: audit"],
     ],
     [
       "a skipped aletha group",
-      [green("gate"), { name: "aletha/evidence", conclusion: "skipped", counts: null }],
+      [
+        ...GREEN.filter(({ name }) => name !== "aletha/evidence"),
+        { name: "aletha/evidence", conclusion: "skipped", counts: null },
+      ],
       ["judged nothing: aletha/evidence"],
     ],
     [
       "a skipped job of the repository's own, which is no gap",
-      [green("gate"), { name: "deploy", conclusion: "skipped", counts: null }],
+      [...GREEN, { name: "deploy", conclusion: "skipped", counts: null }],
       [],
     ],
-    ["no check at all", [], ["no check passed at this head"]],
+    [
+      "a green one nobody expects instead of the expected ones",
+      [green("Vercel")],
+      ["expected and did not run: aletha/guardrails, aletha/evidence and 2 more"],
+    ],
+    [
+      "a required one that is missing",
+      GREEN.filter(({ name }) => name !== "gate"),
+      ["expected and did not run: gate"],
+    ],
   ])("reads the checks: %s", (_name, checks, missing) => {
     expect(itemOf({ ...waits, checks })?.missing).toEqual(missing);
+  });
+
+  it("names a group without a row, whatever it reports, and leaves its repair to the repository", () => {
+    const one = (checks: OpenPull["checks"]) =>
+      reviewQueue({
+        open: open(pull({ ...waits, checks })),
+        policy: policy(),
+        on: ON,
+        heads: new Map([[7, head()]]),
+        emptyGroups: ["evidence"],
+      })[0];
+    const others = GREEN.filter(({ name }) => name !== "aletha/evidence");
+    const why =
+      "no row of .aletha/gate.json on the default branch is in the group evidence; run aletha update there";
+    for (const conclusion of ["neutral", "failure"] as const) {
+      const item = one([...others, { name: "aletha/evidence", conclusion, counts: null }]);
+      expect(item?.missing).toEqual([`aletha/evidence judged nothing: ${why}`]);
+      expect(item?.waitsFor).toBe("reviewer");
+    }
+    expect(one(others)?.missing).toEqual([`aletha/evidence did not run: ${why}`]);
+  });
+
+  it("does not guess what a base requires that GitHub did not show", () => {
+    const elsewhere = itemOf({ ...waits, base: "release" });
+    expect(elsewhere?.missing).toEqual([
+      "GitHub did not show every check release requires, so one may be missing here: fetch with a token that may read the branch's rules",
+    ]);
+  });
+
+  it("waits for its author on a red check the base expects, not on any other", () => {
+    const red = (name: string) => ({ name, conclusion: "failure" as const, counts: null });
+    const rest = GREEN.filter(({ name }) => name !== "gate");
+    expect(itemOf({ ...waits, checks: [...rest, red("gate")] })?.waitsFor).toBe("author");
+    expect(itemOf({ ...waits, checks: [...GREEN, red("needs-owner")] })?.waitsFor).toBe("reviewer");
+  });
+
+  it("says why the clone could not compare a head", () => {
+    const heads = new Map([[7, "it shares no history with main"]]);
+    const [item] = reviewQueue({ open: open(pull(waits)), policy: policy(), on: ON, heads });
+    expect(item?.missing).toEqual([
+      "the evidence was not compared with the head: it shares no history with main",
+    ]);
   });
 
   it("is never for a migration, however green", () => {
@@ -328,6 +386,7 @@ describe("the order", () => {
     at(5, "18", { headBranch: "agent/5-base" }),
     at(6, "19", { base: "agent/5-base" }),
     at(7, "03"),
+    at(8, "19", { base: "agent/2-x", draft: true }),
   ];
 
   it("puts what holds up the main line first, then ready ones by age, then the authors'", () => {

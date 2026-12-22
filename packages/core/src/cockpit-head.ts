@@ -1,16 +1,12 @@
-import { z } from "zod";
 import { cappedLine } from "./cockpit-snapshot.ts";
-import {
-  EvidenceError,
-  evidenceBundlePath,
-  evidenceDir,
-  isProofId,
-  parseEvidenceBundle,
-} from "./evidence.ts";
+import { EvidenceError, evidenceBundlePath, evidenceDir, parseEvidenceBundle } from "./evidence.ts";
 import type { ControlStripper, EvidenceRun } from "./evidence.ts";
 import type { BoundedMatcher } from "./evidence-audit.ts";
 import { MUST_RESOLVE, ReviewError, parseReviewRecord } from "./review.ts";
 import type { ReviewRecord } from "./review.ts";
+import type { TextHash } from "./repo-signals-files.ts";
+import { parseFrozenCriteria } from "./task-pr.ts";
+import { TaskError, missingTaskProofs } from "./task.ts";
 
 // What the reviewer's clone says about the head of an open pull request (K-3), pure: the ticket's
 // evidence folder at that commit, judged as `aletha evidence check` judges a work tree, without
@@ -36,6 +32,7 @@ export interface HeadChange {
 export interface HeadIo {
   readonly strip: ControlStripper;
   readonly match: BoundedMatcher;
+  readonly sha256: TextHash;
 }
 
 /** A stored proof run judged as data. */
@@ -73,11 +70,6 @@ export interface HeadJudgement {
   readonly review: ReviewRecord | null;
   readonly problems: readonly HeadProblem[];
 }
-
-const criteriaSchema = z.object({
-  criteria: z.string(),
-  changes: z.array(z.object({ reason: z.string() })).default([]),
-});
 
 /** `- [ ] **P1** text`, as `ticket.mjs start` freezes a criterion. */
 const CRITERION = /^- \[[ xX]\] \*\*(P\d+)\*\*:?\s*(.*)$/;
@@ -126,16 +118,28 @@ function failureOf(run: EvidenceRun, transcript: string | null, io: HeadIo): str
 
 type Judged<T> = readonly [T, readonly HeadProblem[]];
 
+/**
+ * The text of the file `name`; `absent` when the folder has none, `unread` when it is there but was
+ * not read (too large, no regular file): that is never the same as absent.
+ */
+function fileOf(
+  { texts, entries }: HeadFolder,
+  name: string,
+): { text: string } | "absent" | "unread" {
+  const text = texts[name];
+  if (text !== undefined) return { text };
+  return entries.some((entry) => entry.name === name) ? "unread" : "absent";
+}
+
 function proofsOf(folder: HeadFolder, key: string, io: HeadIo): Judged<readonly HeadProof[]> {
   const dir = evidenceDir(folder.issue);
-  const text = folder.texts["evidence.json"];
-  if (text === undefined) {
-    const there = folder.entries.some(({ name }) => name === "evidence.json");
-    const unread = `${evidenceBundlePath(folder.issue)} cannot be read`;
-    return [[], there ? [{ kind: "invalid", text: unread }] : []];
+  const file = fileOf(folder, "evidence.json");
+  if (file === "absent") return [[], []];
+  if (file === "unread") {
+    return [[], [{ kind: "invalid", text: `${evidenceBundlePath(folder.issue)} cannot be read` }]];
   }
   try {
-    const { runs } = parseEvidenceBundle(jsonOf(text), folder.issue, folder.entries);
+    const { runs } = parseEvidenceBundle(jsonOf(file.text), folder.issue, folder.entries);
     const proofs = runs.map((run): HeadProof => {
       const stored = folder.texts[run.transcript.slice(dir.length)];
       const transcript = stored === undefined ? null : io.strip(stored);
@@ -169,21 +173,43 @@ function proofsOf(folder: HeadFolder, key: string, io: HeadIo): Judged<readonly 
 
 type Frozen = Pick<HeadJudgement, "criteria" | "criteriaChanges">;
 
-/** The frozen criteria, and a problem for each without a run and for a file that is unreadable. */
-function frozenOf(folder: HeadFolder, proofs: readonly HeadProof[]): Judged<Frozen> {
-  const text = folder.texts["criteria.json"];
-  if (text === undefined) return [{ criteria: [], criteriaChanges: [] }, []];
-  const parsed = criteriaSchema.safeParse(jsonOf(text));
-  const criteria = parsed.success ? criteriaOf(parsed.data.criteria) : [];
-  const criteriaChanges = parsed.success ? parsed.data.changes.map(({ reason }) => reason) : [];
-  if (criteria.length === 0) {
-    const problem = "the frozen criteria cannot be read from criteria.json";
-    return [{ criteria, criteriaChanges }, [{ kind: "incomplete", text: problem }]];
+/** Every criterion the text names in any form without a proof; throws for a line that is none. */
+function unproven(criteria: string, named: readonly HeadCriterion[], runs: readonly EvidenceRun[]) {
+  // The task's rules read one section, so a heading would hide what follows it.
+  if (/^#{1,2} /m.test(criteria)) throw new TaskError(["the criteria hold a heading"]);
+  const strict = missingTaskProofs(`## Proof criteria\n${criteria}`, runs);
+  // Those rules skip fenced code and comments; the page shows them, so they count here.
+  const shown = named.map(({ id }) => id).filter((id) => !runs.some((run) => run.id === id));
+  return [...new Set([...strict, ...shown])];
+}
+
+/**
+ * The frozen criteria under the rules `aletha task start` freezes them by, their hash included, and a
+ * problem for each without a run. A bundle whose criteria are missing, edited or malformed proves
+ * something nobody can name, which is a problem too.
+ */
+function frozenOf(folder: HeadFolder, proofs: readonly HeadProof[], io: HeadIo): Judged<Frozen> {
+  const nothing: Frozen = { criteria: [], criteriaChanges: [] };
+  const problem = (text: string): HeadProblem => ({ kind: "incomplete", text });
+  const file = fileOf(folder, "criteria.json");
+  if (file === "absent") {
+    const gap = problem("no criteria were frozen for the ticket: criteria.json is missing");
+    return [nothing, proofs.length === 0 ? [] : [gap]];
   }
-  const missing = criteria
-    .filter(({ id }) => isProofId(id) && !proofs.some(({ run }) => run.id === id))
-    .map(({ id }): HeadProblem => ({ kind: "incomplete", text: `${id} has no proof` }));
-  return [{ criteria, criteriaChanges }, missing];
+  if (file === "unread") return [nothing, [problem("criteria.json cannot be read")]];
+  let frozen = nothing;
+  try {
+    const record = parseFrozenCriteria(jsonOf(file.text), folder.issue, io.sha256);
+    const criteria = criteriaOf(record.criteria);
+    frozen = { criteria, criteriaChanges: record.changes.map(({ reason }) => reason) };
+    const runs = proofs.map(({ run }) => run);
+    const missing = unproven(record.criteria, criteria, runs);
+    return [frozen, missing.map((id) => problem(`${id} has no proof`))];
+  } catch (error) {
+    if (!(error instanceof TaskError)) throw error;
+    const first = cappedLine(error.issues[0] ?? "invalid");
+    return [frozen, [problem(`the frozen criteria are not valid: ${first}`)]];
+  }
 }
 
 /**
@@ -191,14 +217,15 @@ function frozenOf(folder: HeadFolder, proofs: readonly HeadProof[]): Judged<Froz
  * no record, which is no problem; a record that asks for changes or is about another change is one.
  */
 function reviewOf(folder: HeadFolder, key: string): Judged<ReviewRecord | null> {
-  const text = folder.texts["review.json"];
-  if (text === undefined) return [null, []];
+  const file = fileOf(folder, "review.json");
+  if (file === "absent") return [null, []];
   const problem = (why: string): HeadProblem => ({
     kind: "review",
     text: `the independent review ${why}`,
   });
+  if (file === "unread") return [null, [problem("cannot be read")]];
   try {
-    const record = parseReviewRecord(jsonOf(text), folder.issue);
+    const record = parseReviewRecord(jsonOf(file.text), folder.issue);
     return [
       record,
       [
@@ -232,7 +259,7 @@ export function judgeHead(
   const [proofs, runProblems] = proofsOf(folder, change.key, io);
   // An invalid bundle has no runs to compare: naming each criterion as missing would hide that.
   const invalid = runProblems.some(({ kind }) => kind === "invalid");
-  const [frozen, unproven] = frozenOf(folder, proofs);
+  const [frozen, gaps] = frozenOf(folder, proofs, io);
   const [review, reviewProblems] = reviewOf(folder, change.key);
   return {
     paths: change.paths,
@@ -240,6 +267,6 @@ export function judgeHead(
     ...frozen,
     goal: goalOf(folder.texts["summary.md"]),
     review,
-    problems: [...runProblems, ...(invalid ? [] : unproven), ...reviewProblems],
+    problems: [...runProblems, ...(invalid ? [] : gaps), ...reviewProblems],
   };
 }
