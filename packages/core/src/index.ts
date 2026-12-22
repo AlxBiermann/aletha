@@ -30,6 +30,8 @@ export type { MeasuredValues, UnreadableValue, ValueChange } from "./baseline-va
 export { admitAddedCounts, admitAddedValues, configAdded } from "./baseline-admit.ts";
 export type { AdmittedValues, LintReport } from "./baseline-admit.ts";
 export * from "./baseline-upgrade.ts";
+export * from "./ratchet-packets.ts";
+export * from "./ratchet-packet-text.ts";
 export * from "./row-diff.ts";
 export * from "./sarif.ts";
 export * from "./message-contract.ts";
@@ -43,6 +45,7 @@ export type { ChangeSide, ChangedFile } from "./change-key.ts";
 export { CodeownersError, codeownersDifference, renderCodeowners } from "./codeowners.ts";
 export * from "./delos-receipt.ts";
 export { gitEnv } from "./git-env.ts";
+export * from "./electron-layout.ts";
 export * from "./init-gate.ts";
 export { ADMISSION_GLOB, admitsPath } from "./init-sarif-step.ts";
 export type { SarifStep } from "./init-sarif-step.ts";
@@ -68,6 +71,8 @@ export {
   unenforcedClasses,
 } from "./correction.ts";
 export type { Correction, Occurrence } from "./correction.ts";
+export * from "./rule-enforcers.ts";
+export * from "./rule-table.ts";
 export * from "./correction-shortlist.ts";
 export * from "./correction-suggest.ts";
 export {
@@ -155,6 +160,7 @@ export * from "./correction-github-context.ts";
 export * from "./correction-screen-request.ts";
 export * from "./correction-screen-result.ts";
 export * from "./correction-transcript.ts";
+export * from "./session-turns.ts";
 export * from "./correction-transcript-advice.ts";
 export * from "./correction-transcript-labels.ts";
 export * from "./correction-transcript-replay.ts";

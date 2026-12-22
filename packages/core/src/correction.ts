@@ -13,6 +13,12 @@ export const UNCLASSIFIED = "unclassified";
 /** Reserved class of a signal judged not to be a correction; it stays queued so `collect` skips it. */
 export const DISMISSED = "dismissed";
 
+/**
+ * The class of a rule in `AGENTS.md` that no check enforces; `aletha correct table --write` keeps
+ * one entry per such rule, whose `rule` says what enforces it since (`rule-table.ts`).
+ */
+export const RULE_WITHOUT_ENFORCER = "rule-without-enforcer";
+
 const RESERVED_CLASSES: ReadonlySet<string> = new Set([UNCLASSIFIED, DISMISSED]);
 
 /** True for `UNCLASSIFIED` and `DISMISSED`: queue states, never the class of a mistake. */
@@ -317,12 +323,14 @@ export function distinctOccurrences(sources: Iterable<string>): Occurrence[] {
  * Classes with at least `MIN_OCCURRENCES` distinct occurrences, no entry enforced
  * (`rule: null`): the ones the `correct` skill turns into a ticket. Most occurrences first, then
  * by class name. The reserved classes `UNCLASSIFIED` and `DISMISSED` are never listed, however
- * many entries they have.
+ * many entries they have, and an entry of `RULE_WITHOUT_ENFORCER` counts until it is closed.
  */
 export function unenforcedClasses(entries: readonly Correction[]): ClassCount[] {
   const byClass = new Map<string, { sources: string[]; enforced: boolean }>();
   for (const entry of entries) {
     if (RESERVED_CLASSES.has(entry.class)) continue;
+    // Each entry of this class is a rule of its own: one that got its enforcer is done, the others stay open.
+    if (entry.class === RULE_WITHOUT_ENFORCER && entry.rule !== null) continue;
     const current = byClass.get(entry.class) ?? { sources: [], enforced: false };
     current.sources.push(entry.source);
     current.enforced ||= entry.rule !== null;

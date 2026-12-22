@@ -1,6 +1,8 @@
 import { Command } from "commander";
 import { AST_GREP_VERSION, RULES_DIR, runRules, type RulesOptions } from "./run.ts";
 
+export { ownRuleFixes } from "./fixes.ts";
+
 /**
  * `aletha rules --out <file> [--root <dir>] [--ast-grep <path>]`: Aletha's own rules for languages
  * other than JavaScript, run with ast-grep; the log is what `aletha ratchet --sarif` judges.

@@ -428,3 +428,7 @@ exits 1 naming `ALETHA_HOME`, and `git status --porcelain` stays empty after eve
 - #1229 added `callBudget` to `packages/cli/src/github/`, which no `correct` command uses.
 - The glob `packages/core/src/review*` also catches `review-queue.ts`, the rule of `aletha cockpit queue`:
   a change there drifts this map and changes nothing here.
+- #1231 added `correct table` and `correct session`, each with a map of its own
+  (`correct-table.md`, `correct-session.md`). The class `rule-without-enforcer` holds one entry
+  per rule of `AGENTS.md` that nothing enforces; unlike other classes, one closed entry does not
+  take the class off `correct report` while another is open.

@@ -80,6 +80,12 @@ const CREATED = [
   ".gitignore",
   MANIFEST,
 ];
+const BOUNDARIES = ".aletha/ratchet/dependency-cruiser.cjs";
+/** `CREATED`, for the Electron app with the config of its process boundaries after the ratchet's. */
+function createdFor(name) {
+  if (name !== "electron") return CREATED;
+  return CREATED.toSpliced(CREATED.indexOf("eslint.config.ratchet.mjs") + 1, 0, BOUNDARIES);
+}
 /** The `hooks:` lines of a run over every harness, between the paths and the counts. */
 const HOOK_LINES = [
   `hooks: claude: stop and edit hook in ${SETTINGS}`,
@@ -150,6 +156,8 @@ const initArgs = (name, extra = []) => ["init", "--repo", `acme/${name}`, "--cli
 
 /** The first run: the detection, one `created:` line per path, and readers that accept the files. */
 function driveSetup(name, stack, dir) {
+  const created = createdFor(name);
+  const boundaries = name === "electron" ? ", dependency-cruiser" : "";
   const { packageManager } = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
   expect(
     `${name}: init sets the repository up`,
@@ -159,7 +167,7 @@ function driveSetup(name, stack, dir) {
       exit: 0,
       includes: [
         `${stack}\npackage manager: pnpm (packageManager ${packageManager})\ntypescript: no\nbuild tools: none\nharness: none\nci: none\n`,
-        `${CREATED.map((path) => `created: ${path}\n`).join("")}${HOOK_LINES.map((line) => `${line}\n`).join("")}init: ${CREATED.length} created, 0 updated, 0 kept\nnext:\n1. Install eslint, ${PLUGIN} as dev dependencies`,
+        `${created.map((path) => `created: ${path}\n`).join("")}${HOOK_LINES.map((line) => `${line}\n`).join("")}init: ${created.length} created, 0 updated, 0 kept\nnext:\n1. Install eslint, ${PLUGIN}${boundaries} as dev dependencies`,
         " ratchet update --init --eslint-json .aletha/.cache/ratchet-eslint.json\n",
         " verify lint .agents/skills/verify-<app> --require-verified\n",
         " gate run\n",
@@ -198,7 +206,13 @@ function driveSetup(name, stack, dir) {
   });
   expectManifest(name, dir, {
     inputs: { cli: CLI, harnesses: ["claude", "omp", "cursor", "codex"], repo: `acme/${name}` },
-    templated: [POLICY, ".aletha/gate.json", "eslint.config.ratchet.mjs", PR_TEMPLATE, "AGENTS.md"],
+    templated: [
+      POLICY,
+      ".aletha/gate.json",
+      ...created.filter((path) => path === BOUNDARIES || path === "eslint.config.ratchet.mjs"),
+      PR_TEMPLATE,
+      "AGENTS.md",
+    ],
   });
 }
 
@@ -244,10 +258,13 @@ function expectManifest(label, dir, { inputs, templated }) {
 /** The written gate config is accepted: two rows green at once, the map rows red until a skill exists. */
 function driveGate(name, dir) {
   expect(
-    `${name}: the gate accepts the config; skills and corrections are green`,
-    ["gate", "run", "--only", "skills,corrections"],
+    `${name}: the gate accepts the config; skills, corrections and the rule table are green`,
+    ["gate", "run", "--only", "skills,corrections,rule-table"],
     dir,
-    { exit: 0, includes: ["✔ skills\n", "✔ corrections\n", "gate: GREEN\n"] },
+    {
+      exit: 0,
+      includes: ["✔ skills\n", "✔ corrections\n", "✔ rule-table\n", "gate: GREEN\n"],
+    },
   );
   expect(
     `${name}: feature-map is red with its own fix until a verify skill exists`,
@@ -345,8 +362,10 @@ function driveGroups(name, dir) {
     .map(({ id, group }) => `${id}: ${group}`);
   const expected = [
     "ratchet: guardrails",
+    ...(name === "electron" ? ["boundaries: guardrails"] : []),
     "skills: guardrails",
     "corrections: guardrails",
+    "rule-table: guardrails",
     "feature-map: feature-map",
     "map-drift: feature-map",
     "evidence: evidence",
@@ -356,6 +375,34 @@ function driveGroups(name, dir) {
     throw new DriveFailure(`${name}: expected the groups ${expected.join(", ")}`);
   }
   console.log("ok\n");
+}
+
+/**
+ * The enforcement table of the written `AGENTS.md` names rows and hooks that exist, and its gate
+ * row is red once one of them is gone.
+ */
+function driveRuleTable(name, dir) {
+  const rows = readFileSync(join(dir, "AGENTS.md"), "utf8")
+    .split("\n")
+    .filter((line) => line.startsWith("| "));
+  console.log(`## ${name}: the table of AGENTS.md\n${rows.join("\n")}\n`);
+  const named = ["gate:ratchet", "gate:rule-table", "gate:evidence", "hook:stop"];
+  const missing = named.filter((token) => !rows.some((row) => row.includes(`\`${token}\``)));
+  if (missing.length > 0 || rows.some((row) => row.includes("**none**"))) {
+    throw new DriveFailure(`${name}: the table lacks ${missing.join(", ")} or marks a rule`);
+  }
+  const path = join(dir, ".aletha/gate.json");
+  const text = readFileSync(path, "utf8");
+  const config = JSON.parse(text);
+  const checks = config.checks.filter(({ id }) => id !== "evidence");
+  writeFileSync(path, JSON.stringify({ ...config, checks }));
+  expect(
+    `${name}: rule-table is red once a rule's enforcer is gone`,
+    ["gate", "run", "--only", "rule-table"],
+    dir,
+    { exit: 1, includes: ["**none** `gate:evidence`", " correct table --write"] },
+  );
+  writeFileSync(path, text);
 }
 
 /** A pull-request template of the repository's own, at another place GitHub reads, stays the only one. */
@@ -535,6 +582,7 @@ function driveReference(name, stack) {
   driveEditHooks(name, dir);
   driveEditRows(name, dir);
   driveGroups(name, dir);
+  driveRuleTable(name, dir);
   expect(
     `${name}: a second run changes nothing`,
     initArgs(name, ["--harness", ALL_HARNESSES]),
@@ -542,7 +590,7 @@ function driveReference(name, stack) {
     {
       exit: 0,
       includes: [
-        `init: 0 created, 0 updated, ${CREATED.length} kept\nnext:\n`,
+        `init: 0 created, 0 updated, ${createdFor(name).length} kept\nnext:\n`,
         " verify lint .agents/skills/verify-ok --require-verified\n",
       ],
     },
@@ -807,7 +855,7 @@ function expectCargoRows(dir) {
   const rows = checks.map(({ id, run }) => (run === undefined ? id : `${id}=${run}`)).join(", ");
   console.log(`## Cargo root: rows of .aletha/gate.json\n${rows}`);
   const ratchet = `${ownRulesStep(PINNED)} && ${PINNED} ratchet check --sarif ${OWN_RULES}/*.sarif --base refs/remotes/origin/main ${CARGO_ADMISSION}`;
-  const expected = `cargo-test=cargo test --locked, ${clippyExecRow(PINNED, true)}, ratchet=${ratchet}, skills, corrections, feature-map, map-drift, evidence`;
+  const expected = `cargo-test=cargo test --locked, ${clippyExecRow(PINNED, true)}, ratchet=${ratchet}, skills, corrections, rule-table, feature-map, map-drift, evidence`;
   if (rows !== expected) throw new DriveFailure(`Cargo root: unexpected rows ${rows}`);
   const exec = checks.find((check) => check.id === "ratchet-exec");
   if ("phase" in exec || !exec.fix.includes(`install its tool (${CLIPPY_INSTALL})`)) {

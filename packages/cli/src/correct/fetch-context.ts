@@ -5,22 +5,7 @@
 // under the private corrections cache, published whole or not at all; GitHub's own messages are
 // withheld, since they may quote what was asked for. Asks no decision model.
 // docs/architecture/correction-github.md, "Private review-context capture".
-import { randomBytes } from "node:crypto";
-import {
-  closeSync,
-  constants,
-  fchmodSync,
-  fstatSync,
-  fsyncSync,
-  linkSync,
-  lstatSync,
-  mkdirSync,
-  openSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import { basename, dirname, join, relative, resolve, sep } from "node:path";
+import { basename } from "node:path";
 import {
   CORRECTION_CONTEXT_PULLS_QUERY,
   CORRECTION_CONTEXT_THREADS_QUERY,
@@ -43,11 +28,18 @@ import {
   refuse,
 } from "./fetch.ts";
 import type { CorrectFetchContext, CorrectFetchOptions, FetchMode, Publisher } from "./fetch.ts";
+import {
+  EXISTS,
+  FOLDER_MOVED,
+  PRIVATE_CACHE,
+  PrivateWriteFailure,
+  UnsafePath,
+  privateFile,
+  publishPrivate,
+} from "./private-file.ts";
+import type { PrivateFile } from "./private-file.ts";
 import { screenAccess } from "./screen-access.ts";
 import type { ScreenAccess } from "./screen-access.ts";
-
-/** The private corrections cache, relative to the repository root; git ignores `.aletha/.cache/`. */
-const CACHE = dirname(CORRECTION_SNAPSHOT_PATH);
 
 /** The opt-in queries (#1130): the metadata ones plus each thread's first comment's text and hunk. */
 const CONTEXT: FetchMode = {
@@ -57,12 +49,9 @@ const CONTEXT: FetchMode = {
   threadsPage: parseContextThreadsPage,
 };
 
-/** The checked new file: its absolute path, as given, the folders to make, its folder's real path. */
-interface Destination {
-  readonly path: string;
+/** The checked new file, with its path as given. */
+interface Destination extends PrivateFile {
   readonly shown: string;
-  readonly create: readonly string[];
-  readonly folder: string;
 }
 
 /** A refusal before anything is requested: `line`, then how to go on. */
@@ -74,123 +63,35 @@ function refuseFirst(line: string, fix: string): never {
 function unsafe(out: string, why: string): never {
   return refuseFirst(
     `--out ${out} ${why}`,
-    `name a new file under ${CACHE}/ other than ${basename(CORRECTION_SNAPSHOT_PATH)}, e.g. --out ${CACHE}/review-context.json`,
+    `name a new file under ${PRIVATE_CACHE}/ other than ${basename(CORRECTION_SNAPSHOT_PATH)}, e.g. --out ${PRIVATE_CACHE}/review-context.json`,
   );
 }
 
-/**
- * The folders on the way from `top` to the parent of `rel` that do not exist yet; refuses a link
- * or a file on the way, so no alias can lead the file elsewhere.
- */
-function missingFolders(top: string, rel: string, out: string): string[] {
-  const create: string[] = [];
-  let at = top;
-  for (const part of rel.split("/").slice(0, -1)) {
-    at = join(at, part);
-    const entry = create.length > 0 ? undefined : lstatSync(at, { throwIfNoEntry: false });
-    if (entry === undefined) create.push(at);
-    else if (entry.isSymbolicLink()) unsafe(out, `has a symbolic link in its path (${part})`);
-    else if (!entry.isDirectory()) unsafe(out, `has a file in its path (${part})`);
-  }
-  return create;
-}
-
-/**
- * `out` (from `cwd`) checked as a capture's destination, in this order: no `..` segment, under
- * the private corrections cache of the repository, not the metadata snapshot's default path, no
- * link or file on the way, not tracked, git-ignored, and not there at all (no file, link or
- * folder): a capture never replaces anything.
- */
+/** `out` (from `cwd`) checked as a capture's destination (`privateFile`); a refusal names it. */
 function destination(access: ScreenAccess, out: string, cwd: string): Destination {
-  if (out.split(/[\\/]/).includes("..")) unsafe(out, "has a .. segment");
-  const path = resolve(cwd, out);
-  const rel = relative(access.top, path).split(sep).join("/");
-  if (!rel.startsWith(`${CACHE}/`)) unsafe(out, `is not under ${CACHE}/ of the repository`);
-  if (rel.toLowerCase() === CORRECTION_SNAPSHOT_PATH.toLowerCase()) {
-    unsafe(out, "is the metadata snapshot's default path");
-  }
-  const create = missingFolders(access.top, rel, out);
-  if (access.git(["ls-files", "--error-unmatch", "--", `:(literal)${rel}`]).status !== 1) {
-    unsafe(out, "is tracked by git");
-  }
-  if (access.git(["check-ignore", "-q", "--no-index", "--", rel]).status !== 0) {
-    unsafe(out, "is not git-ignored");
-  }
-  const entry = lstatSync(path, { throwIfNoEntry: false });
-  if (entry?.isSymbolicLink() === true) unsafe(out, "is a symbolic link");
-  if (entry !== undefined) unsafe(out, "exists; a capture never replaces a file");
-  const folder = join(realpathSync(access.top), dirname(rel));
-  return { path, shown: out, create, folder };
-}
-
-/** `text` in a new owner-only temp file `temp`, synced; its device and inode. */
-function writeTemp(temp: string, text: string): string {
-  const flags = constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW;
-  const fd = openSync(temp, flags, 0o600);
   try {
-    fchmodSync(fd, 0o600);
-    writeFileSync(fd, text);
-    fsyncSync(fd);
-    const { dev, ino } = fstatSync(fd);
-    return `${String(dev)}:${String(ino)}`;
-  } finally {
-    closeSync(fd);
-  }
-}
-
-/** Syncs the folder `path`, so a link made in it survives a crash. */
-function syncFolder(path: string): void {
-  const fd = openSync(path, constants.O_RDONLY);
-  try {
-    fsyncSync(fd);
-  } finally {
-    closeSync(fd);
-  }
-}
-
-/**
- * Links the temp file `temp` holding `text` to `dest`, never over anything, while the
- * destination's folder is the one checked before the fetch: a swap detected right before the
- * write is refused, and one detected after the link removes that link (same device and inode).
- * Node has no `openat`, so a swap undone between the two checks goes unseen.
- */
-function linkInto(dest: Destination, temp: string, text: string): void {
-  const folder = dirname(dest.path);
-  const moved = () => refuse(`the folder of ${dest.shown} changed while fetching; nothing written`);
-  if (realpathSync(folder) !== dest.folder) moved();
-  const written = writeTemp(temp, text);
-  linkSync(temp, dest.path);
-  if (realpathSync(folder) !== dest.folder) {
-    const linked = lstatSync(dest.path, { throwIfNoEntry: false });
-    if (`${String(linked?.dev)}:${String(linked?.ino)}` === written) rmSync(dest.path);
-    moved();
-  }
-  syncFolder(folder);
-}
-
-/**
- * Publishes `text` at `dest` whole or not at all: missing folders are made owner-only, the text
- * goes to an owner-only temp file beside it, which is hard-linked to the destination (failing if
- * anything is there by then) and removed. A failure leaves no temp file and no destination; it
- * names the error's code, never a path or text. Only a process killed in between can leave the
- * owner-only temp file `.<name>.<hex>.tmp` beside the destination.
- */
-function publish(dest: Destination, text: string): void {
-  const folder = dirname(dest.path);
-  const temp = join(folder, `.${basename(dest.path)}.${randomBytes(8).toString("hex")}.tmp`);
-  try {
-    for (const dir of dest.create) mkdirSync(dir, { mode: 0o700 });
-    linkInto(dest, temp, text);
+    return { shown: out, ...privateFile(access, out, cwd) };
   } catch (error) {
-    if (error instanceof FetchFailure) throw error;
-    const code = (error as NodeJS.ErrnoException).code ?? "an error";
+    if (!(error instanceof UnsafePath)) throw error;
+    const why = error.why === EXISTS ? "exists; a capture never replaces a file" : error.why;
+    return unsafe(out, why);
+  }
+}
+
+/** Publishes `text` at `dest` whole or not at all (`publishPrivate`); a refusal names the path as given. */
+function publish(dest: Destination, text: string): void {
+  try {
+    publishPrivate(dest, text);
+  } catch (error) {
+    if (!(error instanceof PrivateWriteFailure)) throw error;
+    if (error.code === FOLDER_MOVED) {
+      refuse(`the folder of ${dest.shown} changed while fetching; nothing written`);
+    }
     const why =
-      code === "EEXIST"
+      error.code === "EEXIST"
         ? "something appeared there meanwhile; a capture never replaces a file"
-        : code;
+        : error.code;
     refuse(`cannot write ${dest.shown}: ${why}; nothing written`);
-  } finally {
-    rmSync(temp, { force: true });
   }
 }
 
@@ -240,7 +141,9 @@ interface Run {
 async function capture(options: CorrectFetchOptions, context: CorrectFetchContext, run: Run) {
   const { out } = options;
   if (out === undefined) {
-    refuse(`--with-review-context needs --out <a new file under ${CACHE}/>; nothing requested`);
+    refuse(
+      `--with-review-context needs --out <a new file under ${PRIVATE_CACHE}/>; nothing requested`,
+    );
   }
   const access = screenAccess(options, context.cwd, context.env);
   if ("refused" in access) {

@@ -1,0 +1,121 @@
+CLI: packages/cli/src/bin.ts
+
+## --check is red for a class without its row and a rule that names no enforcer
+$ aletha correct table --root . --check   (cwd: temp copy)
+AGENTS.md: the table lacks the row: Rule | Enforced by
+AGENTS.md: the table lacks the row: Handle or rethrow every error. <!-- class: swallowed-error --> | `gate:lint`
+AGENTS.md: a rule without an enforcer is not in the queue: "AGENTS.md: Ask before you delete data."
+fix: aletha correct table --write
+exit 1
+ok
+
+## --write brings both files up to date
+$ aletha correct table --root . --write   (cwd: temp copy)
+no enforcer: Ask before you delete data.
+rule table ok: 1 rule(s) in AGENTS.md, 1 without an enforcer, each in the queue
+exit 0
+ok
+
+# Working here
+
+Our own words.
+
+<!-- aletha:rules -->
+
+| Rule                                                           | Enforced by |
+| -------------------------------------------------------------- | ----------- |
+| Handle or rethrow every error. <!-- class: swallowed-error --> | `gate:lint` |
+
+<!-- /aletha:rules -->
+
+## Rules
+
+- Ask before you delete data.
+- Lint runs in `gate:lint`.
+
+the text before and after the block: ok
+
+one open queue entry: ok
+
+## --check is green
+$ aletha correct table --root . --check   (cwd: temp copy)
+rule table ok: 1 rule(s) in AGENTS.md, 1 without an enforcer, each in the queue
+exit 0
+ok
+
+## a second --write
+$ aletha correct table --root . --write   (cwd: temp copy)
+no enforcer: Ask before you delete data.
+rule table ok: 1 rule(s) in AGENTS.md, 1 without an enforcer, each in the queue
+exit 0
+ok
+
+changes neither file: ok
+
+## a row whose enforcer does not exist
+$ aletha correct table --root . --write   (cwd: temp copy)
+no enforcer: No raw SQL
+no enforcer: Ask before you delete data.
+rule table ok: 2 rule(s) in AGENTS.md, 2 without an enforcer, each in the queue
+exit 0
+ok
+
+is marked: ok
+
+and queued: ok
+
+## once the check exists, --write unmarks it and closes the entry
+$ aletha correct table --root . --write   (cwd: temp copy)
+no enforcer: Ask before you delete data.
+rule table ok: 2 rule(s) in AGENTS.md, 1 without an enforcer, each in the queue
+exit 0
+ok
+
+its queue entry: ok
+
+## the gate's built-in check is red when the enforcer is gone
+$ aletha gate run --only rule-table   (cwd: temp copy)
+✖ rule-table
+
+✖ rule-table
+AGENTS.md: the table lacks the row: No raw SQL | **none** `gate:sql`
+AGENTS.md: the queue entry of "AGENTS.md: No raw SQL" is closed, but the rule has no enforcer
+fix: aletha correct table --write
+
+gate: RED (rule-table)
+exit 1
+ok
+
+## --write refuses an AGENTS.md without the block
+$ aletha correct table --root . --write   (cwd: temp copy)
+correct table: AGENTS.md has no lines <!-- aletha:rules --> and <!-- /aletha:rules -->: add them where the table belongs
+exit 1
+ok
+
+nothing was written: ok
+
+## --write refuses an AGENTS.md with a doubled block
+$ aletha correct table --root . --write   (cwd: temp copy)
+correct table: AGENTS.md needs exactly one <!-- aletha:rules --> and after it one <!-- /aletha:rules -->; it has line 5 <!-- aletha:rules -->, line 7 <!-- aletha:rules -->, line 6 <!-- /aletha:rules -->, line 8 <!-- /aletha:rules -->
+exit 1
+ok
+
+nothing was written: ok
+
+## --write refuses an AGENTS.md with a nested block
+$ aletha correct table --root . --write   (cwd: temp copy)
+correct table: AGENTS.md needs exactly one <!-- aletha:rules --> and after it one <!-- /aletha:rules -->; it has line 5 <!-- aletha:rules -->, line 6 <!-- aletha:rules -->, line 7 <!-- /aletha:rules -->, line 8 <!-- /aletha:rules -->
+exit 1
+ok
+
+nothing was written: ok
+
+## --write refuses an AGENTS.md with text in the block
+$ aletha correct table --root . --write   (cwd: temp copy)
+correct table: AGENTS.md line 6: the block starts with the header "| Rule | Enforced by |" and its separator row, or is empty
+exit 1
+ok
+
+nothing was written: ok
+
+drive correct-table: ok

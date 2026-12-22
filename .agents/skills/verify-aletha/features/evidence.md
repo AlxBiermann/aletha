@@ -445,3 +445,5 @@ tree's `git status --porcelain` stays empty and it gets no `.aletha/`. The temp 
   `page.ts` is the reading half of `evidence page`. A video on the page now has a name for screen
   readers (`aria-label`), and control and direction characters of a path or chapter title are shown
   as `\u{…}`; everything else of the page is as before.
+- #1231 split the secret patterns of `evidence audit` out as `replaceSecrets`, which `correct
+session` redacts with. What the audit finds and sends is unchanged.

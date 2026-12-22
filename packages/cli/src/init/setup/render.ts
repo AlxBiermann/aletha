@@ -25,8 +25,11 @@ import type {
 } from "@aletha/core";
 import { DEFAULT_POLICY_PATH } from "../../policy/index.ts";
 import { OWN_RULES_ID, agentsMd, agentsTextInput } from "./agents-text.ts";
+import type { AgentsTextInput } from "./agents-text.ts";
+import { boundariesPlan } from "./electron.ts";
 import { entryNames, inspect } from "./files.ts";
 import type { InitInputs } from "./inputs.ts";
+import { keptRows } from "./rule-table.ts";
 
 export const POLICY_PATH = DEFAULT_POLICY_PATH;
 export const WORKFLOW_PATH = ".github/workflows/aletha.yml";
@@ -107,28 +110,34 @@ export function ratchetSteps(inputs: InitInputs): SarifStep[] {
  * root with `package.json` the script rows and ESLint. A tool whose lockfile has a rival gets no
  * row nor preset: which one stays is a next step (`rivalsStep`).
  */
-function gateInput(inputs: InitInputs): InitialGateInput {
+function gateInput(inputs: InitInputs, ruleTable: boolean): InitialGateInput {
   const { cli, javascript, detection, rootEntries } = inputs;
   const buildChecks = [
     ...detection.buildTools.flatMap(({ check, rival }) => (rival ? [] : [check])),
     ...configRowChecks(detection.buildTools, rootEntries),
   ];
   const sarifSteps = ratchetSteps(inputs);
-  if (javascript === null) return { cli, typescript: false, buildChecks, sarifSteps };
+  if (javascript === null) return { cli, typescript: false, buildChecks, sarifSteps, ruleTable };
   const { scripts, eslint, typescript, presets } = javascript;
-  return { cli, scripts, eslint, typescript, presets, buildChecks, sarifSteps };
+  const boundaries = boundariesPlan(javascript.electron, cli);
+  return {
+    ...{ cli, scripts, eslint, typescript, presets, buildChecks, sarifSteps, ruleTable },
+    ...(boundaries === null ? {} : { boundaries: boundaries.row }),
+  };
 }
 
-export function gateConfigRendering(inputs: InitInputs): Rendering {
+/** The first gate config; `ruleTable`: `AGENTS.md` holds the enforcement table after the run. */
+export function gateConfigRendering(inputs: InitInputs, ruleTable: boolean): Rendering {
   return {
     path: GATE_CONFIG_PATH,
-    render: () => json(initialGateConfig(gateInput(inputs))),
+    render: () => json(initialGateConfig(gateInput(inputs, ruleTable))),
   };
 }
 
 /**
- * The ratchet's linter configs: the ESLint config on a root with `package.json`, then the configs
- * of each lint preset (`lintPresets`), each path once.
+ * The configs of the static guardrails: the ESLint config on a root with `package.json`, the
+ * configs of each lint preset (`lintPresets`), each path once, and the process boundaries of an
+ * Electron repository.
  */
 export function ratchetRendering(inputs: InitInputs): Rendering[] {
   const { javascript } = inputs;
@@ -142,7 +151,12 @@ export function ratchetRendering(inputs: InitInputs): Rendering[] {
       typescript: javascript.typescript,
       plugin: PLUGIN,
     });
-  return [{ path: RATCHET_ESLINT_CONFIG_PATH, render }, ...presets];
+  const boundaries = boundariesPlan(javascript.electron, inputs.cli);
+  return [
+    { path: RATCHET_ESLINT_CONFIG_PATH, render },
+    ...presets,
+    ...(boundaries === null ? [] : [{ path: boundaries.path, render: () => boundaries.text }]),
+  ];
 }
 
 /**
@@ -195,9 +209,30 @@ export function pullRequestRendering(root: string, { cli, detection }: InitInput
   return [{ path: PR_TEMPLATE_PATH, render: () => renderPullRequestTemplate({ cli }) }];
 }
 
-export function agentsRendering(inputs: InitInputs): Rendering {
-  const text = { ...inputs, presets: lintPresets(inputs), steps: ratchetSteps(inputs) };
-  return { path: AGENTS_PATH, render: () => agentsMd(agentsTextInput(text)) };
+/** Whether `AGENTS.md` holds the table, and the gate config at the root stays as it is. */
+export interface AgentsPlan {
+  readonly ruleTable: boolean;
+  readonly keepsGate: boolean;
+}
+
+/**
+ * What the `AGENTS.md` text is made from; its rules name the planned gate rows, of which a gate
+ * config the repository keeps may lack some (`keptRows`).
+ */
+export function agentsText(
+  root: string,
+  inputs: InitInputs,
+  { ruleTable, keepsGate }: AgentsPlan,
+): AgentsTextInput {
+  const planned = initialGateConfig(gateInput(inputs, ruleTable)).checks.map(({ id }) => id);
+  const rows = keepsGate ? keptRows(root, planned) : planned;
+  const [presets, steps] = [lintPresets(inputs), ratchetSteps(inputs)];
+  return agentsTextInput({ ...inputs, presets, steps, rows, hasTable: false });
+}
+
+export function agentsRendering(root: string, inputs: InitInputs, keepsGate: boolean): Rendering {
+  const plan = { ruleTable: true, keepsGate };
+  return { path: AGENTS_PATH, render: () => agentsMd(agentsText(root, inputs, plan)) };
 }
 
 /**

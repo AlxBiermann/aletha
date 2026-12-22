@@ -1,10 +1,11 @@
 // Driver of features/depcruise-electron-preset.md: dependency-cruiser with the `electronBoundaries`
-// preset of `@aletha/core`, loaded from its `.ts` sources by the fixture configs, against a
+// preset of `@aletha/core`, loaded from its `.ts` sources by the fixture configs and rendered as a
+// file by `aletha gate boundaries`, against a
 // well-layered app, an app with one crossing per rule, and the Electron reference app.
 // Contract: ../SKILL.md.
-import { appendFileSync, cpSync, mkdirSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { DriveFailure, ROOT, makeTempDir, node } from "../scripts/drive.mjs";
+import { appendFileSync, cpSync, mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { DriveFailure, ROOT, aletha, makeTempDir, node } from "../scripts/drive.mjs";
 
 const DEPCRUISE = join(ROOT, "node_modules/dependency-cruiser/bin/dependency-cruiser.mjs");
 const APP_CONFIG = "fixtures/depcruise-electron/app.config.mjs";
@@ -62,7 +63,7 @@ function violations(out) {
 function cruise({ label, config, targets, cwd = ROOT, exit, expected }) {
   const args = ["--config", config, "--output-type", "err-long", ...targets];
   // The config by absolute path, so a temp root as `cwd` still loads the repo's config.
-  const run = [DEPCRUISE, "--config", join(ROOT, config), ...args.slice(2)];
+  const run = [DEPCRUISE, "--config", resolve(ROOT, config), ...args.slice(2)];
   const { code, stdout, stderr } = node(run, cwd);
   const out = stdout + stderr;
   const where = cwd === ROOT ? "" : "   (cwd: temp copy)";
@@ -112,6 +113,48 @@ function driveApps() {
       exit: 9,
       expected: BAD_VIOLATIONS,
     });
+  }
+}
+
+/**
+ * The file a consumer gets: `aletha gate boundaries` prints it for the apps' layout, and
+ * dependency-cruiser gives the preset's verdicts with it in a folder without `@aletha/core`.
+ */
+function driveRendered() {
+  const role = (name) => `^fixtures/depcruise-electron/[^/]+/src/${name}/`;
+  const roles = ["main", "preload", "renderer", "shared"];
+  const args = ["gate", "boundaries", ...roles.flatMap((name) => [`--${name}`, role(name)])];
+  const root = tempTree([GOOD, BAD], []);
+  const { code, out } = aletha(args, root);
+  console.log(`## aletha gate boundaries prints the config\n${out}exit ${code}\n`);
+  if (code !== 0 || /require\((?!"node:fs"\))|^import /m.test(out)) {
+    throw new DriveFailure("gate boundaries: expected exit 0 and a config that loads no package");
+  }
+  const config = join(root, "dependency-cruiser.cjs");
+  writeFileSync(config, out);
+  const label = "the rendered file";
+  cruise({
+    label: `${label}: a well-layered app passes`,
+    config,
+    targets: [GOOD],
+    cwd: root,
+    exit: 0,
+    expected: [],
+  });
+  cruise({
+    label: `${label}: an app with one crossing per rule fails with all nine, each with its fix`,
+    config,
+    targets: [BAD],
+    cwd: root,
+    exit: 9,
+    expected: BAD_VIOLATIONS,
+  });
+  const refused = aletha([...args.slice(0, 2), "--main", "(", ...args.slice(4)], root);
+  console.log(
+    `## a pattern that does not compile is refused\n${refused.out}exit ${refused.code}\n`,
+  );
+  if (refused.code !== 1 || !refused.out.includes("--main: is not a valid regular expression")) {
+    throw new DriveFailure("gate boundaries: expected a refusal naming --main");
   }
 }
 
@@ -166,6 +209,7 @@ function driveReference() {
 
 export default function drive() {
   driveApps();
+  driveRendered();
   driveTypeOnlyElectron();
   driveReference();
 }

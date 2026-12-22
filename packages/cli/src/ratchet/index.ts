@@ -1,6 +1,7 @@
 import { DEFAULT_BASE } from "@aletha/core";
 import { Command, InvalidArgumentError, Option } from "commander";
 import { DEFAULT_BASELINE_PATH } from "./base.ts";
+import { packetsCommand } from "./packets.ts";
 import { planUpgradeCommand } from "./plan-upgrade.ts";
 import { runRatchet } from "./ratchet.ts";
 
@@ -145,5 +146,6 @@ export function ratchetCommand(): Command {
     process.exitCode = runRatchet(action, run);
   });
   ratchet.addCommand(planUpgradeCommand(DEFAULT_BASELINE_PATH));
+  ratchet.addCommand(packetsCommand());
   return ratchet;
 }

@@ -253,3 +253,4 @@ and a 403 that is no rate limit on the same call in a fresh directory (exit 1, t
   `cockpit fetch`. The refusal and the fetch are unchanged.
 - `packages/cli/src/metrics/index.ts` also exports `runFetch` for the button in `aletha cockpit serve`, so
   a change there drifts this map too.
+- #1231 only added the export `readHotspots` to `packages/cli/src/metrics/index.ts`, for `ratchet packets`.

@@ -49,12 +49,16 @@ status: verified
   `.aletha/corrections.jsonl`; `eslint.config.ratchet.mjs` on a root with `package.json`; each
   detected build tool's lint preset config (`.aletha/ratchet/ruff.toml` for uv, Poetry and pip,
   `.aletha/ratchet/.golangci.yml` for Go, `.aletha/ratchet/clippy.toml` for Cargo,
+  `.aletha/ratchet/dependency-cruiser.cjs` for an Electron app whose main process, preload script
+  and page `init` finds by name (#1231),
   `.aletha/ratchet/phpmd.yml` for Composer, `.aletha/ratchet/checkstyle.xml` for Maven, and for
   Gradle with `checkstyle.init.gradle` and `spotbugs.init.gradle` beside it);
   with CI `github-actions`, `.github/workflows/aletha.yml`;
   `.github/pull_request_template.md` (#1203: goal, proof, protected paths, where to look first; the
   CLI line in its commands; it says that the check and the job enforce it once the workflow runs, and
-  is not written with CI `gitlab-ci`); `AGENTS.md` (at most 40 lines; on a
+  is not written with CI `gitlab-ci`); `AGENTS.md` (at most 60 lines: the gate, the
+  enforcement table between `<!-- aletha:rules -->` and `<!-- /aletha:rules -->` with one row per rule
+  whose check or hook this run writes or finds, and how to work with the rules, #1231; on a
   root with the ratchet its rules name the ratchet's `update` and `admit` commands and that the
   gate accepts admitted counts only in a change to the ratchet config, the root `package.json` or
   its pnpm, npm, Yarn or Bun lockfile, #795, and with a lint preset to a file under
@@ -87,9 +91,15 @@ status: verified
   dependencies in `pr/` after the npm installs (`cargo fetch --locked` with `Cargo.lock`). A root
   without build tools gets the same bytes as before build tools were passed.
 - The static rows of the gate config name the published check run they belong to (#1200): `ratchet`,
-  `skills` and `corrections` in `guardrails`, `feature-map` and `map-drift` in `feature-map`, and the
+  `boundaries` (an Electron layout), `skills`, `corrections` and `rule-table` in `guardrails`, `feature-map` and `map-drift` in `feature-map`, and the
   last built-in row `evidence` (#1201) in `evidence`; `stop.reflect.afterMinutes` is 60 (#1206). For a
   kept gate config without a check in a group a next step names the row or key to add, one per group.
+- The row `rule-table` (built-in, #1231) is planned where `AGENTS.md` holds the enforcement table or
+  this run writes it. With the table there and a kept gate config without the row, the row is a next
+  step. The row `boundaries` runs dependency-cruiser over the Electron app's source, never over build
+  output or what git ignores, and is red when nothing of one process was read; its package joins the
+  install step. An Electron app whose layout is not found gets no row and no file: a next step names
+  `gate boundaries` with its patterns and the row to add.
 - Each harness's hook file holds its stop hook and the edit hook
   (PRD J2 step 3): a `PostToolUse` group (matcher `Write|Edit|MultiEdit|NotebookEdit`, timeout 30)
   running `<cli> hook edit --harness claude`, and in the omp module a `tool_result` handler for
@@ -339,13 +349,15 @@ Run `node .agents/skills/verify-aletha/scripts/drive.mjs init`. For each referen
 (`vite-react`, `next`, `electron`) it makes a temp git repository with one commit and
 `refs/remotes/origin/main` at it, copied without install and build output, and runs `init` with all
 four harnesses and this checkout's CLI as `--cli`; every command there runs with pnpm's
-install-before-run off. It asserts the detection lines, the fifteen `created:` lines and the counts,
+install-before-run off. It asserts the detection lines, the fifteen `created:` lines (sixteen on `electron`, with
+`.aletha/ratchet/dependency-cruiser.cjs`) and the counts,
 the link, that no workflow and no install appeared, the plugin pin at the CLI's version, the ratchet config's first line
 `import aletha from "eslint-plugin-aletha";`, that `AGENTS.md` names the ratchet's `update` and
 `admit` commands and the paths an admission needs, `policy check` and `skills lint` on what was
 written, `.aletha/installed.json` with the run's inputs and, for each file of the two skills,
 the policy, the gate config, the ratchet config, the pull-request template and `AGENTS.md`, the SHA-256 of the file on disk
-and no other entry, `gate run --only skills,corrections` green and `--only feature-map` red with the row's own
+and no other entry, `gate run --only skills,corrections,rule-table` green, `--only rule-table` red with
+``**none** `gate:evidence` `` once that row is taken out of the gate config, and `--only feature-map` red with the row's own
 fix. After a copy of `fixtures/verify-skill/verify-ok` is committed under `.agents/skills/`, the
 rows `feature-map` and `map-drift` are green. The stop command read from the written
 `.claude/settings.json`, run through the shell with `{}` on stdin, prints nothing on `main` and on a
@@ -359,7 +371,7 @@ with a `PostToolUse` payload for `package.json`, exits 0 without output: the `ra
 `.claude/settings.json` a `SessionStart` group without a matcher, timeout 30, running
 `<cli> hook start --harness claude`, and in the omp module the `START_COMMAND` line and its
 `session_start` and `session_switch` handlers. The rows of the written `.aletha/gate.json`
-with an `edit` are exactly `ratchet`, and its `edit` runs `ratchet check --files`. A second `init` reports `0 created, 0 updated, 15 kept` and leaves the
+with an `edit` are exactly `ratchet`, and its `edit` runs `ratchet check --files`. A second `init` reports `0 created, 0 updated, 15 kept` (16 on `electron`) and leaves the
 work tree without a difference. With the Angular reference manifest, check the Angular preset,
 the inline processor, the HTML entry and edit filter, and both template packages in the install
 step. With the Vue reference and `init/detect/nuxt` manifests, check the stack line, the
@@ -392,7 +404,7 @@ lines (`.aletha/ratchet/clippy.toml` after the corrections file), the counts and
 `phase` and with a fix naming the install, `ratchet=` with the `aletha-rules` step run by
 `npx --yes aletha@<version>`, both admitting on
 `.aletha/ratchet ':(glob)**/Cargo.toml' .cargo/config.toml rust-toolchain.toml rust-toolchain .aletha/gate.json`,
-`skills`, `corrections`, `feature-map`, `map-drift`, `evidence`, the config holding the four thresholds, no
+`skills`, `corrections`, `rule-table`, `feature-map`, `map-drift`, `evidence`, the config holding the four thresholds, no
 ESLint config, a workflow with the
 `actions-rust-lang/setup-rust-toolchain` step and the step `Install pr/ (cargo)` running
 `cargo fetch --locked`, no npm install and no `corepack`, equal to the output of

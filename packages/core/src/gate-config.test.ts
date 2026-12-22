@@ -433,7 +433,7 @@ describe("parseGateConfig: built-in checks (use)", () => {
 
   it("refuses an unknown use, listing the known built-ins", () => {
     expect(issuesOf(config({ id: "x", use: "aletha/nope" }))).toEqual([
-      'checks.0.use: unknown built-in check "aletha/nope"; known: aletha/codeowners, aletha/corrections, aletha/delos-receipt, aletha/evidence, aletha/map-drift, aletha/map-lint, aletha/review, aletha/skills',
+      'checks.0.use: unknown built-in check "aletha/nope"; known: aletha/codeowners, aletha/corrections, aletha/delos-receipt, aletha/evidence, aletha/map-drift, aletha/map-lint, aletha/review, aletha/rule-table, aletha/skills',
     ]);
     expect(issuesOf(config({ id: "x", use: "toString" }))[0]).toMatch(/^checks\.0\.use: unknown/);
   });
