@@ -1,0 +1,29 @@
+
+ RUN  v5.1.0 /Users/alexanderbiermann/Develop/trellis-worktrees/1199
+
+ ✓ |spawning| tools/gate/checks/test-workers.test.mjs > test worker count > outside CI gives vitest 70 % of the cores, at least 2 1ms
+ ✓ |spawning| tools/gate/checks/test-workers.test.mjs > test worker count > CI=true alone is no CI: agent shells set it, so the count stays 0ms
+ ✓ |spawning| tools/gate/checks/test-workers.test.mjs > test worker count > in CI (GITHUB_ACTIONS=true) no count is passed 0ms
+ ✓ |spawning| tools/gate/checks/test-workers.test.mjs > test worker count > ALETHA_TEST_WORKERS wins, in and outside CI 0ms
+ ✓ |spawning| tools/gate/checks/test-workers.test.mjs > test worker count > refuses ALETHA_TEST_WORKERS="0", naming the variable 0ms
+ ✓ |spawning| tools/gate/checks/test-workers.test.mjs > test worker count > refuses ALETHA_TEST_WORKERS="zero", naming the variable 0ms
+ ✓ |spawning| tools/gate/checks/test-workers.test.mjs > test worker count > refuses ALETHA_TEST_WORKERS="", naming the variable 0ms
+ ✓ |spawning| tools/gate/checks/test-workers.test.mjs > test worker count > refuses ALETHA_TEST_WORKERS="2.5", naming the variable 0ms
+ ✓ |spawning| tools/gate/checks/test-workers.test.mjs > test worker count > refuses ALETHA_TEST_WORKERS="-1", naming the variable 0ms
+ ✓ |spawning| tools/gate/checks/test-workers.test.mjs > test worker count > refuses ALETHA_TEST_WORKERS=" 4", naming the variable 0ms
+ ✓ |spawning| tools/gate/checks/test-workers.test.mjs > test worker count > refuses ALETHA_TEST_WORKERS="50%", naming the variable 0ms
+ ✓ |spawning| tools/gate/checks/test-workers.test.mjs > test worker count > refuses ALETHA_TEST_WORKERS="007", naming the variable 0ms
+ ✓ |spawning| tools/gate/checks/test-workers.test.mjs > the test row: node tools/gate/checks/test.mjs --root <dir> > is red on a bad ALETHA_TEST_WORKERS before vitest starts, naming the variable 37ms
+ ✓ |spawning| tools/gate/checks/test-workers.test.mjs > the test row: node tools/gate/checks/test.mjs --root <dir> > runs the judged tree's vitest in it, with its worker count, colour off; red shows what it printed 235ms
+ ✓ |spawning| tools/gate/checks/test-workers.test.mjs > the test row: node tools/gate/checks/test.mjs --root <dir> > exits 0 and prints nothing when vitest passes 70ms
+ ✓ |spawning| tools/gate/checks/test-workers.test.mjs > the test row: node tools/gate/checks/test.mjs --root <dir> > is red when the judged tree has no vitest, and names it 34ms
+ ✓ |spawning| tools/gate/checks/test-workers.test.mjs > the test row: node tools/gate/checks/test.mjs --root <dir> > failure excerpt: a passing test's long report does not push the failed assertion out of the 40 lines 778ms
+ ✓ |spawning| tools/gate/checks/test-workers.test.mjs > the test row: node tools/gate/checks/test.mjs --root <dir> > failure excerpt: an unhandled error next to a passing report is red and shown 330ms
+ ✓ |spawning| tools/gate/checks/test-workers.test.mjs > the test row: node tools/gate/checks/test.mjs --root <dir> > runs two rows started at once one after the other 2387ms
+ ✓ |spawning| tools/gate/checks/test-workers.test.mjs > the test row: node tools/gate/checks/test.mjs --root <dir> > says what it waits for while a live holder has the lock, then runs 344ms
+
+ Test Files  1 passed (1)
+      Tests  20 passed (20)
+   Start at  03:41:38
+   Duration  4.30s (tests 100%)
+
