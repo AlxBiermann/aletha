@@ -249,22 +249,29 @@ export function levelWindow(evaluation: LevelEvaluation, row: SummaryRow) {
   return { days, start: new Date(end - (days - 1) * 86_400_000).toISOString().slice(0, 10) };
 }
 
-function criterionLine(criterion: CriterionResult): string {
-  const head = `  [${criterion.status}] ${criterion.text}:`;
+/**
+ * What was measured for `criterion`, with what it needs: the part of its line in `levelText` after
+ * the text. The cockpit shows the same words, so page and text cannot disagree.
+ */
+export function criterionReading(criterion: CriterionResult): string {
   const { measure, value, smallSample: small } = criterion;
-  if (measure === null) return `${head} no measurement defined`;
+  if (measure === null) return "no measurement defined";
   const needs = `(needs ${measure.op} ${String(measure.threshold)})`;
   if ("signal" in measure) {
     return criterion.detail === null || value === null
-      ? `${head} ${measure.signal} not read ${needs}`
-      : `${head} ${measure.signal} ${String(value)} ${needs}: ${criterion.detail}`;
+      ? `${measure.signal} not read ${needs}`
+      : `${measure.signal} ${String(value)} ${needs}: ${criterion.detail}`;
   }
   if (small !== null) {
-    return `${head} sample too small: ${small.column} ${String(small.value)} (needs >= ${String(small.needs)})`;
+    return `sample too small: ${small.column} ${String(small.value)} (needs >= ${String(small.needs)})`;
   }
   return value === null
-    ? `${head} ${measure.reads} is empty ${needs}`
-    : `${head} ${measure.reads} ${printed(measure.reads, value)} ${needs}`;
+    ? `${measure.reads} is empty ${needs}`
+    : `${measure.reads} ${printed(measure.reads, value)} ${needs}`;
+}
+
+function criterionLine(criterion: CriterionResult): string {
+  return `  [${criterion.status}] ${criterion.text}: ${criterionReading(criterion)}`;
 }
 
 function levelLines(level: LevelResult): string[] {
@@ -287,7 +294,8 @@ function reachedLine(evaluation: LevelEvaluation): string {
   return `reached: level ${String(level.level)} ${level.name}${capped}`;
 }
 
-function triggerText(trigger: TriggerResult): string {
+/** What was measured for `trigger` of the demotion rule, as `levelText` prints it. */
+export function triggerReading(trigger: TriggerResult): string {
   if (trigger.status === "sample too small") return `${trigger.reads} sample too small`;
   if (trigger.value === null) return `${trigger.reads} not measured`;
   const value = `${trigger.reads} ${printed(trigger.reads, trigger.value)}`;
@@ -298,7 +306,7 @@ function triggerText(trigger: TriggerResult): string {
 
 function demotionLine(demotion: DemotionResult): string {
   const verdict = demotion.triggered ? "triggered" : "not triggered";
-  const triggers = demotion.triggers.map(triggerText).join("; ");
+  const triggers = demotion.triggers.map(triggerReading).join("; ");
   return `demotion to level ${String(demotion.to)}: ${verdict} (${triggers})`;
 }
 

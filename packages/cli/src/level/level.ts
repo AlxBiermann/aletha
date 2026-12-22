@@ -64,7 +64,7 @@ function policyIn(files: TreeFiles, cwd: string): LevelPolicy {
 
 type Summary = ReturnType<typeof readSummary>;
 
-/** What the command prints: the levels of a row, and the one in force on its day. */
+/** What the command and the cockpit show: the levels of a row, and the one in force on its day. */
 interface Judgement {
   readonly evaluation: LevelEvaluation;
   readonly effective: EffectiveLevel;
@@ -75,7 +75,7 @@ interface Judgement {
  * the level in force on the row's day by that tree's policy. The signals' paths come from the
  * commit's listing and the texts from its blobs; the working directory is never read.
  */
-function judge({ sha, spec, snapshot }: Summary, row: SummaryRow, cwd: string): Judgement {
+export function judge({ sha, spec, snapshot }: Summary, row: SummaryRow, cwd: string): Judgement {
   const builtIn = levelTable();
   const table = { ...builtIn, minSample: Math.max(builtIn.minSample, spec.minSample) };
   const files = readTreeFiles(sha, cwd);

@@ -208,18 +208,33 @@ export {
   videoChaptersPath,
 } from "./evidence-artifacts.ts";
 export type { ArtifactFileState, EvidenceArtifact } from "./evidence-artifacts.ts";
+export { judgeHead } from "./cockpit-head.ts";
+export type { HeadFolder, HeadJudgement } from "./cockpit-head.ts";
+export { shownText } from "./cockpit-html.ts";
+export type { CockpitLinks } from "./cockpit-html.ts";
+export { renderCockpitOverview } from "./cockpit-overview.ts";
+export { renderReviewQueue } from "./cockpit-queue-page.ts";
+export type { SampleView } from "./cockpit-queue-page.ts";
+export { renderEvidenceView } from "./cockpit-review.ts";
+export type { MediaView } from "./cockpit-review.ts";
+export * from "./cockpit-snapshot.ts";
+export * from "./cockpit-snapshot-api.ts";
+export { COCKPIT_STYLE, COCKPIT_STYLE_HASH } from "./cockpit-style.ts";
+export * from "./review-queue.ts";
+export * from "./sample-draw.ts";
 export { GateWorkflowError, renderGateWorkflow } from "./gate-workflow.ts";
 export { METRICS_WORKFLOW_PATH, renderMetricsWorkflow } from "./metrics-workflow.ts";
 export {
   NO_PAGE,
   SIGNATURE_BYTES,
   checkedPage,
+  dataUri,
   evidencePagePath,
   plannedPage,
   renderEvidencePage,
   unreadableRefusal,
 } from "./evidence-page.ts";
-export type { CheckedMedia, PageMedia, PageProbe } from "./evidence-page.ts";
+export type { CheckedMedia, PageMedia, PageProbe, ShownMedia } from "./evidence-page.ts";
 export { checkRunRequests } from "./check-run.ts";
 export type { CheckRunRequest } from "./check-run.ts";
 export { renderEvidenceSummary } from "./evidence-summary.ts";
