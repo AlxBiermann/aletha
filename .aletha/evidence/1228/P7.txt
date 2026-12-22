@@ -4,6 +4,6 @@
 
  Test Files  1 passed (1)
       Tests  36 passed (36)
-   Start at  01:36:36
-   Duration  8.81s (tests 96%, import 2%, transform 2%)
+   Start at  01:49:21
+   Duration  5.64s (tests 97%, import 2%, transform 1%)
 

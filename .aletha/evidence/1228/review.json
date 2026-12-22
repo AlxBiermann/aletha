@@ -2,7 +2,7 @@
   "schema": 1,
   "issue": 1228,
   "reviewer": "omp task Review1228",
-  "changedHash": "797e76c11a91ae344b0984b38e6b52fe2c09b8575f74028660f408c96df3b996",
+  "changedHash": "92e54bd709a3422e6c77c6d433dcbc554de1daacf8d9f6a8d7140594dc3b41d2",
   "verdict": "changes-requested",
   "findings": [
     {
@@ -87,6 +87,27 @@
       "file": "docs/architecture/factory.md",
       "line": 140,
       "summary": "A push to aletha/audit starts no workflow because GitHub uses the workflow files of the pushed commit and the branch has none; describe [skip ci] as a precaution.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "fixtures/factory/agent/agent.mjs",
+      "line": null,
+      "summary": "The greedy-hang stub reports its tokens before it writes its process ids, so the runner can kill it first and the test in P7 times out (2 of 7 runs); start hang() before useTokens and re-check the pid file after the watcher is installed.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/features/factory-run.md",
+      "line": 4,
+      "summary": "One covers entry here and one in factory-check.md line 5 is indented by four spaces instead of two; restore the indentation.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/factory/run.ts",
+      "line": 97,
+      "summary": "Any failed update-ref is reported as an admission already used; print git's error when the ref does not exist.",
       "resolution": "fixed"
     }
   ]
