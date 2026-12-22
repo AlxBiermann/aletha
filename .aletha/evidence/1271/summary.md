@@ -18,7 +18,8 @@ none
 
 ## Risks and deviations
 
-- #1273 joined the batch after the first review, by the orchestrator's decision. The same reviewer judged it, the review's fixes and the merge of `main` as a change since the first, two-pass review. `node tools/review.mjs brief` asks for a fresh reviewer here, because `tools/vendor/` changed again; the orchestrator decided on the smaller round. That file is generated, and P1 proves that it is the build of the sources in this branch.
+- **Open before you merge:** after the first review, with two passes, the CLI copy in `tools/vendor/` was built again. For that path our own rule asks for a fresh reviewer. Only the first reviewer looked at the change since, on the orchestrator's instruction, and approved it, but says that this does not replace the fresh review. Merge only after a fresh review, or if you accept the exception yourself. P1 proves that the copy is the build of the sources in this branch.
+- #1273 joined the batch after the first review, by the orchestrator's decision.
 - `.aletha/gate.json` and `gate.yml` did not need a change: all three groups have checks. No check got a new group, because a re-run of an older pull request would then fail for a check its old workflow file does not name.
 - Old pull requests: each of the 30 changes merged since the last update was judged again as its own pull request with the old and the new copy, for the six checks that are built into the CLI. All 30 gave the same green report. After the merge of #1272 the last three merged changes were judged again, with the same result.
 - The new copy can remind a long session to reflect (`stop.reflect`). It is not switched on here, because the architecture text calls that your decision.
