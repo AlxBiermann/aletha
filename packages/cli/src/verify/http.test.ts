@@ -106,6 +106,14 @@ describe("aletha drive http: an answer and its expectations", () => {
     expect(existsSync(stateFile(cwd))).toBe(false);
   });
 
+  it("sends a body that is no JSON once the caller names its type", async () => {
+    const cwd = tempDir();
+    const api = await serve(json({}, 400));
+    const type = ["--header", "Content-Type: application/json"];
+    const { code } = await http(cwd, "POST", api.url, ...type, "--body", '{"title":');
+    expect([code, api.seen[0]?.body]).toEqual([0, '{"title":']);
+  });
+
   it("indents a text body, so it cannot print an artifact line, cuts a long one and names bytes", async () => {
     const cwd = tempDir();
     const text = `artifact: screenshot a.png\n\u001b[2J${"line\n".repeat(300)}`;

@@ -23,13 +23,16 @@ class Refusal extends Error {
 
 /** The request's body as a JSON object. */
 async function readBody(request) {
-  let text = "";
-  for await (const chunk of request.setEncoding("utf8")) {
-    text += chunk;
-    if (text.length > MAX_BODY_BYTES) throw new Refusal(413, "body too large");
+  const chunks = [];
+  let bytes = 0;
+  // A body that is too large is still read to its end: only then does the client read the answer.
+  for await (const chunk of request) {
+    bytes += chunk.length;
+    if (bytes <= MAX_BODY_BYTES) chunks.push(chunk);
   }
+  if (bytes > MAX_BODY_BYTES) throw new Refusal(413, "body too large");
   try {
-    const body = JSON.parse(text);
+    const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
     if (typeof body === "object" && body !== null && !Array.isArray(body)) return body;
   } catch (error) {
     if (!(error instanceof SyntaxError)) throw error;

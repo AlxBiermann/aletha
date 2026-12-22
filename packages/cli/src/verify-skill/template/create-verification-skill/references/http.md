@@ -41,12 +41,13 @@ export async function launch(ctx) {
 Migrations and seeds run before the start with `ctx.run`, unless the app does them itself. Take the
 address from the ready line; where the app prints none, choose a port, and say so in `Launch`.
 `doctor` checks the install, the build and the version of the runtime the app names, where it has
-them; an app without dependencies and without a build still has files to check.
+them; an app without dependencies and without a build needs no install, and still has files to check.
 
 ## The driver
 
 Every call names the run's session, `ctx.session`; the runner closes it at the end, so a driver never
-calls `close`. The session keeps cookies and saved values between calls.
+calls `close`. The session keeps cookies and saved values between calls. Its name is the same in every
+run of a feature from one folder, so two drives of one feature never run at the same time.
 
 ```js
 export default async function drive(ctx, app) {
@@ -83,7 +84,7 @@ export default async function drive(ctx, app) {
 | Option                                | What it does                                                              |
 | ------------------------------------- | ------------------------------------------------------------------------- |
 | `--header "<name>: <value>"`          | sends a header; repeat it                                                 |
-| `--body <json>`, `--body-file <file>` | the request's body, JSON unless a `Content-Type` header says otherwise    |
+| `--body <json>`, `--body-file <file>` | the request's body, JSON unless the call names a `Content-Type`           |
 | `--expect-status <n>`                 | fails the call on another status                                          |
 | `--expect-header "<name>: <value>"`   | fails it unless the answer has the header with exactly this value         |
 | `--expect-json <pointer>=<json>`      | fails it unless the body has this value at the JSON pointer; repeat it    |
@@ -101,6 +102,8 @@ export default async function drive(ctx, app) {
 - The output is the request line, the headers sent, status and reason, the headers `content-type`,
   `location` and `set-cookie` and those an expectation names (`< location: /todos/3`), then the body,
   indented by two spaces. A failed expectation is one line: `/title: expected "Buy milk", got ""`.
+- A body that is not JSON is refused, unless the call names its type: broken JSON is sent with
+  `--header "Content-Type: application/json"`.
 - `%{name}` stands for a value as it was saved: in a URL it is percent-encoded, in a JSON body
   escaped, so write the quotes around a text yourself (`{"parent":"%{id}"}`, or `{"parent":%{id}}`
   for a number).
@@ -135,8 +138,9 @@ export default async function drive(ctx, app) {
 - `Launch`: the start command, the ready line, where the run's database lies and what seeds it.
 - `Drive`: that the drivers use `aletha drive http` and `aletha drive db`, how they sign in, and the
   call that explores by hand: `aletha drive http GET <url>` against an app the reader started.
-- `Evidence`: a run leaves its transcript and no screenshot or video, so a proof is the drive captured
-  with `aletha evidence run`, without `evidence artifacts`. The snapshots stay as
+- `Evidence`: a run leaves its transcript and no screenshot or video, so a proof is that transcript;
+  where the repository has `.aletha/policy.json`, it is captured with `aletha evidence run`, without
+  `evidence artifacts`. The snapshots stay as
   `.aletha/.cache/drive/<session>/db-<name>.json` below the top of the git repository, readable by
   the user only; `git check-ignore -q .aletha/.cache/probe` there exits 0 when git ignores them,
   otherwise add the line `.aletha/.cache/` to the `.gitignore`.

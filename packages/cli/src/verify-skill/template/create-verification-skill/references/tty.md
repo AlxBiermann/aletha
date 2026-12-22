@@ -35,16 +35,19 @@ export async function launch(ctx) {
 ```
 
 `env NAME=value` in front of the command is how it gets a variable: the terminal has the run's
-minimal environment, `TERM=xterm-256color`, `NO_COLOR=1` and nothing of the caller's shell. Launch
-the command the repository installs, not the module behind it, and look at what a user's own
+minimal environment, `TERM=xterm-256color`, `NO_COLOR=1` and nothing of the caller's shell. Run the
+command as a user's shell does: the installed command, or in the package's own checkout the file its
+`bin` entry names (`./todo.mjs`), not a package script, whose runner prints lines of its own. Look at what a user's own
 configuration in the home directory would change; point it at the run's folder too.
 
-`doctor` checks what the command needs to start: its runtime, its dependencies, its build.
+`doctor` checks what the command needs to start: its runtime, its dependencies, its build. An app without
+the last two needs no install, and still has files to check.
 
 ## A command that prints and exits
 
 Without a prompt it needs no terminal, and there standard output and standard error can be told
-apart, which a terminal cannot. Run it with `ctx.run`:
+apart, which a terminal cannot. Such a command may also be run by hand while you explore, with its state
+in a scratch folder. In a driver, run it with `ctx.run`:
 
 ```js
 /** Runs the command without a terminal; its lines come marked `out: ` and `err: `. */
@@ -103,14 +106,17 @@ The session goes before the other arguments: after `start`, everything behind `-
 - Only the visible screen can be read. Give a command that prints more than 24 lines more `--rows`,
   or run it with `once`.
 - One terminal per session: a second `start` ends the first command. A journey over a restart is a
-  second `start` with the same data folder.
+  second `start` with the same data folder. The session's name is the same in every run of a feature
+  from one folder, so two drives of one feature never run at the same time.
 - Colour, bold and inverse text are not printed. A state only a colour shows is one a driver cannot
   read: that promise stays a draft (step 3 of the generator).
 - A program killed by Ctrl-C reports 130 when it handles the key itself or the shell reports the signal.
   That it gave the terminal back shows when the same terminal is used again: start
   `sh -c '<command>; read line; echo "read $line"'`, press `Ctrl-C`, then type a line and wait for it.
 - The runner ends the terminal and every process in it when the run ends, so a driver never calls
-  `close`. Leave a program with its own key all the same: that key is part of the journey.
+  `close`. Leave a program with its own key all the same: that key is part of the journey. The transcript
+  has no stop block then, but one titled `close the terminal session` (after a drive that opened none,
+  `close the browser session`, whose failure says nothing); look for the command itself with `pgrep`.
 
 ## What goes into the generated skill
 
@@ -118,8 +124,9 @@ The session goes before the other arguments: after `start`, everything behind `-
   lies.
 - `Doctor`: that the first `start` reports a missing `script` or `@xterm/headless` with its install.
 - `Drive`: the command line a person types to do the same by hand.
-- `Evidence`: a run leaves its transcript, which holds each screen as text, and no file; a proof is the
-  drive captured with `aletha evidence run`, without `evidence artifacts`.
+- `Evidence`: a run leaves its transcript, which holds each screen as text, and no file; a proof is that
+  transcript, captured with `aletha evidence run` where the repository has `.aletha/policy.json`, without
+  `evidence artifacts`.
 - `Cleanup`: the runner ends the terminal and removes the run's folder; the empty folder
   `.aletha/.cache/drive/<session>/` stays below the top of the git repository.
   `git check-ignore -q .aletha/.cache/probe` there exits 0 when git ignores it; otherwise add the

@@ -101,7 +101,10 @@ function givenBody(options: HttpOptions): { text: string; option: string } | nul
   }
 }
 
-/** The body with its placeholders filled; its type is JSON unless a header names another. */
+/**
+ * The body with its placeholders filled. Its type is JSON unless a header names one; a body whose
+ * type the caller named is sent as it is, so a test can send broken JSON.
+ */
 function filledBody(
   options: HttpOptions,
   method: string,
@@ -111,12 +114,13 @@ function filledBody(
   const given = givenBody(options);
   if (given === null) return null;
   if (method === "GET" || method === "HEAD") throw new DriveError(`${method} takes no body`);
-  if (!headers.has("content-type")) headers.set("content-type", "application/json");
+  const named = headers.has("content-type");
+  if (!named) headers.set("content-type", "application/json");
   const isJson = /[/+]json\b/i.test(headers.get("content-type") ?? "");
   const text = fill(given.text, isJson ? "json" : "text", given.option);
-  if (isJson && parseJson(text) === undefined) {
+  if (!named && parseJson(text) === undefined) {
     throw new DriveError(
-      `${given.option} is not JSON; pass JSON, or name another type with --header "Content-Type: …"`,
+      `${given.option} is not JSON; to send it as it is, name its type with --header "Content-Type: …"`,
     );
   }
   return text;

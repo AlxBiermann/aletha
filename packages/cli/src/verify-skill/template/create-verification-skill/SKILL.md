@@ -31,7 +31,7 @@ does not see them. Then:
   Use that path wherever a step below names `.agents/skills/verify-<app>`. `aletha verify list`,
   `doctor` and `drive` find the skill there by themselves and still launch the app in the
   repository.
-- Nothing is committed: skip step 4.6 and the `.gitignore` change `references/web.md` asks for,
+- Nothing is committed: skip step 4.6 and the `.gitignore` change the surface's reference asks for,
   and change no file of the repository for the skill.
 - A map's `covers` globs are paths of the repository, as always.
 
@@ -148,7 +148,8 @@ The body has exactly these six sections, in this order, none empty:
   file: a run record binds only `app.mjs`, the driver and the map, so a change elsewhere would
   leave the record current. The skill has no `scripts/` folder and no manifest of its own.
 
-**`app.mjs`.** It exports two functions; both get the runner's `ctx`.
+**`app.mjs`.** It exports these two functions, which get the runner's `ctx`, and whatever helpers
+the drivers import from it.
 
 - `doctor(ctx)` answers "is this checkout worth driving?" and only reads: dependencies installed,
   the build there and not older than its inputs, required files and configuration in place. The
@@ -215,7 +216,9 @@ export async function launch(ctx) {
 The `--` of `npm run seed -- --data` is npm's; pnpm takes options without it and hands a `--` on
 to the script (measured with pnpm 11.25 on `vite preview`: `pnpm run preview -- --port 0` ran
 `vite preview -- --port 0`, which ignored the port; `npm run preview --port 0` ran
-`vite preview 0`).
+`vite preview 0`). `pnpm run` also installs first when it finds the install missing or outdated,
+which wrote a `node_modules` into a checkout whose package has no dependency; `pnpm
+--config.verify-deps-before-run=false run <script>` does not, and `doctor` names what is missing.
 
 **`features/README.md`** is finished as the skeleton wrote it. It holds the format of a feature
 map and how to add a feature. Never add a table or a line per feature: the folder is the list,
@@ -228,7 +231,7 @@ configuration. Notes that help the next agent go into the six sections or into a
 
 ## 3. Seed the feature map
 
-Pick the three to five features a user of this app could not do without. Each one is two files
+Pick the three to five features a user of this app could not do without, fewer when it has fewer. Each one is two files
 with the same id (kebab-case): the map `features/<id>.md` and the driver `drivers/<id>.mjs`.
 
 **The map** describes the feature from the user's point of view; its format is in
@@ -251,8 +254,9 @@ by throwing. `ctx.fail` does not return, in a driver as in `doctor` and `launch`
 it runs. A driver never prints a verdict and never catches a failed expectation: the runner
 records every failure when it happens and decides alone. `ctx.aletha(args, expect)` runs the CLI and
 `ctx.run(command, args, expect)` any other command, both in the app's root; `expect` is
-`{ label, exit, includes, excludes }`, and each call prints its command and output into the run's
-transcript. `ctx.session` is the name of the run's driver session. The reference for the surface
+`{ label, exit, includes, excludes }`, each call resolves to `{ code, out }`, and prints its command
+and output into the run's transcript. The whole `ctx` works in a driver as in `doctor` and `launch`:
+a journey over a restart is `await app.stop()`, then a second `ctx.start` on the same data. `ctx.session` is the name of the run's driver session. The reference for the surface
 shows a complete driver.
 
 On a surface `aletha drive` drives, explore the app through the runner, never by starting it
@@ -335,7 +339,7 @@ app itself is at fault, keep the failing feature as a draft and describe the fau
 5. `aletha verify lint .agents/skills/verify-<app> --require-verified`. It passes once one
    feature has a recorded passing run of the files as they are now.
 6. Commit the skill folder with its run records `features/*.run.json`, the `.gitignore` change
-   `references/web.md` asks for, and this generator's folder
+   the surface's reference asks for, and this generator's folder
    `.agents/skills/create-verification-skill/`: both skills are files of the repository. In local
    mode commit nothing.
 

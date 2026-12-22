@@ -22,5 +22,11 @@ export function readTodos() {
 }
 
 export function writeTodos(todos) {
-  writeFileSync(filePath(), `${JSON.stringify(todos, null, 2)}\n`);
+  const file = filePath();
+  try {
+    writeFileSync(file, `${JSON.stringify(todos, null, 2)}\n`);
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+    throw new UsageError(`the folder of TODO_FILE does not exist: ${file}`);
+  }
 }
