@@ -1,32 +1,32 @@
 
  RUN  v5.1.0 /Users/alexanderbiermann/Develop/trellis-worktrees/1194
 
- ✓ |spawning| tools/lib/review-brief.test.mjs > review risk > a gate edit gets two passes 331ms
- ✓ |spawning| tools/lib/review-brief.test.mjs > review risk > a rename out of a protected path gets two passes 290ms
- ✓ |spawning| tools/lib/review-brief.test.mjs > review risk > a file outside the allowlist gets two passes 289ms
- ✓ |spawning| tools/lib/review-brief.test.mjs > review risk > an ordinary edit gets one pass, and two when escalated 502ms
- ✓ |spawning| tools/lib/review-brief.test.mjs > review risk > a Markdown-only diff stays exempt 256ms
- ✓ |spawning| tools/lib/review-brief.test.mjs > review risk > a branch that loosens its own policy does not lower its review 320ms
- ✓ |spawning| tools/lib/review-brief.test.mjs > review risk > a base with no policy is an error, never one pass 252ms
- ✓ |spawning| tools/lib/review-brief.test.mjs > review risk > a base with an unusable policy is an error, never one pass 240ms
- ✓ |spawning| tools/lib/review-brief.test.mjs > review risk > no base branch and uncommitted changes are errors 374ms
- ✓ |spawning| tools/lib/review-brief.test.mjs > staged disclosure > the first brief holds ticket, diff and the base's checklist, not the author's side 343ms
- ✓ |spawning| tools/lib/review-brief.test.mjs > staged disclosure > the second brief shows what was withheld and the first assessment 553ms
- ✓ |spawning| tools/lib/review-brief.test.mjs > staged disclosure > text in the ticket cannot close the fence it stands in 346ms
- ✓ |spawning| tools/lib/review-brief.test.mjs > staged disclosure of the whole change > an attribute of the branch hides no file, itself included 283ms
- ✓ |spawning| tools/lib/review-brief.test.mjs > staged disclosure of the whole change > a NUL byte hides no code: it is spelled out and the file is named 319ms
- ✓ |spawning| tools/lib/review-brief.test.mjs > staged disclosure of the whole change > bytes that are no UTF-8 name their file, invisible characters are spelled out 362ms
- ✓ |spawning| tools/lib/review-brief.test.mjs > handoff and findings > a missing answer prevents the reconciliation 314ms
- ✓ |spawning| tools/lib/review-brief.test.mjs > handoff and findings > an empty answer prevents the reconciliation 336ms
- ✓ |spawning| tools/lib/review-brief.test.mjs > handoff and findings > an answer in prose prevents the reconciliation 336ms
- ✓ |spawning| tools/lib/review-brief.test.mjs > handoff and findings > no findings list prevents the reconciliation 541ms
- ✓ |spawning| tools/lib/review-brief.test.mjs > handoff and findings > a finding without its place prevents the reconciliation 469ms
- ✓ |spawning| tools/lib/review-brief.test.mjs > handoff and findings > a verdict in it prevents the reconciliation 420ms
- ✓ |spawning| tools/lib/review-brief.test.mjs > handoff and findings > an answer about an earlier change is discarded, one after an evidence-only commit is not 573ms
- ✓ |spawning| tools/lib/review-brief.test.mjs > handoff and findings > a code finding and a false summary claim reach a record that `check` judges as before 391ms
+ ✓ |spawning| tools/lib/review-brief.test.mjs > review risk > a gate edit gets two passes 371ms
+ ✓ |spawning| tools/lib/review-brief.test.mjs > review risk > a rename out of a protected path gets two passes 365ms
+ ✓ |spawning| tools/lib/review-brief.test.mjs > review risk > a file outside the allowlist gets two passes 329ms
+ ✓ |spawning| tools/lib/review-brief.test.mjs > review risk > an ordinary edit gets one pass, and two when escalated 619ms
+ ✓ |spawning| tools/lib/review-brief.test.mjs > review risk > a Markdown-only diff stays exempt 353ms
+ ✓ |spawning| tools/lib/review-brief.test.mjs > review risk > a branch that loosens its own policy does not lower its review 420ms
+ ✓ |spawning| tools/lib/review-brief.test.mjs > review risk > a base with no policy is an error, never one pass 391ms
+ ✓ |spawning| tools/lib/review-brief.test.mjs > review risk > a base with an unusable policy is an error, never one pass 300ms
+ ✓ |spawning| tools/lib/review-brief.test.mjs > review risk > no base branch and uncommitted changes are errors 411ms
+ ✓ |spawning| tools/lib/review-brief.test.mjs > staged disclosure > the first brief holds ticket, diff and the base's checklist, not the author's side 405ms
+ ✓ |spawning| tools/lib/review-brief.test.mjs > staged disclosure > the second brief shows what was withheld and the first assessment 702ms
+ ✓ |spawning| tools/lib/review-brief.test.mjs > staged disclosure > text in the ticket cannot close the fence it stands in 451ms
+ ✓ |spawning| tools/lib/review-brief.test.mjs > staged disclosure of the whole change > an attribute of the branch hides no file, itself included 417ms
+ ✓ |spawning| tools/lib/review-brief.test.mjs > staged disclosure of the whole change > a NUL byte hides no code: it is spelled out and the file is named 418ms
+ ✓ |spawning| tools/lib/review-brief.test.mjs > staged disclosure of the whole change > bytes that are no UTF-8 name their file, invisible characters are spelled out 378ms
+ ✓ |spawning| tools/lib/review-brief.test.mjs > handoff and findings > a missing answer prevents the reconciliation 399ms
+ ✓ |spawning| tools/lib/review-brief.test.mjs > handoff and findings > an empty answer prevents the reconciliation 407ms
+ ✓ |spawning| tools/lib/review-brief.test.mjs > handoff and findings > an answer in prose prevents the reconciliation 425ms
+ ✓ |spawning| tools/lib/review-brief.test.mjs > handoff and findings > no findings list prevents the reconciliation 667ms
+ ✓ |spawning| tools/lib/review-brief.test.mjs > handoff and findings > a finding without its place prevents the reconciliation 622ms
+ ✓ |spawning| tools/lib/review-brief.test.mjs > handoff and findings > a verdict in it prevents the reconciliation 630ms
+ ✓ |spawning| tools/lib/review-brief.test.mjs > handoff and findings > an answer about an earlier change is discarded, one after an evidence-only commit is not 843ms
+ ✓ |spawning| tools/lib/review-brief.test.mjs > handoff and findings > a code finding and a false summary claim reach a record that `check` judges as before 612ms
 
  Test Files  1 passed (1)
       Tests  23 passed (23)
-   Start at  01:16:23
-   Duration  8.57s (tests 99%)
+   Start at  01:52:40
+   Duration  11.10s (tests 100%)
 

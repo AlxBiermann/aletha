@@ -1,27 +1,27 @@
 
  RUN  v5.1.0 /Users/alexanderbiermann/Develop/trellis-worktrees/1194
 
- ✓ |spawning| tools/lib/test-delta.test.mjs > review signals > a deleted file, a removed case and a weakened case are named once, at their old place 227ms
- ✓ |spawning| tools/lib/test-delta.test.mjs > review signals > an assertion that only a comment, a string or a bare expect still holds is lost 195ms
- ✓ |spawning| tools/lib/test-delta.test.mjs > review signals > node:assert under any name, soft and async assertions count 194ms
- ✓ |spawning| tools/lib/test-delta.test.mjs > review signals > a test file that becomes a symlink or loses its test name is deleted 196ms
- ✓ |spawning| tools/lib/test-delta.test.mjs > review signals > what it cannot decide is a note: a shorter table, a helper's assertion, a title-only match 200ms
- ✓ |spawning| tools/lib/test-delta.test.mjs > review signals of tables > a shorter table in a variable is a note, for a case and for a suite 193ms
- ✓ |spawning| tools/lib/test-delta.test.mjs > review signals of tables > a longer table is quiet, and the printed limits name what is not seen 185ms
- ✓ |spawning| tools/lib/test-delta.test.mjs > refactor controls > a pure rename is quiet 196ms
- ✓ |spawning| tools/lib/test-delta.test.mjs > refactor controls > a case moved into another suite is quiet 185ms
- ✓ |spawning| tools/lib/test-delta.test.mjs > refactor controls > a case moved to another file, under a new title is quiet 207ms
- ✓ |spawning| tools/lib/test-delta.test.mjs > refactor controls > formatting and comments is quiet 194ms
- ✓ |spawning| tools/lib/test-delta.test.mjs > refactor controls > a strengthened assertion is quiet 184ms
- ✓ |spawning| tools/lib/test-delta.test.mjs > refactor controls > one of two identical cases removed is one loss 198ms
- ✓ |spawning| tools/lib/test-delta.test.mjs > analysis unavailable > no base branch is an error, never a clean report 168ms
- ✓ |spawning| tools/lib/test-delta.test.mjs > analysis unavailable > invalid syntax on the side HEAD names the file and line only 201ms
- ✓ |spawning| tools/lib/test-delta.test.mjs > analysis unavailable > invalid syntax on the side merge base names the file and line only 187ms
- ✓ |spawning| tools/lib/test-delta.test.mjs > analysis unavailable > a file that is no text is an error 197ms
- ✓ |spawning| tools/lib/test-delta.test.mjs > analysis unavailable > top-level code of a test never runs 203ms
+ ✓ |spawning| tools/lib/test-delta.test.mjs > review signals > a deleted file, a removed case and a weakened case are named once, at their old place 371ms
+ ✓ |spawning| tools/lib/test-delta.test.mjs > review signals > an assertion that only a comment, a string or a bare expect still holds is lost 332ms
+ ✓ |spawning| tools/lib/test-delta.test.mjs > review signals > node:assert under any name, soft and async assertions count 304ms
+ ✓ |spawning| tools/lib/test-delta.test.mjs > review signals > a test file that becomes a symlink or loses its test name is deleted 332ms
+ ✓ |spawning| tools/lib/test-delta.test.mjs > review signals > what it cannot decide is a note: a shorter table, a helper's assertion, a title-only match 289ms
+ ✓ |spawning| tools/lib/test-delta.test.mjs > review signals of tables > a shorter table in a variable is a note, for a case and for a suite 336ms
+ ✓ |spawning| tools/lib/test-delta.test.mjs > review signals of tables > a longer table is quiet, and the printed limits name what is not seen 311ms
+ ✓ |spawning| tools/lib/test-delta.test.mjs > refactor controls > a pure rename is quiet 307ms
+ ✓ |spawning| tools/lib/test-delta.test.mjs > refactor controls > a case moved into another suite is quiet 305ms
+ ✓ |spawning| tools/lib/test-delta.test.mjs > refactor controls > a case moved to another file, under a new title is quiet 326ms
+ ✓ |spawning| tools/lib/test-delta.test.mjs > refactor controls > formatting and comments is quiet 289ms
+ ✓ |spawning| tools/lib/test-delta.test.mjs > refactor controls > a strengthened assertion is quiet 304ms
+ ✓ |spawning| tools/lib/test-delta.test.mjs > refactor controls > one of two identical cases removed is one loss 340ms
+ ✓ |spawning| tools/lib/test-delta.test.mjs > analysis unavailable > no base branch is an error, never a clean report 261ms
+ ✓ |spawning| tools/lib/test-delta.test.mjs > analysis unavailable > invalid syntax on the side HEAD names the file and line only 305ms
+ ✓ |spawning| tools/lib/test-delta.test.mjs > analysis unavailable > invalid syntax on the side merge base names the file and line only 305ms
+ ✓ |spawning| tools/lib/test-delta.test.mjs > analysis unavailable > a file that is no text is an error 306ms
+ ✓ |spawning| tools/lib/test-delta.test.mjs > analysis unavailable > top-level code of a test never runs 290ms
 
  Test Files  1 passed (1)
       Tests  18 passed (18)
-   Start at  01:16:33
-   Duration  3.59s (tests 99%)
+   Start at  01:52:55
+   Duration  5.74s (tests 99%)
 

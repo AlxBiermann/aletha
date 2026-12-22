@@ -1,31 +1,32 @@
 
  RUN  v5.1.0 /Users/alexanderbiermann/Develop/trellis-worktrees/1194
 
- ✓ |spawning| tools/verify-controls.test.mjs > counterexample verdicts > a driver that fails only at the planted fault detects it 60ms
- ✓ |spawning| tools/verify-controls.test.mjs > counterexample verdicts > a driver that passes the changed app missed it 41ms
- ✓ |spawning| tools/verify-controls.test.mjs > counterexample verdicts > a red control is inconclusive, never a detection 37ms
- ✓ |spawning| tools/verify-controls.test.mjs > counterexample verdicts > a build that fails is inconclusive, never a detection 42ms
- ✓ |spawning| tools/verify-controls.test.mjs > counterexample verdicts > a launch that fails is inconclusive, never a detection 51ms
- ✓ |spawning| tools/verify-controls.test.mjs > counterexample verdicts > a timeout is inconclusive, never a detection 45ms
- ✓ |spawning| tools/verify-controls.test.mjs > counterexample verdicts > another failing step is inconclusive, never a detection 44ms
- ✓ |spawning| tools/verify-controls.test.mjs > counterexample verdicts > a second failure beside the targeted one is inconclusive, never a detection 39ms
- ✓ |spawning| tools/verify-controls.test.mjs > counterexample verdicts > the text only in the skill's own output is inconclusive, never a detection 39ms
- ✓ |spawning| tools/verify-controls.test.mjs > counterexample verdicts > a drive that was killed is inconclusive, never a detection 41ms
- ✓ |spawning| tools/verify-controls.test.mjs > counterexample verdicts > a record holds for its inputs only 70ms
- ✓ |spawning| tools/verify-controls.test.mjs > counterexample verdicts > a record is judged again: an edited observation is no detection 55ms
- ✓ |spawning| tools/verify-controls.test.mjs > counterexample verdicts > no fault, an unknown case and mixed options are errors 27ms
- ✓ |spawning| tools/verify-controls.test.mjs > isolation and targeting > drives the skill itself on two copies that differ in the fault's file alone 46ms
- ✓ |spawning| tools/verify-controls.test.mjs > isolation and targeting > a missing target stops the pair before anything runs 28ms
- ✓ |spawning| tools/verify-controls.test.mjs > isolation and targeting > a ambiguous target stops the pair before anything runs 25ms
- ✓ |spawning| tools/verify-controls.test.mjs > isolation and targeting > an app without its install is not driven 25ms
- ✓ |spawning| tools/verify-controls.test.mjs > isolation and targeting > a failing step leaves no copy behind and no record 36ms
- ✓ |spawning| tools/verify-controls.test.mjs > isolation and targeting > a signal ends the run after the copies are gone 36ms
- ✓ |spawning| tools/verify-controls.test.mjs > isolation and targeting > a signal while the app is copied starts nothing, leaves no copy and no handler 34ms
- ✓ |spawning| tools/verify-controls.test.mjs > isolation and targeting > an app or skill edited by the drive, and copies that stay, are inconclusive 62ms
- ✓ |spawning| tools/verify-controls.test.mjs > isolation and targeting > the checked-in faults aim at one place each of the current apps 184ms
+ ✓ |spawning| tools/verify-controls.test.mjs > counterexample verdicts > a driver that fails only at the planted fault detects it 102ms
+ ✓ |spawning| tools/verify-controls.test.mjs > counterexample verdicts > a driver that passes the changed app missed it 74ms
+ ✓ |spawning| tools/verify-controls.test.mjs > counterexample verdicts > a red control is inconclusive, never a detection 74ms
+ ✓ |spawning| tools/verify-controls.test.mjs > counterexample verdicts > a build that fails is inconclusive, never a detection 70ms
+ ✓ |spawning| tools/verify-controls.test.mjs > counterexample verdicts > a launch that fails is inconclusive, never a detection 71ms
+ ✓ |spawning| tools/verify-controls.test.mjs > counterexample verdicts > a timeout is inconclusive, never a detection 74ms
+ ✓ |spawning| tools/verify-controls.test.mjs > counterexample verdicts > the same words at another step is inconclusive, never a detection 66ms
+ ✓ |spawning| tools/verify-controls.test.mjs > counterexample verdicts > another failure is inconclusive, never a detection 72ms
+ ✓ |spawning| tools/verify-controls.test.mjs > counterexample verdicts > a second failure beside the targeted one is inconclusive, never a detection 71ms
+ ✓ |spawning| tools/verify-controls.test.mjs > counterexample verdicts > the text only in the skill's own output is inconclusive, never a detection 66ms
+ ✓ |spawning| tools/verify-controls.test.mjs > counterexample verdicts > a drive that was killed is inconclusive, never a detection 65ms
+ ✓ |spawning| tools/verify-controls.test.mjs > counterexample verdicts > a record holds for its inputs only 114ms
+ ✓ |spawning| tools/verify-controls.test.mjs > counterexample verdicts > a record is judged again: an edited observation is no detection 80ms
+ ✓ |spawning| tools/verify-controls.test.mjs > counterexample verdicts > no fault, an unknown case and mixed options are errors 43ms
+ ✓ |spawning| tools/verify-controls.test.mjs > isolation and targeting > drives the skill itself on two copies that differ in the fault's file alone 76ms
+ ✓ |spawning| tools/verify-controls.test.mjs > isolation and targeting > a missing target stops the pair before anything runs 44ms
+ ✓ |spawning| tools/verify-controls.test.mjs > isolation and targeting > a ambiguous target stops the pair before anything runs 41ms
+ ✓ |spawning| tools/verify-controls.test.mjs > isolation and targeting > an app without its install is not driven 41ms
+ ✓ |spawning| tools/verify-controls.test.mjs > isolation and targeting > a failing step leaves no copy behind and no record 56ms
+ ✓ |spawning| tools/verify-controls.test.mjs > isolation and targeting > a signal ends the run after the copies are gone 54ms
+ ✓ |spawning| tools/verify-controls.test.mjs > isolation and targeting > a signal while the app is copied starts nothing, leaves no copy and no handler 56ms
+ ✓ |spawning| tools/verify-controls.test.mjs > isolation and targeting > an app or skill edited by the drive, and copies that stay, are inconclusive 153ms
+ ✓ |spawning| tools/verify-controls.test.mjs > isolation and targeting > the checked-in faults aim at one place each of the current apps 285ms
 
  Test Files  1 passed (1)
-      Tests  22 passed (22)
-   Start at  01:17:04
-   Duration  1.15s (tests 98%, import 1%, transform 1%)
+      Tests  23 passed (23)
+   Start at  01:53:47
+   Duration  1.98s (tests 98%, import 1%, transform 1%)
 
