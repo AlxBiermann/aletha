@@ -26,7 +26,7 @@ none
 - A check that leaves a process running outside its group, with the output still open, now holds the gate for one second more.
 - A repository with a PHP gate from an older version keeps its PHPMD step until `aletha update` proposes the new one.
 - `parse5` is overridden in the fixture because no release of `babel-plugin-jsx-dom-expressions` takes a patched one; the app builds and passes its smoke and its drive.
-- #1259 stays open: the post-merge sample still counts every approval, because the file to change comes with #1229. The tested patch is a comment on #1259. The proof P9 was changed to the half that is here.
+- #1259 stays open: the post-merge sample still counts every approval, because the file to change came with #1229, after this batch was built. The tested patch is a comment on #1259. The proof P9 was changed to the half that is here.
 - The trust quota does not use the two new facts about approvals: it asks whether a person read the change, not whether the approval was good enough to merge.
 - #1249 and #1250 rest on what the actions and Chromium do today; the Electron fix was driven in a Debian container and on macOS.
 
