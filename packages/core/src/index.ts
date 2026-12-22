@@ -36,6 +36,15 @@ export * from "./agent-budget.ts";
 export * from "./agent-result.ts";
 export * from "./audit-log.ts";
 export * from "./automations.ts";
+export * from "./demotion-notice.ts";
+export * from "./factory-issue.ts";
+export * from "./factory-workflow.ts";
+export * from "./merge-decision.ts";
+export * from "./never-auto-merge.ts";
+export * from "./pull-state.ts";
+export * from "./revert-decision.ts";
+export * from "./revert-notice.ts";
+export * from "./smoke-result.ts";
 export { CONTEXT_LINES, changeKey, fileHunks, staleReason } from "./change-key.ts";
 export type { ChangeSide, ChangedFile } from "./change-key.ts";
 export { CodeownersError, codeownersDifference, renderCodeowners } from "./codeowners.ts";
@@ -337,7 +346,7 @@ export {
 } from "./metrics-summary.ts";
 export { summaryText } from "./metrics-summary-text.ts";
 export type { SummaryColumn, SummaryInput, SummaryRow, SummarySpec } from "./metrics-summary.ts";
-export { PolicyError, parsePolicy } from "./policy.ts";
+export { PolicyError, parsePolicy, printable } from "./policy.ts";
 export type { Policy } from "./policy.ts";
 export {
   OUTSIDE_AGENT_PATHS,

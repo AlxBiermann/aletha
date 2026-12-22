@@ -86,6 +86,21 @@ const overrideEntry = z
     }
   });
 
+/** The level that unlocks auto-merge (`level-table.ts`). */
+export const AUTO_MERGE_LEVEL = 3;
+
+/**
+ * Whether the policy names a level that unlocks auto-merge: confirmed, or by a dated override.
+ * Whether it is in force on a day is `effectiveLevel`'s answer, never the schema's.
+ */
+function namesMergeLevel(policy: {
+  readonly level?: { readonly confirmed: number } | undefined;
+  readonly overrides?: readonly { readonly rule: string }[] | undefined;
+}): boolean {
+  const overridden = (policy.overrides ?? []).map(({ rule }) => overrideLevel(rule) ?? 0);
+  return Math.max(policy.level?.confirmed ?? 0, ...overridden) >= AUTO_MERGE_LEVEL;
+}
+
 /** `autoMerge.override`: who switched auto-merge on before the level that unlocks it, and why. */
 const autoMergeOverride = z.object({
   grantedBy: z.string().min(1),
@@ -163,8 +178,8 @@ const policySchema = z
       enabled: z.boolean(),
       mode: z.enum(["native", "poll"]),
       method: z.enum(["merge", "squash", "rebase"]),
-      // Required while `enabled` is true (checked below); with auto-merge off there is nothing
-      // to override, and an override that is present is still validated.
+      // Required while `enabled` is true and the policy names no level that unlocks auto-merge
+      // (checked below); one that is present is always validated.
       override: autoMergeOverride.optional(),
     }),
     // Dated overrides of a rule, each with an end date (#356); `autoMerge.override` predates them.
@@ -202,6 +217,7 @@ const policySchema = z
   })
   .superRefine((policy, ctx) => {
     if (!policy.autoMerge.enabled || policy.autoMerge.override !== undefined) return;
+    if (namesMergeLevel(policy)) return;
     // The message a missing required key gets, as before the key became optional.
     for (const issue of autoMergeOverride.safeParse(undefined).error?.issues ?? []) {
       ctx.addIssue({ code: "custom", path: ["autoMerge", "override"], message: issue.message });

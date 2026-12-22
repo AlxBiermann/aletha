@@ -277,14 +277,23 @@ const AUTO_MERGE_OVERRIDE = {
 };
 
 /**
- * `autoMerge.override` (#463): required while `autoMerge.enabled` is true, optional while it is
- * false, and checked whenever it is present.
+ * Whether the policy names a level that unlocks auto-merge (3 or more), confirmed or by a dated
+ * override (#1216). A malformed one counts as none here; `levelModel` and `overridesModel` name it.
+ */
+function namesMergeLevel({ level, overrides }) {
+  const rules = Array.isArray(overrides) ? overrides.map((entry) => entry?.rule) : [];
+  return level?.confirmed >= 3 || rules.some((rule) => rule === "level:3" || rule === "level:4");
+}
+
+/**
+ * `autoMerge.override` (#463): required while `autoMerge.enabled` is true and the policy names no
+ * level that unlocks auto-merge, optional otherwise, and checked whenever it is present.
  */
 function autoMergeOverrideModel(policy) {
   const { autoMerge } = policy;
   if (Object.hasOwn(autoMerge, "override")) {
     checkShape(autoMerge.override, AUTO_MERGE_OVERRIDE, "autoMerge.override");
-  } else if (autoMerge.enabled) {
+  } else if (autoMerge.enabled && !namesMergeLevel(policy)) {
     fail("autoMerge.override", "is missing");
   }
 }

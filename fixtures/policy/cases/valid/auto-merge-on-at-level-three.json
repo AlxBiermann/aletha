@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "board": {
+    "repo": "example/app"
+  },
+  "branchPrefix": "agent/",
+  "wip": {
+    "maxInProgress": 1
+  },
+  "protectedPaths": [".aletha/policy.json"],
+  "autoMerge": {
+    "enabled": true,
+    "mode": "native",
+    "method": "squash"
+  },
+  "level": {
+    "confirmed": 3,
+    "confirmedBy": "example",
+    "confirmedAt": "2026-02-20"
+  }
+}
