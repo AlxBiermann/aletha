@@ -185,21 +185,25 @@ function mergeBase(root = ROOT, ref = BASE_REF, head = "HEAD") {
 }
 
 /**
- * The change key of `files` (by default `branchFiles(root)`) between `base` (by default the merge
- * base of `HEAD` with origin/main) and `tree` (null: the working tree, untracked files included):
- * `hashEntries` over each path and its `fileEntry`.
+ * What the change key is made of, `[{ path, oid }]` with each file's `fileEntry`: of `files` (by
+ * default `branchFiles(root)`) between `base` (by default the merge base of `HEAD` with
+ * origin/main) and `tree` (null: the working tree, untracked files included).
  */
-export function changeKey(
+export function changeEntries(
   root = ROOT,
   { base = mergeBase(root), tree = null, files = branchFiles(root) } = {},
 ) {
   const before = treeObjects(root, base, files);
   const after = afterObjects(root, tree, files);
-  const entries = files.map((path) => {
+  return files.map((path) => {
     const sides = [before.get(path) ?? null, after.get(path) ?? null];
     return { path, oid: fileEntry(...sides, hunksOf(root, ...sides)) };
   });
-  return hashEntries(entries);
+}
+
+/** The change key: `hashEntries` over `changeEntries`, which takes the same arguments. */
+export function changeKey(root = ROOT, options = {}) {
+  return hashEntries(changeEntries(root, options));
 }
 
 /**
@@ -216,10 +220,20 @@ export function trialMerge(root = ROOT, ref = BASE_REF, head = "HEAD") {
   return result.stdout.split("\n")[0].trim();
 }
 
-/** The change key of what `tree` changes against `base`, over the files that differ. */
-function treeKey(root, base, tree) {
+/** The `changeEntries` of what `tree` changes against `base`, over the files that differ. */
+function treeEntries(root, base, tree) {
   const out = git(root, ["diff", "--name-only", "--no-renames", "-z", base, tree]);
-  return changeKey(root, { base, tree, files: keyedFiles(splitZ(out)) });
+  return changeEntries(root, { base, tree, files: keyedFiles(splitZ(out)) });
+}
+
+/** The change key of what `tree` changes against `base`. */
+function treeKey(root, base, tree) {
+  return hashEntries(treeEntries(root, base, tree));
+}
+
+/** The `changeEntries` of the branch as it was at `commit`, against its merge base with origin/main. */
+export function commitEntries(root, commit) {
+  return treeEntries(root, mergeBase(root, BASE_REF, commit), commit);
 }
 
 /**

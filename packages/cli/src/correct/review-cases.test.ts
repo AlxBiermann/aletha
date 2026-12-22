@@ -39,7 +39,7 @@ const stage0 = (await import(pathToFileURL(join(REPO_ROOT, "tools/review.mjs")).
 };
 
 /**
- * The key path each Stage 0 error names, sorted: `<file>: [findings[<i>]: ]<message>`, the key
+ * The key path each Stage 0 error names, sorted: `<file>: [findings[<i>]: |rounds[<i>]: ]<message>`, the key
  * being the first quoted word of the message (`"line" 0 must …`, `unknown key "fix"`,
  * `major finding has no "resolution"`), `findings` for `changes-requested` without findings, and
  * the finding or the record itself when nothing is quoted.
@@ -51,17 +51,18 @@ function stage0Keys(record: unknown, recordIssue: number): string[] {
     .validateReview(record, { issue: recordIssue, current })
     .map((error) => {
       const match =
-        /^\.aletha\/evidence\/\d+\/review\.json(?: is missing|: (?:findings\[(\d+)\]: )?(.*))/s.exec(
+        /^\.aletha\/evidence\/\d+\/review\.json(?: is missing|: (?:(findings|rounds)\[(\d+)\]: )?(.*))/s.exec(
           error,
         );
       if (match === null) throw new Error(`unexpected Stage 0 error: ${error}`);
-      const [, index, message = ""] = match;
+      const [, list, index, message = ""] = match;
       const quoted = message.startsWith('verdict "changes-requested"')
         ? "findings"
         : /"([^"]+)"/.exec(message)?.[1];
-      const path = [index === undefined ? null : `findings.${index}`, quoted ?? null].filter(
-        (part) => part !== null,
-      );
+      const path = [
+        list === undefined || index === undefined ? null : `${list}.${index}`,
+        quoted ?? null,
+      ].filter((part) => part !== null);
       return path.length === 0 ? WHOLE_RECORD : path.join(".");
     })
     .sort();

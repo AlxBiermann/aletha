@@ -118,10 +118,9 @@ function msUntil(deadline: number): number {
  * Runs `command` for `check` until its shell exits or the budget ends (`runShell`, its group in
  * `context.groups`). A check still running at the deadline is killed with its whole process group
  * and red as timed out (`timedOut`). When its shell exits, whatever it left running in the group
- * is killed too and the result is the output read by then. That holds while the shell is the
- * gate's only child: on Linux, another child's exit makes libuv reap every exited child at once,
- * possibly before the shell's last output is read. The gate's signal handlers are not installed
- * here but once around all fixes and checks (`runGate`), so none is removed between two checks.
+ * is killed too and the result is the output printed by then. The gate's signal handlers are not
+ * installed here but once around all fixes and checks (`runGate`), so none is removed between two
+ * checks.
  */
 export async function executeCheck(
   check: ExecCheck,

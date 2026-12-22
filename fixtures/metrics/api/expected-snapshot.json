@@ -49,7 +49,9 @@
           {
             "state": "APPROVED",
             "submittedAt": "2026-11-01T18:00:00Z",
-            "kind": "diff"
+            "kind": "diff",
+            "mayWrite": false,
+            "onMergedHead": false
           }
         ]
       }
@@ -81,7 +83,9 @@
           {
             "state": "APPROVED",
             "submittedAt": "2026-11-05T08:30:00Z",
-            "kind": "evidence"
+            "kind": "evidence",
+            "mayWrite": true,
+            "onMergedHead": true
           }
         ]
       }

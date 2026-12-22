@@ -74,7 +74,9 @@ status: verified
   files; suppressions in `.php` files are counted as well. All three skip the root's `vendor/`
   (rule `ignores: ["vendor/**"]`, #847: `composer install` fills it with the packages' own code),
   which `fixtures/rules/php/vendor/` shows; a `vendor/` below the root is the repository's own
-  code and is scanned (`src/vendor/` there). What each rule reports and misses:
+  code and is scanned (`src/vendor/` there). On a root whose `composer.json` requires
+  `symfony/framework-bundle` the PHP below `var/` and `config/reference.php` are skipped too, for
+  suppressions as well (#1234: Symfony writes them on the first request). What each rule reports and misses:
   `docs/architecture/stack-packs.md`, "Rules per language".
 - Go (`rules/go/`, files `.go`): `ast-grep/go/no-comments` (every comment, `//nolint` included,
   except the toolchain directives in their shape: `//go:<known name>`, `//line <file>:<line>`,

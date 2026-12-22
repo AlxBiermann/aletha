@@ -79,13 +79,34 @@ interface GroupScope {
   readonly keepGroup?: () => boolean;
 }
 
+/** How long pipes that a process outside the group still holds are read after the leader's exit. */
+const READ_GRACE_MS = 1000;
+
+/**
+ * Resolves once everything printed before the leader's exit was read: when the group `ended` (its
+ * pipes are at their end), or after `READ_GRACE_MS` when a process that left the group keeps them
+ * open. The exit alone says nothing about the pipes: any child's exit in this process, a worker
+ * thread's included, makes libuv collect every child that ended, also one whose last output came
+ * after the loop had looked at its pipes (#1246).
+ */
+function pipesRead(ended: Promise<GroupExit>): Promise<void> {
+  return new Promise((resolve) => {
+    const done = (): void => {
+      resolve();
+    };
+    AbortSignal.timeout(READ_GRACE_MS).addEventListener("abort", done, { once: true });
+    void ended.then(done);
+  });
+}
+
 /**
  * Spawns `command` as the leader of a new process group, registered in `scope.groups` in the same
  * synchronous step and until it ends; a signal handler runs only from the event loop, so it never
  * misses the group. It ends when its pipes close after its exit; at the exit the rest of its group
  * is killed (unless `keepGroup()` says a graceful stop gives it time), so only a process that left
  * the group can hold the pipes open. At the `budget` the group is killed, and pipes still held
- * after the exit are closed from this side. Throws as `spawn` does (`E2BIG`).
+ * after the exit are closed from this side once their output was read. Throws as `spawn` does
+ * (`E2BIG`).
  */
 export function superviseGroup(
   command: string,
@@ -109,14 +130,14 @@ export function superviseGroup(
     };
     const onBudget = (): void => {
       killGroup(pid);
-      if (exit !== null) closePipes();
+      if (exit !== null) void pipesRead(ended).then(closePipes);
     };
     scope.budget.addEventListener("abort", onBudget, { once: true });
     child.on("error", (spawnError) => (error = spawnError.message));
     child.on("exit", (code, signal) => {
       exit = { code, signal, error };
       if (scope.keepGroup?.() !== true) killGroup(pid);
-      if (scope.budget.aborted) closePipes();
+      if (scope.budget.aborted) void pipesRead(ended).then(closePipes);
       markExited(exit);
     });
     // A process that cannot be spawned emits `error` and `close`, never `exit`.
@@ -148,10 +169,10 @@ interface ShellOptions {
 /**
  * Runs `command` with `/bin/sh` as the leader of a new group (`superviseGroup`), stderr into
  * stdout, until its shell exits or the budget ends, and collects its output; beyond `maxChars`
- * the group is killed and the output dropped (`overflow`). The result is the output read by the
- * shell's exit: everything the shell and the commands it waited for printed is in the pipes before
- * the exit, and libuv reads ready pipes before it reports an exit seen in the same poll. The pipes
- * are then closed, so a process that left the group and still holds them is not waited for.
+ * the group is killed and the output dropped (`overflow`). Everything the shell and the commands it
+ * waited for printed is in the pipes before the exit, and it is read before the result is taken
+ * (`pipesRead`). The pipes are then closed, so a process that left the group and still holds them
+ * is waited for no longer than that.
  */
 export async function runShell(
   command: string,
@@ -177,6 +198,7 @@ export async function runShell(
   child.stdout?.setEncoding("utf8").on("data", collect);
   child.stderr?.setEncoding("utf8").on("data", collect);
   const exit = await group.exited;
+  await pipesRead(group.ended);
   child.stdout?.destroy();
   child.stderr?.destroy();
   return { ...exit, ...captured, timedOut: scope.budget.aborted };
