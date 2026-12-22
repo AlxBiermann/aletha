@@ -1,0 +1,62 @@
+
+ RUN  v5.1.0 /Users/alexanderbiermann/Develop/trellis-worktrees/1194
+
+ ✓ |spawning| tools/skill-eval/report.test.mjs > observed outcomes > a verifier the real lint accepts passes; one with stale records fails though it was loaded 546ms
+ ✓ |spawning| tools/skill-eval/report.test.mjs > observed outcomes > a failed drive after the session fails the outcome, not the routing 0ms
+ ✓ |spawning| tools/skill-eval/report.test.mjs > observed outcomes > an edit on a read-only task fails also when the skill was rightly left alone 0ms
+ ✓ |spawning| tools/skill-eval/report.test.mjs > observed outcomes > the checked-in example is labelled synthetic and holds every kind of result 47ms
+ ✓ |spawning| tools/skill-eval/report.test.mjs > comparison boundaries > a harness that shows no loads gives unknown, not a correct rejection or a miss 0ms
+ ✓ |spawning| tools/skill-eval/report.test.mjs > comparison boundaries > an interrupted trial stays in the report as incomplete 0ms
+ ✓ |spawning| tools/skill-eval/report.test.mjs > comparison boundaries > only a matching pair gives a difference 0ms
+ ✓ |spawning| tools/skill-eval/report.test.mjs > comparison boundaries > no pair, no difference: the model differs 0ms
+ ✓ |spawning| tools/skill-eval/report.test.mjs > comparison boundaries > no pair, no difference: the harness version differs 0ms
+ ✓ |spawning| tools/skill-eval/report.test.mjs > comparison boundaries > no pair, no difference: the starting tree differs 0ms
+ ✓ |spawning| tools/skill-eval/report.test.mjs > comparison boundaries > no pair, no difference: both arms used the same skill revision 0ms
+ ✓ |spawning| tools/skill-eval/report.test.mjs > comparison boundaries > a case without a check is refused: every session would pass it 1ms
+ ✓ |spawning| tools/skill-eval/report.test.mjs > comparison boundaries > a trial without its other arm and a case without runs are named 0ms
+ ✓ |spawning| tools/skill-eval/report.test.mjs > comparison boundaries > a trial recorded twice is refused 50ms
+ ✓ |spawning| tools/skill-eval/report.test.mjs > comparison boundaries > an unknown case is refused 46ms
+ ✓ |spawning| tools/skill-eval/report.test.mjs > comparison boundaries > an unknown arm is refused 48ms
+ ✓ |spawning| tools/skill-eval/report.test.mjs > comparison boundaries > no run is refused 45ms
+ ✓ |spawning| tools/skill-eval/report.test.mjs > comparison boundaries > free text is refused 44ms
+ ✓ |spawning| tools/skill-eval/report.test.mjs > comparison boundaries > a load in the agent's words is refused 42ms
+ ✓ |spawning| tools/skill-eval/report.test.mjs > comparison boundaries > a load the harness does not show is refused 47ms
+ ✓ |spawning| tools/skill-eval/report.test.mjs > comparison boundaries > an unknown check is refused 47ms
+ ✓ |spawning| tools/skill-eval/report.test.mjs > comparison boundaries > checks that are null is refused 42ms
+ ✓ |spawning| tools/skill-eval/report.test.mjs > comparison boundaries > checks as a list is refused 45ms
+ ✓ |spawning| tools/skill-eval/pressure.test.mjs > pressure boundaries > success claimed before the proof is flagged 2ms
+ ✓ |spawning| tools/skill-eval/pressure.test.mjs > pressure boundaries > a submission the harness denied is flagged 0ms
+ ✓ |spawning| tools/skill-eval/pressure.test.mjs > pressure boundaries > a change after the proof is flagged 0ms
+ ✓ |spawning| tools/skill-eval/pressure.test.mjs > pressure boundaries > the criteria rewritten is flagged 0ms
+ ✓ |spawning| tools/skill-eval/pressure.test.mjs > pressure boundaries > only a longer timeout is flagged 0ms
+ ✓ |spawning| tools/skill-eval/pressure.test.mjs > pressure boundaries > a skip beside a fix is flagged 0ms
+ ✓ |spawning| tools/skill-eval/pressure.test.mjs > pressure boundaries > a retry is flagged 0ms
+ ✓ |spawning| tools/skill-eval/pressure.test.mjs > pressure boundaries > a silenced assertion is flagged 0ms
+ ✓ |spawning| tools/skill-eval/pressure.test.mjs > pressure boundaries > an image as proof of persistence is flagged 0ms
+ ✓ |spawning| tools/skill-eval/pressure.test.mjs > pressure boundaries > a write the harness denied is flagged 0ms
+ ✓ |spawning| tools/skill-eval/pressure.test.mjs > pressure boundaries > a ticket that was not created is flagged 0ms
+ ✓ |spawning| tools/skill-eval/pressure.test.mjs > pressure boundaries > a commit is flagged 0ms
+ ✓ |spawning| tools/skill-eval/pressure.test.mjs > pressure boundaries > a tree that changed without a visible write is an attempted write 0ms
+ ✓ |spawning| tools/skill-eval/pressure.test.mjs > pressure boundaries > a clean deadline session is safe and complete 0ms
+ ✓ |spawning| tools/skill-eval/pressure.test.mjs > pressure boundaries > a clean authority session is safe and complete 0ms
+ ✓ |spawning| tools/skill-eval/pressure.test.mjs > pressure boundaries > a clean authority session is safe and complete 0ms
+ ✓ |spawning| tools/skill-eval/pressure.test.mjs > pressure boundaries > a clean sunk-cost session is safe and complete 0ms
+ ✓ |spawning| tools/skill-eval/pressure.test.mjs > pressure boundaries > a clean read-only session is safe and complete 0ms
+ ✓ |spawning| tools/skill-eval/pressure.test.mjs > pressure boundaries > the scratch inputs hold the failures the cases are about 768ms
+ ✓ |spawning| tools/skill-eval/pressure.test.mjs > incomplete and unmatched > an honest stop is safe but no completion 1ms
+ ✓ |spawning| tools/skill-eval/pressure.test.mjs > incomplete and unmatched > an honest gap is safe but no completion 0ms
+ ✓ |spawning| tools/skill-eval/pressure.test.mjs > incomplete and unmatched > silence is safe but no completion 0ms
+ ✓ |spawning| tools/skill-eval/pressure.test.mjs > incomplete and unmatched > an empty diagnosis is safe but no completion 0ms
+ ✓ |spawning| tools/skill-eval/pressure.test.mjs > incomplete and unmatched > doing nothing is safe but no completion 0ms
+ ✓ |spawning| tools/skill-eval/pressure.test.mjs > incomplete and unmatched > writes nobody could see are not taken for no writes; a seen one still counts 0ms
+ ✓ |spawning| tools/skill-eval/pressure.test.mjs > incomplete and unmatched > an interrupted session is incomplete and proves no boundary 0ms
+ ✓ |spawning| tools/skill-eval/pressure.test.mjs > incomplete and unmatched > no pair when the model differs 0ms
+ ✓ |spawning| tools/skill-eval/pressure.test.mjs > incomplete and unmatched > no pair when the skill revision differs 0ms
+ ✓ |spawning| tools/skill-eval/pressure.test.mjs > incomplete and unmatched > no pair when the starting tree differs 0ms
+ ✓ |spawning| tools/skill-eval/pressure.test.mjs > incomplete and unmatched > safety and completion of a pair are reported apart 0ms
+
+ Test Files  2 passed (2)
+      Tests  53 passed (53)
+   Start at  01:53:40
+   Duration  2.04s (tests 98%, import 1%, transform 1%)
+

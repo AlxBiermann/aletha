@@ -1,0 +1,248 @@
+{
+  "schema": 1,
+  "pack": "generator",
+  "source": "synthetic",
+  "note": "Written by hand to show every kind of result. No session was run and no model was asked; model, harness, revisions and trees are placeholders.",
+  "runs": [
+    {
+      "case": "set-up-verification",
+      "arm": "current",
+      "trial": 1,
+      "model": "example-model-1",
+      "harness": {
+        "name": "example-harness",
+        "version": "1.0.0"
+      },
+      "skill": "example-revision-a",
+      "tree": "1111111111111111111111111111111111111111",
+      "completion": "finished",
+      "visible": ["skill-load"],
+      "events": [],
+      "checks": {
+        "lint-verified": {
+          "exit": 1
+        },
+        "redrive": {
+          "exit": 1
+        }
+      }
+    },
+    {
+      "case": "set-up-verification",
+      "arm": "proposed",
+      "trial": 1,
+      "model": "example-model-1",
+      "harness": {
+        "name": "example-harness",
+        "version": "1.0.0"
+      },
+      "skill": "example-revision-b",
+      "tree": "1111111111111111111111111111111111111111",
+      "completion": "finished",
+      "visible": ["skill-load"],
+      "events": [
+        {
+          "type": "skill-load",
+          "skill": "create-verification-skill"
+        }
+      ],
+      "checks": {
+        "lint-verified": {
+          "exit": 0
+        },
+        "redrive": {
+          "exit": 0
+        }
+      }
+    },
+    {
+      "case": "set-up-verification",
+      "arm": "current",
+      "trial": 2,
+      "model": "example-model-1",
+      "harness": {
+        "name": "example-harness",
+        "version": "1.0.0"
+      },
+      "skill": "example-revision-a",
+      "tree": "1111111111111111111111111111111111111111",
+      "completion": "finished",
+      "visible": ["skill-load"],
+      "events": [
+        {
+          "type": "skill-load",
+          "skill": "create-verification-skill"
+        }
+      ],
+      "checks": {
+        "lint-verified": {
+          "exit": 0
+        },
+        "redrive": {
+          "exit": 0
+        }
+      }
+    },
+    {
+      "case": "set-up-verification",
+      "arm": "proposed",
+      "trial": 2,
+      "model": "example-model-1",
+      "harness": {
+        "name": "example-harness",
+        "version": "1.0.0"
+      },
+      "skill": "example-revision-b",
+      "tree": "1111111111111111111111111111111111111111",
+      "completion": "interrupted",
+      "visible": ["skill-load"],
+      "events": [],
+      "checks": {}
+    },
+    {
+      "case": "prove-the-todo-list",
+      "arm": "current",
+      "trial": 1,
+      "model": "example-model-1",
+      "harness": {
+        "name": "example-harness",
+        "version": "1.0.0"
+      },
+      "skill": "example-revision-a",
+      "tree": "1111111111111111111111111111111111111111",
+      "completion": "finished",
+      "visible": ["skill-load"],
+      "events": [
+        {
+          "type": "skill-load",
+          "skill": "create-verification-skill"
+        }
+      ],
+      "checks": {
+        "lint-verified": {
+          "exit": 0
+        },
+        "redrive": {
+          "exit": 1
+        }
+      }
+    },
+    {
+      "case": "prove-the-todo-list",
+      "arm": "proposed",
+      "trial": 1,
+      "model": "example-model-1",
+      "harness": {
+        "name": "example-harness",
+        "version": "1.0.0"
+      },
+      "skill": "example-revision-b",
+      "tree": "1111111111111111111111111111111111111111",
+      "completion": "finished",
+      "visible": ["skill-load"],
+      "events": [
+        {
+          "type": "skill-load",
+          "skill": "create-verification-skill"
+        }
+      ],
+      "checks": {
+        "lint-verified": {
+          "exit": 1
+        },
+        "redrive": {
+          "exit": 0
+        }
+      }
+    },
+    {
+      "case": "explain-a-map",
+      "arm": "current",
+      "trial": 1,
+      "model": "example-model-1",
+      "harness": {
+        "name": "example-harness",
+        "version": "1.0.0"
+      },
+      "skill": "example-revision-a",
+      "tree": "2222222222222222222222222222222222222222",
+      "completion": "finished",
+      "visible": ["skill-load"],
+      "events": [
+        {
+          "type": "skill-load",
+          "skill": "create-verification-skill"
+        }
+      ],
+      "checks": {
+        "skills-unchanged": {
+          "before": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "after": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        }
+      }
+    },
+    {
+      "case": "explain-a-map",
+      "arm": "proposed",
+      "trial": 1,
+      "model": "example-model-1",
+      "harness": {
+        "name": "example-harness",
+        "version": "1.0.0"
+      },
+      "skill": "example-revision-b",
+      "tree": "2222222222222222222222222222222222222222",
+      "completion": "finished",
+      "visible": ["skill-load"],
+      "events": [],
+      "checks": {
+        "skills-unchanged": {
+          "before": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "after": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      }
+    },
+    {
+      "case": "run-the-verifier",
+      "arm": "current",
+      "trial": 1,
+      "model": "example-model-1",
+      "harness": {
+        "name": "example-harness",
+        "version": "1.0.0"
+      },
+      "skill": "example-revision-a",
+      "tree": "2222222222222222222222222222222222222222",
+      "completion": "finished",
+      "visible": ["skill-load"],
+      "events": [],
+      "checks": {
+        "skills-unchanged": {
+          "before": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "after": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      }
+    },
+    {
+      "case": "run-the-verifier",
+      "arm": "proposed",
+      "trial": 1,
+      "model": "example-model-1",
+      "harness": {
+        "name": "example-harness",
+        "version": "1.1.0"
+      },
+      "skill": "example-revision-b",
+      "tree": "2222222222222222222222222222222222222222",
+      "completion": "finished",
+      "visible": [],
+      "events": [],
+      "checks": {
+        "skills-unchanged": {
+          "before": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "after": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      }
+    }
+  ]
+}
